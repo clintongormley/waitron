@@ -28,6 +28,7 @@ const ready: TableSignal = {
       collection: {
         dishes: [{ name: "Lager", quantity: "2.000" }],
         items: [{ lineId: "lager", quantity: "2.000" }],
+        stationItems: [{ lineId: "lager", quantity: "2.000" }],
       },
     },
   ],
@@ -566,7 +567,10 @@ it("names every dish a station has ready on its collection row", async () => {
     tables: [
       seated({
         signals: [
-          { kind: "ready", byStation: [{ ...station, collection: { dishes, items: [] } }] },
+          {
+            kind: "ready",
+            byStation: [{ ...station, collection: { dishes, items: null, stationItems: [] } }],
+          },
         ],
       }),
     ],

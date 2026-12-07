@@ -44,10 +44,13 @@ export interface ReadyAtStation {
   oldestReadyAt: string | null;
   /** This station's ready warning time. */
   readyWarningAfterMinutes: number;
-  /** Floor station labels and the table-wide batch. Null leaves this row openable without Collected. */
+  /** Station labels and collectable batches for the Floor. */
   collection?: {
     dishes: { name: string; quantity: string }[];
+    /** Every fully ready dish at the table, when this station has one. */
     items: { lineId: string; quantity: string }[] | null;
+    /** Fully ready whole dishes shown on this station’s row. */
+    stationItems: { lineId: string; quantity: string }[];
   };
 }
 

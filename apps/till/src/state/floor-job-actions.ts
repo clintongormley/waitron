@@ -137,10 +137,9 @@ export class FloorJobActions implements ReactiveController {
     return undefined;
   }
 
-  collect(job: FloorCollectionJob): void {
+  collect(job: FloorCollectionJob, items: Items): void {
     const { party } = job.table;
-    const items = job.station.collection?.items;
-    if (party === null || !items?.length) return;
+    if (party === null) return;
     void this.#send({ partyId: party.id, revision: party.revision, items, name: job.name }, false);
   }
 

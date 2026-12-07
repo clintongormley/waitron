@@ -148,6 +148,7 @@ function collectionRows(
       (job) => {
         const { table, station, since } = job;
         const label = tableJobName(table, job.name);
+        const items = stationOnly ? station.collection?.stationItems : station.collection?.items;
         const dishes = station.collection?.dishes.map(
           ({ name, quantity }) => `${quantityText(quantity)} ${name}`,
         );
@@ -164,11 +165,11 @@ function collectionRows(
           html`${detail}`,
           minutes === undefined ? undefined : elapsedAgo(since, now),
           actions,
-          collect && station.collection?.items?.length
+          collect && items?.length
             ? action(
                 t(stationOnly ? "station.collect" : "floor.job_collected"),
                 label,
-                () => collect.collect({ ...job, name: label }),
+                () => collect.collect({ ...job, name: label }, items),
                 collect.busy,
               )
             : nothing,

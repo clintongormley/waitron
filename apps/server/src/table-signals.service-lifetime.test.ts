@@ -178,6 +178,7 @@ describe("the Floor’s station collection rows", () => {
     expect(rows[0]?.collection).toEqual({
       dishes: [{ name: "Pizza", quantity: "1.000" }],
       items: [{ lineId: lines[0]!.id, quantity: "1.000" }],
+      stationItems: [{ lineId: lines[0]!.id, quantity: "1.000" }],
     });
   });
 
@@ -198,6 +199,7 @@ describe("the Floor’s station collection rows", () => {
     expect(extraRow.collection).toEqual({
       dishes: [{ name: "Olives", quantity: "2.000" }],
       items: expect.arrayContaining(expectedItems),
+      stationItems: [expectedItems[0]],
     });
     const items = extraRow.collection!.items!;
     expect(items).toHaveLength(2);
@@ -205,6 +207,7 @@ describe("the Floor’s station collection rows", () => {
     expect(rows.find((row) => row.stationId === venue.stationId)?.collection).toEqual({
       dishes: [pizza, pizza],
       items,
+      stationItems: expect.arrayContaining(expectedItems),
     });
     const tables = await inTx(venue, (tx) => listTablesWithState(tx));
     const revision = tables.find((table) => table.party?.id === order.partyId)!.party!.revision;
@@ -221,6 +224,31 @@ describe("the Floor’s station collection rows", () => {
       unmarkServed(tx, venue.cfg, order.partyId, items, command(served.revision)),
     );
     expect(await rowsFor(order)).toEqual(rows);
+  });
+
+  it("collects the station’s whole dish while leaving an independent dish ready elsewhere", async () => {
+    const order = await fixture({ extras: "with-plain-dish" });
+    const { lines } = await snapshot(order.billId);
+    const [main, extra, plain] = lines;
+    const rows = await rowsFor(order);
+    const items = rows.find((row) => row.stationId === extraStationId)?.collection?.stationItems;
+    expect(items).toEqual([{ lineId: main!.id, quantity: "3.000" }]);
+    const tables = await inTx(venue, (tx) => listTablesWithState(tx));
+    const party = tables.find((table) => table.party?.id === order.partyId)!.party!;
+    await inTx(venue, (tx) =>
+      markServed(tx, venue.cfg, party.id, items!, {
+        expectedPartyRevision: party.revision,
+        operatorId: venue.staffId,
+        submissionId: randomUUID(),
+      }),
+    );
+    const served = new Map(
+      (await snapshot(order.billId)).lines.map((line) => [line.id, line.servedQuantity]),
+    );
+    expect(served.get(main!.id)).toBe(3000);
+    expect(served.get(extra!.id)).toBe(6000);
+    expect(served.get(plain!.id)).toBe(0);
+    expect((await rowsFor(order)).map((row) => row.stationId)).toEqual([venue.stationId]);
   });
 
   it("collects and restores two ready portions before the third becomes ready", async () => {
@@ -293,6 +321,7 @@ describe("the Floor’s station collection rows", () => {
             ]
           : [{ name: "Pizza", quantity: "3.000" }],
         items: plain ? [{ lineId: lines[2]!.id, quantity: "1.000" }] : null,
+        stationItems: plain ? [{ lineId: lines[2]!.id, quantity: "1.000" }] : [],
       });
     },
   );

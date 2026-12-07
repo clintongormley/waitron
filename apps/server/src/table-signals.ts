@@ -221,10 +221,14 @@ function stationCollection(
   stationId: string,
   dishIds: Set<string>,
   details: ReadonlyMap<string, CollectionDish>,
-  items: Collection["items"],
+  readyItems: ReadonlyMap<string, CollectionItem>,
+  allItems: CollectionItem[],
 ): Collection {
   const dishes: Collection["dishes"] = [];
+  const stationItems: CollectionItem[] = [];
   for (const lineId of dishIds) {
+    const item = readyItems.get(lineId);
+    if (item !== undefined) stationItems.push(item);
     for (const line of details.get(lineId)!.preparations) {
       if (line.stationId === stationId && line.state === "ready" && line.readyQuantity > 0) {
         dishes.push({
@@ -234,7 +238,7 @@ function stationCollection(
       }
     }
   }
-  return { dishes, items };
+  return { dishes, items: stationItems.length > 0 ? allItems : null, stationItems };
 }
 
 /** `ready` per station and the worst `long_wait` band over the lines, in that order. */
@@ -280,7 +284,8 @@ function kitchenSignals(
           station.stationId,
           dishIds,
           collectionDishes,
-          [...dishIds].some((id) => readyItems.has(id)) ? allItems : null,
+          readyItems,
+          allItems,
         );
       }
     }

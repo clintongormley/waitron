@@ -40,7 +40,7 @@ const ready: TableSignal = {
       count: 1,
       oldestReadyAt: null,
       readyWarningAfterMinutes: 3,
-      collection: { dishes: [{ name: "Lager", quantity: "1.500" }], items },
+      collection: { dishes: [{ name: "Lager", quantity: "1.500" }], items, stationItems: items },
     },
   ],
 };
@@ -378,12 +378,36 @@ it("shows the Fire and Pay jobs without offering unavailable actions", async () 
 
 it("shows the chosen collection station across the device’s zones until staff leave it", async () => {
   const terrace = { ...zone, id: "terrace", name: "Terrace", displayOrder: 1 };
+  const bar = ready.byStation[0]!;
+  const kitchenItems = [{ lineId: "bravas", quantity: "1.000" }];
+  const tableItems = [...items, ...kitchenItems];
+  const barRow = {
+    ...bar,
+    collection: { ...bar.collection!, items: tableItems, stationItems: items },
+  };
   const kitchen: TableSignal = {
     kind: "ready",
-    byStation: [{ ...ready.byStation[0]!, stationId: "kitchen", stationName: "Kitchen" }],
+    byStation: [
+      {
+        ...bar,
+        stationId: "kitchen",
+        stationName: "Kitchen",
+        collection: {
+          dishes: [{ name: "Bravas", quantity: "1.000" }],
+          items: tableItems,
+          stationItems: kitchenItems,
+        },
+      },
+    ],
   };
-  const diningRoom = seated({ signals: [ready] });
-  const otherZone = { ...table7, zoneId: terrace.id, signals: [ready] };
+  const diningRoom = seated({
+    signals: [{ kind: "ready", byStation: [barRow, ...kitchen.byStation] }],
+  });
+  const otherZone = {
+    ...table7,
+    zoneId: terrace.id,
+    signals: [{ kind: "ready" as const, byStation: [barRow] }],
+  };
   let tables = [
     diningRoom,
     otherZone,
@@ -395,10 +419,12 @@ it("shows the chosen collection station across the device’s zones until staff 
       },
     ),
   ];
+  const markServed = vi.fn<TillApi["markServed"]>(async () => ({ revision: 4 }));
   const el = await phone({
     getDeviceZones: vi.fn(async () => deviceZonesFixture([], [zone.id, terrace.id])),
     listZones: vi.fn(async () => [zone, terrace]),
     getTablesState: vi.fn(async () => tables),
+    markServed,
   });
 
   await page.getByRole("button", { name: "Comedor", exact: true }).click();
@@ -412,6 +438,10 @@ it("shows the chosen collection station across the device’s zones until staff 
   expect(page.getByRole("button", { name: "Collect · Table 8", exact: true }).query()).toBeNull();
   expect(page.getByRole("button", { name: "Map", exact: true }).query()).toBeNull();
 
+  (table4.element() as HTMLElement).focus();
+  await userEvent.keyboard(" ");
+  await vi.waitFor(() => expect(markServed.mock.calls[0]?.[1]).toEqual(items));
+
   tables = tables.map((table) => ({ ...table, signals: [] }));
   emit(floor(el)!, "floor-refresh", { poll: true });
   await expect.element(page.getByText("Nothing to collect", { exact: true })).toBeVisible();
@@ -424,17 +454,22 @@ it("shows the chosen collection station across the device’s zones until staff 
 
 it("collects the table across stations and restores both rows with one Undo", async () => {
   let revision = 3;
-  const tableItems = [...items, { lineId: "bravas", quantity: "1.000" }];
+  const kitchenItems = [{ lineId: "bravas", quantity: "1.000" }];
+  const tableItems = [...items, ...kitchenItems];
   const bar = ready.byStation[0]!;
   const rows: TableSignal = {
     kind: "ready",
     byStation: [
-      { ...bar, collection: { dishes: bar.collection!.dishes, items: tableItems } },
+      { ...bar, collection: { ...bar.collection!, items: tableItems } },
       {
         ...bar,
         stationId: "kitchen",
         stationName: "Kitchen",
-        collection: { dishes: [{ name: "Bravas", quantity: "1.000" }], items: tableItems },
+        collection: {
+          dishes: [{ name: "Bravas", quantity: "1.000" }],
+          items: tableItems,
+          stationItems: kitchenItems,
+        },
       },
     ],
   };
