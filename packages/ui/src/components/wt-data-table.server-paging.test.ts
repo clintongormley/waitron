@@ -471,8 +471,15 @@ test("phone Filters focuses slotted date fields and keeps their Tab sequence ins
   expect(activeElement()).toBe(clear);
   await userEvent.tab({ shift: true });
   expect(activeElement()).toBe(last);
+  clear.focus();
   tableSearchInput(el.shadowRoot!).focus();
-  expect(el.shadowRoot!.querySelector(".filters-panel")?.matches(":focus-within")).toBe(true);
+  expect(activeElement()).toBe(clear);
+  const outside = document.createElement("button");
+  outside.textContent = "Outside Filters";
+  document.body.append(outside);
+  onTestFinished(() => outside.remove());
+  outside.focus();
+  expect(activeElement()).toBe(clear);
   await userEvent.keyboard("{Escape}");
   expect(activeElement()).toBe(trigger);
 });

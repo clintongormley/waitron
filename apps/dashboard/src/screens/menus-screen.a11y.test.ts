@@ -282,7 +282,13 @@ async function mount(state: State, theme: "light" | "dark", path: string) {
   if (state !== "loading")
     await vi.waitFor(() => {
       const root = mounted.el.shadowRoot!;
-      if (root.querySelector('[data-test="loading"], [data-test="structure-loading"]'))
+      const table = root.querySelector<HTMLElementTagNameMap["wt-data-table"]>(
+        'wt-data-table[data-test="menus"]',
+      );
+      if (
+        table?.loading ||
+        root.querySelector('[data-test="loading"], [data-test="structure-loading"]')
+      )
         throw new Error("loading");
     });
   return mounted;

@@ -1148,10 +1148,18 @@ export class WtDataTable<Row = unknown> extends LitElement {
   /** Below the side width the panel is a full-screen popover, shown once it is rendered as one. */
   #placeFilters(): void {
     const panel = this.filtersPanel;
-    if (!panel || !this.isConnected) return;
+    if (!panel || !this.isConnected) {
+      this.#releaseFilterFocus();
+      return;
+    }
     panel.toggleAttribute("data-fullscreen", !this.sideFilters);
-    if (this.filtersOpen && !this.sideFilters && !panel.matches(":popover-open"))
-      panel.showPopover();
+    const fullscreenOpen = this.filtersOpen && !this.sideFilters;
+    if (fullscreenOpen && (this.serverPaging !== undefined || this.#hasSlottedFilters())) {
+      // Focus moves within the shadow root can stop there, while moves outside the table never reach it.
+      document.addEventListener("focusin", this.#containFilterFocus);
+      this.renderRoot.addEventListener("focusin", this.#containFilterFocus);
+    } else this.#releaseFilterFocus();
+    if (fullscreenOpen && !panel.matches(":popover-open")) panel.showPopover();
   }
 
   // The composed path reaches a shared control's native button; CSS :has() stops at its shadow.
@@ -1214,23 +1222,18 @@ export class WtDataTable<Row = unknown> extends LitElement {
     }
   };
 
-  #filterBackwards = false;
-  readonly #containFilterFocus = (event: Event): void => {
-    if (
-      !this.filtersOpen ||
-      this.sideFilters ||
-      event.composedPath().includes(this.filtersPanel) ||
-      !this.#hasSlottedFilters()
-    )
-      return;
-    const stops = this.#filterStops(this.filtersPanel);
-    (this.#filterBackwards ? stops.at(-1) : stops[0])?.focus();
+  readonly #containFilterFocus = (): void => {
+    if (this.filtersOpen && !this.filtersPanel.matches(":focus-within"))
+      this.#filterStops(this.filtersPanel)[0]?.focus();
   };
+
+  #releaseFilterFocus(): void {
+    document.removeEventListener("focusin", this.#containFilterFocus);
+    this.renderRoot.removeEventListener("focusin", this.#containFilterFocus);
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
-    document.addEventListener("focusin", this.#containFilterFocus);
-    this.renderRoot.addEventListener("focusin", this.#containFilterFocus);
     for (const name of ["focusin", "focusout", "keydown"])
       this.renderRoot.addEventListener(name, this.#paintRowFocus);
     this.#observeHost();
@@ -1247,8 +1250,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    document.removeEventListener("focusin", this.#containFilterFocus);
-    this.renderRoot.removeEventListener("focusin", this.#containFilterFocus);
+    this.#releaseFilterFocus();
     for (const name of ["focusin", "focusout", "keydown"])
       this.renderRoot.removeEventListener(name, this.#paintRowFocus);
     this.#endColumnDrag();
@@ -1270,7 +1272,12 @@ export class WtDataTable<Row = unknown> extends LitElement {
     this.#observeScroll();
     this.#observeHead();
     if (changed.has("columns") || changed.has("searchable")) this.#observeHost();
-    if (changed.has("filtersOpen") || changed.has("sideFilters") || changed.has("columns"))
+    if (
+      changed.has("filtersOpen") ||
+      changed.has("sideFilters") ||
+      changed.has("columns") ||
+      changed.has("serverPaging")
+    )
       this.#placeFilters();
     this.#reportServerQuery();
   }
@@ -2890,7 +2897,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
 
   #filtersKeydown(event: KeyboardEvent): void {
     if (event.key === "Tab" && this.filtersPanel.hasAttribute("data-fullscreen")) {
-      this.#filterBackwards = event.shiftKey;
       const stops = this.#filterStops(this.filtersPanel);
       const first = stops[0];
       const last = stops.at(-1);

@@ -78,7 +78,7 @@ describe.each(["light", "dark"] as const)("staff-screen a11y (%s theme)", (theme
       .shadowRoot!.querySelector("dashboard-staff-list")!
       .shadowRoot!.querySelector("wt-data-table")!;
     await userEvent.click(table.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!);
-    expect(await visibleHelp(el.shadowRoot!)).toBe(1);
+    expect(await visibleHelp(table.shadowRoot!)).toBe(1);
     await expectNoA11yViolations(host, { enable: ["target-size"] });
   });
 });
