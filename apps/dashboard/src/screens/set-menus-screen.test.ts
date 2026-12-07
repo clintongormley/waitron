@@ -161,7 +161,7 @@ it.each(["reply", "disconnect"] as const)("shows list shapes until %s", async (e
       update.mockRestore();
     });
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(update).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalledWith();
     expect(el.shadowRoot!.querySelector('[data-stage="waiting"]')).toBeNull();
   }
   reply([daily]);

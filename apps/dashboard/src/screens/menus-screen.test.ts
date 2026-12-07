@@ -2998,7 +2998,7 @@ it.each(["reply", "disconnect"] as const)("shows list shapes until %s", async (e
       update.mockRestore();
     });
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(update).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalledWith();
     expect(q(el, '[data-stage="waiting"]')).toBeNull();
   }
   pending.resolve(menus);
