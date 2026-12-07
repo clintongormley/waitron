@@ -1,21 +1,6 @@
-import { css } from "lit";
-import { periodStepperStyles } from "@waitron/ui";
 import { dateFormat } from "@waitron/venue-service/dashboard/hours-view";
 import { utc, weekTitleParts } from "./format.js";
 import { STAFFING_STRINGS } from "./strings.js";
-
-export const rotaDateTitleStyles = [
-  periodStepperStyles,
-  css`
-    .fixed-title {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .fixed-title > h2 {
-      max-inline-size: 100%;
-      text-wrap: balance;
-    }
-  `,
-];
 
 export function staffingMonthTitle(month: string, language?: string): string {
   return `${dateFormat({ month: "long" }, language).format(utc(`${month}-01`))} ${Number(month.slice(0, 4))}`;

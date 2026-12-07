@@ -34,7 +34,13 @@ import { codeMessage, codeOf } from "../i18n/codes.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { ManagerDayEditor } from "../state/manager-day-editor.js";
 import { wallClock } from "../date-utils.js";
-import { hoursDate, periodLabel, periodStep, requestedPeriodLabel } from "../hours-format.js";
+import {
+  hoursDate,
+  periodLabel,
+  periodLabelCandidates,
+  periodStep,
+  requestedPeriodLabel,
+} from "../hours-format.js";
 import {
   attendanceStatus as statusLabel,
   managerAttendanceHistory,
@@ -107,6 +113,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
         gap: var(--wt-space-2);
       }
       .period {
+        flex-wrap: nowrap;
         align-items: center;
       }
       section,
@@ -444,6 +451,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
           title: html`<span data-hours-period aria-live="polite"
             >${this.hours ? periodLabel(this.hours.period) : from && this.periodDate ? requestedPeriodLabel(from, this.periodDate) : nothing}</span
           >`,
+          candidates: periodLabelCandidates(),
           previousLabel: t("hours.previous"),
           nextLabel: t("hours.next"),
           previousDisabled:

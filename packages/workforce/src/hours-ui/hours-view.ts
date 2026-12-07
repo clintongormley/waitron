@@ -44,6 +44,30 @@ function weekLabel(locale: string, { start, end }: PersonHours["period"]): strin
   return `${day(start)}${start.slice(0, 7) === last.slice(0, 7) ? "" : ` ${month(start)}`} – ${day(last)} ${month(last)}`;
 }
 
+function monthLabel(locale: string, start: string): string {
+  return dateWords(locale, start, { month: "long", year: "numeric" });
+}
+
+const titleCandidates = new Map<string, readonly string[]>();
+
+/** Every week and month title in `locale`, so ‹ › and Today stay put while stepping. */
+function periodTitles(locale: string): readonly string[] {
+  let titles = titleCandidates.get(locale);
+  if (!titles) {
+    titles = [
+      ...Array.from({ length: 53 }, (_, index) => {
+        const start = dateAfter("2025-12-29", index * 7);
+        return weekLabel(locale, { start, end: dateAfter(start, 7) });
+      }),
+      ...Array.from({ length: 12 }, (_, index) =>
+        monthLabel(locale, `2026-${String(index + 1).padStart(2, "0")}-01`),
+      ),
+    ];
+    titleCandidates.set(locale, titles);
+  }
+  return titles;
+}
+
 export const hoursAmountStyles = css`
   wt-amount-block {
     padding: var(--wt-space-4);
@@ -111,14 +135,10 @@ export class HoursView extends LitElement {
         align-items: center;
         gap: var(--wt-space-2);
       }
-      .payroll {
-        justify-content: space-between;
-      }
       wt-segmented-control::part(button) {
         font-size: calc(var(--wt-font-size-md) + var(--wt-space-1) / 4);
       }
       .period {
-        flex-wrap: wrap;
         min-block-size: var(--wt-menu-row-height);
       }
       .row {
@@ -364,11 +384,12 @@ export class HoursView extends LitElement {
                 >${
                   period
                     ? this.selection.kind === "month"
-                      ? dateWords(this.locale, period.start, { month: "long", year: "numeric" })
+                      ? monthLabel(this.locale, period.start)
                       : weekLabel(this.locale, period)
                     : nothing
                 }</strong
               >`,
+              candidates: periodTitles(this.locale),
               previousLabel: this.#t("hours.previous"),
               nextLabel: this.#t("hours.next"),
               previousDisabled: stepDisabled,

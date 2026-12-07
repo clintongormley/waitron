@@ -17,7 +17,8 @@ export interface PeriodStepperOptions {
 
 /** Draws `title` centred in a box as wide as the widest of `candidates`, so what sits beside the
  *  box stays put whichever candidate shows. The candidates are laid out unseen and unread in the
- *  same grid cell; the font rules sit on the box so the title and the candidates share them. */
+ *  same grid cell; the font rules sit on the box so the title and the candidates share them. In a
+ *  row too narrow for the box, the box shrinks and the title wraps inside it. */
 export function fixedTitle(
   title: TemplateResult,
   candidates: readonly (string | TemplateResult)[],
@@ -33,6 +34,7 @@ export function fixedTitle(
 export const fixedTitleStyles = css`
   .fixed-title {
     display: inline-grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     font-size: var(--wt-font-size-lg);
     font-weight: var(--wt-font-weight-bold);
@@ -47,6 +49,10 @@ export const fixedTitleStyles = css`
   }
   .fixed-title > *::first-letter {
     text-transform: uppercase;
+  }
+  .fixed-title > :not(.fixed-title-sizer) {
+    max-inline-size: 100%;
+    text-wrap: balance;
   }
   .fixed-title-sizer {
     visibility: hidden;

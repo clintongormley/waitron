@@ -44,6 +44,35 @@ export function requestedPeriodLabel(from: Period, date: string): string {
   return periodLabel({ start, end: dateOf(at) });
 }
 
+const labelCandidates = new Map<string, readonly string[]>();
+
+/** Every label `periodLabel` and `requestedPeriodLabel` give a monthly, weekly or fortnightly pay
+ *  period in the current language, so ‹ › and Today stay put while stepping. */
+export function periodLabelCandidates(): readonly string[] {
+  const locale = currentLocale();
+  let labels = labelCandidates.get(locale);
+  if (!labels) {
+    const day = (date: string, days: number) =>
+      dateOf(new Date(utc(date).getTime() + days * MS_PER_DAY));
+    const firstOfMonth = (index: number) => dateOf(new Date(Date.UTC(2026, index, 1)));
+    const week = { start: "2026-01-05", end: "2026-01-12" };
+    labels = [
+      ...new Set([
+        ...Array.from({ length: 12 }, (_, index) => [
+          periodLabel({ start: firstOfMonth(index), end: firstOfMonth(index + 1) }),
+          requestedPeriodLabel(week, day(firstOfMonth(index), 27)),
+        ]).flat(),
+        ...Array.from({ length: 53 }, (_, index) => {
+          const start = day("2025-12-29", index * 7);
+          return [7, 14].map((length) => periodLabel({ start, end: day(start, length) }));
+        }).flat(),
+      ]),
+    ];
+    labelCandidates.set(locale, labels);
+  }
+  return labels;
+}
+
 export function hoursZone(view: PersonHours, date: string): string {
   const saved = view.closures.find(({ period }) => period.start <= date && date < period.end);
   return saved?.clock.timeZone ?? view.clock.timeZone;

@@ -476,3 +476,91 @@ it("starts one stream with Hours before lookups, hiding day actions until the vi
     liveUpdates.stop();
   }
 });
+
+const payPeriods = [
+  { start: "2025-12-01", end: "2026-01-01" },
+  { start: "2026-01-05", end: "2026-01-12" },
+  { start: "2025-12-29", end: "2026-01-12" },
+  { start: "2026-05-01", end: "2026-06-01" },
+  { start: "2026-09-01", end: "2026-10-01" },
+];
+
+async function stepThrough(m: Awaited<ReturnType<typeof mountManagerHours>>) {
+  const boxes: {
+    title: string;
+    next: DOMRect;
+    today: DOMRect;
+    previous: DOMRect;
+    words: DOMRect;
+    box: DOMRect;
+  }[] = [];
+  for (const period of payPeriods) {
+    const before = m.root.querySelector("[data-hours-period]")!.textContent!.trim();
+    m.data.hours.period = period;
+    await click(m.root, '[data-step="next"]');
+    await expect
+      .poll(() => m.root.querySelector("dashboard-hours-record")?.view?.period.start)
+      .toBe(period.start);
+    await m.el.updateComplete;
+    const row = m.root.querySelector(".period")!;
+    const title = row.querySelector("[data-hours-period]")!;
+    expect(title.textContent!.trim()).not.toBe(before);
+    boxes.push({
+      title: title.textContent!.trim(),
+      previous: row.querySelector('[data-step="previous"]')!.getBoundingClientRect(),
+      next: row.querySelector('[data-step="next"]')!.getBoundingClientRect(),
+      today: row.querySelector('[data-step="today"]')!.getBoundingClientRect(),
+      words: title.getBoundingClientRect(),
+      box: row.querySelector(".fixed-title")!.getBoundingClientRect(),
+    });
+  }
+  return boxes;
+}
+
+it.each([
+  ["en-GB", 900],
+  ["es-ES", 900],
+  ["es-ES", 366],
+])(
+  "keeps › and Today where they are while stepping pay periods in %s at %ipx",
+  async (language, width) => {
+    const viewport = { width: innerWidth, height: innerHeight };
+    await page.viewport(Math.max(width + 24, 390), 950);
+    try {
+      setLocale(language);
+      const m = await mountManagerHours();
+      m.host.style.width = `${width}px`;
+      await record(m.root);
+      const boxes = await stepThrough(m);
+      expect(new Set(boxes.map(({ title }) => title)).size).toBe(payPeriods.length);
+      expect(
+        new Set(
+          boxes.map(({ next, today }) => `${Math.round(next.left)} ${Math.round(today.left)}`),
+        ),
+      ).toHaveLength(1);
+    } finally {
+      await page.viewport(viewport.width, viewport.height);
+    }
+  },
+);
+
+it("keeps ‹, the pay period, › and Today on one row on a phone in Spanish", async () => {
+  const viewport = { width: innerWidth, height: innerHeight };
+  await page.viewport(390, 950);
+  try {
+    setLocale("es-ES");
+    const m = await mountManagerHours();
+    m.host.style.width = "366px";
+    await record(m.root);
+    for (const { title, previous, next, today, words } of await stepThrough(m)) {
+      for (const button of [next, today]) expect(button.top, title).toBeCloseTo(previous.top, 0);
+      expect(words.top, title).toBeLessThan(previous.bottom);
+      expect(words.bottom, title).toBeGreaterThan(previous.top);
+      expect(words.left, title).toBeGreaterThanOrEqual(previous.right);
+      expect(words.right, title).toBeLessThanOrEqual(next.left);
+      expect(today.right, title).toBeLessThanOrEqual(m.host.getBoundingClientRect().right);
+    }
+  } finally {
+    await page.viewport(viewport.width, viewport.height);
+  }
+});

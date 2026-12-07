@@ -8,8 +8,14 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { QueryController, codeMessage, codeOf } from "@waitron/dashboard-kit";
 import { businessDayAt } from "@waitron/shared";
-import { baseStyles, HorizontalSwipe, periodStepper, visuallyHiddenStyles } from "@waitron/ui";
-import { rotaDateTitleStyles, rotaTitleCandidates } from "./rota-date-title.js";
+import {
+  baseStyles,
+  HorizontalSwipe,
+  periodStepper,
+  periodStepperStyles,
+  visuallyHiddenStyles,
+} from "@waitron/ui";
+import { rotaTitleCandidates } from "./rota-date-title.js";
 import { areaKey, type AreaRef, type Slot } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
@@ -66,7 +72,7 @@ function businessDayNow(read: RotaWeek): string {
 export class RotaView extends LitElement {
   static override styles = [
     baseStyles,
-    rotaDateTitleStyles,
+    periodStepperStyles,
     rotaSetupStyles,
     css`
       :host {

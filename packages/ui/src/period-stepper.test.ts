@@ -148,3 +148,53 @@ it("centres the title large, bold and in figures of one width, capitalised", asy
     getComputedStyle(view.querySelector(".fixed-title > h2")!, "::first-letter").textTransform,
   ).toBe("uppercase");
 });
+
+it("shrinks the title box in a row too narrow for it and wraps the title in balanced lines inside it", async () => {
+  const long = "Lun 28 sept – dom 4 oct";
+  const view = await draw({
+    ...base(),
+    title: html`<h2>${long}</h2>`,
+    candidates: [long, "Septiembre de 2026"],
+    todayLabel: "Hoy",
+    onToday: () => {},
+  });
+  const box = () => view.querySelector(".fixed-title")!.getBoundingClientRect();
+  const title = view.querySelector(".fixed-title > h2")!;
+  const lines = () => {
+    const range = document.createRange();
+    range.selectNodeContents(title);
+    const rows = new Map<number, { top: number; left: number; right: number }>();
+    for (const rect of range.getClientRects()) {
+      if (!rect.width) continue;
+      const row = rows.get(Math.round(rect.top));
+      if (row)
+        Object.assign(row, {
+          left: Math.min(row.left, rect.left),
+          right: Math.max(row.right, rect.right),
+        });
+      else rows.set(Math.round(rect.top), { top: rect.top, left: rect.left, right: rect.right });
+    }
+    return [...rows.values()].map(({ top, left, right }) => ({ top, width: right - left }));
+  };
+  view.style.inlineSize = "800px";
+  const wide = box().width;
+  expect(lines()).toHaveLength(1);
+  const controls = [...view.children].filter((child) => child.localName === "wt-button");
+  const buttonsWidth = controls.reduce((sum, b) => sum + b.getBoundingClientRect().width, 0);
+  view.style.inlineSize = `${Math.round(buttonsWidth + wide * 0.7)}px`;
+  const narrow = box();
+  expect(narrow.width).toBeLessThan(wide);
+  const [first, second, ...rest] = lines();
+  expect(rest).toHaveLength(0);
+  expect(second!.top).toBeGreaterThan(first!.top);
+  expect(Math.abs(first!.width - second!.width)).toBeLessThan(first!.width / 3);
+  const words = title.getBoundingClientRect();
+  expect(words.left).toBeGreaterThanOrEqual(narrow.left);
+  expect(words.right).toBeLessThanOrEqual(narrow.right);
+  const buttons = ["previous", "next", "today"].map((name) =>
+    step(view, name)!.getBoundingClientRect(),
+  );
+  for (const button of buttons) expect(button.top).toBeCloseTo(buttons[0]!.top, 0);
+  expect(narrow.top).toBeLessThan(buttons[0]!.bottom);
+  expect(buttons[2]!.right).toBeLessThanOrEqual(view.getBoundingClientRect().right);
+});

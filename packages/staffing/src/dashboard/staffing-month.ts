@@ -7,7 +7,7 @@ import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { QueryController, codeMessage, codeOf } from "@waitron/dashboard-kit";
-import { baseStyles, periodStepper, visuallyHiddenStyles } from "@waitron/ui";
+import { baseStyles, periodStepper, periodStepperStyles, visuallyHiddenStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import {
@@ -21,7 +21,7 @@ import {
   seasonTints,
   seasonTintStyles,
 } from "@waitron/venue-service/dashboard/season-tint";
-import { rotaDateTitleStyles, rotaTitleCandidates, staffingMonthTitle } from "./rota-date-title.js";
+import { rotaTitleCandidates, staffingMonthTitle } from "./rota-date-title.js";
 import "@waitron/venue-service/dashboard/calendar-day-box";
 import { areaKey } from "../slots.js";
 import type { StaffingArea, StaffingMonth } from "../staffing-types.js";
@@ -45,7 +45,7 @@ export class StaffingMonthView extends LitElement {
   static override styles = [
     baseStyles,
     seasonTintStyles,
-    rotaDateTitleStyles,
+    periodStepperStyles,
     css`
       :host {
         display: block;

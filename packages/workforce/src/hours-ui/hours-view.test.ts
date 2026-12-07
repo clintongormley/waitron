@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { cleanup, host, mount as mountHost } from "@waitron/ui/src/test-helpers.js";
 import { attendanceItem, hoursView } from "../../test/hours-view-fixtures.js";
 import { HoursView } from "./hours-view.js";
+import type { PersonHours } from "../attendance-contract.js";
 
 afterEach(cleanup);
 
@@ -273,7 +274,7 @@ it.each(["en-GB", "es-ES"])(
       expect(textLineCount(button)).toBe(1);
     const stepper = root.querySelector(".period")!;
     expect(stepper.getBoundingClientRect().top).toBeGreaterThan(choices.bottom);
-    expect(textLineCount(stepper.querySelector("strong")!)).toBe(1);
+    expect(textLineCount(stepper.querySelector("strong")!)).toBe(2);
     expect(textLineCount(root.querySelector(".row small")!)).toBe(1);
     expect(stepper.getBoundingClientRect().right).toBeLessThanOrEqual(
       host.getBoundingClientRect().right,
@@ -392,5 +393,79 @@ it.each([
     time.setEndBefore(badge);
     gaps.push(badge.getBoundingClientRect().top - time.getBoundingClientRect().bottom);
     for (const gap of gaps) expect(gap).toBeCloseTo(6, 0);
+  },
+);
+
+const weeksAndMonths: [PersonHours["selection"]["kind"], PersonHours["period"]][] = [
+  ["week", { start: "2026-01-05", end: "2026-01-12" }],
+  ["week", { start: "2026-11-30", end: "2026-12-07" }],
+  ["week", { start: "2026-09-28", end: "2026-10-05" }],
+  ["month", { start: "2026-05-01", end: "2026-06-01" }],
+  ["month", { start: "2026-09-01", end: "2026-10-01" }],
+];
+
+async function showPeriod(el: HoursView, [kind, period]: (typeof weeksAndMonths)[number]) {
+  el.view = hoursView({ selection: { kind, date: period.start }, period });
+  await el.updateComplete;
+}
+
+function stepperBoxes(el: HoursView) {
+  const row = el.shadowRoot!.querySelector(".period")!;
+  return {
+    previous: row.querySelector('[data-step="previous"]')!.getBoundingClientRect(),
+    title: row.querySelector(".fixed-title")!.getBoundingClientRect(),
+    next: row.querySelector('[data-step="next"]')!.getBoundingClientRect(),
+    today: row.querySelector('[data-step="today"]')!.getBoundingClientRect(),
+  };
+}
+
+it.each([
+  ["en-GB", false, 390],
+  ["es-ES", false, 390],
+  ["en-GB", true, 760],
+  ["es-ES", true, 366],
+])(
+  "keeps › and Today where they are while stepping weeks and months in %s",
+  async (locale, dashboard, width) => {
+    const { el, host } = await mount({ dashboard, locale });
+    host.style.inlineSize = `${width}px`;
+    const places = new Set<string>();
+    const titles = new Set<string>();
+    for (const shown of weeksAndMonths) {
+      await showPeriod(el, shown);
+      const { next, today } = stepperBoxes(el);
+      places.add(`${Math.round(next.left)} ${Math.round(today.left)}`);
+      titles.add(el.shadowRoot!.querySelector(".period strong")!.textContent!.trim());
+    }
+    expect(titles.size).toBe(weeksAndMonths.length);
+    expect([...places]).toHaveLength(1);
+  },
+);
+
+it.each([
+  ["en-GB", false, 390],
+  ["es-ES", false, 390],
+  ["en-GB", true, 344],
+  ["es-ES", true, 344],
+  ["es-ES", true, 366],
+])(
+  "keeps ‹, the period, › and Today on one row in %s (dashboard %s, %ipx wide)",
+  async (locale, dashboard, width) => {
+    const { el, host } = await mount({ dashboard, locale });
+    host.style.inlineSize = `${width}px`;
+    for (const shown of weeksAndMonths) {
+      await showPeriod(el, shown);
+      const { previous, title, next, today } = stepperBoxes(el);
+      const label = `${shown[1].start} ${el.shadowRoot!.querySelector(".period strong")!.textContent}`;
+      for (const button of [next, today]) expect(button.top, label).toBeCloseTo(previous.top, 0);
+      expect(title.top, label).toBeLessThan(previous.bottom);
+      expect(title.bottom, label).toBeGreaterThan(previous.top);
+      expect(today.right, label).toBeLessThanOrEqual(host.getBoundingClientRect().right);
+      const strong = el.shadowRoot!.querySelector(".period strong")!;
+      expect(textLineCount(strong), label).toBeLessThanOrEqual(2);
+      const words = strong.getBoundingClientRect();
+      expect(words.left, label).toBeGreaterThanOrEqual(previous.right);
+      expect(words.right, label).toBeLessThanOrEqual(next.left);
+    }
   },
 );
