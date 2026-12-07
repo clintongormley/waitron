@@ -333,16 +333,6 @@ export type {
 
 export { DragEdgeScroll } from "./drag-edge-scroll.js";
 
-export {
-  DocumentDeliveryRecovery,
-  type DocumentRecoveryApi,
-  type RecoverySubject,
-  type RecoveryEntry,
-  type RecoveryOutcome,
-  type RetainedDocumentOperation,
-  type RecoveredDocumentOperation,
-} from "./document-delivery-recovery.js";
-
 export { ChangeObserver } from "./change-observer.js";
 
 export { TableRequestController } from "./components/table-request-controller.js";
