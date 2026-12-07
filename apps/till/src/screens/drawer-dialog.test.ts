@@ -40,7 +40,9 @@ describe("renderDrawerDialog", () => {
     const { container } = draw({
       dialog: dialog({ floatIntent: { opener: null, mode: "withdraw", floatId: null } }),
     });
-    const float = container.querySelector("till-waiter-float")!;
+    const float = container.querySelector<HTMLElement & { operatorName: string }>(
+      "till-waiter-float",
+    )!;
     expect(float.operatorName).toBe("Ana");
   });
 
