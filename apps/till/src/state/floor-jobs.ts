@@ -51,29 +51,38 @@ export function nextTransferJobMinute(
   return next;
 }
 
-export function floorJobs(tables: readonly TableState[], now: number) {
+export function floorCollectionJobs(tables: readonly TableState[]): FloorCollectionJob[][] {
   const collection = new Map<string, FloorCollectionJob[]>();
   const groups = groupTables(tables, (table) =>
     table.party === null ? null : { key: table.party.id, value: table.party },
   );
-  let nextChange = Number.POSITIVE_INFINITY;
   for (const { table, name, value } of groups) {
     for (const station of signalOf(table.signals, "ready")?.byStation ?? []) {
       const since = timeOf(station);
       const jobs = collection.get(station.stationId) ?? [];
       jobs.push({ table, name: value.name ?? name, station, since });
       collection.set(station.stationId, jobs);
-      nextChange = Math.min(nextChange, since + (collectedMinutes(since, now) + 1) * 60_000);
     }
   }
-  const stations = [...collection.values()]
+  return [...collection.values()]
     .sort(
       ([a], [b]) =>
         compareStationNames(a!.station.stationName, b!.station.stationName) ||
         a!.station.stationId.localeCompare(b!.station.stationId),
     )
     .map((jobs) => jobs.sort((a, b) => a.since - b.since));
+}
 
+export function nextCollectionMinute(rows: readonly FloorCollectionJob[], now: number): number {
+  return rows.reduce(
+    (next, { since }) => Math.min(next, since + (collectedMinutes(since, now) + 1) * 60_000),
+    Number.POSITIVE_INFINITY,
+  );
+}
+
+export function floorJobs(tables: readonly TableState[], now: number) {
+  const stations = floorCollectionJobs(tables);
+  let nextChange = Math.min(...stations.map((rows) => nextCollectionMinute(rows, now)));
   const kinds = new Map(tables.map((table) => [table, mapKinds(table, now)]));
   const other: FloorOtherJob[] = [];
   for (const kind of MAP_PRECEDENCE) {

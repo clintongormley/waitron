@@ -148,6 +148,11 @@ export interface FloorKitchenRow {
   words?: string;
 }
 
+export interface FloorCollectionChoice {
+  id: string;
+  name: string;
+}
+
 export interface FloorChooserActions {
   disabled?: boolean;
   choose: () => void;
@@ -356,6 +361,7 @@ export function floorZoneControls(
     toggle,
     pending,
     layout,
+    collection,
   }: {
     active: string | undefined;
     activeCounter?: string;
@@ -366,6 +372,11 @@ export function floorZoneControls(
     toggle?: () => void;
     pending?: ReturnType<typeof pendingFloorControls>;
     layout?: FloorMenuLayer;
+    collection?: {
+      active: FloorCollectionChoice | null;
+      stations: readonly FloorCollectionChoice[];
+      select: (station: FloorCollectionChoice) => void;
+    };
   },
   {
     disabled,
@@ -377,13 +388,15 @@ export function floorZoneControls(
     openKitchen,
   }: FloorChooserActions,
 ) {
-  const name = allZones
+  const selectedStation = collection?.active;
+  const zoneName = allZones
     ? t("floor.all_zones")
     : (counters.find(({ id }) => id === activeCounter)?.name ??
       pending?.name ??
       tabs.find((tab) => tab.key === active)?.name ??
       t("floor.zones"));
-  const plan = !allZones && layout?.key === active ? layout : undefined;
+  const name = selectedStation?.name ?? zoneName;
+  const plan = !selectedStation && !allZones && layout?.key === active ? layout : undefined;
   return html`<wt-row-actions
       data-floor-zone-chooser
       ?disabled=${disabled}
@@ -409,7 +422,7 @@ export function floorZoneControls(
                       role="menuitemradio"
                       data-row-choice
                       data-floor-all-zones
-                      aria-checked=${allZones ? "true" : "false"}
+                      aria-checked=${String(!selectedStation && allZones)}
                       @click=${selectAll}
                     >
                       <wt-icon data-row-check name="menu-check" size="lg"></wt-icon>
@@ -423,7 +436,7 @@ export function floorZoneControls(
                   role="menuitemradio"
                   data-row-choice
                   data-floor-zone=${key}
-                  aria-checked=${!allZones && key === active ? "true" : "false"}
+                  aria-checked=${String(!selectedStation && !allZones && key === active)}
                   @click=${() => select(key)}
                 >
                   <wt-icon data-row-check name="menu-check" size="lg"></wt-icon>
@@ -447,6 +460,28 @@ export function floorZoneControls(
                   </button>`,
               )}
             </div>
+            ${
+              collection && collection.stations.length > 0
+                ? html`<div role="group" aria-label=${t("floor.job_to_collect")}>
+                    <div data-menu-heading aria-hidden="true">${t("floor.job_to_collect")}</div>
+                    <div>
+                      ${collection.stations.map(
+                        (station) =>
+                          html`<button
+                            type="button"
+                            role="menuitemradio"
+                            data-row-choice
+                            aria-checked=${String(selectedStation?.id === station.id)}
+                            @click=${() => collection.select(station)}
+                          >
+                            <wt-icon data-row-check name="menu-check" size="lg"></wt-icon>
+                            <wt-menu-row label=${station.name}></wt-menu-row>
+                          </button>`,
+                      )}
+                    </div>
+                  </div>`
+                : nothing
+            }
             ${
               kitchen.length === 0
                 ? nothing

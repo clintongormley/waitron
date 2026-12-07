@@ -4,6 +4,7 @@ import type { PartyAllergyRead } from "@waitron/module";
 import type { TableSignal } from "@waitron/shared";
 import { balanceOf } from "../test/bill-pay-app.js";
 import { deferred } from "../test/clock-app.js";
+import { deviceZonesFixture } from "../test/device-zones.js";
 import {
   api,
   checkBill,
@@ -20,6 +21,7 @@ import {
   tableOrder,
   till,
   toFloor,
+  zone,
 } from "../test/party-app-fixture.js";
 import type { TillApi } from "./api/client.js";
 import type { TableState } from "./api/floor-api.js";
@@ -372,6 +374,52 @@ it("shows the Fire and Pay jobs without offering unavailable actions", async () 
   await expect.element(page.getByRole("button", { name: /wants to pay/i })).toBeVisible();
   expect(page.getByRole("button", { name: "Fire · Table 4", exact: true }).query()).toBeNull();
   expect(page.getByRole("button", { name: "Pay · Table 7", exact: true }).query()).toBeNull();
+});
+
+it("shows the chosen collection station across the device’s zones until staff leave it", async () => {
+  const terrace = { ...zone, id: "terrace", name: "Terrace", displayOrder: 1 };
+  const kitchen: TableSignal = {
+    kind: "ready",
+    byStation: [{ ...ready.byStation[0]!, stationId: "kitchen", stationName: "Kitchen" }],
+  };
+  const diningRoom = seated({ signals: [ready] });
+  const otherZone = { ...table7, zoneId: terrace.id, signals: [ready] };
+  let tables = [
+    diningRoom,
+    otherZone,
+    seated(
+      { id: "t8", label: "8", signals: [kitchen] },
+      {
+        id: "v8",
+        tableIds: ["t8"],
+      },
+    ),
+  ];
+  const el = await phone({
+    getDeviceZones: vi.fn(async () => deviceZonesFixture([], [zone.id, terrace.id])),
+    listZones: vi.fn(async () => [zone, terrace]),
+    getTablesState: vi.fn(async () => tables),
+  });
+
+  await page.getByRole("button", { name: "Comedor", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Bar" }).click();
+  const heading = page.getByRole("heading", { name: "Bar", exact: true });
+  const table4 = page.getByRole("button", { name: "Collect · Table 4", exact: true });
+  const table7Row = page.getByRole("button", { name: /Table 7.*Terrace.*Lager/ });
+  await expect.element(heading).toBeVisible();
+  await expect.element(table4).toBeVisible();
+  await expect.element(table7Row).toBeVisible();
+  expect(page.getByRole("button", { name: "Collect · Table 8", exact: true }).query()).toBeNull();
+  expect(page.getByRole("button", { name: "Map", exact: true }).query()).toBeNull();
+
+  tables = tables.map((table) => ({ ...table, signals: [] }));
+  emit(floor(el)!, "floor-refresh", { poll: true });
+  await expect.element(page.getByText("Nothing to collect", { exact: true })).toBeVisible();
+  await expect.element(heading).toBeVisible();
+  await page.getByRole("button", { name: "Bar", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Comedor", exact: true }).click();
+  await expect.element(page.getByRole("button", { name: "Comedor", exact: true })).toBeVisible();
+  await expect.element(heading).not.toBeInTheDocument();
 });
 
 it("collects the table across stations and restores both rows with one Undo", async () => {

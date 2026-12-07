@@ -1,8 +1,9 @@
-import { css, html, nothing, type TemplateResult } from "lit";
+import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { formatMoney } from "@waitron/shared";
 import type { ZoneTab } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-disclosure.js";
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import type { TableState } from "../api/floor-api.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { countText, currentLocale, elapsedAgo, fill, t } from "../i18n/t.js";
@@ -13,13 +14,14 @@ import {
   type FloorJobActions,
   type FloorOrderOpen,
 } from "../state/floor-job-actions.js";
-import { collectedMinutes, type floorJobs } from "../state/floor-jobs.js";
+import { collectedMinutes, type FloorCollectionJob, type floorJobs } from "../state/floor-jobs.js";
 import {
   readyByStation,
   tableWarning,
   type StationReady,
   type TableWarning,
 } from "../state/table-signals.js";
+import { POS_WIDE } from "../widgets/chooser-styles.js";
 import { quantityText } from "../widgets/dish-format.js";
 import { orderLabel } from "../widgets/order-label.js";
 import { unsentText } from "../widgets/table-details-sheet.js";
@@ -43,6 +45,9 @@ interface ListActions {
   snooze?: (table: TableState, warning: TableWarning) => void;
 }
 
+type RowActions = Pick<ListActions, "open" | "rooms"> & { stationOnly?: boolean };
+type CollectionActions = RowActions & Pick<ListActions, "collect">;
+
 function action(text: string, name: string, run: () => void, disabled = false): TemplateResult {
   return html`<wt-button
     variant="secondary"
@@ -59,7 +64,7 @@ function row(
   title: string,
   detail: string | TemplateResult,
   time: string | undefined,
-  actions: ListActions,
+  actions: RowActions,
   button: TemplateResult | typeof nothing,
   warning = false,
 ): TemplateResult {
@@ -78,9 +83,11 @@ function row(
       @click=${() => actions.open(table, kind === "not-sent" ? { draft: true } : undefined)}
     >
       <span class="floor-job-title"
-        >${title}${time === undefined ? nothing : html` <span class="floor-job-time">${time}</span>`}</span
+        >${title}${actions.stationOnly && room ? ` · ${room}` : nothing}${time === undefined ? nothing : html` <span class="floor-job-time">${time}</span>`}</span
       >
-      <span class="floor-job-detail">${detail}${room ? ` · ${room}` : nothing}</span>
+      <span class="floor-job-detail"
+        >${detail}${room && !actions.stationOnly ? ` · ${room}` : nothing}</span
+      >
     </button>
     ${button}
   </li>`;
@@ -128,9 +135,52 @@ function tableCount(
 
 type Jobs = ReturnType<typeof floorJobs>;
 
+function collectionRows(
+  rows: readonly FloorCollectionJob[],
+  now: number,
+  actions: CollectionActions,
+) {
+  const { collect, stationOnly } = actions;
+  return html`<ul role="list">
+    ${repeat(
+      rows,
+      ({ table }) => table.id,
+      (job) => {
+        const { table, station, since } = job;
+        const label = tableJobName(table, job.name);
+        const dishes = station.collection?.dishes.map(
+          ({ name, quantity }) => `${quantityText(quantity)} ${name}`,
+        );
+        const detail = !dishes?.length
+          ? readyText(station.count)
+          : stationOnly
+            ? dishes.map((dish) => html`<span>${dish}</span>`)
+            : html`<strong>${dishes[0]}</strong>${dishes.slice(1).map((dish) => ` · ${dish}`)}`;
+        const minutes = Number.isFinite(since) ? collectedMinutes(since, now) : undefined;
+        return row(
+          table,
+          "ready",
+          label,
+          html`${detail}`,
+          minutes === undefined ? undefined : elapsedAgo(since, now),
+          actions,
+          collect && station.collection?.items?.length
+            ? action(
+                t(stationOnly ? "station.collect" : "floor.job_collected"),
+                label,
+                () => collect.collect({ ...job, name: label }),
+                collect.busy,
+              )
+            : nothing,
+          minutes !== undefined && minutes >= station.readyWarningAfterMinutes,
+        );
+      },
+    )}
+  </ul>`;
+}
+
 function stationRows(stations: Jobs["stations"], now: number, actions: ListActions) {
-  const collect = actions.collect;
-  return html`${repeat(
+  return repeat(
     stations,
     (rows) => rows[0]!.station.stationId,
     (rows) => html`
@@ -138,44 +188,37 @@ function stationRows(stations: Jobs["stations"], now: number, actions: ListActio
         ${rows[0]!.station.stationName}
         <span>${countText(rows.length, "floor.job_table_count", "floor.job_table_one")}</span>
       </h3>
-      <ul>
-        ${repeat(
-          rows,
-          ({ table }) => table.id,
-          (job) => {
-            const { table, station, since } = job;
-            const label = tableJobName(table, job.name);
-            const [first, ...rest] =
-              station.collection?.dishes.map(
-                ({ name, quantity }) => `${quantityText(quantity)} ${name}`,
-              ) ?? [];
-            const detail =
-              first === undefined
-                ? readyText(station.count)
-                : html`<strong>${first}</strong>${rest.map((dish) => ` · ${dish}`)}`;
-            const minutes = Number.isFinite(since) ? collectedMinutes(since, now) : undefined;
-            return row(
-              table,
-              "ready",
-              label,
-              detail,
-              minutes === undefined ? undefined : elapsedAgo(since, now),
-              actions,
-              collect && station.collection?.items?.length
-                ? action(
-                    t("floor.job_collected"),
-                    label,
-                    () => collect.collect({ ...job, name: label }),
-                    collect.busy,
-                  )
-                : nothing,
-              minutes !== undefined && minutes >= station.readyWarningAfterMinutes,
-            );
-          },
-        )}
-      </ul>
+      ${collectionRows(rows, now, actions)}
     `,
-  )}`;
+  );
+}
+
+function undoCollection(collect: FloorJobActions | undefined) {
+  const name = collect?.undoName;
+  return html`<div class="floor-job-undo">
+    <span role="status"
+      >${name === undefined ? nothing : fill(t("floor.job_collected_table"), { table: name })}</span
+    >
+    ${name === undefined ? nothing : action(t("expo.undo"), name, () => collect!.undo(), collect!.undoBusy)}
+  </div>`;
+}
+
+export function floorStationList(
+  name: string,
+  rows: readonly FloorCollectionJob[],
+  now: number,
+  actions: CollectionActions,
+) {
+  return html`<div class="floor-jobs station-collection" data-floor-job-list>
+    <h2>${name}</h2>
+    <p>${t("floor.job_to_collect")} · ${rows.length}</p>
+    ${undoCollection(actions.collect)}
+    ${
+      rows.length === 0
+        ? emptyReadMessage(t("floor.station_empty"))
+        : collectionRows(rows, now, { ...actions, stationOnly: true })
+    }
+  </div>`;
 }
 
 function otherRows(other: Jobs["other"], actions: ListActions) {
@@ -242,12 +285,7 @@ export function floorJobList(jobs: Jobs, now: number, actions: ListActions): Tem
     ? [...jobs.stations].sort(([a], [b]) => a!.since - b!.since)
     : jobs.stations;
   return html`<div class="floor-jobs" data-floor-job-list>
-    <div class="floor-job-undo">
-      <span role="status"
-        >${collectedName === undefined ? nothing : fill(t("floor.job_collected_table"), { table: collectedName })}</span
-      >
-      ${collectedName === undefined ? nothing : action(t("expo.undo"), collectedName, () => collect!.undo(), collect!.undoBusy)}
-    </div>
+    ${undoCollection(collect)}
     ${
       stations.length === 0
         ? nothing
@@ -506,6 +544,57 @@ export const floorJobListStyles = css`
   .floor-job-count {
     color: var(--wt-color-text-muted);
     min-block-size: var(--wt-tap-min);
+  }
+  .station-collection {
+    box-sizing: border-box;
+    inline-size: min(100%, 50rem);
+    padding: var(--wt-space-3);
+  }
+  .station-collection h2 {
+    margin: 0;
+    font-size: var(--wt-font-size-xl);
+  }
+  .station-collection h2 + p {
+    margin: 0 0 var(--wt-space-3);
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+  .station-collection li {
+    border: 1px solid var(--wt-color-border);
+    border-inline-start: var(--wt-space-1) solid var(--job-color);
+    border-radius: var(--wt-radius-sm);
+    margin-block-end: var(--wt-space-2);
+    background: var(--wt-color-surface-raised, var(--wt-color-surface));
+  }
+  .station-collection .floor-job-title {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--wt-space-2);
+  }
+  .station-collection .floor-job-time {
+    color: var(--wt-color-text-muted);
+  }
+  .station-collection .floor-job-detail {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wt-space-1) var(--wt-space-3);
+  }
+  @media not all and ${unsafeCSS(POS_WIDE)} {
+    .station-collection li {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+      padding-inline: 0;
+    }
+    .station-collection .floor-job-detail {
+      flex-direction: column;
+    }
+    .station-collection .floor-job-detail > span + span {
+      border-block-start: 1px solid var(--wt-color-border);
+      padding-block-start: var(--wt-space-1);
+    }
+    .station-collection li > wt-button {
+      margin: 0 var(--wt-space-3) var(--wt-space-2);
+    }
   }
   .floor-job-tables > .grid {
     padding: var(--wt-space-2) var(--wt-space-3);
