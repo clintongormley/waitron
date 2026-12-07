@@ -431,3 +431,21 @@ it("does not treat a missing repair route as a saved zone when admission is stil
   expect(q(el, "[data-test=restart]")).toBeNull();
   expect(q<WtButton>(el, "[data-test=save]").disabled).toBe(true);
 });
+
+it("asks for a zone when there is no suggestion and shows a negative offset without a plus", async () => {
+  const { el } = await mount({
+    getVenueZoneRepair: vi.fn(async (zone?: string) => {
+      const base = { ...status, suggestion: null, province: null, choices: ["Atlantic/Azores"] };
+      return zone ? { ...base, preview: { ...preview, timeZone: zone, offsetMinutes: -60 } } : base;
+    }),
+  });
+  const suggestion = q(el, "[data-test=suggestion]").textContent!;
+  expect(suggestion).toContain(t("zone_repair.choose"));
+  expect(suggestion).not.toContain("null");
+  await change(el, "timeZone", "Atlantic/Azores");
+  await expect.poll(() => el.shadowRoot!.querySelector("[data-test=preview]")).not.toBeNull();
+  const offset = [...q(el, "[data-test=preview]").querySelectorAll("div")].find(
+    (row) => row.querySelector("dt")?.textContent === t("zone_repair.offset"),
+  )!;
+  expect(offset.querySelector("dd")!.textContent!.replace(/\s/g, "")).toBe("-60");
+});
