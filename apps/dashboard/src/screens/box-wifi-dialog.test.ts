@@ -205,7 +205,7 @@ it("shows a password refusal other than a wrong password beside the password fie
 it.each([
   ["an unrecognised refusal", { code: "box_network.mystery" }, "unknown"],
   ["a busy box", { code: "box_host.busy" }, codeMessage("box_host.busy")],
-  ["a rejection that is not an object", "lost", "unknown"],
+  ["a rejection carrying nothing", null, "unknown"],
 ])("rereads the box's state after %s on Join", async (_case, error, wording) => {
   const { el, dialog, choice, password, join, joinBoxNetwork } = await mount();
   const refresh = vi.spyOn(el.api.liveData, "refresh");

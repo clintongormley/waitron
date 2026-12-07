@@ -223,7 +223,7 @@ it("a saved name with surrounding spaces or another Unicode spelling keeps Save 
 
 it.each([
   ["a permission refusal", { code: "authorization.not_permitted" }, "authorization.not_permitted"],
-  ["a rejection that is not an object", "lost", "server.internal"],
+  ["a rejection carrying nothing", null, "server.internal"],
 ])("%s is the bottom message, with no field marked", async (_case, error, code) => {
   const api = stubApi();
   api.renameTaxpayer.mockRejectedValue(error);
