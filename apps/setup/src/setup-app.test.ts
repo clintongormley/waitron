@@ -555,7 +555,9 @@ describe("setup-app", () => {
     await flush(el);
     const host = await screenHost(el, "connection");
     const body = host.shadowRoot!.textContent!;
-    expect(body).toContain("Setup is unavailable at this address.");
+    expect(host.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
+      "Setup is unavailable at this address.",
+    );
     expect(body).not.toContain("could not reach");
     expect(body).not.toContain("power");
     expect(host.shadowRoot!.querySelector("[data-test=continue]")).toBeNull();
