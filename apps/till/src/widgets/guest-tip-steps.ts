@@ -29,7 +29,7 @@ export function guestTipHeading(
   total: string | null,
   language: string,
 ): TemplateResult {
-  return html`<h2 id="guest-bill-heading">${labels.tipHeading}</h2>
+  return html`<h2 id="guest-bill-heading" tabindex="-1">${labels.tipHeading}</h2>
     ${
       total === null
         ? nothing

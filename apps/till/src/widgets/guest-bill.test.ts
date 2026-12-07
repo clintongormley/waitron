@@ -534,4 +534,55 @@ describe("till-guest-bill's tip", () => {
     )!;
     expect(panel.bodyLabel).toBe("Leave a tip");
   });
+
+  it("goes back to the bill and forgets the choice when a tip can no longer be offered", async () => {
+    const el = await mount(view(), true);
+    const { tips } = heard(el);
+    await press(el, "[data-guest-leave-tip]");
+    await press(el, '[data-guest-tip="10"]');
+    el.tipOffered = false;
+    await el.updateComplete;
+
+    expect(text(el, "h2")).toBe(english.heading);
+    expect(root(el).querySelector("[data-guest-tip-done]")).toBeNull();
+    expect(foot(el)).toEqual([
+      { text: "Hand back to your waiter", variant: "primary", disabled: false },
+    ]);
+    el.tipOffered = true;
+    await el.updateComplete;
+    await press(el, "[data-guest-leave-tip]");
+    expect(tiles(el).map(({ pressed }) => pressed)).toEqual(["false", "false", "false"]);
+    expect(tips).toEqual([]);
+  });
+
+  it("says the bill could not be read on step 2 too", async () => {
+    const el = await mount(view({ failed: true }), true);
+    await press(el, "[data-guest-leave-tip]");
+    expect(text(el, "[data-guest-failed]")).toBe(t("table.error"));
+  });
+
+  it("moves focus to the new step's heading after Leave a tip? and after Back to the bill", async () => {
+    const el = await mount(view(), true);
+    const focused = () => root(el).activeElement;
+    await press(el, "[data-guest-leave-tip]");
+    await expect.poll(() => focused()?.textContent?.trim()).toBe("Leave a tip");
+    expect(focused()?.localName).toBe("h2");
+    await press(el, "[data-guest-tip-back]");
+    await expect.poll(() => focused()?.textContent?.trim()).toBe(english.heading);
+    expect(focused()?.localName).toBe("h2");
+  });
+
+  it("tells its host which step it shows", async () => {
+    const el = await mount(view(), true);
+    const steps: unknown[] = [];
+    el.addEventListener("guest-tip-step", (event) =>
+      steps.push((event as CustomEvent<unknown>).detail),
+    );
+    await press(el, "[data-guest-leave-tip]");
+    await press(el, "[data-guest-tip-back]");
+    await press(el, "[data-guest-leave-tip]");
+    el.tipOffered = false;
+    await el.updateComplete;
+    expect(steps).toEqual([{ tip: true }, { tip: false }, { tip: true }, { tip: false }]);
+  });
 });

@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
@@ -137,6 +137,21 @@ export class TillGuestBill extends LitElement {
   @state() private tipStep = false;
   @state() private tip: GuestTipPercent | null = null;
 
+  override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.get("tipOffered") !== true || this.tipOffered) return;
+    this.tip = null;
+    if (this.tipStep) this.#step(false, false);
+  }
+
+  #step(tip: boolean, focus = true): void {
+    this.tipStep = tip;
+    this.dispatchEvent(new CustomEvent("guest-tip-step", { detail: { tip } }));
+    if (focus)
+      void this.updateComplete.then(() =>
+        this.renderRoot.querySelector<HTMLElement>("#guest-bill-heading")?.focus(),
+      );
+  }
+
   #pick(code: string): void {
     this.dispatchEvent(new CustomEvent("guest-bill-language", { detail: { code } }));
   }
@@ -164,16 +179,13 @@ export class TillGuestBill extends LitElement {
         this.view.total,
         this.tip,
         () => this.#tipDone(),
-        () => (this.tipStep = false),
+        () => this.#step(false),
       );
     if (!this.tipOffered)
       return html`<wt-button variant="primary" data-guest-done @click=${this.#done}
         >${labels.handBack}</wt-button
       >`;
-    return html`<wt-button
-        variant="primary"
-        data-guest-leave-tip
-        @click=${() => (this.tipStep = true)}
+    return html`<wt-button variant="primary" data-guest-leave-tip @click=${() => this.#step(true)}
         >${labels.leaveTip}</wt-button
       >
       <wt-button variant="secondary" data-guest-done @click=${this.#done}
@@ -198,12 +210,7 @@ export class TillGuestBill extends LitElement {
             </div>
             ${row.discounts.map((discount) => this.#discount(discount, language))}`,
       )}
-      ${view.billDiscounts.map((discount) => this.#discount(discount, language))}
-      ${
-        view.failed
-          ? html`<p class="failed" role="alert" data-guest-failed>${t("table.error")}</p>`
-          : nothing
-      }
+      ${view.billDiscounts.map((discount) => this.#discount(discount, language))} ${this.#failed()}
       <div class="total" data-guest-total ?hidden=${view.failed}>
         <span>${labels.total}</span>
         ${
@@ -213,6 +220,12 @@ export class TillGuestBill extends LitElement {
         }
       </div>
     </div>`;
+  }
+
+  #failed() {
+    return this.view.failed
+      ? html`<p class="failed" role="alert" data-guest-failed>${t("table.error")}</p>`
+      : nothing;
   }
 
   #languageChip(language: string, heading: string) {
@@ -261,7 +274,7 @@ export class TillGuestBill extends LitElement {
             tipStep
               ? guestTipHeading(labels, view.total, language)
               : html`<p class="venue" data-guest-venue>${view.venueName}</p>
-                  <h2 id="guest-bill-heading">${labels.heading}</h2>
+                  <h2 id="guest-bill-heading" tabindex="-1">${labels.heading}</h2>
                   <p class="when" data-guest-when>
                     ${fill(labels.table, { table: view.table })} · ${opened}
                   </p>`
@@ -270,7 +283,7 @@ export class TillGuestBill extends LitElement {
       </header>
       ${
         tipStep
-          ? guestTipChoices(view.total, this.tip, language, (percent) => (this.tip = percent))
+          ? html`${this.#failed()}${guestTipChoices(view.total, this.tip, language, (percent) => (this.tip = percent))}`
           : this.#bill(language)
       }
       <wt-foot-button-bar slot="footer" lang=${language}>${this.#foot(labels)}</wt-foot-button-bar>
