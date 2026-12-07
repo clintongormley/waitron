@@ -2756,7 +2756,7 @@ describe("the card readers' title row and table tools", () => {
     expect(headers(el)).toEqual(defaultOrder());
   });
 
-  it("keeps the table and its focused row when a live update leaves 8 of 9 readers, and stops narrowing them", async () => {
+  it("keeps the active search, filter and focused row when a live update leaves 8 of 9 readers", async () => {
     const listReaders = vi.fn().mockResolvedValue(numbered(9));
     const api = liveApi({
       listReaders,
@@ -2784,9 +2784,12 @@ describe("the card readers' title row and table tools", () => {
 
     listReaders.mockResolvedValue(numbered(8));
     api.liveData.refresh();
-    await vi.waitFor(() => expect(tools(el).search).toBe(false));
+    await vi.waitFor(() => expect(before.rows).toHaveLength(8));
     expect(table(el)).toBe(before);
-    expect(shown()).toEqual(numbered(8).map((reader) => reader.id));
+    expect(tools(el)).toEqual({ search: true, filters: false, columns: false });
+    expect(tableSearchInput(before.shadowRoot!).value).toBe("Reader 2");
+    expect(before.shadowRoot!.querySelector(".filter-tag")?.textContent).toContain("Online");
+    expect(shown()).toEqual(["r-2"]);
     expect(before.shadowRoot!.activeElement).toBe(activator());
     expect(document.activeElement).toBe(el);
   });
