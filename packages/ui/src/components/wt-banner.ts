@@ -21,13 +21,16 @@ export class WtBanner extends LitElement {
     css`
       :host {
         display: block;
-        background: var(--wt-color-surface-raised);
         color: var(--wt-color-text);
+      }
+
+      :host(:not([variant="panel"])) {
+        background: var(--wt-color-surface-raised);
         border-block-end: 1px solid var(--wt-color-border);
         border-inline-start: var(--wt-space-1) solid var(--wt-color-primary);
       }
 
-      :host([tone="error"]) {
+      :host([tone="error"]:not([variant="panel"])) {
         border-inline-start-color: var(--wt-color-danger);
         border-block-end-color: var(--wt-color-danger);
       }
@@ -49,11 +52,6 @@ export class WtBanner extends LitElement {
 
       .message {
         margin: 0;
-      }
-
-      :host([variant="panel"]) {
-        background: transparent;
-        border: 0;
       }
     `,
     dangerPanelStyles(".panel"),
