@@ -11,6 +11,7 @@ it.each([
   [320, 844, "es-ES"],
   [390, 844, "en-GB"],
   [700, 390, "es-ES"],
+  [800, 600, "es-ES"],
   [1024, 768, "en-GB"],
   [1440, 900, "es-ES"],
 ] as const)(
@@ -49,10 +50,10 @@ it.each([
         expect(zone.width).toBeGreaterThanOrEqual(150);
         expect(zone.right).toBeLessThanOrEqual(innerWidth);
         const bar = el.shadowRoot!.querySelector("[data-floor-bar]")!;
-        if (width >= 1024) {
+        if (width >= 800) {
           expect(bar.querySelector(".operator-label")?.textContent).toBe("Alex Morgan Smith Jones");
           expect(bar.querySelector(":scope > wt-help-switch")).not.toBeNull();
-          expect(zone.width).toBe(260);
+          expect(zone.width).toBe(340);
         }
         const right =
           bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight);
@@ -60,7 +61,7 @@ it.each([
       });
       await userEvent.click(zoneTrigger);
       expect(zones.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
-      if (width >= 1024) {
+      if (width >= 800) {
         el.operatorName = "Alexandria".repeat(16);
         await el.updateComplete;
         expect(

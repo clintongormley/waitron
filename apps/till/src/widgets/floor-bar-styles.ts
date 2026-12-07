@@ -193,13 +193,6 @@ export const floorBarStyles = css`
       max-inline-size: 100%;
     }
 
-    .shell:not([data-fallback-controls])
-      [data-counter-controls]
-      .floor-bar
-      [data-floor-zone-chooser] {
-      inline-size: calc(6 * var(--wt-tap-min) - var(--wt-space-1));
-    }
-
     :is([data-counter-controls], [data-wide-floor-controls]) .floor-bar .operator {
       align-self: center;
     }
