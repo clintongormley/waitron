@@ -160,6 +160,8 @@ upload), and under it one line in 13px with an icon:
 | The request failed (network, server) | "Not uploaded: the connection dropped." (or the server's own reason) | **Try again** |
 | Reused an existing photo | "Already in the library, so the existing photo was used." (muted, no icon) | **Edit photo** |
 
+Since 7 Dec 2026 (A1918) the Too large line reads "Too large (24 MB). The limit is 20 MB." ("Demasiado grande (24 MB). El límite es de 20 MB."): a refusal names no next step.
+
 The two warning rows are uploaded photos; the button opens that photo's Edit (Replace) or the
 framing window. Failure messages are announced once, as one polite status update at the end of the
 batch (`role="status"`), not as several `role="alert"`s at once. The duplicate notice that today
@@ -328,6 +330,8 @@ English, then Spanish. Existing keys change in place; the builder names new keys
 | Empty | No photos yet · Add photos of your dishes and drinks. You can then give them to products, menus and the customer menu. · JPEG, PNG or WebP, up to 20 MB. Or drop photos here. | Aún no hay fotos · Añade fotos de tus platos y bebidas. Después podrás asignarlas a productos, cartas y a la carta para clientes. · JPEG, PNG o WebP, hasta 20 MB. O suelta las fotos aquí. |
 | No results | No photos match "…". · Clear search and filter | Ninguna foto coincide con «…». · Borrar búsqueda y filtro |
 | Taken photo name | Photo 28/11/2026 21:14 | Foto 28/11/2026 21:14 |
+
+Since 7 Dec 2026 (A1918) the Too large line reads "Too large (24 MB). The limit is 20 MB." ("Demasiado grande (24 MB). El límite es de 20 MB."): a refusal names no next step.
 
 Photo ("foto") is feminine in Spanish: "Usada", "Subida", "eliminada". Plurals follow the
 dashboard's existing plural keys (`_one`).

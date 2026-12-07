@@ -44,7 +44,7 @@ import {
   type PartRow,
 } from "./box-status-rows.js";
 
-/** The least `formatBytes` writes in megabytes; less is not worth offering to free. */
+/** The least `formatBytes` writes in megabytes. */
 const LEAST_TO_FREE = 500_000;
 
 /** After a restart, a read this long after it was accepted counts as the box being back, even

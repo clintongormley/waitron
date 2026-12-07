@@ -4,7 +4,7 @@ function sizeLocale(l: string): string {
   return language === "es" ? "es-ES" : "en-GB";
 }
 
-/** Gigabytes, megabytes, or whole kilobytes (at least one) for a size that would round to 0 MB,
+/** Gigabytes, megabytes, or whole kilobytes (at least one) for a size above zero that would round to 0 MB,
  * in Spain's number style when `l` is Spanish and British English's otherwise; anything that is
  * not a finite byte count is a dash. */
 export function formatBytes(value: unknown, l: string): string {
