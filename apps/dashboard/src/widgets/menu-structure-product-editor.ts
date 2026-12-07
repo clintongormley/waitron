@@ -3,8 +3,11 @@ import type { CategorySummary } from "../api/catalog-api.js";
 import type { DashboardApi, Product, ProductEditorValue } from "../api/client.js";
 import type { MenuSettingsAnswer, MenuStructureNode } from "../api/menu-api.js";
 import type { ContentLanguages } from "@waitron/shared";
+import { encodePathSegment } from "@waitron/ui";
 import { codeMessage, codeOf } from "../i18n/codes.js";
+import { productAddress } from "../navigation.js";
 import type { MenuStructureAddress } from "../screens/menu-section-address.js";
+import { variantEditor } from "../screens/product-variant-address.js";
 import {
   knowsEditorProduct,
   ProductEditorDialog,
@@ -36,6 +39,7 @@ type Lookups = Pick<ProductEditorChoices, "units" | "courses" | "extraLists" | "
 interface Effects {
   api(): DashboardApi;
   address?(): MenuStructureAddress;
+  savedProduct?(id: string): boolean;
   canExport?(): boolean;
   canReadCourses?(): boolean;
   products(): Product[];
@@ -69,6 +73,7 @@ export class MenuStructureProductEditor {
     this.#dialog = new ProductEditorDialog(host, {
       api: effects.api,
       variantAddress: () => effects.address?.().variants,
+      variantLink: (parent, id, action) => this.#variantLink(parent, id, action),
       canExport: effects.canExport,
       canReadCourses: effects.canReadCourses,
       choices: () => this.#choices(),
@@ -113,6 +118,16 @@ export class MenuStructureProductEditor {
         if (current()) host.requestUpdate();
       },
     });
+  }
+
+  #variantLink(parent: string, id: string, action: "edit" | "open"): string | null {
+    const address = this.effects.address?.();
+    if (!address) return null;
+    if (this.effects.savedProduct?.(parent))
+      return action === "open" ? address.href("edit-product", id) : null;
+    if (action === "open") return productAddress(id);
+    const field = address.product?.field === "image" ? "?field=image" : "";
+    return `${productAddress(parent)}/${variantEditor}/${encodePathSegment(id)}${field}`;
   }
 
   #background(): DashboardApi {

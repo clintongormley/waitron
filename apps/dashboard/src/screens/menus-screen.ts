@@ -566,6 +566,7 @@ export class MenusScreen extends LitElement {
   readonly #productEditor = new MenuStructureProductEditor(this, {
     api: () => this.api,
     address: () => this.#structureAddress,
+    savedProduct: (id) => this.#structureSave.draft.savedProductIds().has(id),
     canExport: () => this.canExport,
     products: () => this.products,
     categories: () => this.categories,

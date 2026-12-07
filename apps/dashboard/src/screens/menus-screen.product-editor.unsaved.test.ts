@@ -55,6 +55,7 @@ customElements.define("menu-product-test-app", MenuProductTestApp);
 const address = "/menus/menu/menu-one/view/structure";
 const productAddress = `${address}/edit-product/p-burger`;
 const photoAddress = `${productAddress}/product-field/image`;
+const variantAddress = `${address}/edit-product/half`;
 
 async function openMenu(
   overrides: Partial<DashboardApi> = {},
@@ -116,9 +117,12 @@ it("links Edit and the photo to the product over this Structure tab", async () =
   expect(photo.draggable).toBe(false);
 });
 
-it("links a product staged for the first time to its Products editor", async () => {
-  const salad = { ...menuProduct, id: "p-salad", name: "Salad" };
-  const menu = await openMenu({ listLibraryProducts: async () => [menuProduct, salad] });
+it.each(["edit", "photo"])("links staged variants to Products from %s", async (opener) => {
+  const salad = { ...menuProduct, id: "p-salad", name: "Salad", variants: [menuProductVariant] };
+  const menu = await openMenu({
+    listLibraryProducts: async () => [menuProduct, salad],
+    getProductEditor: async () => ({ ...menuProductEditorValue, ...salad, allergens: {} }),
+  });
   menu.root.querySelector("dashboard-menu-structure-table")!.dispatchEvent(
     new CustomEvent("wt-structure-add", {
       detail: { action: "add-products", path: [] },
@@ -142,6 +146,21 @@ it("links a product staged for the first time to its Products editor", async () 
   await expect.element(photo).toHaveAttribute("href", "/products/product/p-salad?field=image");
   expect(edit.element().getAttribute("draggable")).toBe("false");
   expect(photo.element().getAttribute("draggable")).toBe("false");
+  const fromPhoto = opener === "photo";
+  await userEvent.click(fromPhoto ? photo : edit);
+  await expect.poll(() => menu.editor()?.open && menu.editor()?.value?.id).toBe(salad.id);
+  const variants = menu.editor()!.shadowRoot!.querySelector("dashboard-variant-table")!;
+  await variants.updateComplete;
+  const actions = variants.shadowRoot!.querySelector("wt-row-actions")!;
+  actions.show();
+  expect(actions.querySelector('[data-test="edit-0"]')?.getAttribute("href")).toBe(
+    fromPhoto
+      ? "/products/product/p-salad/edit-variant/half?field=image"
+      : "/products/product/p-salad/edit-variant/half",
+  );
+  expect(actions.querySelector('[data-test="open-0"]')?.getAttribute("href")).toBe(
+    "/products/product/half",
+  );
 });
 
 it("says when the product still exists but was taken off this menu", async () => {
@@ -375,10 +394,11 @@ it("opens a variant at its own address, goes Back to the photo editor, and retur
         '[data-test="actions-0"]',
       )!;
     actions.show();
-    await userEvent.click(page.elementLocator(actions.querySelector('[data-test="open-0"]')!));
+    const open = actions.querySelector('[data-test="open-0"]')!;
+    expect(open.getAttribute("href")).toBe(variantAddress);
+    await userEvent.click(page.elementLocator(open));
   };
   await openVariant();
-  const variantAddress = `${address}/edit-product/half`;
   await expect.poll(() => location.pathname).toBe(variantAddress);
   await expect.poll(() => editor.open && editor.value?.id).toBe("half");
   history.back();
@@ -394,6 +414,25 @@ it("opens a variant at its own address, goes Back to the photo editor, and retur
   await expect
     .poll(() => menu.table()?.activeElement?.getAttribute("data-test"))
     .toBe("color-m-burger");
+  await expect.poll(() => location.pathname).toBe(address);
+});
+
+it("opens the full variant editor over Structure from a copied address", async () => {
+  const parent = { ...menuProduct, variants: [menuProductVariant] };
+  const value = {
+    ...menuProductEditorValue,
+    ...menuProductVariant,
+    parentId: parent.id,
+    unitId: null,
+    inherited: menuProduct,
+  };
+  const menu = await openMenu(
+    { listLibraryProducts: async () => [parent], getProductEditor: async () => value },
+    "light",
+    variantAddress,
+  );
+  await expect.poll(() => menu.editor()?.open && menu.editor()?.value?.id).toBe("half");
+  await userEvent.keyboard("{Escape}");
   await expect.poll(() => location.pathname).toBe(address);
 });
 

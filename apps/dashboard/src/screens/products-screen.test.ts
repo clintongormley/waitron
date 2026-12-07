@@ -4037,19 +4037,30 @@ describe("menu-screen", () => {
     );
 
     it("opens a variant's page from its parent's variants section, and saves to the variant", async () => {
-      history.replaceState(null, "", "/products");
+      history.replaceState(null, "", "/products/category/c1");
       const api = variantApi();
+      vi.mocked(api.getProductEditor).mockResolvedValueOnce({
+        ...value,
+        variants: withVariant[0]!.variants,
+      });
       const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
       await flush(el);
       emit(list(el), "edit-product", { productId: "p1" });
       await flush(el);
-      emit(editor(el), "wt-open-product", { productId: "v1" });
+      const variants = editor(el).shadowRoot!.querySelector("dashboard-variant-table")!;
+      const actions = variants.shadowRoot!.querySelector("wt-row-actions")!;
+      actions.show();
+      const open = actions.querySelector<HTMLElement>('[data-test="open-0"]')!;
+      expect(open.getAttribute("href")).toBe("/products/product/v1/category/c1");
+      await userEvent.click(page.elementLocator(open));
       await flush(el);
       expect(editor(el).value).toEqual(variantValue);
-      expect(location.pathname).toBe("/products/product/v1");
+      expect(location.pathname).toBe(open.getAttribute("href"));
       emit(editor(el), "wt-submit", { value: variantValue });
       await flush(el);
       expect(api.updateProductEditor).toHaveBeenCalledWith("v1", variantValue);
+      await expect.poll(() => location.pathname).toBe("/products/product/p1/category/c1");
+      await expect.poll(() => editor(el).value?.id).toBe("p1");
     });
 
     // Opening the variant shuts the parent's window first, and the browser reports that shut a task

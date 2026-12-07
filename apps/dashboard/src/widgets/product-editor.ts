@@ -418,6 +418,11 @@ export class ProductEditor extends LitElement {
   #unitUsageGeneration = 0;
   #variantReturn: { index: number | null; row: boolean; scrollTop: number } | null = null;
   @property({ attribute: false }) variantAddress?: ProductVariantAddress;
+  @property({ attribute: false }) variantLink?: (
+    parent: string,
+    id: string,
+    action: "edit" | "open",
+  ) => string | null;
   @property({ attribute: false }) variantId: string | null = null;
   readonly #variantSelection = new ProductVariantSelection();
   @state() private variantOpen = false;
@@ -995,9 +1000,13 @@ export class ProductEditor extends LitElement {
     this.openVariant(null, "menu");
   }
 
-  private variantHref(id: string): string | null {
+  private variantHref(id: string, action: "edit" | "open" = "edit"): string | null {
     const parent = this.value?.id;
-    return parent === undefined ? null : (this.variantAddress?.href(parent, id) ?? null);
+    if (parent === undefined) return null;
+    return (
+      this.variantLink?.(parent, id, action) ??
+      (action === "edit" ? (this.variantAddress?.href(parent, id) ?? null) : null)
+    );
   }
 
   private restoreVariant(wasLinked: boolean): void {
@@ -1597,6 +1606,7 @@ export class ProductEditor extends LitElement {
             ? html`<dashboard-variant-table
                 .variants=${this.draft.variants}
                 .editHref=${(id: string) => this.variantHref(id)}
+                .openHref=${(id: string) => this.variantHref(id, "open")}
                 basePrice=${this.draft.unitPrice ?? ""}
                 unitLabel=${this.unitShortLabel || t("editor.unit_each")}
                 .busy=${this.suspended}

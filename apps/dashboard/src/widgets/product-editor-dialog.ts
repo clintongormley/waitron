@@ -55,6 +55,7 @@ export interface ProductEditorChoices {
 interface Effects {
   api(): DashboardApi;
   variantAddress?(): ProductVariantAddress | undefined;
+  variantLink?: ProductEditor["variantLink"];
   choices(): ProductEditorChoices;
   draftParent?(): object | undefined;
   canReadCourses?(): boolean;
@@ -499,6 +500,7 @@ export class ProductEditorDialog implements ReactiveController {
         .value=${this.value}
         .initialField=${this.#initialField}
         .variantAddress=${variantAddress}
+        .variantLink=${this.effects.variantLink}
         .variantId=${variantAddress?.read(this.value?.id ?? null) ?? null}
         .takeawayVat=${choices.menuSettings?.takeawayVat ?? false}
         .vatRates=${choices.menuSettings?.vatRates ?? []}
