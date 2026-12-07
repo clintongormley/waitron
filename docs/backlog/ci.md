@@ -157,7 +157,7 @@ Since A1680, the shared refusal command waits for a round trip to the test frame
 once its buttons and rows have drawn".** On 2026-12-07, lane A ran the file alone six times on
 `4af4c46dfa` (a branch off `main` that does not touch staffing): five runs failed one case each,
 four on "above a day in the bottom row of a phone, when below it does not fit" and one on "when a
-new read makes it bigger while it is open"; A1812-STEPPER's branch failed the second case two times
+new read makes it bigger while it is open"; the A1812 stepper branch (`feat/a1812-period-stepper`) failed the second case two times
 in six as well. Other sessions' browser tests were running on the same Mac. No CI sighting is
 recorded yet. Finding what the placement waits on before it measures is the next step.
 

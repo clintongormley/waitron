@@ -287,13 +287,15 @@ abrir el TPV sin registrar ninguna de estas acciones.
 Usa **Iniciar descanso** y **Terminar descanso** para una pausa durante tu turno. Cuando termines de trabajar, elige **Fichar salida**, revisa tu jornada y confirma. Si te vas del terminal y quieres seguir con la jornada abierta, usa **Salir**.
 
 Abre **Más**. Si aparece **Tu jornada**, ábrela. Luego elige **Mis horas**.
-Elige **Semana** o **Mes** para comparar las horas registradas con el cuadrante. Abre un
+Elige **Semana** o **Mes** para comparar las horas registradas con el cuadrante. Usa las flechas
+junto al período para ver fechas anteriores o posteriores, y **Hoy** para volver a la semana o al
+mes actual. Abre un
 día para ver su cuadrante, los fichajes y quién los añadió.
 
 En el menú lateral del panel, busca **Mis horas**. Si no aparece directamente, despliega la
 sección de personal. Si tienes preguntas pendientes, pulsa **Comprueba tus horas** encima del período.
 Usa las flechas junto al período para ver fechas anteriores o
-posteriores. Si aparece **Exportar el registro de jornada**, puedes iniciar una exportación con
+posteriores, y **Hoy** para volver a la semana o al mes actual. Si aparece **Exportar el registro de jornada**, puedes iniciar una exportación con
 el período que estás viendo. Selecciona un día para revisarlo y pulsa **Cerrar** para volver al período.
 
 En el TPV o en el panel, pulsa **Corregir mis horas** en el día con un fichaje incorrecto o que falte. Elige
@@ -341,7 +343,7 @@ aprobación o el desacuerdo estén pendientes.
 
 ## Cerrar las horas del mes {#monthly-hours-close}
 
-Abre **Horas** en el panel. Usa **Anterior** y **Siguiente** junto al mes para cambiar de mes.
+Abre **Horas** en el panel. Usa las flechas junto al mes para cambiar de mes y **Hoy** para volver al actual.
 Consulta la fecha de cierre y revisa las horas pendientes del mes seleccionado. Si un turno
 termina al día siguiente, búscalo en el mes en que empezó.
 
