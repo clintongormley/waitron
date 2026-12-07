@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, resetPage } from "./test-helpers.js";
+import { page } from "vitest/browser";
 import { setLocale, t } from "../i18n/t.js";
 import { invoiceMessage } from "../../test/invoice-screen.js";
 import {
@@ -75,6 +76,27 @@ describe("Change customer screen", () => {
       ACME.taxId.length,
       ACME.taxId.length,
     ]);
+  });
+
+  it("centres its column and keeps the foot's button to it on a wide display", async () => {
+    await page.viewport(1280, 800);
+    try {
+      const { screen } = await mount();
+      const dialog = screen
+        .shadowRoot!.querySelector("wt-dialog")!
+        .shadowRoot!.querySelector("dialog")!
+        .getBoundingClientRect();
+      const fields = screen
+        .shadowRoot!.querySelector("till-invoice-details-fields")!
+        .getBoundingClientRect();
+      const button = confirmButton(screen).getBoundingClientRect();
+      expect(dialog.width).toBe(1280);
+      expect(fields.width).toBeLessThan(1000);
+      expect(Math.abs(fields.left - dialog.left - (dialog.right - fields.right))).toBeLessThan(1);
+      expect([button.left, button.width]).toEqual([fields.left, fields.width]);
+    } finally {
+      await resetPage();
+    }
   });
 
   it("switches the line and the button with the tax number as typed", async () => {

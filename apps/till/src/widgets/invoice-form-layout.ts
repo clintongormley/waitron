@@ -2,11 +2,11 @@ import { css } from "lit";
 import { t } from "../i18n/t.js";
 import type { TillInvoiceDetailsFields } from "./invoice-details-fields.js";
 
-/** A full screen holding the invoice details fields: `.invoice-body` is the fields' column, and the
- * foot's actions keep to that column's start and width cap. */
+/** A full screen holding the invoice details fields: `.invoice-body` is the fields' column, centred
+ * as the ticket's column is, and the foot's actions keep to that column's start and width cap. */
 export const invoiceFormLayoutStyles = css`
   .invoice-body {
-    margin: var(--wt-space-3);
+    margin: var(--wt-space-3) auto;
     width: var(--wt-form-max-width);
     max-width: calc(100% - 2 * var(--wt-space-3));
   }
@@ -14,7 +14,7 @@ export const invoiceFormLayoutStyles = css`
     --wt-foot-padding-inline: var(--wt-space-3);
   }
   wt-foot-button-bar::part(footer) {
-    padding-inline-end: max(var(--wt-space-3), 100% - var(--wt-form-max-width) - var(--wt-space-3));
+    padding-inline: max(var(--wt-space-3), (100% - var(--wt-form-max-width)) / 2);
   }
 `;
 
