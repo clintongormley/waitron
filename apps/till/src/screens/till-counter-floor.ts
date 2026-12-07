@@ -13,6 +13,8 @@ import { floorJobListStyles, transferJobs } from "./floor-job-list.js";
 import "../widgets/counter-waiting.js";
 import "../widgets/held-orders.js";
 
+export const COUNTER_LIST_WIDTH = css`700px`;
+
 @customElement("till-counter-floor")
 export class TillCounterFloor extends LitElement {
   static override styles = [
@@ -23,7 +25,7 @@ export class TillCounterFloor extends LitElement {
     css`
       :host {
         display: block;
-        max-inline-size: 700px;
+        max-inline-size: ${COUNTER_LIST_WIDTH};
         margin-inline: auto;
       }
       h2 {
@@ -37,7 +39,7 @@ export class TillCounterFloor extends LitElement {
       }
       .new-order {
         padding: var(--wt-space-3);
-        visibility: var(--wt-counter-new-order-visibility, visible);
+        display: var(--wt-counter-new-order-display, block);
       }
       .new-order wt-button {
         display: block;

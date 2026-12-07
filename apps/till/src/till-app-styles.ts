@@ -3,7 +3,10 @@ import { dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
 import { PHONE_WIDTH } from "./widgets/chooser-styles.js";
 import { tillAppLayoutStyles } from "./till-app-layout-styles.js";
 import { finishOverpaidStyles } from "./widgets/finish-overpaid-sheet.js";
-import { floatingServerNotice } from "./widgets/server-connection-notice.js";
+import { COUNTER_LIST_WIDTH } from "./screens/till-counter-floor.js";
+
+const COUNTER_PANEL =
+  'wt-banner[data-server-notice][variant="panel"]:has(~ till-shell > till-counter-screen[data-counter-floor])';
 
 /** The till app's own styles, after the shared notice and base styles it lists first. */
 export const tillAppStyles = css`
@@ -87,25 +90,34 @@ export const tillAppStyles = css`
     :is(.refresh-notice[data-active], wt-banner[data-server-notice]:has(~ till-shell)):not(
       :is(.mode-indicator, .error, .refresh-notice[data-active], wt-banner[data-server-notice]) ~ *
     ) {
-      --wt-notice-top: calc(
+      margin-block-start: calc(
         var(--wt-space-2) + var(--wt-space-1) / 2 - var(--wt-page-padding, 0px)
       );
-      margin-block-start: var(--wt-notice-top);
     }
   }
 
-  /* On the Counter the box-level panel covers New order rather than pushing the lists down. */
-  ${floatingServerNotice(
-    'wt-banner[data-server-notice][variant="panel"]:has(~ till-shell > till-counter-screen[data-counter-floor])',
-  )}
+  /* On the Counter's list view the box-level panel takes New order's place, as wide as the button
+     it replaces, its shadow over the lists. */
+  ${unsafeCSS(COUNTER_PANEL)} {
+    position: relative;
+    z-index: 1;
+  }
 
-  /* New order is covered while the panel floats over it, so it is out of reach rather than half
-     showing under the panel's edge. */
+  @media not ${unsafeCSS(PHONE_WIDTH)} {
+    ${unsafeCSS(COUNTER_PANEL)} {
+      inline-size: 100%;
+      max-inline-size: calc(${COUNTER_LIST_WIDTH} - 2 * var(--wt-space-3));
+      margin-inline: auto;
+    }
+  }
+
   .app:has(
-      > wt-banner[data-server-notice][variant="panel"] ~ till-shell > till-counter-screen[data-counter-floor]
+      > wt-banner[data-server-notice][variant="panel"]
+        ~ till-shell
+        > till-counter-screen[data-counter-floor]
     )
     > till-shell {
-    --wt-counter-new-order-visibility: hidden;
+    --wt-counter-new-order-display: none;
   }
 
   .refresh-countdown {

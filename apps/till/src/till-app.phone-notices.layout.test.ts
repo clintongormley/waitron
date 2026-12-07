@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { applyTokens } from "@waitron/ui";
 import type { LitElement } from "lit";
@@ -13,7 +13,8 @@ import {
   servedMenus,
 } from "./widgets/test-helpers.js";
 import { emit, flush, lock, resetBillPayDrafts, stubApi } from "../test/bill-pay-app.js";
-import { t } from "./i18n/t.js";
+import { setLocale, t } from "./i18n/t.js";
+import type { CounterWaitingOrder } from "./api/orders-api.js";
 
 const PHONE = 390;
 
@@ -69,7 +70,11 @@ let boxTakesSales = false;
 
 /** A phone signed in on the Counter of its one counter zone, both order lists failing. With
  * "waiting", the box answers but takes no sales. */
-async function phoneCounter(boxAnswers: boolean | "waiting", smallScreen = true) {
+async function phoneCounter(
+  boxAnswers: boolean | "waiting",
+  smallScreen = true,
+  orders?: CounterWaitingOrder[],
+) {
   probes = 0;
   boxTakesSales = false;
   const router = new ServerRouter({
@@ -106,8 +111,8 @@ async function phoneCounter(boxAnswers: boolean | "waiting", smallScreen = true)
     ),
     listDefaultZoneOffers: vi.fn().mockResolvedValue(offers),
     listZoneOffers: vi.fn().mockResolvedValue(offers),
-    listWorkingOrders: failed(),
-    listCounterWaiting: failed(),
+    listWorkingOrders: orders === undefined ? failed() : vi.fn().mockResolvedValue([]),
+    listCounterWaiting: orders === undefined ? failed() : vi.fn().mockResolvedValue(orders),
   });
   const { el } = await mountWidget<TillApp>("till-app", { api, router, smallScreen });
   await flush(el);
@@ -191,16 +196,26 @@ it("ends the both-lists notice's words with its Try again, centred on them, on a
   expect(button.top + button.height / 2).toBeCloseTo((message.top + countdown.bottom) / 2, 0);
 });
 
-it("insets the no-box notice on a 390 px phone Counter like the New order button below it", async () => {
+it("insets the no-box notice on a 390 px phone Counter like the New order button it replaces", async () => {
   const el = await phoneCounter(false);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("wt-banner[data-no-box]")).not.toBeNull(),
   );
+  await flush(el);
   const notice = el.shadowRoot!.querySelector("wt-banner[data-no-box]")!.getBoundingClientRect();
-  const button = newOrderButton(el);
+  const floor = el
+    .shadowRoot!.querySelector("till-counter-screen")!
+    .shadowRoot!.querySelector("till-counter-floor")!;
+  // New order's own padding.
+  const inset = parseFloat(
+    getComputedStyle(floor.shadowRoot!.querySelector(".new-order")!).paddingLeft,
+  );
+  const place = floor.getBoundingClientRect();
 
-  expect(notice.left).toBeCloseTo(button.left, 0);
-  expect(notice.right).toBeCloseTo(button.right, 0);
+  expect(newOrderButton(el).width).toBe(0);
+  expect(inset).toBe(12);
+  expect(notice.left).toBeCloseTo(place.left + inset, 0);
+  expect(notice.right).toBeCloseTo(place.right - inset, 0);
 });
 
 it("draws the no-box notice's Try again 44 px tall on a 390 px phone Counter", async () => {
@@ -232,38 +247,11 @@ it.each([
   },
 );
 
-it.each([
-  ["no box answering", 390, false, "wt-banner[data-no-box]"],
-  ["no box taking sales", 390, "waiting" as const, "wt-banner[data-server-notice][variant=panel]"],
-  ["no box answering", 1024, false, "wt-banner[data-no-box]"],
-])(
-  "floats the %s panel over New order on a %i px wide Counter, leaving New order where it sits with no panel",
-  async (_name, width, boxAnswers, selector) => {
-    if (width !== PHONE) await pageAt(width, 768);
-    const el = await phoneCounter(boxAnswers, width === PHONE);
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector(selector)).not.toBeNull());
-    await flush(el);
-    const banner = el.shadowRoot!.querySelector<LitElement>(selector)!;
-    await banner.updateComplete;
-    const panel = banner.shadowRoot!.querySelector(".panel")!.getBoundingClientRect();
-    const button = newOrderButton(el);
-    banner.style.display = "none";
-    const unshown = newOrderButton(el);
-    banner.style.display = "";
-
-    expect(button.top).toBeCloseTo(unshown.top, 0);
-    expect(panel.bottom).toBeGreaterThan(button.top + 1);
-    const x = button.left + button.width / 2;
-    const y = (Math.max(panel.top, button.top) + Math.min(panel.bottom, button.bottom)) / 2;
-    expect(el.shadowRoot!.elementFromPoint(x, y)).toBe(banner);
-  },
-);
-
 function newOrderShown(el: TillApp): boolean {
   const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
   const floor = counter.shadowRoot!.querySelector("till-counter-floor")!;
   const button = floor.shadowRoot!.querySelector(".new-order wt-button")!;
-  return getComputedStyle(button).visibility === "visible";
+  return button.checkVisibility({ visibilityProperty: true });
 }
 
 it.each([
@@ -408,3 +396,114 @@ it("draws grey list shapes, with height, under Choose your name on a phone sign-
   expect(shapes).toHaveLength(4);
   for (const shape of shapes) expect(shape.getBoundingClientRect().height).toBeGreaterThan(0);
 });
+
+const listedOrders: CounterWaitingOrder[] = [1, 2].map((n) => ({
+  items: [],
+  id: `wo-${n}`,
+  orderNumber: 10 + n,
+  label: null,
+  status: "settled",
+  openedAt: "2026-10-01T10:00:00.000Z",
+  settledAt: "2026-10-01T10:01:00.000Z",
+  readyAt: null,
+  zoneId: "zone-counter",
+  collectedAt: null,
+  total: "18.00",
+  counts: { ordered: 1, unsent: 0, held: 0, waiting: 1, ready: 0 },
+  canHandOver: true,
+  serviceMode: null,
+  movableDishes: [],
+}));
+
+/** The top of the first thing the Counter's list view shows under New order. */
+function counterListTop(el: TillApp): DOMRect {
+  const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
+  const floor = counter.shadowRoot!.querySelector("till-counter-floor")!;
+  return floor
+    .shadowRoot!.querySelector("h2, .first-content-read, .empty-read-message")!
+    .getBoundingClientRect();
+}
+
+async function floatingPanel(el: TillApp, selector: string): Promise<DOMRect> {
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector(selector)).not.toBeNull());
+  await flush(el);
+  const banner = el.shadowRoot!.querySelector<LitElement>(selector)!;
+  await banner.updateComplete;
+  return banner.shadowRoot!.querySelector(".panel")!.getBoundingClientRect();
+}
+
+describe("the no-box panel on a 390 × 844 phone Counter, whatever its words wrap to", () => {
+  afterEach(() => setLocale("en-GB"));
+
+  it.each(
+    (
+      [
+        ["no box answering", false, "wt-banner[data-no-box]"],
+        ["no box taking sales", "waiting", "wt-banner[data-server-notice][variant=panel]"],
+      ] as const
+    ).flatMap(([name, boxAnswers, selector]) =>
+      ["en-GB", "es-ES"].flatMap((locale) =>
+        [false, true].map((listed) => [name, locale, listed, boxAnswers, selector] as const),
+      ),
+    ),
+  )(
+    "starts the list below the %s panel in %s (open orders listed: %s), the panel 10 px from the top",
+    async (_name, locale, listed, boxAnswers, selector) => {
+      const orders = listed ? listedOrders : boxAnswers === false ? undefined : [];
+      const el = await phoneCounter(boxAnswers, true, orders);
+      setLocale(locale);
+      await flush(el);
+      const panel = await floatingPanel(el, selector);
+      const message = el.shadowRoot!.querySelector(selector)!.getAttribute("message");
+      expect(message).toBe(
+        t(boxAnswers === false ? "server.none_answering" : "server.waiting_sales", locale),
+      );
+      const list = counterListTop(el);
+
+      expect(panel.top).toBeCloseTo(10, 0);
+      expect(list.top).toBeGreaterThanOrEqual(panel.bottom);
+      const banner = el.shadowRoot!.querySelector(selector)!;
+      expect(el.shadowRoot!.elementFromPoint(list.left + 4, list.top + 4)).not.toBe(banner);
+    },
+  );
+
+  it("draws the panel with its shadow, above the list", async () => {
+    const el = await phoneCounter(false);
+    await floatingPanel(el, "wt-banner[data-no-box]");
+    const banner = el.shadowRoot!.querySelector<LitElement>("wt-banner[data-no-box]")!;
+
+    expect(getComputedStyle(banner.shadowRoot!.querySelector(".panel")!).boxShadow).not.toBe(
+      "none",
+    );
+    expect(getComputedStyle(banner).zIndex).toBe("1");
+  });
+});
+
+it.each([
+  ["no box answering", false, "wt-banner[data-no-box]", undefined],
+  ["no box answering", false, "wt-banner[data-no-box]", listedOrders],
+  [
+    "no box taking sales",
+    "waiting" as const,
+    "wt-banner[data-server-notice][variant=panel]",
+    listedOrders,
+  ],
+])(
+  "draws the %s panel no wider than the list under it on a 1024 px Counter",
+  async (_name, boxAnswers, selector, orders) => {
+    await pageAt(1024, 768);
+    const el = await phoneCounter(boxAnswers, false, orders);
+    const panel = await floatingPanel(el, selector);
+    const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
+    const floor = counter.shadowRoot!.querySelector("till-counter-floor")!;
+    const list = floor
+      .shadowRoot!.querySelector("till-counter-waiting, .first-content-read")!
+      .getBoundingClientRect();
+    const place = floor.getBoundingClientRect();
+
+    expect(panel.left).toBeGreaterThanOrEqual(list.left - 0.5);
+    expect(panel.right).toBeLessThanOrEqual(list.right + 0.5);
+    expect(panel.left).toBeCloseTo(place.left + 12, 0);
+    expect(panel.right).toBeCloseTo(place.right - 12, 0);
+  },
+);

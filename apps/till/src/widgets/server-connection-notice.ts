@@ -12,14 +12,14 @@ export const serverConnectionNoticeStyles = css`
 `;
 
 /** The panel matched by `at` floats over what follows it, its top where it would sit in the page,
- * and takes no room. `--wt-notice-top` is any top margin it has, which the end margin gives back. */
+ * and takes no room. */
 export function floatingServerNotice(at: string): CSSResult {
   return css`
     ${unsafeCSS(at)} {
       position: relative;
       z-index: 1;
       block-size: 0;
-      margin-block-end: calc(-1 * var(--wt-notice-top, 0px));
+      margin-block-end: 0;
     }
   `;
 }
