@@ -3243,8 +3243,30 @@ describe("the readers list while it loads and when it cannot load", () => {
 });
 
 describe("the card readers on a phone", () => {
-  const now = new Date();
-  const yesterdayNoon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12);
+  let now: Date;
+  let yesterdayNoon: Date;
+  let readerStatuses: Record<string, ReaderStatusView>;
+  // A real clock can cross midnight between building "yesterday" and drawing it.
+  afterEach(() => vi.useRealTimers());
+  beforeEach(() => {
+    vi.setSystemTime(new Date(2026, 5, 10, 12));
+    now = new Date();
+    yesterdayNoon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12);
+    readerStatuses = {
+      bar: {
+        printsOwnSlipAutomatically: false,
+        online: true,
+        batteryPercent: 82,
+        lastSeenAt: yesterdayNoon.toISOString(),
+      },
+      counter: {
+        printsOwnSlipAutomatically: false,
+        online: false,
+        unreachable: true,
+        lastSeenAt: new Date(now.getTime() - 20_000).toISOString(),
+      },
+    };
+  });
   const PHONE_READERS: ReaderRow[] = [
     {
       ...READERS[0]!,
@@ -3258,26 +3280,12 @@ describe("the card readers on a phone", () => {
     { ...READERS[0]!, id: "counter", name: "Counter reader", usedBy: [] },
     { ...READERS[0]!, id: "old", name: "Old Solo", active: false, canEnable: false, usedBy: [] },
   ];
-  const STATUSES: Record<string, ReaderStatusView> = {
-    bar: {
-      printsOwnSlipAutomatically: false,
-      online: true,
-      batteryPercent: 82,
-      lastSeenAt: yesterdayNoon.toISOString(),
-    },
-    counter: {
-      printsOwnSlipAutomatically: false,
-      online: false,
-      unreachable: true,
-      lastSeenAt: new Date(now.getTime() - 20_000).toISOString(),
-    },
-  };
 
   async function mountAt(width: string) {
     const mounted = await mount(
       stubApi({
         listReaders: vi.fn().mockResolvedValue(PHONE_READERS),
-        readerStatus: vi.fn((id: string) => Promise.resolve(STATUSES[id])),
+        readerStatus: vi.fn((id: string) => Promise.resolve(readerStatuses[id])),
       }),
     );
     mounted.el.style.width = width;
@@ -3404,7 +3412,7 @@ describe("the card readers on a phone", () => {
       { ...READERS[0]!, id: "week", name: "Week Solo", usedBy: [] },
     ];
     const statuses: Record<string, ReaderStatusView> = {
-      ...STATUSES,
+      ...readerStatuses,
       week: {
         printsOwnSlipAutomatically: false,
         online: false,
