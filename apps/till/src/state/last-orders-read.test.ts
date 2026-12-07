@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LitElement } from "lit";
 import type { LastOrdersState } from "@waitron/shared";
+import type { DishMark } from "./last-orders.js";
 import { LastOrdersRead, type LastOrdersApi, type LastOrdersTarget } from "./last-orders-read.js";
 import { TillMenuOffers } from "./till-menu-offers.js";
 import { WorkingOrderStore } from "./working-order.js";
@@ -276,5 +277,32 @@ describe("LastOrdersRead", () => {
     expect(moved).toHaveBeenCalledTimes(11);
     expect(store.lastOrders?.dishState("mi-main")).toBe("stopped");
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([
+    ["at the stop", 0, ["stopped"]],
+    ["0.25 ms before a stop that passes while the screen is told", 0.25, ["clock", "stopped"]],
+  ])("shows a dish stopped, once, when its timer wakes %s", async (_when, early, expected) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    let steadyNow = 1_000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => steadyNow);
+    let stopListening = () => {};
+    try {
+      const store = new WorkingOrderStore();
+      await mount({ zoneId: "zone-1", store }, 2_500);
+      const marks: DishMark[] = [];
+      stopListening = store.on("last-orders", () => {
+        marks.push(store.lastOrders!.dishState("mi-main"));
+        steadyNow = 3_500.25;
+      });
+      steadyNow = 3_500 - early;
+      await vi.advanceTimersByTimeAsync(2_500);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(marks).toEqual(expected);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      stopListening();
+      clock.mockRestore();
+    }
   });
 });

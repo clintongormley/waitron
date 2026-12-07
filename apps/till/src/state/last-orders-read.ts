@@ -112,18 +112,23 @@ export class LastOrdersRead implements ReactiveController {
   }
 
   /** Waits for the next moment a mark or countdown of the shown answer changes. */
-  #schedule(): void {
+  #schedule(from?: number): void {
     clearTimeout(this.#timer);
     this.#timer = undefined;
     const state = this.state;
     if (state === undefined) return;
-    const now = state.boxNow();
-    const next = state.nextChange(now);
+    const next = state.nextChange(from ?? state.boxNow());
     if (next === undefined) return;
-    this.#timer = setTimeout(() => {
-      this.#store?.emit("last-orders");
-      this.#schedule();
-    }, next - now);
+    this.#timer = setTimeout(
+      () => {
+        // Read before telling the listeners: a timer can wake just before a stop that passes while
+        // they run, and planning from after it would skip that stop and set no timer to tell them.
+        const at = state.boxNow();
+        this.#store?.emit("last-orders");
+        this.#schedule(at);
+      },
+      Math.max(0, next - state.boxNow()),
+    );
   }
 
   async #fetch(): Promise<void> {
