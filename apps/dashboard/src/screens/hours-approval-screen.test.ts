@@ -24,10 +24,12 @@ afterEach(() => {
 });
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((r) => {
-    resolve = r;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes;
+    reject = no;
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
 async function mount(
   options: {
@@ -825,4 +827,48 @@ it("with live data, an approved request or approved days read the queue once mor
   await expect.poll(() => m.view.querySelector("[data-approve-all]")).toBeNull();
   await settled();
   expect(queueReads(m)).toBe(before + 2);
+});
+
+it("with live data, an approval holds the queue's actions until the queue read again arrives", async () => {
+  const m = await mount({ live: true, finishedDays: [finishedDay] });
+  const before = queueReads(m);
+  const queueRead = deferred<unknown>();
+  m.hold("/queue", queueRead.promise);
+  await press(m.view, "Approve");
+  await expect.poll(() => m.commands.length).toBe(1);
+  await expect.poll(() => queueReads(m)).toBe(before + 1);
+  await settled();
+  expect(button(m.view, "Approve")?.disabled).toBe(true);
+  expect(approveAll(m).disabled).toBe(true);
+  queueRead.resolve({ finishedDays: [finishedDay], items: [] });
+  await expect.poll(() => m.view.textContent).not.toContain(item.reason);
+  await expect.poll(() => approveAll(m).disabled).toBe(false);
+  await settled();
+  expect(queueReads(m)).toBe(before + 1);
+});
+
+it("with live data, approved days hold Approve all until the queue read again arrives", async () => {
+  const m = await mount({ live: true, items: [], finishedDays: [finishedDay] });
+  const queueRead = deferred<unknown>();
+  m.hold("/queue", queueRead.promise);
+  await expect.poll(() => approveAll(m).disabled).toBe(false);
+  await userEvent.click(approveAll(m));
+  await expect.poll(() => m.approvals.length).toBe(1);
+  await settled();
+  expect(approveAll(m).disabled).toBe(true);
+  queueRead.resolve({ finishedDays: [], items: [] });
+  await expect.poll(() => m.view.querySelector("[data-approve-all]")).toBeNull();
+});
+
+it("with live data, a queue read again that fails ends the wait and says the read failed", async () => {
+  const m = await mount({ live: true, items: [item, { ...item, id: "request-2" }] });
+  const queueRead = deferred<unknown>();
+  m.hold("/queue", queueRead.promise);
+  await userEvent.click(button(m.view, "Approve")!);
+  await expect.poll(() => m.commands.length).toBe(1);
+  await settled();
+  expect(button(m.view, "Approve")?.disabled).toBe(true);
+  queueRead.reject(new Error("offline"));
+  await expect.poll(() => m.queue.readError).not.toBe("");
+  await expect.poll(() => button(m.view, "Approve")?.disabled).toBe(false);
 });

@@ -159,6 +159,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     api: () => this.#api!,
     generation: () => this.#generation,
     refresh: () => this.#refresh(),
+    liveReads: () => this.#queries.settled("hours", "day"),
     viewerId: () => this.lookups?.viewer.personId,
     view: () => this.view,
     loaded: () => !!this.lookups,

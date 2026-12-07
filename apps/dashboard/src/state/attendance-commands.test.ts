@@ -41,7 +41,10 @@ function unanswered<T>(options?: RequestOptions): Promise<T> {
   );
 }
 
-async function setUp({ liveData }: { liveData?: LiveData } = {}) {
+async function setUp({
+  liveData,
+  liveReads,
+}: { liveData?: LiveData; liveReads?: () => Promise<void> } = {}) {
   const { el } = await mountWidget<AttendanceCommandsProbe>("attendance-commands-probe", {});
   let generation = 0;
   const send =
@@ -61,6 +64,7 @@ async function setUp({ liveData }: { liveData?: LiveData } = {}) {
     editorOpen: () => false,
     closeEditor,
     refresh,
+    ...(liveReads && { liveReads }),
   });
   const restart = () => {
     generation++;
@@ -184,5 +188,71 @@ describe("AttendanceCommands", () => {
       new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 1_000)),
     ]);
     expect(stopped).toBe(true);
+  });
+
+  it("with live data, stays busy after a saved command until the screen's live reads deliver", async () => {
+    const reads = deferred<void>();
+    const liveReads = vi.fn(() => reads.promise);
+    const { commands, send, refresh } = await setUp({ liveData: new LiveData(), liveReads });
+    send.mockResolvedValue({ commandId: "c1" } as AttendanceCommandResult);
+    const sending = commands.send(command("c1"));
+    await vi.waitFor(() => expect(liveReads).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(commands.busy).toBe(true);
+    reads.resolve();
+    await sending;
+    expect(commands.busy).toBe(false);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("with live data, stays busy after approved days until the live reads deliver", async () => {
+    const reads = deferred<void>();
+    const { commands } = await setUp({ liveData: new LiveData(), liveReads: () => reads.promise });
+    const holding = commands.hold(() => commands.reread());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(commands.busy).toBe(true);
+    reads.resolve();
+    await holding;
+    expect(commands.busy).toBe(false);
+  });
+
+  it("stops waiting for live reads that never deliver after the 30-second read limit", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const { commands, send } = await setUp({
+        liveData: new LiveData(),
+        liveReads: () => new Promise(() => undefined),
+      });
+      send.mockResolvedValue({ commandId: "c1" } as AttendanceCommandResult);
+      let done = false;
+      void commands.send(command("c1")).then(() => {
+        done = true;
+      });
+      await vi.advanceTimersByTimeAsync(29_999);
+      expect(commands.busy).toBe(true);
+      await vi.advanceTimersByTimeAsync(1);
+      await vi.waitFor(() => expect(done).toBe(true));
+      expect(commands.busy).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a restart ends the wait for live reads", async () => {
+    const { commands, send, restart } = await setUp({
+      liveData: new LiveData(),
+      liveReads: () => new Promise(() => undefined),
+    });
+    send.mockResolvedValue({ commandId: "c1" } as AttendanceCommandResult);
+    const sending = commands.send(command("c1"));
+    await vi.waitFor(() => expect(commands.busy).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    restart();
+    const stopped = await Promise.race([
+      sending.then(() => true),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 1_000)),
+    ]);
+    expect(stopped).toBe(true);
+    expect(commands.busy).toBe(false);
   });
 });

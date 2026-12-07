@@ -21,6 +21,8 @@ export interface ManagerDayEditorHost {
   generation(): number;
   /** Reads the screen again; called after a write only when there is no live data to do it. */
   refresh(): Promise<void>;
+  /** With live data, resolves once the reads the page acts from have delivered after a write. */
+  liveReads(): Promise<void>;
   viewerId(): string | undefined;
   /** The page's latest read of the day; the open editor is stale once its revision differs. */
   view(): AttendanceDayView | null;
@@ -65,6 +67,7 @@ export class ManagerDayEditor implements ReactiveController {
       editorOpen: () => this.#open,
       closeEditor: () => this.close(),
       refresh: () => page.refresh(),
+      liveReads: () => page.liveReads(),
     });
     host.addController(this);
   }

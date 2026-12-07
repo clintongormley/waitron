@@ -16,6 +16,7 @@ class ManagerDayEditorProbe extends LitElement {
     api: () => ({}) as AttendanceApi,
     generation: () => 0,
     refresh: async () => undefined,
+    liveReads: async () => undefined,
     viewerId: () => "viewer",
     view: () => null,
     loaded: () => true,

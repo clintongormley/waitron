@@ -3,6 +3,7 @@ import type { LiveData, ObservedResource, ResourceQuery } from "./live-data.js";
 
 export class QueryController implements ReactiveController {
   #slots = new Map<string, () => void>();
+  #keys = new Map<string, string>();
   #unrecovered = new Set<string>();
   #failing = new Set<string>();
   #lastError: unknown = undefined;
@@ -38,6 +39,7 @@ export class QueryController implements ReactiveController {
         resolve();
       };
       this.#slots.set(slot, release);
+      this.#keys.set(slot, query.key);
       const reject = (error: unknown): void => {
         if (active) {
           this.#unrecovered.add(slot);
@@ -103,9 +105,17 @@ export class QueryController implements ReactiveController {
     this.host.requestUpdate();
   }
 
+  /** With live data, resolves once these watched slots have no read due or in flight, each answer
+   * handed to its apply; a slot not watched is not waited for. Without live data, at once. */
+  settled(...slots: string[]): Promise<void> {
+    const keys = slots.flatMap((slot) => this.#keys.get(slot) ?? []);
+    return this.data()?.settled(keys) ?? Promise.resolve();
+  }
+
   release(slot: string): void {
     this.#slots.get(slot)?.();
     this.#slots.delete(slot);
+    this.#keys.delete(slot);
     this.#unrecovered.delete(slot);
     this.#markFailing(slot, false);
   }
@@ -113,6 +123,7 @@ export class QueryController implements ReactiveController {
   hostDisconnected(): void {
     for (const release of this.#slots.values()) release();
     this.#slots.clear();
+    this.#keys.clear();
     this.#unrecovered.clear();
     this.#failing.clear();
   }

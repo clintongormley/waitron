@@ -21,6 +21,8 @@ export interface AttendanceCommandHost<C> {
   closeEditor(): void;
   /** Reads the screen again; called after a write only when there is no live data to do it. */
   refresh(): Promise<void>;
+  /** With live data, resolves once the reads the screen acts from have delivered after a write. */
+  liveReads?(): Promise<void>;
   /** Nothing is sent while this is false. */
   active?(): boolean;
   /** Called when a command is known to be saved, before the screen renders it. */
@@ -28,6 +30,8 @@ export interface AttendanceCommandHost<C> {
 }
 
 const COMMAND_TIME_LIMIT_MS = 25_000;
+/** The dashboard request's own limit on a read. */
+const LIVE_READ_LIMIT_MS = 30_000;
 
 /**
  * Sends an attendance command against the day's revision. After an unknown outcome it reads the
@@ -126,12 +130,30 @@ export class AttendanceCommands<
     this.actionError = this.reasonRefusal = "";
     this.screen.saved?.();
     await this.host.updateComplete;
-    if (generation === this.screen.generation()) await this.#reread();
+    if (generation === this.screen.generation()) await this.reread();
   }
 
-  /** The API has already asked live data, when there is any, to read the screen's watches again. */
-  async #reread(): Promise<void> {
-    if (!this.screen.api().liveData) await this.screen.refresh();
+  /**
+   * After a write: without live data, reads the screen again. With it, the API has already asked
+   * live data to read again, so this only waits for those reads to arrive, since until then the
+   * screen still shows what the write changed.
+   */
+  async reread(): Promise<void> {
+    if (!this.screen.api().liveData) {
+      await this.screen.refresh();
+      return;
+    }
+    const signal = this.#lifetime.signal;
+    await new Promise<void>((resolve) => {
+      const done = (): void => {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", done);
+        resolve();
+      };
+      const timer = setTimeout(done, LIVE_READ_LIMIT_MS);
+      signal.addEventListener("abort", done);
+      void (this.screen.liveReads?.() ?? Promise.resolve()).then(done, done);
+    });
   }
 
   async send(command: C, retry = false): Promise<void> {
@@ -186,7 +208,7 @@ export class AttendanceCommands<
       if (result) await this.#saved(result, command, generation);
       else {
         this.#set(false, true);
-        await this.#reread();
+        await this.reread();
       }
     } catch {
       if (generation === this.screen.generation()) this.#set(true, false);

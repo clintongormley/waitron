@@ -1095,3 +1095,24 @@ it("Retry read reads again a lookups read that failed after the page loaded", as
   await click(m.root, "[data-retry-read]");
   await expect.poll(() => m.root.querySelector("[data-read-error]")).toBeNull();
 });
+
+it("with live data, Approve and Decline stay disabled after an approval until the day read again arrives", async () => {
+  const m = await mount({ live: true });
+  await details(m.root);
+  const days = () => m.reads.filter((read) => read.path.includes("/day?")).length;
+  const before = days();
+  const dayRead = deferred<unknown>();
+  m.hold("/day?", dayRead.promise);
+  await click(m.root, "[data-approve]");
+  await expect.poll(() => m.commands.length).toBe(1);
+  await expect.poll(days).toBe(before + 1);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  const control = (name: string) =>
+    m.root.querySelector<HTMLElement & { disabled: boolean }>(`[data-${name}]`);
+  expect(control("approve")?.disabled).toBe(true);
+  expect(control("decline")?.disabled).toBe(true);
+  dayRead.resolve({ ...m.data.day, personId: "worker", date: "2026-10-14" });
+  await expect.poll(() => control("approve")).toBeNull();
+  await expect.poll(() => control("edit-day")?.disabled).toBe(false);
+  expect(days()).toBe(before + 1);
+});

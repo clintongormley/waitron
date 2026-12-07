@@ -91,6 +91,7 @@ export class HoursApprovalScreen extends LitElement {
     api: () => this.#api!,
     generation: () => this.#generation,
     refresh: () => this.#refresh(),
+    liveReads: () => this.#queries.settled("queue"),
     viewerId: () => this.lookups?.viewer.personId,
     view: () => this.view,
     loaded: () => !!this.lookups,
@@ -291,8 +292,7 @@ export class HoursApprovalScreen extends LitElement {
           : codeMessage(code);
     }
     if (generation !== this.#generation) return;
-    // A successful approval has already asked live data, when there is any, to read again.
-    if (!approved || !api.liveData) await this.#refresh();
+    await (approved ? this.#commands.reread() : this.#refresh());
     if (generation === this.#generation) this.#commands.busy = false;
   }
   override render() {
