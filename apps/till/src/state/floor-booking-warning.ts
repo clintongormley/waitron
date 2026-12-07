@@ -1,25 +1,25 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import type { TillApi } from "../api/client.js";
-import type { FloorBookingWarning, TableState } from "../api/floor-api.js";
+import type { FloorBookingSlot, FloorBookingWarning, TableState } from "../api/floor-api.js";
 import type { FloorOtherJob } from "./floor-jobs.js";
 
 export interface FloorBookingHost extends ReactiveControllerHost {
   api?: TillApi;
+  tables: readonly TableState[];
   canChangeToday: boolean;
   operatorSession: number;
 }
 
-interface WarningRead {
-  guest?: FloorBookingWarning;
-}
-
-const warningKey = (table: TableState) => `${table.id}:${table.nextReservation?.time}`;
+const warningKey = ({ tableId, time }: FloorBookingSlot) => `${tableId}:${time}`;
 
 export class FloorBookingWarnings implements ReactiveController {
   #visible: readonly FloorOtherJob[] = [];
-  #reads = new Map<string, WarningRead>();
+  #labels = new Map<string, FloorBookingWarning>();
   #api?: TillApi;
   #session?: number;
+  #snapshot?: readonly TableState[];
+  #keys = "";
+  #request?: Promise<FloorBookingWarning[]>;
 
   constructor(private host: FloorBookingHost) {
     host.addController(this);
@@ -30,36 +30,37 @@ export class FloorBookingWarnings implements ReactiveController {
   }
 
   guest(table: TableState): FloorBookingWarning | undefined {
-    if (this.#matchesHost()) return this.#reads.get(warningKey(table))?.guest;
-  }
-
-  clear(): void {
-    this.#reads.clear();
+    if (this.#matchesHost() && table.nextReservation?.due)
+      return this.#labels.get(warningKey({ tableId: table.id, time: table.nextReservation.time }));
   }
 
   hostDisconnected(): void {
-    this.clear();
+    this.#labels.clear();
+    this.#snapshot = undefined;
+    this.#request = undefined;
   }
 
   hostUpdated(): void {
-    const rows = this.#visible;
+    const visible = this.#visible;
     this.#visible = [];
-    if (!this.#matchesHost()) this.clear();
+    if (!this.#matchesHost()) this.hostDisconnected();
     this.#api = this.host.api;
     this.#session = this.host.operatorSession;
     if (this.#api === undefined || !this.host.canChangeToday) return;
 
-    const visible = new Set<string>();
-    for (const { kind, table } of rows) {
-      if (kind !== "reserved" || table.nextReservation?.due !== true) continue;
-      const key = warningKey(table);
-      visible.add(key);
-      if (this.#reads.has(key)) continue;
-      const read: WarningRead = {};
-      this.#reads.set(key, read);
-      void this.#load(this.#api, table.id, table.nextReservation.time, key, read);
-    }
-    for (const key of this.#reads.keys()) if (!visible.has(key)) this.#reads.delete(key);
+    const rows = visible.flatMap(({ kind, table }) =>
+      kind === "reserved" && table.nextReservation?.due
+        ? [{ tableId: table.id, time: table.nextReservation.time }]
+        : [],
+    );
+    const keys = new Set(rows.map(warningKey));
+    const signature = [...keys].sort().join(",");
+    if (this.#snapshot === this.host.tables && this.#keys === signature) return;
+    this.#snapshot = this.host.tables;
+    this.#keys = signature;
+    for (const key of this.#labels.keys()) if (!keys.has(key)) this.#labels.delete(key);
+    this.#request = rows.length > 0 ? this.#api.getDueBookingWarnings(rows) : undefined;
+    if (this.#request !== undefined) void this.#load(this.#request);
   }
 
   #matchesHost(): boolean {
@@ -70,14 +71,15 @@ export class FloorBookingWarnings implements ReactiveController {
     );
   }
 
-  async #load(api: TillApi, tableId: string, time: string, key: string, read: WarningRead) {
+  async #load(request: Promise<FloorBookingWarning[]>): Promise<void> {
     try {
-      const guest = await api.getDueBookingWarning(tableId, time);
-      if (guest === null || !this.#matchesHost() || this.#reads.get(key) !== read) return;
-      read.guest = guest;
-      this.host.requestUpdate();
+      const labels = await request;
+      if (this.#matchesHost() && this.#request === request) {
+        this.#labels = new Map(labels.map((label) => [warningKey(label), label]));
+        this.host.requestUpdate();
+      }
     } catch {
-      // The time and table are already available from the floor read.
+      // The next floor snapshot can retry without clearing the current labels.
     }
   }
 }

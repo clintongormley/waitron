@@ -1792,17 +1792,18 @@ describe("a Restaurant profile on another department's zone", () => {
               });
         expect(answer).toEqual(notAllowed(f.deliTables));
       }
-      if (method === "GET") {
-        expect(
-          await send(
-            restaurant,
-            method,
-            `/api/tables/${f.deliTable}/move-booking?time=13:45&view=warning`,
-          ),
-        ).toEqual(notAllowed(f.deliTables));
-      }
     },
   );
+
+  it("refuses a booking-warning list that includes a table outside the profile's zones", async () => {
+    expect(
+      await send(
+        restaurant,
+        "GET",
+        `/api/tables/booking-warnings?row=${f.restFreeTable}:13:45&row=${f.deliTable}:13:45`,
+      ),
+    ).toEqual(notAllowed(f.deliTables));
+  });
 
   it.each(ROUTES)("refuses %s", async (_name, method, path, body, zone) => {
     const answer = await send(restaurant, method, path(f), body?.(f));

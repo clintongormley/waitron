@@ -133,7 +133,7 @@ it.each([
     await pageAt(width, height);
     setLocale(locale);
     const { el, host } = await mountWidget<TillFloorScreen>("till-floor-screen", {
-      zones: [{ ...zone, hasPlan: true }],
+      zones: [{ ...zone, name: "Dining room", hasPlan: true }],
       tables: [
         seated({ nextReservation: { time: "21:30", due: true } }),
         table({ id: "t5", label: "5", nextReservation: { time: "22:30" } }),

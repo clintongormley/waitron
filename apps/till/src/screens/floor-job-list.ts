@@ -131,8 +131,8 @@ function tableCount(
   tables: TableState[],
   label: string,
   card: ListActions["card"],
-): TemplateResult {
-  if (tables.length === 0) return html`<p class="floor-job-count">${label}</p>`;
+): TemplateResult | typeof nothing {
+  if (tables.length === 0) return nothing;
   return html`<wt-disclosure class="floor-job-tables" heading=${label}>
     <div class="grid">${repeat(tables, ({ id }) => id, card)}</div>
   </wt-disclosure>`;
@@ -357,8 +357,7 @@ export function floorJobList(jobs: Jobs, now: number, actions: ListActions): Tem
     }
     ${jobs.other.length > 0 || actions.transfers.length > 0 ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
     ${transferJobs(actions.transfers, now, actions.zoneId)} ${otherRows(jobs.other, actions)}
-    ${jobs.calm.length === 0 ? nothing : tableCount(jobs.calm, seated, actions.card)}
-    ${tableCount(jobs.free, free, actions.card)}
+    ${tableCount(jobs.calm, seated, actions.card)} ${tableCount(jobs.free, free, actions.card)}
   </div>`;
 }
 
@@ -471,8 +470,7 @@ export const floorJobListStyles = css`
     font-size: var(--wt-font-size-sm);
     text-transform: uppercase;
   }
-  .floor-job-station,
-  .floor-job-count {
+  .floor-job-station {
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -482,7 +480,6 @@ export const floorJobListStyles = css`
     border-block-end: 1px solid var(--wt-color-border);
   }
   .floor-job-station,
-  .floor-job-count,
   .floor-job-tables::part(header) {
     font-size: calc((var(--wt-font-size-md) + var(--wt-menu-row-label-size)) / 2);
   }
@@ -535,11 +532,12 @@ export const floorJobListStyles = css`
     --job-color: var(--wt-color-table-seated);
   }
   .floor-job:is([data-job="table-warning"], [data-job="reserved"]) > wt-button {
-    --wt-button-padding-inline: var(--wt-space-2);
+    --wt-button-padding-inline: var(--floor-job-action-padding, var(--wt-space-2));
   }
   .floor-job[data-job="reserved"]:has(> wt-button) {
+    --floor-job-action-padding: var(--wt-space-1);
     column-gap: var(--wt-space-1);
-    padding-inline-end: var(--wt-space-2);
+    padding-inline-end: calc(var(--wt-space-1) / 2);
   }
   .floor-job[data-job="reserved"]:has(> wt-button) .floor-job-open {
     padding-inline-end: 0;
@@ -577,14 +575,17 @@ export const floorJobListStyles = css`
     font-weight: var(--wt-font-weight-bold);
   }
   .floor-job-title:has(.floor-booking-name) {
+    --floor-job-time-gap: var(--wt-space-2);
     display: flex;
     align-items: baseline;
     white-space: nowrap;
   }
-  .floor-booking-name {
+  .floor-booking-name,
+  [data-job="reserved"] .floor-job-detail {
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .floor-job-room {
     color: var(--wt-color-text-muted);
@@ -592,7 +593,7 @@ export const floorJobListStyles = css`
   }
   .floor-job-time {
     color: var(--job-color);
-    margin-inline-start: var(--wt-space-1);
+    margin-inline-start: var(--floor-job-time-gap, var(--wt-space-1));
     font-size: var(--wt-font-size-md);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -611,10 +612,6 @@ export const floorJobListStyles = css`
   }
   .floor-job-detail strong {
     color: var(--wt-color-text);
-  }
-  .floor-job-count {
-    color: var(--wt-color-text-muted);
-    min-block-size: var(--wt-tap-min);
   }
   .station-collection {
     box-sizing: border-box;

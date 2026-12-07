@@ -422,6 +422,7 @@ const ROUTES: readonly Row[] = [
   ],
   ordering("POST", `/api/working-orders/${id}/copied-bill-answer`),
   ordering("GET", `/api/tables/${id}/seat-booking`),
+  ordering("GET", "/api/tables/booking-warnings"),
   ordering("POST", `/api/tables/${id}/seat`),
   ordering("POST", `/api/tables/${id}/move-delivery`),
   ordering("GET", `/api/tables/${id}/move-booking`),

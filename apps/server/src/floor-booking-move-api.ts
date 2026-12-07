@@ -47,16 +47,40 @@ export function mountFloorBookingMoveApi(
   catchUpFloor: (tx: Transaction) => Promise<unknown>,
 ): void {
   const relocation = deps.floorAnnotators?.find((annotator) => annotator.relocation)?.relocation;
+  app.get("/api/tables/booking-warnings", (c) => {
+    c.header("Cache-Control", "no-store");
+    return run(c, log, async () => {
+      const session = await requireSession(deps, c, { action: "take-orders" });
+      const rows = (c.req.queries("row") ?? []).map((row) => {
+        const [id, ...minute] = row.split(":");
+        return { tableId: requireTargetTable(id, "tableId"), time: bookingTime(minute.join(":")) };
+      });
+      return c.json(
+        await withTransaction(deps.db, async (tx) => {
+          const current = await recheckFireSession(tx, session);
+          await checkZones(tx, current, rows);
+          await catchUpFloor(tx);
+          const warnings = [];
+          const now = deps.clock.now().instant;
+          if (relocation !== undefined)
+            for (const row of rows) {
+              if ((await holderOf(tx, row.tableId)) === null) continue;
+              const booking = await relocation.read(tx, now, row.tableId, row.time);
+              if (booking !== null)
+                warnings.push({ ...row, name: booking.name, partySize: booking.partySize });
+            }
+          return warnings;
+        }),
+      );
+    });
+  });
   app.get("/api/tables/:id/move-booking", (c) => {
     c.header("Cache-Control", "no-store");
     return run(c, log, async () => {
       const session = await requireSession(deps, c, { action: "take-orders" });
       const sourceId = requireTargetTable(c.req.param("id"), "sourceId");
       const time = bookingTime(c.req.query("time"));
-      const view = c.req.query("view");
-      if (view !== undefined && view !== "warning") throw invalid("view");
       const target = c.req.query("targetId");
-      if (view === "warning" && target !== undefined) throw invalid("targetId");
       const targetId = target === undefined ? undefined : requireTargetTable(target, "targetId");
       const details = await withTransaction(deps.db, async (tx) => {
         const current = await recheckFireSession(tx, session);
@@ -69,7 +93,6 @@ export function mountFloorBookingMoveApi(
         const now = deps.clock.now().instant;
         const booking = await relocation.read(tx, now, sourceId, time);
         if (booking === null) return null;
-        if (view === "warning") return { name: booking.name, partySize: booking.partySize };
         if (targetId !== undefined) await checkDestination(tx, sourceId, targetId);
         return {
           booking,

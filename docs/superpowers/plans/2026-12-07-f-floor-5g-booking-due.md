@@ -72,3 +72,21 @@ for this warning and keep booking names out of the floor plan’s own read.
 
 Record the 21:58 decision with dated pointers in redesign §§9.7 and 14.3. Claude read the
 amendment on 7 December. The watcher cleared it at 22:01 in Lane F `questions.md`.
+
+## 7 December, 22:17 — Refresh the warning with Floor
+
+The watcher cleared a shared warning read after Claude changed a displayed party from four to
+six and the row kept showing four. This replaces the specific endpoint and read timing in the
+21:58 amendment. When Floor receives a new tables snapshot, request the labels for all visible
+due jobs together. Keep the current labels while the read runs and retry a failed read on the next
+snapshot. A row without a label shows the booking time and table.
+
+`GET /api/tables/booking-warnings` takes a table and minute for each visible job. It checks the
+current session, action and all requested zones, then returns the table and minute with the name
+and party size for each match. It keeps `Cache-Control: no-store`. The Floor state and move
+picker responses retain their own fields. Tests cover two visible rows sharing a read, an edited
+party size, retry after a failed read, a released table and a request outside the device's zones.
+
+The 22:22 Lane P retake covers All zones and the time-only fallback in both languages and
+compares the shared sheet with Move delivery. The due job writes “Garcia (4)”, the sheet summary
+writes “Garcia · 4 guests”, and the destination warning writes “Miller, 2”.

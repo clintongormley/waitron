@@ -30,16 +30,12 @@ interface Move {
   pinError?: ApproverRefusal;
 }
 
-interface FloorBookingMoveHost extends FloorBookingHost {
-  tables: readonly TableState[];
-}
-
 export class FloorBookingMove {
   #move?: Move;
   readonly warnings: FloorBookingWarnings;
 
   constructor(
-    private host: FloorBookingMoveHost,
+    private host: FloorBookingHost,
     private refresh: () => void,
   ) {
     this.warnings = new FloorBookingWarnings(host);
@@ -99,7 +95,6 @@ export class FloorBookingMove {
       await api.moveBooking(move.source.id, details.booking.id, move.time, target.id, override);
       if (!this.#current(sending)) return;
       this.#set();
-      this.warnings.clear();
       this.refresh();
     } catch (error) {
       if (!this.#current(sending)) return;
@@ -142,7 +137,7 @@ export class FloorBookingMove {
         open
         modal
         ?busy=${busy || approval === true}
-        heading=${target === undefined ? choose : t("floor.delivery_confirm")}
+        heading=${target !== undefined ? t("floor.delivery_confirm") : details === undefined && refusal !== undefined ? label : choose}
         back-label=${target === undefined ? "" : choose}
         message=${message}
         message-tone=${refusal === undefined ? "" : "danger"}
@@ -173,7 +168,10 @@ export class FloorBookingMove {
   }
 
   #steps(move: Move, label: string) {
-    if (move.checking) return html`<p data-sheet-question role="status">${t("table.loading")}</p>`;
+    if (move.checking)
+      return html`<p class="floor-move-summary" data-sheet-question role="status">
+        ${t("table.loading")}
+      </p>`;
     const { details, source, target } = move;
     if (details === undefined) return nothing;
     const { booking } = details;

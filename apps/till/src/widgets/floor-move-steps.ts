@@ -18,7 +18,7 @@ export function floorMoveTargets(
   return html`<p class="floor-move-summary" data-sheet-question>${question}</p>
     ${
       targets.length === 0
-        ? html`<p data-sheet-message>${empty}</p>`
+        ? html`<p class="floor-move-summary" data-sheet-message>${empty}</p>`
         : targets.map((table) => tableTarget(table, undefined, pick, useTile))
     }`;
 }

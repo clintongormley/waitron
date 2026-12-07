@@ -632,13 +632,19 @@ it("opens a due booking on an occupied table and moves only that booking after a
     destinationBooking: { time: "18:30", name: "Miller", partySize: 4 },
     authorizers: expect.arrayContaining([expect.objectContaining({ personId: approver!.id })]),
   });
-  const warning = await app.request(`${path}?time=13:45&view=warning`, { headers: { cookie } });
-  expect(warning.headers.get("Cache-Control")).toBe("no-store");
-  expect(await warning.json()).toEqual({ name: "Garcia", partySize: 4 });
-  const free = await app.request(`/api/tables/${b}/move-booking?time=18:30&view=warning`, {
+  const warnings = "/api/tables/booking-warnings";
+  const warning = await app.request(`${warnings}?row=${a}:13:45&row=${b}:18:30`, {
     headers: { cookie },
   });
-  expect(await free.json()).toBeNull();
+  expect(warning.headers.get("Cache-Control")).toBe("no-store");
+  expect(await warning.json()).toEqual([
+    { tableId: a, time: "13:45", name: "Garcia", partySize: 4 },
+  ]);
+  const invalidWarning = await app.request(`${warnings}?row=${a}:29:00`, { headers: { cookie } });
+  expect(invalidWarning.status).toBe(400);
+  expect(await invalidWarning.json()).toEqual({
+    error: { code: "management.request_invalid", params: { field: "time" } },
+  });
   const floor = await app.request("/api/tables/state", { headers: { cookie } });
   const tables = await floor.json();
   expect(tables).toContainEqual(

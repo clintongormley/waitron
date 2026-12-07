@@ -676,7 +676,9 @@ it("moves a due booking from Other jobs without opening the order", async () => 
     });
   const el = await phone({
     getTablesState: vi.fn(async () => tables),
-    getDueBookingWarning: vi.fn(async () => ({ name: "Garcia", partySize: 4 })),
+    getDueBookingWarnings: vi.fn(async () => [
+      { tableId: "t4", time: "13:45", name: "Garcia", partySize: 4 },
+    ]),
     getMoveBooking,
     moveBooking,
   });
@@ -709,18 +711,93 @@ it("moves a due booking from Other jobs without opening the order", async () => 
 });
 
 it("discards a due booking name when the Floor loses permission to take orders", async () => {
-  const pending = held();
+  const pending = deferred<{ tableId: string; time: string; name: string; partySize: number }[]>();
+  const resumed = deferred<{ tableId: string; time: string; name: string; partySize: number }[]>();
+  const getDueBookingWarnings = vi
+    .fn()
+    .mockReturnValueOnce(pending.promise)
+    .mockReturnValue(resumed.promise);
   const el = await phone({
     getTablesState: vi.fn(async () => [seated({ nextReservation: { time: "13:45", due: true } })]),
-    getDueBookingWarning: pending.call,
+    getDueBookingWarnings,
   });
   const screen = floor(el)!;
-  await expect.poll(() => pending.call.mock.calls.length).toBe(1);
+  await expect.poll(() => getDueBookingWarnings.mock.calls.length).toBe(1);
   screen.canChangeToday = false;
   await screen.updateComplete;
-  pending.answer.settle({ name: "Garcia", partySize: 4 });
-  await pending.call.mock.results[0]!.value;
+  screen.canChangeToday = true;
+  await screen.updateComplete;
+  pending.resolve([{ tableId: "t4", time: "13:45", name: "Garcia", partySize: 4 }]);
+  await pending.promise;
   await flush(el);
-  await expect.element(page.getByRole("button", { name: /Booking due at 13:45/ })).toBeVisible();
   expect(page.getByRole("button", { name: /Garcia/ }).query()).toBeNull();
+  await expect.element(page.getByRole("button", { name: /Booking due at 13:45/ })).toBeVisible();
+  resumed.resolve([{ tableId: "t4", time: "13:45", name: "Miller", partySize: 2 }]);
+  await expect.element(page.getByRole("button", { name: /Miller \(2\) due 13:45/ })).toBeVisible();
+});
+
+it("refreshes all visible booking warnings together after a new Floor snapshot", async () => {
+  const garcia = { tableId: "t4", time: "13:45", name: "Garcia", partySize: 4 };
+  const miller = { tableId: "t7", time: "13:50", name: "Miller", partySize: 2 };
+  const refreshed = deferred<(typeof garcia)[]>();
+  const getDueBookingWarnings = vi
+    .fn()
+    .mockResolvedValueOnce([garcia, miller])
+    .mockReturnValue(refreshed.promise);
+  const el = await phone({
+    getTablesState: vi.fn(async () => [
+      seated({ nextReservation: { time: "13:45", due: true } }),
+      seated(
+        { id: "t7", label: "7", nextReservation: { time: "13:50", due: true } },
+        {
+          id: "v7",
+          tableIds: ["t7"],
+        },
+      ),
+    ]),
+    getDueBookingWarnings,
+  });
+  const original = page.getByRole("button", { name: /Garcia \(4\) due 13:45/ });
+  await expect.element(original).toBeVisible();
+  expect(getDueBookingWarnings).toHaveBeenCalledExactlyOnceWith([
+    { tableId: "t4", time: "13:45" },
+    { tableId: "t7", time: "13:50" },
+  ]);
+  const screen = floor(el)!;
+  screen.tables = [...screen.tables];
+  await expect.poll(() => getDueBookingWarnings.mock.calls.length).toBe(2);
+  await expect.element(original).toBeVisible();
+  refreshed.resolve([{ ...garcia, partySize: 6 }, miller]);
+  await expect.element(page.getByRole("button", { name: /Garcia \(6\) due 13:45/ })).toBeVisible();
+  expect(getDueBookingWarnings).toHaveBeenCalledTimes(2);
+});
+
+it("retries a failed warning read only after the Floor gets a fresh snapshot", async () => {
+  const getDueBookingWarnings = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("network"))
+    .mockResolvedValue([{ tableId: "t4", time: "13:45", name: "Garcia", partySize: 4 }]);
+  const el = await phone({
+    getTablesState: vi.fn(async () => [seated({ nextReservation: { time: "13:45", due: true } })]),
+    getDueBookingWarnings,
+  });
+  await expect.poll(() => getDueBookingWarnings.mock.calls.length).toBe(1);
+  const screen = floor(el)!;
+  screen.requestUpdate();
+  await screen.updateComplete;
+  expect(getDueBookingWarnings).toHaveBeenCalledTimes(1);
+  screen.tables = [...screen.tables];
+  await expect.element(page.getByRole("button", { name: /Garcia \(4\) due 13:45/ })).toBeVisible();
+  expect(getDueBookingWarnings).toHaveBeenCalledTimes(2);
+});
+
+it("names the move when a due booking has already gone", async () => {
+  await phone({
+    getTablesState: vi.fn(async () => [seated({ nextReservation: { time: "13:45", due: true } })]),
+    getDueBookingWarnings: vi.fn(async () => []),
+    getMoveBooking: vi.fn(async () => null),
+  });
+  await page.getByRole("button", { name: "Move the booking · Table 4", exact: true }).click();
+  await expect.element(page.getByRole("dialog", { name: "Move the booking" })).toBeVisible();
+  await expect.element(page.getByText(codeMessage("booking.invalid_transition"))).toBeVisible();
 });
