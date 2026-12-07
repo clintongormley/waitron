@@ -145,6 +145,13 @@ afterEach(() => {
 });
 
 describe("the full invoice's delivery status", () => {
+  it.each(["ca-ES", "ca-ES-valencia"])("shows an emailed invoice as sent in %s", async (locale) => {
+    setLocale(locale);
+    const sent = attempt({ medium: "email", status: "sent" });
+    const el = await open(stubApi(f1(deliveries(sent))));
+    expect(text(el, "delivery-status")).toBe("Enviada per correu electrònic.");
+  });
+
   it.each([
     ["no attempt yet", null, "Not sent yet.", "Aún no enviada."],
     [

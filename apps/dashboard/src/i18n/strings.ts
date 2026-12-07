@@ -1,3 +1,4 @@
+import { catalanOrders, valencianOrders } from "./strings/orders.js";
 import { catalanCataloguePages, valencianCataloguePages } from "./strings/catalogue-pages.js";
 import { catalanProductDialogs, valencianProductDialogs } from "./strings/product-dialogs.js";
 import { catalanProducts, valencianProducts } from "./strings/products.js";
@@ -10859,6 +10860,7 @@ export const regionalDashboardCatalogues = {
     ...catalanMenuStructure,
     ...catalanMenuEditor,
     ...catalanSetMenus,
+    ...catalanOrders,
   },
   "ca-ES-valencia": {
     ...valencianSignInAndShell,
@@ -10878,6 +10880,7 @@ export const regionalDashboardCatalogues = {
     ...valencianMenuStructure,
     ...valencianMenuEditor,
     ...valencianSetMenus,
+    ...valencianOrders,
   },
 };
 

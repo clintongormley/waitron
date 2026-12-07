@@ -327,6 +327,18 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     overrides: dashboardProductDialogs(regionalDashboardCatalogues["ca-ES-valencia"]),
   },
   {
+    name: "Catalan and Valencian Dashboard Orders and invoice customer search",
+    english: dashboardOrders(dashboardEnglish),
+    base: dashboardOrders(regionalDashboardCatalogues["ca-ES"]),
+    overrides: dashboardOrders(regionalDashboardCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian Dashboard Orders and invoice customer refusals",
+    english: dashboardOrderCodeText("en"),
+    base: dashboardOrderCodeText("ca-ES"),
+    overrides: dashboardOrderCodeText("ca-ES-valencia"),
+  },
+  {
     name: "Catalan and Valencian standalone Dashboard catalogue pages",
     english: dashboardCataloguePages(dashboardEnglish),
     base: dashboardCataloguePages(regionalDashboardCatalogues["ca-ES"]),
@@ -636,6 +648,37 @@ function dashboardCataloguePages(strings: Strings): Strings {
   ]);
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) => sections.test(key) || sharedKeys.has(key)),
+  );
+}
+
+function dashboardOrders(strings: Strings): Strings {
+  const sections = /^(orders|invoice_customer)\./;
+  const sharedKeys = new Set([
+    "hours.back",
+    "receipts.invalid_email",
+    "reports.custom_dates",
+    "reports.range_backwards",
+    "reports.this_business_day",
+  ]);
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) => sections.test(key) || sharedKeys.has(key)),
+  );
+}
+
+function dashboardOrderCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+  return localizedCodeText(
+    {
+      "working_order.not_found": dashboardCodes["working_order.not_found"],
+      "invoice_delivery.active": dashboardCodes["invoice_delivery.active"],
+      "invoice_delivery.printer_invalid": dashboardCodes["invoice_delivery.printer_invalid"],
+      "invoice_delivery.email_unavailable": dashboardCodes["invoice_delivery.email_unavailable"],
+      "invoice_delivery.full_invoice_required":
+        dashboardCodes["invoice_delivery.full_invoice_required"],
+      "invoice_delivery.not_found": dashboardCodes["invoice_delivery.not_found"],
+      "submission.id_reused": dashboardCodes["submission.id_reused"],
+      "invoice_customer.not_found": dashboardCodes["invoice_customer.not_found"],
+    },
+    locale,
   );
 }
 
