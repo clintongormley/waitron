@@ -152,7 +152,7 @@ it("uses the returned period bounds for previous and next, and ignores an old pe
   await click(m.root, '[data-step="next"]');
   await expect
     .poll(() => m.root.querySelector("[data-hours-period]")?.textContent?.trim())
-    .toMatch(/1.*14 Feb 2026/);
+    .toMatch(/1.*14\sFeb\s2026/);
   await click(m.root, '[data-step="next"]');
   await expect.poll(() => m.reads.some((r) => r.path.endsWith("date=2026-02-15"))).toBe(true);
 });
@@ -597,7 +597,7 @@ it.each([
   const m = await mountManagerHours();
   await record(m.root);
   const boxes = await stepThrough(m);
-  expect(boxes.map(({ title }) => title)).toEqual(expected);
+  expect(boxes.map(({ title }) => title.replace(/\s/g, " "))).toEqual(expected);
 });
 
 it.each([

@@ -252,7 +252,9 @@ it("names a frozen period that is not a whole month and shows a lowered total wi
   const root = el.shadowRoot!;
   const closed = root.querySelector("[data-closure]")!;
   expect(closed.querySelector("h2")!.textContent!.trim()).toBe(t("hours.frozen"));
-  expect(closed.querySelector("p")!.textContent!.trim()).toBe("1 – 15 Jan 2026");
+  expect(closed.querySelector("p")!.textContent!.trim().replace(/\s/g, " ")).toBe(
+    "1 – 15 Jan 2026",
+  );
   const impact = [...root.querySelector("[data-impact]")!.querySelectorAll("dd")].map((dd) =>
     dd.textContent!.trim(),
   );

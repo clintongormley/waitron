@@ -487,7 +487,9 @@ it.each([
   const titles: string[] = [];
   for (const shown of weeksAndMonths) {
     await showPeriod(el, shown);
-    titles.push(el.shadowRoot!.querySelector(".period strong")!.textContent!.trim());
+    titles.push(
+      el.shadowRoot!.querySelector(".period strong")!.textContent!.trim().replace(/\s/g, " "),
+    );
   }
   expect(titles).toEqual(expected);
 });
@@ -512,6 +514,43 @@ it.each([
     }
     expect(titles.size).toBe(weeksAndMonths.length);
     expect([...places]).toHaveLength(1);
+  },
+);
+
+/** 374 px is the till's hours column on a 390 px phone, inside the till's own margins. */
+it.each([
+  ["en-GB", false, 374],
+  ["es-ES", false, 374],
+  ["en-GB", false, 390],
+  ["es-ES", false, 390],
+  ["en-GB", true, 344],
+  ["es-ES", true, 344],
+])(
+  "puts a week across two months on one line and breaks one across two years only after its dash in %s (dashboard %s, %ipx wide)",
+  async (locale, dashboard, width) => {
+    const { el, host } = await mount({ dashboard, locale });
+    host.style.inlineSize = `${width}px`;
+    await showPeriod(el, ["week", { start: "2026-11-30", end: "2026-12-07" }]);
+    const strong = () => el.shadowRoot!.querySelector(".period strong")!;
+    expect(textLineCount(strong()), strong().textContent!).toBe(1);
+    await showPeriod(el, ["week", { start: "2026-12-28", end: "2027-01-04" }]);
+    const text = [...strong().childNodes].find((node) => node.textContent!.includes("–"))!;
+    const words = text.textContent!;
+    const charTop = (index: number) => {
+      const range = document.createRange();
+      range.setStart(text, index);
+      range.setEnd(text, index + 1);
+      return Math.round(range.getBoundingClientRect().top);
+    };
+    const dash = words.indexOf("–");
+    const tops = [...words].map((_, index) => charTop(index));
+    const before = new Set(tops.slice(0, dash + 1).filter((_, index) => words[index]!.trim()));
+    const after = new Set(
+      tops.slice(dash + 1).filter((_, index) => words[dash + 1 + index]!.trim()),
+    );
+    expect([...before], words).toHaveLength(1);
+    expect([...after], words).toHaveLength(1);
+    expect([...after][0]!, words).toBeGreaterThanOrEqual([...before][0]!);
   },
 );
 
