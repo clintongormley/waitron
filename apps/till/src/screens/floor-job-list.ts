@@ -251,7 +251,7 @@ function otherRows(other: Jobs["other"], actions: ListActions) {
           ({ table, kind, name, text, time }) => {
             const label = tableJobName(table, name);
             if (kind === "reserved" && table.nextReservation?.due) {
-              const [before, after] = t("floor.booking_table_taken").split("{table}");
+              const [before, after = ""] = t("floor.booking_table_taken").split("{table}");
               return row(
                 table,
                 kind,
@@ -534,7 +534,7 @@ export const floorJobListStyles = css`
     padding-inline-end: var(--wt-space-2);
   }
   .floor-job[data-job="reserved"]:has(> wt-button) .floor-job-open {
-    padding-inline: var(--wt-space-2) var(--wt-space-1);
+    padding-inline-end: 0;
   }
   .floor-job-open {
     align-self: stretch;

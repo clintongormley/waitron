@@ -1,7 +1,9 @@
 import { css, unsafeCSS } from "lit";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
+import { floorMoveStepStyles } from "../widgets/floor-move-steps.js";
 
 export const tillFloorScreenStyles = css`
+  ${floorMoveStepStyles}
   /* Raised table controls stay under the shell's overlay. */
   :host {
     display: flex;
@@ -54,10 +56,6 @@ export const tillFloorScreenStyles = css`
   [data-delivery-move] > wt-choice-tile + wt-choice-tile,
   [data-booking-move] > .table-target + .table-target {
     margin-block-start: var(--wt-space-2);
-  }
-
-  :is([data-delivery-move], [data-booking-move]) > [data-sheet-question] {
-    padding-inline: max(0px, calc(var(--wt-menu-row-padding-start) - var(--wt-space-4)));
   }
 
   /* As wide as its words and button, so its help badge hangs on Update layout's corner. */

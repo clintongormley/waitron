@@ -134,7 +134,10 @@ it.each([
     setLocale(locale);
     const { el, host } = await mountWidget<TillFloorScreen>("till-floor-screen", {
       zones: [{ ...zone, hasPlan: true }],
-      tables: [seated({ nextReservation: { time: "21:30", due: true } })],
+      tables: [
+        seated({ nextReservation: { time: "21:30", due: true } }),
+        table({ id: "t5", label: "5", nextReservation: { time: "22:30" } }),
+      ],
       tablesAnswered: true,
       handheld: width === 390,
       allZones: true,
@@ -148,7 +151,11 @@ it.each([
     const action = page.getByRole("button", { name: new RegExp(t("floor.move_booking")) });
     await expect.element(action, { timeout: 2000 }).toBeVisible();
     const root = el.shadowRoot!;
-    const row = root.querySelector('[data-job="reserved"]')!;
+    const row = root.querySelector('[data-job-table="t4"]')!;
+    const nextTitle = root.querySelector('[data-job-table="t5"] .floor-job-title')!;
+    expect
+      .soft(row.querySelector(".floor-job-title")!.getBoundingClientRect().left)
+      .toBe(nextTitle.getBoundingClientRect().left);
     for (const selector of [".floor-job-title", ".floor-job-detail"]) {
       const line = row.querySelector(selector)!;
       const range = document.createRange();
