@@ -1577,8 +1577,23 @@ it("asks about an edited placement on Back while keeping the staged Structure ch
     }),
     getMenuStructure: async (id) => {
       const structure = await fixture.getMenuStructure!(id);
+      if (id === "wine")
+        return {
+          ...structure,
+          rootSectionId: "s-wine",
+          root: {
+            id: "s-wine",
+            internalName: "Wine",
+            names: {},
+            image: null,
+            color: null,
+            members: [],
+          },
+          nodes: [],
+        };
       return {
         ...structure,
+        includable: [{ id: "wine", name: "Wine", rootSectionId: "s-wine" }],
         nodes: [
           ...structure.nodes,
           {
@@ -1635,6 +1650,22 @@ it("asks about an edited placement on Back while keeping the staged Structure ch
       '[data-test="structure-save"]',
     )!.disabled,
   ).toBe(false);
+  await userEvent.click(page.getByRole("button", { name: "Actions: Lunch", exact: true }));
+  await userEvent.click(page.getByRole("button", { name: "Include a menu…" }));
+  await userEvent.click(page.getByRole("combobox", { name: "Include a menu" }));
+  await userEvent.click(page.getByRole("option", { name: "Wine", exact: true }));
+  await userEvent.click(page.getByRole("button", { name: "Actions: Menu: Wine" }));
+  await userEvent.click(page.getByRole("button", { name: "Edit…", exact: true }));
+  await userEvent.fill(field.shadowRoot!.querySelector("input")!, "Wine by the glass");
+
+  history.forward();
+  await expect.poll(() => m.question.open).toBe(true);
+  expect(field.value).toBe("Wine by the glass");
+  await choose(m, "discard");
+  await expect.poll(() => location.pathname).toBe(editor);
+  history.back();
+  await expect.poll(() => location.pathname).toBe(address);
+
   await userEvent.click(page.getByRole("button", { name: "Actions: Menu: Drinks" }));
   await userEvent.click(page.getByRole("button", { name: "Remove", exact: true }));
   history.forward();

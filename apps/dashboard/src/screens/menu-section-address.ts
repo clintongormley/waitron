@@ -168,8 +168,10 @@ export class MenuStructureAddress {
       withoutEditor(destination.pathname) !== withoutEditor(current.pathname)
     )
       return undefined;
-    const test = this.editor?.key === placementEditor ? "include-folder-form" : "section-form";
-    const form = root.querySelector(`[data-test="${test}"]`);
-    return form ? [form] : [];
+    return Array.from(
+      root.querySelectorAll<HTMLElement & { open: boolean }>(
+        '[data-test="section-form"], [data-test="include-folder-form"]',
+      ),
+    ).filter((form) => form.open);
   }
 }
