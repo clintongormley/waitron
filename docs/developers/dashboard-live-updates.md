@@ -11,10 +11,11 @@ equipment and floor reads refresh on changes and retain their timers because the
 on time or server memory. Transfers keep their timer to detect ended person sessions; table-allergy
 timed reads stay quiet while connected and resume when thirty seconds of silence counts the
 connection down. Payment-owned equipment changes use the equipment timer, so disabling payments
-does not leave a rejected subscription. Handhelds and kitchen displays retain
-timed reads under jr11's measured tills-only fallback, including handheld pending-payment reads.
-On tills, station and pass screens, clocking, receipt delivery and the open bill draft also refresh
-on their declared changes. Kitchen, clocking and delivery timers remain because their answers age
+does not leave a rejected subscription. Every POS device has a live connection. Kitchen displays
+retain their timed reads. On the POS, station and pass screens, clocking, receipt delivery and
+open bill drafts also refresh on their declared changes. A handheld Pay window watches its pending
+cards through `bill_payments`. Its five-second fallback reads while the feed is down or when the
+last balance or receipt read failed or was discarded. Kitchen, clocking and delivery timers remain because their answers age
 with time. Clocking interests follow the available clocking controller. Bill drafts quiet their fifteen-second chain while
 connected and refresh on reconnect or loss; their draft, bill-family and balance reads use stored
 rows. Kitchen event bursts have one read in flight and one queued; their timed reads retain their

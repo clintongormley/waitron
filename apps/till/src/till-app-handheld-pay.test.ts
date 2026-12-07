@@ -4,6 +4,7 @@ import { formatEquipmentCode } from "@waitron/shared";
 import type { WtCombobox, WtShareList, WtTopBar } from "@waitron/ui";
 import { navigationGuardFor } from "@waitron/ui";
 import { deferred } from "../test/clock-app.js";
+import { liveReadFixture } from "../test/live-connection.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
@@ -1590,6 +1591,25 @@ describe("a presented bill on a handheld", () => {
     emit(presented(el)!, "presented-pay", detail);
     await flush(el);
   }
+
+  it("refreshes the presented Pay amount from the bill family on a live payment change", async () => {
+    const stream = liveReadFixture();
+    const getPartyBills = vi.fn().mockResolvedValue([placedBill]);
+    const { el } = await openPresented({ readLiveEvents: stream.read, getPartyBills });
+    expect(stream.reads.at(-1)?.types).toContain("bill_payments");
+    stream.event("ready");
+    await flush(el);
+    expect(presented(el)?.amount).toBe("120.00");
+    const reads = getPartyBills.mock.calls.length;
+    getPartyBills.mockResolvedValue([{ ...placedBill, outstanding: "80.00", hasPayments: true }]);
+
+    stream.event("change", '[{"type":"bill_payments"}]');
+    await flush(el);
+
+    expect(getPartyBills.mock.calls).toHaveLength(reads + 1);
+    expect(presented(el)?.amount).toBe("80.00");
+    expect(text(inPresented(el, "[data-quiet-pay] [data-quiet-pay-amount]"))).toBe(money("80.00"));
+  });
 
   it("browser Back closes presented Pay and returns to the bill", async () => {
     const { el } = await openPresented();
@@ -4992,12 +5012,18 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
   async function pendingShare(
     getBillBalance = vi.fn(async () => ownIs("pending")),
     timeouts = false,
-    overrides: Partial<Pick<TillApi, "getTenderRefundAcknowledgment">> = {},
+    {
+      stream,
+      ...overrides
+    }: Partial<Pick<TillApi, "getTenderRefundAcknowledgment">> & {
+      stream?: ReturnType<typeof liveReadFixture>;
+    } = {},
   ) {
     getBillBalance.mockImplementation(async () => balanceOf());
     const { el } = await mountApp(
       onPhone({
         ...overrides,
+        ...(stream === undefined ? {} : { readLiveEvents: stream.read }),
         getBillBalance,
         previewBillPayment: vi.fn().mockResolvedValue(share),
         takeBillPayment: vi.fn().mockResolvedValue({
@@ -5012,6 +5038,12 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     await splitAmong(el, 3);
     await choosePayMethod(el, "card");
     const charge = await readyBillCharge(el);
+    if (stream !== undefined) {
+      expect(stream.reads.at(-1)?.types).toContain("bill_payments");
+      stream.event("ready");
+      await flush(el);
+      getBillBalance.mockResolvedValue(ownIs("pending"));
+    }
     if (timeouts) {
       vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
       charge.shadowRoot!.querySelector("button")!.click();
@@ -5279,6 +5311,88 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     expect(inDialog(el, "[data-pay-uncertain]")).not.toBeNull();
   });
 
+  it("reads a pending card on a ready feed or payment change and skips a healthy tick", async () => {
+    const stream = liveReadFixture();
+    const getBillBalance = vi.fn(async () => ownIs("pending"));
+    const { el, reads } = await pendingShare(getBillBalance, false, { stream });
+
+    const boundedReads = () =>
+      vi.mocked(api.getBillBalance).mock.calls.filter(([, options]) => options?.signal).length;
+    await tick(el);
+    expect(reads()).toBe(0);
+    expect(boundedReads()).toBe(1);
+    getBillBalance.mockResolvedValue(ownIs("received"));
+    stream.event("change", '[{"type":"bill_payments"}]');
+    await flush(el);
+
+    expect(reads()).toBe(1);
+    expect(inDialog(el, "[data-pay-uncertain]")).toBeNull();
+    expect(paidScreen(el)?.sentence).toBe(t("paid.by_card").replace("{amount}", money("40.00")));
+    stream.event("change", '[{"type":"bill_payments"}]');
+    await flush(el);
+    expect(boundedReads()).toBe(2);
+  });
+
+  it("retries a failed live payment read at the next tick", async () => {
+    const stream = liveReadFixture();
+    const getBillBalance = vi.fn(async () => ownIs("pending"));
+    const { el, reads } = await pendingShare(getBillBalance, false, { stream });
+    const answer = deferred<BillBalance>();
+    getBillBalance.mockReturnValueOnce(answer.promise);
+    getBillBalance.mockResolvedValue(ownIs("received"));
+
+    stream.event("change", '[{"type":"bill_payments"}]');
+    await flush(el);
+    answer.reject(new TypeError("Failed to fetch"));
+    await flush(el);
+    expect(reads()).toBe(1);
+    expect(vi.mocked(api.getBillBalance).mock.lastCall?.[1]?.signal).toBeInstanceOf(AbortSignal);
+    expect(inDialog(el, "[data-pay-uncertain]")).not.toBeNull();
+    expect(dialog(el)?.refusal).toBeNull();
+    await tick(el);
+
+    expect(reads()).toBe(2);
+    expect(inDialog(el, "[data-pay-uncertain]")).toBeNull();
+  });
+
+  it("queues the latest live payment read behind the one already out", async () => {
+    const stream = liveReadFixture();
+    const getBillBalance = vi.fn(async () => ownIs("pending"));
+    const { el, reads } = await pendingShare(getBillBalance, false, { stream });
+    const answer = deferred<BillBalance>();
+    getBillBalance.mockReturnValueOnce(answer.promise);
+    getBillBalance.mockResolvedValue(ownIs("received"));
+
+    stream.event("change", '[{"type":"bill_payments"}]');
+    await flush(el);
+    stream.event("change", '[{"type":"bill_payments"}]');
+    await flush(el);
+    expect(reads()).toBe(1);
+    answer.resolve(ownIs("pending"));
+    await flush(el);
+
+    expect(reads()).toBe(2);
+    expect(inDialog(el, "[data-pay-uncertain]")).toBeNull();
+  });
+
+  it("reads on connection loss and recovery and polls only while down", async () => {
+    const stream = liveReadFixture();
+    const { el, reads } = await pendingShare(undefined, false, { stream });
+    const lost = stream.reads.at(-1)!;
+    lost.end();
+    await flush(el);
+    expect(reads()).toBe(1);
+    await tick(el);
+    expect(reads()).toBe(2);
+
+    await expect.poll(() => stream.reads.at(-1)).not.toBe(lost);
+    stream.event("ready");
+    await flush(el);
+    expect(reads()).toBe(3);
+    await tick(el);
+    expect(reads()).toBe(3);
+  });
+
   it("sends no second read while the one before is still out", async () => {
     const getBillBalance = vi.fn(async () => ownIs("pending"));
     const { el, reads } = await pendingShare(getBillBalance);
@@ -5481,6 +5595,35 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
 
       expect(dialog(el)!.balance!.outstanding).toBe("40.00");
       expect(dialog(el)!.balance!.payments).toHaveLength(2);
+    });
+
+    it("retries a live read overtaken by the next guest's payment at the next tick", async () => {
+      const stream = liveReadFixture();
+      const getBillBalance = vi.fn(async () => ownIs("pending"));
+      const { el, reads } = await pendingShare(getBillBalance, false, { stream });
+      const answer = deferred<BillBalance>();
+      getBillBalance.mockReturnValueOnce(answer.promise);
+      stream.event("change", '[{"type":"bill_payments"}]');
+      await flush(el);
+      expect(reads()).toBe(1);
+      expect(vi.mocked(api.getBillBalance).mock.lastCall?.[1]?.signal).toBeInstanceOf(AbortSignal);
+      const paid = { ...second, state: "received" as const };
+      const after = bothAt("pending", paid);
+      await nextGuest(el, { ...takenOf(paid, {}), balance: after });
+      await expect.poll(() => inDialog(el, "[data-pay-card-ask-take]")).not.toBeNull();
+      await press(el, "[data-pay-card-ask-take]");
+      expect(sent()).toHaveLength(2);
+      expect(dialog(el)?.balance?.payments).toHaveLength(2);
+      getBillBalance.mockResolvedValue(bothAt("received", paid));
+      answer.resolve(ownIs("received"));
+      await flush(el);
+      expect(reads()).toBe(1);
+      expect(dialog(el)?.balance?.payments).toHaveLength(2);
+      expect(inDialog(el, "[data-pay-notice]")).toBeNull();
+      await tick(el);
+
+      expect(reads()).toBe(2);
+      expect(text(inDialog(el, "[data-pay-notice]"))).toBe(late("bill_pay.late_received"));
     });
 
     it("the earlier card received after the next guest's card keeps the next guest's taken view and says so in the notice", async () => {
@@ -5916,22 +6059,33 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     expect(getFiledTicket).toHaveBeenCalledOnce();
   });
 
-  it("a ticket that cannot be read leaves the sheet as it is, and the next tick tries again", async () => {
-    const getFiledTicket = vi
-      .fn()
-      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-      .mockResolvedValue(invoiceOf("120.00", "F2"));
-    const el = await settlingCard(getFiledTicket);
+  it.each([false, true])(
+    "a ticket that cannot be read leaves the sheet as it is and retries at the next tick (live: %s)",
+    async (connected) => {
+      const stream = liveReadFixture();
+      const getFiledTicket = vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockResolvedValue(invoiceOf("120.00", "F2"));
+      const el = await settlingCard(
+        getFiledTicket,
+        connected ? { readLiveEvents: stream.read } : {},
+      );
 
-    await tick(el);
-    expect(getFiledTicket).toHaveBeenCalledTimes(1);
-    expect(documentChoice(el)).toBeNull();
-    expect(inDialog(el, "[data-pay-uncertain]")).not.toBeNull();
+      if (connected) {
+        expect(stream.reads.at(-1)?.types).toContain("bill_payments");
+        stream.event("ready");
+        await flush(el);
+      } else await tick(el);
+      expect(getFiledTicket).toHaveBeenCalledTimes(1);
+      expect(documentChoice(el)).toBeNull();
+      expect(inDialog(el, "[data-pay-uncertain]")).not.toBeNull();
 
-    await tick(el);
-    await vi.waitFor(() => expect(documentChoice(el)).not.toBeNull());
-    expect(getFiledTicket).toHaveBeenCalledTimes(2);
-  });
+      await tick(el);
+      await vi.waitFor(() => expect(documentChoice(el)).not.toBeNull());
+      expect(getFiledTicket).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it("a ticket read that fails after another tick has come is tried again, and the document choice then shows", async () => {
     let fail: () => void = () => {};

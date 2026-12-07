@@ -163,3 +163,26 @@ it.each([false, true])("coalesces changes behind an outside read, stopped=%s", a
   await vi.advanceTimersByTimeAsync(0);
   expect(run).toHaveBeenCalledTimes(stop ? 0 : 1);
 });
+
+it("an idle-only request runs once and never queues a follow-up", async () => {
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => (release = resolve));
+  const run = vi.fn().mockReturnValueOnce(pending).mockResolvedValue(undefined);
+  const refresh = queuedLiveRefresh(undefined, { types: [], run });
+  stops.push(() => refresh.stop());
+
+  refresh.requestIfIdle();
+  await vi.advanceTimersByTimeAsync(0);
+  refresh.requestIfIdle();
+  release();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(run).toHaveBeenCalledOnce();
+
+  refresh.requestIfIdle();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(run).toHaveBeenCalledTimes(2);
+  refresh.stop();
+  refresh.requestIfIdle();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(run).toHaveBeenCalledTimes(2);
+});

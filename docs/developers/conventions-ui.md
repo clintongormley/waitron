@@ -2510,15 +2510,15 @@ both languages other than that one. It is weaker than its name:
 - It asks `staffNoticeText` with one set of params (a count of 2, none held, a printer named
   "Kitchen" and a time), so a branch that words some params as unknown is checked only for those.
 
-**Pay's equipment reads.** Opening Pay for an open bill reads the device's equipment again, on
-a phone or a till; opening a presented bill's sheet does so on a handheld only. While a
-handheld's sheet shows a card payment of its own that the reader has not answered, it reads the bill again every 5 seconds (`PENDING_REREAD_MS`,
-`apps/till/src/till-app.ts`), never with a read still out, and stops once every card it watches has had its outcome shown, or
-the sheet closes; a read unanswered at the request limit is dropped and the next tick reads again.
-Pinned by `apps/till/src/till-app-handheld-pay.test.ts`: the
-open-time read under "till-app: paying a table from a handheld" and "a presented bill on a
-handheld" (a till's in `apps/till/src/till-app-till-device-sheet.test.ts`), the 5-second read
-under "till-app: a card the reader has not answered, on a handheld".
+**Pay's automatic reads.** Opening Pay for an open bill reads the device's equipment again on a
+phone or a till. Opening a presented bill's sheet does so on a handheld. A handheld watches the
+cards its Pay window sent until it shows their outcomes or the window closes. It reads the bill
+when the live connection becomes ready or drops, and on `bill_payments` changes. Its five-second
+tick reads while the connection is down or after a failed or discarded balance or receipt read.
+The tick skips a read already in flight. A live change can queue one more behind it.
+`apps/till/src/till-app-handheld-pay.test.ts` checks the open-time equipment read, the live
+payment read and the fallback. `apps/till/src/till-app-till-device-sheet.test.ts` checks the
+open-time equipment read on a till.
 Neither read counts as activity for the idle logout: the till notes activity only from a
 `pointerdown` on the app or a `keydown` that reaches the document (one a component stops does
 not count) (`#onInteraction`,

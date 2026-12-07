@@ -68,32 +68,37 @@ export function queuedLiveRefresh(
     beforeRun?(): Promise<void> | undefined;
     immediate?: boolean;
   },
-): { stop(): void } {
-  let stopped = false,
-    running = false,
-    queued = false;
+): { stop(): void; requestIfIdle(): void } {
+  let stopped = false;
+  let running = false;
+  let queued = false;
+  const request = () => {
+    if (stopped) return;
+    queued = true;
+    if (running) return;
+    running = true;
+    void (async () => {
+      try {
+        while (queued && !stopped) {
+          await options.beforeRun?.();
+          if (stopped) break;
+          queued = false;
+          await options.run();
+        }
+      } finally {
+        running = false;
+      }
+    })();
+  };
   const refresh = liveRefresh(connection, {
     types: options.types,
     immediate: options.immediate,
-    run: () => {
-      queued = true;
-      if (running) return;
-      running = true;
-      void (async () => {
-        try {
-          while (queued && !stopped) {
-            await options.beforeRun?.();
-            if (stopped) break;
-            queued = false;
-            await options.run();
-          }
-        } finally {
-          running = false;
-        }
-      })();
-    },
+    run: request,
   });
   return {
+    requestIfIdle() {
+      if (!running) request();
+    },
     stop() {
       stopped = true;
       refresh.stop();

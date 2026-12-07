@@ -215,15 +215,16 @@ export interface PendingBillPayment extends Submission<
   };
 }
 
-/** The timed re-read of the card payments dialog `dialogId` sent that are still pending, each
- * with the `taken` that showed it in progress, and whether a tick is out. */
+/** The card payments dialog `dialogId` sent that still need their outcomes shown. */
 export interface PendingReread {
   dialogId: number;
   /** The bill read when it is not the dialog's: Pay for items' new bill. */
   billId?: string;
   pending: Map<string, PayTaken>;
   timer: ReturnType<typeof setInterval>;
+  stopLive(): void;
   out: boolean;
+  retry: boolean;
 }
 
 /** One confirm of the window asking before a deferred close: what it was sent with, and whether
