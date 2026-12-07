@@ -103,6 +103,26 @@ it("closes its own entry with Back and keeps the entry for Forward", async () =>
   await expect.poll(() => location.pathname).toBe("/orders/order/first");
 });
 
+it("closes its own entry through the replacement screen's controller", async () => {
+  history.replaceState(null, "", "/orders");
+  const mount = () => {
+    const host = document.createElement("dialog-history-test-host") as ReactiveElement;
+    const url = new UrlStateController(host, () => {}, pathConfig);
+    document.body.append(host);
+    onTestFinished(() => host.remove());
+    return { host, url };
+  };
+  let screen = mount();
+  const entries = new DialogEntryHistory(() => screen.url, "order");
+  await entries.push("first");
+  screen.host.remove();
+  screen = mount();
+  entries.close("first");
+  await expect.poll(() => location.pathname).toBe("/orders");
+  history.forward();
+  await expect.poll(() => location.pathname).toBe("/orders/order/first");
+});
+
 it("drops a direct address in place and preserves the rest of the address", async () => {
   const { entries, guard } = setup();
   await guard.write("/orders/order/first/status/paid?demo=1#keep", true);

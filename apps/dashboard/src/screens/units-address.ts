@@ -1,8 +1,12 @@
-import { DialogEntryHistory, encodePathSegment, type UrlStateController } from "@waitron/ui";
+import {
+  itemEditLink,
+  DialogEntryHistory,
+  encodePathSegment,
+  type UrlStateController,
+} from "@waitron/ui";
 import { observeNavigation } from "@waitron/ui/src/navigation-guard.js";
 import type { UnitWithProductCount } from "../api/catalog-api.js";
 import { t } from "../i18n/t.js";
-import { structureEditLink } from "../widgets/menu-structure-edit-link.js";
 
 export type UnitWindow = "unit" | "view";
 
@@ -87,7 +91,7 @@ export function unitMenuLinks(
   open: (window: UnitWindow) => void,
 ) {
   return [
-    structureEditLink({
+    itemEditLink({
       test: `edit-${unit.id}`,
       href: unitAddress("unit", unit.id),
       disabled,
@@ -95,7 +99,7 @@ export function unitMenuLinks(
       content: t("action.edit"),
       open: () => open("unit"),
     }),
-    structureEditLink({
+    itemEditLink({
       test: `products-${unit.id}`,
       href: unitAddress("view", unit.id),
       disabled,

@@ -435,6 +435,8 @@ and `aria-invalid` on action buttons.
 
 A disabled link keeps its accessible name and withholds its address so the browser menu offers no
 destination. Links passed to `wt-row-actions` keep their address because the caller owns the anchor.
+Use `itemEditLink` from `@waitron/ui` for Edit links in the menu. Pass `href` for the item’s address
+and `open` for the in-place action. The handler receives the anchor on a plain click.
 The dashboard routes a plain click on its own links through the navigation guard. It stops the
 click before it reaches the `wt-button` host.
 

@@ -11,16 +11,20 @@ export class DialogEntryHistory {
   readonly #pushed = new Map<number, Entry>();
 
   constructor(
-    private readonly url: UrlStateController,
+    private readonly controller: UrlStateController | (() => UrlStateController),
     private readonly key: string,
   ) {}
+
+  get #url(): UrlStateController {
+    return typeof this.controller === "function" ? this.controller() : this.controller;
+  }
 
   #changes(id: string | null, clear: readonly string[]): Record<string, string | null> {
     return { ...Object.fromEntries(clear.map((key) => [key, null])), [this.key]: id };
   }
 
   async push(id: string, clear: readonly string[] = [], replaceOwned = false): Promise<void> {
-    const current = this.url.read(this.key);
+    const current = this.#url.read(this.key);
     if (current === id) return;
     const replace = replaceOwned && current !== null && this.owns(current);
     await this.writeStep(id, this.#changes(id, clear), { start: true, replace });
@@ -31,20 +35,21 @@ export class DialogEntryHistory {
     changes: Record<string, string | null>,
     { start = false, replace = false } = {},
   ): Promise<void> {
+    const url = this.#url;
     const guard = navigationGuardFor(window);
     const before = guard?.position;
     const href = guard?.href ?? location.href;
-    const prior = this.#entry(this.url.read(this.key));
+    const prior = this.#entry(url.read(this.key));
     const steps = replace ? (prior?.steps ?? 0) : start ? 1 : (prior?.steps ?? 0) + 1;
     const owned = prior !== undefined || (start && !replace);
     const values = { ...changes, [this.key]: id };
-    const move = this.url.write(values, replace);
+    const move = url.write(values, replace);
     // Standalone hosts write synchronously. Guarded writes may wait for a draft decision.
     const outcome = guard ? await move : undefined;
     if (
       (guard && outcome !== "proceeded") ||
       (guard?.href ?? location.href) === href ||
-      Object.entries(values).some(([key, value]) => this.url.read(key) !== value)
+      Object.entries(values).some(([key, value]) => url.read(key) !== value)
     )
       return;
 
@@ -64,11 +69,11 @@ export class DialogEntryHistory {
   }
 
   close(id: string, clear: readonly string[] = []) {
-    if (this.url.read(this.key) !== id) return;
+    if (this.#url.read(this.key) !== id) return;
     const entry = this.#entry(id);
     if (entry?.steps === 1) history.back();
     else if (entry) history.go(-entry.steps);
-    else return this.url.write(this.#changes(null, clear), true);
+    else return this.#url.write(this.#changes(null, clear), true);
   }
 
   owns(id: string): boolean {

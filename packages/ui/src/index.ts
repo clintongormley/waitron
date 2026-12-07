@@ -237,6 +237,7 @@ export {
   type UrlPathConfig,
 } from "./url-state.js";
 export { NavigationGuard, navigationGuardFor, type NavigationLeave } from "./navigation-guard.js";
+export { itemEditLink } from "./item-edit-link.js";
 export { DialogEntryHistory } from "./dialog-entry-history.js";
 export { captureAppLinks, leftToBrowser } from "./app-links.js";
 

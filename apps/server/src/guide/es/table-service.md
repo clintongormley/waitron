@@ -39,6 +39,10 @@ alguien con **Aprobar descuentos** y pídele que introduzca su PIN. También pue
 descuentos por encima de esos límites. Por defecto, el personal puede aplicar descuentos dentro de
 los límites, y supervisores, encargados y administradores pueden aprobarlos.
 
+En **Cancelaciones y descuentos**, abre un motivo guardado en otra pestaña para conservar tu
+sitio en la lista. Haz clic con el botón derecho en su fila o en **Editar** y elige
+**Abrir enlace en una pestaña nueva**.
+
 En **Cancelaciones y descuentos**, dentro de **Configuración del local**, elige **Siempre** en
 **Cuándo necesita aprobación** para que el personal que no puede aprobar descuentos necesite el
 PIN de una persona autorizada cada vez que use ese motivo. Los nuevos motivos de descuento empiezan en **Siempre**.
