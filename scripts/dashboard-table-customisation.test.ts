@@ -31,12 +31,17 @@ function scanTables(source: string) {
       for (const tag of text.matchAll(/<wt-data-table\b[^>]*>/g)) {
         const attributes = new Map<string, string>();
         for (const attr of tag[0].matchAll(
-          /\s(aria-label|viewKey|customiseColumnsLabel|\?active-tools-only)=("[^"]*"|'[^']*'|\$\{[^}]*\})/g,
+          /\s([?.@]?[\w-]+)(?:=("[^"]*"|'[^']*'|\$\{[^}]*\}|[^\s>]+))?/g,
         )) {
+          const [, name, value] = attr;
+          if (value === undefined) {
+            attributes.set(name!, "");
+            continue;
+          }
           const from = tag.index! + attr.index! + attr[0].indexOf("=") + 1;
-          attributes.set(attr[1]!, original.slice(from, from + attr[2]!.length));
+          attributes.set(name!, original.slice(from, from + value.length));
         }
-        const toolsBinding = /\ssearchable(?=\s|>)/.test(tag[0])
+        const toolsBinding = attributes.has("searchable")
           ? attributes.get("?active-tools-only")
           : undefined;
         tables.push({
