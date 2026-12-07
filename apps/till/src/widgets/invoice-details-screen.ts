@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { baseStyles, formMessage, formMessageStyles, saveActionState } from "@waitron/ui";
@@ -17,6 +17,7 @@ import {
   type RememberedAddress,
   type TillInvoiceDetailsFields,
 } from "./invoice-details-fields.js";
+import { invoiceFormLayoutStyles, invoiceFormMessage } from "./invoice-form-layout.js";
 import { trackDialog } from "./track-dialog.js";
 import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
 import { savedElsewhere } from "../state/invoice-printer-here.js";
@@ -60,23 +61,7 @@ export class TillInvoiceDetailsScreen extends LitElement {
     dockedPayPanelStyles,
     formMessageStyles,
     invoiceDetailsFieldsStyles,
-    css`
-      .invoice-body {
-        margin: var(--wt-space-3);
-        width: var(--wt-form-max-width);
-        max-width: calc(100% - 2 * var(--wt-space-3));
-      }
-      wt-foot-button-bar {
-        --wt-foot-padding-inline: var(--wt-space-3);
-      }
-      /* The foot's actions keep to the fields' column: the same start and the same width cap. */
-      wt-foot-button-bar::part(footer) {
-        padding-inline-end: max(
-          var(--wt-space-3),
-          100% - var(--wt-form-max-width) - var(--wt-space-3)
-        );
-      }
-    `,
+    invoiceFormLayoutStyles,
   ];
 
   /** The screen Back returns to: the table's name or "Counter". */
@@ -349,15 +334,6 @@ export class TillInvoiceDetailsScreen extends LitElement {
     return { variant: action.variant, disabled: action.unchanged || failed };
   }
 
-  /** The one message shown above the buttons; a refusal stands here when its field is not drawn. */
-  #bottomMessage(failed: boolean): string {
-    const fieldRefused = this.#fields()?.showsRefusal(this.refusal, this.refusalField) === true;
-    const messages: string[] = [];
-    if (failed || fieldRefused) messages.push(t("form.fix_fields"));
-    if (this.refusal !== "" && !fieldRefused) messages.push(this.refusal);
-    return messages.join(" ");
-  }
-
   #fieldsTemplate() {
     const sendOffered = this.#sendOffered();
     this.#choiceShown ||= sendOffered;
@@ -410,7 +386,7 @@ export class TillInvoiceDetailsScreen extends LitElement {
         <div class="invoice-body">${this.#fieldsTemplate()}</div>
         <section slot="footer">
           <wt-foot-button-bar>
-            ${formMessage(this.#bottomMessage(failed))}
+            ${formMessage(invoiceFormMessage(this.#fields(), failed, this.refusal, this.refusalField))}
             <wt-button
               data-invoice-save
               variant=${saveAction.variant}

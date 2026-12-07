@@ -24,6 +24,7 @@ import {
   invoiceDetailsFieldsStyles,
   type TillInvoiceDetailsFields,
 } from "./invoice-details-fields.js";
+import { invoiceFormLayoutStyles, invoiceFormMessage } from "./invoice-form-layout.js";
 import { chosenDelivery, correctiveError, correctiveLine } from "./corrective-choice.js";
 import { APPROVER_OR_RIGHT_REFUSALS, readApprovers } from "./give-back-steps.js";
 import { trackDialog } from "./track-dialog.js";
@@ -49,25 +50,14 @@ export class TillCustomerChangeScreen extends LitElement {
     baseStyles,
     formMessageStyles,
     invoiceDetailsFieldsStyles,
+    invoiceFormLayoutStyles,
     css`
-      .change-body {
+      .invoice-body {
         display: grid;
         gap: var(--wt-space-3);
-        margin: var(--wt-space-3);
-        width: var(--wt-form-max-width);
-        max-width: calc(100% - 2 * var(--wt-space-3));
       }
       [data-customer-change-line] {
         margin: 0;
-      }
-      wt-foot-button-bar {
-        --wt-foot-padding-inline: var(--wt-space-3);
-      }
-      wt-foot-button-bar::part(footer) {
-        padding-inline-end: max(
-          var(--wt-space-3),
-          100% - var(--wt-form-max-width) - var(--wt-space-3)
-        );
       }
     `,
   ];
@@ -274,15 +264,6 @@ export class TillCustomerChangeScreen extends LitElement {
     this.requestUpdate();
   }
 
-  /** The one message above the button; a refusal stands here when its field is not drawn. */
-  #bottomMessage(failed: boolean): string {
-    const fieldRefused = this.#fields()?.showsRefusal(this.refusal, this.refusalField) === true;
-    const messages: string[] = [];
-    if (failed || fieldRefused) messages.push(t("form.fix_fields"));
-    if (this.refusal !== "" && !fieldRefused) messages.push(this.refusal);
-    return messages.join(" ");
-  }
-
   override render() {
     const fields = this.#fields();
     const failed = fields?.failed === true;
@@ -306,7 +287,7 @@ export class TillCustomerChangeScreen extends LitElement {
           .heading=${heading}
           .backLabel=${this.backLabel || t("action.back")}
         ></wt-top-bar>
-        <div class="change-body">
+        <div class="invoice-body">
           <till-invoice-details-fields
             .recipient=${this.change.view.customer}
             .refusal=${this.refusal}
@@ -334,7 +315,7 @@ export class TillCustomerChangeScreen extends LitElement {
         </div>
         <section slot="footer">
           <wt-foot-button-bar>
-            ${formMessage(this.#bottomMessage(failed))}
+            ${formMessage(invoiceFormMessage(this.#fields(), failed, this.refusal, this.refusalField))}
             <wt-button
               data-customer-change-confirm
               variant=${action.variant}
