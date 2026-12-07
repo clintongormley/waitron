@@ -648,7 +648,7 @@ describe("till-adjustment-dialog: before confirming", () => {
       (el) => chooseReason(el, "Complaint"),
     );
     expect(text(root(el).querySelector("[data-needs-approval]")!)).toBe(
-      "To use Complaint, ask the approver to enter their PIN.",
+      "Complaint needs an approver's PIN.",
     );
     expect(confirmButton(el).textContent!.trim()).toBe("Ask for approval");
   });
@@ -711,7 +711,7 @@ describe("till-adjustment-dialog: before confirming", () => {
       },
     );
     expect(text(root(el).querySelector("[data-needs-approval]")!)).toBe(
-      `The bill's discount limit is ${money("50.00")}. Ask the approver to enter their PIN.`,
+      `This is past the bill's discount limit of ${money("50.00")}.`,
     );
     expect(confirmButton(el).textContent!.trim()).toBe("Ask for approval");
   });
@@ -745,7 +745,7 @@ describe("till-adjustment-dialog: before confirming", () => {
       (el) => chooseReason(el, "Void"),
     );
     expect(text(root(el).querySelector("[data-needs-approval]")!)).toBe(
-      "Someone who can give refunds must enter their PIN.",
+      "This needs the PIN of someone who can give refunds.",
     );
     expect(confirmButton(el).textContent!.trim()).toBe("Ask for approval");
   });
@@ -761,7 +761,7 @@ describe("till-adjustment-dialog: before confirming", () => {
       (el) => chooseReason(el, "Void"),
     );
     expect(text(root(el).querySelector("[data-needs-approval]")!)).toBe(
-      "Alguien que pueda hacer devoluciones debe introducir su PIN.",
+      "Esto necesita el PIN de alguien que pueda hacer devoluciones.",
     );
   });
 
@@ -781,7 +781,7 @@ describe("till-adjustment-dialog: before confirming", () => {
     el.reasons = [staffMeal];
     await el.updateComplete;
     expect(text(root(el).querySelector("[data-needs-approval]")!)).toBe(
-      "Someone who can approve this must enter their PIN.",
+      "This needs the PIN of someone who can approve it.",
     );
   });
 
@@ -802,7 +802,7 @@ describe("till-adjustment-dialog: before confirming", () => {
     el.reasons = [staffMeal];
     await el.updateComplete;
     expect(text(root(el).querySelector("[data-needs-approval]")!)).toBe(
-      "Alguien que pueda autorizarlo debe introducir su PIN.",
+      "Esto necesita el PIN de alguien que pueda autorizarlo.",
     );
   });
 
@@ -926,7 +926,7 @@ describe("till-adjustment-dialog: a refusal from the server", () => {
     await chooseReason(el, "Regular");
     el.refusal = "adjustment.approval_required";
     await el.updateComplete;
-    expect(actions(el).error).toBe("Someone who can approve this must enter their PIN");
+    expect(actions(el).error).toBe("This needs the PIN of someone who can approve it.");
     expect(shownMessages(el).filter((message) => message !== "")).toHaveLength(1);
     expect(continueButton(el).disabled).toBe(false);
     expect(field(el, "percent").hasAttribute("disabled")).toBe(false);
@@ -1014,7 +1014,7 @@ describe("till-adjustment-dialog: a refusal from the server", () => {
       target: wholeBill,
       refusal: "adjustment.approval_required",
     });
-    expect(actions(el).error).toBe("Alguien que pueda autorizarlo debe introducir su PIN");
+    expect(actions(el).error).toBe("Esto necesita el PIN de alguien que pueda autorizarlo.");
   });
 
   it("shows a refusal on the confirm step above the action", async () => {

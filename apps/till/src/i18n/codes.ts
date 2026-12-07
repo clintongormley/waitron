@@ -905,8 +905,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Ese descuento es mayor que el importe al que se aplica.",
   },
   "adjustment.approval_required": {
-    en: "Someone who can approve this must enter their PIN",
-    es: "Alguien que pueda autorizarlo debe introducir su PIN",
+    en: "This needs the PIN of someone who can approve it.",
+    es: "Esto necesita el PIN de alguien que pueda autorizarlo.",
   },
   "adjustment.free_not_allowed": {
     en: "This reason can't take everything off.",

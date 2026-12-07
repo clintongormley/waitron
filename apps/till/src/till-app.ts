@@ -11089,6 +11089,12 @@ export class TillApp extends LitElement {
 
   #createTillAdjustments(app: TillApp): TillAdjustments {
     return new TillAdjustments({
+      get root() {
+        return app.renderRoot;
+      },
+      get partyBills() {
+        return app.partyBills;
+      },
       get api() {
         return app.api;
       },

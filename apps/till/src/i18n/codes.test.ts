@@ -508,10 +508,10 @@ it("explains each refusal a cancel, comp or discount can give, in both languages
     expect(codeMessage(code, "en"), code).not.toBe(codeMessage(code, "es"));
   }
   expect(codeMessage("adjustment.approval_required", "en")).toBe(
-    "Someone who can approve this must enter their PIN",
+    "This needs the PIN of someone who can approve it.",
   );
   expect(codeMessage("adjustment.approval_required", "es")).toBe(
-    "Alguien que pueda autorizarlo debe introducir su PIN",
+    "Esto necesita el PIN de alguien que pueda autorizarlo.",
   );
   expect(codeMessage("adjustment.over_limit", "en")).toBe(codeMessage("server.internal", "en"));
   expect

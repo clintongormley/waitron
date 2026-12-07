@@ -802,10 +802,10 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
       await vi.waitFor(() => expect(billOnly.controller.approval).not.toBeNull());
 
       expect(both.controller.approval!.prompt).toBe(
-        "Removing this makes Guest complaint discounts take €50.00, €20.00 over its limit. The bill's discount limit is €40.00. Ask the approver to enter their PIN.",
+        "Removing this makes Guest complaint discounts take €50.00, €20.00 over its limit. This is past the bill's discount limit of €40.00.",
       );
       expect(billOnly.controller.approval!.prompt).toBe(
-        "The bill's discount limit is €40.00. Ask the approver to enter their PIN.",
+        "This is past the bill's discount limit of €40.00.",
       );
     });
 
@@ -856,9 +856,7 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
       void controller.remove({ discountId: "d-10", removed: "10% removed", counter: false });
       await vi.waitFor(() => expect(controller.approval).not.toBeNull());
 
-      expect(controller.approval!.prompt).toBe(
-        "Someone who can approve this must enter their PIN.",
-      );
+      expect(controller.approval!.prompt).toBe("This needs the PIN of someone who can approve it.");
     });
 
     it("keeps the PIN step open naming a wrong PIN, and removes nothing when it is cancelled", async () => {

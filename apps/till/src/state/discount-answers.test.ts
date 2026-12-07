@@ -468,9 +468,7 @@ describe("the approval words", () => {
 
   // adjustment-dialog.test.ts:637 and :675
   it("names the reason past its limit", () => {
-    expect(approvalText(byReason, complaint)).toBe(
-      "To use Complaint, ask the approver to enter their PIN.",
-    );
+    expect(approvalText(byReason, complaint)).toBe("Complaint needs an approver's PIN.");
     setLocale("es");
     expect(approvalText(byReason, complaint)).toBe(
       es["adjust.approval_reason"].replace("{reason}", "Complaint"),
@@ -480,7 +478,7 @@ describe("the approval words", () => {
   // adjustment-dialog.test.ts:694 and :719
   it("names the bill's limit past it", () => {
     expect(approvalText(byBill, regular)).toBe(
-      `The bill's discount limit is ${money("50.00")}. Ask the approver to enter their PIN.`,
+      `This is past the bill's discount limit of ${money("50.00")}.`,
     );
     setLocale("es");
     expect(approvalText(byBill, complaint)).toBe(
@@ -491,22 +489,22 @@ describe("the approval words", () => {
   // adjustment-dialog.test.ts:738 and :753
   it("names refunds", () => {
     expect(approvalText(byRefund, voiding)).toBe(
-      "Someone who can give refunds must enter their PIN.",
+      "This needs the PIN of someone who can give refunds.",
     );
     setLocale("es");
     expect(approvalText(byRefund, voiding)).toBe(
-      "Alguien que pueda hacer devoluciones debe introducir su PIN.",
+      "Esto necesita el PIN de alguien que pueda hacer devoluciones.",
     );
   });
 
   // adjustment-dialog.test.ts:768 and :788
   it("names no reason it no longer holds", () => {
     expect(approvalText(byReason, undefined)).toBe(
-      "Someone who can approve this must enter their PIN.",
+      "This needs the PIN of someone who can approve it.",
     );
     setLocale("es");
     expect(approvalText(byReason, undefined)).toBe(
-      "Alguien que pueda autorizarlo debe introducir su PIN.",
+      "Esto necesita el PIN de alguien que pueda autorizarlo.",
     );
   });
 });
