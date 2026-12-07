@@ -50,9 +50,14 @@ export function isStarted(line: TabLine): boolean {
   return line.state === "preparing" || line.state === "ready";
 }
 
-/** Such a line can be cancelled, or split, one unit at a time; a weighed line cannot. */
+export function hasWholePortions(
+  line: Pick<TabLine, "unitPrecision" | "countsWholePortions">,
+): boolean {
+  return line.unitPrecision === 0 && line.countsWholePortions !== false;
+}
+
 export function moreThanOneWholeUnit(line: TabLine): boolean {
-  return line.unitPrecision === 0 && compareDecimal(decimal(line.quantity), decimal("1")) > 0;
+  return hasWholePortions(line) && compareDecimal(decimal(line.quantity), decimal("1")) > 0;
 }
 
 export function tabLineGross(line: TabLine): Decimal {
@@ -97,7 +102,9 @@ export function lineAdjustTarget(
         ? divideDecimal(total, decimal(line.quantity), MONEY_SCALE)
         : null,
     started: isStarted(line) || extras.some(isStarted),
-    ...((line.unitPrecision ?? 0) > 0 ? { weighed: true } : {}),
+    ...((line.unitPrecision ?? 0) > 0 || (!isExtra && line.countsWholePortions === false)
+      ? { weighed: true }
+      : {}),
     ...(isExtra ? { extra: true } : {}),
     ...(isExtra && (line.firedAt !== null || dish?.firedAt != null) ? { kitchenTold: true } : {}),
   };

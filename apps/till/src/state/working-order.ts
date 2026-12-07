@@ -395,18 +395,10 @@ export class WorkingOrderStore {
     return () => placer(before, this.#lines);
   }
 
-  addProduct(
-    product: TillProduct,
-    quantity: string,
-    selection?: LineSelection,
-    replacing?: OrderLine,
-  ): void {
+  addProduct(product: TillProduct, quantity: string, selection?: LineSelection): void {
     if (this.#refusesEdits) return;
-    const index = replacing === undefined ? -1 : this.#lines.indexOf(replacing);
-    if (replacing !== undefined && index < 0) return;
     if (this.#refusesSelection(product, selection?.setMenu?.id)) return;
     const line = newLine(product, quantity, selection);
-    if (index >= 0) this.#lines.splice(index, 1);
     this.#lines.push(line);
     this.#lastAdded = line;
     this.#lastAddition++;

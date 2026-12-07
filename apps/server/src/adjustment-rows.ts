@@ -39,6 +39,7 @@ export interface Row {
   list: number | null;
   aLaCarte: number | null;
   unitPrecision: number | null;
+  countAsPortions: boolean;
   groupId: string | null;
   groupState: "held" | "fired" | "removed" | null;
   creditedTo: string | null;
@@ -79,6 +80,7 @@ export async function readRows(tx: Transaction, orderId: string): Promise<Row[]>
       list: workingOrderLines.listUnitPriceGross,
       aLaCarte: workingOrderLines.aLaCarteUnitPrice,
       unitPrecision: workingOrderLines.unitPrecision,
+      countAsPortions: workingOrderLines.countAsPortions,
       groupId: workingOrderLines.groupId,
       groupState: orderGroups.state,
       creditedTo: workingOrderLines.creditedTo,

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BillPaymentView } from "../api/payments-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { NO_BOX_ANSWERING } from "../api/server-router.js";
+import { pickedDishNames, shownPickQuantity } from "../widgets/items-pay.js";
 import {
   confirmationOf,
   isLatestSend,
@@ -679,10 +680,23 @@ describe("payLines", () => {
         parentLineNo: 2,
       }),
       row({ lineNo: 4, name: "Ham", quantity: "0.250", unitPrecision: 3, unitPriceGross: "40.00" }),
+      row({
+        lineNo: 6,
+        name: "Juice",
+        quantity: "250.000",
+        priceQuantity: "100.000",
+        unitPriceGross: "1.20",
+        countsWholePortions: false,
+        unitName: { en: "ml" },
+      }),
       row({ lineNo: 5, name: "Tiramisu", unitPriceGross: "6.00" }),
     ];
 
-    expect(payLines(lines, (line) => line.name!, undefined)).toEqual([
+    const pay = payLines(lines, (line) => line.name!, undefined);
+    const juice = pay.find((line) => line.name === "Juice")!;
+    expect(pickedDishNames([juice], new Map([[6, 1]]))).toBe("Juice 250 ml");
+    expect(shownPickQuantity(juice, 1)).toBe("250 ml");
+    expect(pay).toEqual([
       {
         lineNo: 1,
         lineId: "line-1",
@@ -706,6 +720,15 @@ describe("payLines", () => {
         name: "Ham",
         quantity: "0.25",
         total: "10.00",
+        unitTotal: null,
+      },
+      {
+        lineNo: 6,
+        lineId: "line-6",
+        name: "Juice",
+        quantity: "250",
+        unitName: { en: "ml" },
+        total: "3.00",
         unitTotal: null,
       },
       {

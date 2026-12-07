@@ -33,7 +33,7 @@ export interface CancelFacts {
   /** Every portion line of the row the till shows as one, `lineId` among them, in `lineNo` order;
    * absent on a single line. */
   lineIds: readonly string[] | undefined;
-  unitPrecision: number | null;
+  wholeLine: boolean;
   consent: CancellationRead | null;
   refundAvailable: boolean;
 }
@@ -243,7 +243,7 @@ export function cancelQuantityValid(
   remaining?: string,
 ): boolean {
   const quantity = cancelQuantityValue(draft.quantity);
-  if (facts.unitPrecision !== 0) return compareDecimal(decimal(quantity || "0"), decimal("0")) > 0;
+  if (facts.wholeLine) return compareDecimal(decimal(quantity || "0"), decimal("0")) > 0;
   return (
     /^\d+$/.test(quantity) &&
     compareDecimal(decimal(quantity), decimal("0")) > 0 &&

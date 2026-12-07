@@ -15,7 +15,11 @@ import type { TillSaleResult } from "../api/payments-api.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
-import { counterCancelAmounts, listedCancelAmounts } from "../state/adjust-target.js";
+import {
+  counterCancelAmounts,
+  hasWholePortions,
+  listedCancelAmounts,
+} from "../state/adjust-target.js";
 import { isBillMoneyRefusal } from "../state/bill-payment.js";
 import type { BillDiscountsController } from "../state/bill-discounts-controller.js";
 import type { Adjusting, BillComposition, CancellingItem } from "../state/bill-windows.js";
@@ -246,7 +250,11 @@ export class ItemCancellation {
         ...(event.detail.preparationStarted ? { preparationStarted: true as const } : {}),
         ...(amounts === undefined ? {} : { amounts }),
         name: line?.name ?? recorded?.name ?? "",
-        unitPrecision: line?.unitPrecision ?? recorded?.unitPrecision ?? 0,
+        wholeLine: !hasWholePortions({
+          unitPrecision: line?.unitPrecision ?? recorded?.unitPrecision ?? 0,
+          countsWholePortions: line?.countsWholePortions ?? recorded?.countsWholePortions,
+        }),
+        unitName: line?.unitName ?? recorded?.unitName,
         consent,
         refundableTenders,
         busy: false,
@@ -590,6 +598,7 @@ export class ItemCancellation {
         return;
       }
       const listing = this.host.counterListing();
+      const line = listing?.lines.find((row) => row.id === target.lineId);
       const ids = target.lineIds ?? [target.lineId];
       const order = this.host.counterOrderRead(billId);
       const amounts = counterCancelAmounts(listing, ids, order, consent.billRevision);
@@ -600,7 +609,11 @@ export class ItemCancellation {
         ...lineIds,
         ...(amounts === undefined ? {} : { amounts }),
         name: target.name,
-        unitPrecision: listing?.lines.find((line) => line.id === target.lineId)?.unitPrecision ?? 0,
+        wholeLine: !hasWholePortions({
+          unitPrecision: line?.unitPrecision ?? 0,
+          countsWholePortions: line?.countsWholePortions,
+        }),
+        unitName: line?.unitName,
         consent,
         refundableTenders: [],
         busy: false,
@@ -828,7 +841,7 @@ export class ItemCancellation {
           this.host.errorKey = "adjust.unconfirmed";
       }
     } else {
-      const field = refusalField(code, "cancel", open.unitPrecision === 0);
+      const field = refusalField(code, "cancel", !open.wholeLine);
       const belowPaid = listedDiscountsOf(error);
       const refused: CancellingItem = {
         ...open,

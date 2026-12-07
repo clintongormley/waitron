@@ -12,8 +12,9 @@ export function trimQuantity(quantity: string): string {
   return quantity.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
 }
 
-export function quantityText(quantity: string): string {
-  return formatDecimalInput(trimQuantity(quantity), currentLocale());
+export function quantityText(quantity: string, unitName?: Record<string, string> | null): string {
+  const unit = unitName == null ? "" : ` ${snapshotDescriptionFor(unitName, "")}`;
+  return `${formatDecimalInput(trimQuantity(quantity), currentLocale())}${unit}`;
 }
 
 export function dishQuantityText(name: string, quantity: string): string {
@@ -57,11 +58,8 @@ export function dishLine(
   },
   name: string,
 ): string {
-  const unit =
-    line.unitName == null || line.soldInEach === true
-      ? ""
-      : ` ${snapshotDescriptionFor(line.unitName, "")}`;
-  return `${quantityText(line.quantity)}${unit}× ${name}`;
+  const quantity = quantityText(line.quantity, line.soldInEach ? undefined : line.unitName);
+  return `${quantity}× ${name}`;
 }
 
 /** A measured extra shows its amount and unit, as {@link dishLine} does; a counted one its count. */
@@ -73,7 +71,7 @@ export function extraLine(extra: {
   perDish: number;
 }): string {
   if (extra.unitName !== null && !extra.soldInEach)
-    return `${extra.name} ${quantityText(extra.quantity)} ${snapshotDescriptionFor(extra.unitName, "")}`;
+    return `${extra.name} ${quantityText(extra.quantity, extra.unitName)}`;
   return extra.perDish > 1 ? `${extra.name} x${extra.perDish}` : extra.name;
 }
 

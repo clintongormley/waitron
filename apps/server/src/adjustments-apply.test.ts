@@ -43,6 +43,8 @@ import {
   type AdjustmentAction,
 } from "@waitron/adjustments";
 import {
+  createCategory,
+  createUnit,
   createExtraList,
   createProduct,
   localToday,
@@ -3851,6 +3853,55 @@ describe("what an adjustment reads (B11d)", () => {
 
     expect([plain.lineNoReads, withExtra.lineNoReads]).toEqual([0, 0]);
   });
+});
+
+it("refuses a partial comp or discount on a whole-number measure and comps the whole dish", async () => {
+  const offer = await inTx(venue, async (tx) => {
+    const unit = await createUnit(
+      tx,
+      {
+        staffName: "Millilitre",
+        staffAbbreviation: "ml",
+        name: {},
+        abbreviation: {},
+        precision: 0,
+        measure: true,
+      },
+      venue.venueLocale,
+    );
+    const category = await createCategory(tx, { name: "Juice" });
+    const product = await createProduct(tx, {
+      categoryId: category.id,
+      name: "Orange juice",
+      customerName: { es: "Fresh orange juice" },
+      kitchenName: "ORANGE",
+      unitId: unit.id,
+      unitPrice: "0.02",
+    });
+    const offers = await offerProducts(tx, {
+      zone: { zoneId: venue.tables.zoneId },
+      orderStart: "table",
+      productIds: [product.id],
+    });
+    return offers.offerFor(product.id);
+  });
+  const { billId } = await billWith({ ...venue, item: () => offer }, [
+    { name: "Orange juice", quantity: "250" },
+  ]);
+  const target = await todayLine(venue, billId, 1);
+  const comp = { ...target, action: "comp" } as const;
+  for (const ask of [comp, { ...target, action: "discount_percent", percentBp: 1000 }] as const) {
+    const partial = { ...ask, quantity: "100" };
+    const params = { workingOrderId: billId, lineNo: 1 };
+    await expect(preview(billId, partial)).rejects.toMatchObject({
+      code: "adjustment.weighed_partial",
+      params,
+    });
+    await refusedWith(billId, partial, "adjustment.weighed_partial", params);
+  }
+  expect((await preview(billId, comp)).reduction).toBe("5.00");
+  await adjustWritten(billId, comp);
+  expect(total(await rowsOf(venue, billId))).toBe("0.00");
 });
 
 describe("a weighed line (B11d)", () => {

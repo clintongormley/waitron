@@ -46,7 +46,7 @@ const NO_AMOUNTS: Pick<CancelAnswerFacts, "price" | "discounts" | "setMenuDishes
 };
 
 /** Every property `willUpdate`'s key reads: the key is rebuilt only when one of them changed. */
-const KEYED = ["lineId", "preparationStarted", "lineIds", "unitPrecision", "consent"] as const;
+const KEYED = ["lineId", "preparationStarted", "lineIds", "wholeLine", "consent"] as const;
 
 /** Cancel… for one sent dish, as a step sheet: how many, "Has the kitchen started it?" where a paid
  * dish has to be asked first, the answers, then the reason where the answer takes one. One tap on an
@@ -76,7 +76,8 @@ export class TillCancelSheet extends LitElement {
   /** Every portion line of the row the till shows as one, `lineId` among them; absent on a single
    * line. */
   @property({ attribute: false }) lineIds: string[] | undefined = undefined;
-  @property({ type: Number }) unitPrecision: number | null = 0;
+  @property({ type: Boolean }) wholeLine = false;
+  @property({ attribute: false }) unitName?: Record<string, string>;
   @property({ attribute: false }) consent: CancellationRead | null = null;
   @property({ type: Boolean }) refundAvailable = false;
   @property({ type: Boolean }) refundAtTill = false;
@@ -118,7 +119,7 @@ export class TillCancelSheet extends LitElement {
     return {
       lineId: this.lineId,
       lineIds: this.lineIds,
-      unitPrecision: this.unitPrecision,
+      wholeLine: this.wholeLine,
       consent: this.consent,
       refundAvailable: this.refundAvailable,
       preparationStarted: this.preparationStarted,
@@ -156,19 +157,18 @@ export class TillCancelSheet extends LitElement {
       this.lineId,
       this.preparationStarted,
       this.lineIds ?? null,
-      this.unitPrecision,
+      this.wholeLine,
       consentKey(this.consent),
     ]);
     if (key !== this.#key) {
       this.#key = key;
       const remaining = cancelRemaining(this.#facts());
-      // One tap sends with no Undo, so whole portions start at one; a weighed dish goes whole.
-      this.quantity =
-        this.unitPrecision !== 0
-          ? remaining
-          : Number(remaining) >= 1
-            ? "1"
-            : trimQuantity(remaining);
+      // One tap sends with no Undo, so counted dishes start at one portion.
+      this.quantity = this.wholeLine
+        ? remaining
+        : Number(remaining) >= 1
+          ? "1"
+          : trimQuantity(remaining);
       this.started = this.preparationStarted ? true : null;
       this.step = { kind: "answers" };
       this.note = "";
@@ -256,9 +256,9 @@ export class TillCancelSheet extends LitElement {
   }
 
   #quantityLine(remaining: string) {
-    if (this.unitPrecision !== 0)
+    if (this.wholeLine)
       return html`<p data-sheet-message data-whole-quantity>
-        ${t("adjust.quantity")}: ${quantityText(remaining)}
+        ${t("adjust.quantity")}: ${quantityText(remaining, this.unitName)}
       </p>`;
     if (Number(remaining) <= 1) return nothing;
     return html`<wt-count-row

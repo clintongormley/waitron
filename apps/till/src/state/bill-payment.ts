@@ -413,6 +413,7 @@ export function payLines(
         name: name(line),
         ...(description.length === 0 ? {} : { description }),
         quantity: trimQuantity(line.quantity),
+        ...(line.unitName === undefined ? {} : { unitName: line.unitName }),
         total,
         ...(portionKey === null ? {} : { portionKey }),
         unitTotal:

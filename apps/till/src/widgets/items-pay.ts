@@ -17,7 +17,7 @@ import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
 import { paysOnNewBill } from "../state/pay-for-items.js";
 import { tableSetMenuBill } from "../state/table-set-menu-bill.js";
 import { billDiscountsViews } from "./bill-discount-row.js";
-import { countedExtraText } from "./dish-format.js";
+import { countedExtraText, quantityText } from "./dish-format.js";
 import { dotPartStyles, dotParts } from "./dot-parts.js";
 import "./set-menu-bill-view.js";
 
@@ -28,6 +28,7 @@ export interface PayLine {
   /** The dish's chosen options and extras, in order. */
   description?: readonly string[];
   quantity: string;
+  unitName?: Record<string, string>;
   total: string;
   /** One unit's price when the dish can be paid for a unit at a time; null when only whole. */
   unitTotal: string | null;
@@ -109,6 +110,7 @@ export function pickedDishNames(picked: PayLine[], picks: ReadonlyMap<number, nu
       const line = group[0]!;
       const shown =
         group.length > 1 ? String(group.length) : shownPickQuantity(line, picks.get(line.lineNo)!);
+      if (line.unitName !== undefined) return `${line.name} ${shown}`;
       return shown === "1" ? line.name : `${line.name} ×${shown}`;
     })
     .join(", ");
@@ -139,6 +141,7 @@ function pickAmount(line: PayLine, units: number): Decimal {
 }
 
 export function shownPickQuantity(line: PayLine, units: number): string {
+  if (line.unitName !== undefined) return quantityText(line.quantity, line.unitName);
   return line.unitTotal === null
     ? formatDecimalInput(line.quantity, currentLocale())
     : String(units);

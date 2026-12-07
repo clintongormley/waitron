@@ -457,6 +457,7 @@ export interface CurrentOrderRow {
   /** Decimal places the line's unit takes, so a part can be served. */
   unitPrecision: number | null;
   countsWholePortions?: boolean;
+  unitName?: Record<string, string>;
   servedQuantity: string;
   servedAt: string | null;
   /** Whether Serve is offered: the waiter has asked for the dish ({@link serviceRequested}) and
@@ -569,6 +570,7 @@ export async function readCurrentOrders(tx: Transaction, partyId: string): Promi
       variantName: workingOrderLines.variantName,
       quantity: workingOrderLines.quantity,
       unitPrecision: workingOrderLines.unitPrecision,
+      unitName: workingOrderLines.unitName,
       servedQuantity: workingOrderLines.servedQuantity,
       countAsPortions: workingOrderLines.countAsPortions,
       servedAt: workingOrderLines.servedAt,
@@ -711,6 +713,7 @@ export async function readCurrentOrders(tx: Transaction, partyId: string): Promi
         : {}),
       unitPrecision: line.unitPrecision,
       countsWholePortions: line.countAsPortions,
+      ...(!line.countAsPortions && line.unitName !== null ? { unitName: line.unitName } : {}),
       servedQuantity: thousandthsToDecimal(line.servedQuantity),
       servedAt: line.servedAt,
       released: dishReleased(line, heldExtras.has(line.id)),

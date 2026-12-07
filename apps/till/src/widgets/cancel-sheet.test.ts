@@ -299,7 +299,7 @@ it("a weighed dish shows its quantity as a line, not a count, and cancels all of
   const read = consent();
   read.context.components[0]!.quantity = "0.450";
   read.context.components[0]!.kitchenQuantity = "0.450";
-  const { el, calls } = await mount({ consent: read, unitPrecision: 3 });
+  const { el, calls } = await mount({ consent: read, wholeLine: true });
   expect(root(el).querySelector("wt-count-row")).toBeNull();
   expect(root(el).querySelector("[data-whole-quantity]")!.textContent).toContain("0.45");
   await tap(el, answer("table.sent_not_started"));

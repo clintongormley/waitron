@@ -426,7 +426,6 @@ export async function planAdjustment(
     ];
     covered = coveredQuantity(orderId, target, ask.quantity);
     const partial = covered < target.quantity;
-    const weighed = (target.unitPrecision ?? 0) > 0;
     if (ask.action === "cancel") {
       if (ask.percentBp !== undefined) throw invalid("percentBp");
       if (ask.amount !== undefined) throw invalid("amount");
@@ -453,11 +452,10 @@ export async function planAdjustment(
       nominal = sumDecimals(family.map((row) => listValue(row, row.quantity - left.get(row.id)!)));
       before = reduction;
     } else {
-      // Part of a weighed line, carved off, can round to totals whose sum is not the line's: 0.005 kg
-      // at €1.00/kg is €0.01, while 0.002 kg and 0.003 kg are €0.00 each.
-      // Refused even when exactly representable: the owner's decision of 2026-09-30,
-      // docs/backlog/till.md, Decisions and deliberate limits, "Part of a weighed line stays refused".
-      if (partial && weighed) {
+      // Splitting a measured line can change its rounded total. Exact splits are refused too
+      // (docs/backlog/till.md, Decisions and deliberate limits).
+      const measured = (target.unitPrecision ?? 0) > 0 || !target.countAsPortions;
+      if (partial && measured) {
         throw new AppError("adjustment.weighed_partial", {
           workingOrderId: orderId,
           lineNo: target.lineNo,

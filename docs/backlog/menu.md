@@ -196,14 +196,6 @@ Settled by [A668](../superpowers/specs/2026-10-14-a668-allergen-info-editor-and-
   product's staff name is over 500 characters is sent with no product as
   context, because that product is left out of the job (plan Decisions 9 and 10).
 
-## Remaining actions on measured dishes
-
-- **Partial adjustments and payments.** Carry the measured-line fact to the actions that let
-  staff comp, cancel or pay part of a line. `TabLine` has no `countsWholePortions`, the flag a sent dish's
-  Serve and Undo served counts read from `CurrentOrderRow`, and `adjustments-apply.ts` checks for weighed amounts without recognising whole-number ml.
-- **Replacing a measured set-menu dish in a draft.** `DraftStore.addProduct` drops the line to
-  replace, and the amount picker also needs that line before it can save the new choice in place.
-
 ## Category authoring serialises across the whole database, and nobody has measured what that costs
 
 `withTransaction` admits one write transaction per venue file
