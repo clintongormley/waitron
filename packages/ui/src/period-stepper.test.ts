@@ -203,7 +203,7 @@ it("centres the title large, bold and in figures of one width, capitalised", asy
   ).toBe("uppercase");
 });
 
-it("shrinks the title box in a row too narrow for it and wraps the title in balanced lines inside it", async () => {
+it("shrinks the title box in a row too narrow for it and wraps the title inside it", async () => {
   const long = formatWeekTitle("2026-12-28", "2027-01-03", "en");
   const view = await draw({
     ...base(),

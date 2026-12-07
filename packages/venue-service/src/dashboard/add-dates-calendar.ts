@@ -53,9 +53,6 @@ export class AddDatesCalendar extends LitElement {
         font-size: var(--wt-font-size-md);
         text-align: center;
       }
-      .head h3::first-letter {
-        text-transform: uppercase;
-      }
       /* Inside a modal dialog Chromium leaves a caret on a clicked date, and a shift-click would
          then select the dates' numbers. */
       table {
