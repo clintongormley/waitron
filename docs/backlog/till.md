@@ -1403,7 +1403,7 @@ handles belong to A672. (2026-10-16: A672 built those corner handles.) The curre
   or not, keeps "Table Counter 4 needs clearing", never the group's name, because Mark cleared
   clears only that table (one `tableId`, one row on the server). Owner may overturn it.
 - **A refusal not about the name stays in the Rename window (A638, owner 2026-10-14, overturning
-  A581 part 4's decision to close the window).** "The floor has changed" or any other refusal shows
+  A581 part 4's decision to close the window).** "The tables have changed" or any other refusal shows
   at the window's foot and keeps what the waiter typed, so Save can be pressed again, as Split
   tables… does; a name in use or too long stays under the field. The window still
   closes when its table leaves the floor read, stops offering Rename or its group changes, and a
@@ -2056,14 +2056,14 @@ tables on the floor, ☰, the kitchen screens) and changes parts of pass 1 (§3,
 "(pass 2)"). Phone first, layout by screen width, one order screen
 for counter and tables, full-screen panels instead of dialogs, a guest-facing bill with a tip
 question. The bill picker shows the current bill’s position beside its amount and uses the
-shared sheet on narrow screens. Floor has the zone chooser, Map/List and ☰ at the bottom at
+shared sheet on narrow screens. Tables has the zone chooser, Map/List and ☰ at the bottom at
 every width. Counter has the same zone chooser and ☰ there.
 The zone and More sheets dock against that bar on a phone. On a wider window they open as
 panels by their buttons. Pending work appears first in More. Bills and cash, Your time and This
 phone open a second layer when they hold several actions. The zone chooser opens today's layout
 actions for the selected room.
 While you're working, More shows when your shift started, with the clock actions below your name.
-The table order has its own Floor button and shows the table name above the guests and party
+The table order has its own Tables button and shows the table name above the guests and party
 name. The table name opens the shared action sheet with Finish table at the end.
 The order shows the allergy warning only for recorded allergies. Select unsent dishes individually
 or by course to remove them. Unfold a new dish to edit its portions individually. Fold it to move
@@ -2085,10 +2085,10 @@ delivery. From there you can open delivery controls, pay the named next bill or 
 table. After **An amount** on a table bill, **Paid** shows what was taken and the bill's remaining
 balance. **Pay the rest** opens **Whole bill** for that bill.
 Find a bill and the other signed-in Till drill screens use the same two-layer **More** as
-Floor and Counter. On a handheld, the table shortcuts sit beside More in Find a bill.
-The Floor zone chooser opens selected Counter zones on tills and handhelds, and opens the
+Tables and Counter. On a handheld, the table shortcuts sit beside More in Find a bill.
+The Tables zone chooser opens selected Counter zones on tills and handhelds, and opens the
 device's kitchen boards. Counter shows the zone’s ready, sent and parked orders beside
-**New order**. On a till that starts on the Floor, **New sale** on Paid returns to that Counter's
+**New order**. On a till that starts on Tables, **New sale** on Paid returns to that Counter's
 overview. A handheld keeps the shared zone chooser and urgent cue on Counter.
 Counter orders use the table ticket's dish rows and action bar. Their ⋮ offers **Full invoice**,
 also available from **Pay**. Counter and wide Table orders show receipt-printer status when it is
@@ -2096,11 +2096,11 @@ unknown, unconfigured or unavailable.
 Demo bar seats have their own table zone and the dashboard offers floor plans for table zones.
 In a table zone set to pay first, **Pay and send** saves the round and sends it to the kitchen
 when it is paid. **+ New bill** starts another round at the same seat.
-On the narrow Floor, List groups the room's collection jobs by station, names dishes and offers
+On a narrow Tables screen, List groups the room's collection jobs by station, names dishes and offers
 Collected for all fully ready dishes at the table, with Undo. All zones brings those jobs from
 the device’s table zones into one list. A single room shows the most urgent job elsewhere.
 A narrow till with Counter can open a queue from its ready count.
-Receiving desks can open incoming transfers from Floor and the Counter queue. **More → Transfers**
+Receiving desks can open incoming transfers from Tables and the Counter queue. **More → Transfers**
 handles sending, outgoing history and withdrawal. The transfer's table picker stays
 ([decision](#decisions-and-deliberate-limits), owner, 2026-12-01).
 The table order marks dishes whose kitchen ticket has yet to print. When it has a time, the Fire
@@ -2118,7 +2118,7 @@ title follows the drag and a dashed line shows where the group will land. Removi
 offers Undo for 5 seconds. Holding a new dish
 selects it: the header reads "N selected" with Cancel, and the foot offers Remove, Move and
 Send these now.
-The Floor map fills its space, fits the whole room, and pages between table zones with a swipe
+The Tables map fills its space, fits the whole room, and pages between table zones with a swipe
 or Left and Right. On a wide screen, All zones opens the room maps beside jobs grouped by room.
 **List** shows those jobs across the full width.
 Counter To do, order, menu, table-move and bill action panels, and

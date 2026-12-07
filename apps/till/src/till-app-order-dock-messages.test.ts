@@ -235,8 +235,8 @@ describe("A1211 the bottom messages sit above the order's dock", () => {
 
 describe("the table order top bar", () => {
   it.each([
-    [390, "phone-portrait", "Floor"],
-    [1280, "till", "Floor"],
+    [390, "phone-portrait", "Tables"],
+    [1280, "till", "Tables"],
     [1280, "till", "Counter"],
   ] as const)(
     "on %i (%s), fits the order and returns to %s",

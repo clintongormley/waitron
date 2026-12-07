@@ -309,7 +309,7 @@ describe("till-floor-screen: the zone menu and the room's revision", () => {
     const refreshes = countRefreshes(el);
     await send(el, "zone-put-back", { tableId: "t3" });
     expect(api.putBackToday).not.toHaveBeenCalled();
-    expect(refusal(el)).toBe("The floor has changed.");
+    expect(refusal(el)).toBe("The tables have changed.");
     expect(refreshes.count).toBe(1);
   });
 });
@@ -413,7 +413,7 @@ describe("till-floor-screen: the zone menu on a phone and wider", () => {
 
   it("at 390 names the menu for the floor's view when it holds only List or Map", async () => {
     const el = await mountAt(390, { canChangeToday: false });
-    expect(await menuName(el)).toBe("Floor view");
+    expect(await menuName(el)).toBe("Tables view");
   });
 
   it("at 390 gives a zone with no plan a menu holding only List or Map", async () => {

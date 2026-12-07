@@ -141,7 +141,7 @@ como servido. Los platos enviados, arriba del pedido, muestran el tiempo que lle
 para que veas qué falta servir. **Servir todo** en un encabezado marchado marca servidos los platos
 que tiene debajo.
 
-Usa la etiqueta de platos listos de cada estación en el plano para decidir qué recoger allí.
+Usa la etiqueta de platos listos de cada estación en **Mesas** para decidir qué recoger allí.
 Una ración vendida por peso o medida muestra **1**, y tres raciones enteras muestran **3**.
 Si un plato tiene partes en dos estaciones, recógelas en ambas; cada estación lo cuenta una vez.
 En los platos enviados, arriba del pedido, espera a que diga **Listo** para saber que todas sus
@@ -192,7 +192,7 @@ para consultar su ajuste de **Cambios tras el envío**.
 
 ## Trabaja con la pantalla de estación {#kitchen-screen}
 
-En **Sala** o **Mostrador**, toca el nombre de la zona abajo. Elige tu estación en **Pantallas de cocina**.
+En **Mesas** o **Mostrador**, toca el nombre de la zona abajo. Elige tu estación en **Pantallas de cocina**.
 Su nombre aparece arriba. Toca otra estación encima del tablero para cambiar o usa el botón de
 retroceso para volver a la misma zona. Si el borde de una fila se difumina, deslízala hacia un lado
 para ver más estaciones o columnas. Si usas el teclado, busca la estación con las
@@ -283,7 +283,7 @@ al pase](kitchen-service.md#station-waits)).
 
 ## Trabaja en el pase {#pass-screen}
 
-En **Sala** o **Mostrador**, abre el selector de zonas y elige **Pase** o **Pantalla de pase** en
+En **Mesas** o **Mostrador**, abre el selector de zonas y elige **Pase** o **Pantalla de pase** en
 **Pantallas de cocina**. Desplázate hacia abajo para ver las columnas o toca **Columnas** para
 elegir cuáles se muestran. Usa el botón de retroceso para volver a la zona que dejaste.
 
@@ -346,7 +346,7 @@ En una caja, una tarjeta que no está en espera ofrece además **Reimprimir** po
 
 Una pantalla de pase (solo lectura) muestra el mismo tablero para mirarlo, sin **Marchar**, botones de
 listo ni **Reimprimir**. En el perfil del dispositivo, elige **Pase** o **Pantalla de pase (solo
-lectura)**. En el plano estrecho, toca el nombre de la zona abajo y elige **Pase** o **Pantalla de
+lectura)**. En **Mesas**, en una pantalla estrecha, toca el nombre de la zona abajo y elige **Pase** o **Pantalla de
 pase** en **Pantallas de cocina**.
 
 Toca la cabecera de una columna para plegarla en una franja estrecha que conserva su nombre y su
@@ -465,7 +465,7 @@ Confirma las instrucciones de alergia en la ventana de alergias de la mesa antes
 preparación. En una estación o en el pase, lee la copia que acompaña a cada plato. Las pantallas de estación
 no abren el editor de alergias de la mesa. En la estación, confirma las correcciones.
 
-Cuando toca marchar los platos de un grupo en espera, en Sala ves el nombre del orden de platos,
+Cuando toca marchar los platos de un grupo en espera, en **Mesas** ves el nombre del orden de platos,
 por ejemplo **Marchar platos principales**. Abre el pedido de la mesa y toca **Marchar** para enviar
 el grupo a cocina o **Posponer 5 min** para volver más tarde. Fija el tiempo del aviso en **Orden
 de platos**, en el panel. Elige **Dejar · avisar en cuanto se sirva lo anterior** para recibir el

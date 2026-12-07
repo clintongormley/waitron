@@ -25,7 +25,7 @@ export const helpEn = {
   "help.floor.layout_due":
     "Update layout moves this zone's free tables to the new plan now. Tables with guests or still to clear keep their place until they are free, then show Needs moving. Tables taken off today stay off.",
   "help.floor.needs_moving":
-    "Nobody can be seated at this table until this is settled. Leave it here keeps the table where it stands until the floor is next laid out, so it can be used straight away.",
+    "Nobody can be seated at this table until this is settled. Leave it here keeps the table where it stands until the tables are next laid out, so it can be used straight away.",
   "help.menu.dishes":
     "Tap a dish to add it. Hold it down, or press Shift+F10 on it, to see its allergens and diet labels first. A search also lists matches on the other menus you can order from.",
   "help.order.send":

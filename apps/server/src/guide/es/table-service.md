@@ -124,7 +124,7 @@ e indica cuánto hay ahora en el cajón.
 Escribe en el teclado numérico el efectivo que quieres dejar para el próximo servicio y comprueba el
 importe **Para el banco** antes de retirar el resto. Elige **Finalizar e imprimir el justificante**, o **Finalizar
 cierre** si la impresora está apagada. Puedes reimprimir el justificante en
-[Ventas](sales.md#drawer-close-history). Cuando veas **Cajón cerrado**, vuelve a la sala o elige
+[Ventas](sales.md#drawer-close-history). Cuando veas **Cajón cerrado**, vuelve a **Mesas** o elige
 **Fichar salida** para terminar tu turno.
 
 ## Usar otro datáfono {#outside-card}
@@ -665,21 +665,21 @@ La primera petición puede haberse completado.
 
 ## Tomar nota {#service-steps}
 
-Busca **Tomar nota** en el plano cuando una mesa ocupada aún espera su primer pedido. Abre la mesa
+Busca **Tomar nota** en **Mesas** cuando una mesa ocupada aún espera su primer pedido. Abre la mesa
 para tomar nota. Si los clientes necesitan más tiempo, toca **Posponer 5 min** junto a
 **Tomar nota**, en la tarjeta de la mesa, en su menú o en la parte superior del pedido. Envía el
 pedido para quitar el aviso, incluso si dejas platos para después.
 
 En el móvil, toca **Pedido** al pie de **Carta** para volver a la misma cuenta. También puedes
 usar el botón o el gesto Atrás del navegador. Para volver a la pantalla desde la que abriste
-la cuenta, toca **Sala** o **Mostrador** en el pedido.
+la cuenta, toca **Mesas** o **Mostrador** en el pedido.
 
 En el panel, abre **Mesas** en un departamento que tome pedidos en mesa. Elige el tiempo de espera
 en **Sin pedido** o selecciona **Desactivado** para quitar el aviso. Pulsa **Guardar**.
 
 ## Pasar por la mesa {#quiet-table}
 
-Busca **Pasar por la mesa** en el plano cuando lleve un rato sin actividad. Abre la mesa para
+Busca **Pasar por la mesa** en **Mesas** cuando lleve un rato sin actividad. Abre la mesa para
 atender a los clientes. Toca **Posponer 5 min** junto a **Pasar por la mesa**, en la tarjeta de la
 mesa, en su menú o en la parte superior del pedido para volver más tarde.
 
@@ -690,7 +690,7 @@ Para cambiar cuánto tiempo puede pasar sin actividad, ajusta **Mesa sin activid
 ## Marchar un grupo en espera {#held-course-warning}
 
 Toca **Servir todo** en el encabezado de un grupo enviado cuando hayas servido todos sus platos.
-Busca **Marchar platos principales** u otro grupo en espera en Sala. Abre el pedido de la mesa y
+Busca **Marchar platos principales** u otro grupo en espera en **Mesas**. Abre el pedido de la mesa y
 busca el aviso justo encima de ese grupo. Toca **Marchar** para enviarlo a cocina o
 **Posponer 5 min** para volver más tarde.
 
@@ -780,13 +780,13 @@ los platos sin enviar antes de cobrar de nuevo.
 ## Volver a tus mesas con platos sin enviar {#unsent-tables}
 
 En una pantalla estrecha, toca una mesa en **Mapa** o su fila **Sin enviar** en **Lista** para
-volver a tus platos sin enviar. Busca **✎** en la barra superior de Sala si la sala no está a la vista,
-si los platos solo están guardados en este dispositivo o si Sala no se pudo actualizar.
+volver a tus platos sin enviar. Busca **✎** en la barra superior de Mesas si la sala no está a la vista,
+si los platos solo están guardados en este dispositivo o si Mesas no se pudo actualizar.
 En una pantalla de mano ancha, usa **✎** para volver a cualquier mesa donde tengas platos sin enviar.
 
-## Abrir el plano o la carta cuando el servidor tarda {#floor-first-read}
+## Abrir Mesas o la carta cuando el servidor tarda {#floor-first-read}
 
-Si ves **Esperando al servidor…** en el plano o la carta, espera un momento a que se cargue.
+Si ves **Esperando al servidor…** en Mesas o la carta, espera un momento a que se cargue.
 Pulsa **Reintentar** cuando aparezca.
 
 ## Tomar un pedido en un móvil {#phone-order}
@@ -813,7 +813,7 @@ quede por encima de los demás principales.
 También puedes seleccionar los puntos con el teclado y pulsar la flecha arriba o abajo. Los órdenes
 del plato en espera se marchan en el orden que ves. Toca la etiqueta de cada uno para elegir cuál
 espera.
-Después de enviarlo todo, el terminal de camarero se queda en la mesa hasta que tocas **Sala**.
+Después de enviarlo todo, el terminal de camarero se queda en la mesa hasta que tocas **Mesas**.
 
 En una pantalla más ancha, el pedido ocupa su propia
 columna a la derecha de la carta.
@@ -946,9 +946,9 @@ Con el teclado, pulsa Intro para abrir el selector, usa las flechas arriba y aba
 a una cuenta y pulsa Intro para mostrarla. Inicio y Fin llevan a la primera y la última opción.
 Escape cierra la lista.
 
-Si la carta está abierta en el dispositivo de mano, toca primero **Pedido**. Toca **Sala** en la
+Si la carta está abierta en el dispositivo de mano, toca primero **Pedido**. Toca **Mesas** en la
 parte superior del pedido para volver. Si lo abriste desde el mostrador, toca **Mostrador**.
-En la sala, usa **Sin enviar** o el acceso directo de una mesa para retomar otro
+En Mesas, usa **Sin enviar** o el acceso directo de una mesa para retomar otro
 pedido. En la parte superior del pedido ves el nombre de la mesa, el número de comensales y el
 nombre del grupo.
 
@@ -1219,7 +1219,7 @@ Selecciona el **Departamento de destino** y pulsa **Guardar**. Tu departamento s
 responsable hasta que el mostrador receptor acepte. Mientras la solicitud esté pendiente,
 puedes elegir **Retirar solicitud**.
 
-Para revisar una cuenta entrante, toca **Aceptar traspaso** en **Sala** o en la cola de
+Para revisar una cuenta entrante, toca **Aceptar traspaso** en **Mesas** o en la cola de
 **Mostrador**. También puedes abrir **Traspasos** y elegir **Ver cuenta actual** junto a la
 solicitud. Revisa **Productos pedidos** y **Trabajo pendiente en la estación**, y elige
 **Aceptar traspaso**. Confirma o elige la **Zona de destino** y, si hace falta, una **Mesa de
@@ -1263,7 +1263,7 @@ nombre no se imprime en las comandas de estación ni en los tickets.
 
 ## Ver qué mesas tienen comida lista {#ready-bar}
 
-En **Sala**, consulta qué mesas tienen platos listos. Toca el aviso de otra zona para ir allí.
+En **Mesas**, consulta qué mesas tienen platos listos. Toca el aviso de otra zona para ir allí.
 Busca el aviso al principio de la columna de tareas, o encima de la barra en una pantalla
 estrecha. También puedes ver el aviso de cada zona en el menú de zonas.
 
@@ -1277,7 +1277,7 @@ Toca la fila para abrir la mesa.
 Si atiendes a clientes sentados en el bar y también entregas pedidos para recoger, crea dos
 zonas en **Departamentos y zonas**. Elige **Servicio de mesa** para las mesas y **Servicio en
 mostrador** para la recogida. Dibuja las mesas en **Planos de sala**. En la caja, elige la zona
-de mesas en **Sala** cuando atiendas a clientes sentados y la zona de recogida en
+de mesas en **Mesas** cuando atiendas a clientes sentados y la zona de recogida en
 **Mostrador** cuando entregues pedidos.
 En **Departamentos y zonas**, haz clic en una fila para editarla. Mantén pulsada la tecla Ctrl
 (Comando en Mac) al hacer clic para abrirla en otra pestaña y conservar la lista en la actual.
@@ -1310,7 +1310,7 @@ cuando te pidan la cuenta y desactívala si cambian de opinión. Usa **Mover a o
 cambia de mesa o **Cerrar mesa** cuando se vaya.
 
 Toca una mesa libre para sentar a un grupo. Elige el número de comensales o toca **8 +** para indicar
-un grupo más grande. Escribe un nombre si quieres verlo en **Sala** y en el pedido. Toca **Sentar a
+un grupo más grande. Escribe un nombre si quieres verlo en **Mesas** y en el pedido. Toca **Sentar a
 3 comensales** si son tres. Se abre el pedido con la carta. Toca una mesa ocupada para abrir su
 pedido o una mesa pendiente de recoger para marcarla como recogida.
 
@@ -1331,7 +1331,7 @@ encima de las mesas si usas **Mapa** en una pantalla estrecha.
 Si atiendes varias salas, elige **Todas las zonas** en el menú de zonas. Las tareas de recogida se
 agrupan por estación de preparación en todas las salas, empezando por la estación cuyos platos más
 llevan esperando. En una pantalla ancha, toca el mapa de una sala para abrirla. Toca una tarea de
-una mesa para abrir la mesa y vuelve a **Sala** para seguir donde lo dejaste.
+una mesa para abrir la mesa y vuelve a **Mesas** para seguir donde lo dejaste.
 Si tu TPV también atiende el mostrador, toca la fila de un mostrador con pedidos listos para abrir
 su cola. Cuando veas una sola sala, toca la tarea que aparece al principio de la columna de tareas,
 o encima de la barra inferior en una pantalla estrecha, para ir a la zona que necesita tu atención.
@@ -1349,7 +1349,7 @@ Abre **Más** y luego **Este dispositivo** para encontrar **Equipo**, **Idioma**
 
 ## Atiende una zona cerrada {#closed-zone}
 
-Consulta la hora de cierre de la zona en el plano. Cuando el TPV pregunte por una zona cerrada,
+Consulta la hora de cierre de la zona en **Mesas**. Cuando el TPV pregunte por una zona cerrada,
 confirma para seguir con esa acción o elige
 **Cancelar** para abandonarla. Si el aviso también lista platos, consulta con su estación antes de
 confirmar. Para cambiar el horario de la zona ese día, usa **Calendario** en
@@ -1378,7 +1378,7 @@ indicada. Cierra el aviso y vuelve a arrastrar la mesa o a elegir **Unir mesas**
 
 ## Mover una entrega a otra mesa {#move-delivery}
 
-En **Sala**, abre los detalles de la mesa de entrega o busca su fila de entrega en **Lista**. Elige
+En **Mesas**, abre los detalles de la mesa de entrega o busca su fila de entrega en **Lista**. Elige
 **Mover entrega**, selecciona el pedido y elige otra mesa de la misma zona. Comprueba el número de
 pedido y la mesa de destino y pulsa **Mover entrega**. Cocina recibe un aviso con la nueva mesa.
 
@@ -1455,12 +1455,12 @@ Para elegir qué zonas muestra este dispositivo, consulta
 
 Un dispositivo muestra todas las zonas que permite su perfil. Si solo atiendes la terraza, las demás
 zonas estorban, así que puedes elegir cuáles muestra este dispositivo y en cuál se abre.
-En **Sala** o **Mostrador**, toca el nombre de la zona abajo y elige **Elegir zonas para este dispositivo**.
+En **Mesas** o **Mostrador**, toca el nombre de la zona abajo y elige **Elegir zonas para este dispositivo**.
 Marca **Mostrar** en cada zona que quieras, elige la que **Abre primero** y toca **Guardar**.
 Tu elección tiene prioridad sobre la zona inicial del perfil. Si no has elegido ninguna y el perfil
-tampoco, entras en **Sala** si hay zonas de mesas o en el primer **Mostrador** si solo hay mostradores.
+tampoco, entras en **Mesas** si hay zonas de mesas o en el primer **Mostrador** si solo hay mostradores.
 
-Elige el mostrador por su nombre en el selector de zonas de **Sala**. También puedes guardar un mostrador como la zona que **Abre primero**. En
+Elige el mostrador por su nombre en el selector de zonas de **Mesas**. También puedes guardar un mostrador como la zona que **Abre primero**. En
 **Mostrador**, toca **Entregado** junto a un pedido listo o **Nuevo pedido** para empezar una cesta.
 En **Pedidos abiertos**, toca un pedido aparcado para recuperarlo o uno enviado para ver sus platos
 y acciones. Desde la cesta, toca **Volver al mostrador**. Toca el nombre del mostrador abajo para elegir otro mostrador, una zona de mesas o **Todas las zonas**.

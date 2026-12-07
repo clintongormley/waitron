@@ -341,7 +341,7 @@ describe("till-floor-screen: Rename", () => {
     expect(windowOf(el)).toBe(opened);
     expect(opened.busy).toBe(false);
     expect(opened.refusal).toEqual({ code: "floor_today.out_of_date" });
-    expect(footError(opened)).toBe("The floor has changed.");
+    expect(footError(opened)).toBe("The tables have changed.");
     expect(fieldOf(opened).error).toBe("");
     expect(fieldOf(opened).value).toBe("García birthday");
     expect(commit).not.toHaveBeenCalled();
@@ -379,7 +379,7 @@ describe("till-floor-screen: Rename", () => {
     await opened.updateComplete;
 
     expect(windowOf(el)).toBe(opened);
-    expect(footError(opened)).toBe("La sala ha cambiado.");
+    expect(footError(opened)).toBe("Las mesas han cambiado.");
   });
 
   it("keeps a refusal naming another field in the window, at its foot", async () => {
@@ -398,7 +398,7 @@ describe("till-floor-screen: Rename", () => {
 
     expect(windowOf(el)).toBe(opened);
     expect(opened.refusal).toEqual({ code: "floor_today.out_of_date", field: "zoneRevision" });
-    expect(footError(opened)).toBe("The floor has changed.");
+    expect(footError(opened)).toBe("The tables have changed.");
     expect(fieldOf(opened).error).toBe("");
     expect(floorRefusal(el)).toBeNull();
   });
@@ -437,14 +437,14 @@ describe("till-floor-screen: Rename", () => {
       await settle(el);
       await opened.updateComplete;
       expect(windowOf(el)).toBe(opened);
-      expect(footError(opened)).toBe("The floor has changed.");
+      expect(footError(opened)).toBe("The tables have changed.");
       expect(floorRefusal(el)).toBeNull();
 
       el.tables = next();
       await settle(el);
 
       expect(windowOf(el)).toBeNull();
-      expect(floorRefusal(el)).toBe("The floor has changed.");
+      expect(floorRefusal(el)).toBe("The tables have changed.");
     },
   );
 
@@ -462,7 +462,7 @@ describe("till-floor-screen: Rename", () => {
     await settle(el);
 
     expect(windowOf(el)).toBeNull();
-    expect(floorRefusal(el)).toBe("The floor has changed.");
+    expect(floorRefusal(el)).toBe("The tables have changed.");
   });
 
   it("sends the name with the revision of the read current at Save, not at the window's opening", async () => {

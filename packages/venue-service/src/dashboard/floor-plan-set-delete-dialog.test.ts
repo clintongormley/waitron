@@ -78,7 +78,7 @@ it("asks to delete the set, lists its periods, says the tables stay and offers t
 it("adds the floor line only while a zone shows the set today", async () => {
   const el = await mount(impactOf({ zonesShowing: [{ id: "inside", name: "Inside" }] }));
   expect(lines(el)).toContain(
-    "On the floor, Inside keep today's layout until someone presses Update layout.",
+    "On the till, today's layout stays in Inside until someone presses Update layout.",
   );
   el.impact = impactOf({
     zonesShowing: [
@@ -88,11 +88,11 @@ it("adds the floor line only while a zone shows the set today", async () => {
   });
   await el.updateComplete;
   expect(lines(el)).toContain(
-    "On the floor, Inside and Terrace keep today's layout until someone presses Update layout.",
+    "On the till, today's layout stays in Inside and Terrace until someone presses Update layout.",
   );
   el.impact = impactOf();
   await el.updateComplete;
-  expect(lines(el).some((line) => line.startsWith("On the floor"))).toBe(false);
+  expect(lines(el).some((line) => line.startsWith("On the till"))).toBe(false);
 });
 
 it("asks no Replace with when no period uses the set", async () => {
@@ -209,7 +209,7 @@ it("speaks Spanish", async () => {
   expect(lines(el)).toEqual([
     "Periodos que lo usan: Dinner.",
     VENUE_SERVICE_STRINGS.es["floor_plans.delete_tables_stay"],
-    "En sala, Inside mantienen el plano de hoy hasta que alguien pulse Actualizar plano.",
+    "En el TPV, el plano de hoy sigue en Inside hasta que alguien pulse Actualizar plano.",
   ]);
   expect(picker(el)!.label).toBe(VENUE_SERVICE_STRINGS.es["period.replace_with"]);
   expect(picker(el)!.options[0]).toEqual({
@@ -242,6 +242,6 @@ it("speaks Spanish", async () => {
   expect(lines(el)).toEqual([
     "Periodos que lo usan: Supper y Brunch.",
     VENUE_SERVICE_STRINGS.es["floor_plans.delete_tables_stay"],
-    "En sala, Inside y Terrace mantienen el plano de hoy hasta que alguien pulse Actualizar plano.",
+    "En el TPV, el plano de hoy sigue en Inside y Terrace hasta que alguien pulse Actualizar plano.",
   ]);
 });

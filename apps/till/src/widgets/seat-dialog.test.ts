@@ -47,7 +47,7 @@ it("starts with Seat disabled, then keeps the chosen tile pressed and seats with
   const el = await mountDialog();
   const seen = details(el);
   expect(bar(el)?.heading).toBe("Seat at Table 2");
-  expect(bar(el).backLabel).toBe("Floor");
+  expect(bar(el).backLabel).toBe("Tables");
   expect(el.renderRoot.querySelector("wt-dialog")?.hasAttribute("full-screen")).toBe(true);
   expect(seat(el).disabled).toBe(true);
   const input = await name(el, "  Ana  ");

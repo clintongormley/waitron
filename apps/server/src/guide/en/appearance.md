@@ -147,7 +147,7 @@ The logo of the theme in use shows in these places:
 
 - **The dashboard's banner**, before the business's legal name, both when you are signed in and on
   the sign-in page.
-- **The top of Counter and of Floor on a wide screen**, in place of the word “Waitron”.
+- **The top of Counter and of Tables on a wide screen**, in place of the word “Waitron”.
 - **The sign-in screen of a POS device**, above the device’s name when you choose a person, and above your name when you enter your PIN.
 - **"Powered by Waitron"**, which shows while a logo is set: under the dashboard's sign-in form; in
   the dashboard's banner once you are signed in, before the buttons at its end (on a narrow screen,

@@ -124,7 +124,7 @@ On the table, a ready dish stays **Ready** in its detail window until you mark i
 The sent dishes at the top of the order show how long each has been ready, so you can see what
 still needs serving. **Serve all** in a fired heading marks the dishes under it served.
 
-Use each station’s ready chip on the floor to choose what to collect there. A weighed or measured
+Use each station’s ready chip on **Tables** to choose what to collect there. A weighed or measured
 serving shows **1**, and three whole portions show **3**.
 If a dish has parts at two stations, collect them from both; each station counts it once.
 In the sent dishes at the top of the order, wait for **Ready** to see when all its parts are ready.
@@ -169,7 +169,7 @@ check its **Changes after sending** rule.
 
 ## Work the station screen {#kitchen-screen}
 
-On **Floor** or **Counter**, tap the zone name at the bottom. Under **Kitchen screens**, choose your
+On **Tables** or **Counter**, tap the zone name at the bottom. Under **Kitchen screens**, choose your
 station. Its name appears at the top. Tap another station above the board to switch, or use the
 back button to return to the same zone. Swipe a row with a faded edge sideways to see more stations
 or columns. With a keyboard, use the arrows to find the station and
@@ -250,7 +250,7 @@ as **Goes with Grill and Pastry**
 
 ## Work the pass {#pass-screen}
 
-On **Floor** or **Counter**, open the zone chooser and pick **Pass** or **Pass display** under
+On **Tables** or **Counter**, open the zone chooser and pick **Pass** or **Pass display** under
 **Kitchen screens**. Scroll down to see the columns, or tap **Columns** to change which ones you
 see. Use the back button to return to the zone you left.
 
@@ -308,8 +308,8 @@ need **Runs the pass** on the device's profile.
 On a till, a card that is not held also offers **Reprint** for each of its bills.
 
 A pass display (view only) shows the same board for watching, with no **Fire**, Ready or **Reprint**
-buttons. In the device profile, choose **Pass** or **Pass display (view only)**. On the narrow
-floor, tap the zone name at the bottom and choose **Pass** or **Pass display** under **Kitchen
+buttons. In the device profile, choose **Pass** or **Pass display (view only)**. On a narrow
+Tables screen, tap the zone name at the bottom and choose **Pass** or **Pass display** under **Kitchen
 screens**.
 
 Tap a column's heading to collapse it to a narrow strip that keeps its name and count; tap it again
@@ -422,7 +422,7 @@ Confirm allergy instructions in the table's allergy window before requesting coo
 station or the pass, read the copy already attached to each dish. The station screens do not open
 the table's allergy editor. At the station, acknowledge any corrections.
 
-When a held course is due, the floor shows its name, for example **Fire the mains**. Open the
+When a held course is due, **Tables** shows its name, for example **Fire the mains**. Open the
 table's order and tap **Fire** to send the group to the kitchen or **Snooze 5 min** to come back
 to it. Set the warning delay in **Courses** on the dashboard. Choose **Hold · warn as soon as
 earlier courses are served** for an immediate reminder, or **Hold · no warning** to turn it off.

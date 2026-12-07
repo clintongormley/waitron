@@ -878,7 +878,7 @@ describe("till-floor-screen: the room's revision on today's plan", () => {
     const refreshes = countRefreshes(el);
     await drop(el, { tableId: "t1", x: 12, y: 5, targetId: null });
     await settle(el);
-    expect(refusal(el)).toBe("The floor has changed.");
+    expect(refusal(el)).toBe("The tables have changed.");
     expect(drawnAt(el, "t1")).toBe(2);
     expect(refreshes.count).toBe(1);
   });

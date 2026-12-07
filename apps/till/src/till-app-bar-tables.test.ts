@@ -923,7 +923,7 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     expect(tableOrder(el)?.orderId).toBeUndefined();
     expect(floor(el)).toBeNull();
     expect(bar(el)).toEqual([]);
-    await page.getByRole("button", { name: "Floor", exact: true }).click();
+    await page.getByRole("button", { name: "Tables", exact: true }).click();
     await flush(el);
     expect(floor(el)).not.toBeNull();
     expect(tableOrder(el)).toBeNull();
