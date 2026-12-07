@@ -25,3 +25,5 @@ At 19:26 the owner said payments and receipts are independent and a refund does 
 The watcher’s 19:31 direction uses Lane P’s muted status line inside each card for a reason already known when Finish opens. The footer retains request failures. The 20:49 clearance covers the extra card and cash checks, the earlier refund routes, and the updated pictures.
 
 At 21:08 the watcher asked for direct Refund on ordinary issued bills during the day too. For cash-only excess and advances, use the same muted reason on the bill and in Finish. Keep Refund visible for cash. The advance reason names the advance and the unavailable Refund button is hidden.
+
+At 21:30 the watcher confirmed one rule for eligible card excess regardless of when the bill was issued. Use the existing Keep as tip settlement against the original invoice, before or after day close. Check both cases preserve its number, issue time and fiscal record count.

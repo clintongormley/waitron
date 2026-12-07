@@ -3023,7 +3023,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         button()!
           .closest("wt-card")
           ?.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-keep-as-tip]")?.disabled,
-      ).toBe(dayClosed ? false : undefined);
+      ).toBe(false);
       button()!.click();
       const refund = () => el.shadowRoot!.querySelector("till-bill-refund-dialog");
       await expect.poll(() => refund()?.suggested).toBe("2.00");

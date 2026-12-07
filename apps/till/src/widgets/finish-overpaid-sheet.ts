@@ -122,7 +122,7 @@ export function finishOverpaidBlocks(
       options.tipsEnabled &&
       !noSale &&
       balance !== undefined &&
-      cardMoneyCoversTip(balance, payments, excess);
+      cardMoneyCoversTip(payments, excess);
     const label = billNumberLabel(bill);
     return [
       {

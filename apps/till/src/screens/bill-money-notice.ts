@@ -15,12 +15,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { refundableOf } from "../state/bill-payment.js";
 import { billNumberLabel, overpaidOf } from "../state/bill-state.js";
 import { billTotalPair } from "../widgets/bill-total-pair.js";
-import {
-  issuedRefund,
-  liveRefundPayments,
-  liveRefundRefusal,
-  refundSuggested,
-} from "./till-bill-refund.js";
+import { liveRefundPayments, liveRefundRefusal, refundSuggested } from "./till-bill-refund.js";
 
 /** "Being paid on Bill 3" while the bill's chosen items wait for their card on a bill of their own. */
 export function beingPaidNotice(balance: BillBalance | null): TemplateResult | typeof nothing {
@@ -65,12 +60,7 @@ export function draftBillDue(
   return outstandingAt(balance, draftTotal);
 }
 
-export function cardMoneyCoversTip(
-  balance: BillBalance,
-  payments: readonly BillPaymentView[],
-  excess: string,
-): boolean {
-  if (issuedRefund(balance) && !balance.dayClosed) return false;
+export function cardMoneyCoversTip(payments: readonly BillPaymentView[], excess: string): boolean {
   const cardMoney = sumDecimals(
     payments
       .filter(({ method }) => method === "card")

@@ -39,11 +39,7 @@ import {
 import { type TillSaleDeps } from "./working-order-context.js";
 import "./errors.js";
 
-export async function excessOnIssuedSale(
-  tx: Transaction,
-  workingOrderId: string,
-  { dayCloseOnly = false }: { dayCloseOnly?: boolean } = {},
-) {
+export async function excessOnIssuedSale(tx: Transaction, workingOrderId: string) {
   const [sale] = await tx
     .select({ total: sales.total, corrections: sql<string>`cast(${correctionsCents} as text)` })
     .from(sales)
@@ -53,7 +49,6 @@ export async function excessOnIssuedSale(
     .where(
       and(
         eq(sales.workingOrderId, workingOrderId),
-        dayCloseOnly ? eq(sales.source, "business_day_close") : undefined,
         eq(workingOrders.status, "placed"),
         isNull(saleSettlements.saleId),
         isNull(saleVoids.id),
@@ -119,11 +114,8 @@ export async function keepOverpaidAsTip(
     personId: operator.personId,
     sessionId: operator.sessionId,
   });
-  const dayCloseExtra = await excessOnIssuedSale(tx, workingOrderId, { dayCloseOnly: true });
-  if (
-    dayCloseExtra !== undefined ||
-    (await requireRefundableBill(tx, workingOrderId)) === "placed"
-  ) {
+  const issuedExtra = await excessOnIssuedSale(tx, workingOrderId);
+  if (issuedExtra !== undefined || (await requireRefundableBill(tx, workingOrderId)) === "placed") {
     await refuseRefundInProgress(tx, [workingOrderId]);
     await refusePendingPartPayment(tx, [workingOrderId], "any");
   } else {
@@ -133,7 +125,7 @@ export async function keepOverpaidAsTip(
   if (earlier.payment !== undefined || earlier.refund !== undefined)
     throw new AppError("submission.id_reused", { submissionId });
   const { excess: billExtra, total, held, advances } = await readBillExcess(tx, workingOrderId);
-  const excess = dayCloseExtra ?? billExtra;
+  const excess = issuedExtra ?? billExtra;
   if (excess === undefined) throw new AppError("bill.not_overpaid", { workingOrderId });
   if (compareDecimal(excess, ask.overpaid) !== 0)
     throw new AppError("bill.overpaid_changed", { workingOrderId, overpaid: money(excess) });
@@ -197,7 +189,7 @@ export async function keepOverpaidAsTip(
     },
   });
   await issueIfFullyPaid(tx, deps, cfg, workingOrderId, operator.personId, {
-    moneyMoved: dayCloseExtra !== undefined,
+    moneyMoved: issuedExtra !== undefined,
   });
   return readBillBalance(tx, workingOrderId);
 }
