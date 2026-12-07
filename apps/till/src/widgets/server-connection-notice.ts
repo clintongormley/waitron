@@ -1,4 +1,4 @@
-import { css, html } from "lit";
+import { css, html, unsafeCSS, type CSSResult } from "lit";
 import "@waitron/ui/src/components/wt-banner.js";
 import type { ServerRouter, ServerWaitingFor } from "../api/server-router.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -10,6 +10,19 @@ export const serverConnectionNoticeStyles = css`
     margin-block-end: var(--wt-space-3);
   }
 `;
+
+/** The panel matched by `at` floats over what follows it, its top where it would sit in the page,
+ * and takes no room. `--wt-notice-top` is any top margin it has, which the end margin gives back. */
+export function floatingServerNotice(at: string): CSSResult {
+  return css`
+    ${unsafeCSS(at)} {
+      position: relative;
+      z-index: 1;
+      block-size: 0;
+      margin-block-end: calc(-1 * var(--wt-notice-top, 0px));
+    }
+  `;
+}
 
 function serverWaitingText(waitingFor: ServerWaitingFor | undefined): string {
   return t(waitingFor === "bucket" ? "server.checking_backup" : "server.waiting_sales");

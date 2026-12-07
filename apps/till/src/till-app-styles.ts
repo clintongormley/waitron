@@ -3,6 +3,7 @@ import { dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
 import { PHONE_WIDTH } from "./widgets/chooser-styles.js";
 import { tillAppLayoutStyles } from "./till-app-layout-styles.js";
 import { finishOverpaidStyles } from "./widgets/finish-overpaid-sheet.js";
+import { floatingServerNotice } from "./widgets/server-connection-notice.js";
 
 /** The till app's own styles, after the shared notice and base styles it lists first. */
 export const tillAppStyles = css`
@@ -86,11 +87,17 @@ export const tillAppStyles = css`
     :is(.refresh-notice[data-active], wt-banner[data-server-notice]:has(~ till-shell)):not(
       :is(.mode-indicator, .error, .refresh-notice[data-active], wt-banner[data-server-notice]) ~ *
     ) {
-      margin-block-start: calc(
+      --wt-notice-top: calc(
         var(--wt-space-2) + var(--wt-space-1) / 2 - var(--wt-page-padding, 0px)
       );
+      margin-block-start: var(--wt-notice-top);
     }
   }
+
+  /* On the Counter the box-level panel covers New order rather than pushing the lists down. */
+  ${floatingServerNotice(
+    'wt-banner[data-server-notice][variant="panel"]:has(~ till-shell > till-counter-screen[data-counter-floor])',
+  )}
 
   .refresh-countdown {
     margin: 0;

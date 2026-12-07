@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { applyTokens } from "@waitron/ui";
 import type { LitElement } from "lit";
 import type { TillApp } from "./till-app.js";
@@ -63,13 +64,18 @@ const offers = {
 };
 const failed = () => vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
 
-/** A phone signed in on the Counter of its one counter zone, both order lists failing. */
-async function phoneCounter(boxAnswers: boolean) {
+let probes = 0;
+
+/** A phone signed in on the Counter of its one counter zone, both order lists failing. With
+ * "waiting", the box answers but takes no sales. */
+async function phoneCounter(boxAnswers: boolean | "waiting", smallScreen = true) {
+  probes = 0;
   const router = new ServerRouter({
     origin: "https://box.deli.test",
     fetchImpl: (async () => {
+      probes += 1;
       if (!boxAnswers) throw new TypeError("Failed to fetch");
-      return Response.json({ acceptingSales: true, term: 1 });
+      return Response.json({ acceptingSales: boxAnswers === true, term: 1 });
     }) as unknown as typeof fetch,
     storage: { getItem: () => null, setItem: () => {} },
   });
@@ -101,7 +107,7 @@ async function phoneCounter(boxAnswers: boolean) {
     listWorkingOrders: failed(),
     listCounterWaiting: failed(),
   });
-  const { el } = await mountWidget<TillApp>("till-app", { api, router, smallScreen: true });
+  const { el } = await mountWidget<TillApp>("till-app", { api, router, smallScreen });
   await flush(el);
   emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
   await flush(el);
@@ -223,6 +229,68 @@ it.each([
     expect(el.shadowRoot!.querySelector(selector)!.getBoundingClientRect().top).toBeCloseTo(10, 0);
   },
 );
+
+it.each([
+  ["no box answering", 390, false, "wt-banner[data-no-box]"],
+  ["no box taking sales", 390, "waiting" as const, "wt-banner[data-server-notice][variant=panel]"],
+  ["no box answering", 1024, false, "wt-banner[data-no-box]"],
+])(
+  "floats the %s panel over New order on a %i px wide Counter, leaving New order where it sits with no panel",
+  async (_name, width, boxAnswers, selector) => {
+    if (width !== PHONE) await pageAt(width, 768);
+    const el = await phoneCounter(boxAnswers, width === PHONE);
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector(selector)).not.toBeNull());
+    await flush(el);
+    const banner = el.shadowRoot!.querySelector<LitElement>(selector)!;
+    await banner.updateComplete;
+    const panel = banner.shadowRoot!.querySelector(".panel")!.getBoundingClientRect();
+    const button = newOrderButton(el);
+    banner.style.display = "none";
+    const unshown = newOrderButton(el);
+    banner.style.display = "";
+
+    expect(button.top).toBeCloseTo(unshown.top, 0);
+    expect(panel.bottom).toBeGreaterThan(button.top + 1);
+    const x = button.left + button.width / 2;
+    const y = (Math.max(panel.top, button.top) + Math.min(panel.bottom, button.bottom)) / 2;
+    expect(el.shadowRoot!.elementFromPoint(x, y)).toBe(banner);
+  },
+);
+
+it("keeps the floating no-box panel's Try again clickable over a 390 × 844 phone Counter", async () => {
+  const el = await phoneCounter(false);
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("wt-banner[data-no-box]")).not.toBeNull(),
+  );
+  await flush(el);
+  const banner = el.shadowRoot!.querySelector<LitElement>("wt-banner[data-no-box]")!;
+  await banner.updateComplete;
+  const before = probes;
+
+  await userEvent.click(banner.shadowRoot!.querySelector("wt-button[part=action]")!);
+
+  await vi.waitFor(() => expect(probes).toBeGreaterThan(before));
+});
+
+it("keeps the no-box panel in the page, above an open Counter order on a 390 × 844 phone", async () => {
+  const el = await phoneCounter(false);
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("wt-banner[data-no-box]")).not.toBeNull(),
+  );
+  el.shadowRoot!.querySelector("till-counter-screen")!
+    .shadowRoot!.querySelector("till-counter-floor")!
+    .shadowRoot!.querySelector<HTMLElement>(".new-order wt-button")!
+    .click();
+  const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
+  await vi.waitFor(() =>
+    expect(counter.shadowRoot!.querySelector("till-counter-floor")).toBeNull(),
+  );
+  await flush(el);
+  const banner = el.shadowRoot!.querySelector("wt-banner[data-no-box]")!.getBoundingClientRect();
+
+  expect(banner.height).toBeGreaterThan(40);
+  expect(counter.getBoundingClientRect().top).toBeGreaterThanOrEqual(banner.bottom);
+});
 
 function floorBar(el: TillApp): DOMRect {
   const shell = el.shadowRoot!.querySelector("till-shell")!;

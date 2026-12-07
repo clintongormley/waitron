@@ -373,6 +373,10 @@ export class TillCounterScreen extends LitElement {
   }
 
   override updated(): void {
+    this.toggleAttribute(
+      "data-counter-floor",
+      [...this.renderRoot.children].some((node) => node.localName === "till-counter-floor"),
+    );
     this.#placeOrderPanels();
     void this.#dropRemovedWeigher();
   }

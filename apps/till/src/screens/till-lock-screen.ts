@@ -32,6 +32,7 @@ import { noticeLine, noticeLineStyles } from "../widgets/notice-strip.js";
 import {
   serverConnectionNotice,
   serverConnectionNoticeStyles,
+  floatingServerNotice,
 } from "../widgets/server-connection-notice.js";
 import type { TillApi } from "../api/client.js";
 import type { SalesWait } from "../api/server-router.js";
@@ -116,6 +117,8 @@ export class TillLockScreen extends LitElement {
         overflow: auto;
         contain: size;
       }
+
+      ${floatingServerNotice("wt-banner[data-server-notice]")}
 
       .switch-place {
         margin-block-start: auto;
