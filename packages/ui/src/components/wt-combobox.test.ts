@@ -3030,6 +3030,114 @@ test("the same letter pressed again inside 500 ms steps on to the next row start
   }
 });
 
+/** Sorted by label without preserve-order: Olive, Pickle, Pita. */
+const JARS: ComboboxOption[] = [
+  { value: "pita", label: "Pita" },
+  { value: "olive", label: "Olive" },
+  { value: "pickle", label: "Pickle" },
+];
+
+test("a second letter that still matches the option type-ahead reached keeps it, rather than going back to an earlier match", async () => {
+  const el = await mountWith(
+    '<wt-combobox label="Jar" search="never" value="pickle"></wt-combobox>',
+    JARS,
+  );
+  const changes = changesOf(el);
+  const { trigger, popup } = fieldParts(el);
+  trigger.focus();
+  expect(pressKeys(trigger, "p", "i")).toEqual([true, true]);
+  await el.updateComplete;
+  expect(el.value).toBe("pita");
+  expect(changes).toEqual([{ value: "pita" }]);
+  expect(popup.matches(":popover-open")).toBe(false);
+});
+
+test("type-ahead that matches nothing keeps an option chosen further down the list", async () => {
+  const el = await mountWith(
+    '<wt-combobox label="Jar" search="never" value="pita"></wt-combobox>',
+    JARS,
+  );
+  const changes = changesOf(el);
+  fieldParts(el).trigger.focus();
+  pressKeys(fieldParts(el).trigger, "z");
+  await el.updateComplete;
+  expect(el.value).toBe("pita");
+  expect(changes).toEqual([]);
+});
+
+test("type-ahead skips a busy option sorted first on a closed trigger, and lands on it in an open list", async () => {
+  // The till's card reader picker (pay-equipment.ts) disables a busy reader.
+  const readers: ComboboxOption[] = [
+    { value: "r2", label: "Reader 2" },
+    { value: "r1", label: "Reader 1", disabled: true },
+  ];
+  const el = await mountWith('<wt-combobox label="Reader" search="never"></wt-combobox>', readers);
+  const changes = changesOf(el);
+  const { trigger } = fieldParts(el);
+  trigger.focus();
+  pressKeys(trigger, "r");
+  await el.updateComplete;
+  expect(el.value).toBe("r2");
+  expect(changes).toEqual([{ value: "r2" }]);
+
+  const open = await mountWith(
+    '<wt-combobox label="Reader" search="never"></wt-combobox>',
+    readers,
+  );
+  await userEvent.click(fieldParts(open).trigger);
+  const list = listbox(open);
+  pressKeys(list, "r");
+  await open.updateComplete;
+  expect(activeRowText(open, list)).toBe("Reader 1");
+  expect(open.value).toBe("");
+});
+
+test("each key restarts type-ahead's 500 ms, so a slow word is still read whole", async () => {
+  const el = await mountWith(
+    '<wt-combobox label="Pantry" search="never" preserve-order></wt-combobox>',
+    PANTRY,
+  );
+  const { trigger } = fieldParts(el);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    pressKeys(trigger, "p");
+    vi.advanceTimersByTime(300);
+    pressKeys(trigger, "a");
+    vi.advanceTimersByTime(300);
+    pressKeys(trigger, "s");
+    expect(el.value).toBe("pasta");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("the arrow keys are kept from scrolling the page, on an open list and on the trigger of one", async () => {
+  const el = await mountWith(
+    '<wt-combobox label="Paper" search="never"></wt-combobox>',
+    manyOptions(5),
+  );
+  const { trigger } = fieldParts(el);
+  await userEvent.click(trigger);
+  expect(pressKeys(listbox(el), "ArrowDown", "ArrowUp")).toEqual([true, true]);
+  trigger.focus();
+  expect(pressKeys(trigger, "ArrowDown")).toEqual([true]);
+  await el.updateComplete;
+  expect(activeRowText(el, listbox(el))).toBe("Option 0");
+});
+
+test("Tab from the trigger of an open list closes it and moves focus on", async () => {
+  const { el, after } = await mountBetween(
+    '<wt-combobox label="Dietary tags" value="vegan" search="never"></wt-combobox>',
+  );
+  const { trigger, popup } = fieldParts(el);
+  await userEvent.click(trigger);
+  trigger.focus();
+  await userEvent.keyboard("{Tab}");
+  expect(popup.matches(":popover-open")).toBe(false);
+  expect(document.activeElement).toBe(after);
+  expect(el.value).toBe("vegan");
+});
+
 test("keys with a modifier, and type-ahead on a closed multiple choice, change nothing", async () => {
   const el = await mountWith(
     '<wt-combobox label="Pantry" search="never" preserve-order></wt-combobox>',
