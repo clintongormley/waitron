@@ -482,7 +482,7 @@ import type {
   SplitRefusal,
 } from "./screens/till-table-order-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
-import { CounterListRefresh } from "./screens/counter-list-refresh.js";
+import { AFTER_SALE_READS, CounterListRefresh } from "./screens/counter-list-refresh.js";
 import {
   renderDifferentPeopleConfirmation,
   renderMergeInvoiceQuestion,
@@ -4309,7 +4309,7 @@ export class TillApp extends LitElement {
       this.sendingTender = null;
     }
     if (session !== this.#operatorSession) return;
-    if (paid) void this.#refreshListsAfterWrite(session, this.#afterSaleReads());
+    if (paid) void this.#refreshListsAfterWrite(session, AFTER_SALE_READS);
     if (paidMeanwhile) await this.#readHeldAfterPaidMeanwhile();
     if (refreshed !== undefined)
       await this.#afterVersionRefusal(refreshed, retried, () =>
@@ -4353,14 +4353,6 @@ export class TillApp extends LitElement {
    * its pay card offers to take the rest as a bill payment. A failed read leaves the list. */
   async #readHeldAfterPaidMeanwhile(): Promise<void> {
     await this.#counterListRefresh.refreshHeldOrders().catch(() => undefined);
-  }
-
-  #afterSaleReads(): (readonly [RefreshList, StringKey])[] {
-    return [
-      // A just-paid retrieved order must drop off the held list.
-      ["held", "refresh.held_after_sale"],
-      ["waiting", "refresh.waiting_after_sale"],
-    ];
   }
 
   async #onCollectCard(event: Event, lateSend?: LateSend, closedZoneId?: string): Promise<void> {
@@ -4596,7 +4588,7 @@ export class TillApp extends LitElement {
       this.sendingTender = null;
     }
     if (session !== this.#operatorSession) return;
-    if (paid) void this.#refreshListsAfterWrite(session, this.#afterSaleReads());
+    if (paid) void this.#refreshListsAfterWrite(session, AFTER_SALE_READS);
     if (paidMeanwhile) await this.#readHeldAfterPaidMeanwhile();
     if (refreshed !== undefined)
       await this.#afterVersionRefusal(refreshed, retried, () =>

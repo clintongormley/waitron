@@ -11,6 +11,12 @@ const NO_REFRESH_RETRIES: Partial<Record<RefreshList, RefreshRetry>> = Object.fr
 
 const REFRESH_RETRY_SECONDS = [5, 10, 30] as const;
 
+export const AFTER_SALE_READS: readonly (readonly [RefreshList, StringKey])[] = [
+  // A just-paid retrieved order must drop off the held list.
+  ["held", "refresh.held_after_sale"],
+  ["waiting", "refresh.waiting_after_sale"],
+];
+
 /** A list's after-write message, as the one notice that names both lists says it. */
 const BOTH_AFTER: Partial<Record<StringKey, StringKey>> = {
   "refresh.held_after_park": "refresh.both_after_park",
