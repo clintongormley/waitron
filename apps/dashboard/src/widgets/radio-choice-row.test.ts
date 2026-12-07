@@ -1,12 +1,17 @@
 import { applyTokens } from "@waitron/ui";
 import { render } from "lit";
 import { afterEach, expect, it } from "vitest";
+import { commands } from "vitest/browser";
 import { radioChoiceStyles, renderRadioChoices } from "./radio-choice-row.js";
 
 const container = document.createElement("div");
+const choices = [
+  { value: "till", label: "Counter", hint: "Till" },
+  { value: "pass", label: "Pass", hint: "Kitchen screen" },
+];
 afterEach(() => render(null, container));
 
-it.each(["light", "dark"])("draws the selected radio as a filled ring in %s", (theme) => {
+it.each(["light", "dark"])("draws distinct radio rings in %s", async (theme) => {
   const host = document.createElement("div");
   host.dataset.theme = theme;
   applyTokens(host);
@@ -18,10 +23,7 @@ it.each(["light", "dark"])("draws the selected radio as a filled ring in %s", (t
       renderRadioChoices({
         name: "profileId",
         selected: "till",
-        choices: [
-          { value: "till", label: "Counter", hint: "Till" },
-          { value: "pass", label: "Pass", hint: "Kitchen screen" },
-        ],
+        choices,
         boxed: true,
         onChoice: () => {},
       }),
@@ -36,9 +38,14 @@ it.each(["light", "dark"])("draws the selected radio as a filled ring in %s", (t
     expect(Number.parseFloat(selected.borderTopWidth)).toBeGreaterThan(
       Number.parseFloat(other.borderTopWidth),
     );
-    expect(other.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect(other).toMatchObject({ borderTopStyle: "solid", backgroundColor: "rgba(0, 0, 0, 0)" });
+    expect(Number.parseFloat(other.borderTopWidth)).toBeGreaterThan(0);
+
+    await commands.emulateForcedColors("active");
+    expect(getComputedStyle(checked!).appearance).toBe("auto");
   } finally {
     host.remove();
+    await commands.emulateForcedColors(null);
   }
 });
 
@@ -47,10 +54,7 @@ it.each(["", "removed"])("puts the error on the first radio when selection is %j
     renderRadioChoices({
       name: "profileId",
       selected,
-      choices: [
-        { value: "till", label: "Counter", hint: "Till" },
-        { value: "pass", label: "Pass", hint: "Kitchen screen" },
-      ],
+      choices,
       errorId: "profile-error",
       onChoice: () => {},
     }),
