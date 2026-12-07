@@ -118,3 +118,36 @@ it.each(["bad", "2026-02-30", null])("refuses malformed local date %s", (date) =
     api.resolvePayPeriod({ frequency: "monthly", anchorDate: null }, date as string),
   ).toThrow(expect.objectContaining({ code: "pay_period.invalid" }));
 });
+it.each([
+  [{ frequency: "monthly", anchorDate: null }, "9999-12-15"],
+  [{ frequency: "weekly", anchorDate: null }, "9999-12-30"],
+  [{ frequency: "fortnightly", anchorDate: "2026-10-12" }, "0000-01-01"],
+] as const)(
+  "refuses a %j period that would run past either end of the calendar for %s",
+  (settings, date) => {
+    expect(() => api.resolvePayPeriod(settings, date)).toThrow(
+      expect.objectContaining({ code: "pay_period.invalid", params: { reason: "date_range" } }),
+    );
+  },
+);
+it("offers no monthly period to close before anyone clocks in", async () => {
+  await withTransaction(suite.db, (tx) =>
+    api.setPayPeriodSettings(tx, { frequency: "monthly", anchorDate: null }),
+  );
+  expect(await withTransaction(suite.db, api.readNextMonthlyPayPeriod)).toBeNull();
+});
+it.each([
+  [null, "doc"],
+  [[3], "doc"],
+  [{ closeGraceDays: 3, cadence: "monthly" }, "cadence"],
+  [{ closeGraceDays: 11 }, "closeGraceDays"],
+  [{}, "closeGraceDays"],
+] as const)("refuses an imported workforce settings document %j naming %s", (doc, field) => {
+  expect(api.WORKFORCE_SETTINGS.parse(doc)).toEqual({ ok: false, field });
+});
+it("accepts an imported workforce settings document with valid grace days", () => {
+  expect(api.WORKFORCE_SETTINGS.parse({ closeGraceDays: 0 })).toEqual({
+    ok: true,
+    doc: { closeGraceDays: 0 },
+  });
+});

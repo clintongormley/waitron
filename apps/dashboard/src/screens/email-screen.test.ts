@@ -584,3 +584,64 @@ describe("email-screen message and inbox edge cases", () => {
     expect(q(el, ".message-list")).toBeNull();
   });
 });
+
+it.each([
+  ["an empty", ""],
+  ["a malformed", "buyer-at-example.test"],
+])(
+  "asks for a valid address and sends nothing when Enter is pressed on %s one",
+  async (_case, typed) => {
+    const client = api({ mode: "unconfigured", count: 0, messages: [] });
+    vi.mocked(client.getEmailFailures).mockResolvedValue({
+      entries: [
+        {
+          messageId: "e9c7d27b-0fb1-4566-a400-9f3a5b88af45",
+          recipient: "buyer@example.test",
+          class: "invoice",
+          failedAt: "2026-12-01T10:15:00.000Z",
+          reason: "hard_bounce",
+          retry: "available",
+        },
+      ],
+      olderCount: 0,
+    });
+    const send = vi.fn();
+    client.retryEmailFailure = send;
+    await mountWidget<EmailScreen>("dashboard-email-screen", {
+      api: client,
+      canReadCaptured: true,
+    });
+    await page.getByRole("button", { name: "Retry email" }).click();
+    const field = page.getByRole("textbox", { name: /Type the full email address/ });
+    await expect.element(page.getByRole("button", { name: "Send retry" })).toBeDisabled();
+    await vi.waitFor(() => expect(field.element().matches(":focus")).toBe(true));
+    if (typed !== "") await field.fill(typed);
+    await expect.element(page.getByText(t("email.retry.invalid"))).not.toBeInTheDocument();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(page.getByText(t("email.retry.invalid"))).toBeVisible();
+    expect(send).not.toHaveBeenCalled();
+  },
+);
+
+it("names a delivery failure that has no address as such", async () => {
+  const client = api({ mode: "unconfigured", count: 0, messages: [] });
+  vi.mocked(client.getEmailFailures).mockResolvedValue({
+    entries: [
+      {
+        messageId: "e9c7d27b-0fb1-4566-a400-9f3a5b88af45",
+        recipient: null,
+        class: "invoice",
+        failedAt: "2026-12-01T10:15:00.000Z",
+        reason: "hard_bounce",
+      },
+    ],
+    olderCount: 0,
+  });
+  const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
+    api: client,
+    canReadCaptured: true,
+  });
+  await vi.waitFor(() =>
+    expect(q(el, ".failure-row strong")?.textContent).toBe(t("email.failures.no_address")),
+  );
+});

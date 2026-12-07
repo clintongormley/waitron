@@ -307,6 +307,20 @@ it("refuses self-approval for a default manager and permits it for an administra
   });
 });
 
+it.each(["2026-02-30", "9999-12-31"])(
+  "refuses to approve the impossible work date %s and records nothing",
+  async (date) => {
+    await shift();
+    const approval = (await read()).days[4]!.approval!;
+    const before = await f.entries();
+    await expect(approveDay(approval.digest, { date })).rejects.toMatchObject({
+      code: "attendance.invalid",
+      params: { reason: "record_scope_or_period" },
+    });
+    expect(await f.entries()).toEqual(before);
+  },
+);
+
 it("reads the venue snapshot once for the whole team and keeps each person's total separate", async () => {
   await shift();
   await freeze();
@@ -650,6 +664,20 @@ it("uses the proposed start month when both clocks are missing on an overnight s
   const february = await managerMonth("2026-02-01");
   expect(february.pending.items).toEqual([]);
   expect(february.pending.prompts).toEqual([]);
+});
+
+it("keeps a requested missing finish with its overnight shift's start month", async () => {
+  await event("clockIn", "2026-01-31T22:00:00Z");
+  const requested = await send({
+    action: "request",
+    questionId: null,
+    changes: [{ target: { missingKind: "out" }, at: "2026-02-01T03:00:00Z", offsetMinutes: 0 }],
+    reason: "I forgot to clock out",
+  });
+  const january = await managerMonth("2026-01-31");
+  expect(january.pending.items.map((item) => item.id)).toEqual(requested.entryIds);
+  const february = await managerMonth("2026-02-01");
+  expect(february.pending.items).toEqual([]);
 });
 
 it("links a missing-times question to its open shift and keeps it in the start month", async () => {

@@ -2,7 +2,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { WtButton, WtCombobox, WtDialog, WtInput } from "@waitron/ui";
 import type { DashboardRequest } from "@waitron/dashboard-kit";
 import { cleanupWidgets, closeReportsDelivered, mountWidget } from "./test-helpers.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
+import { codeMessage } from "../i18n/codes.js";
 import type { AttendanceExportDialog } from "./attendance-export-dialog.js";
 const modules = import.meta.glob<typeof import("./attendance-export-dialog.js")>(
   "./attendance-export-dialog.ts",
@@ -24,13 +25,17 @@ function deferred<T>() {
 async function fixture(
   props: Partial<AttendanceExportDialog> = {},
   file: () => Promise<Blob> = async () => new Blob(["record"]),
+  {
+    readOptions = async () => ({ available: true, canExportAll: true }),
+    awaitDownload = true,
+  }: { readOptions?: () => Promise<unknown>; awaitDownload?: boolean } = {},
 ) {
   setLocale("en-GB");
   const load = modules["./attendance-export-dialog.ts"];
   expect(load, "export dialog exists").toBeTypeOf("function");
   await load!();
   const request = vi.fn(async (path: string) =>
-    path.includes("export-options") ? { available: true, canExportAll: true } : file(),
+    path.includes("export-options") ? readOptions() : file(),
   ) as unknown as DashboardRequest;
   const { el } = await mountWidget<AttendanceExportDialog>("dashboard-attendance-export-dialog", {
     request,
@@ -40,9 +45,14 @@ async function fixture(
     period: { start: "2026-01-01", end: "2026-02-01" },
     ...props,
   });
-  await expect
-    .poll(() => el.shadowRoot!.querySelector<WtButton>("[data-test=export-download]")?.disabled)
-    .toBe(false);
+  const download = () => el.shadowRoot!.querySelector<WtButton>("[data-test=export-download]")!;
+  const bottom = () =>
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")!
+      .error;
+  if (awaitDownload)
+    await expect
+      .poll(() => el.shadowRoot!.querySelector<WtButton>("[data-test=export-download]")?.disabled)
+      .toBe(false);
   const created: Blob[] = [],
     clicked: string[] = [];
   vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
@@ -55,7 +65,7 @@ async function fixture(
   ) {
     clicked.push(this.download);
   });
-  return { el, request: vi.mocked(request), created, clicked, revoked };
+  return { el, request: vi.mocked(request), created, clicked, revoked, bottom, download };
 }
 function field(el: AttendanceExportDialog, name: string) {
   return el.shadowRoot!.querySelector<WtInput | WtCombobox>(`[name=${name}]`)!;
@@ -381,4 +391,45 @@ it("keeps an invalid From field quiet after reopening", async () => {
   await change(el, "exportFrom", "");
   expect(field(el, "exportFrom").error).toBe("");
   expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
+});
+
+it("asks for the record in Spanish from a Spanish screen", async () => {
+  const { el, request, clicked } = await fixture();
+  setLocale("es-ES");
+  await send(el);
+  await expect.poll(() => clicked.length).toBe(1);
+  expect(request.mock.calls[1]![0]).toBe(
+    "/management-api/me/attendance/export?from=2026-01-01&before=2026-02-01&format=pdf&audience=standard&locale=es",
+  );
+});
+
+it("says the time record export is unavailable and keeps Download disabled", async () => {
+  const { bottom, download } = await fixture({}, undefined, {
+    readOptions: async () => ({ available: false, canExportAll: false }),
+    awaitDownload: false,
+  });
+  await expect.poll(bottom).toBe(t("attendance_export.unavailable"));
+  expect(download().disabled).toBe(true);
+});
+
+it("offers to read the export options again after a failed read, and enables Download once read", async () => {
+  const reads = [
+    () => Promise.reject({ code: "connection.failed" }),
+    () => Promise.resolve({ available: true, canExportAll: true }),
+  ];
+  const { el, request, bottom, download } = await fixture({}, undefined, {
+    readOptions: () => reads.shift()!(),
+    awaitDownload: false,
+  });
+  const retry = () =>
+    [...el.shadowRoot!.querySelectorAll<WtButton>("wt-button")].find(
+      (button) => button.textContent?.trim() === t("attendance_export.retry_options"),
+    );
+  await expect.poll(retry).toBeTruthy();
+  expect(bottom()).toContain(codeMessage("connection.failed"));
+  expect(download().disabled).toBe(true);
+  retry()!.click();
+  await expect.poll(() => download().disabled).toBe(false);
+  expect(retry()).toBeUndefined();
+  expect(request).toHaveBeenCalledTimes(2);
 });

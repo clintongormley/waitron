@@ -6,6 +6,8 @@ import type { DrawerCloseHistoryDto } from "../api/reporting-api.js";
 import type { SalesScreen } from "../screens/dashboard-sales-screen.js";
 import "../screens/dashboard-sales-screen.js";
 import { useLocale } from "../testing/locale-setup.js";
+import { codeMessage } from "../i18n/codes.js";
+import { t } from "../i18n/t.js";
 import {
   cleanupWidgets,
   dateFilterField,
@@ -180,3 +182,41 @@ it.each(["light", "dark"] as const)(
     await expectNoA11yViolations(host);
   },
 );
+
+it("says there are no drawer counts for dates without any", async () => {
+  const { api, getDrawerCloses } = fixture();
+  getDrawerCloses.mockResolvedValue({ ...history, closes: [] });
+  const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+  await vi.waitFor(() => expect(text(el)).toContain(t("sales.drawer_empty")));
+  expect(body(el)!.querySelector('wt-combobox[name="drawerId"]')).toBeNull();
+});
+
+it("says why the drawer counts could not be read", async () => {
+  const { api, getDrawerCloses } = fixture();
+  getDrawerCloses.mockRejectedValue({ code: "connection.failed" });
+  const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+  await vi.waitFor(() =>
+    expect(body(el)?.querySelector("p[role=alert]")?.textContent).toBe(
+      codeMessage("connection.failed"),
+    ),
+  );
+  expect(text(el)).not.toContain(t("sales.drawer_empty"));
+});
+
+it("marks a deleted drawer and shows cash taken out after the count without a plus sign", async () => {
+  const { api, getDrawerCloses } = fixture();
+  const close = history.closes[1]!;
+  getDrawerCloses.mockResolvedValue({
+    ...history,
+    closes: [
+      { ...close, deleted: true, finished: { ...close.finished!, cashAfterCount: "-4.50" } },
+    ],
+  });
+  const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+  await vi.waitFor(() => expect(text(el)).toContain(t("sales.drawer_deleted")));
+  expect(text(el)).not.toContain(t("sales.drawer_unassigned"));
+  const after = [...body(el)!.querySelectorAll("p")].find((p) =>
+    p.textContent!.includes("Cash moved after the count"),
+  )!;
+  expect(after.textContent!.replace(/\s+/g, " ").trim()).toMatch(/count -€4\.50$/);
+});

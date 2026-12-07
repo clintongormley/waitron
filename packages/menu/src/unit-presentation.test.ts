@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { prepareUnitSnapshot, unitPresentation } from "./unit-presentation.js";
+import {
+  prepareUnitSnapshot,
+  staffUnitPresentation,
+  unitPresentation,
+} from "./unit-presentation.js";
+import { EACH_UNIT_ID } from "./unit-validation.js";
 import { grossBasketWithOptions, priceBasket, rateLines } from "./pricing.js";
 
 const config = { defaultLanguage: "en", languages: ["en", "es"] };
@@ -94,6 +99,37 @@ describe("preparing a future unit snapshot", () => {
           vatRate: "21.00",
         },
       ],
+    });
+  });
+});
+
+describe("staffUnitPresentation", () => {
+  const each = {
+    id: EACH_UNIT_ID,
+    staffName: "Staff each",
+    staffAbbreviation: "staff-ea",
+    name: { en: "English each", fr: "French each" },
+    abbreviation: { en: "en-ea", fr: "fr-ea" },
+  };
+
+  it("shows the built-in unit in the staff member's language even when the menu does not offer it", () => {
+    expect(staffUnitPresentation(each, "fr", config)).toEqual({
+      name: "French each",
+      abbreviation: "fr-ea",
+    });
+  });
+
+  it("falls back to the menu presentation where the built-in unit has no text in that language", () => {
+    expect(staffUnitPresentation(each, "de", config)).toEqual({
+      name: "English each",
+      abbreviation: "en-ea",
+    });
+  });
+
+  it("keeps a venue's own unit to the menu's languages", () => {
+    expect(staffUnitPresentation({ ...unit, id: "unit-kg" }, "fr", config)).toEqual({
+      name: "English kilogram",
+      abbreviation: "en-kg",
     });
   });
 });

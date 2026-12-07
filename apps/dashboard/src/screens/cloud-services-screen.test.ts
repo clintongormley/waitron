@@ -1,6 +1,6 @@
 import { afterEach, expect, it, onTestFinished } from "vitest";
 import { cleanupWidgets, mountWidget, expectNoA11yViolations } from "../widgets/test-helpers.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { createFreshSignInGate } from "../api/fresh-sign-in.js";
 import { DashboardApi } from "../api/client.js";
@@ -1264,3 +1264,97 @@ for (const [locale, label] of [
 
 const receivedLocale = currentLocale();
 afterEach(() => setLocale(receivedLocale));
+
+it("shows the approval code and Cloud link for a pending reconnection before its record arrives", async () => {
+  setLocale("en");
+  const approvalUrl = `https://cloud.example/recover#request=${requestId}`;
+  const api = new DashboardApi("", async () =>
+    Response.json({
+      state: "not_connected",
+      code: "",
+      configured: true,
+      isPrimary: true,
+      replacementPending: true,
+      replacementApproval: { requestId, code: "87654321", openCloudUrl: approvalUrl },
+    }),
+  );
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  await expect.poll(() => el.shadowRoot!.textContent).toContain(t("cloud.replacement_pending"));
+  expect(el.shadowRoot!.querySelector(".code")?.textContent).toBe("87654321");
+  expect(el.shadowRoot!.querySelector<HTMLAnchorElement>("#replacement-open-cloud")?.href).toBe(
+    approvalUrl,
+  );
+  expect(el.shadowRoot!.querySelector("#check-reconnection")).not.toBeNull();
+});
+
+it.each([
+  ["a pending reconnection without Check", { replacementPending: true }, "check-reconnection"],
+  [
+    "an eligible reconnection without Request",
+    { replacementEligible: true },
+    "request-reconnection",
+  ],
+])("shows a box that is not the primary %s", async (_case, replacement, hiddenButton) => {
+  setLocale("en");
+  const api = new DashboardApi("", async () =>
+    Response.json({
+      state: "not_connected",
+      code: "",
+      configured: true,
+      isPrimary: false,
+      ...replacement,
+    }),
+  );
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+    api,
+  });
+  await expect.poll(() => el.shadowRoot!.textContent).toContain(t("cloud.replacement_intro"));
+  expect(el.shadowRoot!.textContent).toContain(t("cloud.not_primary"));
+  expect(el.shadowRoot!.querySelector(`#${hiddenButton}`)).toBeNull();
+});
+
+it.each([
+  ["cancelled", "cloud.sign_in_cancelled"],
+  ["retry", "cloud.sign_in_retry"],
+] as const)("says the same-tab Cloud sign-in came back %s, once", async (result, wording) => {
+  setLocale("en");
+  const key = "waitron-cloud-sign-in-result";
+  onTestFinished(() => sessionStorage.removeItem(key));
+  sessionStorage.setItem(key, result);
+  const api = new DashboardApi("", async () =>
+    Response.json({
+      state: "not_connected",
+      code: "",
+      configured: true,
+      isPrimary: true,
+      sameTabSignIn: true,
+    }),
+  );
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+    api,
+  });
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("p[role=status]")?.textContent?.trim())
+    .toBe(t(wording));
+  expect(el.shadowRoot!.querySelector("#connect")?.textContent).toContain(t("cloud.sign_in"));
+  expect(sessionStorage.getItem(key)).toBeNull();
+});
+
+it("offers to start again, with no expiry, when the Cloud code request has no expiry yet", async () => {
+  setLocale("en");
+  const api = new DashboardApi("", async () =>
+    Response.json({
+      state: "awaiting_cloud",
+      configured: true,
+      isPrimary: true,
+      requestId,
+      code: "12345678",
+    }),
+  );
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  await expect.poll(() => el.shadowRoot!.querySelector("#retry-start")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector(".code")?.textContent).toBe("12345678");
+  expect(el.shadowRoot!.textContent).not.toContain(t("cloud.expires"));
+  expect(el.shadowRoot!.querySelector("time")).toBeNull();
+  expect(el.shadowRoot!.querySelector("#restart")).toBeNull();
+});
