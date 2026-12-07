@@ -688,7 +688,7 @@ describe("scheduling a publication", () => {
     const el = await mount(stubApi(), { preview: draftPreview() });
     await openSchedule(el);
     const form = scheduleDialog(el);
-    expect(form.heading).toBe("Programa la publicació de Lunch Menu");
+    expect(form.heading).toBe("Programa Lunch Menu");
     expect(form.textContent).toContain(
       `el dia i a l’hora que ${choose}, segons el rellotge del local (Europe/Madrid).`,
     );
