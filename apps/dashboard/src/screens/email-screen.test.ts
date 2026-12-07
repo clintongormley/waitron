@@ -6,6 +6,7 @@ import type { EmailInbox } from "../api/email-theme-api.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { EmailScreen } from "./email-screen.js";
 import { codeMessage } from "../i18n/codes.js";
+import { es } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
 
 afterEach(() => {
@@ -374,7 +375,7 @@ it.each([
       setLocale("es-ES");
       await vi.waitFor(() => {
         expect(q(el, ".failure-row wt-notice")?.textContent?.trim()).toBe(
-          "Waitron Cloud puede levantar el bloqueo de una dirección una vez cada 30 días. El siguiente desbloqueo estará disponible a partir del 2 dic 2026 13:00.",
+          es["email.retry.cooldown_until"].replace("{date}", "2 dic 2026 13:00"),
         );
       });
     }
