@@ -152,23 +152,6 @@ caught, with how its refusal ended. On the next sighting keep the job log and re
 before retrying.
 Since A1680, the shared refusal command waits for a round trip to the test frame after adding the route.
 
-**The till's "still locks for a request sent before a profile switch" case has timed out twice
-(2026-11-30 locally, 2026-12-02 on CI): `apps/till/src/till-app-person-refusal.test.ts` is flaky, and
-its root cause needs fixing.** First, in lane O's review of its o6-a2 branch (2026-11-30), a
-changed-file till run beside other work failed the case at 15,439 ms, with two other cases in the
-file also failing; the file alone then passed 19 of 19
-(`~/waitron-campaign-o/receipts/o6-a2-review/report-a.md`). Second, on PR #4836, run
-[46861875937](https://github.com/clintongormley/waitron/actions/runs/46861875937), `test-till (7)`,
-job `143393981583`, head `8d9da757c2`: the case (line 739) reached Vitest's 15-second test limit
-with no failed assertion, while the file's other 18 cases took under 1.5 seconds each. Its failure
-screenshot shows Counter in Spanish with Ana signed in, no profile dialog and no lock screen. That
-branch changes none of the sign-in, language or profile-switch code the case drives; locally the
-same shard (113 files, 3,446 tests) passed, the case in 943 ms, and the file alone passed three
-times. The job log, the screenshot and the local shard log are kept in
-`~/waitron-campaign-c/receipts/12b-ci-person-refusal-20261202/`. The case's `vi.waitFor` calls use the
-1-second default and would fail with an assertion, so the stall is most likely in a plain `await`;
-finding which one is the next step.
-
 **The stream supervisor's "stops its own leftover configured with an absolute path" case has failed
 once on CI (2026-12-04): `packages/stream/src/supervisor.test.ts`.** On PR #4961, run
 [47401139147](https://github.com/clintongormley/waitron/actions/runs/47401139147) attempt 1,
