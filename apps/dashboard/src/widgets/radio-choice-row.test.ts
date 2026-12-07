@@ -14,7 +14,7 @@ afterEach(() => render(null, container));
 it.each(["light", "dark"])("draws distinct radio rings in %s", async (theme) => {
   const host = document.createElement("div");
   host.dataset.theme = theme;
-  host.style.color = "var(--wt-color-text-muted)";
+  host.style.color = "var(--wt-color-field-line)";
   applyTokens(host);
   const root = host.attachShadow({ mode: "open" });
   root.adoptedStyleSheets = [radioChoiceStyles.styleSheet!];
@@ -35,10 +35,10 @@ it.each(["light", "dark"])("draws distinct radio rings in %s", async (theme) => 
     const other = getComputedStyle(unchecked!);
     expect(selected.backgroundColor).toBe("rgb(255, 255, 255)");
     expect(selected.borderColor).toBe(getComputedStyle(checked!.parentElement!).borderColor);
-    expect(checked!.getBoundingClientRect().width).toBeGreaterThan(20);
-    expect(Number.parseFloat(selected.borderTopWidth)).toBeGreaterThan(
-      Number.parseFloat(other.borderTopWidth),
-    );
+    expect(checked!.getBoundingClientRect().width).toBe(20);
+    expect(unchecked!.getBoundingClientRect().height).toBe(20);
+    expect(selected.borderTopWidth).toBe("6px");
+    expect(unchecked!.parentElement!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     expect(other.borderTopColor).toBe(getComputedStyle(host).color);
     expect(other.backgroundColor).toBe("rgba(0, 0, 0, 0)");
     expect(Number.parseFloat(other.borderTopWidth)).toBeGreaterThan(0);
