@@ -1,10 +1,11 @@
 // Layer: the Discount sheet's steps, taps and events. Every money and choice case lives in
 // state/discount-answers.test.ts; these check only which step shows what and what each tap sends.
+import { formatMoney } from "@waitron/shared";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
-import { setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { AdjustTarget, AdjustmentChoice } from "./adjustment-dialog.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { DiscountPreviewDetail, TillDiscountSheet } from "./discount-sheet.js";
@@ -300,6 +301,32 @@ it("a typed value fails its own check under the field, and asks nothing", async 
   await settle(el);
   expect(previews).toEqual([]);
   expect(field.error).toBe(t("adjust.percent_invalid"));
+});
+
+it("a typed amount over the dish's is refused under the field when the button is tapped, and sends nothing", async () => {
+  const { el, previews, confirms } = await mount({ target: single });
+  await tap(el, '[data-reason="Regular"]');
+  await tap(el, '[data-kind="amount"]');
+  const field = find<HTMLElement & { error: string }>(el, 'wt-price-input[name="amount"]')!;
+  field.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "99" }, bubbles: true, composed: true }),
+  );
+  await settle(el);
+  expect(field.error).toBe("");
+  await tap(el, "[data-discount-confirm]");
+  expect(field.error).toBe(
+    t("adjust.amount_too_large").replace("{total}", () => formatMoney("14.00", currentLocale())),
+  );
+  expect(previews).toEqual([]);
+  expect(confirms).toEqual([]);
+});
+
+it("the button stays disabled while the typed value is empty", async () => {
+  const { el, previews } = await mount({ target: single });
+  await tap(el, '[data-reason="Regular"]');
+  await tap(el, '[data-kind="amount"]');
+  expect((button(el) as unknown as { disabled: boolean }).disabled).toBe(true);
+  expect(previews).toEqual([]);
 });
 
 it("How much opening on Free asks its preview at once; the button is busy until it comes, then confirms", async () => {

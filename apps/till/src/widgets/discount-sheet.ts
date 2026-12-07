@@ -230,14 +230,17 @@ export class TillDiscountSheet extends LitElement {
     this.shownRefusal = "";
     this.#emit("adjust-preview", detail);
   }
-  #whole(): boolean {
+  /** Something to send or to refuse under the field: a typed value refused still enables the button. */
+  #filled(): boolean {
     const state = this.#state();
     return (
       state !== null &&
       (state.kind === "free" || state.value.trim() !== "") &&
-      countError(state) === null &&
-      valueError(state) === null
+      countError(state) === null
     );
+  }
+  #whole(): boolean {
+    return this.#filled() && valueError(this.#state()!) === null;
   }
 
   #pick(reason: AdjustmentReason | null): void {
@@ -505,7 +508,7 @@ export class TillDiscountSheet extends LitElement {
           variant="primary"
           size="lg"
           .loading=${this.busy}
-          .disabled=${!this.busy && current === null && !this.#whole()}
+          .disabled=${!this.busy && current === null && !this.#filled()}
           @click=${() => this.#press()}
           >${buttonWords(state, this.busy ? null : current)}</wt-button
         >
