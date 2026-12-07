@@ -106,8 +106,8 @@ describe("Email draft protection", () => {
     const test = screen.shadowRoot!.querySelector<HTMLElement>("[data-test=test]")!;
     test.click();
     await vi.waitFor(() =>
-      expect(screen.shadowRoot!.querySelector("wt-form-actions")!.getAttribute("error")).toContain(
-        "refused",
+      expect(screen.shadowRoot!.querySelector("wt-form-actions")!.getAttribute("error")).toBe(
+        "Waitron could not confirm that the mail server accepted the test message.",
       ),
     );
     expect(leaveCoordinatorFor(screen)!.isDirty([screen])).toBe(true);

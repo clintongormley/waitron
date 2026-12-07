@@ -125,9 +125,11 @@ If the mail server refuses encryption, check **Encryption** and **Port** against
 provider's settings before sending another test. Changing encryption leaves the port you entered
 in place.
 
-If the mail server refuses the username or password, check both before testing again. If Waitron
-cannot confirm that the mail server accepted the test, the message may still arrive. For a timeout
-or an unconfirmed test, check the port and encryption before sending another test.
+If the mail server refuses the username or password, check both before testing again. If the mail
+server does not answer in time, check the port and encryption before sending another test.
+
+A test can end without confirming that the mail server accepted the message. The message may
+still arrive.
 
 If setup asks you to test email, test again after changing the settings or administrator address.
 Continue becomes available after the mail server accepts a test of those settings for that address.
