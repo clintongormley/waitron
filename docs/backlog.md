@@ -504,8 +504,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   own steps so Back closes the top one. **Refund** over **Check again** still closes in place
   under the payment lock.
   Check whether a refused change can open Pay while a payment is unresolved and, if it can,
-  verify Back keeps the payment window open. The refund approval PIN prompt and the historical
-  acknowledgment in **Find a bill** still need their own steps.
+  make sure Back keeps the payment window open. The refund approval PIN prompt and the
+  historical acknowledgment in **Find a bill** still need their own steps.
   [Design](superpowers/specs/2026-12-01-till-browser-back-design.md)
 
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash back for a card uses Refund payments and asks for a PIN.
