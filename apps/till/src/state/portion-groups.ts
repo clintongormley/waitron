@@ -1,5 +1,9 @@
 import type { PartyAllergySnapshot } from "@waitron/module";
-import { type BillSetMenuState, optionSnapshotNames } from "@waitron/shared";
+import {
+  type BillSetMenuState,
+  type PendingDiscountView,
+  optionSnapshotNames,
+} from "@waitron/shared";
 import type { StationQueueItem } from "../api/client.js";
 import type { ExpoItem, LineNutrition, TabLine } from "../api/kitchen-api.js";
 import { trimQuantity } from "../widgets/dish-format.js";
@@ -184,15 +188,31 @@ export function sentSliceNotPrinted(slice: SentSlice, lineIds: ReadonlySet<strin
   );
 }
 
+/** The discounts held on a dish or its extras, sorted: the box takes several portions as one row
+ * only when these match (`heldKeys`, apps/server/src/adjustment-rows.ts). A view stands for one
+ * given-together group, so its id partitions them as the box's ids do. */
+export function heldDiscountIds(
+  dish: { lineId: string; extras: readonly { lineId: string }[] },
+  discounts: readonly PendingDiscountView[],
+): string[] {
+  const own = new Set([dish.lineId, ...dish.extras.map(({ lineId }) => lineId)]);
+  return discounts
+    .filter(({ lineIds }) => lineIds.some((id) => own.has(id)))
+    .map(({ id }) => id)
+    .sort();
+}
+
 /** What besides the dish keeps sent portions apart, as {@link sentRowPortionKey}'s `shown`: each
- * one's guest allergy and set menu. */
+ * one's guest allergy, set menu and held discounts. */
 export function sentPortionsApart(
   allergy: PartyAllergySnapshot | null,
   setMenuDishes: ReadonlyMap<string, { setMenuId: string }>,
+  discounts: readonly PendingDiscountView[],
 ): (slice: SentSlice) => unknown[] {
-  return ({ row: { lineId: id } }) => [
-    allergyGuestId(allergy, { kind: "working", id }),
-    setMenuDishes.get(id)?.setMenuId,
+  return ({ row }) => [
+    allergyGuestId(allergy, { kind: "working", id: row.lineId }),
+    setMenuDishes.get(row.lineId)?.setMenuId,
+    heldDiscountIds(row, discounts),
   ];
 }
 

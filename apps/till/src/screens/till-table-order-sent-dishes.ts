@@ -398,9 +398,10 @@ export class TableOrderSentDishes {
   }
 
   /** {@link sentRowPortionKey} as the sent rows draw it once the bill's lines and current orders
-   * agree, with each portion's allergy and set menu. */
+   * agree, with each portion's allergy, set menu and held discounts. */
   #sentPortionKey(): (slice: SentSlice) => SentRowPortionKey | null {
-    const shown = sentPortionsApart(this.options.allergy(), this.#menuDishes());
+    const discounts = this.options.shownBill()?.discounts ?? [];
+    const shown = sentPortionsApart(this.options.allergy(), this.#menuDishes(), discounts);
     return (slice) =>
       sentRowPortionKey(
         slice,

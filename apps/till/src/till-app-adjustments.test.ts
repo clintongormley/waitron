@@ -6114,3 +6114,131 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
     ]);
   });
 });
+
+describe("A1762 two sent Croquettes, one made free", () => {
+  const croquettes = (id: string, lineNo: number): TabLine => ({
+    ...wine,
+    id,
+    lineNo,
+    name: "Croquettes",
+    unitPriceGross: "3.33",
+    priceQuantity: "1.000",
+    portion: true,
+  });
+  const free: PartyBill["discounts"][number] = {
+    id: "d-free",
+    lineIds: ["line-1"],
+    target: { kind: "line", lineId: "line-1" },
+    action: "comp",
+    percentBp: null,
+    amount: null,
+    takes: "3.33",
+    holds: "yes",
+    origin: "given",
+    reasonName: "On the house",
+  };
+  const halfFree: PartyBill = { ...bill, discounts: [free], total: "3.33", outstanding: "3.33" };
+  const onTheHouse: AdjustmentReason = {
+    ...complaint,
+    id: "r-house",
+    name: "On the house",
+    actions: ["comp"],
+  };
+  const sentPanel = (el: TillApp) =>
+    tableOrder(el).shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
+  const drawnRows = (el: TillApp) =>
+    [...sentPanel(el).shadowRoot!.querySelectorAll("li:not(.sent-portion) > [data-sent-row]")].map(
+      (row) => row.getAttribute("data-sent-row"),
+    );
+
+  async function openPair(overrides: Record<string, unknown> = {}) {
+    const { el } = await mountApp({
+      listStations: vi.fn().mockResolvedValue([]),
+      getTabLines: vi.fn().mockResolvedValue({
+        lines: [croquettes("line-1", 1), croquettes("line-2", 2)],
+        revision: 6,
+      }),
+      readCurrentOrders: vi.fn().mockResolvedValue(
+        current({
+          groups: [],
+          reminder: null,
+          ungrouped: [
+            row("line-1", "Croquettes", "1.000", { netAmount: "3.33" }),
+            row("line-2", "Croquettes", "1.000", { lineNo: 2, netAmount: "3.33" }),
+          ],
+        }),
+      ),
+      getPartyBills: vi.fn().mockResolvedValue([halfFree]),
+      listAdjustmentReasons: vi.fn().mockResolvedValue([onTheHouse]),
+      ...overrides,
+    });
+    const order = await openTable4(el);
+    await showView(order, "order", { ifShown: true });
+    await sentPanel(el).updateComplete;
+    return { el, order };
+  }
+  async function discountRow(el: TillApp, order: TillTableOrderScreen, lineId: string) {
+    await openSentDetails(sentPanel(el), lineId);
+    await order.updateComplete;
+    await userEvent.click(sentAction(order, "comp")!);
+    await flush(el);
+    await expect.poll(() => sheet(el)).not.toBeNull();
+    await sheet(el)!.updateComplete;
+    await userEvent.click(inSheet(el, '[data-reason="r-house"]')!);
+    await flush(el);
+  }
+
+  it("draws two rows, and Discount… on the other sends its one line, which the box applies", async () => {
+    const { el, order } = await openPair({
+      previewAdjustment: vi.fn().mockResolvedValue(
+        preview({
+          reduction: "3.33",
+          nominalValue: "3.33",
+          billTotal: { before: "6.66", after: "3.33" },
+        }),
+      ),
+    });
+    expect(drawnRows(el)).toEqual(["line-1", "line-2"]);
+    await discountRow(el, order, "line-2");
+    await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
+    const [[, asked]] = vi.mocked(api.previewAdjustment).mock.calls;
+    expect(asked).toEqual({ ...ask, lineId: "line-2", reasonId: "r-house" });
+    expect(applied()[0]!.command).toEqual({
+      ...ask,
+      lineId: "line-2",
+      reasonId: "r-house",
+      submissionId: expect.any(String),
+    });
+    await expect.poll(() => sheet(el)).toBeNull();
+  });
+
+  it("Cancel… on the other row reads and cancels that one portion", async () => {
+    const getCancellation = vi.fn(() => new Promise(() => {}));
+    const { el, order } = await openPair({ getCancellation });
+    await openSentDetails(sentPanel(el), "line-2");
+    await order.updateComplete;
+    await userEvent.click(sentAction(order, "void")!);
+    await flush(el);
+    expect(getCancellation).toHaveBeenCalledExactlyOnceWith("v1", "line-2", {
+      signal: expect.any(AbortSignal),
+    });
+  });
+
+  it("draws one row until a bills read brings the Free, a Discount… on it refused as an unknown failure, then two", async () => {
+    const { el, order } = await openPair({
+      getPartyBills: vi.fn().mockResolvedValueOnce([bill]).mockResolvedValue([halfFree]),
+      previewAdjustment: vi
+        .fn()
+        .mockRejectedValue({ code: "management.request_invalid", status: 400 }),
+    });
+    expect(drawnRows(el)).toEqual(["line-1"]);
+    await discountRow(el, order, "line-1");
+    await expect
+      .poll(() => sheet(el)!.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!.message)
+      .toBe("Request unsuccessful, please try again.");
+    expect(api.applyAdjustment).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event("focus"));
+    await flush(el);
+    await expect.poll(() => drawnRows(el)).toEqual(["line-1", "line-2"]);
+  });
+});
