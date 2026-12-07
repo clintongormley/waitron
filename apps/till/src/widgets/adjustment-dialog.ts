@@ -23,7 +23,6 @@ import {
   formatMoney,
   formatPercent,
   multiplyDecimal,
-  subtractDecimal,
 } from "@waitron/shared";
 import { choiceRowStyles } from "./choice-styles.js";
 import { trackDialog } from "./track-dialog.js";
@@ -35,13 +34,15 @@ import { formatDecimalInput, parseDecimalInput } from "@waitron/ui";
 import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { replacesSentence } from "../state/discount-check-words.js";
+import {
+  approvalText,
+  billChange,
+  discountKinds,
+  TYPED_AMOUNT,
+  typedNumber,
+} from "../state/discount-answers.js";
 import type { StringKey } from "../i18n/strings.js";
-import type {
-  AdjustmentAction,
-  AdjustmentApproval,
-  AdjustmentPreview,
-  AdjustmentReason,
-} from "../api/payments-api.js";
+import type { AdjustmentAction, AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 
 export type AdjustKind = "cancel" | "comp" | "discount";
 
@@ -121,8 +122,6 @@ const DO: Record<Exclude<AdjustKind, "comp">, StringKey> = {
   cancel: "adjust.do_cancel",
   discount: "adjust.do_discount",
 };
-
-const TYPED_AMOUNT = /^\d{1,9}(\.\d{1,2})?$/;
 
 @customElement("till-adjustment-dialog")
 export class TillAdjustmentDialog extends LitElement {
@@ -267,7 +266,7 @@ export class TillAdjustmentDialog extends LitElement {
     if (changed.has("refusal")) this.shownRefusal = this.refusal;
     if (this.kind === "comp" && changed.has("reasons")) this.#pickCompKind();
     if (this.kind !== "comp" && (changed.has("reasons") || changed.has("kind"))) {
-      const kinds = this.#discountKinds();
+      const kinds = discountKinds(this.reasons);
       if (!kinds.includes(this.discountKind) && kinds[0] !== undefined) {
         this.discountKind = kinds[0];
         this.#scope?.changed();
@@ -307,16 +306,6 @@ export class TillAdjustmentDialog extends LitElement {
     return this.discountKind === "amount" ? "discount_amount" : "discount_percent";
   }
 
-  #discountKinds(): CompKind[] {
-    const allows = (...actions: AdjustmentAction[]) =>
-      this.reasons.some((reason) => actions.every((action) => reason.actions.includes(action)));
-    return [
-      ...(allows("comp", "discount_percent") ? (["free"] as const) : []),
-      ...(allows("discount_percent") ? (["percent"] as const) : []),
-      ...(allows("discount_amount") ? (["amount"] as const) : []),
-    ];
-  }
-
   #offered(): AdjustmentReason[] {
     const action = this.#action();
     return this.reasons.filter((reason) =>
@@ -354,43 +343,8 @@ export class TillAdjustmentDialog extends LitElement {
     return formatMoney(amount, currentLocale());
   }
 
-  /** What the bill loses, or, when its set menus make its change differ, what it goes to. */
-  #billChange({ reduction, billTotal: { before, after } }: AdjustmentPreview): string {
-    const change = subtractDecimal(decimal(before), decimal(after));
-    if (compareDecimal(change, decimal(reduction)) === 0) {
-      return t("adjust.takes_off").replace("{amount}", () => this.#money(reduction));
-    }
-    if (compareDecimal(change, decimal("0")) === 0) {
-      return t("adjust.bill_stays").replace("{total}", () => this.#money(before));
-    }
-    return t("adjust.bill_goes")
-      .replace("{before}", () => this.#money(before))
-      .replace("{after}", () => this.#money(after));
-  }
-
-  /** Whose PIN the adjustment needs; a reason no longer listed gets the general sentence. */
-  #approvalText(approval: AdjustmentApproval, reason: AdjustmentReason | undefined): string {
-    switch (approval.by) {
-      case "limit":
-        return approval.limit.kind === "bill" && approval.limit.amount !== null
-          ? t("adjust.approval_bill_limit").replace("{limit}", () =>
-              this.#money(approval.limit.amount!),
-            )
-          : reason === undefined
-            ? t("adjust.approval_any")
-            : t("adjust.approval_reason").replace("{reason}", () => reason.name);
-      case "refund":
-        return t("adjust.approval_refund");
-    }
-  }
-
   #percent(): boolean {
     return (this.kind === "comp" ? this.compKind : this.discountKind) === "percent";
-  }
-
-  #typedNumber(): string {
-    const number = parseDecimalInput(this.value) ?? this.value.trim();
-    return TYPED_AMOUNT.test(number) ? number.replace(/^0+(?=\d)/, "") : number;
   }
 
   /** The form's own checks, by field; an empty map when it can be sent. */
@@ -413,7 +367,7 @@ export class TillAdjustmentDialog extends LitElement {
         ? this.compKind !== "free"
         : this.kind === "discount" && !this.#billFree()
     ) {
-      const number = this.#typedNumber();
+      const number = typedNumber(this.value);
       // Everything off is Free by another name, which only a reason offering Free allows. A
       // percentage that rounds to everything is left to the server's refusal of the same code.
       const withoutFree = reason !== undefined && !reason.actions.includes("comp");
@@ -505,7 +459,7 @@ export class TillAdjustmentDialog extends LitElement {
     } else if (this.#partial() && this.quantity === "1") choice.quantity = "1";
     const lineIds = this.#target()?.lineIds;
     if (lineIds !== undefined) choice.lineIds = [...lineIds];
-    const typed = this.#typedNumber();
+    const typed = typedNumber(this.value);
     if (choice.action === "discount_percent")
       choice.percentBp = this.#billFree() ? 10000 : Math.round(Number(typed) * 100);
     if (choice.action === "discount_amount") choice.amount = typed;
@@ -558,7 +512,9 @@ export class TillAdjustmentDialog extends LitElement {
           ? t("adjust.discount_bill_title")
           : t(target.extra === true ? "adjust.cancel_extra_title" : "adjust.cancel_title");
     const noReasons =
-      this.kind === "discount" ? this.#discountKinds().length === 0 : this.#offered().length === 0;
+      this.kind === "discount"
+        ? discountKinds(this.reasons).length === 0
+        : this.#offered().length === 0;
     const step = noReasons
       ? this.#noReasons()
       : this.preview !== null && this.choice !== null
@@ -656,7 +612,7 @@ export class TillAdjustmentDialog extends LitElement {
       choice?.quantity ?? (this.#partial() ? this.#count() : this.#target()?.quantity) ?? "1";
     const action = choice?.action ?? this.#action();
     if (action === "comp") return t("comp.make_free").replace("{n}", count);
-    const typed = this.#typedNumber();
+    const typed = typedNumber(this.value);
     const value =
       action === "discount_percent"
         ? formatPercent(
@@ -683,7 +639,7 @@ export class TillAdjustmentDialog extends LitElement {
       reasonId: this.reasonId,
       reasonLabel: (reason: AdjustmentReason) =>
         this.kind === "comp" ? this.#reasonLabel(reason) : reason.name,
-      discountKinds: this.kind === "comp" ? [] : this.#discountKinds(),
+      discountKinds: this.kind === "comp" ? [] : discountKinds(this.reasons),
       discountKind: this.discountKind,
       billFree: this.#billFree(),
       percent: this.#percent(),
@@ -857,7 +813,7 @@ export class TillAdjustmentDialog extends LitElement {
               ${t("adjust.note_shown").replace("{note}", () => choice.note!)}
             </p>`
       }
-      <p class="takes-off" data-takes-off>${this.#billChange(preview)}</p>
+      <p class="takes-off" data-takes-off>${billChange(preview)}</p>
       ${
         preview.replaces === undefined
           ? nothing
@@ -868,7 +824,7 @@ export class TillAdjustmentDialog extends LitElement {
         preview.needsApproval === null
           ? nothing
           : html`<p class="approval" data-needs-approval>
-              ${this.approvalWords ?? this.#approvalText(preview.needsApproval, reason)}
+              ${this.approvalWords ?? approvalText(preview.needsApproval, reason)}
             </p>`
       }`;
     const actions = this.#stepActions(

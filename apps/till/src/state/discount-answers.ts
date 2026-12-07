@@ -2,7 +2,6 @@ import {
   capitaliseFirst,
   compareDecimal,
   decimal,
-  formatMoney,
   formatPercent,
   multiplyDecimal,
   subtractDecimal,
@@ -10,7 +9,7 @@ import {
 import { parseDecimalInput } from "@waitron/ui";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
-import { replacesSentence } from "./discount-check-words.js";
+import { money, replacesSentence } from "./discount-check-words.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { AdjustmentChoice, AdjustTarget } from "../widgets/adjustment-dialog.js";
 import type {
@@ -40,10 +39,9 @@ export interface DiscountState {
  * null keeps the step staff were at. */
 export type RefusalStep = "reasons" | "few_words" | "how_much" | "how_many" | null;
 
-const TYPED_AMOUNT = /^\d{1,9}(\.\d{1,2})?$/;
+export const TYPED_AMOUNT = /^\d{1,9}(\.\d{1,2})?$/;
 const QUICK_PERCENTS = [10, 20, 50];
 
-const money = (amount: string) => formatMoney(amount, currentLocale());
 const isBill = (target: AdjustTarget) => target.lineId === null;
 
 /** The kinds `reason` allows on `target`, Free before % before €. On the bill Free is sent as a
@@ -115,7 +113,8 @@ export function coveredAmount(state: DiscountState): string {
   return target.total;
 }
 
-function typedNumber(value: string): string {
+/** The typed value in the form it is sent; left as typed when it is no amount. */
+export function typedNumber(value: string): string {
   const number = parseDecimalInput(value) ?? value.trim();
   return TYPED_AMOUNT.test(number) ? number.replace(/^0+(?=\d)/, "") : number;
 }
@@ -146,8 +145,7 @@ export function valueError(state: DiscountState): string | null {
   if (!TYPED_AMOUNT.test(number) || Number(number) <= 0) return t("adjust.amount_invalid");
   if (countError(state) !== null) return null;
   const versus = compareDecimal(decimal(number), decimal(coveredAmount(state)));
-  if (versus > 0)
-    return t("adjust.amount_too_large").replace("{total}", () => money(coveredAmount(state)));
+  if (versus > 0) return fill(t("adjust.amount_too_large"), { total: money(coveredAmount(state)) });
   return versus === 0 && withoutFree ? codeMessage("adjustment.free_not_allowed") : null;
 }
 
@@ -177,15 +175,13 @@ export function discountChoice(state: DiscountState): AdjustmentChoice {
 }
 
 /** What the bill loses, or, when its set menus make its change differ, what it goes to. */
-function billChange({ reduction, billTotal: { before, after } }: AdjustmentPreview): string {
+export function billChange({ reduction, billTotal: { before, after } }: AdjustmentPreview): string {
   const change = subtractDecimal(decimal(before), decimal(after));
   if (compareDecimal(change, decimal(reduction)) === 0)
-    return t("adjust.takes_off").replace("{amount}", () => money(reduction));
+    return fill(t("adjust.takes_off"), { amount: money(reduction) });
   if (compareDecimal(change, decimal("0")) === 0)
-    return t("adjust.bill_stays").replace("{total}", () => money(before));
-  return t("adjust.bill_goes")
-    .replace("{before}", () => money(before))
-    .replace("{after}", () => money(after));
+    return fill(t("adjust.bill_stays"), { total: money(before) });
+  return fill(t("adjust.bill_goes"), { before: money(before), after: money(after) });
 }
 
 /** The box's facts about a previewed choice: what the bill loses or goes to, the set menu's
@@ -200,9 +196,10 @@ export function previewFacts(
     nearest:
       choice.amount !== undefined &&
       compareDecimal(decimal(choice.amount), decimal(preview.reduction)) !== 0
-        ? t("adjust.nearest")
-            .replace("{amount}", () => money(preview.reduction))
-            .replace("{asked}", () => money(choice.amount!))
+        ? fill(t("adjust.nearest"), {
+            amount: money(preview.reduction),
+            asked: money(choice.amount),
+          })
         : null,
   };
 }
@@ -215,10 +212,10 @@ export function approvalText(
   switch (approval.by) {
     case "limit":
       return approval.limit.kind === "bill" && approval.limit.amount !== null
-        ? t("adjust.approval_bill_limit").replace("{limit}", () => money(approval.limit.amount!))
+        ? fill(t("adjust.approval_bill_limit"), { limit: money(approval.limit.amount) })
         : reason === undefined
           ? t("adjust.approval_any")
-          : t("adjust.approval_reason").replace("{reason}", () => reason.name);
+          : fill(t("adjust.approval_reason"), { reason: reason.name });
     case "refund":
       return t("adjust.approval_refund");
   }
@@ -310,9 +307,7 @@ export function factLines(
   const bill = !plain
     ? facts.billChange
     : ends
-      ? t("adjust.bill_goes")
-          .replace("{before}", () => money(before))
-          .replace("{after}", () => money(after))
+      ? fill(t("adjust.bill_goes"), { before: money(before), after: money(after) })
       : null;
   return [facts.replaces, facts.nearest, bill].filter((line): line is string => line !== null);
 }
