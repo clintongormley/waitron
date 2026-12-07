@@ -346,6 +346,31 @@ describe("recordCustomerReissue", () => {
     expect((await stored(invoiceSaleId)).total).toBe(3509);
   });
 
+  it("refuses the customer its latest version already names, as it would be stored, with nothing written", async () => {
+    const originalId = await sellFull();
+    await takeOff(originalId, "1.21", seedReceiptCorrectionByDifferences);
+    const before = await written();
+
+    expect(
+      await captureError(() =>
+        move(originalId, {
+          counterparty: { ...ANA, taxId: ` ${ANA.taxId.toLowerCase()} ` },
+          recipientAddress: ANA_ADDRESS,
+        }),
+      ),
+    ).toMatchObject({ code: "sale.customer_unchanged", params: { saleId: originalId } });
+    expect(await written()).toEqual(before);
+
+    const { invoiceSaleId } = await move(originalId, {
+      counterparty: ANA,
+      recipientAddress: "4 Quay Street, 28013 Madrid, Spain",
+    });
+    expect(await stored(invoiceSaleId)).toMatchObject({
+      counterpartyTaxId: ANA.taxId,
+      counterpartyAddress: "4 Quay Street, 28013 Madrid, Spain",
+    });
+  });
+
   it("refuses moving a moved invoice again, from its new invoice or its original, with nothing written", async () => {
     const originalId = await sellFull();
     const { invoiceSaleId } = await move(originalId);

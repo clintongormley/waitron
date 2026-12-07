@@ -476,6 +476,21 @@ describe("POST /api/transactions/:saleId/customer-change", () => {
     expect(await saleCount()).toBe(before);
   });
 
+  it("refuses details that change nothing on an invoice holding a correction by differences, writing nothing", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await seedFullInvoiceCorrection(venue, brandSaleId(saleId), "1.10", {
+      sessionId: await adminSessionOf(venue),
+    });
+    const before = await saleCount();
+
+    expect(await change(saleId, { submissionId: randomUUID(), recipient: HARBOUR })).toEqual({
+      status: 409,
+      json: { code: "sale.customer_unchanged", params: { saleId } },
+    });
+    expect(await saleCount()).toBe(before);
+    expect((await read(saleId)).json).toMatchObject({ offered: true });
+  });
+
   it("refuses while a give-back is open on the invoice, writing nothing", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));

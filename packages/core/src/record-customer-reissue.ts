@@ -16,7 +16,14 @@ import type { Counterparty, FiscalBackend, TrustedClock } from "@waitron/fiscal"
 import type { AuthzInput } from "@waitron/identity";
 import { refuseCreditCorrection } from "./correction-eligibility.js";
 import { readCorrectionAdmission } from "./correction-history.js";
-import { correctionTargetFor } from "./correction-target.js";
+import { correctionTargetFor, latestVersionOf } from "./correction-target.js";
+import {
+  checkedCounterparty,
+  customerOfVersion,
+  requireRecipientAddress,
+  sameStoredCustomer,
+  storedCustomerOf,
+} from "./counterparty.js";
 import { receiptStandingAndLines } from "./receipt-standing.js";
 import { recordCorrection } from "./record-correction.js";
 import { anyVoided, copiedReceiptFacts, moneyMoving, oneReadingOf } from "./reissue-checks.js";
@@ -48,6 +55,7 @@ export interface RecordCustomerReissueInput {
 interface AdmittedMove {
   originalId: SaleId;
   target: SaleId;
+  latestId: SaleId;
   credit: StandingCredit;
   lines: RecordSaleLine[];
   operationDay: string;
@@ -59,7 +67,9 @@ interface AdmittedMove {
  * stands at, naming its customer; a full invoice to `counterparty` for the same lines and amount,
  * carrying the original's day of operation; and the `sale_reissues` row linking the three. Neither
  * document moves money: the original keeps its payments. Refused, with nothing written, as
- * {@link previewCustomerReissue} refuses.
+ * {@link previewCustomerReissue} refuses; then a missing address or a customer the country pack
+ * refuses (`counterparty.invalid`); then the customer and address the invoice's latest version
+ * already names, compared as the new invoice would store them (`sale.customer_unchanged`).
  */
 export async function recordCustomerReissue(
   tx: Transaction,
@@ -67,6 +77,15 @@ export async function recordCustomerReissue(
   input: RecordCustomerReissueInput,
 ): Promise<{ creditSaleId: SaleId; invoiceSaleId: SaleId }> {
   const admitted = await admitCustomerReissue(tx, backend, input.originalSaleId, input.nodeId);
+  requireRecipientAddress(input.recipientAddress);
+  const customer = storedCustomerOf(
+    checkedCounterparty(backend, input.counterparty),
+    input.recipientAddress,
+  );
+  // Compared as `writeSale` stores the new invoice's customer, so a move that changes nothing
+  // files nothing and leaves the invoice's one move unused.
+  if (sameStoredCustomer(customer, await customerOfVersion(tx, admitted.latestId)))
+    throw new AppError("sale.customer_unchanged", { saleId: admitted.target });
   const clock = oneReadingOf(input.clock);
   const credit = await recordCorrection(tx, backend, {
     origin: input.origin,
@@ -229,5 +248,14 @@ async function admitCustomerReissue(
     correctsLineId: null,
   }));
   const facts = copiedReceiptFacts(original);
-  return { originalId, target, credit, lines, operationDay: standing.operationDay, facts };
+  const latestId = await latestVersionOf(tx, target);
+  return {
+    originalId,
+    target,
+    latestId,
+    credit,
+    lines,
+    operationDay: standing.operationDay,
+    facts,
+  };
 }

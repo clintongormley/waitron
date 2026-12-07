@@ -35,6 +35,18 @@ export function sameStoredCustomer(a: StoredCustomer, b: StoredCustomer): boolea
   );
 }
 
+/** The {@link customerColumns} a sale naming `counterparty`, already checked, at `address` stores. */
+export function storedCustomerOf(counterparty: Counterparty, address: string): StoredCustomer {
+  return {
+    counterpartyTaxId: counterparty.taxId,
+    counterpartyLegalName: counterparty.legalName,
+    counterpartyCountryCode: counterparty.countryCode,
+    counterpartyIdentifierType: counterparty.identifierType ?? null,
+    counterpartyIdentifierCountryCode: counterparty.identifierCountryCode ?? null,
+    counterpartyAddress: address,
+  };
+}
+
 export function checkedCounterparty(
   backend: FiscalBackend,
   counterparty: Counterparty,
