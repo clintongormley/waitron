@@ -364,6 +364,11 @@ describe("set menus in Move dishes", () => {
     expect(details("sent-sirloin")).toBe("Daily menu · 1 on the bill");
     expect(details("daily-1")).toBe("1 on the bill");
     expect(details("loose")).toBe("1 on the bill");
+    const parts = [...row("sent-sirloin").querySelectorAll(".extra > *")];
+    expect(parts.map((part) => [part.textContent, getComputedStyle(part).whiteSpace])).toEqual([
+      ["Daily menu", "nowrap"],
+      ["1 on the bill", "nowrap"],
+    ]);
     expect(row("daily-1").querySelector("[data-pick-mark]")!.textContent).toBe("With Sirloin");
     expect(
       picker.shadowRoot!.querySelector<HTMLElement & { label: string }>(

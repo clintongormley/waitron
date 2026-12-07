@@ -95,6 +95,9 @@ export class TillPortionPicker extends LitElement {
       .quantity-row .extra {
         font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
       }
+      .quantity-row .extra .part {
+        white-space: nowrap;
+      }
       .quantity-row .reason {
         grid-column: 1 / -1;
         margin-inline-start: 0;
@@ -333,7 +336,11 @@ export class TillPortionPicker extends LitElement {
     >
       <div class="name">
         ${name}${mark === "" ? nothing : html`<span class="mark" data-pick-mark=${line.id}>${mark}</span>`}
-        <span class="extra">${details.join(" · ")}</span>
+        <span class="extra"
+          >${details.map(
+            (detail, index) => html`${index === 0 ? "" : " · "}<span class="part">${detail}</span>`,
+          )}</span
+        >
       </div>
       <wt-stepper
         data-pick=${line.id}
