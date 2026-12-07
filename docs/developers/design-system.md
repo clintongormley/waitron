@@ -4797,7 +4797,9 @@ whatever comes first. A scroller with bottom padding holds the row above that pa
 scrolling past would show through under the row. While the row is held, in browsers that support
 scroll-state container queries (Chromium) or scroll-driven animations (WebKit 27.2), it draws a
 line along its top and paints its scroller's bottom padding below itself in its own colour; it measures that padding from the nearest scroller that
-holds it (the page counts as none). The dashboard's page column and the setup wizard's page have no
+holds it (the page counts as none). In WebKit 27.2 a row its parent keeps from moving, such as the
+first thing in a short parent, also draws both while it is below the scroller's foot, until it
+reaches its own place; Chromium does not. The dashboard's page column and the setup wizard's page have no
 such padding: a held row's bottom meets their visible bottom. When focus moves to a field the held
 row covers, or that the padding it paints covers, by Tab or by a script, the row scrolls whatever
 scrolls under it until the field sits above it. A field beside the row, rather than under it, or in
