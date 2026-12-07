@@ -228,6 +228,7 @@ export const printAgainSheetStyles = css`
      rest. */
   .print-again-content wt-form-actions {
     margin-block-start: calc(var(--wt-space-3) - var(--wt-space-2) - 1px);
+    padding-inline: var(--wt-space-4);
   }
 
   .print-again-content wt-form-actions:not([error=""]) {
@@ -235,7 +236,6 @@ export const printAgainSheetStyles = css`
   }
 
   .print-again-content [data-print-again] {
-    margin-inline: var(--wt-space-4);
     --wt-tap-min: calc(var(--wt-space-6) + var(--wt-space-5) - var(--wt-space-1));
     --wt-action-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
   }

@@ -620,6 +620,41 @@ it("draws the shared row's line along the top of the refusal and Print on a side
 });
 
 it.each([
+  ["an upright phone", 390, 844, 0],
+  ["a sideways phone", 844, 390, 460],
+  ["a shorter sideways phone", 740, 360, 370],
+] as const)(
+  "lines a refusal and Print up with the fields on %s",
+  async (_, width, height, left) => {
+    const before = { width: window.innerWidth, height: window.innerHeight };
+    try {
+      let el: SheetHost;
+      if (left === 0) {
+        await page.viewport(width, height);
+        ({ el } = await opened({
+          printers: printAgainPrinters(roleOf("receipt", terrace, [terrace, bar]), true, []),
+          languages: ["es-ES", "en-GB"],
+          defaultLanguage: "en-GB",
+          ...refusing(),
+        }));
+      } else {
+        ({ el } = await openedWide([width, height], { row: 360, left, top: 90 }, refusing()));
+      }
+      await refused(el);
+      const root = el.shadowRoot!;
+      const field = root.querySelector("wt-combobox[name=printerId]")!.getBoundingClientRect();
+      const refusal = refusalLine(root)!.getBoundingClientRect();
+      const print = root.querySelector("[data-print-again]")!.getBoundingClientRect();
+      expect(Math.abs(refusal.left - field.left), "the refusal's left edge").toBeLessThanOrEqual(1);
+      expect(Math.abs(print.left - field.left), "Print's left edge").toBeLessThanOrEqual(1);
+      expect(Math.abs(print.right - field.right), "Print's right edge").toBeLessThanOrEqual(1);
+    } finally {
+      await page.viewport(before.width, before.height);
+    }
+  },
+);
+
+it.each([
   [1280, 800, 360, 460, 360],
   [800, 1280, 360, 220, 820],
 ] as const)(
