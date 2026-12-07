@@ -619,12 +619,12 @@ and **Refund the rest** when the window offers it. If you cannot give refunds yo
 supervisor or manager approves asking with their PIN. If the window says the box did not answer,
 choose **Send again**. **Check again** and **Send again** never refund the same money twice. A
 corrective invoice goes out by itself when it is filed. The window says where it goes: to send it
-to another printer or email address, choose **Change** before you give the money back. On a full
-invoice, the **Customer** line under it shows the customer's name: choose **Change** there to
+to another printer or email address, choose **Change** before you give the money back. When the
+window shows a **Customer** line under it, with the customer's name, choose **Change** there to
 correct their name or address in the same corrective invoice. If not all of that money goes back,
-the corrective invoice may keep their old details. Some refunds have no **Customer**
-line, such as a refund of everything left on the invoice; to move the invoice to another customer,
-open it in **Find a bill** and choose **Change customer**. If the card company answers only later (when you
+the corrective invoice may keep their old details. Some refunds on a full invoice have no
+**Customer** line, such as a refund of everything left on it. To move an invoice to another
+customer, open it in **Find a bill** and choose **Change customer**. If the card company answers only later (when you
 choose **Check again**, or by itself), or you finish the refund from **Find a bill**, it still goes the way set when you gave the money back. If that printer or email is no longer available by then, nothing is sent and the dashboard shows the invoice as not delivered: open it in **Find a bill** to print it or send it by email. Give the customer what prints. A corrective receipt or invoice that does not print by itself can be printed
 from **Find a bill**.
 
