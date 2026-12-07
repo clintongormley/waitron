@@ -2,6 +2,7 @@ import { LitElement, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import { rowActionTail, type DataTableColumn } from "@waitron/ui";
+import type { TableReadError } from "@waitron/ui/src/components/wt-data-table-message.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -20,6 +21,7 @@ export interface EditPersonDetail {
 @customElement("dashboard-staff-list")
 export class StaffList extends LitElement {
   @property({ type: Boolean }) loading = false;
+  @property({ attribute: false }) readError?: TableReadError;
   @property({ attribute: false }) accessRoles: AccessRole[] = [];
   @property({ attribute: false }) people: PersonSummary[] = [];
   @property({ attribute: false }) serverPaging?: { page: number; pageSize: number; total: number };
@@ -222,6 +224,7 @@ export class StaffList extends LitElement {
     return html`
       <wt-data-table
         .loading=${this.loading}
+        .readError=${this.readError}
         loadingMessage=${t("staff.loading")}
         noMatchesMessage=${tableNoMatches()}
         aria-label=${t("staff.title")}

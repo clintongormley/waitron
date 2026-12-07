@@ -835,8 +835,13 @@ describe("staff-screen", () => {
     expect(editForm(el).person).toEqual(inactive);
   });
 
-  it("shows an error key when the initial staff load is rejected (and never rejects)", async () => {
-    const api = stubApi({ listStaff: vi.fn().mockRejectedValue({ code: "server.internal" }) });
+  it("puts the first Users read refusal and retry inside the table", async () => {
+    const api = stubApi({
+      listStaff: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "server.internal" })
+        .mockResolvedValue(people),
+    });
     const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
       canAdminister: true,
       api,
@@ -844,9 +849,14 @@ describe("staff-screen", () => {
     await flush(el);
 
     expect((el as unknown as { errorKey: string | null }).errorKey).toBe("server.internal");
-    const banner = el.shadowRoot!.querySelector("[role=alert]")?.textContent;
+    const root = list(el).shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
+    const banner = root.querySelector("[role=alert]")?.textContent;
     expect(banner).toContain(codeMessage("server.internal", "es-ES"));
     expect(banner).not.toContain("server.internal");
+    expect(root.querySelector(".empty")).toBeNull();
+    root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await vi.waitFor(async () => expect(await drawn(el)).toHaveLength(people.length));
+    expect(root.querySelector("[role=alert]")).toBeNull();
   });
 
   it("falls back to server.internal when the rejected staff load carries no code", async () => {

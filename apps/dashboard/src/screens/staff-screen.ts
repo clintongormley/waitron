@@ -485,6 +485,12 @@ export class StaffScreen extends LitElement {
   }
 
   override render() {
+    const firstPageError =
+      this.#shownQuery === undefined &&
+      this.#readErrorShown &&
+      this.#queries.failing("listStaffPage")
+        ? this.errorKey
+        : null;
     // Adding a missing email needs `person.email`, which the built-in Manager role lacks.
     const emailNeedsAdmin =
       this.rowAction !== null && this.errorKey === "person.email_missing" && !this.canChangeEmail;
@@ -495,6 +501,14 @@ export class StaffScreen extends LitElement {
       </div>
       <dashboard-staff-list
         .loading=${this.#shownQuery === undefined && !this.#readErrorShown}
+        .readError=${
+          firstPageError === null
+            ? undefined
+            : {
+                message: codeMessage(firstPageError),
+                retry: () => void this.#pages.reload(),
+              }
+        }
         .accessRoles=${this.accessRoles}
         .people=${this.people}
         .serverPaging=${this.rolesSettled ? this.paging : undefined}
@@ -548,7 +562,11 @@ export class StaffScreen extends LitElement {
         ${!this.anyPeople ? this.#renderAdd("empty-action") : nothing}</dashboard-staff-list
       >
       ${
-        this.errorKey && !this.editOpen && !this.formOpen && this.rowAction === null
+        this.errorKey &&
+        firstPageError === null &&
+        !this.editOpen &&
+        !this.formOpen &&
+        this.rowAction === null
           ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>
               ${
                 this.#readErrorShown && this.#queries.failing("listAccessRoles")

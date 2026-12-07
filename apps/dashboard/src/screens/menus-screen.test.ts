@@ -10903,9 +10903,9 @@ it("restores the Published menu status choice when reopening the list", async ()
 
 it("keeps the Menus search and Filters mounted during the first read and its refusal", async () => {
   history.replaceState(null, "", "/menus");
-  const reading = deferred<MenuSummary[]>();
+  const reading = deferred<Product[]>();
   const { el } = await mountWidget<MenusScreen>("dashboard-menus-screen", {
-    api: api({ listMenus: vi.fn().mockReturnValue(reading.promise) }),
+    api: api({ listLibraryProducts: vi.fn().mockReturnValue(reading.promise) }),
     now: () => new Date(clock.now),
   });
   const firstTable = q<HTMLElementTagNameMap["wt-data-table"]>(
@@ -10917,6 +10917,7 @@ it("keeps the Menus search and Filters mounted during the first read and its ref
   const toolbar = firstTable!.shadowRoot!.querySelector('[part="toolbar"]');
   expect(toolbar?.querySelector(".table-search")).not.toBeNull();
   expect(toolbar?.querySelector(".filters-trigger")).not.toBeNull();
+  await vi.waitFor(() => expect(firstTable!.rows).toHaveLength(menus.length));
   reading.reject(new Error("offline"));
   await vi.waitFor(() =>
     expect(firstTable!.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
@@ -10924,6 +10925,7 @@ it("keeps the Menus search and Filters mounted during the first read and its ref
     ),
   );
   expect(firstTable!.shadowRoot!.querySelector('[part="toolbar"]')).toBe(toolbar);
+  expect(firstTable!.shadowRoot!.querySelector("tbody tr")).toBeNull();
 });
 
 it("shows status checking while the Published filter is waiting for statuses", async () => {

@@ -2152,7 +2152,7 @@ export class MenusScreen extends LitElement {
           columnPositionLabel=${t("table.column_position")}
           sortKey="name"
           sortDirection="ascending"
-          .rows=${this.#rows}
+          .rows=${this.loadError ? [] : this.#rows}
           .columns=${guard(
             [this.layout, this.menuPeriodUsage, this.menuCloud?.status === "ready"],
             () => this.#listColumns(),
