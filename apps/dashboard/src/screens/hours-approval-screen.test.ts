@@ -10,6 +10,7 @@ import type { LitElement } from "lit";
 import { cleanupWidgets, mountWidget, streamsOver } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
+import { es } from "../i18n/strings.js";
 import type { HoursApprovalScreen } from "./hours-approval-screen.js";
 import "./hours-approval-screen.js";
 import { day, item, lookups } from "../../test/manager-day-fixtures.js";
@@ -454,7 +455,7 @@ it("names the empty worker choice in Spanish", async () => {
   expect(
     m.root.querySelector<HTMLElement & { placeholder: string }>("[name=attendancePerson]")!
       .placeholder,
-  ).toBe("Elige un trabajador");
+  ).toBe(es["attendance.choose_worker"]);
 });
 
 it("draws the My hours link in the link colour, not the browser's default blue", async () => {

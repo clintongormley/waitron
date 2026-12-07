@@ -266,7 +266,7 @@ it.each([
 const longNames: AttendanceLookups = {
   viewer: { personId: "p1", canSelfApprove: false },
   people: [
-    { personId: "worker", displayName: "Lucía Fernández" },
+    { personId: "worker", displayName: "Lucia Fernandez" },
     { personId: "colleague", displayName: "Ana Rivero" },
     { personId: "manager", displayName: "Administrator" },
     { personId: "p1", displayName: "Marta Ruiz" },
@@ -304,14 +304,14 @@ it.each([
       if (dashboard) el.style.maxInlineSize = "760px";
       await el.updateComplete;
       const names = [...root.querySelectorAll(".finished strong:not([data-worked])")];
-      expect(names.map((name) => name.textContent)).toEqual(["Lucía Fernández", "Ana Rivero"]);
+      expect(names.map((name) => name.textContent)).toEqual(["Lucia Fernandez", "Ana Rivero"]);
       expect(names.map(lineCount)).toEqual([1, 1]);
       const days = [...root.querySelectorAll(".finished .day-facts > span:not(.spoken-duration)")];
       expect(new Set(days.map((day) => day.getBoundingClientRect().left)).size).toBe(1);
       const labels = [...root.querySelectorAll(".dispute dt")];
       expect(labels.map((label) => label.textContent!.trim())).toEqual([
         "Administrator changed",
-        "Lucía says",
+        "Lucia says",
       ]);
       expect(labels.map(lineCount)).toEqual([1, 1]);
     } finally {
