@@ -1905,7 +1905,9 @@ describe("setup-app", () => {
     provisionRequest(el);
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-review]")).not.toBeNull();
-    expect(await screenText(el, "review", "[data-test=error]")).toContain("mode");
+    expect(await screenText(el, "review", "[data-test=error]")).toBe(
+      "The box rejected the details (field: mode).",
+    );
   });
 
   it("drops the server's field mark when the operator navigates away and back", async () => {
@@ -1931,16 +1933,20 @@ describe("setup-app", () => {
     provisionRequest(el);
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-review]")).not.toBeNull();
-    expect(await screenText(el, "review", "[data-test=error]")).toContain("rejected the details");
+    expect(await screenText(el, "review", "[data-test=error]")).toBe(
+      "The box rejected the details.",
+    );
   });
 
-  it("routes a server-rejected admin email back to review with an actionable message", async () => {
+  it("routes a server-rejected admin email back to review with the cause", async () => {
     const provision = vi.fn().mockRejectedValue({ code: "person.email_invalid", params: {} });
     const el = await mountSetupApp(stubApi({ provision }));
     provisionRequest(el);
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-review]")).not.toBeNull();
-    expect(await screenText(el, "review", "[data-test=error]")).toContain("admin email");
+    expect(await screenText(el, "review", "[data-test=error]")).toBe(
+      "The admin email address is invalid.",
+    );
   });
 
   it("routes setup.provisioning_secret_required back to the cert screen", async () => {
@@ -2100,8 +2106,8 @@ describe("setup-app", () => {
     const el = await mountSetupApp(stubApi({ provision }));
     provisionRequest(el);
     await flush(el);
-    expect(await screenText(el, "provisioning", "[data-test=error]")).toContain(
-      "Provisioning failed",
+    expect(await screenText(el, "provisioning", "[data-test=error]")).toBe(
+      "Request unsuccessful, please try again.",
     );
     const host = await screenHost(el, "provisioning");
     expect(host.shadowRoot!.querySelector("[data-test=retry]")).not.toBeNull();
@@ -2112,41 +2118,42 @@ describe("setup-app", () => {
     const el = await mountSetupApp(stubApi({ provision }));
     provisionRequest(el);
     await flush(el);
-    expect(await screenText(el, "provisioning", "[data-test=error]")).toContain(
-      "Provisioning failed",
+    expect(await screenText(el, "provisioning", "[data-test=error]")).toBe(
+      "Request unsuccessful, please try again.",
     );
   });
 
   it.each([
-    ["a bare TypeError (network drop mid-provision)", new TypeError("network")],
     [
-      "a SyntaxError (a success answer whose body is not JSON)",
-      new SyntaxError("Unexpected token < in JSON"),
+      "a dropped connection",
+      async () => {
+        throw new TypeError("network");
+      },
+      "Setup could not get a reply from the box.",
     ],
-  ])(
-    "routes a code-less rejection (%s) to the generic retryable failure without stranding",
-    async (_label, rejection) => {
-      const rejections: PromiseRejectionEvent[] = [];
-      const onReject = (e: PromiseRejectionEvent) => rejections.push(e);
-      window.addEventListener("unhandledrejection", onReject);
-      try {
-        const provision = vi.fn().mockRejectedValue(rejection);
-        const el = await mountSetupApp(stubApi({ provision }));
-        provisionRequest(el);
-        await flush(el);
-        // On the provisioning screen with the generic retryable message + a retry control — NOT stranded
-        // on the in-flight state, which is what a thrown `undefined.startsWith` would have left behind.
-        expect(await screenText(el, "provisioning", "[data-test=error]")).toContain(
-          "Provisioning failed",
-        );
-        const host = await screenHost(el, "provisioning");
-        expect(host.shadowRoot!.querySelector("[data-test=retry]")).not.toBeNull();
-      } finally {
-        window.removeEventListener("unhandledrejection", onReject);
-      }
-      expect(rejections).toEqual([]);
-    },
-  );
+    [
+      "an unreadable reply",
+      async () => new Response("<html>", { status: 200 }),
+      "Request unsuccessful, please try again.",
+    ],
+  ])("shows a retryable refusal after %s", async (_label, reply, message) => {
+    const rejections: PromiseRejectionEvent[] = [];
+    const onReject = (e: PromiseRejectionEvent) => rejections.push(e);
+    window.addEventListener("unhandledrejection", onReject);
+    try {
+      const fetchReply = vi.fn(reply);
+      const api = new SetupApi("", fetchReply);
+      const el = await mountSetupApp(stubApi({ provision: api.provision.bind(api) }));
+      provisionRequest(el);
+      await expect.poll(() => screenText(el, "provisioning", "[data-test=error]")).toBe(message);
+      const host = await screenHost(el, "provisioning");
+      expect(host.shadowRoot!.querySelector("[data-test=retry]")).not.toBeNull();
+      expect(fetchReply).toHaveBeenCalledOnce();
+    } finally {
+      window.removeEventListener("unhandledrejection", onReject);
+    }
+    expect(rejections).toEqual([]);
+  });
 
   it("clears a routed venue error on a manual re-navigation so it doesn't reappear stale", async () => {
     const provision = vi
@@ -2923,8 +2930,8 @@ describe("resetting a join that stopped partway", () => {
     provisionRequest(el);
     await flush(el);
     const host = await screenHost(el, "provisioning");
-    expect(host.shadowRoot!.querySelector("[data-test=error]")!.textContent).toContain(
-      "Provisioning failed",
+    expect(host.shadowRoot!.querySelector("[data-test=error]")!.textContent).toBe(
+      "Request unsuccessful, please try again.",
     );
     expect(host.shadowRoot!.querySelector("[data-test=retry]")).not.toBeNull();
     expect(host.shadowRoot!.querySelector("[data-test=reset]")).toBeNull();
@@ -3874,8 +3881,8 @@ describe("restore, configuration and fiscal-test outcomes", () => {
         el,
         "venue",
         "next",
-        "The venue details were rejected — please review and correct them. (provisioning.mystery)",
-        "Se han rechazado los datos del local: revísalos y corrígelos. (provisioning.mystery)",
+        "The venue details were rejected. (provisioning.mystery)",
+        "Se han rechazado los datos del local. (provisioning.mystery)",
       );
     });
   });
@@ -6339,7 +6346,7 @@ describe("the wizard's language", () => {
     await flush(el);
     await choose(el, "es-ES");
     expect(await screenText(el, "review", "[data-test=error]")).toBe(
-      "El correo del administrador no es válido. Revísalo y vuelve a configurar.",
+      "El correo del administrador no es válido.",
     );
   });
 
@@ -6781,8 +6788,8 @@ describe("first setup owner refusals", () => {
     );
     provisionRequest(el);
     await flush(el);
-    expect(await screenText(el, "provisioning", "[data-test=error]")).toContain(
-      "Provisioning failed",
+    expect(await screenText(el, "provisioning", "[data-test=error]")).toBe(
+      "Request unsuccessful, please try again.",
     );
   });
 });
