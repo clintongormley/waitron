@@ -813,9 +813,12 @@ export class TillBillPayDialog extends LitElement {
     return this.takesManualCard || (!this.handheld && this.cardReader === "none");
   }
 
+  get #readerCard(): boolean {
+    return this.handheld ? this.takesReaderCard : this.cardReader !== "none";
+  }
+
   get #tipsOnCard(): boolean {
-    const card = this.handheld ? this.takesReaderCard : this.cardReader !== "none";
-    return this.tipsEnabled && (card || this.#canKeyCard);
+    return this.tipsEnabled && (this.#readerCard || this.#canKeyCard);
   }
 
   #methods(): Method[] {
@@ -1061,7 +1064,7 @@ export class TillBillPayDialog extends LitElement {
   #quoteRequest(): TablePayQuoteRequest | null {
     if (this.amountStep === "amount") return null;
     const standalone = this.#beforeManual !== undefined;
-    const reader = this.handheld ? this.takesReaderCard : this.cardReader !== "none";
+    const reader = this.#readerCard;
     const manualTip = this.#canKeyCard && this.tipsEnabled && typedAmount(this.cardTip) !== null;
     const itemsWithoutReader = this.#itemsOnScreen && !reader && !standalone && !manualTip;
     const manual =
@@ -1203,7 +1206,9 @@ export class TillBillPayDialog extends LitElement {
 
   #guestBill(view: GuestBillView): TemplateResult {
     const change = (next: typeof GUEST_START) => (this.guest = next);
-    return guestBillPanel(view, this.guest, this.#tipsOnCard, change, (tip) => {
+    // The box refuses a hand-keyed card from a device whose profile does not take one.
+    const tipOffered = this.tipsEnabled && (this.#readerCard || this.takesManualCard);
+    return guestBillPanel(view, this.guest, tipOffered, change, (tip) => {
       if (tip !== null) {
         this.cardTip = tip;
         this.#changedDraft();
@@ -1250,7 +1255,7 @@ export class TillBillPayDialog extends LitElement {
     const shownCard = checked ?? previous?.preview;
     const shownCash = cashChecked ?? previous?.cash;
     const base = shownCard?.applied ?? shownCash?.applied ?? this.#quietAmount();
-    const card = this.handheld ? this.takesReaderCard : this.cardReader !== "none";
+    const card = this.#readerCard;
     const tip = shownCardTip(this.#tipsOnCard, shownCard?.tip, this.cardTip);
     const includingTip = (value: string) =>
       this.#money(tip === null ? value : moneyPlus(value, tip));

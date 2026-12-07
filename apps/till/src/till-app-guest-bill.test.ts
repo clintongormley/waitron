@@ -476,6 +476,9 @@ describe("the guest's bill in the till", () => {
 
 describe("the guest's tip, charged once with the card", () => {
   const readers = [{ id: "r-1", name: "Barra", provider: "stripe_terminal" }];
+  const handKeyed = tipsVenue({
+    capabilities: ["print-receipt", "take-cash", "hand-keyed-card-payment"] as CapabilityFlag[],
+  });
   const withReader = {
     getTill: vi.fn().mockResolvedValue({
       ...till,
@@ -566,6 +569,7 @@ describe("the guest's tip, charged once with the card", () => {
 
   it("charges the guest's 10% once on Other card machine", async () => {
     const { el, api } = await mountApp({
+      ...handKeyed,
       previewBillPayment: previewBillPayment(),
       takeBillPayment: paid("card", "12.00"),
     });
@@ -585,6 +589,7 @@ describe("the guest's tip, charged once with the card", () => {
 
   it("takes cash for the bill only after the guest's 10%", async () => {
     const { el, api } = await mountApp({
+      ...handKeyed,
       previewBillPayment: previewBillPayment(),
       takeBillPayment: paid("cash", "0.00"),
     });
@@ -622,6 +627,35 @@ describe("the guest's tip, charged once with the card", () => {
     expect(root.querySelector("[data-guest-done]")).not.toBeNull();
   });
 
+  it.each([
+    ["that takes cash only", ["print-receipt", "take-cash"], false],
+    ["with a card reader", ["print-receipt", "take-cash", "integrated-card-payment"], true],
+    ["with Other card machine", ["print-receipt", "take-cash", "hand-keyed-card-payment"], true],
+  ] as const)(
+    "on a wide till %s, offers the tip only if it can charge a card",
+    async (_name, capabilities, offered) => {
+      await pageAt(1024, 768);
+      onTestFinished(resetPage);
+      const reader = capabilities.includes("integrated-card-payment");
+      const { el } = await mountApp({
+        ...(reader ? withReader : {}),
+        getTill: vi.fn().mockResolvedValue({
+          ...till,
+          tipsEnabled: true,
+          capabilities: [...capabilities],
+          ...(reader
+            ? { cardProvider: "stripe_terminal", activeReaders: readers, defaultReaderId: "r-1" }
+            : {}),
+        }),
+      });
+      await openPay(el);
+      await vi.waitFor(() => expect(guestBill(el)).not.toBeNull());
+      await guestBill(el)!.updateComplete;
+      const root = guestBill(el)!.shadowRoot!;
+      expect(root.querySelectorAll("wt-foot-button-bar wt-button")).toHaveLength(offered ? 2 : 1);
+      expect(root.querySelector("[data-guest-leave-tip]") !== null).toBe(offered);
+    },
+  );
   describe.each([
     ["the guest's 10%", (el: TillApp) => guestLeaves(el, 10)],
     [
@@ -647,7 +681,8 @@ describe("the guest's tip, charged once with the card", () => {
 
     it("on Split equally: the share's card payment carries no tip", async () => {
       const { el, api } = await mountApp({
-          previewBillPayment: shares(),
+        ...handKeyed,
+        previewBillPayment: shares(),
         takeBillPayment: vi
           .fn()
           .mockResolvedValue(
@@ -701,7 +736,8 @@ describe("the guest's tip, charged once with the card", () => {
         },
       });
       const { el, api } = await mountApp({
-          previewBillPayment: shares(),
+        ...handKeyed,
+        previewBillPayment: shares(),
         previewItemPayment,
         payForItems,
       });
@@ -726,6 +762,7 @@ describe("the guest's tip, charged once with the card", () => {
 
   it("keeps a tip typed on a share when the guests are counted again", async () => {
     const { el, api } = await mountApp({
+      ...handKeyed,
       previewBillPayment: vi.fn(async (_id: string, ask: BillPaymentAsk) => {
         const tip = ask.method === "card" ? (ask.addedTip ?? "0.00") : "0.00";
         const applied = (120 / (ask.shareOf ?? 1)).toFixed(2);
