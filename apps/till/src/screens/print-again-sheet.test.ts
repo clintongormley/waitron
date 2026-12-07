@@ -569,10 +569,8 @@ it("draws a line along the top of the refusal and Print on a sideways phone only
     const { el, rows } = await openedWide([740, 360], { row: 360, left: 370, top: 90 }, refusing());
     await refused(el);
     expect(rows().scrollHeight).toBeGreaterThan(rows().clientHeight);
-    const border = document.createElement("span");
-    border.style.color = "var(--wt-color-border)";
-    el.shadowRoot!.append(border);
-    const drawn = `${getComputedStyle(border).color} 0px 1px 0px 0px inset`;
+    const pinned = el.shadowRoot!.querySelector(".pinned")!;
+    const drawn = `${resolved(pinned, "color", "var(--wt-color-border)")} 0px 1px 0px 0px inset`;
     expect(line(el), "the fields scroll under them").toBe(drawn);
     rows().scrollTop = rows().scrollHeight - rows().clientHeight - 1;
     await frame();
