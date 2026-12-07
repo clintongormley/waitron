@@ -286,7 +286,7 @@ export class WtStepSheet extends LitElement {
     this.#forgetPlace();
   }
 
-  /** A later step on the same control is placed afresh, not where this one ended. */
+  /** A later step on the same control does not continue from where this one ended. */
   #forgetPlace(): void {
     if (this.#rememberedOn) forgetMenuPanel(this.#rememberedOn, this);
     this.#rememberedOn = null;
@@ -300,7 +300,7 @@ export class WtStepSheet extends LitElement {
   }
 
   override updated(changed: PropertyValues<this>): void {
-    if (changed.has("anchor")) this.#forgetPlace();
+    if (changed.has("anchor") && this.#rememberedOn !== this.anchor) this.#forgetPlace();
     for (const key of ["floor", "clear"] as const) {
       if (!changed.has(key) || !this.#isShown()) continue;
       const old = changed.get(key);

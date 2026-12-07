@@ -533,6 +533,29 @@ describe("continuing a menu sheet from its anchor", () => {
       });
       expect(bottom).toBeCloseTo(442, 0);
     });
+
+    it("continues where the earlier one is on another anchor it moved to and was placed against in the same task", async () => {
+      await page.viewport(1280, 900);
+      const { el: first } = await anchoredSheet("left: 600px; top: 600px");
+      expect(sheet(first).getBoundingClientRect().bottom).toBeCloseTo(592, 0);
+      const other = document.createElement("button");
+      other.style.cssText = "position: fixed; width: 44px; height: 44px; left: 100px; top: 600px";
+      host.append(other);
+      first.anchor = other;
+      first.reposition();
+      await first.updateComplete;
+      expect(sheet(first).getBoundingClientRect().bottom).toBeCloseTo(592, 0);
+      other.style.top = "450px";
+      const later = document.createElement("wt-step-sheet") as WtStepSheet;
+      later.heading = "Why?";
+      later.innerHTML = ROWS;
+      host.append(later);
+      later.anchor = other;
+      later.open = true;
+      await later.updateComplete;
+      await frames(2);
+      expect(sheet(later).getBoundingClientRect().bottom).toBeCloseTo(592, 0);
+    });
   });
 
   it("does not ask to dismiss a wide panel when dragged down from its heading", async () => {
