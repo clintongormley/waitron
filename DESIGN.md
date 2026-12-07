@@ -695,8 +695,8 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### Sub-page heading
 
-- **Use:** no shared piece yet. A page reached from a list or another page draws "<parent> ›" on a line of its own above its heading, left-aligned, at normal text size in the brand text colour (`--wt-color-primary-text`); the parent's name is an underlined link back to it, inside a `nav` landmark with its own name. The page's own name is its one `h1`, outside the landmark, with the page's tabs under it. A short fact about the item sits in brackets after the `h1`, in normal muted text.
-- **Owner decision:** 8 Oct 2026, A335.
+- **Use:** no shared piece yet.
+- **UNDECIDED:** two approved forms. A335 (owner, 8 Oct 2026): "<parent> ›" on a line of its own above the page's `h1`, the parent an underlined link inside a named `nav`, and a short fact in brackets after the `h1`. The menu editor (owner, 24 Nov 2026, `docs/superpowers/specs/2026-11-24-menu-editor-redesign-design.md` decision 1): one line, **Menus › Casa Delgado**, at a list page's heading height, with no brackets; that spec replaces A335 for the menu editor, and, as the spec writer's own call, for the set menu's page that shares its heading; other sub-pages were left unchanged.
 
 ### ☰ and ⋮
 
