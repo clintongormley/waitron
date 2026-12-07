@@ -40,7 +40,16 @@ export const deviceProfilesListStyles = [
     }
 
     wt-data-table::part(profile-device-link) {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: var(--wt-tap-min);
+      min-inline-size: var(--wt-tap-min);
       color: var(--wt-color-primary-text);
+    }
+
+    wt-data-table::part(profile-device-link):focus-visible {
+      outline: var(--wt-focus-ring);
+      outline-offset: var(--wt-focus-offset);
     }
 
     wt-data-table::part(profile-device-status) {

@@ -71,6 +71,21 @@ it("restores a filtered address on startup", async () => {
   await expect.element(page.getByText("Bar terminal", { exact: true })).not.toBeInTheDocument();
 });
 
+it("gives the Used by link a full tap target on a phone", async () => {
+  const viewport: [number, number] = [innerWidth, innerHeight];
+  onTestFinished(() => page.viewport(...viewport));
+  await page.viewport(390, 844);
+  const { app } = await mountProfileApp();
+  const count = () =>
+    profileListRoot(profileScreen(app)).querySelector<HTMLAnchorElement>(
+      'a[href="/devices/profile/dp1"]',
+    );
+  await expect.poll(() => count()?.getBoundingClientRect().height ?? 0).toBeGreaterThanOrEqual(44);
+  expect(count()!.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+  await userEvent.click(count()!);
+  await expect.poll(() => location.pathname).toBe("/devices/profile/dp1");
+});
+
 it("opens the profile list from the sidebar without opening an editor", async () => {
   const viewport: [number, number] = [innerWidth, innerHeight];
   onTestFinished(() => page.viewport(...viewport));

@@ -751,6 +751,10 @@ export class DeviceProfilesScreen extends LitElement {
         margin: var(--wt-space-3) 0 0;
         color: var(--wt-color-text);
       }
+      .profile-usage-refusal {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
     `,
   ];
 
@@ -2246,7 +2250,7 @@ export class DeviceProfilesScreen extends LitElement {
     >
       ${
         blocked
-          ? html`<p slot="blocked-detail">
+          ? html`<p class="profile-usage-refusal" slot="blocked-detail">
               ${
                 named
                   ? fill(
