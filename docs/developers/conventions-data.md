@@ -2544,8 +2544,9 @@ resets it onto the layout due then (`firstSaveReset`, `apps/server/src/floor-pla
 `floor_today.layout_changed` when that set is gone or is not the zone's department's
 (`recordedOnto`, `apps/server/src/floor-today-api.ts`). Update layout (`POST
 /api/zones/:id/today/update-layout`, `updateLayout`) resets onto the due layout only when it is the
-set and revision the till sent, else refuses `floor_today.layout_changed`, and keeps a table taken
-off today off, at its new place.
+set and revision the till sent, else refuses `floor_today.layout_changed`. The reset brings a
+taken-off table back when its saved place is clear. If another table blocks that place, the
+taken-off table waits for catch-up.
 
 A reset copies the layout into `floor_reset_tables`, one row per table with its place in that
 layout, with each member's `part_of_reset_table_id` naming its group row, then runs the catch-up
