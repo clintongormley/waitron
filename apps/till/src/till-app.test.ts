@@ -11586,7 +11586,7 @@ describe("till-app", () => {
           getTablesState: vi.fn().mockResolvedValue([openTable]),
           listZones: vi.fn().mockResolvedValue([floorZone]),
           getTabLines: vi.fn().mockResolvedValue({ lines: [tabLine], revision: 0 }),
-          cancelItem: vi.fn().mockRejectedValue({ code: "tab.line_not_found" }),
+          cancelItem: vi.fn().mockRejectedValue({ code: "tab.not_open" }),
         });
         const screen = await toTableOrder(el, openTable);
 
@@ -11595,7 +11595,7 @@ describe("till-app", () => {
         expect(tableOrder(el)).not.toBeNull();
         const dialog = el.shadowRoot!.querySelector("till-cancel-sheet")!;
         expect(dialog.shadowRoot!.querySelector("wt-step-sheet")!.message).toBe(
-          codeMessage("tab.line_not_found"),
+          codeMessage("tab.not_open"),
         );
       });
 

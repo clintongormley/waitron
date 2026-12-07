@@ -8210,7 +8210,8 @@ count changes, and one for leaving the bill below what was paid shows its statem
 for each discount it lists. A reason refused for want of a note moves to Add a few words, a cancel
 sent that the box leaves unanswered closes the sheet while a supervisor check left unanswered stays
 as the sheet's message, a PIN refused shows in the PIN window, a discount that no longer applies closes it for the
-sheet headed Not cancelled: check the discount, and after a changed read the sheet returns to the
+sheet headed Not cancelled: check the discount, and after a changed read (the box no longer finding
+the dish counts as one) the sheet returns to the
 answers (or closes, saying the dish changed, when the read leaves nothing of the dish to cancel), its rows worked out again from the bill read again, with an amount only where the bill's
 lines and its summary were read at the revision the cancel's new read names. A refusal of the row's
 lines counts as a changed read only when the bill, read again, lists fewer of the row's dishes, and
@@ -8222,8 +8223,8 @@ those lines and the order's discounts were read at the revision the cancel's rea
 is the tables' panel, placed by the same rule against the basket row whose Cancel or × opened it
 (that row as `clear`, Pay as `floor`); on a phone it rises from the bottom. While it is open, that
 row is boxed as an opened row is, so two identical dishes are told apart. There a
-changed read, a refusal of the row's lines, a refusal because someone else changed the order, or the
-box no longer finding the dish reads the order again and opens the sheet afresh on its answers for what is left, saying the refusal
+changed read, a refusal of the row's lines, or a refusal because someone else changed the order
+reads the order again and opens the sheet afresh on its answers for what is left, saying the refusal
 (for the row's lines, as above); it closes saying the dish changed when the fresh read leaves nothing
 of the dish to cancel. A row of one dish with no Serve buttons,
 because a dish left is held or not released, or because it is wholly served or cancelled but

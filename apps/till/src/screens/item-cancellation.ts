@@ -673,9 +673,11 @@ export class ItemCancellation {
     if (!this.itemCancellationShown(open)) return;
     // The box refuses a row's lines alike for a fault in Waitron and for a row another till has
     // changed; only a portion gone from this bill shows as the bill listing fewer of them, so only
-    // that counts as a changed dish.
+    // that counts as a changed dish; so does the box no longer finding the dish.
     const code = !rowRefused
-      ? (refused?.code ?? "server.internal")
+      ? refused?.code === "tab.line_not_found"
+        ? "tab.cancel_context_changed"
+        : (refused?.code ?? "server.internal")
       : after!.read && after!.ids.length < open.lineIds!.length
         ? "tab.cancel_context_changed"
         : "server.internal";
@@ -694,8 +696,6 @@ export class ItemCancellation {
           : this.host.reloadCounterOrder(open.billId, open.session),
     });
     if (checking) return void (await checking);
-    if (open.counter !== undefined && code === "tab.line_not_found")
-      return void (await this.#reopenCounter(open, { code: "tab.cancel_context_changed" }));
     if (
       code === "tab.cancel_context_changed" ||
       (code === "tab.free_item_with_dish" && reason === "not_listed")

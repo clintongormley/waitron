@@ -832,6 +832,47 @@ describe("a table's sent dish cancels in a step sheet", () => {
     expect(banner(el)?.textContent).toContain(codeMessage("tab.cancel_context_changed"));
   });
 
+  it("reads the dish again and closes, saying the dish changed, when the box no longer finds it", async () => {
+    const read = cancellationStubs().getCancellation;
+    let gone = false;
+    const getCancellation = vi.fn(async (...args: [unknown, string]) => {
+      if (gone) throw { code: "tab.line_not_found" };
+      return read(...args);
+    });
+    const el = await tableWithSentWine({
+      getCancellation,
+      cancelItem: vi.fn(async () => {
+        gone = true;
+        throw { code: "tab.line_not_found" };
+      }),
+    });
+    await openCancelSheet(el);
+    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+    await tapInSheet(el, "[data-no-reason]");
+    await expect.poll(() => getCancellation.mock.calls.length).toBe(2);
+    await flush(el);
+    expect(cancelSheet(el)).toBeNull();
+    expect(banner(el)?.textContent?.trim()).toBe(codeMessage("tab.cancel_context_changed"));
+  });
+
+  it("opens afresh on what is left, saying the dish changed, when the box no longer finds the dish but its read again lists it", async () => {
+    const getCancellation = vi.fn(cancellationStubs().getCancellation);
+    const el = await tableWithSentWine({
+      getCancellation,
+      cancelItem: vi.fn().mockRejectedValue({ code: "tab.line_not_found" }),
+    });
+    await openCancelSheet(el);
+    const first = cancelSheet(el)!.consent;
+    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+    await tapInSheet(el, "[data-no-reason]");
+    await expect.poll(() => getCancellation.mock.calls.length).toBe(2);
+    await flush(el);
+    await expect.poll(() => cancelSheet(el)?.consent).not.toBe(first);
+    await cancelSheet(el)!.updateComplete;
+    expect(stepSheet(el).message).toBe(codeMessage("tab.cancel_context_changed"));
+    expect(cancelSheet(el)!.busy).toBe(false);
+  });
+
   it("closes, saying the dish changed, when a free dish coming back with it leaves nothing to cancel on the dish read again", async () => {
     const read = cancellationStubs().getCancellation;
     let cancelledElsewhere = false;
