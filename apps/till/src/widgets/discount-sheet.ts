@@ -565,7 +565,7 @@ export class TillDiscountSheet extends LitElement {
           ? this.#typedField()
           : nothing
       }${facts.map((line) => html`<p data-sheet-message data-discount-fact>${line}</p>`)}
-      <div class="go">
+      <div class="go" data-sheet-keep>
         <wt-button
           data-discount-confirm
           variant="primary"

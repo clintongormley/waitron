@@ -5842,6 +5842,93 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
     },
   );
 
+  // The panel lists rows by id. Nine end the order before line-09 can rise above the keypad's
+  // sheet; twenty-four let it.
+  it.each([
+    { opened: "line-09", count: 9, scrollsFarEnough: false },
+    { opened: "line-09", count: 24, scrollsFarEnough: true },
+    { opened: "line-01", count: 9, scrollsFarEnough: true },
+  ])(
+    "on a 390 × 844 phone, How much's keypad and button stay whole on the screen, the sheet scrolling nothing, with $opened of $count",
+    async ({ opened, count, scrollsFarEnough }) => {
+      await page.viewport(390, 844);
+      const ids = Array.from({ length: count }, (_, i) => `line-${String(i + 1).padStart(2, "0")}`);
+      const amounts = { ...complaint, actions: ["comp", "discount_percent", "discount_amount"] };
+      const { el } = await mountApp({
+        listStations: vi.fn().mockResolvedValue([]),
+        getTabLines: vi.fn().mockResolvedValue({
+          lines: ids.map((id, i) => ({ ...wine, id, lineNo: i + 1 })),
+          revision: 6,
+        }),
+        readCurrentOrders: vi.fn().mockResolvedValue(
+          current({
+            groups: [],
+            reminder: null,
+            ungrouped: ids.map((id, i) =>
+              row(id, "Wine", "1.000", { lineNo: i + 1, netAmount: "30.00" }),
+            ),
+          }),
+        ),
+        listAdjustmentReasons: vi.fn().mockResolvedValue([amounts]),
+      });
+      const order = await openTable4(el);
+      await showView(order, "order", { ifShown: true });
+      await sentPanel(el).updateComplete;
+      await openSentDetails(sentPanel(el), opened);
+      await order.updateComplete;
+      await userEvent.click(sentAction(order, "comp")!);
+      await flush(el);
+      await expect.poll(() => sheet(el)).not.toBeNull();
+      await tap(el, '[data-reason="r-complaint"]');
+      await tap(el, '[data-kind="amount"]');
+      await expect.poll(() => inSheet(el, "till-numeric-pad")).not.toBeNull();
+      const step = sheet(el)!.shadowRoot!.querySelector("wt-step-sheet")!.shadowRoot!;
+      const panel = step.querySelector(".sheet")!;
+      const rows = step.querySelector<HTMLElement>(".rows")!;
+      const box = (element: Element) => element.getBoundingClientRect();
+      const read = () => ({
+        sheetTop: box(panel).top,
+        rowsBottom: box(rows).bottom,
+        rowsScroll: rows.scrollHeight - rows.clientHeight,
+        pad: box(inSheet(el, "till-numeric-pad")!).bottom,
+        button: box(inSheet(el, "[data-discount-confirm]")!).bottom,
+        dish: box(sentPanel(el).shadowRoot!.querySelector("li[data-open]")!),
+      });
+      // The sheet is placed a frame after it changes size, so a reading counts once it holds.
+      const expectWhole = async (stage: string) => {
+        let last = "";
+        await expect
+          .poll(async () => {
+            await Promise.all(panel.getAnimations().map((animation) => animation.finished));
+            await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+            const now = JSON.stringify(read());
+            const held = now === last;
+            last = now;
+            return held;
+          })
+          .toBe(true);
+        const at = read();
+        const seen = `${stage}: ${JSON.stringify(at)}`;
+        expect(at.button, seen).toBeLessThanOrEqual(844);
+        expect(at.button, seen).toBeLessThanOrEqual(at.rowsBottom);
+        expect(at.pad, seen).toBeLessThanOrEqual(at.rowsBottom);
+        expect(at.rowsScroll, seen).toBeLessThanOrEqual(0);
+        expect(at.dish.top, seen).toBeGreaterThanOrEqual(0);
+        if (scrollsFarEnough) expect(at.dish.bottom, seen).toBeLessThanOrEqual(at.sheetTop);
+        else expect(at.dish.bottom, seen).toBeGreaterThan(at.sheetTop);
+      };
+      await expectWhole("keypad");
+      inSheet(el, 'wt-price-input[name="amount"]')!.dispatchEvent(
+        new CustomEvent("wt-change", { detail: { value: "99" }, bubbles: true, composed: true }),
+      );
+      await tap(el, "[data-discount-confirm]");
+      await expect
+        .poll(() => inSheet(el, 'wt-price-input[name="amount"]') as unknown as { error: string })
+        .toHaveProperty("error", t("adjust.amount_too_large").replace("{total}", "€30.00"));
+      await expectWhole("refused");
+    },
+  );
+
   it("is named for the dish, and Back reopens the dish's ⋮ sheet", async () => {
     const el = await openSentDiscount();
     expect(dialog(el)).toBeNull();

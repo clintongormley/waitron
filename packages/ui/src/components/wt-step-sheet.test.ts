@@ -1235,9 +1235,15 @@ describe("on a phone, keeping clear of the row it acts on", () => {
       (_, index) => `<wt-answer-row label="Reason ${index + 1}"></wt-answer-row>`,
     ).join("");
 
+  const go = `<wt-answer-row data-sheet-keep label="Go"></wt-answer-row>`;
+
   /** A 390 × 844 order that scrolls under a 60 px header, with a 100 px row at `rowTop` in it, and
-   * a step of `count` reasons opened on that row. */
-  async function phoneStep(rowTop: number, count: number, { clear = true, scrolls = true } = {}) {
+   * a step of `count` reasons, then `after`, opened on that row. */
+  async function phoneStep(
+    rowTop: number,
+    count: number,
+    { clear = true, scrolls = true, after = "" } = {},
+  ) {
     await page.viewport(390, 844);
     const order = document.createElement("div");
     order.style.cssText = `position: fixed; inset: 0; overflow: auto; scroll-padding-top: 60px`;
@@ -1248,7 +1254,7 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     content.append(row);
     order.append(content);
     const step = (await mount(
-      `<wt-step-sheet heading="Why?" back-label="Hake">${reasons(count)}</wt-step-sheet>`,
+      `<wt-step-sheet heading="Why?" back-label="Hake">${reasons(count)}${after}</wt-step-sheet>`,
     )) as WtStepSheet;
     host.append(order);
     if (clear) step.clear = row;
@@ -1315,6 +1321,37 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     step.insertAdjacentHTML("beforeend", reasons(13));
     await expect.poll(() => box(sheet(step)).top).toBeCloseTo(176, 0);
     expect(box(row).bottom).toBeCloseTo(168, 0);
+  });
+
+  const kept = (step: WtStepSheet) => step.querySelector("[data-sheet-keep]")!;
+
+  it("keeps every row up to one marked data-sheet-keep whole, covering a row its order cannot scroll", async () => {
+    const { step, row } = await phoneStep(700, 5, { scrolls: false, after: go });
+    expect(rows(step).scrollHeight).toBeLessThanOrEqual(rows(step).clientHeight);
+    expect(box(kept(step)).bottom).toBeLessThanOrEqual(box(rows(step)).bottom);
+    expect(Math.round(box(sheet(step)).bottom)).toBe(844);
+    expect(box(sheet(step)).top).toBeLessThan(box(row).bottom);
+  });
+
+  it("lets the rows after the marked one scroll", async () => {
+    const { step } = await phoneStep(700, 3, { scrolls: false, after: go + reasons(10) });
+    expect(box(kept(step)).bottom).toBeLessThanOrEqual(box(rows(step)).bottom);
+    expect(rows(step).scrollHeight).toBeGreaterThan(rows(step).clientHeight);
+    expect(box(sheet(step)).top).toBeGreaterThan(200);
+  });
+
+  it("scrolls the row 8 px above a sheet whose marked rows are all whole, where the order can", async () => {
+    const { step, row } = await phoneStep(700, 5, { after: go });
+    expect(box(row).bottom).toBeCloseTo(box(sheet(step)).top - 8, 0);
+    expect(rows(step).scrollHeight).toBeLessThanOrEqual(rows(step).clientHeight);
+  });
+
+  it("grows to keep a marked row whole when it arrives after the sheet was capped", async () => {
+    const { step } = await phoneStep(700, 1, { scrolls: false });
+    step.insertAdjacentHTML("beforeend", reasons(4) + go);
+    await expect.poll(() => box(kept(step)).bottom <= box(rows(step)).bottom).toBe(true);
+    expect(rows(step).scrollHeight).toBeLessThanOrEqual(rows(step).clientHeight);
+    expect(Math.round(box(sheet(step)).bottom)).toBe(844);
   });
 });
 

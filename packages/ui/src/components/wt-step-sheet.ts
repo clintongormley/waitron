@@ -292,8 +292,10 @@ export class WtStepSheet extends LitElement {
    * again when it changes size or is replaced, not when it only moves. */
   @property({ attribute: false }) floor: Element | null = null;
   /** An element such as the row the step acts on, which the wide panel keeps clear of while it is
-   * drawn, as {@link placeMenuPanel} describes. The panel is placed again when it changes size or
-   * is replaced, not when it only moves. */
+   * drawn, as {@link placeMenuPanel} describes. A bottom sheet keeps clear of it as far as its
+   * scroller allows; past that it covers the element rather than scroll away its head and first two
+   * rows, or any row up to the last one marked `data-sheet-keep`. The panel is placed again when it
+   * changes size or is replaced, not when it only moves. */
   @property({ attribute: false }) clear: Element | null = null;
 
   @query("[popover]") private layer!: HTMLElement;
@@ -558,13 +560,20 @@ export class WtStepSheet extends LitElement {
     const by = Math.min(over, clear.top - viewTop - gap);
     if (by > 0) (scroller ?? document.scrollingElement)?.scrollBy({ top: by, behavior: "instant" });
     const bottom = this.clear!.getBoundingClientRect().bottom + gap;
-    // It keeps at least its head and first two rows, though it then covers part of the row.
-    const firstTwo = slottedElements(this.rows)
-      .slice(0, 2)
-      .reduce((sum, row) => sum + row.getBoundingClientRect().height, 0);
+    // It keeps at least its head and first two rows, or every row up to the last one marked
+    // `data-sheet-keep`, though it then covers part of the row.
+    const slotted = slottedElements(this.rows);
+    const keep = slotted.map((row) => row.hasAttribute("data-sheet-keep")).lastIndexOf(true);
+    const shown =
+      keep === -1
+        ? slotted.slice(0, 2).reduce((sum, row) => sum + row.getBoundingClientRect().height, 0)
+        : slotted[keep]!.getBoundingClientRect().bottom -
+          this.rows.getBoundingClientRect().top +
+          this.rows.scrollTop +
+          parseFloat(getComputedStyle(this.rows).paddingBottom);
     const room = Math.max(
       sheetBottom - bottom,
-      this.sheet.offsetHeight - this.rows.clientHeight + firstTwo,
+      this.sheet.offsetHeight - this.rows.clientHeight + shown,
     );
     if (room < this.sheet.offsetHeight) this.sheet.style.maxHeight = `${room}px`;
   }
