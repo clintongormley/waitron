@@ -346,7 +346,8 @@ El ticket se muestra en el idioma en que se emitió. Para una copia en papel, el
 **Impresora**: primero la impresora de tickets de este dispositivo, si está encendida, después las demás impresoras de
 tickets que puede usar y, para una factura completa, las impresoras que la imprimen entera (una A4
 termina en "· A4"). Cuando se ofrece más de un idioma para una copia, **Idioma** empieza en el idioma
-del ticket, marcado "· el del cliente". Pulsa **Imprimir en {printer}**. Lo que eliges vale solo
+del ticket, marcado "· el del cliente". Pulsa **Imprimir en {printer}**. El botón o el gesto Atrás del
+navegador cierra la hoja y deja el ticket abierto. Lo que eliges vale solo
 para esa impresión: la impresora de este dispositivo no cambia. Si el original no se ha impreso, se
 imprime; si no, se imprime una copia. En una cuenta, el ticket original solo se imprime en la impresora
 de tickets de este dispositivo. Ambas versiones de una factura

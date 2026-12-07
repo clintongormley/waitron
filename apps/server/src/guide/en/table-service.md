@@ -323,7 +323,8 @@ the language it was issued in. For a paper copy, choose **Print again**. In the 
 **Printer**: this device's receipt printer comes first while it is switched on, then the other receipt printers this device
 can use and, for a full invoice, the printers that print it whole (an A4 one ends in "· A4"). When
 more than one language is offered for a copy, **Language** starts on the receipt's language, marked
-"· the guest's". Press **Print on {printer}**. Your choices apply to that print only: this device's
+"· the guest's". Press **Print on {printer}**. Your browser's Back button or gesture closes the sheet
+and keeps the receipt open. Your choices apply to that print only: this device's
 printer stays the same. If the original has not printed, it prints; otherwise a copy prints. On a
 bill, the original receipt prints only on this device's receipt printer. Both versions of a full invoice keep the recorded customer details.
 
