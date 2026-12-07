@@ -2724,8 +2724,8 @@ action directly below them; there is no row-height minimum. This applies to Prod
 and other dashboard tables without a screen-specific flag or a chain of flex containers. At the
 drawer breakpoint the content column also supplies `--wt-table-bleed-inline` (`--wt-space-1`),
 which the table's rows box, or the empty or loading box shown in its place, takes as a negative
-inline margin; `wt-dialog` resets it to `0px`, as
-it resets `--wt-table-max`.
+inline margin (none on the side facing a side Filters panel); `wt-dialog` resets it to `0px`, as
+it resets `--wt-table-max`. A read-failure notice keeps the toolbar's edge.
 
 In landscape at a viewport height of at most `25rem` (normally 400px), the shell removes the cap.
 Rows, toolbar and headings then scroll together in the content column, giving short screens room
@@ -6072,8 +6072,8 @@ dish page crop together, with Cancel on the left and Reset and Done on the right
 At the dashboard’s drawer breakpoint (`48rem` and below), remove the outer page frame and use
 `--wt-space-3` for the content column’s inline gutters: narrower than the desktop padding, so tables
 keep room on a phone, and wide enough that text does not touch the screen’s edge. There a data
-table’s bordered rows box reaches `--wt-space-1` past its container on each side, while its toolbar
-keeps the container’s edge: a table straight in the content column has its rows 8 px from the
+table’s bordered rows box reaches `--wt-space-1` past its container on each side, except the side facing a Filters panel
+beside it, while its toolbar keeps the container’s edge: a table straight in the content column has its rows 8 px from the
 screen’s edge and its toolbar at 12 px. A table in a dialog does not reach out. The banner row and the toast stack keep `--wt-space-2`. The Image library adds
 `--wt-space-1` of its own, to stay 16 px from the edge as its frames show, and the Menus Home
 preview’s frame narrows its own inline padding to `--wt-space-1`, so it still fits three columns at

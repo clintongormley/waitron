@@ -10471,6 +10471,8 @@ test("reaches its rows box past its container's sides by the page's table bleed,
   expect(heading()).toBe(outer.left);
   box.style.setProperty("--wt-table-bleed-inline", "4px");
   expect(heading()).toBe(outer.left);
+  expect(frame(".table-toolbar").left).toBe(outer.left);
+  expect(frame(".table-toolbar").width).toBe(300);
   expect(el.getBoundingClientRect().width).toBe(300);
   expect(frame(".scroll").left).toBe(outer.left - 4);
   expect(frame(".scroll").width).toBe(308);

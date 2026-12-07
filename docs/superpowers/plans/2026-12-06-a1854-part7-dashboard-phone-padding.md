@@ -29,8 +29,9 @@ wraps without leaving one word alone on its last line.
   F33 (owner's "All 34") gives back 4 px a side of those 32; the Products picture shows what a table
   loses, and the PR says so. (2026-12-07: superseded by the watcher's (a) below.)
 - Watcher, 2026-12-07 00:42, (a): at phone width a dashboard data table's rows box reaches 4 px past
-  its container, set once by the shell and read by the shared table style, so a table straight in
-  the content column keeps its 374 px at 390 px, while its toolbar stays at 12 px (the toolbar part
+  its container, set once by the shell and read by the shared table style, so the rows box of a
+  table straight in the content column keeps its 374 px at 390 px, while its toolbar stays at 12 px
+  and has 8 px less room (the toolbar part
   after the run-it review, 2026-12-07); #4463's one-line checks stay unchanged. Tables in a dialog do not reach out (the
   implementer's call: a dialog did not narrow).
 - `docs/developers/design-system.md:6066-6069` ("Spacing rhythm") states the 8 px gutter
@@ -50,7 +51,8 @@ wraps without leaving one word alone on its last line.
 - Look at Devices, Printers and Card readers at 390 × 844 in light and dark, plus one table page
   (Products) and one form page (Venue settings → Venue), and compare with the same pages on main:
   nothing cut off or wrapping worse because 8 px less width is available (2026-12-07: table rows
-  still reach to 8 px, per the watcher's (a)). Pictures to
+  still reach to 8 px, per the watcher's (a); a table's toolbar has the 8 px less, so check
+  Products' toolbar). Pictures to
   `~/waitron-campaign/a1854-7-shots/`, never committed.
 
 ## Task 2 — simulator banner wraps evenly (F34)
