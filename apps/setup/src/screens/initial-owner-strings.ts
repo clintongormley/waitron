@@ -67,8 +67,7 @@ export const initialOwnerStrings = {
     scope: "Setup details are frozen. Abandon this attempt before changing them.",
     scopeCarryOn:
       "Setup details are frozen. Reconnect goes on with them; Abandon this attempt to change them.",
-    carryOnFailed:
-      "This page could not read the next step of this setup. Reconnect tries again and goes on with this setup.",
+    carryOnFailed: "This page could not read the next step of this setup.",
   },
   es: {
     heading: "Primera configuración",
@@ -142,8 +141,7 @@ export const initialOwnerStrings = {
     scope: "Los datos están fijados. Abandona este intento antes de cambiarlos.",
     scopeCarryOn:
       "Los datos están fijados. Reconectar sigue con ellos; abandona este intento para cambiarlos.",
-    carryOnFailed:
-      "Esta página no pudo leer el siguiente paso de esta configuración. Reconectar lo vuelve a intentar y sigue con esta configuración.",
+    carryOnFailed: "Esta página no pudo leer el siguiente paso de esta configuración.",
   },
 } as const;
 
@@ -219,8 +217,7 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
     "Les dades de la configuració s’han bloquejat. Tria Abandona aquest intent abans de canviar-les.",
   scopeCarryOn:
     "Les dades de la configuració s’han bloquejat. Tria Torna a connectar per continuar amb aquestes dades o Abandona aquest intent per canviar-les.",
-  carryOnFailed:
-    "La pàgina no ha pogut llegir el pas següent de la configuració. Tria Torna a connectar per tornar-ho a provar i continuar.",
+  carryOnFailed: "La pàgina no ha pogut llegir el pas següent de la configuració.",
 };
 
 export const initialOwnerValencia = {
@@ -270,8 +267,7 @@ export const initialOwnerValencia = {
     "Les dades de la configuració s’han bloquejat. Tria Abandona este intent abans de canviar-les.",
   scopeCarryOn:
     "Les dades de la configuració s’han bloquejat. Tria Torna a connectar per a continuar amb estes dades o Abandona este intent per a canviar-les.",
-  carryOnFailed:
-    "La pàgina no ha pogut llegir el pas següent de la configuració. Tria Torna a connectar per a tornar-ho a provar i continuar.",
+  carryOnFailed: "La pàgina no ha pogut llegir el pas següent de la configuració.",
 } satisfies Partial<typeof initialOwnerCa>;
 
 const valencianOwnerWords = { ...initialOwnerCa, ...initialOwnerValencia };
