@@ -24,6 +24,9 @@ const FIXED: Record<string, string> = {
   ink: "#000000",
   camera: "#15171b",
   "on-camera": "#e9ecf1",
+  "toast-bar": "#231f20",
+  "on-toast-bar": "#ffffff",
+  "toast-bar-action": "#7fd3ea",
 };
 
 describe("the token list a theme writes", () => {

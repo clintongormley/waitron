@@ -18,6 +18,7 @@ export type ContrastGroupId =
   | "disabled-text"
   | "google-button"
   | "camera"
+  | "toast-bar"
   | "calendar-text"
   | "calendar-days"
   | "table-text"
@@ -210,6 +211,11 @@ export const CONTRAST_GROUPS: readonly ContrastGroup[] = [
     ],
   ),
   group("camera", MODES, ["at-least", 4.5, [["on-camera", "camera"]]]),
+  group("toast-bar", MODES, [
+    "at-least",
+    4.5,
+    each(["on-toast-bar", "toast-bar-action"], ["toast-bar"]),
+  ]),
   group("calendar-text", MODES, [
     "at-least",
     4.5,

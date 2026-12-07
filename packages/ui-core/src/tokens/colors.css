@@ -35,6 +35,9 @@
   --wt-color-ink: #000000;
   --wt-color-camera: #15171b;
   --wt-color-on-camera: #e9ecf1;
+  --wt-color-toast-bar: #231f20;
+  --wt-color-on-toast-bar: #ffffff;
+  --wt-color-toast-bar-action: #7fd3ea;
   --wt-color-field-fill: #edf5f8;
   --wt-color-field-underline: #7c9097;
   --wt-color-field-line: #7d8390;
@@ -205,6 +208,9 @@
     --wt-color-ink: #000000;
     --wt-color-camera: #15171b;
     --wt-color-on-camera: #e9ecf1;
+    --wt-color-toast-bar: #231f20;
+    --wt-color-on-toast-bar: #ffffff;
+    --wt-color-toast-bar-action: #7fd3ea;
     --wt-color-field-fill: #24313a;
     --wt-color-field-underline: #647c84;
     --wt-color-field-line: #7a8291;
@@ -368,6 +374,9 @@
   --wt-color-ink: #000000;
   --wt-color-camera: #15171b;
   --wt-color-on-camera: #e9ecf1;
+  --wt-color-toast-bar: #231f20;
+  --wt-color-on-toast-bar: #ffffff;
+  --wt-color-toast-bar-action: #7fd3ea;
   --wt-color-field-fill: #edf5f8;
   --wt-color-field-underline: #7c9097;
   --wt-color-field-line: #7d8390;
@@ -530,6 +539,9 @@
   --wt-color-ink: #000000;
   --wt-color-camera: #15171b;
   --wt-color-on-camera: #e9ecf1;
+  --wt-color-toast-bar: #231f20;
+  --wt-color-on-toast-bar: #ffffff;
+  --wt-color-toast-bar-action: #7fd3ea;
   --wt-color-field-fill: #24313a;
   --wt-color-field-underline: #647c84;
   --wt-color-field-line: #7a8291;

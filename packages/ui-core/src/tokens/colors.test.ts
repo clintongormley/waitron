@@ -374,6 +374,14 @@ test.each(["light", "dark"] as const)(
   },
 );
 
+test.each(["light", "dark"] as const)(
+  "the Undo bar's message and action meet WCAG when the OS prefers %s",
+  async (theme) => {
+    await commands.emulateColorScheme(theme);
+    expect(failures("toast-bar", theme, mount())).toEqual([]);
+  },
+);
+
 const PALETTE = [
   "red",
   "orange",

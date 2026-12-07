@@ -64,10 +64,6 @@
   --wt-course-heading-padding-bottom: 6px;
   --wt-toast-bar-height: 52px;
   --wt-toast-bar-font-size: 0.9375rem;
-  /* The Undo bar keeps the same dark surface and contrasting text in either theme. */
-  --wt-color-toast-bar: #231f20;
-  --wt-color-on-toast-bar: #ffffff;
-  --wt-color-toast-bar-action: #7fd3ea;
 
   --wt-opacity-disabled: 0.5;
   --wt-opacity-hover: 0.85;
