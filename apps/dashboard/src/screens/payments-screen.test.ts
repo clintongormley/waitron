@@ -3245,12 +3245,14 @@ describe("the readers list while it loads and when it cannot load", () => {
 describe("the card readers on a phone", () => {
   let now: Date;
   let yesterdayNoon: Date;
-  let STATUSES: Record<string, ReaderStatusView>;
-  // Read when each case runs: a "now" taken at collection goes stale before a late case reads it.
+  let readerStatuses: Record<string, ReaderStatusView>;
+  // A real clock can cross midnight between building "yesterday" and drawing it.
+  afterEach(() => vi.useRealTimers());
   beforeEach(() => {
+    vi.setSystemTime(new Date(2026, 5, 10, 12));
     now = new Date();
     yesterdayNoon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12);
-    STATUSES = {
+    readerStatuses = {
       bar: {
         printsOwnSlipAutomatically: false,
         online: true,
@@ -3283,7 +3285,7 @@ describe("the card readers on a phone", () => {
     const mounted = await mount(
       stubApi({
         listReaders: vi.fn().mockResolvedValue(PHONE_READERS),
-        readerStatus: vi.fn((id: string) => Promise.resolve(STATUSES[id])),
+        readerStatus: vi.fn((id: string) => Promise.resolve(readerStatuses[id])),
       }),
     );
     mounted.el.style.width = width;
@@ -3410,7 +3412,7 @@ describe("the card readers on a phone", () => {
       { ...READERS[0]!, id: "week", name: "Week Solo", usedBy: [] },
     ];
     const statuses: Record<string, ReaderStatusView> = {
-      ...STATUSES,
+      ...readerStatuses,
       week: {
         printsOwnSlipAutomatically: false,
         online: false,

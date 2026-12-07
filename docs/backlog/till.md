@@ -201,8 +201,7 @@ Open:
 
 - A till profile saved before C130, and one newly created on the Device profiles
   screen, has the three switches off until a manager turns them on; a till with no device reads
-  no capabilities, so it shows none of the three buttons. Since W97 (2026-10-06) a profile switch on
-  the till reads the device's setup again too (`#onProfileSwitch`). A review measured the header on
+  no capabilities, so it shows none of the three buttons. A review measured the header on
   2026-10-02 in real Chromium at 390 px, with the real `till-tab-shell` mounted with two phone
   tabs and an operator signed in: with only Find a bill offered — what main offers every
   handheld; `apps/till/src/widgets/tab-shell.ts` is unchanged by C130 — the page measured
