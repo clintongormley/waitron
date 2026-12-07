@@ -6,7 +6,7 @@ import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-help
 import { codeMessage } from "../i18n/codes.js";
 import { allergenLabel } from "../i18n/domain.js";
 import { en, es } from "../i18n/strings.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type { OrderDetailDto } from "../api/orders-api.js";
 import "./order-detail-dialog.js";
@@ -949,5 +949,68 @@ it.each([
   await vi.waitFor(() => expect(corrective()).toBeDefined());
   expect(corrective()!.textContent!.trim().replace(/\s+/g, " ")).toMatch(
     new RegExp(`^${named} R/2 `),
+  );
+});
+
+it("says who is unknown and leaves out what a bill never recorded", async () => {
+  setLocale("en-GB");
+  const unknown = t("orders.staff_unknown");
+  const api = {
+    getOrder: vi.fn().mockResolvedValue({
+      ...detail,
+      lines: [{ ...detail.lines[0]!, creditedTo: null }],
+      invoices: [{ ...detail.invoices[0]!, rungBy: null }],
+      party: {
+        ...detail.party!,
+        tables: [],
+        guestCount: null,
+        openedBy: null,
+        closedAt: null,
+        closedBy: null,
+      },
+      departure: { ...detail.departure!, recordedBy: null, authorizedBy: null },
+      reprints: [{ ...detail.reprints[0]!, personName: null }],
+    } satisfies OrderDetailDto),
+    liveData: new LiveData(),
+  } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+    api,
+    orderId: "bill-1",
+    mayReprint: () => true,
+  });
+  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Soup"));
+  const section = (heading: string) =>
+    [...el.shadowRoot!.querySelectorAll("section")].find(
+      (s) => s.querySelector("h3")?.textContent === t(heading as never),
+    )!.textContent!;
+  const words = el.shadowRoot!.textContent!;
+  expect(words).not.toContain("Served by");
+  expect(words).not.toContain("Rung by");
+  expect(words).not.toContain("Luis");
+  expect(section("orders.detail.party")).not.toContain("Table 5");
+  expect(section("orders.detail.party")).not.toContain("Guests:");
+  expect(section("orders.detail.party")).toContain(`by ${unknown}`);
+  expect(section("orders.detail.party")).toContain("—");
+  expect(section("orders.detail.departure").split(unknown).length - 1).toBe(2);
+  expect(section("orders.detail.copies")).toContain(unknown);
+});
+
+it("says who closed a party when the closer was not recorded", async () => {
+  setLocale("en-GB");
+  const api = {
+    getOrder: vi.fn().mockResolvedValue({
+      ...detail,
+      party: { ...detail.party!, closedBy: null },
+    } satisfies OrderDetailDto),
+    liveData: new LiveData(),
+  } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+    api,
+    orderId: "bill-1",
+    mayReprint: () => true,
+  });
+  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Soup"));
+  expect(el.shadowRoot!.textContent).toContain(
+    fill("orders.detail.closed_by", { name: t("orders.staff_unknown") }),
   );
 });
