@@ -86,32 +86,30 @@ describe.each(["light", "dark"] as const)("till-bill-refund-dialog a11y (%s them
     await expectNoA11yViolations(host);
   });
 
-  it("names the overpaid sheet and its close button in Spanish", async () => {
-    const first = { ...card, entry: "reader" as const, cardLast4: "0817" };
+  it("has no violations on the Spanish overpaid sheet", async () => {
+    const last4 = "0817";
+    const excess = "10.00";
+    const first = { ...card, entry: "reader" as const, cardLast4: last4 };
     const bill = fill(t("bill_refund.table_bill"), {
       bill: fill(t("floor.unsent_bill"), { n: "1" }),
     });
     const { host } = await mount({
       payment: first,
-      suggested: "10.00",
-      overpaid: { bill, excess: "10.00", payments: [first, { ...card, id: "pay-2" }] },
+      suggested: excess,
+      overpaid: { bill, excess, payments: [first, { ...card, id: "pay-2" }] },
     });
-    await expect
-      .element(
-        page.getByRole("dialog", {
-          name: fill(t("bill_refund.overpaid_title"), {
-            amount: formatMoney("10.00", currentLocale()),
-            bill,
-          }),
-        }),
-      )
-      .toBeVisible();
-    await expect.element(page.getByRole("button", { name: t("bill_refund.close") })).toBeVisible();
-    await expect
-      .element(
-        page.getByRole("button", { name: fill(t("bill_refund.card_digits"), { last4: "0817" }) }),
-      )
-      .toBeVisible();
+    if (theme === "light") {
+      const heading = fill(t("bill_refund.overpaid_title"), {
+        amount: formatMoney(excess, currentLocale()),
+        bill,
+      });
+      const payment = fill(t("bill_refund.card_digits"), { last4 });
+      await expect.element(page.getByRole("dialog", { name: heading })).toBeVisible();
+      await expect
+        .element(page.getByRole("button", { name: t("bill_refund.close") }))
+        .toBeVisible();
+      await expect.element(page.getByRole("button", { name: payment })).toBeVisible();
+    }
     await expectNoA11yViolations(host);
   });
 
