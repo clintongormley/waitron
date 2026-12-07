@@ -290,7 +290,10 @@ export class TillDocumentDelivery {
   /** Print again's sheet on a found receipt: its original or a copy on the receipt printer chosen
    * for this print only, or a full invoice whole on one of its own printers. Answers the refusal's
    * words, or undefined once sent or once the receipt or person on screen has changed. */
-  async printAgain(choice: PrintAgainChoice, original: boolean): Promise<string | undefined> {
+  readonly printAgain = async (
+    choice: PrintAgainChoice,
+    original: boolean,
+  ): Promise<string | undefined> => {
     const receipt = this.callbacks.historicalReceipt();
     if (receipt?.kind !== "invoice") return undefined;
     const api = this.callbacks.api();
@@ -335,7 +338,7 @@ export class TillDocumentDelivery {
       );
     await this.#deliveryAction(target, copy, { refused: (refused) => (refusal = words(refused)) });
     return refusal;
-  }
+  };
 
   async onReprintLanguage(event: CustomEvent<ReprintLanguageDetail>): Promise<void> {
     const asking = this.#view.reprintAsking;
