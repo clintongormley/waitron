@@ -37,6 +37,7 @@ export class TillCounterFloor extends LitElement {
       }
       .new-order {
         padding: var(--wt-space-3);
+        visibility: var(--wt-counter-new-order-visibility, visible);
       }
       .new-order wt-button {
         display: block;

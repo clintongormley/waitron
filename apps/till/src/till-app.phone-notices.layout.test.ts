@@ -65,17 +65,19 @@ const offers = {
 const failed = () => vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
 
 let probes = 0;
+let boxTakesSales = false;
 
 /** A phone signed in on the Counter of its one counter zone, both order lists failing. With
  * "waiting", the box answers but takes no sales. */
 async function phoneCounter(boxAnswers: boolean | "waiting", smallScreen = true) {
   probes = 0;
+  boxTakesSales = false;
   const router = new ServerRouter({
     origin: "https://box.deli.test",
     fetchImpl: (async () => {
       probes += 1;
-      if (!boxAnswers) throw new TypeError("Failed to fetch");
-      return Response.json({ acceptingSales: boxAnswers === true, term: 1 });
+      if (!boxAnswers && !boxTakesSales) throw new TypeError("Failed to fetch");
+      return Response.json({ acceptingSales: boxAnswers === true || boxTakesSales, term: 1 });
     }) as unknown as typeof fetch,
     storage: { getItem: () => null, setItem: () => {} },
   });
@@ -256,6 +258,43 @@ it.each([
     expect(el.shadowRoot!.elementFromPoint(x, y)).toBe(banner);
   },
 );
+
+function newOrderShown(el: TillApp): boolean {
+  const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
+  const floor = counter.shadowRoot!.querySelector("till-counter-floor")!;
+  const button = floor.shadowRoot!.querySelector(".new-order wt-button")!;
+  return getComputedStyle(button).visibility === "visible";
+}
+
+it.each([
+  ["no box answering", false, "wt-banner[data-no-box]"],
+  ["no box taking sales", "waiting" as const, "wt-banner[data-server-notice][variant=panel]"],
+])(
+  "hides New order under the floating %s panel on a 390 × 844 phone Counter, and shows it again once the box takes sales",
+  async (_name, boxAnswers, selector) => {
+    const el = await phoneCounter(boxAnswers);
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector(selector)).not.toBeNull());
+    await flush(el);
+
+    expect(newOrderShown(el)).toBe(false);
+
+    boxTakesSales = true;
+    await el.router!.probeNow();
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector(selector)).toBeNull());
+    await flush(el);
+    expect(newOrderShown(el)).toBe(true);
+  },
+);
+
+it("shows New order under the order-lists notice on a 390 × 844 phone Counter", async () => {
+  const el = await phoneCounter(true);
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-refresh-notice=both][data-active]")).not.toBeNull(),
+  );
+  await flush(el);
+
+  expect(newOrderShown(el)).toBe(true);
+});
 
 it("keeps the floating no-box panel's Try again clickable over a 390 × 844 phone Counter", async () => {
   const el = await phoneCounter(false);

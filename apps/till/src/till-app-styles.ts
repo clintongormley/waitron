@@ -99,6 +99,15 @@ export const tillAppStyles = css`
     'wt-banner[data-server-notice][variant="panel"]:has(~ till-shell > till-counter-screen[data-counter-floor])',
   )}
 
+  /* New order is covered while the panel floats over it, so it is out of reach rather than half
+     showing under the panel's edge. */
+  .app:has(
+      > wt-banner[data-server-notice][variant="panel"] ~ till-shell > till-counter-screen[data-counter-floor]
+    )
+    > till-shell {
+    --wt-counter-new-order-visibility: hidden;
+  }
+
   .refresh-countdown {
     margin: 0;
   }
