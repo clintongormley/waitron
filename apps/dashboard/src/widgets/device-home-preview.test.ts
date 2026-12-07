@@ -50,11 +50,11 @@ it.each(
       const token = `--wt-font-size-${size}`;
       host.style.setProperty(token, `calc(${styles.getPropertyValue(token)} * ${scale / 100})`);
     }
-    await widen(host, width === 792 ? width : width - 16);
+    await widen(host, width === 792 ? width : width - 24);
     const grid = root(el).querySelector<HTMLElement>('[data-region="structure"] .grid')!;
     if (width <= 390) {
       const frame = root(el).querySelector(".frame")!.getBoundingClientRect();
-      expect(grid.getBoundingClientRect().left - frame.left).toBeCloseTo(9);
+      expect(grid.getBoundingClientRect().left - frame.left).toBeCloseTo(5);
     }
     // A word too wide for its tile ends in "…" and never widens the grid past its region.
     expect(grid.getBoundingClientRect().width).toBeLessThanOrEqual(
@@ -76,6 +76,22 @@ it.each(
     }
   },
 );
+
+it("keeps the frame's 8px inline padding in a window wider than 48rem", async () => {
+  const { el, host } = await mount();
+  const width = window.innerWidth,
+    height = window.innerHeight;
+  try {
+    await page.viewport(1024, 800);
+    expect(window.innerWidth).toBe(1024);
+    await widen(host, 700);
+    const frame = root(el).querySelector(".frame")!.getBoundingClientRect();
+    const grid = root(el).querySelector('[data-region="structure"] .grid')!;
+    expect(grid.getBoundingClientRect().left - frame.left).toBeCloseTo(9);
+  } finally {
+    await page.viewport(width, height);
+  }
+});
 
 function drinks(extra: Partial<Extract<DocumentMember, { kind: "section" }>> = {}): DocumentMember {
   return {
@@ -1129,8 +1145,8 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
   });
 
   it.each([
-    { width: 374, shortcuts: [] },
-    { width: 374, shortcuts: LIST },
+    { width: 366, shortcuts: [] },
+    { width: 366, shortcuts: LIST },
     { width: 792, shortcuts: [] },
   ])("places Full menu directly after an Add row at $width px", async ({ width, shortcuts }) => {
     const { el, host } = await mount({ shortcuts });
@@ -1147,7 +1163,7 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
       missingName: "Soup with roasted carrots and winter vegetables from the market",
     });
     const { el, host } = await mount({ shortcuts: [missing] });
-    await widen(host, 374);
+    await widen(host, 366);
 
     const face = tiles(el, "shortcuts")[0]!.getBoundingClientRect();
     const addFace = add(el).getBoundingClientRect();

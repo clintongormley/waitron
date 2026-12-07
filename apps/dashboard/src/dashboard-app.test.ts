@@ -6355,8 +6355,8 @@ it("keeps a page gutter around the Image library in the phone dashboard", async 
     expect(gutter).toBe(16);
     for (const selector of ["h1", ".filters", ".grid"]) {
       const box = library()!.querySelector(selector)!.getBoundingClientRect();
-      expect(box.left, selector).toBeGreaterThanOrEqual(gutter);
-      expect(window.innerWidth - box.right, selector).toBeGreaterThanOrEqual(gutter);
+      expect(box.left, selector).toBe(gutter);
+      expect(window.innerWidth - box.right, selector).toBe(gutter);
     }
   } finally {
     await unmount();
@@ -6885,9 +6885,9 @@ describe("the floor plan editor inside the real page", () => {
       expect(el.shadowRoot!.querySelector("dashboard-overview-screen")).not.toBeNull();
       const body = el.shadowRoot!.querySelector<HTMLElement>(".body")!;
       const style = getComputedStyle(body);
-      expect(body.getBoundingClientRect().left + Number.parseFloat(style.paddingLeft)).toBe(8);
+      expect(body.getBoundingClientRect().left + Number.parseFloat(style.paddingLeft)).toBe(12);
       expect(body.getBoundingClientRect().right - Number.parseFloat(style.paddingRight)).toBe(
-        window.innerWidth - 8,
+        window.innerWidth - 12,
       );
     } finally {
       await unmount();
@@ -9808,6 +9808,23 @@ describe("the Products screen in the shell", () => {
         expect(item.getBoundingClientRect().top).toBeGreaterThanOrEqual(port.top);
         expect(item.getBoundingClientRect().bottom).toBeLessThanOrEqual(port.bottom);
       }
+    } finally {
+      await page.viewport(width, height);
+    }
+  });
+
+  it("lets the table's rows reach 8 px from a 390 px phone's edges while the heading and the table's toolbar keep 12 px", async () => {
+    const width = window.innerWidth,
+      height = window.innerHeight;
+    try {
+      const { screen, table, scroll } = await openProducts(390, 844);
+      expect(screen.shadowRoot!.querySelector("h1")!.getBoundingClientRect().left).toBe(12);
+      const toolbar = table.shadowRoot!.querySelector(".table-toolbar")!.getBoundingClientRect();
+      expect(toolbar.left).toBe(12);
+      expect(window.innerWidth - toolbar.right).toBe(12);
+      const rows = scroll.getBoundingClientRect();
+      expect(rows.left).toBe(8);
+      expect(window.innerWidth - rows.right).toBe(8);
     } finally {
       await page.viewport(width, height);
     }

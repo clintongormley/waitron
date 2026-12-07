@@ -922,7 +922,8 @@ export class DashboardApp extends LitElement {
           border-inline-end: 0;
         }
         .body {
-          padding-inline: var(--wt-space-2);
+          padding-inline: var(--wt-space-3);
+          --wt-table-bleed-inline: var(--wt-space-1);
         }
         .toast-stack {
           inset-inline: var(--wt-space-2);

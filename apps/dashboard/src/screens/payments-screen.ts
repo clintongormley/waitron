@@ -256,6 +256,7 @@ export class PaymentsScreen extends LitElement {
         background: var(--wt-color-surface);
         padding: var(--wt-space-3);
         margin-bottom: var(--wt-space-4);
+        text-wrap: pretty;
       }
       .panel-slot {
         margin-top: var(--wt-space-3);

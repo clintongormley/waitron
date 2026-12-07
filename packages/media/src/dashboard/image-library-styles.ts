@@ -219,7 +219,7 @@ export const imageLibraryStyles = css`
   }
   @media (max-width: 48rem) {
     :host(:not([picker])) {
-      padding-inline: var(--wt-space-2);
+      padding-inline: var(--wt-space-1);
     }
     .library-header {
       align-items: stretch;

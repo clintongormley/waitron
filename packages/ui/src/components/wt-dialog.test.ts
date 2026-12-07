@@ -7,6 +7,7 @@ import { setHelpMode } from "../help-mode.js";
 import { WtDialog } from "./wt-dialog.js";
 import type { WtHelpTooltip } from "./wt-help-tooltip.js";
 import "./wt-button.js";
+import "./wt-data-table.js";
 import "./wt-help-tooltip.js";
 import "./wt-form-actions.js";
 import "./wt-input.js";
@@ -3367,4 +3368,25 @@ test("returns quiet pointer focus when a dialog closes before the dialog above i
   await closeReportsDelivered();
   expect(deepActiveElement()).toBe(opener);
   expect(opener.matches(":focus-visible")).toBe(false);
+});
+
+test("keeps a table inside its own padding where the page lets tables reach past its margin", async () => {
+  const el = (await mount(`<wt-dialog heading="Pick a customer">
+    <p>Customers</p>
+    <wt-data-table aria-label="Customers"></wt-data-table>
+  </wt-dialog>`)) as WtDialog;
+  host.style.setProperty("--wt-table-bleed-inline", "4px");
+  const table = el.querySelector("wt-data-table")!;
+  Object.assign(table, {
+    rows: [{ name: "Ada" }],
+    columns: [{ key: "name", label: "Name", cell: (row: { name: string }) => row.name }],
+  });
+  el.open = true;
+  await el.updateComplete;
+  await table.updateComplete;
+  const text = el.querySelector("p")!.getBoundingClientRect();
+  const rows = table.shadowRoot!.querySelector(".scroll")!.getBoundingClientRect();
+  expect(rows.width).toBeGreaterThan(0);
+  expect(rows.left).toBe(text.left);
+  expect(rows.right).toBe(text.right);
 });
