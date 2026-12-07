@@ -579,6 +579,11 @@ it("draws the shared row's line along the top of the refusal and Print on a side
   const line = (el: SheetHost) => getComputedStyle(bar(el)).borderTopColor;
   const transparent = "rgba(0, 0, 0, 0)";
   try {
+    const plain = await openedWide([844, 390], { row: 360, left: 460, top: 90 });
+    expect(plain.rows().scrollHeight, "two fields and Print fit").toBe(plain.rows().clientHeight);
+    expect(line(plain.el), "nothing scrolls, with no refusal").toBe(transparent);
+    cleanupWidgets();
+
     const fits = await openedWide([844, 390], { row: 360, left: 460, top: 90 }, refusing());
     await refused(fits.el);
     expect(fits.rows().scrollHeight).toBe(fits.rows().clientHeight);

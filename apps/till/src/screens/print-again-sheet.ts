@@ -253,7 +253,7 @@ export const printAgainSheetStyles = css`
     /* Whole pixels: scrolled to its end, rows a fraction of a pixel taller than they scroll leave
        the row counted as held, so it keeps its line. */
     .print-again-content h2 {
-      line-height: round(up, var(--wt-font-size-lg) * 1.35, 1px);
+      line-height: round(down, var(--wt-font-size-lg) * 1.35, 1px);
     }
 
     .print-again:has([data-print-again-refusal])::part(rows) {
