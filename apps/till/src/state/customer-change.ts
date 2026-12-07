@@ -1,4 +1,4 @@
-import { recipientIdentifierResult, type RecipientIdentifier } from "@waitron/country-packs";
+import { sameCustomer, type RecipientIdentifier } from "@waitron/country-packs";
 import { chosenDelivery, correctiveMemory, withCorrective } from "../widgets/corrective-choice.js";
 import type { CorrectiveChoice, CorrectiveDelivery } from "../api/give-back-types.js";
 import type {
@@ -10,31 +10,6 @@ import type {
 import type { ReadOptions } from "../api/till-request.js";
 import { definitelyRefused } from "./write-answer.js";
 import type { InvoiceRecipient } from "../widgets/invoice-details-fields.js";
-
-function identifierOf(customer: RecipientIdentifier) {
-  const checked = recipientIdentifierResult({
-    taxId: customer.taxId,
-    ...(customer.identifierType !== undefined && { identifierType: customer.identifierType }),
-    ...(customer.identifierCountryCode !== undefined && {
-      identifierCountryCode: customer.identifierCountryCode,
-    }),
-  });
-  return checked.valid ? checked.value : null;
-}
-
-/** Core's `sameCustomer` (`packages/core/src/same-customer.ts`), which the box applies to the
- * press: the same document type, issuing country and tax number once normalised. */
-export function sameCustomer(latest: RecipientIdentifier | null, typed: RecipientIdentifier) {
-  const left = latest === null ? null : identifierOf(latest);
-  const right = identifierOf(typed);
-  return (
-    left !== null &&
-    right !== null &&
-    left.taxId === right.taxId &&
-    left.identifierType === right.identifierType &&
-    left.identifierCountryCode === right.identifierCountryCode
-  );
-}
 
 /** One opening of Change customer: what the read answered, the way staff chose for the document
  * the press sends (the corrective invoice, or a move's new invoice), and the submission id every
@@ -58,7 +33,10 @@ export class CustomerChange {
 
   /** Whether a press naming `typed` moves the invoice to a new one, as the box decides. */
   moves(typed: RecipientIdentifier | null): boolean {
-    return this.view.alwaysMoves || typed === null || !sameCustomer(this.view.customer, typed);
+    const latest = this.view.customer;
+    return (
+      this.view.alwaysMoves || typed === null || latest === null || !sameCustomer(latest, typed)
+    );
   }
 
   /** What the form offers for the document a press naming `typed` sends. */

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CustomerChange, sameCustomer } from "./customer-change.js";
+import { CustomerChange } from "./customer-change.js";
 import type { CustomerChangeView } from "../api/customer-change-api.js";
 
 const acme = {
@@ -44,36 +44,6 @@ const emailed = {
 };
 
 const other = { ...acme, taxId: "B87654323", legalName: "Other SL" };
-
-describe("sameCustomer", () => {
-  it.each([
-    ["the same tax number", { taxId: "B12345674" }, true],
-    ["the same tax number typed in lower case with spaces", { taxId: " b12345674 " }, true],
-    ["another tax number", { taxId: "B87654323" }, false],
-    [
-      "the same number under another document type",
-      { taxId: "B12345674", identifierType: "passport", identifierCountryCode: "ES" },
-      false,
-    ],
-    ["a number the country pack refuses", { taxId: "B1" }, false],
-  ] as const)("%s", (_name, typed, same) => {
-    expect(sameCustomer(acme, typed)).toBe(same);
-  });
-
-  it("tells an issuing country apart", () => {
-    const passport = {
-      taxId: "X1234567",
-      identifierType: "passport" as const,
-      identifierCountryCode: "FR",
-    };
-    expect(sameCustomer(passport, { ...passport })).toBe(true);
-    expect(sameCustomer(passport, { ...passport, identifierCountryCode: "DE" })).toBe(false);
-  });
-
-  it("matches nothing when the invoice names no customer", () => {
-    expect(sameCustomer(null, { taxId: "B12345674" })).toBe(false);
-  });
-});
 
 describe("CustomerChange", () => {
   it("sends the recipient under one submission id, with no delivery when the form shows none", () => {
@@ -131,6 +101,10 @@ describe("CustomerChange", () => {
     expect(change.moves(acme)).toBe(true);
     expect(change.choice(acme)).toBe(change.view.moveDelivery);
     expect(change.body(acme).correctiveDelivery).toBeUndefined();
+  });
+
+  it("moves the invoice whenever it names no customer", () => {
+    expect(new CustomerChange("sale-1", view({ customer: null })).moves(acme)).toBe(true);
   });
 
   it("names the customer the invoice is to now", () => {

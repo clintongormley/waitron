@@ -7,6 +7,7 @@ import { AppError, centsToDecimal, decimalToCents, localCalendarDate } from "@wa
 import type { NodeId, SaleId, SaleOrigin, SeriesId } from "@waitron/shared";
 import type { Counterparty, FiscalBackend, FiscalRecordRef, TrustedClock } from "@waitron/fiscal";
 import { authorize, authorizeManager, type AuthzInput } from "@waitron/identity";
+import { sameCustomer } from "@waitron/country-packs";
 import { insertSale } from "./insert-sale.js";
 import { recordIncident } from "./incidents.js";
 import type { IncidentSeverity } from "./incidents.js";
@@ -29,7 +30,6 @@ import {
   storedCustomerOf,
   type StoredCustomer,
 } from "./counterparty.js";
-import { sameCustomer } from "./same-customer.js";
 
 export interface RecordCustomerCorrectionInput {
   origin: SaleOrigin;

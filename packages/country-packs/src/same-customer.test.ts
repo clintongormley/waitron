@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { Counterparty } from "@waitron/fiscal";
+import type { RecipientIdentifier } from "@waitron/country";
 import { sameCustomer } from "./same-customer.js";
 
-const ANA: Counterparty = { taxId: "12345678Z", legalName: "Ana Garcia", countryCode: "ES" };
-const PASSPORT: Counterparty = {
+type Customer = RecipientIdentifier & { legalName: string; countryCode: string };
+
+const ANA: Customer = { taxId: "12345678Z", legalName: "Ana Garcia", countryCode: "ES" };
+const PASSPORT: Customer = {
   taxId: "12345678Z",
   legalName: "Ana Garcia",
   countryCode: "FR",
@@ -21,15 +23,14 @@ describe("sameCustomer", () => {
   });
 
   it("takes a new name, country of residence or the Spanish tax number named as such as the same customer", () => {
-    expect(
-      sameCustomer(ANA, {
-        taxId: "12345678Z",
-        legalName: "Ana Garcia Lopez",
-        countryCode: "PT",
-        identifierType: "tax-number",
-        identifierCountryCode: "es",
-      }),
-    ).toBe(true);
+    const corrected: Customer = {
+      taxId: "12345678Z",
+      legalName: "Ana Garcia Lopez",
+      countryCode: "PT",
+      identifierType: "tax-number",
+      identifierCountryCode: "es",
+    };
+    expect(sameCustomer(ANA, corrected)).toBe(true);
   });
 
   it("takes the same passport, its issuing country in lower case, as the same customer", () => {

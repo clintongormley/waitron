@@ -27,7 +27,8 @@ import {
 import { chosenDelivery, correctiveError, correctiveLine } from "./corrective-choice.js";
 import { readApprovers } from "./give-back-steps.js";
 import { trackDialog } from "./track-dialog.js";
-import { sameCustomer, type CustomerChange } from "../state/customer-change.js";
+import { sameCustomer } from "@waitron/country-packs";
+import type { CustomerChange } from "../state/customer-change.js";
 import { customerChangeRefusal } from "../state/customer-change-words.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "../state/draft-sync.js";
 import { definitelyRefused } from "../state/write-answer.js";
@@ -170,7 +171,8 @@ export class TillCustomerChangeScreen extends LitElement {
   #line(moves: boolean): string {
     if (!moves) return t("customer_change.same");
     const typed = this.#typed();
-    const same = typed !== null && sameCustomer(this.change.view.customer, typed);
+    const latest = this.change.view.customer;
+    const same = typed !== null && latest !== null && sameCustomer(latest, typed);
     return fill(t(same ? "customer_change.reissue" : "customer_change.other"), {
       old: this.change.oldName,
     });

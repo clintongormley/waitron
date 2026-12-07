@@ -556,9 +556,6 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^4.1.12
         version: 4.1.12(@vitest/browser@4.1.12)(vitest@4.1.12)
-      '@waitron/core':
-        specifier: workspace:*
-        version: link:../../packages/core
       axe-core:
         specifier: ^4.14.1
         version: 4.14.1

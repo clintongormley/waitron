@@ -18,7 +18,6 @@ export type {
   CustomerCorrectable,
   RecordCustomerCorrectionInput,
 } from "./record-customer-correction.js";
-export { sameCustomer } from "./same-customer.js";
 export { customerColumns, customerOfVersion, storedCounterparty } from "./counterparty.js";
 export {
   correctionTargetFor,
