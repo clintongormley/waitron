@@ -394,3 +394,44 @@ test("Clear all reports the cleared filters across shadow boundaries", async () 
   el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-clear-all")!.click();
   expect(seen).toEqual([{ filters: { status: "" } }]);
 });
+
+const candidateRows: TreeRow[] = [
+  { id: "root", parent: null, name: "Coffee" },
+  { id: "served", parent: "root", name: "Espresso" },
+  { id: "retired", parent: null, name: "Coffee retired" },
+];
+
+test("an opted-in tree asks for its candidates only while a search or filter narrows it", async () => {
+  const asked = vi.fn((rows: readonly TreeRow[]) => rows.filter((row) => row.id !== "retired"));
+  const el = await treeTable({
+    rows: candidateRows,
+    columns: [
+      {
+        ...treeColumns[0]!,
+        cell: (row, { filterMatches }) => `${row.name} ${filterMatches?.length ?? "all"}`,
+      },
+    ],
+    filterCandidates: asked,
+  });
+  expect(el.shownKeys()).toEqual(["root", "served", "retired"]);
+  expect(asked).not.toHaveBeenCalled();
+  el.searchTerm = "coffee";
+  await el.updateComplete;
+  expect(el.shownKeys()).toEqual(["root"]);
+  expect(asked).toHaveBeenLastCalledWith(candidateRows, false);
+  expect(el.shadowRoot!.querySelector('tr[data-row-key="root"] td')!.textContent).toContain(
+    "Coffee all",
+  );
+});
+
+test("a tree without flat search finds rows its candidate narrowing would leave out", async () => {
+  const asked = vi.fn((rows: readonly TreeRow[]) => rows.filter((row) => row.id !== "retired"));
+  const el = await treeTable({
+    rows: candidateRows,
+    flatTreeSearch: false,
+    filterCandidates: asked,
+    searchTerm: "retired",
+  });
+  expect(el.shownKeys()).toEqual(["retired"]);
+  expect(asked).not.toHaveBeenCalled();
+});
