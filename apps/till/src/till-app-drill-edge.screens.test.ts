@@ -8,7 +8,7 @@ import {
   till,
   toCounter,
 } from "../test/till-app-fixture.js";
-import { asPage, expectAtEdges } from "../test/drill-edge-layout.js";
+import { asPage, expectAtEdges } from "../test/page-layout.js";
 import { cleanupWidgets } from "./widgets/test-helpers.js";
 import "./till-app.js";
 

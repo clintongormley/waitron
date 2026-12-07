@@ -10,6 +10,7 @@ import {
   till,
   toFloor,
 } from "../test/party-app-fixture.js";
+import { asPage } from "../test/page-layout.js";
 
 /** What a person's pointer would land on there, through every shadow root. */
 function deepestAt(x: number, y: number): Element | null {
@@ -28,11 +29,7 @@ async function tillApp(): Promise<TillApp> {
   const { el, host } = await mountApp({
     getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "till" }),
   });
-  Object.assign(host.style, { position: "fixed", inset: "0", boxSizing: "border-box" });
-  host.style.padding = "24px";
-  host.style.setProperty("--wt-page-padding", "24px");
-  el.style.display = "block";
-  el.style.height = "100%";
+  asPage(host, el);
   return el;
 }
 

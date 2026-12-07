@@ -7,7 +7,7 @@ import type {
   AttendanceManagerQueue,
 } from "@waitron/workforce/attendance-contract";
 import { attendanceEntry, attendanceItem } from "../test/attendance-fixtures.js";
-import { asPage, expectAtEdges } from "../test/drill-edge-layout.js";
+import { asPage, expectAtEdges } from "../test/page-layout.js";
 import { clockApp, clockState, deferred, shellAction, signIn, working } from "../test/clock-app.js";
 import { TillApi } from "./api/client.js";
 import { en, es } from "./i18n/strings.js";

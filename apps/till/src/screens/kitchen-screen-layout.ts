@@ -13,8 +13,8 @@ export const kitchenScreenLayout = css`
     padding: var(--wt-space-4);
   }
 
-  /* The top bar reaches the drill's edges; the content keeps its place inside the page's padding
-     (--wt-screen-edge, where the shell gives the drill the window's edges). */
+  /* The top bar reaches the drill's edges; the content keeps its side inset inside the page's
+     padding (--wt-screen-edge, where the shell gives the drill the window's edges). */
   .screen:has(> wt-top-bar) {
     --kitchen-edge: calc(var(--wt-space-4) + var(--wt-screen-edge, 0px));
     padding-block-start: 0;

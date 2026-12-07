@@ -5,6 +5,7 @@ import type { TillApp } from "./till-app.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
 import { resized, showView, tickToSelect } from "./screens/till-table-order-screen.test-helpers.js";
 import { flush, mountApp, openPartyTable, tableOrder, till } from "../test/party-app-fixture.js";
+import { asPage } from "../test/page-layout.js";
 
 const dish: TillProduct = {
   id: "flan",
@@ -35,11 +36,7 @@ async function demoOrder(width: number, height: number): Promise<TillApp> {
     getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos", onboardingIntent: "demo" }),
     smallScreen: width < 1000,
   });
-  const padding = innerWidth <= 640 ? "8px" : "24px";
-  Object.assign(host.style, { position: "fixed", inset: "0", boxSizing: "border-box", padding });
-  host.style.setProperty("--wt-page-padding", padding);
-  el.style.display = "block";
-  el.style.height = "100%";
+  asPage(host, el);
   const order = await openPartyTable(el);
   order
     .shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!

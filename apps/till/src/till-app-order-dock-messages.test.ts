@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { deviceZonesFixture } from "../test/device-zones.js";
+import { asPage } from "../test/page-layout.js";
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
 import type { CurrentOrders } from "./api/kitchen-api.js";
 import type { TillProduct } from "./api/menu-api.js";
@@ -624,16 +625,6 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     }
   });
 });
-
-/** Lays `host` out as `index.html` lays out the page: the window's size, less the page's padding,
- * which is narrower below 40rem. */
-function asPage(host: HTMLElement, el: TillApp): void {
-  const padding = innerWidth <= 640 ? "8px" : "24px";
-  Object.assign(host.style, { position: "fixed", inset: "0", boxSizing: "border-box", padding });
-  host.style.setProperty("--wt-page-padding", padding);
-  el.style.display = "block";
-  el.style.height = "100%";
-}
 
 const threeDishes: TillProduct = { ...dish, unitPrice: "15.00" };
 

@@ -211,8 +211,8 @@ export const receiptScreenStyles = css`
     line-height: 1.5;
   }
 
-  /* A phone's paper and rows take its width, out to the window's edges, as frame bf draws them;
-     the ticket column's cap is for wider screens. */
+  /* A phone's paper and rows run across the window, less the body's and the foot's side padding,
+     as frame bf draws them; the ticket column's cap is for wider screens. */
   @media ${unsafeCSS(PHONE_WIDTH)} {
     .receipt-screen {
       --receipt-rows-width: 100%;

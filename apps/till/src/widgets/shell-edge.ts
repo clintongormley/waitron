@@ -2,7 +2,8 @@ import { css } from "lit";
 
 /** The table order's foot runs to the window's sides and bottom, so the shell's box holding the
  * screen does too, and the screen pads itself back by --wt-screen-edge. A sticky box stops at its
- * scroller's padding, so that box has none. */
+ * scroller's padding, so that box has none. A drill screen with its own top bar (`drillEdge`) gets
+ * the same box, so its bar reaches the window's top and sides. */
 export const shellEdgeStyles = css`
   /* The overlay reaches the page edges while its content stays inside the page padding. */
   .drill {
@@ -63,10 +64,10 @@ export const shellEdgeStyles = css`
 const holds = (nodes: readonly Element[], name: string) =>
   nodes.some((node) => node.localName === name);
 
-/** Sets the shell's `data-order-edge` to the box holding the table order screen, "body" for the
- * shell's own children and "drill" for those in its drill slot or when `drillEdge` says the drill's
- * screen reaches the window's edges too, to "counter" where the body holds the Counter, or removes
- * it when none does. */
+/** Sets the shell's `data-order-edge` to the box whose screen reaches the window's edges, "body"
+ * for the shell's own children and "drill" for those in its drill slot or when `drillEdge` says the
+ * drill's screen reaches the window's edges too, to "counter" where the body holds the Counter, or
+ * removes it when none does. */
 export function markOrderEdge(
   shell: HTMLElement,
   drill: readonly Element[],
@@ -85,7 +86,7 @@ export function markOrderEdge(
   else shell.setAttribute("data-order-edge", edge);
 }
 
-/** Whether the shell's edge mark takes its header away: the table order draws its own head, the
- * Counter does not. */
+/** Whether the shell's edge mark takes its header away: the table order and every drill screen
+ * with its own top bar draw their own head; the Counter does not. */
 export const edgeHidesHeader = (shell: HTMLElement): boolean =>
   shell.hasAttribute("data-order-edge") && shell.getAttribute("data-order-edge") !== "counter";

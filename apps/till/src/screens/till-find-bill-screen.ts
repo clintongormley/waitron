@@ -74,7 +74,7 @@ export class TillFindBillScreen extends LitElement {
         color: var(--wt-color-text);
         --find-bill-edge: var(--wt-screen-edge, 0px);
       }
-      /* Frame be puts a phone's search box and rows at the window's own edges. */
+      /* Frame be runs a phone's search band and rows out to the window's sides. */
       @media ${unsafeCSS(PHONE_WIDTH)} {
         :host {
           --find-bill-edge: 0px;

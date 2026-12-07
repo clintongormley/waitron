@@ -5,7 +5,7 @@ import { currentLocale, setLocale } from "./i18n/t.js";
 import { clockApp, clockState, deferred, signIn, shellAction, working } from "../test/clock-app.js";
 import { hoursView } from "../test/hours-fixtures.js";
 import { attendanceEntry, attendanceItem } from "../test/attendance-fixtures.js";
-import { asPage, expectAtEdges } from "../test/drill-edge-layout.js";
+import { asPage, expectAtEdges } from "../test/page-layout.js";
 import type { TillApp } from "./till-app.js";
 import { hoursViewSpanish } from "@waitron/workforce/hours-strings";
 import type { AttendanceInbox, PersonHours } from "./api/client.js";

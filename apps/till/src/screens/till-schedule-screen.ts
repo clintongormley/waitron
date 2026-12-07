@@ -92,9 +92,10 @@ export class TillScheduleScreen extends LitElement {
         display: block;
       }
 
-      /* The card keeps its place inside the page's padding (--wt-screen-edge, where the shell
-         gives the drill the window's edges) while its top bar reaches past the card's border to
-         the drill's edges. */
+      /* The card keeps its side inset inside the page's padding (--wt-screen-edge, where the
+         shell gives the drill the window's edges) while its top bar reaches past the card's
+         border to the drill's edges. --schedule-card-border mirrors cardFrameStyles' border
+         (packages/ui-core/src/components/wt-card.ts), and screenCardStyles' none on a phone. */
       .screen {
         --schedule-card-border: 1px;
         padding-block-start: 0;

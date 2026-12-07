@@ -12,7 +12,7 @@ import {
   till,
 } from "../test/bill-pay-app.js";
 import { transactionRow } from "../test/find-bill-fixtures.js";
-import { asPage, expectAtEdges } from "../test/drill-edge-layout.js";
+import { asPage, expectAtEdges } from "../test/page-layout.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
@@ -104,7 +104,7 @@ describe("a drill screen with its own top bar reaches the window's top and sides
     expect(innerWidth - paper.right).toBe(16);
   });
 
-  it("at 844 × 390, Find a bill's search keeps today's place inside the page's padding", async () => {
+  it("at 844 × 390, Find a bill's search stays 12px inside the page's padding", async () => {
     const el = await phoneOnFloor(844, 390);
     await openFindBill(el);
     const search = findBill(el).shadowRoot!.querySelector(".search")!.getBoundingClientRect();

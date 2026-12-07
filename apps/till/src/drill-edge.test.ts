@@ -13,7 +13,7 @@ describe("which drill screens reach the window's edges", () => {
     },
   );
 
-  it("a receipt found in Find a bill does", () => {
+  it("a sale's receipt opened again (historicalReceipt kind invoice) does", () => {
     expect(
       drillReachesEdges({ ...off, drill: { kind: "ticket" }, historicalReceipt: invoice }),
     ).toBe(true);

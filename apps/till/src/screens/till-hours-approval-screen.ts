@@ -50,7 +50,7 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
         display: none;
       }
       /* Inside the page's padding (--wt-screen-edge, where the shell gives the drill the window's
-         edges); frame cc puts a phone's cards at the window's own edge. */
+         edges); frame cc puts a phone's list at the window's edge, its cards --wt-space-3 in. */
       .list {
         margin-inline: var(--wt-screen-edge, 0px);
       }

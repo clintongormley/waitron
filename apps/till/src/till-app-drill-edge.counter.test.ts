@@ -12,7 +12,7 @@ import {
   till,
   toCounter,
 } from "../test/till-app-fixture.js";
-import { asPage } from "../test/drill-edge-layout.js";
+import { asPage } from "../test/page-layout.js";
 import { cleanupWidgets } from "./widgets/test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
