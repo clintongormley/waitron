@@ -795,9 +795,9 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
 - **A1879. Refusals say what failed.** Check the remaining Till action refusals, refunds
   and box-status notices. Apply the [6 December form decision](developers/design-system.md#forms)
   to the remaining forms, including Till payment and table order, other Till dialogs and box pages.
-  Check the remaining Server recovery and start-up refusals, Setup refusals outside the email
-  check and mail test, Dashboard mail-test diagnostics, print-agent setup request refusals and
-  recovery-pack messages.
+  Check the remaining Server recovery and start-up refusals, the Setup mail-test result that says
+  the server refused the message when its reply was lost, and the other Setup refusals. Check the
+  remaining Dashboard account and mail refusals, print-agent setup request refusals and recovery-pack messages.
   Keep the fiscal module wording in its own change.
   [Plan](superpowers/plans/2026-12-05-a1879-refusal-copy.md)
 
