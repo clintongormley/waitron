@@ -1,14 +1,7 @@
 // Side-effect only: registers this package's error codes (./errors.ts).
 import "./errors.js";
 import { eq, inArray, or } from "drizzle-orm";
-import {
-  UNIQUE_VIOLATION,
-  invoiceSeries,
-  refusalOn,
-  saleLines,
-  saleReissues,
-  sales,
-} from "@waitron/db";
+import { UNIQUE_VIOLATION, refusalOn, saleLines, saleReissues } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import {
   AppError,
@@ -20,7 +13,14 @@ import {
 import type { NodeId, SaleId, SaleOrigin, SeriesId } from "@waitron/shared";
 import type { Counterparty, CreditAdmission, FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import { replacementOrSelf } from "./correction-target.js";
-import { anyVoided, copiedReceiptFacts, moneyMoving, oneReadingOf } from "./reissue-checks.js";
+import {
+  anyVoided,
+  copiedReceiptFacts,
+  moneyMoving,
+  oneReadingOf,
+  readSale,
+  refusal,
+} from "./reissue-checks.js";
 import { receiptStandingOf, type ReceiptStanding } from "./receipt-standing.js";
 import { recordSale, writeSale } from "./record-sale.js";
 import type { RecordSaleInput, RecordSaleLine, SaleReceiptFacts } from "./record-sale.js";
@@ -154,10 +154,6 @@ export async function recordReissue(
   return { creditSaleId: credit.saleId, invoiceSaleId: invoice.saleId };
 }
 
-function refusal(saleId: SaleId, reason: Exclude<ReissueRefusal, "already_reissued">): AppError {
-  return new AppError("sale.reissue_not_admitted", { saleId, reason });
-}
-
 function alreadyReissued(saleId: SaleId, invoiceSaleId: string): AppError {
   return new AppError("sale.reissue_not_admitted", {
     saleId,
@@ -178,26 +174,6 @@ function negatedLine(line: RecordSaleLine): RecordSaleLine {
     setMenuPart: line.setMenuPart == null ? null : negateDecimal(line.setMenuPart),
     correctsLineId: null,
   };
-}
-
-async function readSale(tx: Transaction, saleId: SaleId) {
-  const [row] = await tx
-    .select({
-      id: sales.id,
-      correctsSaleId: sales.correctsSaleId,
-      replacesOriginal: sales.replacesOriginal,
-      creditsSaleId: sales.creditsSaleId,
-      counterpartyTaxId: sales.counterpartyTaxId,
-      purpose: invoiceSeries.purpose,
-      guestCount: sales.receiptGuestCount,
-      departmentId: sales.receiptDepartmentId,
-      tradingName: sales.receiptTradingName,
-      printsTradingName: sales.receiptPrintsTradingName,
-    })
-    .from(sales)
-    .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
-    .where(eq(sales.id, saleId));
-  return row;
 }
 
 async function admitReissue(

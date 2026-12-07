@@ -16,7 +16,7 @@ import type { Counterparty, FiscalBackend, TrustedClock } from "@waitron/fiscal"
 import type { AuthzInput } from "@waitron/identity";
 import { refuseCreditCorrection, requireTaxpayerDomicile } from "./correction-eligibility.js";
 import { readCorrectionAdmission } from "./correction-history.js";
-import { correctionTargetFor, latestVersionOf } from "./correction-target.js";
+import { correctionTargetFor } from "./correction-target.js";
 import {
   checkedCounterparty,
   customerOfVersion,
@@ -24,13 +24,17 @@ import {
   sameStoredCustomer,
   storedCustomerOf,
 } from "./counterparty.js";
-import { receiptStandingAndLines } from "./receipt-standing.js";
 import { recordCorrection } from "./record-correction.js";
-import { anyVoided, copiedReceiptFacts, moneyMoving, oneReadingOf } from "./reissue-checks.js";
+import {
+  anyVoided,
+  copiedReceiptFacts,
+  moneyMoving,
+  oneReadingOf,
+  readSale,
+  refusal,
+} from "./reissue-checks.js";
 import { writeSale } from "./record-sale.js";
-import type { RecordSaleLine, SaleReceiptFacts } from "./record-sale.js";
-import type { ReissueRefusal } from "./record-reissue.js";
-import { standingCredit, type StandingCredit } from "./standing-credit.js";
+import { standingCreditAndLines, type StandingCreditRead } from "./standing-credit.js";
 
 export interface RecordCustomerReissueInput {
   origin: SaleOrigin;
@@ -52,14 +56,10 @@ export interface RecordCustomerReissueInput {
   operationDescription: string;
 }
 
-interface AdmittedMove {
+interface AdmittedMove extends StandingCreditRead {
+  original: NonNullable<Awaited<ReturnType<typeof readSale>>>;
   originalId: SaleId;
   target: SaleId;
-  latestId: SaleId;
-  credit: StandingCredit;
-  lines: RecordSaleLine[];
-  operationDay: string;
-  facts: SaleReceiptFacts | undefined;
 }
 
 /**
@@ -84,7 +84,7 @@ export async function recordCustomerReissue(
   );
   // Compared as `writeSale` stores the new invoice's customer, so a move that changes nothing
   // files nothing and leaves the invoice's one move unused.
-  if (sameStoredCustomer(customer, await customerOfVersion(tx, admitted.latestId)))
+  if (sameStoredCustomer(customer, await customerOfVersion(tx, admitted.latest)))
     throw new AppError("sale.customer_unchanged", { saleId: admitted.target });
   const clock = oneReadingOf(input.clock);
   const credit = await recordCorrection(tx, backend, {
@@ -106,6 +106,7 @@ export async function recordCustomerReissue(
     .select({ total: sales.total, vatBreakdown: sales.vatBreakdown })
     .from(sales)
     .where(eq(sales.id, credit.saleId));
+  const facts = copiedReceiptFacts(admitted.original);
   const invoice = await writeSale(tx, backend, {
     origin: input.origin,
     operationDescription: input.operationDescription,
@@ -125,8 +126,8 @@ export async function recordCustomerReissue(
     clock,
     settlement: { kind: "deferred" },
     operatorId: input.operatorId,
-    operationDate: admitted.operationDay,
-    ...(admitted.facts === undefined ? {} : { receipt: admitted.facts }),
+    operationDate: admitted.standing.operationDay,
+    ...(facts === undefined ? {} : { receipt: facts }),
   });
   await tx.insert(saleReissues).values({
     originalSaleId: admitted.originalId,
@@ -147,27 +148,6 @@ export async function previewCustomerReissue(
   await admitCustomerReissue(tx, backend, saleId, nodeId);
 }
 
-function refusal(saleId: SaleId, reason: ReissueRefusal): AppError {
-  return new AppError("sale.reissue_not_admitted", { saleId, reason });
-}
-
-async function readSale(tx: Transaction, saleId: SaleId) {
-  const [row] = await tx
-    .select({
-      id: sales.id,
-      correctsSaleId: sales.correctsSaleId,
-      replacesOriginal: sales.replacesOriginal,
-      counterpartyTaxId: sales.counterpartyTaxId,
-      guestCount: sales.receiptGuestCount,
-      departmentId: sales.receiptDepartmentId,
-      tradingName: sales.receiptTradingName,
-      printsTradingName: sales.receiptPrintsTradingName,
-    })
-    .from(sales)
-    .where(eq(sales.id, saleId));
-  return row;
-}
-
 /**
  * Refused in this order: an unknown sale; a credit or a credit's replacement; a sale naming nobody
  * (`sale.correction_unsupported`); a corrective other than a replacement (`is_corrective`); a full
@@ -183,10 +163,11 @@ async function admitCustomerReissue(
   saleId: SaleId,
   nodeId: NodeId,
 ): Promise<AdmittedMove> {
-  if ((await readSale(tx, saleId)) === undefined) throw new AppError("sale.not_found", { saleId });
+  const asked = await readSale(tx, saleId);
+  if (asked === undefined) throw new AppError("sale.not_found", { saleId });
   await refuseCreditCorrection(tx, saleId);
   const target = await correctionTargetFor(tx, saleId);
-  const standsAs = (await readSale(tx, target))!;
+  const standsAs = target === saleId ? asked : (await readSale(tx, target))!;
   const original =
     standsAs.replacesOriginal && standsAs.correctsSaleId !== null
       ? (await readSale(tx, brandSaleId(standsAs.correctsSaleId)))!
@@ -235,27 +216,9 @@ async function admitCustomerReissue(
   if (!admission.eligible)
     throw new AppError("sale.correction_not_admitted", { reason: admission.reason });
 
-  const credit = await standingCredit(tx, target);
-  if (compareDecimal(credit.total, decimal("0.00")) >= 0) throw refusal(saleId, "nothing_left");
+  const read = await standingCreditAndLines(tx, target);
+  if (compareDecimal(read.credit.total, decimal("0.00")) >= 0)
+    throw refusal(saleId, "nothing_left");
   await requireTaxpayerDomicile(tx);
-  const { standing } = await receiptStandingAndLines(tx, target);
-
-  const numberOf = new Map(standing.lines.map((line, index) => [line.lineNo, index + 1]));
-  const lines = standing.lines.map((line, index) => ({
-    ...line,
-    lineNo: index + 1,
-    parentLineNo: line.parentLineNo == null ? null : numberOf.get(line.parentLineNo)!,
-    correctsLineId: null,
-  }));
-  const facts = copiedReceiptFacts(original);
-  const latestId = await latestVersionOf(tx, target);
-  return {
-    originalId,
-    target,
-    latestId,
-    credit,
-    lines,
-    operationDay: standing.operationDay,
-    facts,
-  };
+  return { ...read, original, originalId, target };
 }

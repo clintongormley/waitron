@@ -4,7 +4,7 @@ import type { Transaction } from "@waitron/db";
 import { readStored, type StoredHistory } from "./correction-history.js";
 import { latestVersionOf } from "./correction-target.js";
 import type { RecordSaleLine } from "./record-sale.js";
-import { receiptStandingAndLines } from "./receipt-standing.js";
+import { receiptStandingAndLines, type ReceiptStanding } from "./receipt-standing.js";
 import { latestVersionFigures } from "./restatement-figures.js";
 import "./errors.js";
 
@@ -31,35 +31,54 @@ export async function standingCredit(
   targetId: SaleId,
   known?: { stored: StoredHistory; latest: SaleId },
 ): Promise<StandingCredit> {
+  return (await standingCreditAndLines(tx, targetId, known)).credit;
+}
+
+/** {@link standingCredit}'s answer with what it was read from. */
+export interface StandingCreditRead {
+  credit: StandingCredit;
+  standing: ReceiptStanding;
+  /** `latestVersionOf`'s answer for the target. */
+  latest: SaleId;
+  /** The credit's lines before they are negated, each naming no line. */
+  lines: RecordSaleLine[];
+}
+
+export async function standingCreditAndLines(
+  tx: Transaction,
+  targetId: SaleId,
+  known?: { stored: StoredHistory; latest: SaleId },
+): Promise<StandingCreditRead> {
   const stored = known?.stored ?? (await readStored(tx, targetId));
   const { standing, invoiceLines } = await receiptStandingAndLines(tx, targetId, stored);
-  await latestVersionFigures(
-    tx,
-    known?.latest ?? (await latestVersionOf(tx, targetId)),
-    stored.sale,
-    stored.corrections,
-  );
+  const latest = known?.latest ?? (await latestVersionOf(tx, targetId));
+  await latestVersionFigures(tx, latest, stored.sale, stored.corrections);
 
   const idOf = new Map(invoiceLines.map((row) => [row.lineNo, row.id]));
   const numberOf = new Map(standing.lines.map((line, index) => [line.lineNo, index + 1]));
+  const lines = standing.lines.map((line, index) => ({
+    ...line,
+    lineNo: index + 1,
+    parentLineNo: line.parentLineNo == null ? null : numberOf.get(line.parentLineNo)!,
+    correctsLineId: null,
+  }));
   const negate = (value: string) => negateDecimal(decimal(value));
-  return {
+  const credit = {
     total: negateDecimal(standing.total),
     vatBreakdown: standing.vatBreakdown.map((group) => ({
       rate: group.rate,
       base: negateDecimal(group.base),
       tax: negateDecimal(group.tax),
     })),
-    lines: standing.lines.map((line, index) => ({
+    lines: lines.map((line, index) => ({
       ...line,
-      lineNo: index + 1,
       quantity: negate(line.quantity),
       lineTotal: negate(line.lineTotal),
       lineGross: negate(line.lineGross!),
       listGross: null,
-      parentLineNo: line.parentLineNo == null ? null : numberOf.get(line.parentLineNo)!,
-      correctsLineId: idOf.get(line.lineNo)!,
+      correctsLineId: idOf.get(standing.lines[index]!.lineNo)!,
       setMenuPart: line.setMenuPart == null ? null : negate(line.setMenuPart),
     })),
   };
+  return { credit, standing, latest, lines };
 }

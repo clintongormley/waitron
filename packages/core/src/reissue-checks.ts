@@ -1,9 +1,38 @@
 import { and, eq, inArray, isNotNull, or } from "drizzle-orm";
-import { invoiceCorrections, refunds, saleVoids, tenders } from "@waitron/db";
+import { invoiceCorrections, invoiceSeries, refunds, sales, saleVoids, tenders } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
-import type { SaleId } from "@waitron/shared";
+import { AppError, type SaleId } from "@waitron/shared";
 import type { TrustedClock } from "@waitron/fiscal";
 import type { SaleReceiptFacts } from "./record-sale.js";
+import type { ReissueRefusal } from "./record-reissue.js";
+
+export function refusal(
+  saleId: SaleId,
+  reason: Exclude<ReissueRefusal, "already_reissued">,
+): AppError {
+  return new AppError("sale.reissue_not_admitted", { saleId, reason });
+}
+
+/** What a reissue's checks read of `saleId`; none for an unknown sale. */
+export async function readSale(tx: Transaction, saleId: SaleId) {
+  const [row] = await tx
+    .select({
+      id: sales.id,
+      correctsSaleId: sales.correctsSaleId,
+      replacesOriginal: sales.replacesOriginal,
+      creditsSaleId: sales.creditsSaleId,
+      counterpartyTaxId: sales.counterpartyTaxId,
+      purpose: invoiceSeries.purpose,
+      guestCount: sales.receiptGuestCount,
+      departmentId: sales.receiptDepartmentId,
+      tradingName: sales.receiptTradingName,
+      printsTradingName: sales.receiptPrintsTradingName,
+    })
+    .from(sales)
+    .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+    .where(eq(sales.id, saleId));
+  return row;
+}
 
 /** `source` read now, answering that reading at every later `now()`. */
 export function oneReadingOf(source: TrustedClock): TrustedClock {
