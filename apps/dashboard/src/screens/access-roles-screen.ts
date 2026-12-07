@@ -574,9 +574,10 @@ export class AccessRolesScreen extends LitElement {
             ${this.viewerPermissions.some((p) => p === "venue.view" || p === "schedule.manage") ? html`<p><a href="/staff-roles">${t("access_roles.job_roles")}</a></p>` : nothing}
             <wt-data-table
               noMatchesMessage=${tableNoMatches()}
-              ?searchable=${tools}
+              searchable
+              ?active-tools-only=${!tools}
               searchLabel=${t("access_roles.search")}
-              viewKey=${tools ? "waitron.access-roles.table" : nothing}
+              viewKey="waitron.access-roles.table"
               customiseColumnsLabel=${t("table.customise_columns")}
               customiseLabel=${t("table.customise")}
               restoreColumnsLabel=${t("table.restore_columns")}

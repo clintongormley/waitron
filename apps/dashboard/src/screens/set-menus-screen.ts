@@ -122,10 +122,6 @@ export class SetMenusScreen extends LitElement {
     wide: this.#buildColumns(false),
     narrow: this.#buildColumns(true),
   };
-  readonly #shortWideColumns = this.#columns.wide.map((column) => ({
-    ...column,
-    choosable: undefined,
-  }));
 
   constructor() {
     super();
@@ -323,8 +319,6 @@ export class SetMenusScreen extends LitElement {
   #renderList() {
     const loaded = !this.loading && !this.loadError;
     const tools = showsTableTools(this.rows.length);
-    const columns =
-      !tools && this.layout === "wide" ? this.#shortWideColumns : this.#columns[this.layout];
     return html`<div class="header">
         <h1>${t("nav.set_menus")}</h1>
         ${loaded && this.rows.length ? this.#add() : nothing}
@@ -339,12 +333,13 @@ export class SetMenusScreen extends LitElement {
                 class=${this.layout}
                 wrap-to-fit
                 top-aligned
-                ?searchable=${tools}
+                searchable
+                ?active-tools-only=${!tools}
                 aria-label=${t("nav.set_menus")}
                 searchLabel=${t("set_menus.search")}
                 noMatchesMessage=${tableNoMatches()}
                 emptyMessage=${t("set_menus.empty")}
-                viewKey=${tools ? "waitron.set-menus.list.table" : nothing}
+                viewKey="waitron.set-menus.list.table"
                 customiseColumnsLabel=${t("table.customise_columns")}
                 customiseLabel=${t("table.customise")}
                 restoreColumnsLabel=${t("table.restore_columns")}
@@ -358,7 +353,7 @@ export class SetMenusScreen extends LitElement {
                 sortKey="name"
                 sortDirection="ascending"
                 .rows=${this.rows}
-                .columns=${columns}
+                .columns=${this.#columns[this.layout]}
                 .rowKey=${(menu: DashboardMenuSummary) => menu.id}
                 .rowHref=${(menu: DashboardMenuSummary) => setMenuAddress(menu.id)}
                 .rowLinkDraggable=${false}

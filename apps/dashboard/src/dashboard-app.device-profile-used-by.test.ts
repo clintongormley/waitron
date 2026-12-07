@@ -80,12 +80,14 @@ it("restores a filtered address on startup", async () => {
 });
 
 it("lets staff remove a linked profile when none of its devices are active", async () => {
-  await mountProfileApp({
+  const { app } = await mountProfileApp({
     path: "/devices/profile/dp1",
     devices: [{ ...device, active: false }],
   });
   const remove = page.getByRole("button", { name: /Remove .*Counter/ });
   await expect.element(remove).toBeVisible();
+  const table = deviceScreen(app).shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
+  expect(table.querySelector(".table-toolbar")).toBeNull();
   await expect.element(page.getByText("Counter till", { exact: true })).not.toBeInTheDocument();
   await remove.click();
   await expect.poll(() => location.pathname).toBe("/devices");

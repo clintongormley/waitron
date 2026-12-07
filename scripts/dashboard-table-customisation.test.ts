@@ -7,22 +7,16 @@ import { expect, test } from "vitest";
 import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 
 const root = join(import.meta.dirname, "..");
-type Table = { label: string; key: boolean; chooser: boolean; searchBinding?: string };
+type Table = { label: string; key: boolean; chooser: boolean; toolsBinding?: string };
 function scanTables(source: string) {
   const file = ts.createSourceFile("table.ts", source, ts.ScriptTarget.Latest, true);
   const tables: Table[] = [];
   let usesThreshold = false;
   const visit = (node: ts.Node) => {
     if (ts.isVariableDeclaration(node) && node.name.getText(file) === "tools" && node.initializer) {
-      const expression = node.initializer;
-      const threshold =
-        ts.isBinaryExpression(expression) &&
-        expression.operatorToken.kind === ts.SyntaxKind.BarBarToken &&
-        expression.right.getText(file) === "scoped"
-          ? expression.left
-          : expression;
       usesThreshold ||=
-        ts.isCallExpression(threshold) && threshold.expression.getText(file) === "showsTableTools";
+        ts.isCallExpression(node.initializer) &&
+        node.initializer.expression.getText(file) === "showsTableTools";
     }
     if (ts.isTemplateExpression(node) || ts.isStringLiteralLike(node)) {
       const original = node.getText(file);
@@ -37,17 +31,17 @@ function scanTables(source: string) {
       for (const tag of text.matchAll(/<wt-data-table\b[^>]*>/g)) {
         const attributes = new Map<string, string>();
         for (const attr of tag[0].matchAll(
-          /\s(aria-label|viewKey|customiseColumnsLabel|\?searchable)=("[^"]*"|'[^']*'|\$\{[^}]*\})/g,
+          /\s(aria-label|viewKey|customiseColumnsLabel|\?active-tools-only)=("[^"]*"|'[^']*'|\$\{[^}]*\})/g,
         )) {
           const from = tag.index! + attr.index! + attr[0].indexOf("=") + 1;
           attributes.set(attr[1]!, original.slice(from, from + attr[2]!.length));
         }
-        const searchBinding = attributes.get("?searchable");
+        const toolsBinding = attributes.get("?active-tools-only");
         tables.push({
           label: attributes.get("aria-label") ?? "",
           key: attributes.has("viewKey"),
           chooser: attributes.has("customiseColumnsLabel"),
-          ...(searchBinding === undefined ? {} : { searchBinding }),
+          ...(toolsBinding === undefined ? {} : { toolsBinding }),
         });
       }
     }
@@ -190,13 +184,13 @@ const pendingTools = new Set([
   'packages/venue-service/src/dashboard/station-table.ts | ${t("prep.title")}',
 ]);
 
-test("dashboard main tables use the shared row threshold for search", () => {
+test("dashboard main tables use the shared row threshold for their tools", () => {
   expect(
     sources.flatMap((path: string) => {
       // The scan cannot follow scopes or tell which row count reaches the function.
       const { tables, usesThreshold } = scanTables(readFileSync(join(root, path), "utf8"));
       return tables
-        .filter((table) => !(usesThreshold && table.searchBinding === "${tools}"))
+        .filter((table) => !(usesThreshold && table.toolsBinding === "${!tools}"))
         .map((table) => `${path} | ${table.label}`)
         .filter((id) => !allowed.has(id) && !pendingTools.has(id));
     }),

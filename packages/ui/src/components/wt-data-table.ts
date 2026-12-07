@@ -382,123 +382,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
         color: var(--wt-color-danger);
       }
 
-      .table-toolbar {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-3);
-        margin-bottom: var(--wt-space-3);
-      }
-
-      .filters-clear-all,
-      .filters-close {
-        min-height: var(--wt-tap-min);
-        padding: var(--wt-space-2) var(--wt-space-3);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-surface);
-        color: var(--wt-color-text);
-        font: inherit;
-        cursor: pointer;
-      }
-
-      .filters-clear-all:focus-visible,
-      .filters-close:focus-visible {
-        outline: var(--wt-focus-ring);
-        outline-offset: var(--wt-focus-offset);
-      }
-
-      .filters-count {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: var(--wt-space-5);
-        min-height: var(--wt-space-5);
-        margin-inline-start: var(--wt-space-2);
-        padding-inline: var(--wt-space-1);
-        border-radius: var(--wt-radius-full);
-        background: var(--wt-color-primary);
-        color: var(--wt-color-on-primary);
-        font-size: var(--wt-font-size-sm);
-      }
-
-      .filters-panel {
-        position: fixed;
-        margin: 0;
-        width: min(calc(var(--wt-tap-min) * 8), calc(100dvw - var(--wt-space-4)));
-        max-height: calc(100dvh - 2 * var(--wt-space-2));
-        overflow-y: auto;
-        padding: var(--wt-space-3);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-surface);
-        color: var(--wt-color-text);
-        box-shadow: var(--wt-shadow-2);
-      }
-
-      .filters-panel[data-fullscreen] {
-        inset: 0;
-        width: 100dvw;
-        height: 100dvh;
-        max-height: none;
-        border-radius: 0;
-      }
-
-      .table-body {
-        display: flex;
-        align-items: stretch;
-        flex: 1 1 auto;
-        min-block-size: 0;
-        gap: var(--wt-space-3);
-      }
-
-      .table-body > :is(.scroll, .empty, .table-loading) {
-        flex: 1 1 0;
-        min-width: 0;
-      }
-
-      .filters-panel[data-side]:not([hidden]) + * {
-        margin-inline-start: 0;
-      }
-
-      .filters-panel[data-side] {
-        position: static;
-        flex: none;
-        width: calc(var(--wt-tap-min) * 7);
-        max-height: none;
-        box-shadow: none;
-      }
-
-      .filter-section {
-        border-bottom: 1px solid var(--wt-color-border);
-        padding-block: var(--wt-space-2);
-      }
-
-      .filter-section h3 {
-        margin: 0 0 var(--wt-space-2);
-        font-size: var(--wt-font-size-md);
-      }
-
-      .filters-panel-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-2);
-      }
-
-      .filters-panel h2 {
-        margin: 0 0 var(--wt-space-2);
-        font-size: var(--wt-font-size-md);
-      }
-
-      .table-end {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-2);
-        margin-inline-start: auto;
-      }
-
       .columns-panel {
         display: contents;
       }
@@ -879,6 +762,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
     (this.#filterBackwards ? stops.at(-1) : stops[0])?.focus();
   };
   @property({ type: Boolean }) searchable = false;
+  /** Short lists show default columns and keep the controls that can clear active choices. */
+  @property({ type: Boolean, attribute: "active-tools-only" }) activeToolsOnly = false;
   @property() searchLabel = "Search";
   /** Placeholder text for the search box; empty means it repeats `searchLabel`. */
   @property() searchPlaceholder = "";
@@ -954,6 +839,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
   @property({ attribute: false }) totalsRows: readonly DataTableTotalsRow[] = [];
   @state() private sideFilters = false;
   @state() private searchText = "";
+  #searchHadFocus = false;
   /** Every filter choice, chosen or restored, keyed by column key: a string for a single-choice
    * filter, a list for a multi-select one. An absent key means the column's `initial` option, or
    * "all" when it has none, and "" or [] is "all" chosen over an `initial` one. A choice filters
@@ -1149,8 +1035,12 @@ export class WtDataTable<Row = unknown> extends LitElement {
     );
   }
 
+  #showsSearch(): boolean {
+    return this.searchable && (!this.activeToolsOnly || this.searchText !== "");
+  }
+
   #hasToolbarSearch(): boolean {
-    if (this.searchable) return true;
+    if (this.#showsSearch()) return true;
     const slot = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="toolbar-search"]');
     return slot
       ? slot.assignedElements({ flatten: true }).length > 0
@@ -1280,9 +1170,15 @@ export class WtDataTable<Row = unknown> extends LitElement {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.#refocusActivator();
+    if (this.#searchHadFocus && document.activeElement === document.body) {
+      const target = this.renderRoot.querySelector<HTMLElement>(".scroll") ?? this;
+      if (target === this && !this.hasAttribute("tabindex")) this.tabIndex = -1;
+      target.focus();
+    }
     this.#observeScroll();
     this.#observeHead();
-    if (changed.has("columns") || changed.has("searchable")) this.#observeHost();
+    if (changed.has("columns") || changed.has("searchable") || changed.has("activeToolsOnly"))
+      this.#observeHost();
     if (changed.has("filtersOpen") || changed.has("sideFilters") || changed.has("columns"))
       this.#placeFilters();
     this.#reportServerQuery();
@@ -1329,6 +1225,10 @@ export class WtDataTable<Row = unknown> extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
+    this.#searchHadFocus =
+      this.activeToolsOnly &&
+      !this.#showsSearch() &&
+      this.shadowRoot?.activeElement?.matches(".table-search") === true;
     this.#focusedActivatorRow = this.shadowRoot?.activeElement?.matches(".row-activate")
       ? this.shadowRoot.activeElement.closest<HTMLElement>("tr")!.dataset.rowKey
       : undefined;
@@ -1353,6 +1253,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
     )
       this.#releaseColumnWidths();
     if (
+      this.activeToolsOnly ||
       !this.#hasFilters() ||
       (this.serverPaging === undefined &&
         ((this.rows.length === 0 && !this.keepToolbarWhenEmpty && !this.#hasSlottedFilters()) ||
@@ -1423,7 +1324,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
       }
     }
     if (changed.has("searchable") && !this.searchable) this.searchText = "";
-    if (changed.has("viewKey") || changed.has("columns")) {
+    if (changed.has("viewKey") || changed.has("columns") || changed.has("activeToolsOnly")) {
       this.#restoreView();
       if (this.#judgeFilters()) this.#persistView();
     }
@@ -1435,7 +1336,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
    * Stored filter strings and lists of strings join filterSelections, to be judged like any other
    * choice. */
   #restoreView(): void {
-    if (!this.viewKey || this.columns.length === 0) return;
+    if (!this.viewKey || this.columns.length === 0 || this.activeToolsOnly) return;
     if (!this.#restored) {
       this.#restored = true;
       this.#restoreColumns(this.viewKey);
@@ -1461,10 +1362,18 @@ export class WtDataTable<Row = unknown> extends LitElement {
             this.sortDirection = parsed.sortDirection;
         }
         if (parsed.filters && typeof parsed.filters === "object") {
-          const stored = Object.entries(parsed.filters as Record<string, unknown>).filter(
-            (entry): entry is [string, FilterChoice] => isFilterChoice(entry[1]),
+          const stored = Object.fromEntries(
+            Object.entries(parsed.filters as Record<string, unknown>).filter(
+              (entry): entry is [string, FilterChoice] => isFilterChoice(entry[1]),
+            ),
           );
-          this.filterSelections = { ...this.filterSelections, ...Object.fromEntries(stored) };
+          // A filter from a link can arrive before the first full toolbar restores its saved view.
+          for (const [key, choice] of Object.entries(stored)) {
+            if (!this.#temporaryFilters.has(key)) continue;
+            this.#temporaryFilters.set(key, choice);
+            delete stored[key];
+          }
+          this.filterSelections = { ...this.filterSelections, ...stored };
         }
       } catch {
         // A malformed store is ignored, exactly like a first visit.
@@ -1504,7 +1413,9 @@ export class WtDataTable<Row = unknown> extends LitElement {
     const movable = rest.filter((column) => column.pinned !== "end");
     const pinned = rest.filter((column) => column.pinned === "end");
     const byKey = new Map(movable.map((column) => [column.key, column]));
-    const ordered = [...new Set(this.columnOrder)].filter((key) => byKey.has(key));
+    const ordered = this.activeToolsOnly
+      ? []
+      : [...new Set(this.columnOrder)].filter((key) => byKey.has(key));
     for (const column of movable) {
       if (ordered.includes(column.key)) continue;
       const before = movable
@@ -1539,7 +1450,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
         index === 0 ||
         column.pinned === "end" ||
         column.choosable === undefined ||
-        (this.columnChoices[column.key] ?? column.choosable === "shown"),
+        ((!this.activeToolsOnly ? this.columnChoices[column.key] : undefined) ??
+          column.choosable === "shown"),
     );
     if (shown.some((column) => column !== ordered[0] && column.pinned !== "end")) return shown;
     const firstMovable = ordered.find((column, index) => index > 0 && column.pinned !== "end");
@@ -1997,6 +1909,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
   }
 
   #persistView(): void {
+    // A short list opened with a link has not read the previous view yet.
+    if (this.activeToolsOnly && !this.#restored) return;
     persistTableView(
       this.viewKey,
       {
@@ -2714,8 +2628,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
                   column,
                   column.sortValue === undefined
                     ? column.key === "actions" && column.pinned === "end"
-                      ? html`<wt-icon name="kebab"></wt-icon
-                          ><span class="visually-hidden">${column.label}</span>`
+                      ? html`<span class="visually-hidden">${column.label}</span>`
                       : headingLabel(column)
                     : html`<button
                         class="sort"
@@ -2826,7 +2739,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
   }
 
   #renderToolbar(activeCount: number) {
-    const hasFilters = this.#hasFilters();
+    const hasFilters = !this.activeToolsOnly && this.#hasFilters();
     const chooser = this.#offersChooser();
     const slotted = (name: string) => this.querySelector(`:scope > [slot="${name}"]`) !== null;
     const start = slotted("toolbar-start");
@@ -2834,7 +2747,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
     const search = slotted("toolbar-search");
     const expandAll = this.#renderExpandAll();
     if (
-      !this.searchable &&
+      !this.#showsSearch() &&
       !hasFilters &&
       !chooser &&
       !start &&
@@ -2858,7 +2771,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
         ?data-chooser=${chooser}
       >
         ${
-          this.searchable
+          this.#showsSearch()
             ? html`<wt-input
                 class="table-search"
                 variant="outlined"
@@ -3029,7 +2942,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
         name="toolbar-bottom"
       ></slot
       >${notice}${
-        this.#hasFilters()
+        !this.activeToolsOnly && this.#hasFilters()
           ? html`<div class="table-body">${this.#renderFiltersPanel()}${content}</div>`
           : content
       }${this.#renderPaging()}`;
@@ -3074,6 +2987,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
    * because the last shown movable column stays shown. */
   #offersChooser(): boolean {
     return (
+      !this.activeToolsOnly &&
       this.columns.some((column) => column.choosable !== undefined) &&
       this.columns.filter((column, index) => index > 0 && column.pinned !== "end").length >= 2
     );
@@ -3211,6 +3125,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
     if (this.rows.length === 0 && !showTotals) {
       const empty = this.readError ? nothing : tableMessage(this.emptyMessage, "empty-action");
       return this.keepToolbarWhenEmpty ||
+        (this.activeToolsOnly && (this.#showsSearch() || this.#filterTags.active().length > 0)) ||
         this.serverPaging !== undefined ||
         this.#hasSlottedFilters()
         ? this.#withToolbar(empty)

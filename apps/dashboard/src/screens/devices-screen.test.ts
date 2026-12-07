@@ -706,7 +706,7 @@ describe("the device table", () => {
     deviceProfileId: "dp1",
   };
 
-  it("returns to an unfiltered default view when a live update leaves a short list", async () => {
+  it("shows default columns but keeps active choices removable when a live update leaves a short list", async () => {
     const viewport: [number, number] = [innerWidth, innerHeight];
     await page.viewport(1280, 900);
     const key = "waitron.devices.table:columns";
@@ -739,12 +739,17 @@ describe("the device table", () => {
 
     vi.mocked(api.listDevices).mockResolvedValue(devices);
     liveData.invalidate([{ type: "devices", id: "changed-elsewhere" }]);
-    await expect.poll(() => table().shownKeys()).toHaveLength(2);
+    await expect.poll(() => table().rows).toHaveLength(2);
+    expect(table().shownKeys()).toEqual(["d1"]);
     await expect.poll(secondHeading).toContain(t("devices.device_profile"));
     await expect
       .element(page.getByRole("columnheader", { name: t("devices.column_battery") }))
       .toBeVisible();
-    expect(dq(table().shadowRoot!, "wt-input.table-search")).toBeNull();
+    expect(tableSearchInput(table().shadowRoot!).value).toBe("Grill");
+    const tag = table().shadowRoot!.querySelector(".filter-tag wt-icon-button")!;
+    await userEvent.click(tag);
+    await userEvent.fill(tableSearchInput(table().shadowRoot!), "");
+    await expect.poll(() => table().shownKeys()).toHaveLength(2);
     await expect
       .element(page.getByRole("button", { name: t("table.filters"), exact: false }))
       .not.toBeInTheDocument();
@@ -854,9 +859,12 @@ describe("the device table", () => {
       expect(dq(el.shadowRoot!, "[data-test=device-battery-mark-n]")).toBeNull();
     });
 
-    it("says Not reported for a device that has never reported", async () => {
+    it("shows a dash and keeps Not reported accessible when a battery has never reported", async () => {
       const el = await mountBattery([reported("x", null, null, null)]);
-      expect(cell(el, "x").textContent!.trim()).toBe(t("devices.battery_not_reported", "es-ES"));
+      expect(cell(el, "x").querySelector('[aria-hidden="true"]')?.textContent).toBe("—");
+      expect(cell(el, "x").querySelector('[part="visually-hidden"]')?.textContent).toBe(
+        t("devices.battery_not_reported", "es-ES"),
+      );
     });
 
     it.each([
@@ -881,8 +889,8 @@ describe("the device table", () => {
             scroll.scrollLeft = scroll.scrollWidth;
             expect(scroll.scrollLeft).toBeGreaterThan(0);
           } else expect(scroll.scrollWidth).toBe(scroll.clientWidth);
-          const label = cell(el, till.id);
-          expect(label.textContent!.trim()).toBe(t("devices.battery_not_reported", locale));
+          const label = cell(el, till.id).querySelector('[aria-hidden="true"]')!;
+          expect(label.textContent!.trim()).toBe("—");
           const text = document.createRange();
           text.selectNodeContents(label);
           const bounds = text.getBoundingClientRect();

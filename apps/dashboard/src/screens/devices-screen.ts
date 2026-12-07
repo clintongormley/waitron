@@ -1218,7 +1218,8 @@ export class DevicesScreen extends LitElement {
     const id = device.id;
     if (device.batteryLevel === null)
       return html`<span part="battery-reading" data-test=${`device-battery-${id}`}
-        >${t("devices.battery_not_reported")}</span
+        ><span aria-hidden="true">—</span
+        ><span part="visually-hidden">${t("devices.battery_not_reported")}</span></span
       >`;
     const at = device.batteryReportedAt;
     const stale = at !== null && this.now().getTime() > batteryStaleAfter(at);
@@ -1756,8 +1757,8 @@ export class DevicesScreen extends LitElement {
 
   #renderDevicesTable(): TemplateResult {
     const scoped = this.profileFilterId !== null;
-    const tools = showsTableTools(this.devices.length) || scoped;
-    const choosable = tools && !this.#phone.narrow ? "shown" : undefined;
+    const tools = showsTableTools(this.devices.length);
+    const choosable = !this.#phone.narrow ? "shown" : undefined;
     const columns: DataTableColumn<DeviceRow>[] = [
       {
         key: "name",
@@ -1771,32 +1772,21 @@ export class DevicesScreen extends LitElement {
       },
       {
         key: "profile",
-        filter: tools
-          ? {
-              label: t("devices.device_profile"),
-              allLabel: t("devices.filter_profile_all"),
-              value: (d) => (d.profileRetired ? "retired" : (d.deviceProfileId ?? "none")),
-              optionsPending: !this.profilesRead,
-              options: [
-                ...this.deviceProfiles.map((profile) => ({
-                  value: profile.id,
-                  label: profile.name,
-                })),
-                ...(this.profileFilterId !== null &&
-                !this.deviceProfiles.some(({ id }) => id === this.profileFilterId)
-                  ? [
-                      {
-                        value: this.profileFilterId,
-                        label: t("devices.linked_profile"),
-                        fixed: true,
-                      },
-                    ]
-                  : []),
-                { value: "none", fixed: true, label: t("equipment.none") },
-                { value: "retired", fixed: true, label: t("devices.profile_deleted") },
-              ],
-            }
-          : undefined,
+        filter: {
+          label: t("devices.device_profile"),
+          allLabel: t("devices.filter_profile_all"),
+          value: (d) => (d.profileRetired ? "retired" : (d.deviceProfileId ?? "none")),
+          optionsPending: !this.profilesRead,
+          options: [
+            ...this.deviceProfiles.map((profile) => ({ value: profile.id, label: profile.name })),
+            ...(this.profileFilterId !== null &&
+            !this.deviceProfiles.some(({ id }) => id === this.profileFilterId)
+              ? [{ value: this.profileFilterId, label: t("devices.linked_profile"), fixed: true }]
+              : []),
+            { value: "none", fixed: true, label: t("equipment.none") },
+            { value: "retired", fixed: true, label: t("devices.profile_deleted") },
+          ],
+        },
         choosable,
         label: t("devices.device_profile"),
         sortValue: (d) =>
@@ -1858,12 +1848,13 @@ export class DevicesScreen extends LitElement {
       noMatchesMessage=${tableNoMatches()}
       filterSearchPlaceholder=${t("categories.combobox_search")}
       filterNoResultsLabel=${t("categories.combobox_no_results")}
-      ?searchable=${tools}
+      searchable
+      ?active-tools-only=${!tools}
       ?keep-toolbar-when-empty=${scoped}
       wrap-to-fit
       searchLabel=${t("devices.search")}
       data-test="devices-table"
-      viewKey=${tools ? "waitron.devices.table" : nothing}
+      viewKey="waitron.devices.table"
       customiseColumnsLabel=${t("table.customise_columns")}
       customiseLabel=${t("table.customise")}
       restoreColumnsLabel=${t("table.restore_columns")}

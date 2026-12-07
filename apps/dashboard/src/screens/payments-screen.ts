@@ -2325,9 +2325,8 @@ export class PaymentsScreen extends LitElement {
     return status.online ? "online" : "offline";
   }
 
-  #readerColumns(tools: boolean): DataTableColumn<ReaderRow>[] {
+  #readerColumns(): DataTableColumn<ReaderRow>[] {
     return readerListColumns({
-      tools,
       phone: this.#phone.narrow,
       readers: this.readers ?? [],
       showProvider:
@@ -2675,9 +2674,10 @@ export class PaymentsScreen extends LitElement {
         filtersClearAllLabel=${t("table.filters_clear_all")}
         filtersCloseLabel=${t("table.filters_close")}
         aria-label=${t("nav.payments")}
-        ?searchable=${tools}
+        searchable
+        ?active-tools-only=${!tools}
         searchLabel=${t("payments.readers_search")}
-        viewKey=${tools ? "waitron.payments.readers.table" : nothing}
+        viewKey="waitron.payments.readers.table"
         customiseColumnsLabel=${t("table.customise_columns")}
         customiseLabel=${t("table.customise")}
         restoreColumnsLabel=${t("table.restore_columns")}
@@ -2689,7 +2689,7 @@ export class PaymentsScreen extends LitElement {
         lastShownColumnLabel=${t("table.column_last_shown")}
         columnPositionLabel=${t("table.column_position")}
         .rows=${this.readers ?? []}
-        .columns=${this.#readerColumns(tools)}
+        .columns=${this.#readerColumns()}
         .layoutHiddenColumns=${readerListHidden(this.#phone.narrow)}
         .rowCellParts=${() => "phone-row-cell"}
         ?wrap-to-fit=${this.#phone.narrow}

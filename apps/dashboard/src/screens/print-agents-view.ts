@@ -126,8 +126,10 @@ function bluetoothStatus(state: PrintAgentRow["bluetooth"]): TemplateResult | st
     >`;
 }
 
-export function printAgentColumns(actions: (row: PrintAgentRow) => TemplateResult) {
-  const withTools: DataTableColumn<PrintAgentTableRow>[] = [
+export function printAgentColumns(
+  actions: (row: PrintAgentRow) => TemplateResult,
+): DataTableColumn<PrintAgentTableRow>[] {
+  return [
     {
       key: "name",
       label: t("printers.name"),
@@ -184,15 +186,11 @@ export function printAgentColumns(actions: (row: PrintAgentRow) => TemplateResul
     },
     { key: "actions", label: t("printers.actions"), pinned: "end", cell: actions },
   ];
-  return {
-    withTools,
-    withoutTools: withTools.map((column) => ({ ...column, choosable: undefined })),
-  };
 }
 
 export function printAgentsTable(
   rows: PrintAgentTableRow[],
-  columns: ReturnType<typeof printAgentColumns>,
+  columns: DataTableColumn<PrintAgentTableRow>[],
   loading: boolean,
   errorMessage: string,
   add: TemplateResult | typeof nothing,
@@ -205,9 +203,10 @@ export function printAgentsTable(
     filterSearchPlaceholder=${t("categories.combobox_search")}
     filterNoResultsLabel=${t("categories.combobox_no_results")}
     data-test="agents-table"
-    ?searchable=${tools}
+    searchable
+    ?active-tools-only=${!tools}
     searchLabel=${t("printers.agents_search")}
-    viewKey=${tools ? "waitron.printers.agents.table" : nothing}
+    viewKey="waitron.printers.agents.table"
     customiseColumnsLabel=${t("table.customise_columns")}
     customiseLabel=${t("table.customise")}
     restoreColumnsLabel=${t("table.restore_columns")}
@@ -224,7 +223,7 @@ export function printAgentsTable(
     filtersCloseLabel=${t("table.filters_close")}
     aria-label=${t("printers.agents_title")}
     .rows=${rows}
-    .columns=${tools ? columns.withTools : columns.withoutTools}
+    .columns=${columns}
     .rowKey=${(a: PrintAgentRow) => a.id}
     .rowClick=${openAgent}
     .rowClickLabel=${(a: PrintAgentRow) => `${t("action.edit")}: ${a.name}`}

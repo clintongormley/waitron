@@ -67,6 +67,7 @@ import {
   printAgentsIntro,
   printAgentsStyles,
   printAgentsTable,
+  type PrintAgentTableRow,
 } from "./print-agents-view.js";
 import {
   BLUETOOTH_PIN,
@@ -2552,11 +2553,11 @@ export class PrintersScreen extends LitElement {
   }
 
   #agentColumnLocale = "";
-  #agentColumnList?: ReturnType<typeof printAgentColumns>;
+  #agentColumnList: DataTableColumn<PrintAgentTableRow>[] = [];
 
-  #agentColumns(): ReturnType<typeof printAgentColumns> {
+  #agentColumns(): DataTableColumn<PrintAgentTableRow>[] {
     const locale = currentLocale();
-    if (!this.#agentColumnList || locale !== this.#agentColumnLocale) {
+    if (locale !== this.#agentColumnLocale) {
       this.#agentColumnLocale = locale;
       this.#agentColumnList = printAgentColumns((agent) => this.#agentActions(agent));
     }
