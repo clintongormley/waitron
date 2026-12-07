@@ -75,13 +75,17 @@ it("gives the Used by link a full tap target on a phone", async () => {
   const viewport: [number, number] = [innerWidth, innerHeight];
   onTestFinished(() => page.viewport(...viewport));
   await page.viewport(390, 844);
-  const { app } = await mountProfileApp();
+  const { app } = await mountProfileApp({
+    devices: [device, { ...device, id: "counter-tablet", label: "Counter tablet" }],
+  });
   const count = () =>
     profileListRoot(profileScreen(app)).querySelector<HTMLAnchorElement>(
       'a[href="/devices/profile/dp1"]',
     );
   await expect.poll(() => count()?.getBoundingClientRect().height ?? 0).toBeGreaterThanOrEqual(44);
   expect(count()!.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+  expect(count()!.textContent?.trim()).toBe("2 devices");
+  expect(count()!.parentElement?.textContent).toContain("Till, phone or tablet");
   await userEvent.click(count()!);
   await expect.poll(() => location.pathname).toBe("/devices/profile/dp1");
 });
