@@ -674,6 +674,10 @@ describe("till-guest-bill on a sideways phone", () => {
   const footBar = (el: TillGuestBill) => root(el).querySelector("wt-foot-button-bar")!;
   const footButtons = (el: TillGuestBill) =>
     [...footBar(el).querySelectorAll("wt-button")].map((button) => button.getBoundingClientRect());
+  const footOrder = (el: TillGuestBill) =>
+    [...footBar(el).querySelectorAll("wt-button")].map((button) =>
+      button.getAttributeNames().find((name) => name.startsWith("data-guest-"))!,
+    );
   const inView = (el: TillGuestBill, shown: Element) => {
     const visible = body(el).getBoundingClientRect();
     const box = shown.getBoundingClientRect();
@@ -694,8 +698,9 @@ describe("till-guest-bill on a sideways phone", () => {
     expect(root(el).querySelector("#guest-bill-heading")!.closest("header")).toBeNull();
     expect(root(el).querySelector("[data-guest-skip]")!.closest("header")).not.toBeNull();
     expect(footBar(el).getAttribute("layout")).toBe("row");
-    const [leaveTip, noTip] = footButtons(el);
-    expect([noTip!.top, noTip!.left >= leaveTip!.right]).toEqual([leaveTip!.top, true]);
+    expect(footOrder(el)).toEqual(["data-guest-done", "data-guest-leave-tip"]);
+    const [noTip, leaveTip] = footButtons(el);
+    expect([leaveTip!.top, leaveTip!.left >= noTip!.right]).toEqual([noTip!.top, true]);
     expect(Math.abs(noTip!.width - leaveTip!.width)).toBeLessThan(1);
   });
 
@@ -713,6 +718,9 @@ describe("till-guest-bill on a sideways phone", () => {
     expect([ten!.top, fifteen!.top]).toEqual([five!.top, five!.top]);
     expect(root(el).querySelector("#guest-bill-heading")!.closest("header")).toBeNull();
     expect(footBar(el).getAttribute("layout")).toBe("row");
+    expect(footOrder(el)).toEqual(["data-guest-tip-back", "data-guest-tip-done"]);
+    const [back, done] = footButtons(el);
+    expect([done!.top, done!.left >= back!.right]).toEqual([back!.top, true]);
   });
 
   it("keeps the heading in the header, the foot's buttons stacked and the tiles in a column on an upright phone", async () => {
@@ -720,10 +728,14 @@ describe("till-guest-bill on a sideways phone", () => {
     expect(root(el).querySelector("#guest-bill-heading")!.closest("header")).not.toBeNull();
     expect(footBar(el).hasAttribute("layout")).toBe(false);
     expect(getComputedStyle(root(el).querySelector("[data-guest-total]")!).position).toBe("static");
+    expect(footOrder(el)).toEqual(["data-guest-leave-tip", "data-guest-done"]);
     const [leaveTip, noTip] = footButtons(el);
     expect(noTip!.top).toBeGreaterThanOrEqual(leaveTip!.bottom);
     await toTipStep(el);
     expect(root(el).querySelector("#guest-bill-heading")!.closest("header")).not.toBeNull();
+    expect(footOrder(el)).toEqual(["data-guest-tip-done", "data-guest-tip-back"]);
+    const [done, back] = footButtons(el);
+    expect(back!.top).toBeGreaterThanOrEqual(done!.bottom);
     const [five, ten] = [...root(el).querySelectorAll("[data-guest-tip]")].map((tile) =>
       tile.getBoundingClientRect(),
     );

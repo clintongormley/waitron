@@ -193,24 +193,29 @@ export class TillGuestBill extends LitElement {
     );
   }
 
-  #foot(labels: ReturnType<typeof guestBillLabelsFor>) {
+  #foot(labels: ReturnType<typeof guestBillLabelsFor>, sideways: boolean) {
     if (this.#onTipStep)
       return guestTipFoot(
         labels,
         chosenGuestTip(this.view.total, this.tip),
         (amount) => this.#tipDone(amount),
         () => this.#step(false),
+        sideways,
       );
     if (!this.tipOffered)
       return html`<wt-button variant="primary" data-guest-done @click=${this.#done}
         >${labels.handBack}</wt-button
       >`;
-    return html`<wt-button variant="primary" data-guest-leave-tip @click=${() => this.#step(true)}
-        >${labels.leaveTip}</wt-button
-      >
-      <wt-button variant="secondary" data-guest-done @click=${this.#done}
-        >${labels.noTip}</wt-button
-      >`;
+    const main = html`<wt-button
+      variant="primary"
+      data-guest-leave-tip
+      @click=${() => this.#step(true)}
+      >${labels.leaveTip}</wt-button
+    >`;
+    const other = html`<wt-button variant="secondary" data-guest-done @click=${this.#done}
+      >${labels.noTip}</wt-button
+    >`;
+    return sideways ? html`${other}${main}` : html`${main}${other}`;
   }
 
   #bill(language: string) {
@@ -321,7 +326,7 @@ export class TillGuestBill extends LitElement {
           : this.#bill(language)
       }
       <wt-foot-button-bar slot="footer" lang=${language} layout=${sideways ? "row" : nothing}
-        >${this.#foot(labels)}</wt-foot-button-bar
+        >${this.#foot(labels, sideways)}</wt-foot-button-bar
       >
     </wt-full-screen-panel>`;
   }

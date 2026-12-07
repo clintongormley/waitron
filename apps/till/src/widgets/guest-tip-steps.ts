@@ -60,15 +60,17 @@ export function guestTipFoot(
   tip: string | null,
   done: (tip: string) => void,
   back: () => void,
+  sideways: boolean,
 ): TemplateResult {
-  return html`<wt-button
-      variant=${tip === null ? "secondary" : "primary"}
-      data-guest-tip-done
-      ?disabled=${tip === null}
-      @click=${tip === null ? nothing : () => done(tip)}
-      >${labels.tipDone}</wt-button
-    >
-    <wt-button variant="secondary" data-guest-tip-back @click=${back}
-      >${labels.tipBack}</wt-button
-    >`;
+  const main = html`<wt-button
+    variant=${tip === null ? "secondary" : "primary"}
+    data-guest-tip-done
+    ?disabled=${tip === null}
+    @click=${tip === null ? nothing : () => done(tip)}
+    >${labels.tipDone}</wt-button
+  >`;
+  const other = html`<wt-button variant="secondary" data-guest-tip-back @click=${back}
+    >${labels.tipBack}</wt-button
+  >`;
+  return sideways ? html`${other}${main}` : html`${main}${other}`;
 }
