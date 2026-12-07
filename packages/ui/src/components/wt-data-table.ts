@@ -1360,7 +1360,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
     )
       this.#releaseColumnWidths();
     if (!this.#hasFilters()) this.filtersOpen = false;
-    if (!this.#offersChooser()) this.chooserOpen = false;
+    if (this.chooserOpen && !this.#offersChooser()) this.#closeChooser();
     if (
       this.#columnDrag &&
       changed.has("columns") &&
@@ -3082,6 +3082,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
    * because the last shown movable column stays shown. */
   #offersChooser(): boolean {
     return (
+      !this.hasAttribute("phone-rows") &&
       this.columns.some((column) => column.choosable !== undefined) &&
       this.columns.filter((column, index) => index > 0 && column.pinned !== "end").length >= 2
     );

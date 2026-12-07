@@ -3374,7 +3374,7 @@ describe("the card readers on a phone", () => {
   it("fits the Spanish search hint on a phone", async () => {
     setLocale("es-ES");
     const { el } = await mountAt("390px");
-    el.style.width = "374px";
+    el.style.width = "304px";
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     const input = tableSearchInput(table.shadowRoot!);
     const text = document.createElement("canvas").getContext("2d")!;

@@ -5,7 +5,7 @@ Ship the shared phone layout with Users first. Each cut fits three hours to its 
 ## Current design
 
 - [DESIGN.md](../../../DESIGN.md), **List rows** and **Current drawings**. The right halves of the Users, Products, Printers and Floor plans comparisons in `mockups/2026-12-07-phone-rows/` and their `NOTES.md` carry the 7 Dec 13:54 decision. Set aside the older phone rows in Products b2, Printers p3 and Floor plans f1–f6. Devices m7 (A1851 Q9) and Card readers (A1854 Q5) were approved on 4 Dec. Use the current drawings for other screens.
-- Keep the heading, Add, search, Filters, chooser and paging shown. Owner, 7 Dec 18:07, quoted in Lane D `questions.md` by the watcher at 18:12: “keep the search bar and filter buttons no matter what the table size - it makes the interface uniform and we don't need to think about all of these special cases”. #5497 owns the row-count threshold. The 14:02 decisions put availability in Products’ ⋮ and zone links behind their set.
+- Keep the heading, Add, search, Filters and paging shown. The chooser appears in the wide table (watcher, 8 Dec 00:23). Owner, 7 Dec 18:07, quoted in Lane D `questions.md` by the watcher at 18:12: “keep the search bar and filter buttons no matter what the table size - it makes the interface uniform and we don't need to think about all of these special cases”. #5497 owns the row-count threshold. The 14:02 decisions put availability in Products’ ⋮ and zone links behind their set.
 
 ## Pieces used
 

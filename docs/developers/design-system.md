@@ -882,8 +882,8 @@ For a dashboard list, give the table a `phoneRow(row)` callback that returns `ti
 `end` and `detail` content. Set `phoneRowLabel` if the summary needs a different heading from the
 first column. At 48 rem wide or less, the table uses the summary in the first column and keeps its
 pinned end columns and row controls. Headings remain accessible and appear when focused. Search,
-filters, sort and saved column choices still use the table’s regular columns. The chooser saves
-choices for the wide view. Use `layoutHiddenColumns` to omit particular columns from the regular
+filters, sort and saved column choices still use the table’s regular columns. The column chooser
+appears in the wide view. Use `layoutHiddenColumns` to omit particular columns from the regular
 table while retaining its search, sort, filters and column choices. The fixed phone summary keeps
 its heading and pinned end columns regardless of that list.
 

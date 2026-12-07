@@ -9922,7 +9922,7 @@ test("A462 Customise follows search through forwarded slot changes in a narrow c
   expect(trigger(el).getBoundingClientRect().width).toBeGreaterThan(0);
 });
 
-test("keeps Filters, slotted Search and Customise on one line above phone rows", async () => {
+test("keeps Filters and slotted Search on one line above phone rows", async () => {
   await inWindow(390, 844, async () => {
     const el = await table({
       ...phoneList,
@@ -9949,12 +9949,9 @@ test("keeps Filters, slotted Search and Customise on one line above phone rows",
     await expect.poll(() => el.hasAttribute("stacked-search")).toBe(true);
     const filter = el.shadowRoot!.querySelector(".filters-trigger")!.getBoundingClientRect();
     const input = search.getBoundingClientRect();
-    const chooser = trigger(el).getBoundingClientRect();
     const midpoint = ({ top, bottom }: DOMRect) => (top + bottom) / 2;
     expect(midpoint(input)).toBeCloseTo(midpoint(filter), 0);
-    expect(midpoint(chooser)).toBeCloseTo(midpoint(filter), 0);
     expect(input.left).toBeGreaterThan(filter.right);
-    expect(chooser.left).toBeGreaterThan(input.right);
   });
 });
 

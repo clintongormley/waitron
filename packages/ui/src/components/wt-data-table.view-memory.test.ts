@@ -62,7 +62,7 @@ function shownKeys(el: HTMLElement): (string | null)[] {
   );
 }
 
-test("shows a fixed phone summary while keeping saved wide columns and sort", async () => {
+test("hides the column chooser on phone rows and keeps saved wide columns and sort", async () => {
   const viewKey = "people.phone";
   localStorage.setItem(`${viewKey}:columns`, JSON.stringify({ city: false }));
   sessionStorage.setItem(
@@ -93,14 +93,19 @@ test("shows a fixed phone summary while keeping saved wide columns and sort", as
     );
   el.style.width = "49rem";
   await expect.poll(labels).toEqual(["Name", "Status"]);
+  const chooser = () => el.shadowRoot!.querySelector<HTMLButtonElement>(".columns-trigger");
+  chooser()!.click();
+  await el.updateComplete;
+  expect(chooser()!.getAttribute("aria-expanded")).toBe("true");
   el.style.width = "390px";
   await expect.poll(labels).toEqual(["Name"]);
   expect(shownKeys(el)).toEqual(["3", "2", "1"]);
-  expect(el.shadowRoot!.querySelector(".columns-trigger")).not.toBeNull();
+  expect(chooser()).toBeNull();
   expect(localStorage.getItem(`${viewKey}:columns`)).toBe('{"city":false}');
   el.style.width = "49rem";
   await expect.poll(labels).toEqual(["Name", "Status"]);
   expect(shownKeys(el)).toEqual(["3", "2", "1"]);
+  expect(chooser()!.getAttribute("aria-expanded")).toBe("false");
 });
 
 function filterChanges(el: WtDataTable<Person>): unknown[] {

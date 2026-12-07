@@ -131,10 +131,7 @@ export const tableFilterStyles = css`
 
   :host([stacked-search])
     .table-toolbar:has(> .filters-trigger)
-    .table-search-end[data-search]:is(:not([data-chooser]), :has(> .table-search)),
-  :host([stacked-search][phone-rows])
-    .table-toolbar:has(> .filters-trigger)
-    .table-search-end[data-search] {
+    .table-search-end[data-search]:is(:not([data-chooser]), :has(> .table-search)) {
     flex-basis: var(--compact-search-basis);
   }
 `;
