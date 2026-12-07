@@ -230,6 +230,7 @@ export class HoursApprovalQueue extends LitElement {
         display: block;
       }
       .list {
+        container: approval-queue / inline-size;
         max-inline-size: var(--wt-form-max-width);
         display: grid;
         gap: var(--wt-space-4);
@@ -370,6 +371,22 @@ export class HoursApprovalQueue extends LitElement {
       }
       .spoken-duration {
         ${visuallyHiddenStyles}
+      }
+      @container approval-queue (min-width: 500px) {
+        .dispute {
+          grid-template-columns: fit-content(50%) minmax(0, 1fr);
+        }
+        .day-facts:not([data-edit-day]) {
+          grid-template-columns: minmax(calc(var(--wt-tap-min) * 3.5), 32%) minmax(0, 1fr) auto var(
+              --chevron
+            );
+        }
+        [data-edit-day]::part(button) {
+          grid-template-columns: minmax(calc(var(--wt-tap-min) * 3.5), 32%) minmax(
+              0,
+              1fr
+            ) auto auto;
+        }
       }
     `,
   ];

@@ -263,6 +263,63 @@ it.each([
   },
 );
 
+const longNames: AttendanceLookups = {
+  viewer: { personId: "p1", canSelfApprove: false },
+  people: [
+    { personId: "worker", displayName: "Lucía Fernández" },
+    { personId: "colleague", displayName: "Ana Rivero" },
+    { personId: "manager", displayName: "Administrator" },
+    { personId: "p1", displayName: "Marta Ruiz" },
+  ],
+};
+function lineCount(element: Element): number {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  return new Set(
+    [...range.getClientRects()]
+      .filter((rect) => rect.width > 0)
+      .map((rect) => Math.round(rect.top)),
+  ).size;
+}
+
+it.each([
+  { width: 1024, dashboard: false },
+  { width: 1440, dashboard: true },
+])(
+  "keeps names and dispute labels on one line at $width px (dashboard: $dashboard)",
+  async ({ width, dashboard }) => {
+    const size = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(width, 844);
+    try {
+      const { el, root } = await mount(
+        {
+          items: [disputed],
+          finishedDays: [
+            { ...other, times: [...times], workedMinutes: 420 },
+            { ...other, personId: "colleague", times: [...times], workedMinutes: 420 },
+          ],
+        },
+        { dashboard, lookups: longNames },
+      );
+      if (dashboard) el.style.maxInlineSize = "760px";
+      await el.updateComplete;
+      const names = [...root.querySelectorAll(".finished strong:not([data-worked])")];
+      expect(names.map((name) => name.textContent)).toEqual(["Lucía Fernández", "Ana Rivero"]);
+      expect(names.map(lineCount)).toEqual([1, 1]);
+      const days = [...root.querySelectorAll(".finished .day-facts > span:not(.spoken-duration)")];
+      expect(new Set(days.map((day) => day.getBoundingClientRect().left)).size).toBe(1);
+      const labels = [...root.querySelectorAll(".dispute dt")];
+      expect(labels.map((label) => label.textContent!.trim())).toEqual([
+        "Administrator changed",
+        "Lucía says",
+      ]);
+      expect(labels.map(lineCount)).toEqual([1, 1]);
+    } finally {
+      await page.viewport(size.width, size.height);
+    }
+  },
+);
+
 it.each(["till", "dashboard"])(
   "keeps the own-hours refusal clear of the row divider on the %s",
   async (app) => {
