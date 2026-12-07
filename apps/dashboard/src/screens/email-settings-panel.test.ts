@@ -3,7 +3,7 @@ import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { DashboardApi } from "../api/client.js";
 import type { EmailSettingsView } from "../api/email-theme-api.js";
 import "./email-settings-panel.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 beforeEach(() => setLocale("en-GB"));
 afterEach(() => {
@@ -547,3 +547,26 @@ it.each([
     expect(q(el, "[data-test=remove]")).not.toBeNull();
   },
 );
+
+it("says the browser blocked the Cloud approval tab and asks Cloud for nothing", async () => {
+  const { el, client } = await mount({ ...stored, cloudStaffEmail: false });
+  const open = vi.spyOn(window, "open").mockReturnValue(null);
+  try {
+    q(el, "[data-test=cloud-enable]")!.click();
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=cloud-status]")?.textContent).toContain(t("email.cloud.blocked")),
+    );
+    expect(client.startStaffEmailApproval).not.toHaveBeenCalled();
+  } finally {
+    open.mockRestore();
+  }
+});
+
+it("names STARTTLS in the saved mail server summary", async () => {
+  const { el } = await mount({
+    ...stored,
+    settings: { ...stored.settings!, port: 587, encryption: "starttls" },
+  });
+  expect(q(el, "[data-test=summary]")?.textContent).toContain("smtp.example.test:587");
+  expect(q(el, "[data-test=summary]")?.textContent).toContain("(STARTTLS)");
+});
