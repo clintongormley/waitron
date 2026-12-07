@@ -1,3 +1,4 @@
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import "@waitron/ui/src/components/wt-input.js";
 import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
@@ -109,6 +110,7 @@ export class DeviceHomePreview extends LitElement {
 
   static override styles = [
     baseStyles,
+    emptyReadMessageStyles,
     menuTileStyles,
     menuHomeStyles,
     menuPathStyles,
@@ -131,6 +133,9 @@ export class DeviceHomePreview extends LitElement {
         border-radius: var(--wt-radius-md);
         background: var(--wt-color-bg);
       }
+      .frame:has(> [data-region="results"] > .empty-read-message) {
+        row-gap: var(--wt-space-3);
+      }
       /* At 360px wide, inside the dashboard's 12px phone gutters, three of HOME_GRID_COLUMNS' 100px
          columns fit only with this padding. */
       @media (max-width: 48rem) {
@@ -152,11 +157,6 @@ export class DeviceHomePreview extends LitElement {
 
       p {
         margin: 0;
-      }
-
-      .empty {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
       }
 
       [data-region="results"] h2 {
@@ -815,7 +815,7 @@ export class DeviceHomePreview extends LitElement {
       <h2 id="results-heading">${t("home.results")}</h2>
       ${
         found.length === 0
-          ? html`<p class="empty">${t("home.no_results")}</p>`
+          ? emptyReadMessage(t("home.no_results"))
           : menuGrid(found.map((offer) => this.#productTile(offer)))
       }
     </section>`;

@@ -1081,6 +1081,7 @@ export class DashboardApp extends LitElement {
   readonly #loadLocales = () => this.api.getLocales().then((r) => r.locales);
   @state() private alerts: AlertView[] = [];
   @state() private alertsVisible = false;
+  @state() private alertReadError: string | null = null;
   @state() private alertError: string | null = null;
   @state() private alertBusyKey: string | null = null;
   @state() private saveRefusal: { key: StringKey; name: string } | null = null;
@@ -1093,7 +1094,11 @@ export class DashboardApp extends LitElement {
   readonly #alertQueries = new DashboardQueries(
     this,
     () => this.api,
-    (error) => diag.record("warn", "alerts.load_failed", { code: codeOf(error) }),
+    (error) => {
+      const code = codeOf(error);
+      this.alertReadError = this.alerts.length === 0 ? code : null;
+      diag.record("warn", "alerts.load_failed", { code });
+    },
   );
   @state() private diskStop: DiskStopResponse | null = null;
   @state() private diskStopSignIn = false;
@@ -1755,7 +1760,13 @@ export class DashboardApp extends LitElement {
       .catch(() => undefined);
   }
 
+  #retryAlertRead = (): Promise<void> => {
+    this.api.liveData.invalidate([{ type: "incidents" }]);
+    return this.#alertQueries.settled("listAlerts");
+  };
+
   #applyAlerts(response: AlertsResponse): void {
+    this.alertReadError = null;
     this.alertsVisible = response.visible;
     if (!response.visible) {
       this.alerts = [];
@@ -1779,6 +1790,7 @@ export class DashboardApp extends LitElement {
     this.#alertArrivals.reset();
     this.alerts = [];
     this.alertsVisible = false;
+    this.alertReadError = null;
     this.alertError = null;
     this.alertBusyKey = null;
     this.alertToast = null;
@@ -2733,6 +2745,8 @@ export class DashboardApp extends LitElement {
                         data-test="alerts-bell"
                         .alerts=${this.alerts}
                         .error=${this.alertError}
+                        .readError=${this.alertReadError}
+                        .retryRead=${this.#retryAlertRead}
                         .busyKey=${this.alertBusyKey}
                         .canOpen=${this.#canOpenScreen}
                         @wt-alert-handle=${(e: CustomEvent<{ incidentId: string; key: string }>) =>

@@ -414,7 +414,9 @@ describe("till-portion-picker", () => {
     expect(q(el, '[data-pick-amount="c1"]')!.textContent!.trim()).toBe(money("20.00"));
     expect(q(el, '[data-pick-amount="h1"]')!.textContent!.trim()).toBe(money("9.00"));
     const empty = await picker([]);
-    expect(empty.el.shadowRoot!.textContent).toContain(t("table.move_dishes_none"));
+    expect(empty.el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      t("table.move_dishes_none"),
+    );
     expect(empty.el.shadowRoot!.querySelector('input[type="checkbox"]')).toBeNull();
   });
 

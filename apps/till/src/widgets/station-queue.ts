@@ -1,3 +1,4 @@
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import {
   kitchenAllergyBlock,
   kitchenAllergyMarker,
@@ -188,6 +189,7 @@ export class TillStationQueue extends LitElement {
 
   static override styles = [
     baseStyles,
+    emptyReadMessageStyles,
     dietBadgeStyles,
     nutritionIconStyles,
     kitchenAllergyStyles,
@@ -409,7 +411,7 @@ export class TillStationQueue extends LitElement {
       </div>
       <slot name="status"></slot>${this.#notices()}${
         this.groups.length === 0
-          ? html`<p class="empty">${t("station.empty")}</p>`
+          ? emptyReadMessage(t("station.empty"))
           : this.#fits()
             ? this.#board(cards)
             : this.#tabs(cards)

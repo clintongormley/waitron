@@ -132,7 +132,9 @@ describe("till-held-orders", () => {
   it("shows the empty placeholder when there are no parked orders", async () => {
     const { el } = await mountWidget<TillHeldOrders>("till-held-orders", { orders: [] });
     expect(el.shadowRoot!.querySelectorAll(".order")).toHaveLength(0);
-    expect(el.shadowRoot!.textContent).toContain(t("held.empty"));
+    expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      t("held.empty"),
+    );
   });
 
   it("renders one row per parked order with its number, label, item count and total", async () => {
@@ -787,7 +789,9 @@ describe("till-held-orders: moving a counter order to a table", () => {
 
     await openPicker(el);
 
-    expect(picker(el)!.textContent).toContain(t("held.no_tables"));
+    expect(picker(el)!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      t("held.no_tables"),
+    );
   });
 
   it("sends a seated table's move only once ready, and ignores readiness after cancelling the picker", async () => {
@@ -913,7 +917,10 @@ describe("till-held-orders: moving a counter order to a table", () => {
     const moved = heard(el, "move-held-order");
     await openPicker(el);
 
-    el.shadowRoot!.querySelector<HTMLElement>("[data-picker-cancel]")!.click();
+    const cancel =
+      picker(el)!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-picker-cancel]")!;
+    expect(cancel.variant).toBe("secondary");
+    cancel.click();
     await el.updateComplete;
 
     expect(picker(el)).toBeNull();

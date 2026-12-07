@@ -4663,7 +4663,9 @@ describe("the board's narrow tabs", () => {
     await pageAt(390, 844);
     const { el } = await mountBoard(layout(), []);
     expect(tabs(el)).toHaveLength(0);
-    expect(shadow(el).querySelector(".empty")!.textContent!.trim()).toBe(t("station.empty"));
+    expect(shadow(el).querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      t("station.empty"),
+    );
   });
 
   const chosen = (el: TillStationQueue) =>
@@ -4897,7 +4899,9 @@ describe("the board's header row and hidden columns", () => {
     });
     expect(columnsButton(el)).not.toBeNull();
     expect(shadow(el).querySelector("[data-kitchen-counts]")).toBeNull();
-    expect(shadow(el).querySelector(".empty")!.textContent!.trim()).toBe(t("station.empty"));
+    expect(shadow(el).querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      t("station.empty"),
+    );
   });
 
   it("the board's header row: Columns asks to open the window and changes nothing itself", async () => {

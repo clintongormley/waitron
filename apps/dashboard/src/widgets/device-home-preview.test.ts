@@ -491,6 +491,21 @@ describe("dashboard-device-home-preview", () => {
     },
   );
 
+  it("centres a no-match sentence below the search field", async () => {
+    const { el } = await mount();
+    await search(el, "chips");
+    const range = document.createRange();
+    range.selectNodeContents(root(el).querySelector('[data-region="results"] [role="status"]')!);
+    const sentence = range.getBoundingClientRect();
+    const field = root(el)
+      .querySelector('[data-region="search"] wt-input')!
+      .getBoundingClientRect();
+    const frame = root(el).querySelector(".frame")!.getBoundingClientRect();
+    const above = sentence.top - field.bottom;
+    const below = frame.bottom - sentence.bottom;
+    expect(Math.abs(above - below)).toBeLessThan(2);
+  });
+
   it("searches this menu's products only", async () => {
     const { el } = await mount();
     await search(el, "LÉMO");
@@ -500,9 +515,9 @@ describe("dashboard-device-home-preview", () => {
 
     await search(el, "chips");
     expect(tiles(el, "results")).toEqual([]);
-    expect(root(el).querySelector('[data-region="results"] .empty')!.textContent!.trim()).toBe(
-      "No products match",
-    );
+    expect(
+      root(el).querySelector('[data-region="results"] [role="status"]')?.textContent?.trim(),
+    ).toBe("No products match");
     await search(el, "");
     expect(regions(el)).toEqual(["search", "shortcuts", "structure"]);
     expect(root(el).querySelector('[data-region="search"] wt-input')!.getAttribute("name")).toBe(

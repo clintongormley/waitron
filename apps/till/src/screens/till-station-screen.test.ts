@@ -254,7 +254,9 @@ describe("till-station-screen", () => {
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
     await flush(el);
     expect(segmentedButtons(el.shadowRoot!, ".picker")).toHaveLength(0);
-    expect(el.shadowRoot!.textContent).toContain(t("station.no_stations"));
+    expect(el.shadowRoot!.querySelector('.screen > [role="status"]')?.textContent?.trim()).toBe(
+      t("station.no_stations"),
+    );
     expect(api.getStationQueue).not.toHaveBeenCalled();
   });
 
@@ -777,7 +779,7 @@ describe("till-station-screen", () => {
     const api = stubApi({ listStations: vi.fn().mockResolvedValue([]) });
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
     await flush(el);
-    el.shadowRoot!.querySelector(".empty")!.dispatchEvent(
+    el.shadowRoot!.querySelector('.screen > [role="status"]')!.dispatchEvent(
       new CustomEvent("advance-ticket-item", {
         detail: { itemId: "ti-1", stationId: "st-1", to: "preparing" },
         bubbles: true,
@@ -2367,7 +2369,9 @@ describe("till-station-screen follows its device's station screen choice (A366 d
     );
     expect(lines(el)).toEqual([t("station.unavailable").replace("{name}", "Fryer")]);
     expect(picks(el)).toEqual([]);
-    expect(el.shadowRoot!.querySelector(".picker, till-station-queue, .empty")).toBeNull();
+    expect(
+      el.shadowRoot!.querySelector(".picker, till-station-queue, .empty, .empty-read-message"),
+    ).toBeNull();
     expect(api.getStationQueue).not.toHaveBeenCalled();
   });
 
@@ -2395,7 +2399,9 @@ describe("till-station-screen follows its device's station screen choice (A366 d
           line.textContent!.trim(),
         ),
       ).toEqual([text]);
-      expect(el.shadowRoot!.querySelector(".picker, till-station-queue, .empty")).toBeNull();
+      expect(
+        el.shadowRoot!.querySelector(".picker, till-station-queue, .empty, .empty-read-message"),
+      ).toBeNull();
       expect(api.getStationQueue).not.toHaveBeenCalled();
     } finally {
       setLocale("en-GB");

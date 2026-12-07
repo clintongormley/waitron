@@ -1,3 +1,4 @@
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { LitElement, css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { trackDialog } from "./track-dialog.js";
@@ -17,6 +18,7 @@ export interface ReaderOption {
 export class TillReaderPicker extends LitElement {
   static override styles = [
     baseStyles,
+    emptyReadMessageStyles,
     menuOptionStyles,
     css`
       .list {
@@ -28,11 +30,6 @@ export class TillReaderPicker extends LitElement {
       .option {
         display: flex;
         align-items: center;
-      }
-
-      .empty {
-        margin: 0;
-        color: var(--wt-color-text-muted);
       }
     `,
   ];
@@ -64,7 +61,7 @@ export class TillReaderPicker extends LitElement {
     >
       ${
         this.readers.length === 0
-          ? html`<p class="empty">${t("reader_picker.empty")}</p>`
+          ? emptyReadMessage(t("reader_picker.empty"))
           : html`<div class="list" role="menu">
               ${this.readers.map((reader) => this.#renderOption(reader))}
             </div>`

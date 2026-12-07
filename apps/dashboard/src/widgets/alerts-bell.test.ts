@@ -220,8 +220,42 @@ describe("dashboard-alerts-bell", () => {
   });
 
   it("shows an empty message when nothing is open", async () => {
+    setLocale("en-GB");
     const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", { alerts: [] });
-    expect(q(el, "[data-test=alerts-empty]")).not.toBeNull();
+    el.open();
+    await el.updateComplete;
+    expect(q(el, '[role="status"]')?.textContent?.trim()).toBe("Nothing needs attention.");
+  });
+
+  it.each([
+    ["en-GB", "Can't reach the box.", "Try again"],
+    ["es-ES", "No se puede conectar con el servidor.", "Reintentar"],
+  ] as const)(
+    "uses the connection failure notice in %s when the box cannot be reached",
+    async (locale, title, retry) => {
+      setLocale(locale);
+      const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {
+        readError: "connection.failed",
+      });
+      el.open();
+      expect(q(el, '[data-stage="unreachable"] [role="alert"]')?.textContent?.trim()).toBe(title);
+      expect(q(el, "[data-first-read-retry]")?.textContent?.trim()).toBe(retry);
+    },
+  );
+
+  it("centres the empty sentence between the heading and See all", async () => {
+    setLocale("en-GB");
+    const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {});
+    el.open();
+    const range = document.createRange();
+    range.selectNodeContents(q(el, "h2")!);
+    const heading = range.getBoundingClientRect();
+    range.selectNodeContents(q(el, '[role="status"]')!);
+    const sentence = range.getBoundingClientRect();
+    const seeAll = q(el, "[data-test=alerts-see-all]")!.getBoundingClientRect();
+    const above = sentence.top - heading.bottom;
+    const below = seeAll.top - sentence.bottom;
+    expect(Math.abs(above - below)).toBeLessThan(3);
   });
 
   it("asks to handle an event without closing the panel", async () => {

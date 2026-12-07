@@ -129,7 +129,7 @@ it("lists a table that needs moving but cannot pick it, saying why, and Needs cl
 it("says so when there is no other table", async () => {
   const el = await mount({ targets: [] });
   expect(rows(el)).toEqual([]);
-  expect(el.shadowRoot!.querySelector("[data-no-targets]")!.textContent!.trim()).toBe(
+  expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
     "No other tables",
   );
 });

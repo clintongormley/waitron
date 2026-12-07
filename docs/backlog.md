@@ -1182,11 +1182,14 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
 - **A1799. One of each, round 2: loading, couldn't load, nothing here** (owner, 2026-12-02). Grey
   shapes while loading on every app (the till's first read, timer and notice), a pale red notice box
   with Try again for a failed load, a grey sentence centred in the list's frame for nothing here.
-  Shared tables and the Menus and Set menus lists show the loading shapes. Servers offers Try
-  again after a failed list read.
+  Shared tables and the Menus and Set menus lists show the loading shapes. Servers and the alerts
+  popup offer Try again after a failed list read.
   Convert the other screen failures and empty lists in the remaining adoption slices.
   Till Floor, Close drawer and Floor plans use the shared states. The shared table, till Basket,
-  Counter and menu search use the common empty state.
+  Counter and menu search use the common empty state. The alerts bell, Device home search, held
+  orders and their Move to table picker, station queues and the station chooser, table and bill
+  targets, spare and taken-off tables, readers, portions and joining also use that sentence.
+  Pass keeps its own empty line after its out-of-date notice. The empty line has no live status role.
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-2--loading-couldnt-load-nothing-here-a1799),
   [plan](superpowers/plans/2026-12-02-a1799-load-empty-error.md).
 - **A1812. One of each, round 11: delete questions, date filters and printer choosers**

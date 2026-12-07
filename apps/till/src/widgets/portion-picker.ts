@@ -1,3 +1,4 @@
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
@@ -70,6 +71,7 @@ export class TillPortionPicker extends LitElement {
   }
   static override styles = [
     baseStyles,
+    emptyReadMessageStyles,
     tickStyles,
     dotPartStyles,
     css`
@@ -173,10 +175,6 @@ export class TillPortionPicker extends LitElement {
         min-width: 6ch;
         text-align: center;
         font-variant-numeric: tabular-nums;
-      }
-      .empty {
-        margin: 0;
-        color: var(--wt-color-text-muted);
       }
     `,
   ];
@@ -367,7 +365,7 @@ export class TillPortionPicker extends LitElement {
   }
 
   override render() {
-    if (this.rows.length === 0) return html`<p class="empty">${t("table.move_dishes_none")}</p>`;
+    if (this.rows.length === 0) return emptyReadMessage(t("table.move_dishes_none"));
     if (this.mode === "quantity")
       return html`<div>${this.rows.map((row) => this.#quantityRow(row))}</div>`;
     return html`<div class="rows">${this.rows.map((row) => this.#row(row))}</div>`;

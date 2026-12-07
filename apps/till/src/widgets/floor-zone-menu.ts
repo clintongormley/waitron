@@ -1,3 +1,4 @@
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, inNumberOrder } from "@waitron/ui";
@@ -18,6 +19,7 @@ const inNameOrder = (tables: TableState[]): TableState[] =>
 export class TillFloorZoneMenu extends LitElement {
   static override styles = [
     baseStyles,
+    emptyReadMessageStyles,
     css`
       :host([embedded]) {
         position: absolute;
@@ -34,11 +36,6 @@ export class TillFloorZoneMenu extends LitElement {
         align-items: center;
         justify-content: space-between;
         gap: var(--wt-space-2);
-      }
-
-      .empty {
-        margin: 0;
-        color: var(--wt-color-text-muted);
       }
 
       .heading {
@@ -95,7 +92,7 @@ export class TillFloorZoneMenu extends LitElement {
     const spares = inNameOrder(sparesOf(this.tables));
     return html`${
       spares.length === 0
-        ? html`<p class="empty" data-empty>${t("floor.no_spares")}</p>`
+        ? emptyReadMessage(t("floor.no_spares"))
         : html`<div class="rows">
             ${spares.map(
               (table) =>
@@ -116,7 +113,7 @@ export class TillFloorZoneMenu extends LitElement {
     const takenOff = inNameOrder(takenOffOf(this.tables));
     return html`${
       takenOff.length === 0
-        ? html`<p class="empty" data-empty>${t("floor.none_taken_off")}</p>`
+        ? emptyReadMessage(t("floor.none_taken_off"))
         : html`<div class="rows">
             ${takenOff.map(
               (table) =>

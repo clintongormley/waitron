@@ -1,3 +1,4 @@
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { repeat } from "lit/directives/repeat.js";
 import { counterFloorRowStyles } from "./counter-floor-row-styles.js";
@@ -43,6 +44,7 @@ function heldLabel(order: HeldOrderSummary): string | null {
 export class TillHeldOrders extends LitElement {
   static override styles = [
     baseStyles,
+    emptyReadMessageStyles,
     orderPreviewStyles,
     tableTargetStyles,
     signalChipStyles,
@@ -53,13 +55,6 @@ export class TillHeldOrders extends LitElement {
     css`
       :host {
         display: block;
-      }
-
-      .empty {
-        margin: 0;
-        padding: var(--wt-space-4);
-        color: var(--wt-color-text-muted);
-        text-align: center;
       }
 
       .order {
@@ -130,11 +125,6 @@ export class TillHeldOrders extends LitElement {
       :host([floor]) .order.parked .meta {
         grid-column: 3;
         grid-row: 1;
-      }
-
-      .picker-empty {
-        margin: 0;
-        color: var(--wt-color-text-muted);
       }
     `,
   ];
@@ -395,7 +385,7 @@ export class TillHeldOrders extends LitElement {
     >
       ${
         tables.length === 0
-          ? html`<p class="picker-empty">${t("held.no_tables")}</p>`
+          ? emptyReadMessage(t("held.no_tables"))
           : html`<div class="action-options">
               ${tables
                 .sort((a, b) => inNumberOrder(shownName(a), shownName(b)))
@@ -413,7 +403,7 @@ export class TillHeldOrders extends LitElement {
       <wt-button
         slot="footer"
         data-picker-cancel
-        variant="ghost"
+        variant="secondary"
         @click=${() => this.#closePicker()}
       >
         ${t("action.cancel")}
@@ -426,7 +416,7 @@ export class TillHeldOrders extends LitElement {
     return html`
       ${
         this.orders.length === 0
-          ? html`<p class="empty">${t("held.empty")}</p>`
+          ? emptyReadMessage(t("held.empty"))
           : repeat(
               this.orders,
               (order) => order.id,

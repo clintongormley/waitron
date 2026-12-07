@@ -53,13 +53,20 @@ describe.each(["light", "dark"] as const)("dashboard-alerts-bell a11y (%s theme)
     await expectNoA11yViolations(host);
   });
 
-  it("open and empty, and open with an error message", async () => {
+  it("opens with an empty list, an action error or a failed read", async () => {
     const { el, host } = await mountWidget<AlertsBell>(
       "dashboard-alerts-bell",
-      { alerts: [], error: "alert.not_found" },
+      { alerts: [] },
       theme,
     );
     el.open();
+    await expectNoA11yViolations(host);
+    el.error = "alert.not_found";
+    await el.updateComplete;
+    await expectNoA11yViolations(host);
+    el.error = null;
+    el.readError = "server.internal";
+    await el.updateComplete;
     await expectNoA11yViolations(host);
   });
 });
