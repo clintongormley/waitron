@@ -451,11 +451,23 @@ test("server sorting and Clear all retain the existing events and never persist 
 });
 
 test.each([
-  { list: "a server-paged list", paged: true, slotted: false, clears: 1 },
-  { list: "a local list with its own filters", paged: false, slotted: true, clears: 1 },
-  { list: "a local list with only column filters", paged: false, slotted: false, clears: 0 },
+  { list: "a server-paged list", outcome: "asks", paged: true, slotted: false, clears: 1 },
+  {
+    list: "a local list with its own filters",
+    outcome: "asks",
+    paged: false,
+    slotted: true,
+    clears: 1,
+  },
+  {
+    list: "a local list with only column filters",
+    outcome: "does not ask",
+    paged: false,
+    slotted: false,
+    clears: 0,
+  },
 ])(
-  "Clear all asks the page, across shadow boundaries, to clear its own filters only on $list",
+  "Clear all on $list $outcome the page, across shadow boundaries, to clear its own filters",
   async (each) => {
     const el = (await mountInShadowRoot(
       '<wt-data-table aria-label="Bills"></wt-data-table>',

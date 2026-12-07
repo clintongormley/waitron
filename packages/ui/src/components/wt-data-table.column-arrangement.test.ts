@@ -652,8 +652,10 @@ test("a dragged column's copy is no wider than the choices list, however long it
   const start = grab(el, "m1", 42);
   try {
     send("pointermove", 42, start.x, start.y + 10);
-    const copy = panel(el).querySelector<HTMLElement>(".drag-copy")!;
-    expect(copy.offsetWidth).toBe(Math.round(row.width));
+    const copy = panel(el).querySelector<HTMLElement>(".drag-copy");
+    expect(copy).not.toBeNull();
+    expect(copy!.offsetWidth).toBeGreaterThan(0);
+    expect(copy!.offsetWidth).toBeLessThanOrEqual(Math.round(row.width));
   } finally {
     send("pointercancel", 42, start.x, start.y + 10);
   }

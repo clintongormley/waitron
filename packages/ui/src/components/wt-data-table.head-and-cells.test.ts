@@ -1010,6 +1010,8 @@ test("in a tree row that opens something, a click on a cell opens it unless the 
   const cells = el.shadowRoot!.querySelectorAll('tr[data-row-key="eggs"] td');
   const hit = (cell: Element) => el.shadowRoot!.elementFromPoint(box(cell).x + 2, box(cell).y + 2);
   expect(hit(cells[2]!)).toBe(cells[2]);
+  (cells[2] as HTMLElement).click();
+  expect(opened).not.toHaveBeenCalled();
   const activator = hit(cells[1]!) as HTMLButtonElement;
   expect(activator.matches(".row-activate")).toBe(true);
   activator.click();
@@ -1463,7 +1465,7 @@ test("a searchable list that is loading or failed shows its message without a se
 });
 
 for (const tree of [false, true]) {
-  test(`only a pinned column that opens the row carries the row's link, tree ${tree}`, async () => {
+  test(`besides the row's own link, only a pinned column that opens the row offers a copy of it, tree ${tree}`, async () => {
     const el = await table({
       rows: rows.filter((row) => row.parent === null),
       rowParent: tree ? (row) => row.parent : undefined,
@@ -1491,38 +1493,25 @@ for (const tree of [false, true]) {
 }
 
 for (const tree of [false, true]) {
-  test(`a filter keeps the whole table at the width of the columns it holds, tree ${tree}`, async () => {
+  test(`a filter keeps a table sized to its content at the width its columns had, tree ${tree}`, async () => {
     await wide();
-    const el = await table({
-      rows: widthRows,
-      columns: [nameColumn, statusColumn],
-      rowParent: tree ? (row) => row.parent : undefined,
-    });
-    const native = () => el.shadowRoot!.querySelector("table")!;
-    const before = headerWidths(el);
+    const sized = async (rows: Row[]) => {
+      const el = await table({
+        rows,
+        columns: [nameColumn, statusColumn],
+        rowParent: tree ? (row) => row.parent : undefined,
+      });
+      el.style.width = "fit-content";
+      return el;
+    };
+    const tableWidth = (el: WtDataTable<Row>) => box(el.shadowRoot!.querySelector("table")!).width;
+    const natural = await sized(widthRows.slice(0, 1));
+    const el = await sized(widthRows);
+    const before = { table: tableWidth(el), headers: headerWidths(el) };
+    expect(tableWidth(natural)).toBeLessThan(before.table);
     await chooseActive(el);
-    const held = [...native().querySelectorAll<HTMLTableColElement>("colgroup col")].map((col) =>
-      parseFloat(col.style.width),
-    );
-    expect(held).toHaveLength(2);
-    held.forEach((width, index) => expect(width).toBeCloseTo(before[index]!, 1));
-    expect(parseFloat(native().style.width)).toBeCloseTo(held[0]! + held[1]!, 1);
-    expect(headerWidths(el)).toEqual(before);
+    for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
+    expect(el.shadowRoot!.querySelectorAll("tbody tr")).toHaveLength(1);
+    expect({ table: tableWidth(el), headers: headerWidths(el) }).toEqual(before);
   });
 }
-
-test("in a tree row that opens something, a click on a column that opts out opens nothing", async () => {
-  await wide();
-  const opened = vi.fn();
-  const el = await table({
-    ...treeProps,
-    columns: [nameColumn, { key: "own", label: "Own", activatesRow: false, cell: () => "" }],
-    rowClick: opened,
-  });
-  const own = el.shadowRoot!.querySelector('tr[data-row-key="eggs"] td:last-child')!;
-  const at = box(own);
-  const hit = el.shadowRoot!.elementFromPoint(at.x + 2, at.y + 2) as HTMLElement;
-  expect(hit).toBe(own);
-  hit.click();
-  expect(opened).not.toHaveBeenCalled();
-});

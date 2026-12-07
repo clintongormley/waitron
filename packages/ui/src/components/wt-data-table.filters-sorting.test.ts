@@ -401,7 +401,7 @@ const candidateRows: TreeRow[] = [
   { id: "retired", parent: null, name: "Coffee retired" },
 ];
 
-test("an opted-in tree asks for its candidates only while a search or filter narrows it", async () => {
+test("a search alone in an opted-in tree gives its cells no filter matches, and asks for candidates saying no filter is chosen", async () => {
   const asked = vi.fn((rows: readonly TreeRow[]) => rows.filter((row) => row.id !== "retired"));
   const el = await treeTable({
     rows: candidateRows,
@@ -436,7 +436,7 @@ test("a tree without flat search finds rows its candidate narrowing would leave 
   expect(asked).not.toHaveBeenCalled();
 });
 
-test("a flat tree search that opens paths keeps rows its candidates leave out hidden, and marks context rows", async () => {
+test("a flat tree search ignores searchOpensPath: a row its candidates leave out shows only as a match's context row", async () => {
   const el = await treeTable({
     rows: [
       { id: "a", parent: null, name: "Coffee" },
@@ -459,4 +459,42 @@ test("a flat tree search that opens paths keeps rows its candidates leave out hi
   expect(el.shadowRoot!.querySelector('tr[data-row-key="b"] td')!.textContent).toContain(
     "Beans (context)",
   );
+});
+
+test("a filter alone in an opted-in tree shows only the folders that hold a matching row", async () => {
+  const productStatus: Record<string, string> = { espresso: "active", iced: "off" };
+  const isFolder = (row: TreeRow) => !(row.id in productStatus);
+  const el = await treeTable({
+    rows: [
+      { id: "hot", parent: null, name: "Hot drinks" },
+      { id: "espresso", parent: "hot", name: "Espresso" },
+      { id: "cold", parent: null, name: "Cold drinks" },
+      { id: "iced", parent: "cold", name: "Iced tea" },
+      { id: "empty", parent: null, name: "Empty folder" },
+    ],
+    columns: [
+      {
+        ...treeColumns[0]!,
+        filter: {
+          label: "Status",
+          allLabel: "Any status",
+          value: (row) => (isFolder(row) ? ["active", "off"] : productStatus[row.id]!),
+          options: [
+            { value: "active", label: "Active" },
+            { value: "off", label: "Inactive" },
+          ],
+        },
+      },
+    ],
+    filterCandidates: (rows, hasFilters) => {
+      if (!hasFilters) return rows;
+      const holding = new Set(rows.filter((row) => !isFolder(row)).map((row) => row.parent));
+      return rows.filter((row) => !isFolder(row) || holding.has(row.id));
+    },
+    rowCollapsible: () => false,
+  });
+  expect(el.shownKeys()).toEqual(["hot", "espresso", "cold", "iced", "empty"]);
+  el.chooseFilter("name", ["active"]);
+  await el.updateComplete;
+  expect(el.shownKeys()).toEqual(["hot", "espresso"]);
 });
