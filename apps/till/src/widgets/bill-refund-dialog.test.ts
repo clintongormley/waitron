@@ -899,37 +899,41 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
     expect(chosen.bottom).toBeLessThanOrEqual(visible.bottom);
   });
 
-  it("fits the overpaid keypad to the scrolling sheet after a wide resize", async () => {
-    await pageAt(1024, 1100);
-    const payment = paymentOf();
-    const payments = [
-      payment,
-      ...Array.from({ length: 7 }, (_, index) => paymentOf({ id: `other-${index}` })),
-    ];
-    const el = await mount({
-      payment,
-      suggested: "10.00",
-      overpaid: { excess: "10.00", bill: "Bill 1", payments },
-    });
-    await settled(el);
-    await pageAt(1024, 800);
-    await settled(el);
-    const amount = field(el, "amount")!;
-    await amount.updateComplete;
-    amount.shadowRoot!.querySelector("input")!.focus();
-    await settled(el);
-    const scroller = root(el)
-      .querySelector("wt-step-sheet")
-      ?.shadowRoot?.querySelector("[part=rows]");
-    expect(scroller).toBeDefined();
-    expect(scroller!.scrollHeight).toBeGreaterThan(scroller!.clientHeight);
-    const pad = root(el).querySelector("till-numeric-pad")!;
-    expect(pad.hasAttribute("compact")).toBe(true);
-    expect(pad.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      scroller!.getBoundingClientRect().bottom + 1,
-    );
-    expect(actions(el).getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
-  });
+  it.each(["amount", "keypad"] as const)(
+    "fits the overpaid keypad when the %s takes focus after a wide resize",
+    async (focus) => {
+      await pageAt(1024, 1100);
+      const payment = paymentOf();
+      const payments = [
+        payment,
+        ...Array.from({ length: 7 }, (_, index) => paymentOf({ id: `other-${index}` })),
+      ];
+      const el = await mount({
+        payment,
+        suggested: "10.00",
+        overpaid: { excess: "10.00", bill: "Bill 1", payments },
+      });
+      await settled(el);
+      await pageAt(1024, 800);
+      await settled(el);
+      const pad = root(el).querySelector("till-numeric-pad")!;
+      const amount = field(el, "amount")!;
+      await amount.updateComplete;
+      const target = focus === "amount" ? amount.shadowRoot!.querySelector("input")! : pad;
+      target.focus({ preventScroll: true });
+      await settled(el);
+      const scroller = root(el)
+        .querySelector("wt-step-sheet")
+        ?.shadowRoot?.querySelector("[part=rows]");
+      expect(scroller).toBeDefined();
+      expect(scroller!.scrollHeight).toBeGreaterThan(scroller!.clientHeight);
+      expect(pad.hasAttribute("compact")).toBe(true);
+      expect(pad.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        scroller!.getBoundingClientRect().bottom + 1,
+      );
+      expect(actions(el).getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+    },
+  );
 
   async function inView(el: TillBillRefundDialog): Promise<void> {
     await settled(el);

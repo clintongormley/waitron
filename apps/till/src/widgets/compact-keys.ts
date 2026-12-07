@@ -29,7 +29,8 @@ export function compactKeys(host: ReactiveControllerHost): MediaQueryController 
  * buttons, with as much of the body's padding under it as is left over its heading but never less
  * than a quarter of it, whenever its contents change size. Compact keys do not go back while the
  * window keeps its size; a resized window measures again from full-size keys. A form sheet
- * keeps the first rows in view on opening and scrolls to the keys when the amount takes focus.
+ * keeps the first rows in view on opening and scrolls to the keys when the amount or keypad takes
+ * focus.
  */
 export class DialogKeysFit implements ReactiveController {
   readonly #host: LitElement;
@@ -52,8 +53,7 @@ export class DialogKeysFit implements ReactiveController {
   };
   readonly #observer = new ResizeObserver(this.#scheduleFit);
   readonly #onFocus = () => {
-    if (this.#dialog?.localName === "wt-step-sheet" && this.#amount()?.matches(":focus-within"))
-      this.#scheduleFit();
+    if (this.#dialog?.localName === "wt-step-sheet") this.#scheduleFit();
   };
   readonly #windowResized = () => {
     if (!this.#compact) return;
@@ -130,10 +130,14 @@ export class DialogKeysFit implements ReactiveController {
       this.#host.requestUpdate();
       return;
     }
-    if (this.#dialog?.localName === "wt-step-sheet" && !this.#amount()?.matches(":focus-within"))
-      return;
     const pad = this.#host.renderRoot.querySelector("till-numeric-pad");
     if (pad === null) return;
+    if (
+      this.#dialog?.localName === "wt-step-sheet" &&
+      !pad.matches(":focus-within") &&
+      !this.#amount()?.matches(":focus-within")
+    )
+      return;
     const style = getComputedStyle(scroller);
     const padding = [style.paddingBlockStart, style.paddingBlockEnd].map(parseFloat);
     const overflow = scroller.scrollHeight - scroller.clientHeight;
