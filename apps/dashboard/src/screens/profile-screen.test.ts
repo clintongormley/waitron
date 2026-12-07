@@ -1708,7 +1708,7 @@ describe("your profile — field errors and request refusals", () => {
     const described = language.shadowRoot!.getElementById(
       control.getAttribute("aria-describedby")!,
     )!;
-    expect(described.textContent!.trim()).toBe("Ese idioma no está disponible. Elige otro.");
+    expect(described.textContent!.trim()).toBe("Ese idioma no está disponible.");
     expect(await bottomOf(el)).toBe("");
     expect(await nativeSaveDisabled(el)).toBe(false);
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(language));

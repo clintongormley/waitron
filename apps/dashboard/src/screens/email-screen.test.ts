@@ -6,6 +6,7 @@ import type { EmailInbox } from "../api/email-theme-api.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { EmailScreen } from "./email-screen.js";
 import { codeMessage } from "../i18n/codes.js";
+import { es } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
 
 afterEach(() => {
@@ -242,7 +243,9 @@ it.each(["resumed", "changed", "operator", "failed"] as const)(
     expect(send).toHaveBeenCalledExactlyOnceWith(pauseId);
     if (scenario === "failed") {
       await vi.waitFor(() =>
-        expect(q(el, ".pause wt-notice")?.textContent).toContain("Try again."),
+        expect(q(el, ".pause wt-notice")?.textContent).toBe(
+          "Waitron Cloud could not resume sending.",
+        ),
       );
       await expect.element(resume).toBeEnabled();
       return;
@@ -290,12 +293,24 @@ it("shows the resume result and the failed status refresh separately", async () 
 it.each([
   ["queued", "Waitron Cloud queued the email.", null],
   ["already_queued", "Waitron Cloud already queued the email.", null],
-  ["blocked", "Ask the recipient to check their address", null],
-  ["cooldown", "once every 30 days", 3600],
-  ["unknown", "Use Retry email to check the previous attempt", null],
-  ["refused", "Waitron Cloud did not queue the email", null],
-  ["paused", "Waitron Cloud has paused paid email", null],
-  ["allowance_exhausted", "used its email allowance in Waitron Cloud", null],
+  [
+    "blocked",
+    "Waitron Cloud kept this address blocked. This attempt did not use a 30-day lift.",
+    null,
+  ],
+  [
+    "cooldown",
+    "Waitron Cloud can lift a block on an address once every 30 days. The next lift is available from 2 Dec 2026 13:00.",
+    3600,
+  ],
+  [
+    "unknown",
+    "Waitron Cloud could not confirm whether it queued this email. If Waitron Cloud cannot confirm it, Waitron waits 24 hours from the previous attempt before it can send another copy.",
+    null,
+  ],
+  ["refused", "Waitron Cloud did not queue the email.", null],
+  ["paused", "Waitron Cloud has paused paid email. The email was not sent.", null],
+  ["allowance_exhausted", "This venue has used its email allowance in Waitron Cloud.", null],
 ] as const)(
   "shows the %s typed retry reply (%j, delay %s)",
   async (status, wording, retryAfterSeconds) => {
@@ -346,7 +361,9 @@ it.each([
     ).toBe(false);
     await page.getByRole("textbox", { name: /Type the full email address/ }).fill(address);
     await page.getByRole("button", { name: "Send retry" }).click();
-    await vi.waitFor(() => expect(page.getByText(wording).query()).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(q(el, ".failure-row wt-notice")?.textContent?.trim()).toBe(wording),
+    );
     if (status === "queued" || status === "already_queued") {
       expect(retry.query()).toBeNull();
     }
@@ -355,13 +372,10 @@ it.each([
       await expect.element(retry).toBeDisabled();
     }
     if (status === "cooldown") {
-      expect(q(el, ".failure-row wt-notice")?.textContent).toContain(
-        "You can try again from 2 Dec 2026 13:00.",
-      );
       setLocale("es-ES");
       await vi.waitFor(() => {
-        expect(q(el, ".failure-row wt-notice")?.textContent).toContain(
-          "Puedes volver a intentarlo desde 2 dic 2026 13:00.",
+        expect(q(el, ".failure-row wt-notice")?.textContent?.trim()).toBe(
+          es["email.retry.cooldown_until"].replace("{date}", "2 dic 2026 13:00"),
         );
       });
     }

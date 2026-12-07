@@ -22,7 +22,7 @@ export const catalanUsersAndAccessRoles = {
   "access_roles.copy_name": "Nom del rol nou",
   "access_roles.delete": "Elimina el rol",
   "access_roles.delete_message": "{count} persones tenen el rol {role}. Si l’elimines, el perdran.",
-  "access_roles.load_error": "No s’han pogut carregar els rols d’accés. Prem Actualitza.",
+  "access_roles.load_error": "No s’han pogut carregar els rols d’accés.",
   "access_roles.empty": "No hi ha cap rol d’accés.",
   "access_roles.name_required": "Introdueix un nom per al rol.",
   "access_roles.limited":
@@ -159,9 +159,9 @@ export const catalanUsersAndAccessRoles = {
   "staff.data_copy_not_found_unreloaded":
     "{name} surt en aquesta llista, però el servidor no en té cap registre. És un error de Waitron.",
   "staff.reactivate_name_taken":
-    "Un altre compte ja fa servir aquest nom i no s’ha reactivat el compte. Si és la mateixa persona, deixa el compte desactivat: l’exportació del registre horari ja inclou les hores de tots dos comptes. Si és una altra persona, canvia un dels noms amb Edita… i torna-ho a provar.",
+    "Un altre compte ja fa servir aquest nom i no s’ha reactivat el compte. L’exportació del registre horari inclou les hores de tots dos comptes.",
   "staff.email_missing_needs_admin":
-    "Aquest usuari no té adreça electrònica. No s’ha enviat cap invitació ni s’ha canviat res. Per afegir-ne una et cal permís per canviar el correu d’altres persones. Inicia la sessió com a administrador: primer es tancarà aquesta sessió. Amb Edita…, afegeix-hi el correu i, si hi falten, el nom i els cognoms. Després prova-ho de nou.",
+    "Aquest usuari no té adreça electrònica. No s’ha enviat cap invitació ni s’ha canviat res. Per afegir-ne una et cal permís per canviar el correu d’altres persones. Iniciar la sessió com a administrador tanca la sessió actual.",
   "person.new": "Afegeix un usuari",
   "person.name": "Nom",
   "person.first_names": "Nom o noms",
@@ -285,9 +285,9 @@ export const valencianUsersAndAccessRoles = {
   "staff.data_copy_not_found_unreloaded":
     "{name} apareix en esta llista, però el servidor no en té cap registre. És un error de Waitron.",
   "staff.reactivate_name_taken":
-    "Un altre compte ja usa este nom i no s’ha reactivat el compte. Si és la mateixa persona, deixa el compte desactivat: l’exportació del registre horari ja inclou les hores dels dos comptes. Si és una altra persona, canvia un dels noms amb Edita… i torna-ho a provar.",
+    "Un altre compte ja usa este nom i no s’ha reactivat el compte. L’exportació del registre horari inclou les hores dels dos comptes.",
   "staff.email_missing_needs_admin":
-    "Este usuari no té adreça electrònica. No s’ha enviat cap invitació ni s’ha canviat res. Per a afegir-ne una et cal permís per a canviar el correu d’altres persones. Inicia la sessió com a administrador: primer es tancarà esta sessió. Amb Edita…, afig el correu i, si falten, el nom i els cognoms. Després prova-ho de nou.",
+    "Este usuari no té adreça electrònica. No s’ha enviat cap invitació ni s’ha canviat res. Per a afegir-ne una et cal permís per a canviar el correu d’altres persones. Iniciar la sessió com a administrador tanca la sessió actual.",
   "person.new": "Afig un usuari",
   "person.save_job_roles": "Guarda els rols de feina",
   "person.save_access_roles": "Guarda els rols d’accés",

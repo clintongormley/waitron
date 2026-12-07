@@ -693,12 +693,8 @@ it("says a booking's table is in an area with no table service, in both language
 });
 
 it("has a sentence of its own for an unsupported language, in both languages", () => {
-  expect(codeMessage("locale.unsupported", "en")).toBe(
-    "That language isn't available. Choose another.",
-  );
-  expect(codeMessage("locale.unsupported", "es")).toBe(
-    "Ese idioma no está disponible. Elige otro.",
-  );
+  expect(codeMessage("locale.unsupported", "en")).toBe("That language isn't available.");
+  expect(codeMessage("locale.unsupported", "es")).toBe("Ese idioma no está disponible.");
 });
 
 it("says a required content language cannot be removed, in both languages", () => {

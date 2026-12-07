@@ -82,7 +82,7 @@ it("explains a failed read without a form, and shows the form after Retry", asyn
   expect(getDailyReportSettings).toHaveBeenCalledTimes(2);
 });
 
-it("keeps a refused draft and asks for a reload when the settings changed elsewhere", async () => {
+it("keeps a refused draft and reports that the settings changed elsewhere", async () => {
   const saveDailyReportSettings = vi.fn().mockRejectedValue({ code: "settings.out_of_date" });
   const el = await mount({
     getDailyReportSettings: vi.fn().mockResolvedValue(view()),
@@ -91,9 +91,7 @@ it("keeps a refused draft and asks for a reload when the settings changed elsewh
   await vi.waitFor(() => expect(recipient(el, "Sam")).toBeDefined());
   await flip(el, recipient(el, "Sam"), true);
   save(el).click();
-  await vi.waitFor(async () =>
-    expect(await message(el)).toBe("These settings changed elsewhere. Reload Email and try again."),
-  );
+  await vi.waitFor(async () => expect(await message(el)).toBe("These settings changed elsewhere."));
   expect(saveDailyReportSettings).toHaveBeenCalledExactlyOnceWith({
     enabled: true,
     revision: 3,

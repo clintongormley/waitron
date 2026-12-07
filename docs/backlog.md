@@ -787,8 +787,9 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   to the remaining forms, including Till payment and table order, other Till dialogs and box pages.
   Check key refusals on the Server clock waiting page and other recovery and start-up refusals. Check Setup
   provisioning (including the first-owner fallback, disk space and Waitron Cloud), joining,
-  handover and recovery, Dashboard accounts and mail, and the recovery pack.
-  Keep the fiscal module wording in its own change.
+  handover and recovery, and the recovery pack. Check the remaining Dashboard refusals in box
+  and venue settings, daily work screens and their alerts (A1896). Keep the fiscal module wording
+  in its own change.
   [Plan](superpowers/plans/2026-12-05-a1879-refusal-copy.md)
 
 - **Native speaker review** (bundle of 3, size S, needs a third party). [Detail](backlog/languages.md#bundle-native-speaker-review)

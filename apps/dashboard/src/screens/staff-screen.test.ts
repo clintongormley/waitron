@@ -1481,15 +1481,15 @@ describe("staff-screen — row actions, filters and edit races", () => {
     {
       locale: "en-GB",
       words:
-        "This user has no email address, so no invitation can be sent and nothing was changed. Choose Cancel, add their email address, and their first and last names if missing, with Edit…, then try again.",
+        "This user has no email address, so no invitation can be sent and nothing was changed.",
     },
     {
       locale: "es-ES",
       words:
-        "Este usuario no tiene correo electrónico, así que no se le puede enviar una invitación y no se ha cambiado nada. Elige Cancelar, añade su correo, y su nombre y apellidos si faltan, con Editar… y vuelve a intentarlo.",
+        "Este usuario no tiene correo electrónico, así que no se le puede enviar una invitación y no se ha cambiado nada.",
     },
   ])(
-    "keeps enabling's dialog open and says to add a missing email first ($locale)",
+    "keeps the enable dialog open and explains why an invitation cannot be sent ($locale)",
     async ({ locale, words }) => {
       const previous = currentLocale();
       setLocale(locale);
@@ -1528,15 +1528,15 @@ describe("staff-screen — row actions, filters and edit races", () => {
     {
       locale: "en-GB",
       words:
-        "Another account already uses this name, so this account was not re-enabled. If it is the same person, leave this account disabled: the working-time export lists both accounts' hours. If it is someone else, change one of the names with Edit…, then try again.",
+        "Another account already uses this name, so this account was not re-enabled. The working-time export lists both accounts' hours.",
     },
     {
       locale: "es-ES",
       words:
-        "Otra cuenta ya usa este nombre, así que esta cuenta no se ha vuelto a habilitar. Si es la misma persona, deja esta cuenta deshabilitada: la exportación del registro de jornada lista las horas de ambas cuentas. Si es otra persona, cambia uno de los nombres con Editar… y vuelve a intentarlo.",
+        "Otra cuenta ya usa este nombre, así que esta cuenta no se ha vuelto a habilitar. La exportación del registro de jornada lista las horas de ambas cuentas.",
     },
   ])(
-    "says to leave a re-enabled account disabled when another uses its name ($locale)",
+    "keeps the enable dialog open and says another account uses this name ($locale)",
     async ({ locale, words }) => {
       const previous = currentLocale();
       setLocale(locale);
@@ -1574,13 +1574,13 @@ describe("staff-screen — row actions, filters and edit races", () => {
     {
       locale: "en-GB",
       words:
-        "This user has no email address, so no invitation can be sent and nothing was changed. Adding one needs permission to change other people's email addresses. Sign in as an administrator (this signs you out here first), add their email address, and their first and last names if missing, with Edit…, then try again.",
+        "This user has no email address, so no invitation can be sent and nothing was changed. Adding one needs permission to change other people's email addresses. Signing in as an administrator ends your current session.",
       button: "Sign in as an administrator",
     },
     {
       locale: "es-ES",
       words:
-        "Este usuario no tiene correo electrónico, así que no se le puede enviar una invitación y no se ha cambiado nada. Para añadirlo hace falta permiso para cambiar el correo de otras personas. Inicia sesión como administrador (antes se cierra tu sesión aquí), añade su correo, y su nombre y apellidos si faltan, con Editar… y vuelve a intentarlo.",
+        "Este usuario no tiene correo electrónico, así que no se le puede enviar una invitación y no se ha cambiado nada. Para añadirlo hace falta permiso para cambiar el correo de otras personas. Iniciar sesión como administrador cierra tu sesión actual.",
       button: "Iniciar sesión como administrador",
     },
   ])(
