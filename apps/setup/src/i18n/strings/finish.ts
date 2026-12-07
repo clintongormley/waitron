@@ -58,7 +58,7 @@ export const finishEn = {
   "done.clock.set_refused": "The box could not set its clock from this device.",
   "done.clock.key_refused": "The box did not accept the master key this page holds.",
   "done.clock.unanswered":
-    "This page could not get the two times from the box, so Confirm the time and This device stay off.",
+    "This page could not get the two times from the box, so Confirm the time and This device stay off. This page checks again automatically.",
   "done.description.dashboard":
     "Set up your menu, staff, devices and settings, and see your sales.",
   "done.description.till": "Take orders and payments.",
@@ -180,7 +180,7 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.clock.set_refused": "El servidor no ha podido ponerse en hora con este dispositivo.",
   "done.clock.key_refused": "El servidor no ha aceptado la clave maestra que guarda esta página.",
   "done.clock.unanswered":
-    "Esta página no ha podido obtener las dos horas del servidor, así que Confirmar la hora y Este dispositivo siguen desactivados.",
+    "Esta página no ha podido obtener las dos horas del servidor, así que Confirmar la hora y Este dispositivo siguen desactivados. Esta página vuelve a comprobarlo automáticamente.",
   "done.description.dashboard":
     "Configura la carta, el personal, los dispositivos y los ajustes, y consulta tus ventas.",
   "done.description.till": "Toma pedidos y cobra.",
@@ -308,7 +308,7 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.clock.key_refused":
     "El servidor no ha acceptat la clau mestra que conserva aquesta pàgina.",
   "done.clock.unanswered":
-    "La pàgina no ha pogut obtenir les dues hores del servidor. Els botons Confirma l’hora i Aquest dispositiu continuen desactivats.",
+    "La pàgina no ha pogut obtenir les dues hores del servidor. Els botons Confirma l’hora i Aquest dispositiu continuen desactivats. Ho tornarà a demanar automàticament.",
   "done.description.dashboard":
     "Configura el menú, el personal, els dispositius i els ajustos. Consulta les vendes.",
   "done.description.till": "Pren comandes i cobra.",
@@ -415,7 +415,7 @@ export const finishValencia = {
     "El servidor no ha pogut ajustar el rellotge amb l’hora d’este dispositiu.",
   "done.clock.key_refused": "El servidor no ha acceptat la clau mestra que conserva esta pàgina.",
   "done.clock.unanswered":
-    "La pàgina no ha pogut obtindre les dos hores del servidor. Els botons Confirma l’hora i Este dispositiu continuen desactivats.",
+    "La pàgina no ha pogut obtindre les dos hores del servidor. Els botons Confirma l’hora i Este dispositiu continuen desactivats. Ho tornarà a demanar automàticament.",
   "done.description.server": "La pàgina del servidor té un botó per a tornar-lo a iniciar.",
   "done.devices.intro": "Com tornar a connectar els dispositius:",
   "done.devices.ip":

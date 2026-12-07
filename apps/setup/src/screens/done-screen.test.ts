@@ -769,11 +769,11 @@ describe("setup-done-screen", () => {
   it.each([
     [
       "en-GB",
-      "This page could not get the two times from the box, so Confirm the time and This device stay off.",
+      "This page could not get the two times from the box, so Confirm the time and This device stay off. This page checks again automatically.",
     ],
     [
       "es-ES",
-      "Esta página no ha podido obtener las dos horas del servidor, así que Confirmar la hora y Este dispositivo siguen desactivados.",
+      "Esta página no ha podido obtener las dos horas del servidor, así que Confirmar la hora y Este dispositivo siguen desactivados. Esta página vuelve a comprobarlo automáticamente.",
     ],
   ] as const)(
     "while no comparison has answered, says so, keeps both choices off and asks again, in %s",
