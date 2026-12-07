@@ -277,7 +277,7 @@ export { WtCountBadge, type WtCountBadgeTone } from "./components/wt-count-badge
 export { WtChoiceRow } from "./components/wt-choice-row.js";
 export { WtToast, type WtToastTone } from "./components/wt-toast.js";
 export { WtNotice } from "./components/wt-notice.js";
-export { WtBanner, type WtBannerTone } from "./components/wt-banner.js";
+export { WtBanner, type WtBannerTone, type WtBannerVariant } from "./components/wt-banner.js";
 export {
   WtMasterKeyBox,
   type MasterKeyAction,
