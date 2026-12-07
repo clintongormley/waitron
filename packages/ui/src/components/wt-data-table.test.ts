@@ -2948,7 +2948,7 @@ test("a filtered heading identifies its active column without another control", 
   expect(root.querySelector(".filters-panel")!.matches(":popover-open")).toBe(true);
 });
 
-test.each([390, 1280])("filtering preserves header geometry at %i px", async (width) => {
+test.each([390, 1280])("only the filter tag row shifts the header at %i px", async (width) => {
   const previousWidth = window.innerWidth;
   const previousHeight = window.innerHeight;
   try {
@@ -2988,13 +2988,32 @@ test.each([390, 1280])("filtering preserves header geometry at %i px", async (wi
       scrollWidth: root.querySelector<HTMLElement>(".scroll")!.scrollWidth,
     });
     const initial = geometry();
-    await chooseOption(root.querySelector<WtCombobox>('[data-filter="status"]')!, "active");
+    expect(root.querySelector(".filter-tags")).toBeNull();
+    const filter = root.querySelector<WtCombobox>('[data-filter="status"]')!;
+    await chooseOption(filter, "active");
     await el.updateComplete;
-    expect(geometry()).toEqual(initial);
+    const tags = root.querySelector<HTMLElement>(".filter-tags")!;
+    expect(tags).toBeInstanceOf(HTMLElement);
+    const tagRowSpace =
+      tags.getBoundingClientRect().height +
+      Number.parseFloat(getComputedStyle(tags).marginBlockEnd);
+    expect(tagRowSpace).toBeGreaterThan(0);
+    const withTags = {
+      ...initial,
+      headers: initial.headers.map((cell) => ({ ...cell, y: cell.y + tagRowSpace })),
+    };
+    expect(geometry()).toEqual(withTags);
     await frames();
-    expect(geometry()).toEqual(initial);
-    await clickFilterRow(root.querySelector<WtCombobox>('[data-filter="status"]')!, "Any status");
+    expect(geometry()).toEqual(withTags);
+    await chooseOption(filter, "closed");
     await el.updateComplete;
+    expect(rowKeysS(el)).toEqual(["2"]);
+    expect(geometry()).toEqual(withTags);
+    await frames();
+    expect(geometry()).toEqual(withTags);
+    await clickFilterRow(filter, "Any status");
+    await el.updateComplete;
+    expect(root.querySelector(".filter-tags")).toBeNull();
     expect(geometry()).toEqual(initial);
     await frames();
     expect(geometry()).toEqual(initial);
