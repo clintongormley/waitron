@@ -212,14 +212,11 @@ describe("SetupLiveSourceScreen", () => {
       const sent = await pressImport(el);
       expect(q(el, "[data-test=import]")!.hasAttribute("disabled")).toBe(true);
       Object.assign(el, {
-        errorMessage:
-          "The configuration export could not be opened. Check the file and passphrase.",
+        errorMessage: "Request unsuccessful, please try again.",
         refusedRequest: sent,
       });
       await el.updateComplete;
-      expect(await bottomOf(el)).toBe(
-        "The configuration export could not be opened. Check the file and passphrase.",
-      );
+      expect(await bottomOf(el)).toBe("Request unsuccessful, please try again.");
       expect(q(el, "[data-test=import]")!.hasAttribute("disabled")).toBe(false);
       await typePassphrase(el, "short");
       q(el, "[data-test=import]")!.click();

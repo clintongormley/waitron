@@ -166,29 +166,25 @@ export const shellEn = {
     "Cloud recovery is unavailable. If an earlier restore choice is still saved, it will run when the box starts.",
   "shell.cloud.request_invalid": "The box rejected the details.",
 
-  "shell.configuration.outdated":
-    "This configuration export is from an older format. Export it again from a current box.",
+  "shell.configuration.outdated": "This configuration export is from an older format.",
   "shell.configuration.newer":
     "This export comes from a newer version of Waitron. Update the software on this box then load the export again.",
-  "shell.configuration.passphrase_invalid":
-    "This passphrase does not open the export. Check it and try again.",
-  "shell.configuration.counter_tables":
-    "This export assigns tables to a counter. On the original box, set each zone with tables to Table service, then export the configuration again.",
-  "shell.configuration.could_not_open":
-    "The configuration export could not be opened. Check the file and passphrase.",
+  "shell.configuration.passphrase_invalid": "This passphrase does not open the export.",
+  "shell.configuration.counter_tables": "This export assigns tables to a counter.",
+  "shell.configuration.could_not_open": "Request unsuccessful, please try again.",
   "shell.configuration.unreadable": "This file is not a configuration export Waitron can read.",
   "shell.configuration.category_name_taken":
-    "The export has two categories named “{name}” in the same place. Rename one in the restaurant you exported from, export again, then load the new export.",
+    "The export has two categories named “{name}” in the same place.",
   "shell.configuration.product_name_taken":
-    "The export has two active products or variants named “{name}”. Rename one in the restaurant you exported from, export again, then load the new export.",
+    "The export has two active products or variants named “{name}”.",
   "shell.configuration.privacy_notice_url_invalid":
-    "This export's privacy notice web page is not an address Waitron accepts. On the box you exported from, correct it on the Privacy card in Venue settings, export again, then load the new export.",
+    "This export's privacy notice web page is not an address Waitron accepts.",
   "shell.configuration.privacy_notice_url_too_long":
-    "This export's privacy notice web page is longer than Waitron accepts. On the box you exported from, shorten it on the Privacy card in Venue settings, export again, then load the new export.",
+    "This export's privacy notice web page is longer than Waitron accepts.",
   "shell.configuration.privacy_email_invalid":
-    "This export's privacy email is not an address Waitron accepts. On the box you exported from, correct it on the Privacy card in Venue settings, export again, then load the new export.",
+    "This export's privacy email is not an address Waitron accepts.",
   "shell.configuration.privacy_email_too_long":
-    "This export's privacy email is longer than Waitron accepts. On the box you exported from, shorten it on the Privacy card in Venue settings, export again, then load the new export.",
+    "This export's privacy email is longer than Waitron accepts.",
 } as const;
 
 export const shellEs: Record<keyof typeof shellEn, string> = {
@@ -369,30 +365,26 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
     "La recuperación desde Cloud no está disponible. Si sigue guardada una restauración anterior, se ejecutará cuando arranque el servidor.",
   "shell.cloud.request_invalid": "El servidor ha rechazado los datos.",
 
-  "shell.configuration.outdated":
-    "Esta exportación de configuración usa un formato anterior. Vuelve a exportarla desde un servidor actualizado.",
+  "shell.configuration.outdated": "Esta exportación de configuración usa un formato anterior.",
   "shell.configuration.newer":
     "Esta exportación viene de una versión más reciente de Waitron. Actualiza el software de este servidor y vuelve a cargar la exportación.",
-  "shell.configuration.passphrase_invalid":
-    "Esta frase de contraseña no abre la exportación. Revísala e inténtalo de nuevo.",
-  "shell.configuration.counter_tables":
-    "Esta exportación asigna mesas a un mostrador. En el servidor de origen, elige Servicio de mesa para cada zona con mesas y vuelve a exportar la configuración.",
-  "shell.configuration.could_not_open":
-    "No se ha podido abrir la exportación de configuración. Revisa el archivo y la contraseña de exportación.",
+  "shell.configuration.passphrase_invalid": "Esta frase de contraseña no abre la exportación.",
+  "shell.configuration.counter_tables": "Esta exportación asigna mesas a un mostrador.",
+  "shell.configuration.could_not_open": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "shell.configuration.unreadable":
     "Este archivo no es una exportación de configuración que Waitron pueda leer.",
   "shell.configuration.category_name_taken":
-    "La exportación tiene dos categorías llamadas «{name}» en el mismo lugar. Cambia el nombre de una en el restaurante de origen, vuelve a exportar y carga la nueva exportación.",
+    "La exportación tiene dos categorías llamadas «{name}» en el mismo lugar.",
   "shell.configuration.product_name_taken":
-    "La exportación tiene dos productos o variantes activos llamados «{name}». Cambia el nombre de uno en el restaurante de origen, vuelve a exportar y carga la nueva exportación.",
+    "La exportación tiene dos productos o variantes activos llamados «{name}».",
   "shell.configuration.privacy_notice_url_invalid":
-    "La página web del aviso de privacidad de esta exportación no es una dirección que Waitron acepte. En el servidor del que exportaste, corrígela en la tarjeta Privacidad de Ajustes del local, vuelve a exportar y carga la nueva exportación.",
+    "La página web del aviso de privacidad de esta exportación no es una dirección que Waitron acepte.",
   "shell.configuration.privacy_notice_url_too_long":
-    "La página web del aviso de privacidad de esta exportación es más larga de lo que Waitron acepta. En el servidor del que exportaste, acórtala en la tarjeta Privacidad de Ajustes del local, vuelve a exportar y carga la nueva exportación.",
+    "La página web del aviso de privacidad de esta exportación es más larga de lo que Waitron acepta.",
   "shell.configuration.privacy_email_invalid":
-    "El correo de privacidad de esta exportación no es una dirección que Waitron acepte. En el servidor del que exportaste, corrígelo en la tarjeta Privacidad de Ajustes del local, vuelve a exportar y carga la nueva exportación.",
+    "El correo de privacidad de esta exportación no es una dirección que Waitron acepte.",
   "shell.configuration.privacy_email_too_long":
-    "El correo de privacidad de esta exportación es más largo de lo que Waitron acepta. En el servidor del que exportaste, acórtalo en la tarjeta Privacidad de Ajustes del local, vuelve a exportar y carga la nueva exportación.",
+    "El correo de privacidad de esta exportación es más largo de lo que Waitron acepta.",
 };
 
 export const shellCa: Record<keyof typeof shellEn, string> = {
@@ -572,29 +564,26 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
     "La recuperació des de Cloud no està disponible. Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor.",
   "shell.cloud.request_invalid": "El servidor ha rebutjat les dades.",
 
-  "shell.configuration.outdated":
-    "El fitxer de configuració té un format antic. Torna a exportar-lo des d’un servidor actualitzat.",
+  "shell.configuration.outdated": "El fitxer de configuració té un format antic.",
   "shell.configuration.newer":
     "El fitxer prové d’una versió més nova de Waitron. Actualitza el programari del servidor i torna a carregar el fitxer.",
-  "shell.configuration.passphrase_invalid":
-    "La frase de pas no obre el fitxer exportat. Comprova-la i torna-ho a provar.",
-  "shell.configuration.counter_tables":
-    "El fitxer exportat assigna taules a una barra. Al servidor d’origen, assigna Servei de taula a cada zona amb taules i torna a exportar la configuració.",
+  "shell.configuration.passphrase_invalid": "La frase de pas no obre el fitxer exportat.",
+  "shell.configuration.counter_tables": "El fitxer exportat assigna taules a una barra.",
   "shell.configuration.could_not_open":
-    "No s’ha pogut obrir el fitxer de configuració. Comprova el fitxer i la frase de pas.",
+    "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "shell.configuration.unreadable": "Waitron no pot llegir el fitxer com a configuració exportada.",
   "shell.configuration.category_name_taken":
-    "Hi ha dues categories amb el nom «{name}» al mateix lloc del fitxer exportat. Canvia el nom d’una al restaurant d’origen, torna a exportar la configuració i carrega el fitxer nou.",
+    "Hi ha dues categories amb el nom «{name}» al mateix lloc del fitxer exportat.",
   "shell.configuration.product_name_taken":
-    "Hi ha dos productes o variants actius amb el nom «{name}» al fitxer exportat. Canvia el nom d’un al restaurant d’origen, torna a exportar la configuració i carrega el fitxer nou.",
+    "Hi ha dos productes o variants actius amb el nom «{name}» al fitxer exportat.",
   "shell.configuration.privacy_notice_url_invalid":
-    "L’adreça web de l’avís de privadesa del fitxer exportat no és vàlida per a Waitron. Canvia-la a la targeta Privadesa de la configuració del local al servidor d’origen, torna a exportar i carrega el fitxer nou.",
+    "L’adreça web de l’avís de privadesa del fitxer exportat no és vàlida per a Waitron.",
   "shell.configuration.privacy_notice_url_too_long":
-    "L’adreça web de l’avís de privadesa del fitxer exportat és massa llarga per a Waitron. Escurça-la a la targeta Privadesa de la configuració del local al servidor d’origen, torna a exportar i carrega el fitxer nou.",
+    "L’adreça web de l’avís de privadesa del fitxer exportat és massa llarga per a Waitron.",
   "shell.configuration.privacy_email_invalid":
-    "L’adreça electrònica de privadesa del fitxer exportat no és vàlida per a Waitron. Canvia-la a la targeta Privadesa de la configuració del local al servidor d’origen, torna a exportar i carrega el fitxer nou.",
+    "L’adreça electrònica de privadesa del fitxer exportat no és vàlida per a Waitron.",
   "shell.configuration.privacy_email_too_long":
-    "L’adreça electrònica de privadesa del fitxer exportat és massa llarga per a Waitron. Escurça-la a la targeta Privadesa de la configuració del local al servidor d’origen, torna a exportar i carrega el fitxer nou.",
+    "L’adreça electrònica de privadesa del fitxer exportat és massa llarga per a Waitron.",
 };
 
 export const shellValencia = {

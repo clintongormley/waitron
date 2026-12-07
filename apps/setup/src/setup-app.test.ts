@@ -3738,8 +3738,8 @@ describe("restore, configuration and fiscal-test outcomes", () => {
   });
 
   it.each([
-    ["en-GB", "This passphrase does not open the export. Check it and try again."],
-    ["es-ES", "Esta frase de contraseña no abre la exportación. Revísala e inténtalo de nuevo."],
+    ["en-GB", "This passphrase does not open the export."],
+    ["es-ES", "Esta frase de contraseña no abre la exportación."],
   ])("forwards a configuration passphrase refusal to its field (%s)", async (locale, message) => {
     const before = currentLocale();
     try {
@@ -4001,7 +4001,7 @@ describe("restore, configuration and fiscal-test outcomes", () => {
     configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
     await flush(el);
     expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
-      "The configuration export could not be opened. Check the file and passphrase.",
+      "Request unsuccessful, please try again.",
     );
     expect(readDraft(el).configurationImport).toBeUndefined();
   });
@@ -4021,16 +4021,10 @@ describe("restore, configuration and fiscal-test outcomes", () => {
   };
 
   it.each([
-    [
-      "en-GB",
-      "This export assigns tables to a counter. On the original box, set each zone with tables to Table service, then export the configuration again.",
-    ],
-    [
-      "es-ES",
-      "Esta exportación asigna mesas a un mostrador. En el servidor de origen, elige Servicio de mesa para cada zona con mesas y vuelve a exportar la configuración.",
-    ],
+    ["en-GB", "This export assigns tables to a counter."],
+    ["es-ES", "Esta exportación asigna mesas a un mostrador."],
   ] as const)(
-    "shows how to fix tables assigned to a counter in an export (%s)",
+    "explains why an export assigning tables to a counter was refused (%s)",
     async (locale, sentence) => {
       try {
         expect(
@@ -4102,14 +4096,8 @@ describe("restore, configuration and fiscal-test outcomes", () => {
   });
 
   it.each([
-    [
-      "en-GB",
-      "This configuration export is from an older format. Export it again from a current box.",
-    ],
-    [
-      "es-ES",
-      "Esta exportación de configuración usa un formato anterior. Vuelve a exportarla desde un servidor actualizado.",
-    ],
+    ["en-GB", "This configuration export is from an older format."],
+    ["es-ES", "Esta exportación de configuración usa un formato anterior."],
   ] as const)("explains the retired configuration format (%s)", async (locale, sentence) => {
     try {
       const el = await mountSetupApp(
@@ -4146,7 +4134,7 @@ describe("restore, configuration and fiscal-test outcomes", () => {
     configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
     await flush(el);
     expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
-      "The configuration export could not be opened. Check the file and passphrase.",
+      "Request unsuccessful, please try again.",
     );
   });
 
@@ -4191,22 +4179,22 @@ describe("restore, configuration and fiscal-test outcomes", () => {
     [
       "en-GB",
       "category.name_taken",
-      "The export has two categories named “Bebidas” in the same place. Rename one in the restaurant you exported from, export again, then load the new export.",
+      "The export has two categories named “Bebidas” in the same place.",
     ],
     [
       "en-GB",
       "product.name_taken",
-      "The export has two active products or variants named “Bebidas”. Rename one in the restaurant you exported from, export again, then load the new export.",
+      "The export has two active products or variants named “Bebidas”.",
     ],
     [
       "es-ES",
       "category.name_taken",
-      "La exportación tiene dos categorías llamadas «Bebidas» en el mismo lugar. Cambia el nombre de una en el restaurante de origen, vuelve a exportar y carga la nueva exportación.",
+      "La exportación tiene dos categorías llamadas «Bebidas» en el mismo lugar.",
     ],
     [
       "es-ES",
       "product.name_taken",
-      "La exportación tiene dos productos o variantes activos llamados «Bebidas». Cambia el nombre de uno en el restaurante de origen, vuelve a exportar y carga la nueva exportación.",
+      "La exportación tiene dos productos o variantes activos llamados «Bebidas».",
     ],
   ] as const)(
     "names the duplicate when setup refuses a configuration export for it (%s, %s)",
@@ -4236,7 +4224,7 @@ describe("restore, configuration and fiscal-test outcomes", () => {
     ["image.invalid_metadata", 400],
     ["content.language_invalid", 400],
   ] as const)(
-    "gives the could-not-open sentence for an export setup refuses with %s (%i)",
+    "shows the general refusal for an export setup refuses with %s (%i)",
     async (code, status) => {
       const el = await mountSetupApp(
         stubApi({
@@ -4246,7 +4234,7 @@ describe("restore, configuration and fiscal-test outcomes", () => {
       configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
       await flush(el);
       expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
-        "The configuration export could not be opened. Check the file and passphrase.",
+        "Request unsuccessful, please try again.",
       );
       expect(readDraft(el).configurationImport).toBeUndefined();
     },
@@ -4271,7 +4259,7 @@ describe("restore, configuration and fiscal-test outcomes", () => {
     [{ zoneId: "z-1", zoneName: "Terraza", departmentName: "", row: "all" }],
     [{ zoneId: "z-1", zoneName: "Terraza", departmentName: "Comedor", row: "product", name: "" }],
   ])(
-    "falls back to the could-not-open sentence for a switched-off department refusal missing its details (%o)",
+    "falls back to the general refusal for a switched-off department refusal missing its details (%o)",
     async (params) => {
       const el = await mountSetupApp(
         stubApi({
@@ -4283,12 +4271,12 @@ describe("restore, configuration and fiscal-test outcomes", () => {
       configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
       await flush(el);
       expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
-        "The configuration export could not be opened. Check the file and passphrase.",
+        "Request unsuccessful, please try again.",
       );
     },
   );
 
-  it("falls back to the could-not-open sentence for a duplicate refusal carrying no name", async () => {
+  it("falls back to the general refusal for a duplicate refusal carrying no name", async () => {
     const el = await mountSetupApp(
       stubApi({
         stageConfiguration: vi
@@ -4299,7 +4287,7 @@ describe("restore, configuration and fiscal-test outcomes", () => {
     configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
     await flush(el);
     expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
-      "The configuration export could not be opened. Check the file and passphrase.",
+      "Request unsuccessful, please try again.",
     );
   });
 
@@ -6462,13 +6450,10 @@ describe("application unsaved changes renderer", () => {
 });
 
 it.each([
-  ["en-GB", "The configuration export could not be opened. Check the file and passphrase."],
-  [
-    "es-ES",
-    "No se ha podido abrir la exportación de configuración. Revisa el archivo y la contraseña de exportación.",
-  ],
+  ["en-GB", "Request unsuccessful, please try again."],
+  ["es-ES", "No se pudo completar la solicitud. Inténtalo de nuevo."],
 ] as const)(
-  "explains a deleted-department export refusal without staging it (%s)",
+  "shows the general refusal for an export with a deleted department without staging it (%s)",
   async (locale, sentence) => {
     try {
       const el = await mountSetupApp(
