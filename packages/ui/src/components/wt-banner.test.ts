@@ -37,16 +37,25 @@ test("shows a slotted icon and formatted message with a link-style action", asyn
   expect(action(el)!.getAttribute("variant")).toBe("link");
 });
 
-test("draws its live region empty for a whole frame before putting the message in", async () => {
-  const el = (await mount('<wt-banner message="Waitron was updated."></wt-banner>')) as WtBanner;
-  expect(message(el)).toBe("");
-  await nextFrame();
-  await el.updateComplete;
-  expect(message(el)).toBe("");
-  await nextFrame();
-  await el.updateComplete;
-  expect(message(el)).toBe("Waitron was updated.");
-});
+test.each([
+  ["strip", '<wt-banner message="Waitron was updated."></wt-banner>'],
+  [
+    "panel",
+    '<wt-banner variant="panel" danger-icon="no-wifi" message="Waitron was updated."></wt-banner>',
+  ],
+])(
+  "the %s draws its live region empty for a whole frame before putting the message in",
+  async (_variant, markup) => {
+    const el = (await mount(markup)) as WtBanner;
+    expect(message(el)).toBe("");
+    await nextFrame();
+    await el.updateComplete;
+    expect(message(el)).toBe("");
+    await nextFrame();
+    await el.updateComplete;
+    expect(message(el)).toBe("Waitron was updated.");
+  },
+);
 
 test("empties its live region again when it is moved, and refills it two frames later", async () => {
   const el = (await mount('<wt-banner message="Waitron was updated."></wt-banner>')) as WtBanner;
