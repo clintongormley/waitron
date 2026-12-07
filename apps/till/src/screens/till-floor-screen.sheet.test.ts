@@ -487,6 +487,16 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     expect(refreshes.count).toBe(1);
   });
 
+  it("shows a refusal on the wide Floor before any tables have a place", async () => {
+    const el = await mount([{ ...planned("t1", 2), today: null }], stubApi(), false);
+    el.wideFloor = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-floor-map]")).toBeNull();
+    el.shadowRoot!.querySelector<HTMLElement>('[data-tray-table="t1"]')!.click();
+    await settle(el);
+    expect(refusal(el)).toBe(codeMessage("device.forbidden_action"));
+  });
+
   it.each([390, 1280])("aligns a booked take-off refusal with the map at %i px", async (width) => {
     await pageAt(width, 900);
     try {

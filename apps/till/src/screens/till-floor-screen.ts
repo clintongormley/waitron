@@ -1043,8 +1043,7 @@ export class TillFloorScreen extends LitElement {
   override render() {
     if (this.collectionStation) return this.#renderStation(this.collectionStation);
 
-    const { refusedZone, activeKey, planned, view, listed, onMap, unplaced, overviewRooms } =
-      this.#zone;
+    const { refusedZone, activeKey, planned, view, listed, onMap, overviewRooms } = this.#zone;
     const transferZoneId = this.#showAllZones ? undefined : activeKey;
     const firstRead = this.firstRead;
     const knownZone =
@@ -1093,6 +1092,7 @@ export class TillFloorScreen extends LitElement {
           });
     this.#jobChange = jobs?.nextChange ?? Number.POSITIVE_INFINITY;
     const showMap = firstRead === undefined && empty === nothing && view === "map";
+    const showMapCard = showMap && (!this.wideFloor || onMap.length > 0);
     return html`
       <section
         class="screen"
@@ -1139,7 +1139,7 @@ export class TillFloorScreen extends LitElement {
                   ${codeMessage("service_zone.mode_incompatible")}
                 </p>`
         }
-        ${!showMap || (this.wideFloor && onMap.length === 0) ? floorRefusal(this.refusal) : nothing}
+        ${showMapCard ? nothing : floorRefusal(this.refusal)}
         ${(() => {
           const zone = this.#showAllZones ? undefined : this.zones.find((z) => z.id === activeKey);
           return zone?.closesAt
@@ -1198,7 +1198,7 @@ export class TillFloorScreen extends LitElement {
                         (key) => this.#selectZone(key),
                         jobList,
                       )
-                : this.#plannedMap(onMap, unplaced, activeKey, this.wideFloor ? jobList : undefined)
+                : this.#plannedMap(showMapCard, this.wideFloor ? jobList : undefined)
         }
         ${this.useFloorFooter ? nothing : this.pagingDots()} ${this.#dialogs()}
       </section>
@@ -1247,18 +1247,14 @@ export class TillFloorScreen extends LitElement {
   readonly #openCounterFloor = (zoneId: string) =>
     this.#emit("counter-zone-selected", { zoneId, counterFloor: true });
 
-  #plannedMap(
-    onMap: FloorMapTable[],
-    unplaced: TableState[],
-    activeKey: string | undefined,
-    jobs?: TemplateResult | typeof nothing,
-  ): TemplateResult {
+  #plannedMap(showMap: boolean, jobs?: TemplateResult | typeof nothing): TemplateResult {
+    const { onMap, unplaced, activeKey } = this.#zone;
     const map = floorMapPanel({
       onMap,
       refusal: this.refusal,
       unplaced,
       activeKey,
-      showMap: !this.wideFloor || onMap.length > 0,
+      showMap,
       fitRoundCaptions: this.wideFloor,
       transfers: this.wideFloor
         ? nothing
