@@ -76,6 +76,7 @@ import {
 } from "./state/floor-plan-memory.js";
 import { firstReadFailed, startFirstRead, type FirstReadView } from "./state/first-read.js";
 import { firstFloorRead, firstReadNoticeStyles } from "./widgets/first-read-notice.js";
+import { FloorRead } from "./state/floor-read.js";
 import type { DeviceZoneSelection, DeviceZoneSelectionInput } from "@waitron/venue-service";
 import "./widgets/device-zones-dialog.js";
 import "./widgets/notice-strip.js";
@@ -1079,6 +1080,7 @@ export class TillApp extends LitElement {
   };
 
   readonly #onServerState = (): void => {
+    if (this.router?.noBoxAnswering) this.#floorRead.lostConnection();
     this.#watchMainSilence();
     if (this.#mainServerStrip() === undefined) {
       this.mainServerRefused = false;
@@ -8502,34 +8504,14 @@ export class TillApp extends LitElement {
     if (zones === true) void this.#refreshFloorZones();
   }
 
-  /** The floor poll's read now out, cancelled when the operator's session ends or the api is
-   * replaced. */
-  #floorPoll?: AbortController;
+  readonly #floorRead = new FloorRead(() => this.requestUpdate());
 
-  async #pollFloor(): Promise<void> {
-    if (this.#floorPoll !== undefined) return;
-    const poll = new AbortController();
-    this.#floorPoll = poll;
-    const limit = limited(FLOOR_POLL_LIMIT_MS, poll.signal);
-    const session = this.#operatorSession;
-    try {
-      const applied = await this.#refreshFloor({ signal: limit.signal });
-      if (
-        !applied &&
-        limit.signal.aborted &&
-        !poll.signal.aborted &&
-        session === this.#operatorSession
-      )
-        this.floorReadFailed = true;
-    } finally {
-      limit.done();
-      if (this.#floorPoll === poll) this.#floorPoll = undefined;
-    }
+  #pollFloor(): Promise<void> {
+    return this.#floorRead.poll(FLOOR_POLL_LIMIT_MS, this.#refreshFloor);
   }
 
   #stopFloorPoll(): void {
-    this.#floorPoll?.abort();
-    this.#floorPoll = undefined;
+    this.#floorRead.reset();
     this.#stopFirstFloorRead();
   }
 
@@ -8539,32 +8521,35 @@ export class TillApp extends LitElement {
     this.firstFloorView = undefined;
   }
 
-  /** Tables only: a placement write does not change the zones. A failed read keeps
-   * the last-known floor, and so does one whose signal aborted before it answered. Answers whether
-   * this read's answer, or a newer one's, has been applied; `this.tables` then holds it or a list
-   * equal to it. */
-  async #refreshFloor(...options: [] | [ReadOptions]): Promise<boolean> {
+  /** Answers whether this read or a newer one has applied. A failure keeps the last floor. */
+  readonly #refreshFloor = async (
+    signal?: AbortSignal,
+    cancelled?: AbortSignal,
+  ): Promise<boolean> => {
     const read = this.#startTablesRead();
     const session = this.#operatorSession;
+    const api = this.api;
+    const current = () =>
+      api === this.api && session === this.#operatorSession && !cancelled?.aborted;
     try {
-      const tables = await this.api.getTablesState(...options);
-      if (options[0]?.signal?.aborted !== true) this.#applyTables(read, tables);
-    } catch {
-      // The last-known floor stays. An aborted poll is judged by #pollFloor, which knows why.
-      if (options[0]?.signal?.aborted !== true && session === this.#operatorSession)
+      const tables = await (signal === undefined
+        ? api.getTablesState()
+        : api.getTablesState({ signal }));
+      if (current() && !signal?.aborted) this.#applyTables(read, tables);
+    } catch (error) {
+      if (current() && read.number > this.#tablesApplied) {
+        this.#floorRead.failed(error);
         this.floorReadFailed = true;
+      }
     }
     return this.#tablesApplied >= read.number;
-  }
+  };
 
   #startTablesRead(): TablesRead {
     return { number: ++this.#tablesRead, startedAt: nextFloorMoment() };
   }
 
-  /** A read's answer replaces the tables unless a read that started after it was applied first, so
-   * a poll answering late never undoes an action's newer read. An answer equal to the tables shown
-   * still counts as applied, but keeps the array shown. The one writer of `tables` and `barFloor`;
-   * `barFloor` takes only a list the box answered. */
+  /** A late poll never replaces an action's newer read. barFloor keeps only answered snapshots. */
   #applyTables(read: TablesRead, tables: TableState[], answered = true): void {
     if (read.number <= this.#tablesApplied) return;
     this.#tablesApplied = read.number;
@@ -8579,6 +8564,7 @@ export class TillApp extends LitElement {
       this.tables = tables;
     }
     if (answered) {
+      this.#floorRead.answered(this.router?.noBoxAnswering ?? false);
       this.barFloor = this.tables;
       if (this.deviceId !== undefined)
         rememberFloorPlan({ origin: this.#serverOrigin(), deviceId: this.deviceId }, tables);
@@ -10311,21 +10297,27 @@ export class TillApp extends LitElement {
       : undefined;
   }
 
-  /** Re-reads occupancy without leaving the screen. Unlike {@link #refreshFloor}, a failed read
-   * empties the floor. */
+  /** Clear order occupancy after a failed read while retaining the last answered Floor snapshot. */
   async #reloadTables(splitRead = false): Promise<void> {
     const read = this.#startTablesRead();
+    const session = this.#operatorSession;
+    const api = this.api;
     const refusal = this.#tableSplit.splitRefusalReading;
     try {
-      this.#applyTables(
-        read,
-        await this.#tableSplit.splitRefusalRead(
-          () => this.api.getTablesState(),
-          undefined,
-          splitRead,
-        ),
+      const tables = await this.#tableSplit.splitRefusalRead(
+        () => api.getTablesState(),
+        undefined,
+        splitRead,
       );
-    } catch {
+      if (session === this.#operatorSession && api === this.api) this.#applyTables(read, tables);
+    } catch (error) {
+      if (
+        session !== this.#operatorSession ||
+        api !== this.api ||
+        read.number <= this.#tablesApplied
+      )
+        return;
+      this.#floorRead.failed(error);
       // Split a table's panel names its tables from the floor, as it joins its rows with the bills.
       if (
         this.#tableSplit.panel === undefined &&
@@ -14386,6 +14378,7 @@ export class TillApp extends LitElement {
       const navigation = this.#deviceNavigation();
       const signingIn = this.signInReadView !== undefined;
       const firstRead = this.signInReadView ?? this.firstFloorView;
+      const offlineAt = firstRead === undefined ? this.#floorRead.offlineAt : undefined;
       const memory =
         firstRead === undefined || this.deviceId === undefined
           ? undefined
@@ -14423,11 +14416,12 @@ export class TillApp extends LitElement {
             ? startingZoneId
             : undefined
         }
-        .tables=${signingIn ? [] : this.tables}
+        .tables=${signingIn ? [] : offlineAt === undefined ? this.tables : this.barFloor}
         .tablesReadAt=${this.tablesReadAt}
-        .tablesAnswered=${!signingIn && this.tablesAnswered}
+        .tablesAnswered=${!signingIn && (this.tablesAnswered || offlineAt !== undefined)}
         .floorReadFailed=${!signingIn && this.floorReadFailed}
         .firstRead=${firstRead}
+        .offlineAt=${offlineAt}
         .rememberedPlan=${memory === undefined ? undefined : rememberedFloorPlan(memory)}
         .knownZones=${memory === undefined ? undefined : (knownZones ?? rememberedFloorZone(memory))}
         .onZoneShown=${this.#rememberShownFloorZone}
@@ -15018,6 +15012,12 @@ export class TillApp extends LitElement {
       [];
     const noBoxAnswering = this.router?.noBoxAnswering ?? false;
     const mainServerStrip = this.#mainServerStrip();
+    const floorOffline =
+      this.#floorRead.offlineAt !== undefined &&
+      this.#activeTab() === "floor" &&
+      !signingIn &&
+      this.firstFloorView === undefined &&
+      this.drill === undefined;
     const salesWait =
       this.screen === "lock" &&
       shellFormFactor === undefined &&
@@ -15676,6 +15676,7 @@ export class TillApp extends LitElement {
                           .clockError=${this.#ownTime.attendanceMessage()}
                           .affordances=${this.#affordanceList}
                           .barTables=${signingIn ? [] : this.#barTables()}
+                          .floorOffline=${floorOffline}
                           @open-bar-table=${(
                             event: CustomEvent<{ tableId: string; held: boolean }>,
                           ) => this.#onOpenBarTable(event.detail)}

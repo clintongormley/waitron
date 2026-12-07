@@ -701,6 +701,19 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
     await expectNoA11yViolations(host);
   });
 
+  it("announces the lost connection beside a usable Try again control", async () => {
+    const { el, host } = await mountWidget<TillFloorScreen>(
+      "till-floor-screen",
+      { zones, tables: plannedTables, tablesAnswered: true, offlineAt: Date.now() },
+      theme,
+    );
+    const alert = el.shadowRoot!.querySelector('[role="alert"][data-floor-read-failed]');
+    const retry = el.shadowRoot!.querySelector<HTMLElement>("[data-floor-retry]")!;
+    expect(alert?.textContent ?? "").toContain("Can't reach the box.");
+    expect(retry.closest("[inert]")).toBeNull();
+    await expectNoA11yViolations(host);
+  });
+
   it("has no violations with the needs-moving question open", async () => {
     const needing: TableState[] = [{ ...tables[2]!, today: { ...todayRow(6), needsMoving: true } }];
     const { el, host } = await mountWidget<TillFloorScreen>(

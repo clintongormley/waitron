@@ -55,6 +55,7 @@ import {
   firstFloorRead,
   firstReadNoticeStyles,
   floorEmptyState,
+  offlineFloorNotice,
 } from "../widgets/first-read-notice.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { FloorTablePress, floorTablePressStyles } from "./floor-table-press.js";
@@ -214,6 +215,7 @@ export class TillFloorScreen extends LitElement {
   @property({ attribute: false }) tablesAnswered = false;
   @property({ attribute: false }) floorReadFailed = false;
   @property({ attribute: false }) firstRead?: FirstReadView;
+  @property({ attribute: false }) offlineAt?: number;
   @property({ attribute: false }) rememberedPlan?: ReadonlyMap<string, PlanRect[]>;
   @property({ attribute: false }) knownZones?: readonly Pick<FloorZone, "id" | "name">[];
   @property({ attribute: false }) onZoneShown?: (zone: Pick<FloorZone, "id" | "name">) => void;
@@ -424,6 +426,7 @@ export class TillFloorScreen extends LitElement {
       this.useFloorFooter &&
       (this.#footerZone !== this.#zone ||
         changed.has("firstRead") ||
+        changed.has("offlineAt") ||
         changed.has("tablesAnswered") ||
         changed.has("knownZones") ||
         changed.has("counterReady"))
@@ -882,7 +885,7 @@ export class TillFloorScreen extends LitElement {
     const zone = this.zones.find(({ id }) => id === activeKey);
     if (!this.canChangeToday || !zone?.layoutDue) return nothing;
     const { periodName, setId, revision: offered } = zone.layoutDue;
-    return floorLayoutBanner(periodName, (event) =>
+    return floorLayoutBanner(periodName, this.offlineAt !== undefined, (event) =>
       this.#layoutEdits.onZoneChange(
         event,
         zone.id,
@@ -1051,6 +1054,7 @@ export class TillFloorScreen extends LitElement {
     const { refusedZone, activeKey, planned, view, listed, onMap, overviewRooms } = this.#zone;
     const transferZoneId = this.#showAllZones ? undefined : activeKey;
     const firstRead = this.firstRead;
+    const offline = this.offlineAt !== undefined;
     const knownZone =
       this.knownZones?.find(({ id }) => id === this.activeZone) ?? this.knownZones?.[0];
     const shapes = knownZone === undefined ? undefined : this.rememberedPlan?.get(knownZone.id);
@@ -1082,6 +1086,7 @@ export class TillFloorScreen extends LitElement {
             counters: this.#showAllZones ? this.counterReady : [],
             transfers: this.incomingTransfers,
             zoneId: transferZoneId,
+            offline,
             openCounter: this.#openCounterFloor,
             collect: this.canCollectFloorJobs ? this.#jobActions : undefined,
             canFire: this.canChangeToday,
@@ -1103,9 +1108,11 @@ export class TillFloorScreen extends LitElement {
       <section
         class="screen"
         ?data-floor-footer=${this.useFloorFooter}
+        ?data-floor-offline=${offline}
         tabindex="-1"
         aria-label=${t("floor.title")}
       >
+        ${this.offlineAt === undefined ? nothing : offlineFloorNotice(this.offlineAt, () => this.#requestFloorRefresh({ zones: true }))}
         <div class="actions help-anchor">
           ${
             this.useFloorFooter ||
@@ -1170,7 +1177,7 @@ export class TillFloorScreen extends LitElement {
                   : undefined,
               )
         }
-        ${jobs === null && !showMap ? transferJobs(this.incomingTransfers, this.#drawnAt, transferZoneId) : nothing}
+        ${jobs === null && !showMap ? transferJobs(this.incomingTransfers, this.#drawnAt, transferZoneId, offline) : nothing}
         ${
           firstRead !== undefined
             ? firstFloorRead(
@@ -1190,7 +1197,7 @@ export class TillFloorScreen extends LitElement {
               ? empty
               : view === "list"
                 ? jobs === null
-                  ? html`<div class="grid">
+                  ? html`<div class="grid" ?inert=${offline}>
                       ${repeat(
                         listed,
                         ({ id }) => id,
@@ -1273,6 +1280,7 @@ export class TillFloorScreen extends LitElement {
       copy: floorMapCopy(),
       reducedMotion: this.reducedMotion,
       canDrag: this.canChangeToday,
+      offline: this.offlineAt !== undefined,
       swipes: swipeRooms(
         this.#pagingRooms(),
         activeKey,

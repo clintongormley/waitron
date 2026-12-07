@@ -37,6 +37,7 @@ interface ListActions {
   openCounter: (zoneId: string) => void;
   transfers: readonly DepartmentTransfer[];
   zoneId?: string;
+  offline?: boolean;
   collect?: FloorJobActions;
   canFire: boolean;
   canPay: boolean;
@@ -77,6 +78,7 @@ function row(
     class="floor-job"
     data-job=${kind}
     data-job-table=${table.id}
+    ?inert=${actions.offline}
     ?data-job-warning=${warning}
   >
     <button
@@ -129,11 +131,11 @@ function tableDetails(table: TableState, name: string, kind: string): TemplateRe
 function tableCount(
   tables: TableState[],
   label: string,
-  card: ListActions["card"],
+  { card, offline }: ListActions,
 ): TemplateResult | typeof nothing {
   if (tables.length === 0) return nothing;
   return html`<wt-disclosure class="floor-job-tables" heading=${label}>
-    <div class="grid">${repeat(tables, ({ id }) => id, card)}</div>
+    <div class="grid" ?inert=${offline}>${repeat(tables, ({ id }) => id, card)}</div>
   </wt-disclosure>`;
 }
 
@@ -355,14 +357,24 @@ export function floorJobList(jobs: Jobs, now: number, actions: ListActions): Tem
             </ul>`
     }
     ${jobs.other.length > 0 || actions.transfers.length > 0 ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
-    ${transferJobs(actions.transfers, now, actions.zoneId)} ${otherRows(jobs.other, actions)}
-    ${tableCount(jobs.calm, seated, actions.card)} ${tableCount(jobs.free, free, actions.card)}
+    ${transferJobs(actions.transfers, now, actions.zoneId, actions.offline)}
+    ${otherRows(jobs.other, actions)} ${tableCount(jobs.calm, seated, actions)}
+    ${tableCount(jobs.free, free, actions)}
   </div>`;
 }
 
-export function transferJobs(rows: readonly DepartmentTransfer[], now: number, zoneId?: string) {
+export function transferJobs(
+  rows: readonly DepartmentTransfer[],
+  now: number,
+  zoneId?: string,
+  offline = false,
+) {
   if (rows.length === 0) return nothing;
-  return html`<ul class="transfer-jobs" aria-label=${t("department_transfer.incoming")}>
+  return html`<ul
+    class="transfer-jobs"
+    ?inert=${offline}
+    aria-label=${t("department_transfer.incoming")}
+  >
     ${repeat(
       rows,
       ({ id }) => id,

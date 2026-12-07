@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
   mountWidget,
@@ -141,6 +142,53 @@ async function tapMap(el: TillFloorScreen, tableId: string): Promise<void> {
 
 const seatDialog = (el: TillFloorScreen) =>
   el.shadowRoot!.querySelector<TillSeatDialog>("till-seat-dialog");
+
+it("blocks keyboard activation of a stale map table until a fresh read", async () => {
+  const el = await mount({ zones: [zone({ hasPlan: true })], canChangeToday: true });
+  const map = el.shadowRoot!.querySelector("wt-floor-map")!;
+  const tableButton = () =>
+    map.shadowRoot!.querySelector<HTMLButtonElement>('[data-table-id="t1"]');
+  await vi.waitFor(() => expect(tableButton()).not.toBeNull());
+  const target = tableButton()!;
+
+  el.offlineAt = Date.now();
+  await el.updateComplete;
+  target.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(seatDialog(el)).toBeNull();
+
+  el.offlineAt = undefined;
+  await el.updateComplete;
+  target.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(seatDialog(el)).not.toBeNull();
+});
+
+it("blocks keyboard activation of stale table jobs until a fresh read", async () => {
+  const el = await mount({
+    handheld: true,
+    useFloorFooter: true,
+    allZones: true,
+    tablesAnswered: true,
+    zones: [zone()],
+    tables: [table2(3)],
+  });
+  const target = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-job-table="t2"] button')!;
+  const opened = vi.fn();
+  el.addEventListener("open-table", opened);
+
+  el.offlineAt = Date.now();
+  await el.updateComplete;
+  target.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(opened).not.toHaveBeenCalled();
+
+  el.offlineAt = undefined;
+  await el.updateComplete;
+  target.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(opened).toHaveBeenCalledOnce();
+});
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });

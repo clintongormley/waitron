@@ -188,6 +188,7 @@ export class TillShell extends LitElement {
   @property({ attribute: false }) floorTransferActionable?: boolean;
   @property({ attribute: false }) affordances: ShellAffordance[] = [];
   @property({ attribute: false }) barTables: readonly BarTable[] = [];
+  @property({ attribute: false }) floorOffline = false;
   @property({ attribute: false }) loadLocales?: () => Promise<{ code: string; label: string }[]>;
   /** Suppresses the whole operator `<header>`: a kitchen display shows its board, no operator
    * chrome (owner decision 2026-09-04). */

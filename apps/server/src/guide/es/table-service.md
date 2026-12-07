@@ -822,6 +822,10 @@ En una pantalla de mano ancha, usa **✎** para volver a cualquier mesa donde te
 Si ves **Esperando al servidor…** en Mesas o la carta, espera un momento a que se cargue.
 Pulsa **Reintentar** cuando aparezca.
 
+Si ves **No se puede conectar con el servidor**, puedes consultar el último plano o lista y la
+hora de lectura. Pulsa **Reintentar** para actualizarlo. Las acciones de mesa vuelven a estar
+disponibles cuando responde el servidor.
+
 ## Tomar un pedido en un móvil {#phone-order}
 
 En una ventana de menos de 800 píxeles de ancho, toca **Carta**, abajo en **Pedido**, para abrir la carta sobre el pedido. Una mesa se abre en **Carta** hasta que se ha

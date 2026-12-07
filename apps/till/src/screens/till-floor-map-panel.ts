@@ -21,6 +21,7 @@ interface FloorMapPanel {
   copy: WtFloorMap["copy"];
   reducedMotion: boolean | undefined;
   canDrag: boolean;
+  offline?: boolean;
   swipes: WtFloorMap["swipeZones"];
   drawTrayItem: (table: TableState) => TemplateResult;
   onPage: (event: CustomEvent<{ direction: -1 | 1 }>) => void;
@@ -43,6 +44,7 @@ export function floorMapPanel({
   copy,
   reducedMotion,
   canDrag,
+  offline = false,
   swipes,
   drawTrayItem,
   onPage,
@@ -52,7 +54,7 @@ export function floorMapPanel({
   onBinDrop,
 }: FloorMapPanel): TemplateResult {
   return html`
-    <div class="map">
+    <div class="map" ?inert=${offline}>
       ${transfers}
       ${
         showMap
@@ -130,7 +132,7 @@ export function floorTrayItem(
   </button>`;
 }
 
-export function floorLayoutBanner(periodName: string | null, update: (event: Event) => void) {
+export function floorLayoutBanner(periodName: string | null, offline: boolean, update: (event: Event) => void) {
   return html`<div class="layout-due help-anchor" data-layout-due>
     <p role="status">
       ${
@@ -139,7 +141,7 @@ export function floorLayoutBanner(periodName: string | null, update: (event: Eve
           : t("floor.layout_ready").replace("{period}", () => periodName)
       }
     </p>
-    <wt-button data-update-layout variant="primary" @click=${update}>
+    <wt-button data-update-layout variant="primary" ?disabled=${offline} @click=${update}>
       ${t("floor.update_layout")}
     </wt-button>
     ${helpBadge("help.floor.layout_due", t("floor.update_layout"))}

@@ -30,6 +30,11 @@ export const tillFloorScreenStyles = css`
     min-block-size: 0;
   }
 
+  [data-floor-offline]
+    :is(.map, .overview-maps wt-floor-map, .grid[inert], [data-job-table], .transfer-jobs) {
+    opacity: 0.55;
+  }
+
   @media ${unsafeCSS(PHONE_WIDTH)} {
     .screen {
       padding-inline: 0;

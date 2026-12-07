@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import {
@@ -281,7 +282,7 @@ it("names the unreachable box when the Floor router finds none answering", async
   );
 });
 
-it("says the read failed, not that the zone has no tables, when the re-read after moving guests fails", async () => {
+it("shows the last Floor with the connection refusal after the read following a move fails", async () => {
   const getTablesState = vi
     .fn()
     .mockResolvedValueOnce([openTable])
@@ -345,9 +346,9 @@ it("says the read failed, not that the zone has no tables, when the re-read afte
   await vi.waitFor(() => expect(floorOf(el)).not.toBeNull());
   await settle(el);
 
-  expect(floorOf(el)!.tables).toEqual([]);
+  expect(drawn(el, "t2")).toBeTruthy();
   expect(noTables(el)).toBeNull();
-  expect(readFailed(el)).toBeTruthy();
+  expect(readFailed(el)?.textContent ?? "").toContain("Can't reach the box.");
 });
 
 it("keeps saying the zone has no tables when a later poll fails", async () => {
@@ -363,24 +364,135 @@ it("keeps saying the zone has no tables when a later poll fails", async () => {
 
   expect(getTablesState).toHaveBeenCalledTimes(2);
   expect(noTables(el)).toBeTruthy();
-  expect(readFailed(el)).toBeNull();
+  expect(readFailed(el)?.textContent ?? "").toContain("Can't reach the box.");
 });
 
-it("keeps the tables drawn when a later poll fails", async () => {
+it("keeps the last Floor and its read time when a later poll gets no answer", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 7, 21, 40));
   const getTablesState = vi
     .fn()
     .mockResolvedValueOnce([freeTable])
-    .mockRejectedValue(new TypeError("Failed to fetch"));
+    .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+    .mockResolvedValue([openTable]);
   const el = await onFloor(stubApi({ getTablesState }));
   expect(drawn(el, "t1")).toBeTruthy();
 
+  vi.setSystemTime(new Date(2026, 11, 7, 21, 42));
   emit(floorOf(el)!, "floor-refresh", { poll: true });
   await settle(el);
 
   expect(getTablesState).toHaveBeenCalledTimes(2);
   expect(drawn(el, "t1")).toBeTruthy();
-  expect(readFailed(el)).toBeNull();
+  expect(readFailed(el)?.textContent ?? "").toContain("21:40");
   expect(noTables(el)).toBeNull();
+
+  floorOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-floor-retry]")!.click();
+  await vi.waitFor(() => expect(drawn(el, "t2")).toBeTruthy());
+  expect(drawn(el, "t1")).toBeNull();
+  expect(readFailed(el)).toBeNull();
+});
+
+it("keeps a loaded Floor usable when a tables poll gets an HTTP refusal", async () => {
+  const fetchTables = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json([freeTable]))
+    .mockResolvedValueOnce(Response.json({ error: { code: "server.internal" } }, { status: 500 }));
+  const client = new TillApi("", fetchTables);
+  const el = await onFloor(stubApi({ getTablesState: client.getTablesState.bind(client) }));
+
+  emit(floorOf(el)!, "floor-refresh", { poll: true });
+  await settle(el);
+
+  expect(fetchTables).toHaveBeenCalledTimes(2);
+  expect(drawn(el, "t1")?.closest("[inert]")).toBeNull();
+  expect(readFailed(el)).toBeNull();
+});
+
+it("shows the stale Floor when a tables poll reaches its deadline", async () => {
+  const getTablesState = vi
+    .fn<(options?: { signal: AbortSignal }) => Promise<TableState[]>>()
+    .mockResolvedValueOnce([freeTable])
+    .mockImplementationOnce(
+      (options) =>
+        new Promise((_, reject) => {
+          const signal = options!.signal;
+          signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        }),
+    );
+  const el = await onFloor(stubApi({ getTablesState }));
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  emit(floorOf(el)!, "floor-refresh", { poll: true });
+  await vi.advanceTimersByTimeAsync(25_000);
+  vi.useRealTimers();
+  await settle(el);
+
+  expect(drawn(el, "t1")).toBeTruthy();
+  expect(readFailed(el)?.textContent ?? "").toContain("Can't reach the box.");
+});
+
+it("blocks an unsent order shortcut while the Floor is stale", async ({ onTestFinished }) => {
+  onTestFinished(resetPage);
+  await pageAt(1280, 800);
+  const table: TableState = {
+    ...openTable,
+    party: {
+      ...openTable.party!,
+      unsentDrafts: [
+        {
+          billId: "wo-7",
+          billNumber: 1,
+          ownerId: "person",
+          ownerName: "Ana",
+          lineCount: 1,
+          savedAt: "2026-12-07T21:40:00Z",
+        },
+      ],
+    },
+  };
+  const getTablesState = vi
+    .fn()
+    .mockResolvedValueOnce([table])
+    .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+    .mockResolvedValue([table]);
+  const el = await onFloor(stubApi({ getTablesState }), true);
+  const shell = el.shadowRoot!.querySelector("till-shell")!;
+  const shortcut = () =>
+    shell.shadowRoot!.querySelector<HTMLButtonElement>('[data-bar-table="t2"]');
+  await vi.waitFor(() => expect(shortcut()).not.toBeNull());
+  const opened = vi.fn();
+  shell.addEventListener("open-bar-table", opened);
+
+  emit(floorOf(el)!, "floor-refresh", { poll: true });
+  await settle(el);
+  shortcut()!.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(opened).not.toHaveBeenCalled();
+
+  emit(floorOf(el)!, "floor-refresh", { poll: true });
+  await settle(el);
+  shortcut()!.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(opened).toHaveBeenCalledOnce();
+});
+
+it("keeps a fresher Floor usable after an older poll fails", async () => {
+  let loseAnswer!: (error: Error) => void;
+  const getTablesState = vi
+    .fn()
+    .mockResolvedValueOnce([freeTable])
+    .mockImplementationOnce(() => new Promise((_, reject) => (loseAnswer = reject)))
+    .mockResolvedValue([openTable]);
+  const el = await onFloor(stubApi({ getTablesState }));
+
+  emit(floorOf(el)!, "floor-refresh", { poll: true });
+  emit(floorOf(el)!, "floor-refresh");
+  await vi.waitFor(() => expect(drawn(el, "t2")).toBeTruthy());
+  loseAnswer(new TypeError("Failed to fetch"));
+  await settle(el);
+
+  expect(drawn(el, "t2")?.closest("[inert]")).toBeNull();
+  expect(readFailed(el)).toBeNull();
 });
 
 it("retries a slow Floor with fresh tables and zones, ignoring the old answers", async () => {
