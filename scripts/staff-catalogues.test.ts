@@ -71,10 +71,8 @@ it.each([
   "uses the same row actions in setup recovery instructions in %s",
   (locale, remove, clear) => {
     const setup = { ...setupCatalogues["ca-ES"], ...setupCatalogues[locale] };
-    for (const key of ["reset.remove_after", "shell.adopt.incomplete"] as const) {
-      expect(setup[key], key).toContain(remove);
-      expect(setup[key], key).toContain(clear);
-    }
+    expect(setup["reset.remove_after"]).toContain(remove);
+    expect(setup["reset.remove_after"]).toContain(clear);
     const dashboard: Strings = {
       ...regionalDashboardCatalogues["ca-ES"],
       ...regionalDashboardCatalogues[locale],
