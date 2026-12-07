@@ -435,3 +435,28 @@ test("a tree without flat search finds rows its candidate narrowing would leave 
   expect(el.shownKeys()).toEqual(["retired"]);
   expect(asked).not.toHaveBeenCalled();
 });
+
+test("a flat tree search that opens paths keeps rows its candidates leave out hidden, and marks context rows", async () => {
+  const el = await treeTable({
+    rows: [
+      { id: "a", parent: null, name: "Coffee" },
+      { id: "b", parent: "a", name: "Beans" },
+      { id: "c", parent: "b", name: "Coffee beans" },
+      { id: "d", parent: "a", name: "Old beans" },
+    ],
+    columns: [
+      {
+        ...treeColumns[0]!,
+        cell: (row, { ancestorOnly }) => `${row.name}${ancestorOnly ? " (context)" : ""}`,
+      },
+    ],
+    filterCandidates: (rows) => rows.filter((row) => row.id !== "b" && row.id !== "d"),
+    rowCollapsible: (row) => row.id === "b",
+    searchOpensPath: true,
+    searchTerm: "coffee",
+  });
+  expect(el.shownKeys()).toEqual(["a", "b", "c"]);
+  expect(el.shadowRoot!.querySelector('tr[data-row-key="b"] td')!.textContent).toContain(
+    "Beans (context)",
+  );
+});
