@@ -1,12 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import {
-  baseStyles,
-  draftScopeFor,
-  formMessage,
-  formMessageStyles,
-  saveActionState,
-} from "@waitron/ui";
+import { baseStyles, draftScopeFor, formMessage, formMessageStyles } from "@waitron/ui";
 import type { DraftScope, LeaveReason, WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -21,6 +15,7 @@ import {
   type OverrideConfirmDetail,
 } from "./supervisor-override-dialog.js";
 import {
+  detailsAction,
   invoiceDetailsFieldsStyles,
   type TillInvoiceDetailsFields,
 } from "./invoice-details-fields.js";
@@ -270,8 +265,7 @@ export class TillCustomerChangeScreen extends LitElement {
 
   override render() {
     const fields = this.#fields();
-    const failed = fields?.failed === true;
-    const action = saveActionState(fields === null ? undefined : { isDirty: () => fields.changed });
+    const action = detailsAction(fields);
     const typed = this.#typed();
     const moves = this.change.moves(typed);
     const choice = this.change.choice(typed);
@@ -323,11 +317,11 @@ export class TillCustomerChangeScreen extends LitElement {
         </div>
         <section slot="footer">
           <wt-foot-button-bar>
-            ${formMessage(invoiceFormMessage(this.#fields(), failed, this.refusal, this.refusalField))}
+            ${formMessage(invoiceFormMessage(this.#fields(), action.failed, this.refusal, this.refusalField))}
             <wt-button
               data-customer-change-confirm
               variant=${action.variant}
-              ?disabled=${action.unchanged || failed}
+              ?disabled=${action.disabled}
               ?loading=${this.sending}
               @click=${() => void this.#press()}
               >${t(moves ? "customer_change.confirm_other" : "customer_change.confirm_same")}</wt-button

@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
+import { literal } from "lit/static-html.js";
 import { isValidEmail } from "@waitron/shared";
 import {
   baseStyles,
@@ -15,6 +16,7 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { trackDialog } from "./track-dialog.js";
+import { ChangeLine, changeLineStyles } from "./change-line.js";
 import { t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { byDefaultThenName } from "../state/printer-order.js";
@@ -189,21 +191,8 @@ export function correctiveLine(
 export class TillCorrectiveChoice extends LitElement {
   static override styles = [
     baseStyles,
+    changeLineStyles,
     css`
-      :host {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-2) var(--wt-space-3);
-      }
-      p {
-        margin: 0;
-        overflow-wrap: anywhere;
-      }
-      [data-corrective-way] {
-        flex: 1 1 0;
-        min-width: 0;
-      }
       .kept {
         display: inline-block;
         max-width: 100%;
@@ -221,58 +210,44 @@ export class TillCorrectiveChoice extends LitElement {
   @property({ attribute: false }) document: WayDocument = "corrective";
   /** The box's refusal of the chosen way, or that the latest preview no longer offers it. */
   @property() error = "";
-  @state() private open = false;
+  readonly #line = new ChangeLine(this, {
+    text: literal`data-corrective-way`,
+    change: literal`data-corrective-change`,
+  });
 
   #chose(event: CustomEvent<{ delivery: CorrectiveDelivery }>): void {
     event.stopPropagation();
     const { delivery } = event.detail;
     if (delivery.medium === "email") this.memory.email = delivery.recipient;
-    void this.#closeSheet();
+    void this.#line.close();
     this.dispatchEvent(
       new CustomEvent("corrective-choice", { detail: { delivery }, bubbles: true, composed: true }),
     );
   }
-  /** Closes the sheet and gives focus back to Change, which opened it. */
-  async #closeSheet(): Promise<void> {
-    this.open = false;
-    await this.updateComplete;
-    this.shadowRoot!.querySelector<HTMLElement>("[data-corrective-change]")?.focus();
-  }
   override render() {
-    const choosable = this.choice.printers.length > 0 || this.choice.emailAvailable;
-    const way = wayText(this.choice, this.chosen, this.memory, this.document);
-    return html`<p data-corrective-way>${way}</p>
-      ${
-        choosable
-          ? html`<wt-button
-              variant="secondary"
-              data-corrective-change
-              @click=${() => (this.open = true)}
-              >${t("give_back.corrective_change")}</wt-button
-            >`
-          : nothing
-      }
-      ${
-        this.error === ""
-          ? nothing
-          : html`<p class="error" data-corrective-error role="alert">${this.error}</p>`
-      }
-      ${
-        this.open
-          ? html`<till-corrective-sheet
-              .choice=${this.choice}
-              .document=${this.document}
-              .chosen=${this.chosen}
-              .email=${this.memory.email}
-              @corrective-sheet-done=${(event: CustomEvent<{ delivery: CorrectiveDelivery }>) =>
-                this.#chose(event)}
-              @corrective-sheet-cancel=${(event: Event) => {
-                event.stopPropagation();
-                void this.#closeSheet();
-              }}
-            ></till-corrective-sheet>`
-          : nothing
-      }`;
+    return this.#line.render(
+      wayText(this.choice, this.chosen, this.memory, this.document),
+      () =>
+        html`<till-corrective-sheet
+          .choice=${this.choice}
+          .document=${this.document}
+          .chosen=${this.chosen}
+          .email=${this.memory.email}
+          @corrective-sheet-done=${(event: CustomEvent<{ delivery: CorrectiveDelivery }>) =>
+            this.#chose(event)}
+          @corrective-sheet-cancel=${(event: Event) => {
+            event.stopPropagation();
+            void this.#line.close();
+          }}
+        ></till-corrective-sheet>`,
+      {
+        changeable: this.choice.printers.length > 0 || this.choice.emailAvailable,
+        below:
+          this.error === ""
+            ? nothing
+            : html`<p class="error" data-corrective-error role="alert">${this.error}</p>`,
+      },
+    );
   }
 }
 

@@ -1,14 +1,20 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { literal } from "lit/static-html.js";
 import { sameCustomer } from "@waitron/country-packs";
-import { baseStyles, saveActionState } from "@waitron/ui";
+import { baseStyles } from "@waitron/ui";
 import type { WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "./invoice-details-fields.js";
-import type { InvoiceRecipient, TillInvoiceDetailsFields } from "./invoice-details-fields.js";
+import {
+  detailsAction,
+  type InvoiceRecipient,
+  type TillInvoiceDetailsFields,
+} from "./invoice-details-fields.js";
 import { trackDialog } from "./track-dialog.js";
+import { ChangeLine, changeLineStyles } from "./change-line.js";
 import { codeMessage } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 import { chosenDelivery, correctiveLine, withCorrective } from "./corrective-choice.js";
@@ -89,67 +95,40 @@ export function correctiveCustomerLine(
  * `corrective-customer` with the customer as staff corrected them. */
 @customElement("till-corrective-customer")
 export class TillCorrectiveCustomer extends LitElement {
-  static override styles = [
-    baseStyles,
-    css`
-      :host {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-2) var(--wt-space-3);
-      }
-      p {
-        flex: 1 1 0;
-        min-width: 0;
-        margin: 0;
-        overflow-wrap: anywhere;
-      }
-    `,
-  ];
+  static override styles = [baseStyles, changeLineStyles];
   /** The customer the invoice names. */
   @property({ attribute: false }) invoiceCustomer!: InvoiceRecipient;
   /** The customer as the press would name them. */
   @property({ attribute: false }) customer!: InvoiceRecipient;
-  @state() private open = false;
+  readonly #line = new ChangeLine(this, {
+    text: literal`data-corrective-customer`,
+    change: literal`data-corrective-customer-change`,
+  });
 
-  async #close(): Promise<void> {
-    this.open = false;
-    await this.updateComplete;
-    this.shadowRoot!.querySelector<HTMLElement>("[data-corrective-customer-change]")?.focus();
-  }
   override render() {
-    return html`<p data-corrective-customer>
-        ${fill(t("give_back.corrective_customer"), { name: this.customer.legalName })}
-      </p>
-      <wt-button
-        variant="secondary"
-        data-corrective-customer-change
-        @click=${() => (this.open = true)}
-        >${t("give_back.corrective_change")}</wt-button
-      >
-      ${
-        this.open
-          ? html`<till-corrective-customer-sheet
-              .invoiceCustomer=${this.invoiceCustomer}
-              .customer=${this.customer}
-              @customer-sheet-done=${(event: CustomEvent<{ customer: InvoiceRecipient }>) => {
-                event.stopPropagation();
-                void this.#close();
-                this.dispatchEvent(
-                  new CustomEvent("corrective-customer", {
-                    detail: event.detail,
-                    bubbles: true,
-                    composed: true,
-                  }),
-                );
-              }}
-              @customer-sheet-cancel=${(event: Event) => {
-                event.stopPropagation();
-                void this.#close();
-              }}
-            ></till-corrective-customer-sheet>`
-          : nothing
-      }`;
+    return this.#line.render(
+      fill(t("give_back.corrective_customer"), { name: this.customer.legalName }),
+      () =>
+        html`<till-corrective-customer-sheet
+          .invoiceCustomer=${this.invoiceCustomer}
+          .customer=${this.customer}
+          @customer-sheet-done=${(event: CustomEvent<{ customer: InvoiceRecipient }>) => {
+            event.stopPropagation();
+            void this.#line.close();
+            this.dispatchEvent(
+              new CustomEvent("corrective-customer", {
+                detail: event.detail,
+                bubbles: true,
+                composed: true,
+              }),
+            );
+          }}
+          @customer-sheet-cancel=${(event: Event) => {
+            event.stopPropagation();
+            void this.#line.close();
+          }}
+        ></till-corrective-customer-sheet>`,
+    );
   }
 }
 
@@ -208,14 +187,12 @@ export class TillCorrectiveCustomerSheet extends LitElement {
     this.dispatchEvent(new CustomEvent("customer-sheet-cancel", { bubbles: true, composed: true }));
   }
   override render() {
-    const fields = this.#fields();
-    const failed = fields?.failed === true;
-    const action = saveActionState(fields === null ? undefined : { isDirty: () => fields.changed });
+    const action = detailsAction(this.#fields());
     return html`<wt-dialog
       ${trackDialog()}
       .open=${this.active}
       .heading=${t("give_back.customer_heading")}
-      .beforeClose=${fields?.beforeLeave}
+      .beforeClose=${this.#fields()?.beforeLeave}
       @wt-close=${(event: Event) => this.#closed(event)}
     >
       <div class="fields">
@@ -237,7 +214,7 @@ export class TillCorrectiveCustomerSheet extends LitElement {
             if (event.key === "Enter") event.stopPropagation();
           }}
         ></till-invoice-details-fields>
-        <wt-form-actions .error=${failed || this.refusal !== "" ? t("form.fix_fields") : ""}>
+        <wt-form-actions .error=${action.failed || this.refusal !== "" ? t("form.fix_fields") : ""}>
           <wt-button
             slot="cancel"
             variant="secondary"
@@ -249,7 +226,7 @@ export class TillCorrectiveCustomerSheet extends LitElement {
           <wt-button
             data-customer-done
             variant=${action.variant}
-            ?disabled=${action.unchanged || failed}
+            ?disabled=${action.disabled}
             @click=${() => this.#done()}
             >${t("give_back.done")}</wt-button
           >

@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
-import { FormFeedback, submitOnEnter, draftScopeFor } from "@waitron/ui";
+import { FormFeedback, submitOnEnter, draftScopeFor, saveActionState } from "@waitron/ui";
 import type {
   AddressChosenDetail,
   AddressLookupProvider,
@@ -880,6 +880,14 @@ export class TillInvoiceDetailsFields extends LitElement {
       ${this.#renderSendSection(errors.email)}
       ${this.emailNote === "" ? nothing : html`<p class="note" data-email-note>${this.emailNote}</p>`}`;
   }
+}
+
+/** The press below `fields`: quiet and disabled until they change, and disabled while a field
+ * fails its check. */
+export function detailsAction(fields: TillInvoiceDetailsFields | null) {
+  const failed = fields?.failed === true;
+  const action = saveActionState(fields === null ? undefined : { isDirty: () => fields.changed });
+  return { failed, variant: action.variant, disabled: action.unchanged || failed };
 }
 
 declare global {

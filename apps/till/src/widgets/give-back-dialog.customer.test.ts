@@ -162,6 +162,19 @@ describe("the Customer row of a give-back on a full invoice", () => {
     expect(asked(api)[0]!.customer).toEqual({ ...ACME, legalName: "Acme Catering SL" });
   });
 
+  it("gives focus back to Change after Done", async () => {
+    const { el } = await mount();
+    await openSheet(el);
+    await fill(el, "legalName", "Acme Catering SL");
+    done(el).click();
+    await vi.waitFor(() => expect(sheet(el)).toBeNull());
+    await vi.waitFor(() =>
+      expect(customerRoot(el)!.activeElement?.hasAttribute("data-corrective-customer-change")).toBe(
+        true,
+      ),
+    );
+  });
+
   it("sends no customer when the name was corrected and then put back", async () => {
     const { el, api } = await mount();
     await openSheet(el);
