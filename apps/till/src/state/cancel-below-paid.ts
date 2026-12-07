@@ -10,7 +10,7 @@ import { discountNames, discountsOf, money, type ListedDiscount } from "./discou
 
 export type { ListedDiscount };
 
-/** What the Cancel item window says when a cancel would leave the bill below what was paid, and
+/** What the Cancel sheet says when a cancel would leave the bill below what was paid, and
  * one Remove for each listed discount the bill still holds. */
 export interface CancelBelowPaidView {
   sentence: string;

@@ -493,6 +493,71 @@ describe("continuing a menu sheet from its anchor", () => {
     expect(getComputedStyle(handle(el)).display).toBe("none");
   });
 
+  describe("a later step on the same anchor, after the anchor moved from 600 to 450", () => {
+    async function laterStep(earlier: (first: WtStepSheet, opener: HTMLElement) => void) {
+      await page.viewport(1280, 900);
+      const { el: first } = await anchoredSheet("left: 600px; top: 600px");
+      const opener = first.anchor as HTMLElement;
+      expect(sheet(first).getBoundingClientRect().bottom).toBeCloseTo(592, 0);
+      opener.style.top = "450px";
+      earlier(first, opener);
+      await first.updateComplete;
+      const later = document.createElement("wt-step-sheet") as WtStepSheet;
+      later.heading = "Why?";
+      later.innerHTML = ROWS;
+      host.append(later);
+      later.anchor = opener;
+      later.open = true;
+      await later.updateComplete;
+      await frames(2);
+      return sheet(later).getBoundingClientRect().bottom;
+    }
+
+    it("continues where the earlier one is while that is still open", async () => {
+      expect(await laterStep(() => {})).toBeCloseTo(592, 0);
+    });
+
+    it.each([
+      ["closed", (first: WtStepSheet) => (first.open = false)],
+      ["taken off the page", (first: WtStepSheet) => first.remove()],
+    ])("opens afresh above the anchor once the earlier one is %s", async (_, earlier) => {
+      expect(await laterStep(earlier)).toBeCloseTo(442, 0);
+    });
+
+    it("opens afresh above the anchor once the earlier one has moved to another anchor", async () => {
+      const bottom = await laterStep((first) => {
+        const other = document.createElement("button");
+        other.style.cssText = "position: fixed; width: 44px; height: 44px; left: 100px; top: 300px";
+        host.append(other);
+        first.anchor = other;
+      });
+      expect(bottom).toBeCloseTo(442, 0);
+    });
+
+    it("continues where the earlier one is on another anchor it moved to and was placed against in the same task", async () => {
+      await page.viewport(1280, 900);
+      const { el: first } = await anchoredSheet("left: 600px; top: 600px");
+      expect(sheet(first).getBoundingClientRect().bottom).toBeCloseTo(592, 0);
+      const other = document.createElement("button");
+      other.style.cssText = "position: fixed; width: 44px; height: 44px; left: 100px; top: 600px";
+      host.append(other);
+      first.anchor = other;
+      first.reposition();
+      await first.updateComplete;
+      expect(sheet(first).getBoundingClientRect().bottom).toBeCloseTo(592, 0);
+      other.style.top = "450px";
+      const later = document.createElement("wt-step-sheet") as WtStepSheet;
+      later.heading = "Why?";
+      later.innerHTML = ROWS;
+      host.append(later);
+      later.anchor = other;
+      later.open = true;
+      await later.updateComplete;
+      await frames(2);
+      expect(sheet(later).getBoundingClientRect().bottom).toBeCloseTo(592, 0);
+    });
+  });
+
   it("does not ask to dismiss a wide panel when dragged down from its heading", async () => {
     await page.viewport(1280, 900);
     const { el } = await anchoredSheet("left: 600px; top: 600px");

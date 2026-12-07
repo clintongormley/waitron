@@ -446,11 +446,11 @@ Choose **Print** for the first copy. You can reprint it from the dashboard’s *
 
 ## Cancel a dish on a saved Counter bill {#counter-cancel-item}
 
-Use × to remove a dish you have not sent. For a sent dish, × and **Cancel** open **Cancel item**.
-Choose how many to cancel. If preparation has started, choose whether to keep its charge or remove
-it, then choose a reason. Removing that charge may need a supervisor's PIN.
-
-**Back** leaves the dish as it is. After you confirm, the basket refreshes from the saved bill.
+Use × to remove a dish you have not sent. For a sent dish, × and **Cancel** open the **Cancel**
+sheet, headed with the dish's name. It offers the same answers as at a table, described in
+[Cancel a sent dish at a table](table-service.md#cancel-sent-dish). Its answers have no **Back**:
+Escape or a tap outside the sheet closes it and leaves the dish as it is. After a cancel, the basket refreshes
+from the saved bill.
 If you choose **Discard** on a parked order with sent dishes, the till opens that order first.
 Cancel its sent dishes before discarding it. If you keep a cancelled dish's charge, pay the bill.
 

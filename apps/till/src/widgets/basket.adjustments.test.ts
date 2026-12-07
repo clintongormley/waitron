@@ -378,6 +378,31 @@ describe("till-basket: a stored counter order", () => {
     expect(all(el, "[data-cancel-line]")).toBe(1);
   });
 
+  it.each([
+    ["while its order is edited", { compactRows: true }],
+    ["read only", { readOnly: true }],
+    ["in a round", { compactRows: true, counterRound: true }],
+  ])("offers Cancel on no compact row of the Counter's basket, %s", async (_case, props) => {
+    const { el } = await mountWidget<TillBasket>("till-basket", {
+      store: storedOrder(),
+      storedLines: stored,
+      counterTicket: true,
+      lineDetails: true,
+      stacked: true,
+      ...props,
+    });
+    const compact = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".order-lines > .draft-row")];
+    expect(compact.length).toBeGreaterThan(0);
+    expect(all(el, "[data-cancel-dish]")).toBe(_case === "while its order is edited" ? 1 : 0);
+    const heard = adjustments(el);
+    for (const row of compact)
+      for (const control of row.querySelectorAll<HTMLElement>("button, wt-button")) control.click();
+    expect(heard.map((detail) => detail.kind)).not.toContain("cancel");
+    if (_case === "while its order is edited")
+      expect(heard.map((detail) => detail.kind)).toContain("comp");
+    expect(compact.filter((row) => row.querySelector("[data-cancel-dish]") !== null)).toEqual([]);
+  });
+
   it("offers one Discount… on every dish, and the bill's discount once", async () => {
     const el = await mount(storedOrder());
 

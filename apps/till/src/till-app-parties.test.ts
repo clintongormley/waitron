@@ -23,7 +23,7 @@ import type { WtCombobox, WtDialog, WtRowActions } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import {
   cancelReason,
-  cancelThroughDialog,
+  cancelThroughSheet,
   cleanupWidgets,
   expectNoA11yViolations,
   mountWidget,
@@ -151,7 +151,7 @@ const cancelAnswer = (party: { id: string; revision: number } | null) => ({
 
 /** Cancels `lineId` of the open order through its dialog. */
 const cancelLine = (el: TillApp, order: TillTableOrderScreen, lineId = order.lines[0]!.id) =>
-  cancelThroughDialog(el, order, lineId, () => flush(el));
+  cancelThroughSheet(el, order, lineId, () => flush(el));
 
 /** How long a cancel that gets no answer is given to be sent again until it gives up. The resends
  * wait real time, which a loaded machine stretches past a fixed sleep; the poll returns once the

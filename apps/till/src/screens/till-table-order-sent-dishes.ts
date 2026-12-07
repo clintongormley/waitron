@@ -48,12 +48,7 @@ import {
   sentChangeSeedOf,
   storedSentFacts,
 } from "../state/sent-change-seed.js";
-import {
-  cancelAmounts,
-  isStarted,
-  lineAdjustTarget,
-  rowAdjustTarget,
-} from "../state/adjust-target.js";
+import { isStarted, lineAdjustTarget, rowAdjustTarget } from "../state/adjust-target.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { OrderLinePatch } from "../api/orders-api.js";
 import type {
@@ -715,15 +710,14 @@ export class TableOrderSentDishes {
     else if (action === "comp")
       this.options.dispatch("adjust", { kind: "comp", target: this.#sentCompTarget(members)! });
     else if (action === "void") {
-      const dishes = members.map((member) => this.#sentOrderLine(member));
-      const bill = this.options.shownBill();
       this.options.dispatch("cancel-item", {
         lineId: slice.row.lineId,
         ...lineIds,
         ...(started ? { preparationStarted: true } : {}),
         // The bill's discounts and set menus are known only at the lines' revision.
-        ...(bill?.revision === this.#host.revision && dishes.every((dish) => dish !== undefined)
-          ? { amounts: cancelAmounts(dishes, this.#host.lines, bill) }
+        ...(this.options.shownBill()?.revision === this.#host.revision &&
+        members.every((member) => this.#sentOrderLine(member) !== undefined)
+          ? { amountsKnown: true }
           : {}),
       } satisfies CancelItemDetail);
     } else {

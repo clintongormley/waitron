@@ -454,15 +454,15 @@ export const draftRowStyles = css`
   :host .draft-row > .draft-row-after {
     grid-column: 1 / -1;
   }
-  /* The quantity starts --wt-space-3 in, as the Counter's status line above the rows does; opened,
-     it keeps that place inside the box's margin and border. */
+  /* The quantity starts --till-row-start in (basket-styles.ts); opened, it keeps that place inside
+     the box's margin and border. */
   :host .order-lines > .entry.draft-row[data-plain] {
     grid-template-columns: minmax(0, 1fr) var(--wt-tap-min);
-    padding-inline-start: var(--wt-space-3);
+    padding-inline-start: var(--till-row-start);
   }
   :host .order-lines > .entry.draft-row[data-plain][data-open] {
     grid-template-columns: minmax(0, 1fr) auto;
-    padding-inline-start: calc(var(--wt-space-3) - ${OPEN_INSET});
+    padding-inline-start: calc(var(--till-row-start) - ${OPEN_INSET});
   }
   :host .draft-row[data-plain] > .draft-row-grip,
   :host .draft-row[data-plain] > .draft-row-lead {
@@ -474,9 +474,6 @@ export const draftRowStyles = css`
   }
   :host .draft-row[data-plain] > .draft-row-end {
     grid-column: 2;
-  }
-  :host([counter-round]) .order-lines > .draft-row[data-plain] {
-    padding-inline-start: var(--wt-space-4);
   }
   :host([counter-round]) .order-lines > .draft-row[data-plain][data-single]:not([data-open]) {
     grid-template-columns: minmax(0, 1fr) var(--wt-space-4);

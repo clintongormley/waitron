@@ -30,6 +30,7 @@ export function basketLineActions(
     name,
     () => dishesTarget(dishes, listing, name),
     sent,
+    dishes.map((dish) => dish.id),
     !lineDetails && sent && dishes.every((dish) => dish.movable)
       ? {
           workingOrderId: listing.orderId,
@@ -66,7 +67,9 @@ export function basketExtraActions(
     )!;
     return { ...across, name };
   };
-  return adjustActions(basket, "extra", place, name, target, sent && dishes.length === 1);
+  return adjustActions(basket, "extra", place, name, target, sent && dishes.length === 1, [
+    listedExtra.id,
+  ]);
 }
 
 function adjustActions(
@@ -76,6 +79,7 @@ function adjustActions(
   name: string,
   target: () => AdjustTarget,
   sent: boolean,
+  cancelIds: readonly string[],
   move: {
     workingOrderId: string;
     lineId: string;
@@ -105,6 +109,7 @@ function adjustActions(
             variant="danger"
             data-cancel-line=${row === "line" ? place : nothing}
             data-cancel-extra=${row === "extra" ? place : nothing}
+            data-cancel-dish=${cancelIds.join(" ")}
             aria-label=${`${t("table.cancel_line")} · ${name}`}
             @click=${() => emitBasketAdjustment(basket, "cancel", target())}
           >

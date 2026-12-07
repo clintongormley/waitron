@@ -8,7 +8,12 @@ import { draftRowStyles, notOfferedBadgeStyles } from "./draft-row.js";
 import { lineExtrasEditorStyles } from "./line-extras-editor.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
 import { priceWasStyles } from "./price-was.js";
+import { OPEN_BORDER, OPEN_INSET, openRowBox } from "./row-text.js";
 import { setMenuTagStyles } from "./set-menu-presentation.js";
+
+/** How far a boxed row's content moves in from the row's end: past the box's margin and border,
+ * with room for a control's focus ring. */
+const BOXED_END = css`calc(${OPEN_INSET} + var(--wt-space-1))`;
 
 export const basketStyles = [
   baseStyles,
@@ -69,6 +74,54 @@ export const basketStyles = [
 
     .entry-body {
       min-width: 0;
+    }
+
+    /* How far in a Counter row's text starts: a full row's name where a compact row's quantity
+       does. A menu-ended row's amber edge is part of it. */
+    :host([counter-ticket]) {
+      --till-row-start: var(--wt-space-3);
+    }
+    :host([counter-round]) {
+      --till-row-start: var(--wt-space-4);
+    }
+    :host([counter-ticket]) .order-lines > .entry {
+      padding-inline-start: var(--till-row-start);
+    }
+    :host([counter-ticket]) .order-lines > .entry.period-ended-entry:not([data-open]) {
+      padding-inline-start: calc(var(--till-row-start) - var(--wt-space-1));
+    }
+
+    /* The row the Cancel sheet is open for, boxed as an opened row is so two identical dishes are
+       told apart. The box is drawn behind the row, not as its margin and border, and the row's
+       content is moved in from its end by position rather than padding: either would widen the
+       basket's end columns for every row. */
+    :host .order-lines > .entry[data-cancelling] {
+      position: relative;
+      isolation: isolate;
+      padding-block: calc(var(--wt-space-1) + ${OPEN_BORDER});
+    }
+    :host .order-lines > .entry[data-cancelling] > * {
+      position: relative;
+      inset-inline-end: ${BOXED_END};
+    }
+    /* Plus the shift above, which moves the name back toward the start too. */
+    :host([counter-ticket]) .order-lines > .entry[data-cancelling],
+    :host([counter-ticket]) .order-lines > .entry.period-ended-entry[data-cancelling] {
+      padding-inline-start: calc(${OPEN_INSET} + var(--wt-space-3) + ${BOXED_END});
+    }
+    :host .order-lines > .entry[data-cancelling]::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      ${openRowBox}
+    }
+    /* A menu-ended row's amber edge is drawn inside the box, as an opened row's is. */
+    :host .order-lines > .entry.period-ended-entry[data-cancelling] {
+      border-inline-start-width: 0;
+    }
+    :host .order-lines > .entry.period-ended-entry[data-cancelling]::before {
+      box-shadow: inset var(--wt-space-1) 0 0 var(--wt-color-warning);
     }
 
     .entry-end {

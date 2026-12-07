@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { TillApp } from "./till-app.js";
-import { cleanupWidgets } from "./widgets/test-helpers.js";
+import { cleanupWidgets, tokenLength } from "./widgets/test-helpers.js";
 import { currentLocale, fill as fillText, setLocale } from "./i18n/t.js";
 import { en, es } from "./i18n/strings.js";
 import { codeMessage } from "./i18n/codes.js";
@@ -109,11 +109,7 @@ describe("Make it a full invoice's details", () => {
       await vi.waitFor(() => expect(deepActive()).toBe(answer()));
       expect(getComputedStyle(answer()!).outlineStyle).toBe("none");
       const underBar = shell(el).shadowRoot!.querySelector("main.body")!.getBoundingClientRect();
-      const probe = document.createElement("div");
-      probe.style.width = "var(--wt-space-3)";
-      ticket().shadowRoot!.append(probe);
-      const space = probe.getBoundingClientRect().width;
-      probe.remove();
+      const space = tokenLength(ticket().shadowRoot!, "--wt-space-3");
       const box = answer()!.getBoundingClientRect();
       expect(space).toBeGreaterThan(0);
       expect(box.top - underBar.top).toBeGreaterThanOrEqual(space);

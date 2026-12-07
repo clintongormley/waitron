@@ -341,7 +341,9 @@ export class TillCancelSheet extends LitElement {
       step.kind !== "answers" && step.answer.reason === "required" ? "required" : "optional";
     const heading =
       step.kind === "answers"
-        ? t("table.cancel_line")
+        ? this.counter
+          ? fill(t("cancel.heading"), { dish: this.name })
+          : t("table.cancel_line")
         : step.kind === "reasons"
           ? reasonStepHeading(need)
           : t("cancel.few_words");

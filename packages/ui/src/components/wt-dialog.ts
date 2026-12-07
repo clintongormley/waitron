@@ -5,7 +5,15 @@ import { baseStyles } from "../base-styles.js";
 import { uniqueId } from "../interactive.js";
 import { modalClosed, modalOpened, openSurfaces } from "../modal-layer.js";
 import { syncScrollTabStop } from "../scroll-tab-stop.js";
-import { composedParent, isTabbable, tabbables } from "../tabbable.js";
+import {
+  composedContains,
+  composedParent,
+  deepActiveElement,
+  focusOutward,
+  isTabbable,
+  tabbables,
+  takesFocus,
+} from "../tabbable.js";
 import { belongsToComposition } from "@waitron/ui-core/submit-on-enter";
 import type { LeaveReason } from "@waitron/ui-core/unsaved-changes";
 import {
@@ -14,19 +22,6 @@ import {
   formMessageStyles,
   WtFormActions,
 } from "./wt-form-actions.js";
-
-/** The focused element, looked for through every shadow root on the way down. */
-function deepActiveElement(): Element | null {
-  let focused = document.activeElement;
-  while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
-  return focused;
-}
-
-/** Whether `node` is `ancestor` or sits inside it, across shadow-root boundaries. */
-function composedContains(ancestor: Node, node: Node | null): boolean {
-  for (let at = node; at; at = composedParent(at)) if (at === ancestor) return true;
-  return false;
-}
 
 @customElement("wt-dialog")
 export class WtDialog extends LitElement {
@@ -578,16 +573,11 @@ export class WtDialog extends LitElement {
       }
       return;
     }
-    if (this.opener?.isConnected && this.takesFocus(this.opener, options)) return;
+    if (this.opener?.isConnected && takesFocus(this.opener, options)) return;
     // A connected element's ancestors reach the document, so searching from it also covers
     // everything near the dialog.
-    const skip = new Set<Node>([this]);
     const from = this.returnTarget?.isConnected ? this.returnTarget : this;
-    for (let at = composedParent(from); at; at = composedParent(at)) {
-      for (const candidate of tabbables(at, skip)) if (this.takesFocus(candidate, options)) return;
-      if (!skip.has(at) && isTabbable(at) && this.takesFocus(at, options)) return;
-      skip.add(at);
-    }
+    focusOutward(composedParent(from), new Set<Node>([this]), options);
   }
 
   /** Whether the body is in the tab order: "overflow" only while it has more than it shows, so a
@@ -658,14 +648,9 @@ export class WtDialog extends LitElement {
 
   private focusFirstContent(): void {
     for (const node of this.bodySlot.assignedElements({ flatten: true })) {
-      if (isTabbable(node) && this.takesFocus(node)) return;
-      for (const candidate of tabbables(node)) if (this.takesFocus(candidate)) return;
+      if (isTabbable(node) && takesFocus(node)) return;
+      for (const candidate of tabbables(node)) if (takesFocus(candidate)) return;
     }
-  }
-
-  private takesFocus(element: HTMLElement, options?: FocusOptions): boolean {
-    element.focus(options);
-    return composedContains(element, deepActiveElement());
   }
 
   private isBackdropPoint(event: MouseEvent): boolean {

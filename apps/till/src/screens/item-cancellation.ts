@@ -1,4 +1,11 @@
-import { compareDecimal, decimal } from "@waitron/shared";
+import {
+  compareDecimal,
+  decimal,
+  type BillSetMenuState,
+  type PendingDiscountView,
+} from "@waitron/shared";
+import type { BillEditExpected } from "../api/order-types.js";
+import type { StoredLines } from "../widgets/basket.js";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
@@ -8,7 +15,7 @@ import type { TillSaleResult } from "../api/payments-api.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
-import { cancelAmounts } from "../state/adjust-target.js";
+import { counterCancelAmounts, listedCancelAmounts } from "../state/adjust-target.js";
 import { isBillMoneyRefusal } from "../state/bill-payment.js";
 import type { BillDiscountsController } from "../state/bill-discounts-controller.js";
 import type { Adjusting, BillComposition, CancellingItem } from "../state/bill-windows.js";
@@ -18,19 +25,20 @@ import { checkWording } from "../state/discount-check-words.js";
 import { DRAFT_REFUSALS, limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
 import type { TenderRefundSession } from "../state/tender-refund.js";
-import type { Reread, Screen, SettlementDocument } from "../state/till-app-types.js";
+import type { Reread, SettlementDocument } from "../state/till-app-types.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
 import { cancelRefundFill, REASON_REFUSALS } from "../till-app-helpers.js";
 import { refusalField } from "../widgets/adjustment-dialog.js";
-import type { CancelAmounts, CancelItemChoice } from "../state/cancel-answers.js";
+import { cancelLeft, type CancelAmounts, type CancelItemChoice } from "../state/cancel-answers.js";
 import type { GiveBackFill } from "../widgets/give-back-draft.js";
 import { approverRefusal } from "../widgets/supervisor-override-dialog.js";
 
-/** What a screen's `cancel-item` event names: the row to cancel, and what staff already said of it. */
-export type CancelItemDetail = Pick<
-  CancellingItem,
-  "lineId" | "lineIds" | "preparationStarted" | "amounts"
->;
+/** What a screen's `cancel-item` event names: the row to cancel, and what staff already said of it.
+ * `amountsKnown`: the screen found every dish of the row on an open bill whose summary is at its
+ * lines' revision; without it the sheet shows no amounts. */
+export type CancelItemDetail = Pick<CancellingItem, "lineId" | "lineIds" | "preparationStarted"> & {
+  amountsKnown?: true;
+};
 
 type CancellationScope = Pick<
   CancellingItem,
@@ -39,13 +47,21 @@ type CancellationScope = Pick<
 
 export type CancellationOpening = CancellationScope & { controller: AbortController };
 
+/** The refusals of a table dish's cancellation read when the dish is gone, on another table's bill
+ * or on an abandoned bill (`apps/server/src/line-cancel-context.ts`). */
+const DISH_GONE: ReadonlySet<unknown> = new Set([
+  "tab.line_not_found",
+  "bill.other_party",
+  "tab.not_open",
+]);
+
 interface ItemCancellationHost {
   readonly api: TillApi;
   readonly isConnected: boolean;
   readonly operatorSession: number;
   readonly orderVisit: number;
-  readonly screen: Screen;
-  readonly store: Pick<WorkingOrderStore, "id" | "loadGeneration">;
+  readonly counterShown: boolean;
+  readonly store: Pick<WorkingOrderStore, "id" | "loadGeneration" | "revision">;
   readonly orderParty: TableParty | null;
   readonly activeTabId: string | undefined;
   readonly tabLines: readonly TabLine[];
@@ -79,9 +95,20 @@ interface ItemCancellationHost {
   notePartyRevision(partyId: string, revision: number): void;
   showTicket(billId: string, invoiceIssuedNow: boolean, settlement: SettlementDocument): void;
   reloadCounterOrder(billId: string, session: number): Promise<Reread>;
+  heldOrders(): readonly { id: string; partyId?: string | null }[];
+  counterExpectedEdit(billId: string): BillEditExpected | null;
+  /** The listing the Counter's basket adjusts (`adjustableListing`). */
+  counterListing(): StoredLines | null;
+  /** The Counter order's discounts as last read, with their revision, and its set menus. */
+  counterOrderRead(billId: string): {
+    read: { revision: number; discounts: readonly PendingDiscountView[] } | undefined;
+    setMenus: BillSetMenuState | undefined;
+  };
+  returnCounterFocus(open: CancellingItem): Promise<void>;
   rereadAmounts(billId: string, visit: number): Promise<void>;
   releaseCounterOrder(billId: string): void;
   refreshHeldAfterSale(): Promise<void>;
+  printOwedReceipt(billId: string): Promise<void> | undefined;
   requestLeave(proceed: () => void | Promise<void>): void;
   openHistoricalReceipt(
     row: { saleId: string; workingOrderId: string; refundId: null },
@@ -95,18 +122,29 @@ export class ItemCancellation {
   constructor(private readonly host: ItemCancellationHost) {}
 
   cancellationCurrent(open: CancellationScope): boolean {
+    return open.counter !== undefined
+      ? this.host.counterShown && this.#counterOrderHeld(open)
+      : this.#sameSession(open) &&
+          open.bill !== null &&
+          this.host.billCompositionCurrent(open.bill) &&
+          this.host.orderParty?.id === open.partyId &&
+          !this.host.hasLeftOrder(open.billId, open.visit);
+  }
+
+  #sameSession(open: CancellationScope): boolean {
     return (
       this.host.isConnected &&
       open.api === this.host.api &&
-      open.session === this.host.operatorSession &&
-      (open.counter !== undefined
-        ? this.host.screen === "counter" &&
-          this.host.store.id === open.billId &&
-          this.host.store.loadGeneration === open.counter.load
-        : open.bill !== null &&
-          this.host.billCompositionCurrent(open.bill) &&
-          this.host.orderParty?.id === open.partyId &&
-          !this.host.hasLeftOrder(open.billId, open.visit))
+      open.session === this.host.operatorSession
+    );
+  }
+
+  #counterOrderHeld(open: CancellationScope): boolean {
+    return (
+      open.counter !== undefined &&
+      this.#sameSession(open) &&
+      this.host.store.id === open.billId &&
+      this.host.store.loadGeneration === open.counter.load
     );
   }
 
@@ -191,15 +229,22 @@ export class ItemCancellation {
         opening.controller.signal,
       );
       if (this.host.cancelItemRead !== opening || !this.cancellationCurrent(opening)) return;
-      if (consent.billId !== opening.billId || !this.host.billCompositionUnchanged(opening.bill))
+      if (!this.host.billCompositionUnchanged(opening.bill)) return;
+      if (consent.billId !== opening.billId) {
+        this.host.errorKey = { code: "tab.cancel_context_changed" };
         return;
+      }
+      const amounts =
+        event.detail.amountsKnown === true
+          ? this.#amountsAt(opening.billId, event.detail.lineIds ?? [lineId], consent.billRevision)
+          : undefined;
       this.host.cancellingItem = {
         ...opening,
         id: ++this.host.cancelItems,
         lineId,
         ...lineIds,
         ...(event.detail.preparationStarted ? { preparationStarted: true as const } : {}),
-        ...(event.detail.amounts === undefined ? {} : { amounts: event.detail.amounts }),
+        ...(amounts === undefined ? {} : { amounts }),
         name: line?.name ?? recorded?.name ?? "",
         unitPrecision: line?.unitPrecision ?? recorded?.unitPrecision ?? 0,
         consent,
@@ -406,9 +451,18 @@ export class ItemCancellation {
             signal,
           }),
         limit.signal,
-        () => this.cancellationCurrent(open),
+        () =>
+          open.counter !== undefined
+            ? this.#counterOrderHeld(open)
+            : this.cancellationCurrent(open),
       );
-      if (!this.itemCancellationShown(open)) return;
+      if (!this.itemCancellationShown(open)) {
+        if (answer.invoice !== undefined && this.#sameSession(open))
+          void this.host.printOwedReceipt(open.billId);
+        if (this.#counterOrderHeld(open))
+          await this.#refreshCounterOrder(open.billId, open.session, answer.invoice !== undefined);
+        return;
+      }
       if (open.partyId !== null) this.host.notePartyRevision(open.partyId, answer.revision);
       this.closeCancelItem();
       if (answer.invoice !== undefined) {
@@ -419,12 +473,8 @@ export class ItemCancellation {
         });
       }
       if (open.counter === undefined) await this.host.rereadAmounts(open.billId, open.visit);
-      else if (answer.invoice === undefined)
-        await this.host.reloadCounterOrder(open.billId, open.session);
-      else {
-        this.host.releaseCounterOrder(open.billId);
-        await this.host.refreshHeldAfterSale();
-      }
+      else await this.#refreshCounterOrder(open.billId, open.session, answer.invoice !== undefined);
+      if (open.counter !== undefined) void this.host.returnCounterFocus(open);
       if (choice.outcome === "refund" && this.cancellationCurrent(open)) {
         await this.host.updateComplete;
         const fill = cancelRefundFill(open, choice, answer.refundLinks ?? []);
@@ -456,6 +506,16 @@ export class ItemCancellation {
     }
   }
 
+  /** `closed`: the cancellation issued the order's invoice, so the basket lets it go. */
+  async #refreshCounterOrder(billId: string, session: number, closed: boolean): Promise<void> {
+    if (!closed) {
+      await this.host.reloadCounterOrder(billId, session);
+      return;
+    }
+    this.host.releaseCounterOrder(billId);
+    await this.host.refreshHeldAfterSale();
+  }
+
   /** The portions of `open`'s row its bill lists once read again, in line order, and whether
    * Current orders was read or the lines read list one of its portions. A paid bill's dishes are
    * listed by Current orders alone. The lines read are the open bill's, and a caller drops the
@@ -484,10 +544,116 @@ export class ItemCancellation {
     if (this.host.tabRevision !== revision) return undefined;
     const bill = this.host.partyBills.find((one) => one.workingOrderId === billId);
     if (bill?.revision !== revision) return undefined;
-    const lines = this.host.tabLines;
-    const dishes = ids.map((id) => lines.find((line) => line.id === id));
-    if (!dishes.every((dish) => dish !== undefined)) return undefined;
-    return cancelAmounts(dishes, lines, bill);
+    return listedCancelAmounts(this.host.tabLines, ids, bill);
+  }
+
+  /** The Counter's Cancel sheet for the sent dish or row `target`. `reopen`, after a refusal once the
+   * order is read again: the refusal to say. Reopened
+   * on a dish with nothing left to cancel, it stays closed, saying the dish changed. */
+  async openCounter(
+    target: { lineId: string; lineIds?: string[]; name: string },
+    reopen?: { refusal: string },
+  ): Promise<void> {
+    const billId = this.host.store.id;
+    const revision = this.host.store.revision;
+    if (!this.host.counterStillAdjustable({ orderId: billId, revision })) return;
+    const opening = {
+      bill: null,
+      partyId: this.host.heldOrders().find((order) => order.id === billId)?.partyId ?? null,
+      billId,
+      session: this.host.operatorSession,
+      visit: this.host.orderVisit,
+      api: this.host.api,
+      counter: {
+        load: this.host.store.loadGeneration,
+        revision: revision!,
+        expectedEdit: this.host.counterExpectedEdit(billId),
+      },
+      controller: new AbortController(),
+    };
+    this.host.cancelItemRead = opening;
+    this.host.errorKey = undefined;
+    const lineIds = target.lineIds === undefined ? {} : { lineIds: target.lineIds };
+    try {
+      const consent = await opening.api.getCancellation(
+        opening.partyId ?? { billId },
+        target.lineId,
+        { signal: opening.controller.signal, ...lineIds },
+      );
+      if (this.host.cancelItemRead !== opening || !this.cancellationCurrent(opening)) return;
+      if (consent.billId !== billId) return;
+      if (
+        reopen !== undefined &&
+        !cancelLeft({ lineId: target.lineId, lineIds: target.lineIds, consent })
+      ) {
+        this.host.errorKey = { code: "tab.cancel_context_changed" };
+        return;
+      }
+      const listing = this.host.counterListing();
+      const ids = target.lineIds ?? [target.lineId];
+      const order = this.host.counterOrderRead(billId);
+      const amounts = counterCancelAmounts(listing, ids, order, consent.billRevision);
+      this.host.cancellingItem = {
+        ...opening,
+        id: ++this.host.cancelItems,
+        lineId: target.lineId,
+        ...lineIds,
+        ...(amounts === undefined ? {} : { amounts }),
+        name: target.name,
+        unitPrecision: listing?.lines.find((line) => line.id === target.lineId)?.unitPrecision ?? 0,
+        consent,
+        refundableTenders: [],
+        busy: false,
+        refusal: reopen?.refusal ?? "",
+      };
+    } catch (error) {
+      if (this.host.cancelItemRead === opening && this.cancellationCurrent(opening))
+        this.host.errorKey = { code: (error as { code?: string })?.code ?? "server.internal" };
+    } finally {
+      if (this.host.cancelItemRead === opening) this.host.cancelItemRead = undefined;
+    }
+  }
+
+  /** Of `ids`, the dishes the Counter's basket lists for `billId` and can adjust. */
+  counterListed(billId: string, ids: readonly string[]): string[] {
+    const listing = this.host.counterListing();
+    if (listing?.orderId !== billId) return [];
+    return ids.filter((id) => listing.lines.some((line) => line.id === id));
+  }
+
+  /** After a refusal, the Counter's order read again and the sheet opened afresh on what is left of
+   * the row, its amounts worked out again, saying `refusal`; closed, saying the dish changed, when
+   * the order read again lists none of it.
+   * "row", a refusal of the row's lines: as on a table, it counts as the dish having changed only
+   * when the order, read again, lists fewer of the row's dishes. */
+  async #reopenCounter(
+    open: CancellingItem,
+    refusal: { code: string; said?: string } | "row",
+  ): Promise<void> {
+    this.host.cancellingItem = { ...open, busy: true, approval: undefined, refusal: "" };
+    const read = await this.host.reloadCounterOrder(open.billId, open.session);
+    const shown = this.host.cancellingItem;
+    if (this.host.cancelItemRead !== undefined || (shown !== null && shown.id !== open.id)) return;
+    const subject = open.lineIds ?? [open.lineId];
+    const ids = read === "read" ? this.counterListed(open.billId, subject) : [];
+    const code =
+      refusal !== "row"
+        ? refusal.code
+        : ids.length < subject.length
+          ? "tab.cancel_context_changed"
+          : "server.internal";
+    if (ids.length > 0)
+      await this.openCounter(
+        { lineId: ids[0]!, ...(ids.length > 1 ? { lineIds: ids } : {}), name: open.name },
+        { refusal: refusal === "row" ? codeMessage(code) : (refusal.said ?? codeMessage(code)) },
+      );
+    if (this.host.cancellingItem?.id === open.id) this.closeCancelItem();
+    if (
+      ids.length === 0 &&
+      read === "read" &&
+      !this.host.hasLeftCounterOrder(open.billId, open.session)
+    )
+      this.host.errorKey = { code: "tab.cancel_context_changed" };
   }
 
   async #refuseItemCancellation(
@@ -501,17 +667,24 @@ export class ItemCancellation {
     if (!this.itemCancellationShown(open)) return;
     const refused = error as { code?: string; field?: unknown; reason?: unknown } | undefined;
     const rowRefused =
-      open.counter === undefined &&
       open.lineIds !== undefined &&
       refused?.code === "management.request_invalid" &&
       refused.field === "lineIds";
+    // The general path below reads a table's bill again; the Counter's row is read again from its
+    // own order.
+    if (open.counter !== undefined && rowRefused)
+      return void (await this.#reopenCounter(open, "row"));
     const after = rowRefused ? await this.#membersAfterChange(open) : undefined;
     if (!this.itemCancellationShown(open)) return;
     // The box refuses a row's lines alike for a fault in Waitron and for a row another till has
-    // changed; only a portion gone from this bill shows as the bill listing fewer of them, so only
-    // that counts as a changed dish.
+    // changed, so a row's refusal counts as a changed dish only when the bill now lists fewer of
+    // them; the box no longer finding the dish always does, and so does a table's bill changed
+    // since the sheet read it, as on the Counter.
+    const outOfDate = refused?.code === "working_order.out_of_date";
     const code = !rowRefused
-      ? (refused?.code ?? "server.internal")
+      ? refused?.code === "tab.line_not_found" || outOfDate
+        ? "tab.cancel_context_changed"
+        : (refused?.code ?? "server.internal")
       : after!.read && after!.ids.length < open.lineIds!.length
         ? "tab.cancel_context_changed"
         : "server.internal";
@@ -519,7 +692,7 @@ export class ItemCancellation {
     const said =
       code === "tab.free_item_with_dish"
         ? codeMessage(code, undefined, { reason })
-        : codeMessage(code);
+        : codeMessage(outOfDate ? "working_order.out_of_date" : code);
     const checking = this.host.billDiscounts.ask(error, {
       counter: open.counter !== undefined,
       wording: checkWording("cancel"),
@@ -534,19 +707,17 @@ export class ItemCancellation {
       code === "tab.cancel_context_changed" ||
       (code === "tab.free_item_with_dish" && reason === "not_listed")
     ) {
+      if (open.counter !== undefined) return void (await this.#reopenCounter(open, { code, said }));
       try {
-        const members =
-          open.counter === undefined
-            ? (after ?? (await this.#membersAfterChange(open)))
-            : undefined;
+        const members = after ?? (await this.#membersAfterChange(open));
         if (!this.itemCancellationShown(open)) return;
         const ids =
-          members === undefined || open.lineIds === undefined || !members.read
+          open.lineIds === undefined || !members.read
             ? (open.lineIds ?? [open.lineId])
             : members.ids;
         if (ids.length === 0) {
           this.closeCancelItem();
-          this.host.errorKey = { code };
+          this.host.errorKey = { code: "tab.cancel_context_changed" };
           return;
         }
         const row = { lineId: ids[0]!, ...(ids.length > 1 ? { lineIds: ids } : {}) };
@@ -562,9 +733,15 @@ export class ItemCancellation {
         const refundableTenders = await this.cancellationTenders(open.api, consent, signal);
         if (!this.itemCancellationShown(open)) return;
         this.closeCancelItem();
-        if (consent.billId !== open.billId) return;
+        if (
+          consent.billId !== open.billId ||
+          !cancelLeft({ lineId: row.lineId, lineIds: row.lineIds, consent })
+        ) {
+          this.host.errorKey = { code: "tab.cancel_context_changed" };
+          return;
+        }
         const amounts =
-          open.amounts === undefined || members === undefined
+          open.amounts === undefined
             ? undefined
             : this.#amountsAt(open.billId, ids, consent.billRevision);
         const kept: CancellingItem = { ...open };
@@ -581,10 +758,18 @@ export class ItemCancellation {
           busy: false,
           refusal: said,
         };
-      } catch {
+      } catch (reread) {
         if (this.itemCancellationShown(open)) {
           this.closeCancelItem();
-          this.host.errorKey = { code };
+          // After an order changed elsewhere, a read refused because the dish is gone, on another
+          // table's bill or on an abandoned bill says the dish itself changed; any other
+          // failed read leaves that unknown.
+          this.host.errorKey =
+            outOfDate && !DISH_GONE.has((reread as { code?: unknown } | undefined)?.code)
+              ? { code: "working_order.out_of_date" }
+              : typeof reason === "string"
+                ? { code, reason }
+                : { code };
         }
       }
     } else if (

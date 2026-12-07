@@ -161,6 +161,7 @@ import { ChangedDishQuestion, type ChangedDishRequest } from "./state/changed-di
 import { checkWording, type CheckWording } from "./state/discount-check-words.js";
 import { cancelBelowPaidView, paidOn } from "./state/cancel-below-paid.js";
 import { cancelSheetView } from "./widgets/cancel-sheet-view.js";
+import { focusOutward, takesFocus } from "@waitron/ui/src/tabbable.js";
 import { isPermanentSaleRefusal } from "./state/meal-end-refusals.js";
 import type {
   Adjusting,
@@ -292,7 +293,7 @@ import { FinishTable } from "./screens/finish-table.js";
 import { CancelCredit, type CancelCreditHost } from "./screens/cancel-credit.js";
 import { PrintBill, type PrintBillHost } from "./screens/print-bill.js";
 import { UnpaidDeparture, type UnpaidDepartureHost } from "./screens/unpaid-departure.js";
-import { type TillAdjustmentDialog, type AdjustTarget } from "./widgets/adjustment-dialog.js";
+import { type TillAdjustmentDialog } from "./widgets/adjustment-dialog.js";
 import "./widgets/bill-pay-dialog.js";
 import "./widgets/deferred-close-dialog.js";
 import type { CloseDeferredRequest, CloseDeferredResult } from "./api/deferred-close-types.js";
@@ -1555,10 +1556,7 @@ export class TillApp extends LitElement {
     lines: (counter) => (counter ? (this.counterLines?.lines ?? []) : this.tabLines),
     openComp: (detail) =>
       void this.#tillAdjustments.onAdjust(new CustomEvent("adjust", { detail })),
-    canReplace: (counter) =>
-      !counter ||
-      adjustableListing(this.#store, this.#basketStoredLines(), this.#counterOrderInFlight()) !==
-        null,
+    canReplace: (counter) => !counter || this.#counterListing() !== null,
     placed: (counter) => counter && this.stage === "collect",
   });
   readonly #counterDiscounts = billDiscountsViews();
@@ -7222,6 +7220,7 @@ export class TillApp extends LitElement {
           this.cancellingItem = { ...now, approval: undefined };
       },
       showing: () => this.cancellingItem?.id === open.id,
+      dismissed: () => void this.#returnCounterFocus(open),
     });
   }
 
@@ -10096,68 +10095,34 @@ export class TillApp extends LitElement {
     await Promise.all([read, showing() ? this.#loadTabLines() : undefined]);
   };
 
-  async #openCounterCancellation(target: AdjustTarget): Promise<void> {
-    const billId = this.#store.id;
-    if (!this.#counterStillAdjustable({ orderId: billId, revision: this.#store.revision })) return;
-    const opening = {
-      bill: null,
-      partyId: this.heldOrders.find((order) => order.id === billId)?.partyId ?? null,
-      billId,
-      session: this.#operatorSession,
-      visit: this.#orderVisit,
-      api: this.api,
-      counter: {
-        load: this.#store.loadGeneration,
-        revision: this.#store.revision!,
-        expectedEdit: this.#counterExpectedEdit(billId),
-      },
-      controller: new AbortController(),
-    };
-    this.#cancelItemRead = opening;
-    this.errorKey = undefined;
-    try {
-      const consent = await opening.api.getCancellation(
-        opening.partyId ?? { billId },
-        target.lineId!,
-        {
-          signal: opening.controller.signal,
-          ...(target.lineIds === undefined ? {} : { lineIds: target.lineIds }),
-        },
-      );
-      if (this.#cancelItemRead !== opening || !this.#itemCancellation.cancellationCurrent(opening))
-        return;
-      if (consent.billId !== billId) return;
-      this.cancellingItem = {
-        ...opening,
-        id: ++this.#cancelItems,
-        lineId: target.lineId!,
-        ...(target.lineIds === undefined ? {} : { lineIds: target.lineIds }),
-        name: target.name,
-        unitPrecision:
-          this.#basketStoredLines()?.lines.find((line) => line.id === target.lineId)
-            ?.unitPrecision ?? 0,
-        consent,
-        refundableTenders: [],
-        busy: false,
-        refusal: "",
-      };
-    } catch (error) {
-      if (this.#cancelItemRead === opening && this.#itemCancellation.cancellationCurrent(opening))
-        this.errorKey = { code: (error as { code?: string })?.code ?? "server.internal" };
-    } finally {
-      if (this.#cancelItemRead === opening) this.#cancelItemRead = undefined;
-    }
+  /** Once the basket shows the order as it now is, focus goes back to the Cancel of the dish the
+   * Counter's Cancel sheet `open` was for while the dish is still listed; otherwise, as `wt-dialog`
+   * does when what opened it is gone, to the first control outward from the till's page. */
+  async #returnCounterFocus(open: CancellingItem): Promise<void> {
+    await this.updateComplete;
+    const screen = this.renderRoot.querySelector("till-counter-screen");
+    await screen?.updateComplete;
+    const basket = screen?.shadowRoot?.querySelector("till-basket");
+    await basket?.updateComplete;
+    if (this.cancellingItem !== null || this.#cancelItemRead !== undefined) return;
+    const [listed] = this.#itemCancellation.counterListed(
+      open.billId,
+      open.lineIds ?? [open.lineId],
+    );
+    const control = listed === undefined ? null : (basket?.cancelControl(listed) ?? null);
+    if (control === null || !takesFocus(control)) focusOutward(this.renderRoot);
+  }
+
+  /** The listing the counter's basket adjusts (`adjustableListing`). */
+  #counterListing(): StoredLines | null {
+    return adjustableListing(this.#store, this.#basketStoredLines(), this.#counterOrderInFlight());
   }
 
   /** The counter's basket still holds the stored order it held when `open` was opened, at the same
    * revision, and still as the basket requires to offer an adjustment: unchanged, and with no pay,
    * place or hold of it out. */
   #counterStillAdjustable(open: Pick<Adjusting, "orderId" | "revision">): boolean {
-    const listing = adjustableListing(
-      this.#store,
-      this.#basketStoredLines(),
-      this.#counterOrderInFlight(),
-    );
+    const listing = this.#counterListing();
     return (
       listing !== null && listing.orderId === open.orderId && listing.revision === open.revision
     );
@@ -11193,7 +11158,7 @@ export class TillApp extends LitElement {
       },
       orderScreen: () => app.renderRoot.querySelector("till-table-order-screen"),
       basketStoredLines: () => app.#basketStoredLines(),
-      openCounterCancellation: (target) => app.#openCounterCancellation(target),
+      openCounterCancellation: (target) => app.#itemCancellation.openCounter(target),
       counterStillAdjustable: (open) => app.#counterStillAdjustable(open),
       billComposition: (billIds) => app.#billComposition(billIds),
       billCompositionCurrent: (bill) => app.#billCompositionCurrent(bill),
@@ -11231,8 +11196,8 @@ export class TillApp extends LitElement {
       get orderVisit() {
         return app.#orderVisit;
       },
-      get screen() {
-        return app.screen;
+      get counterShown() {
+        return app.#counterShown();
       },
       get store() {
         return app.#store;
@@ -11314,9 +11279,19 @@ export class TillApp extends LitElement {
       notePartyRevision: (partyId, revision) => app.#notePartyRevision(partyId, revision),
       showTicket: (billId, issued, settlement) => app.#showTicket(billId, issued, settlement),
       reloadCounterOrder: (billId, session) => app.#reloadCounterOrder(billId, session),
+      heldOrders: () => app.heldOrders,
+      counterExpectedEdit: (billId) => app.#counterExpectedEdit(billId),
+      counterListing: () => app.#counterListing(),
+      counterOrderRead: (billId) => ({
+        read: app.#billDiscounts.counterRead(billId),
+        setMenus:
+          app.#counterSetMenuBill?.id === billId ? app.#counterSetMenuBill.setMenus : undefined,
+      }),
+      returnCounterFocus: (open) => app.#returnCounterFocus(open),
       rereadAmounts: (billId, visit) => app.#rereadAmounts(billId, visit),
       releaseCounterOrder: (billId) => app.#releaseCounterOrder(billId),
       refreshHeldAfterSale: () => app.#refreshAfterWrite("held", "refresh.held_after_sale"),
+      printOwedReceipt: (billId) => app.#printOwedReceipt(billId),
       requestLeave: (proceed) => app.#requestLeave(proceed),
       openHistoricalReceipt: (row, cancellation, fill) =>
         app.#openHistoricalReceipt(row, cancellation, fill),
@@ -14253,6 +14228,10 @@ export class TillApp extends LitElement {
     );
   }
 
+  #counterShown(): boolean {
+    return this.#shellActive() && this.drill === undefined && this.#activeTab() === "counter";
+  }
+
   #activeTab(): BuiltInScreen | undefined {
     return this.#resolveScreen(this.activeTabKey ?? null);
   }
@@ -14353,6 +14332,7 @@ export class TillApp extends LitElement {
       const counterPaid = this.#counterPaid.view();
       return html`<till-counter-screen
         .paidPane=${counterPaid !== undefined}
+        .cancellingLineId=${this.cancellingItem?.counter === undefined ? undefined : this.cancellingItem.lineId}
         .roundNumber=${this.#canAddCounterRound() ? this.#counterBillEdit?.roundNumber : undefined}
         .sumUpConnected=${this.sumUpConnected}
         .setMenuBill=${bill?.setMenus}
@@ -14963,8 +14943,7 @@ export class TillApp extends LitElement {
       return nothing;
     const paying = this.billPaying;
     const credit = this.cancelCrediting;
-    const onCounter =
-      this.#shellActive() && this.drill === undefined && this.#activeTab() === "counter";
+    const onCounter = this.#counterShown();
     return diskStopScreen(
       this.screen === "lock" ? this.pinNotices : this.staffNotices,
       this.sendingTender !== null ||

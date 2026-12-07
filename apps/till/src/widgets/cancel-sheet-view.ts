@@ -5,13 +5,12 @@ import type { CancelItemChoice } from "../state/cancel-answers.js";
 import type { CancellingItem } from "../state/bill-windows.js";
 import type { CancelBelowPaidView } from "../state/cancel-below-paid.js";
 import type { RemoveDiscountDetail } from "./bill-discount-row.js";
-import "./cancel-item-dialog.js";
 import "./cancel-sheet.js";
-import { sentDishStep } from "./sent-dish-step.js";
+import { counterStep, sentDishStep } from "./sent-dish-step.js";
 import "./supervisor-override-dialog.js";
 
 export interface CancelSheetView {
-  /** Where the table screen is drawn. */
+  /** Where the table or Counter screen is drawn. */
   root: ParentNode;
   open: CancellingItem;
   cancellation: Pick<
@@ -25,14 +24,16 @@ export interface CancelSheetView {
   >;
   belowPaid: CancelBelowPaidView | null;
   removeBelowPaid: (event: CustomEvent<RemoveDiscountDetail>) => void;
-  /** The PIN window's cancel: closes it, leaving the sheet or the Counter window as it was. */
+  /** The PIN window's cancel: closes it, leaving the sheet as it was. */
   cancelApproval: (event: Event) => void;
   /** Whether `open` is still the cancellation being shown. */
   showing: () => boolean;
+  /** After the Counter's sheet is dismissed: focus back to what opened it. */
+  dismissed: () => void;
 }
 
-/** Cancel… for a table's sent dish, as a step sheet where the dish's ⋮ sheet was, whose Back reopens
- * that sheet; the Counter's in its Cancel item window. Either way with the PIN window over it. */
+/** Cancel… for a sent dish, as a step sheet with the PIN window over it: a table's where the dish's
+ * ⋮ sheet was, whose Back reopens that sheet; the Counter's with no Back on its answers. */
 export function cancelSheetView(view: CancelSheetView): TemplateResult {
   const { open, cancellation } = view;
   const refundAvailable = cancellation.cancellationRefundAvailable(open);
@@ -44,58 +45,38 @@ export function cancelSheetView(view: CancelSheetView): TemplateResult {
     void cancellation.onCancelItemChoice(event);
   const reasons = (event: Event) => void cancellation.loadCancelReasons(event);
   const close = () => cancellation.closeCancelItem();
-  let sheet: TemplateResult;
-  if (open.counter === undefined) {
-    const step = sentDishStep(view.root, open.lineId, { showing: view.showing, close, busy });
-    sheet = html`<till-cancel-sheet
-      style=${styleMap(step.style)}
-      .anchor=${step.anchor}
-      .floor=${step.floor}
-      .clear=${step.clear}
-      back-label=${open.name}
-      .lineId=${open.lineId}
-      .lineIds=${open.lineIds}
-      .name=${open.name}
-      .unitPrecision=${open.unitPrecision}
-      .consent=${open.consent}
-      .reasons=${open.reasons ?? null}
-      .reasonsLoading=${open.reasonsLoading === true}
-      .refundAvailable=${refundAvailable}
-      .refundAtTill=${refundAtTill}
-      .busy=${busy}
-      .refusal=${open.refusal}
-      .refusalField=${open.refusalField ?? null}
-      .belowPaid=${view.belowPaid}
-      .preparationStarted=${open.preparationStarted === true}
-      .amounts=${open.amounts}
-      @cancel-item-choice=${choose}
-      @cancel-item-reasons=${reasons}
-      @cancel-item-close=${step.dismiss}
-      @cancel-item-back=${step.back}
-      @remove-discount=${view.removeBelowPaid}
-    ></till-cancel-sheet>`;
-  } else
-    sheet = html`<till-cancel-item-dialog
-      .lineId=${open.lineId}
-      .lineIds=${open.lineIds}
-      .name=${open.name}
-      .unitPrecision=${open.unitPrecision}
-      .consent=${open.consent}
-      .reasons=${open.reasons ?? null}
-      .reasonsLoading=${open.reasonsLoading === true}
-      .refundAvailable=${refundAvailable}
-      .refundAtTill=${refundAtTill}
-      .busy=${busy}
-      .refusal=${open.refusal}
-      .refusalField=${open.refusalField ?? null}
-      .belowPaid=${view.belowPaid}
-      .counter=${true}
-      .preparationStarted=${open.preparationStarted === true}
-      @cancel-item-choice=${choose}
-      @cancel-item-reasons=${reasons}
-      @cancel-item-close=${close}
-      @remove-discount=${view.removeBelowPaid}
-    ></till-cancel-item-dialog>`;
+  const counter = open.counter !== undefined;
+  const step = counter
+    ? counterStep(view.root, open.lineId, { showing: view.showing, close }, view.dismissed)
+    : sentDishStep(view.root, open.lineId, { showing: view.showing, close, busy });
+  const sheet = html`<till-cancel-sheet
+    style=${styleMap(step.style)}
+    .anchor=${step.anchor}
+    .floor=${step.floor}
+    .clear=${step.clear}
+    back-label=${counter ? "" : open.name}
+    .lineId=${open.lineId}
+    .lineIds=${open.lineIds}
+    .name=${open.name}
+    .unitPrecision=${open.unitPrecision}
+    .consent=${open.consent}
+    .reasons=${open.reasons ?? null}
+    .reasonsLoading=${open.reasonsLoading === true}
+    .refundAvailable=${refundAvailable}
+    .refundAtTill=${refundAtTill}
+    .busy=${busy}
+    .refusal=${open.refusal}
+    .refusalField=${open.refusalField ?? null}
+    .belowPaid=${view.belowPaid}
+    .counter=${counter}
+    .preparationStarted=${open.preparationStarted === true}
+    .amounts=${open.amounts}
+    @cancel-item-choice=${choose}
+    @cancel-item-reasons=${reasons}
+    @cancel-item-close=${step.dismiss}
+    @cancel-item-back=${step.back}
+    @remove-discount=${view.removeBelowPaid}
+  ></till-cancel-sheet>`;
   return html`${sheet}${
     open.approval === undefined
       ? nothing

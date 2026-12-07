@@ -67,7 +67,7 @@ export interface SentChangeScreen<Pending> {
   /** Once drawn, focuses the first of `selectors` found in the open sent row. */
   focus(...selectors: string[]): void;
   openWindow(pending: Pending): void;
-  /** Opens Cancel item for the pending dish as one the kitchen has started. */
+  /** Opens the Cancel sheet for the pending dish as one the kitchen has started. */
   cancelStarted(pending: Pending): void;
   dispatch(detail: RecallLineDetail): void;
   /** Whether the ⋮ sheet of `lineId`'s row is open. */

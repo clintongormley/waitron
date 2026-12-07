@@ -206,6 +206,7 @@ export class TillCounterScreen extends LitElement {
   @property() stage: "order" | "collect" = "order";
   /** The stored order's pending discounts, drawn in the basket. */
   @property({ attribute: false }) discounts: BillDiscountsView | null = null;
+  @property({ attribute: false }) cancellingLineId?: string;
   @property({ type: Boolean }) paymentWindow = false;
   @property() invoiceLocale = "es-ES";
 
@@ -826,7 +827,7 @@ export class TillCounterScreen extends LitElement {
         >
           <till-basket
             stacked
-            counterTicket
+            counter-ticket
             .counterBack=${this.counterFloor ? this.#backToCounter : undefined}
             .counterInvoice=${
               offerInvoice
@@ -853,6 +854,7 @@ export class TillCounterScreen extends LitElement {
             .makeAtStations=${this.makeAtStations}
             .orderInFlight=${this.orderInFlight}
             .discounts=${this.discounts}
+            .cancellingLineId=${this.cancellingLineId}
           >
             <div slot="counter-title" class="counter-heading">
               ${

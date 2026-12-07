@@ -637,8 +637,6 @@ export const STILL_TO_CLEAN: readonly string[] = [
   "apps/till/src/widgets/bill-pay-dialog.test.ts",
   "apps/till/src/widgets/bill-pay-dialog.unsent.test.ts",
   "apps/till/src/widgets/cancel-credit-dialog.test.ts",
-  "apps/till/src/widgets/cancel-item-dialog.a11y.test.ts",
-  "apps/till/src/widgets/cancel-item-preparation.test.ts",
   "apps/till/src/widgets/dead-ends-section.test.ts",
   "apps/till/src/widgets/department-transfers.a11y.test.ts",
   "apps/till/src/widgets/dish-format.test.ts",

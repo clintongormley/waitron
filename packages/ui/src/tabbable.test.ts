@@ -1,6 +1,16 @@
 import { afterEach, expect, onTestFinished, test } from "vitest";
 import { cleanup, mount } from "./test-helpers.js";
-import { drawnElements, holdsTabbable, inInertTree, isTabbable, tabbables } from "./tabbable.js";
+import {
+  composedContains,
+  deepActiveElement,
+  drawnElements,
+  focusOutward,
+  holdsTabbable,
+  inInertTree,
+  isTabbable,
+  tabbables,
+  takesFocus,
+} from "./tabbable.js";
 
 afterEach(cleanup);
 
@@ -142,4 +152,102 @@ test("an element with no inert ancestor is not in an inert tree", () => {
   sibling.inert = true;
   const root = box().attachShadow({ mode: "open" });
   expect(inInertTree(box(root))).toBe(false);
+});
+
+/** A host in `parent` whose open shadow root draws `markup`. */
+function drawing(markup: string, parent: Node = document.body): ShadowRoot {
+  const root = box(parent).attachShadow({ mode: "open" });
+  root.innerHTML = markup;
+  return root;
+}
+
+test("the focused element is found through every shadow root on the way down", () => {
+  const outer = drawing("<span></span>");
+  const inner = drawing("<button>Deep</button>", outer);
+  const button = inner.querySelector("button")!;
+  button.focus();
+  expect(document.activeElement).toBe(outer.host);
+  expect(deepActiveElement()).toBe(button);
+  button.blur();
+  expect(deepActiveElement()).toBe(document.body);
+});
+
+test("a node is inside an ancestor across shadow roots, and in itself", () => {
+  const outer = drawing("<p></p>");
+  const inner = drawing("<button></button>", outer);
+  const button = inner.querySelector("button")!;
+  expect(composedContains(outer.host, button)).toBe(true);
+  expect(composedContains(button, button)).toBe(true);
+  expect(composedContains(button, outer.host)).toBe(false);
+  expect(composedContains(outer.querySelector("p")!, button)).toBe(false);
+  expect(composedContains(outer.host, null)).toBe(false);
+});
+
+test("an element takes focus when focus lands on it or inside it", () => {
+  const root = drawing("<button>Take</button><p>Text</p>");
+  const button = root.querySelector("button")!;
+  expect(takesFocus(button)).toBe(true);
+  expect(deepActiveElement()).toBe(button);
+  expect(takesFocus(root.querySelector("p")!)).toBe(false);
+  expect(deepActiveElement()).toBe(button);
+
+  const delegating = box();
+  delegating.attachShadow({ mode: "open", delegatesFocus: true }).innerHTML =
+    "<button>Inside</button>";
+  expect(takesFocus(delegating)).toBe(true);
+  expect(deepActiveElement()).toBe(delegating.shadowRoot!.querySelector("button"));
+});
+
+test("focus walking outward goes to the first Tab stop inside the start, then outside it", () => {
+  const root = drawing("<button>Before</button><div><p>Text</p><a href='#x'>In</a></div>");
+  const start = root.querySelector("div")!;
+  expect(focusOutward(start)).toBe(true);
+  expect(deepActiveElement()).toBe(start.querySelector("a"));
+
+  start.innerHTML = "<p>Nothing to focus</p>";
+  expect(focusOutward(start)).toBe(true);
+  expect(deepActiveElement()).toBe(root.querySelector("button"));
+});
+
+test("focus walking outward leaves out what it is told to skip", () => {
+  const root = drawing("<button>Skipped</button><button>Taken</button>");
+  const [skipped, taken] = root.querySelectorAll("button");
+  expect(focusOutward(root, new Set<Node>([skipped!]))).toBe(true);
+  expect(deepActiveElement()).toBe(taken);
+});
+
+test("focus walking outward focuses an ancestor that is a Tab stop when nothing inside it is", () => {
+  const holder = box();
+  holder.tabIndex = 0;
+  const start = box(holder);
+  expect(focusOutward(start)).toBe(true);
+  expect(deepActiveElement()).toBe(holder);
+});
+
+test("focus walking outward passes over a skipped ancestor, and one focus reaches but Tab does not", () => {
+  const root = drawing("<div tabindex='0'><p>Text</p></div><button>After</button>");
+  const skipped = root.querySelector("div")!;
+  expect(focusOutward(skipped, new Set<Node>([skipped]))).toBe(true);
+  expect(deepActiveElement()).toBe(root.querySelector("button"));
+
+  skipped.tabIndex = -1;
+  expect(focusOutward(skipped)).toBe(true);
+  expect(deepActiveElement()).toBe(root.querySelector("button"));
+});
+
+test("focus walking outward asks each control once, though it searches every ancestor", () => {
+  const root = drawing("<div><button>Refuses</button></div><button>After</button>");
+  const refuses = root.querySelector("div button") as HTMLButtonElement;
+  let asked = 0;
+  refuses.focus = () => void asked++;
+  expect(focusOutward(root.querySelector("div"))).toBe(true);
+  expect(asked).toBe(1);
+  expect(deepActiveElement()).toBe(root.querySelectorAll("button")[1]);
+});
+
+test("focus walking outward from nowhere, or through nothing that takes focus, focuses nothing", () => {
+  expect(focusOutward(null)).toBe(false);
+  const detached = document.createElement("div");
+  detached.innerHTML = "<p>Text</p>";
+  expect(focusOutward(detached.firstChild)).toBe(false);
 });

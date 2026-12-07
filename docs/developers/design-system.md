@@ -1384,9 +1384,11 @@ only as far as it must be to fit. Rows never shrink to make room: a row keeps it
 that do not fit scroll. A `wt-step-sheet` opened
 from a menu's panel, and the menu reopened from an open step (Back), keep the other panel's top
 edge (its bottom edge when that panel was above the trigger), or else its other edge, while the
-new one fits the window from there. A hidden trigger opens
-the panel centred in its available pane. The breakpoint and width read the shared
-`--wt-menu-sheet-panel-breakpoint` and `--wt-menu-sheet-panel-width` tokens.
+new one fits the window from there. A `wt-step-sheet` opened on a control continues by the same rule
+from another step still open there, and not from one that has closed, been taken off the page or
+moved to another control. A hidden trigger opens the panel centred in its available pane. The
+breakpoint and width read the shared `--wt-menu-sheet-panel-breakpoint` and
+`--wt-menu-sheet-panel-width` tokens.
 
 The phone sheet and the wide panel both use `--wt-color-surface`. On a phone the sheet has
 rounded top corners, square bottom corners and an upward `--wt-menu-sheet-shadow` over the
@@ -8030,7 +8032,7 @@ dish's start instead). Opened, such a row's box starts `--wt-space-1` in from th
 clear of both (`--draft-open-margin-start`, set on the screen's `till-basket[data-wide-tap]`).
 On the Counter the row is `plain`: it draws neither the grip nor the selection box and keeps no room
 for them. The quantity starts `--wt-space-3` in, aligned with the receipt-printer status when it
-appears, and a vertical swipe over the row scrolls the order. The Counter also draws
+appears, and `--wt-space-4` in a round's basket; a vertical swipe over the row scrolls the order. The Counter also draws
 its sent rows, other than a custom item's or a set menu's, as this row once its order is placed and the basket is read-only (`stage` `collect`).
 The price is `draftLinePrice`
 (`apps/till/src/state/draft-layout.ts`), the same per-line rule the order total adds. The row added
@@ -8237,13 +8239,25 @@ count changes, and one for leaving the bill below what was paid shows its statem
 for each discount it lists. A reason refused for want of a note moves to Add a few words, a cancel
 sent that the box leaves unanswered closes the sheet while a supervisor check left unanswered stays
 as the sheet's message, a PIN refused shows in the PIN window, a discount that no longer applies closes it for the
-sheet headed Not cancelled: check the discount, and after a changed read the sheet returns to the
-answers, its rows worked out again from the bill read again, with an amount only where the bill's
+sheet headed Not cancelled: check the discount, and after a changed read (the box no longer finding
+the dish, or refusing because someone else changed the order, counts as one) the sheet returns to the
+answers (or closes, saying the dish changed, when the read leaves nothing of the dish to cancel), its rows worked out again from the bill read again, with an amount only where the bill's
 lines and its summary were read at the revision the cancel's new read names. A refusal of the row's
 lines counts as a changed read only when the bill, read again, lists fewer of the row's dishes, and
 the sheet closes with that message once none of them is left; otherwise the sheet stays as it was
 and says only "Request unsuccessful, please try again." Back on the answers is named for the dish and reopens its More sheet;
-on a later step it goes back one step. The Counter keeps the Cancel item dialog. A row of one dish with no Serve buttons,
+on a later step it goes back one step. The Counter opens the same sheet, headed "Cancel {dish}", with
+no Back on its answers; its amounts are worked out from the Counter's own lines, and shown only where
+those lines and the order's discounts were read at the revision the cancel's read names. On a wide till it
+is the tables' panel, placed by the same rule against the basket row whose Cancel or × opened it
+(that row as `clear`, Pay as `floor`); on a phone it rises from the bottom. While it is open, that
+row is boxed as an opened row is, `--wt-space-2` in from both its edges, so two identical dishes are
+told apart; its name starts `--wt-space-3` inside the border, and its price and buttons move in to stay
+inside it. There a
+changed read, a refusal of the row's lines, or a refusal because someone else changed the order
+reads the order again and opens the sheet afresh on its answers for what is left, saying the refusal
+(for the row's lines, as above); it closes saying the dish changed when the fresh read leaves nothing
+of the dish to cancel. A row of one dish with no Serve buttons,
 because a dish left is held or not released, or because it is wholly served or cancelled but
 charged, shows More alone on the dish's own line, after the price and level with the name's first
 line. Where the box is narrower than 330 px, as on a phone held
@@ -8815,8 +8829,11 @@ Cases: `apps/dashboard/src/screens/box-status-screen.test.ts`, its `box-status-s
 
 ### Counter basket and payment space
 
-A saved Counter row's × removes an unsent dish locally. On a sent dish it opens the existing
-Cancel item dialog, as does the row's Cancel action; confirmation refreshes the saved basket,
+A full Counter basket row (a sent dish's, a set menu's or a custom item's) starts its name where a
+compact row starts its quantity: `--wt-space-3` in from the basket's edge, `--wt-space-4` in a
+round's basket. A menu-ended row's amber edge is part of that inset. While a row's Cancel sheet is
+open, its name starts inside the row's box instead (see "The order's sent rows (till)"). A saved Counter row's × removes an unsent dish locally. On a sent dish it opens the Cancel sheet,
+as does the row's Cancel action; a cancel refreshes the saved basket,
 or, when the cancellation settles the order, opens its receipt and clears the basket.
 Discard opens a held order when its sent dishes still need cancellation. A kept charge stays payable.
 
@@ -8852,7 +8869,7 @@ Quantity, variant, extras and note are staged in that panel together.
 An unchanged Save stays quiet and disabled; the ×, Escape and leaving keep the shared draft
 protection. Sent lines are read-only. A sent, unpaid Counter dish can offer Move to station in that
 panel using its separately checked movement facts. Table draft, group, course and sending controls
-keep their own placement and permissions. A sent dish leaves its bill through Cancel item;
+keep their own placement and permissions. A sent dish leaves its bill through the Cancel sheet;
 Change dish changes its details or increases its count.
 
 On the Counter and the side-by-side table screen, the status row above the menu or selected list

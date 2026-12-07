@@ -2,8 +2,8 @@ import { css, html, nothing } from "lit";
 import type { CancelBelowPaidView } from "../state/cancel-below-paid.js";
 import type { RemoveDiscountDetail } from "./bill-discount-row.js";
 
-/** The Cancel item window's statement that the cancel would leave the bill below what was paid,
- * with an outlined Remove for each discount it lists, above the window's foot. */
+/** The Cancel sheet's statement that the cancel would leave the bill below what was paid,
+ * with an outlined Remove for each discount it lists, below the answers. */
 export function cancelBelowPaid(view: CancelBelowPaidView | null, counter: boolean) {
   if (view === null) return nothing;
   return html`<div class="below-paid">

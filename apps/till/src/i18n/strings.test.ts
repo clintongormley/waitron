@@ -640,7 +640,7 @@ describe("Print the bill's refused wording", () => {
   );
 });
 
-describe("the Cancel item window's line for free items coming back with the last paid dish", () => {
+describe("the Cancel sheet's line for free items coming back with the last paid dish", () => {
   it.each([
     ["en-GB", "Comes back with it, given free: {dishes}"],
     ["es-ES", "Vuelve con él, por invitación: {dishes}"],
@@ -649,7 +649,7 @@ describe("the Cancel item window's line for free items coming back with the last
   });
 });
 
-describe("the Finish table and Cancel item lines on a dish given free", () => {
+describe("the Finish table and Cancel sheet lines on a dish given free", () => {
   it.each([
     ["en-GB", "finish_table.free_refunded", "Given free: refunded with the paid dishes"],
     ["en-GB", "finish_table.free_kept", "Given free: no refund"],

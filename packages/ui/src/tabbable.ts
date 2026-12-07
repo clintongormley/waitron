@@ -65,6 +65,41 @@ export function* tabbables(
     if (isTabbable(element)) yield element;
 }
 
+/** The focused element, looked for through every shadow root on the way down. */
+export function deepActiveElement(): Element | null {
+  let focused = document.activeElement;
+  while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
+  return focused;
+}
+
+/** Whether `node` is `ancestor` or sits inside it, across shadow-root boundaries. */
+export function composedContains(ancestor: Node, node: Node | null): boolean {
+  for (let at = node; at; at = composedParent(at)) if (at === ancestor) return true;
+  return false;
+}
+
+/** Focuses `element`, and says whether focus is now on it or inside it. */
+export function takesFocus(element: HTMLElement, options?: FocusOptions): boolean {
+  element.focus(options);
+  return composedContains(element, deepActiveElement());
+}
+
+/** Focuses the first control that takes focus walking outward from `start`: at each ancestor, in
+ * turn, the Tab stops inside it, then the ancestor itself, leaving out `skip` and every ancestor
+ * already searched. Says whether one took it. */
+export function focusOutward(
+  start: Node | null,
+  skip: Set<Node> = new Set(),
+  options?: FocusOptions,
+): boolean {
+  for (let at = start; at; at = composedParent(at)) {
+    for (const candidate of tabbables(at, skip)) if (takesFocus(candidate, options)) return true;
+    if (!skip.has(at) && isTabbable(at) && takesFocus(at, options)) return true;
+    skip.add(at);
+  }
+  return false;
+}
+
 /** Whether any of `elements`, or anything inside them, can take a Tab stop. */
 export function holdsTabbable(elements: Iterable<Element>): boolean {
   for (const element of elements)

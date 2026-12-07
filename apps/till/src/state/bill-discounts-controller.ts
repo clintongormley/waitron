@@ -155,7 +155,11 @@ export class BillDiscountsController implements ReactiveController {
   readonly #host: ReactiveControllerHost;
   readonly #ports: BillDiscountsPorts;
   #removing: string | null = null;
-  #counter: { orderId: string; discounts: readonly PendingDiscountView[] } | null = null;
+  #counter: {
+    orderId: string;
+    revision: number;
+    discounts: readonly PendingDiscountView[];
+  } | null = null;
   #check: Check | null = null;
   #refused: { discountId: string; error: RemoveRefusal } | null = null;
   #view: { inputs: readonly unknown[]; view: DiscountCheckView } | null = null;
@@ -361,8 +365,19 @@ export class BillDiscountsController implements ReactiveController {
     return this.#removing;
   }
 
-  noteCounter(order: { id: string; discounts: readonly PendingDiscountView[] }): void {
-    this.#counter = { orderId: order.id, discounts: order.discounts };
+  noteCounter(order: {
+    id: string;
+    revision: number;
+    discounts: readonly PendingDiscountView[];
+  }): void {
+    this.#counter = { orderId: order.id, revision: order.revision, discounts: order.discounts };
+  }
+
+  /** The Counter order's discounts and the revision they were read at, while that order is held. */
+  counterRead(
+    orderId: string,
+  ): { revision: number; discounts: readonly PendingDiscountView[] } | undefined {
+    return this.#counter?.orderId === orderId ? this.#counter : undefined;
   }
 
   counterFor(orderId: string): readonly PendingDiscountView[] {

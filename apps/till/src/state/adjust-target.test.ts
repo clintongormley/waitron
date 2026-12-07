@@ -3,6 +3,7 @@ import type { TabLine } from "../api/kitchen-api.js";
 import { grossLockedLines } from "@waitron/menu/src/pricing.js";
 import {
   cancelPrice,
+  counterCancelAmounts,
   lineAdjustTarget,
   listedGross,
   rowAdjustTarget,
@@ -145,6 +146,64 @@ describe("cancelPrice", () => {
       totals: { "line-1": "13.50" },
       quantity: "1.000",
     });
+  });
+});
+
+describe("counterCancelAmounts", () => {
+  const pizza = line(sent);
+  const listing = { orderId: "wo-1", revision: 4, lines: [pizza, olives] };
+  const discounts = [
+    {
+      id: "d-1",
+      target: { kind: "line" as const, lineId: "line-1" },
+      action: "discount_percent" as const,
+      percentBp: 1000,
+      amount: null,
+      takes: "1.05",
+      holds: "yes" as const,
+      origin: "given" as const,
+      reasonName: "Complaint",
+    },
+  ];
+
+  it("prices the dishes from the Counter's lines, with the discounts read at their revision", () => {
+    expect(
+      counterCancelAmounts(
+        listing,
+        ["line-1"],
+        { read: { revision: 4, discounts }, setMenus: undefined },
+        4,
+      ),
+    ).toEqual({
+      price: { totals: { "line-1": "10.50" }, quantity: "1.000" },
+      discounts,
+      setMenuDishes: new Map(),
+    });
+  });
+
+  it.each([
+    ["no listing the basket can adjust", null, { revision: 4, discounts }, ["line-1"], 4],
+    ["no discounts read for the order", listing, undefined, ["line-1"], 4],
+    ["discounts read at another revision", listing, { revision: 3, discounts }, ["line-1"], 4],
+    ["a dish the lines do not hold", listing, { revision: 4, discounts }, ["line-9"], 4],
+    [
+      "the cancellation read at a later revision",
+      listing,
+      { revision: 4, discounts },
+      ["line-1"],
+      5,
+    ],
+    [
+      "the cancellation read at an earlier revision",
+      listing,
+      { revision: 4, discounts },
+      ["line-1"],
+      3,
+    ],
+  ] as const)("has none with %s", (_case, listed, read, ids, revision) => {
+    expect(
+      counterCancelAmounts(listed, ids, { read, setMenus: undefined }, revision),
+    ).toBeUndefined();
   });
 });
 

@@ -223,11 +223,17 @@ describe("BillDiscountsController", () => {
   it("keeps the counter order's discounts for that order only", () => {
     const { controller } = setUp();
 
-    controller.noteCounter({ id: "wo-42", discounts: [tenPercent] });
+    controller.noteCounter({ id: "wo-42", revision: 3, discounts: [tenPercent] });
 
     expect(controller.counterFor("wo-42")).toEqual([tenPercent]);
     expect(controller.counterFor("wo-43")).toEqual([]);
     expect(controller.counterFor("wo-43")).toBe(controller.counterFor("wo-44"));
+    expect(controller.counterRead("wo-42")).toEqual({
+      orderId: "wo-42",
+      revision: 3,
+      discounts: [tenPercent],
+    });
+    expect(controller.counterRead("wo-43")).toBeUndefined();
   });
 
   it("hears a Remove from any screen inside its host", async () => {

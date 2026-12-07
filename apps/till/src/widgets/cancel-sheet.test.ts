@@ -422,6 +422,22 @@ it("Back sends cancel-item-back, and there is no Back without its label", async 
   expect(sheet(counter.el).shadowRoot!.querySelector(".back")).toBeNull();
 });
 
+it.each([
+  ["en", "Cancel Croquetas"],
+  ["es", "Cancelar Croquetas"],
+] as const)(
+  "on the Counter, in %s, the answers are headed for the dish",
+  async (locale, heading) => {
+    setLocale(locale);
+    const { el } = await mount({ counter: true });
+    await settle(el);
+    expect(sheet(el).heading).toBe(heading);
+    expect(sheet(el).shadowRoot!.querySelector(".back")).toBeNull();
+    await tap(el, answer("cancel.started_no_charge"));
+    expect(sheet(el).heading).toBe(t("cancel.why"));
+  },
+);
+
 it("Escape sends cancel-item-close", async () => {
   const { el, events } = await mount();
   await settle(el);

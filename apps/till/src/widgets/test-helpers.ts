@@ -844,8 +844,8 @@ export function cancellationStubs(
   };
 }
 
-/** Cancels an open table's dish through its Cancel item window, using the context that window read. */
-export async function cancelThroughDialog(
+/** Cancels an open table's dish through its Cancel sheet, using the context that sheet read. */
+export async function cancelThroughSheet(
   app: HTMLElement,
   screen: Element,
   lineId: string,
@@ -1190,6 +1190,16 @@ export function tokenColour(host: HTMLElement | ShadowRoot, token: string): stri
   const colour = getComputedStyle(probe).color;
   probe.remove();
   return colour;
+}
+
+/** The width in px a `--wt-*` length token resolves to inside `host`, read through a probe. */
+export function tokenLength(host: HTMLElement | ShadowRoot, token: string): number {
+  const probe = document.createElement("div");
+  probe.style.width = `var(${token})`;
+  host.append(probe);
+  const width = probe.getBoundingClientRect().width;
+  probe.remove();
+  return width;
 }
 
 /** The WCAG contrast of two opaque, whole-number computed `rgb()` colours. */

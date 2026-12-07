@@ -16,7 +16,8 @@ export interface SentDishStep {
   floor: Element | null;
   /** The dish's row, passed to the step as `wt-step-sheet`'s `clear`. */
   clear: Element | null;
-  back: () => void;
+  /** None where the step has no Back. */
+  back?: () => void;
   dismiss: () => void;
 }
 
@@ -45,6 +46,31 @@ export function sentDishStep(
       if (!step.showing()) return;
       step.close();
       more()?.focus();
+    },
+  };
+}
+
+/** A step the Counter raises for a sent dish in its basket, with no Back on its answers, and
+ * `dismissed` handing focus back once a dismissal closes it. On a wide till it is drawn as a table's
+ * is: beside the basket row whose Cancel is `lineId`'s, kept clear of that row and above Pay. */
+export function counterStep(
+  root: ParentNode,
+  lineId: string,
+  step: Omit<SentDishStepState, "busy">,
+  dismissed: () => void,
+): SentDishStep {
+  const counter = root.querySelector("till-counter-screen");
+  const screen = counter?.shadowRoot;
+  const anchor = screen?.querySelector("till-basket")?.cancelControl(lineId) ?? null;
+  return {
+    style: orderSheetPlacement(counter?.orderSheetInsets ?? { start: 0, end: 0 }),
+    anchor,
+    floor: screen?.querySelector(".payment-cell") ?? null,
+    clear: anchor?.closest(".entry") ?? null,
+    dismiss: () => {
+      if (!step.showing()) return;
+      step.close();
+      dismissed();
     },
   };
 }

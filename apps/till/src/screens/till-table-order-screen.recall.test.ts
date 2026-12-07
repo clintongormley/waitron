@@ -1,5 +1,4 @@
 // Layer: the table screen's side of Change… taking a sent dish back to New order, before the app.
-import { expectedCancelAmounts } from "./till-table-order-screen.sent.test-helpers.js";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtAnswerRow, WtDialog, WtMenuRow, WtRowActions } from "@waitron/ui";
@@ -396,7 +395,7 @@ it("cancels the dish from Cancel it instead…, passing on that the kitchen has 
     {
       lineId: "l-flan",
       preparationStarted: true,
-      amounts: expectedCancelAmounts({ "l-flan": "4.00" }, "2.000"),
+      amountsKnown: true,
     },
   ]);
 });

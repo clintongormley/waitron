@@ -7,6 +7,8 @@ import {
   grossOf,
   sumDecimals,
   toScale,
+  type BillSetMenuState,
+  type PendingDiscountView,
 } from "@waitron/shared";
 import { trimQuantity } from "../widgets/dish-format.js";
 import { portionLineFacts } from "./portion-groups.js";
@@ -112,16 +114,45 @@ export function cancelPrice(dishes: readonly TabLine[], lines: readonly TabLine[
 }
 
 /** What the Cancel sheet's answers work their amounts out from, for `dishes` on `bill`. */
-export function cancelAmounts(
+function cancelAmounts(
   dishes: readonly TabLine[],
   lines: readonly TabLine[],
-  bill: Pick<PartyBill, "discounts" | "setMenus">,
+  bill: { discounts: readonly PendingDiscountView[]; setMenus?: PartyBill["setMenus"] },
 ): CancelAmounts {
   return {
     price: cancelPrice(dishes, lines),
     discounts: bill.discounts,
     setMenuDishes: sentMenuDishes(bill.setMenus),
   };
+}
+
+/** The Cancel sheet's amounts for the dishes `ids` among `lines` on `bill`; none while `lines` lack
+ * one of them. */
+export function listedCancelAmounts(
+  lines: readonly TabLine[],
+  ids: readonly string[],
+  bill: { discounts: readonly PendingDiscountView[]; setMenus?: PartyBill["setMenus"] },
+): CancelAmounts | undefined {
+  const dishes = ids.map((id) => lines.find((line) => line.id === id));
+  if (!dishes.every((dish) => dish !== undefined)) return undefined;
+  return cancelAmounts(dishes, lines, bill);
+}
+
+/** The Counter's Cancel sheet amounts for the dishes `ids`, from the listing the basket adjusts
+ * (`adjustableListing`) and the order's discounts and set menus (`order`), only where the listing
+ * and the discounts were both read at `revision`, the one the cancellation's read names. */
+export function counterCancelAmounts(
+  listing: StoredLines | null,
+  ids: readonly string[],
+  order: {
+    read: { revision: number; discounts: readonly PendingDiscountView[] } | undefined;
+    setMenus: BillSetMenuState | undefined;
+  },
+  revision: number,
+): CancelAmounts | undefined {
+  const { read, setMenus } = order;
+  if (listing?.revision !== revision || read?.revision !== revision) return undefined;
+  return listedCancelAmounts(listing.lines, ids, { discounts: read.discounts, setMenus });
 }
 
 /**
