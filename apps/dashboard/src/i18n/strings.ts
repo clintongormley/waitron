@@ -10770,8 +10770,7 @@ export const es: Record<StringKey, string> = {
   "box_status.shutdown.download_backup": "Descargar la copia comprobada",
   "box_status.shutdown.backup_saved": "He guardado la copia",
   "box_status.shutdown.saved_question": "¿Has guardado la copia de seguridad y la clave maestra?",
-  "box_status.shutdown.check_file":
-    "Comprueba que has guardado {name} ({size}) en Descargas.",
+  "box_status.shutdown.check_file": "Comprueba que has guardado {name} ({size}) en Descargas.",
   "box_status.shutdown.keys": "Para restaurar esta copia necesitas la clave maestra.",
   "box_status.shutdown.question": "¿Apagar este servidor?",
   "box_status.shutdown.clock_out_first":

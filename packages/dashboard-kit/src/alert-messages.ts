@@ -14,8 +14,9 @@ export { formatBytes };
  * `{name:money}` writes a decimal-string param as
  * euros, the way the alert's language writes them; `{name:date}` writes a `YYYY-MM-DD` param as
  * that calendar day, the way the alert's language writes it; `{name:bytes}` writes a number of
- * bytes as gigabytes or megabytes, the way the alert's language writes them; `{name:minute}` writes
- * an instant in the browser's zone and the alert's language; `{name:duration}` writes a number of
+ * bytes as gigabytes, megabytes or kilobytes, the way the alert's language writes them;
+ * `{name:minute}` writes an instant in the browser's zone and the alert's language;
+ * `{name:duration}` writes a number of
  * milliseconds, either sign, as its two largest non-zero whole units from days to seconds (tenths
  * of a second below one), in the alert's language;
  * `{name:list}` writes the words a registered word list gives the param's value, with their own
