@@ -1,12 +1,12 @@
 function sizeLocale(l: string): string {
   const dash = l.indexOf("-");
   const language = dash === -1 ? l : l.slice(0, dash);
-  return language === "es" ? "es-ES" : "en-GB";
+  return language === "es" ? "es-ES" : language === "ca" ? "ca-ES" : "en-GB";
 }
 
-/** Gigabytes, megabytes, or whole kilobytes (at least one) for a size above zero that would round to 0 MB,
- * in Spain's number style when `l` is Spanish and British English's otherwise; anything that is
- * not a finite byte count is a dash. */
+/** Gigabytes, megabytes, or whole kilobytes (at least one) for a size above zero that would round
+ * to 0 MB, in the number style of `es-ES` when `l` is Spanish, of `ca-ES` when it is Catalan or
+ * Valencian, and of `en-GB` otherwise; anything that is not a finite byte count is a dash. */
 export function formatBytes(value: unknown, l: string): string {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return "—";
   const v = Math.max(0, value);

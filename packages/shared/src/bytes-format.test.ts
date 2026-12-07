@@ -28,6 +28,14 @@ describe("formatBytes", () => {
     expect(formatBytes(999_500_000, "en")).toBe("1 GB");
   });
 
+  it("writes Catalan and Valencian in their own number style", () => {
+    expect(formatBytes(1_234_567_890, "ca-ES")).toBe("1,2 GB");
+    expect(formatBytes(1_234_567_890, "ca-ES-valencia")).toBe("1,2 GB");
+    expect(formatBytes(1_234_567_890, "ca")).toBe("1,2 GB");
+    expect(formatBytes(4_321, "ca-ES-valencia")).toBe("4 kB");
+    expect(formatBytes(950_000_000, "ca-ES")).toBe("950 MB");
+  });
+
   it("writes a language it has no words for as English", () => {
     expect(formatBytes(1_800_000_000, "fr")).toBe("1.8 GB");
   });
