@@ -118,6 +118,7 @@ describe.each(["light", "dark"] as const)("menu structure table (%s)", (theme) =
       "dashboard-menu-structure-table",
       {
         nodes: state === "included shown directly" ? shownDirectly : state === "empty" ? [] : nodes,
+        sectionEditHref: (id) => `/menus/menu/menu-lunch/view/structure/edit-section/${id}`,
         products,
         menuName: "Lunch Menu",
         current: state === "current" ? ["m-drinks", "m-beer"] : [],
@@ -141,6 +142,10 @@ describe.each(["light", "dark"] as const)("menu structure table (%s)", (theme) =
       await menu.updateComplete;
       menu.show();
       expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
+      if (state === "menu open") {
+        expect(menu.querySelector('a[href][data-test="edit-m-drinks"]')).not.toBeNull();
+        expect(inTable('a[href][data-test="color-m-drinks"]')).not.toBeNull();
+      }
       if (state === "included menu open")
         expect(menu.querySelector('a[href][data-test="source-included-wine"]')).not.toBeNull();
       if (state.startsWith("included"))

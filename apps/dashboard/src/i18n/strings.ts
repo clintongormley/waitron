@@ -4223,6 +4223,7 @@ export const en = {
   "menus.publish_waits_clash": "Publishing waits on 1 clash",
   "menus.publish_waits_clashes": "Publishing waits on {count} clashes",
   "menus.edit_section": "Edit section",
+  "menus.section_unavailable": "This section is not available in this menu.",
   "menus.delete_section": "Delete section",
   "menus.delete_section_note":
     "Delete {name} and the {count} sections below it? Its products stay.",
@@ -9623,6 +9624,7 @@ export const es: Record<StringKey, string> = {
   "menus.publish_waits_clash": "No se puede publicar hasta resolver 1 conflicto",
   "menus.publish_waits_clashes": "No se puede publicar hasta resolver {count} conflictos",
   "menus.edit_section": "Editar sección",
+  "menus.section_unavailable": "Esta sección no está disponible en esta carta.",
   "menus.delete_section": "Eliminar sección",
   "menus.delete_section_note":
     "¿Eliminar {name} y las {count} secciones debajo? Sus productos se conservan.",

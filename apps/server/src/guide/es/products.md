@@ -378,6 +378,10 @@ Selecciona una fila de **Cartas** o **Menús** para abrir su editor. Para manten
 Ctrl (Cmd en Mac) y haz clic en la fila. También puedes hacer clic con el botón derecho para
 abrir el editor en otra pestaña o copiar su dirección desde el menú del navegador.
 
+En **Estructura**, puedes abrir del mismo modo el enlace **Editar…** o la muestra de color de una
+sección guardada en otra pestaña. En la pestaña actual, Atrás cierra el editor de la sección y
+conserva tus cambios en Estructura.
+
 Para eliminar una carta o un menú definitivamente, búscalo en **Cartas** o **Menús**. Elige
 **Eliminar…** en el menú de su fila, revisa cuántos productos contiene y elige las sustituciones
 que te pida la ventana. En **Qué cambia**, revisa qué cartas dejarán de incluirlo la próxima

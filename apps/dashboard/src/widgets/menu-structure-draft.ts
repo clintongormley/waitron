@@ -111,6 +111,10 @@ export class MenuStructureDraft {
     return this.structure !== null && JSON.stringify(this.input()) !== this.#comparison;
   }
 
+  hasSavedSection(id: string): boolean {
+    return this.#saved !== null && listAt(this.#saved, id) !== undefined;
+  }
+
   accept(structure: MenuStructure, rows: readonly MenuPriceRow[]): void {
     const dirty = this.dirty;
     this.#saved = structure;

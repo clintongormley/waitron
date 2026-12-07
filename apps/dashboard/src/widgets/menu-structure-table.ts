@@ -60,7 +60,8 @@ import type { Product } from "../api/client.js";
 import type { CategorySummary } from "../api/catalog-api.js";
 import type { MenuStructureNode, MenuSummary } from "../api/menu-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { setMenuAddress, leftToBrowser } from "../navigation.js";
+import { setMenuAddress } from "../navigation.js";
+import { structureEditLink } from "./menu-structure-edit-link.js";
 
 /** A section node's own customer-facing presentation, before any include's folder applies. */
 export function ownPresentation(node: MenuStructureNode): Presentation {
@@ -260,6 +261,7 @@ export class MenuStructureTable extends LitElement {
   @property({ attribute: false }) categories: CategorySummary[] = [];
   @property({ attribute: false }) defaultColor: CalendarColour | null = null;
   @property({ attribute: false }) pricing?: StructurePricing;
+  @property({ attribute: false }) sectionEditHref?: (id: string) => string | null;
   @property({ attribute: false }) rowErrors: ReadonlyMap<string, string> = new Map();
   @property({ attribute: false }) menuImage: string | null = null;
   @property({ attribute: false }) menuColor: string | null = null;
@@ -1383,13 +1385,26 @@ export class MenuStructureTable extends LitElement {
       return html`<span part="swatch-box" data-test=${`color-${key}`} aria-hidden="true"
         >${media}</span
       >`;
+    const open = () => this.#send("wt-member-edit", { sectionId, path: row.path, swatch: true });
+    const label = fill(image ? "folders.edit_named" : "folders.edit_color", { name });
+    const href = this.sectionEditHref?.(sectionId);
+    if (href)
+      return structureEditLink({
+        test: `color-${key}`,
+        href,
+        disabled: this.busy,
+        swatchLabel: label,
+        draggable: false,
+        content: media,
+        open,
+      });
     return html`<button
       part="swatch-button"
       type="button"
       data-test=${`color-${key}`}
-      aria-label=${fill(image ? "folders.edit_named" : "folders.edit_color", { name })}
+      aria-label=${label}
       ?disabled=${this.busy}
-      @click=${() => this.#send("wt-member-edit", { sectionId, path: row.path, swatch: true })}
+      @click=${open}
     >
       ${media}
     </button>`;
@@ -1480,14 +1495,21 @@ export class MenuStructureTable extends LitElement {
         )}${rowActionTail(true, [this.#remove(row)])}`;
     if (node.ref.kind === "section") {
       const detail = { sectionId: node.ref.sectionId, path: row.path };
+      const href = this.sectionEditHref?.(detail.sectionId);
+      const open = () => this.#send("wt-member-edit", detail);
       return html`${this.#adds(row.path, row.key)}
-      ${this.#button(
-        `edit-${key}`,
-        t("action.edit_dialog"),
-        "secondary",
-        () => this.#send("wt-member-edit", detail),
-        "menu-edit",
-      )}${rowActionTail(true, [
+      ${
+        href
+          ? structureEditLink({
+              test: `edit-${key}`,
+              href,
+              disabled: this.busy,
+              draggable: false,
+              content: t("action.edit_dialog"),
+              open,
+            })
+          : this.#button(`edit-${key}`, t("action.edit_dialog"), "secondary", open, "menu-edit")
+      }${rowActionTail(true, [
         this.#button(
           `delete-${key}`,
           t("menus.remove_selected_confirm"),
@@ -1498,25 +1520,16 @@ export class MenuStructureTable extends LitElement {
       ])}`;
     }
     const productId = node.ref.productId;
-    const editDisabled = this.editProductsInPlace && this.busy;
     const editable = this.#productById.has(productId);
     const edit = editable
-      ? html`<a
-          data-test=${`edit-product-${key}`}
-          href=${`/products/product/${encodeURIComponent(productId)}`}
-          ?data-own-click=${this.editProductsInPlace}
-          aria-disabled=${editDisabled ? "true" : nothing}
-          @click=${(event: MouseEvent) => {
-            if (editDisabled) {
-              event.preventDefault();
-              return;
-            }
-            if (leftToBrowser(event)) return;
-            event.preventDefault();
-            this.#send("wt-edit-product", { productId, path: row.path });
-          }}
-          ><wt-icon name="menu-edit" size="lg"></wt-icon>${t("product.edit")}</a
-        >`
+      ? structureEditLink({
+          test: `edit-product-${key}`,
+          href: `/products/product/${encodeURIComponent(productId)}`,
+          ownClick: this.editProductsInPlace,
+          disabled: this.editProductsInPlace && this.busy,
+          content: t("product.edit"),
+          open: () => this.#send("wt-edit-product", { productId, path: row.path }),
+        })
       : nothing;
     return row.readOnly ? edit : html`${edit}${rowActionTail(editable, [this.#remove(row)])}`;
   }
