@@ -704,13 +704,39 @@ const PRIVACY_CONTACT_MESSAGES: Record<string, { invalid: StringKey; tooLong: St
   },
 };
 
+const CONFIGURATION_REFUSAL_MESSAGES: Record<string, StringKey> = {
+  "backup.archive_invalid": "shell.configuration.unreadable",
+  "backup.artifact_invalid": "shell.configuration.unreadable",
+  "content.language_invalid": "shell.configuration.language_invalid",
+  "content.languages_invalid": "shell.configuration.language_invalid",
+  "image.invalid_metadata": "shell.configuration.image_invalid",
+  "restore.archive_resource_limit": "shell.configuration.import_limit",
+  "service_zone.not_found": "shell.configuration.department_deleted",
+  "setup.already_provisioning": "shell.already_provisioning",
+  "setup.not_ready": "shell.not_ready",
+  "storage.disk_full": "shell.configuration.disk_full",
+  "venue.detail_invalid": "shell.configuration.venue_invalid",
+};
+
 function describeConfigurationRefusal(error: unknown): Message {
   const { code, params } = (error ?? {}) as ApiError;
   if (code === "recovery.passphrase_invalid") return say("shell.configuration.passphrase_invalid");
   if (code === "setup.configuration_outdated") return say("shell.configuration.outdated");
   if (code === "setup.configuration_unreadable") return say("shell.configuration.unreadable");
-  if (code === "setup.request_invalid" && params?.field === "floor_plan_tables.counter_zone")
-    return say("shell.configuration.counter_tables");
+  if (code === "setup.request_invalid") {
+    switch (params?.field) {
+      case "artifact":
+        return say("shell.configuration.file_rejected");
+      case "departments.active":
+        return say("shell.configuration.department_deleted");
+      case "floor_plan_tables.counter_zone":
+        return say("shell.configuration.counter_tables");
+      case "floor_zones.active":
+        return say("shell.configuration.zone_deleted");
+      default:
+        return say("shell.configuration.request_invalid");
+    }
+  }
   if (code === "setup.configuration_newer" || code === "setup.configuration_parts_differ") {
     return say("shell.configuration.newer");
   }
@@ -721,11 +747,18 @@ function describeConfigurationRefusal(error: unknown): Message {
     if (privacy !== undefined)
       return say(params.reason === "length" ? privacy.tooLong : privacy.invalid);
   }
-  const key = typeof code === "string" ? CONFIGURATION_NAME_MESSAGES[code] : undefined;
-  const name = params?.name;
-  return key !== undefined && isName(name)
-    ? sayWith(key, { name })
-    : say("shell.configuration.could_not_open");
+  if (typeof code === "string") {
+    if (Object.hasOwn(CONFIGURATION_NAME_MESSAGES, code)) {
+      const name = params?.name;
+      return isName(name)
+        ? sayWith(CONFIGURATION_NAME_MESSAGES[code]!, { name })
+        : say("shell.configuration.duplicate_names");
+    }
+    if (Object.hasOwn(CONFIGURATION_REFUSAL_MESSAGES, code)) {
+      return say(CONFIGURATION_REFUSAL_MESSAGES[code]!);
+    }
+  }
+  return say("shell.configuration.failed");
 }
 
 /** The restored copy's names, when the refusal carries all three and a tax id to confirm. */
