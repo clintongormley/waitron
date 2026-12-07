@@ -256,6 +256,28 @@ describe("a menu's scheduled versions", () => {
     },
   );
 
+  it.each([
+    ["ca-ES", "01", "1"],
+    ["ca-ES-valencia", "11", "11"],
+  ])(
+    "uses an article before the scheduled date in the %s cancel question",
+    async (locale, day, shownDay) => {
+      setLocale(locale);
+      const date = `2026-11-${day}`;
+      const listed = {
+        ...queue(),
+        editions: [
+          edition(2, "queued", `${date}T07:00:00.000Z`, { date, time: "08:00", offset: "+01:00" }),
+        ],
+      };
+      const el = await mount(stubApi({ getMenuPublications: vi.fn().mockResolvedValue(listed) }));
+      await openCancel(el);
+      expect(inShadow(el, "cancel-question")?.textContent?.trim()).toContain(
+        `el dia ${shownDay} de nov. 2026, 08:00?`,
+      );
+    },
+  );
+
   it("formats dates in English when the publication text falls back to English", async () => {
     setLocale("fr-FR");
     const el = await mount();
@@ -1089,7 +1111,7 @@ describe("overtakeSentence", () => {
     (locale) => {
       setLocale(locale);
       expect(overtakeSentence([V4_IN_THE_WAY], "now", queue())).toContain(
-        "25 d’oct. 2026, 02:30 (UTC+01:00), s’ha de publicar primer.",
+        "el dia 25 d’oct. 2026, 02:30 (UTC+01:00), s’ha de publicar primer.",
       );
     },
   );

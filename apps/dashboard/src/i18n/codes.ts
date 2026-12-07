@@ -462,7 +462,8 @@ export const CODE_MESSAGES: Readonly<
   "menu_publication.unchanged": {
     en: "Nothing to schedule: this menu is the same as the version it would follow.",
     es: "No hay nada que programar: esta carta es igual que la versión a la que seguiría.",
-    "ca-ES": "No s’ha programat cap publicació. La carta és igual que la versió que la precediria.",
+    "ca-ES":
+      "No s’ha programat cap publicació. La carta té el mateix contingut que la versió que la precediria.",
   },
   "menu_publication.time_skipped": {
     en: "The venue's clock never shows that time, because the clocks go forward past it.",

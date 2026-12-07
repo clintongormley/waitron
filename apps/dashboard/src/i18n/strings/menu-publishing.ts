@@ -21,7 +21,7 @@ export const catalanMenuPublishing = {
   "menu_publications.cancel_dialog": "Cancel·la aquesta versió…",
   "menu_publications.cancel_heading": "Cancel·la una versió programada",
   "menu_publications.cancel_question":
-    "Vols cancel·lar la versió {number}, amb publicació prevista el {time}? El número no es tornarà a fer servir.",
+    "Vols cancel·lar la versió {number}, amb publicació prevista el dia {time}? El número no es reutilitza.",
   "menu_publications.keep": "Conserva-la",
   "menu_publications.schedule": "Publica més tard",
   "menu_publications.schedule_heading": "Programa {menu}",
@@ -33,9 +33,9 @@ export const catalanMenuPublishing = {
   "menu_publications.time_required": "Tria una hora.",
   "menu_publications.schedule_action": "Programa",
   "menu_publications.late_refusal": "No s’ha pogut confirmar un canvi anterior de programació.",
-  "menu_publications.time_skipped": "El rellotge del local no marca les {time} el {date}.",
+  "menu_publications.time_skipped": "El rellotge del local no marca les {time} el dia {date}.",
   "menu_publications.time_repeated":
-    "El {date}, les {time} es repeteixen perquè el rellotge s’endarrereix.",
+    "El dia {date}, les {time} es repeteixen perquè el rellotge s’endarrereix.",
   "menu_publications.occurrence_label": "Quina de les dues hores ({time})",
   "menu_publications.occurrence_choose": "Tria una hora",
   "menu_publications.preview_unavailable":
@@ -44,14 +44,14 @@ export const catalanMenuPublishing = {
   "menu_publications.occurrence_later": "Segon cop: {time} (UTC{offset})",
   "menu_publications.in_the_way_item": "{number} ({time})",
   "menu_publications.in_the_way_earlier":
-    "La versió {number}, amb publicació prevista el {time}, s’ha de publicar primer.",
+    "La versió {number}, amb publicació prevista el dia {time}, s’ha de publicar primer.",
   "menu_publications.in_the_way_earlier_many": "Les versions {list} s’han de publicar primer.",
   "menu_publications.in_the_way_later":
-    "La versió {number}, amb publicació prevista el {time}, s’ha de publicar després d’aquesta.",
+    "La versió {number}, amb publicació prevista el dia {time}, s’ha de publicar després d’aquesta.",
   "menu_publications.in_the_way_later_many":
     "Les versions {list} s’han de publicar després d’aquesta.",
   "menu_publications.in_the_way_now":
-    "La versió {number}, amb publicació prevista el {time}, s’ha de publicar primer.",
+    "La versió {number}, amb publicació prevista el dia {time}, s’ha de publicar primer.",
   "menu_publications.in_the_way_now_many": "Les versions {list} s’han de publicar primer.",
   "menu_publications.move": "Canvia l’hora",
   "menu_publications.move_dialog": "Canvia l’hora…",
@@ -90,12 +90,12 @@ export const catalanMenuPublishing = {
   "menu_patch.variants_included": "{item}, variants incloses",
   "menu_patch.scheduled": "Corregeix també aquestes versions programades",
   "menu_patch.corrected_note":
-    "La versió que es publica el {date} només incorpora aquests canvis d’al·lèrgens i dietes.",
+    "La versió que es publica el dia {date} només incorpora aquests canvis d’al·lèrgens i dietes.",
   "menu_patch.corrected_note_many":
-    "Les versions que es publiquen el {dates} només incorporen aquests canvis d’al·lèrgens i dietes.",
-  "menu_patch.queued_note": "La versió que es publica el {date} no incorpora aquests canvis.",
+    "Les versions que es publiquen els dies {dates} només incorporen aquests canvis d’al·lèrgens i dietes.",
+  "menu_patch.queued_note": "La versió que es publica el dia {date} no incorpora aquests canvis.",
   "menu_patch.queued_note_many":
-    "Les versions que es publiquen el {dates} no incorporen aquests canvis.",
+    "Les versions que es publiquen els dies {dates} no incorporen aquests canvis.",
   "menu_patch.needs_correcting": "Pendent de corregir",
   "menu_patch.fix_items": "Camps no vàlids a {items}.",
   "menu_patch.no_longer_fits":
@@ -139,16 +139,14 @@ export const valencianMenuPublishing = {
   "menu_preview.see_blockers": "Les correccions pendents es mostren en Previsualització.",
 
   "menu_publications.cancel_dialog": "Cancel·la esta versió…",
-  "menu_publications.cancel_question":
-    "Vols cancel·lar la versió {number}, amb publicació prevista el {time}? El número no es tornarà a usar.",
   "menu_publications.schedule_intro":
     "La carta de la previsualització es publicarà el dia i a l’hora que tries, segons el rellotge del local ({zone}).",
   "menu_publications.time_repeated":
-    "El {date}, les {time} es repetixen perquè el rellotge es retarda.",
+    "El dia {date}, les {time} es repetixen perquè el rellotge es retarda.",
   "menu_publications.occurrence_earlier": "Primera volta: {time} (UTC{offset})",
   "menu_publications.occurrence_later": "Segona volta: {time} (UTC{offset})",
   "menu_publications.in_the_way_later":
-    "La versió {number}, amb publicació prevista el {time}, s’ha de publicar després d’esta.",
+    "La versió {number}, amb publicació prevista el dia {time}, s’ha de publicar després d’esta.",
   "menu_publications.in_the_way_later_many":
     "Les versions {list} s’han de publicar després d’esta.",
   "menu_publications.move_intro":
@@ -164,12 +162,12 @@ export const valencianMenuPublishing = {
   "menu_patch.declarations_by_dish": "Es corregix amb el plat.",
   "menu_patch.scheduled": "Corregix també estes versions programades",
   "menu_patch.corrected_note":
-    "La versió que es publica el {date} només incorpora estos canvis d’al·lèrgens i dietes.",
+    "La versió que es publica el dia {date} només incorpora estos canvis d’al·lèrgens i dietes.",
   "menu_patch.corrected_note_many":
-    "Les versions que es publiquen el {dates} només incorporen estos canvis d’al·lèrgens i dietes.",
-  "menu_patch.queued_note": "La versió que es publica el {date} no incorpora estos canvis.",
+    "Les versions que es publiquen els dies {dates} només incorporen estos canvis d’al·lèrgens i dietes.",
+  "menu_patch.queued_note": "La versió que es publica el dia {date} no incorpora estos canvis.",
   "menu_patch.queued_note_many":
-    "Les versions que es publiquen el {dates} no incorporen estos canvis.",
+    "Les versions que es publiquen els dies {dates} no incorporen estos canvis.",
   "menu_patch.products_note":
     "Si els productes seguixen igual, la pròxima publicació recuperarà els valors anteriors.",
   "menu_patch.products_note_declared":
