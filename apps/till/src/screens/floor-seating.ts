@@ -13,7 +13,7 @@ export interface FloorSeating {
   named: boolean;
   withTableIds?: string[];
   /** The seating choices wait until the private read returns a booking or null. */
-  booking?: FloorSeatBooking | null;
+  booking: FloorSeatBooking | null | undefined;
 }
 
 export function seatHeading(table: TableState, members: readonly TableState[] | null) {

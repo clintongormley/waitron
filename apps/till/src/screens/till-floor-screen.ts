@@ -512,7 +512,7 @@ export class TillFloorScreen extends LitElement {
       }
       const seating =
         seat === null
-          ? { table, ...seatHeading(table, this.#mergeOf(table)) }
+          ? { table, ...seatHeading(table, this.#mergeOf(table)), booking: undefined }
           : { table, ...seat, booking: null };
       this.seating = seating;
       if (seat === null) void this.#readSeatBooking(seating);

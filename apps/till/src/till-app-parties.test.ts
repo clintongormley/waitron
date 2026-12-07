@@ -366,9 +366,9 @@ describe("till-app: seating a party", () => {
     await dialog.updateComplete;
     const tile = dialog.renderRoot.querySelector<HTMLElement>('[data-count="6"]');
     expect(tile?.checkVisibility() ?? false).toBe(false);
-    expect(dialog.renderRoot.querySelector('[role="status"]')?.textContent?.trim()).toBe(
-      "Loading…",
-    );
+    await expect
+      .poll(() => dialog.renderRoot.querySelector("wt-placeholder")?.checkVisibility())
+      .toBe(true);
     await userEvent.click(panelBackButton(dialog.renderRoot.querySelector("wt-top-bar")!));
     await expect.poll(() => screen.shadowRoot!.querySelector("till-seat-dialog")).toBeNull();
     open();

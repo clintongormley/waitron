@@ -10,10 +10,11 @@ import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-input.js";
-import "@waitron/ui/src/components/wt-spinner.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import "./numeric-pad.js";
 import { trackDialog } from "./track-dialog.js";
+import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
+import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
 import { t } from "../i18n/t.js";
 
 export type SeatConfirmDetail = { guestCount: number; name?: string } | { bookingId: string };
@@ -26,6 +27,7 @@ const tileCounts = [1, 2, 3, 4, 5, 6, 7];
 export class TillSeatDialog extends LitElement {
   static override styles = [
     baseStyles,
+    ...firstReadNoticeStyles,
     css`
       .fields {
         display: grid;
@@ -36,12 +38,6 @@ export class TillSeatDialog extends LitElement {
 
       [hidden] {
         display: none;
-      }
-
-      .loading {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-2);
       }
 
       .fields:has(.booking) {
@@ -138,6 +134,7 @@ export class TillSeatDialog extends LitElement {
         --wt-field-box-fill: var(--wt-color-surface);
       }
 
+      .choices wt-placeholder,
       wt-choice-tile::part(button) {
         min-block-size: calc(var(--wt-tap-min) + var(--wt-space-4));
         text-align: center;
@@ -191,6 +188,8 @@ export class TillSeatDialog extends LitElement {
   @state() private draft = emptyDraft;
   @state() private attempted = false;
   @state() private active = true;
+  @state() private bookingRead: FirstReadView = "quiet";
+  #stopBookingRead?: () => void;
   #scope?: DraftScope<SeatingDraft>;
   #leave?: LeaveCoordinator;
   #baseline = emptyDraft;
@@ -212,6 +211,13 @@ export class TillSeatDialog extends LitElement {
   }
 
   override willUpdate(): void {
+    if (this.booking === undefined && this.active && this.isConnected) {
+      this.#stopBookingRead ??= watchFirstRead((stage) => (this.bookingRead = stage));
+    } else if (this.#stopBookingRead !== undefined) {
+      this.#stopBookingRead();
+      this.#stopBookingRead = undefined;
+      this.bookingRead = "quiet";
+    }
     if (!this.isConnected || !this.active || this.#scope) return;
     const { coordinator, scope } = draftScopeFor<SeatingDraft>(this, {
       id: this,
@@ -227,6 +233,9 @@ export class TillSeatDialog extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#stopBookingRead?.();
+    this.#stopBookingRead = undefined;
+    this.bookingRead = "quiet";
     this.#scope?.dispose();
     this.#scope = undefined;
     this.#leave = undefined;
@@ -286,7 +295,7 @@ export class TillSeatDialog extends LitElement {
   }
 
   #emitConfirm(detail: SeatConfirmDetail): void {
-    if (!this.isConnected || !this.active || this.booking === undefined) return;
+    if (!this.isConnected || !this.active) return;
     this.#baseline = this.draft;
     this.#scope?.commit(this.#baseline);
     this.dispatchEvent(
@@ -296,6 +305,22 @@ export class TillSeatDialog extends LitElement {
         composed: true,
       }),
     );
+  }
+
+  #loadingFields() {
+    return html`<div class="fields first-content-read">
+      ${
+        this.bookingRead === "quiet"
+          ? nothing
+          : html`
+              <div class="choices" aria-hidden="true">
+                ${Array.from({ length: tileCounts.length + 1 }, () => html`<wt-placeholder></wt-placeholder>`)}
+              </div>
+              <wt-placeholder></wt-placeholder>
+            `
+      }
+      ${firstReadNotice(this.bookingRead)}
+    </div>`;
   }
 
   #bookingCard({ id, time, name, partySize, note }: FloorSeatBooking) {
@@ -375,15 +400,7 @@ export class TillSeatDialog extends LitElement {
           .backLabel=${t(inPad ? "action.back" : "floor.title")}
           @wt-back=${this.#back}
         ></wt-top-bar>
-        ${
-          loading
-            ? html`
-                <p class="fields loading" role="status">
-                  <wt-spinner decorative></wt-spinner>${t("table.loading")}
-                </p>
-              `
-            : nothing
-        }
+        ${loading ? this.#loadingFields() : nothing}
         <div class="fields" ?hidden=${loading}>
           ${!inPad && this.booking != null ? this.#bookingCard(this.booking) : nothing}
           ${
