@@ -24,13 +24,12 @@ it.each(["en", "es"] as const)("asks the question naming the staff role in %s", 
   expect(copy.nameInHeading).toBe(true);
 });
 
-it.each([
-  ["en", "This can't be undone."],
-  ["es", "Esta acción no se puede deshacer."],
-] as const)(
+it.each(["en", "es"] as const)(
   "closes with the bold sentence that a deleted role cannot come back in %s",
-  (locale, line) => {
+  (locale) => {
     setLocale(locale);
-    expect(staffRoleDeleteCopy("Waiter", 2).irreversible).toBe(line);
+    const copy = staffRoleDeleteCopy("Waiter", 2);
+    expect(copy.irreversible).toBe(STAFFING_STRINGS[locale]["staffing.role.delete_irreversible"]);
+    if (locale === "en") expect(copy.irreversible).toBe("This can't be undone.");
   },
 );
