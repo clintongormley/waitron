@@ -308,7 +308,7 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.clock.key_refused":
     "El servidor no ha acceptat la clau mestra que conserva aquesta pàgina.",
   "done.clock.unanswered":
-    "La pàgina no ha pogut obtenir les dues hores del servidor. Els botons Confirma l’hora i Aquest dispositiu continuen desactivats. Ho tornarà a demanar automàticament.",
+    "La pàgina no ha pogut obtenir les dues hores del servidor. Els botons Confirma l’hora i Aquest dispositiu continuen desactivats. La pàgina ho tornarà a demanar automàticament.",
   "done.description.dashboard":
     "Configura el menú, el personal, els dispositius i els ajustos. Consulta les vendes.",
   "done.description.till": "Pren comandes i cobra.",
@@ -415,7 +415,7 @@ export const finishValencia = {
     "El servidor no ha pogut ajustar el rellotge amb l’hora d’este dispositiu.",
   "done.clock.key_refused": "El servidor no ha acceptat la clau mestra que conserva esta pàgina.",
   "done.clock.unanswered":
-    "La pàgina no ha pogut obtindre les dos hores del servidor. Els botons Confirma l’hora i Este dispositiu continuen desactivats. Ho tornarà a demanar automàticament.",
+    "La pàgina no ha pogut obtindre les dos hores del servidor. Els botons Confirma l’hora i Este dispositiu continuen desactivats. La pàgina ho tornarà a demanar automàticament.",
   "done.description.server": "La pàgina del servidor té un botó per a tornar-lo a iniciar.",
   "done.devices.intro": "Com tornar a connectar els dispositius:",
   "done.devices.ip":
