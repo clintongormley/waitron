@@ -53,7 +53,7 @@ export const restoreEn = {
   "restore.drive.none_found_spare":
     "No backup files found. Plug the USB stick or drive with the backup into this spare, then press Look again.",
   "restore.drive.busy": "This box is busy with another request.",
-  "restore.drive.unavailable": "This box cannot read USB drives right now.",
+  "restore.drive.unavailable": "This box cannot read USB drives.",
   "restore.drive.failed": "The box could not read its USB drives.",
   "restore.drive.list_failed": "Request unsuccessful, please try again.",
   "restore.master_key_missing": "Enter the master key.",
@@ -241,7 +241,7 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.drive.none_found_spare":
     "No se ha encontrado ningún archivo de copia. Conecta a este servidor de reserva la memoria USB o el disco con la copia y pulsa Buscar de nuevo.",
   "restore.drive.busy": "Este servidor está atendiendo otra petición.",
-  "restore.drive.unavailable": "Este servidor no puede leer unidades USB ahora.",
+  "restore.drive.unavailable": "Este servidor no puede leer unidades USB.",
   "restore.drive.failed": "El servidor no ha podido leer las memorias USB.",
   "restore.drive.list_failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "restore.master_key_missing": "Escribe la clave maestra.",
@@ -436,7 +436,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.drive.none_found_spare":
     "No s’ha trobat cap còpia de seguretat. Connecta la memòria USB o la unitat amb la còpia a aquest servidor de reserva i prem Torna a cercar.",
   "restore.drive.busy": "El servidor està atenent una altra sol·licitud.",
-  "restore.drive.unavailable": "Ara mateix el servidor no pot llegir les unitats USB.",
+  "restore.drive.unavailable": "El servidor no pot llegir les unitats USB.",
   "restore.drive.failed": "El servidor no ha pogut llegir les unitats USB.",
   "restore.drive.list_failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "restore.master_key_missing": "Introdueix la clau mestra.",

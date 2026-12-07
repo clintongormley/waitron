@@ -180,9 +180,9 @@ describe("setup-drive-backups", () => {
 
   it.each([
     ["box_host.busy", "This box is busy with another request."],
-    ["box_host.unavailable", "This box cannot read USB drives right now."],
+    ["box_host.unavailable", "This box cannot read USB drives."],
     ["box_host.failed", "The box could not read its USB drives."],
-    ["setup.not_ready", "Request unsuccessful, please try again."],
+    ["setup.not_ready", "This box cannot read USB drives."],
     ["setup.drive_list_failed", "Request unsuccessful, please try again."],
     ["server.internal", "Request unsuccessful, please try again."],
     [

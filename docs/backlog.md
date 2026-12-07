@@ -760,8 +760,8 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
 
 - **A1879. Refusals say what failed.** Apply the [6 December form decision](developers/design-system.md#forms)
   to the remaining forms, including Till payment and table order, other Till dialogs and box pages.
-  In Setup, check first-owner, disk-space, provisioning, other join and reset refusals,
-  backup review and restore, and Waitron Cloud.
+  In Setup, check first-owner, disk-space, provisioning, other join and reset refusals, recovery
+  and Waitron Cloud.
   Keep the fiscal module wording and shared recovery-pack master-key refusals together.
   [Plan](superpowers/plans/2026-12-05-a1879-refusal-copy.md)
 
