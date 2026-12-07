@@ -247,7 +247,7 @@ export const en = {
   "problem_report.sent": "Sent to Waitron Cloud.",
   "problem_report.queued": "Saved on this box. It will try sending again.",
   "problem_report.refused": "Could not send the report. Download it to keep a copy.",
-  "problem_report.description_refused": "Could not send the report.",
+  "problem_report.description_refused": "Could not send the report with the description.",
   "zone_repair.sign_in": "Sign in as a manager",
   "zone_repair.sign_in_explanation":
     "To confirm the time zone, sign in with an account that can configure the venue. This signs you out and opens sign-in.",
@@ -711,7 +711,8 @@ export const en = {
   "cloud.recovery_title": "Recover a Cloud owner account",
   "cloud.recovery_help":
     "After proving your email in Cloud, load your recovery request here. Check the account and venue before deciding.",
-  "cloud.recovery_local": "Remote staff access cannot approve or refuse recovery.",
+  "cloud.recovery_local":
+    "Open this dashboard at the venue’s own box address to approve or refuse recovery. Remote staff access cannot approve recovery.",
   "cloud.recovery_load": "Load recovery requests",
   "cloud.recovery_account": "Cloud account",
   "cloud.recovery_venue": "Venue ID",
@@ -5532,7 +5533,7 @@ export const es: Record<StringKey, string> = {
   "problem_report.sent": "Enviado a Waitron Cloud.",
   "problem_report.queued": "Guardado en este servidor. Volverá a intentar enviarlo.",
   "problem_report.refused": "No se ha podido enviar el informe. Descárgalo para guardar una copia.",
-  "problem_report.description_refused": "No se ha podido enviar el informe.",
+  "problem_report.description_refused": "No se ha podido enviar el informe con la descripción.",
   "zone_repair.sign_in": "Iniciar sesión como responsable",
   "zone_repair.sign_in_explanation":
     "Para confirmar la zona horaria, inicia sesión con una cuenta que pueda configurar el local. Esto cierra tu sesión y abre el inicio de sesión.",
@@ -6010,7 +6011,7 @@ export const es: Record<StringKey, string> = {
   "cloud.recovery_help":
     "Después de verificar tu correo en Cloud, carga aquí tu solicitud de recuperación. Comprueba la cuenta y el local antes de decidir.",
   "cloud.recovery_local":
-    "El acceso remoto del personal no permite aprobar ni rechazar la recuperación.",
+    "Abre este panel en la dirección del servidor del local para aprobar o rechazar la recuperación. El acceso remoto del personal no permite aprobarla.",
   "cloud.recovery_load": "Cargar solicitudes de recuperación",
   "cloud.recovery_account": "Cuenta de Cloud",
   "cloud.recovery_venue": "ID del local",

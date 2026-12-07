@@ -821,11 +821,12 @@ export const CODE_MESSAGES: Readonly<
     es: "Un menú solo se puede vender como parte de una carta.",
   },
   "node.operation_page_required": {
-    en: "This operation needs an HTTPS connection from this box's own page.",
-    es: "Esta operación necesita una conexión HTTPS desde la página del propio servidor.",
-    "ca-ES": "Aquesta operació necessita una connexió HTTPS des de la pàgina del mateix servidor.",
+    en: "This operation needs an encrypted connection (HTTPS) from this box's own page.",
+    es: "Esta operación necesita una conexión cifrada (HTTPS) desde la página del propio servidor.",
+    "ca-ES":
+      "Aquesta operació necessita una connexió xifrada (HTTPS) des de la pàgina del mateix servidor.",
     "ca-ES-valencia":
-      "Esta operació necessita una connexió HTTPS des de la pàgina del mateix servidor.",
+      "Esta operació necessita una connexió xifrada (HTTPS) des de la pàgina del mateix servidor.",
   },
   "authorization.not_permitted": {
     en: "You don't have permission to do that",
