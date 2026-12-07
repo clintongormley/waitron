@@ -183,6 +183,7 @@ it.each(["fired", "served"] as const)(
               {
                 lineId: "stored-extra",
                 name: "Recorded extra (with Recorded dish)",
+                ownName: "Recorded extra",
                 quantity: "2",
                 total: "1.50",
                 unitTotal: null,
