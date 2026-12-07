@@ -1,0 +1,23 @@
+# C125-4a Set menus in Catalan and Valencian
+
+In the staged Dashboard, staff can find a set menu, open it, and read the terms, dishes, inclusions, and refusals in Catalan or Valencian. This is one group 3 pull request under the [staff rollout plan](2026-12-01-c125-4a-regional-staff.md) and [regional languages spec, stage 4](../specs/2026-11-30-c125-regional-languages.md#staged-implementation-plan). The Products dialogs, translated guide content and public language choices are later cuts.
+
+## Current design
+
+- **Set menus list.** [Current drawings](../../../DESIGN.md#current-drawings) names `shots/menus-list-tabs-desktop.png` and `-phone.png` and the [Set menus list spec](../specs/2026-11-24-menus-list-tabs-design.md#the-set-menus-page), approved 24 November 2026. Read the Set menus tab in the drawing as a page. The earlier combined list is superseded.
+- **Editor and its dialogs.** The current editor is the one in `set-menus-screen.ts` and `widgets/set-menu-*.ts` on `main`, under the owner's 7 December 2026 rule for screens without their own drawing. [Setting up a set menu](../specs/2026-11-24-set-menus-automatic-grouping-design.md#1-setting-up-a-set-menu-dashboard) was approved on 24 November and supersedes the older course-override wording. The [shared drawings](../../../DESIGN.md#shared-pieces-on-every-screen) apply to the existing pieces, including the field, pick, money, count, tab and delete patterns approved on 29 November and 2 December. The till Set menus frames depict ordering.
+
+## Pieces used
+
+- **Heading, tabs, help and actions.** Keep `menu-editor-heading.ts`, `wt-tabs.ts`, `wt-help-tooltip.ts`, the existing `guideHref("products.set-menus")`, `wt-button.ts` and `wt-row-actions.ts`.
+- **List, prices and pickers.** Keep `wt-data-table.ts` with its existing empty and search states, `formatMoney` from `@waitron/shared`, `wt-combobox.ts`, and `section-add-products.ts` for Add dishes.
+- **Forms, notices and dialogs.** Keep `form-fields.ts`, `wt-price-input.ts`, `wt-number-stepper.ts`, `wt-switch.ts`, `wt-form-actions.ts` and `wt-modal.ts`. Keep the notice and retry markup in `set-menus-screen.ts` and the `set-menu-*` widgets. The existing `menu-copy-dialog.ts` and `menu-delete-dialog.ts` supply the list's shared dialogs. This cut changes their catalogue text where it is still missing, with no change to components or formatting.
+
+## Build and check
+
+- [ ] In `apps/dashboard/src/screens/set-menus-screen.test.ts`, mount the real list and open an existing set menu with each staged locale. Assert the list heading or action, the editor's Name and price and inclusions headings, and a distinct dish notice with its fixture name intact. In `apps/dashboard/src/i18n/codes.test.ts`, assert one field refusal and a named publish refusal with its count. Run them before changes. Expect the new cases to fail on English fallback.
+- [ ] Add `apps/dashboard/src/i18n/strings/set-menus.ts` and compose it in `strings.ts` using typed Catalan strings and sparse Valencian overrides. Cover missing list, editor, form, help and dialog keys read by this screen. Reuse shared keys already staged in `menu-structure.ts`, `menu-editor.ts`, `products.ts` and the shell. Preserve venue names and content language. Add regional words for the existing Set menus messages and field messages in `codes.ts`. Keep placeholder values, existing refusals and controls. Use the existing Menu Preview singular and plural messages for the regional named publish refusal after comparing punctuation and meaning with the English and Spanish path.
+- [ ] Add this topic to `scripts/staff-catalogues.test.ts` for key coverage, nonblank text and placeholder parity, including the in-scope code messages. Run `pnpm --filter @waitron/dashboard exec vitest run src/screens/set-menus-screen.test.ts src/screens/menus-screen.set-menu.test.ts src/widgets/set-menu-terms-form.test.ts src/widgets/set-menu-lines-form.test.ts src/widgets/set-menu-dishes.test.ts src/widgets/set-menu-dish-choices.test.ts src/widgets/set-menu-copy-dishes.test.ts src/i18n/codes.test.ts` and `pnpm exec vitest run scripts/staff-catalogues.test.ts scripts/english-only.test.ts`. Existing English and Spanish assertions stay in place.
+- [ ] Capture the list and editor with representative dishes, inclusions and a dialog in both staged locales, 390 and desktop widths, light and dark. Read the pictures, send them to Lane P, and record the owner's picture decision before landing. Update the remaining work in `docs/backlog/languages.md` in the same pull request.
+
+Estimate 110–190 code and copy lines, plus 55–100 test lines. Start the build after the watcher clears this cut. The existing release check controls when either language appears in the shared chooser.
