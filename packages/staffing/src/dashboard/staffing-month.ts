@@ -1,9 +1,5 @@
-import { formatMonthTitle } from "@waitron/shared";
-import {
-  dateAroundDay,
-  formatDate,
-  formatWeekday,
-} from "@waitron/venue-service/dashboard/hours-view";
+import { formatCalendarCellParts, formatDayNumber, formatMonthTitle } from "@waitron/shared";
+import { formatDayHeading, formatWeekday } from "@waitron/venue-service/dashboard/hours-view";
 import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
@@ -448,7 +444,6 @@ export class StaffingMonthView extends LitElement {
     const { areas } = month;
     const chosen = this.#chosen(areas);
     const names = new Map(areas.map(({ area, name }) => [areaKey(area), name]));
-    const cellLabel = { weekday: "long", day: "numeric", month: "long" } as const;
     const largest = Math.max(1, ...month.days.flatMap((day) => day.areas.map((a) => a.needed)));
     const tints = seasonTints(month.seasons);
     const weeks = Array.from({ length: month.days.length / 7 }, (_, row) =>
@@ -473,7 +468,7 @@ export class StaffingMonthView extends LitElement {
             (week) =>
               html`<tr>
                 ${week.map((day, index) =>
-                  this.#cell(day, month.today, chosen, names, largest, tints, cellLabel, {
+                  this.#cell(day, month.today, chosen, names, largest, tints, {
                     stop: day.date === stop,
                     joinsPrevious: sameSpecialDay(day, week[index - 1]),
                     joinsNext: sameSpecialDay(day, week[index + 1]),
@@ -533,7 +528,7 @@ export class StaffingMonthView extends LitElement {
     const monday = month.days[index - (index % 7)]!.date;
     const status = month.weekStatus[monday] ?? "draft";
     return html`<calendar-day-box
-      .heading=${formatDate(day.date)}
+      .heading=${formatDayHeading(day.date)}
       .name=${special?.name ?? ""}
       .nameKind=${special ? "special" : ""}
       .line=${line}
@@ -585,7 +580,6 @@ export class StaffingMonthView extends LitElement {
     names: Map<string, string>,
     largest: number,
     tints: Map<string, string>,
-    cellLabel: Intl.DateTimeFormatOptions & { day: "numeric" },
     {
       stop,
       joinsPrevious,
@@ -594,7 +588,7 @@ export class StaffingMonthView extends LitElement {
   ) {
     const isToday = day.date === today;
     const shown = this.#shown(day, chosen, names);
-    const around = dateAroundDay(day.date, cellLabel);
+    const around = formatCalendarCellParts(day.date, currentLocale(), false);
     const body = this.#dayBody(day, isToday, shown, largest, around);
     return html`<td
       data-date=${day.date}
@@ -645,7 +639,7 @@ export class StaffingMonthView extends LitElement {
     return html`
       <span class="top">
         <span class="visually-hidden">${around.before}</span>
-        <span class="date">${Number(day.date.slice(8))}</span>
+        <span class="date">${formatDayNumber(day.date, currentLocale())}</span>
         <span class="visually-hidden">${around.after}${more ? ", " : ""}</span>
         ${isToday ? html`<span class="today">${t("staffing.month.today")}</span>` : nothing}
       </span>

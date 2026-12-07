@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { formatClockTime, formatDayLength } from "@waitron/shared";
+import { formatBusinessDate, formatClockTime, formatDayLength } from "@waitron/shared";
 import { baseStyles, cardFrameStyles, type WtDialog } from "@waitron/ui";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
@@ -9,7 +9,7 @@ import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import type { AttendanceDayView, CorrectionItem } from "../attendance-contract.js";
 import { effectiveClockEntries, originalEntry } from "../attendance-day-edit.js";
-import { dateWords, hoursAmountStyles } from "./hours-view.js";
+import { hoursAmountStyles } from "./hours-view.js";
 import { shortAttendanceTime, storedAttendanceTime } from "./time.js";
 import { attendanceStatusKey, hoursText, type hoursViewEnglish } from "./strings.js";
 
@@ -295,9 +295,7 @@ export class HoursDayDialog extends LitElement {
   override render() {
     const stage = !this.dashboard && this.firstRead === "unreachable" ? "waiting" : this.firstRead;
     const view = this.view?.date === this.date && !this.reading ? this.view : null;
-    const title = this.date
-      ? dateWords(this.locale, this.date, { weekday: "long", day: "numeric", month: "long" })
-      : this.#t("hours.mine");
+    const title = this.date ? formatBusinessDate(this.date, this.locale) : this.#t("hours.mine");
     const waiting = view?.items.filter((item) => item.status === "waiting-manager") ?? [];
     const rota = this.shifts?.filter((shift) =>
       storedAttendanceTime(shift.startsAt, shift.startsOffsetMinutes).startsWith(this.date),

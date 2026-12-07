@@ -80,11 +80,16 @@ export { formatPercent } from "./percent-format.js";
 export { formatAgo, formatDayLength, formatDuration, formatElapsedAgo } from "./duration-format.js";
 export {
   browserTimeZone,
-  calendarDateFormatter,
   calendarDateKey,
   formatAbsoluteDate,
   formatAbsoluteTime,
   formatBusinessDate,
+  formatCalendarCellParts,
+  formatCalendarDayTitleParts,
+  formatDayNumber,
+  formatMonthName,
+  formatSpokenDate,
+  formatWeekday,
   formatChangeoverMoment,
   formatClockTime,
   formatDateRange,

@@ -1,4 +1,5 @@
 import { currentLocale } from "@waitron/dashboard-kit";
+import { formatAbsoluteDate } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, periodStepper, periodStepperStyles } from "@waitron/ui";
@@ -11,7 +12,6 @@ import type { OpeningHoursYear, OpeningHoursYearDay } from "../opening-hours-cal
 import { MONTHS, monthGrid } from "./calendar-grid.js";
 import { areaAddress, nationalCoverage } from "./holiday-coverage-text.js";
 import {
-  dateAroundDay,
   format,
   formatLongDate,
   formatMonthName,
@@ -682,9 +682,8 @@ export class OpeningHoursYearView extends LitElement {
   }
 
   #todayLine(model: OpeningHoursYear, today: LocalDate) {
-    const date = dateAroundDay(today, { weekday: "long", day: "numeric", month: "long" });
     const season = seasonOn(model.seasons, today);
-    const label = `${date.before}${Number(today.slice(8))}${date.after}`.replace(",", "");
+    const label = formatAbsoluteDate(today, currentLocale());
     return html`<div class="today-line">
       <strong>${format("year.today_is", { date: label })}</strong>
       ${season ? html`<span>· ${season.name}</span>` : nothing}

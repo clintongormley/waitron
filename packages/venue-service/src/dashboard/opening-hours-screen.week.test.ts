@@ -946,7 +946,7 @@ describe("a prep station in the Calendar", () => {
     expect(dayBox(el)!.rows.find((row) => row.name === "Grill")?.text).toBe(
       "10:00–02:00 · 04:00–05:00",
     );
-    expect(dayBox(el)!.heading).toBe("Wednesday 9 December");
+    expect(dayBox(el)!.heading).toBe("Wed 9 Dec");
     expect(dayBox(el)!.querySelector("a[data-test=edit-week]")).not.toBeNull();
   });
 

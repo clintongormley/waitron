@@ -1,5 +1,5 @@
 import { currentLocale } from "@waitron/dashboard-kit";
-import { formatBusinessDate } from "@waitron/shared";
+import { formatBusinessDate, formatDayNumber, formatWeekday } from "@waitron/shared";
 import type { StaffingBlock } from "../slots.js";
 import { peopleNeeded } from "./strings.js";
 
@@ -16,6 +16,11 @@ export const mondayFirst = (index: number) => new Date(A_MONDAY + index * DAY_MS
 export const weekdayDate = (weekday: number) => mondayFirst((weekday + 6) % 7);
 
 export const dateLabel = (date: string) => formatBusinessDate(date, currentLocale());
+
+export function gridDayLabel(date: string): string {
+  const locale = currentLocale();
+  return `${formatWeekday(date, locale, "short")} ${formatDayNumber(date, locale)}`;
+}
 
 export function formatStaffingBlock(
   { headcount, startsAt, endsAt }: Pick<StaffingBlock, "headcount" | "startsAt" | "endsAt">,

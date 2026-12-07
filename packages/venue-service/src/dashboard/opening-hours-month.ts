@@ -1,4 +1,5 @@
 import { currentLocale } from "@waitron/dashboard-kit";
+import { formatCalendarCellParts } from "@waitron/shared";
 import { formatMonthTitle } from "@waitron/shared";
 import { nowMark, nowMarkStyles, type NowMark } from "./calendar-now.js";
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
@@ -18,7 +19,7 @@ import {
   monthNames,
   type MonthNames,
 } from "./opening-hours-day.js";
-import { dateAroundDay, format, formatLongDate, formatWeekday } from "./hours-view.js";
+import { format, formatLongDate, formatWeekday } from "./hours-view.js";
 import { DayPicker, type DayPoint } from "./day-picking.js";
 import {
   calendarSelection,
@@ -547,12 +548,7 @@ export class OpeningHoursMonthView extends LitElement {
             >${dayNameWords(line.name)}</span
           >`,
     );
-    const around = dateAroundDay(day.date, {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    });
+    const around = formatCalendarCellParts(day.date, currentLocale());
     const more = isToday || lines.length > 0;
     const dateTag = html`<span class="top">
       <span class="visually-hidden">${around.before}</span>

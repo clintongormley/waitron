@@ -482,6 +482,13 @@ The [Formats rules](../../DESIGN.md#formats) show the approved wording.
 | A trading day | `formatBusinessDate` | Mon 7 Dec / lun 7 dic |
 | The date and time of an event or deadline in email | `formatAbsoluteTime` | 7 Dec 2026 08:04 / 7 dic 2026 08:04 |
 
+Calendar and attendance day headings use `formatBusinessDate`. For the phone Calendar heading,
+`formatCalendarDayTitleParts` returns the day label for its button and the month label beside it.
+Use `formatWeekday(day, locale, style)`, `formatDayNumber(day, locale)` and
+`formatMonthName(month, locale, style)` for the individual grid labels. `formatSpokenDate(day, locale)`
+returns a full weekday, day, month and year. `formatCalendarCellParts(day, locale, withYear)`
+returns the words before and after the visible day number, with the year included by default.
+
 Use `formatZoneName` where an email names the zone. Email dates keep the year so they still make
 sense when read later.
 

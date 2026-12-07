@@ -220,6 +220,7 @@ it("uses the dashboard locale for recorded times, rota and Close", async () => {
     ],
   });
   const root = el.shadowRoot!;
+  expect(root.querySelector("wt-dialog")?.heading).toBe("mié 14 oct");
   expect(root.querySelector("[data-effective] dt")!.textContent).toBe(
     hoursViewSpanish["hours.entry_out"],
   );

@@ -209,7 +209,7 @@ it("keeps another worker's day hidden and shows the right record on retry", asyn
   await ready(el);
   await userEvent.click(hoursRoot(el).querySelector<HTMLElement>('[data-day="2026-01-05"]')!);
   const panel = page.elementLocator(el);
-  await expect.element(panel.getByRole("dialog", { name: "Monday 5 January" })).toBeVisible();
+  await expect.element(panel.getByRole("dialog", { name: "Mon 5 Jan" })).toBeVisible();
   const detail = page.elementLocator(el.shadowRoot!.querySelector("workforce-hours-day-dialog")!);
   await expect.element(detail.getByRole("status")).toBeVisible();
   await expect.element(detail.getByText("Worked", { exact: true })).not.toBeInTheDocument();
@@ -249,7 +249,7 @@ it("shows the chosen day's rota and returns focus to the day button when closed"
   opener.focus();
   await userEvent.keyboard("{Enter}");
   const panel = page.elementLocator(el);
-  await expect.element(panel.getByRole("dialog", { name: "Monday 5 January" })).toBeVisible();
+  await expect.element(panel.getByRole("dialog", { name: "Mon 5 Jan" })).toBeVisible();
   const detail = page.elementLocator(el.shadowRoot!.querySelector("workforce-hours-day-dialog")!);
   await expect.element(detail.getByText(/Shift on the rota:/), { timeout: 2000 }).toBeVisible();
   await expect.element(detail.getByText("10:00", { exact: true })).toBeVisible();
@@ -697,7 +697,7 @@ it("opens Check your times from My hours and returns focus on dismissal", async 
   const questions = page.elementLocator(
     el.shadowRoot!.querySelector("workforce-attendance-questions")!,
   );
-  await expect.element(questions.getByRole("heading", { name: "Monday 5 January" })).toBeVisible();
+  await expect.element(questions.getByRole("heading", { name: "Mon 5 Jan" })).toBeVisible();
   await expect.element(questions.getByText("The deli", { exact: false })).not.toBeInTheDocument();
   await userEvent.keyboard("{Escape}");
   await expect.element(dialog, { timeout: 2000 }).not.toBeInTheDocument();

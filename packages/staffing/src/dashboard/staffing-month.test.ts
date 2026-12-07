@@ -909,7 +909,7 @@ describe("the day box", () => {
       params: { month: "2026-12", area: "department:dep-bar", week: "2026-11-30" },
     });
     const box = await openBox(el, "2026-12-04");
-    expect(box.heading).toBe("Fri, 4 Dec 2026");
+    expect(box.heading).toBe("Fri 4 Dec");
     expect(boxButtons(el)).toEqual(["Edit Winter's standard week"]);
     expect(open).not.toHaveBeenCalled();
     await pressBoxButton(el, "Edit Winter's standard week");

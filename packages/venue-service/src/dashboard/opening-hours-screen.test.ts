@@ -1073,7 +1073,7 @@ describe("Year view", () => {
     const box = dayBox(el)!;
     expect(button.getRootNode()).toBe(year.shadowRoot);
     expect(box.getRootNode()).toBe(el.shadowRoot);
-    expect(box.heading).toBe("Thursday 10 December");
+    expect(box.heading).toBe("Thu 10 Dec");
     // Placed again once the month's hours arrive, so measured after them.
     await expect.poll(() => box.line).toBe("Winter's standard hours");
     await box.updateComplete;
@@ -1083,7 +1083,7 @@ describe("Year view", () => {
     expect(box.message).toBe("");
     expect(months).toEqual(["2026-10", "2026-12"]);
     await userEvent.click(yearDate(year, "2026-12-11"));
-    await expect.poll(() => dayBox(el)?.heading).toBe("Friday 11 December");
+    await expect.poll(() => dayBox(el)?.heading).toBe("Fri 11 Dec");
     await expect.poll(() => dayBox(el)?.line).toBe("Winter's standard hours");
     expect(months).toEqual(["2026-10", "2026-12"]);
   });
@@ -1251,7 +1251,7 @@ describe("Year view", () => {
     await userEvent.click(yearDate(year, "2026-12-10"));
     await expect.poll(() => held.length).toBe(1);
     await userEvent.click(yearDate(year, "2026-11-04"));
-    await expect.poll(() => dayBox(el)?.heading).toBe("Wednesday 4 November");
+    await expect.poll(() => dayBox(el)?.heading).toBe("Wed 4 Nov");
     await expect.poll(() => held.length).toBe(2);
     // A probe read released just after December's travels the same promise chain behind it, so
     // once the probe's answer arrives December's has been applied or dropped.
@@ -1815,7 +1815,7 @@ describe("Month view", () => {
     expect(placed.left).toBeGreaterThanOrEqual(0);
     expect(placed.right).toBeLessThanOrEqual(innerWidth);
     expect(placed.bottom).toBeLessThanOrEqual(innerHeight);
-    expect(box.heading).toBe("Thursday 10 December");
+    expect(box.heading).toBe("Thu 10 Dec");
     expect(box.line).toBe("Winter's standard hours");
     expect(boxButton(el, "special-add")!.slot).toBe("");
     expect(boxButtons(el)).toEqual([
@@ -1915,8 +1915,8 @@ describe("Month view", () => {
     const month = await shown(view);
     expect(month.readOnly).toBe(true);
     for (const [date, heading] of [
-      ["2026-12-10", "Thursday 10 December"],
-      ["2026-12-14", "Monday 14 December"],
+      ["2026-12-10", "Thu 10 Dec"],
+      ["2026-12-14", "Mon 14 Dec"],
     ] as const) {
       month.dispatchEvent(
         new CustomEvent("calendar-day-open", {
@@ -1983,16 +1983,16 @@ describe("Month view", () => {
     const { el, view } = await monthMount("/opening-hours/view/month/month/2026-12");
     const month = await shown(view);
     await userEvent.click(dateButton(month, "2026-12-14"));
-    await expect.poll(() => dayBox(el)?.heading).toBe("Monday 14 December");
+    await expect.poll(() => dayBox(el)?.heading).toBe("Mon 14 Dec");
     expect(dayBox(el)!.line).toBe("Company dinners");
     await userEvent.click(dateButton(month, "2026-12-08"));
-    await expect.poll(() => dayBox(el)?.heading).toBe("Tuesday 8 December");
+    await expect.poll(() => dayBox(el)?.heading).toBe("Tue 8 Dec");
     await expect.poll(() => boxOpen(el)).toBe(true);
     expect(dayBox(el)!.name).toBe("Immaculate Conception");
     dateButton(month, "2026-12-09").click();
-    await expect.poll(() => dayBox(el)?.heading).toBe("Wednesday 9 December");
+    await expect.poll(() => dayBox(el)?.heading).toBe("Wed 9 Dec");
     expect(boxOpen(el)).toBe(true);
-    expect(dayBox(el)!.heading).toBe("Wednesday 9 December");
+    expect(dayBox(el)!.heading).toBe("Wed 9 Dec");
     // A close the first box sent arrives after the next date's click.
     const first = dayBox(el)!;
     dateButton(month, "2026-12-10").click();
@@ -2001,7 +2001,7 @@ describe("Month view", () => {
     );
     await el.updateComplete;
     expect(boxOpen(el)).toBe(true);
-    expect(dayBox(el)!.heading).toBe("Thursday 10 December");
+    expect(dayBox(el)!.heading).toBe("Thu 10 Dec");
   });
 
   it("an open box follows a department the address changes to, placed again beside its date", async () => {

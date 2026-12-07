@@ -27,15 +27,8 @@ const dateOptions = new Set([
   "hourCycle",
 ]);
 
-// These old formatter imports remain until A1907's calendar and attendance labels move.
-// The other entries cover machine formats or their own named output.
+// Keep explicit exceptions for machine formats and rendering outside the staff screens.
 const remaining: Record<string, number> = {
-  "apps/dashboard/src/screens/vat-return-screen.ts": 1,
-  "packages/shared/src/index.ts": 1,
-  "packages/venue-service/src/dashboard/hours-view.ts": 1,
-  "packages/workforce/src/hours-ui/attendance-correction-dialog.ts": 1,
-  "packages/workforce/src/hours-ui/hours-view.ts": 1,
-  "packages/workforce/src/hours-ui/time.ts": 1,
   "apps/server/src/backup-schedule.ts": 1,
   "apps/server/src/cloud-archive-target.ts": 1,
   "apps/server/src/cloud-billing.ts": 2,
@@ -53,33 +46,10 @@ const remaining: Record<string, number> = {
   "packages/venue-service/src/hours-occurrences.ts": 1,
 };
 
-// Paper and zone calculation use their own options. The calendar and attendance entries are temporary.
+// Paper and zone calculation use their own options.
 const explicitOptions: Record<string, number> = {
   "packages/orders-sales/src/receipt-dates.ts": 1,
   "packages/shared/src/zone-formatters.ts": 1,
-  "packages/shared/src/date-time.ts": 1,
-  "packages/staffing/src/dashboard/staffing-month.ts": 1,
-  "packages/venue-service/src/dashboard/hours-view.ts": 3,
-  "packages/workforce/src/hours-ui/hours-view.ts": 1,
-};
-
-// These calls still format the calendar and attendance labels that PR 2 moves to shared.
-const temporaryCalls: Record<string, number> = {
-  "apps/dashboard/src/screens/vat-return-screen.ts": 1,
-  "packages/staffing/src/dashboard/rota-by-area.ts": 1,
-  "packages/staffing/src/dashboard/rota-day.ts": 1,
-  "packages/staffing/src/dashboard/rota-view.ts": 2,
-  "packages/staffing/src/dashboard/staffing-month.ts": 1,
-  "packages/staffing/src/dashboard/staffing-season-painter.ts": 2,
-  [calendarLabels]: 8,
-  "packages/venue-service/src/dashboard/opening-hours-day.ts": 1,
-  "packages/venue-service/src/dashboard/opening-hours-month.ts": 1,
-  "packages/venue-service/src/dashboard/opening-hours-year.ts": 1,
-  "packages/workforce/src/hours-ui/attendance-correction-dialog.ts": 2,
-  "packages/workforce/src/hours-ui/hours-approval-queue.ts": 2,
-  "packages/workforce/src/hours-ui/hours-day-dialog.ts": 1,
-  [hoursLabels]: 3,
-  "packages/workforce/src/hours-ui/time.ts": 1,
 };
 
 function openFormatterNames(file: string, tree: ts.SourceFile): Set<string> {
@@ -209,5 +179,5 @@ it("keeps new display date and time formatting in the shared formatter", () => {
   }
   expect(callsByFile).toEqual(remaining);
   expect(optionsByFile).toEqual(explicitOptions);
-  expect(openCallsByFile).toEqual(temporaryCalls);
+  expect(openCallsByFile).toEqual({});
 });

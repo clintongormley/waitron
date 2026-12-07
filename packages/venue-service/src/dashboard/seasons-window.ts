@@ -413,7 +413,7 @@ export class SeasonsWindow extends LitElement {
     MONTHS.map((month) => ({
       value: month,
       label: formatMonthName(Number(month)),
-      valueLabel: formatMonthName(Number(month), undefined, "short"),
+      valueLabel: formatMonthName(Number(month), "short"),
     }));
 
   private editableRow(row: SeasonRow, marks: Marks) {

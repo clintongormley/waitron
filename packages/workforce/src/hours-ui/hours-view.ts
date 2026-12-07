@@ -2,10 +2,11 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, periodStepper, periodStepperStyles } from "@waitron/ui";
 import {
-  calendarDateFormatter,
   formatAbsoluteDate,
   formatDayAndMonth,
   formatDayLength,
+  formatDayNumber,
+  formatWeekday,
   formatMonthTitle,
   formatDateRange,
 } from "@waitron/shared";
@@ -29,14 +30,6 @@ function dateAfter(date: string, days: number): string {
 
 function inPeriod(date: string, { start, end }: PersonHours["period"]): boolean {
   return date >= start && date < end;
-}
-
-export function dateWords(
-  locale: string,
-  date: string,
-  options: Intl.DateTimeFormatOptions,
-): string {
-  return calendarDateFormatter(locale, options).format(new Date(date));
 }
 
 function weekLabel(locale: string, { start, end }: PersonHours["period"]): string {
@@ -309,9 +302,9 @@ export class HoursView extends LitElement {
       @click=${(event: Event) => this.emit(event, "hours-day", { date })}
     >
       <span
-        ><strong>${dateWords(locale, date, { weekday: "short" })}</strong
+        ><strong>${formatWeekday(date, locale, "short")}</strong
         ><small
-          >${this.dashboard ? formatDayAndMonth(date, locale) : dateWords(locale, date, { day: "numeric" })}</small
+          >${this.dashboard ? formatDayAndMonth(date, locale) : formatDayNumber(date, locale)}</small
         ></span
       >
       <span>

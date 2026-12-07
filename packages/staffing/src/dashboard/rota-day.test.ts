@@ -286,7 +286,7 @@ describe("rota-day's heading", () => {
   ])("a Closed day reads Closed once in %s", async (_, show) => {
     const { root } = await mount(show, "2026-11-30");
     expect(text(root).match(/Closed/g)).toHaveLength(1);
-    expect(text(root.querySelector("[data-day-head]"))).toBe("Mon 30 Closed");
+    expect(text(root.querySelector("[data-day-head]"))).toBe("Mon 30 Nov Closed");
   });
 });
 

@@ -12,7 +12,7 @@ import {
   submitOnEnter,
 } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
-import { calendarDateFormatter, formatDuration } from "@waitron/shared";
+import { formatBusinessDate, formatDuration } from "@waitron/shared";
 import {
   attendanceEditDateInRange,
   dayEditorRows,
@@ -768,10 +768,7 @@ export class AttendanceCorrectionDialog extends LitElement {
           ${retryRead}${retry}${save}
         </wt-form-actions>`;
     const title = manager
-      ? `${manager.name} · ${calendarDateFormatter(this.locale, {
-          weekday: "short",
-          day: "numeric",
-        }).format(new Date(manager.view.date))}`
+      ? `${manager.name} · ${formatBusinessDate(manager.view.date, this.locale)}`
       : this.#t(
           this.reasonOnly
             ? "attendance.disagree_heading"
@@ -796,10 +793,7 @@ export class AttendanceCorrectionDialog extends LitElement {
                   .heading=${title}
                   .backLabel=${
                     worker
-                      ? calendarDateFormatter(this.locale, {
-                          weekday: "long",
-                          day: "numeric",
-                        }).format(new Date(worker.date))
+                      ? formatBusinessDate(worker.date, this.locale)
                       : (this.backLabel ?? this.#t("hours.approval"))
                   }
                   .backDisabled=${this.busy}

@@ -2,7 +2,13 @@ import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
-import { formatBusinessDate, formatDayLength, formatDuration } from "@waitron/shared";
+import {
+  formatBusinessDate,
+  formatDayLength,
+  formatDayNumber,
+  formatDuration,
+  formatWeekday,
+} from "@waitron/shared";
 import type {
   AttendanceChange,
   AttendanceCommand,
@@ -12,7 +18,6 @@ import type {
   CorrectionItem,
   FinishedAttendanceDay,
 } from "../attendance-contract.js";
-import { dateWords } from "./hours-view.js";
 import { hoursText, type hoursViewEnglish } from "./strings.js";
 import { storedAttendanceTime } from "./time.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -439,7 +444,7 @@ export class HoursApprovalQueue extends LitElement {
   }
 
   #weekdayAndDay(date: string): string {
-    return `${dateWords(this.locale, date, { weekday: "short" })} ${dateWords(this.locale, date, { day: "numeric" })}`;
+    return `${formatWeekday(date, this.locale, "short")} ${formatDayNumber(date, this.locale)}`;
   }
 
   #onDate(change: { at: string; offsetMinutes: number }, date: string) {

@@ -248,11 +248,59 @@ function dateParts(at: Date, locale: string, options: Intl.DateTimeFormatOptions
   );
 }
 
-export function calendarDateFormatter(
+type WeekdayStyle = "narrow" | "short" | "long";
+
+export function formatWeekday(day: string | Date, locale: string, style: WeekdayStyle): string {
+  return dateFormat(displayLocale(locale), { timeZone: "UTC", weekday: style }).format(
+    typeof day === "string" ? calendarDay(day) : day,
+  );
+}
+
+export function formatDayNumber(day: string, locale: string): string {
+  return dateFormat(displayLocale(locale), { timeZone: "UTC", day: "numeric" }).format(
+    calendarDay(day),
+  );
+}
+
+export function formatMonthName(
+  month: number,
   locale: string,
-  options: Intl.DateTimeFormatOptions,
-): Intl.DateTimeFormat {
-  return dateFormat(locale, { ...options, timeZone: "UTC" });
+  style: "long" | "short" = "long",
+): string {
+  const language = displayLocale(locale);
+  const day = Date.UTC(2000, month - 1, 1);
+  const value = dateFormat(language, { timeZone: "UTC", month: style }).format(day);
+  return style === "short" ? shortMonthPart({ type: "month", value }, language) : value;
+}
+
+function spokenDateFormatter(locale: string, withYear: boolean): Intl.DateTimeFormat {
+  return dateFormat(displayLocale(locale), {
+    timeZone: "UTC",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: withYear ? "numeric" : undefined,
+  });
+}
+
+export function formatSpokenDate(day: string, locale: string): string {
+  return spokenDateFormatter(locale, true).format(calendarDay(day));
+}
+
+/** The spoken label around the day number that the grid already draws. */
+export function formatCalendarCellParts(day: string, locale: string, withYear = true) {
+  const parts = spokenDateFormatter(locale, withYear).formatToParts(calendarDay(day));
+  const split = parts.findIndex(({ type }) => type === "day");
+  return {
+    before: parts
+      .slice(0, split)
+      .map(({ value }) => value)
+      .join(""),
+    after: parts
+      .slice(split + 1)
+      .map(({ value }) => value)
+      .join(""),
+  };
 }
 
 export function formatChangeoverMoment(iso: string, timeZone: string, locale: string): string {
@@ -261,6 +309,11 @@ export function formatChangeoverMoment(iso: string, timeZone: string, locale: st
 }
 
 export function formatBusinessDate(day: string, locale: string): string {
+  const { dayLabel, monthLabel } = formatCalendarDayTitleParts(day, locale);
+  return `${dayLabel} ${monthLabel}`;
+}
+
+export function formatCalendarDayTitleParts(day: string, locale: string) {
   const language = displayLocale(locale);
   const {
     weekday,
@@ -272,7 +325,10 @@ export function formatBusinessDate(day: string, locale: string): string {
     day: "numeric",
     month: "short",
   });
-  return `${weekday} ${dayNumber} ${shortMonthPart({ type: "month", value: month! }, language)}`;
+  return {
+    dayLabel: `${weekday} ${dayNumber}`,
+    monthLabel: shortMonthPart({ type: "month", value: month! }, language),
+  };
 }
 
 export function formatDayAndMonth(day: string, locale: string): string {

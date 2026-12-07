@@ -37,7 +37,7 @@ describe("attendance questions before work", () => {
     expect(time).not.toBeNull();
     expect(time.getAttribute("datetime")).toBe("2026-10-13T23:30:00.000Z");
     expect(words(time.closest("li")!)).toBe(
-      "Waitron clocked you out at 01:30, Wednesday 14 October, the time of your last recorded activity.",
+      "Waitron clocked you out at 01:30, Wed 14 Oct, the time of your last recorded activity.",
     );
     expect(words(button(el, "header p"))).toBe("Before you start, check these times.");
     expect(Number(getComputedStyle(time).fontWeight)).toBeGreaterThan(
@@ -63,7 +63,7 @@ describe("attendance questions before work", () => {
     const { el } = await mount({ inbox: attendanceInbox([attendancePrompt(), proposal]) });
     const card = (id: string) => el.shadowRoot!.querySelector(`[data-prompt="${id}"]`)!;
     expect([...card("question").querySelectorAll("h2")].map((h) => h.textContent!.trim())).toEqual([
-      "Tuesday 13 October",
+      "Tue 13 Oct",
     ]);
     expect(card("question").textContent).not.toContain("2026-10-13");
     expect(card("proposal").querySelector("h2")).toBeNull();
@@ -108,7 +108,7 @@ describe("attendance questions before work", () => {
     expect(el.shadowRoot!.querySelector("[data-confirm]")).toBeNull();
     expect(el.shadowRoot!.querySelector("time")).toBeNull();
     expect(el.shadowRoot!.textContent).toContain("Add missing times");
-    expect(el.shadowRoot!.textContent).toContain("Tuesday 13 October");
+    expect(el.shadowRoot!.textContent).toContain("Tue 13 Oct");
     const edits = watch(el, "attendance-edit");
     await userEvent.click(button(el, "[data-edit]"));
     expect(edits.map((e) => e.detail)).toEqual([{ prompt }]);
@@ -118,7 +118,7 @@ describe("attendance questions before work", () => {
     const { el } = await mount({ inbox: attendanceInbox(attendanceMissingTimesPrompts()) });
     const [monday, tuesday] = el.shadowRoot!.querySelectorAll("article");
     const lines = (card: Element) => Array.from(card.querySelectorAll("li"), words);
-    expect(monday!.querySelector("h2")!.textContent).toBe("Monday 23 November");
+    expect(monday!.querySelector("h2")!.textContent).toBe("Mon 23 Nov");
     expect(monday!.querySelector("p")!.textContent).toBe("Some times are missing.");
     expect(lines(monday!)).toEqual([
       "Clocked in 19:10",
@@ -130,7 +130,7 @@ describe("attendance questions before work", () => {
       "2026-11-23T18:35:00.000Z",
       "2026-11-23T18:35:00.000Z",
     ]);
-    expect(tuesday!.querySelector("h2")!.textContent).toBe("Tuesday 24 November");
+    expect(tuesday!.querySelector("h2")!.textContent).toBe("Tue 24 Nov");
     expect(tuesday!.querySelector("p")!.textContent).toBe("No times recorded.");
     for (const card of [monday!, tuesday!]) {
       expect(
@@ -163,7 +163,7 @@ describe("attendance questions before work", () => {
   });
 
   it.each([
-    ["after midnight", "2026-11-24T00:30:00.000Z", 60, "01:30, Tuesday 24 November"],
+    ["after midnight", "2026-11-24T00:30:00.000Z", 60, "01:30, Tue 24 Nov"],
     ["at a different offset", "2026-11-23T18:35:00.000Z", 120, "20:35"],
   ] as const)("uses the recorded time %s", async (_label, eventAt, offsetMinutes, shown) => {
     const [prompt] = attendanceMissingTimesPrompts();
@@ -346,7 +346,7 @@ describe("attendance questions before work", () => {
     [
       ["in", "out"],
       "2026-11-26T00:00:00.000Z",
-      "clocking in at 09:00 and out at 01:00, Thursday 26 November",
+      "clocking in at 09:00 and out at 01:00, Thu 26 Nov",
       "fichar la entrada a las 09:00 y la salida a la 01:00, jueves, 26 de noviembre",
     ],
   ] as const)(
@@ -372,7 +372,7 @@ describe("attendance questions before work", () => {
       const { el } = await mount({ inbox: attendanceInbox([prompt], [item]) });
       const card = el.shadowRoot!.querySelector("article")!;
       expect(words(card)).toBe(
-        `Wednesday 25 November. A manager proposed ${english}: The till was offline Accept Disagree`,
+        `Wed 25 Nov. A manager proposed ${english}: The till was offline Accept Disagree`,
       );
       el.locale = "es-ES";
       await el.updateComplete;
@@ -398,7 +398,7 @@ describe("attendance questions before work", () => {
     const question = attendancePrompt({ history: item.history });
     const { el } = await mount({ inbox: attendanceInbox([question, prompt], [item]) });
     expect(words(el.shadowRoot!.querySelector('[data-prompt="proposal"]')!)).toBe(
-      "Tuesday 13 October. A manager proposed 18:00 instead of 17:00: Finished the stock count Accept Disagree",
+      "Tue 13 Oct. A manager proposed 18:00 instead of 17:00: Finished the stock count Accept Disagree",
     );
     expect(el.shadowRoot!.textContent!.split(item.reason)).toHaveLength(2);
     const decisions = watch(el, "attendance-decide");

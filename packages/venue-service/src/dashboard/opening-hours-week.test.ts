@@ -559,8 +559,8 @@ describe("Opening hours week on a phone", () => {
     try {
       setLocale("es");
       const el = await mount({ model: undefined, date: "2026-12-01" });
-      expect(text(testId(el, "day-name"))).toBe("Mar, 1");
-      expect(text(testId(el, "week"))).toBe("Mar, 1 dic");
+      expect(text(testId(el, "day-name"))).toBe("mar 1");
+      expect(text(testId(el, "week"))).toBe("mar 1 dic");
     } finally {
       setLocale("en");
     }
