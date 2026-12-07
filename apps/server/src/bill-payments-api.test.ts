@@ -876,8 +876,15 @@ describe("the balance", () => {
         tip: "0.00",
       }),
     );
-    await inTx((tx) =>
-      tx.update(payments).set({ cardLast4: "0817" }).where(eq(payments.billPaymentId, received)),
+    const providerRowsWithDigits = await inTx((tx) =>
+      tx
+        .update(payments)
+        .set({ cardLast4: "0817" })
+        .where(inArray(payments.billPaymentId, [received, declined, keyed]))
+        .returning({ id: payments.billPaymentId }),
+    );
+    expect(providerRowsWithDigits.map(({ id }) => id).sort()).toEqual(
+      [received, declined, keyed].sort(),
     );
 
     const before = await balance(billId);

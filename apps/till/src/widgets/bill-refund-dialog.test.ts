@@ -871,6 +871,34 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
     }
   }
 
+  it.each([
+    { width: 390, height: 844 },
+    { width: 1280, height: 800 },
+  ])("opens with the chosen payment visible at $width × $height", async ({ width, height }) => {
+    await pageAt(width, height);
+    const payment = paymentOf({
+      method: "card",
+      entry: "reader",
+      tendered: null,
+      change: null,
+      cardLast4: "0817",
+    });
+    const el = await mount({
+      payment,
+      takesCash: true,
+      suggested: "10.00",
+      overpaid: { excess: "10.00", bill: "Bill 1", payments: [payment, paymentOf({ id: "cash" })] },
+    });
+    await settled(el);
+    const scroller = root(el)
+      .querySelector("wt-step-sheet")!
+      .shadowRoot!.querySelector("[part=rows]")!;
+    const chosen = root(el).querySelector("wt-answer-row[current]")!.getBoundingClientRect();
+    const visible = scroller.getBoundingClientRect();
+    expect(chosen.top).toBeGreaterThanOrEqual(visible.top);
+    expect(chosen.bottom).toBeLessThanOrEqual(visible.bottom);
+  });
+
   it("fits the overpaid keypad to the scrolling sheet after a wide resize", async () => {
     await pageAt(1024, 1100);
     const payment = paymentOf();
@@ -885,6 +913,10 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
     });
     await settled(el);
     await pageAt(1024, 800);
+    await settled(el);
+    const amount = field(el, "amount")!;
+    await amount.updateComplete;
+    amount.shadowRoot!.querySelector("input")!.focus();
     await settled(el);
     const scroller = root(el)
       .querySelector("wt-step-sheet")

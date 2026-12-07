@@ -28,7 +28,8 @@ export function compactKeys(host: ReactiveControllerHost): MediaQueryController 
  * body still scrolls with compact keys, it is scrolled so the keypad's last row ends above the
  * buttons, with as much of the body's padding under it as is left over its heading but never less
  * than a quarter of it, whenever its contents change size. Compact keys do not go back while the
- * window keeps its size; a resized window measures again from full-size keys.
+ * window keeps its size; a resized window measures again from full-size keys. A form sheet
+ * keeps the first rows in view on opening and scrolls to the keys when the amount takes focus.
  */
 export class DialogKeysFit implements ReactiveController {
   readonly #host: LitElement;
@@ -44,11 +45,16 @@ export class DialogKeysFit implements ReactiveController {
   readonly #rooms = new Map<string, number>();
   #roomsField: WtPriceInput | null = null;
   #roomsWidth = 0;
-  readonly #observer = new ResizeObserver(() => {
+  readonly #scheduleFit = () => {
     // In the next frame: a step redrawn inside this observation is a ResizeObserver loop.
     cancelAnimationFrame(this.#frame);
     this.#frame = requestAnimationFrame(() => this.#fit());
-  });
+  };
+  readonly #observer = new ResizeObserver(this.#scheduleFit);
+  readonly #onFocus = () => {
+    if (this.#dialog?.localName === "wt-step-sheet" && this.#amount()?.matches(":focus-within"))
+      this.#scheduleFit();
+  };
   readonly #windowResized = () => {
     if (!this.#compact) return;
     this.#compact = false;
@@ -69,10 +75,12 @@ export class DialogKeysFit implements ReactiveController {
 
   hostConnected(): void {
     window.addEventListener("resize", this.#windowResized);
+    this.#host.renderRoot.addEventListener("focusin", this.#onFocus);
   }
 
   hostDisconnected(): void {
     window.removeEventListener("resize", this.#windowResized);
+    this.#host.renderRoot.removeEventListener("focusin", this.#onFocus);
     this.#watch(null);
   }
 
@@ -122,6 +130,8 @@ export class DialogKeysFit implements ReactiveController {
       this.#host.requestUpdate();
       return;
     }
+    if (this.#dialog?.localName === "wt-step-sheet" && !this.#amount()?.matches(":focus-within"))
+      return;
     const pad = this.#host.renderRoot.querySelector("till-numeric-pad");
     if (pad === null) return;
     const style = getComputedStyle(scroller);
