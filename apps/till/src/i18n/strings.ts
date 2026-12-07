@@ -2288,8 +2288,6 @@ export const en = {
   "table.finish_overpaid_question":
     "{bill} is overpaid by {amount}. Refund it or keep it as a tip to finish the table.",
   "table.finish_refund_only": "{bill} is overpaid by {amount}.",
-  "table.finish_refund_unavailable": "This refund is unavailable here.",
-  "table.finish_refund_no_payment": "There is no payment to refund.",
   "table.finish_tip_no_sale": "There is no sale to add a tip to.",
   "table.bill_overpaid": "{amount} overpaid",
   "table.finish": "Finish table",
@@ -2611,6 +2609,7 @@ export const en = {
   "bill_pay.refund_label": "Refund payment {n}, {amount}",
   "bill_refund.title": "Refund a payment",
   "bill_refund.no_eligible_payment": "No payment on this bill can be refunded.",
+  "bill_refund.excess_on_separate_receipt": "The extra was paid with a separate receipt.",
   "bill_refund.overpaid_title": "Refund {amount} overpaid on {bill}",
   "bill_refund.table_bill": "{bill}",
   "bill_refund.choose_payment": "Refund a different payment instead",
@@ -5260,8 +5259,6 @@ export const es: Record<StringKey, string> = {
   "table.finish_overpaid_question":
     "En la {bill} se han pagado {amount} de más. Devuélvelos o déjalos de propina para cerrar la mesa.",
   "table.finish_refund_only": "En la {bill} se han pagado {amount} de más.",
-  "table.finish_refund_unavailable": "Esta devolución no está disponible aquí.",
-  "table.finish_refund_no_payment": "No hay ningún pago que devolver.",
   "table.finish_tip_no_sale": "No hay ninguna venta a la que añadir una propina.",
   "table.bill_overpaid": "{amount} de más",
   "table.finish": "Cerrar mesa",
@@ -5589,6 +5586,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.refund_label": "Devolver el pago {n}, {amount}",
   "bill_refund.title": "Devolver un pago",
   "bill_refund.no_eligible_payment": "Ningún pago de esta cuenta se puede devolver.",
+  "bill_refund.excess_on_separate_receipt": "Lo pagado de más se cobró con un ticket aparte.",
   "bill_refund.overpaid_title": "Devolver {amount} pagados de más en {bill}",
   "bill_refund.table_bill": "la {bill}",
   "bill_refund.choose_payment": "Devolver otro pago",

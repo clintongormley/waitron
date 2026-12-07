@@ -977,7 +977,7 @@ unpaid bill on screen so you can take its payment. **Print the bill**, when offe
 screen and prints it, or lists dishes not yet served.
 
 If a bill is overpaid, settle it in the **Finish table** window. Choose **Refund** or **Keep as tip**
-when offered. When each bill is settled, choose **Finish table** again.
+when offered. Use **Refund** for extra cash. When each bill is settled, choose **Finish table** again.
 
 If a guest leaves without paying, select their bill, open **⋮**, then choose **Record unpaid
 departure** under that bill. Check its amount and give a reason. Tap **Back** to return to the bill
@@ -1512,9 +1512,9 @@ digits, you also see them. On a phone the window opens from the bottom. Close it
 cross, **Cancel**, Esc or your browser’s Back button or gesture to return
 to the bill or the payments list beneath the window. Close the list or go Back again to return to
 the bill or Counter order.
-Choose another payment if the guest asks. When none of those payments can refund any of the
-excess, the till opens **Refund** on a payment’s own receipt or invoice if one is available. If you enter
-more than the excess in the bill’s refund window, choose a reason and confirm with refund approval.
+Choose another payment if the guest asks. If the day has closed, you can refund up to the extra
+and need refund approval. During service, if you enter more than the excess, choose a reason and
+confirm with refund approval.
 Open **View payments** on the bill or Counter order to see earlier refund acknowledgments.
 After opening the bill’s refund window from **View payments**, use your browser’s Back button or
 gesture to return to the list.

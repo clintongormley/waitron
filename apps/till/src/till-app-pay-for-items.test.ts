@@ -3535,7 +3535,7 @@ describe("till-app: a bill paid more than it comes to", () => {
     received: "15.00",
     outstanding: "-5.00",
     overpaid: "5.00",
-    payments: [paymentOf({ applied: "15.00", tendered: "15.00" })],
+    payments: [paymentOf({ method: "card", applied: "15.00", tendered: null, change: null })],
   });
   /** {@link overpaidBalance} paid by card, which Keep as tip can put a tip on. */
   const tippableBalance = { ...overpaidBalance, payments: [cardPaymentOf({ applied: "15.00" })] };
@@ -3545,7 +3545,7 @@ describe("till-app: a bill paid more than it comes to", () => {
     let balance: BillBalance = {
       ...overpaidBalance,
       status: "placed",
-      dayClosed: settle ? true : undefined,
+      ...(settle ? { dayClosed: true, saleId: "day-close-sale" } : {}),
       payments,
     };
     const row = { ...overpaidRow, invoiceNumber: printedWo4.invoiceNumber };
@@ -3568,106 +3568,66 @@ describe("till-app: a bill paid more than it comes to", () => {
     return { el, orderPath: location.pathname, giveBack };
   }
 
-  it("Give back's payments list returns to the table bill before and after a refund", async () => {
-    const {
-      payments: [paid],
-    } = await completedBillRefund().getBillBalance("wo-4");
+  it("Refund lets staff select a payment on an issued day-close bill and returns to the bill", async () => {
     const { el, orderPath, giveBack } = await printedGiveBack(
       [
-        { ...paid!, applied: "8.00", tendered: "8.00", left: "7.00" },
+        paymentOf({ applied: "7.00", tendered: "7.00" }),
         paymentOf({
           id: "pay-2",
           applied: "8.00",
-          tendered: "8.00",
           method: "card",
           entry: "reader",
+          tendered: null,
         }),
       ],
       true,
     );
+    const payment = (id: string) =>
+      billRefundWindow(el)?.shadowRoot!.querySelector(`[data-refund-payment-choice="${id}"]`);
     const push = vi.spyOn(history, "pushState");
     onTestFinished(() => push.mockRestore());
-    const action = '[data-payment-refund="pay-2"]';
-    await userEvent.click(giveBack);
-    await expect.poll(() => inDialog(el, action)).not.toBeNull();
-    expect(location.pathname).toBe(`${orderPath}/payment/payments`);
-    expect(push).toHaveBeenCalledOnce();
-    history.back();
-    await expect.poll(() => dialog(el)).toBeNull();
-    expect(location.pathname).toBe(orderPath);
-    expect(tableOrder(el).orderId).toBe("wo-4");
 
     await userEvent.click(giveBack);
-    await expect.poll(() => inDialog(el, action)).not.toBeNull();
-    await userEvent.click(inDialog(el, action)!);
-    await expect.poll(() => billRefundWindow(el)?.suggested).toBe("5.00");
+    await expect.poll(() => Boolean(payment("pay-2"))).toBe(true);
+    expect(location.pathname).toBe(`${orderPath}/payment/refund`);
+    expect(push).toHaveBeenCalledOnce();
+    history.back();
+    await expect.poll(() => billRefundWindow(el)).toBeNull();
+    expect(location.pathname).toBe(orderPath);
+
+    await userEvent.click(giveBack);
+    await expect.poll(() => Boolean(payment("pay-2"))).toBe(true);
+    await userEvent.click(payment("pay-2")!);
+    await expect.poll(() => billRefundWindow(el)?.payment.id).toBe("pay-2");
+    expect(billRefundWindow(el)?.suggested).toBe("5.00");
     giveBackExcess(el);
     await expect.poll(() => billRefundWindow(el)).toBeNull();
-    await userEvent.click(inDialog(el, "wt-form-actions wt-button")!);
-    await expect.poll(() => dialog(el)).toBeNull();
-    expect(location.pathname).toBe(orderPath);
-    await revisitClosedPayment(orderPath);
+    await expect.poll(() => location.pathname).toBe(orderPath);
+    expect(api.refundBillPayment).toHaveBeenCalledWith(
+      "wo-4",
+      "pay-2",
+      expect.objectContaining({ appliedAmount: "5.00" }),
+      expect.anything(),
+    );
+    expect(el.shadowRoot!.querySelector("till-ticket-view")).toBeNull();
     expect(dialog(el)).toBeNull();
     history.back();
     await expect.poll(() => location.pathname).toBe("/pos/tabs/floor");
   });
 
-  it("Give back returns through its list after automatically opening the only payment's Refund", async () => {
-    const { el, orderPath, giveBack } = await printedGiveBack(overpaidBalance.payments);
+  it("Cancel in a day-close refund returns to the bill", async () => {
+    const { el, orderPath, giveBack } = await printedGiveBack(overpaidBalance.payments, true);
     await userEvent.click(giveBack);
     await expect.poll(() => billRefundWindow(el)?.suggested).toBe("5.00");
     expect(location.pathname).toBe(`${orderPath}/payment/refund`);
-    history.back();
+    await userEvent.click(billRefundWindow(el)!.shadowRoot!.querySelector("[data-refund-close]")!);
     await expect.poll(() => billRefundWindow(el)).toBeNull();
-    expect(location.pathname).toBe(`${orderPath}/payment/payments`);
-    await userEvent.click(inDialog(el, '[data-payment-refund="pay-1"]')!);
-    await expect.poll(() => billRefundWindow(el)?.suggested).toBe("5.00");
-    history.back();
-    await expect.poll(() => billRefundWindow(el)).toBeNull();
-    history.back();
-    await expect.poll(() => dialog(el)).toBeNull();
     expect(location.pathname).toBe(orderPath);
+    expect(dialog(el)).toBeNull();
     expect(tableOrder(el).orderId).toBe("wo-4");
+    await revisitClosedPayment(orderPath);
+    expect(billRefundWindow(el)).toBeNull();
   });
-
-  it.each(["browser", "top bar"])(
-    "Give back's only payment receipt returns to the bill using %s Back",
-    async (back) => {
-      const { el, orderPath, giveBack } = await printedGiveBack([
-        paymentOf({
-          applied: "15.00",
-          saleId: "advance-sale",
-          takenOffBy: { saleId: "issued-sale", invoiceNumber: "A-1/405" },
-        }),
-      ]);
-      await userEvent.click(giveBack);
-      const ticket = () => el.shadowRoot!.querySelector("till-ticket-view");
-      await expect.poll(ticket).not.toBeNull();
-      expect(location.pathname).toBe(`${orderPath}/payment/receipt`);
-      expect(api.getTransactionReceipt).toHaveBeenCalledWith("advance-sale", expect.anything());
-      expect(
-        ticket()!.shadowRoot!.querySelector<HTMLElement & { backLabel: string }>(
-          "[data-back-to-find-bill]",
-        )!.backLabel,
-      ).toBe(t("action.back"));
-      if (back === "browser") history.back();
-      else
-        await userEvent.click(
-          panelBackButton(
-            ticket()!.shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!,
-          ),
-        );
-      await expect.poll(ticket).toBeNull();
-      expect(location.pathname).toBe(orderPath);
-      expect(dialog(el)).toBeNull();
-      if (back === "browser") {
-        await revisitClosedPayment(orderPath);
-        expect(ticket()).toBeNull();
-      }
-      history.back();
-      await expect.poll(() => location.pathname).toBe("/pos/tabs/floor");
-    },
-  );
 
   it("Keep as tip sends a fresh submission id and shows the bill paid", async () => {
     let kept = false;

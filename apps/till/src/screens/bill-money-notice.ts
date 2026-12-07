@@ -9,12 +9,13 @@ import {
   subtractDecimal,
   sumDecimals,
 } from "@waitron/shared";
-import type { BillBalance } from "../api/payments-api.js";
+import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { refundableOf } from "../state/bill-payment.js";
 import { billNumberLabel, overpaidOf } from "../state/bill-state.js";
 import { billTotalPair } from "../widgets/bill-total-pair.js";
 import { liveRefundPayments, refundSuggested } from "./till-bill-refund.js";
+import { refundableOf } from "../state/bill-payment.js";
 
 /** "Being paid on Bill 3" while the bill's chosen items wait for their card on a bill of their own. */
 export function beingPaidNotice(balance: BillBalance | null): TemplateResult | typeof nothing {
@@ -57,6 +58,15 @@ export function draftBillDue(
   )
     return undefined;
   return outstandingAt(balance, draftTotal);
+}
+
+export function cardMoneyCoversTip(payments: readonly BillPaymentView[], excess: string): boolean {
+  const cardMoney = sumDecimals(
+    payments
+      .filter(({ method }) => method === "card")
+      .map((payment) => decimal(refundableOf(payment).applied)),
+  );
+  return compareDecimal(cardMoney, decimal(excess)) >= 0;
 }
 
 export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeof nothing {

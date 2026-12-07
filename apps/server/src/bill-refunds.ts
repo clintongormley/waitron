@@ -1,16 +1,7 @@
 import { assertStillSignedIn } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
-import { and, eq, isNull } from "drizzle-orm";
-import {
-  billAdvances,
-  refunds,
-  billPayments,
-  sales,
-  saleSettlements,
-  saleVoids,
-  withTransaction,
-  workingOrders,
-} from "@waitron/db";
+import { and, eq } from "drizzle-orm";
+import { billAdvances, refunds, billPayments, withTransaction } from "@waitron/db";
 import { refuseAdvanceRefund } from "./advance-taken-off.js";
 import type { Database, Transaction } from "@waitron/db";
 import { authorize, type PinAttempts } from "@waitron/identity";
@@ -20,13 +11,12 @@ import type { PaymentProvider, RefundRefusalReason } from "@waitron/payments";
 import { AppError, centsToDecimal, decimal, decimalToCents, isAppError } from "@waitron/shared";
 import { invalid, money, ZERO } from "./bill-allocation.js";
 import type { CardProviderPool } from "./card-provider-pool.js";
-import { refundPermission } from "./bill-overpaid.js";
+import { excessOnDayCloseSale, refundPermission } from "./bill-overpaid.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import { findSubmission, requireRefundableBill } from "./bill-payments.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { readBillBalance, toRefundView } from "./bill-balance.js";
-import { readBillExcess, readOnePaymentMoney, stillOwedOnIssuedBill } from "./bill-payment-rows.js";
-import { overpaidBy } from "./bill-payment-money.js";
+import { readBillExcess, readOnePaymentMoney } from "./bill-payment-rows.js";
 import type { BillBalance, BillRefundView } from "./bill-balance.js";
 import {
   claimTenderRefund,
@@ -148,26 +138,6 @@ async function resultOf(
     refund: toRefundView(refund, originalMethod),
     balance: await readBillBalance(tx, workingOrderId),
   };
-}
-
-async function excessOnDayCloseSale(tx: Transaction, workingOrderId: string) {
-  const [sale] = await tx
-    .select({ total: sales.total })
-    .from(sales)
-    .innerJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
-    .leftJoin(saleSettlements, eq(saleSettlements.saleId, sales.id))
-    .leftJoin(saleVoids, eq(saleVoids.saleId, sales.id))
-    .where(
-      and(
-        eq(sales.workingOrderId, workingOrderId),
-        eq(sales.source, "business_day_close"),
-        eq(workingOrders.status, "placed"),
-        isNull(saleSettlements.saleId),
-        isNull(saleVoids.id),
-      ),
-    );
-  if (sale === undefined) return undefined;
-  return overpaidBy(await stillOwedOnIssuedBill(tx, workingOrderId, centsToDecimal(sale.total)));
 }
 
 /**

@@ -309,7 +309,7 @@ export class FinishTable {
       else this.host.requestLeave(settle);
     };
     const bills = shownBills(this.host.partyBills);
-    const { blocks, pending, refusal } = finishOverpaidBlocks(bills, open.balances, {
+    const { blocks, pending } = finishOverpaidBlocks(bills, open.balances, {
       tipsEnabled: this.host.tipsEnabled(),
       disabled: open.activity !== undefined || open.retry,
       ask,
@@ -344,7 +344,6 @@ export class FinishTable {
           : undefined,
       error:
         open.error ||
-        refusal ||
         (blocks.length === 0 && bills.some(stillToPay)
           ? codeMessage("party.bill_outstanding")
           : ""),

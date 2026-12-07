@@ -10,7 +10,6 @@ import { t } from "../i18n/t.js";
 import type { CounterError } from "../state/counter-error.js";
 import { counterError } from "../state/refusal-errors.js";
 import { reprintErrorKey } from "../state/sale-refusals.js";
-import type { PayingOrder } from "../state/table-pay-quote.js";
 import type {
   InvoiceEmailRefusal,
   InvoiceEmailSendDetail,
@@ -55,7 +54,6 @@ export interface HistoricalReceiptOpening {
   refundId: string | null;
   returnTo?: "origin";
   giveBack?: false;
-  paymentOrder?: PayingOrder;
   found?: string;
 }
 

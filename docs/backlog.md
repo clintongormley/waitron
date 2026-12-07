@@ -483,8 +483,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   The till offers the cash choice for a card in both refund windows, including an open correction.
   Owner, 2 December 2026: rebuild the rest on the simpler design. A bill or Counter order may be
   overpaid. Ask Refund or Keep as tip when cancelling, at Handed over, or the next day from Find a
-  bill after the day close closes the bill. Refunds that need their own receipt still need settlement
-  in Finish table. Find a bill
+  bill after the day close closes the bill. Finish still needs automatic corrections for payments
+  with their own receipts. Find a bill
   keeps one results list with an Overpaid filter (owner, 7 December 2026).
   Remove the last-dish and below-advance refusals. PR 4c
   (#4998) is set aside.

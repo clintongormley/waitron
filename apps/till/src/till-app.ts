@@ -5630,8 +5630,6 @@ export class TillApp extends LitElement {
       } else {
         const result = await api.getTransactionReceipt(saleId, { signal: controller.signal });
         if (!current()) return;
-        if (row.paymentOrder)
-          this.#navigation.openPay(row.paymentOrder.billId, row.paymentOrder.surface, "receipt");
         this.result = result;
         this.#showTicket(workingOrderId ?? undefined, false, null, {
           kind: "invoice",
@@ -12385,37 +12383,24 @@ export class TillApp extends LitElement {
     const { balance } = now;
     if (order !== undefined) {
       const direct = directBillRefund(++this.#billRefunds, now, order, current);
-      if (finish && (direct === undefined || "receipt" in direct)) {
-        this.#closeBillPaying();
-        this.errorKey = "table.finish_refund_unavailable";
+      this.billPaying = null;
+      this.refundedOn = undefined;
+      if ("error" in direct) {
+        this.errorKey = direct.error;
         return;
       }
-      if (direct !== undefined) {
-        if ("receipt" in direct) {
-          this.#closeBillPaying();
-          return this.#requestLeave(() => this.#openHistoricalReceipt(direct.receipt, current));
-        }
-        this.billPaying = null;
-        this.refundedOn = undefined;
-        if ("error" in direct) this.errorKey = direct.error;
-        else {
-          this.#navigation.openPay(direct.billId, direct.surface, "refund");
-          this.billRefunding = direct;
-          void this.#loadBillRefundReasons(direct.id);
-          return true;
-        }
-        return;
-      }
-      this.billPaying = { ...now, openingRefund: false, paymentsOnly: true, refundExcess: true };
+      this.#navigation.openPay(direct.billId, direct.surface, "refund");
+      this.billRefunding = direct;
+      void this.#loadBillRefundReasons(direct.id);
+      return true;
     }
     if (balance === null || now.refusal !== null || this.billRefunding !== null) {
       if (this.billRefunding === null) this.#navigation.openPay(now.billId, now.surface);
       return;
     }
-    if (order) this.#navigation.openPay(now.billId, now.surface, "payments");
     const offered = balance.payments.filter((payment) => refundOffered(payment, balance.status));
-    if (offered.length === 1) this.#refundPayment(now, offered[0]!, excess, order === undefined);
-    else if (!order) {
+    if (offered.length === 1) this.#refundPayment(now, offered[0]!, excess, true);
+    else {
       this.#navigation.openPay(now.billId, now.surface);
       this.billPaying = { ...now, openingRefund: false, refundExcess: true };
     }

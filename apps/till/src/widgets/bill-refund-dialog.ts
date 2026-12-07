@@ -209,6 +209,7 @@ export class TillBillRefundDialog extends LitElement {
     excess: string;
     bill: string;
     payments: readonly BillPaymentView[];
+    excessOnly?: true;
   };
   /** Up to this much, what the bill was paid over its total, goes back with no approver's PIN. */
   @property() pinFreeUpTo: string | null = null;
@@ -382,6 +383,11 @@ export class TillBillRefundDialog extends LitElement {
 
   #left(): { applied: string; tip: string; total: string } {
     const left = refundableOf(this.payment);
+    if (this.overpaid?.excessOnly) {
+      if (compareDecimal(decimal(left.applied), decimal(this.overpaid.excess)) > 0)
+        left.applied = this.overpaid.excess;
+      left.tip = "0.00";
+    }
     if (
       this.#appliedLimit !== null &&
       compareDecimal(decimal(left.applied), decimal(this.#appliedLimit)) > 0

@@ -152,6 +152,12 @@ describe("bill money notices", () => {
     expect(host.querySelector("[data-keep-as-tip]")).toBeNull();
   });
 
+  it("offers Refund as the only settlement choice when the extra was paid in cash", () => {
+    overpaid({ balance: balance({ payments: [paymentOf({ applied: "15.00" })] }) });
+    expect(text(host.querySelector("[data-give-back]"))).toBe(`Refund ${money("5.00")}`);
+    expect(host.querySelector("[data-keep-as-tip]")).toBeNull();
+  });
+
   it("says when either action closes the bill, and drops the promise with an unsent dish", () => {
     const paid = balance({ payments: [card("15.00")] });
     overpaid({ balance: paid, closeLabel: "Bill 1" });

@@ -17,3 +17,9 @@ When you finish a table, settle each ordinary overpayment in the same window and
 Design rule change: none. Finish table uses the `5a-finish` rows and shared form footer. The shared footer places Back at the left and Finish table at the right, matching Refund (watcher, 7 December 18:18, change 2 and DESIGN.md Button row).
 
 After watcher clearance, run two Claude run-it reviews and the unedited fiscal golden and immutability tests. Show 5a alongside the build at 390 and 1024 px in EN/ES and both themes. Lane P reviews first and the owner lands the feature PR.
+
+## Owner review amendment, 7 December
+
+At 19:26 the owner said payments and receipts are independent and a refund does not require reopening the bill. For ordinary day-close excess, use the existing payment refund and its approval. Settle card excess kept as a tip against the same issued bill, under the usual Keep as tip permission. The watcher cleared this at 20:40 and confirmed at 20:45 that only card excess can become a tip before or after day close. Cash excess offers Refund. The advance correction is still in §7’s own slice.
+
+The watcher’s 19:31 direction uses Lane P’s muted status line inside each card for a reason already known when Finish opens. The footer retains request failures. The 20:49 clearance covers the extra card and cash checks, the earlier refund routes, and the updated pictures.

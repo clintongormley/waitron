@@ -8,9 +8,9 @@ import type { BillBalance } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { billNumberLabel, overpaidOf, reservedOf } from "../state/bill-state.js";
 import { refundableOf } from "../state/bill-payment.js";
-import { liveRefundPayments } from "../screens/till-bill-refund.js";
+import { liveRefundPayments, liveRefundRefusal } from "../screens/till-bill-refund.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { overpaidActions } from "../screens/bill-money-notice.js";
+import { cardMoneyCoversTip, overpaidActions } from "../screens/bill-money-notice.js";
 import { billRefundSheetTitleStyles } from "./bill-refund-dialog.js";
 import { trackDialog } from "./track-dialog.js";
 
@@ -63,6 +63,7 @@ interface OverpaidBlock {
   sentence: string;
   excess: string;
   busy: boolean;
+  waiting: boolean;
   status: string;
   refund?: () => void;
   tip?: () => void;
@@ -95,9 +96,8 @@ export function finishOverpaidBlocks(
     disabled: boolean;
     ask: (id: string, excess: string, refund: boolean) => () => void;
   },
-): { blocks: OverpaidBlock[]; pending: boolean; refusal: string } {
+): { blocks: OverpaidBlock[]; pending: boolean } {
   let pending = false;
-  let refusal = "";
   const blocks = bills.flatMap((bill) => {
     const id = bill.workingOrderId;
     const balance = balances.get(id);
@@ -113,28 +113,22 @@ export function finishOverpaidBlocks(
     pending ||= waiting !== "";
     if (excess === null) return [];
     const payments =
-      balance === undefined || balance.dayClosed
+      balance === undefined
         ? []
         : waiting === ""
           ? liveRefundPayments(balance)
           : balance.payments.filter((row) => row.hasTicket !== true && row.state === "received");
     const available = sumDecimals(payments.map((row) => decimal(refundableOf(row).applied)));
-    const refund = !bill.receiptAvailable && compareDecimal(available, decimal("0")) > 0;
+    const refund = compareDecimal(available, decimal("0")) > 0;
     const noSale = balance !== undefined && isZeroDecimal(decimal(balance.total));
-    const tip =
-      refund && options.tipsEnabled && !noSale && compareDecimal(available, decimal(excess)) >= 0;
+    const tip = options.tipsEnabled && !noSale && cardMoneyCoversTip(payments, excess);
+    const reason =
+      !refund && balance !== undefined
+        ? t(liveRefundRefusal(balance))
+        : noSale && options.tipsEnabled
+          ? t("table.finish_tip_no_sale")
+          : "";
     const label = billNumberLabel(bill);
-    if (refusal === "" && waiting === "" && balance !== undefined) {
-      if (!refund) {
-        const reason =
-          bill.receiptAvailable || liveRefundPayments(balance, true).length > 0
-            ? "table.finish_refund_unavailable"
-            : "table.finish_refund_no_payment";
-        refusal = `${label} · ${t(reason)}`;
-      } else if (noSale && options.tipsEnabled) {
-        refusal = `${label} · ${t("table.finish_tip_no_sale")}`;
-      }
-    }
     return [
       {
         billId: id,
@@ -143,14 +137,15 @@ export function finishOverpaidBlocks(
           amount: formatMoney(decimal(excess), currentLocale()),
         }),
         excess,
-        status: waiting,
+        status: balance === undefined ? "" : waiting || reason,
+        waiting: waiting !== "",
         busy: options.disabled || waiting !== "",
         refund: refund ? options.ask(id, excess, true) : undefined,
         tip: tip ? options.ask(id, excess, false) : undefined,
       },
     ];
   });
-  return { blocks, pending, refusal };
+  return { blocks, pending };
 }
 
 interface FinishOverpaidSheet {
@@ -168,7 +163,7 @@ interface FinishOverpaidSheet {
 
 export function finishOverpaidSheet(view: FinishOverpaidSheet): TemplateResult {
   const title = fill(t("table.finish_title"), { table: view.table });
-  const waiting = view.blocks.find(({ status }) => status !== "");
+  const waiting = view.blocks.find((block) => block.waiting);
   const retry = view.retry
     ? html`<wt-button
         variant="secondary"

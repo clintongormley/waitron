@@ -953,6 +953,7 @@ declare module "@waitron/shared" {
     /** Keep as tip while the venue takes no tips: what the bill is paid over its total can only be
      * given back. */
     "bill.tip_not_allowed_on_excess": { workingOrderId: string };
+    "bill.tip_requires_card": { workingOrderId: string };
     /**
      * Money has been taken on the bill. Paying it in one go by the
      * single-payment routes, placing it and merging it with another bill are refused while it has
