@@ -9479,5 +9479,10 @@ empty, no clock-out is sent. The worked total shows only once every time is fill
 time's note names Waitron's time and the worker's ("Marta asked for 18:30."); in a dispute it names
 both versions ("You proposed 19:00 · Marta says 20:00."). On the dashboard the form and Save sit in
 one column centred under the title; the till keeps its own layout. The dashboard's **To approve**
-cards and **Details** history write dates and times as the **Hours** page does ("Wed 2 Dec, 09:00",
-recorded "Today 20:00"), and each history line names its clock time.
+draws the till's queue: the **Asked to change** and **Disputed** cards with **Approve**, **Decline**
+and **Take Ana's time** on the card, then **Finished days** with each day's worked total and
+**Approve all**. Above the queue sit the **Worker** picker, the **Date** and **Open day to
+propose a change**, which opens that worker's day straight in the editor, full screen; choosing
+your own name shows a link to **My hours** instead. The **Hours** page's cards and **Details**
+history write dates and times as "Wed 2 Dec, 09:00" and recorded "Today 20:00", and each history
+line names its clock time.

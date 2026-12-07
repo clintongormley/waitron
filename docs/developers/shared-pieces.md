@@ -165,3 +165,10 @@ Use [the shared attendance correction dialog](../../packages/workforce/src/hours
 for a worker's correction. Pass the day as it was when the editor opened. Keep the draft and
 block sending if a newer revision arrives. Both apps use the same editor for a manager's proposals,
 opened on the whole day. The till supplies its dialog tracking.
+
+Both apps draw **To approve** with
+[`workforce-hours-approval-queue`](../../packages/workforce/src/hours-ui/hours-approval-queue.ts):
+the **Asked to change** and **Disputed** cards with their **Approve**, **Decline**, **Edit** and
+take-the-worker's-time buttons, and **Finished days** with each day's worked total and
+**Approve all**. It reads nothing and sends events. The till's `till-hours-approval-screen` and the
+dashboard's `dashboard-hours-approval-screen` own the reads, the commands and the day editor.

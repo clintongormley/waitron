@@ -297,19 +297,20 @@ with the worker’s reply. To change hours, choose **Edit** on a request or disp
 marked **(+1)** is on the next day. You can change its date in the same row. Check the new total,
 enter **Why**, then choose **Save and send to** the worker.
 
-In the dashboard, open **Team** and choose **To approve**. Open **Details** under **Asked to change** to
-review a request. Choose **Edit** to see the whole day, change the times and add a reason. Check the
-new worked total, then choose **Save and send to** the worker. The worker can accept or disagree at
-their next sign-in.
+In the dashboard, open **Team** and choose **To approve**. It shows the same lists as the till.
+Choose **Approve** or **Decline** on a request under **Asked to change**. Under **Disputed**, compare
+the proposed times with the worker’s reply, then choose the button with the worker’s name, such as
+**Take Ana’s time**, when it is available. To change the times, choose **Edit** on a request or
+dispute, or open a row under **Finished days**. The whole day opens: change the times, add a reason
+and check the new worked total, then choose **Save and send to** the worker. The worker can accept
+or disagree at their next sign-in.
 
-To change a day nobody asked about, open **Hours**, choose the person and the date, choose **Open day
-to propose a change**, then **Edit**. A shift that started that day with no clock-out shows an empty
-**Clocked out** time. Fill it to close the shift, or leave it empty to send no clock-out.
+To change a day nobody asked about, choose the **Worker** and the **Date** above the lists, then
+**Open day to propose a change**. A shift that started that day with no clock-out shows an empty
+**Clocked out** time. Fill it to close the shift, or leave it empty to send no clock-out. If you
+choose your own name, change your hours in **My hours** instead.
 
-Under **Disputed**, compare the proposed times with the worker’s reply. Open **Details** and choose
-**Take the worker’s time** when it is available, or **Edit** to send another change.
-
-Check the recorded times under **Finished days**, then choose **Approve all**. If the list changes
+Check the worked totals under **Finished days**, then choose **Approve all**. If the list changes
 while you review it, check the refreshed times before approving again. Open **Hours** to see changes
 that are waiting for a worker’s reply.
 

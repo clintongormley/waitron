@@ -1230,10 +1230,8 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   owed, and the Adjustment report uses them for its figures. Adopt numeric columns in the other tables.
   On a list with Filters, show each chosen filter as a tag with ✕ and Clear all. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-12--report-tables-a1815).
-- **A1817. One of each, round 13: features built twice** (owner, 2026-12-02). My hours, its day view,
-  Fix my hours, Check your times and a manager's day editor are shared by the till and dashboard.
-  Share To approve next. On the till a dish's allergens are icons only, with a
-  chevron that lists them one per line. Lane item;
+- **A1817. One of each, round 13: features built twice** (owner, 2026-12-02). On the till a dish's
+  allergens are icons only, with a chevron that lists them one per line. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-13--features-built-twice-a1817).
 - **A1308 closeout.** The 174 tables comprise 144 of the 145 planned tables, 24 later feature
   tables and six retained by recorded decisions. A1325 retired the planned `daily_closes` table.
