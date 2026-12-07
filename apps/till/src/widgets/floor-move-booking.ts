@@ -74,13 +74,21 @@ export class FloorBookingMove {
   }
 
   async #read(move: Move, target?: TableState): Promise<void> {
-    const reading: Move = { ...move, checking: "quiet", refusal: undefined };
+    const reading: Move = {
+      ...move,
+      checking: target === undefined ? "quiet" : undefined,
+      busy: target !== undefined,
+      refusal: undefined,
+    };
     this.#set(reading);
-    const stop = watchFirstRead((stage) => {
-      if (!this.#current(reading)) return;
-      reading.checking = stage;
-      this.host.requestUpdate();
-    });
+    const stop =
+      target === undefined
+        ? watchFirstRead((stage) => {
+            if (!this.#current(reading)) return;
+            reading.checking = stage;
+            this.host.requestUpdate();
+          })
+        : undefined;
     this.#stopRead = stop;
     try {
       const details = await reading.api.getMoveBooking(reading.source.id, reading.time, target?.id);
@@ -97,7 +105,7 @@ export class FloorBookingMove {
       if (this.#current(reading))
         this.#set({ ...move, refusal: asRefusal(error)?.refused ?? "server.internal" });
     } finally {
-      stop();
+      stop?.();
     }
   }
 

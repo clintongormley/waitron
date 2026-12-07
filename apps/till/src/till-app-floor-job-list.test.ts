@@ -659,11 +659,19 @@ it("moves a due booking from Other jobs without opening the order", async () => 
   const booking = { id: "booking-4", time: "13:45", name: "Garcia", partySize: 4 };
   const destinationBooking = { time: "18:30", name: "Miller", partySize: 2 };
   const refusal = { code: "tab.already_open" };
-  const getMoveBooking = vi.fn(async (_id: string, _time: string, target?: string) => ({
-    booking,
-    authorizers: [],
-    destinationBooking: target === undefined ? null : destinationBooking,
-  }));
+  const check = deferred<{
+    booking: typeof booking;
+    authorizers: [];
+    destinationBooking: typeof destinationBooking;
+  }>();
+  const getMoveBooking = vi
+    .fn(async (_id: string, _time: string, target?: string) => ({
+      booking,
+      authorizers: [],
+      destinationBooking: target === undefined ? null : destinationBooking,
+    }))
+    .mockResolvedValueOnce({ booking, authorizers: [], destinationBooking: null })
+    .mockReturnValueOnce(check.promise);
   let tables: TableState[] = [source, table9];
   const moveBooking = vi
     .fn()
@@ -689,7 +697,16 @@ it("moves a due booking from Other jobs without opening the order", async () => 
   const picker = page.getByRole("dialog", { name: "Choose a table" });
   await expect.element(picker, { timeout: 2000 }).toBeVisible();
   await expect.element(page.getByText("Garcia · 4 guests"), { timeout: 2000 }).toBeVisible();
-  await page.getByRole("button", { name: "9 Free", exact: true }).click();
+  const target = page.getByRole("button", { name: "9 Free", exact: true });
+  const choice = target.element();
+  try {
+    await target.click();
+    const sheet = floor(el)!.shadowRoot!.querySelector("[data-booking-move]")!;
+    expect.soft(target.query()).toBe(choice);
+    expect.soft(sheet.shadowRoot!.querySelector("[aria-busy=true]")).not.toBeNull();
+  } finally {
+    check.resolve({ booking, authorizers: [], destinationBooking });
+  }
   const warning = page.getByText("9 is booked at 18:30 · Miller, 2");
   await expect.element(warning, { timeout: 2000 }).toBeVisible();
   const summary = page.getByText("Garcia · 4 guests · From 4 to 9");

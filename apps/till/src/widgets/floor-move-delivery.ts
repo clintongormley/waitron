@@ -1,6 +1,7 @@
 import { html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import type { TillApi } from "../api/client.js";
 import type { TableState } from "../api/floor-api.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -129,9 +130,7 @@ export class FloorDeliveryMove {
             ? floorMoveTargets(
                 orderName(order),
                 targets,
-                html`<p class="floor-move-summary" data-sheet-message>
-                  ${t("floor.delivery_no_tables")}
-                </p>`,
+                emptyReadMessage(t("floor.delivery_no_tables")),
                 (selected) => this.#set({ ...move, target: selected }),
                 false,
               )
