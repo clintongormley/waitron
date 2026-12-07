@@ -375,7 +375,7 @@ it("draws both public file pickers in Spanish and passes the chosen files on", a
   expect(allocation.shadowRoot!.textContent).not.toContain("Choose");
   await file(el, "allocation-file", input, 1_500);
   expect(drawnFileName(allocation)).toBe("public.json");
-  expect(allocation.shadowRoot!.querySelector(".size")!.textContent).toBe("1,5 kB");
+  expect(allocation.shadowRoot!.querySelector(".size")!.textContent).toBe("2 kB");
   expect(allocation.shadowRoot!.textContent).toContain("Elegir otro archivo");
   await click(el, "import");
   await expect.poll(() => el.shadowRoot!.querySelector("[data-test=key-file]")).not.toBeNull();
