@@ -7,6 +7,8 @@ import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
 import type { Counterparty, TrustedClock } from "@waitron/fiscal";
 import {
   CORE_MIGRATIONS,
+  billAdvances,
+  billPayments,
   captureError,
   invoiceCorrections,
   invoiceSeries,
@@ -22,7 +24,7 @@ import {
   withTransaction,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedDevice } from "@waitron/db/testing/seed.js";
+import { seedDevice, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { hashPin, loginWithPin } from "@waitron/identity";
 import { previewCorrectionAmounts } from "./correction-history.js";
 import { recordCorrection } from "./record-correction.js";
@@ -413,6 +415,43 @@ describe("recordCustomerReissue", () => {
         code: "sale.reissue_not_admitted",
         params: { saleId, reason: "advance_taken_off" },
       });
+  });
+
+  it("refuses an F1 issued as an advance, though no invoice has taken it off yet, with nothing written", async () => {
+    const advanceId = await sellFull();
+    const { id: billId } = await seedWorkingOrder(suite.db, {
+      source: "device",
+      deviceId,
+      nodeId,
+      orderNumber: 1,
+      status: "open",
+      openedAt: SOLD.toISOString(),
+    });
+    const [payment] = await suite.db
+      .insert(billPayments)
+      .values({
+        workingOrderId: billId,
+        submissionId: newId(),
+        fingerprint: "fingerprint",
+        kind: "contribution",
+        method: "cash",
+        applied: 3630,
+        tendered: 3630,
+        state: "received",
+        receivedAt: SOLD.toISOString(),
+        requestedBy: personId,
+        source: "device",
+        deviceId,
+      })
+      .returning({ id: billPayments.id });
+    await suite.db
+      .insert(billAdvances)
+      .values({ workingOrderId: billId, advanceSaleId: advanceId, billPaymentId: payment!.id });
+
+    await expectRefused(advanceId, {
+      code: "sale.reissue_not_admitted",
+      params: { saleId: advanceId, reason: "is_advance" },
+    });
   });
 
   it("refuses a corrective of an F1, naming it, with nothing written", async () => {

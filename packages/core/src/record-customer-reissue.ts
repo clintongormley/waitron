@@ -1,7 +1,7 @@
 // Side-effect only: registers this package's error codes (./errors.ts).
 import "./errors.js";
 import { and, eq, inArray, isNotNull, or } from "drizzle-orm";
-import { saleLines, saleReissues, saleSettlements, sales } from "@waitron/db";
+import { billAdvances, saleLines, saleReissues, saleSettlements, sales } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import {
   AppError,
@@ -154,9 +154,10 @@ async function readSale(tx: Transaction, saleId: SaleId) {
  * (`sale.correction_unsupported`); a corrective other than a replacement (`is_corrective`); a full
  * invoice that is a link's new invoice, its original's included (`already_moved`); a voided one;
  * one not paid yet; one with a give-back open; one with a card refund pending; one that took an
- * advance off or was taken off as one; what the regime does not admit a correction of; one
- * standing at zero (`nothing_left`); then as `recordCorrection` refuses a full invoice's whole
- * credit, before its number, no registered business address among them.
+ * advance off or was taken off as one; one issued as an advance, taken off or not (`is_advance`);
+ * what the regime does not admit a correction of; one standing at zero (`nothing_left`); then as
+ * `recordCorrection` refuses a full invoice's whole credit, before its number, no registered
+ * business address among them.
  */
 async function admitCustomerReissue(
   tx: Transaction,
@@ -205,6 +206,12 @@ async function admitCustomerReissue(
       ),
     );
   if (advance !== undefined) throw refusal(saleId, "advance_taken_off");
+
+  const [asAdvance] = await tx
+    .select({ id: billAdvances.id })
+    .from(billAdvances)
+    .where(inArray(billAdvances.advanceSaleId, either));
+  if (asAdvance !== undefined) throw refusal(saleId, "is_advance");
 
   const admission = await readCorrectionAdmission(tx, backend, target, nodeId);
   if (!admission.eligible)
