@@ -1910,6 +1910,35 @@ describe("staff-screen filter fields", () => {
     expect(field(el, "[data-test=role-filter]")!.values).toEqual([]);
   });
 
+  it("drops a deleted access role from the Users filter after a live refresh", async () => {
+    const liveData = new LiveData();
+    const role = { ...accessRoleChoices[0]!, id: "trainee", builtInKey: null, name: "Trainee" };
+    const client = Object.assign(
+      stubApi({
+        listAccessRoles: vi.fn().mockResolvedValue([...accessRoleChoices, role]),
+      }),
+      { liveData },
+    );
+    const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", { api: client });
+    await flush(el);
+    const root = list(el).shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
+    await userEvent.click(root.querySelector<HTMLButtonElement>(".filters-trigger")!);
+    await chooseOptions(field(el, "[data-test=role-filter]")!, [role.id]);
+    await vi.waitFor(() =>
+      expect(client.listStaffPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ roleIds: [role.id], status: "current" }),
+      ),
+    );
+    vi.mocked(client.listAccessRoles).mockResolvedValue(accessRoleChoices);
+    liveData.invalidate([{ type: "roles", id: role.id }]);
+    await vi.waitFor(() =>
+      expect(client.listStaffPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ roleIds: [], status: "current" }),
+      ),
+    );
+    expect(field(el, "[data-test=role-filter]")!.values).toEqual([]);
+  });
+
   it("requests page zero once when Clear all under the Users toolbar is pressed", async () => {
     const client = stubApi();
     const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", { api: client });

@@ -24,7 +24,7 @@ export class TableFilterTags<Row> implements ReactiveController {
       const values = this.table.filterValues(key);
       if (values.length === 0) return [];
       const choice = values
-        .map((value) => filter.options.find((option) => option.value === value)?.label)
+        .map((value) => filter.options.find((option) => option.value === value)?.label ?? value)
         .join(", ");
       return [{ key, label: filter.label, choice, remove: () => this.table.chooseFilter(key, []) }];
     });

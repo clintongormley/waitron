@@ -383,17 +383,22 @@ test("resetColumnView saves the view without that column's filter and sort, and 
 test("a filter choice its column stops offering is kept until the columns change, then dropped", async () => {
   const status = statusColumn({});
   const el = await peopleTable({ viewKey: "people.judged", columns: [name, status] });
+  const tag = () =>
+    el.shadowRoot!.querySelector(".filter-tag wt-icon-button")?.getAttribute("label");
   el.chooseFilter("status", ["paused"]);
   await el.updateComplete;
   expect(shownKeys(el)).toEqual(["3"]);
+  expect(tag()).toBe("Remove Filter by status: Paused");
   status.filter.options = statusFilter.options.filter((option) => option.value !== "paused");
   el.sortDirection = "descending";
   await el.updateComplete;
   expect(el.filterValues("status")).toEqual(["paused"]);
+  expect(tag()).toBe("Remove Filter by status: paused");
   expect(shownKeys(el)).toEqual(["3"]);
   el.columns = [name, status];
   await el.updateComplete;
   expect(el.filterValues("status")).toEqual([]);
+  expect(tag()).toBeUndefined();
   expect(shownKeys(el)).toEqual(["1", "2", "3"]);
 });
 

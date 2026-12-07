@@ -1,7 +1,6 @@
 import type { TableFilterTag } from "@waitron/ui";
 import { t } from "../i18n/t.js";
 
-// The menus needing a publish come first.
 const STATUS_FILTERS = {
   all: "menus.filter_all",
   published: "menus.filter_published",

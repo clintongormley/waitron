@@ -239,6 +239,8 @@ test("focus returns to Filters when an external tag is removed by a later update
   const remove = page.getByRole("button", { name: "Remove Availability: Current" });
   await expect.element(remove, { timeout: 1000 }).toBeVisible();
   await userEvent.click(remove);
+  el.rows = [...widthRows];
+  await el.updateComplete;
   expectFocused(remove.element());
   finishRemoving();
   await redraw;

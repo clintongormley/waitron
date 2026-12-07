@@ -313,6 +313,7 @@ export class StaffScreen extends LitElement {
     try {
       await this.#queries.watch("listAccessRoles", [], (value) => {
         this.accessRoles = value;
+        this.roleFilter = this.roleFilter.filter((id) => value.some((role) => role.id === id));
       });
       if (refresh) await this.#pages.reload();
       return !this.#queries.failing("listStaffPage");
