@@ -361,8 +361,13 @@ describe.each(["light", "dark"] as const)("menus screen (%s)", (theme) => {
 
   it("accessible menus list whose publish states could not be read", async () => {
     const { el, host } = await mount("statuses-failed", theme, "/menus");
-    await vi.waitFor(() => expect(q(el, '[data-test="statuses-error"]')).not.toBeNull());
-    expect(q(el, '[data-test="statuses-retry"]')).not.toBeNull();
+    const list = q(el, 'wt-data-table[data-test="menus"]').shadowRoot!;
+    await vi.waitFor(() =>
+      expect(list.querySelector('[role="alert"]')?.textContent?.trim()).toContain(
+        t("menus.statuses_error"),
+      ),
+    );
+    expect(list.querySelector("[data-first-read-retry]")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 

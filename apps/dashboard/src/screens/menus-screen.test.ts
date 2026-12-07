@@ -762,18 +762,23 @@ function q<T extends Element = HTMLElement>(el: MenusScreen, selector: string): 
       '[data-test="selection-done"]': '[part="cancel"]',
       '[data-test="selected-count"]': '[part="count"]',
     }[selector] ?? selector;
-  const listReadControl = {
-    '[data-test="load-error"]': '[role="alert"]',
-    '[data-test="retry"]': "[data-first-read-retry]",
-  }[selector];
+  const list = root.querySelector<HTMLElementTagNameMap["wt-data-table"]>(
+    'wt-data-table[data-test="menus"]',
+  );
+  const statusRefused = list?.readError?.message.startsWith(t("menus.statuses_error"));
+  const listReadControl = statusRefused
+    ? {
+        '[data-test="statuses-error"]': '[role="alert"]',
+        '[data-test="statuses-retry"]': "[data-first-read-retry]",
+      }[selector]
+    : {
+        '[data-test="load-error"]': '[role="alert"]',
+        '[data-test="retry"]': "[data-first-read-retry]",
+      }[selector];
   return (
     root.querySelector<T>(selector) ??
     bar?.shadowRoot?.querySelector<T>(control) ??
-    (listReadControl
-      ? root
-          .querySelector('wt-data-table[data-test="menus"]')
-          ?.shadowRoot?.querySelector<T>(listReadControl)
-      : null) ??
+    (listReadControl ? list?.shadowRoot?.querySelector<T>(listReadControl) : null) ??
     null
   );
 }
@@ -1242,12 +1247,15 @@ async function at(
   const width = window.innerWidth,
     height = window.innerHeight;
   const before = currentLocale();
+  const previousLanguage = document.documentElement.lang;
   try {
     setLocale(locale);
+    document.documentElement.lang = currentLocale();
     await page.viewport(...size);
     await body();
   } finally {
     setLocale(before);
+    document.documentElement.lang = previousLanguage;
     await page.viewport(width, height);
   }
 }
@@ -1920,7 +1928,7 @@ describe("the menus list's Status column and its changes link", () => {
     expect(opens()).toEqual([]);
   });
 
-  it("says above the list why the states could not be read, and reads them again on Try again", async () => {
+  it("says inside the list why the states could not be read, and reads them again on Try again", async () => {
     await at([1280, 900], "en-GB", async () => {
       const client = mixed({
         getMenuStatuses: vi
@@ -10932,8 +10940,9 @@ it("keeps the Menus search and Filters mounted during the first read and its ref
   expect(firstTable!.shadowRoot!.querySelector("tbody tr")).toBeNull();
 });
 
-it("shows status checking while the Published filter is waiting for statuses", async () => {
-  const el = await mount(api({ getMenuStatuses: vi.fn(() => new Promise(() => {})) }));
+it("keeps the filtered Menus list's loading and refusal inside the shared table", async () => {
+  const pending = deferred<Record<string, MenuStatus>>();
+  const el = await mount(api({ getMenuStatuses: vi.fn().mockReturnValue(pending.promise) }));
   const list = table(el);
   list.shadowRoot.querySelector('[data-filter="status"]')!.dispatchEvent(
     new CustomEvent("wt-change", {
@@ -10942,9 +10951,18 @@ it("shows status checking while the Published filter is waiting for statuses", a
       composed: true,
     }),
   );
+  const root = list.shadowRoot;
   await vi.waitFor(() =>
-    expect(text(list.shadowRoot.querySelector(".empty"))).toContain(t("menus.status_loading")),
+    expect(root.querySelector(".table-loading wt-placeholder")).not.toBeNull(),
   );
+  expect(root.querySelector(".empty")).toBeNull();
+  pending.reject(new Error("offline"));
+  await vi.waitFor(() =>
+    expect(text(root.querySelector('[role="alert"]'))).toBe(t("menus.statuses_error")),
+  );
+  expect(root.querySelector("[data-first-read-retry]")).not.toBeNull();
+  expect(root.querySelector(".empty")).toBeNull();
+  expect(el.shadowRoot!.querySelector('[data-test="statuses-error"]')).toBeNull();
 });
 
 it("starts on All and offers only the current menu status filters", async () => {

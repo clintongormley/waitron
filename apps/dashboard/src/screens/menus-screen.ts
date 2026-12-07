@@ -2090,43 +2090,29 @@ export class MenusScreen extends LitElement {
     >`;
   }
 
-  /** Said once above the list, beside the "Could not be checked" in each row. */
-  #renderStatusesError() {
-    const code = this.statusesErrorCode;
-    return html`<p class="error" role="alert" data-test="statuses-error">
-        ${t("menus.statuses_error")}${
-          code
-            ? html` <span
-                data-test=${code === "menu.reset_required" ? "status-reset-error" : "statuses-error-reason"}
-                >${codeMessage(code)}</span
-              >`
-            : nothing
-        }
-      </p>
-      <wt-button
-        data-test="statuses-retry"
-        variant="secondary"
-        @click=${() => this.#followStatus(true)}
-        >${t("menus.retry")}</wt-button
-      >`;
-  }
-
   #renderList() {
     const loaded = !this.loading && !this.loadError;
-    const noMatchesMessage =
-      this.statusFiltered && this.statuses === null
-        ? t(this.statusesError ? "menus.status_error" : "menus.status_loading")
-        : tableNoMatches();
+    const readingStatuses =
+      loaded && this.statusFiltered && this.statuses === null && !this.statusesError;
+    const readError = this.loadError
+      ? { message: t("menus.load_error"), retry: () => this.#retryLoad() }
+      : this.statusesError
+        ? {
+            message: this.statusesErrorCode
+              ? `${t("menus.statuses_error")} ${codeMessage(this.statusesErrorCode)}`
+              : t("menus.statuses_error"),
+            retry: () => this.#followStatus(true),
+          }
+        : undefined;
     return html`<div class="header">
         <h1>${t("menus.title")}</h1>
         ${loaded && (this.#rows.length || this.statusFiltered) ? this.#renderAddMenu() : nothing}
       </div>
       ${this.#renderMemberError()}
       ${this.unavailableMenu ? html`<p class="error" role="alert">${t("menus.unavailable")}</p>` : nothing}
-      ${loaded && this.statusesError ? this.#renderStatusesError() : nothing}
       <div class="list">
         <wt-data-table
-          .noMatchesMessage=${noMatchesMessage}
+          .noMatchesMessage=${tableNoMatches()}
           .layoutHiddenColumns=${this.layout === "narrow" ? NARROW_LIST_COLUMNS : undefined}
           searchable
           searchLabel=${t("menus.search")}
@@ -2134,9 +2120,9 @@ export class MenusScreen extends LitElement {
           class=${this.layout}
           wrap-to-fit
           aria-label=${t("menus.title")}
-          .loading=${this.loading}
-          .loadingMessage=${t("menus.loading")}
-          .readError=${this.loadError ? { message: t("menus.load_error"), retry: () => this.#retryLoad() } : undefined}
+          .loading=${this.loading || readingStatuses}
+          .loadingMessage=${t(readingStatuses ? "menus.status_loading" : "menus.loading")}
+          .readError=${readError}
           top-aligned
           viewKey="waitron.menus.list.table"
           customiseColumnsLabel=${t("table.customise_columns")}

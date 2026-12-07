@@ -505,7 +505,7 @@ export class StaffScreen extends LitElement {
           firstPageError === null
             ? undefined
             : {
-                message: codeMessage(firstPageError),
+                message: t("staff.load_error"),
                 retry: () =>
                   void (this.#queries.failing("listAccessRoles")
                     ? this.#load(true)

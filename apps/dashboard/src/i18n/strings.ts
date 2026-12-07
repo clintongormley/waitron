@@ -2083,6 +2083,7 @@ export const en = {
   "staff.filter_all_roles": "All roles",
   "staff.filter_current": "Current",
   "staff.loading": "Loading users…",
+  "staff.load_error": "The users could not be loaded.",
   "staff.filter_current_help_label": "About current users",
   "staff.filter_current_help":
     "Current users are everyone who has not been disabled: active users, and pending users (invited, but yet to finish setting up their account).",
@@ -7472,6 +7473,7 @@ export const es: Record<StringKey, string> = {
   "staff.filter_all_roles": "Todos los roles",
   "staff.filter_current": "Actuales",
   "staff.loading": "Cargando usuarios…",
+  "staff.load_error": "No se pudieron cargar los usuarios.",
   "staff.filter_current_help_label": "Acerca de los usuarios actuales",
   "staff.filter_current_help":
     "Los usuarios actuales son todos los que no están deshabilitados: los activos y los pendientes (invitados que aún no han terminado de configurar su cuenta).",

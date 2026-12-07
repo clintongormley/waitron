@@ -4,6 +4,7 @@ import { formatAbsoluteDate, formatDayAndMonth, isCalendarDate } from "@waitron/
 import { baseStyles } from "../base-styles.js";
 import { choiceChip, choiceChipStyles } from "./choice-chip.js";
 import { actionChoiceStyles } from "./wt-row-actions.js";
+import "./wt-combobox.js";
 import "./wt-input.js";
 
 export interface DateRangeField {
@@ -32,6 +33,10 @@ export class WtDateRangeFilter extends LitElement {
         align-items: center;
         gap: var(--wt-space-2);
       }
+      .chips > wt-combobox {
+        flex: 1 1 100%;
+        min-inline-size: 0;
+      }
       .dates {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, var(--wt-date-field-max-width)));
@@ -50,6 +55,7 @@ export class WtDateRangeFilter extends LitElement {
   @property() heading = "";
   @property() locale = "en-GB";
   @property() chosen = "";
+  @property({ type: Boolean, attribute: "preset-field" }) presetField = false;
   @property({ type: Boolean, attribute: "bottom-sheet" }) bottomSheet = false;
   @property({ attribute: false }) choices: readonly { key: string; label: string }[] = [];
   @property({ attribute: false }) from?: DateRangeField;
@@ -94,16 +100,34 @@ export class WtDateRangeFilter extends LitElement {
     const range = this.#rangeLabel();
     const label = `${this.heading}: ${range}`;
     return html`<div class="chips">
-        ${choiceChip({
-          name: "days",
-          label,
-          heading: this.heading,
-          chosen: this.chosen,
-          choices: this.choices,
-          choose: (key) => this.#emit("wt-date-preset", { key }),
-          chipText: range,
-          sheet: this.bottomSheet,
-        })}
+        ${
+          this.presetField
+            ? html`<wt-combobox
+                label=${this.heading}
+                hide-label
+                preserve-order
+                search="never"
+                .value=${this.chosen}
+                .options=${this.choices.map(({ key, label }) => ({
+                  value: key,
+                  label: key === this.chosen ? range : label,
+                }))}
+                @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                  event.stopPropagation();
+                  this.#emit("wt-date-preset", { key: event.detail.value });
+                }}
+              ></wt-combobox>`
+            : choiceChip({
+                name: "days",
+                label,
+                heading: this.heading,
+                chosen: this.chosen,
+                choices: this.choices,
+                choose: (key) => this.#emit("wt-date-preset", { key }),
+                chipText: range,
+                sheet: this.bottomSheet,
+              })
+        }
         <slot></slot>
       </div>
       ${

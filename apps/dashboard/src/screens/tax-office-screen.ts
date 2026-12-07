@@ -134,8 +134,8 @@ export class TaxOfficeScreen extends LitElement {
         inline-size: 100%;
       }
       .filters h3 {
-        margin: 0 0 var(--wt-space-1);
-        font-size: var(--wt-font-size-sm);
+        margin: 0 0 var(--wt-space-2);
+        font-size: var(--wt-font-size-md);
       }
       .notice {
         display: flex;
@@ -679,6 +679,7 @@ export class TaxOfficeScreen extends LitElement {
     });
     return html`<wt-date-range-filter
       slot=${required ? "toolbar-start" : nothing}
+      ?preset-field=${!required}
       data-range=${range}
       heading=${t(required ? "tax_office.issued_dates" : "tax_office.operation_dates")}
       locale=${currentLocale()}
@@ -730,20 +731,24 @@ export class TaxOfficeScreen extends LitElement {
       this.#feedback.checksNumber(key) &&
       text !== "" &&
       !TAX_OFFICE_NUMBER_PATTERNS[key].test(text);
-    return html`<wt-price-input
-      name=${key}
-      label=${t(label)}
-      help-text=${hint === undefined ? "" : t(hint)}
-      fixed-unit
-      unit=${key === "rate" ? "%" : ""}
-      locale=${key === "amount" ? currentLocale() : ""}
-      decimal-locale=${currentLocale()}
-      .error=${invalid ? t(FIELD_OF[key]!.message) : refused}
-      .value=${value}
-      @focusout=${() => this.#feedback.leaveNumber(key)}
-      @wt-change=${(event: CustomEvent<{ value: string }>) => this.#text(key, event.detail.value)}
-      @keydown=${(event: KeyboardEvent) => this.#submitText(key, event)}
-    ></wt-price-input>`;
+    return html`<div>
+      <h3>${t(label)}</h3>
+      <wt-price-input
+        name=${key}
+        label=${t(label)}
+        hide-label
+        help-text=${hint === undefined ? "" : t(hint)}
+        fixed-unit
+        unit=${key === "rate" ? "%" : ""}
+        locale=${key === "amount" ? currentLocale() : ""}
+        decimal-locale=${currentLocale()}
+        .error=${invalid ? t(FIELD_OF[key]!.message) : refused}
+        .value=${value}
+        @focusout=${() => this.#feedback.leaveNumber(key)}
+        @wt-change=${(event: CustomEvent<{ value: string }>) => this.#text(key, event.detail.value)}
+        @keydown=${(event: KeyboardEvent) => this.#submitText(key, event)}
+      ></wt-price-input>
+    </div>`;
   }
 
   #clearPanelFilters(): void {
@@ -811,26 +816,30 @@ export class TaxOfficeScreen extends LitElement {
     return html`<div class="filters" slot="filters-start">
       ${this.#numberField("amount", "tax_office.amount", "tax_office.amount_hint")}
       ${this.#numberField("rate", "tax_office.rate")}
-      <wt-combobox
-        ?preserve-order=${true /* The book's own order of kinds. */}
-        name="kind"
-        label=${t("tax_office.kind")}
-        search="never"
-        show-empty-option
-        .error=${this.refusal?.field === "kind" ? this.refusal.message : ""}
-        .options=${[
-          { value: "", label: t("tax_office.kind_any") },
-          ...TAX_OFFICE_KINDS.map((kind) => ({
-            value: kind,
-            label: `${kind} ${t(`tax_office.kind.${kind}`)}`,
-          })),
-        ]}
-        .value=${this.filter.kind ?? ""}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          this.#edit("kind", event.detail.value);
-          this.#send();
-        }}
-      ></wt-combobox>
+      <div>
+        <h3>${t("tax_office.kind")}</h3>
+        <wt-combobox
+          ?preserve-order=${true /* The book's own order of kinds. */}
+          name="kind"
+          label=${t("tax_office.kind")}
+          hide-label
+          search="never"
+          show-empty-option
+          .error=${this.refusal?.field === "kind" ? this.refusal.message : ""}
+          .options=${[
+            { value: "", label: t("tax_office.kind_any") },
+            ...TAX_OFFICE_KINDS.map((kind) => ({
+              value: kind,
+              label: `${kind} ${t(`tax_office.kind.${kind}`)}`,
+            })),
+          ]}
+          .value=${this.filter.kind ?? ""}
+          @wt-change=${(event: CustomEvent<{ value: string }>) => {
+            this.#edit("kind", event.detail.value);
+            this.#send();
+          }}
+        ></wt-combobox>
+      </div>
       <div>
         <h3>${t("tax_office.operation_dates")}</h3>
         ${this.#dateFilter("operation")}

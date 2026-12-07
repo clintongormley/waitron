@@ -122,10 +122,7 @@ test("paging is controlled and announces the server total", async () => {
   expect(shown(el)).toEqual(["z", "a"]);
   el.loading = true;
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector<HTMLButtonElement>("[data-next-page]")!.disabled).toBe(true);
-  expect(el.shadowRoot!.querySelector<HTMLButtonElement>("[data-previous-page]")!.disabled).toBe(
-    true,
-  );
+  expect(el.shadowRoot!.querySelector(".pagination")).toBeNull();
 });
 
 test.each(["empty", "loading", "error"])(
@@ -145,7 +142,7 @@ test.each(["empty", "loading", "error"])(
     await el.updateComplete;
     expect(root.querySelector(".table-search")).not.toBeNull();
     expect(filters.getAttribute("aria-expanded")).toBe("true");
-    expect(root.querySelector("[data-previous-page]")).not.toBeNull();
+    expect(Boolean(root.querySelector("[data-previous-page]"))).toBe(state === "empty");
     if (state === "error") {
       expect(root.querySelector('[role="alert"]')?.textContent?.trim()).toBe("Action refused");
       expect(root.querySelector("[data-first-read-retry]")).toBeNull();
@@ -172,7 +169,7 @@ test("a failed page read offers one retry without resetting the current results 
   expect(search.value).toBe("Zed");
   expect(filters.isConnected).toBe(true);
   expect(filters.getAttribute("aria-expanded")).toBe("true");
-  expect(root.querySelector("[data-next-page]")).not.toBeNull();
+  expect(root.querySelector(".pagination")).toBeNull();
   expect(queries.map((query) => query.search)).toEqual(["", "Zed"]);
   await userEvent.click(page.getByRole("button", { name: "Close filters" }));
   const button = page.getByRole("button", { name: "Try again" });
@@ -297,8 +294,8 @@ test("active filters draw a corner count and offer a single Clear all", async ()
   expect(page.getByRole("button", { name: "Clear all" }).elements()).toHaveLength(1);
   const disabled = root.querySelector("[data-previous-page]")!;
   expect(disabled.matches(":disabled")).toBe(true);
-  el.style.setProperty("--wt-color-text-muted", "rgb(24, 35, 46)");
-  expect(getComputedStyle(disabled).color).toBe("rgb(24, 35, 46)");
+  el.style.setProperty("--wt-opacity-disabled", "0.32");
+  expect(getComputedStyle(disabled).opacity).toBe("0.32");
 });
 
 test("a slotted search fills the same toolbar width as the built-in search", async () => {
@@ -484,8 +481,12 @@ test("phone Filters focuses slotted date fields and keeps their Tab sequence ins
   expect(activeElement()).toBe(trigger);
 });
 
+test("an empty server list has no page range or paging controls", async () => {
+  const { el } = await table({ rows: [], serverPaging: { page: 0, pageSize: 50, total: 0 } });
+  expect(el.shadowRoot!.querySelector(".pagination")).toBeNull();
+});
+
 test.each([
-  { page: 0, total: 0, label: "0–0 of 0", previous: true, next: true },
   { page: 0, total: 1, label: "1–1 of 1", previous: true, next: true },
   { page: 0, total: 51, label: "1–50 of 51", previous: true, next: false },
   { page: 1, total: 51, label: "51–51 of 51", previous: false, next: true },

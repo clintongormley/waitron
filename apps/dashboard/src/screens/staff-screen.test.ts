@@ -851,9 +851,10 @@ describe("staff-screen", () => {
     expect((el as unknown as { errorKey: string | null }).errorKey).toBe("server.internal");
     const root = list(el).shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
     const banner = root.querySelector("[role=alert]")?.textContent;
-    expect(banner).toContain(codeMessage("server.internal", "es-ES"));
+    expect(banner).toContain(t("staff.load_error"));
     expect(banner).not.toContain("server.internal");
     expect(root.querySelector(".empty")).toBeNull();
+    expect(root.querySelector(".pagination")).toBeNull();
     root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await vi.waitFor(async () => expect(await drawn(el)).toHaveLength(people.length));
     expect(root.querySelector("[role=alert]")).toBeNull();
@@ -1348,7 +1349,7 @@ describe("staff-screen after the server comes back", () => {
       canAdminister: true,
       api,
     });
-    await vi.waitFor(() => expect(alert(el)).toBe(codeMessage("connection.failed")));
+    await vi.waitFor(() => expect(alert(el)).toBe(t("staff.load_error")));
     vi.mocked(api.listStaff).mockResolvedValue(people);
     api.liveData.refresh();
     await vi.waitFor(() => expect(alert(el)).toBeNull());

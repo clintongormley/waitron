@@ -13,7 +13,7 @@ import { en, es } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale } from "../i18n/t.js";
 import { clockTime } from "../tax-office-download.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
-import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
+import { chooseOption, rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import type { TaxOfficeScreen } from "./tax-office-screen.js";
 import "./tax-office-screen.js";
 
@@ -130,13 +130,14 @@ it.each([
       const rate =
         el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>('[name="rate"]')!;
       await rate.updateComplete;
-      const label = rate.shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
+      const label = rate.parentElement!.querySelector("h3")!;
       const fits = () => {
         expect(label.clientWidth).toBeGreaterThan(0);
         expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
       };
       fits();
       const amount = rate.shadowRoot!.querySelector("input")!;
+      expect(amount.getAttribute("aria-label")).toBe(label.textContent);
       await userEvent.fill(amount, "21");
       await rate.updateComplete;
       expect(rate.value).toBe("21");
@@ -150,6 +151,12 @@ it.each([
 async function chooseDate(el: TaxOfficeScreen, range: "issued" | "operation", key: string) {
   await setFiltersOpen(el, range === "operation");
   const chip = dateFilter(el, range);
+  const presets = chip.shadowRoot!.querySelector("wt-combobox");
+  if (presets) {
+    await chooseOption(presets, key);
+    await chip.updateComplete;
+    return;
+  }
   const menu = chip.shadowRoot!.querySelector("wt-row-actions")!;
   await menu.updateComplete;
   await userEvent.click(menu.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
@@ -172,6 +179,16 @@ it("offers distinct Issued and Operation preset menus before showing custom date
   expect(operation?.getAttribute("heading")).toBe("Operation");
   expect(issued?.shadowRoot?.querySelector("wt-input")).toBeNull();
   expect(operation?.shadowRoot?.querySelector("wt-input")).toBeNull();
+  await setFiltersOpen(el, true);
+  const fieldset = el.shadowRoot!.querySelector('[slot="filters-start"]')!;
+  const labels = [...fieldset.querySelectorAll("h3")].map((heading) => heading.textContent);
+  expect(labels).toEqual(["Amount", "VAT rate", "Kind", "Operation"]);
+  const controls = table(el).shadowRoot!.querySelector(".filters-panel-header")!;
+  expect(fieldset.getBoundingClientRect().top).toBeGreaterThan(
+    controls.getBoundingClientRect().bottom,
+  );
+  expect(operation.shadowRoot!.querySelector("wt-combobox")?.value).toBe("any");
+  expect(operation.shadowRoot!.querySelector("wt-row-actions")).toBeNull();
   await chooseDate(el, "issued", "last-month");
   expect(lastQuery(listTaxOfficeInvoices)).toEqual({ from: "2027-12-01", to: "2027-12-31" });
   expect(monthButton(el).textContent!.trim()).toBe("Download December 2027");
@@ -193,12 +210,11 @@ it("restores preset and one-sided operation dates when going back", async () => 
   const listTaxOfficeInvoices = vi.fn().mockResolvedValue(page([]));
   const el = await mount({ listTaxOfficeInvoices });
   const operation = dateFilter(el, "operation");
-  const trigger = () =>
-    operation.shadowRoot!.querySelector('[slot="trigger"]')!.textContent!.trim();
+  await setFiltersOpen(el, true);
+  const preset = operation.shadowRoot!.querySelector("wt-combobox")!;
+  const trigger = () => preset.shadowRoot!.querySelector('[part="value"]')!.textContent!.trim();
   expect(trigger()).toBe("Until 4 Jan 2028");
-  await expect
-    .element(browserPage.getByRole("button", { name: "Operation: Until 4 Jan 2028" }))
-    .toBeVisible();
+  await expect.element(browserPage.getByRole("combobox", { name: "Operation" })).toBeVisible();
   await chooseDate(el, "issued", "last-month");
   await chooseDate(el, "operation", "any");
   await chooseDate(el, "issued", "custom");
@@ -207,13 +223,12 @@ it("restores preset and one-sided operation dates when going back", async () => 
   );
   history.go(-2);
   await back;
+  await setFiltersOpen(el, true);
   await vi.waitFor(() => {
     expect(dateFilter(el, "issued").chosen).toBe("this-month");
     expect(operation.chosen).toBe("custom");
     expect(trigger()).toBe("Until 4 Jan 2028");
-    expect(
-      browserPage.getByRole("button", { name: "Operation: Until 4 Jan 2028" }).query(),
-    ).not.toBeNull();
+    expect(browserPage.getByRole("combobox", { name: "Operation" }).query()).not.toBeNull();
     expect(lastQuery(listTaxOfficeInvoices)).toEqual({
       from: "2028-01-01",
       to: "2028-01-31",

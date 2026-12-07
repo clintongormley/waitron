@@ -126,7 +126,9 @@ describe.each(["light", "dark"] as const)("server-paged table a11y (%s)", (theme
       }
       await el.updateComplete;
       expect(el.shadowRoot!.querySelector(".table-search")).not.toBeNull();
-      expect(el.shadowRoot!.querySelector("[data-next-page]")).not.toBeNull();
+      expect(Boolean(el.shadowRoot!.querySelector("[data-next-page]"))).toBe(
+        !["loading", "error", "read error"].includes(state),
+      );
       if (state === "read error") {
         const alert = el.shadowRoot!.querySelector('[role="alert"]');
         expect(alert?.textContent?.trim()).toBe("Read failed");

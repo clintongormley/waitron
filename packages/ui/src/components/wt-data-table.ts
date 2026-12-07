@@ -14,7 +14,7 @@ import type { PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import { repeat } from "lit/directives/repeat.js";
-import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
+import { baseStyles, disabledStyles, visuallyHiddenStyles } from "../base-styles.js";
 import { iconButtonStyles, trackIconTooltip } from "../icon-button.js";
 import { holdPageCursor, offsetY, releasePageCursor, scrollAncestors } from "../reorder-table.js";
 import { rowActivateButtonStyles, rowOpener, tableRowActivator } from "../row-activate.js";
@@ -230,8 +230,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
         cursor: pointer;
       }
       .pagination button:disabled {
-        color: var(--wt-color-text-muted);
-        cursor: default;
+        ${disabledStyles}
       }
       .pagination button:focus-visible {
         outline: var(--wt-focus-ring);
@@ -478,6 +477,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
         align-items: center;
         justify-content: space-between;
         gap: var(--wt-space-2);
+        margin-block-end: var(--wt-space-2);
       }
 
       .filters-panel h2 {
@@ -3029,7 +3029,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
 
   #renderPaging() {
     const paging = this.serverPaging;
-    if (paging === undefined) return nothing;
+    if (!paging?.total || this.loading || this.readError || this.errorMessage) return nothing;
     const offset = paging.page * paging.pageSize;
     const hasRows = offset < paging.total;
     const move = (event: Event, page: number) => {
@@ -3045,7 +3045,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
       <button
         type="button"
         data-previous-page
-        ?disabled=${this.loading || paging.page <= 0}
+        ?disabled=${paging.page <= 0}
         @click=${(event: Event) => move(event, paging.page - 1)}
       >
         ${this.previousPageLabel}
@@ -3053,7 +3053,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
       <button
         type="button"
         data-next-page
-        ?disabled=${this.loading || offset + paging.pageSize >= paging.total}
+        ?disabled=${offset + paging.pageSize >= paging.total}
         @click=${(event: Event) => move(event, paging.page + 1)}
       >
         ${this.nextPageLabel}

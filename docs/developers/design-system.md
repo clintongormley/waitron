@@ -947,6 +947,7 @@ changes.
 Previous and Next emit `wt-page-change` with `{ page }`. Update `serverPaging` when you receive
 the requested page; the table neither changes it optimistically nor remembers it in storage.
 `pageRangeLabel(from, to, total)`, `previousPageLabel` and `nextPageLabel` supply localized words.
+The page controls are hidden for zero rows, a pending read or a displayed refusal.
 
 `TableRequestController` from `@waitron/ui` owns a list's request state. Give it an injected
 page-read callback; call `setQuery` for changed search/filter/sort/locale values and `move` for a
@@ -965,6 +966,8 @@ paging mode. It offers Filters as soon as there is a slotted field, a column fil
 Handle `wt-filters-clear` to clear the screen-owned fields together. Its empty detail object is
 sent once on Clear all when the table has a slotted filter, supplied tags or server paging. Clear
 all appears inside the open panel, or beside two or more tags while the panel is closed.
+Use `preset-field` on a `wt-date-range-filter` in the panel. It places its presets in a
+combobox and keeps the optional date inputs below the selection.
 
 In tree mode the table keeps a match's ancestor rows and tells each cell, via its second argument's
 `ancestorOnly`, whether the row is present only to hold a descendant's place.

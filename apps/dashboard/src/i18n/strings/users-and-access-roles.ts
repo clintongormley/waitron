@@ -135,6 +135,7 @@ export const catalanUsersAndAccessRoles = {
   "staff.filter_all_roles": "Tots els rols",
   "staff.filter_current": "Actuals",
   "staff.loading": "Carregant usuaris…",
+  "staff.load_error": "No s'han pogut carregar els usuaris.",
   "staff.filter_current_help_label": "Què són els usuaris actuals?",
   "staff.filter_current_help":
     "Inclou tots els usuaris que no s’han desactivat: els actius i els pendents, que ja han rebut una invitació però encara no han configurat el compte.",
