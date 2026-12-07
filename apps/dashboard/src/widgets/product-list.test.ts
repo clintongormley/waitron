@@ -606,6 +606,8 @@ describe("product-list", () => {
     const rows = productRows(await tableRoot(el));
     expect(rows[0]!.textContent).toContain(euros("12,50"));
     expect(rows[1]!.textContent).toContain(`${euros("4,00")}–${euros("7,50")}`);
+    const range = rows[1]!.querySelector('[data-test="price"]')!;
+    expect(getComputedStyle(range).fontVariantNumeric).toBe("tabular-nums");
   });
 
   // Spanish writes a no-break space (U+00A0) before the sign, spelled out here rather than taken

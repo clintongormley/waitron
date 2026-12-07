@@ -238,6 +238,7 @@ export class SetMenusScreen extends LitElement {
             {
               key: "price",
               label: t("set_menus.price"),
+              numeric: true,
               choosable: "shown" as const,
               sortValue: (menu: DashboardMenuSummary) =>
                 menu.setPrice === null ? null : Number(menu.setPrice),

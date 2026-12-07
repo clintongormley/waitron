@@ -1604,7 +1604,7 @@ export class MenuStructureTable extends LitElement {
       {
         key: "price",
         label: t("set_menus.price"),
-        align: "end",
+        numeric: true,
         cell: (row) => this.#priceCell(row),
         filter: structurePriceFilter<TableRow>(this.pricing),
       },

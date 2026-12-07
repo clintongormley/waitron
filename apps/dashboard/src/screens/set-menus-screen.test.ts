@@ -82,6 +82,15 @@ it("sorts prices numerically and searches its own menu names", async () => {
   const rows = () =>
     [...table.shadowRoot!.querySelectorAll('tbody [part="name"]')].map((el) => el.textContent);
   expect(rows()).toEqual(["Daily menu", "Weekend menu"]);
+  const priceHeading = table.shadowRoot!.querySelector('[data-sort="price"]')!.closest("th")!;
+  const priceCell =
+    table.shadowRoot!.querySelector<HTMLTableRowElement>("tbody tr")!.cells[
+      priceHeading.cellIndex
+    ]!;
+  expect(getComputedStyle(priceCell)).toMatchObject({
+    textAlign: "end",
+    fontVariantNumeric: "tabular-nums",
+  });
   await page.elementLocator(table.shadowRoot!.querySelector('[data-sort="price"]')!).click();
   await vi.waitFor(() => expect(rows()).toEqual(["Weekend menu", "Daily menu"]));
   await page.getByRole("searchbox", { name: "Search set menus" }).fill("daily");

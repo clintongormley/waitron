@@ -860,6 +860,7 @@ it("keeps a click in a dish's price field to the field beside a set menu's row",
   const prices = listen(el, "wt-structure-price");
   const field = await vi.waitFor(() => row(el, "m-lager")!.querySelector("wt-price-input")!);
   const input = field.shadowRoot!.querySelector("input")!;
+  expect(getComputedStyle(input).fontVariantNumeric).toBe("tabular-nums");
   const box = input.getBoundingClientRect();
   const hit = table(el).shadowRoot!.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
   expect(field.contains(hit)).toBe(true);
