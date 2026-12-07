@@ -293,10 +293,10 @@ export class WtStepSheet extends LitElement {
   @property({ attribute: false }) floor: Element | null = null;
   /** An element such as the row the step acts on, which the wide panel keeps clear of while it is
    * drawn, as {@link placeMenuPanel} describes. A bottom sheet it shows itself (not one drawn for
-   * `wt-row-actions`, nor a `modal` one) keeps clear of it as far as its scroller allows, giving
-   * the scroller room at its end while it is shown; past that it covers the element rather than
-   * scroll away its head and first two rows, or any row up to the last one marked
-   * `data-sheet-keep`. The panel is placed again when it changes size or is replaced, not when it
+   * `wt-row-actions`, nor a `modal` one) keeps clear of it as far as scrolling allows, padding the
+   * end of an element set to scroll that holds it, never the page, while it is shown; past that
+   * it covers the element rather than scroll away its head and first two rows, or any row up to
+   * the last one marked `data-sheet-keep`. The panel is placed again when it changes size or is replaced, not when it
    * only moves. */
   @property({ attribute: false }) clear: Element | null = null;
 
@@ -548,10 +548,12 @@ export class WtStepSheet extends LitElement {
     this.#rememberedOn = anchor;
   };
 
-  /** A bottom sheet with a drawn `clear` element scrolls it to sit a gap above the sheet, padding
-   * the end of its scroller where that cannot scroll so far, and never past the scroller's top,
-   * then ends the sheet's top a gap below it where the sheet would still cover it, its rows
-   * scrolling inside. */
+  /** A bottom sheet with a drawn `clear` element scrolls it to sit a gap above the sheet, never past
+   * the top of what scrolls. It tries each element set to scroll that holds it, nearest first, up
+   * to the first that scrolls: one that cannot scroll so far is padded at its end, or passed over
+   * where its height grows with its padding; the last scrolls as far as it can, and where none
+   * scrolls the page does. It then ends the sheet's top a gap below the element where the sheet
+   * would still cover it, its rows scrolling inside. */
   #keepClearAbove(): void {
     const clear = this.clear && drawnBox(this.clear);
     if (!clear) {
@@ -565,15 +567,18 @@ export class WtStepSheet extends LitElement {
     const sheetTop = sheetBottom - this.sheet.offsetHeight;
     const over = clear.bottom + gap - sheetTop;
     if (over <= 0) return;
-    const scroller = scrollerOf(this.clear!);
-    // A scroller's top padding for scrolling keeps rows clear of a sticky header over it.
-    const viewTop =
-      (scroller ? Math.max(0, scroller.getBoundingClientRect().top) : 0) +
-      (parseFloat(getComputedStyle(scroller ?? document.documentElement).scrollPaddingTop) || 0);
-    const by = Math.min(over, clear.top - viewTop - gap);
-    if (by > 0) {
-      if (scroller) this.#makeRoom(scroller, by);
-      (scroller ?? document.scrollingElement)?.scrollBy({ top: by, behavior: "instant" });
+    const scrollers = scrollersOf(this.clear!);
+    for (const [index, scroller] of scrollers.entries()) {
+      // A scroller's top padding for scrolling keeps rows clear of a sticky header over it.
+      const viewTop =
+        (scroller ? Math.max(0, scroller.getBoundingClientRect().top) : 0) +
+        (parseFloat(getComputedStyle(scroller ?? document.documentElement).scrollPaddingTop) || 0);
+      const by = Math.min(over, clear.top - viewTop - gap);
+      const last = index === scrollers.length - 1;
+      if (by > 0 && ((scroller !== null && this.#makeRoom(scroller, by)) || last)) {
+        (scroller ?? document.scrollingElement)?.scrollBy({ top: by, behavior: "instant" });
+        break;
+      }
     }
     const bottom = this.clear!.getBoundingClientRect().bottom + gap;
     // It keeps at least its head and first two rows, or every row up to the last one marked
@@ -594,10 +599,17 @@ export class WtStepSheet extends LitElement {
     if (room < this.sheet.offsetHeight) this.sheet.style.maxHeight = `${room}px`;
   }
 
-  /** Pads the end of `scroller`, which can then scroll at least `by` further; the room only grows
-   * while the sheet is shown. */
-  #makeRoom(scroller: HTMLElement, by: number): void {
-    if (scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop >= by) return;
+  /** Whether `scroller` can scroll `by` further, padding its end for that unless its height grows
+   * with its padding; the room only grows while the sheet is shown. */
+  #makeRoom(scroller: HTMLElement, by: number): boolean {
+    if (scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop >= by) return true;
+    const padding = parseFloat(getComputedStyle(scroller).paddingBlockEnd);
+    const taller = measuredWith(
+      scroller,
+      { "padding-block-end": `${padding + 1}px` },
+      () => scroller.clientHeight,
+    );
+    if (taller !== scroller.clientHeight) return false;
     if (this.#room?.scroller !== scroller) {
       this.#giveRoomBack();
       this.#room = {
@@ -611,6 +623,7 @@ export class WtStepSheet extends LitElement {
     const short = scroller.clientHeight + scroller.scrollTop + by - contentEnd(scroller);
     this.#room.added += Math.ceil(short);
     scroller.style.paddingBlockEnd = `${this.#room.base + this.#room.added}px`;
+    return true;
   }
 
   #giveRoomBack(): void {
@@ -823,32 +836,46 @@ export class WtStepSheet extends LitElement {
   }
 }
 
-/** The nearest element `element` scrolls inside, across shadow roots, else the nearest set to
- * scroll whose content fits it; null for the page itself. */
-function scrollerOf(element: Element): HTMLElement | null {
+/** The elements set to scroll that `element` is inside, across shadow roots, nearest first, up to
+ * the first it scrolls inside; where it scrolls inside none, they end with null for the page. */
+function scrollersOf(element: Element): (HTMLElement | null)[] {
   const up = (at: Element): Element | null =>
     at.assignedSlot ?? at.parentElement ?? (at.parentNode as ShadowRoot | null)?.host ?? null;
-  let short: HTMLElement | null = null;
+  const found: (HTMLElement | null)[] = [];
   for (let at = up(element); at !== null; at = up(at)) {
     if (at === document.documentElement || at === document.body) break;
     if (!/(auto|scroll)/.test(getComputedStyle(at).overflowY)) continue;
-    if (at.scrollHeight > at.clientHeight) return at as HTMLElement;
-    short ??= at as HTMLElement;
+    found.push(at as HTMLElement);
+    if (at.scrollHeight > at.clientHeight) return found;
   }
-  return short;
+  return [...found, null];
 }
 
 /** How far `scroller`'s content and end padding reach, read while its own height is held at none,
  * so space below content that fits it does not count. */
 function contentEnd(scroller: HTMLElement): number {
-  const { style } = scroller;
-  const held = ["min-height", "max-height"].map(
+  return measuredWith(
+    scroller,
+    { "min-height": "0px", "max-height": "0px" },
+    () => scroller.scrollHeight,
+  );
+}
+
+/** What `read` returns while `element` has `declarations`, its own inline ones put back after. */
+function measuredWith<T>(
+  element: HTMLElement,
+  declarations: Record<string, string>,
+  read: () => T,
+): T {
+  const { style } = element;
+  const own = Object.keys(declarations).map(
     (name) => [name, style.getPropertyValue(name), style.getPropertyPriority(name)] as const,
   );
-  for (const [name] of held) style.setProperty(name, "0px", "important");
-  const end = scroller.scrollHeight;
-  for (const [name, value, priority] of held) style.setProperty(name, value, priority);
-  return end;
+  for (const [name, value] of Object.entries(declarations))
+    style.setProperty(name, value, "important");
+  const result = read();
+  for (const [name, value, priority] of own) style.setProperty(name, value, priority);
+  return result;
 }
 
 function slottedElements(rows: HTMLElement): Element[] {

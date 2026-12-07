@@ -1261,6 +1261,10 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     host.append(order);
     order.scrollTop = scrolled;
     if (clear) step.clear = row;
+    await opened(step);
+    return { step, row, order };
+  }
+  async function opened(step: WtStepSheet) {
     step.open = true;
     await step.updateComplete;
     await frames(2);
@@ -1269,7 +1273,6 @@ describe("on a phone, keeping clear of the row it acts on", () => {
         .getAnimations()
         .map((animation) => animation.finished),
     );
-    return { step, row, order };
   }
   const box = (element: Element) => element.getBoundingClientRect();
   const rows = (step: WtStepSheet) => step.shadowRoot!.querySelector<HTMLElement>(".rows")!;
@@ -1325,6 +1328,59 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     expect(order.style.minHeight).toBe("844px");
     expect(order.style.getPropertyPriority("min-height")).toBe("important");
     expect(order.style.maxHeight).toBe("");
+  });
+
+  it("scrolls the page where the box a low row sits in grows with its content, never padding that box", async () => {
+    await page.viewport(390, 844);
+    const step = (await mount(
+      `<wt-step-sheet heading="Why?" back-label="Hake">${reasons(2)}</wt-step-sheet>`,
+    )) as WtStepSheet;
+    const tall = document.createElement("div");
+    tall.style.cssText = "height: 3000px; padding-top: 1000px; box-sizing: border-box";
+    const inner = document.createElement("div");
+    inner.style.cssText = "overflow: auto";
+    const row = document.createElement("div");
+    row.style.cssText = "margin-top: 100px; height: 100px";
+    inner.append(row);
+    tall.append(inner);
+    host.append(tall);
+    document.scrollingElement!.scrollTop = 400;
+    step.clear = row;
+    await opened(step);
+    expect(document.scrollingElement!.scrollTop).toBeGreaterThan(400);
+    expect(box(row).bottom).toBeCloseTo(box(sheet(step)).top - 8, 0);
+    for (let time = 0; time < 30; time++) step.reposition();
+    expect(inner.style.paddingBlockEnd).toBe("");
+    expect(inner.clientHeight).toBe(200);
+    expect(box(row).bottom).toBeCloseTo(box(sheet(step)).top - 8, 0);
+  });
+
+  it("pads a fixed-height list under a header whose rows fit it", async () => {
+    await page.viewport(390, 844);
+    const step = (await mount(
+      `<wt-step-sheet heading="Why?" back-label="Hake">${reasons(2)}</wt-step-sheet>`,
+    )) as WtStepSheet;
+    const screen = document.createElement("div");
+    screen.style.cssText = "position: fixed; inset: 0; display: flex; flex-direction: column";
+    const header = document.createElement("div");
+    header.style.cssText = "flex: none; height: 60px";
+    const list = document.createElement("div");
+    list.style.cssText =
+      "flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column";
+    for (let index = 0; index < 7; index++) {
+      const line = document.createElement("div");
+      line.style.cssText = "flex: none; height: 100px";
+      list.append(line);
+    }
+    screen.append(header, list);
+    host.append(screen);
+    const row = list.lastElementChild!;
+    step.clear = row;
+    await opened(step);
+    expect(list.style.paddingBlockEnd).not.toBe("");
+    expect(list.scrollTop).toBeGreaterThan(0);
+    expect(box(row).bottom).toBeCloseTo(box(sheet(step)).top - 8, 0);
+    expect(list.scrollHeight).toBe(list.clientHeight + list.scrollTop);
   });
 
   it("gives the room back when it closes, and when it is taken off the page", async () => {
