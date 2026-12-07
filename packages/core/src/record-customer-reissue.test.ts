@@ -1,10 +1,10 @@
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { decimal, deviceOrigin, negateDecimal, seriesId as brandSeriesId } from "@waitron/shared";
+import { decimal, deviceOrigin, negateDecimal } from "@waitron/shared";
 import type { DeviceId, NodeId, SaleId, SeriesId } from "@waitron/shared";
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
-import type { Counterparty, TrustedClock } from "@waitron/fiscal";
+import type { Counterparty } from "@waitron/fiscal";
 import {
   CORE_MIGRATIONS,
   billAdvances,
@@ -35,7 +35,7 @@ import {
 } from "./record-customer-reissue.js";
 import { recordSale, type RecordSaleInput } from "./record-sale.js";
 import { seedReceiptCorrectionByDifferences } from "../test/seeded-corrections.js";
-import { seedTaxpayer } from "../test/fixtures.js";
+import { clockAt, seedSeries, seedTaxpayer } from "../test/fixtures.js";
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS],
@@ -58,34 +58,10 @@ let sessionId: string;
 let personId: string;
 let backend: FakeFiscalBackend;
 
-function clockAt(instant: Date, offsetMinutes = 60): TrustedClock {
-  return {
-    now: () => ({
-      instant,
-      offsetMinutes,
-      confident: true,
-      confidence: "anchored",
-      anchorAgeSeconds: 0,
-    }),
-    anchor: () => {
-      throw new Error("not used");
-    },
-    currentAnchor: () => null,
-  };
-}
-
-async function seriesOf(code: string, purpose: "full" | "full_corrective"): Promise<SeriesId> {
-  const [row] = await suite.db
-    .insert(invoiceSeries)
-    .values({ nodeId, code, purpose })
-    .returning({ id: invoiceSeries.id });
-  return brandSeriesId(row!.id);
-}
-
 beforeEach(async () => {
   ({ deviceId, nodeId } = await seedTaxpayer(suite.db));
-  fullSeriesId = await seriesOf("F", "full");
-  fullRectSeriesId = await seriesOf("FR", "full_corrective");
+  fullSeriesId = await seedSeries(suite.db, nodeId, "F", "full");
+  fullRectSeriesId = await seedSeries(suite.db, nodeId, "FR", "full_corrective");
   await suite.db.update(taxpayer).set({ taxpayerDomicile: "8 Tax Street, 28001 Madrid" });
   const [person] = await seedPersons(suite.db, {
     displayName: "Supervisor",
@@ -149,7 +125,7 @@ async function sellFull(overrides: Partial<RecordSaleInput> = {}): Promise<SaleI
         },
       ],
       settlement: PAID,
-      clock: clockAt(SOLD),
+      clock: clockAt(SOLD.toISOString(), 60),
       ...overrides,
     }),
   );
@@ -192,7 +168,7 @@ function takeOff(
         tax: negateDecimal(tax),
       })),
       authz: { sessionId },
-      clock: clockAt(SOLD),
+      clock: clockAt(SOLD.toISOString(), 60),
     });
   });
 }
@@ -210,7 +186,7 @@ function moveInput(
     fullSeriesId,
     correctiveSeriesId: fullRectSeriesId,
     authz: { sessionId },
-    clock: clockAt(MOVED, 120),
+    clock: clockAt(MOVED.toISOString(), 120),
     operatorId: personId,
     locale: "es-ES",
     invoiceLocales: ["es-ES", "ca-ES"],

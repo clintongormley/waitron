@@ -1,13 +1,7 @@
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  AppError,
-  decimal,
-  deviceOrigin,
-  saleId as brandSaleId,
-  seriesId as brandSeriesId,
-} from "@waitron/shared";
+import { AppError, decimal, deviceOrigin, saleId as brandSaleId } from "@waitron/shared";
 import type { DeviceId, NodeId, SaleId, SeriesId } from "@waitron/shared";
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
 import type {
@@ -43,7 +37,7 @@ import { recordReissue } from "./record-reissue.js";
 import { recordReplacement } from "./record-replacement.js";
 import { recordSale, type RecordSaleInput } from "./record-sale.js";
 import { recordVoid } from "./record-void.js";
-import { seedCorrectiveSeries, seedTaxpayer } from "../test/fixtures.js";
+import { seedCorrectiveSeries, seedSeries, seedTaxpayer } from "../test/fixtures.js";
 
 /** Keeps what each correction tells the backend beside the corrective itself. */
 class KeepsRequestsBackend extends FakeFiscalBackend {
@@ -116,18 +110,10 @@ async function openSession(personId: string): Promise<string> {
   return session.id;
 }
 
-async function seriesOf(code: string, purpose: "full" | "full_corrective"): Promise<SeriesId> {
-  const [row] = await suite.db
-    .insert(invoiceSeries)
-    .values({ nodeId, code, purpose })
-    .returning({ id: invoiceSeries.id });
-  return brandSeriesId(row!.id);
-}
-
 beforeEach(async () => {
   ({ deviceId, nodeId, seriesId: receiptSeriesId } = await seedTaxpayer(suite.db));
-  fullSeriesId = await seriesOf("F", "full");
-  fullRectSeriesId = await seriesOf("FR", "full_corrective");
+  fullSeriesId = await seedSeries(suite.db, nodeId, "F", "full");
+  fullRectSeriesId = await seedSeries(suite.db, nodeId, "FR", "full_corrective");
   rectSeriesId = await seedCorrectiveSeries(suite.db, nodeId);
   await suite.db.update(taxpayer).set({ taxpayerDomicile: DOMICILE });
   supervisorId = await seedPerson("supervisor");
