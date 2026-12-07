@@ -1356,14 +1356,14 @@ describe("setup-app", () => {
     await flush(el);
     expect(first?.checked).toBe(true);
     expect(await bottomOf(await screenHost(el, "cloud-restore"))).toBe(
-      "Waitron Cloud could not verify this recovery request’s approval.",
+      "The Waitron Cloud sign-in that approved this request has ended.",
     );
     expect(root.querySelector("setup-recovery-copy")).toBe(copy);
     second!.click();
     await flush(el);
     expect(root.querySelector("setup-recovery-copy")).toBeNull();
     expect(await bottomOf(await screenHost(el, "cloud-restore"))).toBe(
-      "The backup choice is out of date.",
+      "The copy choice is out of date.",
     );
     const [refreshed] = root.querySelectorAll<HTMLInputElement>('input[type="radio"]');
     expect(refreshed?.checked).toBe(false);
@@ -1387,7 +1387,7 @@ describe("setup-app", () => {
     expect(root.querySelector("fieldset")?.disabled).toBe(true);
     expect(pickEarlier?.checked).toBe(true);
     expect(await bottomOf(await screenHost(el, "cloud-restore"))).toBe(
-      "The backup choice is locked for this recovery request.",
+      "The copy choice is fixed for this recovery request.",
     );
   });
 
