@@ -15,6 +15,12 @@ afterEach(cleanupWidgets);
 const initialLocale = currentLocale();
 afterEach(() => setLocale(initialLocale));
 
+it("shows the precision field label in Catalan", async () => {
+  setLocale("ca-ES");
+  await mountWidget<UnitForm>("dashboard-unit-form", { open: true });
+  await expect.element(page.getByText("Decimals", { exact: true })).toBeVisible();
+});
+
 function change(el: UnitForm, testId: string, value: string): void {
   const field = el.shadowRoot!.querySelector(`[data-test=${testId}]`)!;
   if (field.localName === "wt-combobox") {

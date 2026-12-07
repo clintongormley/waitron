@@ -658,6 +658,18 @@ it("names the duplicate unit in English and Spanish and explains a refusal witho
   expect(codeMessage(code, "es")).toBe("Ya hay otra unidad con ese nombre.");
 });
 
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "inserts the duplicate unit name literally in %s",
+  (locale) => {
+    expect(codeMessage("unit.name_taken", locale, { name: "Crate $&" })).toBe(
+      "Ja hi ha una altra unitat amb el nom «Crate $&».",
+    );
+    expect(codeMessage("unit.name_taken", locale)).toBe(
+      "Ja hi ha una altra unitat amb el mateix nom.",
+    );
+  },
+);
+
 it("says a booking's table needs clearing in both languages", () => {
   expect(codeMessage("table.needs_clearing", "en")).toBe("That table still needs clearing.");
   expect(codeMessage("table.needs_clearing", "es")).toBe("Esa mesa está por recoger.");

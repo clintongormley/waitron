@@ -284,6 +284,14 @@ it("treats an unadded name as a draft and restores it when the operator discards
   }
 });
 
+it("labels the new option field in Catalan", async ({ onTestFinished }) => {
+  const locale = currentLocale();
+  onTestFinished(() => setLocale(locale));
+  setLocale("ca-ES");
+  await mount();
+  await expect.element(page.getByRole("textbox", { name: "Opció nova" })).toBeVisible();
+});
+
 it("submits a new list once, minting an id for every option so a brand-new one can be the default", async () => {
   const { el, host } = await mount();
   const submitted = record(host);

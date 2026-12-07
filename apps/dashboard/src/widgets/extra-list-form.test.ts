@@ -852,6 +852,19 @@ it("paints its own error text with the danger token and keeps the row controls t
 // A lone `wt-input` in a `<td>` has no width of its own, so an automatic table layout gives the
 // column whatever its HEADER needs and nothing more. Measured, not asserted on text — `.value` reads
 // "12.50" either way.
+it("labels the phone price per portion in Catalan", async () => {
+  const locale = currentLocale();
+  const { innerWidth, innerHeight } = window;
+  onTestFinished(() => setLocale(locale));
+  onTestFinished(() => page.viewport(innerWidth, innerHeight));
+  await page.viewport(390, 844);
+  setLocale("ca-ES");
+  const { el } = await mount({ value: addons });
+  const label = field(el, "item-0-price").previousElementSibling!;
+  await expect.element(page.elementLocator(label)).toBeVisible();
+  expect(label.textContent).toBe("Preu per ració");
+});
+
 it("shows a whole price, not a truncated one, at phone width", async () => {
   const width = window.innerWidth,
     height = window.innerHeight;
