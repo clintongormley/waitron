@@ -1,0 +1,334 @@
+import { installedContentLanguagePresentation } from "@waitron/country-packs";
+import { css, html, nothing, type ReactiveControllerHost } from "lit";
+import { live } from "lit/directives/live.js";
+import { languageDisplayName } from "@waitron/shared";
+import type { WtRowActions } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-choice-tile.js";
+import "@waitron/ui/src/components/wt-combobox.js";
+import "@waitron/ui/src/components/wt-icon.js";
+import "@waitron/ui/src/components/wt-row-actions.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
+import type { RoleEquipment } from "../api/device-session-api.js";
+import type { TillSaleResult } from "../api/payments-api.js";
+import type { InvoiceDeliveryStatus, InvoiceOfferedPrinter } from "../api/invoice-delivery-api.js";
+import { byDefaultThenName } from "../state/printer-order.js";
+import { deliversAsFullInvoice } from "./ticket-delivery.js";
+
+/** `whole`: a full invoice printed by its delivery route rather than a receipt copy's. */
+export interface PrintAgainPrinter {
+  id: string;
+  name: string;
+  whole: boolean;
+  a4?: true;
+}
+
+/** No `printerId` when the device lists none: the box then prints on the device's own. */
+export interface PrintAgainChoice {
+  printerId?: string;
+  whole: boolean;
+  language?: string;
+}
+
+/** Sends one print; answers the refusal's words, or undefined once it was sent. */
+export type PrintAgain = (choice: PrintAgainChoice) => Promise<string | undefined>;
+
+/** The receipt printers this device may print on now, its own first, when a receipt can print;
+ * then the printers a full invoice may be printed on whole. A portable printer another device
+ * holds, or one switched off, is left out: the box refuses them for this print. */
+export function printAgainPrinters(
+  receipt: RoleEquipment | undefined,
+  copies: boolean,
+  whole: readonly InvoiceOfferedPrinter[],
+): PrintAgainPrinter[] {
+  const own = receipt?.resolved ?? undefined;
+  const usable = (receipt?.choices ?? []).filter((item) => item.available && !item.heldBy);
+  const listed =
+    own === undefined || usable.some((item) => item.id === own.id) ? usable : [own, ...usable];
+  const receipts = copies
+    ? byDefaultThenName(listed, (item) => item.id === own?.id).map(({ id, name }) => ({
+        id,
+        name,
+        whole: false,
+      }))
+    : [];
+  return [
+    ...receipts,
+    ...whole
+      .filter((printer) => !receipts.some((each) => each.id === printer.id))
+      .map(({ id, name, kind }) => ({
+        id,
+        name,
+        whole: true,
+        ...(kind === "a4" ? { a4: true as const } : {}),
+      })),
+  ];
+}
+
+/** Prints a found receipt from Print again's sheet: its original when `original`, else a copy. */
+export type FoundReceiptPrint = (
+  choice: PrintAgainChoice,
+  original: boolean,
+) => Promise<string | undefined>;
+
+/** Print again on a found receipt. `designation` is what a receipt print would be, as the receipt
+ * screen decides it; null when no receipt can print, leaving a full invoice's own printers. */
+export function foundPrintAgainView(
+  ticket: {
+    invoicePrintersEnabled: boolean;
+    canPrintReceipt: boolean;
+    receiptCopiesOnly: boolean;
+    receiptEquipment?: RoleEquipment;
+    deviceReceiptRole?: RoleEquipment;
+    deliveries?: InvoiceDeliveryStatus | null;
+    copyLanguages: string[];
+    result: Pick<TillSaleResult, "invoiceType" | "locale">;
+    invoiceLocale: string;
+    deliveryBusy: boolean;
+    originalReceiptBusy: boolean;
+    printAgain?: FoundReceiptPrint;
+  },
+  designation: "original" | "duplicate" | null,
+  opened: () => void,
+): PrintAgainView {
+  const choosesPrinter = ticket.invoicePrintersEnabled && ticket.canPrintReceipt;
+  const role = ticket.receiptEquipment ?? ticket.deviceReceiptRole;
+  // A bill's original takes no printer: it prints on the device's own.
+  const ownOnly = designation === "original" && !ticket.receiptCopiesOnly && role?.resolved;
+  const receipt = ownOnly ? { ...role, choices: [] } : role;
+  const full = choosesPrinter && deliversAsFullInvoice(ticket.result);
+  const whole = (full && ticket.deliveries?.actions.print?.printers) || [];
+  const printers = printAgainPrinters(receipt, designation !== null, whole);
+  return {
+    hint: role?.resolved?.name ?? "",
+    printers,
+    languages: designation === "duplicate" ? ticket.copyLanguages : [],
+    defaultLanguage: ticket.result.locale ?? ticket.invoiceLocale,
+    guestLanguage: ticket.result.locale,
+    busy:
+      ticket.deliveryBusy ||
+      ticket.originalReceiptBusy ||
+      (choosesPrinter && printers.length === 0),
+    print: async (choice) => ticket.printAgain?.(choice, designation === "original"),
+    opened,
+  };
+}
+
+/** What the receipt screen gives Print again's sheet each time it draws. */
+export interface PrintAgainView {
+  /** The device's own receipt printer, named on the row. */
+  hint: string;
+  printers: PrintAgainPrinter[];
+  /** The languages a copy may print in; Language shows only with more than one. */
+  languages: string[];
+  defaultLanguage: string;
+  guestLanguage?: string;
+  busy: boolean;
+  print: PrintAgain;
+  opened: () => void;
+}
+
+export const printAgainSheetStyles = css`
+  .print-again {
+    display: block;
+  }
+
+  .print-again > wt-choice-tile {
+    display: block;
+  }
+
+  .print-again-content {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: var(--wt-space-5);
+    color: var(--wt-color-text);
+  }
+
+  .print-again-content h2 {
+    margin: 0;
+    padding: var(--wt-space-1) var(--wt-space-4) var(--wt-space-2);
+    font-size: var(--wt-font-size-lg);
+    font-weight: var(--wt-font-weight-bold);
+  }
+
+  .print-again-content wt-combobox {
+    margin: calc(var(--wt-space-1) + var(--wt-space-1) / 2) var(--wt-space-4);
+  }
+
+  .print-again-content .refusal {
+    margin: var(--wt-space-2) var(--wt-space-4) 0;
+    padding-inline-start: var(--wt-space-2);
+    border-inline-start: var(--wt-space-1) solid var(--wt-color-danger);
+    overflow-wrap: anywhere;
+  }
+
+  .print-again-content .print {
+    padding: var(--wt-space-3) var(--wt-space-4) 0;
+  }
+
+  .print-again-content .print wt-button {
+    width: 100%;
+    --wt-tap-min: calc(var(--wt-space-6) + var(--wt-space-5) - var(--wt-space-1));
+    --wt-action-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+  }
+`;
+
+/** Print again's row on the receipt screen and the sheet it opens, drawn in its host's shadow root
+ * with {@link printAgainSheetStyles}. The printer chosen is for this print only; the device keeps
+ * its own. */
+export class PrintAgainSheet {
+  #printerId = "";
+  #language = "";
+  #refusal = "";
+  #sending = false;
+  #open = false;
+  #view?: PrintAgainView;
+
+  constructor(private readonly host: ReactiveControllerHost & HTMLElement) {}
+
+  #set(change: () => void): void {
+    change();
+    this.host.requestUpdate();
+  }
+
+  #opened(open: boolean): void {
+    const view = this.#view!;
+    this.#set(() => {
+      this.#open = open;
+      if (!open) return;
+      this.#printerId = view.printers[0]?.id ?? "";
+      this.#language = view.languages.includes(view.defaultLanguage)
+        ? view.defaultLanguage
+        : (view.languages[0] ?? "");
+      this.#refusal = "";
+    });
+    if (open) view.opened();
+  }
+
+  async #print(): Promise<void> {
+    const view = this.#view!;
+    const printer = view.printers.find((each) => each.id === this.#printerId);
+    const whole = printer?.whole ?? false;
+    const asksLanguage = !whole && view.languages.length > 1;
+    this.#set(() => {
+      this.#sending = true;
+      this.#refusal = "";
+    });
+    try {
+      const refusal = await view.print({
+        ...(printer === undefined ? {} : { printerId: printer.id }),
+        whole,
+        ...(asksLanguage ? { language: this.#language } : {}),
+      });
+      if (refusal === undefined)
+        this.host.shadowRoot
+          ?.querySelector<WtRowActions>("wt-row-actions.print-again")
+          ?.hide({ restoreFocus: true });
+      else this.#set(() => (this.#refusal = refusal));
+    } finally {
+      this.#set(() => (this.#sending = false));
+    }
+  }
+
+  #languageLabel(language: string, guest: string | undefined): string {
+    const name = languageDisplayName(
+      language,
+      currentLocale(),
+      true,
+      installedContentLanguagePresentation(),
+    );
+    return language === guest ? fill(t("receipt_screen.guest_language"), { language: name }) : name;
+  }
+
+  render(view: PrintAgainView) {
+    this.#view = view;
+    if (!view.printers.some((each) => each.id === this.#printerId))
+      this.#printerId = view.printers[0]?.id ?? "";
+    const printer = view.printers.find((each) => each.id === this.#printerId);
+    const mixed = view.printers.some((each) => each.a4);
+    return html`<wt-row-actions
+      class="print-again"
+      bottom-sheet
+      focus-sheet
+      sheet-label=${t("receipt_screen.print_again")}
+      ?data-open=${this.#open}
+      @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) =>
+        this.#opened(event.detail.open)}
+    >
+      <wt-choice-tile
+        slot="opener"
+        size="row"
+        check-position="none"
+        data-test="reprint"
+        aria-expanded=${String(this.#open)}
+        .label=${t("receipt_screen.print_again")}
+        .hint=${view.hint}
+        ><wt-icon slot="leading" name="printer"></wt-icon
+      ></wt-choice-tile>
+      <div class="print-again-content" data-keep-open>
+        <h2 data-print-again-title>${t("receipt_screen.print_again")}</h2>
+        ${
+          view.printers.length === 0
+            ? nothing
+            : html`<wt-combobox
+                name="printerId"
+                variant="boxed"
+                label-above
+                search="never"
+                ?preserve-order=${true /* The device's own printer first, then by name. */}
+                .label=${t("receipt_screen.printer")}
+                .value=${live(this.#printerId)}
+                .options=${view.printers.map((each) => ({
+                  value: each.id,
+                  label: mixed && each.a4 ? `${each.name} · A4` : each.name,
+                }))}
+                @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                  event.stopPropagation();
+                  this.#set(() => (this.#printerId = event.detail.value));
+                }}
+              ></wt-combobox>`
+        }
+        ${
+          printer?.whole || view.languages.length < 2
+            ? nothing
+            : html`<wt-combobox
+                name="language"
+                variant="boxed"
+                label-above
+                search="never"
+                ?preserve-order=${true}
+                .label=${t("receipt_screen.language")}
+                .value=${live(this.#language)}
+                .options=${view.languages.map((language) => ({
+                  value: language,
+                  label: this.#languageLabel(language, view.guestLanguage),
+                }))}
+                @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                  event.stopPropagation();
+                  this.#set(() => (this.#language = event.detail.value));
+                }}
+              ></wt-combobox>`
+        }
+        ${
+          this.#refusal === ""
+            ? nothing
+            : html`<p class="refusal" role="alert" data-print-again-refusal>${this.#refusal}</p>`
+        }
+        <div class="print">
+          <wt-button
+            variant="primary"
+            data-print-again
+            ?loading=${this.#sending}
+            ?disabled=${view.busy || this.#sending}
+            @click=${() => void this.#print()}
+            ><wt-icon slot="start" name="printer" aria-hidden="true"></wt-icon>${
+              printer === undefined
+                ? t("receipt_screen.print_again")
+                : fill(t("invoice.print_on"), { printer: printer.name })
+            }</wt-button
+          >
+        </div>
+      </div>
+    </wt-row-actions>`;
+  }
+}

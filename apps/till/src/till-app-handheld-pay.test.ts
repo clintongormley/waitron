@@ -6650,15 +6650,13 @@ describe("the document choice on a handheld", () => {
     const ticket = ticketView(el)!;
     const ticketAction = (action: string) =>
       ticket.shadowRoot!.querySelector<HTMLElement>(`[data-test="${action}"]`)!;
-    await userEvent.click(ticketAction("document-print-toggle"));
-    await flush(el);
-    await vi.waitFor(() => expect(ticketAction("reprint")).not.toBeNull());
-
     await userEvent.click(ticketAction("reprint"));
+    await flush(el);
+    await userEvent.click(ticket.shadowRoot!.querySelector<HTMLElement>("[data-print-again]")!);
     await flush(el);
 
     expect(api.getTransactionReceipt).toHaveBeenCalledWith("sale-paid", expect.any(Object));
-    expect(api.reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-paid", undefined);
+    expect(api.reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-paid", undefined, "p1");
   });
 
   it("Finish table finishes the table once", async () => {

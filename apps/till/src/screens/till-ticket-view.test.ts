@@ -313,7 +313,7 @@ describe("till-ticket-view", () => {
         originalReceiptAvailable: invoiceType === "F1",
       });
       const toggle = el.shadowRoot!.querySelector<HTMLElement & { label?: string }>(
-        "[data-test=document-print-toggle]",
+        invoiceType === "F1" ? "[data-test=document-print-toggle]" : "[data-test=reprint]",
       )!;
       const status = el.shadowRoot!.querySelector("[data-test=original-delivery]")!;
       expect(status.querySelector("p:not([role])")?.textContent?.trim()).toBe(message);
@@ -334,7 +334,10 @@ describe("till-ticket-view", () => {
       for (const availability of ["canPrintReceipt", "invoicePrintersEnabled"] as const) {
         el[availability] = false;
         await el.updateComplete;
-        expect(el.shadowRoot!.querySelector("[data-test=document-print-toggle]")).toBeNull();
+        // Print again's row prints from its sheet on any device that may print.
+        expect(el.shadowRoot!.querySelector("[data-test=reprint]") === null).toBe(
+          availability === "canPrintReceipt",
+        );
         expect(
           el.shadowRoot!.querySelector("[data-test=original-delivery] p")?.textContent?.trim(),
         ).toBe(
@@ -454,9 +457,7 @@ describe("till-ticket-view", () => {
         },
       },
     });
-    await userEvent.click(
-      el.shadowRoot!.querySelector<HTMLElement>("[data-test=document-print-toggle]")!,
-    );
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=reprint]")!);
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-test=original-delivery]")?.textContent).toContain(
       "The original has not been sent to a printer.",
@@ -606,10 +607,13 @@ describe("till-ticket-view", () => {
     expect(captured!.bubbles).toBe(true);
   });
 
-  it("a found receipt's Print again asks for a reprint, and its top bar's Back asks to go back", async () => {
+  it("a found receipt's Print again prints a copy from its sheet, and its top bar's Back asks to go back", async () => {
+    const printAgain = vi.fn<NonNullable<TillTicketView["printAgain"]>>();
+    printAgain.mockResolvedValue(undefined);
     const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
       result,
       historical: true,
+      printAgain,
     });
     const seen: string[] = [];
     for (const type of ["reprint", "back-to-find-bill"])
@@ -617,10 +621,14 @@ describe("till-ticket-view", () => {
         if (event.bubbles && event.composed) seen.push(type);
       });
     await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=reprint]")!);
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-print-again]")!);
+    await vi.waitFor(() =>
+      expect(printAgain).toHaveBeenCalledExactlyOnceWith({ whole: false }, false),
+    );
     await userEvent.click(
       panelBackButton(el.shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!),
     );
-    expect(seen).toEqual(["reprint", "back-to-find-bill"]);
+    expect(seen).toEqual(["back-to-find-bill"]);
   });
 
   it("offers the original at completion, then emits print-receipt instead of reprint", async () => {
@@ -1668,8 +1676,11 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
         const title = button(el, "original-delivery")?.querySelector("strong")?.textContent?.trim();
         expect(title).toBe(delivered ? "Corrective invoice not delivered" : undefined);
         if (delivered) expect(label(el, "email-invoice")).toBe("Send by email");
-        await userEvent.click(button(el, "document-print-toggle")!);
-        expect(button(el, "document-invoice") !== null).toBe(delivered);
+        await userEvent.click(button(el, "reprint")!);
+        const printers = el.shadowRoot!.querySelector<WtCombobox>("wt-combobox[name=printerId]");
+        expect(printers?.options.some((option) => option.label === "Office · A4") ?? false).toBe(
+          delivered,
+        );
       },
     );
 
@@ -1694,9 +1705,9 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
         { invoiceType: "R1", invoiceNumber: "R/1" },
       );
       expect(label(el, "delivery-email-address")).toBe("Last email address: guest@example.test");
-      await userEvent.click(button(el, "document-print-toggle")!);
-      expect(button(el, "document-invoice")).not.toBeNull();
-      expect(button(el, "document-receipt")).toBeNull();
+      await userEvent.click(button(el, "reprint")!);
+      const printers = el.shadowRoot!.querySelector<WtCombobox>("wt-combobox[name=printerId]")!;
+      expect(printers.options.map((option) => option.label)).toEqual(["Office · A4"]);
     });
 
     it.each([
@@ -1810,7 +1821,8 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
     ] as const)(
       "a past orderless %s %s, with no invoice printer or email, %s receipt original",
       async (invoiceType, _, offers, originalReceiptPrint) => {
-        const events = offers === "offers a" ? ["print-receipt"] : [];
+        const printAgain = vi.fn<NonNullable<TillTicketView["printAgain"]>>();
+        printAgain.mockResolvedValue(undefined);
         const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
         const { el } = await mountF1(
           {
@@ -1821,21 +1833,25 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
             originalReceiptPrint,
             receiptEquipment: roleOf("receipt", bar, [bar]),
             deliveries: statusOf(attempt({ medium: "receipt", status: "failed" })),
+            printAgain,
           },
           { invoiceType, invoiceNumber: "R/1" },
         );
-        const sent: string[] = [];
-        for (const name of ["reprint", "print-receipt"])
-          el.addEventListener(name, () => sent.push(name));
-        await userEvent.click(button(el, "document-print-toggle")!);
-        if (events.length === 0) {
-          expect(button(el, "document-receipt")).toBeNull();
+        await userEvent.click(button(el, "reprint")!);
+        const print = el.shadowRoot!.querySelector<HTMLElement>("[data-print-again]")!;
+        if (offers === "offers no") {
+          expect(el.shadowRoot!.querySelector("wt-combobox[name=printerId]")).toBeNull();
+          expect(print.hasAttribute("disabled")).toBe(true);
           return;
         }
-        await userEvent.click(button(el, "document-receipt")!);
-        expect(label(el, "print-receipt")).toBe("Print on Bar");
-        await userEvent.click(button(el, "print-receipt")!);
-        expect(sent).toEqual(events);
+        expect(print.textContent!.trim()).toBe("Print on Bar");
+        await userEvent.click(print);
+        await vi.waitFor(() =>
+          expect(printAgain).toHaveBeenCalledExactlyOnceWith(
+            { printerId: "bar", whole: false },
+            true,
+          ),
+        );
       },
     );
 
@@ -2348,6 +2364,8 @@ describe("A790 recorded document then printer", () => {
     ["queued", "reprint"],
     ["printing", "reprint"],
   ] as const)("a later F2 receipt follows its server history: %s", async (status, action) => {
+    const printAgain = vi.fn<NonNullable<TillTicketView["printAgain"]>>();
+    printAgain.mockResolvedValue(undefined);
     const { el } = await mountChoice(
       {
         historical: true,
@@ -2355,12 +2373,14 @@ describe("A790 recorded document then printer", () => {
         originalReceiptAvailable: false,
         originalReceiptPrint:
           status === "not_queued" ? { status } : { status, jobId: "original", canRetry: false },
+        printAgain,
       },
       "F2",
     );
-    await press(el, "document-print-toggle");
-    expect(part(el, action)).not.toBeNull();
-    expect(part(el, action === "reprint" ? "print-receipt" : "reprint")).toBeNull();
+    await press(el, "reprint");
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-print-again]")!);
+    await vi.waitFor(() => expect(printAgain).toHaveBeenCalledOnce());
+    expect(printAgain.mock.calls[0]![1]).toBe(action === "print-receipt");
   });
 
   it("lets a later F2 receipt retry a failed print-status read", async () => {
@@ -2381,16 +2401,20 @@ describe("A790 recorded document then printer", () => {
   });
 
   it("keeps copies for a past F2 receipt with no order status", async () => {
+    const printAgain = vi.fn<NonNullable<TillTicketView["printAgain"]>>();
+    printAgain.mockResolvedValue(undefined);
     const { el } = await mountChoice({
       historical: true,
       historicalDelivery: false,
       result: { ...result, invoiceType: "F2" },
       originalReceiptPrint: undefined,
       originalReceiptAvailable: false,
+      printAgain,
     });
-    await press(el, "document-print-toggle");
-    expect(part(el, "reprint")).not.toBeNull();
-    expect(part(el, "print-receipt")).toBeNull();
+    await press(el, "reprint");
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-print-again]")!);
+    await vi.waitFor(() => expect(printAgain).toHaveBeenCalledOnce());
+    expect(printAgain.mock.calls[0]![1]).toBe(false);
   });
 
   it("opens F2 directly at its Receipt printer and explicitly confirms a copy", async () => {

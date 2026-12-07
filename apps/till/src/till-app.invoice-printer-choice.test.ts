@@ -11,7 +11,7 @@ import type { TillProduct } from "./api/menu-api.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillTicketView } from "./screens/till-ticket-view.js";
 import { TillApp } from "./till-app.js";
-import { cleanupWidgets, mountWidget, panelBackButton } from "./widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { setLocale } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { billOptions, billRow, listPage, transactionRow } from "../test/find-bill-fixtures.js";
@@ -278,10 +278,11 @@ it("retries the bill's office print from Transactions and follows its outcome of
   });
   expect(getComputedStyle(part(el, "original-delivery")!).borderTopColor).not.toBe(warningBorder);
   expect(part(el, "refresh-receipt")).toBeNull();
-  await userEvent.click(part(el, "document-print-toggle")!);
-  await userEvent.click(part(el, "document-invoice")!);
-  expect(part(el, "invoice-printer-toggle")?.textContent).toMatch(/Invoice printer:\s*None/);
-  expect(part(el, "print-invoice")).toBeNull();
+  await userEvent.click(part(el, "reprint")!);
+  await flush(el);
+  const sheet = ticket(el).shadowRoot!;
+  expect(sheet.querySelector("wt-combobox[name=printerId]")).toBeNull();
+  expect(sheet.querySelector("[data-print-again]")!.hasAttribute("disabled")).toBe(true);
 });
 
 it("keeps one invoice print action across the document and printer choices in Bills", async () => {
@@ -857,34 +858,4 @@ it("keeps the latest row read when an older opening answers last", async () => {
   await flush(el);
   expect(part(el, "invoice-printer-toggle")!.textContent).toContain("Bar");
   expect(ticket(el).shadowRoot!.querySelector("wt-combobox")!.value).toBe("bar");
-});
-
-it("Back to Find a bill leaves a pending device save without changing the returned page", async () => {
-  const saving = pending<DeviceEquipment>();
-  const { el, api } = await sold({
-    setDeviceEquipment: vi.fn().mockReturnValue(saving.promise),
-    findBillOptions: vi.fn().mockResolvedValue(billOptions),
-    listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
-    listBills: vi.fn().mockResolvedValue(listPage([])),
-    listTransactions: vi.fn().mockResolvedValue(listPage([])),
-    getTransactionReceipt: vi.fn().mockResolvedValue({ ...invoiceOf("12.00"), invoiceType: "F1" }),
-  });
-  emit(ticket(el), "settlement-close");
-  await flush(el);
-  emit(shell(el), "find-bill");
-  await flush(el);
-  const view = el.shadowRoot!.querySelector("till-find-bill-screen")!;
-  emit(view, "find-transaction-open", { row: transactionRow({ workingOrderId: "wo-history" }) });
-  await flush(el);
-  await choose(el, bar.id);
-  await userEvent.click(
-    panelBackButton(ticket(el).shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!),
-  );
-  await expect.poll(() => ticket(el)).toBeNull();
-  expect(el.shadowRoot!.querySelector("till-find-bill-screen")).toBe(view);
-  const reads = vi.mocked(api.getInvoiceDeliveries).mock.calls.length;
-  saving.resolve(equipment(bar));
-  await flush(el);
-  expect(el.shadowRoot!.querySelector("till-find-bill-screen")).toBe(view);
-  expect(api.getInvoiceDeliveries).toHaveBeenCalledTimes(reads);
 });

@@ -543,16 +543,12 @@ describe.each(["light", "dark"] as const)("till-ticket-view a11y (%s theme)", (t
     await expectNoA11yViolations(host);
   });
 
-  it("has no violations on a found receipt with Print again's printer choices open", async () => {
+  it("has no violations on a found receipt with Print again's sheet open", async () => {
     const { el, host } = await mountFoundReceipt({ invoicePrintersEnabled: true });
-    const toggle = el.shadowRoot!.querySelector<HTMLElement>(
-      "wt-choice-tile[data-test=document-print-toggle]",
-    )!;
+    const toggle = el.shadowRoot!.querySelector<HTMLElement>("wt-choice-tile[data-test=reprint]")!;
     await userEvent.click(toggle);
     await el.updateComplete;
-    expect(
-      el.shadowRoot!.querySelector("section.invoice-printer [data-test=reprint]"),
-    ).not.toBeNull();
+    expect(el.shadowRoot!.querySelector(".print-again-content [data-print-again]")).not.toBeNull();
     expect(toggle.shadowRoot!.querySelector("button")!.getAttribute("aria-expanded")).toBe("true");
     await expectNoA11yViolations(host);
   });

@@ -295,7 +295,7 @@ describe("the receipt's print status", () => {
     return box !== null && box.getBoundingClientRect().height > 0 ? box : null;
   };
 
-  it("stays off the screen until Print again opens its printer choices", async () => {
+  it("stays off the screen until Print again opens its sheet, on a device that may choose its printer", async () => {
     const bar = equipmentItem("bar", "Bar");
     const { el } = await mountFound({
       invoicePrintersEnabled: true,
@@ -304,19 +304,19 @@ describe("the receipt's print status", () => {
       receiptEquipment: roleOf("receipt", bar, [bar]),
     });
     expect(status(el)).toBeNull();
-    await userEvent.click(tile(el, "[data-test=document-print-toggle]")!);
+    await userEvent.click(tile(el, "[data-test=reprint]")!);
     await el.updateComplete;
     expect(status(el)?.textContent).toContain(t("invoice.print_done"));
   });
 
-  it("stays off the screen until Print again prints straight away", async () => {
+  it("stays off the screen until Print again opens its sheet, on a device that may not choose", async () => {
     const { el } = await mountFound({ historicalDelivery: true, originalReceiptPrint: done });
     const reprinted = vi.fn();
     el.addEventListener("reprint", reprinted);
     expect(status(el)).toBeNull();
     await userEvent.click(tile(el, "[data-test=reprint]")!);
     await el.updateComplete;
-    expect(reprinted).toHaveBeenCalledOnce();
+    expect(reprinted).not.toHaveBeenCalled();
     expect(status(el)?.textContent).toContain(t("invoice.print_done"));
   });
 
@@ -475,7 +475,8 @@ describe("the receipt screen's rows", () => {
   });
 
   it("hints Print again with the device's own receipt printer until the document's printers are read", async () => {
-    const { el } = await mountFound({ deviceReceiptPrinter: "Kitchen pass" });
+    const pass = equipmentItem("pass", "Kitchen pass");
+    const { el } = await mountFound({ deviceReceiptRole: roleOf("receipt", pass, [pass]) });
     const print = tile(el, "[data-test=reprint]")!;
     expect(await hintOf(print)).toBe("Kitchen pass");
     const bar = equipmentItem("bar", "Bar");
@@ -484,16 +485,16 @@ describe("the receipt screen's rows", () => {
     expect(await hintOf(print)).toBe("Bar");
   });
 
-  it("makes Print again the printer choice on a device that may choose its printer", async () => {
+  it("keeps Print again one row on a device that may choose its printer", async () => {
     const { el } = await mountFound({ invoicePrintersEnabled: true });
-    expect(tile(el, "[data-test=document-print-toggle]")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=reprint]")).toBeNull();
-    expect(iconOf(tile(el, "[data-test=document-print-toggle]")!)).toBe("printer");
+    expect(tile(el, "[data-test=reprint]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-test=document-print-toggle]")).toBeNull();
+    expect(iconOf(tile(el, "[data-test=reprint]")!)).toBe("printer");
   });
 
-  it("says whether Print again's printer choices are open, and says nothing when it prints straight away", async () => {
+  it("says whether Print again's sheet is open, on every device", async () => {
     const { el } = await mountFound({ invoicePrintersEnabled: true });
-    const toggle = tile(el, "[data-test=document-print-toggle]")!;
+    const toggle = tile(el, "[data-test=reprint]")!;
     const expanded = async () => {
       await toggle.updateComplete;
       return toggle.shadowRoot!.querySelector("button")!.getAttribute("aria-expanded");
@@ -502,14 +503,16 @@ describe("the receipt screen's rows", () => {
     await userEvent.click(toggle);
     await el.updateComplete;
     expect(await expanded()).toBe("true");
-    await userEvent.click(toggle);
+    await userEvent.keyboard("{Escape}");
     await el.updateComplete;
     expect(await expanded()).toBe("false");
     cleanupWidgets();
     const straight = await mountFound();
     const reprint = tile(straight.el, "[data-test=reprint]")!;
     await reprint.updateComplete;
-    expect(reprint.shadowRoot!.querySelector("button")!.hasAttribute("aria-expanded")).toBe(false);
+    expect(reprint.shadowRoot!.querySelector("button")!.getAttribute("aria-expanded")).toBe(
+      "false",
+    );
   });
 
   it("offers no Print again to someone who may not print receipts", async () => {
@@ -549,7 +552,7 @@ const SIDEWAYS_ROOM = 390 - 73;
 describe("the receipt screen on a phone held sideways", () => {
   afterEach(resetPage);
 
-  it("gives the receipt at least half the screen's height and keeps every row whole, the printer choices brought into view where the receipt scrolls", async () => {
+  it("gives the receipt at least half the screen's height and keeps every row whole, and Print again's sheet keeps its controls on the screen", async () => {
     await pageAt(844, 390);
     const bar = equipmentItem("bar", "Bar");
     const { el, host } = await mountFound({
@@ -568,7 +571,7 @@ describe("the receipt screen on a phone held sideways", () => {
       .shadowRoot!.querySelector("wt-full-screen-panel")!
       .shadowRoot!.querySelector<HTMLElement>(".body")!;
     const view = () => scroller.getBoundingClientRect();
-    const toggle = tile(el, "[data-test=document-print-toggle]")!;
+    const toggle = tile(el, "[data-test=reprint]")!;
     const rows = () => [
       toggle,
       offer(el)!.shadowRoot!.querySelector("[data-full-invoice-make]")!,
@@ -590,26 +593,20 @@ describe("the receipt screen on a phone held sideways", () => {
     rowsWhole();
     await userEvent.click(toggle);
     await el.updateComplete;
-    const choices = el.shadowRoot!.querySelector<HTMLElement>("section.invoice-printer")!;
-    expect(choices.querySelector("[data-test=reprint]")).not.toBeNull();
-    expect(view().height).toBeGreaterThanOrEqual(390 / 2);
-    await vi.waitFor(() =>
-      expect(Math.abs(choices.getBoundingClientRect().top - view().top)).toBeLessThan(1),
+    const controls = el.shadowRoot!.querySelectorAll<HTMLElement>(
+      ".print-again-content :is(wt-button, wt-combobox)",
     );
-    rowsWhole();
-    const controls = choices.querySelectorAll<HTMLElement>("wt-button, wt-combobox");
     expect(controls.length).toBeGreaterThan(1);
     for (const control of controls) {
       control.scrollIntoView({ block: "nearest" });
       const box = control.getBoundingClientRect();
-      // Scrolling lands on whole pixels; the paper's 18.75 px lines leave half a pixel over.
-      expect(box.top).toBeGreaterThanOrEqual(view().top - 0.5);
-      expect(box.bottom).toBeLessThanOrEqual(view().bottom + 0.5);
+      expect(box.top).toBeGreaterThanOrEqual(0);
+      expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
     }
   });
 });
 
-describe("the receipt screen's printer choices and print status", () => {
+describe("the receipt screen's print status", () => {
   afterEach(resetPage);
 
   it.each([
@@ -626,18 +623,18 @@ describe("the receipt screen's printer choices and print status", () => {
       refundable: true,
       refundableTenders: [tender({ appliedRemaining: "9.40" })],
     });
-    const toggle = tile(el, "[data-test=document-print-toggle]")!;
+    const toggle = tile(el, "[data-test=reprint]")!;
     await userEvent.click(toggle);
+    await userEvent.keyboard("{Escape}");
     await el.updateComplete;
     const rows = [toggle, tile(el, "[data-give-back]")!].map((row) => row.getBoundingClientRect());
-    const status = el.shadowRoot!.querySelector("[data-test=original-delivery]")!;
-    const choices = el.shadowRoot!.querySelector("section.invoice-printer")!;
-    const boxes = [status, choices].map((part) => part.getBoundingClientRect());
-    for (const box of boxes)
-      for (const row of rows) {
-        expect(box.left).toBeCloseTo(row.left, 0);
-        expect(box.right).toBeCloseTo(row.right, 0);
-      }
+    const box = el
+      .shadowRoot!.querySelector("[data-test=original-delivery]")!
+      .getBoundingClientRect();
+    for (const row of rows) {
+      expect(box.left).toBeCloseTo(row.left, 0);
+      expect(box.right).toBeCloseTo(row.right, 0);
+    }
   });
 });
 

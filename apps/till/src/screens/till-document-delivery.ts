@@ -6,6 +6,7 @@ import type { InvoiceDeliveryStatus, OriginalReceiptPrint } from "../api/invoice
 import type { TillLiveConnection } from "../api/live-connection.js";
 import type { TillSaleResult } from "../api/payments-api.js";
 import type { TenderRefundAcknowledgment } from "../api/tender-refund-types.js";
+import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import type { CounterError } from "../state/counter-error.js";
 import { counterError } from "../state/refusal-errors.js";
@@ -15,6 +16,7 @@ import type {
   InvoiceEmailSendDetail,
 } from "../widgets/invoice-email-dialog.js";
 import type { ReprintLanguageDetail } from "../widgets/reprint-language-dialog.js";
+import type { PrintAgainChoice } from "./print-again-sheet.js";
 import {
   DELIVERY_REREAD_MS,
   deliversAsFullInvoice,
@@ -62,7 +64,6 @@ export type BillRefundAcknowledgment = Extract<TenderRefundAcknowledgment, { par
 interface ReceiptCopyChoice {
   workingOrderId: string;
   filedLanguage?: string;
-  transaction?: boolean;
   refundId?: string;
 }
 
@@ -253,60 +254,75 @@ export class TillDocumentDelivery {
       else await this.sendRefundReprint(receipt.refundId);
       return;
     }
-    if (receipt !== null) {
-      await this.reprint(receipt.saleId, this.callbacks.result()?.locale, true);
-      return;
-    }
     const orderId = this.callbacks.orderId();
-    if (orderId === undefined) return;
+    // A found receipt prints from Print again's sheet.
+    if (receipt !== null || orderId === undefined) return;
     await this.reprint(orderId, this.callbacks.result()?.locale);
   }
 
   /** A copy of a filed sale's receipt: with several receipt languages the dialog asks which first. */
-  async reprint(
-    workingOrderId: string,
-    filedLanguage: string | undefined,
-    transaction = false,
-  ): Promise<void> {
+  async reprint(workingOrderId: string, filedLanguage: string | undefined): Promise<void> {
     this.callbacks.reportError(undefined);
     if (this.copyLanguages(filedLanguage).length > 1) {
-      this.#update({ reprintAsking: { workingOrderId, filedLanguage, transaction } });
+      this.#update({ reprintAsking: { workingOrderId, filedLanguage } });
       return;
     }
-    await this.#sendReprint(workingOrderId, undefined, transaction);
+    await this.#sendReprint(workingOrderId);
   }
 
-  async #sendReprint(
-    workingOrderId: string,
-    language?: string,
-    transaction = false,
-  ): Promise<void> {
-    const receipt = this.callbacks.historicalReceipt();
-    const session = this.callbacks.operatorSession();
+  async #sendReprint(workingOrderId: string, language?: string): Promise<void> {
     const target = this.ticketDeliveryTarget();
+    const send = () =>
+      language === undefined
+        ? this.callbacks.api().reprint(workingOrderId)
+        : this.callbacks.api().reprint(workingOrderId, language);
     if (deliversAsFullInvoice(this.callbacks.result()) && target !== undefined) {
-      await this.#deliveryAction(target, () =>
-        transaction
-          ? this.callbacks.api().reprintTransaction(workingOrderId, language)
-          : language === undefined
-            ? this.callbacks.api().reprint(workingOrderId)
-            : this.callbacks.api().reprint(workingOrderId, language),
-      );
+      await this.#deliveryAction(target, send);
       return;
     }
     try {
-      if (transaction) await this.callbacks.api().reprintTransaction(workingOrderId, language);
-      else if (language === undefined) await this.callbacks.api().reprint(workingOrderId);
-      else await this.callbacks.api().reprint(workingOrderId, language);
+      await send();
     } catch (error) {
-      if (
-        !transaction ||
-        (this.host.isConnected &&
-          this.callbacks.historicalReceipt() === receipt &&
-          session === this.callbacks.operatorSession())
-      )
-        this.callbacks.reportError(reprintErrorKey(error));
+      this.callbacks.reportError(reprintErrorKey(error));
     }
+  }
+
+  /** Print again's sheet on a found receipt: its original or a copy on the receipt printer chosen
+   * for this print only, or a full invoice whole on one of its own printers. Answers the refusal's
+   * words, or undefined once sent. */
+  async printAgain(choice: PrintAgainChoice, original: boolean): Promise<string | undefined> {
+    const receipt = this.callbacks.historicalReceipt();
+    if (receipt?.kind !== "invoice") return undefined;
+    const api = this.callbacks.api();
+    const { printerId } = choice;
+    const send = (requestKey: string) =>
+      choice.whole && printerId !== undefined
+        ? api.printTransactionInvoice(receipt.saleId, printerId, requestKey)
+        : api.reprintTransaction(receipt.saleId, choice.language, printerId);
+    const words = ({ code }: { code?: string }) =>
+      codeMessage(
+        original && code === "receipt.no_printer"
+          ? "invoice_delivery.receipt_unavailable"
+          : (code ?? ""),
+      );
+    const target = this.ticketDeliveryTarget();
+    if (original && target !== undefined && !target.transaction) {
+      // A bill's original prints on the device's own receipt printer.
+      let refusal: string | undefined;
+      await this.onPrintReceipt(false, (error) => {
+        refusal =
+          typeof error === "string" ? t(error) : codeMessage("code" in error ? error.code : "");
+      });
+      return refusal;
+    }
+    if (target === undefined)
+      return send(crypto.randomUUID()).then(
+        () => undefined,
+        (error: unknown) => words(invoiceDeliveryRefusalOf(error)),
+      );
+    let refusal: string | undefined;
+    await this.#deliveryAction(target, send, { refused: (refused) => (refusal = words(refused)) });
+    return refusal;
   }
 
   async onReprintLanguage(event: CustomEvent<ReprintLanguageDetail>): Promise<void> {
@@ -321,7 +337,7 @@ export class TillDocumentDelivery {
       )
         await this.sendRefundReprint(asking.refundId, event.detail.language);
     } else if (asking !== null)
-      await this.#sendReprint(asking.workingOrderId, event.detail.language, asking.transaction);
+      await this.#sendReprint(asking.workingOrderId, event.detail.language);
   }
 
   async sendRefundReprint(refundId: string, language?: string): Promise<void> {
@@ -742,7 +758,10 @@ export class TillDocumentDelivery {
     }
   }
 
-  async onPrintReceipt(retry = false): Promise<void> {
+  async onPrintReceipt(
+    retry = false,
+    refused = (error: CounterError) => this.callbacks.reportError(error),
+  ): Promise<void> {
     const target = this.ticketDeliveryTarget();
     // The reprint route prints a corrective invoice's original while none has completed.
     if (target?.transaction && !retry && isCorrectiveFullInvoice(this.callbacks.result()))
@@ -794,7 +813,7 @@ export class TillDocumentDelivery {
       if (this.#ticketIsCurrent(target, session, visit)) {
         const code = (error as { code?: string } | undefined)?.code;
         // The code's own text speaks of a copy; this is the original.
-        this.callbacks.reportError(
+        refused(
           code === "storage.disk_full"
             ? { code }
             : code !== "receipt.no_printer"

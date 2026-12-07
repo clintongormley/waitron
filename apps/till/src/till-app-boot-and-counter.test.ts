@@ -7832,16 +7832,14 @@ it.each(retirementActionLooks)(
       await ticket(el)!.updateComplete;
       expect(ticket(el)!.result.invoiceNumber).toBe("F-0001");
       await userEvent.click(
-        ticket(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=document-print-toggle]")!,
-      );
-      await userEvent.click(
-        ticket(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=document-receipt]")!,
+        ticket(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=reprint]")!,
       );
       await flush(el);
-      expect(ticket(el)!.shadowRoot!.querySelector("[data-test=print-receipt]")).not.toBeNull();
+      expect(ticket(el)!.shadowRoot!.querySelector("[data-print-again]")).not.toBeNull();
       await page.screenshot({
         path: `../__screenshots__/a182-find/${locale}-${theme}-${width}-receipt.png`,
       });
+      await userEvent.keyboard("{Escape}");
       const back = panelBackButton(
         ticket(el)!.shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!,
       );

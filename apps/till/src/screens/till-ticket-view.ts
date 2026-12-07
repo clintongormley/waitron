@@ -21,7 +21,6 @@ import { renderReceipt } from "./till-receipt-preview.js";
 import {
   fullInvoiceLineNote,
   outsidePaymentFacts,
-  printAgainRow,
   printStatusShown,
   receiptScreenStyles,
   renderReceiptScreen,
@@ -46,6 +45,12 @@ import type { RefundableTender } from "../api/tender-refund-types.js";
 import type { TillReceiptFullInvoice } from "./till-receipt-full-invoice.js";
 import type { EquipmentItem, RoleEquipment } from "../api/device-session-api.js";
 import { roleChoices } from "../state/printer-order.js";
+import {
+  PrintAgainSheet,
+  foundPrintAgainView,
+  printAgainSheetStyles,
+  type FoundReceiptPrint,
+} from "./print-again-sheet.js";
 
 export interface TicketIssuer {
   venueName: string;
@@ -64,6 +69,7 @@ export class TillTicketView extends LitElement {
     tillTicketViewStyles,
     firstReadNoticeStyles,
     receiptScreenStyles,
+    printAgainSheetStyles,
   ];
 
   /** Set before the element connects. */
@@ -121,7 +127,11 @@ export class TillTicketView extends LitElement {
   @property() invoicePrinterError = "";
   @state() private invoicePrinterOpen = false;
   @property({ attribute: false }) receiptEquipment?: RoleEquipment;
-  @property() deviceReceiptPrinter?: string;
+  @property({ attribute: false }) deviceReceiptRole?: RoleEquipment;
+  /** The languages a found receipt's copy may print in. */
+  @property({ attribute: false }) copyLanguages: string[] = [];
+  @property({ attribute: false }) printAgain?: FoundReceiptPrint;
+  readonly #printAgainSheet = new PrintAgainSheet(this);
   @state() private documentPrinterOpen = false;
   @state() private printAgainOn?: string;
   @state() protected printDocument: "receipt" | "invoice" | null = null;
@@ -212,25 +222,17 @@ export class TillTicketView extends LitElement {
 
   #renderDocumentPrinter() {
     if (!this.invoicePrintersEnabled || !this.canPrintReceipt) return nothing;
-    if (this.historical && !this.documentPrinterOpen) return nothing;
     const receipt = this.printDocument === "receipt";
     const designation = this.receiptDesignation();
     const destination = this.receiptEquipment?.resolved;
-    return html`<section
-      class="invoice-printer"
-      aria-label=${t(this.historical ? "receipt_screen.print_again" : "document.print")}
-    >
-      ${
-        this.historical
-          ? nothing
-          : html`<wt-button
-              data-test="document-print-toggle"
-              variant="secondary"
-              aria-expanded=${this.documentPrinterOpen}
-              @click=${() => this.#toggleDocumentPrinter()}
-              >${t("document.print")}</wt-button
-            >`
-      }
+    return html`<section class="invoice-printer" aria-label=${t("document.print")}>
+      <wt-button
+        data-test="document-print-toggle"
+        variant="secondary"
+        aria-expanded=${this.documentPrinterOpen}
+        @click=${() => this.#toggleDocumentPrinter()}
+        >${t("document.print")}</wt-button
+      >
       ${
         this.documentPrinterOpen
           ? html`
@@ -361,10 +363,10 @@ export class TillTicketView extends LitElement {
     >`;
   }
 
-  protected readInvoicePrinters(): void {
+  protected readInvoicePrinters(role = this.printDocument ?? "invoice"): void {
     this.dispatchEvent(
       new CustomEvent("invoice-printer-open", {
-        detail: { role: this.printDocument ?? "invoice" },
+        detail: { role },
         bubbles: true,
         composed: true,
       }),
@@ -924,12 +926,12 @@ export class TillTicketView extends LitElement {
   #renderFound() {
     const r = this.result;
     const choosesPrinter = this.invoicePrintersEnabled && this.canPrintReceipt;
-    const open = choosesPrinter ? this.documentPrinterOpen : undefined;
-    const printer = this.receiptEquipment?.resolved?.name ?? this.deviceReceiptPrinter;
-    const printAgain = printAgainRow(open, printer, () => {
-      this.printAgainOn = r.invoiceNumber;
-      return choosesPrinter ? this.#toggleDocumentPrinter() : this.#reprint();
-    });
+    const printAgain = this.#printAgainSheet.render(
+      foundPrintAgainView(this, choosesPrinter ? this.receiptDesignation() : "duplicate", () => {
+        this.printAgainOn = r.invoiceNumber;
+        this.readInvoicePrinters("receipt");
+      }),
+    );
     return renderReceiptScreen({
       heading: r.invoiceNumber,
       found: this.found,
@@ -939,7 +941,6 @@ export class TillTicketView extends LitElement {
       body: html`${fullInvoiceLineNote(this.fullInvoiceLine, this.fullInvoiceLineParts)}
       ${renderReceipt(r, r.locale ?? this.invoiceLocale)} ${this.#receiptNotes(choosesPrinter)}
       ${takenOffByNote(r)}`,
-      choices: this.#renderDocumentPrinter(),
       foot: ticketActions({
         result: r,
         printActions: this.#receiptPrintActions(

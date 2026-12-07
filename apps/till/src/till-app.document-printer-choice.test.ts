@@ -3,6 +3,7 @@ import { userEvent } from "vitest/browser";
 import type { TillApi } from "./api/client.js";
 import type { InvoiceDeliveryStatus } from "./api/invoice-delivery-api.js";
 import type { DeviceEquipment } from "./api/device-session-api.js";
+import type { WtCombobox } from "@waitron/ui";
 import { TillApp } from "./till-app.js";
 import { TillTicketView } from "./screens/till-ticket-view.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
@@ -23,6 +24,7 @@ import {
 import { equipmentItem, roleOf } from "../test/pay-equipment-fixtures.js";
 import { billOptions, listPage, transactionRow } from "../test/find-bill-fixtures.js";
 import { liveReadFixture } from "../test/live-connection.js";
+import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 
 const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
 const belt = equipmentItem("belt", "Belt", {
@@ -69,6 +71,17 @@ const press = async (el: TillApp, key: string) => {
   await userEvent.click(part(el, key));
   await flush(el);
 };
+/** Print again on a found receipt: open its sheet, make any choices, then press its Print. */
+const printAgain = async (el: TillApp, choose: Record<string, string> = {}) => {
+  await press(el, "reprint");
+  const root = ticket(el).shadowRoot!;
+  for (const [name, value] of Object.entries(choose))
+    await chooseOption(root.querySelector(`wt-combobox[name=${name}]`)!, value);
+  await userEvent.click(root.querySelector<HTMLElement>("[data-print-again]")!);
+  await flush(el);
+};
+const sheetRefusal = (el: TillApp) =>
+  ticket(el).shadowRoot!.querySelector("[data-print-again-refusal]");
 beforeEach(() => {
   resetBillPayDrafts();
   setLocale("en-GB");
@@ -270,8 +283,6 @@ it.each([false, true, "orderless"])(
         }),
       });
       await flush(el);
-      await press(el, "document-print-toggle");
-      await press(el, "document-receipt");
     }
     const receiptStatus =
       historical === "orderless" ? api.getTransactionReceiptPrint : api.getReceiptPrintStatus;
@@ -279,18 +290,20 @@ it.each([false, true, "orderless"])(
       historical === "orderless" ? api.getTransactionDeliveries : api.getInvoiceDeliveries;
     const receiptReads = vi.mocked(receiptStatus).mock.calls.length;
     const deliveryReads = vi.mocked(deliveries).mock.calls.length;
-    await press(el, "reprint");
-    const language = el.shadowRoot!.querySelector("till-reprint-language-dialog")!;
-    expect(language).not.toBeNull();
-    emit(language, "reprint-language-confirm", { language: "es-ES" });
-    await flush(el);
-    expect(historical ? api.reprintTransaction : api.reprint).toHaveBeenCalledWith(
-      historical ? "sale-history" : id,
-      "es-ES",
-    );
+    if (historical) await printAgain(el, { language: "es-ES" });
+    else {
+      await press(el, "reprint");
+      const language = el.shadowRoot!.querySelector("till-reprint-language-dialog")!;
+      expect(language).not.toBeNull();
+      emit(language, "reprint-language-confirm", { language: "es-ES" });
+      await flush(el);
+    }
+    if (historical)
+      expect(api.reprintTransaction).toHaveBeenCalledWith("sale-history", "es-ES", "bar");
+    else expect(api.reprint).toHaveBeenCalledWith(id, "es-ES");
     expect(receiptStatus).toHaveBeenCalledTimes(receiptReads + 1);
     expect(deliveries).toHaveBeenCalledTimes(deliveryReads + 1);
-    expect(part(el, "delivery-refused").textContent).toContain(
+    expect((historical ? sheetRefusal(el) : part(el, "delivery-refused"))!.textContent).toContain(
       "This invoice is already waiting for delivery.",
     );
   },
@@ -423,11 +436,10 @@ async function orderless(overrides: Record<string, unknown> = {}) {
 }
 
 it.each(["receipt", "a4"] as const)(
-  "orderless Invoice uses the saved %s choice only after confirmation; Receipt has no original action",
+  "orderless Print again prints the full invoice on its own %s printer; no receipt before its original",
   async (kind) => {
     const chosen = equipmentItem("invoice", "Invoice desk", { kind });
     const all = { roles: [...equipment().roles, roleOf("invoice", chosen, [chosen])] };
-    let saved!: (value: DeviceEquipment) => void;
     const state = {
       ...delivered,
       originalCompleted: false,
@@ -441,34 +453,27 @@ it.each(["receipt", "a4"] as const)(
     };
     const { el, api } = await orderless({
       getDeviceEquipment: vi.fn().mockResolvedValue(all),
-      setDeviceEquipment: vi.fn(
-        () =>
-          new Promise((resolve) => {
-            saved = resolve;
-          }),
-      ),
+      setDeviceEquipment: vi.fn(),
       getTransactionDeliveries: vi.fn().mockResolvedValue(state),
     });
-    await press(el, "document-print-toggle");
-    expect(part(el, "document-receipt")).toBeNull();
-    expect(part(el, "print-receipt")).toBeNull();
     emit(ticket(el), "print-receipt");
     await flush(el);
     expect(api.printReceipt).not.toHaveBeenCalled();
-    await press(el, "document-invoice");
-    emit(ticket(el), "equipment-change", { role: "invoice", selection: "default", via: "list" });
+    await press(el, "reprint");
+    const printer = ticket(el).shadowRoot!.querySelector<WtCombobox>(
+      "wt-combobox[name=printerId]",
+    )!;
+    expect(printer.options.map((option) => option.label)).toEqual([
+      kind === "a4" ? "Invoice desk · A4" : "Invoice desk",
+    ]);
+    await userEvent.click(ticket(el).shadowRoot!.querySelector<HTMLElement>("[data-print-again]")!);
     await flush(el);
-    expect(part(el, "print-invoice").hasAttribute("disabled")).toBe(true);
-    expect(api.printTransactionInvoice).not.toHaveBeenCalled();
-    saved(all);
-    await flush(el);
-    expect(part(el, "print-invoice").textContent).toContain("Invoice desk");
-    await press(el, "print-invoice");
-    expect(api.printTransactionInvoice).toHaveBeenCalledWith(
+    expect(api.printTransactionInvoice).toHaveBeenCalledExactlyOnceWith(
       "sale-history",
       "invoice",
       expect.any(String),
     );
+    expect(api.setDeviceEquipment).not.toHaveBeenCalled();
     expect(api.getReceiptPrintStatus).not.toHaveBeenCalled();
     expect(api.getInvoiceDeliveries).not.toHaveBeenCalled();
   },
@@ -560,8 +565,8 @@ it("an orderless F2 retains the immediate Receipt copy and never reads Invoice d
     previewFullInvoice: vi.fn().mockReturnValue(new Promise(() => {})),
   });
   expect(part(el, "document-print-toggle")).toBeNull();
-  await press(el, "reprint");
-  expect(api.reprintTransaction).toHaveBeenCalledWith("sale-history", undefined);
+  await printAgain(el);
+  expect(api.reprintTransaction).toHaveBeenCalledWith("sale-history", undefined, "bar");
   expect(api.getTransactionDeliveries).not.toHaveBeenCalled();
   expect(api.getTransactionReceiptPrint).not.toHaveBeenCalled();
 });
@@ -720,12 +725,10 @@ it("a delivered orderless R1's Reprint prints a copy of the sale and reads both 
     getTransactionDeliveries: vi.fn().mockResolvedValue(delivered),
     reprintTransaction: vi.fn().mockResolvedValue(undefined),
   });
-  await press(el, "document-print-toggle");
-  await press(el, "document-receipt");
   const reads = vi.mocked(api.getTransactionDeliveries).mock.calls.length;
   const prints = vi.mocked(api.getTransactionReceiptPrint).mock.calls.length;
-  await press(el, "reprint");
-  expect(api.reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-history", undefined);
+  await printAgain(el);
+  expect(api.reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-history", undefined, "bar");
   expect(api.getTransactionDeliveries).toHaveBeenCalledTimes(reads + 1);
   expect(api.getTransactionReceiptPrint).toHaveBeenCalledTimes(prints + 1);
 });
@@ -765,12 +768,18 @@ it.each(["R1", "R4"])(
       }),
       reprintTransaction: vi.fn().mockResolvedValue(undefined),
     });
-    await press(el, "document-print-toggle");
-    await press(el, "document-receipt");
-    expect(part(el, "print-receipt").textContent!.trim()).toBe("Print on Bar");
+    await press(el, "reprint");
+    const root = ticket(el).shadowRoot!;
+    expect(root.querySelector("[data-print-again]")!.textContent!.trim()).toBe("Print on Bar");
+    expect(root.querySelector("wt-combobox[name=language]")).toBeNull();
     const reads = vi.mocked(api.getTransactionDeliveries).mock.calls.length;
-    await press(el, "print-receipt");
-    expect(api.reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-history");
+    await userEvent.click(root.querySelector<HTMLElement>("[data-print-again]")!);
+    await flush(el);
+    expect(api.reprintTransaction).toHaveBeenCalledExactlyOnceWith(
+      "sale-history",
+      undefined,
+      "bar",
+    );
     expect(api.printReceipt).not.toHaveBeenCalled();
     expect(api.getTransactionDeliveries).toHaveBeenCalledTimes(reads + 1);
   },
@@ -785,15 +794,11 @@ it("an orderless R1 whose receipt printer is gone by the time its original is pr
     }),
     reprintTransaction: vi.fn().mockRejectedValue({ code: "receipt.no_printer", status: 409 }),
   });
-  await press(el, "document-print-toggle");
-  await press(el, "document-receipt");
-  await press(el, "print-receipt");
-  expect(api.reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-history");
-  expect(
-    part(el, "original-delivery")
-      .querySelector("[data-test=delivery-refused]")!
-      .textContent!.trim(),
-  ).toBe(codeMessage("invoice_delivery.receipt_unavailable"));
+  await printAgain(el);
+  expect(api.reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-history", undefined, "bar");
+  expect(sheetRefusal(el)!.textContent!.trim()).toBe(
+    codeMessage("invoice_delivery.receipt_unavailable"),
+  );
 });
 
 function fastDeliveryRereads() {
@@ -878,8 +883,8 @@ it("an orderless R5 from Find a bill reads no delivery status and keeps its plai
   });
   expect(part(el, "original-delivery")).toBeNull();
   expect(part(el, "email-invoice")).toBeNull();
-  await press(el, "reprint");
-  expect(api.reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-history", undefined);
+  await printAgain(el);
+  expect(api.reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-history", undefined, "bar");
   expect(api.getTransactionDeliveries).not.toHaveBeenCalled();
   expect(api.getTransactionReceiptPrint).not.toHaveBeenCalled();
 });
@@ -893,9 +898,8 @@ it("an orderless R5's Reprint refused on an unavailable receipt printer says so"
       .fn()
       .mockRejectedValue({ code: "receipt.printer_unavailable", status: 409 }),
   });
-  await press(el, "reprint");
-  const banner = el.shadowRoot!.querySelector('[role="alert"]');
-  expect(banner?.textContent).toContain(codeMessage("receipt.printer_unavailable"));
+  await printAgain(el);
+  expect(sheetRefusal(el)!.textContent).toContain(codeMessage("receipt.printer_unavailable"));
 });
 
 it("an orderless F1 offers no email, and an email press opens no address form", async () => {

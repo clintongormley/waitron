@@ -445,6 +445,7 @@ import {
 import type { LateChange } from "./state/sent-line-change.js";
 import "./widgets/reprint-language-dialog.js";
 import type { ReprintLanguageDetail } from "./widgets/reprint-language-dialog.js";
+import type { PrintAgainChoice } from "./screens/print-again-sheet.js";
 import "./widgets/till-shell.js";
 import "./screens/till-hours-approval-screen.js";
 import {
@@ -14838,7 +14839,9 @@ export class TillApp extends LitElement {
           .invoicePrintersEnabled=${this.deviceId !== undefined && this.#documentDelivery.ticketDeliveryTarget() !== undefined}
           .invoiceEquipment=${delivery.invoiceEquipment}
           .receiptEquipment=${delivery.receiptEquipment}
-          .deviceReceiptPrinter=${this.deviceEquipment?.roles.find((role) => role.role === "receipt")?.resolved?.name}
+          .deviceReceiptRole=${this.deviceEquipment?.roles.find((role) => role.role === "receipt")}
+          .copyLanguages=${this.#documentDelivery.copyLanguages(this.result?.locale)}
+          .printAgain=${(choice: PrintAgainChoice, original: boolean) => this.#documentDelivery.printAgain(choice, original)}
           .invoicePrinterValue=${delivery.invoicePrinterValue}
           .invoicePrinterLoading=${delivery.invoicePrinterLoading}
           .invoicePrinterReadFailed=${delivery.invoicePrinterReadFailed}
