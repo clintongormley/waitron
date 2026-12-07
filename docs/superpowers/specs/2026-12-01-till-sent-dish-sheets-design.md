@@ -192,6 +192,17 @@ not yet sent there is no How many step when its count is 1; for the whole bill t
 "Take 20% off the bill · −€4.20" and "Dish and extras" does not apply. This narrows the first
 non-goal: new dishes stay out of scope except for their discount.
 
+**2026-12-07 (A1762 PR 6a-1):** a table's sent dish's Discount… is this sheet; every other way in
+still opens `till-adjustment-dialog` for now. The button's amount is the box's preview of the
+choice, never the till's own sum. A reason that allows only Free finishes on the tap unless the
+preview adds a fact or the bill would reach zero or be fully paid: then the sheet stops with the
+bill's before and after and the button (the owner's question 7, built as the watcher's default while
+the owner decides). Differences from phones 3 and 4: How many starts at the row's count, or the
+chosen part's, not at 1; phone 3's "Anything" is a list of the kinds the reason allows; the word is
+Discount, not Comp; there is no "Manager" mark; "Dish and extras" is a row of tiles; a typed value
+has the till's keypad; the preview's facts show as a muted line above the button; and there is no
+optional note, only Add a few words where the reason needs one.
+
 ### 4. Change… takes the dish back to New order (owner)
 
 Phone 1 dropped "Change dish" for sent dishes. Reading the code afterwards: today's Change dish edits

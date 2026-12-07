@@ -13,6 +13,15 @@ junto al selector de cuentas. Escribe el importe o el porcentaje que se descuent
 numérico que aparece debajo. Elige **Revisar descuento** para ver el importe antes de aplicarlo.
 Usa la flecha para volver y cambiar el importe o el motivo.
 
+Para aplicar un descuento a un plato ya enviado, abre su línea entre los platos enviados, pulsa
+**Más** (⋮) y elige **Descuento…**. En una línea de varios platos, indica primero cuántos. Elige un
+motivo: la línea bajo cada uno dice si permite Gratis, un porcentaje o un importe, y sus límites. Si
+el motivo pide unas palabras, escríbelas. Después elige **Gratis**, **%** o **€**, y el botón dice
+cuánto se descuenta. En un plato sin extras, un motivo que solo permite Gratis, y que no pide
+palabras, se aplica en cuanto lo pulsas. En algunos casos, por ejemplo cuando la cuenta quedaría en
+cero o totalmente pagada, espera y muestra la cuenta antes y después; pulsa el botón para
+aplicarlo.
+
 Un descuento en toda la cuenta aparece en su propia línea, en **Descuentos**, al pie de la cuenta,
 el de un menú aparece bajo el menú en **Cuenta**, y el Gratis, el 10 % o los 2,00 de descuento de
 un plato aparecen bajo el plato. Gratis o un porcentaje en un plato cubren también los extras que se

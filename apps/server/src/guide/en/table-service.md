@@ -11,6 +11,14 @@ To adjust the whole table bill, choose **Discount the bill** from **⋮** beside
 Type the amount or percentage off on the till keypad. Choose **Review discount** to see the amount before you apply it. Use the back arrow to change the
 amount or reason.
 
+To discount a dish already sent, open its row among the sent dishes, press **More** (⋮) and choose
+**Discount…**. On a row of several dishes, set how many first. Choose a reason: the line under each
+says whether it allows Free, a percentage or an amount, and its limits. If the reason asks for a few
+words, type them. Then choose **Free**, **%** or **€**, and the button says what comes off. On a
+dish with no extras, a reason that allows only Free, and asks for no words, applies as soon as you
+tap it. In some cases, for example when the bill would go down to zero or be fully paid, it waits
+instead and shows the bill before and after; tap the button to apply it.
+
 A discount on the whole bill shows as its own line under **Discounts** at the foot of the bill, a
 set menu's shows under the set menu in **Bill**, and a dish's Free, 10% or 2.00 off shows under the
 dish. Free or a percentage off a dish also covers extras added to it later. An extra's Free or
