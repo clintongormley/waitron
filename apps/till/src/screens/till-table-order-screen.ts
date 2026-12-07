@@ -4630,7 +4630,7 @@ export class TillTableOrderScreen extends LitElement {
     if (this.#splitRows !== undefined && sameSplitInputs(this.#splitRows.inputs, inputs))
       return this.#splitRows.sources;
     const sources = splitSourcesFrom(read, this.bills, this.partyDrafts, this.personId, (lines) =>
-      fallbackPortionKeys({ lines, allergy: inputs.allergy }),
+      fallbackPortionKeys({ lines, allergy: inputs.allergy, discounts: NO_DISCOUNTS }),
     );
     this.#splitRows = { inputs, sources };
     return sources;

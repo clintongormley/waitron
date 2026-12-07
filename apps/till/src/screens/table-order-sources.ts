@@ -50,10 +50,8 @@ export function sameSources(a: DishSources, b: DishSources): boolean {
 export function fallbackPortionKeys({
   lines,
   allergy,
-  discounts = [],
-}: Pick<DishSources, "lines" | "allergy"> & Partial<Pick<DishSources, "discounts">>): (
-  dish: TabLine,
-) => string | null {
+  discounts,
+}: Pick<DishSources, "lines" | "allergy" | "discounts">): (dish: TabLine) => string | null {
   return (dish) =>
     tabLinePortionKey(dish, lines, [
       allergyGuestId(allergy, { kind: "working", id: dish.id }),
