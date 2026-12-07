@@ -1,104 +1,19 @@
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { createRequest, LiveData } from "@waitron/dashboard-kit";
 import type {
   AttendanceCommand,
   AttendanceDayView,
-  AttendanceLookups,
   CorrectionItem,
 } from "@waitron/dashboard-modules";
 import type { LitElement } from "lit";
-import { cleanupWidgets, mountWidget, streamsOver } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
-import { codeMessage } from "../i18n/codes.js";
 import "./attendance-corrections-screen.js";
 import { hoursDate } from "../hours-format.js";
+import { hoursView } from "../../test/hours-fixtures.js";
+import { day, item, lookups } from "../../test/manager-day-fixtures.js";
 
-const item: CorrectionItem = {
-  id: "request-1",
-  requestEntryIds: ["request-1"],
-  personId: "worker",
-  direction: "worker_request",
-  status: "waiting-manager",
-  readyToApply: true,
-  responseEntryIds: [],
-  changes: [{ target: { entryId: "out-1" }, at: "2026-10-14T16:30:00.000Z", offsetMinutes: 120 }],
-  reason: "Closed the shop late",
-  requestedByPersonId: "worker",
-  selfApproved: false,
-  history: [
-    {
-      entryId: "request-1",
-      personId: "worker",
-      nodeId: "node",
-      entryKind: "correction",
-      eventAt: "2026-10-14T16:30:00.000Z",
-      recordedAt: "2026-10-15T04:00:00.000Z",
-      offsetMinutes: 120,
-      sequenceNo: 3,
-      recordedByPersonId: "worker",
-      correctionReason: "Closed the shop late",
-      correctsEntryId: "out-1",
-      correctionStatus: "requested",
-      extension: {
-        authorKind: "worker",
-        direction: "worker_request",
-        missingEntryKind: null,
-        respondsToEntryId: null,
-        payPeriodClosureId: null,
-      },
-    },
-  ],
-};
-const day: AttendanceDayView = {
-  personId: "worker",
-  date: "2026-10-14",
-  timeZone: "Europe/Madrid",
-  revision: "revision-1",
-  items: [item],
-  record: {
-    sessions: [],
-    closures: [],
-    closedPeriodImpacts: [],
-    entries: [
-      {
-        entry: {
-          entryId: "out-1",
-          personId: "worker",
-          nodeId: "node",
-          entryKind: "out",
-          eventAt: "2026-10-14T16:00:00.000Z",
-          recordedAt: "2026-10-14T16:00:00.000Z",
-          offsetMinutes: 120,
-          sequenceNo: 2,
-          recordedByPersonId: null,
-          extension: {
-            authorKind: "automatic",
-            direction: null,
-            missingEntryKind: null,
-            respondsToEntryId: null,
-            payPeriodClosureId: null,
-          },
-        },
-        author: { kind: "automatic", personId: null },
-        effective: true,
-        confirmed: true,
-        confirmedByWorker: false,
-        selfApproved: false,
-        corrected: false,
-        disputed: false,
-        closedPeriodIds: [],
-      },
-    ],
-  },
-};
-const lookups: AttendanceLookups = {
-  viewer: { personId: "manager", canSelfApprove: false },
-  people: [
-    { personId: "worker", displayName: "Ana Worker" },
-    { personId: "manager", displayName: "Morgan Manager" },
-  ],
-};
 type Screen = LitElement & { request: ReturnType<typeof createRequest>; liveData?: LiveData };
 let locale: string;
 beforeEach(() => {
@@ -193,13 +108,31 @@ async function mount(
         if (lookupFailure) throw new Error("lookup offline");
         return Response.json(data.lookups);
       }
-      if (path.endsWith("/queue"))
+      if (path.includes("/hours?")) {
+        const period = { start: "2026-10-01", end: "2026-11-01" };
         return Response.json({
-          finishedDays: [],
-          items: data.items.filter((row) =>
-            ["waiting-manager", "waiting-worker", "disputed"].includes(row.status),
-          ),
+          selection: { kind: "pay-period" },
+          period,
+          businessDay: "2026-10-16",
+          asOf: "2026-10-16T09:00:00Z",
+          people: data.lookups.people.map(({ personId, displayName }) => ({
+            personId,
+            displayName,
+            hours: {
+              ...hoursView({ personId, selection: { kind: "pay-period" }, period }),
+              pending: {
+                prompts: [],
+                automaticEntryIds: [],
+                items: data.items.filter(
+                  (row) =>
+                    row.personId === personId &&
+                    ["waiting-manager", "waiting-worker", "disputed"].includes(row.status),
+                ),
+              },
+            },
+          })),
         });
+      }
       if (path.includes("/day?")) {
         const args = new URL(path, location.origin).searchParams;
         return Response.json({
@@ -219,10 +152,7 @@ async function mount(
     request,
     liveData,
   });
-  expect(
-    mounted.el.shadowRoot,
-    "the correction screen must render the manager queue",
-  ).not.toBeNull();
+  expect(mounted.el.shadowRoot, "the Hours screen must render the manager's people").not.toBeNull();
   const root = mounted.el.shadowRoot!;
   if (lookupFailure)
     await expect.poll(() => root.querySelector("[data-read-error]")).not.toBeNull();
@@ -247,6 +177,9 @@ async function mount(
     allowReads: () => {
       failRead = false;
       lookupFailure = false;
+    },
+    failLookups: () => {
+      lookupFailure = true;
     },
     refuse: (code: string | null, field?: string) => {
       failWrite = code;
@@ -281,107 +214,6 @@ async function details(root: ParentNode) {
     .poll(() => root.querySelector("[data-day]")?.textContent)
     .toContain(hoursDate("2026-10-14"));
 }
-
-it.each(["current", "changed"] as const)(
-  "approves only displayed eligible days when the list is %s",
-  async (state) => {
-    vi.setSystemTime(new Date("2026-10-16T01:30:00Z"));
-    onTestFinished(() => {
-      vi.useRealTimers();
-    });
-    const own = { personId: "manager", date: "2026-10-15", digest: "B".repeat(64) };
-    const other = { personId: "worker", date: "2026-10-16", digest: "C".repeat(64) };
-    const times = [
-      { kind: "in", at: "2026-10-16T09:00:00.000Z", offsetMinutes: 120, automatic: false },
-      { kind: "out", at: "2026-10-16T17:00:00.000Z", offsetMinutes: 120, automatic: true },
-    ];
-    const changed = { ...other, digest: "D".repeat(64) };
-    let finishedDays = [
-      {
-        ...own,
-        times: times.map((time) => ({ ...time, at: time.at.replace("10-16T", "10-15T") })),
-      },
-      { ...other, times },
-    ];
-    const submitted: unknown[] = [];
-    const request = createRequest({
-      fetchImpl: async (path, init) => {
-        if (path.endsWith("/approve-days")) {
-          submitted.push(JSON.parse(init.body as string));
-          if (state === "changed" && submitted.length === 1) {
-            finishedDays[1] = {
-              ...changed,
-              times: [times[0]!, { ...times[1]!, at: "2026-10-16T18:00:00.000Z" }],
-            };
-            return Response.json({ error: { code: "attendance.state_changed" } }, { status: 409 });
-          }
-          finishedDays = finishedDays.filter((row) => row.personId === "manager");
-          return new Response(null, { status: 204 });
-        }
-        if (path.endsWith("/lookups")) return Response.json(lookups);
-        if (path.endsWith("/queue"))
-          return Response.json({
-            items: [
-              item,
-              {
-                ...item,
-                id: "disputed",
-                direction: "manager_proposal",
-                status: "disputed",
-                requestedByPersonId: "manager",
-                reason: "I left earlier",
-              },
-              {
-                ...item,
-                id: "worker-reply",
-                status: "waiting-worker",
-                reason: "Waiting for a reply",
-              },
-            ],
-            finishedDays,
-          });
-        throw new Error(`Unexpected ${path}`);
-      },
-    });
-    const { el } = await mountWidget<Screen>("dashboard-attendance-corrections-screen", {
-      request,
-    });
-    const root = el.shadowRoot!;
-    await expect.poll(() => root.textContent).toContain("Closed the shop late");
-    expect(root.textContent).toContain("Asked to change");
-    expect(root.textContent).toContain("Disputed");
-    expect(root.textContent).toContain("I left earlier");
-    expect(root.textContent).not.toContain("Waiting for a reply");
-    const section = root.querySelector("[data-finished-days]")!;
-    expect(section.textContent).toContain("Finished days");
-    expect(section.textContent).toContain("Ana Worker");
-    expect(section.textContent).toContain("Morgan Manager");
-    expect(section.querySelector('time[datetime="2026-10-15"]')?.textContent).toBe("15 Oct 2026");
-    expect(section.textContent).toContain("11:00");
-    expect(section.textContent).toContain("Approve all 1");
-    await click(section, "[data-approve-all]");
-    expect(submitted).toEqual([{ days: [other] }]);
-    if (state === "changed") {
-      await expect
-        .poll(() => root.querySelector("[data-action-error]")?.textContent)
-        .toContain("Review the latest list before approving again.");
-      await expect.poll(() => section.textContent).toContain("20:00");
-      await expect
-        .poll(
-          () =>
-            root.querySelector<HTMLElement & { disabled: boolean }>("[data-approve-all]")?.disabled,
-        )
-        .toBe(false);
-      await click(section, "[data-approve-all]");
-      expect(submitted).toEqual([{ days: [other] }, { days: [changed] }]);
-    }
-    await expect
-      .poll(() => root.querySelector("[data-finished-days]")?.textContent)
-      .not.toContain("Ana Worker");
-    expect(section.textContent).toContain("Morgan Manager");
-    expect(root.querySelector("[data-action-error]")).toBeNull();
-  },
-);
 
 describe("dashboard attendance corrections", () => {
   it.each(["light", "dark"] as const)(
@@ -421,9 +253,6 @@ describe("dashboard attendance corrections", () => {
   );
   it("shows approval groups with named workers and passively read history", async () => {
     const m = await mount();
-    expect(m.root.textContent).toContain("Asked to change");
-    expect(m.root.textContent).toContain("Finished days");
-    expect(m.root.textContent).toContain("Disputed");
     expect(m.root.querySelector("article")!.textContent!.replace(/\s+/g, " ")).toContain(
       "Ana Worker · Wed 14 Oct",
     );
@@ -456,7 +285,7 @@ describe("dashboard attendance corrections", () => {
       await expect
         .poll(() => m.root.textContent)
         .toContain(action === "approve" ? "Approved" : "Declined");
-      expect(m.reads.filter((read) => read.path.endsWith("/queue")).length).toBeGreaterThan(1);
+      expect(m.reads.filter((read) => read.path.includes("/hours?")).length).toBeGreaterThan(1);
     },
   );
   it("an admin can self-approve, a non-admin cannot, and nobody can self-decline", async () => {
@@ -539,7 +368,7 @@ describe("dashboard attendance corrections", () => {
     const message = m.root.querySelector("[data-action-error]")!.textContent;
     m.liveData!.invalidate([{ type: "time_entries" }]);
     await expect
-      .poll(() => m.reads.filter((r) => r.path.endsWith("/queue")).length)
+      .poll(() => m.reads.filter((r) => r.path.includes("/hours?")).length)
       .toBeGreaterThan(1);
     expect(m.root.querySelector("[data-action-error]")!.textContent).toBe(message);
   });
@@ -613,7 +442,6 @@ it.each([
     await editor.updateComplete;
     const form = editor.shadowRoot!;
     expect(form.querySelector("wt-top-bar")?.heading).toContain("Ana ·");
-    expect(form.querySelector("wt-top-bar")?.backLabel).toBe("To approve");
     expect(form.querySelector("[name=attendanceTime0]")).toHaveProperty("value", "10:00");
     expect(form.querySelector("[name=attendanceTime1]")).toHaveProperty("value", "18:30");
     expect(form.textContent).toContain("Waitron: 18:00 · Ana asked for 18:30.");
@@ -824,7 +652,7 @@ it("a worker's dispute delivered by the live feed updates the mounted manager de
   m.data.day = { ...m.data.day, items: m.data.items };
   m.liveData!.invalidate([{ type: "time_entries" }]);
   await expect
-    .poll(() => m.reads.filter((r) => r.path.endsWith("/queue")).length)
+    .poll(() => m.reads.filter((r) => r.path.includes("/hours?")).length)
     .toBeGreaterThan(1);
   await change(m.root, "attendancePerson", "worker");
   await change(m.root, "attendanceDay", "2026-10-14");
@@ -933,7 +761,6 @@ it.each(["keyboard and Escape", "pointer and Back"] as const)(
     await expect.poll(() => editor.open).toBe(true);
     await editor.updateComplete;
     const bar = editor.shadowRoot!.querySelector("wt-top-bar")!;
-    expect(bar.backLabel).toBe("To approve");
     if (how === "keyboard and Escape") await userEvent.keyboard("{Escape}");
     else await userEvent.click(bar.shadowRoot!.querySelector<HTMLElement>("wt-button")!);
     await expect.poll(() => editor.open).toBe(false);
@@ -941,17 +768,6 @@ it.each(["keyboard and Escape", "pointer and Back"] as const)(
     expect(edit.shadowRoot!.activeElement?.localName).toBe("button");
   },
 );
-
-it("names To approve on the editor's back control in Spanish", async () => {
-  setLocale("es-ES");
-  const m = await mount();
-  await details(m.root);
-  await click(m.root, "[data-edit-day]");
-  const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
-  await editor.updateComplete;
-  expect(editor.shadowRoot!.querySelector("wt-top-bar")!.backLabel).toBe("Por aprobar");
-  expect(editor.backLabel).toBe(m.root.querySelector("h1")!.textContent);
-});
 
 it("a POST that never answers reaches receipt recovery at the deadline and late success cannot create a new command", async () => {
   const m = await mount();
@@ -987,19 +803,10 @@ it("a failed lookup can be retried and does not keep announcing a load while sho
 });
 
 it.each([
-  [
-    "attendance.state_changed",
-    "The attendance record changed. Read its latest history before responding.",
-  ],
-  [
-    "correction.not_pending",
-    "This request has changed. Read its latest history before responding.",
-  ],
-  ["correction.not_permitted", "You cannot authorise this change. Ask another eligible manager."],
-  [
-    "correction.invalid",
-    "These times cannot be applied to the current attendance record. Check the day and times.",
-  ],
+  ["attendance.state_changed", "The attendance record changed."],
+  ["correction.not_pending", "This request has changed."],
+  ["correction.not_permitted", "You cannot authorise this change."],
+  ["correction.invalid", "These times cannot be applied to the current attendance record."],
 ])("explains the refused %s action without losing the selected history", async (code, message) => {
   const m = await mount();
   await details(m.root);
@@ -1020,10 +827,6 @@ it("a pending day's late answer stays hidden when the selection changes without 
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   await m.el.updateComplete;
   expect(m.root.querySelector("[data-day]")).toBeNull();
-});
-it("reads the queue as soon as lookups arrive", async () => {
-  const m = await mount();
-  await expect.poll(() => m.reads.some((read) => read.path.endsWith("/queue"))).toBe(true);
 });
 it("a passive read's recovery clears its own failure and leaves a completed selected day", async () => {
   const m = await mount({ live: true });
@@ -1256,7 +1059,7 @@ it.each(["invalid-json", "after-commit-error"])(
   },
 );
 
-it("in Spanish an incompatible manager request directs review before the available Decline action", async () => {
+it("in Spanish an incompatible manager request says its times cannot be applied, and Decline stays available", async () => {
   setLocale("es-ES");
   const m = await mount();
   m.data.day = { ...m.data.day, items: [{ ...item, readyToApply: false }] };
@@ -1264,77 +1067,49 @@ it("in Spanish an incompatible manager request directs review before the availab
   expect(m.root.querySelector("[data-approve]")).toBeNull();
   expect(m.root.querySelector("[data-decline]")!.textContent).toBe("Rechazar");
   expect(m.root.querySelector("[data-day]")!.textContent).toContain(
-    "Revisa el historial antes de rechazar la solicitud.",
+    "Estas horas no se pueden aplicar al registro actual.",
   );
 });
 
-it("starts one stream with corrections despite failed lookups, hiding self-actions until recovery", async () => {
-  const m = await mount({ live: true, own: true, lookupFailure: true });
-  const { streams, liveUpdates } = streamsOver(m.liveData!);
-  try {
-    liveUpdates.start();
-    await m.el.updateComplete;
-    await new Promise((r) => setTimeout(r, 0));
-    expect(streams).toHaveLength(1);
-    expect(decodeURIComponent(streams[0]!.url)).toContain('"type":"time_entries"');
-    expect(m.root.querySelector("[data-detail]")).toBeNull();
-    expect(
-      m.root.querySelector("[data-open-day]")!.shadowRoot!.querySelector("button")!.disabled,
-    ).toBe(true);
-    expect(
-      m.root.querySelector('[name="attendanceDay"]')!.shadowRoot!.querySelector("input")!.disabled,
-    ).toBe(true);
-    m.allowReads();
-    m.liveData!.invalidate([{ type: "persons" }]);
-    await details(m.root);
-    expect(m.root.querySelector("[data-approve]")).toBeNull();
-    expect(m.root.querySelector("[data-decline]")).toBeNull();
-    expect(m.root.querySelector("[data-own-hours]")).not.toBeNull();
-    expect(m.reads.every((read) => read.passive === "1")).toBe(true);
-    expect(streams).toHaveLength(1);
-    expect(streams[0]!.close).not.toHaveBeenCalled();
-  } finally {
-    m.el.remove();
-    liveUpdates.stop();
-  }
+it("with live data, an approved request reads the period and the day once more, not twice", async () => {
+  const m = await mount({ live: true });
+  await details(m.root);
+  const count = (part: string) => m.reads.filter((read) => read.path.includes(part)).length;
+  const [hours, days] = [count("/hours?"), count("/day?")];
+  await click(m.root, "[data-approve]");
+  await expect.poll(() => m.commands.length).toBe(1);
+  await expect.poll(() => m.root.querySelector("[data-approve]")).toBeNull();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect([count("/hours?"), count("/day?")]).toEqual([hours + 1, days + 1]);
 });
 
-it("shows why approving finished days was refused, and dates a clock-out after midnight", async () => {
-  const finished = {
-    personId: "former-worker",
-    date: "2026-10-15",
-    digest: "E".repeat(64),
-    times: [
-      { kind: "in", at: "2026-10-15T18:00:00.000Z", offsetMinutes: 120, automatic: false },
-      { kind: "out", at: "2026-10-15T23:30:00.000Z", offsetMinutes: 120, automatic: false },
-    ],
-  };
-  const submitted: unknown[] = [];
-  const request = createRequest({
-    fetchImpl: async (path, init) => {
-      if (path.endsWith("/approve-days")) {
-        submitted.push(JSON.parse(init.body as string));
-        return Response.json({ error: { code: "authorization.not_permitted" } }, { status: 403 });
-      }
-      if (path.endsWith("/lookups")) return Response.json(lookups);
-      if (path.endsWith("/queue")) return Response.json({ items: [], finishedDays: [finished] });
-      throw new Error(`Unexpected ${path}`);
-    },
-  });
-  const { el } = await mountWidget<Screen>("dashboard-attendance-corrections-screen", {
-    request,
-  });
-  const root = el.shadowRoot!;
-  await expect.poll(() => root.querySelector("[data-finished-days]")).not.toBeNull();
-  const section = root.querySelector("[data-finished-days]")!;
-  expect(section.querySelector(".finished-facts strong")?.textContent).toBe("former-worker");
-  const times = [...section.querySelectorAll(".finished-times time")].map((t) => t.textContent);
-  expect(times).toEqual(["20:00", "16 Oct 2026 01:30"]);
-  await click(section, "[data-approve-all]");
-  await expect
-    .poll(() => root.querySelector("[data-action-error]")?.textContent)
-    .toContain(codeMessage("authorization.not_permitted"));
-  expect(submitted).toEqual([
-    { days: [{ personId: "former-worker", date: "2026-10-15", digest: "E".repeat(64) }] },
-  ]);
+it("Retry read reads again a lookups read that failed after the page loaded", async () => {
+  const m = await mount({ live: true });
+  m.failLookups();
+  m.liveData!.invalidate([{ type: "persons" }]);
+  await expect.poll(() => m.root.querySelector("[data-read-error]")).not.toBeNull();
+  m.allowReads();
+  await click(m.root, "[data-retry-read]");
+  await expect.poll(() => m.root.querySelector("[data-read-error]")).toBeNull();
+});
+
+it("with live data, Approve and Decline stay disabled after an approval until the day read again arrives", async () => {
+  const m = await mount({ live: true });
+  await details(m.root);
+  const days = () => m.reads.filter((read) => read.path.includes("/day?")).length;
+  const before = days();
+  const dayRead = deferred<unknown>();
+  m.hold("/day?", dayRead.promise);
+  await click(m.root, "[data-approve]");
+  await expect.poll(() => m.commands.length).toBe(1);
+  await expect.poll(days).toBe(before + 1);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  const control = (name: string) =>
+    m.root.querySelector<HTMLElement & { disabled: boolean }>(`[data-${name}]`);
+  expect(control("approve")?.disabled).toBe(true);
+  expect(control("decline")?.disabled).toBe(true);
+  dayRead.resolve({ ...m.data.day, personId: "worker", date: "2026-10-14" });
+  await expect.poll(() => control("approve")).toBeNull();
+  await expect.poll(() => control("edit-day")?.disabled).toBe(false);
+  expect(days()).toBe(before + 1);
 });

@@ -1,4 +1,9 @@
-import type { DashboardRequest, LiveData, ResourceQuery } from "@waitron/dashboard-kit";
+import type {
+  DashboardRequest,
+  LiveData,
+  RequestOptions,
+  ResourceQuery,
+} from "@waitron/dashboard-kit";
 import { ATTENDANCE_QUERY_DEPENDENCIES } from "@waitron/dashboard-modules";
 import type {
   AttendanceCommand,
@@ -21,8 +26,13 @@ export class AttendanceApi {
     this.background = passive ? this : new AttendanceApi(request, liveData, true);
   }
 
-  #get<T>(path: string): Promise<T> {
-    return this.request<T>(path, "GET", undefined, this.passive ? { passive: true } : undefined);
+  #get<T>(path: string, options?: RequestOptions): Promise<T> {
+    return this.request<T>(
+      path,
+      "GET",
+      undefined,
+      this.passive ? { ...options, passive: true } : options,
+    );
   }
   lookups(): Promise<AttendanceLookups> {
     return this.#get(`${BASE}/lookups`);
@@ -33,20 +43,32 @@ export class AttendanceApi {
   day(personId: string, date: string): Promise<AttendanceDayView> {
     return this.#get(`${BASE}/day?${new URLSearchParams({ personId, date })}`);
   }
-  async command(commandId: string): Promise<AttendanceCommandResult | null> {
+  async command(
+    commandId: string,
+    options?: RequestOptions,
+  ): Promise<AttendanceCommandResult | null> {
     const result = await this.#get<AttendanceCommandResult | null>(
       `${BASE}/commands/${encodeURIComponent(commandId)}`,
+      options,
     );
     this.rereadWatches();
     return result;
   }
-  async send(command: AttendanceCommand): Promise<AttendanceCommandResult> {
-    const result = await this.request<AttendanceCommandResult>(`${BASE}/commands`, "POST", command);
+  async send(
+    command: AttendanceCommand,
+    options?: RequestOptions,
+  ): Promise<AttendanceCommandResult> {
+    const result = await this.request<AttendanceCommandResult>(
+      `${BASE}/commands`,
+      "POST",
+      command,
+      options,
+    );
     this.rereadWatches();
     return result;
   }
-  async approveDays(days: AttendanceDayApprovalTarget[]): Promise<void> {
-    await this.request<void>(`${BASE}/approve-days`, "POST", { days });
+  async approveDays(days: AttendanceDayApprovalTarget[], options?: RequestOptions): Promise<void> {
+    await this.request<void>(`${BASE}/approve-days`, "POST", { days }, options);
     this.rereadWatches();
   }
   rereadWatches(): void {

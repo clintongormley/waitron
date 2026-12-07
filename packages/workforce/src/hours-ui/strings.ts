@@ -75,9 +75,11 @@ export const hoursViewEnglish = {
   "attendance.declined": "Declined",
   "attendance.disputed": "Disputed — both versions stay on record",
   "attendance.no_times": "No recorded times on this date.",
-  "attendance.overtaken": "A newer change replaced this request. Check its history.",
+  "attendance.overtaken": "A newer change replaced this request.",
   "attendance.retry_read": "Retry read",
   "attendance.retry_response": "Retry response",
+  "attendance.retry_response_message": "No response was recorded.",
+  "attendance.uncertain": "Could not confirm whether your response was recorded.",
   "attendance.settled": "Dispute settled",
   "attendance.waiting_manager": "Waiting for a manager",
   "attendance.waiting_worker": "Waiting for the worker",
@@ -142,6 +144,23 @@ export const hoursViewEnglish = {
 
   "attendance.automatic_out_question":
     "Waitron clocked you out at {time}, the time of your last recorded activity.",
+  "hours.asked": "Asked to change",
+  "hours.disputed": "Disputed",
+  "hours.finished": "Finished days",
+  "hours.approve_all": "Approve all {count}",
+  "hours.approve": "Approve",
+  "hours.decline": "Decline",
+  "hours.take_worker_time": "Take {name}’s time",
+  "hours.manager_proposed": "Manager’s change",
+  "hours.you_changed": "You changed",
+  "hours.manager_changed": "{name} changed",
+  "hours.dispute_worker_says": "{name} says",
+  "hours.both_versions": "Both versions stay on the record.",
+  "hours.time_added_by_waitron": "({time} added by Waitron)",
+  "hours.edit": "Edit",
+  "hours.no_approvals": "No hours are waiting for your approval.",
+  "hours.approvals_reading": "Reading the hours to approve…",
+  "hours.cannot_approve_own": "You don’t have permission to approve your own hours.",
 };
 
 export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
@@ -220,10 +239,11 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "attendance.declined": "Rechazado",
   "attendance.disputed": "En desacuerdo — ambas versiones quedan registradas",
   "attendance.no_times": "No hay horas registradas en esta fecha.",
-  "attendance.overtaken":
-    "Un cambio posterior ha sustituido esta solicitud. Consulta su historial.",
+  "attendance.overtaken": "Un cambio posterior ha sustituido esta solicitud.",
   "attendance.retry_read": "Reintentar",
   "attendance.retry_response": "Reintentar respuesta",
+  "attendance.retry_response_message": "No se registró ninguna respuesta.",
+  "attendance.uncertain": "No se pudo confirmar si se registró tu respuesta.",
   "attendance.settled": "Desacuerdo resuelto",
   "attendance.waiting_manager": "Pendiente de un responsable",
   "attendance.waiting_worker": "Pendiente del trabajador",
@@ -289,6 +309,23 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
 
   "attendance.automatic_out_question":
     "Waitron registró tu salida a la{plural} {time}, la hora de tu última actividad registrada.",
+  "hours.asked": "Cambios solicitados",
+  "hours.disputed": "En desacuerdo",
+  "hours.finished": "Días terminados",
+  "hours.approve_all": "Aprobar todos ({count})",
+  "hours.approve": "Aprobar",
+  "hours.decline": "Rechazar",
+  "hours.take_worker_time": "Aceptar la hora de {name}",
+  "hours.manager_proposed": "Cambio del responsable",
+  "hours.you_changed": "Has cambiado",
+  "hours.manager_changed": "{name} cambió",
+  "hours.dispute_worker_says": "{name} dice",
+  "hours.both_versions": "Las dos versiones quedan en el registro.",
+  "hours.time_added_by_waitron": "({time} la añadió Waitron)",
+  "hours.edit": "Editar",
+  "hours.no_approvals": "No hay horas pendientes de tu aprobación.",
+  "hours.approvals_reading": "Cargando las horas por aprobar…",
+  "hours.cannot_approve_own": "No tienes permiso para aprobar tus propias horas.",
 };
 
 const attendanceStatuses = {

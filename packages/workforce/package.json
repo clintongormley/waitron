@@ -10,6 +10,7 @@
     "./test/attendance-questions.js": "./test/attendance-questions.ts",
     "./attendance-correction-dialog": "./src/hours-ui/attendance-correction-dialog.ts",
     "./hours-day-dialog": "./src/hours-ui/hours-day-dialog.ts",
+    "./hours-approval-queue": "./src/hours-ui/hours-approval-queue.ts",
     "./hours-ui": "./src/hours-ui/hours-view.ts",
     "./hours-time": "./src/hours-ui/time.ts",
     "./hours-strings": "./src/hours-ui/strings.ts",

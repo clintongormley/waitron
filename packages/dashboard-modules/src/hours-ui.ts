@@ -1,6 +1,18 @@
 export { HoursView } from "@waitron/workforce/hours-ui";
 export { HoursDayDialog } from "@waitron/workforce/hours-day-dialog";
 export {
+  canSettle,
+  currentItem,
+  finishedDayCurrent,
+  firstName,
+  onApprovalEvents,
+  personName,
+  proposalCommand,
+  settleCommand,
+  workerDate,
+  type ApprovalDecision,
+} from "@waitron/workforce/hours-approval-queue";
+export {
   AttendanceCorrectionDialog,
   type ManagerDay,
 } from "@waitron/workforce/attendance-correction-dialog";

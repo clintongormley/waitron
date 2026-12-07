@@ -79,17 +79,6 @@ it.each([
     expect(m.root.querySelector("[data-edit-day]")).toBeTruthy();
   },
 );
-it("does not offer export on To approve or change its existing queue", async () => {
-  const m = await open();
-  m.el.mode = "corrections";
-  await m.el.updateComplete;
-  await expect.poll(() => m.reads.some((r) => r.path.endsWith("/queue"))).toBe(true);
-  expect(m.root.querySelector("[data-export]")).toBeNull();
-  expect(
-    m.root.querySelector<AttendanceExportDialog>("dashboard-attendance-export-dialog")?.open,
-  ).toBeFalsy();
-  expect(m.root.querySelector("h1")!.textContent).toBe("To approve");
-});
 it("retains a dirty export across live Hours updates and retires it on a replacement session", async () => {
   const m = await open();
   await change(m.dialog.shadowRoot!, "exportFrom", "2020-01-01");

@@ -9,7 +9,6 @@ import type {
   AttendanceInbox,
   HoursSelection,
   OwnAttendanceCommand,
-  AttendanceCommandResult,
   PersonHours,
 } from "@waitron/dashboard-modules";
 import { baseStyles, ChangeObserver, pageTitleStyles } from "@waitron/ui";
@@ -22,10 +21,24 @@ import { AttendanceExportApi } from "../api/attendance-export.js";
 import "./attendance-export-dialog.js";
 import { HoursApi } from "../api/hours.js";
 import { OwnAttendanceApi } from "../api/own-attendance.js";
+import { AttendanceCommands, type AttendanceCommandApi } from "../state/attendance-commands.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import "@waitron/ui/src/components/wt-button.js";
+const RECEIPT_TIME_LIMIT_MS = 25_000;
+
+/** Without live data, so My hours reads its inbox and hours again after every write. */
+function ownCommandApi(own: OwnAttendanceApi): AttendanceCommandApi<OwnAttendanceCommand> {
+  return {
+    send: (command, options) => own.send(command, options),
+    background: {
+      command: (commandId, options) =>
+        own.command(commandId, { ...options, timeLimitMs: RECEIPT_TIME_LIMIT_MS }),
+    },
+  };
+}
+
 @customElement("dashboard-my-hours-panel")
 export class MyHoursPanel extends LitElement {
   constructor() {
@@ -91,11 +104,6 @@ export class MyHoursPanel extends LitElement {
   @state() private selection: HoursSelection = { kind: "week" };
   @state() private reading = false;
   @state() private readError = "";
-  @state() private actionError = "";
-  @state() private reasonRefusal = "";
-  @state() private busy = false;
-  @state() private uncertain = false;
-  @state() private retry = false;
   @state() private questionsOpen = false;
   @state() private editorOpen = false;
   @state() private editorChanges: AttendanceChange[] = [];
@@ -108,11 +116,20 @@ export class MyHoursPanel extends LitElement {
   #own?: OwnAttendanceApi;
   #generation = 0;
   #initialized = false;
-  #pending: OwnAttendanceCommand | null = null;
   #editorRevision = "";
   #editorQuestion: string | null = null;
   #editorItem: string | null = null;
-  #wait?: AbortController;
+  readonly #commands = new AttendanceCommands<OwnAttendanceCommand>(this, {
+    api: () => ownCommandApi(this.#own!),
+    generation: () => this.#generation,
+    editorOpen: () => this.editorOpen,
+    closeEditor: () => {
+      this.editorOpen = false;
+    },
+    refresh: () => this.#refresh(),
+    active: () => this.active,
+    saved: () => this.#hours?.invalidate(),
+  });
   readonly #readErrors = new Map<string, string>();
   readonly #reads = {
     inbox: this.#readController("inbox"),
@@ -217,7 +234,7 @@ export class MyHoursPanel extends LitElement {
     this.exportOptions = null;
     this.exportOpen = false;
     this.exportError = "";
-    this.#wait?.abort();
+    this.#commands.reset();
     for (const slot of ["inbox", "hours", "day"] as const) this.#release(slot);
     this.inbox = null;
     this.#releaseRota();
@@ -232,16 +249,10 @@ export class MyHoursPanel extends LitElement {
     this.editorOpen = false;
     this.editorChanges = [];
     this.editorDay = undefined;
-    this.#pending = null;
-    this.busy = false;
-    this.uncertain = false;
-    this.retry = false;
-    this.actionError = "";
-    this.reasonRefusal = "";
     this.readError = "";
   }
   get #blocked() {
-    return this.busy || this.#pending !== null;
+    return this.#commands.blocked;
   }
   get #stale() {
     return (
@@ -259,7 +270,7 @@ export class MyHoursPanel extends LitElement {
         if (value.personId !== this.personId)
           throw new TypeError("Attendance inbox owner mismatch");
         this.inbox = value;
-        if (!value.prompts.length && !this.#pending) this.questionsOpen = false;
+        if (!value.prompts.length && !this.#commands.pending) this.questionsOpen = false;
       });
       if (generation === this.#generation) await this.#watchHours();
     } catch {
@@ -370,8 +381,7 @@ export class MyHoursPanel extends LitElement {
     this.#editorQuestion = question;
     this.#editorItem = item;
     this.editorChanges = structuredClone(changes);
-    this.actionError = "";
-    this.reasonRefusal = "";
+    this.#commands.actionError = this.#commands.reasonRefusal = "";
     this.editorOpen = true;
   }
   async #prompt(promptId: string, action: "confirm" | "edit" | "accept" | "disagree") {
@@ -387,7 +397,7 @@ export class MyHoursPanel extends LitElement {
     const prompt = this.inbox?.prompts.find((p) => p.id === promptId);
     if (!prompt) return;
     if (action === "confirm" && prompt.kind === "automatic-out" && prompt.questionId) {
-      void this.#send({
+      void this.#commands.send({
         action: "confirm",
         questionId: prompt.questionId,
         commandId: crypto.randomUUID(),
@@ -401,7 +411,7 @@ export class MyHoursPanel extends LitElement {
       item?.direction === "manager_proposal" &&
       item.status === "waiting-worker";
     if (action === "accept" && pendingProposal && item.readyToApply) {
-      void this.#send({
+      void this.#commands.send({
         action: "accept",
         itemId: item.id,
         commandId: crypto.randomUUID(),
@@ -453,7 +463,7 @@ export class MyHoursPanel extends LitElement {
     )
       return;
     const shared = { commandId: crypto.randomUUID(), expectedRevision: this.#editorRevision };
-    void this.#send(
+    void this.#commands.send(
       this.#editorItem
         ? { ...shared, action: "disagree", itemId: this.#editorItem, reason: event.detail.reason }
         : {
@@ -464,99 +474,17 @@ export class MyHoursPanel extends LitElement {
           },
     );
   }
-  async #bounded<T>(operation: Promise<T>): Promise<T> {
-    const controller = new AbortController();
-    this.#wait = controller;
-    const timer = setTimeout(() => controller.abort(), 25000);
-    let abort!: () => void;
-    const stopped = new Promise<never>((_resolve, reject) => {
-      abort = () => reject({ code: "connection.timed_out" });
-      controller.signal.addEventListener("abort", abort, { once: true });
-    });
-    try {
-      return await Promise.race([operation, stopped]);
-    } finally {
-      clearTimeout(timer);
-      controller.signal.removeEventListener("abort", abort);
-      if (this.#wait === controller) this.#wait = undefined;
-    }
-  }
-  async #saved(result: AttendanceCommandResult, command: OwnAttendanceCommand) {
-    if (result.commandId !== command.commandId)
-      throw new TypeError("Own result belongs to another command");
-    this.#pending = null;
-    this.uncertain = false;
-    this.retry = false;
-    this.editorOpen = false;
-    this.actionError = "";
-    this.reasonRefusal = "";
-    this.#hours?.invalidate();
-    await this.updateComplete;
-    await this.#refresh();
-  }
-  async #send(command: OwnAttendanceCommand, retry = false) {
-    if (!this.isConnected || !this.active || this.busy || (this.#pending && !retry)) return;
-    const generation = this.#generation;
-    this.busy = true;
-    this.actionError = "";
-    this.reasonRefusal = "";
-    this.retry = false;
-    try {
-      const result = await this.#bounded(this.#own!.send(command));
-      if (generation !== this.#generation) return;
-      await this.#saved(result, command);
-    } catch (error) {
-      if (generation !== this.#generation) return;
-      const status = (error as { status?: number } | null)?.status;
-      if (typeof status === "number" && status >= 400 && status < 500) {
-        this.#pending = null;
-        this.uncertain = false;
-        if ((error as { params?: { field?: string } }).params?.field === "reason")
-          this.reasonRefusal = t("attendance.check_reason");
-        else this.actionError = codeMessage(codeOf(error));
-      } else {
-        this.#pending = command;
-        this.uncertain = true;
-        await this.#recover(command);
-      }
-    } finally {
-      if (generation === this.#generation) this.busy = false;
-    }
-  }
-  async #recover(command: OwnAttendanceCommand) {
-    const generation = this.#generation;
-    try {
-      const result = await this.#bounded(this.#own!.command(command.commandId));
-      if (generation !== this.#generation) return;
-      if (result) await this.#saved(result, command);
-      else {
-        this.uncertain = false;
-        this.retry = true;
-        await this.#refresh();
-      }
-    } catch {
-      if (generation === this.#generation) {
-        this.uncertain = true;
-        this.retry = false;
-      }
-    }
-  }
   async #retryRead() {
-    if (this.busy || !this.isConnected || !this.active) return;
+    const commands = this.#commands;
+    if (commands.busy || !this.isConnected || !this.active) return;
     const generation = this.#generation;
-    this.busy = true;
-    try {
-      if (this.#pending) await this.#recover(this.#pending);
+    await commands.hold(async () => {
+      if (commands.pending) await commands.recover();
       else {
         await this.#refresh();
         if (generation === this.#generation && !this.exportOptions) await this.#loadExportOptions();
       }
-    } finally {
-      if (generation === this.#generation) this.busy = false;
-    }
-  }
-  #retryCommand() {
-    if (this.retry && this.#pending) void this.#send(this.#pending, true);
+    });
   }
   #questionStrip(prompts: AttendanceInbox["prompts"]) {
     const locale = currentLocale();
@@ -590,7 +518,7 @@ export class MyHoursPanel extends LitElement {
       data-questions-dialog
       .heading=${hoursText(locale, "attendance.questions")}
       .open=${this.questionsOpen}
-      .dismissible=${!this.busy}
+      .dismissible=${!this.#commands.busy}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
         this.questionsOpen = false;
@@ -608,11 +536,11 @@ export class MyHoursPanel extends LitElement {
               .locale=${locale}
               .inbox=${this.inbox}
               .reading=${this.reading}
-              .busy=${this.busy || this.editorOpen}
-              .blocked=${this.#pending !== null}
-              .error=${this.actionError || (this.uncertain ? t("attendance.uncertain") : this.retry ? t("attendance.retry_response_message") : this.#readErrors.get("inbox") || this.dayReadError)}
-              .canRetry=${this.retry}
-              .canRetryRead=${this.uncertain || this.#readErrors.has("inbox")}
+              .busy=${this.#commands.busy || this.editorOpen}
+              .blocked=${this.#commands.pending}
+              .error=${this.#commands.actionError || (this.#commands.uncertain ? t("attendance.uncertain") : this.#commands.retry ? t("attendance.retry_response_message") : this.#readErrors.get("inbox") || this.dayReadError)}
+              .canRetry=${this.#commands.retry}
+              .canRetryRead=${this.#commands.uncertain || this.#readErrors.has("inbox")}
               @attendance-confirm=${(event: CustomEvent<{ questionId: string }>) => {
                 event.stopPropagation();
                 const prompt = this.inbox?.prompts.find(
@@ -637,7 +565,7 @@ export class MyHoursPanel extends LitElement {
               }}
               @retry-attendance-command=${(event: Event) => {
                 event.stopPropagation();
-                this.#retryCommand();
+                this.#commands.retryCommand();
               }}
             ></workforce-attendance-questions>`
           : nothing
@@ -645,7 +573,7 @@ export class MyHoursPanel extends LitElement {
       <wt-button
         slot="footer"
         variant="secondary"
-        .disabled=${this.busy}
+        .disabled=${this.#commands.busy}
         @click=${(event: Event) => {
           event.stopPropagation();
           void this.renderRoot
@@ -665,7 +593,7 @@ export class MyHoursPanel extends LitElement {
       .view=${this.day}
       .shifts=${this.shifts}
       .reading=${this.dayReading}
-      .busy=${this.busy}
+      .busy=${this.#commands.busy}
       .error=${this.dayReadError}
       @retry-attendance=${(event: Event) => {
         event.stopPropagation();
@@ -712,7 +640,7 @@ export class MyHoursPanel extends LitElement {
               <wt-button
                 data-refresh
                 variant="secondary"
-                .disabled=${this.busy || this.reading}
+                .disabled=${this.#commands.busy || this.reading}
                 @click=${() => void this.#retryRead()}
                 >${t("attendance.retry_read")}</wt-button
               >`
@@ -730,27 +658,27 @@ export class MyHoursPanel extends LitElement {
         @hours-day=${this.#openDay}
       ></workforce-hours-view>
       ${this.dayDate ? this.#dayDialog(disabled) : nothing} ${this.#questionDialog()}
-      ${this.actionError ? html`<p class="error" role="alert" data-action-error>${this.actionError}</p>` : nothing}
+      ${this.#commands.actionError ? html`<p class="error" role="alert" data-action-error>${this.#commands.actionError}</p>` : nothing}
       ${
-        this.uncertain
+        this.#commands.uncertain
           ? html`<p role="status">${t("attendance.uncertain")}</p>
               <wt-button
                 data-retry-read
                 variant="secondary"
-                .disabled=${this.busy}
+                .disabled=${this.#commands.busy}
                 @click=${() => void this.#retryRead()}
                 >${hoursText(currentLocale(), "attendance.retry_read")}</wt-button
               >`
           : nothing
       }
       ${
-        this.retry
+        this.#commands.retry
           ? html`<p role="status">${t("attendance.retry_response_message")}</p>
               <wt-button
                 data-retry-command
                 variant="primary"
-                .disabled=${this.busy}
-                @click=${() => this.#retryCommand()}
+                .disabled=${this.#commands.busy}
+                @click=${() => this.#commands.retryCommand()}
                 >${t("attendance.retry_response")}</wt-button
               >`
           : nothing
@@ -773,17 +701,17 @@ export class MyHoursPanel extends LitElement {
         .initialChanges=${this.editorChanges}
         .timeZone=${this.editorDay?.timeZone ?? "UTC"}
         .reasonOnly=${this.#editorItem !== null}
-        .busy=${this.busy}
-        .blocked=${this.#pending !== null || this.#stale}
-        .recovery=${this.uncertain ? "uncertain" : this.retry ? "retry" : null}
-        .reasonRefusal=${this.reasonRefusal}
-        .error=${this.actionError || (this.#stale ? t(workerDay ? "attendance.request_stale" : "attendance.stale") : "")}
+        .busy=${this.#commands.busy}
+        .blocked=${this.#commands.pending || this.#stale}
+        .recovery=${this.#commands.recovery}
+        .reasonRefusal=${this.#commands.reasonRefusal}
+        .error=${this.#commands.actionError || (this.#stale ? t(workerDay ? "attendance.request_stale" : "attendance.stale") : "")}
         @correction-save=${this.#save}
         @correction-cancel=${() => {
           this.editorOpen = false;
         }}
         @retry-attendance=${() => void this.#retryRead()}
-        @retry-attendance-command=${() => this.#retryCommand()}
+        @retry-attendance-command=${() => this.#commands.retryCommand()}
       ></workforce-attendance-correction-dialog>
     </div>`;
   }

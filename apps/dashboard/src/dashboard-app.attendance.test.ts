@@ -10,6 +10,7 @@ import "./dashboard-app.js";
 import { managerHours } from "../test/manager-hours-fixtures.js";
 import { hoursView } from "../test/hours-fixtures.js";
 import.meta.glob("./screens/attendance-corrections-screen.ts", { eager: true });
+import.meta.glob("./screens/hours-approval-screen.ts", { eager: true });
 let locale: string;
 beforeEach(() => {
   locale = currentLocale();
@@ -97,7 +98,7 @@ it("a permitted supervisor opens the real workforce correction screen from Team"
   const team = el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-group-team]")!;
   if (team.getAttribute("aria-expanded") === "false") await userEvent.click(team);
   await userEvent.click(nav!);
-  const screen = el.shadowRoot!.querySelector("dashboard-attendance-corrections-screen")!;
+  const screen = el.shadowRoot!.querySelector("dashboard-hours-approval-screen")!;
   await expect.poll(() => screen.shadowRoot?.textContent).toContain("To approve");
   await expect.poll(() => requests.some((path) => path.endsWith("/attendance/queue"))).toBe(true);
 });
@@ -109,7 +110,7 @@ it.each([
   async (modules, permissions) => {
     const { el, requests } = await mount(modules, permissions);
     expect(el.shadowRoot!.querySelector("[data-test=nav-time-corrections]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("dashboard-attendance-corrections-screen")).toBeNull();
+    expect(el.shadowRoot!.querySelector("dashboard-hours-approval-screen")).toBeNull();
     expect(requests).toEqual([]);
   },
 );
@@ -250,9 +251,8 @@ it("opens contributed manager Hours directly while preserving the To approve rou
   );
   await expect.poll(() => location.pathname).toBe("/time-corrections");
   await expect.poll(() => requests.some((path) => path.endsWith("/attendance/queue"))).toBe(true);
-  expect(el.shadowRoot!.querySelector("dashboard-attendance-corrections-screen")?.mode).toBe(
-    "corrections",
-  );
+  expect(el.shadowRoot!.querySelector("dashboard-hours-approval-screen")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("dashboard-attendance-corrections-screen")).toBeNull();
 });
 it.each([
   [[], ["workforce.correct"]],

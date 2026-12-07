@@ -9500,8 +9500,8 @@ recorded times in a bordered card with large corners. Close returns focus to the
 From an eligible day in **My hours**, both apps offer one **Fix my hours** action. Use the shared
 correction form with a time chooser, preview and reason. The till uses its full-screen panel, and
 the dashboard keeps its dialog and footer. If a live update on the dashboard changes the record
-while the editor is open, keep the draft visible, disable **Ask a manager** and tell the person
-to close the editor and choose **Fix my hours** again.
+while the editor is open, keep the draft visible, disable **Ask a manager** and say that the
+person's hours changed.
 
 ### Manager's day editor
 
@@ -9514,5 +9514,10 @@ empty, no clock-out is sent. The worked total shows only once every time is fill
 time's note names Waitron's time and the worker's ("Marta asked for 18:30."); in a dispute it names
 both versions ("You proposed 19:00 · Marta says 20:00."). On the dashboard the form and Save sit in
 one column centred under the title; the till keeps its own layout. The dashboard's **To approve**
-cards and **Details** history write dates and times as the **Hours** page does ("Wed 2 Dec, 09:00",
-recorded "Today 20:00"), and each history line names its clock time.
+draws the till's queue: the **Asked to change** and **Disputed** cards with **Approve**, **Decline**,
+**Take Ana's time** and **Edit** on the card, then **Finished days** with each day's worked total and
+**Approve all**. Above the queue sit the **Worker** picker, the **Date** and **Open day to
+propose a change**, which opens that worker's day straight in the editor, full screen; choosing
+your own name shows a link to **My hours** instead. The **Hours** page's cards and **Details**
+history write dates and times as "Wed 2 Dec, 09:00" and recorded "Today 20:00", and each history
+line names its clock time.

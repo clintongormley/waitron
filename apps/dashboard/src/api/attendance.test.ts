@@ -166,6 +166,28 @@ describe("dashboard attendance wire and live reads", () => {
     expect(api.background.background).toBe(api.background);
   });
 
+  it("hands a write's and a receipt read's stop signal to the request, keeping the read passive", async () => {
+    const { AttendanceApi } = await modules["./attendance.ts"]!();
+    const requests: RequestInit[] = [];
+    const api = new AttendanceApi(
+      createRequest({
+        fetchImpl: (_path, init) => {
+          requests.push(init);
+          return new Promise<never>(() => undefined);
+        },
+      }),
+    );
+    const stop = new AbortController();
+    const sending = api.send(command, { timeLimitMs: 25_000, signal: stop.signal });
+    const approving = api.approveDays([], { signal: stop.signal });
+    const reading = api.background.command(command.commandId, { signal: stop.signal });
+    await expect.poll(() => requests.length).toBe(3);
+    stop.abort();
+    for (const call of [sending, approving, reading])
+      await expect(call).rejects.toEqual({ code: "connection.cancelled" });
+    expect(new Headers(requests[2]!.headers).get("x-waitron-live")).toBe("1");
+  });
+
   it("a missing receipt is null and a found receipt keeps its original identity and replay flag", async () => {
     let found = false;
     const { api, requests } = await client(() => (found ? { ...saved, replayed: true } : null));

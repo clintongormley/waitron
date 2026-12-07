@@ -50,7 +50,6 @@ const remaining: Record<string, number> = {
   "packages/shared/src/time-zone.ts": 1,
   "packages/shared/src/zone-formatters.ts": 1,
   "packages/venue-service/src/hours-occurrences.ts": 1,
-  "packages/workforce/src/hours-ui/hours-view.ts": 1,
 };
 
 // Weaker than its name: a syntax scan of non-test TypeScript. It sees bare Intl.DateTimeFormat,

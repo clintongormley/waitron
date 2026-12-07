@@ -1,0 +1,690 @@
+import { LitElement, css, html, nothing, type TemplateResult } from "lit";
+import { customElement, property } from "lit/decorators.js";
+import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { formatDuration } from "@waitron/shared";
+import type {
+  AttendanceChange,
+  AttendanceCommand,
+  AttendanceDayView,
+  AttendanceLookups,
+  AttendanceManagerQueue,
+  CorrectionItem,
+  FinishedAttendanceDay,
+} from "../attendance-contract.js";
+import { dateWords } from "./hours-view.js";
+import { hoursText, type hoursViewEnglish } from "./strings.js";
+import { storedAttendanceTime } from "./time.js";
+import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-icon.js";
+
+type StringKey = keyof typeof hoursViewEnglish;
+type Named = { personId: string; displayName: string };
+export type ApprovalDecision = "approve" | "decline";
+export interface ApprovalEdit {
+  personId: string;
+  date: string;
+  item?: CorrectionItem;
+}
+
+export function workerDate(item: CorrectionItem): string {
+  const first = item.changes[0]!;
+  return item.date ?? storedAttendanceTime(first.at, first.offsetMinutes).slice(0, 10);
+}
+
+/** The first list that names the person wins; an unnamed person is shown by id. */
+export function personName(
+  personId: string,
+  ...lists: (readonly Named[] | null | undefined)[]
+): string {
+  for (const people of lists) {
+    const person = people?.find((candidate) => candidate.personId === personId);
+    if (person) return person.displayName;
+  }
+  return personId;
+}
+
+export function firstName(name: string): string {
+  return name.split(" ")[0]!;
+}
+
+function canApproveDay(
+  viewerId: string,
+  lookups: AttendanceLookups | null,
+  personId: string,
+): boolean {
+  return personId !== viewerId || lookups?.viewer.canSelfApprove === true;
+}
+
+export function canSettle(
+  viewerId: string,
+  lookups: AttendanceLookups | null,
+  item: CorrectionItem,
+  action: ApprovalDecision,
+): boolean {
+  if (item.status === "disputed")
+    return action === "approve" && item.personId !== viewerId && item.workerVersion !== undefined;
+  if (item.status !== "waiting-manager") return false;
+  return action === "approve"
+    ? canApproveDay(viewerId, lookups, item.personId) && item.readyToApply
+    : item.personId !== viewerId;
+}
+
+function canEdit(viewerId: string, item: CorrectionItem): boolean {
+  return (
+    item.personId !== viewerId && (item.status === "waiting-manager" || item.status === "disputed")
+  );
+}
+
+export function approvalCount(
+  viewerId: string,
+  lookups: AttendanceLookups | null,
+  queue: AttendanceManagerQueue,
+): number {
+  return (
+    queue.finishedDays.filter((day) => canApproveDay(viewerId, lookups, day.personId)).length +
+    queue.items.filter(
+      (item) => canEdit(viewerId, item) || canSettle(viewerId, lookups, item, "approve"),
+    ).length
+  );
+}
+
+function recordedEntry(item: CorrectionItem, change: AttendanceChange) {
+  const target = change.target;
+  return "entryId" in target
+    ? item.history.find((entry) => entry.entryId === target.entryId)
+    : undefined;
+}
+
+function disputeReply(item: CorrectionItem): string | null | undefined {
+  return item.status === "disputed"
+    ? item.history
+        .filter(
+          (entry) =>
+            item.responseEntryIds.includes(entry.entryId) && entry.correctionStatus === "disputed",
+        )
+        .at(-1)?.correctionReason
+    : undefined;
+}
+
+/** Everything a request's card shows, the worker's time included. */
+function shownFacts(item: CorrectionItem): string {
+  const time = (change: AttendanceChange) => [change.target, change.at, change.offsetMinutes];
+  return JSON.stringify([
+    item.personId,
+    workerDate(item),
+    item.status,
+    item.requestedByPersonId,
+    item.reason,
+    item.changes.map((change) => {
+      const recorded = recordedEntry(item, change);
+      return [
+        ...time(change),
+        recorded && [
+          recorded.eventAt,
+          recorded.offsetMinutes,
+          recorded.entryKind,
+          recorded.extension?.missingEntryKind,
+          recorded.extension?.authorKind,
+        ],
+      ];
+    }),
+    item.workerVersion?.changes.map(time),
+    disputeReply(item),
+  ]);
+}
+
+/**
+ * The request in a fresh read of its day, only while it still shows what its card showed: an
+ * answer sent against a request that kept its id but changed would approve times nobody saw.
+ */
+export function currentItem(
+  view: AttendanceDayView,
+  shown: CorrectionItem,
+): CorrectionItem | undefined {
+  if (view.personId !== shown.personId || view.date !== workerDate(shown)) return undefined;
+  const fresh = view.items.find(({ id }) => id === shown.id);
+  return fresh && shownFacts(fresh) === shownFacts(shown) ? fresh : undefined;
+}
+
+export function settleCommand(
+  view: AttendanceDayView,
+  item: CorrectionItem,
+  action: ApprovalDecision,
+): AttendanceCommand {
+  return {
+    action,
+    itemId: item.id,
+    commandId: crypto.randomUUID(),
+    expectedRevision: view.revision,
+  };
+}
+
+export function proposalCommand(
+  view: AttendanceDayView,
+  item: CorrectionItem | undefined,
+  { changes, reason }: { changes: AttendanceChange[]; reason: string },
+): AttendanceCommand {
+  return {
+    action: "propose",
+    commandId: crypto.randomUUID(),
+    expectedRevision: view.revision,
+    personId: view.personId,
+    date: view.date,
+    ...(item && { replaces: item.id }),
+    changes,
+    reason,
+  };
+}
+
+/**
+ * Whether a finished day can still be opened as one: when its fresh read holds a request, the
+ * queue is read again, since a day with a request waiting leaves the finished list.
+ */
+export async function finishedDayCurrent(
+  viewerId: string,
+  view: AttendanceDayView,
+  readQueue: () => Promise<AttendanceManagerQueue>,
+): Promise<boolean> {
+  if (!view.items.some((row) => canEdit(viewerId, row) || row.status === "waiting-worker"))
+    return true;
+  const { finishedDays } = await readQueue();
+  return finishedDays.some(
+    ({ personId, date }) => personId === view.personId && date === view.date,
+  );
+}
+
+export interface ApprovalHandlers {
+  retryRead(): void;
+  retryCommand(): void;
+  settle(item: CorrectionItem, action: ApprovalDecision): void;
+  edit(edit: ApprovalEdit): void;
+  approveDays(days: FinishedAttendanceDay[]): void;
+}
+
+/** Answers the queue's and the correction dialog's events on the page that holds them. */
+export function onApprovalEvents(host: HTMLElement, handlers: ApprovalHandlers): void {
+  const on = <T>(type: string, handler: (detail: T) => void) =>
+    host.addEventListener(type, (event) => {
+      event.stopPropagation();
+      handler((event as CustomEvent<T>).detail);
+    });
+  on("retry-attendance", () => handlers.retryRead());
+  on("retry-attendance-command", () => handlers.retryCommand());
+  on<{ item: CorrectionItem; action: ApprovalDecision }>("hours-approval-settle", (detail) =>
+    handlers.settle(detail.item, detail.action),
+  );
+  on<ApprovalEdit>("hours-approval-edit", (detail) => handlers.edit(detail));
+  on<{ days: FinishedAttendanceDay[] }>("hours-approval-approve-days", (detail) =>
+    handlers.approveDays(detail.days),
+  );
+}
+
+@customElement("workforce-hours-approval-queue")
+export class HoursApprovalQueue extends LitElement {
+  static override styles = [
+    baseStyles,
+    firstReadNoticeStyles,
+    css`
+      :host {
+        display: block;
+      }
+      .list {
+        container: approval-queue / inline-size;
+        max-inline-size: var(--wt-form-max-width);
+        display: grid;
+        gap: var(--wt-space-4);
+        padding: var(--wt-space-3);
+      }
+      :host([dashboard]) .list {
+        max-inline-size: none;
+        padding: 0;
+      }
+      section,
+      article {
+        display: grid;
+        gap: var(--wt-space-2);
+        min-inline-size: 0;
+      }
+      h2,
+      p,
+      dl,
+      dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      h2 {
+        padding-inline-start: var(--wt-space-1);
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+        letter-spacing: var(--wt-letter-spacing-caps);
+        text-transform: uppercase;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: var(--wt-space-2);
+      }
+      article {
+        padding: calc((var(--wt-space-3) + var(--wt-space-4)) / 2);
+        border: 1px solid var(--wt-color-border);
+        border-radius: var(--wt-radius-lg);
+        background: var(--wt-color-surface);
+      }
+      article[data-disputed] {
+        border: 2px solid var(--wt-color-danger);
+      }
+      article header strong {
+        font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+      }
+      article time {
+        font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
+      }
+      .dispute {
+        display: grid;
+        grid-template-columns: calc(3 * var(--wt-space-6)) minmax(0, 1fr);
+        gap: var(--wt-space-1) var(--wt-space-2);
+      }
+      .dispute dt {
+        overflow-wrap: anywhere;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--wt-space-2);
+      }
+      .actions > * {
+        flex: 1;
+      }
+      .muted,
+      article time {
+        color: var(--wt-color-text-muted);
+      }
+      [data-finished-days] {
+        gap: 0;
+      }
+      [data-finished-days] > header {
+        align-items: center;
+        margin-block-start: calc(-1 * var(--wt-space-2));
+      }
+      [data-approve-all] {
+        --wt-action-text: var(--wt-color-primary-text);
+        --wt-action-font-size: var(--wt-font-size-md);
+        --wt-action-padding: var(--wt-space-2) var(--wt-space-1);
+      }
+      .finished {
+        margin: 0 calc(-1 * var(--wt-space-3));
+        padding: 0;
+        list-style: none;
+      }
+      :host([dashboard]) .finished {
+        margin: 0;
+        border: 1px solid var(--wt-color-border);
+        border-radius: var(--wt-radius-lg);
+        overflow: hidden;
+      }
+      .finished li {
+        border-block-start: 1px solid var(--wt-color-border);
+        background: var(--wt-color-surface);
+      }
+      :host([dashboard]) .finished li:first-child {
+        border-block-start: 0;
+      }
+      .day-facts:not([data-edit-day]),
+      [data-edit-day]::part(button) {
+        display: grid;
+        --chevron: var(--wt-font-size-md);
+        grid-template-columns: calc(3 * var(--wt-space-6)) minmax(0, 1fr) auto var(--chevron);
+        align-items: center;
+        gap: var(--wt-space-2);
+        min-block-size: var(--wt-dropdown-row-height);
+        padding: var(--wt-space-1) var(--wt-space-3) var(--wt-space-1) var(--wt-space-4);
+      }
+      [data-edit-day] {
+        display: block;
+      }
+      [data-edit-day]::part(button) {
+        grid-template-columns: calc(3 * var(--wt-space-6)) minmax(0, 1fr) auto auto;
+        border: 0;
+        border-radius: 0;
+        text-align: start;
+        font-weight: var(--wt-font-weight-normal);
+      }
+      [data-edit-day] wt-icon,
+      .finished li > p {
+        color: var(--wt-color-text-muted);
+      }
+      .finished li > p {
+        padding: 0 var(--wt-space-3) var(--wt-space-3) var(--wt-space-4);
+      }
+      .day-facts time,
+      .time-range,
+      [data-worked] {
+        font-variant-numeric: tabular-nums;
+      }
+      .day-facts time,
+      [data-worked] {
+        text-wrap: nowrap;
+      }
+      /* Each atomic piece moves to the next line whole, and breaks inside only when it
+         cannot fit a line by itself. */
+      .time-range,
+      .time-range span {
+        display: inline-block;
+      }
+      .day-facts small {
+        display: block;
+        font-size: var(--wt-font-size-sm);
+      }
+      .spoken-duration {
+        ${visuallyHiddenStyles}
+      }
+      @container approval-queue (min-width: 500px) {
+        .dispute {
+          grid-template-columns: fit-content(50%) minmax(0, 1fr);
+        }
+        .day-facts:not([data-edit-day]) {
+          grid-template-columns:
+            minmax(calc(var(--wt-tap-min) * 3.5), 32%) minmax(0, 1fr)
+            auto var(--chevron);
+        }
+        [data-edit-day]::part(button) {
+          grid-template-columns:
+            minmax(calc(var(--wt-tap-min) * 3.5), 32%) minmax(0, 1fr)
+            auto auto;
+        }
+      }
+    `,
+  ];
+  @property() locale = "en-GB";
+  @property({ type: Boolean, reflect: true }) dashboard = false;
+  /** The signed-in manager: their own items get the self-approval rules. */
+  @property() personId = "";
+  @property({ attribute: false }) queue: AttendanceManagerQueue | null = null;
+  @property({ attribute: false }) lookups: AttendanceLookups | null = null;
+  @property({ type: Boolean }) reading = false;
+  @property({ type: Boolean }) busy = false;
+  /**
+   * A sent command's answer is unknown: "uncertain" until its receipt is read, "retry" once it
+   * is known to be unanswered. Either blocks every other action.
+   */
+  @property({ attribute: false }) recovery: "uncertain" | "retry" | null = null;
+  @property() readError = "";
+  @property() actionError = "";
+  #names = new Map<string, string>();
+
+  #t(key: StringKey, values?: Record<string, string>): string {
+    return hoursText(this.locale, key, values);
+  }
+
+  #emit(event: Event | null, type: string, detail: unknown = null): void {
+    event?.stopPropagation();
+    if (
+      !this.isConnected ||
+      this.busy ||
+      ((this.reading || this.recovery) && !type.startsWith("retry-attendance"))
+    )
+      return;
+    this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
+  }
+
+  #name(personId: string): string {
+    return this.#names.get(personId) ?? personId;
+  }
+
+  #shortDate(date: string): string {
+    return dateWords(this.locale, date, { weekday: "short", day: "numeric", month: "short" });
+  }
+
+  #weekdayAndDay(date: string): string {
+    return `${dateWords(this.locale, date, { weekday: "short" })} ${dateWords(this.locale, date, { day: "numeric" })}`;
+  }
+
+  #onDate(change: { at: string; offsetMinutes: number }, date: string) {
+    return storedAttendanceTime(change.at, change.offsetMinutes).slice(0, 10) === date;
+  }
+
+  #timeText(change: { at: string; offsetMinutes: number }, date: string) {
+    const value = storedAttendanceTime(change.at, change.offsetMinutes);
+    return this.#onDate(change, date)
+      ? value.slice(11, 16)
+      : `${this.#shortDate(value.slice(0, 10))} ${value.slice(11, 16)}`;
+  }
+
+  #changeLine(item: CorrectionItem, change: AttendanceChange, date: string) {
+    const target = change.target;
+    const recorded = recordedEntry(item, change);
+    const kind =
+      "missingKind" in target
+        ? target.missingKind
+        : (recorded?.extension?.missingEntryKind ?? recorded?.entryKind);
+    const label =
+      kind === "in" || kind === "out" || kind === "break_start" || kind === "break_end"
+        ? this.#t(`hours.time_${kind}`)
+        : this.#t("attendance.time");
+    const before =
+      recorded &&
+      this.#timeText({ at: recorded.eventAt, offsetMinutes: recorded.offsetMinutes }, date);
+    const disputed = item.status === "disputed";
+    const times = `${before ? `${before} → ` : ""}${this.#timeText(change, date)}`;
+    return html`${disputed ? label.toLocaleLowerCase(this.locale) : label}
+    ${disputed ? html`<span>${times}</span>` : html`<strong>${times}</strong>`}
+    ${
+      before && recorded?.extension?.authorKind === "automatic"
+        ? html`<span>${this.#t("hours.time_added_by_waitron", { time: before })}</span>`
+        : nothing
+    }`;
+  }
+
+  #item(item: CorrectionItem, blocked: boolean) {
+    const name = this.#name(item.personId);
+    const date = workerDate(item);
+    const disputed = item.status === "disputed";
+    const worker = firstName(name);
+    const manager = this.#names.get(item.requestedByPersonId);
+    const managerName = manager === undefined ? undefined : firstName(manager);
+    const changes = item.changes.map(
+      (change) => html`<p>${this.#changeLine(item, change, date)}</p>`,
+    );
+    const reply = disputeReply(item);
+    const workerTimes = item.workerVersion?.changes
+      .map((change) => this.#timeText(change, date))
+      .join(" · ");
+    const quoted = (reason: string) => this.#t("hours.quoted_reason", { reason });
+    const settle = (action: ApprovalDecision) =>
+      canSettle(this.personId, this.lookups, item, action);
+    return html`<article ?data-disputed=${disputed}>
+      <header>
+        <strong>${name}</strong><time datetime=${date}>${this.#shortDate(date)}</time>
+      </header>
+      ${
+        disputed
+          ? html`<dl class="dispute">
+                <dt class="muted">
+                  ${
+                    item.requestedByPersonId === this.personId
+                      ? this.#t("hours.you_changed")
+                      : managerName
+                        ? this.#t("hours.manager_changed", { name: managerName })
+                        : this.#t("hours.manager_proposed")
+                  }
+                </dt>
+                <dd>${changes}</dd>
+                <dt class="muted">${this.#t("hours.dispute_worker_says", { name: worker })}</dt>
+                <dd>${workerTimes}${reply ? `${workerTimes ? ": " : ""}${quoted(reply)}` : ""}</dd>
+              </dl>
+              <p class="muted">${this.#t("hours.both_versions")}</p>`
+          : html`${changes}
+              <p class="muted">${quoted(item.reason)}</p>`
+      }
+      <div class="actions">
+        ${settle("approve") ? html`<wt-button data-approve-request variant=${blocked || disputed ? "secondary" : "primary"} .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "approve" })}>${disputed ? this.#t("hours.take_worker_time", { name: worker }) : this.#t("hours.approve")}</wt-button>` : nothing}
+        ${canEdit(this.personId, item) ? html`<wt-button variant="secondary" .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-edit", { personId: item.personId, date, item } satisfies ApprovalEdit)}>${this.#t("hours.edit")}</wt-button>` : nothing}
+        ${settle("decline") ? html`<wt-button variant="secondary" .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "decline" })}>${this.#t("hours.decline")}</wt-button>` : nothing}
+      </div>
+    </article>`;
+  }
+
+  #finishedDay(day: FinishedAttendanceDay, blocked: boolean) {
+    const clock = (time: FinishedAttendanceDay["times"][number], suffix = "") => {
+      const value = storedAttendanceTime(time.at, time.offsetMinutes);
+      const date = this.#onDate(time, day.date)
+        ? nothing
+        : html`<span>${this.#shortDate(value.slice(0, 10))}</span> `;
+      return html`<span>${date}<span>${value.slice(11, 16)}${suffix}</span></span>`;
+    };
+    const starts = day.times.filter((time) => time.kind === "in");
+    const ends = day.times.filter((time) => time.kind === "out");
+    const notes = [
+      day.breakMinutes ? this.#t("hours.break_minutes", { minutes: String(day.breakMinutes) }) : "",
+      ends.some((time) => time.automatic) ? this.#t("hours.automatic_out") : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    const minutes = day.workedMinutes;
+    const facts = html`
+      <strong>${this.#name(day.personId)}</strong>
+      <span>
+        <time datetime=${day.date}>${this.#weekdayAndDay(day.date)}</time
+        >${starts.map((start, i) => html` · <span class="time-range">${clock(start, " –")} ${clock(ends[i]!)}</span>`)}
+        ${notes ? html`<small class="muted">${notes}</small>` : nothing}
+      </span>
+      ${
+        minutes === undefined
+          ? nothing
+          : html`<strong data-worked>
+              <span aria-hidden="true"
+                >${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}</span
+              >
+              <span class="spoken-duration">${formatDuration(minutes * 60_000, this.locale)}</span>
+            </strong>`
+      }
+    `;
+    return html`<li>
+      ${
+        day.personId === this.personId
+          ? html`<div class="day-facts">${facts}</div>`
+          : html`<wt-button
+              class="day-facts"
+              data-edit-day
+              variant="ghost"
+              .disabled=${blocked}
+              @click=${(event: Event) =>
+                this.#emit(event, "hours-approval-edit", {
+                  personId: day.personId,
+                  date: day.date,
+                } satisfies ApprovalEdit)}
+              ><span class="spoken-duration">${this.#t("hours.edit")}</span>${facts}<wt-icon
+                name="chevron-right"
+                aria-hidden="true"
+              ></wt-icon
+            ></wt-button>`
+      }
+      ${
+        canApproveDay(this.personId, this.lookups, day.personId)
+          ? nothing
+          : html`<p class="muted">${this.#t("hours.cannot_approve_own")}</p>`
+      }
+    </li>`;
+  }
+
+  /** `noticeRetries`: the failed-read notice already offers the same read again. */
+  #recovery(noticeRetries: boolean) {
+    if (this.recovery === "retry")
+      return html`${
+          // The till holds a command as unanswered while it is still being sent, so only the
+          // dashboard, which marks it after reading its receipt, says no response was recorded.
+          this.dashboard
+            ? html`<p role="status">${this.#t("attendance.retry_response_message")}</p>`
+            : nothing
+        }
+        <wt-button
+          data-retry-command
+          variant="secondary"
+          .disabled=${this.busy}
+          @click=${(event: Event) => this.#emit(event, "retry-attendance-command")}
+          >${this.#t("attendance.retry_response")}</wt-button
+        >`;
+    if (this.recovery === "uncertain")
+      return html`<p role="status">${this.#t("attendance.uncertain")}</p>
+        ${
+          noticeRetries
+            ? nothing
+            : html`<wt-button
+                data-retry-read
+                variant="secondary"
+                .disabled=${this.busy}
+                @click=${(event: Event) => this.#emit(event, "retry-attendance")}
+                >${this.#t("attendance.retry_read")}</wt-button
+              >`
+        }`;
+    return nothing;
+  }
+
+  override render(): TemplateResult | typeof nothing {
+    this.#names = new Map(
+      this.lookups?.people.map(({ personId, displayName }) => [personId, displayName]),
+    );
+    const { items = [], finishedDays = [] } = this.queue ?? {};
+    const asked = items.filter((item) => item.status === "waiting-manager");
+    const disputed = items.filter((item) => item.status === "disputed");
+    const eligible = finishedDays.filter((day) =>
+      canApproveDay(this.personId, this.lookups, day.personId),
+    );
+    const blocked = this.busy || this.reading || this.recovery !== null;
+    return html`<div class="list" aria-busy=${this.reading}>
+      ${this.reading && !this.queue ? html`<p role="status">${this.#t("hours.approvals_reading")}</p>` : nothing}
+      ${
+        this.readError
+          ? firstReadNotice(
+              { failed: this.readError },
+              { waiting: "", retry: this.#t("attendance.retry_read") },
+              () => this.#emit(null, "retry-attendance"),
+              true,
+              this.busy,
+            )
+          : nothing
+      }
+      ${this.actionError ? html`<p role="alert">${this.actionError}</p>` : nothing}
+      ${this.#recovery(this.readError !== "")}
+      ${
+        asked.length
+          ? html`<section aria-labelledby="asked">
+              <h2 id="asked">${this.#t("hours.asked")} · ${asked.length}</h2>
+              ${asked.map((item) => this.#item(item, blocked))}
+            </section>`
+          : nothing
+      }
+      ${
+        disputed.length
+          ? html`<section aria-labelledby="disputed">
+              <h2 id="disputed">${this.#t("hours.disputed")} · ${disputed.length}</h2>
+              ${disputed.map((item) => this.#item(item, blocked))}
+            </section>`
+          : nothing
+      }
+      ${
+        this.queue
+          ? html`<section data-finished-days aria-labelledby="finished">
+              <header>
+                <h2 id="finished">${this.#t("hours.finished")} · ${finishedDays.length}</h2>
+                ${eligible.length ? html`<wt-button data-approve-all variant="ghost" .disabled=${blocked || this.readError !== ""} @click=${(event: Event) => this.#emit(event, "hours-approval-approve-days", { days: eligible })}>${this.#t("hours.approve_all", { count: String(eligible.length) })}</wt-button>` : nothing}
+              </header>
+              ${asked.length + disputed.length + finishedDays.length === 0 ? html`<p>${this.#t("hours.no_approvals")}</p>` : nothing}
+              <ul class="finished" role="list">
+                ${finishedDays.map((day) => this.#finishedDay(day, blocked))}
+              </ul>
+            </section>`
+          : nothing
+      }
+    </div>`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "workforce-hours-approval-queue": HoursApprovalQueue;
+  }
+}

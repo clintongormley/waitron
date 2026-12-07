@@ -747,7 +747,9 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   Edit links to the placement editor for a saved included menu. Structure's Edit product and photo
   links open the editor over the same menu. Saved variant rows and Edit link to the small form from
   Products and Menu Structure. Open links to the full variant editor. Links for extra and option
-  forms, other tables and item mentions are still open. Lane H.
+  forms, other tables and item mentions are still open. The dashboard's To approve and Hours pages
+  open a worker's day, and a finished day, in the editor with no address (left by A1817-2 cut 6).
+  Lane H.
   [spec](superpowers/specs/2026-12-04-items-open-as-links-design.md).
 
 - **A venue without Cloud gets no dashboard email codes, texts or Google sign-in (left by A1437).**
@@ -1229,10 +1231,8 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   backup audit.
   On a list with Filters, show each chosen filter as a tag with ✕ and Clear all. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-12--report-tables-a1815).
-- **A1817. One of each, round 13: features built twice** (owner, 2026-12-02). My hours, its day view,
-  Fix my hours, Check your times and a manager's day editor are shared by the till and dashboard.
-  Share To approve next. On the till a dish's allergens are icons only, with a
-  chevron that lists them one per line. Lane item;
+- **A1817. One of each, round 13: features built twice** (owner, 2026-12-02). On the till a dish's
+  allergens are icons only, with a chevron that lists them one per line. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-13--features-built-twice-a1817).
 - **A1308 closeout.** The 174 tables comprise 144 of the 145 planned tables, 24 later feature
   tables and six retained by recorded decisions. A1325 retired the planned `daily_closes` table.

@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
+import { calendarDateFormatter } from "@waitron/shared";
 import type { HoursSelection, PersonHours } from "../attendance-contract.js";
 import { attendanceStatusKey, hoursText, type hoursViewEnglish } from "./strings.js";
 import {
@@ -32,7 +33,7 @@ export function dateWords(
   date: string,
   options: Intl.DateTimeFormatOptions,
 ): string {
-  return new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(new Date(date));
+  return calendarDateFormatter(locale, options).format(new Date(date));
 }
 
 function weekLabel(locale: string, { start, end }: PersonHours["period"]): string {

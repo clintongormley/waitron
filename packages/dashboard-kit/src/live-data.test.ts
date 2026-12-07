@@ -351,3 +351,122 @@ describe("observed resources", () => {
     },
   );
 });
+
+describe("settled", () => {
+  function controlled() {
+    const answers: { resolve: (value: number) => void; reject: (error: unknown) => void }[] = [];
+    const read = vi.fn(
+      () =>
+        new Promise<number>((resolve, reject) => {
+          answers.push({ resolve, reject });
+        }),
+    );
+    return { read, answers };
+  }
+  const track = (promise: Promise<void>) => {
+    const state = { done: false };
+    void promise.then(() => {
+      state.done = true;
+    });
+    return state;
+  };
+
+  it("settles once the read an invalidation asked for has delivered, after a read already in flight", async () => {
+    const data = new LiveData();
+    const { read, answers } = controlled();
+    const seen: unknown[] = [];
+    const observed = data.observe(
+      { key: "queue", dependencies: [{ type: "time_entries" }], read },
+      () => seen.push(observed.snapshot.value),
+    );
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    data.invalidate([{ type: "time_entries" }]);
+    const settled = data.settled(["queue"]);
+    const state = track(settled);
+    answers[0]!.resolve(1);
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    expect(state.done).toBe(false);
+    answers[1]!.resolve(2);
+    await settled;
+    expect(seen.at(-1)).toBe(2);
+    observed.unsubscribe();
+  });
+
+  it("waits for the invalidated read that has already started until it answers", async () => {
+    const data = new LiveData();
+    const { read, answers } = controlled();
+    const observed = data.observe(
+      { key: "queue", dependencies: [{ type: "time_entries" }], read },
+      () => {},
+    );
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    answers[0]!.resolve(1);
+    await vi.waitFor(() => expect(observed.snapshot.status).toBe("ready"));
+    data.invalidate([{ type: "time_entries" }]);
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    const state = track(data.settled(["queue"]));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(state.done).toBe(false);
+    answers[1]!.resolve(2);
+    await vi.waitFor(() => expect(state.done).toBe(true));
+    expect(observed.snapshot.value).toBe(2);
+    observed.unsubscribe();
+  });
+
+  it("settles when the read fails, and at once when nothing is due or the key is unknown", async () => {
+    const data = new LiveData();
+    const { read, answers } = controlled();
+    const observed = data.observe(
+      { key: "day", dependencies: [{ type: "time_entries" }], read },
+      () => {},
+    );
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    answers[0]!.resolve(1);
+    await vi.waitFor(() => expect(observed.snapshot.status).toBe("ready"));
+    await data.settled(["day", "unknown"]);
+    await data.settled([]);
+    data.invalidate([{ type: "time_entries" }]);
+    const settled = data.settled(["day"]);
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    answers[1]!.reject(new Error("offline"));
+    await settled;
+    expect(observed.snapshot.status).toBe("error");
+    observed.unsubscribe();
+  });
+
+  it("does not settle while a paused read waits", async () => {
+    const data = new LiveData();
+    const { read, answers } = controlled();
+    const observed = data.observe(
+      { key: "hours", dependencies: [{ type: "persons" }], read },
+      () => {},
+    );
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    answers[0]!.resolve(1);
+    await vi.waitFor(() => expect(observed.snapshot.status).toBe("ready"));
+    data.pause();
+    data.invalidate([{ type: "persons" }]);
+    const state = track(data.settled(["hours"]));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(state.done).toBe(false);
+    expect(read).toHaveBeenCalledTimes(1);
+    observed.unsubscribe();
+    await vi.waitFor(() => expect(state.done).toBe(true));
+  });
+
+  it("settles when the last observer leaves or the data is cleared", async () => {
+    const data = new LiveData();
+    const first = controlled();
+    const second = controlled();
+    const a = data.observe({ key: "a", dependencies: [], read: first.read }, () => {});
+    data.observe({ key: "b", dependencies: [], read: second.read }, () => {});
+    const left = data.settled(["a"]);
+    const cleared = data.settled(["b"]);
+    a.unsubscribe();
+    await left;
+    data.clear();
+    await cleared;
+    first.answers[0]?.resolve(1);
+    second.answers[0]?.resolve(1);
+  });
+});

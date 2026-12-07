@@ -28,7 +28,6 @@ export const WORKFORCE_DASHBOARD: DashboardContribution & DashboardFurtherScreen
         return {
           render: () =>
             html`<dashboard-attendance-corrections-screen
-              .mode=${"hours"}
               .request=${ctx.request}
               .liveData=${ctx.liveData}
             ></dashboard-attendance-corrections-screen>`,
@@ -40,10 +39,10 @@ export const WORKFORCE_DASHBOARD: DashboardContribution & DashboardFurtherScreen
   create(ctx) {
     return {
       render: () =>
-        html`<dashboard-attendance-corrections-screen
+        html`<dashboard-hours-approval-screen
           .request=${ctx.request}
           .liveData=${ctx.liveData}
-        ></dashboard-attendance-corrections-screen>`,
+        ></dashboard-hours-approval-screen>`,
     };
   },
 };

@@ -42,7 +42,7 @@ function attachmentName(disposition: string | null): string | null {
 }
 
 /** How long a read may take, response and body together, before it fails as `connection.timed_out`. */
-const READ_TIME_LIMIT_MS = 30_000;
+export const READ_TIME_LIMIT_MS = 30_000;
 
 /** The one request primitive every dashboard API method funnels through — path-first: `(path, method, body?)`. */
 export type DashboardRequest = <T>(

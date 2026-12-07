@@ -180,6 +180,12 @@ it("refuses a duplicate day with a different UUID spelling", async () => {
     await suite.db.select().from(timeEntries).where(eq(timeEntries.entryKind, "day_approval")),
   ).toEqual([]);
 });
+it("returns each finished day's worked and break totals, as the till's queue does", async () => {
+  expect((await (await request("queue")).json()).finishedDays).toMatchObject([
+    { personId: venue.personId, date: "2026-01-05", workedMinutes: 480, breakMinutes: 0 },
+  ]);
+});
+
 it("removes a day from bulk approval when the manager sends the worker a proposal", async () => {
   const before = await (await request("queue")).json();
   expect(before.finishedDays).toMatchObject([

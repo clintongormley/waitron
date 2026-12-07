@@ -317,19 +317,20 @@ compara el cambio del responsable con la respuesta de la persona. Para cambiar l
 **(+1)** es del día siguiente. Puedes cambiar su fecha en la misma fila. Comprueba el nuevo total,
 indica el **Motivo** y pulsa **Guardar y enviar a** la persona.
 
-En el menú del panel, abre **Por aprobar**. Pulsa **Detalles** en **Cambios solicitados** para
-revisar una solicitud. Pulsa **Editar** para ver toda la jornada, cambiar las horas e indicar el
-motivo. Comprueba el nuevo total y pulsa **Guardar y enviar a** la persona. Podrá aceptar el cambio
-o indicar su desacuerdo la próxima vez que inicie sesión.
+En el panel, abre **Equipo** y elige **Por aprobar**. Muestra las mismas listas que la caja. Pulsa
+**Aprobar** o **Rechazar** en una solicitud de **Cambios solicitados**. En **En desacuerdo**, compara
+las horas propuestas con la respuesta de la persona y pulsa **Aceptar la hora de** la persona si está
+disponible. Para cambiar las horas, pulsa **Editar** en una solicitud o un desacuerdo, o abre una
+fila en **Días terminados**. Se abre toda la jornada: cambia las horas, indica el motivo, comprueba
+el nuevo total y pulsa **Guardar y enviar a** la persona. Podrá aceptar el cambio o indicar su
+desacuerdo la próxima vez que inicie sesión.
 
-Para cambiar un día sin solicitud, abre **Horas**, elige la persona y la fecha, pulsa **Abrir jornada
-para proponer un cambio** y luego **Editar**. Un turno que empezó ese día sin salida muestra la hora de
-**Salida** vacía. Rellénala para cerrar el turno o déjala vacía para no enviar ninguna salida.
+Para cambiar un día sin solicitud, elige el **Trabajador** y la **Fecha** encima de las listas y
+pulsa **Abrir jornada para proponer un cambio**. Un turno que empezó ese día sin salida muestra la
+hora de **Salida** vacía. Rellénala para cerrar el turno o déjala vacía para no enviar ninguna
+salida. Si eliges tu propio nombre, corrige tus horas en **Mis horas**.
 
-En **En desacuerdo**, compara las horas propuestas con la respuesta de la persona. Abre **Detalles**
-y pulsa **Usar la hora de la persona** si está disponible, o **Editar** para enviar otro cambio.
-
-Comprueba los fichajes en **Días terminados** y pulsa **Aprobar todos**. Si la lista cambia mientras
+Comprueba los totales trabajados en **Días terminados** y pulsa **Aprobar todos**. Si la lista cambia mientras
 la revisas, comprueba las horas actualizadas antes de volver a aprobar. Abre **Horas** para ver los
 cambios pendientes de respuesta.
 

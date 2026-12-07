@@ -1,0 +1,918 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { cdp, page, userEvent } from "vitest/browser";
+import {
+  cleanup,
+  loadPhoneFont,
+  mount as mountHost,
+  PHONE_FONT,
+} from "@waitron/ui/src/test-helpers.js";
+import type {
+  AttendanceDayView,
+  AttendanceLookups,
+  AttendanceManagerQueue,
+  CorrectionItem,
+} from "../attendance-contract.js";
+import { attendanceEntry, attendanceItem } from "../../test/attendance-questions.js";
+import { formatDuration } from "@waitron/shared";
+import {
+  HoursApprovalQueue,
+  approvalCount,
+  currentItem,
+  finishedDayCurrent,
+  firstName,
+  onApprovalEvents,
+  personName,
+  proposalCommand,
+  settleCommand,
+} from "./hours-approval-queue.js";
+import { hoursText, type hoursViewSpanish } from "./strings.js";
+import { TEXT_130_SHEET } from "@waitron/ui/test/venue-theme-fixture.js";
+
+afterEach(cleanup);
+
+const other = { personId: "worker", date: "2026-10-13", digest: "A".repeat(64) };
+const own = { personId: "p1", date: "2026-10-12", digest: "B".repeat(64) };
+const requested = attendanceItem({
+  id: "request",
+  date: other.date,
+  direction: "worker_request",
+  status: "waiting-manager",
+  changes: [
+    { target: { entryId: "original-out" }, at: "2026-10-13T23:15:00.000Z", offsetMinutes: 120 },
+  ],
+});
+const disputed = attendanceItem({
+  id: "disputed",
+  date: other.date,
+  status: "disputed",
+  workerVersion: { changes: requested.changes },
+  responseEntryIds: ["disagreed"],
+  history: [
+    requested.history[0]!,
+    attendanceEntry({
+      entryId: "disagreed",
+      entryKind: "correction",
+      correctionStatus: "disputed",
+      correctionReason: "I closed the bar.",
+    }),
+  ],
+});
+const times = [
+  { kind: "in", at: "2026-10-13T08:00:00.000Z", offsetMinutes: 120, automatic: false },
+  { kind: "out", at: "2026-10-13T15:00:00.000Z", offsetMinutes: 120, automatic: true },
+] as const;
+const lookups = (canSelfApprove = false): AttendanceLookups => ({
+  viewer: { personId: "p1", canSelfApprove },
+  people: [
+    { personId: "worker", displayName: "Javier Torres" },
+    { personId: "p1", displayName: "Marta Ruiz" },
+    { personId: "colleague", displayName: "Ana Rivero" },
+  ],
+});
+
+async function mount(
+  queue: AttendanceManagerQueue | null,
+  props: Partial<HoursApprovalQueue> = {},
+  canSelfApprove = false,
+) {
+  const el = (await mountHost(
+    "<workforce-hours-approval-queue></workforce-hours-approval-queue>",
+  )) as HoursApprovalQueue;
+  Object.assign(el, { personId: "p1", queue, lookups: lookups(canSelfApprove), ...props });
+  await el.updateComplete;
+  return { el, root: el.shadowRoot! };
+}
+
+const labels = (root: ShadowRoot) =>
+  [...root.querySelectorAll("wt-button")].map((button) => button.textContent?.trim());
+
+it("shows each finished day's worked total and offers only the eligible days to approve", async () => {
+  const queue = {
+    items: [],
+    finishedDays: [
+      { ...other, times: [...times], workedMinutes: 420, breakMinutes: 15 },
+      { ...own, times: [...times] },
+    ],
+  };
+  const { el, root } = await mount(queue);
+  expect(root.textContent).toContain("Javier Torres");
+  expect(root.textContent).toContain("Marta Ruiz");
+  const worked = root.querySelector("[data-worked]")!;
+  expect(worked.querySelector<HTMLElement>('[aria-hidden="true"]')?.innerText).toBe("7 h 00");
+  expect(worked.textContent).toContain("7 hours");
+  await expect.element(page.getByRole("button", { name: /Edit.*Javier.*7 hours/ })).toBeVisible();
+  expect(root.textContent).toContain("You don’t have permission to approve your own hours.");
+  expect(root.querySelector("[data-approve-all]")?.textContent?.trim()).toBe("Approve all 1");
+  expect(approvalCount("p1", lookups(), queue)).toBe(1);
+
+  const approved = vi.fn();
+  el.addEventListener("hours-approval-approve-days", approved);
+  await userEvent.click(root.querySelector<HTMLElement>("[data-approve-all]")!);
+  expect(approved).toHaveBeenCalledOnce();
+  expect((approved.mock.calls[0]![0] as CustomEvent).detail).toEqual({
+    days: [queue.finishedDays[0]],
+  });
+
+  el.queue = { items: [], finishedDays: [{ ...own, times: [...times] }] };
+  await el.updateComplete;
+  expect(root.textContent).not.toContain("Javier Torres");
+  expect(root.querySelector("[data-approve-all]")).toBeNull();
+});
+
+it("opens a finished day of another person but not the manager's own", async () => {
+  const { el, root } = await mount({
+    items: [],
+    finishedDays: [
+      { ...other, times: [...times], workedMinutes: 420 },
+      { ...own, times: [...times] },
+    ],
+  });
+  const edit = vi.fn();
+  el.addEventListener("hours-approval-edit", edit);
+  expect(root.querySelectorAll("[data-edit-day]")).toHaveLength(1);
+  await page.getByRole("button", { name: /Edit.*Javier/ }).click();
+  expect((edit.mock.calls[0]![0] as CustomEvent).detail).toEqual({
+    personId: other.personId,
+    date: other.date,
+  });
+});
+
+it("identifies the automatic time as the old time on a request", async () => {
+  const { root } = await mount({
+    items: [
+      {
+        ...requested,
+        changes: [
+          { target: { entryId: "original-out" }, at: "2026-10-13T21:15:00Z", offsetMinutes: 120 },
+        ],
+        history: [attendanceEntry({ entryId: "original-out", eventAt: "2026-10-13T21:48:00Z" })],
+      },
+    ],
+    finishedDays: [],
+  });
+  const card = root.querySelector("article")!;
+  const change = card.querySelector("p")!;
+  const note = change.querySelector("span")!;
+  expect(note.textContent).toContain("(23:48 added by Waitron)");
+  expect(getComputedStyle(note).color).toBe(getComputedStyle(change).color);
+  expect(card.textContent).toContain(`“${requested.reason}”`);
+});
+
+it("labels each side of a dispute with the person who gave that time", async () => {
+  const { root } = await mount({
+    items: [
+      { ...disputed, requestedByPersonId: "p1" },
+      { ...disputed, id: "colleague-dispute", requestedByPersonId: "colleague" },
+      { ...disputed, id: "unknown-dispute", requestedByPersonId: "gone" },
+    ],
+    finishedDays: [],
+  });
+  const [ownCard, colleagueCard, unknownCard] = root.querySelectorAll("article");
+  expect([...ownCard!.querySelectorAll("dt")].map((label) => label.textContent?.trim())).toEqual([
+    "You changed",
+    "Javier says",
+  ]);
+  expect(colleagueCard!.querySelector("dt")?.textContent?.trim()).toBe("Ana changed");
+  expect(unknownCard!.querySelector("dt")?.textContent?.trim()).toBe("Manager’s change");
+  const change = ownCard!.querySelector<HTMLParagraphElement>("dd p")!;
+  expect(change.innerText).toBe("clock-out 17:00 → 18:00");
+  const times = change.querySelector("span")!;
+  expect(getComputedStyle(times).fontWeight).toBe(getComputedStyle(change).fontWeight);
+  expect(ownCard!.querySelectorAll("dd")[1]!.textContent?.trim()).toMatch(
+    /^Wed,? 14 Oct 01:15: “I closed the bar\.”$/,
+  );
+  expect(ownCard!.textContent).toContain("Both versions stay on the record.");
+  expect(root.querySelector("#disputed")?.textContent).toBe("Disputed · 3");
+});
+
+it("keeps a same-day finished day’s times together and keeps both notes visible at phone width", async () => {
+  const size = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(320, 844);
+  try {
+    const { el, root } = await mount({
+      items: [],
+      finishedDays: [
+        {
+          ...other,
+          times: [
+            times[0],
+            { ...times[1], at: "2026-10-13T12:00:00Z", automatic: false },
+            { ...times[0], at: "2026-10-13T16:00:00Z" },
+            { ...times[1], at: "2026-10-13T21:45:00Z" },
+          ],
+          workedMinutes: 570,
+          breakMinutes: 15,
+        },
+      ],
+    });
+    const row = root.querySelector(".day-facts")!;
+    expect(row.querySelector("time")?.textContent).toBe("Tue 13");
+    for (const times of ["10:00 – 14:00", "18:00 – 23:45"]) {
+      const range = page.getByText(times, { exact: true });
+      await expect.element(range).toBeVisible();
+      expect(new Set([...range.element().getClientRects()].map((rect) => rect.top)).size).toBe(1);
+    }
+    const list = row.closest("ul")!.getBoundingClientRect();
+    const frame = el.getBoundingClientRect();
+    expect(list.left).toBe(frame.left);
+    expect(list.right).toBe(frame.right);
+    expect(row.closest("li")!.getBoundingClientRect().height).toBeGreaterThanOrEqual(48);
+    expect(row.querySelector("small")?.textContent).toMatch(
+      /Break 15 min\s*·\s*Clocked out automatically/,
+    );
+    const button = root.querySelector("[data-approve-all]")!.shadowRoot!.querySelector("button")!;
+    expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    const reference = document.createElement("span");
+    reference.style.color = "var(--wt-color-primary-text)";
+    row.append(reference);
+    expect(getComputedStyle(button).color).toBe(getComputedStyle(reference).color);
+  } finally {
+    await page.viewport(size.width, size.height);
+  }
+});
+
+it.each([
+  { width: 390, dashboard: false },
+  { width: 1024, dashboard: false },
+  { width: 390, dashboard: true },
+  { width: 1440, dashboard: true },
+])(
+  "lines up the worked totals of rows with and without a chevron at $width px (dashboard: $dashboard)",
+  async ({ width, dashboard }) => {
+    const size = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(width, 844);
+    try {
+      const { root } = await mount(
+        {
+          items: [],
+          finishedDays: [
+            { ...other, times: [...times], workedMinutes: 420, breakMinutes: 0 },
+            { ...own, times: [...times], workedMinutes: 450, breakMinutes: 30 },
+            { ...other, date: "2026-10-11", times: [...times], workedMinutes: 420 },
+          ],
+        },
+        { dashboard },
+      );
+      const rows = [...root.querySelectorAll(".finished li")];
+      expect(rows.map((row) => row.querySelector("[data-edit-day]") !== null)).toEqual([
+        true,
+        false,
+        true,
+      ]);
+      const rights = rows.map(
+        (row) => row.querySelector("[data-worked]")!.getBoundingClientRect().right,
+      );
+      expect(new Set(rights).size).toBe(1);
+    } finally {
+      await page.viewport(size.width, size.height);
+    }
+  },
+);
+
+const longNames: AttendanceLookups = {
+  viewer: { personId: "p1", canSelfApprove: false },
+  people: [
+    { personId: "worker", displayName: "Lucia Fernandez" },
+    { personId: "colleague", displayName: "Ana Rivero" },
+    { personId: "manager", displayName: "Administrator" },
+    { personId: "p1", displayName: "Marta Ruiz" },
+  ],
+};
+function lineCount(element: Element): number {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  return new Set(
+    [...range.getClientRects()]
+      .filter((rect) => rect.width > 0)
+      .map((rect) => Math.round(rect.top)),
+  ).size;
+}
+
+it.each([
+  { width: 1024, dashboard: false },
+  { width: 1440, dashboard: true },
+])(
+  "keeps names and dispute labels on one line at $width px (dashboard: $dashboard)",
+  async ({ width, dashboard }) => {
+    const size = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(width, 844);
+    try {
+      const { el, root } = await mount(
+        {
+          items: [disputed],
+          finishedDays: [
+            { ...other, times: [...times], workedMinutes: 420 },
+            { ...other, personId: "colleague", times: [...times], workedMinutes: 420 },
+          ],
+        },
+        { dashboard, lookups: longNames },
+      );
+      if (dashboard) el.style.maxInlineSize = "760px";
+      await el.updateComplete;
+      const names = [...root.querySelectorAll(".finished strong:not([data-worked])")];
+      expect(names.map((name) => name.textContent)).toEqual(["Lucia Fernandez", "Ana Rivero"]);
+      expect(names.map(lineCount)).toEqual([1, 1]);
+      const days = [...root.querySelectorAll(".finished .day-facts > span:not(.spoken-duration)")];
+      expect(new Set(days.map((day) => day.getBoundingClientRect().left)).size).toBe(1);
+      const labels = [...root.querySelectorAll(".dispute dt")];
+      expect(labels.map((label) => label.textContent!.trim())).toEqual([
+        "Administrator changed",
+        "Lucia says",
+      ]);
+      expect(labels.map(lineCount)).toEqual([1, 1]);
+    } finally {
+      await page.viewport(size.width, size.height);
+    }
+  },
+);
+
+it.each(["till", "dashboard"])(
+  "keeps the own-hours refusal clear of the row divider on the %s",
+  async (app) => {
+    const { root } = await mount(
+      {
+        items: [],
+        finishedDays: [
+          { ...own, times: [...times], workedMinutes: 450 },
+          { ...other, times: [...times], workedMinutes: 420 },
+        ],
+      },
+      { dashboard: app === "dashboard" },
+    );
+    const row = root.querySelector(".finished li")!;
+    const refusal = row.querySelector(":scope > p")!;
+    expect(refusal.textContent).toContain("You don’t have permission to approve your own hours.");
+    const text = document.createRange();
+    text.selectNodeContents(refusal);
+    const facts = getComputedStyle(row.querySelector(".day-facts")!);
+    const divider = row.nextElementSibling!.getBoundingClientRect().top;
+    expect(divider - text.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(
+      parseFloat(facts.paddingInlineEnd),
+    );
+  },
+);
+
+it.each<{ label: string; item: CorrectionItem; canSelfApprove?: boolean; buttons: string[] }>([
+  {
+    label: "another worker's request",
+    item: requested,
+    buttons: ["Approve", "Edit", "Decline"],
+  },
+  {
+    label: "a request not ready to apply",
+    item: { ...requested, readyToApply: false },
+    buttons: ["Edit", "Decline"],
+  },
+  {
+    label: "a dispute with the worker's time",
+    item: disputed,
+    buttons: ["Take Javier’s time", "Edit"],
+  },
+  {
+    label: "a dispute without the worker's time",
+    item: { ...disputed, workerVersion: undefined },
+    buttons: ["Edit"],
+  },
+  {
+    label: "the manager's own request",
+    item: { ...requested, personId: own.personId },
+    buttons: [],
+  },
+  {
+    label: "an administrator's own request",
+    item: { ...requested, personId: own.personId },
+    canSelfApprove: true,
+    buttons: ["Approve"],
+  },
+  {
+    label: "the manager's own dispute",
+    item: { ...disputed, personId: own.personId },
+    buttons: [],
+  },
+])("offers $buttons on $label", async ({ item, canSelfApprove, buttons }) => {
+  const { root } = await mount({ items: [item], finishedDays: [] }, {}, canSelfApprove);
+  expect(labels(root)).toEqual(buttons);
+  expect(root.querySelector("[data-approve-request]") !== null).toBe(
+    buttons.includes("Approve") || buttons.includes("Take Javier’s time"),
+  );
+});
+
+it("an administrator may approve their own request but has no button to decline it", async () => {
+  const { root } = await mount(
+    { items: [{ ...requested, personId: own.personId }], finishedDays: [] },
+    {},
+    true,
+  );
+  expect(root.querySelector("[data-approve-request]")).not.toBeNull();
+  expect(labels(root)).not.toContain("Decline");
+  expect(root.textContent).not.toContain("Edit");
+});
+
+it("does not show or count a correction that waits for the worker", async () => {
+  const waiting = attendanceItem({ status: "waiting-worker" });
+  const queue = { items: [waiting], finishedDays: [] };
+  const { root } = await mount(queue);
+  expect(root.querySelector("article")).toBeNull();
+  expect(root.textContent).toContain("No hours are waiting for your approval.");
+  expect(approvalCount("p1", lookups(), queue)).toBe(0);
+  expect(
+    approvalCount("p1", lookups(), {
+      items: [requested, { ...disputed, workerVersion: undefined }, waiting],
+      finishedDays: [],
+    }),
+  ).toBe(2);
+});
+
+it("sends each decision and edit as an event naming the item", async () => {
+  const { el, root } = await mount({ items: [requested, disputed], finishedDays: [] });
+  const settle = vi.fn();
+  const edit = vi.fn();
+  el.addEventListener("hours-approval-settle", settle);
+  el.addEventListener("hours-approval-edit", edit);
+  const button = (label: string, index = 0) =>
+    [...root.querySelectorAll<HTMLElement>("wt-button")].filter(
+      (b) => b.textContent?.trim() === label,
+    )[index]!;
+  await userEvent.click(button("Approve"));
+  await userEvent.click(button("Decline"));
+  await userEvent.click(button("Take Javier’s time"));
+  await userEvent.click(button("Edit", 1));
+  expect(settle.mock.calls.map(([event]) => (event as CustomEvent).detail)).toEqual([
+    { item: requested, action: "approve" },
+    { item: requested, action: "decline" },
+    { item: disputed, action: "approve" },
+  ]);
+  expect((edit.mock.calls[0]![0] as CustomEvent).detail).toEqual({
+    personId: other.personId,
+    date: other.date,
+    item: disputed,
+  });
+  expect(root.querySelector("#asked")?.textContent).toBe("Asked to change · 1");
+});
+
+it("blocks every action while busy, reading or awaiting an answer", async () => {
+  for (const props of [
+    { busy: true },
+    { reading: true },
+    { recovery: "retry" as const },
+    { recovery: "uncertain" as const },
+  ]) {
+    const { root } = await mount(
+      { items: [requested], finishedDays: [{ ...other, times: [...times] }] },
+      props,
+    );
+    const buttons = [...root.querySelectorAll<HTMLElementTagNameMap["wt-button"]>("wt-button")];
+    const actions = buttons.filter(
+      (b) => !["Retry response", "Retry read"].includes(b.textContent!.trim()),
+    );
+    expect(actions.length).toBeGreaterThan(0);
+    expect(actions.every((b) => b.disabled)).toBe(true);
+    cleanup();
+  }
+});
+
+it("holds Approve all disabled while the queue's read has failed, leaving the per-card actions", async () => {
+  const { root } = await mount(
+    { items: [requested], finishedDays: [{ ...other, times: [...times] }] },
+    { readError: "Could not read the hours to approve." },
+  );
+  const approveAll = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-approve-all]");
+  expect(approveAll?.disabled).toBe(true);
+  expect(
+    root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-approve-request]")?.disabled,
+  ).toBe(false);
+});
+
+it("shows reading, refusal and retry lines and asks the app to read or send again", async () => {
+  const { el, root } = await mount(null, { reading: true });
+  expect(root.querySelector("[role=status]")?.textContent).toBe("Reading the hours to approve…");
+  expect(root.querySelector(".list")?.getAttribute("aria-busy")).toBe("true");
+  expect(root.querySelector("[data-finished-days]")).toBeNull();
+  const refresh = vi.fn();
+  const retry = vi.fn();
+  el.addEventListener("retry-attendance", refresh);
+  el.addEventListener("retry-attendance-command", retry);
+  Object.assign(el, { reading: false, readError: "Could not read the hours to approve." });
+  await el.updateComplete;
+  expect(root.textContent).not.toContain("Reading the hours to approve…");
+  expect(root.querySelector("[role=alert]")?.textContent?.trim()).toBe(
+    "Could not read the hours to approve.",
+  );
+  await page.getByRole("button", { name: "Retry read", exact: true }).click();
+  expect(refresh).toHaveBeenCalledOnce();
+  el.busy = true;
+  await el.updateComplete;
+  root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  expect(refresh).toHaveBeenCalledOnce();
+  el.busy = false;
+
+  Object.assign(el, {
+    readError: "",
+    queue: { items: [requested], finishedDays: [] },
+    actionError: "Could not confirm the change.",
+    recovery: "retry",
+  });
+  await el.updateComplete;
+  expect(root.querySelector("[role=alert]")?.textContent).toBe("Could not confirm the change.");
+  await page.getByRole("button", { name: "Retry response" }).click();
+  expect(retry).toHaveBeenCalledOnce();
+  el.busy = true;
+  await el.updateComplete;
+  expect(
+    [...root.querySelectorAll<HTMLElementTagNameMap["wt-button"]>("wt-button")].find(
+      (b) => b.textContent?.trim() === "Retry response",
+    )?.disabled,
+  ).toBe(true);
+});
+
+it("speaks Spanish when the app's locale is Spanish", async () => {
+  const { root } = await mount(
+    {
+      items: [requested, disputed],
+      finishedDays: [
+        { ...other, times: [...times], workedMinutes: 420 },
+        { ...own, times: [...times] },
+      ],
+    },
+    { locale: "es-ES" },
+  );
+  const es = (key: keyof typeof hoursViewSpanish, values?: Record<string, string>) =>
+    hoursText("es-ES", key, values);
+  expect(es("hours.asked")).not.toBe(hoursText("en-GB", "hours.asked"));
+  expect(root.querySelector("#asked")?.textContent).toBe(`${es("hours.asked")} · 1`);
+  expect(root.querySelector("#disputed")?.textContent).toBe(`${es("hours.disputed")} · 1`);
+  expect(root.querySelector("#finished")?.textContent).toBe(`${es("hours.finished")} · 2`);
+  expect(labels(root)).toEqual(
+    expect.arrayContaining([
+      es("hours.approve"),
+      es("hours.decline"),
+      es("hours.edit"),
+      es("hours.take_worker_time", { name: "Javier" }),
+    ]),
+  );
+  expect(root.querySelector("[data-approve-all]")?.textContent?.trim()).toBe(
+    es("hours.approve_all", { count: "1" }),
+  );
+  expect(root.textContent).toContain(es("hours.dispute_worker_says", { name: "Javier" }));
+  expect(root.textContent).toContain(es("hours.both_versions"));
+  expect(root.textContent).toContain(es("hours.cannot_approve_own"));
+  expect(root.querySelector("[data-worked] .spoken-duration")?.textContent).toBe(
+    formatDuration(420 * 60_000, "es-ES"),
+  );
+});
+
+it("names added times, unknown entries and unknown people plainly", async () => {
+  const { root } = await mount({
+    items: [
+      attendanceItem({
+        id: "missing",
+        personId: "stranger",
+        status: "waiting-manager",
+        changes: [
+          {
+            target: { missingKind: "break_start" },
+            at: "2026-10-13T10:00:00Z",
+            offsetMinutes: 120,
+          },
+          { target: { entryId: "unknown" }, at: "2026-10-13T11:00:00Z", offsetMinutes: 120 },
+        ],
+      }),
+      { ...disputed, workerVersion: undefined },
+      { ...disputed, id: "silent", responseEntryIds: [] },
+    ],
+    finishedDays: [
+      { ...other, times: [times[0], { ...times[1], automatic: false }], workedMinutes: 420 },
+    ],
+  });
+  const [request, dispute, silent] = root.querySelectorAll("article");
+  expect(request!.querySelector("header strong")?.textContent).toBe("stranger");
+  expect(request!.querySelector("time")?.getAttribute("datetime")).toBe("2026-10-13");
+  expect([...request!.querySelectorAll("p")].slice(0, 2).map((p) => p.innerText)).toEqual([
+    "Break start 12:00",
+    "Time 13:00",
+  ]);
+  expect(dispute!.querySelectorAll("dd")[1]!.textContent?.trim()).toBe("“I closed the bar.”");
+  expect(silent!.querySelectorAll("dd")[1]!.textContent?.trim()).toMatch(/^Wed,? 14 Oct 01:15$/);
+  expect(root.querySelector(".day-facts small")).toBeNull();
+});
+
+it("draws an uncertain answer and an unanswered one, each with its own retry", async () => {
+  const { el, root } = await mount(
+    { items: [requested], finishedDays: [] },
+    { recovery: "uncertain" },
+  );
+  const read = vi.fn();
+  const resend = vi.fn();
+  el.addEventListener("retry-attendance", read);
+  el.addEventListener("retry-attendance-command", resend);
+  expect(root.querySelector("[role=status]")?.textContent).toBe(
+    "Could not confirm whether your response was recorded.",
+  );
+  expect(labels(root)).not.toContain("Retry response");
+  await page.getByRole("button", { name: "Retry read" }).click();
+  expect(read).toHaveBeenCalledOnce();
+  el.readError = "Could not read the hours to approve.";
+  await el.updateComplete;
+  expect(root.querySelectorAll("[data-retry-read]")).toHaveLength(0);
+  expect(labels(root).filter((label) => label === "Retry read")).toHaveLength(1);
+
+  Object.assign(el, { readError: "", recovery: "retry" });
+  await el.updateComplete;
+  expect(root.textContent).not.toContain("No response was recorded.");
+  expect(root.querySelector("[data-retry-read]")).toBeNull();
+  await page.getByRole("button", { name: "Retry response" }).click();
+  expect(resend).toHaveBeenCalledOnce();
+  el.dashboard = true;
+  await el.updateComplete;
+  expect(root.querySelector("[role=status]")?.textContent).toBe("No response was recorded.");
+});
+
+it("keeps a pressed action inside the queue and ignores it while busy, reading or awaiting an answer", async () => {
+  const { el, root } = await mount({
+    items: [requested],
+    finishedDays: [{ ...other, times: [...times] }],
+  });
+  const settle = vi.fn();
+  const clicks = vi.fn();
+  el.addEventListener("hours-approval-settle", settle);
+  el.addEventListener("click", clicks);
+  const approve = root.querySelector<HTMLElement>("[data-approve-request]")!;
+  await userEvent.click(approve);
+  expect(settle).toHaveBeenCalledOnce();
+  expect(clicks).not.toHaveBeenCalled();
+  for (const props of [
+    { busy: true },
+    { reading: true },
+    { recovery: "retry" as const },
+    { recovery: "uncertain" as const },
+  ]) {
+    Object.assign(el, { busy: false, reading: false, recovery: null, ...props });
+    await el.updateComplete;
+    approve.click();
+    root.querySelector<HTMLElement>("[data-approve-all]")!.click();
+    root.querySelector<HTMLElement>("[data-edit-day]")!.click();
+  }
+  expect(settle).toHaveBeenCalledOnce();
+  el.remove();
+  const retry = vi.fn();
+  el.addEventListener("retry-attendance-command", retry);
+  el.recovery = "retry";
+  await el.updateComplete;
+  root.querySelector<HTMLElement>("[data-retry-command]")!.click();
+  expect(retry).not.toHaveBeenCalled();
+});
+
+it("says a request is current only while a fresh read shows what its card showed", () => {
+  const view = (items: CorrectionItem[], patch: Partial<AttendanceDayView> = {}) =>
+    ({
+      personId: "worker",
+      date: other.date,
+      timeZone: "Europe/Madrid",
+      revision: "fresh",
+      record: { sessions: [], entries: [], closures: [], closedPeriodImpacts: [] },
+      items,
+      ...patch,
+    }) as AttendanceDayView;
+  const fresh = structuredClone(disputed);
+  expect(currentItem(view([requested, fresh]), disputed)).toBe(fresh);
+  const moved = { ...requested.changes[0]!, at: "2026-10-13T21:00:00.000Z" };
+  const recorded = disputed.history[0]!;
+  for (const changed of [
+    { ...disputed, workerVersion: { changes: [moved] } },
+    { ...disputed, workerVersion: undefined },
+    { ...disputed, changes: [moved] },
+    { ...disputed, status: "waiting-manager" as const },
+    { ...disputed, requestedByPersonId: "p1" },
+    { ...disputed, reason: "Another reason" },
+    {
+      ...disputed,
+      history: [{ ...recorded, eventAt: "2026-10-13T14:00:00.000Z" }, disputed.history[1]!],
+    },
+    {
+      ...disputed,
+      history: [recorded, { ...disputed.history[1]!, correctionReason: "I mopped the floor." }],
+    },
+  ])
+    expect(currentItem(view([changed]), disputed)).toBeUndefined();
+  expect(currentItem(view([fresh], { date: "2026-10-14" }), disputed)).toBeUndefined();
+  expect(currentItem(view([fresh], { personId: "colleague" }), disputed)).toBeUndefined();
+  expect(currentItem(view([]), disputed)).toBeUndefined();
+
+  expect(settleCommand(view([]), requested, "decline")).toEqual({
+    action: "decline",
+    itemId: requested.id,
+    expectedRevision: "fresh",
+    commandId: expect.any(String),
+  });
+  const detail = { changes: requested.changes, reason: "Confirmed" };
+  expect(proposalCommand(view([]), requested, detail)).toEqual({
+    action: "propose",
+    personId: "worker",
+    date: other.date,
+    replaces: requested.id,
+    expectedRevision: "fresh",
+    commandId: expect.any(String),
+    ...detail,
+  });
+  expect(proposalCommand(view([]), undefined, detail)).not.toHaveProperty("replaces");
+});
+
+it("re-reads the queue for a finished day only when its fresh read holds a request", async () => {
+  const day = (items: CorrectionItem[]) =>
+    ({
+      personId: other.personId,
+      date: other.date,
+      timeZone: "Europe/Madrid",
+      revision: "fresh",
+      record: { sessions: [], entries: [], closures: [], closedPeriodImpacts: [] },
+      items,
+    }) as AttendanceDayView;
+  const readQueue = vi.fn(async () => ({ items: [], finishedDays: [] }) as AttendanceManagerQueue);
+  const settled = { ...requested, status: "approved" as const };
+  expect(await finishedDayCurrent("p1", day([settled]), readQueue)).toBe(true);
+  expect(readQueue).not.toHaveBeenCalled();
+  for (const waiting of [requested, disputed, { ...requested, status: "waiting-worker" as const }])
+    expect(await finishedDayCurrent("p1", day([waiting]), readQueue)).toBe(false);
+  expect(readQueue).toHaveBeenCalledTimes(3);
+  readQueue.mockResolvedValue({ items: [], finishedDays: [{ ...other, times: [...times] }] });
+  expect(await finishedDayCurrent("p1", day([requested]), readQueue)).toBe(true);
+  expect(await finishedDayCurrent("p1", day([{ ...requested, personId: "p1" }]), readQueue)).toBe(
+    true,
+  );
+});
+
+it("names people from the first list that knows them, by id otherwise", () => {
+  const people = lookups().people;
+  expect(personName("worker", undefined, people)).toBe("Javier Torres");
+  expect(personName("worker", [{ personId: "worker", displayName: "Javi" }], people)).toBe("Javi");
+  expect(personName("stranger", null, people)).toBe("stranger");
+  expect(firstName("Javier Torres")).toBe("Javier");
+});
+
+it("answers the queue's and the dialog's events once each and stops them at the page", () => {
+  const page = document.createElement("div");
+  const outer = vi.fn();
+  document.body.append(page);
+  document.body.addEventListener("retry-attendance", outer);
+  const handlers = {
+    retryRead: vi.fn(),
+    retryCommand: vi.fn(),
+    settle: vi.fn(),
+    edit: vi.fn(),
+    approveDays: vi.fn(),
+  };
+  onApprovalEvents(page, handlers);
+  const send = (type: string, detail: unknown = null) =>
+    page.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
+  send("retry-attendance");
+  send("retry-attendance-command");
+  send("hours-approval-settle", { item: requested, action: "decline" });
+  send("hours-approval-edit", { personId: "worker", date: other.date });
+  send("hours-approval-approve-days", { days: [own] });
+  expect(handlers.retryRead).toHaveBeenCalledOnce();
+  expect(handlers.retryCommand).toHaveBeenCalledOnce();
+  expect(handlers.settle).toHaveBeenCalledWith(requested, "decline");
+  expect(handlers.edit).toHaveBeenCalledWith({ personId: "worker", date: other.date });
+  expect(handlers.approveDays).toHaveBeenCalledWith([own]);
+  expect(outer).not.toHaveBeenCalled();
+  document.body.removeEventListener("retry-attendance", outer);
+  page.remove();
+});
+
+it("dates a finished day's clock-out that falls on the next day", async () => {
+  const { root } = await mount({
+    items: [],
+    finishedDays: [
+      {
+        ...other,
+        times: [
+          { kind: "in", at: "2026-10-13T18:00:00.000Z", offsetMinutes: 120, automatic: false },
+          { kind: "out", at: "2026-10-13T23:30:00.000Z", offsetMinutes: 120, automatic: false },
+        ],
+      },
+    ],
+  });
+  expect([...root.querySelectorAll(".time-range")].map((range) => range.textContent)).toEqual([
+    "20:00 – Wed 14 Oct 01:30",
+  ]);
+});
+
+const leafTexts = (range: Element) =>
+  [...range.querySelectorAll("span")].filter((span) => !span.querySelector("span"));
+
+it.each([
+  { width: 320, dashboard: false, wide: false, large: false },
+  { width: 344, dashboard: false, wide: false, large: false },
+  { width: 390, dashboard: false, wide: false, large: false },
+  { width: 420, dashboard: false, wide: false, large: false },
+  { width: 320, dashboard: true, wide: false, large: false },
+  { width: 344, dashboard: true, wide: false, large: false },
+  { width: 390, dashboard: true, wide: false, large: false },
+  { width: 420, dashboard: true, wide: false, large: false },
+  { width: 320, dashboard: false, wide: true, large: false },
+  { width: 320, dashboard: true, wide: true, large: false },
+  { width: 320, dashboard: false, wide: true, large: true },
+  { width: 320, dashboard: true, wide: true, large: true },
+])(
+  "keeps each finished day's times clear of the worked total at $width px (dashboard: $dashboard, wider letters: $wide, 130% text: $large)",
+  async ({ width, dashboard, wide, large }) => {
+    const size = { width: window.innerWidth, height: window.innerHeight };
+    const sheets = [...document.adoptedStyleSheets];
+    const font = await loadPhoneFont();
+    await page.viewport(width, 844);
+    try {
+      const overnight = [
+        { kind: "in", at: "2026-10-13T18:00:00.000Z", offsetMinutes: 120, automatic: false },
+        { kind: "out", at: "2026-10-13T23:30:00.000Z", offsetMinutes: 120, automatic: false },
+      ] as const;
+      const { el, root } = await mount(
+        {
+          items: [],
+          finishedDays: [
+            { ...other, times: [...overnight], workedMinutes: 330, breakMinutes: 30 },
+            { ...own, date: other.date, times: [...times], workedMinutes: 450 },
+            { ...other, personId: "colleague", times: [...times], workedMinutes: 420 },
+          ],
+        },
+        { dashboard, lookups: longNames },
+      );
+      el.style.setProperty("--wt-font-family", PHONE_FONT);
+      if (large) document.adoptedStyleSheets = [...sheets, TEXT_130_SHEET];
+      const rows = [...root.querySelectorAll(".finished li")];
+      const [dated, ownRange, sameDay] = rows.map((row) => row.querySelector(".time-range")!);
+      expect(getComputedStyle(dated!).fontFamily).toBe(PHONE_FONT);
+      // Wider letters stand in for a device whose fonts are wider than this machine's.
+      const ranges = [dated, ownRange, sameDay] as HTMLElement[];
+      if (wide) for (const range of ranges) range.style.letterSpacing = "2px";
+      expect(dated!.textContent).toBe("20:00 – Wed 14 Oct 01:30");
+      const overruns = rows.map(
+        (row, i) =>
+          ranges[i]!.getBoundingClientRect().right -
+          row.querySelector("[data-worked]")!.getBoundingClientRect().left,
+      );
+      expect(
+        overruns.every((overrun) => overrun <= 0),
+        `overruns ${overruns.join(", ")}`,
+      ).toBe(true);
+      const rights = rows.map(
+        (row) => row.querySelector("[data-worked]")!.getBoundingClientRect().right,
+      );
+      expect(new Set(rights).size).toBe(1);
+      const pieces = leafTexts(dated!);
+      expect(pieces.map((piece) => piece.textContent)).toEqual(["20:00 –", "Wed 14 Oct", "01:30"]);
+      expect(pieces.map(lineCount)).toEqual([1, large ? 2 : 1, 1]);
+      const [, date, time] = pieces.map((piece) => piece.getBoundingClientRect());
+      const end = pieces[1]!.parentElement!.cloneNode(true) as HTMLElement;
+      end.style.cssText = "position: absolute; display: inline-block; text-wrap: nowrap";
+      dated!.append(end);
+      const endFits = end.getBoundingClientRect().width <= dated!.parentElement!.clientWidth;
+      end.remove();
+      expect(date!.top === time!.top).toBe(endFits);
+      expect([ownRange, sameDay].map((range) => range!.textContent)).toEqual([
+        "10:00 – 17:00",
+        "10:00 – 17:00",
+      ]);
+      for (const range of [ownRange!, sameDay!]) {
+        const whole = range.cloneNode(true) as HTMLElement;
+        whole.style.cssText += "; position: absolute; display: inline-block; text-wrap: nowrap";
+        range.after(whole);
+        const fits = whole.getBoundingClientRect().width <= range.parentElement!.clientWidth;
+        whole.remove();
+        expect(lineCount(range) === 1, `"${range.textContent}" on one line`).toBe(fits);
+      }
+    } finally {
+      document.adoptedStyleSheets = sheets;
+      document.fonts.delete(font);
+      await page.viewport(size.width, size.height);
+    }
+  },
+);
+
+it("names a finished day's button with a space on each side of the dot after its date", async () => {
+  await mount({
+    items: [],
+    finishedDays: [
+      {
+        ...other,
+        times: [
+          { kind: "in", at: "2026-10-13T18:00:00.000Z", offsetMinutes: 120, automatic: false },
+          { kind: "out", at: "2026-10-13T23:30:00.000Z", offsetMinutes: 120, automatic: false },
+        ],
+        workedMinutes: 330,
+      },
+    ],
+  });
+  const session = cdp();
+  const frames = (await session.send("Page.getFrameTree" as never)) as {
+    frameTree: { childFrames: { frame: { id: string } }[] };
+  };
+  const { nodes } = (await session.send(
+    "Accessibility.getFullAXTree" as never,
+    { frameId: frames.frameTree.childFrames[0]!.frame.id } as never,
+  )) as { nodes: { role?: { value: string }; name?: { value: string } }[] };
+  expect(
+    nodes
+      .filter((node) => node.role?.value === "button" && node.name?.value.startsWith("Edit"))
+      .map((node) => node.name?.value),
+  ).toEqual(["Edit Javier Torres Tue 13 · 20:00 – Wed 14 Oct 01:30 5 hours and 30 minutes"]);
+});

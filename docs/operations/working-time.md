@@ -32,8 +32,11 @@ a distinct choice; it does not give its reader access to other dashboard actions
 ## Where the actions live
 
 The [clock-in screen](../../apps/till/src/screens/till-clock-in-screen.ts),
-[working-time questions](../../apps/till/src/screens/till-attendance-questions.ts),
-[corrections screen](../../apps/dashboard/src/screens/attendance-corrections-screen.ts) and
+[working-time questions](../../packages/workforce/src/hours-ui/attendance-questions.ts),
+[To approve queue](../../packages/workforce/src/hours-ui/hours-approval-queue.ts) with its
+[till](../../apps/till/src/screens/till-hours-approval-screen.ts) and
+[dashboard](../../apps/dashboard/src/screens/hours-approval-screen.ts) screens, the dashboard's
+[Hours page](../../apps/dashboard/src/screens/attendance-corrections-screen.ts) and
 [export dialog](../../apps/dashboard/src/widgets/attendance-export-dialog.ts) are the
 current implementation references. See [staff accounts](../../apps/server/src/guide/en/staff.md)
 for sign-in details and permissions.

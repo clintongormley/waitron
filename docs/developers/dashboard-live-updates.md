@@ -42,6 +42,14 @@ button, background worker or other client will change that data. The dashboard r
 change when `withTransaction` drains it in the serving process. A later drain can collect a
 change an outside writer left behind. See `workflow-guide.md` under _The development stack from a worktree_.
 
+After a manager's write on the dashboard's To approve and Hours pages, `AttendanceCommands.reread`
+keeps the page's actions disabled until `QueryController.settled` resolves for the reads those
+actions act from (the queue on To approve; the period and the day on Hours), or for at most the
+dashboard's read time limit, `READ_TIME_LIMIT_MS`. Until then the page still shows what it showed
+before the write, so a second action would send an old revision or be refused. `settled` also waits
+for a read queued behind one already in flight. It does not resolve while the cache is paused, so
+the wait has a time limit.
+
 The shared `LiveConnection` owns the document lifecycle. When you leave the document, `pagehide`
 closes its stream and pauses the shared cache's queued and timed reads without clearing observers
 or snapshots. `pageshow` reconnects; the new stream's `open` refreshes the retained views once.

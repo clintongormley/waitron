@@ -506,3 +506,64 @@ describe("query controller recovery", () => {
     controller.hostDisconnected();
   });
 });
+
+describe("query controller settled", () => {
+  it("settles once the watched slots' reread has been applied, ignoring a released slot", async () => {
+    const data = new LiveData();
+    const controller = new QueryController(
+      host(),
+      () => data,
+      () => {},
+    );
+    const answers: ((value: number) => void)[] = [];
+    const read = () =>
+      new Promise<number>((resolve) => {
+        answers.push(resolve);
+      });
+    const applied: number[] = [];
+    const queue = controller.watch(
+      "queue",
+      { key: "queue", dependencies: [{ type: "time_entries" }], read },
+      (next) => {
+        applied.push(next);
+      },
+    );
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    answers[0]!(1);
+    await queue;
+    void controller.watch(
+      "other",
+      { key: "other", dependencies: [{ type: "time_entries" }], read: () => new Promise(() => {}) },
+      () => {},
+    );
+    controller.release("other");
+    data.invalidate([{ type: "time_entries" }]);
+    const settled = controller.settled("queue", "other", "never-watched");
+    let done = false;
+    void settled.then(() => {
+      done = true;
+    });
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(done).toBe(false);
+    answers[1]!(2);
+    await settled;
+    expect(applied).toEqual([1, 2]);
+    controller.hostDisconnected();
+  });
+
+  it("settles at once without live data", async () => {
+    const controller = new QueryController(
+      host(),
+      () => undefined,
+      () => {},
+    );
+    await controller.watch(
+      "queue",
+      { key: "queue", dependencies: [], read: async () => 1 },
+      () => {},
+    );
+    await controller.settled("queue");
+    controller.hostDisconnected();
+  });
+});

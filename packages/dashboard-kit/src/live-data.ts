@@ -30,6 +30,7 @@ interface Entry {
   scheduled: boolean;
   active: boolean;
   timer?: ReturnType<typeof setInterval>;
+  waiters: (() => void)[];
 }
 
 /** Session-owned snapshots shared by mounted observers. A key identifies one read contract, including
@@ -79,6 +80,7 @@ export class LiveData {
         retryOnFailure: false,
         scheduled: false,
         active: true,
+        waiters: [],
       };
       this.#entries.set(query.key, entry);
       this.#interestsChanged();
@@ -105,6 +107,7 @@ export class LiveData {
         if (held.listeners.size === 0) {
           held.active = false;
           clearInterval(held.timer);
+          this.#release(held);
           if (this.#entries.get(query.key) === held) {
             this.#entries.delete(query.key);
             this.#interestsChanged();
@@ -149,7 +152,33 @@ export class LiveData {
       entry.snapshot = { value: undefined, error: undefined, loading: false, status: "pending" };
       for (const listener of entry.listeners) listener();
       entry.listeners.clear();
+      this.#release(entry);
     }
+  }
+
+  /** Waits for each key separately: not at all if it is not observed or has no read due or in
+   * flight; otherwise until one of its reads ends, after its observers have been told the answer or
+   * failure, with no further read due then, or until it is no longer observed. A paused read keeps
+   * it waiting. A key already done is not watched again, so another read of it can be in flight
+   * when this resolves. */
+  settled(keys: readonly string[]): Promise<void> {
+    return Promise.all(
+      keys.map((key) => {
+        const entry = this.#entries.get(key);
+        if (entry === undefined || this.#idle(entry)) return undefined;
+        return new Promise<void>((resolve) => entry.waiters.push(resolve));
+      }),
+    ).then(() => undefined);
+  }
+
+  #idle(entry: Entry): boolean {
+    return !entry.active || (!entry.dirty && !entry.scheduled && !entry.snapshot.loading);
+  }
+
+  #release(entry: Entry): void {
+    const waiters = entry.waiters;
+    entry.waiters = [];
+    for (const resolve of waiters) resolve();
   }
 
   invalidate(resources: readonly ResourceIdentity[]): void {
@@ -211,5 +240,6 @@ export class LiveData {
     entry.retryOnFailure = false;
     for (const listener of entry.listeners) listener();
     this.#schedule(entry);
+    if (this.#idle(entry)) this.#release(entry);
   }
 }
