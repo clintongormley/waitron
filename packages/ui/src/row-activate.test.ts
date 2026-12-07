@@ -2,7 +2,7 @@ import { css, html, render } from "lit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanup, focusByKeyboard, host, mount } from "./test-helpers.js";
-import { clickRowFromCell, rowActivate, rowActivateStyles } from "./row-activate.js";
+import { pinnedRowLink, rowActivate, rowActivateStyles } from "./row-activate.js";
 import "./components/wt-button.js";
 
 afterEach(cleanup);
@@ -172,9 +172,9 @@ describe("rowActivate", () => {
     expect(ring.outlineWidth).not.toBe("0px");
   });
 
-  describe("a cell layered above the button", () => {
+  describe("a sticky cell above the row link", () => {
     async function mountSticky(
-      onClick: (opener: HTMLButtonElement) => void,
+      onClick: (opener: HTMLElement) => void,
       disabled = false,
       header = false,
     ) {
@@ -193,7 +193,8 @@ describe("rowActivate", () => {
         `,
       ].map((sheet) => sheet.styleSheet!);
       const menu = vi.fn();
-      const opener = rowActivate({ label: "Edit: Starters", onClick, disabled });
+      const href = "/items/starters";
+      const opener = rowActivate({ label: "Edit: Starters", href, onClick, disabled });
       render(
         html`<table>
           <tbody>
@@ -203,7 +204,8 @@ describe("rowActivate", () => {
                   ? html`<th scope="row">${opener}Starters</th>`
                   : html`<td>${opener}Starters</td>`
               }
-              <td class="pinned" @click=${clickRowFromCell}>
+              <td class="pinned">
+                ${pinnedRowLink(href, onClick, { draggable: false, disabled })}
                 <wt-button data-test="menu" @click=${menu}>Menu</wt-button>
               </td>
             </tr>
@@ -218,25 +220,38 @@ describe("rowActivate", () => {
     async function clickBlank(root: ShadowRoot, cell: HTMLElement): Promise<void> {
       const rect = cell.getBoundingClientRect();
       const position = { x: rect.width / 2, y: 3 };
-      expect(root.elementFromPoint(rect.left + position.x, rect.top + position.y)).toBe(cell);
+      const pinned = cell.querySelector("a[href]")!;
+      expect(root.elementFromPoint(rect.left + position.x, rect.top + position.y)).toBe(pinned);
       await userEvent.click(cell, { position });
     }
 
-    it("opens the row once from the cell's blank space, with the row's button as the opener", async () => {
+    it("opens the row once from the cell's blank space, with the row's main link as the opener", async () => {
       const onClick = vi.fn();
       const { root, cell } = await mountSticky(onClick);
       await clickBlank(root, cell);
       expect(onClick).toHaveBeenCalledTimes(1);
-      expect(onClick).toHaveBeenCalledWith(button(root));
+      expect(onClick).toHaveBeenCalledWith(root.querySelector("a.row-activate")!);
     });
 
-    it("opens the row from the cell's blank space when the row's button sits in a row-header cell", async () => {
+    it("opens the row from the cell's blank space when the row's main link sits in a row-header cell", async () => {
       const onClick = vi.fn();
       const { root, cell } = await mountSticky(onClick, false, true);
-      expect(button(root).parentElement!.tagName).toBe("TH");
+      expect(root.querySelector("a.row-activate")!.parentElement!.tagName).toBe("TH");
       await clickBlank(root, cell);
       expect(onClick).toHaveBeenCalledTimes(1);
-      expect(onClick).toHaveBeenCalledWith(button(root));
+      expect(onClick).toHaveBeenCalledWith(root.querySelector("a.row-activate")!);
+    });
+
+    it("still opens after a slight mouse movement across the pinned link", async () => {
+      const onClick = vi.fn();
+      const { cell } = await mountSticky(onClick);
+      const link = cell.querySelector<HTMLAnchorElement>("a[href]")!;
+      expect(link.draggable).toBe(false);
+      await userEvent.dragAndDrop(link, link, {
+        sourcePosition: { x: 8, y: 3 },
+        targetPosition: { x: 20, y: 3 },
+      });
+      expect(onClick).toHaveBeenCalledOnce();
     });
 
     it("leaves the cell's own control to its own action", async () => {
@@ -247,10 +262,15 @@ describe("rowActivate", () => {
       expect(onClick).not.toHaveBeenCalled();
     });
 
-    it("opens nothing from the cell while the button is disabled", async () => {
+    it("opens nothing from the cell while the row is disabled", async () => {
       const onClick = vi.fn();
       const { root, cell } = await mountSticky(onClick, true);
+      const link = cell.querySelector("a[href]")!;
+      expect(link.getAttribute("aria-disabled")).toBe("true");
       await clickBlank(root, cell);
+      expect(link.dispatchEvent(new MouseEvent("auxclick", { button: 1, cancelable: true }))).toBe(
+        false,
+      );
       expect(onClick).not.toHaveBeenCalled();
     });
   });

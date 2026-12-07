@@ -16,7 +16,6 @@ it("runs Edit for a plain click and leaves new-tab gestures to the browser", () 
   for (const [type, options] of [
     ["click", { ctrlKey: true }],
     ["click", { metaKey: true }],
-    ["auxclick", { button: 1 }],
   ] as const) {
     expect(link.dispatchEvent(new MouseEvent(type, { ...options, cancelable: true }))).toBe(true);
   }

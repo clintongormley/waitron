@@ -2171,6 +2171,54 @@ describe("deleting a reason", () => {
     await settle(el);
   }
 
+  it.each(["saved", "refused"] as const)(
+    "shows the %s delete result after Forward",
+    async (answer) => {
+      history.replaceState(null, "", "/adjustment-reasons");
+      let deliver!: () => void;
+      let refuse!: (error: unknown) => void;
+      const pending = new Promise<void>((resolve, reject) => {
+        deliver = resolve;
+        refuse = reject;
+      });
+      const api = fakeApi({
+        deleteReason: vi.fn(() => pending),
+        listReasons: vi
+          .fn()
+          .mockResolvedValueOnce(reasons)
+          .mockResolvedValue([entryError, employee, retired]),
+      });
+      const el = await mount(api);
+      await press(el, "edit-c");
+      await expect.poll(() => location.pathname).toBe("/adjustment-reasons/reason/c");
+      history.back();
+      await expect.poll(() => modal(el)).toBeNull();
+      await press(el, "delete-c");
+      await confirmed(el);
+      expect(api.deleteReason).toHaveBeenCalledExactlyOnceWith("c");
+      history.forward();
+      await expect.poll(() => location.pathname).toBe("/adjustment-reasons/reason/c");
+      expect(dialog(el)?.submitting).toBe(true);
+      expect(modal(el)).toBeNull();
+
+      if (answer === "refused") {
+        refuse({ code: "server.internal" });
+        await expect
+          .poll(() => dialog(el)?.actionError)
+          .toBe(tf("adjustments.delete_error", { reason: codeMessage("server.internal") }));
+        inDialog(el, '[data-test="delete-cancel"]').click();
+        await expect.poll(() => modal(el)?.getAttribute("heading")).toBe("Edit discount reason");
+        expect(field(el, "name").value).toBe("Complaint");
+      } else {
+        deliver();
+        await expect.poll(() => alert(el)).toBe(codeMessage("adjustment_reason.not_found"));
+        expect(location.pathname).toBe("/adjustment-reasons");
+        expect(rowKeys(el)).not.toContain("c");
+        expect(modal(el)).toBeNull();
+      }
+    },
+  );
+
   it.each([
     { deleted: "c", after: [entryError, employee, retired], focus: "Actions: Employee discount" },
     { deleted: "o", after: [entryError, complaint, employee], focus: "Actions: Employee discount" },

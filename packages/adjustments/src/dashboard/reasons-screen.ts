@@ -300,7 +300,7 @@ export class AdjustmentReasonsScreen extends LitElement {
   }
 
   #restoreAddress(): void {
-    if (this.reasonUrl.read("dashboard") !== "adjustment-reasons") return;
+    if (this.deleting?.busy || this.reasonUrl.read("dashboard") !== "adjustment-reasons") return;
     const id = this.reasonUrl.read("reason");
     if (id === this.#closingReason) return;
     this.#closingReason = undefined;
@@ -937,6 +937,7 @@ export class AdjustmentReasonsScreen extends LitElement {
     this.#closeDelete();
     await this.#load();
     await this.updateComplete;
+    if (this.editor) return;
     (
       this.renderRoot.querySelector<HTMLElement>(`tr[data-reason="${focusId}"] wt-row-actions`) ??
       this.#addButton(deletion.kind)
@@ -986,7 +987,9 @@ export class AdjustmentReasonsScreen extends LitElement {
         }}
         @wt-close=${(event: Event) => {
           event.stopPropagation();
-          if (current === this.#deletion && !this.deleting!.busy) this.#closeDelete();
+          if (current !== this.#deletion || this.deleting!.busy) return;
+          this.#closeDelete();
+          this.#restoreAddress();
         }}
         >${
           blocked

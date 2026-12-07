@@ -310,7 +310,6 @@ export { WtWaitronLockup } from "./components/wt-waitron-lockup.js";
 export { ReorderController, type ReorderModel } from "./reorder-table.js";
 export { reorder } from "./reorder.js";
 export {
-  clickRowFromCell,
   pinnedRowLink,
   rowActivate,
   rowActivateStyles,
