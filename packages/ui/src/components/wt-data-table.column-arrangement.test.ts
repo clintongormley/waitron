@@ -599,3 +599,62 @@ test("isColumnShown answers false for a column the chooser hides and for a key n
   expect(el.isColumnShown("m2")).toBe(false);
   expect(el.isColumnShown("missing")).toBe(false);
 });
+
+test("a move after Restore defaults remembers only the columns the table has", async () => {
+  const el = await table({ viewKey: "arrange.restore-move" });
+  await openChooser(el);
+  handle(el, "m3").focus();
+  await userEvent.keyboard("{ArrowUp}");
+  await el.updateComplete;
+  panel(el).querySelector<HTMLElement>("[data-restore-columns]")!.click();
+  await el.updateComplete;
+  expect(localStorage.getItem("arrange.restore-move:column-order")).toBeNull();
+  handle(el, "m2").focus();
+  await userEvent.keyboard("{ArrowUp}");
+  await el.updateComplete;
+  expect(headers(el)).toEqual(["Name", "M2", "M1", "M3", "M4", "Actions"]);
+  expect(localStorage.getItem("arrange.restore-move:column-order")).toBe('["m2","m1","m3","m4"]');
+});
+
+test("dragging a column up over a taller choice opens the gap at that choice's top", async () => {
+  const el = await table({
+    columns: [
+      nameColumn,
+      { ...movable("m1"), choosable: "hidden" },
+      movable("m2"),
+      { ...movable("m3"), choosable: "hidden" },
+      actions,
+    ],
+  });
+  el.style.setProperty("--wt-duration-move", "0s");
+  await openChooser(el);
+  const target = columnRow(el, "m2");
+  target.querySelector<HTMLElement>(".column-note")!.style.maxWidth = "70px";
+  const source = columnRow(el, "m3");
+  const box = target.getBoundingClientRect();
+  expect(box.height).toBeGreaterThan(source.getBoundingClientRect().height);
+  const start = grab(el, "m3", 41);
+  const y = box.top + box.height * 0.25;
+  try {
+    send("pointermove", 41, start.x, y);
+    expect(source.getBoundingClientRect().top).toBeCloseTo(box.top, 0);
+  } finally {
+    send("pointercancel", 41, start.x, y);
+  }
+});
+
+test("a dragged column's copy is no wider than the choices list, however long its name", async () => {
+  const el = await table({
+    columns: [nameColumn, { ...movable("m1"), label: "W".repeat(200) }, movable("m2"), actions],
+  });
+  await openChooser(el);
+  const row = columnRow(el, "m1").getBoundingClientRect();
+  const start = grab(el, "m1", 42);
+  try {
+    send("pointermove", 42, start.x, start.y + 10);
+    const copy = panel(el).querySelector<HTMLElement>(".drag-copy")!;
+    expect(copy.offsetWidth).toBe(Math.round(row.width));
+  } finally {
+    send("pointercancel", 42, start.x, start.y + 10);
+  }
+});
