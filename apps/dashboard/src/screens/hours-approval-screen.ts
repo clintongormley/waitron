@@ -4,8 +4,6 @@ import { customElement, property, state } from "lit/decorators.js";
 import { QueryController, type DashboardRequest, type LiveData } from "@waitron/dashboard-kit";
 import type {
   AttendanceChange,
-  AttendanceCommand,
-  AttendanceCommandResult,
   AttendanceDayView,
   AttendanceLookups,
   AttendanceManagerQueue,
@@ -17,6 +15,7 @@ import { AttendanceApi } from "../api/attendance.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
+import { AttendanceCommands, staleEditor } from "../state/attendance-commands.js";
 import "@waitron/dashboard-modules/hours-ui";
 import {
   canSettle,
@@ -41,7 +40,7 @@ export class HoursApprovalScreen extends LitElement {
         handler((event as CustomEvent<T>).detail);
       });
     handle("hours-approval-refresh", () => void this.#retryRead());
-    handle("hours-approval-retry-response", () => this.#retryCommand());
+    handle("hours-approval-retry-response", () => this.#commands.retryCommand());
     handle<{ item: CorrectionItem; action: ApprovalDecision }>(
       "hours-approval-settle",
       ({ item, action }) => void this.#settle(item, action),
@@ -95,21 +94,23 @@ export class HoursApprovalScreen extends LitElement {
   @state() private personId = "";
   @state() private date = "";
   @state() private view: AttendanceDayView | null = null;
-  @state() private busy = false;
   @state() private readError = "";
-  @state() private actionError = "";
-  @state() private reasonRefusal = "";
   @state() private editorOpen = false;
   @state() private editorDay: ManagerDay | null = null;
-  @state() private uncertain = false;
-  @state() private retry = false;
   #api?: AttendanceApi;
   #generation = 0;
   #opening = 0;
   #initialized = false;
-  #actionWait?: AbortController;
   #editorReturnFocus?: HTMLElement;
-  #pending: AttendanceCommand | null = null;
+  readonly #commands = new AttendanceCommands(this, {
+    api: () => this.#api!,
+    generation: () => this.#generation,
+    editorOpen: () => this.editorOpen,
+    closeEditor: () => {
+      this.editorOpen = false;
+    },
+    refresh: () => this.#refresh(),
+  });
   readonly #queries = new QueryController(
     this,
     () => this.liveData,
@@ -123,11 +124,8 @@ export class HoursApprovalScreen extends LitElement {
 
   override disconnectedCallback(): void {
     this.#generation++;
-    this.#actionWait?.abort();
     this.#initialized = false;
-    this.#pending = null;
     this.editorOpen = false;
-    this.busy = false;
     super.disconnectedCallback();
   }
   override willUpdate(changed: PropertyValues): void {
@@ -154,15 +152,13 @@ export class HoursApprovalScreen extends LitElement {
   async #start(): Promise<void> {
     this.#initialized = true;
     this.#generation++;
-    this.#actionWait?.abort();
+    this.#commands.reset();
     for (const slot of ["lookups", "queue", "day"]) this.#queries.release(slot);
     this.#api = new AttendanceApi(this.request, this.liveData);
     this.lookups = this.queue = this.view = this.editorDay = null;
     this.personId = "";
     this.editorOpen = false;
-    this.#pending = null;
-    this.uncertain = this.retry = this.busy = false;
-    this.readError = this.actionError = this.reasonRefusal = "";
+    this.readError = "";
     try {
       await Promise.all([
         this.#queries.watch("lookups", this.#api.lookupsQuery(), (value) => {
@@ -185,10 +181,10 @@ export class HoursApprovalScreen extends LitElement {
     return this.lookups?.people.find((person) => person.personId === id)?.displayName ?? id;
   }
   get #blocked(): boolean {
-    return this.busy || this.#pending !== null;
+    return this.#commands.blocked;
   }
   get #staleEditor(): boolean {
-    return this.editorOpen && this.editorDay?.view.revision !== this.view?.revision;
+    return staleEditor(this.editorOpen, this.editorDay, this.view);
   }
   #select(event: CustomEvent<{ value: string }>, field: "personId" | "date"): void {
     event.stopPropagation();
@@ -218,8 +214,8 @@ export class HoursApprovalScreen extends LitElement {
     const generation = this.#generation;
     const opening = ++this.#opening;
     const opener = this.#opener();
-    this.busy = true;
-    this.actionError = this.reasonRefusal = "";
+    this.#commands.busy = true;
+    this.#commands.actionError = this.#commands.reasonRefusal = "";
     let view: AttendanceDayView | null = null;
     try {
       await this.#queries.watch("day", this.#api!.dayQuery(personId, date), (value) => {
@@ -230,7 +226,7 @@ export class HoursApprovalScreen extends LitElement {
     } catch {
       /* QueryController publishes the read's failure. */
     } finally {
-      if (generation === this.#generation) this.busy = false;
+      if (generation === this.#generation) this.#commands.busy = false;
     }
     if (generation !== this.#generation || opening !== this.#opening || !view || !this.isConnected)
       return;
@@ -240,7 +236,7 @@ export class HoursApprovalScreen extends LitElement {
       : undefined;
     if (item && !current) {
       this.#queries.release("day");
-      this.actionError = codeMessage("attendance.state_changed");
+      this.#commands.actionError = codeMessage("attendance.state_changed");
       return;
     }
     this.#editorReturnFocus = opener;
@@ -254,31 +250,31 @@ export class HoursApprovalScreen extends LitElement {
   async #settle(item: CorrectionItem, action: ApprovalDecision): Promise<void> {
     if (!this.isConnected || this.#blocked || this.editorOpen || !this.lookups) return;
     const generation = this.#generation;
-    this.busy = true;
-    this.actionError = "";
+    this.#commands.busy = true;
+    this.#commands.actionError = "";
     let view: AttendanceDayView;
     try {
       view = await this.#api!.background.day(item.personId, workerDate(item));
     } catch (error) {
       if (generation === this.#generation) {
-        this.actionError = codeMessage(codeOf(error));
-        this.busy = false;
+        this.#commands.actionError = codeMessage(codeOf(error));
+        this.#commands.busy = false;
       }
       return;
     }
     if (generation !== this.#generation) return;
-    this.busy = false;
+    this.#commands.busy = false;
     const current = view.items.find(({ id, status }) => id === item.id && status === item.status);
     if (
       view.personId !== item.personId ||
       !current ||
       !canSettle(this.lookups.viewer.personId, this.lookups, current, action)
     ) {
-      this.actionError = codeMessage("attendance.state_changed");
+      this.#commands.actionError = codeMessage("attendance.state_changed");
       await this.#refresh();
       return;
     }
-    await this.#send({
+    await this.#commands.send({
       commandId: crypto.randomUUID(),
       expectedRevision: view.revision,
       action,
@@ -297,7 +293,7 @@ export class HoursApprovalScreen extends LitElement {
     )
       return;
     const { view, item } = this.editorDay;
-    void this.#send({
+    void this.#commands.send({
       action: "propose",
       commandId: crypto.randomUUID(),
       expectedRevision: view.revision,
@@ -314,8 +310,8 @@ export class HoursApprovalScreen extends LitElement {
   async #approveDays(days: FinishedAttendanceDay[]): Promise<void> {
     if (!this.isConnected || this.#blocked || this.editorOpen || this.readError) return;
     const generation = this.#generation;
-    this.busy = true;
-    this.actionError = "";
+    this.#commands.busy = true;
+    this.#commands.actionError = "";
     try {
       await this.#api!.approveDays(
         days.map(({ personId, date, digest }) => ({ personId, date, digest })),
@@ -323,110 +319,32 @@ export class HoursApprovalScreen extends LitElement {
     } catch (error) {
       if (generation !== this.#generation) return;
       const code = codeOf(error);
-      this.actionError =
+      this.#commands.actionError =
         code === "attendance.state_changed"
           ? t("attendance.finished_days_changed")
           : codeMessage(code);
     }
     if (generation !== this.#generation) return;
     await this.#refresh();
-    if (generation === this.#generation) this.busy = false;
-  }
-  async #saved(result: AttendanceCommandResult, command: AttendanceCommand): Promise<void> {
-    if (result.commandId !== command.commandId)
-      throw new TypeError("Attendance result belongs to another command");
-    this.#pending = null;
-    this.uncertain = this.retry = this.editorOpen = false;
-    this.actionError = this.reasonRefusal = "";
-    await this.updateComplete;
-    await this.#refresh();
-  }
-  async #awaitCommand(
-    operation: Promise<AttendanceCommandResult>,
-  ): Promise<AttendanceCommandResult> {
-    const controller = new AbortController();
-    this.#actionWait = controller;
-    const timeout = setTimeout(() => controller.abort(), 25_000);
-    let onAbort!: () => void;
-    const stopped = new Promise<never>((_resolve, reject) => {
-      onAbort = () => reject({ code: "connection.timed_out" });
-      controller.signal.addEventListener("abort", onAbort, { once: true });
-    });
-    try {
-      return await Promise.race([operation, stopped]);
-    } finally {
-      clearTimeout(timeout);
-      controller.signal.removeEventListener("abort", onAbort);
-      if (this.#actionWait === controller) this.#actionWait = undefined;
-    }
-  }
-  async #send(command: AttendanceCommand, retry = false): Promise<void> {
-    if (!this.isConnected || this.busy || (this.#pending !== null && !retry)) return;
-    const generation = this.#generation;
-    this.busy = true;
-    this.actionError = this.reasonRefusal = "";
-    this.retry = false;
-    try {
-      const result = await this.#awaitCommand(this.#api!.send(command));
-      if (generation !== this.#generation) return;
-      await this.#saved(result, command);
-    } catch (error) {
-      if (generation !== this.#generation) return;
-      const code = codeOf(error);
-      const status = (error as { status?: unknown } | null)?.status;
-      if (!(typeof status === "number" && status >= 400 && status < 500)) {
-        this.#pending = command;
-        this.uncertain = true;
-        await this.#recover(command);
-      } else {
-        this.#pending = null;
-        this.uncertain = false;
-        const params = (error as { params?: { field?: string } }).params;
-        if (params?.field === "reason" && this.editorOpen)
-          this.reasonRefusal = t("attendance.check_reason");
-        else this.actionError = codeMessage(code);
-      }
-    } finally {
-      if (generation === this.#generation) this.busy = false;
-    }
-  }
-  async #recover(command: AttendanceCommand): Promise<void> {
-    const generation = this.#generation;
-    try {
-      const result = await this.#api!.background.command(command.commandId);
-      if (generation !== this.#generation) return;
-      if (result) await this.#saved(result, command);
-      else {
-        this.uncertain = false;
-        this.retry = true;
-        await this.#refresh();
-      }
-    } catch {
-      if (generation === this.#generation) {
-        this.uncertain = true;
-        this.retry = false;
-      }
-    }
+    if (generation === this.#generation) this.#commands.busy = false;
   }
   async #retryRead(): Promise<void> {
-    if (!this.isConnected || this.busy) return;
+    if (!this.isConnected || this.#commands.busy) return;
     if (!this.lookups) {
       await this.#start();
       return;
     }
     const generation = this.#generation;
-    this.busy = true;
+    this.#commands.busy = true;
     try {
-      if (this.#pending) await this.#recover(this.#pending);
+      if (this.#commands.pending) await this.#commands.recover();
       else await this.#refresh();
     } finally {
-      if (generation === this.#generation) this.busy = false;
+      if (generation === this.#generation) this.#commands.busy = false;
     }
   }
-  #retryCommand(): void {
-    if (this.retry && this.#pending) void this.#send(this.#pending, true);
-  }
   override render() {
+    const commands = this.#commands;
     const disabled = this.#blocked || this.editorOpen || !this.lookups;
     const ownChoice = !!this.personId && this.personId === this.lookups?.viewer.personId;
     const screen = html`<div class="screen" ?hidden=${this.editorOpen}>
@@ -465,8 +383,8 @@ export class HoursApprovalScreen extends LitElement {
             </div>`
       }
       ${this.#staleEditor ? html`<p role="status">${t("attendance.stale")}</p>` : nothing}
-      ${this.uncertain || this.retry ? html`<p role="status">${t(this.uncertain ? "attendance.uncertain" : "attendance.retry_response_message")}</p>` : nothing}
-      ${this.uncertain && !this.readError ? html`<wt-button data-retry-read variant="secondary" .disabled=${this.busy} @click=${() => void this.#retryRead()}>${t("attendance.retry_read")}</wt-button>` : nothing}
+      ${commands.recovery ? html`<p role="status">${t(commands.uncertain ? "attendance.uncertain" : "attendance.retry_response_message")}</p>` : nothing}
+      ${commands.uncertain && !this.readError ? html`<wt-button data-retry-read variant="secondary" .disabled=${commands.busy} @click=${() => void this.#retryRead()}>${t("attendance.retry_read")}</wt-button>` : nothing}
       <workforce-hours-approval-queue
         dashboard
         .locale=${currentLocale()}
@@ -474,10 +392,10 @@ export class HoursApprovalScreen extends LitElement {
         .lookups=${this.lookups}
         .queue=${this.lookups ? this.queue : null}
         .reading=${(!this.lookups || !this.queue) && !this.readError}
-        .busy=${this.busy || this.editorOpen || (this.#pending !== null && !this.retry)}
-        .canRetry=${this.retry}
+        .busy=${commands.busy || this.editorOpen || (commands.pending && !commands.retry)}
+        .canRetry=${commands.retry}
         .readError=${this.readError}
-        .actionError=${this.actionError}
+        .actionError=${commands.actionError}
       ></workforce-hours-approval-queue>
     </div>`;
     return html`${screen}
@@ -488,17 +406,17 @@ export class HoursApprovalScreen extends LitElement {
         .backLabel=${t("attendance.queue_heading")}
         .open=${this.editorOpen}
         .timeZone=${this.editorDay?.view.timeZone ?? "UTC"}
-        .busy=${this.busy}
-        .blocked=${this.#pending !== null || this.#staleEditor}
-        .recovery=${this.uncertain ? "uncertain" : this.retry ? "retry" : null}
-        .reasonRefusal=${this.reasonRefusal}
-        .error=${this.actionError || (this.#staleEditor ? t("attendance.stale") : "")}
+        .busy=${commands.busy}
+        .blocked=${commands.pending || this.#staleEditor}
+        .recovery=${commands.recovery}
+        .reasonRefusal=${commands.reasonRefusal}
+        .error=${commands.actionError || (this.#staleEditor ? t("attendance.stale") : "")}
         @correction-save=${this.#propose}
         @correction-cancel=${() => {
           this.editorOpen = false;
         }}
         @retry-attendance=${() => void this.#retryRead()}
-        @retry-attendance-command=${() => this.#retryCommand()}
+        @retry-attendance-command=${() => this.#commands.retryCommand()}
       ></workforce-attendance-correction-dialog>`;
   }
 }
