@@ -1205,7 +1205,7 @@ export class MenusScreen extends LitElement {
   }
 
   #restoreSectionEditor(): void {
-    const id = this.#sectionAddress.restore(this.#structureSave.draft, this.structureError, () => {
+    const id = this.#sectionAddress.restore(this.#structureSave.draft, () => {
       this.memberError = t("menus.section_unavailable");
     });
     if (id !== undefined)
@@ -2360,7 +2360,6 @@ export class MenusScreen extends LitElement {
         @wt-set-menu-open=${(event: CustomEvent<{ menuId: string }>) => {
           event.stopPropagation();
           void this.#url.write({
-            "edit-section": null,
             dashboard: "set-menus",
             setMenu: event.detail.menuId,
             view: null,

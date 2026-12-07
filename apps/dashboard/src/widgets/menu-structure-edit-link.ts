@@ -20,7 +20,11 @@ export function structureEditLink(options: {
     aria-label=${swatchLabel ?? nothing}
     part=${swatchLabel === undefined ? nothing : disabled ? "swatch-button media-link media-link-busy" : "swatch-button media-link"}
     draggable=${draggable ?? nothing}
-    @auxclick=${disabled ? (event: MouseEvent) => event.preventDefault() : nothing}
+    @auxclick=${
+      disabled && swatchLabel !== undefined
+        ? (event: MouseEvent) => event.preventDefault()
+        : nothing
+    }
     @click=${(event: MouseEvent) => {
       if (disabled) {
         event.preventDefault();

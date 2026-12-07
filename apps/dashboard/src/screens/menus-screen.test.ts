@@ -3761,6 +3761,8 @@ it("opens a saved section from its copied editor address after a move", async ()
   expect(inStructure(el, '[data-test="edit-m-fav/m-beer"]')!.getAttribute("href")).toBe(
     `${LUNCH_PATH}/section/m-fav/edit-section/s-beer`,
   );
+  await rowAction(el, "m-fav/m-beer", "edit");
+  expect(form.open).toBe(true);
   expect(writeCalls(client)).toEqual([]);
 });
 
@@ -3781,7 +3783,7 @@ it.each([
   },
 );
 
-it("keeps a copied section editor address through a failed read and opens it after retry", async () => {
+it("opens a copied section editor once the Structure retry loads it", async () => {
   const fixture = api();
   const client = api({
     getMenuStructure: vi
@@ -3814,6 +3816,23 @@ it("closes a row's Edit section form when another menu is opened, saving nothing
   });
   await el.updateComplete;
   expect(writeCalls(client)).toEqual([]);
+});
+
+it("clears the editor address in place when a live menu read removes its section", async () => {
+  const live = new LiveData();
+  const client = api({ liveData: live });
+  const el = await mountLunch(client);
+  await editDrinks(el);
+  await rowAction(el, "m-drinks", "edit");
+  expect(modal(el, "new-section").open).toBe(true);
+  expect(location.pathname).toBe(`${LUNCH_PATH}/section/m-drinks/edit-section/s-drinks`);
+  const back = vi.spyOn(history, "back").mockImplementation(() => undefined);
+  onTestFinished(() => back.mockRestore());
+  await takeDrinksOff(el, client, live);
+  expect(back).not.toHaveBeenCalled();
+  await expect.poll(() => location.pathname).toBe(LUNCH_PATH);
+  expect(modal(el, "new-section").open).toBe(false);
+  expect(text(q(el, '[data-test="member-error"]'))).toBe(t("menus.section_unavailable"));
 });
 
 it("puts an unaddressed Structure refusal in the Save bar and keeps the draft ready to retry", async () => {

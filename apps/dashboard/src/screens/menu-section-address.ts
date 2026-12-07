@@ -95,26 +95,33 @@ export class MenuSectionAddress {
     if (id !== null) await this.#history.close(id);
   }
 
+  #clearMissing(): void {
+    const guard = navigationGuardFor(window);
+    if (!guard) {
+      void this.url.write({ "edit-section": null }, true);
+      return;
+    }
+    const next = new URL(guard.href);
+    next.pathname = withoutEditor(next.pathname);
+    guard.rewrite(next);
+  }
+
   /** undefined leaves the current form alone, null closes a form opened by its address. */
-  restore(
-    draft: MenuStructureDraft,
-    failed: boolean,
-    missing: () => void,
-  ): string | null | undefined {
+  restore(draft: MenuStructureDraft, missing: () => void): string | null | undefined {
     const id = this.url.read("view") === "structure" ? this.id : null;
     if (id === null) {
       if (this.#linked === null) return undefined;
       this.#linked = null;
       return null;
     }
-    if (failed || draft.structure === null) return undefined;
+    if (draft.structure === null) return undefined;
     if (
       !draft.hasSavedSection(id) ||
       !ownedSections(draft.structure.nodes).some(({ sectionId }) => sectionId === id)
     ) {
       missing();
-      void this.close();
       this.#linked = null;
+      this.#clearMissing();
       return null;
     }
     if (id === this.#linked) return undefined;
