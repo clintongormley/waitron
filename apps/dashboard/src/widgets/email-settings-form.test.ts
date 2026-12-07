@@ -292,7 +292,7 @@ it("explains the SMTP refusal at the bottom in the screen language", async () =>
   button(el, "test").click();
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
-      "The mail server refused the test message. Check the settings and try again.",
+      "Request unsuccessful, please try again.",
     ),
   );
 });
@@ -402,7 +402,7 @@ it("explains a missing account recipient without marking a mail-server field", a
   button(el, "test").click();
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
-      "Your own account has no email address to send the test to. Add one to your account, then send the test again.",
+      "Your account has no email address to send the test to.",
     ),
   );
   expect(field(el, "from").error).toBe("");
@@ -418,39 +418,19 @@ const diagnostics = [
   [
     "email.test_starttls_refused",
     null,
-    "This mail server would not start encryption on this port. Try TLS on port 465 or STARTTLS on port 587, or try again later.",
+    "This mail server would not start encryption on this port.",
   ],
-  ["email.test_tls_refused", null, "This port does not start with TLS. Try STARTTLS on this port."],
+  ["email.test_tls_refused", null, "This port does not start with TLS."],
   [
     "email.test_certificate_untrusted",
     "server",
     "This mail server's certificate is not trusted, so Waitron will not send it your password.",
   ],
-  [
-    "email.test_login_refused",
-    null,
-    "The mail server refused this user and password. Check both, then send the test again.",
-  ],
-  [
-    "email.test_login_required",
-    null,
-    "This mail server needs a user and password. Turn on Use authentication.",
-  ],
-  [
-    "email.test_timeout",
-    null,
-    "The mail server did not answer in time. Check the port and the encryption.",
-  ],
-  [
-    "email.test_refused",
-    null,
-    "The mail server refused the test message. Check the settings and try again.",
-  ],
-  [
-    "email.test_future_provider_detail",
-    null,
-    "The mail server refused the test message. Check the settings and try again.",
-  ],
+  ["email.test_login_refused", null, "The mail server refused this user and password."],
+  ["email.test_login_required", null, "This mail server needs a user and password."],
+  ["email.test_timeout", null, "The mail server did not answer in time."],
+  ["email.test_refused", null, "Request unsuccessful, please try again."],
+  ["email.test_future_provider_detail", null, "Request unsuccessful, please try again."],
 ] as const;
 it.each(diagnostics)(
   "shows %s at its field or footer and permits retry",

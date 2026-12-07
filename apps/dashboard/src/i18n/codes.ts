@@ -992,32 +992,32 @@ export const CODE_MESSAGES: Readonly<
     es: "Revisa el puerto: el servidor de correo no acepta conexiones en él.",
   },
   "email.test_starttls_refused": {
-    en: "This mail server would not start encryption on this port. Try TLS on port 465 or STARTTLS on port 587, or try again later.",
-    es: "El servidor de correo no ha iniciado el cifrado en este puerto. Prueba TLS en el puerto 465 o STARTTLS en el puerto 587, o inténtalo más tarde.",
+    en: "This mail server would not start encryption on this port.",
+    es: "El servidor de correo no ha iniciado el cifrado en este puerto.",
   },
   "email.test_tls_refused": {
-    en: "This port does not start with TLS. Try STARTTLS on this port.",
-    es: "Este puerto no inicia la conexión con TLS. Prueba STARTTLS en este puerto.",
+    en: "This port does not start with TLS.",
+    es: "Este puerto no inicia la conexión con TLS.",
   },
   "email.test_certificate_untrusted": {
     en: "This mail server's certificate is not trusted, so Waitron will not send it your password.",
     es: "El certificado de este servidor de correo no es de confianza, por lo que Waitron no le enviará tu contraseña.",
   },
   "email.test_login_refused": {
-    en: "The mail server refused this user and password. Check both, then send the test again.",
-    es: "El servidor de correo ha rechazado este usuario y contraseña. Revisa ambos y vuelve a enviar la prueba.",
+    en: "The mail server refused this user and password.",
+    es: "El servidor de correo ha rechazado este usuario y contraseña.",
   },
   "email.test_login_required": {
-    en: "This mail server needs a user and password. Turn on Use authentication.",
-    es: "Este servidor de correo necesita un usuario y una contraseña. Activa Usar autenticación.",
+    en: "This mail server needs a user and password.",
+    es: "Este servidor de correo necesita un usuario y una contraseña.",
   },
   "email.test_timeout": {
-    en: "The mail server did not answer in time. Check the port and the encryption.",
-    es: "El servidor de correo no ha respondido a tiempo. Revisa el puerto y el cifrado.",
+    en: "The mail server did not answer in time.",
+    es: "El servidor de correo no ha respondido a tiempo.",
   },
   "email.test_refused": {
-    en: "The mail server refused the test message. Check the settings and try again.",
-    es: "El servidor de correo ha rechazado la prueba. Revisa la configuración y vuelve a intentarlo.",
+    en: "Request unsuccessful, please try again.",
+    es: "No se pudo completar la solicitud. Inténtalo de nuevo.",
   },
   "mail.relay_refused": {
     en: "Waitron Cloud could not accept this email. Check that Cloud email is enabled, then request a new email.",
@@ -1032,8 +1032,8 @@ export const CODE_MESSAGES: Readonly<
     es: "Revisa la configuración de correo y vuelve a intentarlo.",
   },
   "email.test_recipient_missing": {
-    en: "Your own account has no email address to send the test to. Add one to your account, then send the test again.",
-    es: "Tu cuenta no tiene una dirección de correo a la que enviar la prueba. Añade una a tu cuenta y vuelve a enviar la prueba.",
+    en: "Your account has no email address to send the test to.",
+    es: "Tu cuenta no tiene una dirección de correo a la que enviar la prueba.",
   },
   "email.settings_not_allowed": {
     en: "You cannot change mail settings in Demo or Prepare mode.",
