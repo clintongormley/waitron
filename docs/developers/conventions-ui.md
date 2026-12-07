@@ -1238,7 +1238,11 @@ case of `apps/till/src/screens/till-table-order-screen.menu-sheet.test.ts` under
 Vitest setup, which failed 3 times with the query and passed with `100cqb` on a `::part` styled
 from the outer tree (PR #4631, the menu sheet's weighing keypad). Size such an element from the
 outer tree through `::part` and container units. Nothing guards it: apart from the theme start-up
-check, the till's tests run in Chromium only.
+check, the till's tests run in Chromium only. A `::part` rule written inside the outer tree's own
+`@container` query does match in WebKit 27.2: on 7 December 2026 a standalone page of two custom
+elements (a part 50 px wide by default, 60 px from an outer `::part` rule, 123 px from the same rule
+inside a 500 px query) measured 123 px in a 600 px container and 60 px in a 400 px one, in WebKit
+27.2 and Chromium 159 alike (PR #5424, the To approve queue's wide rows).
 
 ## A new primitive needs two specific tests, not just "some tests"
 
