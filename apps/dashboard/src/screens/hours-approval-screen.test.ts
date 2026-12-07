@@ -9,6 +9,7 @@ import type {
 import type { LitElement } from "lit";
 import { cleanupWidgets, mountWidget, streamsOver } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
+import { codeMessage } from "../i18n/codes.js";
 import type { HoursApprovalScreen } from "./hours-approval-screen.js";
 import "./hours-approval-screen.js";
 import { day, item, lookups } from "../../test/manager-day-fixtures.js";
@@ -905,4 +906,47 @@ it("with live data, a queue read again that fails ends the wait and says the rea
   queueRead.reject(new Error("offline"));
   await expect.poll(() => m.queue.readError).not.toBe("");
   await expect.poll(() => button(m.view, "Approve")?.disabled).toBe(false);
+});
+
+it("shows why approving finished days was refused, and dates a clock-out after midnight", async () => {
+  const finished: FinishedAttendanceDay = {
+    personId: "former-worker",
+    date: "2026-10-15",
+    digest: "E".repeat(64),
+    times: [
+      { kind: "in", at: "2026-10-15T18:00:00.000Z", offsetMinutes: 120, automatic: false },
+      { kind: "out", at: "2026-10-15T23:30:00.000Z", offsetMinutes: 120, automatic: false },
+    ],
+  };
+  const submitted: unknown[] = [];
+  const request = createRequest({
+    fetchImpl: async (path, init) => {
+      if (path.endsWith("/approve-days")) {
+        submitted.push(JSON.parse(init.body as string));
+        return Response.json({ error: { code: "authorization.not_permitted" } }, { status: 403 });
+      }
+      if (path.endsWith("/lookups")) return Response.json(lookups);
+      if (path.endsWith("/queue")) return Response.json({ items: [], finishedDays: [finished] });
+      throw new Error(`Unexpected ${path}`);
+    },
+  });
+  const { el } = await mountWidget<HoursApprovalScreen>("dashboard-hours-approval-screen", {
+    request,
+  });
+  const queue = el.shadowRoot!.querySelector("workforce-hours-approval-queue")!;
+  const view = queue.shadowRoot!;
+  await expect.poll(() => view.querySelector("[data-finished-days] li")).not.toBeNull();
+  const row = view.querySelector("[data-finished-days] li")!;
+  expect(row.querySelector(".day-facts > strong")?.textContent).toBe("former-worker");
+  expect([...row.querySelectorAll(".time-range")].map((range) => range.textContent)).toEqual([
+    "20:00 – Fri 16 Oct 01:30",
+  ]);
+  await userEvent.click(view.querySelector<HTMLElement>("[data-approve-all]")!);
+  await expect.poll(() => queue.actionError).toBe(codeMessage("authorization.not_permitted"));
+  expect(view.querySelector("[role=alert]")?.textContent).toBe(
+    codeMessage("authorization.not_permitted"),
+  );
+  expect(submitted).toEqual([
+    { days: [{ personId: "former-worker", date: "2026-10-15", digest: "E".repeat(64) }] },
+  ]);
 });

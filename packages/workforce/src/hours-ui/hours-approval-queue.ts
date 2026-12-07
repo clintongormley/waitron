@@ -499,8 +499,7 @@ export class HoursApprovalQueue extends LitElement {
   }
 
   #finishedDay(day: FinishedAttendanceDay, blocked: boolean) {
-    const clock = (time: FinishedAttendanceDay["times"][number]) =>
-      storedAttendanceTime(time.at, time.offsetMinutes).slice(11, 16);
+    const clock = (time: FinishedAttendanceDay["times"][number]) => this.#timeText(time, day.date);
     const starts = day.times.filter((time) => time.kind === "in");
     const ends = day.times.filter((time) => time.kind === "out");
     const notes = [

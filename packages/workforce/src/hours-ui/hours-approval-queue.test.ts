@@ -715,3 +715,21 @@ it("answers the queue's and the dialog's events once each and stops them at the 
   document.body.removeEventListener("retry-attendance", outer);
   page.remove();
 });
+
+it("dates a finished day's clock-out that falls on the next day", async () => {
+  const { root } = await mount({
+    items: [],
+    finishedDays: [
+      {
+        ...other,
+        times: [
+          { kind: "in", at: "2026-10-13T18:00:00.000Z", offsetMinutes: 120, automatic: false },
+          { kind: "out", at: "2026-10-13T23:30:00.000Z", offsetMinutes: 120, automatic: false },
+        ],
+      },
+    ],
+  });
+  expect([...root.querySelectorAll(".time-range")].map((range) => range.textContent)).toEqual([
+    "20:00 – Wed 14 Oct 01:30",
+  ]);
+});
