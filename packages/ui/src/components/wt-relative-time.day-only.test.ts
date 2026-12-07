@@ -58,7 +58,7 @@ describe("day-only", () => {
     ["at once", 0, "es-ES", "ahora"],
     ["25 minutes", 25 * MINUTE, "en-GB", "25 min ago"],
     ["six days", 6 * DAY, "en-GB", "5 Oct"],
-    ["six days", 6 * DAY, "en-US", "Oct 5"],
+    ["six days", 6 * DAY, "en-US", "5 Oct"],
   ])("mid-sentence, %s on (%i ms) in %s reads %s", async (_, elapsed, locale, expected) => {
     expect(words(await dayOnly(elapsed, { locale, more: "mid-sentence" }))).toBe(expected);
   });

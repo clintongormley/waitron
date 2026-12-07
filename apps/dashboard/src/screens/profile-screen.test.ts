@@ -415,8 +415,8 @@ describe("your profile", () => {
     }
 
     it.each([
-      ["en-GB", "Last used 28 Sept 08:30"],
-      ["es-ES", "Último uso: 28 sept 08:30"],
+      ["en-GB", "Last used 28 Sep 08:30"],
+      ["es-ES", "Último uso: 28 sep 08:30"],
     ])("says when a passkey last signed in, or that it never has (%s)", async (locale, text) => {
       const before = currentLocale();
       setLocale(locale);

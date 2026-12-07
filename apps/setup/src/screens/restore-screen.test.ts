@@ -848,14 +848,14 @@ describe("SetupRestoreScreen in Spanish", () => {
   it("asks the old-server question in Spanish, with the time in Spanish", async () => {
     setLocale("es-ES");
     const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
-      liveSince: "2026-09-23T11:58:00.000Z",
+      liveSince: new Date(2026, 8, 23, 11, 58).toISOString(),
     });
     const warning = q(el, "[data-test=live-warning]")!.textContent!;
     expect(warning).toContain(
       "El servidor anterior escribió en su ubicación de la copia de seguridad el",
     );
     expect(warning).toContain("Apágalo para siempre antes de continuar.");
-    expect(q(el, "[data-test=live-warning] time")!.textContent).toContain("sept");
+    expect(q(el, "[data-test=live-warning] time")!.textContent).toBe("23 sep 2026 11:58");
     await fill(el, { file: true, masterKey: true, acknowledge: true });
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;

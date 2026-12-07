@@ -4296,15 +4296,9 @@ describe("till-bill-pay-dialog: a payment that has its own ticket", () => {
   it("names its ticket with its date, year included, its own total and VAT, beside what is left of it on the bill, and the table's ticket that took it off", async () => {
     const el = await mount({ balance: takenOffRow });
 
-    const date = new Intl.DateTimeFormat(currentLocale(), {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-      timeZone: "UTC",
-    }).format(Date.UTC(2026, 10, 19));
     const row = root(el).querySelector("[data-payment]")!;
     expect(text(row.querySelector("[data-payment-ticket]"))).toBe(
-      `Receipt A/12, ${date}: ${money("30.00")} · VAT 10%: base ${money("27.27")}, VAT ${money("2.73")}`,
+      `Receipt A/12, 19 Nov 2026: ${money("30.00")} · VAT 10%: base ${money("27.27")}, VAT ${money("2.73")}`,
     );
     expect(text(row)).toContain(`${t("bill_pay.applied")} ${money("20.00")}`);
     expect(text(row.querySelector("[data-payment-taken-off]"))).toBe(
@@ -4317,7 +4311,7 @@ describe("till-bill-pay-dialog: a payment that has its own ticket", () => {
     try {
       const el = await mount({ balance: takenOffRow });
       expect(text(root(el).querySelector("[data-payment-ticket]"))).toBe(
-        `Ticket A/12, 19/11/2026: ${money("30.00")} · IVA 10 %: base ${money("27.27")}, IVA ${money("2.73")}`.replace(
+        `Ticket A/12, 19 nov 2026: ${money("30.00")} · IVA 10 %: base ${money("27.27")}, IVA ${money("2.73")}`.replace(
           /\s+/g,
           " ",
         ),
