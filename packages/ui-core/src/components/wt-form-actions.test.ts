@@ -116,19 +116,53 @@ test("shows a message given as a template with its link, and sends it with wt-fo
   expect(sent).toEqual([error]);
 });
 
-test("draws a link in its message in the text colour, on one line", async () => {
+/** The distinct lines `element`'s text sits on. */
+function linesOf(element: Element): number {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+}
+
+test("draws a link in its message in the text colour", async () => {
   const el = (await mount("<wt-form-actions></wt-form-actions>")) as WtFormActions;
-  el.error = html`Open
-    <a href="https://box-abcd.waitron.local">https://box-abcd.waitron.local</a>.`;
+  el.error = html`Open <a href="https://box.example">https://box.example</a>.`;
   await el.updateComplete;
   host.style.setProperty("--wt-color-text", "rgb(24, 25, 26)");
-  onTestFinished(() => {
-    host.style.removeProperty("--wt-color-text");
-  });
 
   const link = el.shadowRoot!.querySelector<HTMLElement>("[data-error] a")!;
   expect(getComputedStyle(link).color).toBe("rgb(24, 25, 26)");
-  expect(getComputedStyle(link).whiteSpace).toBe("nowrap");
+});
+
+test("moves a link that fits a line but not the rest of this one to the next line whole, never breaking it at a hyphen", async () => {
+  const el = (await mount("<wt-form-actions></wt-form-actions>")) as WtFormActions;
+  host.style.width = "800px";
+  el.error = html`Open
+    <a href="https://box-abcd.waitron.local">https://box-abcd.waitron.local</a>.`;
+  await el.updateComplete;
+  const link = el.shadowRoot!.querySelector<HTMLElement>("[data-error] a")!;
+  const width = link.getBoundingClientRect().width;
+  host.style.setProperty("--wt-field-max-width", `${Math.ceil(width) + 10}px`);
+
+  const message = el.shadowRoot!.querySelector<HTMLElement>("[data-error]")!;
+  expect(message.getBoundingClientRect().width).toBe(Math.ceil(width) + 10);
+  expect(linesOf(message)).toBeGreaterThan(1);
+  expect(linesOf(link)).toBe(1);
+});
+
+test("wraps a link longer than its message's line within the message", async () => {
+  const el = (await mount("<wt-form-actions></wt-form-actions>")) as WtFormActions;
+  host.style.width = "200px";
+  const address = "https://boxabcdefghijklmnopqrstuvwx.restaurantname.waitron.local";
+  el.error = html`Passkeys for the box at <a href=${address}>${address}</a> cannot be used.`;
+  await el.updateComplete;
+
+  const message = el.shadowRoot!.querySelector<HTMLElement>("[data-error]")!;
+  const link = message.querySelector("a")!;
+  expect(message.scrollWidth).toBeLessThanOrEqual(message.clientWidth);
+  expect(link.getBoundingClientRect().right).toBeLessThanOrEqual(
+    message.getBoundingClientRect().right,
+  );
+  expect(linesOf(link)).toBeGreaterThan(1);
 });
 
 test("announces the form's message on its own line above the actions, from the left edge", async () => {

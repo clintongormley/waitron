@@ -836,8 +836,32 @@ test("keeps a link its footer actions' message carries, beside another row's wor
   expect(message.querySelector("a")?.getAttribute("href")).toBe("https://box.example");
 });
 
-test("draws a link in its footer message in the text colour, on one line", async () => {
+/** The distinct lines `element`'s text sits on. */
+function linesOf(element: Element): number {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+}
+
+test("draws a link in its footer message in the text colour", async () => {
   const el = (await mount(`<wt-dialog heading="Add passkey">
+    <wt-form-actions slot="footer"><button>Save</button></wt-form-actions>
+  </wt-dialog>`)) as Openable;
+  el.open = true;
+  await el.updateComplete;
+  const actions = el.querySelector("wt-form-actions")!;
+  actions.error = html`Open <a href="https://box.example">https://box.example</a>.`;
+  await actions.updateComplete;
+  await el.updateComplete;
+  host.style.setProperty("--wt-color-text", "rgb(24, 25, 26)");
+
+  const link = el.shadowRoot!.querySelector<HTMLElement>(".footer [data-error] a")!;
+  expect(getComputedStyle(link).color).toBe("rgb(24, 25, 26)");
+});
+
+test("moves a link in its footer message that fits a line but not the rest of this one to the next line whole", async () => {
+  const el = (await mount(`<wt-dialog heading="Add passkey">
+    <div style="width: 400px">Name this passkey</div>
     <wt-form-actions slot="footer"><button>Save</button></wt-form-actions>
   </wt-dialog>`)) as Openable;
   el.open = true;
@@ -847,14 +871,33 @@ test("draws a link in its footer message in the text colour, on one line", async
     <a href="https://box-abcd.waitron.local">https://box-abcd.waitron.local</a>.`;
   await actions.updateComplete;
   await el.updateComplete;
-  host.style.setProperty("--wt-color-text", "rgb(24, 25, 26)");
-  onTestFinished(() => {
-    host.style.removeProperty("--wt-color-text");
-  });
+  const message = el.shadowRoot!.querySelector<HTMLElement>(".footer [data-error]")!;
+  const link = message.querySelector("a")!;
+  const width = Math.ceil(link.getBoundingClientRect().width) + 10;
+  el.style.setProperty("--wt-field-max-width", `${width}px`);
 
-  const link = el.shadowRoot!.querySelector<HTMLElement>(".footer [data-error] a")!;
-  expect(getComputedStyle(link).color).toBe("rgb(24, 25, 26)");
-  expect(getComputedStyle(link).whiteSpace).toBe("nowrap");
+  expect(message.getBoundingClientRect().width).toBe(width);
+  expect(linesOf(message)).toBeGreaterThan(1);
+  expect(linesOf(link)).toBe(1);
+});
+
+test("wraps a link in its footer message longer than the window's width within the message", async () => {
+  const el = (await mount(`<wt-dialog heading="Add passkey">
+    <div style="width: 300px">Name this passkey</div>
+    <wt-form-actions slot="footer"><button>Save</button></wt-form-actions>
+  </wt-dialog>`)) as Openable;
+  el.open = true;
+  await el.updateComplete;
+  const dialog = el.shadowRoot!.querySelector("dialog")!;
+  const before = dialog.getBoundingClientRect().width;
+  const actions = el.querySelector("wt-form-actions")!;
+  const address = "https://boxabcdefghijklmnopqrstuvwx.restaurantname.waitron.local";
+  actions.error = html`Passkeys for the box at <a href=${address}>${address}</a> cannot be used.`;
+  const message = (await formMessageOf(actions))!;
+
+  expect(dialog.getBoundingClientRect().width).toBe(before);
+  expect(message.scrollWidth).toBeLessThanOrEqual(message.clientWidth);
+  expect(linesOf(message.querySelector("a")!)).toBeGreaterThan(1);
 });
 
 test("wraps a long footer message within the width its body sets, never widening the window", async () => {

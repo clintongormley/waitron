@@ -17,12 +17,15 @@ export const formMessageStyles = css`
 
 /**
  * A link in that message, for a shadow root with no link colour of its own: kept apart from
- * `formMessageStyles` so a screen that colours its own links keeps its colour.
+ * `formMessageStyles` so a screen that colours its own links keeps its colour. A link that fits on
+ * a line moves to the next line whole rather than breaking, at a hyphen or anywhere else; one
+ * longer than the line wraps within it.
  */
 export const formMessageLinkStyles = css`
   .form-message a {
+    display: inline-block;
+    overflow-wrap: anywhere;
     color: var(--wt-color-text);
-    white-space: nowrap;
   }
 `;
 
