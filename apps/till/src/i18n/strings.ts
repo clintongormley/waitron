@@ -3885,7 +3885,7 @@ export const es: Record<StringKey, string> = {
   "find_page.paid_business-day": "Pagadas en este día de negocio",
   "find_page.paid_last-7-days": "Pagadas en los últimos 7 días",
   "find_page.paid_this-month": "Pagadas este mes",
-  "find_page.paid_custom": "Pagadas · {range}",
+  "find_page.paid_custom": "Pagadas {range}",
   "find_page.paid_any": "Pagadas en cualquier fecha",
   "find_page.newest_first": "Más recientes primero",
   "find_page.best_match": "Mejor coincidencia primero",

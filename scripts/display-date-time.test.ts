@@ -6,6 +6,9 @@ import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 
 const root = join(import.meta.dirname, "..");
 const sharedFormatter = "packages/shared/src/date-time.ts";
+const calendarLabels = "packages/venue-service/src/dashboard/hours-view.ts";
+const hoursLabels = "packages/workforce/src/hours-ui/hours-view.ts";
+const openFormatters = new Set(["calendarDateFormatter", "dateAroundDay", "dateWords"]);
 const oldFormatters = new Set(["calendarDateFormatter", "dateTimeFormat", "formatIsoMinute"]);
 const dateOptions = new Set([
   "dateStyle",
@@ -60,6 +63,47 @@ const explicitOptions: Record<string, number> = {
   "packages/workforce/src/hours-ui/hours-view.ts": 1,
 };
 
+// These calls still format the calendar and attendance labels that PR 2 moves to shared.
+const temporaryCalls: Record<string, number> = {
+  "apps/dashboard/src/screens/vat-return-screen.ts": 1,
+  "packages/staffing/src/dashboard/rota-by-area.ts": 1,
+  "packages/staffing/src/dashboard/rota-day.ts": 1,
+  "packages/staffing/src/dashboard/rota-view.ts": 2,
+  "packages/staffing/src/dashboard/staffing-month.ts": 1,
+  "packages/staffing/src/dashboard/staffing-season-painter.ts": 2,
+  [calendarLabels]: 8,
+  "packages/venue-service/src/dashboard/opening-hours-day.ts": 1,
+  "packages/venue-service/src/dashboard/opening-hours-month.ts": 1,
+  "packages/venue-service/src/dashboard/opening-hours-year.ts": 1,
+  "packages/workforce/src/hours-ui/attendance-correction-dialog.ts": 2,
+  "packages/workforce/src/hours-ui/hours-approval-queue.ts": 2,
+  "packages/workforce/src/hours-ui/hours-day-dialog.ts": 1,
+  [hoursLabels]: 3,
+  "packages/workforce/src/hours-ui/time.ts": 1,
+};
+
+function openFormatterNames(file: string, tree: ts.SourceFile): Set<string> {
+  const names = new Set<string>();
+  if (file === calendarLabels) names.add("dateFormat");
+  if (file === hoursLabels) names.add("dateWords");
+  for (const statement of tree.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier))
+      continue;
+    const bindings = statement.importClause?.namedBindings;
+    if (!bindings || !ts.isNamedImports(bindings)) continue;
+    for (const binding of bindings.elements) {
+      const name = (binding.propertyName ?? binding.name).text;
+      if (
+        openFormatters.has(name) ||
+        (name === "dateFormat" &&
+          /(?:^|\/)hours-view(?:\.js)?$/.test(statement.moduleSpecifier.text))
+      )
+        names.add(binding.name.text);
+    }
+  }
+  return names;
+}
+
 function inExportedDeclaration(node: ts.Node): boolean {
   if (ts.isSourceFile(node) || ts.isBlock(node)) return false;
   if (ts.isSourceFile(node.parent))
@@ -73,17 +117,19 @@ function inExportedDeclaration(node: ts.Node): boolean {
 // Weaker than its name: a syntax scan of non-test TypeScript. It sees bare Intl.DateTimeFormat,
 // direct toLocaleDateString and toLocaleTimeString, and toLocaleString on new Date or with literal
 // date options. Each named legacy import or re-export counts once, regardless of its call count.
-// It sees explicit Intl.DateTimeFormatOptions references and skips private shared formatter options.
-// Inferred options and aliases can escape the scan.
-function dateFormattingCounts(file: string, source: string): { calls: number; options: number } {
-  const counts = { calls: 0, options: 0 };
+// It also counts direct calls to the remaining open calendar helpers, including named import
+// aliases. Explicit Intl.DateTimeFormatOptions references are counted outside private shared code.
+// Inferred or indirect option types, namespace calls and assigned function aliases can escape it.
+function dateFormattingCounts(file: string, source: string) {
+  const counts = { calls: 0, options: 0, openCalls: 0 };
   if (
-    !/DateTimeFormat|toLocale(?:Date|Time)?String|calendarDateFormatter|dateTimeFormat|formatIsoMinute/.test(
+    !/DateTimeFormat|toLocale(?:Date|Time)?String|calendarDateFormatter|dateTimeFormat|formatIsoMinute|dateAroundDay|dateWords|\bdateFormat\b/.test(
       source,
     )
   )
     return counts;
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+  const openNames = openFormatterNames(file, tree);
   const visit = (node: ts.Node) => {
     if (
       ts.isTypeReferenceNode(node) &&
@@ -94,6 +140,12 @@ function dateFormattingCounts(file: string, source: string): { calls: number; op
       (file !== sharedFormatter || inExportedDeclaration(node))
     )
       counts.options++;
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      openNames.has(node.expression.text)
+    )
+      counts.openCalls++;
     if (file !== sharedFormatter) countCalls(node);
     ts.forEachChild(node, visit);
   };
@@ -141,15 +193,21 @@ function dateFormattingCounts(file: string, source: string): { calls: number; op
 it("keeps new display date and time formatting in the shared formatter", () => {
   const callsByFile: Record<string, number> = {};
   const optionsByFile: Record<string, number> = {};
+  const openCallsByFile: Record<string, number> = {};
   for (const directory of ["apps", "packages"]) {
     for (const file of sourceFilesIn(root, directory)) {
       if (!file.endsWith(".ts") || /\.test\.ts$|\/(?:test|testing|\.stryker-tmp)\//.test(file))
         continue;
-      const { calls, options } = dateFormattingCounts(file, readFileSync(join(root, file), "utf8"));
+      const { calls, options, openCalls } = dateFormattingCounts(
+        file,
+        readFileSync(join(root, file), "utf8"),
+      );
       if (calls > 0) callsByFile[file] = calls;
       if (options > 0) optionsByFile[file] = options;
+      if (openCalls > 0) openCallsByFile[file] = openCalls;
     }
   }
   expect(callsByFile).toEqual(remaining);
   expect(optionsByFile).toEqual(explicitOptions);
+  expect(openCallsByFile).toEqual(temporaryCalls);
 });

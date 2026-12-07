@@ -1,5 +1,3 @@
-import { capitaliseFirst } from "./capitalise.js";
-
 const formatters = new Map<string, Intl.DateTimeFormat>();
 const msPerDay = 86_400_000;
 const localDayListeners = new Set<() => void>();
@@ -115,7 +113,7 @@ type DateDisplay = { now?: Date; timeZone?: string };
 export function formatRelativeDay(daysAgo: 0 | 1, locale: string): string {
   const language = displayLocale(locale);
   const word = new Intl.RelativeTimeFormat(language, { numeric: "auto" }).format(-daysAgo, "day");
-  return capitaliseFirst(word, language);
+  return word.charAt(0).toLocaleUpperCase(language) + word.slice(1);
 }
 
 function recentDay(day: string, today: string, locale: string, time?: string): string {
@@ -177,7 +175,14 @@ export function formatAbsoluteDate(
   locale: string,
   timeZone?: string,
 ): string {
-  return shortCalendarDate(displayDay(value, timeZone), locale, true);
+  const language = displayLocale(locale);
+  const { day, month, year } = dateParts(calendarDay(displayDay(value, timeZone)), language, {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  return `${day} ${shortMonthPart({ type: "month", value: month! }, language)} ${year}`;
 }
 
 export function formatAbsoluteTime(
@@ -294,5 +299,6 @@ export function formatMonthInSentence(month: string, locale: string): string {
 }
 
 export function formatMonthTitle(month: string, locale: string): string {
-  return capitaliseFirst(formatMonthInSentence(month, locale), displayLocale(locale));
+  const title = formatMonthInSentence(month, locale);
+  return title.charAt(0).toLocaleUpperCase(displayLocale(locale)) + title.slice(1);
 }

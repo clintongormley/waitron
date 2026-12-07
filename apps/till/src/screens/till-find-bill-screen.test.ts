@@ -490,6 +490,13 @@ it("custom dates mark each field and never query until a valid range is chosen",
   expect(topBar(el).subtitle).toBe("Paid 25\u00a0– 26\u00a0Oct\u00a02026");
   await dateFilter(el).updateComplete;
   expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe("25 – 26 Oct 2026");
+
+  setLocale("es");
+  el.requestUpdate();
+  await el.updateComplete;
+  expect(topBar(el).subtitle).toBe("Pagadas 25–26\u00a0oct\u00a02026");
+  await dateFilter(el).updateComplete;
+  expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe("25–26 oct 2026");
 });
 it("an error keeps the search and Days chip and Retry reads the same days again", async () => {
   let calls = 0;

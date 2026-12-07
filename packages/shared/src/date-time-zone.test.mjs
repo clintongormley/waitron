@@ -13,7 +13,7 @@ it("follows a change to the local zone while preserving date-only values", () =>
       "--input-type=module",
       "-e",
       `
-        import { formatRecentMinute, formatBusinessDate, formatDayAndMonth, formatCalendarDay }
+        import { formatRecentMinute, formatBusinessDate, formatDayAndMonth, formatAbsoluteDate }
           from ${JSON.stringify(moduleUrl)};
         const at = "2026-11-06T00:09:00Z";
         const options = { now: new Date("2026-11-06T06:00:00Z") };
@@ -24,7 +24,7 @@ it("follows a change to the local zone while preserving date-only values", () =>
           process.env.TZ = zone;
           console.log(formatBusinessDate("2027-01-01", "en-GB"));
           console.log(formatDayAndMonth("2027-01-01", "en-GB"));
-          console.log(formatCalendarDay("2027-01-01", "en-GB"));
+          console.log(formatAbsoluteDate("2027-01-01", "en-GB"));
         }
       `,
     ],

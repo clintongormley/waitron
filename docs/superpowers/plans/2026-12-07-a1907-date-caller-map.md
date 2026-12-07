@@ -12,11 +12,11 @@ This supplements the one-page plan. The base is `522bbac5ce54a8ec2ff5425965ab2b8
 | `packages/ui/src/components/wt-date-range-filter.ts` | Closed range uses `formatDateRange`. Equal bounds show one `formatAbsoluteDate`. Keep the shared absolute date and existing words on open bounds. Invalid inputs keep the preset text. |
 | `apps/dashboard/src/hours-format.ts` `requestedPeriodLabel` | `formatAbsoluteDate` on its ordinary date branch. The current week and month branches use the shared range and title. |
 | `apps/dashboard/src/screens/cloud-billing-day.ts` | `formatAbsoluteDate` for the last included UTC calendar date. Keep the existing subtraction of one calendar day, including at a month or year boundary. |
-| `apps/dashboard/src/tax-office-download.ts` | `formatMonthTitle` for the Invoices month label. |
+| `apps/dashboard/src/tax-office-download.ts` | `formatMonthInSentence` for the month inside Invoices actions and notices. |
 | `apps/dashboard/src/screens/vat-return-screen.ts` | Use the existing month-only format from Calendar for its month picker, which already shows the year separately. Watcher decision below. |
 | `apps/dashboard/src/widgets/my-hours-panel.ts` `#questionStrip` | `formatBusinessDate` for the automatic clock-out notice, which supplies the question’s `businessDay`. |
 | `apps/dashboard/src/widgets/recovery-pack-words.ts` | `formatDayAndMonth` for `packDate`, projecting the instant into the existing venue zone first. `formatAbsoluteDate` for `longDate` in the same zone. The saved pack’s text is separate. |
-| `apps/dashboard/src/widgets/recovery-pack-dialog.ts` `#body` | `formatRecentMinute` for the verified backup’s timestamp in the existing display zone. |
+| `apps/dashboard/src/widgets/recovery-pack-dialog.ts` `#body` | `formatAbsoluteTime` for the verified backup’s timestamp in the existing display zone. The watcher confirmed on 7 Dec at 23:22 that the sentence names an exact event. |
 | `apps/till/src/i18n/codes.ts` `soldInvoice`, `apps/till/src/widgets/bill-payments-list.ts` `advanceTicket` | `formatAbsoluteDate` on the till text using the same issue day and validation. The latter is also named in `docs/superpowers/plans/2026-12-05-adviser-advances-piece4.md:309`. |
 | `apps/till/src/screens/find-bill-row.ts` `rowTime` | `formatClockTime` today and `formatRecentDate` for earlier days. Retire the separate one-to-six-day weekday path so yesterday reads “Yesterday” or “Ayer”. |
 | `packages/workforce/src/hours-ui/time.ts` | Keep the long weekday/date caption used in the existing Hours view through the fixed calendar heading, subject to the watcher decision below. Keep stored offset formatting for time audit. |

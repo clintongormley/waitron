@@ -1314,7 +1314,7 @@ it("names the older key and shows the date only after a successful archive check
   content.querySelector<HTMLElement>("[data-test=make-pack]")!.click();
   await expect
     .poll(() => content.querySelector("[role=status]")?.textContent?.trim())
-    .toBe("The backup (Today 03:00) opens with the master key.");
+    .toBe("The backup made on 1 Dec 2026 03:00 opens with the master key.");
   expect(api.checkBackup).toHaveBeenLastCalledWith(key, expect.any(AbortSignal));
   await expect
     .poll(() => words(root.querySelector("[data-test=row-last-check] dd")))

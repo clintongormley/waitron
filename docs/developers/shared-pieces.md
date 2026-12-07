@@ -149,8 +149,9 @@ see [Primitives](design-system.md#primitives).
   timer that should skip a read already in flight. Set `refreshOnEveryReady` when a replacement
   stream should trigger a read even if the connection stayed up.
   [TickingClock](../../packages/ui/src/ticking-clock.ts), [live refresh](../../apps/till/src/state/live-gate.ts)
-- `formatMonthTitle`, `formatDateRange`, `formatAbsoluteDate`, `formatDayAndMonth`,
-  `formatRecentMinute`, `formatClockTime`, `formatRelativeDay` and `formatBusinessDate` write the
+- `formatMonthTitle`, `formatMonthInSentence`, `formatDateRange`, `formatAbsoluteDate`,
+  `formatDayAndMonth`, `formatRecentDate`, `formatRecentMinute`, `formatClockTime`,
+  `formatRelativeDay` and `formatBusinessDate` write the
   date and time forms in [DESIGN.md](../../DESIGN.md#formats). Pass the screen’s locale. A calendar
   day such as `2026-12-07` keeps its day in every zone. For timestamps, pass the zone the screen
   shows. [Source](../../packages/shared/src/date-time.ts)

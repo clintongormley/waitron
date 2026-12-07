@@ -265,7 +265,7 @@ it.each([
     "servers.self_reset_environment",
     "Ací només es poden restablir servidors en mode Demostració o Preparació.",
   ],
-  ["backup_check.success", "La còpia ({date}) s’obri amb la clau mestra."],
+  ["backup_check.success", "La còpia del {date} s’obri amb la clau mestra."],
 ] as const)("keeps the Valencian wording for %s", (key, label) => {
   expect(t(key, "ca-ES-valencia")).toBe(label);
 });

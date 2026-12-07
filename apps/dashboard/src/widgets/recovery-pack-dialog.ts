@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { formatRecentMinute } from "@waitron/shared";
+import { formatAbsoluteTime } from "@waitron/shared";
 import { keyed } from "lit/directives/keyed.js";
 import {
   baseStyles,
@@ -501,7 +501,7 @@ export class RecoveryPackDialog extends LitElement {
         this.step === "checked"
           ? html`<p role="status" tabindex="-1">
               ${fill("backup_check.success", {
-                date: formatRecentMinute(this.checkedDate, currentLocale(), {
+                date: formatAbsoluteTime(this.checkedDate, currentLocale(), {
                   timeZone: this.status?.timeZone,
                 }),
               })}
