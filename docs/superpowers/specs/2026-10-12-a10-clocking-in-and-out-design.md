@@ -1,5 +1,7 @@
 # A10 — Clocking in and out: the working-time record staff actually use
 
+> Superseded for approving hours and the till's hours screens by [2026-11-26-till-handheld-redesign-design.md](2026-11-26-till-handheld-redesign-design.md) §7.14–7.15, 2026-11-27.
+
 2026-10-16: A182 part 2 replaces authored screen canvases, their editor and the generic card grid
 with [fixed device screens](../../developers/design-system.md#fixed-device-screens). References below to those retired
 interfaces describe this document's source snapshot. Menu Home Page, receipt configuration and

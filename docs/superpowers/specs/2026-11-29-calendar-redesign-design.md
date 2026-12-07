@@ -1,5 +1,7 @@
 # The Calendar redesign: today, now, clear colours, one way around
 
+> Superseded for the Year/Month/Week switch and the painter's paint and zone rows by [2026-12-02-one-of-each-ui-design.md](2026-12-02-one-of-each-ui-design.md) round 10, 2026-12-02.
+
 Status: approved by the owner on 2026-11-29, from the mock-ups below. Backlog entry A1625.
 
 ## 1. Why

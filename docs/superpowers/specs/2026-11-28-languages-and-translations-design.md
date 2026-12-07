@@ -1,5 +1,7 @@
 # Languages move to Venue settings; the menu page becomes Translations
 
+> Superseded for where the Languages card sits on Venue settings by [2026-11-29-venue-settings-tabs-design.md](2026-11-29-venue-settings-tabs-design.md), 2026-11-29; the card itself stands.
+
 Status: approved by the owner on 2026-11-28, from the mock-ups below. Backlog entry A1654.
 
 ## 1. Why

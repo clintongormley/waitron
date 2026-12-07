@@ -1,5 +1,7 @@
 # A668 — Allergen information in the editor, at publishing and on the till
 
+> Superseded for how the till shows a dish's allergens and diets by [2026-12-02-one-of-each-ui-design.md](2026-12-02-one-of-each-ui-design.md) round 13, 2026-12-02.
+
 2026-10-16: A182 part 2 replaces authored screen canvases, their editor and the generic card grid
 with [fixed device screens](../../developers/design-system.md#fixed-device-screens). References below to those retired
 interfaces describe this document's source snapshot. Menu Home Page, receipt configuration and

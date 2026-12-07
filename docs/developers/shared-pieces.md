@@ -1,6 +1,6 @@
 # Shared UI pieces
 
-Use this list to find the shared control for your screen. The workbench shows the examples in
+[DESIGN.md](../../DESIGN.md)'s Patterns say which piece draws each kind of thing, and it wins where this list disagrees. Use this list to find the shared control for your screen. The workbench shows the examples in
 light and dark. Run `pnpm --filter @waitron/ui dev` and open the address it prints. A source
 link stands in for a workbench example where there is none. For the component inputs and events,
 see [Primitives](design-system.md#primitives).

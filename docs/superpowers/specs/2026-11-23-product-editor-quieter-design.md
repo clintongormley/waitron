@@ -1,5 +1,7 @@
 # A quieter product editor — design
 
+> Superseded for the allergen and diet pills by [2026-12-02-one-of-each-ui-design.md](2026-12-02-one-of-each-ui-design.md) round 10, 2026-12-02.
+
 Owner decisions, 2026-11-23. They came out of an Impeccable critique of the Edit product dialog
 (score 25/40) and two rounds of mock-ups shown to the owner. The editor is
 `apps/dashboard/src/widgets/product-editor.ts`, and its sections use the shared

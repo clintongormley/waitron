@@ -1,5 +1,7 @@
 # Seasons move onto the Calendar, and Periods show their hours
 
+> Superseded for the period editor (§4.9) by [2026-11-30-a1712-period-editor-cards.md](2026-11-30-a1712-period-editor-cards.md), 2026-11-30, and for the Periods list's headings and Now (frame `p1`) by [2026-12-01-periods-headings-and-now.md](2026-12-01-periods-headings-and-now.md), 2026-12-01.
+
 Status: On 2026-11-29 the owner chose Calendar placement (B), approved the Periods frames P1–P5
 with the four season chips kept in P1, and kept the name Periods. At 14:54 the owner also approved
 the season edit and delete windows shown in B2 and B3. Backlog entry A1669.

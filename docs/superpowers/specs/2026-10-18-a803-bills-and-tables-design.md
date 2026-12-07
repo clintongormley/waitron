@@ -1,5 +1,7 @@
 # A803: Bills and tables — one portion per line, one bill switcher, one picker
 
+> Superseded for the table screen's bill switcher (§3.5) by [2026-11-26-till-handheld-redesign-design.md](2026-11-26-till-handheld-redesign-design.md) §4, frame `j` B, 2026-11-26.
+
 > **2026-10-22 implementation:** independent slice 5 (Refund wording) landed in [PR #1953](https://github.com/clintongormley/waitron/pull/1953). The remaining slices below are still pending with their existing gates.
 
 > **2026-10-20 A802 update:** the [partial paid-invoice correction proposal](2026-10-20-a802-partial-paid-invoice-correction-design.md)
