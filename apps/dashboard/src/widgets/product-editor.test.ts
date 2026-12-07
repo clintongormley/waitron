@@ -1,7 +1,7 @@
 import { typedTextBox } from "@waitron/ui/src/test-helpers.js";
 import { calendarColourName } from "@waitron/dashboard-kit";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { cdp, page, userEvent } from "vitest/browser";
 import {
   registerIcons,
   setContentLanguages,
@@ -2062,18 +2062,55 @@ const attachedRow = (el: ProductEditor, key: string) =>
     `[data-test=attached-modifier][data-modifier="${key}"]`,
   )!;
 const openModifier = (el: ProductEditor, key: string) =>
-  attachedRow(el, key).querySelector<HTMLButtonElement>(`[data-test="open-modifier-${key}"]`)!;
+  attachedRow(el, key).querySelector<HTMLAnchorElement>(`[data-test="open-modifier-${key}"]`)!;
 
 describe.each([
-  ["extras:sauces", { kind: "extras", id: "sauces" }, "Sauces", "extras.title"],
-  ["options:cooked", { kind: "options", id: "cooked" }, "Cooked", "options.title"],
-] as const)("the attached row %s", (key, detail, name, kindTitle) => {
+  [
+    "extras:sauces",
+    { kind: "extras", id: "sauces" },
+    "Sauces",
+    "extras.title",
+    "/extras/list/sauces",
+  ],
+  [
+    "options:cooked",
+    { kind: "options", id: "cooked" },
+    "Cooked",
+    "options.title",
+    "/options/list/cooked",
+  ],
+] as const)("the attached row %s", (key, detail, name, kindTitle, href) => {
   it("names its activator by the list's name and kind", async () => {
     const { el } = await mountTwoAttached();
     const activator = openModifier(el, key);
     expect(activator.getAttribute("aria-label")).toBe(
       `${t("action.edit")}: ${name} · ${t(kindTitle)}`,
     );
+  });
+
+  it("offers the list's own address from the row and its Edit action", async () => {
+    const { el, edits } = await mountTwoAttached();
+    const row = attachedRow(el, key);
+    for (const test of [`open-modifier-${key}`, `edit-modifier-${key}`]) {
+      const link = row.querySelector<HTMLAnchorElement>(`a[data-test="${test}"]`);
+      expect(link?.getAttribute("href")).toBe(href);
+      expect(link?.draggable).toBe(false);
+      for (const event of [
+        new MouseEvent("click", { cancelable: true, ctrlKey: true }),
+        new MouseEvent("click", { cancelable: true, metaKey: true }),
+        new MouseEvent("auxclick", { cancelable: true, button: 1 }),
+      ]) {
+        const offered = vi.fn((event: Event) => {
+          const browserDefault = !event.defaultPrevented;
+          event.preventDefault();
+          return browserDefault;
+        });
+        link!.addEventListener(event.type, offered, { once: true });
+        link!.dispatchEvent(event);
+        expect(offered).toHaveReturnedWith(true);
+      }
+    }
+    expect(edits).toEqual([]);
   });
 
   // `force` skips Playwright's check that the cell itself is topmost, so the browser's own hit test
@@ -2094,17 +2131,14 @@ describe.each([
     },
   );
 
-  it.each(["{Enter}", " "])(
-    "asks for its list's editor once from the keyboard (%s)",
-    async (press) => {
-      const { el, edits } = await mountTwoAttached();
-      openModifier(el, key).focus();
-      await userEvent.keyboard(press);
-      await el.updateComplete;
-      expect(edits).toEqual([detail]);
-      expect(el.currentValue).toEqual(twoAttached);
-    },
-  );
+  it("asks for its list's editor once with Enter", async () => {
+    const { el, edits } = await mountTwoAttached();
+    openModifier(el, key).focus();
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(edits).toEqual([detail]);
+    expect(el.currentValue).toEqual(twoAttached);
+  });
 
   it("asks for nothing when its drag handle, row menu or Remove is clicked", async () => {
     const { el, edits } = await mountTwoAttached();
@@ -2149,7 +2183,7 @@ describe.each([
     await el.updateComplete;
     const row = attachedRow(el, key);
     const activator = openModifier(el, key);
-    expect(activator.disabled).toBe(true);
+    expect(activator.getAttribute("aria-disabled")).toBe("true");
     await userEvent.click(row.querySelector<HTMLElement>("[data-test=modifier-kind]")!, {
       force: true,
     });
@@ -2158,6 +2192,34 @@ describe.each([
     await el.updateComplete;
     expect(edits).toEqual([]);
   });
+});
+
+it("opens an attached list after the pointer moves slightly on its row", async () => {
+  const { el, edits } = await mountTwoAttached();
+  const activator = openModifier(el, "extras:sauces");
+  activator.scrollIntoView({ block: "center" });
+  const name = attachedRow(el, "extras:sauces").children[1]!.getBoundingClientRect();
+  const frame = window.frameElement!.getBoundingClientRect();
+  const scale = frame.width / innerWidth;
+  const x = frame.left + (name.left + name.width / 2) * scale;
+  const y = frame.top + (name.top + name.height / 2) * scale;
+  const mouse = cdp();
+  await mouse.send("Input.dispatchMouseEvent", {
+    type: "mousePressed",
+    x,
+    y,
+    button: "left",
+    clickCount: 1,
+  });
+  await mouse.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: x + 7, y, buttons: 1 });
+  await mouse.send("Input.dispatchMouseEvent", {
+    type: "mouseReleased",
+    x: x + 7,
+    y,
+    button: "left",
+    clickCount: 1,
+  });
+  expect(edits).toEqual([{ kind: "extras", id: "sauces" }]);
 });
 
 it.each(["light", "dark"] as const)(
@@ -2180,7 +2242,7 @@ it.each(["light", "dark"] as const)(
     const button = (test: string) =>
       row.querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-test="${test}"]`)!;
     const fill = (host: Element) =>
-      getComputedStyle(host.shadowRoot!.querySelector("button")!).backgroundColor;
+      getComputedStyle(host.shadowRoot?.querySelector("button") ?? host).backgroundColor;
     const remove = button("remove-modifier-extras:sauces");
     const edit = button("edit-modifier-extras:sauces");
     await Promise.all([remove.updateComplete, edit.updateComplete]);
@@ -2192,7 +2254,7 @@ it.each(["light", "dark"] as const)(
     await remove.updateComplete;
     expect(remove.disabled).toBe(false);
     expect(remove.variant).toBe("secondary");
-    expect(fill(remove)).toBe(fill(edit));
+    expect(fill(remove)).toBe(fill(button("edit-modifier-extras:sauces")));
   },
 );
 
@@ -2453,7 +2515,7 @@ describe("focus handed back before the editor draws its controls enabled again",
     expect(edits).toEqual([{ kind: "options", id: "cooked" }]);
     await openNestedForm(el);
     el.childOpen = false;
-    expect(activator.disabled).toBe(true);
+    expect(activator.getAttribute("aria-disabled")).toBe("true");
     el.returnRelatedFocus("options");
     await expect.poll(() => el.shadowRoot!.activeElement).toBe(activator);
   });

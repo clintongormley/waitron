@@ -634,8 +634,9 @@ moves to it by itself.
 ## Keep choices reusable {#reusable-choices}
 
 Create reusable lists on the **Extras** and **Options** pages, then attach them in the product's
-**Extras and options** group in the order you want. See
-[Reuse choices across your products](modifiers.md) for what each kind holds, its defaults and
+**Extras and options** group in the order you want. Click an attached list to edit it over the
+product. Ctrl-click or Cmd-click its row or **Edit** to open the list in Extras or Options in a
+new tab. See [Reuse choices across your products](modifiers.md) for what each kind holds, its defaults and
 limits, and extra prices.
 
 When you park or complete an order, Waitron saves the chosen product and variant names, prep

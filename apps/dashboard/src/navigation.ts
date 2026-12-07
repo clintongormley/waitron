@@ -21,6 +21,11 @@ export function productAddress(productId: string, categoryId: string | null = nu
   return categoryId === null ? product : `${product}/category/${encodePathSegment(categoryId)}`;
 }
 
+export function modifierListPath(kind: "extras" | "options", id?: string): string {
+  const base = `${dashboardPath.basePath}/${kind}`;
+  return id === undefined ? base : `${base}/list/${encodePathSegment(id)}`;
+}
+
 export const translationsNav = {
   screen: "translations",
   labelKey: "nav.translations" satisfies StringKey,

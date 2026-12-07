@@ -2390,14 +2390,12 @@ address. In Products, the link carries the open category. In Units, Back returns
 unit’s Products window. The Available switch and the folder toggles keep their own actions.
 Products still moves rows by dragging in Select mode. Both lists turn off native link dragging.
 
-The product editor's **Extras and options** table and its variant table are plain tables, not
-`wt-data-table`s, and their rows open too, through the shared row button below: a click on an
-attached list's name or blank space, or Enter or Space on its button, sends the same
-`wt-edit-related` as the row menu's Edit, and a variant row's sends the same `wt-edit` as its
-menu's Edit. Both sit in the editor's dialog, whose panel is the raised surface, so both set
-`--wt-row-activate-surface` to `--wt-color-bg`. Guards: the "attached row" cases in
-`apps/dashboard/src/widgets/product-editor.test.ts` and the row cases in
-`apps/dashboard/src/widgets/variant-table.test.ts`.
+The product editor's **Extras and options** table uses the shared row link. On an attached list's
+row or **Edit** menu action, a plain click or Enter opens the form over the product. Opening the
+link in a new tab opens the same list in Extras or Options. The grip still reorders the attachment.
+The variant and attached-list tables sit in the editor's dialog and set `--wt-row-activate-surface`
+to `--wt-color-bg`. The attached-row cases in `apps/dashboard/src/widgets/product-editor.test.ts`
+and the row cases in `apps/dashboard/src/widgets/variant-table.test.ts` exercise these tables.
 
 Every plain table whose rows open something uses `rowActivate` and `rowActivateStyles`
 (`packages/ui/src/row-activate.ts`), the shared form of that button. Put `rowActivate({ label,

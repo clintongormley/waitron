@@ -6,7 +6,6 @@ import {
   DialogEntryHistory,
   rowActionTail,
   UrlStateController,
-  encodePathSegment,
   navigationGuardFor,
   baseStyles,
   pageTitleStyles,
@@ -41,7 +40,7 @@ import type {
 } from "../api/client.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { guideHref } from "../help-guide.js";
-import { dashboardPath } from "../navigation.js";
+import { dashboardPath, modifierListPath } from "../navigation.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { extraProductChoices, type ExtraProductChoice } from "../widgets/extra-product-choices.js";
@@ -66,11 +65,6 @@ type ListDependants = { products: Dependant[] };
 /** The list a modal is open on. The name is COPIED at open, so the heading does not depend on the
  * row still being in the list a later refresh loads. */
 type Target = { kind: Kind; id: string; name: string; active: boolean };
-
-function modifierListPath(kind: "extras" | "options", id?: string): string {
-  const base = `${dashboardPath.basePath}/${kind}`;
-  return id === undefined ? base : `${base}/list/${encodePathSegment(id)}`;
-}
 
 /** The extras form picks its rows from products but never loads them: this screen reads them and
  * hands them over. */
