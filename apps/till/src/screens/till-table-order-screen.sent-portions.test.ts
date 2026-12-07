@@ -257,6 +257,7 @@ it("A803 portion grouping: Discount… on a grouped row offers the row's total, 
           }),
         ],
       }),
+      sentLineId: "s-1",
     },
   ]);
 });
@@ -490,6 +491,7 @@ it("A803 portion grouping: a part-served row's window voids and comps its served
     {
       kind: "comp",
       target: expect.objectContaining({ lineId: "s-1", quantity: "1", total: "10.50" }),
+      sentLineId: "s-2",
     },
   ]);
   expect((comps[0] as { target: object }).target).not.toHaveProperty("lineIds");
@@ -517,6 +519,7 @@ it("A803 portion grouping: two served portions of a part-served row are voided a
     {
       kind: "comp",
       target: expect.objectContaining({ lineIds: ["s-1", "s-2"], quantity: "2", total: "21.00" }),
+      sentLineId: "s-3",
     },
   ]);
 });
@@ -638,6 +641,7 @@ it("A803 portion grouping: Discount… on a grouped row cancelled with its charg
         total: "21.00",
         unitTotal: null,
       }),
+      sentLineId: "s-1",
     },
   ]);
   expect((events[0] as { target: object }).target).not.toHaveProperty("startCount");
@@ -679,7 +683,13 @@ it.each([
     "comp",
     "served",
     "adjust",
-    [{ kind: "comp", target: expect.objectContaining({ lineId: "s-1", quantity: "1" }) }],
+    [
+      {
+        kind: "comp",
+        target: expect.objectContaining({ lineId: "s-1", quantity: "1" }),
+        sentLineId: "s-2",
+      },
+    ],
   ],
   [
     "comp",
@@ -689,6 +699,7 @@ it.each([
       {
         kind: "comp",
         target: expect.objectContaining({ lineIds: ["s-2", "s-3"], quantity: "2" }),
+        sentLineId: "s-2",
       },
     ],
   ],

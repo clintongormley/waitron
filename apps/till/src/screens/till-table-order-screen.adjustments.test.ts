@@ -235,6 +235,7 @@ describe("till-table-order-screen: comping a dish", () => {
           started: false,
           extras: [],
         },
+        sentLineId: "line-1",
       },
     ]);
   });
@@ -313,7 +314,11 @@ describe("till-table-order-screen: cancelling a dish", () => {
     ]);
     await comp(el, 2);
     expect(asked).toEqual([
-      { kind: "comp", target: expect.objectContaining({ unitTotal: "9.75" }) },
+      {
+        kind: "comp",
+        target: expect.objectContaining({ unitTotal: "9.75" }),
+        sentLineId: "line-2",
+      },
     ]);
   });
 

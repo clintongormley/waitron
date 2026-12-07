@@ -708,7 +708,11 @@ export class TableOrderSentDishes {
     if (action === "fire")
       this.options.dispatch("fire-held-line", { lineId: slice.row.lineId, ...lineIds });
     else if (action === "comp")
-      this.options.dispatch("adjust", { kind: "comp", target: this.#sentCompTarget(members)! });
+      this.options.dispatch("adjust", {
+        kind: "comp",
+        target: this.#sentCompTarget(members)!,
+        sentLineId: pending.info.lineId,
+      });
     else if (action === "void") {
       this.options.dispatch("cancel-item", {
         lineId: slice.row.lineId,

@@ -464,6 +464,8 @@ export interface AdjustDetail {
   counter?: true;
   /** The pending discount the one saved takes the place of. */
   replacesDiscountId?: string;
+  /** The sent row whose ⋮ opened this, so Back can reopen it. */
+  sentLineId?: string;
 }
 
 export interface BillPayDetail {

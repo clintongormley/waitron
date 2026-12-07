@@ -192,6 +192,7 @@ it.each(["fired", "served"] as const)(
               },
             ],
           },
+          sentLineId: "stored-dish",
         },
         bubbles: true,
         composed: true,
