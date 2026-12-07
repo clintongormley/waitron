@@ -196,11 +196,10 @@ export const catalanSignInAndShell = {
   "profile.title": "El teu perfil",
   "tax_office.download_month": "Descarrega {month}",
   "tax_office.download_no_month": "Descarrega el mes",
-  "tax_office.notice_failed":
-    "No s’han pogut preparar les factures de {month}. Tria «Descarrega {month}» a Factures per tornar-ho a provar.",
+  "tax_office.notice_failed": "No s’han pogut preparar les factures de {month}.",
   "tax_office.notice_ready": "Pots desar les factures de {month} fins a les {time}.",
   "tax_office.notice_restarted":
-    "El servidor s’ha reiniciat abans que les factures de {month} estiguessin a punt. Tria «Descarrega {month}» a Factures per tornar-les a preparar.",
+    "El servidor s’ha reiniciat abans que les factures de {month} estiguessin a punt.",
   "tax_office.save_file": "Desa el fitxer",
   "theme.label": "Tema",
   "theme.light": "Clar",
@@ -265,11 +264,10 @@ export const valencianSignInAndShell = {
   "permission_sign_in.unresolved":
     "No s’ha confirmat el compte del tauler. Torna a comprovar la sessió per a continuar.",
   "staff.add_passkey": "Afig una clau d’accés",
-  "tax_office.notice_failed":
-    "No s’han pogut preparar les factures de {month}. Tria «Descarrega {month}» en Factures per a tornar-ho a provar.",
+  "tax_office.notice_failed": "No s’han pogut preparar les factures de {month}.",
   "tax_office.notice_ready": "Pots guardar les factures de {month} fins a les {time}.",
   "tax_office.notice_restarted":
-    "El servidor s’ha reiniciat abans que les factures de {month} estigueren a punt. Tria «Descarrega {month}» en Factures per a tornar-les a preparar.",
+    "El servidor s’ha reiniciat abans que les factures de {month} estigueren a punt.",
   "tax_office.save_file": "Guarda el fitxer",
   "unsaved.heading": "Vols descartar els canvis sense guardar?",
   "unsaved.message": "Els canvis encara no s’han guardat.",

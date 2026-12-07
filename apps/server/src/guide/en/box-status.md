@@ -300,9 +300,9 @@ clock is the box's own.**
 Each time the box sets its clock, whoever or whatever set it, the bell has an alert saying so, with
 the time before and after and how far the clock moved, for example **The box's clock was set from
 Ana's device: moved forward 2 days and 3 hours, from 2026-10-21 18:40 to 2026-10-23 21:40.**, and the box
-[emails](box-status.md#emails) the people who manage the system. When the box set its clock but
-could not confirm the change took, the alert says so and asks you to check the box's clock on this
-page. If the box cannot write the change down at once (a full disk, for example) and restarts before
+[emails](box-status.md#emails) the people who manage the system. When the box tries to set its clock but
+cannot confirm the change, the alert shows the time before and after the attempt. If the box
+cannot write the change down at once (a full disk, for example) and restarts before
 it can, that change has no alert and no email.
 
 ## Just after a start {#clock-at-start}
@@ -384,8 +384,8 @@ system. The warning comes by the bell only, not by email, and says why:
   answering. If the box can reach the internet, its time service may still keep the clock right by
   itself.** Only a live venue's box says this; a laptop or a test box stays silent.
 
-Each warning asks you to look at the box's date and time on this page. While the part of the box that sets
-its clock is not answering, the box cannot set its clock: it can then only confirm a clock that is already right.
+While the part of the box that sets its clock is not answering, the box can only confirm a
+clock that is already right.
 
 ## Devices as clock witnesses {#clock-witnesses}
 
