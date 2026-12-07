@@ -160,7 +160,8 @@ Cancel item window is gone.
 
 **2026-12-07 (A1762 PR 5b-2, after its finish review):** on a wide till the Counter's sheet is the
 tables' 412 px panel, placed by §9's rule against the basket row whose Cancel or × opened it, above
-Pay; on a phone it still rises from the bottom. A refusal because the box no longer finds the dish
+Pay; on a phone it still rises from the bottom. While it is open, that basket row is boxed as an
+opened row is, as phone A draws the dish's row. A refusal because the box no longer finds the dish
 reads the order again like a changed read, so the sheet closes saying the dish changed once none of
 it is left.
 

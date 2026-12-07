@@ -84,7 +84,7 @@ export class TillBasket extends LitElement {
   @property({ type: Boolean, reflect: true, attribute: "line-details" }) lineDetails = false;
   /** Each unsent line as one compact row (`draft-row.ts`); sent lines keep the full row. */
   @property({ type: Boolean }) compactRows = false;
-  @property({ type: Boolean }) counterTicket = false;
+  @property({ type: Boolean, reflect: true, attribute: "counter-ticket" }) counterTicket = false;
   @property({ attribute: false }) counterBack?: () => void;
   @property({ attribute: false }) counterInvoice?: { disabled: boolean };
   @property({ attribute: false }) draggedLines?: readonly OrderLine[];
@@ -111,6 +111,8 @@ export class TillBasket extends LitElement {
   @property({ type: Boolean }) orderInFlight = false;
   /** The stored order's pending discounts; kept while the basket is read only (D23). */
   @property({ attribute: false }) discounts: BillDiscountsView | null = null;
+  /** The dish the Cancel sheet is open for, whose row is boxed as an opened row is. */
+  @property({ attribute: false }) cancellingLineId?: string;
 
   /** Built when {@link storedLines} changes, not searched for line by line on every render. */
   #listedById = new Map<string, TabLine>();
@@ -158,6 +160,11 @@ export class TillBasket extends LitElement {
     return this.renderRoot.querySelector<HTMLElement>(
       `[data-cancel-dish~="${CSS.escape(lineId)}"]`,
     );
+  }
+
+  #cancelling(line: OrderLine): boolean {
+    const id = this.cancellingLineId;
+    return id !== undefined && (line.portionLineIds ?? [line.workingOrderLineId]).includes(id);
   }
 
   openLineDetails(line: OrderLine, { note = false }: { note?: boolean } = {}): void {
@@ -655,6 +662,7 @@ export class TillBasket extends LitElement {
               gripBox: this.gripBoxes,
               ticked: this.selectingLines?.includes(line) ?? false,
               plain: this.counterTicket,
+              cancelling: this.#cancelling(line),
               disabled: this.#rowBlocked(),
               below:
                 adjustable !== null && listed !== undefined
@@ -696,6 +704,7 @@ export class TillBasket extends LitElement {
             discounts: this.discounts,
             discountIds,
             adjustable: adjustable !== null,
+            cancelling: this.#cancelling(line),
             lineActions:
               adjustable !== null && listed !== undefined
                 ? () => this.#lineActions(line, index, listed, sent, adjustable)

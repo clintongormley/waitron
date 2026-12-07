@@ -133,6 +133,8 @@ export interface DraftRowView {
    * room for them, and a swipe over it scrolls the order. */
   plain?: boolean;
   disabled: boolean;
+  /** The Cancel sheet is open for this row's dish. */
+  cancelling?: boolean;
   below?: TemplateResult | typeof nothing;
   open: () => void;
 }
@@ -220,6 +222,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
       ?data-ticked=${view.ticked}
       ?data-plain=${view.plain === true}
       ?data-single=${Number(line.quantity) === 1}
+      ?data-cancelling=${view.cancelling === true}
     >
       <slot class="draft-row-grip" name=${`grip-${index}`}></slot>
       <slot class="draft-row-lead" name=${`lead-${index}`}></slot>

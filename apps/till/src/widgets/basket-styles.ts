@@ -8,6 +8,7 @@ import { draftRowStyles, notOfferedBadgeStyles } from "./draft-row.js";
 import { lineExtrasEditorStyles } from "./line-extras-editor.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
 import { priceWasStyles } from "./price-was.js";
+import { OPEN_INSET, openRowBox } from "./row-text.js";
 import { setMenuTagStyles } from "./set-menu-presentation.js";
 
 export const basketStyles = [
@@ -69,6 +70,14 @@ export const basketStyles = [
 
     .entry-body {
       min-width: 0;
+    }
+
+    /* The row the Cancel sheet is open for, so two identical dishes are told apart. */
+    :host .order-lines > .entry[data-cancelling] {
+      ${openRowBox}
+    }
+    :host .order-lines > .entry.draft-row[data-plain][data-cancelling] {
+      padding-inline-start: calc(var(--wt-space-3) - ${OPEN_INSET});
     }
 
     .entry-end {

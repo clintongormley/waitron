@@ -8220,7 +8220,8 @@ on a later step it goes back one step. The Counter opens the same sheet, headed 
 no Back on its answers; its amounts are worked out from the Counter's own lines, and shown only where
 those lines and the order's discounts were read at the revision the cancel's read names. On a wide till it
 is the tables' panel, placed by the same rule against the basket row whose Cancel or × opened it
-(that row as `clear`, Pay as `floor`); on a phone it rises from the bottom. There a
+(that row as `clear`, Pay as `floor`); on a phone it rises from the bottom. While it is open, that
+row is boxed as an opened row is, so two identical dishes are told apart. There a
 changed read, a refusal of the row's lines, a refusal because someone else changed the order, or the
 box no longer finding the dish reads the order again and opens the sheet afresh on its answers for what is left, saying the refusal
 (for the row's lines, as above); it closes saying the dish changed when the fresh read leaves nothing

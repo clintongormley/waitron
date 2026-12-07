@@ -39,6 +39,8 @@ interface DishRow {
   discounts: BillDiscountsView | null;
   discountIds: ReturnType<typeof dishAndExtraLineIds>;
   adjustable: boolean;
+  /** The Cancel sheet is open for this row's dish. */
+  cancelling: boolean;
   lineActions?: () => Markup;
   extraActions?: (extra: SelectedExtra, place: string, listed: TabLine) => Markup;
   makeAtLabel: string | undefined;
@@ -107,6 +109,7 @@ export function renderBasketDishRow(row: DishRow) {
     <div
       class=${ended ? "entry period-ended-entry" : "entry"}
       part=${counterSent ? "entry sent-entry" : "entry"}
+      ?data-cancelling=${row.cancelling}
     >
       <div class="entry-body">
         <div
