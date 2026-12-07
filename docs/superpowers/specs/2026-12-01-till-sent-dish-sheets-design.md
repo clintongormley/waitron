@@ -158,7 +158,7 @@ own lines and discounts. A changed read, a refusal of the row's lines, or a refu
 else changed the order reads the order again and opens the sheet afresh on what is left. The old
 Cancel item window is gone.
 
-**2026-12-07 (A1762 PR 5b-2, after its finish review):** on a wide till the Counter's sheet is the
+**2026-12-07 (A1762 PR 5b-2, after its finish review and picture round):** on a wide till the Counter's sheet is the
 tables' 412 px panel, placed by §9's rule against the basket row whose Cancel or × opened it, above
 Pay; on a phone it still rises from the bottom. While it is open, that basket row is boxed as an
 opened row is, as phone A draws the dish's row. On a table and on the Counter, a refusal because the box

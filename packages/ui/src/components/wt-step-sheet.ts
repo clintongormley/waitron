@@ -286,7 +286,7 @@ export class WtStepSheet extends LitElement {
     this.#forgetPlace();
   }
 
-  /** A later step on the same control is placed afresh, not where this closed one ended. */
+  /** A later step on the same control is placed afresh, not where this one ended. */
   #forgetPlace(): void {
     if (this.#rememberedOn) forgetMenuPanel(this.#rememberedOn, this);
     this.#rememberedOn = null;

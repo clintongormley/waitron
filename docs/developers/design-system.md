@@ -1365,7 +1365,9 @@ only as far as it must be to fit. Rows never shrink to make room: a row keeps it
 that do not fit scroll. A `wt-step-sheet` opened
 from a menu's panel, and the menu reopened from an open step (Back), keep the other panel's top
 edge (its bottom edge when that panel was above the trigger), or else its other edge, while the
-new one fits the window from there. A hidden trigger opens
+new one fits the window from there. A `wt-step-sheet` opened on a control where another step is still
+open continues from that step's place by the same rule; once that step has closed, been taken off the
+page or moved to another control, a step opened there is placed afresh. A hidden trigger opens
 the panel centred in its available pane. The breakpoint and width read the shared
 `--wt-menu-sheet-panel-breakpoint` and `--wt-menu-sheet-panel-width` tokens.
 
