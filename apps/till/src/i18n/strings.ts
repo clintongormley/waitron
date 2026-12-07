@@ -335,7 +335,7 @@ export const en = {
   "customer_change.not_fully_paid":
     "This invoice is not fully paid, so it cannot go to another customer yet.",
   "customer_change.advance_taken_off":
-    "This invoice took an advance off, or is an advance taken off another bill, so it cannot go to another customer yet.",
+    "This invoice took an advance off, or was taken off another bill as one, so it cannot go to another customer yet.",
   "customer_change.is_advance":
     "This invoice is an advance, so it cannot go to another customer yet.",
   "full_invoice.made":
@@ -3325,7 +3325,7 @@ export const es: Record<StringKey, string> = {
   "customer_change.not_fully_paid":
     "Esta factura no está pagada del todo, así que aún no puede pasar a otro cliente.",
   "customer_change.advance_taken_off":
-    "Esta factura descontó un anticipo, o es un anticipo descontado en otra cuenta, así que aún no puede pasar a otro cliente.",
+    "Esta factura descontó un anticipo, o se descontó en otra cuenta como anticipo, así que aún no puede pasar a otro cliente.",
   "customer_change.is_advance":
     "Esta factura es un anticipo, así que aún no puede pasar a otro cliente.",
   "full_invoice.show": "Abrir la factura completa",

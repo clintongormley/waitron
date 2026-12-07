@@ -46,7 +46,7 @@ describe("customerChangeRefusal", () => {
       ],
       [
         refused("sale.reissue_not_admitted", { reason: "advance_taken_off" }),
-        "This invoice took an advance off, or is an advance taken off another bill, so it cannot go to another customer yet.",
+        "This invoice took an advance off, or was taken off another bill as one, so it cannot go to another customer yet.",
       ],
       [
         refused("sale.reissue_not_admitted", { reason: "is_advance" }),
