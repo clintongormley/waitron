@@ -2,6 +2,7 @@ import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { Hono } from "hono";
+import { bookings } from "@waitron/bookings";
 import { and, eq, isNull } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -9,7 +10,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { TrustedClock } from "@waitron/fiscal";
 import { diningTables, floorResetTables, parties, partyTables, workingOrders } from "@waitron/db";
 import { loginWithPin } from "@waitron/identity";
-import { ALL_MODULES, enabledTableRemovals } from "./modules.js";
+import { ALL_MODULES, enabledFloorAnnotators, enabledTableRemovals } from "./modules.js";
 import { mountTillApi } from "./till-api.js";
 import { moduleCoreServices } from "./parties.js";
 import { OPERATOR, inTx, setupPartyVenue, type PartyVenue } from "./testing/party-venue.js";
@@ -22,6 +23,7 @@ import {
   zoneRevisionOf,
 } from "./testing/floor-today-venue.js";
 import { seedSessionDevice, sessionCookieForTest } from "./testing/session-device.js";
+import { listTablesWithState } from "./working-order-table-state.js";
 import "./errors.js";
 
 let v: PartyVenue;
@@ -40,13 +42,13 @@ useVenueDb({
   },
 });
 
-beforeAll(async () => {
+function mountedApi(floorAnnotators = enabledFloorAnnotators(ALL_MODULES)): Hono {
   // Fixed so a run across the venue's 05:00 day change keeps the room it read:
   // docs/developers/testing-guide.md#a-floor-test-pins-the-till-apis-clock-away-from-the-day-change
   const clock: TrustedClock = { ...v.clock, now: () => ({ ...v.clock.now(), instant: NOW }) };
-  app = new Hono();
+  const mounted = new Hono();
   mountTillApi(
-    app,
+    mounted,
     {
       admission: testTradingAdmission(),
       db: v.db,
@@ -54,11 +56,17 @@ beforeAll(async () => {
       clock,
       cfg: v.cfg,
       tableRemovals: REMOVALS,
+      floorAnnotators,
       secureCookies: false,
       venueLocale: v.cfg.locale,
     },
     () => {},
   );
+  return mounted;
+}
+
+beforeAll(async () => {
+  app = mountedApi();
   const deviceId = await seedSessionDevice(v.db);
   const session = await inTx(v, async (tx) => {
     const [person] = await seedPersons(tx, {
@@ -483,4 +491,115 @@ describe("seating from the dashboard at a table taken off", () => {
     await dashboardSeat(a, new Date(NOW.getTime() + 24 * 60 * 60 * 1000));
     expect(await heldRows(a)).toBe(1);
   });
+});
+
+async function book(tableId: string, name = "Garcia"): Promise<string> {
+  const [row] = await inTx(v, (tx) =>
+    tx
+      .insert(bookings)
+      .values({
+        tableId,
+        contactName: name,
+        partySize: 4,
+        notes: "Birthday cake",
+        contactPhone: "000000000",
+        bookingDate: "2026-10-10",
+        bookingTime: "13:45",
+        createdBy: OPERATOR,
+      })
+      .returning({ id: bookings.id }),
+  );
+  return row!.id;
+}
+
+const readSeatBooking = (tableId: string) =>
+  app.request(`/api/tables/${tableId}/seat-booking`, { headers: { cookie } });
+
+it("reads private booking details only on opening a free table's seating screen", async () => {
+  const { a } = await threeTables();
+  const id = await book(a);
+  const answer = await readSeatBooking(a);
+  expect(answer.status).toBe(200);
+  expect(answer.headers.get("Cache-Control")).toBe("no-store");
+  expect(await answer.json()).toEqual({
+    id,
+    time: "13:45",
+    name: "Garcia",
+    partySize: 4,
+    note: "Birthday cake",
+  });
+
+  const floor = await inTx(v, (tx) =>
+    listTablesWithState(tx, enabledFloorAnnotators(ALL_MODULES), NOW),
+  );
+  const table = floor.find((row) => row.id === a);
+  expect(table?.nextReservation).toEqual({ time: "13:45" });
+  expect(JSON.stringify(table)).not.toContain("Birthday cake");
+
+  expect((await post(`/api/tables/${a}/seat`, { guestCount: 2 })).status).toBe(200);
+  expect(await (await readSeatBooking(a)).json()).toBeNull();
+  const [booking] = await inTx(v, (tx) => tx.select().from(bookings).where(eq(bookings.id, id)));
+  expect(booking).toMatchObject({ status: "booked", tabId: null, tableId: a });
+});
+
+it("uses the booking's saved party data and links its newly opened bill", async () => {
+  const { a } = await threeTables();
+  const savedName = "A".repeat(39);
+  const bookingId = await book(a, `${savedName}🎂 Longer name`);
+  const answer = await post(`/api/tables/${a}/seat`, { bookingId, guestCount: 2, name: "Walk-in" });
+  expect(answer.status, await answer.clone().text()).toBe(200);
+  const seated = (await answer.json()) as { partyId: string; tabId: string };
+  expect(seated).toMatchObject({ name: savedName, guestCount: 4 });
+  const [party] = await inTx(v, (tx) =>
+    tx.select().from(parties).where(eq(parties.id, seated.partyId)),
+  );
+  expect(party).toMatchObject({ name: savedName, guestCount: 4 });
+  const [booking] = await inTx(v, (tx) =>
+    tx.select().from(bookings).where(eq(bookings.id, bookingId)),
+  );
+  expect(booking).toMatchObject({ status: "seated", tabId: seated.tabId, tableId: a });
+});
+
+it.each(["table", "day"] as const)(
+  "refuses a booking whose %s changed without revealing the guest name or opening a party",
+  async (changed) => {
+    const { a, b } = await threeTables();
+    const bookingId = await book(a);
+    const patch = changed === "table" ? { tableId: b } : { bookingDate: "2026-10-11" };
+    await inTx(v, (tx) => tx.update(bookings).set(patch).where(eq(bookings.id, bookingId)));
+    const answer = await post(`/api/tables/${a}/seat`, { bookingId });
+    expect(answer.status).toBe(409);
+    expect(await answer.json()).toEqual({
+      error: { code: "booking.invalid_transition", params: { bookingId } },
+    });
+    expect(await heldRows(a)).toBe(0);
+  },
+);
+
+it("keeps a booking private without a session or when its table is off the plan", async () => {
+  const { a } = await threeTables();
+  await book(a);
+  const path = `/api/tables/${a}/seat-booking`;
+  expect((await app.request(path)).status).toBe(401);
+  await inTx(v, (tx) =>
+    tx.update(diningTables).set({ takenOff: true }).where(eq(diningTables.id, a)),
+  );
+  expect(await (await readSeatBooking(a)).json()).toBeNull();
+});
+
+it("leaves a booking and table untouched when Bookings is switched off", async () => {
+  const { a } = await threeTables();
+  const bookingId = await book(a);
+  const disabled = mountedApi([]);
+  const headers = { cookie, "content-type": "application/json" };
+  const read = await disabled.request(`/api/tables/${a}/seat-booking`, { headers });
+  expect(read.status).toBe(200);
+  expect(await read.json()).toBeNull();
+  const answer = await disabled.request(`/api/tables/${a}/seat`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ bookingId }),
+  });
+  expect(answer.status).toBe(409);
+  expect(await heldRows(a)).toBe(0);
 });

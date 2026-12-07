@@ -147,17 +147,31 @@ export type ModulePermission = {
   readonly defaultHolders: readonly ModuleDefaultHolder[];
 };
 
-/**
- * Each floor table's next reservation time. The returned Map carries one entry PER input `tableId`
- * (`reservedTime` null when the table has no imminent reservation); `reservedTime` is venue-local
- * `HH:MM`, already normalised by the annotator.
- */
+export interface FloorSeatBooking {
+  id: string;
+  time: string;
+  name: string;
+  partySize: number;
+  note: string | null;
+}
+
 export interface FloorAnnotator {
+  /** One entry per requested table, with a venue-local HH:MM or null. */
   annotate(
     tx: Transaction,
     now: Date,
     tableIds: string[],
   ): Promise<Map<string, { reservedTime: string | null }>>;
+  seating?: {
+    read(tx: Transaction, now: Date, tableId: string): Promise<FloorSeatBooking | null>;
+    open<T extends { tabId: string }>(
+      tx: Transaction,
+      now: Date,
+      tableId: string,
+      bookingId: string,
+      seat: (party: { name: string; partySize: number }) => Promise<T>,
+    ): Promise<T>;
+  };
 }
 
 export interface FloorDeletion {

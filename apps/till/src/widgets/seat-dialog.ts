@@ -1,22 +1,24 @@
-import { LitElement, css, html } from "lit";
+import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
+import type { FloorSeatBooking } from "@waitron/module";
 import { PARTY_NAME_MAX } from "@waitron/shared";
 import { baseStyles, draftScopeFor, focusFirstInvalid, submitOnEnter } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import "./numeric-pad.js";
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { trackDialog } from "./track-dialog.js";
+import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
+import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
 import { t } from "../i18n/t.js";
 
-export interface SeatConfirmDetail {
-  guestCount: number;
-  name?: string;
-}
+export type SeatConfirmDetail = { guestCount: number; name?: string } | { bookingId: string };
 
 type SeatingDraft = { count: number | null; name: string; pad: string | null };
 const emptyDraft: SeatingDraft = { count: null, name: "", pad: null };
@@ -26,12 +28,82 @@ const tileCounts = [1, 2, 3, 4, 5, 6, 7];
 export class TillSeatDialog extends LitElement {
   static override styles = [
     baseStyles,
+    ...firstReadNoticeStyles,
     css`
       .fields {
         display: grid;
         gap: calc(var(--wt-space-4) + var(--wt-space-1));
         inline-size: min(var(--wt-form-max-width), calc(100% - 2 * var(--wt-space-4)));
         margin: var(--wt-space-5) auto;
+      }
+
+      [hidden] {
+        display: none;
+      }
+
+      .fields:has(.booking) {
+        margin-block-start: var(--wt-space-4);
+      }
+
+      .booking {
+        --wt-color-surface: var(--wt-color-table-reserved);
+        --wt-color-border: transparent;
+        color: var(--wt-color-on-table-reserved);
+        overflow-wrap: anywhere;
+      }
+
+      .booking p {
+        margin: 0 0 var(--wt-space-2);
+      }
+
+      .booking .caption {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-2);
+        margin-block-end: var(--wt-space-1);
+        color: inherit;
+        opacity: 0.8;
+      }
+
+      .booking wt-icon {
+        color: inherit;
+      }
+
+      .booking-name {
+        font-size: var(--wt-font-size-xl);
+        font-weight: var(--wt-font-weight-bold);
+      }
+
+      .booking-party-size {
+        font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+      }
+
+      .booking-note {
+        opacity: 0.85;
+        font-size: var(--wt-font-size-md);
+      }
+
+      .booking wt-button {
+        display: block;
+        margin-block-start: var(--wt-space-4);
+        --wt-tap-min: var(--wt-menu-row-height);
+        --wt-action-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+      }
+
+      .walk-in-divider {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-3);
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+        margin: 0;
+      }
+
+      .walk-in-divider::before,
+      .walk-in-divider::after {
+        content: "";
+        flex: 1;
+        border-block-start: 1px solid var(--wt-color-border);
       }
 
       .choices {
@@ -68,6 +140,7 @@ export class TillSeatDialog extends LitElement {
         --wt-field-box-fill: var(--wt-color-surface);
       }
 
+      .choices wt-placeholder,
       wt-choice-tile::part(button) {
         min-block-size: calc(var(--wt-tap-min) + var(--wt-space-4));
         text-align: center;
@@ -109,9 +182,33 @@ export class TillSeatDialog extends LitElement {
         inline-size: min(100%, var(--wt-form-max-width));
         justify-self: center;
       }
+
+      @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+        .fields:has(.booking) {
+          margin-block-start: var(--wt-space-1);
+          gap: var(--wt-space-1);
+        }
+
+        .walk-in-divider {
+          margin-block-start: calc(var(--wt-space-1) / 2);
+        }
+
+        .booking ~ [role="group"] #seat-guests {
+          margin-block-end: var(--wt-space-1);
+        }
+
+        .booking ~ [role="group"] + div {
+          margin-block-start: var(--wt-space-2);
+        }
+
+        wt-full-screen-panel:has(.booking) wt-foot-button-bar {
+          --wt-foot-padding-bottom: var(--wt-space-2);
+        }
+      }
     `,
   ];
 
+  @property({ attribute: false }) booking: FloorSeatBooking | null | undefined = null;
   @property() tableLabel = "";
   @property({ type: Boolean }) named = false;
   @property() room = "";
@@ -120,6 +217,8 @@ export class TillSeatDialog extends LitElement {
   @state() private draft = emptyDraft;
   @state() private attempted = false;
   @state() private active = true;
+  @state() private bookingRead: FirstReadView = "quiet";
+  #stopBookingRead?: () => void;
   #scope?: DraftScope<SeatingDraft>;
   #leave?: LeaveCoordinator;
   #baseline = emptyDraft;
@@ -141,6 +240,13 @@ export class TillSeatDialog extends LitElement {
   }
 
   override willUpdate(): void {
+    if (this.booking === undefined && this.active && this.isConnected) {
+      this.#stopBookingRead ??= watchFirstRead((stage) => (this.bookingRead = stage));
+    } else if (this.#stopBookingRead !== undefined) {
+      this.#stopBookingRead();
+      this.#stopBookingRead = undefined;
+      this.bookingRead = "quiet";
+    }
     if (!this.isConnected || !this.active || this.#scope) return;
     const { coordinator, scope } = draftScopeFor<SeatingDraft>(this, {
       id: this,
@@ -156,6 +262,9 @@ export class TillSeatDialog extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#stopBookingRead?.();
+    this.#stopBookingRead = undefined;
+    this.bookingRead = "quiet";
     this.#scope?.dispose();
     this.#scope = undefined;
     this.#leave = undefined;
@@ -211,15 +320,61 @@ export class TillSeatDialog extends LitElement {
       return;
     }
     this.#change({ count: guestCount, name, pad: null });
+    this.#emitConfirm({ guestCount, ...(name === "" ? {} : { name }) });
+  }
+
+  #emitConfirm(detail: SeatConfirmDetail): void {
+    if (!this.isConnected || !this.active) return;
     this.#baseline = this.draft;
     this.#scope?.commit(this.#baseline);
     this.dispatchEvent(
       new CustomEvent<SeatConfirmDetail>("seat-confirm", {
-        detail: { guestCount, ...(name === "" ? {} : { name }) },
+        detail,
         bubbles: true,
         composed: true,
       }),
     );
+  }
+
+  #loadingFields() {
+    return html`<div class="fields first-content-read">
+      ${
+        this.bookingRead === "quiet"
+          ? nothing
+          : html`
+              <div class="choices" aria-hidden="true">
+                ${Array.from({ length: tileCounts.length + 1 }, () => html`<wt-placeholder></wt-placeholder>`)}
+              </div>
+              <wt-placeholder></wt-placeholder>
+            `
+      }
+      ${firstReadNotice(this.bookingRead)}
+    </div>`;
+  }
+
+  #bookingCard({ id, time, name, partySize, note }: FloorSeatBooking) {
+    return html`
+      <wt-card class="booking">
+        <p class="caption">
+          <wt-icon name="calendar" size="lg" aria-hidden="true"></wt-icon>
+          ${t("seat.booked_for").replace("{time}", () => time)}
+        </p>
+        <p class="booking-name">${name}</p>
+        <p class="booking-party-size">
+          ${t(partySize === 1 ? "seat.booking_guests_one" : "seat.booking_guests_many").replace(
+            "{n}",
+            String(partySize),
+          )}
+        </p>
+        ${note ? html`<p class="booking-note"><q>${note}</q></p>` : nothing}
+        <wt-button variant="primary" @click=${() => this.#emitConfirm({ bookingId: id })}>
+          ${t("seat.booking_arrived")
+            .replace("{n}", String(partySize))
+            .replace("{name}", () => name)}
+        </wt-button>
+      </wt-card>
+      <p class="walk-in-divider">${t("seat.or_walk_in")}</p>
+    `;
   }
 
   #back(): void {
@@ -251,6 +406,8 @@ export class TillSeatDialog extends LitElement {
     const subtitle = [this.room, capacity].filter(Boolean).join(" · ");
     const count = this.#count();
     const inPad = this.draft.pad !== null;
+    const loading = this.booking === undefined;
+    const showBooking = !inPad && this.booking != null;
     const error =
       this.attempted && this.draft.name.trim().length > PARTY_NAME_MAX
         ? t("table.name_too_long")
@@ -272,7 +429,9 @@ export class TillSeatDialog extends LitElement {
           .backLabel=${t(inPad ? "action.back" : "floor.title")}
           @wt-back=${this.#back}
         ></wt-top-bar>
-        <div class="fields">
+        ${loading ? this.#loadingFields() : nothing}
+        <div class="fields" ?hidden=${loading}>
+          ${!inPad && this.booking != null ? this.#bookingCard(this.booking) : nothing}
           ${
             inPad
               ? html`
@@ -310,15 +469,25 @@ export class TillSeatDialog extends LitElement {
                 `
           }
           <div>
-            <p class="caption" aria-hidden="true">
-              ${t("table.name_label")} <span class="optional">${t("seat.optional")}</span>
-            </p>
+            ${
+              showBooking
+                ? nothing
+                : html`
+                    <p class="caption" aria-hidden="true">
+                      ${t("table.name_label")} <span class="optional">${t("seat.optional")}</span>
+                    </p>
+                  `
+            }
             <wt-input
               variant="outlined"
               name="partyName"
               autocomplete="off"
               .label=${`${t("table.name_label")} ${t("seat.optional")}`}
-              .placeholder=${t("seat.name_placeholder")}
+              .placeholder=${
+                showBooking
+                  ? `${t("seat.name_placeholder")} ${t("seat.optional")}`
+                  : t("seat.name_placeholder")
+              }
               .maxlength=${PARTY_NAME_MAX}
               .value=${live(this.draft.name)}
               .error=${error}
@@ -328,7 +497,7 @@ export class TillSeatDialog extends LitElement {
             ></wt-input>
           </div>
         </div>
-        <div slot="footer">
+        <div slot="footer" ?hidden=${loading}>
           <wt-foot-button-bar>
             <wt-button
               data-seat-confirm
@@ -338,7 +507,7 @@ export class TillSeatDialog extends LitElement {
             >
               ${
                 count === null
-                  ? t("seat.confirm")
+                  ? t(this.booking === null ? "seat.confirm" : "seat.confirm_walk_in")
                   : t(count === 1 ? "seat.confirm_one" : "seat.confirm_many").replace(
                       "{n}",
                       String(count),

@@ -289,6 +289,7 @@ export class TillTableOpening {
       seated,
       guestCount,
       name: partyName,
+      bookingId,
       withTableIds,
       fromBar = false,
       billId,
@@ -351,6 +352,7 @@ export class TillTableOpening {
             : billId,
         partyName,
         address,
+        bookingId,
       );
       if (floorAction !== undefined) {
         const current = () =>
@@ -389,6 +391,7 @@ export class TillTableOpening {
     billId?: string,
     partyName?: string,
     address?: TableAddress | null,
+    bookingId?: string,
   ): Promise<void> {
     try {
       const session = this.host.operatorSession();
@@ -535,11 +538,21 @@ export class TillTableOpening {
         await this.host.followBillsRead(bills, [], true);
       } else {
         try {
+          const api = this.host.api();
+          const seat =
+            bookingId === undefined
+              ? seatTableRequest(api, tableId, guestCount, withTableIds, {
+                  name: partyName,
+                  kitchenNote: carried?.note,
+                })
+              : (closedZoneId?: string) => {
+                  const kitchenNote = carried?.note;
+                  return kitchenNote || closedZoneId !== undefined
+                    ? api.seatBooking(tableId, bookingId, { kitchenNote, closedZoneId })
+                    : api.seatBooking(tableId, bookingId);
+                };
           const seated = await writeWithClosedZone(
-            seatTableRequest(this.host.api(), tableId, guestCount, withTableIds, {
-              name: partyName,
-              kitchenNote: carried?.note,
-            }),
+            seat,
             this.host.presentLateSend,
             () =>
               !left() &&
@@ -559,7 +572,7 @@ export class TillTableOpening {
           this.host.setOrderParty({
             id: partyId,
             revision,
-            guestCount,
+            guestCount: seated.guestCount ?? guestCount,
             state: "open",
             name: seated.name ?? null,
             displayName: seated.name ?? (table === undefined ? "" : shownUnder(table)),

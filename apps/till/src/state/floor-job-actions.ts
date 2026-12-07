@@ -19,6 +19,7 @@ export interface OpenTableDetail {
   seated: boolean;
   guestCount?: number | null;
   name?: string;
+  bookingId?: string;
   withTableIds?: string[];
   fromBar?: boolean;
   billId?: string;

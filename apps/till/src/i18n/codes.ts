@@ -204,6 +204,10 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "Another party is already seated at this table",
     es: "Ya hay clientes sentados en esta mesa",
   },
+  "booking.invalid_transition": {
+    en: "This booking is no longer available at this table.",
+    es: "Esta reserva ya no está disponible en esta mesa.",
+  },
   "table.needs_clearing": {
     en: "That table needs clearing",
     es: "Esa mesa está por recoger",

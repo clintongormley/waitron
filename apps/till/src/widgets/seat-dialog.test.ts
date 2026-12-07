@@ -172,3 +172,84 @@ it("keeps the name field and Seat lined up with the choices at tablet width", as
     await page.viewport(previous.width, previous.height);
   }
 });
+
+it("shows the booking first and sends only its ID when the guest arrives", async () => {
+  const booking = {
+    id: "booking-8",
+    time: "21:30",
+    name: "Garcia",
+    partySize: 4,
+    note: "Birthday cake",
+  };
+  const { el } = await mountWidget<TillSeatDialog>("till-seat-dialog", {
+    tableLabel: "8",
+    booking,
+  });
+  const seen = details(el);
+  const card = el.renderRoot.querySelector("wt-card");
+  expect(card?.textContent ?? "").toContain("Booked for 21:30");
+  expect(card?.textContent).toContain("4 guests");
+  expect(card?.textContent).toContain("Birthday cake");
+  expect(field(el).placeholder).toBe("Name of the party (optional)");
+  expect(seat(el).textContent?.trim()).toBe("Seat walk-in");
+  expect(seat(el).disabled).toBe(true);
+  await userEvent.click(page.getByRole("button", { name: "Garcia has arrived · seat 4" }));
+  expect(seen).toEqual([{ bookingId: "booking-8" }]);
+});
+
+it("keeps the booking note readable and the arrival label as large as the footer action", async () => {
+  const { el } = await mountWidget<TillSeatDialog>("till-seat-dialog", {
+    tableLabel: "8",
+    booking: { id: "booking-8", time: "21:30", name: "Garcia", partySize: 4, note: "Nut allergy" },
+  });
+  const card = el.renderRoot.querySelector("wt-card")!;
+  const note = card.querySelector("q")!;
+  const arrival = card.querySelector("wt-button")!.shadowRoot!.querySelector("button")!;
+  const footer = seat(el).shadowRoot!.querySelector("button")!;
+
+  expect(parseFloat(getComputedStyle(note).fontSize)).toBeGreaterThanOrEqual(14);
+  expect(getComputedStyle(arrival).fontSize).toBe(getComputedStyle(footer).fontSize);
+  expect(
+    getComputedStyle(await page.getByText("4 guests", { exact: true }).element()).fontSize,
+  ).toBe(getComputedStyle(arrival).fontSize);
+});
+
+it("shows the start of the walk-in guest tiles and scrolls to the name field on a sideways phone", async () => {
+  const previous = { width: innerWidth, height: innerHeight };
+  await page.viewport(844, 390);
+  try {
+    const { el } = await mountWidget<TillSeatDialog>("till-seat-dialog", {
+      tableLabel: "8",
+      room: "Dining room",
+      seats: 6,
+      booking: {
+        id: "booking-8",
+        time: "21:30",
+        name: "Garcia",
+        partySize: 4,
+        note: "Nut allergy",
+      },
+    });
+    const body = el.renderRoot
+      .querySelector("wt-full-screen-panel")!
+      .shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+    const bodyBottom = body.getBoundingClientRect().bottom;
+    expect.soft(bodyBottom - count(el, "1").getBoundingClientRect().top).toBeGreaterThanOrEqual(14);
+    const card = el.renderRoot.querySelector("wt-card")!;
+    const divider = await page.getByText("or a walk-in", { exact: true }).element();
+    expect
+      .soft(divider.getBoundingClientRect().top - card.getBoundingClientRect().bottom)
+      .toBeGreaterThanOrEqual(6);
+
+    body.scrollTop = body.scrollHeight;
+    expect
+      .soft(
+        field(el).getBoundingClientRect().top - count(el, "more").getBoundingClientRect().bottom,
+      )
+      .toBeGreaterThanOrEqual(12);
+    expect(field(el).getBoundingClientRect().bottom).toBeLessThanOrEqual(bodyBottom);
+    expect(seat(el).getBoundingClientRect().top).toBeGreaterThanOrEqual(bodyBottom);
+  } finally {
+    await page.viewport(previous.width, previous.height);
+  }
+});

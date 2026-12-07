@@ -1,8 +1,16 @@
 import { withIssuanceTransaction } from "@waitron/core";
-import { type Transaction, withTransaction } from "@waitron/db";
+import { and, eq, isNull } from "drizzle-orm";
+import { diningTables, tableInService, type Transaction, withTransaction } from "@waitron/db";
 import { type PinThrottle, canUseDeviceProfile, authorize } from "@waitron/identity";
 import { readJsonBody, readRawJsonBody } from "@waitron/server-kit";
-import { type JoinSide, JOIN_SIDES, isUuid, AppError, normalisePartyName } from "@waitron/shared";
+import {
+  type JoinSide,
+  JOIN_SIDES,
+  isUuid,
+  AppError,
+  normalisePartyName,
+  PARTY_NAME_MAX,
+} from "@waitron/shared";
 import type { Hono } from "hono";
 import { captureKitchenActivity } from "./attendance-capture.js";
 import { invalid } from "./bill-allocation.js";
@@ -133,6 +141,14 @@ async function movingRooms<T extends object>(
   return moved.size === 0 ? result : { ...result, zoneRevisions: Object.fromEntries(moved) };
 }
 
+function bookingPartyName(contactName: string): string | null {
+  const name = contactName.trim();
+  if (name.length <= PARTY_NAME_MAX) return normalisePartyName(name);
+  const overflow = new Intl.Segmenter().segment(name).containing(PARTY_NAME_MAX - 1)!;
+  const end = overflow.index + overflow.segment.length;
+  return normalisePartyName(name.slice(0, end <= PARTY_NAME_MAX ? end : overflow.index));
+}
+
 export function mountTillTableRoutes(
   app: Hono,
   deps: TillApiDeps,
@@ -141,6 +157,8 @@ export function mountTillTableRoutes(
   catchUpFloor: (tx: Transaction) => ReturnType<typeof ensureToday>,
   fiscal: TillSaleDeps,
 ): void {
+  const bookingSeating = deps.floorAnnotators?.find((annotator) => annotator.seating)?.seating;
+
   app.get("/api/tables/state", (c) =>
     run(c, log, async () => {
       const { device } = await requireSession(deps, c);
@@ -206,6 +224,34 @@ export function mountTillTableRoutes(
     }),
   );
 
+  app.get("/api/tables/:id/seat-booking", (c) => {
+    c.header("Cache-Control", "no-store");
+    return run(c, log, async () => {
+      const session = await requireSession(deps, c, { action: "take-orders" });
+      const id = c.req.param("id").toLowerCase();
+      if (!isUuid(id)) throw new AppError("table.not_found", { tableId: id });
+      if (bookingSeating === undefined) return c.json(null);
+      const booking = await withTransaction(deps.db, async (tx) => {
+        await catchUpFloor(tx);
+        await checkZones(tx, session, [{ tableId: id }]);
+        const [table] = await tx
+          .select({ id: diningTables.id })
+          .from(diningTables)
+          .where(
+            and(
+              eq(diningTables.id, id),
+              tableInService(diningTables.id),
+              eq(diningTables.takenOff, false),
+              isNull(diningTables.needsClearingSince),
+            ),
+          );
+        if (table === undefined || (await holderOf(tx, id)) !== null) return null;
+        return bookingSeating.read(tx, deps.clock.now().instant, id);
+      });
+      return c.json(booking);
+    });
+  });
+
   app.post("/api/tables/:id/seat", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c, { action: "take-orders" });
@@ -214,19 +260,28 @@ export function mountTillTableRoutes(
       const id = c.req.param("id");
       if (!isUuid(id)) throw new AppError("table.not_found", { tableId: id });
       const body = await readJsonBody<{
+        bookingId?: unknown;
         guestCount?: unknown;
         name?: unknown;
         withTableIds?: unknown;
         kitchenNote?: unknown;
         closedZoneId?: unknown;
       }>(c);
-      const guestCount = requireGuestCount(body.guestCount);
-      const name = body.name === undefined ? undefined : normalisePartyName(body.name);
+      const rawBookingId = body.bookingId;
+      if (rawBookingId !== undefined && (typeof rawBookingId !== "string" || !isUuid(rawBookingId)))
+        throw invalid("bookingId");
+      const bookingId = rawBookingId?.toLowerCase();
+      const guestCount = bookingId === undefined ? requireGuestCount(body.guestCount) : null;
+      const name =
+        bookingId === undefined && body.name !== undefined
+          ? normalisePartyName(body.name)
+          : undefined;
       const zoneConfirmation = parseClosedZoneConfirmation(body.closedZoneId, personId);
       const initialNote = body.kitchenNote;
       if (initialNote !== undefined && initialNote !== null && typeof initialNote !== "string")
         throw new AppError("kitchen_note.invalid", { field: "note" });
       const withTableIds = requireOtherTables(body.withTableIds, id);
+      if (bookingId !== undefined && withTableIds.length > 0) throw invalid("withTableIds");
       const sendCfg = sendingCfg(cfg, c, session.device);
       const result = await withTransaction(deps.db, async (tx) => {
         await catchUpFloor(tx);
@@ -234,13 +289,31 @@ export function mountTillTableRoutes(
           { tableId: id },
           ...withTableIds.map((tableId) => ({ tableId })),
         ]);
-        const seated = await seatTable(tx, cfg, {
-          tableId: id,
-          guestCount,
-          name,
-          operatorId: personId,
-          zoneConfirmation,
+        const open = async (count: number | null, label: string | null | undefined) => ({
+          ...(await seatTable(tx, cfg, {
+            tableId: id,
+            guestCount: count,
+            name: label,
+            operatorId: personId,
+            zoneConfirmation,
+          })),
+          ...(label === undefined ? {} : { name: label }),
         });
+        if (bookingId !== undefined && bookingSeating === undefined)
+          throw new AppError("booking.invalid_transition", { bookingId });
+        const seated =
+          bookingId === undefined
+            ? await open(guestCount, name)
+            : await bookingSeating!.open(
+                tx,
+                deps.clock.now().instant,
+                id.toLowerCase(),
+                bookingId,
+                async (booking) => ({
+                  ...(await open(booking.partySize, bookingPartyName(booking.name))),
+                  guestCount: booking.partySize,
+                }),
+              );
         const kitchenNote =
           initialNote === undefined
             ? undefined
@@ -263,7 +336,6 @@ export function mountTillTableRoutes(
           withTableIds.length === 0 ? seated.revision : await partyRevision(tx, seated.partyId);
         return {
           ...seated,
-          ...(name === undefined ? {} : { name }),
           revision,
           ...(kitchenNote === undefined
             ? {}

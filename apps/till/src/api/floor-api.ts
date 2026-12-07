@@ -1,5 +1,6 @@
 import type { RecipientIdentifierType } from "@waitron/country";
 import type {
+  FloorSeatBooking,
   PartyAllergyRead,
   AllergySendTarget,
   AllergyCommand,
@@ -345,6 +346,7 @@ export interface SeatResult {
   revision: number;
   orderNumber: number;
   name?: string | null;
+  guestCount?: number;
 }
 
 type SeatOptions = {
@@ -395,6 +397,20 @@ export class FloorApi extends InvoiceDeliveryApi {
   }
   moveDelivery(sourceId: string, orderId: string, targetId: string): Promise<void> {
     return this.#request(`/api/tables/${sourceId}/move-delivery`, "POST", { orderId, targetId });
+  }
+  getSeatBooking(tableId: string): Promise<FloorSeatBooking | null> {
+    return this.#request(`/api/tables/${tableId}/seat-booking`, "GET");
+  }
+  seatBooking(
+    tableId: string,
+    bookingId: string,
+    { kitchenNote, closedZoneId }: Omit<SeatOptions, "name"> = {},
+  ): Promise<SeatResult> {
+    return this.#request(`/api/tables/${tableId}/seat`, "POST", {
+      bookingId,
+      ...(kitchenNote === undefined ? {} : { kitchenNote }),
+      ...(closedZoneId === undefined ? {} : { closedZoneId }),
+    });
   }
   /**
    * Seat a party at a free table → `POST /api/tables/:tableId/seat`, which opens its tab. `guestCount`

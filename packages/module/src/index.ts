@@ -34,6 +34,7 @@ export type {
   ModuleDefaultHolder,
   ModulePermission,
   FloorAnnotator,
+  FloorSeatBooking,
   TableRemoval,
   FloorDeletion,
   FloorPlanSets,
