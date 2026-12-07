@@ -1,16 +1,7 @@
 // Side-effect only: registers this package's error codes (./errors.ts).
 import "./errors.js";
 import { and, eq, inArray, isNotNull, or } from "drizzle-orm";
-import {
-  invoiceCorrections,
-  refunds,
-  saleLines,
-  saleReissues,
-  saleSettlements,
-  saleVoids,
-  sales,
-  tenders,
-} from "@waitron/db";
+import { saleLines, saleReissues, saleSettlements, sales } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import {
   AppError,
@@ -28,6 +19,7 @@ import { readCorrectionAdmission } from "./correction-history.js";
 import { correctionTargetFor } from "./correction-target.js";
 import { receiptStandingAndLines } from "./receipt-standing.js";
 import { recordCorrection } from "./record-correction.js";
+import { anyVoided, copiedReceiptFacts, moneyMoving, oneReadingOf } from "./reissue-checks.js";
 import { writeSale } from "./record-sale.js";
 import type { RecordSaleLine, SaleReceiptFacts } from "./record-sale.js";
 import type { ReissueRefusal } from "./record-reissue.js";
@@ -136,17 +128,6 @@ export async function previewCustomerReissue(
   await admitCustomerReissue(tx, backend, saleId, nodeId);
 }
 
-/** `source` read now, answering that reading at every later `now()`. */
-function oneReadingOf(source: TrustedClock): TrustedClock {
-  const reading = source.now();
-  const instant = reading.instant.getTime();
-  return {
-    now: () => ({ ...reading, instant: new Date(instant) }),
-    anchor: (trusted) => source.anchor(trusted),
-    currentAnchor: () => source.currentAnchor(),
-  };
-}
-
 function refusal(saleId: SaleId, reason: ReissueRefusal): AppError {
   return new AppError("sale.reissue_not_admitted", { saleId, reason });
 }
@@ -172,7 +153,7 @@ async function readSale(tx: Transaction, saleId: SaleId) {
  * Refused in this order: an unknown sale; a credit or a credit's replacement; a sale naming nobody
  * (`sale.correction_unsupported`); a corrective other than a replacement (`is_corrective`); a full
  * invoice that is a link's new invoice, its original's included (`already_moved`); a voided one;
- * one with a give-back open; one not paid yet; one with a card refund pending; one that took an
+ * one not paid yet; one with a give-back open; one with a card refund pending; one that took an
  * advance off or was taken off as one; what the regime does not admit a correction of; one
  * standing at zero (`nothing_left`); then as `recordCorrection` refuses a full invoice's whole
  * credit, before its number, no registered business address among them.
@@ -203,19 +184,7 @@ async function admitCustomerReissue(
     .where(eq(saleReissues.invoiceSaleId, originalId));
   if (moved !== undefined) throw refusal(saleId, "already_moved");
 
-  const [voided] = await tx
-    .select({ id: saleVoids.id })
-    .from(saleVoids)
-    .where(inArray(saleVoids.saleId, either));
-  if (voided !== undefined) throw refusal(saleId, "voided");
-
-  const [open] = await tx
-    .select({ id: invoiceCorrections.id })
-    .from(invoiceCorrections)
-    .where(
-      and(inArray(invoiceCorrections.originalSaleId, either), eq(invoiceCorrections.state, "open")),
-    );
-  if (open !== undefined) throw refusal(saleId, "correction_open");
+  if (await anyVoided(tx, either)) throw refusal(saleId, "voided");
 
   const [settled] = await tx
     .select({ id: saleSettlements.id })
@@ -223,21 +192,8 @@ async function admitCustomerReissue(
     .where(eq(saleSettlements.saleId, originalId));
   if (settled === undefined) throw refusal(saleId, "unpaid");
 
-  // A refund is of a tender of the sale, or of the bill payment a tender was made from.
-  const paidFrom = tx
-    .select({ id: tenders.billPaymentId })
-    .from(tenders)
-    .where(and(eq(tenders.saleId, originalId), isNotNull(tenders.billPaymentId)));
-  const [pending] = await tx
-    .select({ id: refunds.id })
-    .from(refunds)
-    .where(
-      and(
-        eq(refunds.state, "pending"),
-        or(eq(refunds.saleId, originalId), inArray(refunds.billPaymentId, paidFrom)),
-      ),
-    );
-  if (pending !== undefined) throw refusal(saleId, "refund_pending");
+  const moving = await moneyMoving(tx, either, originalId);
+  if (moving !== null) throw refusal(saleId, moving);
 
   const [advance] = await tx
     .select({ id: saleLines.id })
@@ -265,14 +221,6 @@ async function admitCustomerReissue(
     parentLineNo: line.parentLineNo == null ? null : numberOf.get(line.parentLineNo)!,
     correctsLineId: null,
   }));
-  const facts =
-    original.tradingName === null
-      ? undefined
-      : {
-          guestCount: original.guestCount,
-          departmentId: original.departmentId,
-          tradingName: original.tradingName,
-          printsTradingName: original.printsTradingName!,
-        };
+  const facts = copiedReceiptFacts(original);
   return { originalId, target, credit, lines, operationDay: standing.operationDay, facts };
 }

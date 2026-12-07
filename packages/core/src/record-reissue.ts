@@ -1,17 +1,13 @@
 // Side-effect only: registers this package's error codes (./errors.ts).
 import "./errors.js";
-import { and, eq, inArray, isNotNull, or } from "drizzle-orm";
+import { eq, inArray, or } from "drizzle-orm";
 import {
   UNIQUE_VIOLATION,
-  invoiceCorrections,
   invoiceSeries,
-  refunds,
   refusalOn,
   saleLines,
   saleReissues,
-  saleVoids,
   sales,
-  tenders,
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import {
@@ -24,6 +20,7 @@ import {
 import type { NodeId, SaleId, SaleOrigin, SeriesId } from "@waitron/shared";
 import type { Counterparty, CreditAdmission, FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import { replacementOrSelf } from "./correction-target.js";
+import { anyVoided, copiedReceiptFacts, moneyMoving, oneReadingOf } from "./reissue-checks.js";
 import { receiptStandingOf, type ReceiptStanding } from "./receipt-standing.js";
 import { recordSale, writeSale } from "./record-sale.js";
 import type { RecordSaleInput, RecordSaleLine, SaleReceiptFacts } from "./record-sale.js";
@@ -156,17 +153,6 @@ export async function recordReissue(
   return { creditSaleId: credit.saleId, invoiceSaleId: invoice.saleId };
 }
 
-/** `source` read now, answering that reading at every later `now()`. */
-function oneReadingOf(source: TrustedClock): TrustedClock {
-  const reading = source.now();
-  const instant = reading.instant.getTime();
-  return {
-    now: () => ({ ...reading, instant: new Date(instant) }),
-    anchor: (trusted) => source.anchor(trusted),
-    currentAnchor: () => source.currentAnchor(),
-  };
-}
-
 function refusal(saleId: SaleId, reason: Exclude<ReissueRefusal, "already_reissued">): AppError {
   return new AppError("sale.reissue_not_admitted", { saleId, reason });
 }
@@ -238,11 +224,7 @@ async function admitReissue(
   const standsAs = await replacementOrSelf(tx, receiptId);
   const either = [receiptId, standsAs];
 
-  const [voided] = await tx
-    .select({ id: saleVoids.id })
-    .from(saleVoids)
-    .where(inArray(saleVoids.saleId, either));
-  if (voided !== undefined) throw refuse("voided");
+  if (await anyVoided(tx, either)) throw refuse("voided");
 
   const [reissued] = await tx
     .select({ invoiceSaleId: saleReissues.invoiceSaleId })
@@ -250,29 +232,8 @@ async function admitReissue(
     .where(eq(saleReissues.originalSaleId, receiptId));
   if (reissued !== undefined) throw alreadyReissued(receiptSaleId, reissued.invoiceSaleId);
 
-  const [open] = await tx
-    .select({ id: invoiceCorrections.id })
-    .from(invoiceCorrections)
-    .where(
-      and(inArray(invoiceCorrections.originalSaleId, either), eq(invoiceCorrections.state, "open")),
-    );
-  if (open !== undefined) throw refuse("correction_open");
-
-  // A refund is of a tender of the sale, or of the bill payment a tender was made from.
-  const paidFrom = tx
-    .select({ id: tenders.billPaymentId })
-    .from(tenders)
-    .where(and(eq(tenders.saleId, receiptId), isNotNull(tenders.billPaymentId)));
-  const [pending] = await tx
-    .select({ id: refunds.id })
-    .from(refunds)
-    .where(
-      and(
-        eq(refunds.state, "pending"),
-        or(eq(refunds.saleId, receiptId), inArray(refunds.billPaymentId, paidFrom)),
-      ),
-    );
-  if (pending !== undefined) throw refuse("refund_pending");
+  const moving = await moneyMoving(tx, either, receiptId);
+  if (moving !== null) throw refuse(moving);
 
   // Any line naming it, a reopened bill's abandoned invoice included (decision P7-1,
   // docs/superpowers/plans/2026-11-28-full-invoice-for-a-receipt.md).
@@ -291,14 +252,6 @@ async function admitReissue(
   const standing = await receiptStandingOf(tx, standsAs);
   if (compareDecimal(standing.total, decimal("0.00")) <= 0) throw refuse("nothing_left");
 
-  const facts =
-    receipt.tradingName === null
-      ? undefined
-      : {
-          guestCount: receipt.guestCount,
-          departmentId: receipt.departmentId,
-          tradingName: receipt.tradingName,
-          printsTradingName: receipt.printsTradingName!,
-        };
+  const facts = copiedReceiptFacts(receipt);
   return { receiptId, facts, standing };
 }
