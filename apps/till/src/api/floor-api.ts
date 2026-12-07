@@ -1,5 +1,6 @@
 import type { RecipientIdentifierType } from "@waitron/country";
 import type {
+  FloorMoveBooking,
   FloorSeatBooking,
   PartyAllergyRead,
   AllergySendTarget,
@@ -328,7 +329,7 @@ export interface TableState {
    * The table's next imminent `booked` reservation today, or `null`. Only `time` (venue-local "HH:MM")
    * is projected, so the party size and contact name are deliberately kept off every till device.
    */
-  nextReservation: { time: string } | null;
+  nextReservation: { time: string; due?: true } | null;
   /** `null` when the table has no today's row. */
   today: TableToday | null;
   party: TableParty | null;
@@ -379,6 +380,12 @@ export function seatTableRequest(
   };
 }
 
+export interface FloorBookingMoveRead {
+  booking: FloorMoveBooking;
+  laterBooking: Omit<FloorMoveBooking, "id"> | null;
+  authorizers: StaffMember[];
+}
+
 export class FloorApi extends InvoiceDeliveryApi {
   readonly #request: TillRequest;
   constructor(request: TillRequest) {
@@ -397,6 +404,29 @@ export class FloorApi extends InvoiceDeliveryApi {
   }
   moveDelivery(sourceId: string, orderId: string, targetId: string): Promise<void> {
     return this.#request(`/api/tables/${sourceId}/move-delivery`, "POST", { orderId, targetId });
+  }
+  getMoveBooking(
+    tableId: string,
+    time: string,
+    targetId?: string,
+  ): Promise<FloorBookingMoveRead | null> {
+    const query = new URLSearchParams({ time });
+    if (targetId !== undefined) query.set("targetId", targetId);
+    return this.#request(`/api/tables/${tableId}/move-booking?${query}`, "GET");
+  }
+  moveBooking(
+    tableId: string,
+    bookingId: string,
+    time: string,
+    targetId: string,
+    override?: { personId: string; pin: string },
+  ): Promise<void> {
+    return this.#request(`/api/tables/${tableId}/move-booking`, "POST", {
+      bookingId,
+      time,
+      targetId,
+      override,
+    });
   }
   getSeatBooking(tableId: string): Promise<FloorSeatBooking | null> {
     return this.#request(`/api/tables/${tableId}/seat-booking`, "GET");

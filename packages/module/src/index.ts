@@ -1,3 +1,4 @@
+export type { FloorAnnotator, FloorMoveBooking, FloorSeatBooking } from "./floor-annotations.js";
 export type {
   BackupModuleStatus,
   BackupCheckCode,
@@ -33,8 +34,6 @@ export type {
   ModuleRouteContext,
   ModuleDefaultHolder,
   ModulePermission,
-  FloorAnnotator,
-  FloorSeatBooking,
   TableRemoval,
   FloorDeletion,
   FloorPlanSets,

@@ -712,6 +712,11 @@ that check.
 A `wt-row-actions` selection returns focus to its trigger before the action runs, so an action that
 opens a dialog can take focus and return it there on close.
 
+The Floor’s [move steps](../../apps/till/src/widgets/floor-move-steps.ts) take the question, table
+options and selection callback for the picker. Confirmation takes its own sentence, button label,
+busy state and submit callback. Pass an optional warning to show above the button. The caller
+checks the destination, handles refusals and closes the sheet.
+
 #### Menu sheets
 
 `wt-row-actions` draws its bottom sheets through `wt-step-sheet`; use `bottom-sheet` on it for the

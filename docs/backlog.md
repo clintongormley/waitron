@@ -472,7 +472,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 - **Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment
   (TILL-REDESIGN-1).**
-  The job for bookings due at occupied tables and **Move the booking** remain open (§9.7, Floor 5g.2).
+  **Move the booking** from the **Take off** refusal remains open (§9.6, Floor 5g.2).
   On the floor, rotating and taking off joined tables remain open.
   Moving a delivery and its bill across zones remains open, as does starting the move from the bill.
   Bring the venue's Other card machines picker to presented orders without a receipt, ordinary Counter

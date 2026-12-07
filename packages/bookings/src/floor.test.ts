@@ -6,6 +6,7 @@ import type { Database, Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenue, seedWorkingOrder, seedZone } from "@waitron/db/testing/seed.js";
 import { getBooking } from "./bookings.js";
+import { bookings } from "./schema/bookings.js";
 import { BOOKINGS_FLOOR_ANNOTATIONS } from "./floor.js";
 import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
 import "./errors.js";
@@ -67,6 +68,26 @@ function annotate(
 const MADRID_NOON = new Date("2026-09-15T10:00:00Z");
 
 describe("BOOKINGS_FLOOR_ANNOTATIONS.annotate", () => {
+  it("marks a table's reservation as due from its venue minute through the grace window", async () => {
+    await setupVenue();
+    const tableId = await makeTable("7");
+    await insertBooking({ tableId, date: "2026-09-15", time: "12:00" });
+    expect((await annotate(new Date("2026-09-15T09:59:59Z"), [tableId])).get(tableId)).toEqual({
+      reservedTime: "12:00",
+    });
+    expect((await annotate(MADRID_NOON, [tableId])).get(tableId)).toEqual({
+      reservedTime: "12:00",
+      reservationDue: true,
+    });
+    expect((await annotate(new Date("2026-09-15T10:30:59Z"), [tableId])).get(tableId)).toEqual({
+      reservedTime: "12:00",
+      reservationDue: true,
+    });
+    expect((await annotate(new Date("2026-09-15T10:31:00Z"), [tableId])).get(tableId)).toEqual({
+      reservedTime: null,
+    });
+  });
+
   it("returns the table's next booked reservation later today as HH:MM", async () => {
     await setupVenue();
     const t = await makeTable("7");
@@ -158,9 +179,9 @@ describe("BOOKINGS_FLOOR_ANNOTATIONS.annotate", () => {
     await insertBooking({ tableId: beyond, date: "2026-09-15", time: "11:15" });
     await insertBooking({ tableId: boundary, date: "2026-09-15", time: "11:30" });
     const m = await annotate(MADRID_NOON, [within, beyond, boundary]);
-    expect(m.get(within)).toEqual({ reservedTime: "11:45" });
+    expect(m.get(within)).toEqual({ reservedTime: "11:45", reservationDue: true });
     expect(m.get(beyond)).toEqual({ reservedTime: null });
-    expect(m.get(boundary)).toEqual({ reservedTime: "11:30" });
+    expect(m.get(boundary)).toEqual({ reservedTime: "11:30", reservationDue: true });
   });
 
   it("builds the Intl.DateTimeFormat once per timezone and reuses it across polls (memoized)", async () => {
@@ -233,6 +254,7 @@ describe("booking for seating", () => {
     expect(booking).toMatchObject({ time: "11:45", name: "Ana", partySize: 2, note: null });
     expect((await annotate(MADRID_NOON, [tableId])).get(tableId)).toEqual({
       reservedTime: "11:45",
+      reservationDue: true,
     });
   });
 
@@ -316,4 +338,38 @@ describe("seating a booked guest", () => {
       tabId: null,
     });
   });
+});
+
+describe("moving a due booking", () => {
+  it.each(["cancelled", "reassigned", "same minute"] as const)(
+    "refuses a move after a booking change or clash (%s)",
+    async (change) => {
+      await setupVenue();
+      const sourceId = await makeTable("Source");
+      const targetId = await makeTable("Target");
+      const date = "2026-09-15";
+      const id = await insertBooking({ tableId: sourceId, date, time: "12:00:15" });
+      if (change === "same minute") {
+        await insertBooking({ tableId: targetId, date, time: "12:00:30" });
+      } else {
+        const patch =
+          change === "cancelled" ? { status: "cancelled" as const } : { tableId: targetId };
+        await db.update(bookings).set(patch).where(eq(bookings.id, id));
+      }
+      await expect(
+        withTransaction(db, (tx) =>
+          BOOKINGS_FLOOR_ANNOTATIONS.relocation?.move(tx, MADRID_NOON, {
+            id,
+            sourceId,
+            targetId,
+            time: "12:00",
+          }),
+        ),
+      ).rejects.toMatchObject({
+        code: change === "same minute" ? "table.booked" : "booking.invalid_transition",
+      });
+      const [row] = await db.select().from(bookings).where(eq(bookings.id, id));
+      expect(row?.tableId).toBe(change === "reassigned" ? targetId : sourceId);
+    },
+  );
 });

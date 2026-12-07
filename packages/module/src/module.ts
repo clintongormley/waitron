@@ -54,6 +54,7 @@ import type { BackupVerificationContribution } from "./backup-verification.js";
 import type { ModuleHandoverContribution } from "./handover.js";
 import type { ModuleAlerts } from "./alerts.js";
 import type { StaffNoticeSource } from "./staff-notices.js";
+import type { BookingTableOffLayout, FloorAnnotator } from "./floor-annotations.js";
 import type { TableRemoval } from "./table-removal.js";
 import type { LastOrderService, MakerOutcome } from "./last-orders-types.js";
 import "./errors.js";
@@ -77,10 +78,7 @@ export interface CoreServices {
     tx: Transaction,
     req: { tableId: string; guestCount: number | null; operatorId: string },
   ): Promise<{ tabId: string; partyId: string }>;
-  bookingTableOffLayout(
-    tx: Transaction,
-    slot: { tableId: string; date: string; time: string },
-  ): Promise<string | undefined>;
+  bookingTableOffLayout: BookingTableOffLayout;
   floorDeletion: FloorDeletion;
   floorPlanSets: FloorPlanSets;
 }
@@ -146,33 +144,6 @@ export type ModulePermission = {
   readonly permission: string;
   readonly defaultHolders: readonly ModuleDefaultHolder[];
 };
-
-export interface FloorSeatBooking {
-  id: string;
-  time: string;
-  name: string;
-  partySize: number;
-  note: string | null;
-}
-
-export interface FloorAnnotator {
-  /** One entry per requested table, with a venue-local HH:MM or null. */
-  annotate(
-    tx: Transaction,
-    now: Date,
-    tableIds: string[],
-  ): Promise<Map<string, { reservedTime: string | null }>>;
-  seating?: {
-    read(tx: Transaction, now: Date, tableId: string): Promise<FloorSeatBooking | null>;
-    open<T extends { tabId: string }>(
-      tx: Transaction,
-      now: Date,
-      tableId: string,
-      bookingId: string,
-      seat: (party: { name: string; partySize: number }) => Promise<T>,
-    ): Promise<T>;
-  };
-}
 
 export interface FloorDeletion {
   readImpact(

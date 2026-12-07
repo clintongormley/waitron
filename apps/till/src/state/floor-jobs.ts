@@ -1,5 +1,6 @@
 import { compareStationNames, type ReadyAtStation } from "@waitron/shared";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
+import { t } from "../i18n/t.js";
 import type { TableState } from "../api/floor-api.js";
 import {
   floorJob,
@@ -96,11 +97,14 @@ export function floorJobs(tables: readonly TableState[], now: number) {
       };
     })) {
       const words = floorJob(kind, [table], now);
+      const dueBooking = kind === "reserved" && table.nextReservation?.due === true;
       other.push({
         table,
         name: perTable.has(kind) ? shownName(table) : (table.party?.name ?? name),
         kind,
-        text: words?.text ?? kindWords(kind, [table], now),
+        text: dueBooking
+          ? t("floor.booking_due_at")
+          : (words?.text ?? kindWords(kind, [table], now)),
         time: words?.time,
       });
       nextChange = Math.min(nextChange, nextMapJobMinute(table, now, kind));

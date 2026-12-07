@@ -9,8 +9,13 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { TrustedClock } from "@waitron/fiscal";
 import { diningTables, floorResetTables, parties, partyTables, workingOrders } from "@waitron/db";
-import { loginWithPin } from "@waitron/identity";
-import { ALL_MODULES, enabledFloorAnnotators, enabledTableRemovals } from "./modules.js";
+import { loginWithPin, registerModulePermissions } from "@waitron/identity";
+import {
+  ALL_MODULES,
+  ALL_MODULE_PERMISSIONS,
+  enabledFloorAnnotators,
+  enabledTableRemovals,
+} from "./modules.js";
 import { mountTillApi } from "./till-api.js";
 import { moduleCoreServices } from "./parties.js";
 import { OPERATOR, inTx, setupPartyVenue, type PartyVenue } from "./testing/party-venue.js";
@@ -66,6 +71,7 @@ function mountedApi(floorAnnotators = enabledFloorAnnotators(ALL_MODULES)): Hono
 }
 
 beforeAll(async () => {
+  registerModulePermissions(ALL_MODULE_PERMISSIONS);
   app = mountedApi();
   const deviceId = await seedSessionDevice(v.db);
   const session = await inTx(v, async (tx) => {
@@ -493,7 +499,7 @@ describe("seating from the dashboard at a table taken off", () => {
   });
 });
 
-async function book(tableId: string, name = "Garcia"): Promise<string> {
+async function book(tableId: string, name = "Garcia", time = "13:45"): Promise<string> {
   const [row] = await inTx(v, (tx) =>
     tx
       .insert(bookings)
@@ -504,7 +510,7 @@ async function book(tableId: string, name = "Garcia"): Promise<string> {
         notes: "Birthday cake",
         contactPhone: "000000000",
         bookingDate: "2026-10-10",
-        bookingTime: "13:45",
+        bookingTime: time,
         createdBy: OPERATOR,
       })
       .returning({ id: bookings.id }),
@@ -603,3 +609,88 @@ it("leaves a booking and table untouched when Bookings is switched off", async (
   expect(answer.status).toBe(409);
   expect(await heldRows(a)).toBe(0);
 });
+
+it("opens a due booking on an occupied table and moves only that booking after approval", async () => {
+  const { a, b } = await threeTables();
+  const id = await book(a);
+  await book(b, "Miller", "18:30");
+  const seated = await post(`/api/tables/${a}/seat`, { guestCount: 2 });
+  expect(seated.status).toBe(200);
+  const [approver] = await inTx(v, (tx) =>
+    seedPersons(tx, {
+      displayName: "Booking manager",
+      pinHash: fixturePinHash("6666"),
+      role: "manager",
+    }),
+  );
+  const path = `/api/tables/${a}/move-booking`;
+  const read = await app.request(`${path}?time=13:45&targetId=${b}`, { headers: { cookie } });
+  expect(read.status).toBe(200);
+  expect(read.headers.get("Cache-Control")).toBe("no-store");
+  expect(await read.json()).toEqual({
+    booking: { id, time: "13:45", name: "Garcia", partySize: 4 },
+    laterBooking: { time: "18:30", name: "Miller", partySize: 4 },
+    authorizers: expect.arrayContaining([expect.objectContaining({ personId: approver!.id })]),
+  });
+  const floor = await app.request("/api/tables/state", { headers: { cookie } });
+  const tables = await floor.json();
+  expect(tables).toContainEqual(
+    expect.objectContaining({ id: a, nextReservation: { time: "13:45", due: true } }),
+  );
+  expect(JSON.stringify(tables)).not.toMatch(/Garcia|Miller|Birthday cake|000000000/);
+
+  const body = { bookingId: id, time: "13:45", targetId: b };
+  expect(await refusal(post(path, body))).toMatchObject({
+    status: 403,
+    body: { error: { code: "authorization.not_permitted" } },
+  });
+  expect(
+    (await post(path, { ...body, override: { personId: approver!.id, pin: "6666" } })).status,
+  ).toBe(204);
+  const [booking] = await inTx(v, (tx) => tx.select().from(bookings).where(eq(bookings.id, id)));
+  expect(booking).toMatchObject({
+    tableId: b,
+    status: "booked",
+    tabId: null,
+    contactName: "Garcia",
+  });
+  expect(await heldRows(a)).toBe(1);
+  expect(await heldRows(b)).toBe(0);
+});
+
+it.each(["occupied", "taken off", "uncleared"] as const)(
+  "refuses a booking move when the destination is %s",
+  async (condition) => {
+    const { a, b } = await threeTables();
+    expect((await post(`/api/tables/${a}/seat`, { guestCount: 2 })).status).toBe(200);
+    const bookingId = await book(a);
+    const [approver] = await inTx(v, (tx) =>
+      seedPersons(tx, {
+        displayName: `Manager for ${condition}`,
+        pinHash: fixturePinHash("7777"),
+        role: "manager",
+      }),
+    );
+    if (condition === "occupied")
+      expect((await post(`/api/tables/${b}/seat`, { guestCount: 2 })).status).toBe(200);
+    if (condition === "taken off") await takeOff(b);
+    if (condition === "uncleared") await needsClearing(b);
+    const code = {
+      occupied: "tab.already_open",
+      "taken off": "table.taken_off",
+      uncleared: "table.needs_clearing",
+    }[condition];
+    const answer = await post(`/api/tables/${a}/move-booking`, {
+      bookingId,
+      time: "13:45",
+      targetId: b,
+      override: { personId: approver!.id, pin: "7777" },
+    });
+    expect(answer.status).toBe(409);
+    expect(await answer.json()).toMatchObject({ error: { code } });
+    const [booking] = await inTx(v, (tx) =>
+      tx.select().from(bookings).where(eq(bookings.id, bookingId)),
+    );
+    expect(booking?.tableId).toBe(a);
+  },
+);

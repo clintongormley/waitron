@@ -653,3 +653,54 @@ it("leaves collection rows openable on a profile that cannot hand over orders", 
   await expect.element(page.getByRole("button", { name: /4.*1\.5 × Lager/ })).toBeVisible();
   expect(collect().query()).toBeNull();
 });
+
+it("moves a due booking from Other jobs without opening the order", async () => {
+  const source = seated({ nextReservation: { time: "13:45", due: true } });
+  const booking = { id: "booking-4", time: "13:45", name: "Garcia", partySize: 4 };
+  const laterBooking = { time: "18:30", name: "Miller", partySize: 2 };
+  const refusal = { code: "tab.already_open" };
+  const getMoveBooking = vi.fn(async (_id: string, _time: string, target?: string) => ({
+    booking,
+    authorizers: [],
+    laterBooking: target === undefined ? null : laterBooking,
+  }));
+  let tables: TableState[] = [source, table9];
+  const moveBooking = vi
+    .fn()
+    .mockRejectedValueOnce(refusal)
+    .mockImplementation(async () => {
+      tables = [
+        { ...source, nextReservation: null },
+        { ...table9, nextReservation: { time: "13:45" } },
+      ];
+    });
+  const el = await phone({
+    getTablesState: vi.fn(async () => tables),
+    getMoveBooking,
+    moveBooking,
+  });
+  const row = page.getByRole("button", { name: /Booking due at 13:45.*Table 4 taken/ });
+  await expect.element(row, { timeout: 2000 }).toBeVisible();
+  expect(getMoveBooking).not.toHaveBeenCalled();
+  expect(page.getByText("Garcia", { exact: false }).query()).toBeNull();
+  await page.getByRole("button", { name: "Move the booking · Table 4", exact: true }).click();
+  const picker = page.getByRole("dialog", { name: "Choose a table" });
+  await expect.element(picker, { timeout: 2000 }).toBeVisible();
+  await expect.element(page.getByText("Garcia · 4 guests"), { timeout: 2000 }).toBeVisible();
+  await page.getByRole("button", { name: "9 Free", exact: true }).click();
+  const confirm = page.getByRole("dialog", { name: "Move the booking" });
+  await expect.element(confirm, { timeout: 2000 }).toBeVisible();
+  await expect
+    .element(page.getByText("9 is booked at 18:30 · Miller, 2"), { timeout: 2000 })
+    .toBeVisible();
+  await page.getByRole("button", { name: "Move the booking", exact: true }).click();
+  await expect
+    .element(page.getByText(codeMessage("tab.already_open")), { timeout: 2000 })
+    .toBeVisible();
+  await page.getByRole("button", { name: "Choose a table" }).click();
+  await page.getByRole("button", { name: "9 Free", exact: true }).click();
+  await page.getByRole("button", { name: "Move the booking", exact: true }).click();
+  await expect.element(row, { timeout: 2000 }).not.toBeInTheDocument();
+  expect(moveBooking).toHaveBeenLastCalledWith("t4", "booking-4", "13:45", "t9", undefined);
+  expect(tableOrder(el)).toBeNull();
+});

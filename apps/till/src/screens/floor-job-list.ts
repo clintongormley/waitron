@@ -42,6 +42,7 @@ interface ListActions {
   clear: (table: TableState) => void;
   move?: (table: TableState) => void;
   moveDelivery?: (table: TableState) => void;
+  moveBooking?: (table: TableState) => void;
   moving: (table: TableState) => boolean;
   snooze?: (table: TableState, warning: TableWarning) => void;
 }
@@ -249,6 +250,19 @@ function otherRows(other: Jobs["other"], actions: ListActions) {
           ({ kind, table }) => `${kind}:${table.id}`,
           ({ table, kind, name, text, time }) => {
             const label = tableJobName(table, name);
+            if (kind === "reserved" && table.nextReservation?.due) {
+              return row(
+                table,
+                kind,
+                text,
+                fill(t("floor.booking_table_taken"), { table: label }),
+                time,
+                actions,
+                actions.moveBooking === undefined
+                  ? nothing
+                  : action(t("floor.move_booking"), label, () => actions.moveBooking!(table)),
+              );
+            }
             const warning = kind === "table-warning" ? tableWarning(table.signals) : undefined;
             const direct = floorOrderAction(table, kind);
             const shortcut = direct?.kind === "fire" ? actions.canFire : actions.canPay;

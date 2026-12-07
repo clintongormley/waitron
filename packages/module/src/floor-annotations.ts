@@ -1,0 +1,62 @@
+import type { Transaction } from "@waitron/db";
+
+export type BookingTableOffLayout = (
+  tx: Transaction,
+  slot: { tableId: string; date: string; time: string },
+) => Promise<string | undefined>;
+
+export interface FloorSeatBooking {
+  id: string;
+  time: string;
+  name: string;
+  partySize: number;
+  note: string | null;
+}
+
+export type FloorMoveBooking = Omit<FloorSeatBooking, "note">;
+
+export interface FloorBookingMove {
+  id: string;
+  sourceId: string;
+  targetId: string;
+  time: string;
+}
+
+export interface FloorAnnotator {
+  /** One entry per requested table, with a venue-local HH:MM or null. */
+  annotate(
+    tx: Transaction,
+    now: Date,
+    tableIds: string[],
+  ): Promise<Map<string, { reservedTime: string | null; reservationDue?: true }>>;
+  relocation?: {
+    read(
+      tx: Transaction,
+      now: Date,
+      tableId: string,
+      time: string,
+    ): Promise<FloorMoveBooking | null>;
+    laterBooking(
+      tx: Transaction,
+      now: Date,
+      tableId: string,
+      time: string,
+    ): Promise<Omit<FloorMoveBooking, "id"> | null>;
+    move(
+      tx: Transaction,
+      now: Date,
+      move: FloorBookingMove,
+      checkLayout?: BookingTableOffLayout,
+    ): Promise<void>;
+  };
+  seating?: {
+    read(tx: Transaction, now: Date, tableId: string): Promise<FloorSeatBooking | null>;
+    open<T extends { tabId: string }>(
+      tx: Transaction,
+      now: Date,
+      tableId: string,
+      bookingId: string,
+      seat: (party: { name: string; partySize: number }) => Promise<T>,
+    ): Promise<T>;
+  };
+}

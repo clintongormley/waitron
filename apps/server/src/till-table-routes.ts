@@ -22,6 +22,7 @@ import { withUnsentAmounts } from "./bill-unsent-amounts.js";
 import { assertDeviceStillProven, assertProfileAction } from "./device-session.js";
 import { parseFinishCancellations } from "./finish-party-input.js";
 import { finishPartyService } from "./finish-party-service.js";
+import { mountFloorBookingMoveApi } from "./floor-booking-move-api.js";
 import { zoneLayouts, layoutOffer } from "./floor-layout-due.js";
 import {
   zonesOf,
@@ -157,6 +158,7 @@ export function mountTillTableRoutes(
   catchUpFloor: (tx: Transaction) => ReturnType<typeof ensureToday>,
   fiscal: TillSaleDeps,
 ): void {
+  mountFloorBookingMoveApi(app, deps, log, pinThrottle, catchUpFloor);
   const bookingSeating = deps.floorAnnotators?.find((annotator) => annotator.seating)?.seating;
 
   app.get("/api/tables/state", (c) =>
@@ -168,7 +170,7 @@ export function mountTillTableRoutes(
           await listTablesWithState(
             tx,
             deps.floorAnnotators ?? [],
-            undefined,
+            deps.clock.now().instant,
             log,
             profileAllows(device, "take-orders"),
           )
