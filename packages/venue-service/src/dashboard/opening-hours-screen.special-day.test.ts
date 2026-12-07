@@ -688,7 +688,7 @@ describe("Select days", () => {
     await userEvent.click(action(el, "open-selection")!);
     await expect
       .poll(() => action(el, "special-read-error")?.textContent)
-      .toBe("Could not check the selected date. Try again.");
+      .toBe("Could not check the selected date.");
     const firstAlert = action(el, "special-read-error");
     await userEvent.click(action(el, "open-selection")!);
     await expect.poll(() => months.filter((month) => month === "2027-01")).toHaveLength(2);
@@ -1158,7 +1158,7 @@ describe("Save closes the special-day editor", () => {
     await rename(painter, "Staff dinners");
     const back = vi.spyOn(history, "back");
     saveButton(painter).click();
-    await expect.poll(() => frame(painter).refusal).toBe("This could not be saved. Try again.");
+    await expect.poll(() => frame(painter).refusal).toBe("Request unsuccessful, please try again.");
     await expect.poll(() => frame(painter).busy).toBe(false);
     await settle(painter);
     expect(painterOf(el)).toBe(painter);

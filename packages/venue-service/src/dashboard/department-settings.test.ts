@@ -533,12 +533,12 @@ it("clears destination refusal on checkbox change and keeps profile choices", as
   save(el).click();
   await expect
     .poll(() => el.shadowRoot!.querySelector("fieldset")!.textContent)
-    .toContain("Choose active departments other than this one.");
+    .toContain("A transfer destination must be an active department other than this one.");
   expect(save(el).disabled).toBe(false);
   el.shadowRoot!.querySelector<HTMLInputElement>("[name=transferDestination-d2]")!.click();
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("fieldset")!.textContent).not.toContain(
-    "Choose active departments other than this one.",
+    "A transfer destination must be an active department other than this one.",
   );
   expect(await bottom(el)).toBe("");
 });

@@ -243,7 +243,7 @@ it.each([
   await pickPrinters(el, ["star"]);
   el.refusal = { code, params };
   await el.updateComplete;
-  expect(printersField(el)!.error).toBe("Choose active printers.");
+  expect(printersField(el)!.error).toBe("One or more selected printers cannot be assigned.");
   expect(nameField(el).error).toBe("");
   expect(formMessage(el)).toBe("");
   await pickPrinters(el, ["epson", "star"]);

@@ -191,13 +191,13 @@ it.each([
   [
     "en",
     "The default department is cleared.",
-    "This could not be deleted. Try again.",
+    "Request unsuccessful, please try again.",
     "Keep at least one department.",
   ],
   [
     "es",
     VENUE_SERVICE_STRINGS.es["venue.delete_default_empty"],
-    "No se pudo eliminar. Vuelve a intentarlo.",
+    VENUE_SERVICE_STRINGS.es["venue.delete_action_error"],
     VENUE_SERVICE_STRINGS.es["venue.delete_refusal_department_last_active"],
   ],
 ] as const)(

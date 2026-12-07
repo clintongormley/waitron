@@ -345,7 +345,7 @@ it("any other refusal shows one sentence at the bottom and keeps Confirm", async
     [clockChangeConflict, clockChangeConflictSentence],
     [{ code: "menu_period.not_found" }, "This period no longer exists."],
     [{ code: "department.not_found" }, "This department no longer exists."],
-    [{ code: "network" }, "This could not be saved. Try again."],
+    [{ code: "network" }, "Request unsuccessful, please try again."],
   ];
   for (const [refusal, sentence] of cases) {
     el.refusal = refusal as PeriodDeleteDialog["refusal"];
@@ -409,9 +409,9 @@ it("while loading Confirm is quiet (secondary) and disabled; a failed read shows
   );
   expect(el.shadowRoot!.querySelector("[data-test=retry-delete]")).toBeNull();
 
-  el.readError = "The deletion impact could not be loaded. Try again.";
+  el.readError = "The deletion impact could not be loaded.";
   await el.updateComplete;
-  expect(bottom(el)).toBe("The deletion impact could not be loaded. Try again.");
+  expect(bottom(el)).toBe("The deletion impact could not be loaded.");
   const retries = listen(el, "period-delete-retry");
   const retry = el.shadowRoot!.querySelector<HTMLElement>("[data-test=retry-delete]")!;
   expect(retry.textContent!.trim()).toBe("Try again");

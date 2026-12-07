@@ -323,10 +323,10 @@ Cada vez que el servidor pone su reloj en hora, sea quien sea o lo que sea que l
 tiene un aviso que lo dice, con la hora de antes y la de después y cuánto se movió el reloj, por
 ejemplo **El reloj del servidor se puso con la hora del dispositivo de Ana: adelantado 2 días y 3
 horas, de 2026-10-21 18:40 a 2026-10-23 21:40.**, y el servidor envía un
-[correo](box-status.md#emails) a las personas que gestionan el sistema. Cuando el servidor puso su
-reloj pero no pudo confirmar que el cambio se aplicara, el aviso lo dice y te pide que compruebes
-la hora del servidor en esta página. Si el servidor no puede anotar el cambio en ese momento (por ejemplo, con el disco lleno) y se
-reinicia antes de poder hacerlo, ese cambio no tiene aviso ni correo.
+[correo](box-status.md#emails) a las personas que gestionan el sistema. Si el servidor intenta poner su
+reloj en hora y no puede confirmar el cambio, el aviso muestra la hora de antes y la de después
+del intento. Si el servidor no puede anotar el cambio en ese momento (por ejemplo, con el disco
+lleno) y se reinicia antes de poder hacerlo, ese cambio no tiene aviso ni correo.
 
 ## Justo después de un arranque {#clock-at-start}
 
@@ -415,9 +415,8 @@ gestionar el sistema. El aviso llega solo por la campana, no por correo, y dice 
   reloj en hora por sí solo.** Solo lo dice el servidor de un local en funcionamiento; un portátil o
   un servidor de pruebas no dice nada.
 
-Cada aviso te pide que mires la fecha y la hora del servidor en esta página. Mientras la parte
-del servidor que pone su reloj en hora no responde, el servidor no puede poner su reloj en hora: entonces solo puede confirmar
-una hora que ya es correcta.
+Mientras la parte del servidor que pone su reloj en hora no responde, el servidor solo puede
+confirmar una hora que ya es correcta.
 
 ## Dispositivos como testigos de la hora {#clock-witnesses}
 

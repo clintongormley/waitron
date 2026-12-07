@@ -126,8 +126,7 @@ export const catalanDevices = {
   "device_profiles.open_devices": "Obre aquests dispositius",
   "device_profiles.name": "Nom",
   "device_profiles.where_serves": "On dona servei",
-  "device_profiles.setting_unavailable":
-    "Aquest perfil no té aquesta pestanya. Tria «Cancel·la» per tornar a la llista de perfils.",
+  "device_profiles.setting_unavailable": "Aquest perfil no té aquesta pestanya.",
   "device_profiles.tab.general": "General",
   "device_profiles.tab.kitchen": "Pantalles d’estació",
   "device_profiles.tab.capabilities": "Què pot fer",
@@ -362,8 +361,7 @@ export const valencianDevices = {
   "device_profiles.kind.pos": "Caixa, telèfon o tauleta",
   "device_profiles.kind.kds": "Pantalla de cuina",
   "device_profiles.kind_fixed": "El tipus es fixa quan afiges el perfil.",
-  "device_profiles.setting_unavailable":
-    "Este perfil no té esta pestanya. Tria «Cancel·la» per a tornar a la llista de perfils.",
+  "device_profiles.setting_unavailable": "Este perfil no té esta pestanya.",
   "device_profiles.search": "Busca perfils",
   "device_profiles.save": "Guarda",
   "device_profiles.capability.close-deferred": "Tanca comptes per a cobrar-los més avant",

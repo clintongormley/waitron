@@ -756,7 +756,7 @@ describe("a refused save", () => {
     });
     await paintDinner(painter, DEC_14);
     await save(painter, writes);
-    expect(frame(painter).refusal).toBe("This could not be saved. Try again.");
+    expect(frame(painter).refusal).toBe("Request unsuccessful, please try again.");
     expect(grid(painter).columnErrors.size).toBe(0);
     expect(grid(painter).days.get(DEC_14)).toEqual([dinner("19:00", "22:00")]);
     await save(painter, writes);
@@ -895,7 +895,7 @@ describe("a refused save", () => {
     });
     await paintDinner(painter, DEC_14);
     await save(painter, writes);
-    expect(frame(painter).refusal).toBe("This could not be saved. Try again.");
+    expect(frame(painter).refusal).toBe("Request unsuccessful, please try again.");
     expect(grid(painter).columnErrors.size).toBe(0);
   });
 });

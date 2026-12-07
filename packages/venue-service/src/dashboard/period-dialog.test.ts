@@ -287,7 +287,7 @@ it("shows an unnamed refusal once at the bottom, keeps values and blocks only wh
   expect(
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")!
       .error,
-  ).toBe("This could not be saved. Try again.");
+  ).toBe("Request unsuccessful, please try again.");
   expect(field(el, "name").value).toBe("Dinner");
   expect(save(el).disabled).toBe(false);
   el.busy = true;
@@ -419,7 +419,7 @@ it("maps a refused customer menu before a submission, but an unrelated menu stay
   expect(
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")!
       .error,
-  ).toBe("This could not be saved. Try again.");
+  ).toBe("Request unsuccessful, please try again.");
 });
 
 it("a stored colour outside the palette is refused by the form's own check", async () => {

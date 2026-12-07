@@ -17,7 +17,7 @@ const en = {
   "calendar.selection_hint":
     "Click days to tick them, or drag across several. The ticks stay while you move between Year, Month and Week.",
   "calendar.selection_done": "Done",
-  "calendar.selection_read_error": "Could not check the selected date. Try again.",
+  "calendar.selection_read_error": "Could not check the selected date.",
   "calendar.selection_limit": "Choose {limit} dates or fewer to make one special day.",
   "calendar.clear_selection": "Clear",
   "venue.delete_zone_heading": "Delete zone",
@@ -31,8 +31,8 @@ const en = {
   "venue.delete_irreversible": "This can't be undone.",
   "venue.delete_retry": "Try again",
   "venue.delete_loading": "Checking what changes…",
-  "venue.delete_load_error": "The deletion impact could not be loaded. Try again.",
-  "venue.delete_action_error": "This could not be deleted. Try again.",
+  "venue.delete_load_error": "The deletion impact could not be loaded.",
+  "venue.delete_action_error": "Request unsuccessful, please try again.",
   "venue.delete_counter_empty": "The Counter default is cleared; no surviving zone replaces it.",
   "venue.delete_default_empty": "The default department is cleared.",
   "venue.delete_item_tables_one": "Deletes 1 table.",
@@ -386,7 +386,7 @@ const en = {
   "prep.disabled": "Disabled",
   "prep.disabled_hint": "Disabled: its work goes to its fallback",
   "prep.printers": "Ticket printers",
-  "prep.printers_refused": "Choose active printers.",
+  "prep.printers_refused": "One or more selected printers cannot be assigned.",
   "prep.printer_deleted": "A printer you chose was deleted.",
   "prep.printers_not_permitted": "You can't change printers.",
   "prep.printers_need_active": "Enable the station to change its printers.",
@@ -561,7 +561,8 @@ const en = {
   "venue.transfer_profile_unavailable": "Unavailable profile — choose another or no receiving desk",
   "venue.transfer_profile_refused":
     "Choose a profile with an active service zone in this department, or no receiving desk.",
-  "venue.transfer_destinations_refused": "Choose active departments other than this one.",
+  "venue.transfer_destinations_refused":
+    "A transfer destination must be an active department other than this one.",
   "venue.save": "Save",
   "venue.cancel": "Cancel",
   "venue.confirm": "Confirm",
@@ -784,8 +785,7 @@ const en = {
   "hours.menu_delete_clash":
     "Deleting this date would leave {department}'s standard menu week overlapping the menu timetable on {date}.",
   "hours.field_refused": "Check this value.",
-  "hours.period_unsaved":
-    "One of these periods could not be saved as sent. Close this editor and open it again to start from the saved hours.",
+  "hours.period_unsaved": "One of these periods could not be saved as sent.",
   "hours.subject_gone":
     "A prep station these hours are for no longer exists. Close this editor and open it again.",
   "hours.week_mixed":
@@ -983,7 +983,7 @@ const en = {
   "menu.field_refused": "Check this value.",
   "menu.save": "Save",
   "menu.cancel": "Cancel",
-  "menu.save_error": "This could not be saved. Try again.",
+  "menu.save_error": "Request unsuccessful, please try again.",
   "menu.department_gone": "This department no longer exists.",
   "routing.grid": "Routes",
   "routing.colour_key": "Station colours",
@@ -1130,8 +1130,7 @@ const es: Record<keyof typeof en, string> = {
   "calendar.selection_hint":
     "Marca días con un clic o arrastra para marcar varios. La selección se mantiene al cambiar entre Año, Mes y Semana.",
   "calendar.selection_done": "Listo",
-  "calendar.selection_read_error":
-    "No se pudo comprobar la fecha seleccionada. Vuelve a intentarlo.",
+  "calendar.selection_read_error": "No se pudo comprobar la fecha seleccionada.",
   "calendar.selection_limit": "Elige como máximo {limit} fechas para crear un día especial.",
   "calendar.clear_selection": "Borrar selección",
   "venue.delete_item_tables_one": "Elimina 1 mesa.",
@@ -1206,8 +1205,8 @@ const es: Record<keyof typeof en, string> = {
   "venue.delete_irreversible": "Esta acción no se puede deshacer.",
   "venue.delete_retry": "Volver a intentar",
   "venue.delete_loading": "Comprobando qué cambia…",
-  "venue.delete_load_error": "No se pudieron cargar las consecuencias. Vuelve a intentarlo.",
-  "venue.delete_action_error": "No se pudo eliminar. Vuelve a intentarlo.",
+  "venue.delete_load_error": "No se pudieron cargar las consecuencias.",
+  "venue.delete_action_error": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "venue.delete_counter_empty":
     "Se borra la zona predeterminada de Mostrador; ninguna zona restante la sustituye.",
   "venue.delete_default_empty": "Se borra el departamento predeterminado.",
@@ -1509,7 +1508,7 @@ const es: Record<keyof typeof en, string> = {
   "prep.disabled": "Deshabilitadas",
   "prep.disabled_hint": "Deshabilitada: su trabajo va a su sustituta",
   "prep.printers": "Impresoras de comandas",
-  "prep.printers_refused": "Elige impresoras activas.",
+  "prep.printers_refused": "No se puede asignar alguna de las impresoras seleccionadas.",
   "prep.printer_deleted": "Se eliminó una impresora que elegiste.",
   "prep.printers_not_permitted": "No puedes cambiar las impresoras.",
   "prep.printers_need_active": "Habilita la estación para cambiar sus impresoras.",
@@ -1688,7 +1687,8 @@ const es: Record<keyof typeof en, string> = {
     "Perfil no disponible — elige otro o ningún mostrador receptor",
   "venue.transfer_profile_refused":
     "Elige un perfil con una zona de servicio activa en este departamento, o ningún mostrador receptor.",
-  "venue.transfer_destinations_refused": "Elige departamentos activos distintos de este.",
+  "venue.transfer_destinations_refused":
+    "Un destino de traspaso debe ser un departamento activo distinto de este.",
   "venue.save": "Guardar",
   "venue.cancel": "Cancelar",
   "venue.confirm": "Confirmar",
@@ -1918,8 +1918,7 @@ const es: Record<keyof typeof en, string> = {
   "hours.menu_delete_clash":
     "Borrar esta fecha haría que la semana estándar de cartas de {department} se solapara con el horario de cartas del {date}.",
   "hours.field_refused": "Revisa este valor.",
-  "hours.period_unsaved":
-    "Uno de estos periodos no se pudo guardar tal como se envió. Cierra este editor y vuelve a abrirlo para partir del horario guardado.",
+  "hours.period_unsaved": "Uno de estos periodos no se pudo guardar tal como se envió.",
   "hours.subject_gone":
     "Ya no existe una estación de preparación de este horario. Cierra este editor y vuelve a abrirlo.",
   "hours.week_mixed":
@@ -2125,7 +2124,7 @@ const es: Record<keyof typeof en, string> = {
   "menu.field_refused": "Revisa este valor.",
   "menu.save": "Guardar",
   "menu.cancel": "Cancelar",
-  "menu.save_error": "No se pudo guardar. Inténtalo de nuevo.",
+  "menu.save_error": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "menu.department_gone": "Este departamento ya no existe.",
   "routing.grid": "Rutas",
   "routing.colour_key": "Colores de las estaciones",

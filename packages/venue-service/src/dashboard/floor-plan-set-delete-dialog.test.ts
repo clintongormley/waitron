@@ -177,7 +177,7 @@ it.each([false, true])(
     for (const [code, words] of [
       ["floor_plan_set.not_found", "This set no longer exists."],
       ["floor_plan_set.is_default", "The default set cannot be deleted."],
-      ["server.unavailable", "This could not be saved. Try again."],
+      ["server.unavailable", "Request unsuccessful, please try again."],
     ] as const) {
       el.refusal = { code, params: {} };
       await el.updateComplete;

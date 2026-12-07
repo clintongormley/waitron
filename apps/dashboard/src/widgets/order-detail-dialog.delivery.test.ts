@@ -199,8 +199,8 @@ describe("the full invoice's delivery status", () => {
     [
       "an A4 that ended unknown while the printer held it",
       attempt({ status: "unknown", failureCode: "timeout", printerHold: "paper_jam" }),
-      "May still print: check the printer first.",
-      "Puede que aún se imprima: comprueba primero la impresora.",
+      "May still print.",
+      "Puede que aún se imprima.",
     ],
   ])("says what happened for %s, in English and Spanish", async (_name, current, en, es) => {
     setLocale("en-GB");
@@ -374,7 +374,7 @@ describe("the full invoice's delivery status", () => {
 
   describe("an attempt delivered after it had been given up on", () => {
     const FACT = "A delivery attempt succeeded after all.";
-    const CHECK = "Check before trying again: it may already have been delivered.";
+    const POSSIBLY_DELIVERED = "The invoice may already have reached the customer.";
     const delivered = attempt({ status: "unknown", lateSuccess: true });
     const failed = attempt({ id: "delivery-2", status: "failed" });
     const behind = (current: OrderDeliveryAttempt, earlier: OrderDeliveryAttempt) =>
@@ -446,9 +446,9 @@ describe("the full invoice's delivery status", () => {
       setLocale("en-GB");
       const held = attempt({ id: "delivery-2", status: "unknown", printerHold: "paper_jam" });
       const el = await open(stubApi(behind(held, delivered)));
-      expect(text(el, "delivery-status")).toBe("May still print: check the printer first.");
+      expect(text(el, "delivery-status")).toBe("May still print.");
       expect(text(el, "delivery-late-success")).toBe(FACT);
-      expect(text(el, "delivery-late-check")).toBe(CHECK);
+      expect(text(el, "delivery-late-check")).toBe(POSSIBLY_DELIVERED);
     });
 
     it("heads a newer failure as possibly delivered, leaving its history line", async () => {
@@ -467,14 +467,14 @@ describe("the full invoice's delivery status", () => {
       expect(lines(el)[1]).toContain("· Delivered after all ·");
     });
 
-    it("states the fact and the check, in that order after a newer failure's status line", async () => {
+    it("states the facts in order after a newer failure's status line", async () => {
       setLocale("en-GB");
       const el = await open(stubApi(behindFailure(delivered)));
       expect(text(el, "delivery-late-success")).toBe(FACT);
       expect(find(el, "delivery-late-success")!.previousElementSibling).toBe(
         find(el, "delivery-status"),
       );
-      expect(text(el, "delivery-late-check")).toBe(CHECK);
+      expect(text(el, "delivery-late-check")).toBe(POSSIBLY_DELIVERED);
       expect(find(el, "delivery-late-check")!.previousElementSibling).toBe(
         find(el, "delivery-late-success"),
       );
@@ -483,7 +483,7 @@ describe("the full invoice's delivery status", () => {
       await el.updateComplete;
       expect(text(el, "delivery-late-success")).toBe("Un intento de entrega se completó al final.");
       expect(text(el, "delivery-late-check")).toBe(
-        "Compruébalo antes de intentarlo de nuevo: puede que ya se haya entregado.",
+        "Puede que la factura ya haya llegado al cliente.",
       );
     });
 
@@ -493,15 +493,20 @@ describe("the full invoice's delivery status", () => {
       ["queued", false],
       ["sending", false],
       ["sent", false],
-    ] as const)("behind a newer %s attempt, asks for a check: %s", async (status, asks) => {
-      setLocale("en-GB");
-      const current = attempt({ id: "delivery-2", medium: "email", status });
-      const el = await open(stubApi(behind(current, delivered)));
-      expect(text(el, "delivery-late-success")).toBe(FACT);
-      expect(find(el, "delivery-late-check")?.textContent?.trim()).toBe(asks ? CHECK : undefined);
-    });
+    ] as const)(
+      "behind a newer %s attempt, shows delivery uncertainty: %s",
+      async (status, showsUncertainty) => {
+        setLocale("en-GB");
+        const current = attempt({ id: "delivery-2", medium: "email", status });
+        const el = await open(stubApi(behind(current, delivered)));
+        expect(text(el, "delivery-late-success")).toBe(FACT);
+        expect(find(el, "delivery-late-check")?.textContent?.trim()).toBe(
+          showsUncertainty ? POSSIBLY_DELIVERED : undefined,
+        );
+      },
+    );
 
-    it("asks for no check when a copy failed after the original was delivered", async () => {
+    it("shows no uncertainty when a copy failed after the original was delivered", async () => {
       setLocale("en-GB");
       const copy = attempt({
         id: "delivery-3",
@@ -549,7 +554,7 @@ describe("the full invoice's delivery status", () => {
       expect(find(el, "delivery-late-check")).toBeNull();
     });
 
-    it("states the fact and asks for a check when the current attempt is the late one", async () => {
+    it("shows both facts when the current attempt is the late one", async () => {
       setLocale("en-GB");
       const receipt = attempt({ medium: "receipt", status: "unknown", lateSuccess: true });
       const el = await open(stubApi(f1(deliveries(receipt))));
@@ -558,7 +563,7 @@ describe("the full invoice's delivery status", () => {
       expect(find(el, "delivery-late-success")!.previousElementSibling).toBe(
         find(el, "delivery-status"),
       );
-      expect(text(el, "delivery-late-check")).toBe(CHECK);
+      expect(text(el, "delivery-late-check")).toBe(POSSIBLY_DELIVERED);
       expect(find(el, "delivery-late-check")!.previousElementSibling).toBe(
         find(el, "delivery-late-success"),
       );

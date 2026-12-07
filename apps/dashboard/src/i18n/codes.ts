@@ -96,8 +96,8 @@ export const CODE_MESSAGES: Readonly<
     es: "Pagos está desactivado o pendiente de reinicio. Abre Módulos, activa Pagos y reinicia el servidor antes de añadir lectores o activar un proveedor.",
   },
   "module.not_prepared": {
-    en: "This box is not prepared to turn this module on. The change was not saved. Install the current Waitron version, restart the box and try again.",
-    es: "Este servidor no está preparado para activar este módulo. No se ha guardado el cambio. Instala la versión actual de Waitron, reinicia el servidor e inténtalo de nuevo.",
+    en: "This box is not prepared to turn this module on. The change was not saved.",
+    es: "Este servidor no está preparado para activar este módulo. No se ha guardado el cambio.",
   },
   "person.job_roles_changed": {
     en: "Someone changed this person's job roles while you were editing. Your changes are kept until you reload.",
@@ -128,27 +128,26 @@ export const CODE_MESSAGES: Readonly<
     es: "Una comprobación ha fallado y no se ha guardado el nuevo registro de facturación. Es un fallo de Waitron.",
   },
   "fiscal.chain_handed_over": {
-    en: "This box is no longer the main box, so it cannot add new records for the tax agency. Open this page on the main box.",
-    es: "Este servidor ya no es el servidor principal, así que no puede añadir registros nuevos para Hacienda. Abre esta página en el servidor principal.",
+    en: "This box is no longer the main box, so it cannot add new records for the tax agency.",
+    es: "Este servidor ya no es el servidor principal, así que no puede añadir registros nuevos para Hacienda.",
   },
   "tax_office.export_running": {
-    en: "Invoices for a month are already being prepared on the box. Try again once that file is ready.",
-    es: "Ya se están preparando las facturas de un mes en el servidor. Vuelve a intentarlo cuando ese archivo esté listo.",
+    en: "Invoices for a month are already being prepared on the box.",
+    es: "Ya se están preparando las facturas de un mes en el servidor.",
   },
   "tax_office.space_low": {
-    en: "The box's disk is nearly full: it has {free} free, and preparing this file needs {needed}. Keeping fewer backups on the box, under Backups, frees space; then try again.",
-    es: "El disco del servidor está casi lleno: tiene {free} libres y preparar este archivo necesita {needed}. Guardar menos copias de seguridad en el servidor, en Copias de seguridad, libera espacio; después vuelve a intentarlo.",
+    en: "The box's disk is nearly full: it has {free} free, and preparing this file needs {needed}.",
+    es: "El disco del servidor está casi lleno: tiene {free} libres y preparar este archivo necesita {needed}.",
   },
   "tax_office.space_ran_out": {
-    en: "The box ran short of disk space while preparing this file, so it stopped and deleted it. The file had already reached {written}; free more space than that on the box, for example by keeping fewer backups under Backups, then try again.",
-    es: "El servidor se quedó sin espacio en disco mientras preparaba este archivo, así que lo detuvo y lo borró. El archivo ya ocupaba {written}; libera más espacio que eso en el servidor, por ejemplo guardando menos copias de seguridad en Copias de seguridad, y vuelve a intentarlo.",
+    en: "The box ran short of disk space while preparing this file, so it stopped and deleted it. The file had already reached {written}.",
+    es: "El servidor se quedó sin espacio en disco mientras preparaba este archivo, así que lo detuvo y lo borró. El archivo ya ocupaba {written}.",
   },
   "tax_office.download_missing": {
-    en: "This file is no longer on the box. Choose Download again to prepare it.",
-    es: "Este archivo ya no está en el servidor. Elige Descargar para prepararlo de nuevo.",
-    "ca-ES": "Aquest fitxer ja no és al servidor. Torna a triar «Descarrega» per preparar-lo.",
-    "ca-ES-valencia":
-      "Este fitxer ja no està en el servidor. Torna a triar «Descarrega» per a preparar-lo.",
+    en: "This file is no longer on the box.",
+    es: "Este archivo ya no está en el servidor.",
+    "ca-ES": "Aquest fitxer ja no és al servidor.",
+    "ca-ES-valencia": "Este fitxer ja no està en el servidor.",
   },
   "invoice_customer.not_found": {
     en: "No full invoice names that tax number.",
@@ -599,8 +598,8 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "El servei de traducció ha fallat.",
   },
   "content.suggestion_expired": {
-    en: "The results were deleted before Waitron collected them. Press Translate all again.",
-    es: "Los resultados se borraron antes de que Waitron los recogiera. Pulsa Traducir todo de nuevo.",
+    en: "The results were deleted before Waitron collected them.",
+    es: "Los resultados se borraron antes de que Waitron los recogiera.",
     "ca-ES": "Els resultats es van esborrar abans que Waitron els recollís.",
     "ca-ES-valencia": "Els resultats es van esborrar abans que Waitron els arreplegara.",
   },
@@ -622,8 +621,8 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Un dels elements editats ja no està disponible ací.",
   },
   "content.translation_batch_invalid": {
-    en: "Check the edited names and save up to 100 items at a time. Each name can use up to 4 KiB and the whole request up to 256 KiB.",
-    es: "Revisa los nombres editados y guarda hasta 100 elementos cada vez. Cada nombre puede ocupar hasta 4 KiB y la solicitud completa hasta 256 KiB.",
+    en: "The translation changes did not use a valid format or exceeded the size limit. Each request can contain up to 100 items and 256 KiB, and each name can use up to 4 KiB.",
+    es: "Los cambios de traducción tenían un formato no válido o superaban el límite de tamaño. Cada solicitud admite hasta 100 elementos y 256 KiB, y cada nombre puede ocupar hasta 4 KiB.",
     "ca-ES": "El conjunt de canvis té un format o una mida no vàlids.",
   },
   "content.translation_refused": {
@@ -1085,9 +1084,9 @@ export const CODE_MESSAGES: Readonly<
     es: "El servidor no ha podido reintentar este envío y no ha enviado nada.",
   },
   "management.request_invalid": {
-    en: "Check the form and try again",
-    es: "Revisa el formulario e inténtalo de nuevo",
-    "ca-ES": "Revisa el formulari i torna-ho a provar.",
+    en: "The request contains invalid information.",
+    es: "La solicitud contiene datos no válidos.",
+    "ca-ES": "La sol·licitud conté dades no vàlides.",
   },
 
   "device_profile.not_found": {
@@ -1159,8 +1158,8 @@ export const CODE_MESSAGES: Readonly<
     es: "Resuelve los traslados pendientes a esta zona antes de eliminarla.",
   },
   "zone.profile_in_use": {
-    en: "Choose another service zone for the device profile before deleting this zone.",
-    es: "Elige otra zona de servicio para el perfil de dispositivo antes de eliminar esta zona.",
+    en: "This service zone is still used by a device profile.",
+    es: "Un perfil de dispositivo sigue utilizando esta zona de servicio.",
   },
   "department.order_in_progress": {
     en: "Finish the open orders in this department before deleting it.",
@@ -1211,8 +1210,8 @@ export const CODE_MESSAGES: Readonly<
     es: "Esa mesa está unida a otra. Sepárala primero",
   },
   "table.taken_off": {
-    en: "That table is off today's plan. Put it back from the till, then try again",
-    es: "Esa mesa está quitada hoy. Vuelve a ponerla desde la caja e inténtalo de nuevo",
+    en: "That table is off today's plan.",
+    es: "Esa mesa está quitada hoy.",
   },
   "merge.seats_required": {
     en: "Enter the seats for this merge",
@@ -1227,24 +1226,24 @@ export const CODE_MESSAGES: Readonly<
     es: "Hay comida en camino a esa mesa",
   },
   "floor_plan.out_of_date": {
-    en: "Someone else changed this floor plan. Reload it and try again",
-    es: "Otra persona ha cambiado este plano de sala. Vuelve a cargarlo e inténtalo de nuevo",
+    en: "Someone else changed this floor plan.",
+    es: "Otra persona ha cambiado este plano de sala.",
   },
   "floor_plan.invalid": {
-    en: "Check the floor plan's tables and try again",
-    es: "Revisa las mesas del plano de sala y vuelve a intentarlo",
+    en: "The floor plan has invalid table details.",
+    es: "Hay datos de mesa no válidos en el plano de sala.",
   },
   "tab.already_open": {
-    en: "Another party is already seated at this table. Check the floor and try again",
-    es: "Ya hay clientes sentados en esta mesa. Revisa la sala e inténtalo de nuevo",
+    en: "Another party is already seated at this table.",
+    es: "Ya hay clientes sentados en esta mesa.",
   },
   "table.needs_clearing": {
-    en: "That table needs clearing first. Mark it cleared on the till, then try again",
-    es: "Esa mesa está por recoger. Márcala como recogida en la caja e inténtalo de nuevo",
+    en: "That table still needs clearing.",
+    es: "Esa mesa está por recoger.",
   },
   "table.needs_moving": {
-    en: "That table needs moving first. Mark it moved on the till, then try again",
-    es: "Esa mesa está por mover. Márcala como movida en la caja e inténtalo de nuevo",
+    en: "That table still needs moving.",
+    es: "Esa mesa está por mover.",
   },
   "service_zone.mode_incompatible": {
     en: "That table's area has no table service. Edit the booking and choose a table in an area with table service",
@@ -1414,8 +1413,8 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Esta impressora ja no existix",
   },
   "drawer.close_not_found": {
-    en: "This drawer close is unavailable. Choose another close.",
-    es: "Este cierre de caja no está disponible. Elige otro cierre.",
+    en: "This drawer close is unavailable.",
+    es: "Este cierre de caja no está disponible.",
   },
   "working_order.not_found": {
     en: "That bill was not found",
@@ -1555,8 +1554,8 @@ export const CODE_MESSAGES: Readonly<
   // `options.label_required` and `extras.limit_exceeded` are deliberately absent: only the order
   // path's selection validators throw them, never a management route.
   "options.invalid": {
-    en: "Check the options list's names, its options and which one is the default.",
-    es: "Revisa los nombres de la lista de opciones, sus opciones y cuál es la predeterminada.",
+    en: "This options list has invalid details.",
+    es: "La lista de opciones tiene datos no válidos.",
   },
   "options.not_found": {
     en: "This options list no longer exists.",
@@ -1567,8 +1566,8 @@ export const CODE_MESSAGES: Readonly<
     es: "Introduce el nombre para el cliente en el idioma principal.",
   },
   "extras.invalid": {
-    en: "Check the extras list's name, its products, the selection limits and the prices.",
-    es: "Revisa el nombre de la lista de extras, sus productos, los límites de selección y los precios.",
+    en: "This extras list has invalid details.",
+    es: "La lista de extras tiene datos no válidos.",
   },
   "extras.not_found": {
     en: "This extras list no longer exists.",
@@ -1677,8 +1676,8 @@ export const CODE_MESSAGES: Readonly<
     es: "No se ha encontrado ese turno",
   },
   "shift.invalid": {
-    en: "Check the shift times",
-    es: "Revisa las horas del turno",
+    en: "The shift times are invalid.",
+    es: "Las horas del turno no son válidas.",
   },
   "convenio.not_found": {
     en: "Configure the venue's working-time rules first",
@@ -1713,8 +1712,8 @@ export const CODE_MESSAGES: Readonly<
     es: "Esa ausencia se solapa con otra que ya tienes",
   },
   "absence.invalid": {
-    en: "Check the time-off dates",
-    es: "Revisa las fechas de la ausencia",
+    en: "The time-off dates are invalid.",
+    es: "Las fechas de la ausencia no son válidas.",
   },
   "purchase.not_found": {
     en: "That purchase invoice could not be found",
@@ -1725,15 +1724,12 @@ export const CODE_MESSAGES: Readonly<
     es: "Esa factura del proveedor ya está registrada",
   },
   "purchase.invalid": {
-    en: "Check the amounts and VAT breakdown",
-    es: "Revisa los importes y el desglose de IVA",
+    en: "The purchase amounts or VAT breakdown are invalid.",
+    es: "Los importes o el desglose de IVA de la compra no son válidos.",
   },
-  // `shared.invalid_decimal` fires on anything `decimal()` does not accept, not only a comma: a blank,
-  // whitespace, letters, `.5` and `01.00` all reach it. The hint names the SHAPE that is accepted, so
-  // it is also true of a product price write, which answers the same code.
   "shared.invalid_decimal": {
-    en: "Check the amounts: digits with a dot only (21.00, not 21,00 or 021.00)",
-    es: "Revisa los importes: solo cifras con punto decimal (21.00, no 21,00 ni 021.00)",
+    en: "The value is invalid.",
+    es: "El valor no es válido.",
   },
   "shared.decimal_overflow": {
     en: "That amount is too large",
@@ -2817,8 +2813,8 @@ export const SET_MENU_FIELDS: Record<string, { en: string; es: string }> = {
     es: "Elige al menos un orden de plato disponible. Selecciona cada uno solo una vez por línea.",
   },
   variants: {
-    en: "Reload the dish and review the choices for its current variants.",
-    es: "Vuelve a cargar el plato y revisa las opciones de sus variantes actuales.",
+    en: "The choices no longer match the dish's current variants.",
+    es: "Las opciones ya no corresponden a las variantes actuales del plato.",
   },
 };
 

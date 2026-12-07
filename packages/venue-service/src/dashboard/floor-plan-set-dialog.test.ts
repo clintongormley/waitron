@@ -173,14 +173,14 @@ it("says when the source or department is refused or a set is gone", async () =>
   el.refusal = { code: "floor_plan_set.invalid", params: { field: "departmentId" } };
   await el.updateComplete;
   expect(field(el, "fromSetId")!.error).toBe("");
-  expect(bottom(el)).toBe("This could not be saved. Try again.");
+  expect(bottom(el)).toBe("Request unsuccessful, please try again.");
   el.refusal = { code: "floor_plan_set.not_found", params: { setId: "x" } };
   await el.updateComplete;
   expect(field(el, "fromSetId")!.error).toBe("");
   expect(bottom(el)).toBe("This set no longer exists.");
   el.refusal = { code: "server.unavailable" };
   await el.updateComplete;
-  expect(bottom(el)).toBe("This could not be saved. Try again.");
+  expect(bottom(el)).toBe("Request unsuccessful, please try again.");
 });
 
 it("speaks Spanish", async () => {

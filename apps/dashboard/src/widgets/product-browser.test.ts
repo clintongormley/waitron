@@ -3812,7 +3812,7 @@ it("reads the contents again at Delete and, when they changed, shows the new cou
   await press(el, "confirm");
   await vi.waitFor(() =>
     expect(operationAlert(el)?.textContent).toBe(
-      "These categories changed while this window was open. Review the selection and choose Delete again.",
+      "These categories changed while this window was open.",
     ),
   );
   expect(el.shadowRoot!.textContent).toContain("2 categories and 3 products");
