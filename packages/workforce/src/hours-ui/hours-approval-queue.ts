@@ -355,7 +355,7 @@ export class HoursApprovalQueue extends LitElement {
         color: var(--wt-color-text-muted);
       }
       .finished li > p {
-        padding-inline: var(--wt-space-4);
+        padding: 0 var(--wt-space-3) var(--wt-space-3) var(--wt-space-4);
       }
       .day-facts time,
       .time-range,

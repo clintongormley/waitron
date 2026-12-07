@@ -263,6 +263,32 @@ it.each([
   },
 );
 
+it.each(["till", "dashboard"])(
+  "keeps the own-hours refusal clear of the row divider on the %s",
+  async (app) => {
+    const { root } = await mount(
+      {
+        items: [],
+        finishedDays: [
+          { ...own, times: [...times], workedMinutes: 450 },
+          { ...other, times: [...times], workedMinutes: 420 },
+        ],
+      },
+      { dashboard: app === "dashboard" },
+    );
+    const row = root.querySelector(".finished li")!;
+    const refusal = row.querySelector(":scope > p")!;
+    expect(refusal.textContent).toContain("You don’t have permission to approve your own hours.");
+    const text = document.createRange();
+    text.selectNodeContents(refusal);
+    const facts = getComputedStyle(row.querySelector(".day-facts")!);
+    const divider = row.nextElementSibling!.getBoundingClientRect().top;
+    expect(divider - text.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(
+      parseFloat(facts.paddingInlineEnd),
+    );
+  },
+);
+
 it.each<{ label: string; item: CorrectionItem; canSelfApprove?: boolean; buttons: string[] }>([
   {
     label: "another worker's request",
