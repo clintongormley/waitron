@@ -2377,17 +2377,19 @@ export class MenusScreen extends LitElement {
           event.stopPropagation();
           this.#openMove([event.detail.key]);
         }}
-        @wt-include-edit=${(event: CustomEvent<{ memberId: string }>) => {
+        @wt-include-edit=${(event: CustomEvent<{ path: string[]; memberId: string }>) => {
           event.stopPropagation();
-          const id = event.detail.memberId;
-          const placement = draft.includePlacement(id);
+          const { path, memberId } = event.detail;
+          const placement = draft.includePlacement(memberId);
           if (!placement) return;
-          if (draft.hasSavedPlacement(id))
-            void this.#structureAddress
-              .open("edit-placement", id)
-              .then(() => this.#restoreStructureEditor());
+          const clicked = [...path, memberId];
+          if (draft.hasSavedPlacement(memberId))
+            void this.#structureAddress.open("edit-placement", memberId).then(() => {
+              this.#restoreStructureEditor();
+              if (this.editingInclude?.memberId === memberId) this.#returnFocusTo(clicked);
+            });
           else {
-            this.#returnFocusTo(placement.path);
+            this.#returnFocusTo(clicked);
             this.editingInclude = placement.node;
           }
         }}

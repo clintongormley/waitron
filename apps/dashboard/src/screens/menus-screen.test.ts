@@ -6446,6 +6446,27 @@ describe("an include's Edit dialog", () => {
     );
   });
 
+  it("returns focus to the clicked placement row when its parent section appears twice", async () => {
+    const drinks = (id: string) => ({ ...drinksNode(id), children: [includedWineNode] });
+    const favourites = { ...lunchNodes()[2]!, children: [drinks("m-fav-drinks")] };
+    const el = await mountLunch(api({}, [drinks("m-drinks"), favourites]));
+    await toggleRow(el, "m-drinks");
+    await toggleRow(el, "m-fav");
+    await toggleRow(el, "m-fav/m-fav-drinks");
+    const key = "m-fav/m-fav-drinks/included-wine";
+    await rowAction(el, key, "edit");
+    const dialog = includeModal(el);
+    await expect.poll(() => dialog.open).toBe(true);
+    const closed = dialogClosed(dialog);
+    await userEvent.click(
+      includeForm(el).shadowRoot!.querySelector<HTMLElement>('[data-test="cancel"]')!,
+    );
+    await closed;
+    await expect
+      .poll(() => structureRows(el).shadowRoot.activeElement?.getAttribute("data-test"))
+      .toBe(`actions-${key}`);
+  });
+
   it("returns to Structure when the copied placement is missing", async () => {
     const el = await mount(api(), `${LUNCH_PATH}/edit-placement/missing`);
     await expect.poll(() => location.pathname).toBe(LUNCH_PATH);
