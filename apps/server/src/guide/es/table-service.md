@@ -229,8 +229,7 @@ devolución posterior va en la factura completa.
 Para cambiar el cliente de una factura completa cobrada, ábrela en **Buscar cuenta** y elige
 **Cambiar cliente**. La pantalla se abre con los datos del cliente. Corrígelos y elige **Emitir
 factura rectificativa**: Waitron emite una factura rectificativa con estos datos y los importes no
-cambian. Con otro número fiscal, tipo de documento o país de expedición, y en algunas facturas cuyos
-importes ya se corrigieron, el botón dice **Emitir factura nueva**: Waitron anula la factura con una
+cambian. Con otro número fiscal, tipo de documento o país de expedición, el botón dice **Emitir factura nueva**: Waitron anula la factura con una
 factura rectificativa, emite una factura nueva con estos datos y la abre. La línea bajo los datos
 dice adónde va la factura rectificativa, o la factura nueva cuando se emite una; elige **Cambiar**
 para enviarla a otro sitio. Necesitas **Emitir tickets y facturas rectificativos**; si no lo tienes,

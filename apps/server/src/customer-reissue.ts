@@ -24,8 +24,8 @@ import type { DeviceRequestConfig } from "./trading-context.js";
 /**
  * Moves the full invoice `ids.saleId` to `ask.recipient` (`recordCustomerReissue`): the credit goes
  * the way the give-back form would show (`readShownCorrectiveDelivery`); the new invoice the way
- * staff chose in `ask.delivery`, else that same way when it prints, else the way the form would
- * show with no email, since the address the original went to is the old customer's. A way marked
+ * staff chose in `ask.delivery`, else the way the form would show for the credit when that way
+ * prints, else the way the form would show with no email, since the address the original went to is the old customer's. A way marked
  * `byDefault` is no choice of staff's, as it may be the old customer's address. Each document that
  * does not go out is recorded unsent (`sendFiledInvoice`).
  */

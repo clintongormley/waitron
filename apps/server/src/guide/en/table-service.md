@@ -214,8 +214,7 @@ made afterwards goes on the full invoice.
 To change the customer on a paid full invoice, open it in **Find a bill** and choose **Change
 customer**. The screen opens with the customer's details. Correct them and choose **Issue corrective
 invoice**: Waitron issues a corrective invoice with these details, and the amounts stay the same.
-With another tax number, document type or issuing country, and on some invoices whose amounts were
-already corrected, the button reads **Issue new invoice**: Waitron cancels the invoice with a
+With another tax number, document type or issuing country, the button reads **Issue new invoice**: Waitron cancels the invoice with a
 corrective invoice, issues a new invoice with these details and opens it. The line under the details
 says where the corrective invoice goes, or the new invoice when one is issued; choose **Change** to
 send it elsewhere. You need **Issue corrective receipts and invoices**; if you do not have it,

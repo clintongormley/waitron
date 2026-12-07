@@ -54,7 +54,7 @@ describe("customerChangeRefusal", () => {
       ],
       [
         refused("sale.reissue_not_admitted", { reason: "already_moved" }),
-        "This invoice has already gone to another customer.",
+        "This invoice already replaces another invoice, or was replaced by one, so it cannot go to another customer.",
       ],
       [
         refused("sale.reissue_not_admitted", { reason: "correction_open" }),
