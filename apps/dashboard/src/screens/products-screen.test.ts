@@ -2041,6 +2041,31 @@ describe("menu-screen", () => {
       );
     });
 
+    it("opens a saved attached option in place and links to the Options library", async () => {
+      const label = {
+        id: "rare",
+        name: "Rare",
+        kitchenName: "RAR",
+        customerName: { es: "Poco hecho" },
+        available: true,
+      };
+      const api = stubApi({
+        listOptionLists: vi.fn().mockResolvedValue([{ ...optionLists[0], labels: [label] }]),
+      });
+      const { el, form, row } = await openProduct(api, "options");
+      activator(row).click();
+      await el.updateComplete;
+      await expect.poll(() => form.open).toBe(true);
+      const address = location.pathname;
+      const link = form.shadowRoot!.querySelector<HTMLAnchorElement>('a[data-test="open-label-0"]');
+      expect(link?.getAttribute("href")).toBe("/options/list/opt-list-1/edit-option/rare");
+      link!.click();
+      const child = form.shadowRoot!.querySelector("dashboard-option-label-form")!;
+      await expect.poll(() => child.value?.id).toBe("rare");
+      expect(location.pathname).toBe(address);
+      expect(editor(el).open).toBe(true);
+    });
+
     it("goes back to the row's menu after Cancel and after a save, when the menu's Edit opened it", async () => {
       const api = apiFor("options");
       const { el, form, row } = await openProduct(api, "options");

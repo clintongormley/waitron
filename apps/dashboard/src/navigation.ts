@@ -26,6 +26,12 @@ export function modifierListPath(kind: "extras" | "options", id?: string): strin
   return id === undefined ? base : `${base}/list/${encodePathSegment(id)}`;
 }
 
+export const optionEditor = "edit-option";
+
+export function optionEditorPath(listId: string, labelId: string): string {
+  return `${modifierListPath("options", listId)}/${optionEditor}/${encodePathSegment(labelId)}`;
+}
+
 export const translationsNav = {
   screen: "translations",
   labelKey: "nav.translations" satisfies StringKey,
@@ -82,7 +88,7 @@ export const dashboardPath: UrlPathConfig = {
     },
     "set-menus": { setMenu: "menu", view: "view" },
     extras: { list: "list" },
-    options: { list: "list" },
+    options: { list: "list", [optionEditor]: optionEditor },
     orders: {
       order: "order",
       status: "status",

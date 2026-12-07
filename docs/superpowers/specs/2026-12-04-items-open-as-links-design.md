@@ -65,7 +65,9 @@ link menu, middle-click or "Copy link", and screen readers would still announce 
 
 On 7 December 2026 the watcher cleared use of the Extras or Options editor when you open an
 attached list in a new tab. List edits save directly to the shared list. A plain click still opens
-the form over the product with the existing Back behaviour.
+the form over the product with the existing Back behaviour. The same choice covers a saved option opened from that form: its link opens the saved option
+over its list in Options. An ordinary click edits it over the product’s list. The watcher
+cleared this at 12:01 on 7 December 2026.
 
 ## 3. How it works today
 

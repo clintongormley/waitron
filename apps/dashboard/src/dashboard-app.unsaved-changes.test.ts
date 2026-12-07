@@ -1828,6 +1828,90 @@ describe("a Structure tab product row's Edit product link under the app's link r
   });
 });
 
+describe("Options browser history", () => {
+  async function editOption() {
+    const base = "/options/list/cooking";
+    const option = {
+      id: "rare",
+      name: "Rare",
+      kitchenName: "RAR",
+      customerName: { en: "Pink inside" },
+      available: true,
+    };
+    const m = await mount({
+      getMe: async () => ({
+        personId: "p1",
+        displayName: "Ada",
+        email: "ada@example.com",
+        roleIds: ["manager"],
+        locale: "en-GB",
+        venueLocale: "en-GB",
+        sessionDefault: "en-GB",
+        venueName: "Venue",
+        permissions: ["menu.manage", "venue.view"],
+        modules: [],
+      }),
+      listOptionLists: async () => [
+        {
+          id: "cooking",
+          name: "Cooking",
+          customerName: { en: "How cooked?" },
+          kitchenName: "COOK",
+          active: true,
+          defaultLabelId: "rare",
+          labels: [option],
+          usage: { products: 2 },
+        },
+      ],
+    });
+    await navigationGuardFor(window)!.write(base);
+    const form = () =>
+      m.app
+        .shadowRoot!.querySelector("dashboard-modifiers-screen")
+        ?.shadowRoot?.querySelector("dashboard-option-list-form")!;
+    await expect.poll(() => form()?.open).toBe(true);
+    const parentName = form().shadowRoot!.querySelector<WtInput>('wt-input[name="name"]')!;
+    parentName.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Edited list" } }));
+    await form().updateComplete;
+    form().shadowRoot!.querySelector<HTMLElement>('[data-test="open-label-0"]')!.click();
+    const childAddress = `${base}/edit-option/rare`;
+    await expect.poll(() => location.pathname).toBe(childAddress);
+    const child = form().shadowRoot!.querySelector("dashboard-option-label-form")!;
+    await expect.poll(() => child.open).toBe(true);
+    const optionName = child.shadowRoot!.querySelector<WtInput>('wt-input[name="label-name"]')!;
+    optionName.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Edited option" } }));
+    await child.updateComplete;
+    return { ...m, base, childAddress, child, optionName, parentName };
+  }
+
+  it("asks on Back about the edited option and preserves the dirty list", async () => {
+    const m = await editOption();
+    history.back();
+    await expect.poll(() => m.question.open).toBe(true);
+    expect(location.pathname).toBe(m.childAddress);
+    await choose(m, "keep");
+    expect(m.child.open).toBe(true);
+    expect(m.optionName.value).toBe("Edited option");
+    history.back();
+    await expect.poll(() => m.question.open).toBe(true);
+    await choose(m, "discard");
+    await expect.poll(() => location.pathname).toBe(m.base);
+    expect(m.child.open).toBe(false);
+    expect(m.parentName.value).toBe("Edited list");
+  });
+
+  it("asks once when Escape closes an edited option over its dirty list", async () => {
+    const m = await editOption();
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => m.question.open).toBe(true);
+    await choose(m, "discard");
+    await expect.poll(() => location.pathname).toBe(m.base);
+    expect(m.child.open).toBe(false);
+    expect(m.question.open).toBe(false);
+    expect(m.parentName.value).toBe("Edited list");
+  });
+});
+
 describe("Products browser history", () => {
   async function onProducts(address = "/products", options: Partial<DashboardApi> = {}) {
     const products = menuProductApi();

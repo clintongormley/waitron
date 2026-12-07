@@ -12,8 +12,8 @@ Back closes the option and Forward reopens it while keeping other list edits.
   §§3.1 and 3.4. The option's **Done** stages its changes. The earlier critique frames are set aside.
 - `2026-12-04-items-open-as-links-design.md` §§2, 4.2, 4.3, 5 and 6, approved 4 December in words.
   The 7 December 09:11 watcher decision sends attached-list new tabs to the library. This cut
-  proposes the same destination for attached options, with today's in-place click and Back in the
-  product editor. Record this choice in §2 only after clearance.
+  uses the same destination for attached options, cleared by the watcher at 12:01 on 7 December.
+  A plain click still opens inside the product, with its existing Back behaviour.
 
 **Pieces used**
 
@@ -25,23 +25,24 @@ Back closes the option and Forward reopens it while keeping other list edits.
 
 - [ ] In `option-list-form.test.ts`, check both hrefs, native Ctrl/Cmd/middle click, an ordinary
   click with slight movement, Enter, returning focus, and button fallback on a new option. Keep
-  the grip, Default and Remove checks. `modifiers-screen.test.ts` checks direct entry to an
-  unavailable-to-order option, closing a copied child to its parent, and a missing child with a
-  visible notice inside the list. `dashboard-app.unsaved-changes.test.ts` exercises Options with
-  a dirty list: open and Forward without a prompt, Keep and Discard only the child on Back, and
-  ask once on Escape. `products-screen.test.ts` checks that a product's attached option link opens
-  in place without changing the product address. Observe the expected failures before production edits.
+  the grip, Default and Remove checks. `modifiers-screen.test.ts` checks a draft option including
+  Unavailable, a copied child and a list switch. `dashboard-app.unsaved-changes.test.ts` checks
+  Keep and Discard only the child on Back, and one question on Escape. `products-screen.test.ts`
+  checks the in-place attached option click. Existing variant tests cover shared address logic.
+  Observe the expected failures before production edits.
 - [ ] `navigation.ts` gives `/options/list/<listId>/edit-option/<labelId>` its own address builder
   and adds the option pair only under Options. Extract the existing address and navigation-scope
   logic from `product-variant-address.ts` into `screens/child-editor-address.ts`, parameterised by
   parent and child key and the open draft form. Keep each form's own selection rules. The two
-  existing variant callers use the extracted logic and retain their addresses. Put `wt-notice`
-  inside each open form. If the Options id has no list, clear it. Clear `edit-option` on a list
+  existing variant callers use the extracted logic and retain their addresses, imports and names.
+  Use `wt-notice duration="0"` inside each open form and retain `variant-unavailable`. If the
+  Options id has no list, clear it. Clear `edit-option` on a list
   switch in both the list history push and the replacement path, including a standalone screen.
 - [ ] `modifiers-screen.ts` handles accepted child changes even when the list id stays the same.
   `option-list-form.ts` resolves the id after seeding the list and against current draft rows.
-  A saved option removed from the draft, or an unknown id, clears the child and shows the notice.
-  An unavailable-to-order option can still be edited. Link only saved ids, turn off native link
+  A saved option removed from the draft quietly clears the child. An id missing from the saved list
+  shows “This option could not be found.” / “No se ha encontrado esta opción.” An
+  unavailable-to-order option can still be edited. Link only saved ids, turn off native link
   drag, and keep the busy controls disabled. Remember whether the row or **Edit** opened the child
   for focus return. Use the row when closing a copied child. Commit **Done** to the list draft
   before stepping back. The small Options branch in `dashboard-app.ts` uses the child-only draft
