@@ -1,5 +1,8 @@
+import { css, type LitElement } from "lit";
+import type { WtDataTable, WtModal } from "@waitron/ui";
 import type { DiscoveredPrinter, PagePrinterEntry, PrintAgentRow } from "../api/printing-api.js";
 import type { StringKey } from "../i18n/strings.js";
+import { discoveredPrinterLabel } from "./discovered-printer-agent-details.js";
 
 /** What an office printer's discovery row offers, judged against the venue's page printers. */
 export type OfficeRow =
@@ -33,6 +36,16 @@ export function deviceKey(device: DiscoveredPrinter): string {
 /** One agent's report of one device, where `FoundPrinter.key` spans the agents. */
 export function reportKey(device: DiscoveredPrinter): string {
   return `${device.agentId}:${deviceKey(device)}`;
+}
+
+export async function focusFoundPrinter(screen: LitElement, action: string): Promise<void> {
+  await screen.updateComplete;
+  const table = screen.renderRoot.querySelector<WtDataTable>("[data-test=discovered-table]");
+  const found = screen.renderRoot.querySelector<WtModal>("[data-test=new-printer-modal]");
+  await found?.updateComplete;
+  await table?.updateComplete;
+  if (!found?.open) return;
+  table?.shadowRoot?.querySelector<HTMLElement>(`[data-test=${CSS.escape(action)}]`)?.focus();
 }
 
 const OTHER_AGENT = 2;
@@ -92,3 +105,127 @@ export function foundPrinters(
     return { key, device, office, reports: group.map((report) => report.device) };
   });
 }
+
+export function sharesOfficeHost(
+  found: readonly FoundPrinter[],
+  printer: DiscoveredPrinter,
+): boolean {
+  return found.some(
+    ({ device, office }) => office && device !== printer && hostOf(device) === hostOf(printer),
+  );
+}
+
+export function sharesBluetoothName(
+  displayed: readonly DiscoveredPrinter[],
+  printer: DiscoveredPrinter,
+): boolean {
+  return (
+    printer.transport === "bluetooth" &&
+    displayed.some(
+      (other) =>
+        other !== printer &&
+        other.transport === "bluetooth" &&
+        other.agentId === printer.agentId &&
+        discoveredPrinterLabel(other) === discoveredPrinterLabel(printer),
+    )
+  );
+}
+
+export const discoveryStyles = css`
+  wt-modal[data-test="new-printer-modal"]::part(dialog),
+  wt-modal[data-test="name-printer-modal"]::part(dialog) {
+    height: fit-content;
+  }
+  wt-modal[data-test="new-printer-modal"]::part(description) {
+    color: var(--wt-color-text-muted);
+  }
+  wt-data-table[data-test="discovered-table"]::part(table-head) {
+    display: none;
+  }
+  wt-data-table::part(found-printer-cell) {
+    vertical-align: middle;
+  }
+  wt-data-table[data-test="discovered-table"]::part(printer-meta) {
+    margin-block-start: var(--wt-space-1);
+    font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
+  }
+  .scan-actions [role="status"] {
+    font-size: var(--wt-font-size-sm);
+    --wt-spinner-arc: var(--wt-color-primary);
+  }
+  wt-data-table::part(discovered-details) {
+    overflow-wrap: anywhere;
+  }
+  wt-data-table::part(found-printer-name) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--wt-space-2);
+  }
+  wt-data-table::part(bluetooth-address) {
+    display: inline-block;
+    max-inline-size: 100%;
+    overflow-wrap: normal;
+  }
+  wt-data-table::part(discovered-page-printer),
+  wt-data-table::part(page-printer-hint) {
+    color: var(--wt-color-text-muted);
+  }
+  wt-data-table::part(page-printer-error) {
+    display: block;
+    max-inline-size: min(28vw, calc(var(--wt-space-4) * 17));
+    color: var(--wt-color-danger);
+    font-size: var(--wt-font-size-sm);
+  }
+  wt-data-table::part(page-printer-hint) {
+    display: block;
+    max-inline-size: min(28vw, calc(var(--wt-space-4) * 17));
+    font-size: var(--wt-font-size-sm);
+  }
+  wt-data-table::part(page-printer-action) {
+    display: block;
+    max-inline-size: min(40vw, calc(var(--wt-space-4) * 17));
+  }
+
+  wt-data-table::part(bluetooth-actions) {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--wt-space-2);
+    align-items: center;
+    inline-size: max-content;
+    max-inline-size: min(40vw, calc(var(--wt-space-4) * 20));
+    /* A button's label stays on one line: the cap gives way to the widest one instead. */
+    min-width: min-content;
+    white-space: nowrap;
+  }
+  wt-data-table::part(bluetooth-status) {
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+  wt-data-table::part(bluetooth-problem) {
+    color: var(--wt-color-danger);
+  }
+  wt-data-table::part(bluetooth-progress) {
+    display: flex;
+    gap: var(--wt-space-2);
+    align-items: center;
+  }
+
+  .probe-panel {
+    margin-block: var(--wt-space-3);
+    border: 1px solid var(--wt-color-border);
+    border-radius: var(--wt-radius-sm);
+  }
+  .probe-panel:not([open])::part(section) {
+    padding-block: var(--wt-field-line-width);
+  }
+  .scan-actions {
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: var(--wt-space-3);
+  }
+`;

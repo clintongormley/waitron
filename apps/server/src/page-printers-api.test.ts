@@ -1,6 +1,6 @@
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
-import { seedPersons } from "@waitron/identity/test/person-rows.js";
+import { removeBuiltInPermissionForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { eq } from "drizzle-orm";
@@ -13,7 +13,8 @@ import {
   withTransaction,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedCashSale, seedVenue } from "@waitron/db/testing/seed.js";
+import { seedCashSale, seedDeviceProfiles, seedVenue } from "@waitron/db/testing/seed.js";
+import { emptyPrinterLists, readProfilePrinterLists } from "@waitron/layouts";
 import { startManagementSession } from "@waitron/identity";
 import { nodeId as brandNodeId } from "@waitron/shared";
 import { createPrinter, enqueuePrintJob } from "@waitron/printing";
@@ -551,6 +552,75 @@ describe("page-printer management routes", () => {
     expect(await response.json()).toContainEqual(
       expect.objectContaining({ id, printerHold: "cover_open" }),
     );
+  });
+
+  it("adds only the full-invoice assignment and keeps it when another agent takes over", async () => {
+    const [profile] = await seedDeviceProfiles(suite.db, [{ name: "Bar", formFactor: "pos" }]);
+    const app = mountApp();
+    const first = await joinAgent(app, "First agent");
+    const second = await joinAgent(app, "Second agent");
+    const host = "10.61.8.4";
+    await scan(app, first.token, [officeEntry(host)]);
+    const { id } = await registered(
+      app,
+      target(first.agentId, host, { profileIds: [profile!.id] }),
+    );
+    const lists = () => withTransaction(suite.db, (tx) => readProfilePrinterLists(tx, profile!.id));
+    expect(await lists()).toEqual({ ...emptyPrinterLists(), invoicePrinterIds: [id] });
+    await scan(app, second.token, [officeEntry(host)]);
+    expect(await registered(app, target(second.agentId, host))).toEqual({
+      id,
+      outcome: "repointed",
+    });
+    expect((await stored(id))!.agentId).toBe(second.agentId);
+    expect(await lists()).toEqual({ ...emptyPrinterLists(), invoicePrinterIds: [id] });
+  });
+
+  it("requires venue.configure to add an office printer with profiles", async () => {
+    const [profile] = await seedDeviceProfiles(suite.db, [{ name: "Bar", formFactor: "pos" }]);
+    const app = mountApp();
+    const agent = await joinAgent(app, "Office agent");
+    const host = "10.61.8.6";
+    await scan(app, agent.token, [officeEntry(host)]);
+    await withTransaction(suite.db, (tx) =>
+      removeBuiltInPermissionForTest(tx, "manager", "venue.configure"),
+    );
+
+    const response = await register(
+      app,
+      target(agent.agentId, host, { profileIds: [profile!.id] }),
+    );
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({
+      error: { code: "authorization.not_permitted", params: { permission: "venue.configure" } },
+    });
+    expect(await list(app)).toEqual([]);
+    expect(
+      await withTransaction(suite.db, (tx) => readProfilePrinterLists(tx, profile!.id)),
+    ).toEqual(emptyPrinterLists());
+  });
+
+  it("does not register an office printer when a purpose is refused", async () => {
+    const [profile] = await seedDeviceProfiles(suite.db, [{ name: "Bar", formFactor: "pos" }]);
+    const app = mountApp();
+    const agent = await joinAgent(app, "Office agent");
+    const host = "10.61.8.5";
+    await scan(app, agent.token, [officeEntry(host)]);
+
+    for (const [field, ids] of [
+      ["stationIds", [randomUUID()]],
+      ["profileIds", [profile!.id, randomUUID()]],
+    ] as const) {
+      const response = await register(app, target(agent.agentId, host, { [field]: ids }));
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: { code: "management.request_invalid", params: { field } },
+      });
+      expect(await list(app)).toEqual([]);
+      expect(
+        await withTransaction(suite.db, (tx) => readProfilePrinterLists(tx, profile!.id)),
+      ).toEqual(emptyPrinterLists());
+    }
   });
 
   it("re-points an active printer to a new agent's fresh entry at its address, under the same id", async () => {

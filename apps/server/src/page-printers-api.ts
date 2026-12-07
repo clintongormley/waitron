@@ -30,6 +30,7 @@ import {
   type DiscoveryWindow,
   type PagePrinterDiscovery,
 } from "./page-printers.js";
+import { assignAddedPrinter, requestedPrinterProfiles } from "./printer-profile-assignments.js";
 import type { PageTestPages } from "./page-test-pages.js";
 import { pagePrinterHold, readSendingPagePrinters } from "./invoice-delivery-status.js";
 import { readPrinterJobSummaries } from "./printer-job-summaries.js";
@@ -130,19 +131,23 @@ export function mountPagePrintersApi(app: Hono, deps: PagePrintersApiDeps, log: 
     }),
   );
 
-  // Capabilities and agent come from the named discovery entry; the body's only other say is the name.
+  // The discovery entry determines the capabilities and the agent that can reach the queue.
   app.post("/management-api/page-printers", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const body = await readJsonBody<Record<string, unknown>>(c);
-      const result = await gated(sessionId, (tx) => {
+      const result = await gated(sessionId, async (tx) => {
         const agentId = requireBodyUuid(body.agentId, "agentId");
         const host = requireString(body.host, "host").trim();
         if (host === "") throw new AppError("management.request_invalid", { field: "host" });
         const port = requirePort(body.port);
         const resourcePath = requireString(body.path, "path");
         const named = body.name === undefined ? "" : requireString(body.name, "name").trim();
-        return registerPagePrinter(
+        if (body.stationIds !== undefined) {
+          throw new AppError("management.request_invalid", { field: "stationIds" });
+        }
+        const profileIds = await requestedPrinterProfiles(tx, sessionId, body.profileIds);
+        const printer = await registerPagePrinter(
           tx,
           {
             name: named === "" ? host : named,
@@ -150,6 +155,8 @@ export function mountPagePrintersApi(app: Hono, deps: PagePrintersApiDeps, log: 
           },
           deps.discoveryWindow(),
         );
+        await assignAddedPrinter(tx, printer.id, "a4", profileIds);
+        return printer;
       });
       return c.json(result, result.outcome === "created" ? 201 : 200);
     }),

@@ -10,13 +10,7 @@ import {
   receiptRollColumns,
 } from "@waitron/db";
 import { authorizeManager } from "@waitron/identity";
-import {
-  isSharedDisplay,
-  listDeviceProfiles,
-  readProfilePrinterLists,
-  setPrinterPortable,
-  setProfilePrinterLists,
-} from "@waitron/layouts";
+import { setPrinterPortable } from "@waitron/layouts";
 import { readReceiptLanguage } from "@waitron/menu";
 import { cardReaders } from "@waitron/payments";
 import { isBluetoothAddress } from "@waitron/print-agent";
@@ -39,7 +33,7 @@ import {
   requireBodyUuid,
 } from "@waitron/server-kit";
 import { AppError, steadyNow } from "@waitron/shared";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { Hono } from "hono";
 import { readPrinterHolders } from "./device-equipment.js";
 import { readPrinterJobSummaries } from "./printer-job-summaries.js";
@@ -48,6 +42,7 @@ import type { PrintApiDeps, PrintPermissionGate } from "./print-api-deps.js";
 import { run, runEquipmentLabel } from "./print-api-errors.js";
 import {
   optionalString,
+  optionalIds,
   nullableOptionalInt,
   optionalBool,
   nullableOptionalString,
@@ -57,6 +52,8 @@ import type {
   BluetoothCommandStatus,
 } from "./printer-bluetooth-commands.js";
 import { readPrinterDeleteImpact, deletePrinter } from "./printer-delete.js";
+import { assignAddedPrinter, requestedPrinterProfiles } from "./printer-profile-assignments.js";
+import { attachPrinterToStation } from "./station-printers.js";
 import { layOutPrinterTestPage } from "./printer-test-page.js";
 import { formatSampleReceipt } from "./sample-receipt.js";
 import { resolveSessionLocale } from "./session-locale.js";
@@ -122,7 +119,9 @@ export function mountPrintPrintersRoutes(
       const portable = optionalBool(body.portable, "portable");
       if (portable !== undefined) input.portable = portable;
       if (body.pickupRoles !== undefined) input.pickupRoles = requirePickupRoles(body.pickupRoles);
-      const created = await gated(sessionId, (tx) => {
+      const created = await gated(sessionId, async (tx) => {
+        const profileIds = await requestedPrinterProfiles(tx, sessionId, body.profileIds);
+        const stationIds = optionalIds(body.stationIds, "stationIds");
         // Weaker than its name: it matches only the host text (ignoring case) and port an agent
         // reported recently; a different port, a name instead of an address, or an edit through
         // PATCH is accepted.
@@ -135,61 +134,14 @@ export function mountPrintPrintersRoutes(
         }
         if (input.transport === "bluetooth" && input.localKey !== undefined)
           bluetoothCommands.refuseWhileForgetting(input.localKey);
-        return createPrinter(tx, input);
+        const result = await createPrinter(tx, input);
+        await assignAddedPrinter(tx, result.id, "receipt", profileIds);
+        for (const stationId of stationIds) {
+          await attachPrinterToStation(tx, { stationId, printerId: result.id });
+        }
+        return result;
       });
       return c.json(created, 201);
-    }),
-  );
-
-  app.put("/management-api/printers/:id/profiles", (c) =>
-    run(c, log, async () => {
-      const sessionId = requireManagementSession(c);
-      const id = requireUuidParam(c.req.param("id"), "PrinterId");
-      const { profileIds } = await readJsonBody<{ profileIds?: unknown }>(c);
-      if (!Array.isArray(profileIds))
-        throw new AppError("management.request_invalid", { field: "profileIds" });
-      const ids = [
-        ...new Set(profileIds.map((profileId) => requireBodyUuid(profileId, "profileIds"))),
-      ];
-      await gated(sessionId, async (tx) => {
-        await authorizeManager(tx, {
-          managementSessionId: sessionId,
-          permission: "venue.configure",
-        });
-        // Both printer kinds are assigned here, each to its own lists.
-        const [printer] = await tx
-          .select({ kind: printers.kind })
-          .from(printers)
-          .where(
-            and(
-              eq(printers.id, id),
-              inArray(printers.kind, ["receipt", "a4"]),
-              eq(printers.active, true),
-              isNull(printers.deletedAt),
-            ),
-          );
-        if (!printer) throw new AppError("printer.not_found", { id });
-        const profiles = await listDeviceProfiles(tx);
-        const eligible = new Set(
-          profiles
-            .filter((profile) => !isSharedDisplay(profile.formFactor))
-            .map((profile) => profile.id),
-        );
-        if (ids.some((profileId) => !eligible.has(profileId)))
-          throw new AppError("management.request_invalid", { field: "profileIds" });
-        const keys =
-          printer.kind === "a4"
-            ? (["invoicePrinterIds"] as const)
-            : (["receiptPrinterIds", "paymentSlipPrinterIds"] as const);
-        for (const profileId of ids) {
-          const lists = await readProfilePrinterLists(tx, profileId);
-          const missing = keys.filter((key) => !lists[key].includes(id));
-          if (missing.length === 0) continue;
-          for (const key of missing) lists[key].push(id);
-          await setProfilePrinterLists(tx, profileId, lists);
-        }
-      });
-      return c.body(null, 204);
     }),
   );
 

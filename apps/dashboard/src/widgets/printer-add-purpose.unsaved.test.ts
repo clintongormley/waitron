@@ -10,7 +10,7 @@ import {
   mountWidget,
   reattachAfterDetachedUpdate,
 } from "./test-helpers.js";
-import "./page-printer-add.js";
+import "./printer-add-purpose.js";
 
 const entry: PagePrinterEntry = {
   agentId: "a1",
@@ -29,7 +29,7 @@ class PagePrinterLeaveApp extends LitElement {
     registerPagePrinter: vi.fn().mockResolvedValue({ id: "pp1", outcome: "created" }),
   };
   override render() {
-    return html`<dashboard-page-printer-add
+    return html`<dashboard-printer-add-purpose
         .api=${this.api}
         .entry=${this.entry}
         .suggestedName=${this.suggestedName}
@@ -41,18 +41,18 @@ class PagePrinterLeaveApp extends LitElement {
           this.entry = null;
           this.requestUpdate();
         }}
-      ></dashboard-page-printer-add
+      ></dashboard-printer-add-purpose
       >${this.leave.render({ heading: t("unsaved.heading"), message: t("unsaved.message"), keepLabel: t("unsaved.keep"), discardLabel: t("unsaved.discard") })}`;
   }
 }
 customElements.define("page-printer-leave-test-app", PagePrinterLeaveApp);
 afterEach(cleanupWidgets);
 
-type Dialog = HTMLElementTagNameMap["dashboard-page-printer-add"];
+type Dialog = HTMLElementTagNameMap["dashboard-printer-add-purpose"];
 
 async function mount(props: Partial<PagePrinterLeaveApp> = {}) {
   const { el: app } = await mountWidget<PagePrinterLeaveApp>("page-printer-leave-test-app", props);
-  const dialog = app.shadowRoot!.querySelector("dashboard-page-printer-add")!;
+  const dialog = app.shadowRoot!.querySelector("dashboard-printer-add-purpose")!;
   await dialog.updateComplete;
   await dialog.shadowRoot!.querySelector("wt-modal")!.updateComplete;
   return { app, dialog };

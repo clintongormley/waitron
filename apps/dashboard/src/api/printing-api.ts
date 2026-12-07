@@ -79,6 +79,8 @@ export interface PrinterStationName {
 
 export interface PrinterInput {
   name: string;
+  profileIds?: string[];
+  stationIds?: string[];
   transport: PrintTransport;
   host?: string;
   port?: number;
@@ -381,9 +383,6 @@ export class PrintingApi extends BackupApi {
   ): Promise<{ id: string; outcome: "created" | "restored" | "enabled" }> {
     return this.#request("/management-api/printers", "POST", input);
   }
-  assignPrinterProfiles(id: string, profileIds: string[]): Promise<void> {
-    return this.#request(`/management-api/printers/${id}/profiles`, "PUT", { profileIds });
-  }
   startPrinterDiscovery(): Promise<{ discoveryUntil: number }> {
     return this.#request<{ discoveryUntil: number }>(
       "/management-api/printer-discovery/start",
@@ -417,7 +416,7 @@ export class PrintingApi extends BackupApi {
   }
   /** Adds the printer, enables the disabled one at that queue, or moves the active one to this agent. */
   registerPagePrinter(
-    input: PagePrinterEntry & { name?: string },
+    input: PagePrinterEntry & { name?: string; profileIds?: string[] },
   ): Promise<{ id: string; outcome: "created" | "enabled" | "repointed" }> {
     return this.#request("/management-api/page-printers", "POST", input);
   }

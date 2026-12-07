@@ -153,7 +153,21 @@ export const catalanPrinters = {
   "printers.newer_jobs": "Treballs d’impressió més recents",
   "printers.older_jobs": "Treballs d’impressió més antics",
   "printers.host_required": "Cal el nom o l’adreça IP de l’ordinador",
-  "printers.probe_title": "Comprova una adreça coneguda",
+  "printers.purpose_add": "Afegeix la impressora",
+  "printers.purpose_heading": "Què imprimirà?",
+  "printers.purpose_setup": "Configura {device}",
+  "printers.purpose_office_kind": "Impressora d’oficina (A4)",
+  "printers.purpose_network": "Xarxa",
+  "printers.discovery_pairs_with": "s’aparella amb {name}",
+  "printers.purpose_portable": "portàtil",
+  "printers.purpose_still_looking": "Encara cercant…",
+  "printers.purpose_receipts": "Tiquets i comprovants de pagament",
+  "printers.purpose_kitchen": "Comandes de cuina",
+  "printers.purpose_profiles_hint": "A les caixes que triïs.",
+  "printers.used_by_stations": "Estacions de preparació",
+  "printers.purpose_kitchen_hint": "Per a les estacions de preparació que triïs.",
+  "printers.purpose_calibration": "Després, calibra la impressora amb una pàgina de prova.",
+  "printers.probe_title": "Afegeix-ne una per l’adreça de xarxa",
   "printers.probe_host": "Adreça IP",
   "printers.probe_host_invalid": "Cal una adreça IPv4 o IPv6 sense URL, port ni sufix de zona",
   "printers.probe_hint":
@@ -189,7 +203,8 @@ export const catalanPrinters = {
   "printers.preview_graphics_omitted": "No s’han pogut mostrar algunes imatges.",
   "printers.preview_incomplete": "No s’ha pogut mostrar part del contingut.",
   "printers.preview_empty": "Aquest treball no té contingut per imprimir.",
-  "printers.discovery_hint": "Cercant impressores de xarxa, USB i Bluetooth.",
+  "printers.discovery_hint":
+    "Impressores que Waitron ha trobat a la teva xarxa o per USB o Bluetooth.",
   "printers.bluetooth_unavailable": "{agent}: {reason}",
   "printers.bluetooth_unavailable.no_controller": "No s’ha trobat cap adaptador Bluetooth.",
   "printers.bluetooth_unavailable.not_enabled": "El Bluetooth està desactivat.",
@@ -513,6 +528,11 @@ export const catalanPrinters = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianPrinters = {
+  "printers.purpose_add": "Afig la impressora",
+  "printers.purpose_still_looking": "Encara buscant…",
+  "printers.purpose_profiles_hint": "A les caixes que tries.",
+  "printers.purpose_kitchen_hint": "Per a les estacions de preparació que tries.",
+  "printers.probe_title": "Afig-ne una per l’adreça de xarxa",
   "printers.list_lead":
     "Les impressores que usen les teues caixes i estacions de preparació, i si funciona cadascuna.",
   "printers.list_prints": "Imprimix",
@@ -551,7 +571,8 @@ export const valencianPrinters = {
   "printers.poll_hint":
     "Identifica una impressora connectada al núvol que arreplega els seus treballs d’impressió.",
   "printers.preview_empty": "Este treball no té contingut per a imprimir.",
-  "printers.discovery_hint": "Buscant impressores de xarxa, USB i Bluetooth.",
+  "printers.discovery_hint":
+    "Impressores que Waitron ha trobat a la teua xarxa o per USB o Bluetooth.",
   "printers.add_help":
     "Waitron mostra les impressores que troben els agents d’impressió. Si no hi veus la teua, comprova que estiga encesa. Si és de xarxa, escriu-ne l’adreça en «Comprova una adreça coneguda».",
   "printers.delete_unpair_remove": "Es desfà l’aparellament i es trau de {targets}.",

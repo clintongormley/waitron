@@ -63,6 +63,20 @@ export class WtDialog extends LitElement {
         max-height: calc(var(--wt-dialog-band) - 2 * var(--wt-dialog-margin));
       }
 
+      :host(:not([full-screen])) dialog[data-block-start] {
+        --wt-dialog-block-start: 0px;
+        --wt-dialog-top: clamp(
+          calc(var(--wt-keyboard-top) + var(--wt-dialog-margin)),
+          calc(var(--wt-dialog-block-start) - var(--wt-keyboard-inset)),
+          calc(var(--wt-keyboard-top) + var(--wt-dialog-band) / 2)
+        );
+        margin-block: 0;
+        inset-block-start: var(--wt-dialog-top);
+        max-height: calc(
+          100dvh - var(--wt-dialog-top) - var(--wt-keyboard-inset) - var(--wt-dialog-margin)
+        );
+      }
+
       dialog[data-panel-inset] {
         --docked-dialog-gap: calc(var(--wt-space-4) + var(--wt-space-1));
         inset-inline: calc(var(--wt-dialog-inset-inline-start) + var(--docked-dialog-gap))
@@ -372,6 +386,20 @@ export class WtDialog extends LitElement {
   @property({ type: Boolean, reflect: true, attribute: "full-screen" }) fullScreen = false;
 
   @property({ attribute: false }) panelInset?: number;
+  /** A replacement step can start at the previous dialog's top edge in viewport pixels. */
+  @property({ type: Number, attribute: "block-start" }) blockStart?: number;
+
+  get openBlockStart(): number | undefined {
+    if (!this.dialog?.open) return undefined;
+    const style = getComputedStyle(this.dialog);
+    // A keyboard temporarily moves the window into the visible area.
+    if (
+      parseFloat(style.getPropertyValue("--wt-keyboard-top")) > 0 ||
+      parseFloat(style.getPropertyValue("--wt-keyboard-inset")) > 0
+    )
+      return undefined;
+    return this.dialog.getBoundingClientRect().top;
+  }
 
   private readonly headingId = uniqueId("wt-dialog-heading");
   private readonly descriptionId = uniqueId("wt-dialog-description");
@@ -759,7 +787,9 @@ export class WtDialog extends LitElement {
       <dialog
         part="dialog"
         ?data-panel-inset=${(this.panelInset ?? 0) > 0}
+        ?data-block-start=${this.blockStart != null}
         style=${styleMap({
+          "--wt-dialog-block-start": this.blockStart == null ? undefined : `${this.blockStart}px`,
           "--wt-dialog-inset-inline-start":
             this.panelInset === undefined ? undefined : `${this.panelInset}px`,
         })}

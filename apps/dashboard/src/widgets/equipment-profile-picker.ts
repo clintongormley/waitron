@@ -15,8 +15,6 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-icon.js";
-import { isSharedDisplay } from "../device-profile-types.js";
-import type { DashboardApi } from "../api/client.js";
 import { codeOf, codeMessage } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 
@@ -26,25 +24,6 @@ export interface EquipmentProfileAssignment {
   selectEligible?: boolean;
   load(): Promise<{ id: string; name: string; eligible: boolean }[]>;
   save(profileIds: string[]): Promise<void>;
-}
-
-type PrinterProfiles = Pick<DashboardApi, "listDeviceProfiles" | "assignPrinterProfiles">;
-
-export function printerProfileAssignment(
-  api: PrinterProfiles,
-  id: string,
-  name: string,
-  kind: "receipt" | "office",
-): EquipmentProfileAssignment {
-  return {
-    name,
-    kind,
-    load: async () =>
-      (await api.listDeviceProfiles())
-        .filter(({ formFactor }) => !isSharedDisplay(formFactor))
-        .map(({ id, name }) => ({ id, name, eligible: true })),
-    save: (profileIds) => api.assignPrinterProfiles(id, profileIds),
-  };
 }
 
 @customElement("dashboard-equipment-profile-picker")
