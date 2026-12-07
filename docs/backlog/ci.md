@@ -152,6 +152,15 @@ caught, with how its refusal ended. On the next sighting keep the job log and re
 before retrying.
 Since A1680, the shared refusal command waits for a round trip to the test frame after adding the route.
 
+**The Rota month's day-box placement cases fail most local runs of their file:
+`packages/staffing/src/dashboard/staffing-month.test.ts`, "the day box › kept inside the window
+once its buttons and rows have drawn".** On 2026-12-07, lane A ran the file alone six times on
+`4af4c46dfa` (a branch off `main` that does not touch staffing): five runs failed one case each,
+four on "above a day in the bottom row of a phone, when below it does not fit" and one on "when a
+new read makes it bigger while it is open"; A1812-STEPPER's branch failed the second case two times
+in six as well. Other sessions' browser tests were running on the same Mac. No CI sighting is
+recorded yet. Finding what the placement waits on before it measures is the next step.
+
 **The stream supervisor's "stops its own leftover configured with an absolute path" case has failed
 once on CI (2026-12-04): `packages/stream/src/supervisor.test.ts`.** On PR #4961, run
 [47401139147](https://github.com/clintongormley/waitron/actions/runs/47401139147) attempt 1,
