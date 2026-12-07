@@ -716,7 +716,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   that item's window open. Each table row becomes one link; item windows without an address get
   one, and Back closes them. Menus, Set menus, Extras, Options, Orders, Card readers, Devices,
   Device profiles, Printers, Departments and zones, Periods, Products, placed set menus in Menu
-  Structure, and the Products window in Units have row links. Card readers links directly to Card
+  Structure, and Units have row links. A unit’s Edit and Products windows each have an address. Card readers links directly to Card
   providers. Edit and the swatch link to the editor for a saved section in Menu Structure.
   Edit links to the placement editor for a saved included menu. Structure's Edit product and photo
   links open the editor over the same menu. Saved variant rows and Edit link to the small form from

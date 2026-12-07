@@ -159,7 +159,7 @@ it("Close discards the selection and reopens with a clean draft", async () => {
   await select(f);
   expect(unloadProtected()).toBe(true);
   const closed = new Promise<void>((resolve) => {
-    f.screen.addEventListener("wt-unit-products-closed", () => resolve(), { once: true });
+    f.modal.addEventListener("wt-close", () => resolve(), { once: true });
   });
   await cancel(f, "cancel");
   await closed;

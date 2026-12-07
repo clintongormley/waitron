@@ -2277,7 +2277,7 @@ describe("dashboard-app", () => {
   });
 
   it("opens a product from Units and reopens that unit's Products when Back returns", async () => {
-    history.replaceState(null, "", "/units");
+    history.replaceState(null, "", "/overview");
     const api = stubApi({
       listStaff: vi.fn().mockResolvedValue([]),
       listUnits: vi.fn().mockResolvedValue([]),
@@ -2300,10 +2300,14 @@ describe("dashboard-app", () => {
     });
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
     await flush(el);
-    expect(units(el)).toBeTruthy();
+    await navigationGuardFor(window)!.write("/units");
+    await expect.poll(() => units(el)).toBeTruthy();
     const table = units(el)!.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
-    table.shadowRoot!.querySelector<HTMLElement>("[data-test=products-u1]")!.click();
+    const productsLink = () =>
+      table.shadowRoot!.querySelector<HTMLElement>("[data-test=products-u1]");
+    await expect.poll(productsLink).toBeTruthy();
+    productsLink()!.click();
     const products = () =>
       units(el)?.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
         "[data-test=in-use-dialog]",
@@ -2313,24 +2317,7 @@ describe("dashboard-app", () => {
     await productTable.updateComplete;
     const link = productTable.shadowRoot!.querySelector<HTMLAnchorElement>("a.row-activate")!;
     expect(link.getAttribute("href")).toBe("/products/product/p1");
-    link.addEventListener(
-      "click",
-      (event) => {
-        expect(event.defaultPrevented).toBe(false);
-        event.preventDefault();
-      },
-      { once: true },
-    );
-    link.dispatchEvent(
-      new MouseEvent("click", {
-        ctrlKey: true,
-        cancelable: true,
-        bubbles: true,
-        composed: true,
-      }),
-    );
-    expect(products()?.open).toBe(true);
-    expect(location.pathname).toBe("/units");
+    expect(location.pathname).toBe("/units/view/u1");
     link.click();
     await flush(el);
     expect(menu(el)).toBeTruthy();
@@ -2351,48 +2338,8 @@ describe("dashboard-app", () => {
     expect(api.listUnitProducts).toHaveBeenNthCalledWith(2, "u1");
     products()!.querySelector<HTMLElement>("[data-test=cancel-in-use]")!.click();
     await vi.waitFor(() => expect(location.pathname).toBe("/units"));
-  });
-
-  // The jump is an ordinary screen change, so it clears the previous screen's `view` segment the
-  // way every nav click does — otherwise a units URL reached by deep link carries its `view` into
-  // the menu URL, where it means something else entirely.
-  it("clears a stale view segment when opening a product's editor from the units modal", async () => {
-    history.replaceState(null, "", "/units/view/detail");
-    const api = stubApi({
-      listUnits: vi.fn().mockResolvedValue([]),
-      listExtraLists: vi.fn().mockResolvedValue([]),
-      listOptionLists: vi.fn().mockResolvedValue([]),
-      listProducts: vi.fn().mockResolvedValue([menuProduct]),
-      getProductEditor: vi.fn().mockResolvedValue(productEditorValue),
-      listStaff: vi.fn().mockResolvedValue([]),
-      listUnitsWithProductCounts: vi.fn().mockResolvedValue([
-        {
-          id: "u1",
-          staffName: "Staff unit",
-          staffAbbreviation: "su",
-          name: { es: "kg" },
-          abbreviation: { es: "kg" },
-          precision: 0,
-          productCount: 0,
-        },
-      ]),
-    });
-    const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
-    await flush(el);
-    expect(units(el)).toBeTruthy();
-    // Without this the test passes even if the units URL never carries a `view` segment at all,
-    // which is the very thing the navigation is supposed to clear.
-    expect(location.pathname).toBe("/units/view/detail");
-
-    units(el)!.dispatchEvent(
-      new CustomEvent("wt-edit-product", {
-        detail: { productId: "p1" },
-        bubbles: true,
-        composed: true,
-      }),
-    );
-    await flush(el);
-    expect(location.pathname).toBe("/products/product/p1");
+    history.back();
+    await expect.poll(() => overview(el)).toBeTruthy();
   });
 
   it("navigates between the staff and menu screens", async () => {

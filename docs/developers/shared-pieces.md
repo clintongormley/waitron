@@ -128,6 +128,7 @@ see [Primitives](design-system.md#primitives).
   Use `preventTouchContextMenu` when a touch hold has its own action. The Till dish tile cancels the
   native menu for every input directly.
   [Source](../../packages/ui/src/gestures.ts)
+- Use `structureEditLink` for Edit and other links slotted directly into `wt-row-actions`. Pass the destination and an `open` handler for an ordinary click. The menu can focus the anchor directly, and the browser handles new-tab gestures. [Source](../../apps/dashboard/src/widgets/menu-structure-edit-link.ts)
 - `rowActivate` and `rowActivateStyles` make a row of a plain table open from a click anywhere on it, keeping the row's own controls. An `href` gives the row a native link; `clickRowFromCell` does the same for the blank space of a cell layered above the row's button. [Source](../../packages/ui/src/row-activate.ts)
 - `popupPlacement` calculates where to put an anchored pop-up and how much height it can use. Open **Team actions**.
 - Within `@waitron/ui`, `popupIndex` moves to the next or previous item on an arrow key and wraps at the ends. Home and End choose the first and last item. Pass `"horizontal"` for a tab strip. [Source](../../packages/ui/src/popup-helpers.ts)

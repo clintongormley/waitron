@@ -19,7 +19,11 @@ import {
 import type { UnitsScreen } from "./units-screen.js";
 import "./units-screen.js";
 
-afterEach(cleanupWidgets);
+const initialUrl = location.href;
+afterEach(() => {
+  cleanupWidgets();
+  history.replaceState(null, "", initialUrl);
+});
 // The table remembers its sort and precision filter in sessionStorage under waitron.units.table; a
 // value left by an earlier test would make the first-visit assertions order-dependent.
 beforeEach(() => sessionStorage.clear());
@@ -922,10 +926,11 @@ describe("units-screen", () => {
       "(1)",
     );
     expect(api.deleteUnit).not.toHaveBeenCalled();
-    const closed = vi.fn();
-    el.addEventListener("wt-unit-products-closed", closed, { once: true });
+    const closed = new Promise((resolve) =>
+      dialog.addEventListener("wt-close", resolve, { once: true }),
+    );
     await userEvent.keyboard("{Escape}");
-    await expect.poll(() => closed.mock.calls.length).toBe(1);
+    await closed;
     expect(dialog.open).toBe(false);
   });
 
@@ -1063,7 +1068,7 @@ describe("units-screen", () => {
     const dialog = await openInUseModal(el);
     expect(dialog.open).toBe(true);
     const closed = new Promise((resolve) =>
-      el.addEventListener("wt-unit-products-closed", resolve, { once: true }),
+      dialog.addEventListener("wt-close", resolve, { once: true }),
     );
     dialog.querySelector<HTMLElement>("[data-test=cancel-in-use]")!.click();
     await closed;
@@ -1101,6 +1106,56 @@ describe("units-screen", () => {
     expect(form.value?.id).toBe("u2");
   });
 
+  it("opens one named row link after slight pointer movement and restores it with Forward", async () => {
+    history.replaceState(null, "", "/units");
+    const el = await mount();
+    const table = unitsTable(el);
+    await table.updateComplete;
+    const row = table.shadowRoot!.querySelector('[data-row-key="u1"]')!;
+    const links = [...row.querySelectorAll<HTMLAnchorElement>("a.row-activate[href]")];
+    expect(links.map((link) => [link.pathname, link.tabIndex])).toEqual([["/units/unit/u1", 0]]);
+    const link = links[0]!;
+    await userEvent.dragAndDrop(link, link, {
+      sourcePosition: { x: 8, y: 12 },
+      targetPosition: { x: 20, y: 12 },
+    });
+    const form = el.shadowRoot!.querySelector("dashboard-unit-form")!;
+    await expect.poll(() => form.value?.id).toBe("u1");
+    expect(location.pathname).toBe("/units/unit/u1");
+    history.back();
+    await expect.poll(() => form.open).toBe(false);
+    expect(location.pathname).toBe("/units");
+    await expect.poll(() => table.shadowRoot!.activeElement).toBe(link);
+    history.forward();
+    await expect.poll(() => form.value?.id).toBe("u1");
+  });
+
+  it("opens a copied Edit link when a failed list read recovers", async () => {
+    history.replaceState(null, "", "/units/unit/u1");
+    const api = stubApi({
+      listUnitsWithProductCounts: vi.fn().mockRejectedValue(new Error("offline")),
+    });
+    const el = await mount(api);
+    const form = el.shadowRoot!.querySelector("dashboard-unit-form")!;
+    expect(form.open).toBe(false);
+    expect(location.pathname).toBe("/units/unit/u1");
+    api.liveData.invalidate([{ type: "units", id: "u1" }]);
+    await expect.poll(() => form.value?.id).toBe("u1");
+    const cancel = form.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!;
+    cancel.click();
+    await expect.poll(() => location.pathname).toBe("/units");
+  });
+
+  it("clears a missing unit link after a successful list read", async () => {
+    history.replaceState(null, "", "/units/unit/missing");
+    const el = await mount();
+    await expect.poll(() => location.pathname).toBe("/units");
+    expect(el.shadowRoot!.querySelector("wt-notice")?.textContent?.trim()).toBe(
+      codeMessage("unit.not_found"),
+    );
+    expect(listedKeys(el)).toEqual(["u2", "u1"]);
+  });
+
   it("opens Products for a unit from its counted row-menu action", async () => {
     setLocale("en-GB");
     const listUnitProducts = vi.fn().mockResolvedValue(inUseProducts);
@@ -1109,6 +1164,8 @@ describe("units-screen", () => {
     expect(row.querySelector('td[data-align="end"]')?.textContent?.trim()).toBe("15");
     const action = row.querySelector<HTMLElement>("[data-test=products-u1]")!;
     expect(action.textContent?.trim()).toBe("Products (15)");
+    expect(action.getAttribute("href")).toBe("/units/view/u1");
+    expect(row.querySelector("[data-test=edit-u1]")?.getAttribute("href")).toBe("/units/unit/u1");
     action.click();
     await vi.waitFor(() => expect(inUseDialog(el).open).toBe(true));
     expect(listUnitProducts).toHaveBeenCalledExactlyOnceWith("u1");
@@ -1123,13 +1180,13 @@ describe("units-screen", () => {
   });
 
   it("keeps Add unit in front when the Units list loads after returning from a product", async () => {
+    history.replaceState(null, "", "/units/view/u1");
     const list = deferred<UnitWithProductCount[]>();
     const api = inUseApi();
     vi.mocked(api.listUnitsWithProductCounts).mockReturnValue(list.promise);
     vi.mocked(api.background.listUnitsWithProductCounts).mockReturnValue(list.promise);
     const { el } = await mountWidget<UnitsScreen>("dashboard-units-screen", {
       api,
-      resumeProductsUnitId: "u1",
     });
     expect(unitsTable(el).loading).toBe(true);
     await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>(".header-actions wt-button")!);
@@ -1145,11 +1202,11 @@ describe("units-screen", () => {
   });
 
   it("lets Add unit cancel before an old Products read returns", async () => {
+    history.replaceState(null, "", "/units/view/u1");
     const products = deferred<ProductUsingUnit[]>();
     const listUnitProducts = vi.fn().mockReturnValue(products.promise);
     const { el } = await mountWidget<UnitsScreen>("dashboard-units-screen", {
       api: stubApi({ listUnitProducts }),
-      resumeProductsUnitId: "u1",
     });
     await vi.waitFor(() => expect(listUnitProducts).toHaveBeenCalledExactlyOnceWith("u1"));
     await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>(".header-actions wt-button")!);
@@ -1701,6 +1758,30 @@ describe("units-screen", () => {
       ),
     );
     expect(inUseDialog(el).open).toBe(false);
+  });
+
+  it("retries a failed Products link without adding another Back step", async () => {
+    history.replaceState(null, "", "/units");
+    const listUnitProducts = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockResolvedValue(inUseProducts);
+    const el = await mount(stubApi({ listUnitProducts }));
+    const action =
+      unitsTable(el).shadowRoot!.querySelector<HTMLElement>("[data-test=products-u1]")!;
+    action.click();
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim())
+      .toBe(codeMessage("server.internal"));
+    expect(location.pathname).toBe("/units/view/u1");
+    const push = vi.spyOn(history, "pushState");
+    action.click();
+    await expect.poll(() => inUseDialog(el).open).toBe(true);
+    expect(push).not.toHaveBeenCalled();
+    history.back();
+    await expect.poll(() => inUseDialog(el).open).toBe(false);
+    expect(location.pathname).toBe("/units");
+    push.mockRestore();
   });
 
   it("moves products once when Change unit is pressed again before the first settles", async () => {

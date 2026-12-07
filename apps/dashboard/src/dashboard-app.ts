@@ -119,6 +119,7 @@ import "./screens/products-screen.js";
 import "./screens/modifiers-screen.js";
 import "./screens/menus-screen.js";
 import "./screens/set-menus-screen.js";
+import { UnitsAddress } from "./screens/units-address.js";
 import "./screens/units-screen.js";
 import "./screens/courses-screen.js";
 import "./screens/department-receipt-editor.js";
@@ -2848,22 +2849,11 @@ export class DashboardApp extends LitElement {
     else this.#selectScreen(screen);
   }
 
-  #onEditProduct(event: CustomEvent<{ productId: string; unitId?: string }>): void {
+  #onEditProduct(event: CustomEvent<{ productId: string }>): void {
     event.stopPropagation();
     const screen = this.#permittedScreen("products");
     if (screen !== "products") return;
-    if (this.screen === "units" && event.detail.unitId)
-      this.#rememberUnitProducts(event.detail.unitId);
     void this.#url.write({ dashboard: screen, view: null, product: event.detail.productId });
-  }
-
-  #rememberUnitProducts(unitId: string | null): void {
-    const guard = navigationGuardFor(window);
-    if (!guard) return;
-    const url = new URL(guard.href);
-    url.pathname = unitId === null ? "/units" : `/units/view/${encodePathSegment(unitId)}`;
-    // The current entry records the open dialog. The subsequent navigation checks its draft.
-    guard.rewrite(url);
   }
 
   #mayOpen(item: AccessRule): boolean {
@@ -2994,6 +2984,8 @@ export class DashboardApp extends LitElement {
       },
     },
   });
+
+  readonly #unitsAddress = new UnitsAddress(this.#url);
 
   #departingViewQuery(destination: ScreenId): readonly string[] {
     return destination === this.screen
@@ -3819,11 +3811,7 @@ export class DashboardApp extends LitElement {
       case "units":
         return html`<dashboard-units-screen
           .api=${this.api}
-          .resumeProductsUnitId=${this.#url.read("view")}
-          @wt-unit-products-closed=${(event: CustomEvent<{ unitId: string }>) => {
-            event.stopPropagation();
-            if (this.#url.read("view") === event.detail.unitId) this.#rememberUnitProducts(null);
-          }}
+          .address=${this.#unitsAddress}
         ></dashboard-units-screen>`;
       case "courses":
         return html`<dashboard-courses-screen

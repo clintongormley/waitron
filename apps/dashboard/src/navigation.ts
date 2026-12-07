@@ -87,6 +87,7 @@ export const dashboardPath: UrlPathConfig = {
       "edit-variant": "edit-variant",
     },
     "set-menus": { setMenu: "menu", view: "view" },
+    units: { view: "view", unit: "unit" },
     extras: { list: "list" },
     options: { list: "list", [optionEditor]: optionEditor },
     orders: {

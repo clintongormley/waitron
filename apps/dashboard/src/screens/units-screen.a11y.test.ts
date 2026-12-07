@@ -1,6 +1,8 @@
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setHelpMode } from "@waitron/ui";
+import { page } from "vitest/browser";
+import { t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import type { UnitsScreen } from "./units-screen.js";
@@ -59,7 +61,9 @@ describe.each(["light", "dark"] as const)("units-screen a11y (%s theme)", (theme
     await new Promise((resolve) => setTimeout(resolve, 0));
     await el.updateComplete;
     await expectNoA11yViolations(host);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+    await page
+      .getByRole("link", { name: t("units.edit_named").replace("{name}", "Staff unit") })
+      .click();
     await el.updateComplete;
     await el.shadowRoot!.querySelector("dashboard-unit-form")!.updateComplete;
     await expectNoA11yViolations(host);
