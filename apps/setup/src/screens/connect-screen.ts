@@ -44,7 +44,6 @@ function originOf(typed: string): string {
   }
 }
 
-// A state's words name Start again, the one way on that its view draws; a refusal of Join names Join.
 const ENDED_WORDS: Record<string, StringKey> = {
   dismissed: "connect.ended.dismissed",
   replaced: "connect.replaced",
@@ -80,7 +79,6 @@ const REFUSAL_WORDS: Record<string, StringKey> = {
   "setup.adopt_incomplete": "connect.refusal.adopt_incomplete",
 };
 
-/** Refusals of Finish joining whose Join words would name a button the approved view does not draw. */
 const FINISH_WORDS: Record<string, StringKey> = {
   "mirror.bundle_fetch_failed": "connect.finish.bundle_fetch_failed",
 };
@@ -564,11 +562,11 @@ export class SetupConnectScreen extends LitElement {
 
   #serversLink(
     primaryUrl: string,
-    showAddressInstruction = true,
+    showUnlinkedText = true,
   ): TemplateResult | string | typeof nothing {
     const servers = serversPageOf(primaryUrl);
     const open = t("connect.waiting.open_link");
-    if (servers === undefined) return showAddressInstruction ? open : nothing;
+    if (servers === undefined) return showUnlinkedText ? open : nothing;
     return html`<a
       data-test="servers-page"
       href=${servers}
