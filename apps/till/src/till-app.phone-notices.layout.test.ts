@@ -130,7 +130,7 @@ it("insets the both-lists notice on a 390 px phone Counter like the New order bu
   expect(notice.right).toBeCloseTo(button.right, 0);
 });
 
-it("draws the both-lists notice on a 390 px phone Counter as the danger panel with the warning icon, its Try again under the words", async () => {
+it("draws the both-lists notice on a 390 px phone Counter as the danger panel with the warning icon, its Try again wrapping under the words", async () => {
   const el = await phoneCounter(true);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-refresh-notice=both][data-active]")).not.toBeNull(),
@@ -151,12 +151,36 @@ it("draws the both-lists notice on a 390 px phone Counter as the danger panel wi
   await retry.updateComplete;
   expect(retry.textContent!.trim()).toBe(t("server.try_again"));
   const button = retry.shadowRoot!.querySelector("[part=button]")!.getBoundingClientRect();
-  expect(button.height).toBe(40);
-  expect(button.top).toBeGreaterThan(message.getBoundingClientRect().bottom);
+  const countdown = notice.querySelector(".refresh-countdown")!.getBoundingClientRect();
+  expect(button.height).toBe(44);
+  expect(countdown.top).toBeGreaterThanOrEqual(message.getBoundingClientRect().bottom);
+  expect(countdown.left).toBeCloseTo(message.getBoundingClientRect().left, 0);
+  expect(button.top).toBeGreaterThanOrEqual(countdown.bottom);
   expect(button.left).toBeCloseTo(message.getBoundingClientRect().left, 0);
   const icon = notice.querySelector("svg[data-danger-icon]")!;
   expect(icon.querySelector("path")!.getAttribute("d")).toContain("M12 3 2 21h20L12 3Z");
   expect(icon.getBoundingClientRect().right).toBeLessThan(message.getBoundingClientRect().left);
+});
+
+it("ends the both-lists notice's words with its Try again, centred on them, on a wide Counter", async () => {
+  await pageAt(1180, 820);
+  const el = await phoneCounter(true);
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-refresh-notice=both][data-active]")).not.toBeNull(),
+  );
+  const notice = el.shadowRoot!.querySelector<HTMLElement>(
+    "[data-refresh-notice=both][data-active]",
+  )!;
+  const message = notice.querySelector(".refresh-message")!.getBoundingClientRect();
+  const countdown = notice.querySelector(".refresh-countdown")!.getBoundingClientRect();
+  const retry = notice.querySelector<LitElement>("[data-refresh-retry]")!;
+  await retry.updateComplete;
+  const button = retry.shadowRoot!.querySelector("[part=button]")!.getBoundingClientRect();
+  const panel = notice.getBoundingClientRect();
+  expect(countdown.top).toBeGreaterThanOrEqual(message.bottom);
+  expect(button.left).toBeGreaterThan(Math.max(message.right, countdown.right));
+  expect(panel.right - button.right).toBeCloseTo(14, 0);
+  expect(button.top + button.height / 2).toBeCloseTo((message.top + countdown.bottom) / 2, 0);
 });
 
 it("insets the no-box notice on a 390 px phone Counter like the New order button below it", async () => {
@@ -171,7 +195,7 @@ it("insets the no-box notice on a 390 px phone Counter like the New order button
   expect(notice.right).toBeCloseTo(button.right, 0);
 });
 
-it("draws the no-box notice's Try again 40 px tall on a 390 px phone Counter", async () => {
+it("draws the no-box notice's Try again 44 px tall on a 390 px phone Counter", async () => {
   const el = await phoneCounter(false);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("wt-banner[data-no-box]")).not.toBeNull(),
@@ -182,7 +206,7 @@ it("draws the no-box notice's Try again 40 px tall on a 390 px phone Counter", a
   await action.updateComplete;
 
   expect(action.shadowRoot!.querySelector("[part=button]")!.getBoundingClientRect().height).toBe(
-    40,
+    44,
   );
 });
 

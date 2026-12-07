@@ -103,7 +103,7 @@ export class TillMainServerStrip extends LitElement {
       :host([panel]) .carries-on {
         font-size: var(--wt-font-size-md);
       }
-      .strip[data-danger-panel] > p {
+      .strip[data-danger-panel] p {
         margin: 0;
       }
       .strip[data-danger-panel] > .carries-on {
@@ -173,7 +173,12 @@ export class TillMainServerStrip extends LitElement {
       data-main-server-strip
       ?data-danger-panel=${danger}
     >
-      ${danger ? html`${dangerPanelIcon("no-wifi")}${words}` : html`<div class="words">${words}</div>`}
+      ${
+        danger
+          ? html`${dangerPanelIcon("no-wifi")}
+              <div class="words" data-danger-words>${words}</div>`
+          : html`<div class="words">${words}</div>`
+      }
       ${
         switchable
           ? html`<wt-button

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { LitElement } from "lit";
 import { userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget, tokenColour } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, pageAt, resetPage, tokenColour } from "./test-helpers.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import "./main-server-strip.js";
 import type { TillMainServerStrip } from "./main-server-strip.js";
@@ -13,9 +13,10 @@ beforeEach(() => {
   setLocale("en");
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanupWidgets();
   setLocale(originalLocale);
+  await resetPage();
 });
 
 const button = (el: TillMainServerStrip) =>
@@ -296,7 +297,8 @@ it("as a panel gives each of its buttons a hover cue that keeps the label's colo
   }
 });
 
-it("draws Can't reach the box as the danger panel, its lines and buttons under the title", async () => {
+it("draws Can't reach the box as the danger panel on a 390 px phone, Try again ending its words' line and the Cloud button wrapping under them", async () => {
+  await pageAt(390, 844);
   const { el } = await mountWidget<TillMainServerStrip>("till-main-server-strip", {
     noBoxAnswering: true,
     showTryNow: true,
@@ -318,7 +320,8 @@ it("draws Can't reach the box as the danger panel, its lines and buttons under t
 
   const heading = strip.querySelector<HTMLElement>("#outage-heading")!;
   expect(heading.textContent!.trim()).toBe("Can't reach the box.");
-  expect(heading.parentElement).toBe(strip);
+  expect(heading.parentElement!.parentElement).toBe(strip);
+  expect(heading.parentElement!.hasAttribute("data-danger-words")).toBe(true);
   expect(getComputedStyle(heading).fontSize).toBe("15px");
   expect(getComputedStyle(heading).fontWeight).toBe("600");
   const title = heading.getBoundingClientRect();
@@ -326,8 +329,10 @@ it("draws Can't reach the box as the danger panel, its lines and buttons under t
 
   const lastContact = strip.querySelector<HTMLElement>("[data-last-contact]")!;
   const carriesOn = strip.querySelector<HTMLElement>("[data-carries-on]")!;
-  for (const line of [heading, lastContact, carriesOn])
-    expect(getComputedStyle(line).margin).toBe("0px");
+  for (const line of [heading, lastContact]) expect(getComputedStyle(line).margin).toBe("0px");
+  expect([getComputedStyle(carriesOn).marginTop, getComputedStyle(carriesOn).marginBottom]).toEqual(
+    ["0px", "0px"],
+  );
   for (const line of [lastContact, carriesOn]) {
     expect(getComputedStyle(line).fontWeight).toBe("400");
     expect(getComputedStyle(line).fontSize).toBe("14px");
@@ -338,13 +343,21 @@ it("draws Can't reach the box as the danger panel, its lines and buttons under t
     t("cloud_emergency.start"),
   ]);
   await Promise.all(buttons.map((host) => host.updateComplete));
-  let above = title.bottom;
-  for (const line of [lastContact, ...buttons, carriesOn]) {
-    const box = line.getBoundingClientRect();
-    expect(box.top).toBeGreaterThanOrEqual(above);
-    expect(box.left).toBeCloseTo(title.left, 0);
-    above = box.bottom;
-  }
+  const contact = lastContact.getBoundingClientRect();
+  expect(contact.top).toBeGreaterThanOrEqual(title.bottom);
+  expect(contact.left).toBeCloseTo(title.left, 0);
+  const [tryAgain, cloud] = buttons.map((host) => host.getBoundingClientRect());
+  const panel = strip.getBoundingClientRect();
+  expect(tryAgain!.left).toBeGreaterThan(Math.max(title.right, contact.right));
+  expect(panel.right - tryAgain!.right).toBeCloseTo(14, 0);
+  expect(tryAgain!.top + tryAgain!.height / 2).toBeCloseTo((title.top + contact.bottom) / 2, 0);
+  expect(cloud!.top).toBeGreaterThanOrEqual(Math.max(contact.bottom, tryAgain!.bottom));
+  expect(cloud!.left).toBeCloseTo(title.left, 0);
+  for (const host of buttons)
+    expect(host.shadowRoot!.querySelector("button")!.getBoundingClientRect().height).toBe(44);
+  const note = carriesOn.getBoundingClientRect();
+  expect(note.top).toBeGreaterThanOrEqual(Math.max(tryAgain!.bottom, cloud!.bottom));
+  expect(note.left).toBeCloseTo(title.left, 0);
 });
 
 it.each([

@@ -50,6 +50,6 @@ it("keeps the sign-in's notice, heading and language button 16 px from both edge
   const action = banner.shadowRoot!.querySelector<LitElement>("wt-button[part=action]")!;
   await action.updateComplete;
   expect(action.shadowRoot!.querySelector("[part=button]")!.getBoundingClientRect().height).toBe(
-    40,
+    44,
   );
 });
