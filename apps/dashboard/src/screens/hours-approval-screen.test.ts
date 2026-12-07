@@ -417,6 +417,37 @@ it("starts with no worker chosen and opens a day only once a worker and a date a
   expect(openDay()).toBe(true);
 });
 
+it.each([
+  { width: 1440, oneLine: true },
+  { width: 390, oneLine: false },
+])(
+  "keeps the page in the hours column at $width px, the chooser on one line: $oneLine",
+  async ({ width, oneLine }) => {
+    const size = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(width, 900);
+    try {
+      const m = await mount();
+      const box = (selector: string) => m.root.querySelector(selector)!.getBoundingClientRect();
+      const heading = box("h1");
+      const parts = [
+        box("[name=attendancePerson]"),
+        box("[name=attendanceDay]"),
+        box("[data-open-day]"),
+      ];
+      for (const part of [...parts, box("workforce-hours-approval-queue")]) {
+        expect(part.left).toBeGreaterThanOrEqual(heading.left);
+        expect(part.right - heading.left).toBeLessThanOrEqual(Math.min(760, width));
+      }
+      const sameLine =
+        Math.max(...parts.map((part) => part.top)) < Math.min(...parts.map((part) => part.bottom));
+      expect(sameLine).toBe(oneLine);
+      if (!oneLine) expect(parts[1]!.top).toBeGreaterThanOrEqual(parts[0]!.bottom);
+    } finally {
+      await page.viewport(size.width, size.height);
+    }
+  },
+);
+
 it("names the empty worker choice in Spanish", async () => {
   setLocale("es-ES");
   const m = await mount();

@@ -62,14 +62,22 @@ export class HoursApprovalScreen extends LitElement {
         display: grid;
         gap: var(--wt-space-3);
         grid-template-columns: minmax(0, 1fr);
+        max-inline-size: 760px;
       }
       .screen[hidden] {
         display: none;
       }
-      .selectors {
-        display: grid;
+      .chooser {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: end;
         gap: var(--wt-space-3);
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--wt-form-max-width)), 1fr));
+      }
+      .selectors {
+        display: contents;
+      }
+      .selectors > * {
+        flex: 1 1 calc(var(--wt-tap-min) * 5);
       }
       .actions {
         display: flex;
@@ -154,8 +162,7 @@ export class HoursApprovalScreen extends LitElement {
       await Promise.all([
         this.#queries.watch("lookups", this.#api!.lookupsQuery(), (value) => {
           this.lookups = value;
-          if (!value.people.some((person) => person.personId === this.personId))
-            this.personId = "";
+          if (!value.people.some((person) => person.personId === this.personId)) this.personId = "";
         }),
         this.#watchQueue(),
       ]);
@@ -304,18 +311,20 @@ export class HoursApprovalScreen extends LitElement {
     const disabled = this.#blocked || editor.open || !this.lookups;
     const screen = html`<div class="screen" ?hidden=${editor.open}>
       <h1>${t("attendance.queue_heading")}</h1>
-      ${editor.picker({
-        personId: this.personId,
-        date: this.date,
-        people: this.lookups?.people,
-        disabled,
-        ownChoice: !!this.personId && this.personId === this.lookups?.viewer.personId,
-        select: (field, value) => {
-          this[field] = value;
-          this.#opening++;
-        },
-        openDay: () => void this.#edit(this.personId, this.date),
-      })}
+      <div class="chooser">
+        ${editor.picker({
+          personId: this.personId,
+          date: this.date,
+          people: this.lookups?.people,
+          disabled,
+          ownChoice: !!this.personId && this.personId === this.lookups?.viewer.personId,
+          select: (field, value) => {
+            this[field] = value;
+            this.#opening++;
+          },
+          openDay: () => void this.#edit(this.personId, this.date),
+        })}
+      </div>
       ${editor.staleNotice()}
       <workforce-hours-approval-queue
         dashboard
