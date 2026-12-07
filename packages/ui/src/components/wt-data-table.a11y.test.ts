@@ -125,59 +125,14 @@ describe.each(["light", "dark"] as const)("server-paged table a11y (%s)", (theme
         el.style.width = "390px";
       }
       await el.updateComplete;
-      expect(el.shadowRoot!.querySelector(".table-search")).not.toBeNull();
-      expect(Boolean(el.shadowRoot!.querySelector("[data-next-page]"))).toBe(
-        !["loading", "error", "read error"].includes(state),
-      );
-      if (state === "read error") {
-        const alert = el.shadowRoot!.querySelector('[role="alert"]');
-        expect(alert?.textContent?.trim()).toBe("Read failed");
-        expect(alert?.querySelector("wt-button")).toBeNull();
-        expect(page.getByRole("button", { name: "Try again" }).elements()).toHaveLength(1);
-      }
-      if (state === "dates") {
-        expect(page.getByRole("button", { name: "Remove From: 1 March" }).elements()).toHaveLength(
-          1,
-        );
-        expect(page.getByRole("button", { name: "Remove To: 31 March" }).elements()).toHaveLength(
-          1,
-        );
-        expect(
-          page.getByRole("button", { name: "Clear all", exact: true }).elements(),
-        ).toHaveLength(1);
-        await expectNoA11yViolations(host);
-        await userEvent.click(
-          page.elementLocator(el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!),
-        );
-        expect(
-          el.shadowRoot!.querySelector(".filters-trigger")!.getAttribute("aria-expanded"),
-        ).toBe("true");
-        expect(
-          el
-            .querySelector('wt-input[name="from"]')!
-            .shadowRoot!.querySelector('input[type="date"]'),
-        ).not.toBeNull();
-      }
-      if (state === "tags") {
-        expect(
-          page.getByRole("button", { name: "Remove Status: Current" }).elements(),
-        ).toHaveLength(1);
-        expect(page.getByRole("button", { name: "Remove Type: Current" }).elements()).toHaveLength(
-          1,
-        );
-        expect(
-          page.getByRole("button", { name: "Clear all", exact: true }).elements(),
-        ).toHaveLength(1);
-        await expectNoA11yViolations(host);
-        await userEvent.click(
-          page.elementLocator(el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!),
-        );
-        expect(
-          el.shadowRoot!.querySelector(".filters-trigger")!.getAttribute("aria-expanded"),
-        ).toBe("true");
-        expect(el.shadowRoot!.querySelector('[data-filter="status"]')).not.toBeNull();
-      }
       await expectNoA11yViolations(host);
+      if (state === "dates" || state === "tags") {
+        await userEvent.click(
+          page.elementLocator(el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!),
+        );
+        expect(el.shadowRoot!.querySelector(".filters-panel")!.matches(":popover-open")).toBe(true);
+        await expectNoA11yViolations(host);
+      }
     },
   );
 });

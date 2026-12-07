@@ -467,11 +467,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
         box-shadow: none;
       }
 
-      .filter-section {
-        border-bottom: 1px solid var(--wt-color-border);
-        padding-block: var(--wt-space-2);
-      }
-
       .filters-panel-header {
         display: flex;
         align-items: center;

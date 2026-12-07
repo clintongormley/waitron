@@ -26,6 +26,7 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-data-table.js";
+import { tableFilterSectionStyles } from "@waitron/ui/src/components/wt-data-table-filter-styles.js";
 import "@waitron/ui/src/components/wt-date-range-filter.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-price-input.js";
@@ -115,6 +116,7 @@ export class TaxOfficeScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     titleRowStyles,
+    tableFilterSectionStyles,
     css`
       :host {
         display: block;
@@ -126,14 +128,10 @@ export class TaxOfficeScreen extends LitElement {
       .guide-line {
         margin: 0 0 var(--wt-space-4);
       }
-      .filters {
-        display: grid;
-        gap: var(--wt-space-3);
-      }
-      .filters wt-combobox {
+      .table-filters wt-combobox {
         inline-size: 100%;
       }
-      .filters h3 {
+      .table-filters h3 {
         margin: 0 0 var(--wt-space-2);
         font-size: var(--wt-font-size-md);
       }
@@ -731,7 +729,7 @@ export class TaxOfficeScreen extends LitElement {
       this.#feedback.checksNumber(key) &&
       text !== "" &&
       !TAX_OFFICE_NUMBER_PATTERNS[key].test(text);
-    return html`<div>
+    return html`<div class="filter-section">
       <h3>${t(label)}</h3>
       <wt-price-input
         name=${key}
@@ -813,10 +811,10 @@ export class TaxOfficeScreen extends LitElement {
   }
 
   #panelFields() {
-    return html`<div class="filters" slot="filters-start">
+    return html`<div class="table-filters" slot="filters-start">
       ${this.#numberField("amount", "tax_office.amount", "tax_office.amount_hint")}
       ${this.#numberField("rate", "tax_office.rate")}
-      <div>
+      <div class="filter-section">
         <h3>${t("tax_office.kind")}</h3>
         <wt-combobox
           ?preserve-order=${true /* The book's own order of kinds. */}
@@ -840,7 +838,7 @@ export class TaxOfficeScreen extends LitElement {
           }}
         ></wt-combobox>
       </div>
-      <div>
+      <div class="filter-section">
         <h3>${t("tax_office.operation_dates")}</h3>
         ${this.#dateFilter("operation")}
       </div>

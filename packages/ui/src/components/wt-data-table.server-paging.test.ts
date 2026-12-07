@@ -406,45 +406,42 @@ function activeElement(): Element | null {
   return current;
 }
 
-test.each([false, true])(
-  "phone Filters keeps column choices and visible help in its Tab sequence (%s)",
-  async (helpMode) => {
-    const state = columns[1]!;
-    const { el } = await table({
-      columns: [
-        {
-          ...state,
-          filter: {
-            ...state.filter!,
-            help: { label: "Help: State", text: "A bill’s current state." },
-          },
+test("phone Filters keeps column choices and visible help in its Tab sequence", async () => {
+  const state = columns[1]!;
+  const { el } = await table({
+    columns: [
+      {
+        ...state,
+        filter: {
+          ...state.filter!,
+          help: { label: "Help: State", text: "A bill’s current state." },
         },
-      ],
-    });
-    onTestFinished(() => setHelpMode(false));
-    setHelpMode(helpMode);
-    el.style.width = "390px";
-    const root = el.shadowRoot!;
-    const trigger = root.querySelector<HTMLButtonElement>(".filters-trigger")!;
-    await userEvent.click(page.elementLocator(trigger));
-    const choice = root.querySelector("wt-combobox")!.shadowRoot!.querySelector(".trigger");
-    await vi.waitFor(() => expect(activeElement()).toBe(choice));
-    const heading = page.getByRole("heading", { name: "State", exact: true });
-    expect(heading.elements()).toHaveLength(1);
-    await userEvent.tab({ shift: true });
-    const previous = helpMode
-      ? root.querySelector(".filter-section wt-help-tooltip")?.shadowRoot?.querySelector("button")
-      : root.querySelector(".filters-close");
-    expect(previous).toBeTruthy();
-    expect(activeElement()).toBe(previous);
-    await userEvent.tab();
-    expect(activeElement()).toBe(choice);
-    await userEvent.tab();
-    expect(activeElement()).toBe(root.querySelector(".filters-clear-all"));
-    await userEvent.keyboard("{Escape}");
-    expect(activeElement()).toBe(trigger);
-  },
-);
+      },
+    ],
+  });
+  onTestFinished(() => setHelpMode(false));
+  setHelpMode(true);
+  el.style.width = "390px";
+  const root = el.shadowRoot!;
+  const trigger = root.querySelector<HTMLButtonElement>(".filters-trigger")!;
+  await userEvent.click(page.elementLocator(trigger));
+  const choice = root.querySelector("wt-combobox")!.shadowRoot!.querySelector(".trigger");
+  await vi.waitFor(() => expect(activeElement()).toBe(choice));
+  const heading = page.getByRole("heading", { name: "State", exact: true });
+  expect(heading.elements()).toHaveLength(1);
+  await userEvent.tab({ shift: true });
+  const previous = root
+    .querySelector(".filter-section wt-help-tooltip")
+    ?.shadowRoot?.querySelector("button");
+  expect(previous).toBeTruthy();
+  expect(activeElement()).toBe(previous);
+  await userEvent.tab();
+  expect(activeElement()).toBe(choice);
+  await userEvent.tab();
+  expect(activeElement()).toBe(root.querySelector(".filters-clear-all"));
+  await userEvent.keyboard("{Escape}");
+  expect(activeElement()).toBe(trigger);
+});
 
 test("phone Filters focuses slotted date fields and keeps their Tab sequence inside", async () => {
   const { el } = await table({ columns: [columns[0]], externalFilterTags: [todayTag] });

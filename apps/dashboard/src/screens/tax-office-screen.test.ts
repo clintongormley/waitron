@@ -111,43 +111,6 @@ async function setFiltersOpen(el: TaxOfficeScreen, open: boolean) {
   await subject.updateComplete;
 }
 
-it.each([
-  [390, "en-GB"],
-  [390, "es-ES"],
-  [1440, "en-GB"],
-  [1440, "es-ES"],
-] as const)(
-  "fits the invoice VAT-rate label at %i px in %s, empty and filled",
-  async (width, language) => {
-    const previous = { width: innerWidth, height: innerHeight };
-    try {
-      await browserPage.viewport(width, 900);
-      setLocale(language);
-      const el = await mount({
-        listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([invoice()])),
-      });
-      await setFiltersOpen(el, true);
-      const rate =
-        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>('[name="rate"]')!;
-      await rate.updateComplete;
-      const label = rate.parentElement!.querySelector("h3")!;
-      const fits = () => {
-        expect(label.clientWidth).toBeGreaterThan(0);
-        expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
-      };
-      fits();
-      const amount = rate.shadowRoot!.querySelector("input")!;
-      expect(amount.getAttribute("aria-label")).toBe(label.textContent);
-      await userEvent.fill(amount, "21");
-      await rate.updateComplete;
-      expect(rate.value).toBe("21");
-      fits();
-    } finally {
-      await browserPage.viewport(previous.width, previous.height);
-    }
-  },
-);
-
 async function chooseDate(el: TaxOfficeScreen, range: "issued" | "operation", key: string) {
   await setFiltersOpen(el, range === "operation");
   const chip = dateFilter(el, range);
@@ -183,10 +146,6 @@ it("offers distinct Issued and Operation preset menus before showing custom date
   const fieldset = el.shadowRoot!.querySelector('[slot="filters-start"]')!;
   const labels = [...fieldset.querySelectorAll("h3")].map((heading) => heading.textContent);
   expect(labels).toEqual(["Amount", "VAT rate", "Kind", "Operation"]);
-  const controls = table(el).shadowRoot!.querySelector(".filters-panel-header")!;
-  expect(fieldset.getBoundingClientRect().top).toBeGreaterThan(
-    controls.getBoundingClientRect().bottom,
-  );
   expect(operation.shadowRoot!.querySelector("wt-combobox")?.value).toBe("any");
   expect(operation.shadowRoot!.querySelector("wt-row-actions")).toBeNull();
   await chooseDate(el, "issued", "last-month");

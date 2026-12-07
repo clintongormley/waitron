@@ -50,18 +50,26 @@ async function table() {
   return el;
 }
 
-test("a filtered heading draws a thicker line than an unfiltered heading", async () => {
+test("a filtered heading draws a thick line under its label in forced colours", async () => {
   const el = await table();
   el.chooseFilter("kind", ["drink"]);
   await el.updateComplete;
-  const [plain, filtered] = [...el.shadowRoot!.querySelectorAll("thead th")];
-  expect(filtered!.hasAttribute("data-filtered")).toBe(true);
-  const a = plain!.getBoundingClientRect();
-  const b = filtered!.getBoundingClientRect();
-  const at = await elementPixels(el.parentElement!);
-  expect(at(b.left + b.width / 2, b.bottom - 2)).not.toEqual(
-    at(a.left + a.width / 2, a.bottom - 2),
+  const heading = el.shadowRoot!.querySelector('th[part="column-kind"]')!;
+  expect(heading.hasAttribute("data-filtered")).toBe(true);
+  const labelElement = heading.querySelector<HTMLElement>(".heading-label")!;
+  const label = labelElement.getBoundingClientRect();
+  const withUnderline = await elementPixels(el.parentElement!);
+  labelElement.style.textDecorationLine = "none";
+  const withoutUnderline = await elementPixels(el.parentElement!);
+  const x = label.left + label.width / 2;
+  const rowsBelowLabel = Array.from(
+    { length: Math.floor(heading.getBoundingClientRect().bottom - label.bottom) - 1 },
+    (_, row) => Math.floor(label.bottom) + row,
   );
+  expect(
+    rowsBelowLabel.filter((y) => withUnderline(x, y).join() !== withoutUnderline(x, y).join())
+      .length,
+  ).toBeGreaterThanOrEqual(3);
 });
 
 test("the table search keeps a visible keyboard focus border", async () => {

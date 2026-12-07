@@ -383,7 +383,10 @@ describe.each(["light", "dark"] as const)("department-settings estimated margin 
         visibilityProperty: true,
       }),
     ).toBe(true);
-    if (state === "margin-filled") expect(input.value).toBe("30.50");
+    if (state === "margin-filled") {
+      expect(input.value).toBe("30.5");
+      expect(control.value).toBe("30.50");
+    }
     if (state === "margin-refused") {
       await userEvent.fill(page.elementLocator(input), "101");
       await userEvent.tab();

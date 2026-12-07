@@ -84,7 +84,7 @@ for (const kind of ["menu", "section"] as const) {
       const screen = app.shadowRoot!.querySelector("dashboard-menus-screen")!;
       if (kind === "menu") {
         await vi.waitFor(() =>
-          expect(screen.shadowRoot!.querySelector("wt-data-table")).not.toBeNull(),
+          expect(screen.shadowRoot!.querySelector("[data-test=add-menu]")).not.toBeNull(),
         );
         screen.shadowRoot!.querySelector<HTMLElement>("[data-test=add-menu]")!.click();
         await screen.updateComplete;

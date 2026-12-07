@@ -1051,6 +1051,8 @@ describe("purchase-form — a VAT line's layout", () => {
         expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
       };
       fits();
+      label.style.letterSpacing = "0.5px";
+      fits();
       await setInput(el, "line-rate-0", "21");
       await rate.updateComplete;
       expect(rate.value).toBe("21");

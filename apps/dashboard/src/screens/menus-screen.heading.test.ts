@@ -259,7 +259,7 @@ describe("the menu editor's heading", () => {
     onTestFinished(() => page.viewport(width, height));
     await page.viewport(1280, 900);
     const list = await mount(api(), LIST_PATH);
-    await vi.waitFor(() => expect(q(list, '[data-test="menus"]')).not.toBeNull());
+    await vi.waitFor(() => expect(q(list, '[data-test="add-menu"]')).not.toBeNull());
     const listHeading = q(list, "h1")!;
     const listSize = getComputedStyle(listHeading).fontSize;
     const listHeight = listHeading.parentElement!.getBoundingClientRect().height;

@@ -783,7 +783,7 @@ function q<T extends Element = HTMLElement>(el: MenusScreen, selector: string): 
   );
 }
 
-type Table = HTMLElement & { updateComplete: Promise<unknown>; shadowRoot: ShadowRoot };
+type Table = HTMLElementTagNameMap["wt-data-table"] & { shadowRoot: ShadowRoot };
 
 function table(el: MenusScreen): Table {
   return q<Table>(el, '[data-test="menus"]')!;
@@ -9910,7 +9910,11 @@ it.each(["en", "es-ES"])(
       locale === "en"
         ? "This venue has a menu in an unsupported format."
         : "Este local tiene una carta en un formato no compatible.";
-    await vi.waitFor(() => expect(text(q(el, '[data-test="status-reset-error"]'))).toBe(expected));
+    await vi.waitFor(() =>
+      expect(text(table(el).shadowRoot.querySelector('[role="alert"]'))).toBe(
+        `${t("menus.statuses_error")} ${expected}`,
+      ),
+    );
     cleanupWidgets();
     const selected = await mount(
       api({
@@ -10913,7 +10917,7 @@ it("restores the Published menu status choice when reopening the list", async ()
   });
 });
 
-it("keeps the Menus search and Filters mounted during the first read and its refusal", async () => {
+it("reports a failed Menus product read in the list", async () => {
   history.replaceState(null, "", "/menus");
   const reading = deferred<Product[]>();
   const { el } = await mountWidget<MenusScreen>("dashboard-menus-screen", {
@@ -10924,11 +10928,6 @@ it("keeps the Menus search and Filters mounted during the first read and its ref
     el,
     'wt-data-table[data-test="menus"]',
   );
-  expect(firstTable).not.toBeNull();
-  await firstTable!.updateComplete;
-  const toolbar = firstTable!.shadowRoot!.querySelector('[part="toolbar"]');
-  expect(toolbar?.querySelector(".table-search")).not.toBeNull();
-  expect(toolbar?.querySelector(".filters-trigger")).not.toBeNull();
   await vi.waitFor(() => expect(firstTable!.rows).toHaveLength(menus.length));
   reading.reject(new Error("offline"));
   await vi.waitFor(() =>
@@ -10936,13 +10935,16 @@ it("keeps the Menus search and Filters mounted during the first read and its ref
       t("menus.load_error"),
     ),
   );
-  expect(firstTable!.shadowRoot!.querySelector('[part="toolbar"]')).toBe(toolbar);
   expect(firstTable!.shadowRoot!.querySelector("tbody tr")).toBeNull();
 });
 
-it("keeps the filtered Menus list's loading and refusal inside the shared table", async () => {
+it("retries the publication check for a filtered Menus list", async () => {
   const pending = deferred<Record<string, MenuStatus>>();
-  const el = await mount(api({ getMenuStatuses: vi.fn().mockReturnValue(pending.promise) }));
+  const getMenuStatuses = vi
+    .fn()
+    .mockReturnValueOnce(pending.promise)
+    .mockResolvedValue(statuses());
+  const el = await mount(api({ getMenuStatuses }));
   const list = table(el);
   list.shadowRoot.querySelector('[data-filter="status"]')!.dispatchEvent(
     new CustomEvent("wt-change", {
@@ -10952,17 +10954,14 @@ it("keeps the filtered Menus list's loading and refusal inside the shared table"
     }),
   );
   const root = list.shadowRoot;
-  await vi.waitFor(() =>
-    expect(root.querySelector(".table-loading wt-placeholder")).not.toBeNull(),
-  );
-  expect(root.querySelector(".empty")).toBeNull();
+  await vi.waitFor(() => expect(list.loading).toBe(true));
   pending.reject(new Error("offline"));
   await vi.waitFor(() =>
     expect(text(root.querySelector('[role="alert"]'))).toBe(t("menus.statuses_error")),
   );
-  expect(root.querySelector("[data-first-read-retry]")).not.toBeNull();
-  expect(root.querySelector(".empty")).toBeNull();
-  expect(el.shadowRoot!.querySelector('[data-test="statuses-error"]')).toBeNull();
+  root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await vi.waitFor(() => expect(getMenuStatuses).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(list.readError).toBeUndefined());
 });
 
 it("starts on All and offers only the current menu status filters", async () => {

@@ -652,7 +652,7 @@ test("returns keyboard focus to Try again after a second read failure", async ()
   await el.updateComplete;
   const root = el.shadowRoot!;
   const button = () => root.querySelector<HTMLElement>("[data-first-read-retry]");
-  expect(root.querySelector(".table-toolbar")).toBeNull();
+  expect(root.querySelector(".table-search")).not.toBeNull();
   button()!.focus();
   await userEvent.keyboard("{Enter}");
   await el.updateComplete;

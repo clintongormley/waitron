@@ -959,8 +959,11 @@ recovery in the query layer: do not release the old observation during the typin
 read's recovery can lose its failure history. The callback owns how the whole dataset is searched
 and sorted; the controller makes no assumption about the callback's sort.
 
-Put a screen-owned field in `filters-start`. Pass its active tags in `externalFilterTags` as
-`TableFilterTag` entries with `key`, `label`, `choice` and `remove`. Give the tag a `columnKey` to
+Put a screen-owned field in `filters-start`. Adopt `tableFilterSectionStyles` from
+`wt-data-table-filter-styles.ts` and use `table-filters` around the `filter-section` elements so
+screen-owned fields have the same spacing and separators as column filters. Pass active tags in
+`externalFilterTags` as `TableFilterTag` entries with `key`, `label`, `choice` and `remove`. Give
+the tag a `columnKey` to
 mark the corresponding heading. The table combines these tags with its column choices for any
 paging mode. It offers Filters as soon as there is a slotted field, a column filter or a supplied tag.
 Handle `wt-filters-clear` to clear the screen-owned fields together. Its empty detail object is

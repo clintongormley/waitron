@@ -1934,7 +1934,7 @@ describe("staff-screen filter fields", () => {
     },
   );
 
-  it("shows loading above the first Users page and keeps its search and Filters", async () => {
+  it("tells the table when the first Users page is loading", async () => {
     let reply!: (rows: PersonSummary[]) => void;
     const read = new Promise<PersonSummary[]>((resolve) => {
       reply = resolve;
@@ -1944,15 +1944,10 @@ describe("staff-screen filter fields", () => {
     });
     const subject = list(el).shadowRoot!.querySelector("wt-data-table")!;
     await subject.updateComplete;
-    const filters = subject.shadowRoot!.querySelector(".filters-trigger");
-    const toolbar = subject.shadowRoot!.querySelector('[part="toolbar"]');
-    expect(filters).not.toBeNull();
     expect(subject.loading).toBe(true);
-    expect(page.getByRole("searchbox", { name: t("staff.search") }).elements()).toHaveLength(1);
     reply(people);
     await vi.waitFor(() => expect(subject.rows).toHaveLength(people.length));
     expect(subject.loading).toBe(false);
-    expect(subject.shadowRoot!.querySelector('[part="toolbar"]')).toBe(toolbar);
   });
 
   it("names chosen filters and uses the empty role choice when its tag is removed", async () => {

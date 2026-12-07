@@ -1,11 +1,20 @@
 import { css } from "lit";
 
-export const tableFilterStyles = css`
+export const tableFilterSectionStyles = css`
   .table-filters {
     display: flex;
     flex-direction: column;
     gap: var(--wt-space-2);
   }
+
+  .filter-section {
+    border-bottom: 1px solid var(--wt-color-border);
+    padding-block: var(--wt-space-2);
+  }
+`;
+
+export const tableFilterStyles = css`
+  ${tableFilterSectionStyles}
 
   .filter-heading {
     display: flex;

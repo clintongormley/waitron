@@ -162,7 +162,7 @@ export class WtPriceInput extends WtInput {
 
       /* Keep the field's minimum width when its amount shrinks to the displayed digits. */
       :host(:where([unit="%"][fixed-unit]:not([hide-label], [compact], [align-amount-end]))) {
-        min-inline-size: calc(var(--wt-price-field-width) + var(--wt-space-3));
+        min-inline-size: calc(var(--wt-price-field-width) + 2 * var(--wt-space-3));
       }
 
       .percent[data-label="rest"] .field-control {
