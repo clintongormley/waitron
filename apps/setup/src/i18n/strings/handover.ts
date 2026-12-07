@@ -40,8 +40,6 @@ export const handoverEn = {
   "handover.emergency.passkey_wrong_address":
     "Passkeys for the box at {address} cannot be used at this address.",
   "handover.emergency.passkey_again": "Your passkey sign-in needs checking again.",
-  "handover.emergency.passkey_again_step": "Your passkey sign-in needs checking again.",
-  "handover.emergency.passkey_again_try": "Your passkey sign-in needs checking again.",
   "handover.emergency.passkey_lapsed": "Your passkey sign-in on the spare has expired.",
   "handover.emergency.held_passkey_refused": "This spare's own copy did not accept your passkey.",
   "handover.emergency.copy": "Copy held on this spare",
@@ -232,8 +230,6 @@ export const handoverEs: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.passkey_wrong_address":
     "Las passkeys del servidor en {address} no se pueden usar en esta dirección.",
   "handover.emergency.passkey_again": "Hay que volver a comprobar tu passkey.",
-  "handover.emergency.passkey_again_step": "Hay que volver a comprobar tu passkey.",
-  "handover.emergency.passkey_again_try": "Hay que volver a comprobar tu passkey.",
   "handover.emergency.passkey_lapsed":
     "Tu identificación con passkey en el servidor de reserva ha caducado.",
   "handover.emergency.held_passkey_refused":
@@ -371,8 +367,6 @@ export const handoverCa: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.passkey_wrong_address":
     "Les claus d’accés del servidor a {address} no es poden fer servir en aquesta adreça.",
   "handover.emergency.passkey_again": "Cal tornar a comprovar la sessió amb clau d’accés.",
-  "handover.emergency.passkey_again_step": "Cal tornar a comprovar la sessió amb clau d’accés.",
-  "handover.emergency.passkey_again_try": "Cal tornar a comprovar la sessió amb clau d’accés.",
   "handover.emergency.passkey_lapsed":
     "La sessió amb clau d’accés al servidor de reserva ha caducat.",
   "handover.emergency.held_passkey_refused":

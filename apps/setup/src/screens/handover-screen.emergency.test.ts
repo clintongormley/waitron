@@ -1655,7 +1655,7 @@ it("an automatic start the box refuses for want of the passkey opens no prompt; 
   q(el, "[data-test=emergency-declare]").click();
   await vi.waitFor(() =>
     expect(
-      get.mock.calls.length > 1 || actions(el).includes(t("handover.emergency.passkey_again_try")),
+      get.mock.calls.length > 1 || actions(el).includes(t("handover.emergency.passkey_again")),
     ).toBe(true),
   );
   expect(get).toHaveBeenCalledTimes(1);
@@ -1681,10 +1681,10 @@ it("an automatic start the box refuses for want of the passkey opens no prompt; 
 });
 
 it("the Spanish sentence asking for the passkey again says what failed and names no button", () => {
-  expect(handoverEs["handover.emergency.passkey_again_try"]).toBe(
+  expect(handoverEs["handover.emergency.passkey_again"]).toBe(
     "Hay que volver a comprobar tu passkey.",
   );
-  expect(handoverEs["handover.emergency.passkey_again_try"]).not.toContain(
+  expect(handoverEs["handover.emergency.passkey_again"]).not.toContain(
     handoverEs["handover.try_again"],
   );
 });
@@ -3349,7 +3349,7 @@ async function clockCheckNeedingPress() {
   expect(get).toHaveBeenCalledTimes(1);
   proof.cookie = false;
   await vi.advanceTimersByTimeAsync(15_000);
-  await vi.waitFor(() => expect(actions(el)).toContain(t("handover.emergency.passkey_again_try")));
+  await vi.waitFor(() => expect(actions(el)).toContain(t("handover.emergency.passkey_again")));
   expect(get).toHaveBeenCalledTimes(1);
   vi.useRealTimers();
   // The page's message is the only one: the clock step adds none of its own.
@@ -3373,7 +3373,7 @@ it("an automatic check of the clocks that the box refuses for want of the passke
   again.click();
   await vi.waitFor(() => expect(posts.some(({ path }) => path.endsWith("/activate"))).toBe(true));
   expect(get).toHaveBeenCalledTimes(2);
-  expect(actions(el)).not.toContain(t("handover.emergency.passkey_again_try"));
+  expect(actions(el)).not.toContain(t("handover.emergency.passkey_again"));
 });
 
 it("after an automatic check of the clocks needs the passkey, choosing the password and Try again sends the password", async () => {
@@ -3418,7 +3418,7 @@ it("a click in the clock step that sends nothing lets no prompt open for an auto
   open();
   await vi.waitFor(() =>
     expect(
-      get.mock.calls.length > 1 || actions(el).includes(t("handover.emergency.passkey_again_try")),
+      get.mock.calls.length > 1 || actions(el).includes(t("handover.emergency.passkey_again")),
     ).toBe(true),
   );
   expect(get).toHaveBeenCalledTimes(1);
