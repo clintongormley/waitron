@@ -298,9 +298,15 @@ describe("till-guest-bill", () => {
       return [trigger.getAttribute("aria-label"), marked?.getAttribute("lang")];
     };
     const el = await mount(view({ languages: ["en-GB", "es-ES"], language: "es-ES" }));
-    expect(await named(el)).toEqual([`${ownName("es-ES")}, Idioma`, "es-ES"]);
+    expect(await named(el)).toEqual([
+      `${ownName("es-ES")}, ${guestBillLabelsFor("es-ES").language}`,
+      "es-ES",
+    ]);
     await pick(el, "en-GB");
-    expect(await named(el)).toEqual(["English, Language", "en-GB"]);
+    expect(await named(el)).toEqual([
+      `${ownName("en-GB")}, ${guestBillLabelsFor("en-GB").language}`,
+      "en-GB",
+    ]);
   });
 
   it("marks each dish's name with the language the names are written in, the rest the guest's", async () => {
@@ -786,6 +792,36 @@ describe("till-guest-bill on a sideways phone", () => {
         await turn(el, from);
         expect(root(el).activeElement).toBe(heading(el));
       });
+    }
+
+    for (const [step, tipStep, buttons] of [
+      ["the bill", false, ["data-guest-leave-tip", "data-guest-done"]],
+      ["the tip", true, ["data-guest-tip-done", "data-guest-tip-back"]],
+    ] as const) {
+      for (const button of buttons) {
+        it(`keeps focus on ${step}'s ${button} button when the phone turns ${turned} and back`, async () => {
+          const el = await mountAt(from[0], from[1]);
+          if (tipStep) {
+            await toTipStep(el);
+            root(el)
+              .querySelector('[data-guest-tip="10"]')!
+              .shadowRoot!.querySelector<HTMLElement>("button")!
+              .click();
+            await el.updateComplete;
+          }
+          const focused = () => root(el).activeElement?.hasAttribute(button) ?? false;
+          footBar(el)
+            .querySelector(`[${button}]`)!
+            .shadowRoot!.querySelector<HTMLElement>("button")!
+            .focus();
+          expect(focused()).toBe(true);
+
+          await turn(el, to);
+          expect(focused()).toBe(true);
+          await turn(el, from);
+          expect(focused()).toBe(true);
+        });
+      }
     }
 
     it(`leaves focus on the bill's language choice when the phone turns ${turned}`, async () => {
