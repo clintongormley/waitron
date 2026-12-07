@@ -506,6 +506,17 @@ test("a bar paints its fill, text, shape and shadow from tokens", async () => {
   expect(action.minHeight).toBe("47px");
 });
 
+test.each([
+  ["light", "0px"],
+  ["dark", "1px"],
+])("a bar has the right border width in %s", async (theme, borderWidth) => {
+  const el = await mount(bar());
+  host.setAttribute("data-theme", theme);
+  const toast = getComputedStyle(part(el, ".toast")!);
+  expect(toast.borderTopWidth).toBe(borderWidth);
+  if (theme === "dark") expect(toast.borderTopColor).toBe("rgb(51, 57, 69)");
+});
+
 test("a bar gives a disabled action the shared disabled treatment", async () => {
   const el = await mount(bar());
   host.style.setProperty("--wt-opacity-disabled", "0.3");

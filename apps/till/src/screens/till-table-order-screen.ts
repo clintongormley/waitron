@@ -688,6 +688,7 @@ export class TillTableOrderScreen extends LitElement {
   @property({ attribute: false }) mealEnd: MealEndShown | null = null;
   @property({ attribute: false }) mealEndRefusal: string | null = null;
   @property({ attribute: false }) mealEndServedToast: TemplateResult | typeof nothing = nothing;
+  @property({ attribute: false }) servedUndoPending = false;
   /** This sign-in's Print the bill request has no answer yet, for any bill: it sends one at a time. */
   @property({ type: Boolean }) billPrintPending = false;
   /** This device's profile hands over orders, which marking a dish served needs. */
@@ -2335,7 +2336,7 @@ export class TillTableOrderScreen extends LitElement {
    * new dish is dragged. */
   #orderDock(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
     const pays = this.#footPays();
-    if (draft === null && !pays) return nothing;
+    if (draft === null && !pays && !this.servedUndoPending) return nothing;
     const sendHelp =
       draft !== null && !this.tablePayFirst && !this.#showingSetMenuBill && draft.lineCount > 0;
     return html`<div
@@ -2344,6 +2345,7 @@ export class TillTableOrderScreen extends LitElement {
       ?hidden=${!this.wide && draft !== null && this.view !== "order"}
       ?inert=${!this.wide && draft !== null && this.view !== "order"}
     >
+      <slot name="served-undo"></slot>
       ${!this.wide && this.#undoInMenu ? nothing : undoBar(this.#undo, () => void this.#undoRemoval())}
       ${
         this.#drag.dragging

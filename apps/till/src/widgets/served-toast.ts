@@ -8,7 +8,6 @@ export function servedToast(
   inPrintChoice: boolean,
   busy: boolean,
   undoServed: (command: ServedCommand) => void,
-  close: () => void,
 ): TemplateResult {
   const dish = served?.items.length === 1 ? served.names[0] : undefined;
   const message =
@@ -19,17 +18,15 @@ export function servedToast(
         : dish === undefined
           ? t("table.row_served")
           : fill(t("meal_end.served_named"), { dish });
-  const position = inPrintChoice ? (served === null ? nothing : "print-served") : "submitted-toast";
   return html`<wt-toast
-    class=${position}
+    class=${inPrintChoice && served !== null ? "print-served" : nothing}
+    slot=${inPrintChoice ? nothing : "served-undo"}
     ?data-print-served=${inPrintChoice}
     ?data-served-toast=${!inPrintChoice}
     variant="bar"
     duration="0"
     ?open=${served !== null}
     .message=${message}
-    close-label=${inPrintChoice ? nothing : t("table.submitted_close")}
-    @wt-close=${close}
   >
     ${
       served === null

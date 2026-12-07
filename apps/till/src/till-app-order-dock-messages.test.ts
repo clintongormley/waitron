@@ -185,38 +185,35 @@ describe("A1211 the bottom messages sit above the order's dock", () => {
       await flush(el);
 
       const dock = order.shadowRoot!.querySelector<HTMLElement>("[data-order-dock]")!;
-      // --wt-space-2 above the dock's top, once the shell has the dock's height the add gave it.
-      const sitsAbove = () =>
-        expect
-          .poll(() =>
-            Math.abs(dock.getBoundingClientRect().top - 8 - toastBox(el, "served").bottom),
-          )
-          .toBeLessThanOrEqual(1);
+      const noticeBox = toastBox(el, "served");
+      if (width >= 800) {
+        const pane = order.shadowRoot!.querySelector("[data-draft-pane]")!.getBoundingClientRect();
+        expect(pane.left).toBeGreaterThan(0);
+        expect(noticeBox.left).toBeGreaterThanOrEqual(pane.left);
+        expect(noticeBox.right).toBeLessThanOrEqual(pane.right);
+      }
       const takeTheirTaps = (selectors: string[]) => {
         for (const selector of selectors) {
           const button = order.shadowRoot!.querySelector<HTMLElement>(selector)!;
           const box = button.getBoundingClientRect();
+          expect(toastBox(el, "served").bottom, selector).toBeLessThanOrEqual(box.top);
           expect(
             within(deepestAt(box.left + box.width / 2, box.top + box.height / 2), button),
             selector,
           ).toBe(true);
         }
       };
-      await sitsAbove();
       takeTheirTaps([
         '[data-draft-action="fire-selected"]',
         "[data-draft-move]",
         "[data-draft-remove]",
       ]);
-      // Unticked, selecting ends, the foot is back and the message stays above the dock.
+      // Unticked, selecting ends, the foot is back and the message stays above its buttons.
       order.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="0"]')!.click();
       await flush(el);
       expect(order.shadowRoot!.querySelector("[data-selection-foot]")).toBeNull();
-      // Selecting over, the dock is back to its height and place before the tick.
       const dockAfter = dock.getBoundingClientRect();
-      expect(Math.abs(dockAfter.height - dockAtRest.height)).toBeLessThanOrEqual(1);
-      expect(Math.abs(dockAfter.top - dockAtRest.top)).toBeLessThanOrEqual(1);
-      await sitsAbove();
+      expect(Math.abs(dockAfter.bottom - dockAtRest.bottom)).toBeLessThanOrEqual(1);
       takeTheirTaps(['[data-foot="pay"]', '[data-foot="send"]']);
 
       emit(shell(el), "screen-select", { screen: "floor" });
