@@ -53,7 +53,6 @@ it.each([
   expect(t("login.pick_operator", locale)).toBe("Tria el teu nom");
   expect(t("login.enter_pin", locale)).toBe(prompt);
   expect(t("pin.invalid", locale)).toBe("PIN incorrecte.");
-  expect(t("device.join_submit", locale)).toBe("Demana l’alta");
   expect(t("device.join_dashboard_add", locale)).toBe(add);
   expect(t("device.join_dashboard_hint", locale).match(/\{\w+\}/g)).toEqual(["{devices}", "{add}"]);
   expect(t("device.join_waiting_hint", locale).match(/\{\w+\}/g)).toEqual(["{pair}", "{name}"]);
@@ -64,6 +63,20 @@ it.each([
   expect(helpText("help.label", locale)).toBe("Ajuda");
   setLocale(locale);
   expect(helpBadgeLabel("Perfil")).toBe("Ajuda: Perfil");
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "names the pairing action in the instructions in %s",
+  (locale) => {
+    const action = t("device.join_submit", locale);
+    expect(action).toBe("Demana l’aparellament");
+    expect(t("device.join_name_hint", locale)).toContain(`«${action}»`);
+  },
+);
+
+it("uses the Valencian verb when asking staff to open the Dashboard", () => {
+  expect(t("device.join_dashboard_title", "ca-ES-valencia")).toBe("Ara obri el tauler");
+  expect(t("device.join_dashboard_hint", "ca-ES-valencia")).toMatch(/^Obri el tauler /);
 });
 
 it("keeps the pending-transfer count grammatical for one transfer", () => {

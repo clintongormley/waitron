@@ -22,7 +22,8 @@ export const catalanSignInAndShell = {
     "Obre el tauler en un ordinador o un mòbil, ves a {devices} i prem {add}.",
   "device.join_dashboard_status": "Esperant el tauler…",
   "device.join_dashboard_title": "Ara obre el tauler",
-  "device.join_name_hint": "Posa-li un nom que el personal reconegui i prem Demana l’alta.",
+  "device.join_name_hint":
+    "Posa-li un nom que el personal reconegui i prem «Demana l’aparellament».",
   "device.join_name_label": "Nom",
   "device.join_name_title": "Configura aquest dispositiu",
   "device.join_number_label": "Número de verificació {number}",
@@ -30,7 +31,7 @@ export const catalanSignInAndShell = {
   "device.join_refused_title": "La sol·licitud ha finalitzat",
   "device.join_retry": "Torna-ho a provar",
   "device.join_start_over": "Torna a començar",
-  "device.join_submit": "Demana l’alta",
+  "device.join_submit": "Demana l’aparellament",
   "device.join_waiting_hint": "Al tauler, prem {pair} al costat de {name} i toca aquest número.",
   "device.join_waiting_pair": "Aparella",
   "device.join_waiting_title": "Aparellament pendent",
@@ -103,14 +104,18 @@ export const catalanSignInAndShell = {
   "unsaved.discard": "Descarta els canvis",
   "unsaved.heading": "Vols descartar els canvis sense desar?",
   "unsaved.keep": "Continua editant",
-  "unsaved.message": "Els canvis no s’han desat.",
+  "unsaved.message": "Els canvis encara no s’han desat.",
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianSignInAndShell = {
   "action.back": "Arrere",
-  "device.chooser.use": "Usa este dispositiu",
+  "device.chooser.use": "Fes servir este dispositiu",
   "device.join_dashboard_add": "Afig un dispositiu",
-  "device.join_name_hint": "Posa-li un nom que el personal reconega i prem Demana l’alta.",
+  "device.join_dashboard_hint":
+    "Obri el tauler en un ordinador o un mòbil, ves a {devices} i prem {add}.",
+  "device.join_dashboard_title": "Ara obri el tauler",
+  "device.join_name_hint":
+    "Posa-li un nom que el personal reconega i prem «Demana l’aparellament».",
   "device.join_name_title": "Configura este dispositiu",
   "device.join_waiting_hint": "En el tauler, prem {pair} al costat de {name} i toca este número.",
   "find_bill.open": "Busca un compte",
@@ -123,5 +128,5 @@ export const valencianSignInAndShell = {
   "override.enter_pin": "Introduïx el seu PIN",
   "override.no_supervisors": "Ací ningú no ho pot aprovar",
   "unsaved.heading": "Vols descartar els canvis sense guardar?",
-  "unsaved.message": "Els canvis no s’han guardat.",
+  "unsaved.message": "Els canvis encara no s’han guardat.",
 } satisfies Partial<Record<keyof typeof catalanSignInAndShell, string>>;
