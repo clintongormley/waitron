@@ -137,17 +137,7 @@ export async function reopenToSplitIn(
   stop = KEEP_UNSERVED,
 ): Promise<ReopenedBill> {
   const { partyId, invoice, unserved } = await refuseReopen(tx, deps, cfg, id, read, stop);
-  // Reopening frees what the bill holds over its total, which a direct refund needs `sale.refund` for.
-  const approvedBy =
-    (await excessOnIssuedSale(tx, id)) === undefined
-      ? undefined
-      : (
-          await authorize(
-            tx,
-            { sessionId: operator.sessionId, permission: "sale.refund", override: operator.override },
-            operator.attempts,
-          )
-        ).authorizedBy;
+  const approvedBy = await authorizeFreeingExcess(tx, id, operator);
   const opened = await openSplitBill(tx, cfg, id, partyId, invoice.id);
   const started = await stopHeldDishes(tx, cfg, id, unserved);
   const correctiveId = await creditWholeInvoice(
@@ -176,6 +166,27 @@ export async function reopenToSplitIn(
     party: { id: partyId, revision },
     lineCopies: opened.lineCopies,
   };
+}
+
+/** The person who supplies `sale.refund` for reopening a printed bill paid over its total, which
+ * frees money a direct refund of it would need that permission for; undefined when it holds no
+ * excess. */
+async function authorizeFreeingExcess(
+  tx: Transaction,
+  id: string,
+  {
+    sessionId,
+    override,
+    attempts,
+  }: { sessionId: string; override?: Override; attempts?: PinAttempts },
+): Promise<string | undefined> {
+  if ((await excessOnIssuedSale(tx, id)) === undefined) return undefined;
+  const { authorizedBy } = await authorize(
+    tx,
+    { sessionId, permission: "sale.refund", override },
+    attempts,
+  );
+  return authorizedBy;
 }
 
 /** The bill's own refusals, ahead of its money's: each says why this bill cannot be reopened. */

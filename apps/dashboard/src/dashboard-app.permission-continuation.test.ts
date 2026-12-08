@@ -645,8 +645,7 @@ it("keeps the refund sign-in open on Check card payments while its password is c
     listHeldPayments: vi.fn().mockResolvedValue([]),
     resolveStuckBillRefund,
   });
-  const screen = () =>
-    h.app.shadowRoot!.querySelector<PaymentsScreen>("dashboard-payments-screen");
+  const screen = () => h.app.shadowRoot!.querySelector<PaymentsScreen>("dashboard-payments-screen");
   const inScreen = (selector: string) =>
     screen()?.shadowRoot?.querySelector<HTMLElement>(selector) ?? null;
   await vi.waitFor(() => expect(inScreen("[data-test=check-bill-refund-br-1]")).not.toBeNull());
