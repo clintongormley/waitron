@@ -4,6 +4,7 @@ import {
   chosenGuestTip,
   guestTipAmount,
   guestTipLeavable,
+  guestTipShown,
   guestTipOptions,
 } from "./guest-tip.js";
 
@@ -44,6 +45,16 @@ describe("the guest's tip choices", () => {
     expect(guestTipLeavable("0.09")).toBe(true);
     expect(guestTipLeavable(null)).toBe(true);
     expect(guestTipLeavable("0.03")).toBe(false);
+  });
+
+  it("offers the tip while the total is being read, never on a failed read, a missing bill or a payment that cannot take one", () => {
+    expect(guestTipShown({ total: null, failed: false }, true)).toBe(true);
+    expect(guestTipShown({ total: "39.15", failed: false }, true)).toBe(true);
+    expect(guestTipShown({ total: null, failed: true }, true)).toBe(false);
+    expect(guestTipShown({ total: "39.15", failed: true }, true)).toBe(false);
+    expect(guestTipShown({ total: "0.03", failed: false }, true)).toBe(false);
+    expect(guestTipShown(null, true)).toBe(false);
+    expect(guestTipShown({ total: "39.15", failed: false }, false)).toBe(false);
   });
 
   it("shows no amounts and keeps Done off while the total is unknown", () => {

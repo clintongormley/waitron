@@ -1,4 +1,5 @@
 import { decimal, isZeroDecimal, percentOf } from "@waitron/shared";
+import type { GuestBillView } from "./guest-bill.js";
 
 /** The tip percentages the guest can be offered, the same at every venue. */
 export const GUEST_TIP_PERCENTS = [5, 10, 15] as const;
@@ -28,6 +29,15 @@ export function guestTipOptions(total: string | null): GuestTipOption[] {
 
 export function guestTipLeavable(total: string | null): boolean {
   return guestTipOptions(total).length > 0;
+}
+
+/** Whether the guest is offered a tip: never on a failed read, whose total is unknown for good,
+ * though a total still being read offers all three percentages. */
+export function guestTipShown(
+  view: Pick<GuestBillView, "total" | "failed"> | null,
+  tipOffered: boolean,
+): boolean {
+  return tipOffered && view !== null && !view.failed && guestTipLeavable(view.total);
 }
 
 /** The tip Done hands over, null until there is one to hand over: a tip of €0.00 is none. */

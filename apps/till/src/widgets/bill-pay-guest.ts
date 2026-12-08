@@ -1,7 +1,6 @@
 import { html, type TemplateResult } from "lit";
 import { guestBillLabelsFor } from "@waitron/country-packs";
 import { guestLanguage, type GuestBillView } from "../state/guest-bill.js";
-import { guestTipLeavable } from "../state/guest-tip.js";
 import type { PayHistory } from "./split-equally-pay.js";
 import "./guest-bill.js";
 
@@ -17,10 +16,6 @@ export const GUEST_START: GuestPayState = { picked: null, tip: false };
 export function guestBillHeading(view: GuestBillView, state: GuestPayState): string {
   const labels = guestBillLabelsFor(guestLanguage(view, state.picked));
   return state.tip ? labels.tipHeading : labels.heading;
-}
-
-export function guestTipShown(view: GuestBillView | null, tipOffered: boolean): boolean {
-  return tipOffered && view !== null && guestTipLeavable(view.total);
 }
 
 /** What Pay does for the guest's bill. The tip's step is a step of Pay's history, opened here and

@@ -473,6 +473,15 @@ describe("till-guest-bill's tip", () => {
     ]);
   });
 
+  it("offers no tip on a failed read, only the one Hand back button beside the failure", async () => {
+    const el = await mount(view({ lines: [], discounts: [], total: null, failed: true }), true);
+    expect(text(el, "[data-guest-failed]")).toBe(t("table.error"));
+    expect(root(el).querySelector("[data-guest-leave-tip]")).toBeNull();
+    expect(foot(el)).toEqual([
+      { text: "Hand back to your waiter", variant: "primary", disabled: false },
+    ]);
+  });
+
   it("shows the three percentages with their amounts, Done off, and no Skip", async () => {
     const el = await mount(view(), true);
     await press(el, "[data-guest-leave-tip]");
@@ -687,21 +696,31 @@ describe("till-guest-bill's tip", () => {
     expect(tips).toEqual([]);
   });
 
-  it("says the bill could not be read on step 2 too", async () => {
-    const el = await mount(view({ failed: true }), true);
+  it("goes back to the bill, focus on its heading, when the read fails on the tip's step", async () => {
+    const el = await mount(view(), true);
+    const { tips } = heard(el);
     await press(el, "[data-guest-leave-tip]");
+    focusTile(el, 10);
+    await press(el, '[data-guest-tip="10"]');
+    el.view = view({ lines: [], discounts: [], total: null, failed: true });
+    await el.updateComplete;
+
+    expect(text(el, "h2")).toBe(english.heading);
+    expect(root(el).querySelector("[data-guest-tip]")).toBeNull();
     expect(text(el, "[data-guest-failed]")).toBe(t("table.error"));
+    expect(foot(el)).toEqual([
+      { text: "Hand back to your waiter", variant: "primary", disabled: false },
+    ]);
+    await expect.poll(() => root(el).activeElement?.id).toBe("guest-bill-heading");
+    expect(tips).toEqual([]);
   });
 
-  it("says the bill could not be read in the guest's language, not the staff's, on both steps", async () => {
-    const el = await mount(view({ failed: true }), true);
+  it("says the bill could not be read in the guest's language, not the staff's", async () => {
+    const el = await mount(view({ lines: [], discounts: [], total: null, failed: true }), true);
     await pick(el, "es-ES");
     const failed = () => root(el).querySelector("[data-guest-failed]")!;
     const spanish = guestBillLabelsFor("es-ES").failed;
     expect(spanish).not.toBe(t("table.error"));
-    expect(text(el, "[data-guest-failed]")).toBe(spanish);
-    expect(failed().closest("[lang]")!.getAttribute("lang")).toBe("es-ES");
-    await press(el, "[data-guest-leave-tip]");
     expect(text(el, "[data-guest-failed]")).toBe(spanish);
     expect(failed().closest("[lang]")!.getAttribute("lang")).toBe("es-ES");
   });

@@ -24,7 +24,7 @@ import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
 import { fill, t } from "../i18n/t.js";
 import { guestLanguage, type GuestBillDiscount, type GuestBillView } from "../state/guest-bill.js";
-import { chosenGuestTip, guestTipLeavable, type GuestTipPercent } from "../state/guest-tip.js";
+import { chosenGuestTip, guestTipShown, type GuestTipPercent } from "../state/guest-tip.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { SidewaysFoot, mainLast } from "./sideways-foot.js";
 import {
@@ -151,7 +151,7 @@ export class TillGuestBill extends LitElement {
   readonly #landscape = new SidewaysFoot(this, "data-guest-");
 
   get #tipShown(): boolean {
-    return this.tipOffered && guestTipLeavable(this.view.total);
+    return guestTipShown(this.view, this.tipOffered);
   }
 
   get #onTipStep(): boolean {
@@ -346,7 +346,7 @@ export class TillGuestBill extends LitElement {
       ${sideways ? heading : nothing}
       ${
         tipStep
-          ? html`${this.#failed(language)}${guestTipChoices(view.total, this.tip, language, (percent) => (this.tip = percent))}`
+          ? html`${guestTipChoices(view.total, this.tip, language, (percent) => (this.tip = percent))}`
           : this.#bill(language)
       }
       <wt-foot-button-bar slot="footer" lang=${language} layout=${sideways ? "row" : nothing}
