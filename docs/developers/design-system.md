@@ -704,7 +704,7 @@ What each element sends, and what its code does not show at a glance:
 - `wt-step-sheet`: the sheet never changes `open` itself. A line marked `data-sheet-message` takes
   the message look; give it `role="alert"` yourself. Opening focus goes to a row marked
   `data-sheet-start`, else the first enabled control. `wt-step-sheet-dismiss` —
-  `{ reason: "escape" | "backdrop" | "swipe" }`; `wt-step-sheet-back` — `{}`; both bubble and
+  `{ reason: "escape" | "backdrop" | "swipe" | "close" }`; `wt-step-sheet-back` — `{}`; both bubble and
   compose.
 - `wt-dish-facts`: the dish goes in `heading`, not `title`, the global attribute that draws a browser
   tooltip. Only elements slotted directly are styled. There is no pill primitive: the `pills` slot
