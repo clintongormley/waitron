@@ -21,8 +21,9 @@ goes; a venue reset is needed (pre-live; no compatibility code).
 - Probe (plan read, 2026-12-08): with `readerSlipWanted` and `enqueueRequestedPaymentSlip` forced to
   decline and `slipDue` finding nothing, 41 payment test files ran 1,453 tests; the 87 failures were
   all in the files listed below, none elsewhere.
-- `withSettledSlip`'s second attempt runs only after a slip was queued (`payment-slip-print.ts:95`);
-  otherwise it re-throws the same error, so removing it changes no error or retry outcome.
+- `withSettledSlip`'s second attempt runs only once the first attempt reached its slip step
+  (`payment-slip-print.ts:95`), which a payment whose slip choice is off never reaches; with the
+  choice always off, it re-throws the same error, so removing it changes no error or retry outcome.
 
 ## Test rule for every task
 

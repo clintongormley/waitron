@@ -770,19 +770,7 @@ describe("a payment after the ticket was issued", () => {
       tendered: "3.00",
     });
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-    const payments = await venue.db
-      .select({ id: billPayments.id, tendered: billPayments.tendered })
-      .from(billPayments)
-      .where(eq(billPayments.workingOrderId, bill.id));
-    const last = payments.find(({ tendered }) => tendered === 300)!;
-    const printed = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/working-orders/${bill.id}/payment-slip`,
-      { paymentId: last.id },
-    );
-    expect(printed.status, JSON.stringify(printed.json)).toBe(200);
+    await printedPaymentSlip(bill.id, paid);
 
     const slips = await slipsSince(before);
     expect(slips).toHaveLength(1);
