@@ -427,28 +427,28 @@ export class SumUpAddReader extends LitElement {
   }
 
   #renderFooter(opening: object): TemplateResult {
-    if (this.phase === "expired" || this.phase === "failed") {
-      return html`<wt-button
-        slot="footer"
-        variant="primary"
-        data-test="try-again"
-        @click=${() => this.#tryAgain(opening)}
-        >${t("payments.sumup.try_again")}</wt-button
-      >`;
-    }
-    const blocked = this.#blocked();
+    const ended = this.phase === "expired" || this.phase === "failed";
     return html`
-      <wt-form-actions slot="footer" .error=${this.refusal}>
+      <wt-form-actions slot="footer" .error=${ended ? "" : this.refusal}>
         <wt-button slot="cancel" data-test="back" @click=${() => this.#cancel(opening)}
           >${t("payments.sumup.back")}</wt-button
         >
-        <wt-button
-          variant="primary"
-          data-test="pair"
-          ?disabled=${blocked || this.phase === "pairing"}
-          @click=${(e: Event) => void this.#pair(e, opening)}
-          >${t("payments.sumup.pair")}</wt-button
-        >
+        ${
+          ended
+            ? html`<wt-button
+                variant="primary"
+                data-test="try-again"
+                @click=${() => this.#tryAgain(opening)}
+                >${t("payments.sumup.try_again")}</wt-button
+              >`
+            : html`<wt-button
+                variant="primary"
+                data-test="pair"
+                ?disabled=${this.#blocked() || this.phase === "pairing"}
+                @click=${(e: Event) => void this.#pair(e, opening)}
+                >${t("payments.sumup.pair")}</wt-button
+              >`
+        }
       </wt-form-actions>
     `;
   }

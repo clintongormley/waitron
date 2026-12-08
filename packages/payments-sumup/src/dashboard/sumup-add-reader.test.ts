@@ -379,14 +379,19 @@ describe("sumup-add-reader", () => {
     }
   });
 
-  it("expires without paired: removes the created row and offers try again", async () => {
+  it.each(["try-again", "back"])("removes the expired reader and offers %s", async (action) => {
     vi.useFakeTimers();
     try {
       const request = stubRequest({
         status: () => ({ online: false, pairingStatus: "processing" }),
       });
       const onAdded = vi.fn();
-      const { el } = await mountWidget<SumUpAddReader>("sumup-add-reader", { request, onAdded });
+      const onClose = vi.fn();
+      const { el } = await mountWidget<SumUpAddReader>("sumup-add-reader", {
+        request,
+        onAdded,
+        onClose,
+      });
 
       await fillAndPair(el);
       await vi.advanceTimersByTimeAsync(PAIRING_LIFETIME_MS);
@@ -402,10 +407,17 @@ describe("sumup-add-reader", () => {
       await vi.advanceTimersByTimeAsync(PAIRING_POLL_MS);
       expect(request).toHaveBeenCalledTimes(requestCount);
 
-      // Try again returns to the form with a cleared code.
-      q(el, "[data-test=try-again]")!.click();
+      const button = q(el, `[data-test=${action}]`);
+      expect(button).not.toBeNull();
+      button!.click();
       await el.updateComplete;
-      expect(q(el, "[data-test=pairing-code]")).not.toBeNull();
+      if (action === "back") {
+        expect(button!.slot).toBe("cancel");
+        expect(onClose).toHaveBeenCalledOnce();
+        expect(request.removeCalls()).toBe(1);
+      } else {
+        expect(q(el, "[data-test=pairing-code]")).not.toBeNull();
+      }
     } finally {
       vi.useRealTimers();
     }
