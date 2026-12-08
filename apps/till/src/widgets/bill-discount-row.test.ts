@@ -310,6 +310,72 @@ describe("under a dish", () => {
     expect(heard).toEqual(["€15.60 off the Burger removed", "€15.60 off the Burger removed"]);
   });
 
+  it("names Remove under an extra's row by the dish the discount is on, since Remove takes the whole of it off, keeping the extra's label", async () => {
+    const onBurger = (over: Partial<PendingDiscountView>): PendingDiscountView => ({
+      ...burgerShare,
+      origin: "given",
+      target: { kind: "line", lineId: "burger" },
+      ...over,
+    });
+    const discounts = view(
+      [
+        onBurger({
+          id: "d-free",
+          action: "comp",
+          amount: null,
+          lines: [
+            { lineId: "burger", takes: "12.00" },
+            { lineId: "cheese", takes: "1.50" },
+          ],
+          takes: "13.50",
+        }),
+        onBurger({
+          id: "d-pc",
+          action: "discount_percent",
+          percentBp: 1000,
+          amount: null,
+          lines: [
+            { lineId: "burger", takes: "1.20" },
+            { lineId: "cheese", takes: "0.15" },
+          ],
+          takes: "1.35",
+        }),
+      ],
+      { nameOf: (lineId) => ({ burger: "Burger", cheese: "Cheese" })[lineId] },
+    );
+    const heard: string[] = [];
+    host.addEventListener("remove-discount", (event) =>
+      heard.push((event as CustomEvent<RemoveDiscountDetail>).detail.removed),
+    );
+    const shown: (string | null | undefined)[][] = [];
+    for (const [lineIds, words] of [
+      [["burger"], []],
+      [["cheese"], ["cheese"]],
+    ]) {
+      for (const row of await drawn(discountsUnder(discounts, lineIds!, true, words))) {
+        shown.push([
+          text(row, "[data-discount-label]"),
+          text(row, "[data-discount-amount]"),
+          remove(row).getAttribute("aria-label"),
+        ]);
+        remove(row).click();
+      }
+    }
+
+    expect(shown).toEqual([
+      ["Free", "−€12.00", "Remove €13.50 off the Burger"],
+      ["10%", "−€1.20", "Remove 10% off the Burger"],
+      ["Free · Cheese", "−€1.50", "Remove €13.50 off the Burger"],
+      ["10% · Cheese", "−€0.15", "Remove 10% off the Burger"],
+    ]);
+    expect(heard).toEqual([
+      "€13.50 off the Burger removed",
+      "10% off the Burger removed",
+      "€13.50 off the Burger removed",
+      "10% off the Burger removed",
+    ]);
+  });
+
   it("draws nothing under a row whose share of a split discount is zero while the discount takes something, but a discount taking nothing still draws", async () => {
     const both: PendingDiscountView = {
       ...burgerShare,

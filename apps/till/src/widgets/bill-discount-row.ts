@@ -159,11 +159,13 @@ export function discountsUnder(
 ): TemplateResult | typeof nothing {
   if (view === null) return nothing;
   const shown = view.discounts.flatMap((whole) => {
+    if (whole.target.kind !== "line") return [];
     const share = lineDiscountShare(whole, lineIds);
-    return share === null ? [] : [{ ...share, wholeTakes: whole.takes }];
+    const on = view.nameOf(whole.target.lineId) ?? "";
+    return share === null ? [] : [{ ...share, wholeTakes: whole.takes, on }];
   });
   if (shown.length === 0) return nothing;
-  return html`${shown.map(({ discount, lineId, wholeTakes }) => {
+  return html`${shown.map(({ discount, lineId, wholeTakes, on }) => {
     const name = view.nameOf(lineId);
     const label =
       discount.origin === "bill_share" ? t("bill_discount.on_dish") : discountValueText(discount);
@@ -172,7 +174,7 @@ export function discountsUnder(
       ?quiet=${quiet}
       .discount=${discount}
       .label=${extrasInRow.includes(lineId) && name !== undefined ? `${label} · ${name}` : label}
-      .dishName=${name ?? ""}
+      .dishName=${on}
       .wholeTakes=${wholeTakes}
       .removing=${view.removing}
       .counter=${view.counter}
@@ -281,7 +283,8 @@ export class TillBillDiscountRow extends LitElement {
   @property({ reflect: true }) form: "foot" | "dish" = "foot";
   /** Under a sent dish, whose words are muted. */
   @property({ type: Boolean, reflect: true }) quiet = false;
-  /** On a dish: the dish's name, which Remove's accessible name and the bar after it say. */
+  /** On a dish: the name of the dish or set menu the discount is on, though the row is one of its
+   * extras', which Remove's accessible name and the bar after it say. */
   @property() dishName = "";
   /** What the whole discount takes off, where the row shows only its share of it: Remove takes
    * the whole off, so its names say this. */

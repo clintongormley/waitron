@@ -376,6 +376,34 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
     expect(ports.removed).toHaveBeenCalledExactlyOnceWith("€14.50 off the Set lunch removed");
   });
 
+  it("names a Free in the bar by the bill held when Remove comes from a sheet asked again and not yet drawn, never by an earlier sheet's words", async () => {
+    const gone = {
+      why: "set_menu_gone",
+      on: { kind: "dish", targetName: "Set lunch" },
+      action: "comp",
+      percentBp: null,
+      amount: null,
+      discountId: "d-free",
+    } as const;
+    const heldFree = { ...tenPercent, action: "comp", percentBp: null, amount: null } as const;
+    const { controller, host, ports } = setUp(
+      {},
+      { held: [{ ...heldFree, id: "d-free", takes: "14.50" }] },
+    );
+    await controller.ask(refusal(gone), { counter: false });
+    expect(controller.check!.items[0]!.words.removed).toBe("€14.50 off the Set lunch removed");
+    host.dispatchEvent(new CustomEvent("discount-check-close"));
+
+    ports.held.mockReturnValue([{ ...heldFree, id: "d-free", takes: "9.00" }]);
+    await controller.ask(refusal(gone), { counter: false });
+    host.dispatchEvent(
+      new CustomEvent("discount-check-remove", { detail: { discountId: "d-free" } }),
+    );
+    await vi.waitFor(() => expect(controller.removing).toBeNull());
+
+    expect(ports.removed).toHaveBeenCalledExactlyOnceWith("€9.00 off the Set lunch removed");
+  });
+
   it("keeps the same view while what it shows is unchanged, and words it again once the bill read again changes", () => {
     let held = [heldTooBig];
     const { controller, ports } = setUp();
