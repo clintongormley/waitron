@@ -548,7 +548,8 @@ export class VerifactuBackend implements FiscalBackend {
     reason: string,
     issuingNodeId: NodeId,
   ): Promise<FiscalRecordRef> {
-    // AEAT's `RegistroAnulacion` has no free-text field, so `reason` is not filed.
+    // `reason` is not filed: `RegistroAnulacion` has no field for one, and its optional `RefExterna`
+    // is a reference (`RegistroFacturacionAnulacionType`, `SuministroInformacion.xsd`).
     void reason;
 
     const { rows } = await tx.execute<OriginalAlta>(sql`
