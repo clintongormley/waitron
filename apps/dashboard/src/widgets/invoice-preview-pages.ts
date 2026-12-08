@@ -6,7 +6,7 @@ export const invoicePreviewPageStyles = css`
   .invoice-page {
     display: block;
     /* Keep the same print scale in both previews. */
-    inline-size: calc(210 * 0.75mm);
+    inline-size: calc(var(--preview-paper-width, 210mm) * 0.75);
     block-size: auto;
     max-inline-size: 100%;
     margin-inline: auto;

@@ -777,6 +777,7 @@ it("offers Print for the visible bill and opens its invoice printer chooser", as
   await vi.waitFor(() => expect(chooser.shadowRoot?.querySelector("wt-dialog")?.open).toBe(true));
   expect(chooser.row).toEqual(printableOrder);
   expect(chooser.mode).toBe("invoice");
+  expect(chooser.shadowRoot!.querySelector("[data-test=document-back]")).toBeNull();
 });
 
 it("hides Print without a visible bill and downloads one PDF on request", async () => {
@@ -821,6 +822,62 @@ it("shows a failed preview in its window and tries the read again", async () => 
   await userEvent.click(dialog.querySelector<HTMLElement>("[data-first-read-retry]")!);
   await vi.waitFor(() => expect(dialog.querySelector("[data-first-read-failed]")).toBeNull());
   expect(getTaxOfficeInvoicePreview).toHaveBeenCalledTimes(2);
+});
+
+it("downloads a copy when the preview fails and finishes even if the preview is retried first", async () => {
+  let answer!: (file: Blob) => void;
+  const downloadTaxOfficeInvoicePdf = vi.fn().mockReturnValue(
+    new Promise((resolve) => {
+      answer = resolve;
+    }),
+  );
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  const getTaxOfficeInvoicePreview = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "invoice_delivery.not_found" })
+    .mockResolvedValueOnce(preview());
+  const el = await mount({
+    listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([twoRates])),
+    getTaxOfficeInvoicePreview,
+    downloadTaxOfficeInvoicePdf,
+  });
+
+  await userEvent.click(await previewOpener(el));
+  const dialog = await visiblePreview(el);
+  await vi.waitFor(() => expect(dialog.querySelector("[data-first-read-failed]")).not.toBeNull());
+  const download = dialog.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    "[data-test=preview-download]",
+  )!;
+  expect(download.disabled).toBe(false);
+  await userEvent.click(download);
+  await vi.waitFor(() => expect(download.loading).toBe(true));
+  expect(downloadTaxOfficeInvoicePdf).toHaveBeenCalledExactlyOnceWith("sale-2");
+
+  await userEvent.click(dialog.querySelector<HTMLElement>("[data-first-read-retry]")!);
+  await vi.waitFor(() => expect(dialog.querySelector("[data-first-read-failed]")).toBeNull());
+  answer(new Blob(["%PDF"]));
+  await vi.waitFor(() => expect(download.loading).toBe(false));
+});
+
+it.each([
+  [384, 58],
+  [576, 80],
+])("shows a %i-dot ticket at the scale of its %i mm paper", async (width, mm) => {
+  const el = await mount({
+    listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([invoice()])),
+    getTaxOfficeInvoicePreview: vi.fn().mockResolvedValue({
+      ...preview(),
+      kind: "ticket",
+      invoiceNumber: "A/12",
+      pages: [{ width, height: 900, data: "" }],
+    }),
+  });
+  await userEvent.click(await previewOpener(el));
+  const dialog = await visiblePreview(el);
+  await vi.waitFor(() => {
+    const paper = dialog.querySelector<HTMLImageElement>(".invoice-page")!;
+    expect(paper.getBoundingClientRect().width).toBeCloseTo((mm * 0.75 * 96) / 25.4, 1);
+  });
 });
 
 it("cancels the unanswered preview read when the connection notice is retried", async () => {

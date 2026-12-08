@@ -1,5 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { styleMap } from "lit/directives/style-map.js";
 import { customElement, property, state } from "lit/decorators.js";
+import { SETTING_WIDTHS } from "@waitron/printing/src/layout.js";
 import { baseStyles, saveFile } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-modal.js";
@@ -29,12 +31,8 @@ export class InvoicePreviewDialog extends LitElement {
     firstReadNoticeStyles,
     invoicePreviewPageStyles,
     css`
-      .a4,
-      .ticket {
+      .paper {
         padding: 1px;
-      }
-      .ticket .invoice-page {
-        inline-size: min(100%, 80mm);
       }
     `,
   ];
@@ -50,6 +48,7 @@ export class InvoicePreviewDialog extends LitElement {
   @state() private printRow: OrderRowDto | null = null;
   @state() private printNotice = "";
   #printOpener: HTMLElement | null = null;
+  #opening = 0;
   #read?: ReturnType<typeof startFirstRead<TaxOfficeInvoicePreview>>;
 
   protected override willUpdate(changed: PropertyValues<this>): void {
@@ -64,6 +63,7 @@ export class InvoicePreviewDialog extends LitElement {
   }
 
   #reset(): void {
+    this.#opening++;
     this.#read?.cancel();
     this.#read = undefined;
     this.preview = null;
@@ -105,18 +105,18 @@ export class InvoicePreviewDialog extends LitElement {
 
   async #download(): Promise<void> {
     const invoice = this.invoice;
-    const opening = this.#read;
-    if (invoice === null || this.preview === null || this.downloading) return;
+    const opening = this.#opening;
+    if (invoice === null || this.downloading) return;
     this.downloading = true;
     this.downloadError = "";
     try {
       const file = await this.api.downloadTaxOfficeInvoicePdf(invoice.id);
       saveFile(file, pdfFileName(invoice.number));
     } catch (error) {
-      if (this.#read === opening)
+      if (this.#opening === opening)
         this.downloadError = codeMessage(codeOf(error), currentLocale(), paramsOf(error));
     } finally {
-      if (this.#read === opening) this.downloading = false;
+      if (this.#opening === opening) this.downloading = false;
     }
   }
 
@@ -124,6 +124,10 @@ export class InvoicePreviewDialog extends LitElement {
     const invoice = this.invoice;
     const preview = this.preview;
     const order = preview?.order;
+    const ticketWidth =
+      preview?.kind === "ticket"
+        ? SETTING_WIDTHS.find(({ widthDots }) => widthDots === preview.pages[0]?.width)?.paperWidth
+        : undefined;
     const copy = readStateCopy(currentLocale());
     return html`<wt-modal
         size="standard"
@@ -133,7 +137,13 @@ export class InvoicePreviewDialog extends LitElement {
         .opener=${this.opener}
         @wt-close=${this.#close}
       >
-        ${preview ? html`<div class=${preview.kind}>${invoicePreviewPages(preview.pages)}</div>` : nothing}
+        ${
+          preview
+            ? html`<div class="paper" style=${styleMap({ "--preview-paper-width": ticketWidth })}>
+                ${invoicePreviewPages(preview.pages)}
+              </div>`
+            : nothing
+        }
         ${this.readView === "placeholder" ? listReadShapes() : nothing}
         ${
           this.readView === "quiet" || invoice === null
@@ -165,7 +175,6 @@ export class InvoicePreviewDialog extends LitElement {
           <wt-button
             variant="primary"
             data-test="preview-download"
-            ?disabled=${preview === null}
             ?loading=${this.downloading}
             @click=${() => void this.#download()}
             >${t("orders.download_pdf")}</wt-button
