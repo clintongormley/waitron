@@ -1,8 +1,9 @@
 import { DashboardQueries } from "../api/query-controller.js";
-import { LitElement, type TemplateResult, css, html, nothing } from "lit";
+import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
+import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import { fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
@@ -69,6 +70,22 @@ export class PurchasesScreen extends LitElement {
   override disconnectedCallback(): void {
     this.#formOpening = {};
     super.disconnectedCallback();
+  }
+
+  /** A delete question shows the invoice's number and supplier as they were when asked; a list that
+   * shows either otherwise, or no invoice, closes it unless its delete is being sent, and a refusal
+   * the closed question held is said on the page. */
+  override willUpdate(changed: PropertyValues): void {
+    const asked = this.deleting;
+    if (!(changed.has("invoices") || changed.has("busy")) || asked === null || this.busy) return;
+    const current = this.invoices.find((i) => i.id === asked.id);
+    if (
+      current?.supplierInvoiceNumber === asked.supplierInvoiceNumber &&
+      current.supplierName === asked.supplierName
+    )
+      return;
+    if (this.deleteError !== null) this.#showError(this.deleteError);
+    this.deleting = null;
   }
 
   async #load(): Promise<void> {
@@ -176,6 +193,7 @@ export class PurchasesScreen extends LitElement {
     if (this.busy) return;
     const invoice = this.invoices.find((i) => i.id === event.detail.id);
     if (invoice === undefined) return;
+    if (!this.#readErrorShown) this.#showError(null);
     this.deleteError = null;
     this.deleting = invoice;
   }
@@ -199,6 +217,14 @@ export class PurchasesScreen extends LitElement {
       } catch (error) {
         this.#showReadError(error);
       }
+      await this.updateComplete;
+      if (
+        this.isConnected &&
+        this.deleting === null &&
+        !this.formOpen &&
+        deepActiveElement() === document.body
+      )
+        this.renderRoot.querySelector<HTMLElement>("[data-test=add-purchase]")?.focus();
     } finally {
       this.busy = false;
     }

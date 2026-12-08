@@ -68,7 +68,7 @@ describe.each(["light", "dark"] as const)("Access roles accessibility (%s)", (th
     await expectNoA11yViolations(host);
     remove.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-cancel]")!.click();
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("wt-delete-dialog")).toBeNull();
+    expect(remove.open).toBe(false);
     q("back").click();
     await el.updateComplete;
     await open("admin");

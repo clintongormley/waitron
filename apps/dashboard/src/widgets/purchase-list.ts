@@ -1,5 +1,6 @@
 import { LitElement, css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
+import { repeat } from "lit/directives/repeat.js";
 import { baseStyles } from "@waitron/ui";
 import { formatMoney } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-card.js";
@@ -77,8 +78,10 @@ export class PurchaseList extends LitElement {
     const deleteLabel = t("purchase.delete");
     return html`
       <div class="list">
-        ${this.invoices.map((inv) => {
-          return html`
+        ${repeat(
+          this.invoices,
+          (inv) => inv.id,
+          (inv) => html`
             <wt-card data-test="row">
               <div class="row">
                 <div class="details">
@@ -110,8 +113,8 @@ export class PurchaseList extends LitElement {
                 </div>
               </div>
             </wt-card>
-          `;
-        })}
+          `,
+        )}
       </div>
     `;
   }

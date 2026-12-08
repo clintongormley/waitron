@@ -1,6 +1,7 @@
+import { LiveData } from "@waitron/dashboard-kit";
 import { tableSearchInput } from "@waitron/ui/src/test-helpers.js";
-import { afterEach, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import { registerIcons, setHelpMode } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import type { AccessRole } from "../api/staff-api.js";
@@ -200,6 +201,15 @@ it.each([
       .toBeVisible();
   },
 );
+it.each(["ca-ES", "ca-ES-valencia"])("asks to delete a role in Catalan in %s", async (locale) => {
+  const { el } = await mount({}, grants, locale);
+  await edit(el, "accounts");
+  await askToDelete(el);
+  expect(deleteDialog(el).shadowRoot!.querySelector("wt-modal")!.heading).toBe(
+    "Vols eliminar Accountant?",
+  );
+  expect(deleteSummary(el)).toBe("2 persones tenen el rol Accountant. Si l’elimines, el perdran.");
+});
 
 it("links the Accountants row and its Edit action to the same saved role", async () => {
   const { el } = await mount();
@@ -312,7 +322,36 @@ it("names the role and the affected people in the shared delete dialog", async (
   inDelete(el, "delete-confirm").click();
   await expect.poll(() => remove.mock.calls).toEqual([["accounts"]]);
   await expect.poll(() => q(el, "editor")).toBeNull();
-  expect(el.shadowRoot!.querySelector("wt-delete-dialog")).toBeNull();
+  expect(deleteDialog(el).open).toBe(false);
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(q(el, "create"));
+});
+it("leaves focus where the person moved it while the delete's reload ran", async () => {
+  const remove = vi.fn().mockResolvedValue({ removedFrom: 2 });
+  const { el } = await mount({ deleteAccessRole: remove });
+  await edit(el, "accounts");
+  await askToDelete(el);
+  let reloaded!: () => void;
+  let reloadAsked!: () => void;
+  const reloading = new Promise<void>((resolve) => (reloadAsked = resolve));
+  vi.mocked(el.api.listAccessRoles).mockImplementation(() => {
+    reloadAsked();
+    return new Promise((resolve) => {
+      reloaded = () => resolve(roles.filter((role) => role.id !== "accounts"));
+    });
+  });
+  inDelete(el, "delete-confirm").click();
+  await reloading;
+  await expect.poll(() => q(el, "editor")).toBeNull();
+  const elsewhere = document.createElement("button");
+  document.body.append(elsewhere);
+  onTestFinished(() => elsewhere.remove());
+  elsewhere.focus();
+  reloaded();
+  await expect.poll(() => el.shadowRoot!.querySelector("wt-data-table")?.rows.length).toBe(2);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await el.updateComplete;
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(document.activeElement).toBe(elsewhere);
 });
 it("sends nothing when the delete dialog's Cancel is pressed", async () => {
   const remove = vi.fn().mockResolvedValue({ removedFrom: 2 });
@@ -321,10 +360,26 @@ it("sends nothing when the delete dialog's Cancel is pressed", async () => {
   await askToDelete(el);
   inDelete(el, "delete-cancel").click();
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("wt-delete-dialog")).toBeNull();
+  expect(deleteDialog(el).open).toBe(false);
   expect(remove).not.toHaveBeenCalled();
   expect(q(el, "editor")).not.toBeNull();
 });
+it.each(["Cancel", "Escape"] as const)(
+  "returns focus to the editor's Delete after %s on a delete question asked from the editor",
+  async (exit) => {
+    const { el } = await mount();
+    await edit(el, "accounts");
+    await userEvent.click(q(el, "delete"));
+    await expect.poll(() => deleteDialog(el).open).toBe(true);
+    await deleteDialog(el).updateComplete;
+    if (exit === "Cancel") await userEvent.click(inDelete(el, "delete-cancel"));
+    else await userEvent.keyboard("{Escape}");
+    await expect.poll(() => deleteDialog(el).open).toBe(false);
+    await el.updateComplete;
+    expect(q(el, "editor")).not.toBeNull();
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(q(el, "delete"));
+  },
+);
 it("shows the delete as running until the server answers", async () => {
   let finish!: () => void;
   const remove = vi.fn(
@@ -347,6 +402,206 @@ it("shows the delete as running until the server answers", async () => {
   await expect.poll(() => q(el, "editor")).toBeNull();
   expect(remove).toHaveBeenCalledOnce();
 });
+const accountant = roles[2]!;
+it.each([
+  ["its holder count changes", { ...accountant, holderCount: 3 }, "Accountant", "3 people"],
+  ["its name changes", { ...accountant, name: "Bookkeeper" }, "Bookkeeper", "2 people"],
+])(
+  "closes the delete question when a refresh shows %s, and asks afresh",
+  async (_change, refreshed, name, count) => {
+    const liveData = new LiveData();
+    const remove = vi.fn().mockResolvedValue({ removedFrom: 2 });
+    const { el } = await mount({ deleteAccessRole: remove, liveData });
+    await edit(el, "accounts");
+    await askToDelete(el);
+    vi.mocked(el.api.listAccessRoles).mockResolvedValue([roles[0]!, roles[1]!, refreshed]);
+    liveData.invalidate([{ type: "roles", id: "accounts" }]);
+    await expect.poll(() => deleteDialog(el).open).toBe(false);
+    expect(remove).not.toHaveBeenCalled();
+    expect(q(el, "editor").querySelector("h1")!.textContent).toBe(name);
+    await askToDelete(el);
+    expect(deleteDialog(el).shadowRoot!.querySelector("wt-modal")!.heading).toBe(`Delete ${name}?`);
+    expect(deleteSummary(el)).toBe(`${count} hold ${name}. Deleting it takes it away from them.`);
+  },
+);
+it("closes the delete question and the editor when a refresh shows the role gone", async () => {
+  const liveData = new LiveData();
+  const remove = vi.fn().mockResolvedValue({ removedFrom: 2 });
+  const { el } = await mount({ deleteAccessRole: remove, liveData });
+  await edit(el, "accounts");
+  await askToDelete(el);
+  vi.mocked(el.api.listAccessRoles).mockResolvedValue([roles[0]!, roles[1]!]);
+  liveData.invalidate([{ type: "roles", id: "accounts" }]);
+  await expect.poll(() => deleteDialog(el).open).toBe(false);
+  expect(q(el, "editor")).toBeNull();
+  expect(remove).not.toHaveBeenCalled();
+});
+it("closes a delete question asked from the list when a refresh changes its role", async () => {
+  const liveData = new LiveData();
+  const { el } = await mount({ liveData });
+  const table = el.shadowRoot!.querySelector("wt-data-table")!;
+  await table.updateComplete;
+  table
+    .shadowRoot!.querySelector(`tr[data-row-key="accounts"]`)!
+    .querySelector<HTMLElement>("wt-button[icon=menu-delete]")!
+    .click();
+  await el.updateComplete;
+  expect(deleteDialog(el).open).toBe(true);
+  vi.mocked(el.api.listAccessRoles).mockResolvedValue([
+    roles[0]!,
+    roles[1]!,
+    { ...accountant, holderCount: 5 },
+  ]);
+  liveData.invalidate([{ type: "roles", id: "accounts" }]);
+  await expect.poll(() => deleteDialog(el).open).toBe(false);
+  expect(q(el, "editor")).toBeNull();
+});
+it("keeps the delete question open through a refresh that leaves its role as asked", async () => {
+  const liveData = new LiveData();
+  const remove = vi.fn().mockResolvedValue({ removedFrom: 2 });
+  const { el } = await mount({ deleteAccessRole: remove, liveData });
+  await edit(el, "accounts");
+  await askToDelete(el);
+  vi.mocked(el.api.listAccessRoles).mockResolvedValue([
+    { ...roles[0]!, holderCount: 4 },
+    roles[1]!,
+    { ...accountant, permissions: ["report.view", "payment.take"] },
+  ]);
+  liveData.invalidate([{ type: "roles", id: "accounts" }]);
+  await expect.poll(() => vi.mocked(el.api.listAccessRoles).mock.calls.length).toBe(2);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await el.updateComplete;
+  expect(deleteDialog(el).open).toBe(true);
+  inDelete(el, "delete-confirm").click();
+  await expect.poll(() => remove.mock.calls).toEqual([["accounts"]]);
+});
+function confirmClosedDelete(el: AccessRolesScreen): void {
+  deleteDialog(el).dispatchEvent(
+    new CustomEvent("wt-delete-confirm", {
+      detail: { id: "accounts" },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+}
+const pageError = (el: AccessRolesScreen) =>
+  el.shadowRoot!.querySelector("[data-test=page-error]")?.textContent ?? null;
+it("closes the delete question and says the refusal in the editor when its delete is refused after a refresh changed its role", async () => {
+  let refuse!: () => void;
+  const liveData = new LiveData();
+  const remove = vi.fn(
+    () =>
+      new Promise<{ removedFrom: number }>((_resolve, reject) => {
+        refuse = () => reject({ code: "role.changed" });
+      }),
+  );
+  const { el } = await mount({ deleteAccessRole: remove, liveData });
+  await edit(el, "accounts");
+  await askToDelete(el);
+  inDelete(el, "delete-confirm").click();
+  await expect.poll(() => remove.mock.calls.length).toBe(1);
+  vi.mocked(el.api.listAccessRoles).mockResolvedValue([
+    roles[0]!,
+    roles[1]!,
+    { ...accountant, holderCount: 3 },
+  ]);
+  liveData.invalidate([{ type: "roles", id: "accounts" }]);
+  await expect.poll(() => vi.mocked(el.api.listAccessRoles).mock.calls.length).toBe(2);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await el.updateComplete;
+  expect(deleteDialog(el).open).toBe(true);
+  refuse();
+  await expect.poll(() => deleteDialog(el).open).toBe(false);
+  expect(q(el, "editor")).not.toBeNull();
+  await expect
+    .poll(() => q(el, "form-actions").getAttribute("error"))
+    .toBe(CODE_MESSAGES["role.changed"]!.en);
+  expect(pageError(el)).toBeNull();
+  confirmClosedDelete(el);
+  await el.updateComplete;
+  expect(remove).toHaveBeenCalledOnce();
+});
+it.each([
+  ["asked from the list, and its role changed", "list", { ...accountant, holderCount: 3 }],
+  ["its role is gone", "editor", null],
+] as const)(
+  "closes the delete question and says the refusal on the page when its delete is refused after a refresh: %s",
+  async (_case, from, refreshed) => {
+    let refuse!: () => void;
+    const liveData = new LiveData();
+    const remove = vi.fn(
+      () =>
+        new Promise<{ removedFrom: number }>((_resolve, reject) => {
+          refuse = () => reject({ code: "role.changed" });
+        }),
+    );
+    const { el } = await mount({ deleteAccessRole: remove, liveData });
+    if (from === "list") {
+      const table = el.shadowRoot!.querySelector("wt-data-table")!;
+      await table.updateComplete;
+      table
+        .shadowRoot!.querySelector(`tr[data-row-key="accounts"]`)!
+        .querySelector<HTMLElement>("wt-button[icon=menu-delete]")!
+        .click();
+      await el.updateComplete;
+      expect(deleteDialog(el).open).toBe(true);
+    } else {
+      await edit(el, "accounts");
+      await askToDelete(el);
+    }
+    inDelete(el, "delete-confirm").click();
+    await expect.poll(() => remove.mock.calls.length).toBe(1);
+    vi.mocked(el.api.listAccessRoles).mockResolvedValue(
+      refreshed ? [roles[0]!, roles[1]!, refreshed] : [roles[0]!, roles[1]!],
+    );
+    liveData.invalidate([{ type: "roles", id: "accounts" }]);
+    await expect.poll(() => vi.mocked(el.api.listAccessRoles).mock.calls.length).toBe(2);
+    refuse();
+    await expect.poll(() => deleteDialog(el).open).toBe(false);
+    expect(q(el, "editor")).toBeNull();
+    await expect.poll(() => pageError(el)).toBe(CODE_MESSAGES["role.changed"]!.en);
+    confirmClosedDelete(el);
+    await el.updateComplete;
+    expect(remove).toHaveBeenCalledOnce();
+    if (refreshed) {
+      await edit(el, "accounts");
+      expect(pageError(el)).toBeNull();
+    }
+  },
+);
+it("asks with the holder count the list shows when Delete is pressed, not when the editor opened", async () => {
+  const liveData = new LiveData();
+  const { el } = await mount({ liveData });
+  await edit(el, "accounts");
+  vi.mocked(el.api.listAccessRoles).mockResolvedValue([
+    roles[0]!,
+    roles[1]!,
+    { ...accountant, holderCount: 5 },
+  ]);
+  liveData.invalidate([{ type: "roles", id: "accounts" }]);
+  await expect.poll(() => vi.mocked(el.api.listAccessRoles).mock.calls.length).toBe(2);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await el.updateComplete;
+  await askToDelete(el);
+  expect(deleteSummary(el)).toBe("5 people hold Accountant. Deleting it takes it away from them.");
+});
+it.each([
+  ["its holder count changes", [roles[0]!, roles[1]!, { ...accountant, holderCount: 3 }], "delete"],
+  ["its role is gone", [roles[0]!, roles[1]!], "create"],
+])(
+  "hands focus to a control on the screen when a refresh closes the delete question because %s",
+  async (_change, refreshed, control) => {
+    const liveData = new LiveData();
+    const { el } = await mount({ liveData });
+    await edit(el, "accounts");
+    await userEvent.click(q(el, "delete"));
+    await expect.poll(() => deleteDialog(el).open).toBe(true);
+    vi.mocked(el.api.listAccessRoles).mockResolvedValue(refreshed);
+    liveData.invalidate([{ type: "roles", id: "accounts" }]);
+    await expect.poll(() => deleteDialog(el).open).toBe(false);
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(q(el, control));
+  },
+);
 it("shows a refused delete inside the dialog, which stays open", async () => {
   const remove = vi.fn().mockRejectedValue({ code: "role.changed" });
   const { el } = await mount({ deleteAccessRole: remove });
@@ -543,9 +798,28 @@ it("returns to the list after a list copy and a cancelled list delete", async ()
   await deleteDialog(el).updateComplete;
   inDelete(el, "delete-cancel").click();
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("wt-delete-dialog")).toBeNull();
+  expect(deleteDialog(el).open).toBe(false);
   await expect.poll(() => q(el, "editor")).toBeNull();
 });
+it.each(["Cancel", "Escape"] as const)(
+  "focuses Add access role after %s on a delete question asked from the list",
+  async (exit) => {
+    const { el } = await mount();
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await expect.poll(() => table.shadowRoot!.querySelectorAll("wt-row-actions").length).toBe(3);
+    const menu = table.shadowRoot!.querySelectorAll("wt-row-actions")[2]!;
+    [...menu.querySelectorAll("wt-button")]
+      .find((b) => b.textContent?.trim() === "Delete…")!
+      .click();
+    await expect.poll(() => deleteDialog(el).open).toBe(true);
+    await deleteDialog(el).updateComplete;
+    if (exit === "Cancel") await userEvent.click(inDelete(el, "delete-cancel"));
+    else await userEvent.keyboard("{Escape}");
+    await expect.poll(() => deleteDialog(el).open).toBe(false);
+    await expect.poll(() => q(el, "editor")).toBeNull();
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(q(el, "create"));
+  },
+);
 it("allows copying Admin when the viewer holds every current declared permission through other roles", async () => {
   const { el } = await mount();
   await edit(el, "admin");
