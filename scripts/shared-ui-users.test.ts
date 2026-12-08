@@ -16,6 +16,7 @@ const HELPERS = {
   periodStepper: "period-stepper",
   personInitials: "person-initials",
   popupPlacement: "popup-helpers",
+  printerDetail: "printer-detail",
   ProblemReportController: "problem-report",
   reachedDragThreshold: "gestures",
   requestPasskeyAssertion: "passkey-sign-in",

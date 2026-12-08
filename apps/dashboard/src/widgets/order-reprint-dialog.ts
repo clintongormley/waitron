@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, focusFirstInvalid } from "@waitron/ui";
+import { baseStyles, focusFirstInvalid, printerDetail } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -11,8 +11,7 @@ import { DashboardQueries } from "../api/query-controller.js";
 import type { DashboardApi } from "../api/client.js";
 import type { OfferedPrinter, OrderDetailDto, OrderRowDto } from "../api/orders-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { a4PrinterName } from "../i18n/domain.js";
-import { fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 
 @customElement("dashboard-order-reprint-dialog")
 export class OrderReprintDialog extends LitElement {
@@ -178,7 +177,10 @@ export class OrderReprintDialog extends LitElement {
       label=${t("orders.reprint.printer")}
       .options=${printers.map((printer) => ({
         value: printer.id,
-        label: printer.kind === "a4" ? a4PrinterName(printer.name) : printer.name,
+        label: printer.name,
+        trailing: printerDetail(currentLocale(), {
+          paper: printer.kind === "a4" ? "a4" : "receipt",
+        }),
       }))}
       .value=${this.printerId}
       .error=${this.printerError ?? ""}

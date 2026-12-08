@@ -1731,6 +1731,19 @@ followed choice's name. It shows the arrow. While Inherit is selected, the follo
 stays unchecked and gets a ring. The group description says the followed value and the
 localised suffix. Choosing any of the other buttons fixes the value and removes the ring.
 
+#### Printer lines
+
+A `wt-combobox` option's `trailing` text is drawn at the end of its row in the open list, muted
+and small, and beside the chosen option's text on the closed field, where it joins the field's
+accessible name. A pick-several field shows it closed only while exactly one option is picked.
+
+A printer row puts the printer's name in `label` and `printerDetail(locale, { paper, state })`
+from `@waitron/ui` in `trailing`. `paper` is `58mm`, `80mm`, `a4`, `letter`, or `receipt` where
+the screen knows only that it is a receipt printer; `state` is `busy` or `switched_off`. It
+returns the paper, then ` · `, then the state, either alone, or "" when neither is given. Its
+words are English, Spanish and Catalan (Valencian uses the Catalan words): "58 mm", "80 mm" and
+"A4" in every language; "Letter", "receipt paper", "busy" and "switched off" in English.
+
 #### Hints
 
 A field's hint is its placeholder, not a line under it (owner, 2026-09-30). The `hint` of

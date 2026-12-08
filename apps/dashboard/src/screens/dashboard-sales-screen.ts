@@ -6,7 +6,13 @@ import { ChangeObserver, ContentLanguageController } from "@waitron/ui";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { saveFile, baseStyles, pageTitleStyles, type DataTableColumn } from "@waitron/ui";
+import {
+  saveFile,
+  baseStyles,
+  pageTitleStyles,
+  printerDetail,
+  type DataTableColumn,
+} from "@waitron/ui";
 import { formatAbsoluteDate, formatMoney, formatPercent, subscribeLocalDay } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -571,7 +577,11 @@ export class SalesScreen extends LitElement {
                 search="auto"
                 searchPlaceholder=${t("categories.combobox_search")}
                 noResultsLabel=${t("categories.combobox_no_results")}
-                .options=${printers.map((printer) => ({ value: printer.id, label: printer.name }))}
+                .options=${printers.map((printer) => ({
+                  value: printer.id,
+                  label: printer.name,
+                  trailing: printerDetail(currentLocale(), { paper: "receipt" }),
+                }))}
                 .value=${this.printerId ?? ""}
                 @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onPrinterChange(e)}
               ></wt-combobox>`

@@ -39,6 +39,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-count-row` lays out an inline count with step buttons. See **How many** below **2 Croquettes**.
 - `renderRadioChoices` draws labelled Dashboard radio choices with a hint and an error linked to the selected or first radio. See **What will it be used for?** when pairing a device. [Source](../../apps/dashboard/src/widgets/radio-choice-row.ts)
 - `wt-combobox` lets someone choose one or more options, with search where needed. See **Favourite tag** and **Dietary tags**.
+- `printerDetail` gives the muted text after a printer's name in a `wt-combobox` row: its paper and, when known, its state. See **Printer** in an order's **Print** dialog. [Source](../../packages/ui/src/printer-detail.ts)
 - `wt-switch` changes a setting between on and off. See **Training mode** and **Enabled** in **Ticket**.
 - `switchWithHint` draws a Dashboard switch's hint under its label, smaller and muted, and hides it from screen readers, which hear the switch's own `description`. See **Prints its own slip** on a card reader and **Offer tips at the till** in Venue settings. [Source](../../apps/dashboard/src/widgets/switch-hint.ts)
 - `wt-slider` adjusts a value along a bounded range. See **Columns** in **Ticket**.

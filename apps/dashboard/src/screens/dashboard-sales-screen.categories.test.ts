@@ -222,7 +222,7 @@ function q<T extends Element = HTMLElement>(el: SalesScreen, test: string): T | 
 type PrinterField = HTMLElement & {
   name: string;
   value: string;
-  options: { value: string; label: string }[];
+  options: { value: string; label: string; trailing?: string }[];
 };
 
 async function setDate(el: SalesScreen, field: "from" | "to", value: string): Promise<void> {
@@ -782,6 +782,19 @@ describe("dashboard-sales-screen — printing the category report", () => {
     expect(q(el, "print-status")).toBeNull();
   });
 
+  it.each([
+    ["en", "receipt paper"],
+    ["es", "papel de ticket"],
+  ])("shows receipt paper after each printer's name in %s", async (locale, paper) => {
+    setLocale(locale);
+    const el = await mount(stubApi());
+    const select = q<PrinterField>(el, "print-printer")!;
+    expect(select.options).toEqual([
+      { value: "p-bar", label: "House bar", trailing: paper },
+      { value: "p-kitchen", label: "House kitchen printer", trailing: paper },
+    ]);
+  });
+
   it("marks the button busy while the job is being sent", async () => {
     let finish!: (value: { jobId: string }) => void;
     const api = stubApi({
@@ -1012,8 +1025,8 @@ describe("dashboard-sales-screen — the report printer field", () => {
     expect(printer!.label).toBe(t("sales.printer"));
     expect(printer!.search).toBe("auto");
     expect(printer!.options).toEqual([
-      { value: "p-bar", label: "House bar" },
-      { value: "p-kitchen", label: "House kitchen printer" },
+      { value: "p-bar", label: "House bar", trailing: "papel de ticket" },
+      { value: "p-kitchen", label: "House kitchen printer", trailing: "papel de ticket" },
     ]);
     expect(printer!.value).toBe("p-bar");
     await chooseOption(printer!, "p-kitchen");
