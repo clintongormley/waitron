@@ -2504,6 +2504,13 @@ for (const locale of ["en", "es"] as const) {
           },
         },
       ]);
+      const diningTable = expected[phase].tables.dining_tables!;
+      diningTable.columns.splice(
+        diningTable.columns.findIndex((column) => column.name === "taken_off") + 1,
+        0,
+        { name: "taken_off_at", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+      );
+      for (const row of Object.values(diningTable.rows)) row.taken_off_at = null;
       const floorZones = expected[phase].tables.floor_zones!;
       floorZones.columns.splice(
         floorZones.columns.findIndex((column) => column.name === "collection_number") + 1,

@@ -13,6 +13,14 @@ export const floorMapStyles = css`
     background-color: var(--wt-color-surface);
   }
 
+  .drag-bin {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    z-index: 5;
+    pointer-events: none;
+  }
+
   button[part="table"] {
     position: absolute;
     display: flex;

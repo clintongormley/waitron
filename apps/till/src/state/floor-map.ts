@@ -1,12 +1,34 @@
-import type { FloorMapTable } from "@waitron/ui";
+import type { FloorMapCopy, FloorMapTable } from "@waitron/ui";
 import type { TableParty, TableState } from "../api/floor-api.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { mapLook } from "./floor-look.js";
-import { onTodaysPlan } from "./floor-today.js";
+import { canTakeOff, onTodaysPlan } from "./floor-today.js";
+
+export const FLOOR_JOIN_SEPARATOR = " + ";
+
+let mapCopy: { locale: string; copy: FloorMapCopy } = {
+  locale: "",
+  copy: { label: "", allergy: "", pan: "" },
+};
+
+export function floorMapCopy(): FloorMapCopy {
+  const locale = currentLocale();
+  if (mapCopy.locale !== locale)
+    mapCopy = {
+      locale,
+      copy: {
+        label: t("floor.map_label"),
+        allergy: t("floor.allergy"),
+        pan: t("floor.map_pan"),
+        joinSeparator: FLOOR_JOIN_SEPARATOR,
+      },
+    };
+  return mapCopy.copy;
+}
 
 type Look = Pick<
   FloorMapTable,
-  "fill" | "outline" | "pulse" | "cue" | "job" | "description" | "allergy"
+  "fill" | "outline" | "pulse" | "cue" | "job" | "description" | "allergy" | "canUseDragBin"
 >;
 
 function lookOf(members: readonly TableState[], now: number): Look {
@@ -19,6 +41,7 @@ function lookOf(members: readonly TableState[], now: number): Look {
     job,
     description,
     ...(members.some((member) => member.hasAllergy) ? { allergy: true } : {}),
+    ...(canTakeOff(members) ? { canUseDragBin: true } : {}),
   };
 }
 

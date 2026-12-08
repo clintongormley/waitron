@@ -22,6 +22,7 @@ it("maps every today field and clears a placed table back off the floor", async 
     shape: "rect" as const,
     rotation: 90,
     takenOff: true,
+    takenOffAt: "2026-10-14T12:00:00.000Z",
     name: "Party",
   };
   await suite.db
@@ -45,6 +46,7 @@ it("maps every today field and clears a placed table back off the floor", async 
       shape: null,
       rotation: null,
       takenOff: false,
+      takenOffAt: null,
       name: null,
     },
   ]);

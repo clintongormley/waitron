@@ -2,7 +2,7 @@ import { LitElement, type TemplateResult, html, nothing, svg } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { groupStep, partyTablesName } from "@waitron/shared";
+import { groupStep } from "@waitron/shared";
 import { baseStyles } from "../base-styles.js";
 import { type GesturePoint, type PanTravel, Gestures } from "../gestures.js";
 import {
@@ -24,6 +24,7 @@ import { floorRingStyles, renderFloorPulse, renderFloorRing } from "../floor-rin
 import "../floor-chips.js";
 import "./wt-icon.js";
 import { floorMapStyles } from "./floor-map-styles.js";
+import { inNumberOrder, MAP_SEPARATOR, mapLabel, mergeLabel } from "./floor-map-labels.js";
 import { renderFloorPlaceholders } from "./floor-map-placeholders.js";
 import {
   type PlanPlacement,
@@ -39,6 +40,8 @@ import {
   showsName,
   unionRect,
 } from "../floor-plan-geometry.js";
+
+export { inNumberOrder, MAP_SEPARATOR, mapLabel, mergeLabel };
 
 /** A merge's members carry the same `fill`, `outline`, `pulse`, `cue`, `linkId` and `description`. */
 export interface FloorMapTable {
@@ -59,6 +62,7 @@ export interface FloorMapTable {
   groupName?: string;
   /** A fixed table is not drawn moved by a drag: a copy follows the finger. Unset is movable. */
   fixed?: boolean;
+  canUseDragBin?: boolean;
   /** Groups sharing one are drawn linked by a line and named once: one party at several groups. */
   linkId?: string | null;
   /** Read after the name: "Seated, 2 ready". */
@@ -71,6 +75,7 @@ export interface FloorMapCopy {
   label: string;
   allergy: string;
   pan?: string;
+  joinSeparator?: string;
 }
 
 export interface FloorMapTap {
@@ -115,6 +120,9 @@ interface Drag {
   y: number;
   /** Head of the target group marked on the last drawn move. */
   targetId: string | null;
+  canUseBin: boolean;
+  /** The preview stays above the bin while the pointer is over it. */
+  binTop: number | null;
 }
 
 /**
@@ -152,22 +160,6 @@ interface Group {
 
 const DEFAULT_COPY: FloorMapCopy = { label: "Tables", allergy: "Allergy" };
 
-const collator = new Intl.Collator(undefined, { numeric: true });
-
-/** The order the map names a merge's labels in, and so the order a waiter reads them. */
-export const inNumberOrder = (a: string, b: string): number => collator.compare(a, b);
-
-export const MAP_SEPARATOR = "+";
-
-/** Names the labels in the order given. */
-export const mapLabel = (labels: readonly string[]): string =>
-  partyTablesName(labels, MAP_SEPARATOR);
-
-/** A merge's name when it has none for today: its labels in number order, then `mapLabel`. */
-export const mergeLabel = (labels: readonly string[]): string =>
-  mapLabel([...labels].sort(inNumberOrder));
-
-/** By the top of each box, then its left. */
 const readingOrder = (groups: readonly Group[]): Group[] =>
   [...groups].sort((a, b) => a.box.y - b.box.y || a.box.x - b.box.x);
 
@@ -181,7 +173,7 @@ const intoView = (start: number, end: number, size: number): number => {
   return start < 0 ? -start : end > size ? size - end : 0;
 };
 
-function groupsOf(tables: readonly FloorMapTable[]): Group[] {
+function groupsOf(tables: readonly FloorMapTable[], separator: string): Group[] {
   const byKey = new Map<string, FloorMapTable[]>();
   for (const table of tables) {
     const key = table.joinId === null ? `table:${table.id}` : `join:${table.joinId}`;
@@ -195,24 +187,32 @@ function groupsOf(tables: readonly FloorMapTable[]): Group[] {
       key,
       members,
       box: bounds(members.map((m) => m.placement))!,
-      label: members[0]!.groupName ?? mergeLabel(members.map((m) => m.name ?? m.label)),
-      shortLabel: shortLabelOf(members),
+      label:
+        members[0]!.groupName ??
+        mergeLabel(
+          members.map((m) => m.name ?? m.label),
+          separator,
+        ),
+      shortLabel: shortLabelOf(members, separator),
       drawsName: true,
       fixed: members.some((m) => m.fixed === true),
     };
   });
 }
 
-function shortLabelOf(members: readonly FloorMapTable[]): string | undefined {
+function shortLabelOf(members: readonly FloorMapTable[], separator: string): string | undefined {
   const shortNames = members.map((member) =>
     member.shortName === member.label ? undefined : member.shortName,
   );
   if (shortNames.every((name) => name === undefined)) return undefined;
-  return mapLabel(members.map((member, index) => shortNames[index] ?? member.name ?? member.label));
+  return mapLabel(
+    members.map((member, index) => shortNames[index] ?? member.name ?? member.label),
+    separator,
+  );
 }
 
 /** Names each linked party's groups once, on the first; its groups in their first labels' order. */
-function linksOf(groups: readonly Group[]): Group[][] {
+function linksOf(groups: readonly Group[], separator: string): Group[][] {
   const byLink = new Map<string, Group[]>();
   for (const group of groups) {
     const linkId = group.members[0]!.linkId;
@@ -228,11 +228,20 @@ function linksOf(groups: readonly Group[]): Group[][] {
       g.members.some((m) => m.name !== undefined || m.groupName !== undefined),
     );
     const label = named
-      ? mapLabel(linked.map((g) => g.label))
-      : mergeLabel(linked.flatMap((g) => g.members.map((m) => m.label)));
+      ? mapLabel(
+          linked.map((g) => g.label),
+          separator,
+        )
+      : mergeLabel(
+          linked.flatMap((g) => g.members.map((m) => m.label)),
+          separator,
+        );
     for (const group of linked) {
       group.label = label;
-      group.shortLabel = shortLabelOf(linked.flatMap((g) => g.members));
+      group.shortLabel = shortLabelOf(
+        linked.flatMap((g) => g.members),
+        separator,
+      );
       group.drawsName = group === linked[0];
     }
   }
@@ -404,10 +413,13 @@ export class WtFloorMap extends LitElement {
         if (id !== null) this.#send("wt-table-details", id);
       },
       holdDrag: this.#onHoldDrag,
-      holdDrop: () => {
+      holdDrop: ({ x, y }) => {
         const drag = this.#drag;
+        const overBin = drag?.canUseBin === true && this.#binAt(x, y) !== null;
         this.#endDrag();
-        if (drag !== null) this.#sendDrop(drag);
+        if (drag === null) return;
+        if (overBin) this.#send("wt-table-bin-drop", drag.tableId);
+        else this.#sendDrop(drag);
       },
       cancel: () => {
         this.#moveSwipe(0);
@@ -462,6 +474,7 @@ export class WtFloorMap extends LitElement {
   }
 
   #endDrag(): void {
+    if (this.#drag?.binTop != null) this.#bin()?.removeAttribute("hot");
     this.#clearHeld();
     this.#drag = null;
     this.#dragCrop = null;
@@ -478,6 +491,21 @@ export class WtFloorMap extends LitElement {
     this.#needsFit = true;
     this.requestUpdate();
   };
+
+  #bin(): HTMLElement | null {
+    return this.querySelector<HTMLElement>('[slot="drag-bin"]');
+  }
+
+  #binAt(x: number, y: number): DOMRect | null {
+    const box = this.#bin()?.getBoundingClientRect();
+    return box !== undefined && x >= box.left && x < box.right && y >= box.top && y < box.bottom
+      ? box
+      : null;
+  }
+
+  #previewTop(drag: Drag | null, top: number, height: number): string {
+    return px(Math.min(top, (drag?.binTop ?? Infinity) - height));
+  }
 
   readonly #onHoldDrag = (at: GesturePoint & { dx: number; dy: number }): void => {
     const { dx, dy } = at;
@@ -496,17 +524,24 @@ export class WtFloorMap extends LitElement {
     const y = first.placement.y + movedY;
     const targetId = this.#overlapTarget(members!, movedX, movedY);
     const drag = this.#drag;
+    const canUseBin = first.canUseDragBin === true;
+    const bin = canUseBin ? this.#binAt(at.x, at.y) : null;
+    const binTop = bin === null ? null : bin.top - this.getBoundingClientRect().top;
+    if ((binTop !== null) !== (drag?.binTop != null))
+      this.#bin()?.toggleAttribute("hot", binTop !== null);
     if (
       drag?.tableId === first.id &&
       drag.x === x &&
       drag.y === y &&
       drag.dx === movedX &&
       drag.dy === movedY &&
-      drag.targetId === targetId
+      drag.targetId === targetId &&
+      drag.canUseBin === canUseBin &&
+      drag.binTop === binTop
     ) {
       return;
     }
-    this.#drag = { tableId: first.id, dx: movedX, dy: movedY, x, y, targetId };
+    this.#drag = { tableId: first.id, dx: movedX, dy: movedY, x, y, targetId, canUseBin, binTop };
     if (!this.#touched) {
       const before = this.#crop();
       this.#dragCrop = this.#grownCrop(this.#dragCrop);
@@ -684,6 +719,7 @@ export class WtFloorMap extends LitElement {
           ? html`<p>${room.name}</p>`
           : html`<wt-floor-map
               .tables=${room.tables}
+              .copy=${this.copy}
               .compact=${this.compact}
               .reducedMotion=${true}
               exportparts="name,name-probe,job"
@@ -860,7 +896,7 @@ export class WtFloorMap extends LitElement {
     this.#pinchBox = null;
   };
 
-  #send(type: "wt-table-tap" | "wt-table-details", tableId: string): void {
+  #send(type: "wt-table-tap" | "wt-table-details" | "wt-table-bin-drop", tableId: string): void {
     this.dispatchEvent(
       new CustomEvent<FloorMapTap | FloorMapDetails>(type, {
         detail: { tableId },
@@ -880,9 +916,14 @@ export class WtFloorMap extends LitElement {
       if (!this.#touched && !sameRect(crop, this.#tablesCrop)) this.#needsFit = true;
       this.#tablesCrop = crop;
     }
-    if (changed.has("tables")) {
-      this.#groups = groupsOf(this.tables);
-      this.#links = linksOf(this.#groups);
+    const priorCopy = changed.get("copy") as Partial<FloorMapCopy> | undefined;
+    if (
+      changed.has("tables") ||
+      (changed.has("copy") && priorCopy?.joinSeparator !== this.copy.joinSeparator)
+    ) {
+      const separator = this.copy.joinSeparator ?? MAP_SEPARATOR;
+      this.#groups = groupsOf(this.tables, separator);
+      this.#links = linksOf(this.#groups, separator);
       this.#readingOrder = readingOrder(this.#groups);
       this.#groupOf = new Map(this.#groups.flatMap((g) => g.members.map((m) => [m.id, g])));
       if (this.#held !== null && !this.#groupOf.has(this.#held.dataset["tableId"]!))
@@ -975,6 +1016,9 @@ export class WtFloorMap extends LitElement {
           ${view === null ? nothing : this.#renderGroups(view, still)}
         </div>
         ${this.#renderSwipePreview()}
+        <div class="drag-bin" ?hidden=${this.#drag?.canUseBin !== true}>
+          <slot name="drag-bin"></slot>
+        </div>
         ${overflows && this.copy.pan ? html`<span class="pan-hint" aria-hidden="true">${this.copy.pan}</span>` : nothing}
         ${!this.#touched && this.swipeZones?.previous ? html`<wt-icon part="page-hint" data-page-previous name="chevron-left" aria-hidden="true"></wt-icon>` : nothing}
         ${!this.#touched && this.swipeZones?.next ? html`<wt-icon part="page-hint" data-page-next name="chevron-right" aria-hidden="true"></wt-icon>` : nothing}
@@ -1054,7 +1098,7 @@ export class WtFloorMap extends LitElement {
     const cue = named && showsCue(drawn, view.scale) ? first.cue : null;
     const job = first.job ?? null;
     const drag = this.#drag?.tableId === first.id && !group.fixed ? this.#drag : null;
-    const dropTarget = this.#markedTarget(this.#drag);
+    const dropTarget = this.#drag?.binTop != null ? null : this.#markedTarget(this.#drag);
     const allergy = members.some((member) => member.allergy);
     const caption = named
       ? renderCaption({
@@ -1094,7 +1138,11 @@ export class WtFloorMap extends LitElement {
       ].join(", ")}
       style=${styleMap({
         left: px(view.x + (box.x + (drag?.dx ?? 0)) * view.scale),
-        top: px(view.y + (box.y + (drag?.dy ?? 0)) * view.scale),
+        top: this.#previewTop(
+          drag,
+          view.y + (box.y + (drag?.dy ?? 0)) * view.scale,
+          box.height * view.scale,
+        ),
         width: px(box.width * view.scale),
         height: px(box.height * view.scale),
       })}
@@ -1138,7 +1186,7 @@ export class WtFloorMap extends LitElement {
     if (!group?.fixed) return nothing;
     const enlarged = targets?.get(group);
     const box = enlarged ?? group.box;
-    const target = this.#markedTarget(drag);
+    const target = drag?.binTop != null ? null : this.#markedTarget(drag);
     const from = centreOf(box, view);
     const to = target === null ? null : centreOf(targets?.get(target) ?? target.box, view);
     return html`<span
@@ -1146,7 +1194,11 @@ export class WtFloorMap extends LitElement {
         aria-hidden="true"
         style=${styleMap({
           left: px(view.x + (box.x + drag!.dx) * view.scale),
-          top: px(view.y + (box.y + drag!.dy) * view.scale),
+          top: this.#previewTop(
+            drag,
+            view.y + (box.y + drag!.dy) * view.scale,
+            box.height * view.scale,
+          ),
           width: px(box.width * view.scale),
           height: px(box.height * view.scale),
         })}

@@ -92,6 +92,7 @@ export interface TableToday {
   seats: number | null;
   fixed: boolean;
   takenOff: boolean;
+  takenOffAt: string | null;
   joinId: string | null;
   joinSeats: number | null;
   /** The revision of the table's room; 0 for a room with no today's plan. */
@@ -381,6 +382,7 @@ async function readTodayTables(tx: Transaction): Promise<Map<string, TableToday>
       seats: diningTables.todaySeats,
       fixed: diningTables.todayFixed,
       takenOff: diningTables.takenOff,
+      takenOffAt: diningTables.takenOffAt,
       x: diningTables.todayX,
       y: diningTables.todayY,
       width: diningTables.todayWidth,
@@ -412,6 +414,7 @@ async function readTodayTables(tx: Transaction): Promise<Map<string, TableToday>
         seats: row.seats,
         fixed: row.fixed,
         takenOff: row.takenOff,
+        takenOffAt: row.takenOffAt,
         joinId: row.joinId,
         joinSeats: row.joinSeats,
         zoneRevision: row.zoneRevision,

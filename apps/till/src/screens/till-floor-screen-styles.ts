@@ -18,6 +18,7 @@ export const tillFloorScreenStyles = css`
   }
 
   .screen {
+    position: relative;
     display: flex;
     flex: 1;
     flex-direction: column;
@@ -47,6 +48,24 @@ export const tillFloorScreenStyles = css`
     align-items: center;
     gap: var(--wt-space-2);
     margin-inline-start: auto;
+  }
+
+  wt-banner[data-floor-refusal] {
+    position: absolute;
+    z-index: 6;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+  }
+
+  .screen > wt-banner[data-floor-refusal] {
+    inset-block-start: var(--wt-space-3);
+    inset-inline: var(--wt-space-3);
+    max-inline-size: var(--wt-form-max-width);
+    margin-inline: auto;
+  }
+
+  .screen:has(> [data-floor-columns]) > wt-banner[data-floor-refusal] {
+    inset-inline-end: 50%;
   }
 
   [data-floor-map]::part(job) {
@@ -82,7 +101,7 @@ export const tillFloorScreenStyles = css`
     padding-bottom: var(--wt-space-4);
   }
 
-  :host([data-wide-floor]) .map:not(:has(> wt-floor-map)) .tray-label {
+  :host([data-wide-floor]) .map:not(:has(> .map-card)) .tray-label {
     align-self: center;
     width: auto;
   }

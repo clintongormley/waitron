@@ -4,10 +4,12 @@ import {
   todaySet,
   tableMerges,
   floorResetTables,
+  floorZones,
 } from "@waitron/db";
 import type { TableRemoval } from "@waitron/module";
+import { floorBookingWindows } from "@waitron/venue-service";
 import { groupStep, AppError, NEW_TABLE_SIZE } from "@waitron/shared";
-import { eq, inArray, or } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import { tableNeedsMoving, markMoved } from "./floor-today-mark-moved.js";
 import { leaveMerges } from "./floor-today-merges.js";
 import { deliveryTablesMatching, foodOnItsWay } from "./delivery-release.js";
@@ -76,25 +78,80 @@ export async function placeSpareToday(
     )
     .where(eq(diningTables.id, row.tableId));
 }
-/** Takes a free table off today's plan, keeping its place; one already taken off is left as it is. */
-export async function takeOffToday(tx: Transaction, tableId: string): Promise<void> {
-  const today = await todayOf(tx, tableId);
-  if (today.row.takenOff) return;
-  if (today.merge !== null) throw new AppError("table.merged", { tableId });
-  await refuseUnfree(tx, [tableId]);
-  await refuseDeliveryPending(tx, tableId);
-  await tx
-    .update(diningTables)
-    .set(todaySet({ takenOff: true }))
-    .where(eq(diningTables.id, today.row.tableId));
+/** Takes a free table or joined group off the layout, keeping its places. */
+export async function takeOffToday(
+  tx: Transaction,
+  tableId: string,
+  removals: readonly TableRemoval[],
+  now: Date,
+): Promise<void> {
+  const { row, merge, zoneId } = await todayOf(tx, tableId);
+  const members = merge?.members ?? [row];
+  if (members.every((member) => member.takenOff)) return;
+  const ids = members.map((member) => member.tableId);
+  await refuseUnfree(tx, ids);
+  for (const id of ids) await refuseDeliveryPending(tx, id);
+  await refuseBooked(tx, zoneId, ids, removals, now);
+  await setTakenOff(tx, ids, now.toISOString());
+}
+
+async function refuseBooked(
+  tx: Transaction,
+  zoneId: string,
+  ids: readonly string[],
+  removals: readonly TableRemoval[],
+  now: Date,
+): Promise<void> {
+  if (!removals.some((removal) => removal.bookingsOnTables !== undefined)) return;
+  const [zone] = await tx
+    .select({
+      departmentId: floorZones.departmentId,
+      setId: floorZones.todaySetId,
+      occurrence: floorZones.todayOccurrence,
+    })
+    .from(floorZones)
+    .where(eq(floorZones.id, zoneId));
+  if (zone?.setId == null) return;
+  const window = (
+    await floorBookingWindows(tx, zone.departmentId, now, {
+      setId: zone.setId,
+      occurrence: zone.occurrence,
+    })
+  ).get(zone.setId);
+  if (window === undefined) return;
+  for (const removal of removals) {
+    const bookings = await removal.bookingsOnTables?.(tx, ids, window.fromDate, window.throughDate);
+    const booked = bookings?.find(({ date, time }) => window.includes(date, time));
+    if (booked !== undefined)
+      throw new AppError("table.booked", {
+        tableId: booked.tableId,
+        date: booked.date,
+        time: booked.time,
+      });
+  }
 }
 
 export async function putBackToday(tx: Transaction, tableId: string): Promise<void> {
-  const { row } = await todayOf(tx, tableId);
+  const { row, merge } = await todayOf(tx, tableId);
+  const ids = (merge?.members ?? [row]).map((member) => member.tableId);
+  await setTakenOff(tx, ids, null);
+}
+
+async function setTakenOff(
+  tx: Transaction,
+  ids: string[],
+  takenOffAt: string | null,
+): Promise<void> {
+  const takenOff = takenOffAt !== null;
   await tx
     .update(diningTables)
-    .set(todaySet({ takenOff: false }))
-    .where(eq(diningTables.id, row.tableId));
+    .set(todaySet({ takenOff, takenOffAt }))
+    .where(inArray(diningTables.id, ids));
+  // When today's layout is still waiting for a table, applying it must keep today's choice.
+  await tx
+    .update(floorResetTables)
+    .set({ takenOff })
+    .where(and(inArray(floorResetTables.tableId, ids), eq(floorResetTables.pending, true)));
 }
 /** Today's seats for the table, or for its merge when it is in one. */
 export async function seatsToday(tx: Transaction, tableId: string, seats: number): Promise<void> {
@@ -154,6 +211,7 @@ export async function backToSaved(
             fixed: row.fixed,
             ...placementColumns(placementOf(row)),
             takenOff: false,
+            takenOffAt: null,
           }),
         )
         .where(eq(diningTables.id, row.tableId!));

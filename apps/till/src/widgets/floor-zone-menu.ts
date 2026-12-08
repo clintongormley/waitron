@@ -1,12 +1,27 @@
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, inNumberOrder } from "@waitron/ui";
+import {
+  baseStyles,
+  floorMapFillStyles,
+  inNumberOrder,
+  mergeLabel,
+  type WtDialog,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
+import "@waitron/ui/src/components/wt-full-screen-panel.js";
+import "@waitron/ui/src/components/wt-top-bar.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
-import { t } from "../i18n/t.js";
-import { shownName, sparesOf, takenOffOf } from "../state/floor-today.js";
+import { clockTime, countText, fill, t } from "../i18n/t.js";
+import {
+  joinMembersById,
+  shownName,
+  sparesOf,
+  takenOffOf,
+  tightName,
+} from "../state/floor-today.js";
+import { FLOOR_JOIN_SEPARATOR, seatsFor } from "../state/floor-map.js";
 import { trackDialog } from "./track-dialog.js";
 import type { FloorMenuLayer } from "./floor-menu-layers.js";
 
@@ -20,6 +35,7 @@ export class TillFloorZoneMenu extends LitElement {
   static override styles = [
     baseStyles,
     emptyReadMessageStyles,
+    floorMapFillStyles,
     css`
       :host([embedded]) {
         position: absolute;
@@ -36,6 +52,45 @@ export class TillFloorZoneMenu extends LitElement {
         align-items: center;
         justify-content: space-between;
         gap: var(--wt-space-2);
+      }
+
+      .taken-rows {
+        max-inline-size: var(--wt-form-max-width);
+        margin-inline: auto;
+        padding: var(--wt-space-4);
+      }
+
+      .taken-row {
+        min-block-size: calc(2 * var(--wt-space-6));
+        gap: calc((var(--wt-space-3) + var(--wt-space-4)) / 2);
+        padding-inline: var(--wt-space-4);
+        border-block-end: 1px solid var(--wt-color-border);
+        background: var(--wt-color-surface);
+      }
+
+      .taken-swatch {
+        display: grid;
+        place-items: center;
+        inline-size: var(--wt-tap-min);
+        block-size: var(--wt-tap-min);
+        flex: none;
+        border-radius: var(--wt-radius-md);
+        font-weight: var(--wt-font-weight-bold);
+        text-align: center;
+        overflow-wrap: anywhere;
+        overflow: hidden;
+      }
+
+      .taken-copy {
+        display: grid;
+        flex: 1;
+        overflow-wrap: anywhere;
+        font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+      }
+
+      [data-taken-detail] {
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
       }
 
       .heading {
@@ -74,17 +129,35 @@ export class TillFloorZoneMenu extends LitElement {
   }
 
   #dialog(name: Dialog, heading: string, body: TemplateResult): TemplateResult {
+    const fullScreen = name === "taken-off";
     return html`<wt-dialog
       ${trackDialog()}
       data-dialog=${name}
+      ?full-screen=${fullScreen}
       .open=${this.open === name}
-      .heading=${heading}
+      .heading=${fullScreen ? "" : heading}
+      aria-label=${fullScreen ? heading : nothing}
+      @wt-back=${(event: Event) => void (event.currentTarget as WtDialog).requestClose("navigation")}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
         if (this.open === name) this.open = null;
       }}
     >
-      ${this.open === name ? body : nothing}
+      ${
+        this.open !== name
+          ? nothing
+          : fullScreen
+            ? html`<wt-full-screen-panel .bodyLabel=${heading}>
+                <wt-top-bar
+                  slot="header"
+                  .heading=${heading}
+                  .subtitle=${this.zone?.name ?? ""}
+                  .backLabel=${t("action.back")}
+                ></wt-top-bar>
+                <div class="taken-rows">${body}</div>
+              </wt-full-screen-panel>`
+            : body
+      }
     </wt-dialog>`;
   }
 
@@ -109,28 +182,53 @@ export class TillFloorZoneMenu extends LitElement {
     ${this.#cancel()}`;
   }
 
+  #takenOffRows(): { table: TableState; name: string; shortName: string }[] {
+    const takenOff = takenOffOf(this.tables);
+    const joins = joinMembersById(takenOff);
+    return takenOff
+      .flatMap((table) => {
+        const members = joins.get(table.today!.joinId ?? "");
+        if (members === undefined)
+          return [{ table, name: shownName(table), shortName: table.shortName }];
+        if (members[0] !== table) return [];
+        const name =
+          table.today?.joinName ?? mergeLabel(members.map(shownName), FLOOR_JOIN_SEPARATOR);
+        return [{ table, name, shortName: tightName(table, joins, FLOOR_JOIN_SEPARATOR) }];
+      })
+      .sort((a, b) => inNumberOrder(a.name, b.name));
+  }
+
   #takenOff(): TemplateResult {
-    const takenOff = inNameOrder(takenOffOf(this.tables));
-    return html`${
-      takenOff.length === 0
-        ? emptyReadMessage(t("floor.none_taken_off"))
-        : html`<div class="rows">
-            ${takenOff.map(
-              (table) =>
-                html`<div class="row" data-taken-off=${table.id}>
-                  <span data-label>${shownName(table)}</span>
-                  <wt-button
-                    data-put-back
-                    variant="secondary"
-                    @click=${() => this.#emit("zone-put-back", { tableId: table.id })}
-                  >
-                    ${t("floor.put_back")}
-                  </wt-button>
-                </div>`,
-            )}
-          </div>`
-    }
-    ${this.#cancel()}`;
+    const rows = this.#takenOffRows();
+    return rows.length === 0
+      ? emptyReadMessage(t("floor.none_taken_off"))
+      : html`<div class="rows">
+          ${rows.map(({ table, name, shortName }) => {
+            const seats = seatsFor(table);
+            const takenOffAt = table.today?.takenOffAt;
+            const detail = [
+              seats === null ? null : countText(seats, "floor.seats", "floor.seats_one"),
+              takenOffAt == null
+                ? null
+                : fill(t("floor.taken_off_at"), { time: clockTime(Date.parse(takenOffAt)) }),
+            ]
+              .filter((part) => part !== null)
+              .join(" · ");
+            return html`<div class="row taken-row" data-taken-off=${table.id}>
+              <span class="taken-swatch" data-fill="free" aria-hidden="true">${shortName}</span>
+              <span class="taken-copy">
+                <span data-label>${name}</span>
+                ${detail ? html`<span data-taken-detail>${detail}</span>` : nothing}
+              </span>
+              <wt-button
+                data-put-back
+                variant="secondary"
+                @click=${() => this.#emit("zone-put-back", { tableId: table.id })}
+                >${t("floor.put_back")}</wt-button
+              >
+            </div>`;
+          })}
+        </div>`;
   }
 
   #reset(zone: FloorZone): TemplateResult {
@@ -189,7 +287,7 @@ export class TillFloorZoneMenu extends LitElement {
       rows: html`<span data-sheet-heading aria-hidden="true">${heading}</span>
         <div role="group" aria-label=${heading}>
           ${row("spares", t("floor.add_spare"), sparesOf(this.tables).length)}
-          ${row("taken-off", t("floor.taken_off_service"), takenOffOf(this.tables).length)}
+          ${row("taken-off", t("floor.taken_off_service"), this.#takenOffRows().length)}
           ${
             setName === null
               ? nothing
@@ -216,7 +314,7 @@ export class TillFloorZoneMenu extends LitElement {
         </p>`
       : nothing;
     return html`${heading}${row("spares", t("floor.add_spare"), "menu-add")}
-    ${row("taken-off", t("floor.taken_off"), "menu-open")}
+    ${row("taken-off", t("floor.taken_off_service"), "menu-open")}
     ${
       setName === null
         ? nothing
@@ -256,7 +354,7 @@ export class TillFloorZoneMenu extends LitElement {
     ${
       planned
         ? html`${this.#dialog("spares", t("floor.add_spare"), this.#spares())}
-          ${this.#dialog("taken-off", t("floor.taken_off"), this.#takenOff())}
+          ${this.#dialog("taken-off", t("floor.taken_off_service"), this.#takenOff())}
           ${this.#dialog(
             "reset",
             t("floor.reset_title").replace("{zone}", () => zone.name),

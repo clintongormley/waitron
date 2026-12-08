@@ -64,7 +64,7 @@ function seatsOf(body: Record<string, unknown>): number {
 
 /** A write and the other tables its zone check covers. */
 interface TableWrite {
-  write: (tx: Transaction, tableId: string, plans: RoomPlans) => Promise<void>;
+  write: (tx: Transaction, tableId: string, plans: RoomPlans, now: Date) => Promise<void>;
   others?: readonly string[];
 }
 
@@ -168,9 +168,10 @@ export function mountFloorTodayApi(app: Hono, deps: TillApiDeps, log: Logger, ru
             { tableId },
             ...others.map((other) => ({ tableId: other })),
           ]);
-          await ensureToday(tx, removals, deps.clock.now().instant);
+          const now = deps.clock.now().instant;
+          await ensureToday(tx, removals, now);
           const zoneId = await zoneOfTable(tx, tableId);
-          return changeRoom(tx, zoneId, sent, (plans) => write(tx, tableId, plans));
+          return changeRoom(tx, zoneId, sent, (plans) => write(tx, tableId, plans, now));
         });
         return c.json(answer);
       }),
@@ -181,7 +182,9 @@ export function mountFloorTodayApi(app: Hono, deps: TillApiDeps, log: Logger, ru
     return { write: (tx, tableId) => moveToday(tx, tableId, at) };
   });
   tableRoute("rotate", () => ({ write: (tx, tableId) => rotateToday(tx, tableId) }));
-  tableRoute("take-off", () => ({ write: (tx, tableId) => takeOffToday(tx, tableId) }));
+  tableRoute("take-off", () => ({
+    write: (tx, tableId, _plans, now) => takeOffToday(tx, tableId, removals, now),
+  }));
   tableRoute("put-back", () => ({ write: (tx, tableId) => putBackToday(tx, tableId) }));
   tableRoute("place", (body) => {
     const at = corner(body);

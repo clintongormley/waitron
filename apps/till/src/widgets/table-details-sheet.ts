@@ -338,7 +338,7 @@ export class TillTableDetailsSheet extends LitElement {
   #todayActions(table: TableState): TemplateResult | typeof nothing {
     const occupied = table.party !== null || table.hasOpenTab;
     const offered = this.actions
-      ? sheetActions(table).filter(
+      ? sheetActions(table, this.tables).filter(
           (action) =>
             (this.offersJoinWith || action !== "join-with") &&
             (!occupied || action === "join-with" || action === "split-off") &&

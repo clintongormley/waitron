@@ -135,8 +135,8 @@ interface FloorLayoutEditsOptions {
   linkOf: (table: TableState) => string | null;
   linkName: (linkId: string) => string;
   mergeName: (table: TableState) => string | null;
-  refusalText: (refused: Refused) => string;
-  setRefusal: (refusal: string | null) => void;
+  refusalText: (refused: Refused, withBookingTime?: boolean) => string;
+  setRefusal: (refusal: string | null, bookedTakeOff?: boolean) => void;
   clearRefusedZone: () => void;
   requestFloorRefresh: (detail?: FloorRefreshDetail) => void;
   openRename: (table: TableState) => void;
@@ -428,12 +428,13 @@ export class FloorLayoutEdits {
   onTodayAction(event: Event): void {
     event.stopPropagation();
     this.options.setRefusal(null);
-    const { action, tableId } = (event as CustomEvent<{ action: SheetAction; tableId: string }>)
-      .detail;
-    // The sheet is drawn only while `tables` holds its table.
-    const table = this.options.host.tables.find((each) => each.id === tableId)!;
+    const { action: menuAction, tableId } = (
+      event as CustomEvent<{ action?: SheetAction; tableId: string }>
+    ).detail;
+    const action = event.type === "wt-table-bin-drop" ? "take-off" : menuAction;
+    const table = this.options.host.tables.find((each) => each.id === tableId);
     const api = this.options.host.api;
-    if (api === undefined) return;
+    if (api === undefined || table === undefined) return;
     const revision = this.#revision(table.zoneId);
     const send = (call: (revision: number) => Promise<FloorAnswer>) =>
       void this.#settle(this.send(revision, call));
@@ -474,9 +475,17 @@ export class FloorLayoutEdits {
           },
         );
         return;
-      case "take-off":
-        send((sent) => api.takeOffToday(table.id, sent));
+      case "take-off": {
+        const context = this.#context(api);
+        this.#queueToday(table.zoneId, async () => {
+          if (!this.#inContext(context, true)) return;
+          await this.#settle(
+            this.send(this.#revision(table.zoneId), (sent) => api.takeOffToday(table.id, sent)),
+            { withBookingTime: true },
+          );
+        });
         return;
+      }
     }
   }
 
@@ -747,10 +756,12 @@ export class FloorLayoutEdits {
       refresh,
       drop,
       offerRefusal,
+      withBookingTime,
     }: {
       refresh?: FloorRefreshDetail;
       drop?: PendingDrop;
       offerRefusal?: (cause: unknown) => boolean;
+      withBookingTime?: true;
     } = {},
   ): Promise<void> {
     try {
@@ -762,7 +773,10 @@ export class FloorLayoutEdits {
       if (drop !== undefined && !this.#dropCurrent(drop)) return;
       const refused = (cause ?? {}) as Refused;
       if (offerRefusal?.(cause) !== true)
-        this.options.setRefusal(this.options.refusalText(refused));
+        this.options.setRefusal(
+          this.options.refusalText(refused, withBookingTime),
+          withBookingTime && refused.code === "table.booked",
+        );
       this.#forgetDrop(drop);
     }
     this.options.requestFloorRefresh(refresh);

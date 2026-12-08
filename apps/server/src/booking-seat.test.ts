@@ -390,7 +390,7 @@ describe("bookings seat route → real seatTable", () => {
       const plan = await readLayout(tx, layout);
       const id = plan.tables.find((t) => t.id === ids.t)!.liveTableId!;
       await ensureToday(tx, removals, NOW);
-      await takeOffToday(tx, id);
+      await takeOffToday(tx, id, removals, NOW);
       return id;
     });
     const created = await post(app, "/management-api/bookings", v.managerCookie, {

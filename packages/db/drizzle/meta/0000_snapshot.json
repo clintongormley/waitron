@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "b9f527a8-f18b-4787-90ef-42bd6b40364c",
+  "id": "07bb90f5-fa01-43e5-9d07-681fc3dbffc8",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -2449,6 +2449,13 @@
           "notNull": true,
           "autoincrement": false,
           "default": false
+        },
+        "taken_off_at": {
+          "name": "taken_off_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "today_name": {
           "name": "today_name",

@@ -518,7 +518,7 @@ describe("stale floor identifiers", () => {
     ["floor catch-up", "zone.not_found", (tx, f) => catchUpZone(tx, [], f.zoneId, now)],
     ["table move", "table.not_found", (tx, f) => moveToday(tx, f.tableId, { x: 2, y: 2 })],
     ["table rotate", "table.not_found", (tx, f) => rotateToday(tx, f.tableId)],
-    ["table take off", "table.not_found", (tx, f) => takeOffToday(tx, f.tableId)],
+    ["table take off", "table.not_found", (tx, f) => takeOffToday(tx, f.tableId, [], now)],
     ["table put back", "table.not_found", (tx, f) => putBackToday(tx, f.tableId)],
     ["table seats", "table.not_found", (tx, f) => seatsToday(tx, f.tableId, 4)],
     [
@@ -551,7 +551,7 @@ describe("stale floor identifiers", () => {
   it("keeps management spare/taken-off tables but hides deleted zones with old list flags", async () => {
     const deleted = await floorTarget();
     const live = await floorTarget(false);
-    await run((tx) => takeOffToday(tx, live.tableId));
+    await run((tx) => takeOffToday(tx, live.tableId, [], now));
     const tables = await run((tx) => listTables(tx, new Date(), { includeDisabled: true }));
     expect(tables).not.toContainEqual(expect.objectContaining({ id: deleted.tableId }));
     expect(tables).toContainEqual(expect.objectContaining({ id: live.tableId }));

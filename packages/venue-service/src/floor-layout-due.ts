@@ -126,6 +126,7 @@ export async function floorBookingWindows(
   tx: Transaction,
   departmentId: string,
   now: Date,
+  forLayout?: { setId: string; occurrence: string | null },
 ): Promise<ReadonlyMap<string, FloorBookingWindow>> {
   const clock = await readVenueClock(tx);
   const moment = momentAt(now, clock, undefined);
@@ -144,16 +145,23 @@ export async function floorBookingWindows(
     .where(eq(menuPeriods.departmentId, departmentId));
   const setOf = new Map(periods.map(({ id, setId }) => [id, setId]));
   const spans = new Map<string, { start: number; end: number }[]>();
+  // Take-offs follow the applied service, even if its period now points to a different layout.
   for (const run of runs) {
-    const setId = setOf.get(run.periodId) ?? defaultSet;
+    if (
+      forLayout !== undefined &&
+      forLayout.occurrence !== occurrenceKey(departmentId, businessDay, run)
+    )
+      continue;
+    const setId = forLayout?.setId ?? setOf.get(run.periodId) ?? defaultSet;
     if (setId === undefined) continue;
     const span = rangeSpanInDay(run, context);
     const held = spans.get(setId);
     if (held === undefined) spans.set(setId, [span]);
     else held.push(span);
   }
-  if (runs.length === 0 && defaultSet !== undefined) {
-    spans.set(defaultSet, [{ start: -Infinity, end: Infinity }]);
+  const untimedSet = forLayout?.setId ?? defaultSet;
+  if (runs.length === 0 && untimedSet !== undefined && forLayout?.occurrence == null) {
+    spans.set(untimedSet, [{ start: -Infinity, end: Infinity }]);
   }
 
   const notBefore = Math.floor(now.getTime() / 60_000) * 60_000 - 30 * 60_000;

@@ -648,12 +648,12 @@ describe("the reset waiting rules", () => {
     return { ...s, t9 };
   }
 
-  it("Update layout keeps table 9 off at its new place", async () => {
+  it("Update layout puts table 9 back at its new place", async () => {
     const z = await nineTakenOff();
 
     await z.update(z.d.dinner);
 
-    expect(await todayRow(z.t9)).toMatchObject({ x: 40, takenOff: true });
+    expect(await todayRow(z.t9)).toMatchObject({ x: 40, takenOff: false });
   });
 
   it("a reset onto a set puts table 9 back at its new place", async () => {
@@ -1069,7 +1069,7 @@ describe("no reset puts a table down on another", () => {
     expect(await readyOf(z.t6)).toEqual({ pending: false, readyToMove: false });
   });
 
-  it("a taken-off table blocks nothing", async () => {
+  it("Update layout puts both tables down at their saved place when one was taken off", async () => {
     const s = await standardAndDinner(
       [
         { key: "t6", label: fresh("6") },
@@ -1085,10 +1085,10 @@ describe("no reset puts a table down on another", () => {
 
     expect(await todayRow(t6)).toMatchObject({ x: 40, takenOff: false });
     expect(await readyOf(t6)).toEqual({ pending: false, readyToMove: false });
-    expect(await todayRow(t7)).toMatchObject({ x: 40, takenOff: true });
+    expect(await todayRow(t7)).toMatchObject({ x: 40, takenOff: false });
   });
 
-  it("Update layout keeps a taken-off table off at its new place even while another table stands there", async () => {
+  it("Update layout waits to put back a taken-off table while a seated table blocks its place", async () => {
     const s = await standardAndDinner(
       [
         { key: "t9", label: fresh("9") },
@@ -1103,7 +1103,13 @@ describe("no reset puts a table down on another", () => {
 
     await s.update(s.d.dinner);
 
-    expect(await todayRow(t9)).toMatchObject({ x: 40, takenOff: true });
+    expect(await todayRows([t9, t7])).toMatchObject([{ x: 0, takenOff: true }, { x: 40 }]);
+    expect(await readyOf(t9)).toEqual({ pending: true, readyToMove: false });
+
+    await setToday(t7, { x: 80 });
+    await readStates();
+
+    expect(await todayRow(t9)).toMatchObject({ x: 40, takenOff: false });
     expect(await readyOf(t9)).toEqual({ pending: false, readyToMove: false });
   });
 

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { commands } from "vitest/browser";
+import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
@@ -437,6 +438,46 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     },
   );
 
+  it("shows joined table numbers with spaces around the plus on the map", async () => {
+    const joined = { joinId: "pair", joinSeats: 8 };
+    const el = await mount([planned("t1", 2, joined), planned("t2", 4, joined)], stubApi());
+    el.style.height = "560px";
+    const map = el.shadowRoot!.querySelector("wt-floor-map")!;
+    await expect
+      .poll(() => map.shadowRoot!.querySelector('[part="name"]')?.textContent)
+      .toBe("1 + 2");
+  });
+
+  it("takes off the dragged group once and names the booked table and time on refusal", async () => {
+    const api = stubApi();
+    api.takeOffToday.mockRejectedValueOnce({ code: "table.booked", tableId: "t2", time: "14:30" });
+    const joined = { joinId: "pair", joinSeats: 8, zoneRevision: 7 };
+    const el = await mount(
+      [planned("t1", 2, joined), planned("t2", 4, joined), planned("t3", 20)],
+      api,
+    );
+    el.style.height = "560px";
+    const map = el.shadowRoot!.querySelector("wt-floor-map")!;
+    await map.updateComplete;
+    const mapBounds = map.getBoundingClientRect().toJSON();
+    await commands.mouseDrag([
+      ':nth-match(wt-floor-map [data-table-id="t1"] [part="shape"], 1)',
+      'wt-floor-map [data-table-id="t3"] [part="shape"]',
+      "wt-floor-map till-drag-bin",
+    ]);
+    await settle(el);
+
+    expect(api.takeOffToday).toHaveBeenCalledExactlyOnceWith("t1", 7);
+    expect(refusal(el)).toBe("Table 2 has a booking at 14:30.");
+    expect(map.getBoundingClientRect().toJSON()).toEqual(mapBounds);
+    const banner = el.shadowRoot!.querySelector("wt-banner[data-floor-refusal]")!;
+    expect(banner.getAttribute("tone")).toBe("error");
+    expect(banner.getAttribute("role")).toBe("status");
+    const panel = banner.shadowRoot!.querySelector("[data-danger-title]");
+    expect(panel).not.toBeNull();
+    expect(banner.shadowRoot!.querySelector("[data-danger-icon]")).not.toBeNull();
+  });
+
   it("a refused action is said on the floor", async () => {
     const api = stubApi();
     api.takeOffToday.mockRejectedValueOnce({ code: "tab.already_open", status: 409 });
@@ -446,7 +487,60 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     await press(el, "t1", "take-off");
 
     expect(refusal(el)).toBe(codeMessage("tab.already_open"));
+    expect(el.shadowRoot!.querySelector("[data-floor-refusal] [role=alert]")?.textContent).toBe(
+      codeMessage("tab.already_open"),
+    );
     expect(refreshes.count).toBe(1);
+  });
+
+  it("shows a refusal on the wide Floor before any tables have a place", async () => {
+    const el = await mount([{ ...planned("t1", 2), today: null }], stubApi(), false);
+    el.wideFloor = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-floor-map]")).toBeNull();
+    el.shadowRoot!.querySelector<HTMLElement>('[data-tray-table="t1"]')!.click();
+    await settle(el);
+    expect(refusal(el)).toBe(codeMessage("device.forbidden_action"));
+  });
+
+  it.each([390, 1280])("aligns a booked take-off refusal with the map at %i px", async (width) => {
+    await pageAt(width, 900);
+    try {
+      const api = stubApi();
+      api.takeOffToday.mockRejectedValueOnce({
+        code: "table.booked",
+        tableId: "t1",
+        time: "14:30",
+      });
+      const el = await mount([planned("t1", 2)], api);
+      el.wideFloor = width === 1280;
+      el.useFloorFooter = true;
+      await el.updateComplete;
+      const root = el.shadowRoot!;
+      const map = root.querySelector("[data-floor-map]")!;
+      const before = map.getBoundingClientRect();
+      await press(el, "t1", "take-off");
+
+      const banner = root.querySelector("[data-floor-refusal]")!;
+      const bounds = banner.getBoundingClientRect();
+      expect(map.getBoundingClientRect().toJSON()).toEqual(before.toJSON());
+      for (const inset of [
+        bounds.left - before.left,
+        before.right - bounds.right,
+        bounds.top - before.top,
+      ]) {
+        expect(inset).toBeGreaterThanOrEqual(0);
+        expect(inset).toBeLessThanOrEqual(2);
+      }
+      expect(parseFloat(getComputedStyle(banner).borderTopLeftRadius)).toBeGreaterThan(0);
+      expect(parseFloat(getComputedStyle(banner).borderTopRightRadius)).toBeGreaterThan(0);
+      if (width === 1280) {
+        const jobs = root.querySelector(".floor-work")!.getBoundingClientRect();
+        expect(bounds.right).toBeLessThanOrEqual(jobs.left);
+      }
+    } finally {
+      await resetPage();
+    }
   });
 });
 

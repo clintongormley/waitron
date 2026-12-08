@@ -373,6 +373,7 @@ CREATE TABLE `dining_tables` (
 	`today_shape` text,
 	`today_rotation` integer,
 	`taken_off` integer DEFAULT false NOT NULL,
+	`taken_off_at` text,
 	`today_name` text,
 	`merge_id` text,
 	`merge_before_x` integer,

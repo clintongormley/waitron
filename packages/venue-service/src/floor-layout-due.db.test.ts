@@ -168,6 +168,19 @@ describe("booking warning window", () => {
     expect(window!.includes("2026-10-12", "06:00")).toBe(false);
   });
 
+  it("keeps the recorded untimed layout's booking window when the default changes", async () => {
+    const f = await fixture();
+    const now = at("14:00", SUNDAY);
+    const configured = await run((tx) => floorBookingWindows(tx, f.restaurant, now));
+    expect(configured.has(f.dinnerSet)).toBe(false);
+
+    const recorded = await run((tx) =>
+      floorBookingWindows(tx, f.restaurant, now, { setId: f.dinnerSet, occurrence: null }),
+    );
+    expect(recorded.get(f.dinnerSet)?.includes(SUNDAY, "14:40")).toBe(true);
+    expect(recorded.has(f.standard)).toBe(false);
+  });
+
   it("counts a repeated local minute if its later occurrence is still within the grace period", async () => {
     const f = await fixture("04:00");
     // 02:15 after the clock moved back. The first 02:10 was over an hour ago.

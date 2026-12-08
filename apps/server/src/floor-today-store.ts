@@ -26,7 +26,7 @@ import {
   todaySet,
   todayColumns,
 } from "@waitron/db";
-import type { Transaction } from "@waitron/db";
+import type { TodayRow, Transaction } from "@waitron/db";
 import type { TableRemoval } from "@waitron/module";
 import { venueMomentAt } from "@waitron/reporting";
 import { AppError, NEW_TABLE_SIZE, compareLabels, shortNameKey } from "@waitron/shared";
@@ -127,9 +127,7 @@ export async function resetZone(
   const { states, rows } = await zoneLayoutsOn(tx, [zoneId], now, day);
   const due = dueOnto(states.get(zoneId)!);
   if (due === null) return null;
-  return resetZoneFor(tx, removals, zoneId, day, now, due, rows.get(zoneId), {
-    keepTakenOff: false,
-  });
+  return resetZoneFor(tx, removals, zoneId, day, now, due, rows.get(zoneId));
 }
 
 /** `resetZone` onto `onto` on business day `day`, for a caller that has read the day. */
@@ -142,13 +140,12 @@ export async function resetZoneOn(
   onto: ResetOnto,
 ): Promise<number> {
   const layout = await planOf(tx, { setId: onto.setId, zoneId });
-  return resetZoneFor(tx, removals, zoneId, day, now, onto, layout, { keepTakenOff: false });
+  return resetZoneFor(tx, removals, zoneId, day, now, onto, layout);
 }
 
 /**
- * Update layout: resets the zone onto the layout due at `now` on business day `day`, keeping
- * taken-off tables off, when it is the one `sent` names; refuses `floor_today.layout_changed`
- * otherwise. Answers the room's new revision.
+ * Applies the next layout early when it is the one `sent` names. Refuses
+ * `floor_today.layout_changed` otherwise. Answers the room's new revision.
  */
 export async function updateLayout(
   tx: Transaction,
@@ -176,17 +173,11 @@ export async function updateLayout(
     now,
     { setId: due.setId, occurrence: due.occurrence },
     rows.get(zoneId),
-    { keepTakenOff: true },
   );
 }
 
 function dueOnto(state: ZoneLayoutState): ResetOnto | null {
   return state.due === null ? null : { setId: state.due.setId, occurrence: state.due.occurrence };
-}
-
-interface ResetOptions {
-  /** Each reset row copies whether its table is taken off today, rather than clearing it. */
-  keepTakenOff: boolean;
 }
 
 /** Answers the room's new revision. */
@@ -198,7 +189,6 @@ async function resetZoneFor(
   now: Date,
   onto: ResetOnto,
   layout: LayoutRow | undefined,
-  { keepTakenOff }: ResetOptions,
 ): Promise<number> {
   const [today] = await tx
     .select({ id: floorZones.id, revision: floorZones.todayRevision })
@@ -250,7 +240,6 @@ async function resetZoneFor(
     joinedIds,
   );
   await tx.delete(floorResetTables).where(eq(floorResetTables.zoneId, zoneId));
-  const takenOff = keepTakenOff ? await takenOffIn(tx, live) : new Set<string>();
   if (targets.length > 0) {
     const written = await tx
       .insert(floorResetTables)
@@ -262,7 +251,6 @@ async function resetZoneFor(
           ...targetRow(target),
           remove: target.remove,
           pending: true,
-          takenOff: target.tableId !== null && takenOff.has(target.tableId),
         })),
       )
       .returning({ id: floorResetTables.id, planTableId: floorResetTables.planTableId });
@@ -270,26 +258,6 @@ async function resetZoneFor(
   }
   await catchUpZone(tx, removals, zoneId, now, { inReset: true });
   return revision;
-}
-
-async function takenOffIn(
-  tx: Transaction,
-  tables: readonly { id: string }[],
-): Promise<Set<string>> {
-  if (tables.length === 0) return new Set();
-  const rows = await tx
-    .select({ tableId: diningTables.id })
-    .from(diningTables)
-    .where(
-      and(
-        inArray(
-          diningTables.id,
-          tables.map((table) => table.id),
-        ),
-        eq(diningTables.takenOff, true),
-      ),
-    );
-  return new Set(rows.map((row) => row.tableId));
 }
 
 async function copyParts(
@@ -723,7 +691,7 @@ async function catchUpPass(
     createdIds.set(target, created!.id);
     await tx
       .update(diningTables)
-      .set(todaySet(todayValues(target, false)))
+      .set(todaySet(todayValues(target)))
       .where(eq(diningTables.id, created!.id));
   }
   const placedNow = new Set<Target>();
@@ -737,13 +705,14 @@ async function catchUpPass(
     // A table still taken off stays off at its new place when its row says so, or when the row was
     // marked, as staff then took it off after the reset.
     const keepOff = rowOf.get(target)!.takenOff || rowOf.get(target)!.readyToMove;
-    const columns = todayValues(target, keepOff && todayRows.get(tableId)?.takenOff === true);
+    const live = todayRows.get(tableId);
+    const columns = todayValues(target, keepOff && live?.takenOff ? live : undefined);
     await tx.update(diningTables).set(todaySet(columns)).where(eq(diningTables.id, tableId));
   }
   for (const target of plan.seed) {
     await tx
       .update(diningTables)
-      .set(todaySet(todayValues(target, false)))
+      .set(todaySet(todayValues(target)))
       .where(eq(diningTables.id, target.tableId!));
   }
   const stillPending = new Set(plan.pending);
@@ -819,12 +788,13 @@ export async function writeSavedJoin(
   }
 }
 
-function todayValues(target: Target, takenOff: boolean) {
+function todayValues(target: Target, keptOff?: Pick<TodayRow, "takenOff" | "takenOffAt">) {
   return {
     seats: target.seats,
     fixed: target.fixed,
     ...placementColumns(target.placement),
-    takenOff,
+    takenOff: keptOff?.takenOff ?? false,
+    takenOffAt: keptOff?.takenOffAt ?? null,
     name: null,
   };
 }
@@ -933,14 +903,11 @@ export async function ensureToday(
   const { day, zones, catchingUp, layouts } = work;
   const toCatchUp = [...catchingUp];
   const before = toCatchUp.length === 0 ? null : await roomPrints(tx, toCatchUp);
-  for (const { zoneId, businessDay } of zones) {
+  for (const { zoneId } of zones) {
     const layout = layouts.rows.get(zoneId);
     if (layout !== undefined) {
       const onto = dueOnto(layouts.states.get(zoneId)!);
-      if (onto !== null)
-        await resetZoneFor(tx, removals, zoneId, day, now, onto, layout, {
-          keepTakenOff: businessDay === day,
-        });
+      if (onto !== null) await resetZoneFor(tx, removals, zoneId, day, now, onto, layout);
     } else if (catchingUp.has(zoneId)) await catchUpZone(tx, removals, zoneId, now);
   }
   if (before === null) return day;

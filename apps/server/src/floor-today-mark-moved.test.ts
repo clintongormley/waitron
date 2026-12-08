@@ -299,7 +299,7 @@ describe("Mark moved", () => {
     expect(await todayRow(t8)).toEqual(blocker);
   });
 
-  it("takes 4+5 apart keeping 4 off, taken off before the layouts changed, where nothing stands in its way", async () => {
+  it("takes 4+5 apart and keeps 4 off when taken off after the layout reset", async () => {
     const s = await standardAndDinner([
       { key: "t4", standard: 0, dinner: null },
       { key: "t5", standard: 20, dinner: null },
@@ -314,7 +314,8 @@ describe("Mark moved", () => {
     await s.update(s.d.standard);
     await finish(partyId);
     expect(await needsMoving(t5)).toBe(true);
-    expect(await todayRow(t4)).toMatchObject({ takenOff: true });
+    expect(await todayRow(t4)).toMatchObject({ takenOff: false });
+    await setToday(t4, { takenOff: true });
     await setToday(t8, { x: 0 });
 
     await expectRevision(v, markMoved(t5), s.d.zoneId);

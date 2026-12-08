@@ -2,11 +2,12 @@ import { LitElement, css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { t } from "../i18n/t.js";
 
-/** Where a dragged new dish is dropped to remove it; `hot` while the dish is over it. The draft
- * bar's Remove is the way without dragging, so the area is hidden from screen readers. */
+/** A drop target with an equivalent menu action, hidden from screen readers. */
 @customElement("till-drag-bin")
 export class TillDragBin extends LitElement {
   @property({ type: Boolean, reflect: true }) hot = false;
+  @property({ reflect: true }) kind?: "floor";
+  @property() label?: string;
 
   static override styles = css`
     :host {
@@ -30,7 +31,7 @@ export class TillDragBin extends LitElement {
       block-size: var(--wt-space-5);
       --wt-action-native-icon-color: var(--wt-color-danger);
     }
-    :host([hot]) {
+    :host([hot]:not([kind="floor"])) {
       border-style: solid;
       box-shadow: inset 0 0 0 2px var(--wt-color-danger);
     }
@@ -49,7 +50,8 @@ export class TillDragBin extends LitElement {
   }
 
   override render() {
-    return html`<wt-icon name="menu-delete"></wt-icon><span>${t("action.remove")}</span>`;
+    return html`<wt-icon name="menu-delete"></wt-icon
+      ><span>${this.label ?? t("action.remove")}</span>`;
   }
 }
 

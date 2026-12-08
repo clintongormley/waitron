@@ -128,6 +128,7 @@ describe("the till's table-state answer carries today's plan", () => {
       seats: 4,
       fixed: true,
       takenOff: false,
+      takenOffAt: null,
       joinId,
       joinSeats: 7,
       zoneRevision: 1,
@@ -140,6 +141,7 @@ describe("the till's table-state answer carries today's plan", () => {
       seats: 2,
       fixed: false,
       takenOff: false,
+      takenOffAt: null,
       joinId,
       joinSeats: 7,
       zoneRevision: 1,
@@ -152,6 +154,7 @@ describe("the till's table-state answer carries today's plan", () => {
       seats: null,
       fixed: false,
       takenOff: false,
+      takenOffAt: null,
       joinId: null,
       joinSeats: null,
       zoneRevision: 1,
@@ -164,6 +167,7 @@ describe("the till's table-state answer carries today's plan", () => {
       seats: 6,
       fixed: false,
       takenOff: true,
+      takenOffAt: null,
       joinId: null,
       joinSeats: null,
       zoneRevision: 1,
@@ -433,7 +437,7 @@ describe("the till's table-state answer says what needs moving", () => {
       }
       await inTx(v, async (tx) => {
         await leaveMergesRestoring(tx, ids);
-        await takeOffToday(tx, ids[0]!);
+        await takeOffToday(tx, ids[0]!, REMOVALS, NOW);
         await moveToday(tx, ids.at(-1)!, { x: 99, y: 0 });
       });
       expect((await todayRow(v, ids.at(-1)!))!.x).toBe(99);

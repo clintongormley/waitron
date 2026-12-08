@@ -473,7 +473,7 @@ describe("till-floor-screen's details sheet", () => {
     const map = el.shadowRoot!.querySelector("wt-floor-map")!;
     await expect
       .poll(() => map.shadowRoot!.querySelector("[data-merge]")?.getAttribute("aria-label"))
-      .toMatch(/^Terrace 4\+10, /);
+      .toMatch(/^Terrace 4 \+ 10, /);
 
     const sheet = await askDetails(el, "t10");
     expect(sheet.heading).toBe("Terrace 4+10");

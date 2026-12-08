@@ -56,7 +56,7 @@ useVenueDb({
   },
 });
 
-const takeOff = (tableId: string) => inTx(v, (tx) => takeOffToday(tx, tableId));
+const takeOff = (tableId: string) => inTx(v, (tx) => takeOffToday(tx, tableId, REMOVALS, NOW));
 const putBack = (tableId: string) => inTx(v, (tx) => putBackToday(tx, tableId));
 const seats = (tableId: string, n: number) => inTx(v, (tx) => seatsToday(tx, tableId, n));
 const back = (tableId: string) => inTx(v, (tx) => backToSaved(tx, v.cfg, REMOVALS, tableId, NOW));
@@ -190,15 +190,16 @@ describe("today's changes", () => {
     expect(await todayRow(v, table.off!)).toEqual(off);
   });
 
-  it("refuses to take off a seated table, one needing clearing, one with food on its way and one in a merge", async () => {
+  it("refuses to take off a table or joined group with guests, clearing or a pending delivery", async () => {
     const { zoneId, table } = await plannedZone(
       v,
       [
         { key: "seated", place: { x: 0, y: 0 } },
         { key: "clearing", place: { x: 10, y: 0 } },
         { key: "food", place: { x: 20, y: 0 } },
-        { key: "merged", place: { x: 30, y: 0 } },
-        { key: "partner", place: { x: 38, y: 0 } },
+        { key: "seatedPartner", place: { x: 0, y: 10 } },
+        { key: "clearingPartner", place: { x: 10, y: 10 } },
+        { key: "foodPartner", place: { x: 20, y: 10 } },
       ],
       NOW,
     );
@@ -224,22 +225,27 @@ describe("today's changes", () => {
         .where(and(eq(workingOrders.id, order), foodOnItsWay())),
     );
     expect(onItsWay).toHaveLength(1);
-    await merge(zoneId, [
-      { tableId: table.merged!, beforeX: 30, beforeY: 0 },
-      { tableId: table.partner!, beforeX: 38, beforeY: 0 },
-    ]);
-
-    for (const [key, code] of [
-      ["seated", "tab.already_open"],
-      ["clearing", "table.needs_clearing"],
-      ["food", "table.delivery_pending"],
-      ["merged", "table.merged"],
+    for (const [key, partner, beforeX, code] of [
+      ["seated", "seatedPartner", 0, "tab.already_open"],
+      ["clearing", "clearingPartner", 10, "table.needs_clearing"],
+      ["food", "foodPartner", 20, "table.delivery_pending"],
     ] as const) {
       await expect(takeOff(table[key]!)).rejects.toMatchObject({
         code,
         params: { tableId: table[key] },
       });
       expect(await todayRow(v, table[key]!)).toMatchObject({ takenOff: false });
+
+      await merge(zoneId, [
+        { tableId: table[key]!, beforeX, beforeY: 0 },
+        { tableId: table[partner]!, beforeX, beforeY: 10 },
+      ]);
+      const before = await everything();
+      await expect(takeOff(table[partner]!)).rejects.toMatchObject({
+        code,
+        params: { tableId: table[key] },
+      });
+      expect(await everything()).toEqual(before);
     }
   });
 

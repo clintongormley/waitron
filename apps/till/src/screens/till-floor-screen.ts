@@ -26,7 +26,12 @@ import {
   type FloorSeating,
 } from "./floor-seating.js";
 import type { SeatConfirmDetail } from "../widgets/seat-dialog.js";
-import { floorLayoutBanner, floorMapPanel, floorTrayItem } from "./till-floor-map-panel.js";
+import {
+  floorBookingRefusal,
+  floorLayoutBanner,
+  floorMapPanel,
+  floorTrayItem,
+} from "./till-floor-map-panel.js";
 import { floorMapStyles } from "./floor-map-styles.js";
 import { tillFloorScreenStyles } from "./till-floor-screen-styles.js";
 import {
@@ -91,7 +96,7 @@ import {
   tableSentence,
   type CarriedRevision,
 } from "../state/floor-today.js";
-import { listedTables, mapTables } from "../state/floor-map.js";
+import { floorMapCopy, listedTables, mapTables } from "../state/floor-map.js";
 import type { TillApi } from "../api/client.js";
 import type { FloorZone, TableState, TodayPlacement } from "../api/floor-api.js";
 import { delayUntil, nextCountdownChange, reminderDueAt } from "../state/release-reminder.js";
@@ -265,7 +270,7 @@ export class TillFloorScreen extends LitElement {
   @state() private details: { tableId: string; restoreFocus: () => void; draft: boolean } | null =
     null;
   /** The floor's last refusal, in its code's words. */
-  @state() private refusal: string | null = null;
+  @state() private refusal: string | { booking: string } | null = null;
   @state() private renaming: Renaming | null = null;
 
   readonly #layoutEdits = new FloorLayoutEdits({
@@ -276,9 +281,9 @@ export class TillFloorScreen extends LitElement {
     linkOf: (table) => this.#linkOf(table),
     linkName: (linkId) => this.#linkName(linkId),
     mergeName: (table) => this.#mergeName(table),
-    refusalText: (refused) => this.#refusalText(refused),
-    setRefusal: (refusal) => {
-      this.refusal = refusal;
+    refusalText: (refused, withBookingTime) => this.#refusalText(refused, withBookingTime),
+    setRefusal: (refusal, bookedTakeOff) => {
+      this.refusal = bookedTakeOff && refusal !== null ? { booking: refusal } : refusal;
     },
     clearRefusedZone: () => {
       this.refusedZoneId = null;
@@ -306,8 +311,6 @@ export class TillFloorScreen extends LitElement {
   /** The zone on screen, worked out in `willUpdate` when one of `#zoneInputs` changes. */
   #zone!: ZoneOnScreen;
   #zoneInputs?: readonly unknown[];
-  #mapCopy = { locale: "", copy: { label: "", allergy: "", pan: "" } };
-
   /** The clock the last render was drawn by. */
   #drawnAt = 0;
   #reminderTimer?: ReturnType<typeof setTimeout>;
@@ -754,14 +757,14 @@ export class TillFloorScreen extends LitElement {
       this.#openTable(found, null, undefined, this.#compactFloor ? { draft: true } : undefined);
   }
 
-  #refusalText(refused: Refused): string {
+  #refusalText(refused: Refused, withBookingTime = false): string {
     const code = refused.code ?? "server.internal";
-    return this.#namedRefusal(code, refused) ?? codeMessage(code);
+    return this.#namedRefusal(code, refused, withBookingTime) ?? codeMessage(code);
   }
 
   /** The refusal's sentence naming its tables, or undefined when it names none or the floor read no
    * longer has one of them. */
-  #namedRefusal(code: string, refused: Refused): string | undefined {
+  #namedRefusal(code: string, refused: Refused, withBookingTime: boolean): string | undefined {
     const tableOf = (id: unknown) => this.tables.find((each) => each.id === id);
     switch (code) {
       case "table.needs_moving": {
@@ -772,8 +775,11 @@ export class TillFloorScreen extends LitElement {
       }
       case "table.booked": {
         const table = tableOf(refused.tableId);
-        return table === undefined
-          ? undefined
+        if (table === undefined) return undefined;
+        return withBookingTime && typeof refused.time === "string"
+          ? fill(tableSentence(table, "floor.booked_at", "floor.booked_at_named"), {
+              time: refused.time,
+            })
           : tableSentence(table, "floor.booked_first", "floor.booked_first_named");
       }
       case "table.open_delivery_order": {
@@ -972,15 +978,6 @@ export class TillFloorScreen extends LitElement {
     return this.viewOverride.get(key) ?? this.viewMemory?.read(key);
   }
 
-  #floorMapCopy(): { label: string; allergy: string; pan: string } {
-    const locale = currentLocale();
-    if (this.#mapCopy.locale !== locale)
-      this.#mapCopy = {
-        locale,
-        copy: { label: t("floor.map_label"), allergy: t("floor.allergy"), pan: t("floor.map_pan") },
-      };
-    return this.#mapCopy.copy;
-  }
   footerControls(actions: FloorChooserActions) {
     if (!this.#zone) return nothing;
     const { tabs, marks, activeKey, view } = this.#zone;
@@ -1051,8 +1048,7 @@ export class TillFloorScreen extends LitElement {
   override render() {
     if (this.collectionStation) return this.#renderStation(this.collectionStation);
 
-    const { refusedZone, activeKey, planned, view, listed, onMap, unplaced, overviewRooms } =
-      this.#zone;
+    const { refusedZone, activeKey, planned, view, listed, onMap, overviewRooms } = this.#zone;
     const transferZoneId = this.#showAllZones ? undefined : activeKey;
     const firstRead = this.firstRead;
     const knownZone =
@@ -1101,6 +1097,8 @@ export class TillFloorScreen extends LitElement {
           });
     this.#jobChange = jobs?.nextChange ?? Number.POSITIVE_INFINITY;
     const showMap = firstRead === undefined && empty === nothing && view === "map";
+    const showMapCard = showMap && (!this.wideFloor || onMap.length > 0);
+    const bookingRefusal = typeof this.refusal === "object" ? this.refusal?.booking : undefined;
     return html`
       <section
         class="screen"
@@ -1147,7 +1145,8 @@ export class TillFloorScreen extends LitElement {
                   ${codeMessage("service_zone.mode_incompatible")}
                 </p>`
         }
-        ${floorRefusal(this.refusal)}
+        ${floorRefusal(typeof this.refusal === "string" ? this.refusal : null)}
+        ${showMapCard ? nothing : floorBookingRefusal(bookingRefusal ?? null)}
         ${(() => {
           const zone = this.#showAllZones ? undefined : this.zones.find((z) => z.id === activeKey);
           return zone?.closesAt
@@ -1206,7 +1205,7 @@ export class TillFloorScreen extends LitElement {
                         (key) => this.#selectZone(key),
                         jobList,
                       )
-                : this.#plannedMap(onMap, unplaced, activeKey, this.wideFloor ? jobList : undefined)
+                : this.#plannedMap(showMapCard, this.wideFloor ? jobList : undefined)
         }
         ${this.useFloorFooter ? nothing : this.pagingDots()} ${this.#dialogs()}
       </section>
@@ -1233,7 +1232,10 @@ export class TillFloorScreen extends LitElement {
       tabindex="-1"
       aria-label=${t("floor.title")}
     >
-      ${floorRefusal(this.refusal)} ${content}${this.#dialogs()}
+      ${floorRefusal(
+        typeof this.refusal === "string" ? this.refusal : (this.refusal?.booking ?? null),
+      )}
+      ${content}${this.#dialogs()}
     </section>`;
   }
 
@@ -1255,23 +1257,20 @@ export class TillFloorScreen extends LitElement {
   readonly #openCounterFloor = (zoneId: string) =>
     this.#emit("counter-zone-selected", { zoneId, counterFloor: true });
 
-  #plannedMap(
-    onMap: FloorMapTable[],
-    unplaced: TableState[],
-    activeKey: string | undefined,
-    jobs?: TemplateResult | typeof nothing,
-  ): TemplateResult {
+  #plannedMap(showMap: boolean, jobs?: TemplateResult | typeof nothing): TemplateResult {
+    const { onMap, unplaced, activeKey } = this.#zone;
     const map = floorMapPanel({
       onMap,
+      refusal: typeof this.refusal === "string" ? null : (this.refusal?.booking ?? null),
       unplaced,
       activeKey,
-      showMap: !this.wideFloor || onMap.length > 0,
+      showMap,
       fitRoundCaptions: this.wideFloor,
       transfers: this.wideFloor
         ? nothing
         : transferJobs(this.incomingTransfers, this.#drawnAt, activeKey),
       compact: this.#compactFloor,
-      copy: this.#floorMapCopy(),
+      copy: floorMapCopy(),
       reducedMotion: this.reducedMotion,
       canDrag: this.canChangeToday,
       swipes: swipeRooms(
@@ -1303,6 +1302,7 @@ export class TillFloorScreen extends LitElement {
       onTap: (event) => this.#onCanvasOpen(event),
       onDetails: (event) => this.#onDetails(event),
       onDragEnd: (event) => this.#layoutEdits.onDragEnd(event),
+      onBinDrop: (event) => this.#layoutEdits.onTodayAction(event),
     });
     return jobs === undefined ? map : floorColumns(map, jobs, this.otherZoneLine(), activeKey);
   }
