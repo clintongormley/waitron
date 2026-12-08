@@ -6,7 +6,7 @@ import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-
 import { setLocale, t } from "../i18n/t.js";
 import "./till-table-order-screen.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
-import type { PartyBill, TableParty } from "../api/floor-api.js";
+import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
 import {
   billChoiceText,
   partyBill,
@@ -501,6 +501,47 @@ describe("A803 switcher: the table screen's bill switcher", () => {
     expect(title?.textContent?.trim()).toBe(expected);
     expect(menu.getAttribute("aria-label")).toBe(expected);
   });
+
+  it.each([
+    ["en", "Bills on 4 and 5"],
+    ["es", () => t("table.bills_on_table").replace("{party}", "4 y 5")],
+  ] as const)(
+    "names the sheet in %s for a party with no name by its tables as one list",
+    async (locale, heading) => {
+      setLocale(locale);
+      const party = { ...switcherParty, displayName: "4, 5", tableIds: ["t4", "t5"] };
+      const seatedAt = (id: string, label: string): TableState => ({
+        id,
+        label,
+        shortName: label,
+        zoneId: "z1",
+        state: "open-tab",
+        condition: "held",
+        hasOpenTab: false,
+        pendingDeliveries: 0,
+        pendingToServe: 0,
+        readyToServe: 0,
+        timingBand: "fresh",
+        nextReservation: null,
+        today: null,
+        signals: [],
+        party,
+      });
+      const { el } = await mountWidget<TillTableOrderScreen>("till-table-order-screen", {
+        products: [],
+        lines: [],
+        orderId: "wo-1",
+        party,
+        bills: one,
+        tables: [seatedAt("t4", "4"), seatedAt("t5", "5")],
+      });
+      await leaveMenuSheet(el);
+      const picker = switcher(el)!;
+      await userEvent.click(picker.shadowRoot!.querySelector("button")!);
+      const expected = typeof heading === "function" ? heading() : heading;
+      expect(picker.querySelector('[role="menu"]')!.getAttribute("aria-label")).toBe(expected);
+    },
+  );
 
   it("shows on a handheld too", async () => {
     const { el } = await mountWidget<TillTableOrderScreen>("till-table-order-screen", {

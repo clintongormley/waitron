@@ -51,10 +51,10 @@ it("groups shared jobs once and includes a reserved table in the free count", ()
   const calm = seated({ id: "t8", label: "8" }, { id: "v8", tableIds: ["t8"] });
   const jobs = floorJobs([first, second, booked, calm], now);
 
-  expect(jobs.stations[0]?.map(({ name }) => name)).toEqual(["4+5"]);
+  expect(jobs.stations[0]?.map(({ name }) => name)).toEqual(["4 and 5"]);
   expect(jobs.other.map(({ kind, name }) => [kind, name])).toEqual([
-    ["table-warning", "4+5"],
-    ["held", "4+5"],
+    ["table-warning", "4 and 5"],
+    ["held", "4 and 5"],
     ["reserved", "6"],
   ]);
   expect(jobs.calm.map(({ id }) => id)).toEqual(["t8"]);

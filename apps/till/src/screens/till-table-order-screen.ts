@@ -4967,6 +4967,7 @@ export class TillTableOrderScreen extends LitElement {
     return html`<div class="head-bill-controls">
       ${billSwitcher({
         party: this.party,
+        tables: this.tables,
         bills: this.bills,
         billId: this.orderId,
         personId: this.personId,
@@ -5253,7 +5254,11 @@ export class TillTableOrderScreen extends LitElement {
           ? (this.#shownBillLabel() ?? "")
           : this.party === null
             ? ""
-            : partyHeadingName(this.party, this.tables),
+            : this.actionVerb === "move"
+              ? fill(t("table.move_guests_heading"), {
+                  party: partyHeadingName(this.party, this.tables),
+                })
+              : partyHeadingName(this.party, this.tables),
       closed,
       counterClosed: () => closed(this.counterZoneId),
       onCounter: () => this.#moveBillToCounter(),

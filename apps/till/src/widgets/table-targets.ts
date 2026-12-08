@@ -48,6 +48,13 @@ export function tablesLabel(ids: readonly string[], tables: readonly TableState[
   return tablesTitle(shownTableNames(ids, tables));
 }
 
+/** The party's own name, else its tables as one list ("4 and 5"); paper keeps `displayName`'s "4, 5". */
+export function partyTitle(party: TableParty, tables: readonly TableState[]): string {
+  if (party.name !== null) return party.name;
+  const names = shownTableNames(party.tableIds, tables);
+  return names.length === 0 ? party.displayName : tablesTitle(names);
+}
+
 export function partyHeadingName(party: TableParty, tables: readonly TableState[]): string {
   const labels = tablesLabel(party.tableIds, tables);
   return party.name === null

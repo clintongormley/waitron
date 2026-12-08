@@ -36,6 +36,8 @@ interface WaitingActions {
 }
 
 interface CardOptions {
+  /** The floor, to name a party with no name by its tables. */
+  tables: readonly TableState[];
   drawnAt: number;
   offline: boolean;
   pendingAction: TodayAction | undefined;
@@ -240,7 +242,7 @@ function cardBody(
 ): TemplateResult {
   return html`${renderFloorRing(ring, moving)}
     <span class="card-head">${cardName(table)} ${seats(table)}</span>
-    ${partyName(table)} ${occupancy(table)}
+    ${partyName(table, options.tables)} ${occupancy(table)}
     <span class="badges"
       >${byPrecedence(marks(table, top, options), (mark) => mark.kind).map(({ mark }) => mark)}</span
     >`;
@@ -317,8 +319,11 @@ function marks(
   return marks;
 }
 
-function partyName(table: TableState): TemplateResult | typeof nothing {
-  const name = shownPartyName(table);
+function partyName(
+  table: TableState,
+  tables: readonly TableState[],
+): TemplateResult | typeof nothing {
+  const name = shownPartyName(table, tables);
   return name === undefined
     ? nothing
     : html`<span class="party-name" data-party-name>${name}</span>`;

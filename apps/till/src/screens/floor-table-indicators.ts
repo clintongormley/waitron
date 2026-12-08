@@ -10,6 +10,7 @@ import { reminderDueAt } from "../state/release-reminder.js";
 import { byPrecedence, lateBand, type TableStateKind } from "../state/table-precedence.js";
 import { chipState, heldChip, signalChips } from "../widgets/signal-chips.js";
 import { unsentText } from "../widgets/table-details-sheet.js";
+import { partyTitle } from "../widgets/table-targets.js";
 
 export const WAITING = {
   clear: {
@@ -33,9 +34,12 @@ export function needsClearing(table: TableState): boolean {
 }
 
 /** The party's name when it says more than the name the table is shown under: a name staff gave,
- * or a joined party's tables. */
-export function shownPartyName(table: TableState): string | undefined {
-  const name = table.party?.displayName;
+ * or a joined party's tables as one list. */
+export function shownPartyName(
+  table: TableState,
+  tables: readonly TableState[],
+): string | undefined {
+  const name = table.party === null ? undefined : partyTitle(table.party, tables);
   return name === undefined || name === shownUnder(table) ? undefined : name;
 }
 
@@ -69,7 +73,12 @@ export function tableChips(table: TableState, now: number) {
  * seated party's token shows what it still owes; a table needing clearing shows that in the status
  * chip.
  */
-export function floorTableToken(table: TableState, now: number, fireDue: boolean): FloorTable {
+export function floorTableToken(
+  table: TableState,
+  now: number,
+  fireDue: boolean,
+  tables: readonly TableState[],
+): FloorTable {
   const tabTotal =
     table.party === null
       ? table.tabTotal
@@ -94,7 +103,7 @@ export function floorTableToken(table: TableState, now: number, fireDue: boolean
       status,
       reservedTime: table.nextReservation?.time ?? null,
       unsentDrafts: table.party?.unsentDrafts.map(unsentText),
-      partyName: shownPartyName(table),
+      partyName: shownPartyName(table, tables),
       fireDue,
       chips: tableChips(table, now),
     },

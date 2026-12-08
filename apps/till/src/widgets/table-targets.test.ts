@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
-import { partyHeadingName, tableTarget } from "./table-targets.js";
+import { partyHeadingName, partyTitle, tableTarget } from "./table-targets.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 
 const tableRow = (id: string, label: string, over: Partial<TableState> = {}): TableState => ({
@@ -143,6 +143,32 @@ describe("partyHeadingName", () => {
     expect(heading(["3", "4"])).toBe("3 y 4");
     expect(heading(["3", "B1"])).toBe("3 y B1");
     expect(heading(["3", "4"], "Ana")).toBe("Ana (3 y 4)");
+  });
+});
+
+describe("partyTitle", () => {
+  const startLocale = currentLocale();
+  afterEach(() => setLocale(startLocale));
+
+  const unnamed = { ...luis, name: null, displayName: "4, 5", tableIds: ["t4", "t5"] };
+  const seatedAt = [
+    tableRow("t4", "4", { state: "open-tab", condition: "held", party: unnamed }),
+    tableRow("t5", "5", { state: "open-tab", condition: "held", party: unnamed }),
+  ];
+
+  it("names a party with no name by its tables as one list in the till's language", () => {
+    expect(partyTitle(unnamed, seatedAt)).toBe("4 and 5");
+    setLocale("es-ES");
+    expect(partyTitle(unnamed, seatedAt)).toBe("4 y 5");
+  });
+
+  it("keeps a named party's own name, with no tables added", () => {
+    const named = { ...unnamed, name: "Ana", displayName: "Ana" };
+    expect(partyTitle(named, seatedAt)).toBe("Ana");
+  });
+
+  it("keeps the box's name for a party none of whose tables the floor lists", () => {
+    expect(partyTitle(unnamed, [tables[2]!])).toBe("4, 5");
   });
 });
 

@@ -113,9 +113,9 @@ describe("barTables", () => {
         "ana",
         none,
       ),
-    ).toEqual([{ tableId: "t4", name: "T4+T5", unsent: true, current: false, held: false }]);
+    ).toEqual([{ tableId: "t4", name: "T4 and T5", unsent: true, current: false, held: false }]);
     expect(barTables([table(4, joined), table(5, joined)], "ana", none)).toEqual([
-      { tableId: "t4", name: "T4+T5", unsent: true, current: false, held: false },
+      { tableId: "t4", name: "T4 and T5", unsent: true, current: false, held: false },
     ]);
   });
 
@@ -313,7 +313,7 @@ describe("barTables", () => {
       released: [],
     };
     expect(barTables(tables, "ana", local)).toEqual([
-      { tableId: "t5", name: "T4+T5", unsent: false, current: true, held: true },
+      { tableId: "t5", name: "T4 and T5", unsent: false, current: true, held: true },
     ]);
   });
 
@@ -340,7 +340,7 @@ describe("barTables", () => {
         held: stale,
         released: [],
       }),
-    ).toEqual([{ tableId: "t4", name: "T4+T5", unsent: true, current: true, held: false }]);
+    ).toEqual([{ tableId: "t4", name: "T4 and T5", unsent: true, current: true, held: false }]);
     expect(
       barTables([table(4, seatedSince)], "ana", {
         held: { ...stale, onScreen: false },
@@ -357,7 +357,7 @@ describe("barTables", () => {
     const since = [table(4, party("pNew")), table(5, party("pNew"))];
     expect(barTables(since, "ana", { held: old, released: [] })).toEqual([]);
     expect(barTables(since, "ana", { held: { ...old, onScreen: true }, released: [] })).toEqual([
-      { tableId: "t4", name: "T4+T5", unsent: false, current: true, held: false },
+      { tableId: "t4", name: "T4 and T5", unsent: false, current: true, held: false },
     ]);
   });
 

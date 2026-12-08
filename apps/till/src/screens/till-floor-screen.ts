@@ -1282,6 +1282,7 @@ export class TillFloorScreen extends LitElement {
           this.#compactFloor,
           this.reducedMotion,
           offline,
+          this.tables,
           () =>
             this.#openTable(
               table,
@@ -1324,6 +1325,7 @@ export class TillFloorScreen extends LitElement {
 
   #card(table: TableState): TemplateResult {
     return floorListCard(table, {
+      tables: this.tables,
       drawnAt: this.#drawnAt,
       offline: this.offlineAt !== undefined,
       pendingAction: this.#layoutEdits.pendingAction(table.id),

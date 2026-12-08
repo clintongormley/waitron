@@ -20,6 +20,7 @@ import { TillTableOpening } from "./state/till-table-opening.js";
 import { TillTableSplit } from "./state/till-table-split.js";
 import { KitchenEntryCountRead } from "./state/kitchen-entry-counts.js";
 import { errorText } from "./widgets/counter-error-message.js";
+import { partyTitle } from "./widgets/table-targets.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import "./widgets/party-allergy-dialog.js";
 import type { BillUnsent, BookingKeep, CaptureWarning, KeepAsTipAsk } from "./api/payments-api.js";
@@ -947,7 +948,7 @@ export class TillApp extends LitElement {
           if (this.activeTabId === row.tabId) {
             const draft = this.#tableDraft();
             if (draft !== null && draft.lines.length > 0)
-              this.#keepTransferLocalCopy(draft, this.orderParty?.displayName ?? "");
+              this.#keepTransferLocalCopy(draft, this.#orderPartyTitle());
             this.#resetPartylessDraft();
             this.#forgetParty();
             if (this.#tableMenuActive()) this.#returnToFloor();
@@ -10882,7 +10883,11 @@ export class TillApp extends LitElement {
 
   #paymentBillLabel(billId: string): string | undefined {
     const bill = shownBills(this.partyBills).find((row) => row.workingOrderId === billId);
-    return bill === undefined ? undefined : billName(this.orderParty?.displayName ?? "", bill);
+    return bill === undefined ? undefined : billName(this.#orderPartyTitle(), bill);
+  }
+
+  #orderPartyTitle(): string {
+    return this.orderParty === null ? "" : partyTitle(this.orderParty, this.tables);
   }
 
   async #onSwitchBill(event: Event): Promise<void> {
