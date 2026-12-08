@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { html } from "lit";
+import { userEvent } from "vitest/browser";
 import type { WtAmountBlock, WtButton, WtTopBar } from "@waitron/ui";
 import {
   cleanupWidgets,
@@ -517,6 +518,55 @@ describe("till-paid-screen", () => {
     expect(getComputedStyle(root(el).querySelector("[data-paid-slip-printed]")!).color).toBe(
       tokenColour(root(el), "--wt-color-text-muted"),
     );
+  });
+
+  it("keeps keyboard focus on Print payment slip while it sends and after it fails, then on Slip printed", async () => {
+    const printed: string[] = [];
+    const slip: PaymentSlipAction = { print: () => printed.push("slip") };
+    const el = await mount({ slip });
+    const focused = () => {
+      let active: Element | null = document.activeElement;
+      while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+      return active;
+    };
+    const onSlip = () => focused()?.getRootNode() === slipButton(el)?.shadowRoot;
+    const show = async (state: PaymentSlipAction["state"]) => {
+      el.slip = { ...slip, state };
+      await el.updateComplete;
+      await slipButton(el)?.updateComplete;
+      // Chromium moves focus off a control disabled under it only at the next frame.
+      await measured();
+    };
+    slipButton(el)!.focus();
+    expect(onSlip()).toBe(true);
+
+    await userEvent.keyboard("{Enter}");
+    expect(printed).toEqual(["slip"]);
+    await show("sending");
+    expect(onSlip()).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    expect(printed).toEqual(["slip"]);
+
+    await show("failed");
+    expect(onSlip()).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    expect(printed).toEqual(["slip", "slip"]);
+    await show("sending");
+    expect(onSlip()).toBe(true);
+
+    await show("queued");
+    expect(focused()).toBe(root(el).querySelector("[data-paid-slip-printed]"));
+  });
+
+  it("leaves focus where it is when the slip prints while focus is elsewhere", async () => {
+    const slip: PaymentSlipAction = { print: () => {} };
+    const el = await mount({ slip });
+    const back = topBar(el).shadowRoot!.querySelector<WtButton>("wt-button")!;
+    back.focus();
+    el.slip = { ...slip, state: "queued" };
+    await el.updateComplete;
+    await measured();
+    expect(topBar(el).shadowRoot!.activeElement).toBe(back);
   });
 
   it.each([
