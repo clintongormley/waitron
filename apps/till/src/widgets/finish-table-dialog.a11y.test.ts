@@ -98,6 +98,9 @@ for (const locale of ["en-GB", "es-ES"]) {
         await expectNoA11yViolations(host);
         const preparation = root.querySelector("wt-segmented-control")!;
         const question = page.getByRole("radiogroup", { name: t("cancel_item.preparation") });
+        expect(
+          page.getByRole("group", { name: t("cancel_item.preparation") }).elements(),
+        ).toHaveLength(0);
         await expect.element(question).toHaveAttribute("aria-required", "true");
         await expect.element(question).toHaveAttribute("aria-invalid", "true");
         const yes = segmentedButton(root, "wt-segmented-control", "yes")!;

@@ -378,12 +378,13 @@ export class TillFinishTableDialog extends LitElement {
             <p class="name">${quantityText(dish.quantity)} × ${dish.name}</p>
             ${
               this.#asks(dish)
-                ? html`<fieldset>
+                ? html`<fieldset role="presentation">
                     <legend>
                       ${t("cancel_item.preparation")}
                       <span class="required" aria-hidden="true">*</span>
                     </legend>
                     <wt-segmented-control
+                      name="preparationStarted"
                       fill
                       hide-label
                       required
