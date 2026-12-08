@@ -28,7 +28,8 @@ export async function readFindBillOptions(
   return { timeZone, transactionStaff };
 }
 
-/** A bill's close as a deferred payment, naming the customer its invoice was reissued to. */
+/** A bill's close as a deferred payment, naming the customer the bill's read names beside its own
+ * (`reissuedTo`). */
 async function foundClose(
   tx: Transaction,
   id: string,

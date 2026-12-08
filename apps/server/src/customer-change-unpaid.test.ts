@@ -18,6 +18,7 @@ import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
+import { readPartyBills } from "./parties.js";
 import {
   inTx,
   partyRevisionOf,
@@ -27,6 +28,7 @@ import {
   type BillVenue,
 } from "./testing/bill-venue.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
+import { LIGHTHOUSE } from "./testing/moved-deferred-invoice.js";
 import { observedMoveBillBody } from "./testing/move-bill-fixture.js";
 import { balanceOf, printed } from "./testing/split-after-print-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
@@ -39,12 +41,6 @@ const HARBOUR = {
   taxId: fixture.CUSTOMER_TAX_ID,
   legalName: "Harbour Foods",
   address: "2 Main Street, 28013 Madrid, Madrid",
-  countryCode: "ES",
-};
-const LIGHTHOUSE = {
-  taxId: "A58818501",
-  legalName: "Lighthouse Supplies SA",
-  address: "9 Quay Street, 08001 Barcelona, Barcelona",
   countryCode: "ES",
 };
 
@@ -164,8 +160,9 @@ describe("Change customer on a full invoice nobody has paid", () => {
     const { party, saleId } = await printedBill();
     await leftUnpaid(party);
 
-    expect((await read(saleId)).json).toMatchObject({ customer: HARBOUR, offered: true });
-    expect((await read(saleId)).json).not.toHaveProperty("refusal");
+    const view = (await read(saleId)).json;
+    expect(view).toMatchObject({ customer: HARBOUR, offered: true });
+    expect(view).not.toHaveProperty("refusal");
     const { creditSaleId, invoiceSaleId } = await moved(saleId);
 
     const balance = await balanceOf(venue, party.tabId);
@@ -191,6 +188,7 @@ describe("Change customer on a full invoice nobody has paid", () => {
 
   it("files one R4 'S' of total 0 for the same customer's corrected name on a table's printed bill, which still owes 37.00", async () => {
     const { party, saleId } = await printedBill();
+    expect((await read(saleId)).json).toMatchObject({ customer: HARBOUR, offered: true });
 
     const answer = await changeTo(saleId, { ...HARBOUR, legalName: "Harbour Foods SL" });
 
@@ -281,5 +279,60 @@ describe("Change customer on a full invoice nobody has paid", () => {
       settled: [{ saleId }],
       paid: [{ saleId, amount: 3150 }],
     });
+  });
+});
+
+describe("the customer a bill's reads name after Change customer", () => {
+  /** What the party's bills read and Find a bill's read name for `party`'s bill. */
+  async function namedOn(party: Party) {
+    const bills = await inTx(venue, (tx) => readPartyBills(tx, party.partyId));
+    const bill = bills.find((row) => row.workingOrderId === party.tabId)!;
+    const found = await send(venue.app, adminCookie, "GET", `/api/bills/${party.tabId}`);
+    expect(found.status, JSON.stringify(found.json)).toBe(200);
+    const pick = (row: { reissuedTo?: unknown; reissuedTaxId?: unknown }) => ({
+      reissuedTo: row.reissuedTo,
+      reissuedTaxId: row.reissuedTaxId,
+    });
+    return { partyBills: pick(bill), findBill: pick(found.json) };
+  }
+
+  const both = (customer: { legalName: string; taxId: string }) => {
+    const named = { reissuedTo: customer.legalName, reissuedTaxId: customer.taxId };
+    return { partyBills: named, findBill: named };
+  };
+
+  it("names the customer a printed bill was moved to, with their tax number", async () => {
+    const { party, saleId } = await printedBill();
+
+    await moved(saleId);
+
+    expect(await namedOn(party)).toEqual(both(LIGHTHOUSE));
+  });
+
+  it("names the moved-to customer's corrected name once their new invoice is corrected", async () => {
+    const { party, saleId } = await printedBill();
+    const { invoiceSaleId } = await moved(saleId);
+    const corrected = { ...LIGHTHOUSE, legalName: "Lighthouse Supplies Group SA" };
+
+    const answer = await changeTo(invoiceSaleId, corrected);
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({ kind: "details" });
+    expect(await namedOn(party)).toEqual(both(corrected));
+  });
+
+  it("names nobody beside a bill's own customer until its invoice is corrected, then the corrected name", async () => {
+    const { party, saleId } = await printedBill();
+    expect(await namedOn(party)).toEqual({
+      partyBills: { reissuedTo: undefined, reissuedTaxId: undefined },
+      findBill: { reissuedTo: undefined, reissuedTaxId: undefined },
+    });
+    const corrected = { ...HARBOUR, legalName: "Harbour Foods SL" };
+
+    const answer = await changeTo(saleId, corrected);
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({ kind: "details" });
+    expect(await namedOn(party)).toEqual(both(corrected));
   });
 });

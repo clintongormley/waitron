@@ -56,7 +56,7 @@ import { refuseTakenOff } from "./floor-today-table.js";
 import { readCorrectiveNumbers } from "./orders-list.js";
 import { itemsStartAsFullInvoice } from "./pay-for-items-invoice.js";
 import { readIssuedSales } from "./sale-due.js";
-import { readReissuedCustomers } from "./party-bill-reissues.js";
+import { readNewestCustomers } from "./newest-customer.js";
 import { readBillsSetMenus } from "./set-menu-bill.js";
 import {
   heldTotalCents,
@@ -166,8 +166,8 @@ export interface PartyBill {
   stillOwed?: string;
   /** The bill was closed as a deferred payment: the customer pays outside Waitron. */
   deferred?: true;
-  /** The customer's legal name on the full invoice the bill's sale was reissued as; absent
-   * while it was not. */
+  /** The customer's legal name on the newest version of the full invoice the bill's sale was
+   * moved to, else of its own full invoice once corrected; absent while neither. */
   reissuedTo?: string;
   /** That customer's tax number, beside {@link reissuedTo}. */
   reissuedTaxId?: string;
@@ -669,7 +669,7 @@ export async function readPartyBills(
     tx,
     filedSales.map((sale) => sale.id),
   );
-  const reissued = await readReissuedCustomers(
+  const reissued = await readNewestCustomers(
     tx,
     filedSales.map((sale) => sale.id),
   );
