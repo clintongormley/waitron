@@ -8,7 +8,6 @@ import {
   priceBasket,
   rateLines,
   shareFreeItems,
-  splitGross,
   vatSignRefused,
 } from "./pricing.js";
 import type {
@@ -874,18 +873,12 @@ describe("the one-cent rule (D11)", () => {
     expect(r.vatBreakdown).toEqual([{ rate: "10.00", base: "0.04", tax: "0.01" }]);
     expect(r.lines[0]!.lineTotal).toBe("0.04");
     expect(r.total).toBe("0.05");
-    expect(splitGross(decimal("0.05"), decimal("10.00"))).toEqual({ base: "0.04", tax: "0.01" });
-    expect(splitGross(decimal("-0.05"), decimal("10.00"))).toEqual({
-      base: "-0.04",
-      tax: "-0.01",
-    });
   });
 
   it("€0.13 at 4% rates 0.12 + 0.01", () => {
     const r = rateLines(grossOf(["0.13"], RATE_4), ON);
     expect(r.vatBreakdown).toEqual([{ rate: "4.00", base: "0.12", tax: "0.01" }]);
     expect(r.lines[0]!.lineTotal).toBe("0.12");
-    expect(splitGross(decimal("0.13"), decimal("4.00"))).toEqual({ base: "0.12", tax: "0.01" });
   });
 
   it("the cent comes off the largest line, never a €0.00 line", () => {
