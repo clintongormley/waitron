@@ -135,19 +135,21 @@ export class WtDishFacts extends LitElement {
         gap: var(--wt-space-2);
       }
       .chip {
+        --chip-size: calc(var(--wt-space-6) + var(--wt-space-2));
         box-sizing: border-box;
         display: inline-grid;
         place-items: center;
-        inline-size: 40px;
-        block-size: 40px;
+        inline-size: var(--chip-size);
+        block-size: var(--chip-size);
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-full);
         background: var(--wt-color-surface);
       }
       .chip wt-icon,
       li wt-icon {
-        width: 22px;
-        height: 22px;
+        --glyph-size: calc(var(--wt-font-size-lg) + var(--wt-space-1));
+        inline-size: var(--glyph-size);
+        block-size: var(--glyph-size);
       }
       .separator {
         height: var(--wt-space-5);
