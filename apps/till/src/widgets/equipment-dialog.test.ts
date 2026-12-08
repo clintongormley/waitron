@@ -545,9 +545,42 @@ describe("till-equipment-dialog", () => {
       equipment: equipment({ receipt: onItem("receipt", P2, [counter, P2], counter) }),
     });
 
-    expect(combobox(el, "receiptPrinterId")!.options[0]).toMatchObject({
+    expect(combobox(el, "receiptPrinterId")!.options[0]).toEqual({
+      value: "",
+      inherited: true,
       label: "Inherit: Counter printer",
+      valueLabel: "Counter printer",
       trailing: "receipt paper",
+    });
+  });
+
+  it("Inherit on a role with its own choice says the profile default is switched off after its paper", async () => {
+    const counter = { ...P1, kind: "receipt" as const, available: false };
+    const el = await mountDialog({
+      equipment: equipment({ receipt: onItem("receipt", P2, [counter, P2], counter) }),
+    });
+
+    expect(combobox(el, "receiptPrinterId")!.options[0]).toEqual({
+      value: "",
+      inherited: true,
+      label: "Inherit: Counter printer",
+      valueLabel: "Counter printer",
+      trailing: "receipt paper · switched off",
+    });
+  });
+
+  it("in Spanish, a chosen printer both switched off and held elsewhere reads switched off, not busy", async () => {
+    setLocale("es-ES");
+    const offAndHeld = { ...PP, kind: "receipt" as const, available: false, heldBy: BAR };
+    const el = await mountDialog({
+      equipment: equipment({ receipt: onItem("receipt", offAndHeld, [P1], P1) }),
+    });
+
+    expect(combobox(el, "receiptPrinterId")!.options.at(-1)).toEqual({
+      value: "PP",
+      fixed: true,
+      label: "Portable printer",
+      trailing: "papel de ticket · desactivada",
     });
   });
 

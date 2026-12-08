@@ -1827,6 +1827,8 @@ the screen knows only that it is a receipt printer; `state` is `busy` or `switch
 returns the paper, then ` · `, then the state, either alone, or "" when neither is given. Its
 words are English, Spanish and Catalan (Valencian uses the Catalan words): "58 mm", "80 mm" and
 "A4" in every language; "Letter", "receipt paper", "busy" and "switched off" in English.
+An Inherit row for a printer puts the followed printer's `printerDetail` in `trailing` the same
+way, and the closed field shows it after the `valueLabel`.
 
 #### Hints
 
