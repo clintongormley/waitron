@@ -531,7 +531,7 @@ const en = {
   "prep.actions": "Actions",
   "prep.service_zone": "Service zone",
   "hours.clock_change_conflict":
-    "{range} clashes with the new business-day start, {time} from {when}: {reason}.",
+    "{range} clashes with the new business-day start from {when}: {reason}.",
   "hours.conflict.range": "Crosses the new start",
   "hours.conflict.overlap": "Invalid or overlapping range",
   "hours.conflict.endpoint_day": "Moves to another day",
@@ -1650,7 +1650,7 @@ const es: Record<keyof typeof en, string> = {
   "prep.actions": "Acciones",
   "prep.service_zone": "Zona de servicio",
   "hours.clock_change_conflict":
-    "{range} choca con el nuevo inicio del día de trabajo, {time} desde {when}: {reason}.",
+    "{range} choca con el nuevo inicio del día de trabajo desde {when}: {reason}.",
   "hours.conflict.range": "Cruza el nuevo inicio",
   "hours.conflict.overlap": "Tramo inválido o solapado",
   "hours.conflict.endpoint_day": "Pasa a otro día",

@@ -12,7 +12,6 @@ type HoursReason = BusinessDayClockConflict["reason"];
 export function clockChangeConflictText(refusal: Refusal): string | undefined {
   if (refusal.code !== "hours.clock_change_conflict") return undefined;
   const params = refusal.params as {
-    dayCutover: string;
     startsAt: string;
     timeZone: string;
     conflicts: readonly BusinessDayClockConflict[];
@@ -34,7 +33,6 @@ export function clockChangeConflictText(refusal: Refusal): string | undefined {
     ]
       .filter(Boolean)
       .join(" · "),
-    time: params.dayCutover,
     when: formatChangeoverMoment(params.startsAt, params.timeZone),
     reason: t(`hours.conflict.${first.reason as HoursReason}`),
   });

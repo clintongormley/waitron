@@ -1,4 +1,4 @@
-import { formatTimeRange } from "@waitron/shared";
+import { formatBusinessDate, formatTimeRange } from "@waitron/shared";
 import { shortAttendanceLabel, storedAttendanceTime } from "@waitron/workforce/hours-time";
 import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
@@ -16,7 +16,7 @@ import {
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { TillApi } from "../api/client.js";
 import type { AbsenceKind, MyAbsence, MyShift, MySwap } from "../api/attendance-api.js";
@@ -516,7 +516,7 @@ export class TillScheduleScreen extends LitElement {
       storedAttendanceTime(shift.endsAt, shift.endsOffsetMinutes),
       start.date,
     );
-    const time = `${start.date} ${formatTimeRange(start.time, end)}`;
+    const time = `${formatBusinessDate(start.date, currentLocale())} ${formatTimeRange(start.time, end)}`;
     return shift.description ? `${time} · ${shift.description}` : time;
   }
 

@@ -136,7 +136,7 @@ describe("my-schedule-screen", () => {
     });
     const { el } = await mount(api);
     await flush(el);
-    expect(el.shadowRoot!.textContent).toContain("2026-05-04 22:00–02:00 (+1)");
+    expect(el.shadowRoot!.textContent).toContain("lun 4 may 22:00–02:00 (+1)");
   });
 
   it("shows an Accept only on a swap offered to me that is still requested", async () => {
@@ -308,7 +308,7 @@ describe("my-schedule-screen", () => {
     const { el } = await mount(api);
     await flush(el);
     const shiftText = el.shadowRoot!.querySelector("[data-test=shift-s-noRole]")!.textContent ?? "";
-    expect(shiftText).toContain("2026-05-04 09:00–17:00");
+    expect(shiftText).toContain("lun 4 may 09:00–17:00");
     expect(shiftText).not.toContain("·");
     expect(
       el.shadowRoot!.querySelector("[data-test=swap-sw-stranger]")!.textContent ?? "",
@@ -851,7 +851,7 @@ it("shows the module description in the shift label", async () => {
     }),
   );
   await flush(el);
-  expect(el.shadowRoot!.textContent).toContain("2026-05-04 09:00–17:00 · Kitchen · Sous chef");
+  expect(el.shadowRoot!.textContent).toContain("lun 4 may 09:00–17:00 · Kitchen · Sous chef");
   expect(
     el.shadowRoot!.querySelector(".shift")?.textContent ?? el.shadowRoot!.textContent,
   ).not.toContain("· bar");

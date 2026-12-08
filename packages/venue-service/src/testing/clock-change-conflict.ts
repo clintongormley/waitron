@@ -23,4 +23,4 @@ export const clockChangeConflict = {
 };
 
 export const clockChangeConflictSentence =
-  "Restaurant · Friday · Dinner · 21:00–02:45 clashes with the new business-day start, 03:00 from Wed 21 Oct, 03:00: Hours overlap the changed start.";
+  "Restaurant · Friday · Dinner · 21:00–02:45 clashes with the new business-day start from Wed 21 Oct, 03:00: Hours overlap the changed start.";

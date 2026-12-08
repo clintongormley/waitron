@@ -1,4 +1,5 @@
 import { formatTimeRange } from "@waitron/shared";
+import { formatBusinessDate } from "@waitron/dashboard-kit";
 import { shortAttendanceLabel, storedAttendanceTime } from "@waitron/dashboard-modules";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
@@ -429,7 +430,7 @@ export class MyScheduleScreen extends LitElement {
       storedAttendanceTime(shift.endsAt, shift.endsOffsetMinutes),
       start.date,
     );
-    const time = `${start.date} ${formatTimeRange(start.time, end)}`;
+    const time = `${formatBusinessDate(start.date)} ${formatTimeRange(start.time, end)}`;
     return shift.description ? `${time} · ${shift.description}` : time;
   }
 
