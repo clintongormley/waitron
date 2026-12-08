@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { invoiceCorrections, sales, taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -16,19 +16,6 @@ import * as fixture from "./testing/full-invoice-give-back.js";
 import { ask } from "./testing/full-invoice-give-back.js";
 import { adminSessionOf, seedFullInvoiceCorrection } from "./testing/invoice-correction.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
-
-/** How many times core's `correctionRestates` was asked since `restates.calls` was last zeroed. */
-const restates = vi.hoisted(() => ({ calls: 0 }));
-vi.mock("@waitron/core", async (importOriginal) => {
-  const real = await importOriginal<typeof import("@waitron/core")>();
-  return {
-    ...real,
-    correctionRestates: (...args: Parameters<typeof real.correctionRestates>) => {
-      restates.calls += 1;
-      return real.correctionRestates(...args);
-    },
-  };
-});
 
 let venue: BillVenue;
 let reasonId: string;
@@ -492,32 +479,6 @@ describe("the transaction that opens a reader press's correction checks its cust
       params: { saleId },
     });
     expect(await correctionsOf(saleId)).toEqual([]);
-  });
-});
-
-describe("a press carrying a corrected customer asks whether its corrective restates", () => {
-  it.each([
-    ["once in cash, opening its correction in the press's own transaction", { cash: "37.00" }, 1],
-    [
-      "once on a hand-keyed card, opening its correction in the press's own transaction",
-      { card: "37.00" },
-      1,
-    ],
-    [
-      "twice on a card reader, opening its correction in a transaction of its own",
-      { reader: "37.00" },
-      2,
-    ],
-  ] as const)("%s", async (_, paid, asked) => {
-    const saleId = await fullInvoice(paid);
-    const way = "cash" in paid ? "cash" : fixture.tenderOf(venue, saleId, "card");
-    const body = await bodyFor(saleId, ask("goodwill", "5.00", { way, ...fixing() }));
-    restates.calls = 0;
-
-    const answer = await press(saleId, body);
-
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(restates.calls).toBe(asked);
   });
 });
 

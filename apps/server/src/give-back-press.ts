@@ -342,10 +342,7 @@ export async function legsOf(
   return legs.refunds.filter((_, index) => legs.requestIds[index] === ask.ids.leg);
 }
 
-/** Opens the correction `part` of the press `ask`, with the VAT split its preview works out now.
- * A corrected customer is checked again unless `customerChecked` says the press's plan checked them
- * in this same transaction: a reader's press opens it, and reserves its card refund, in a
- * transaction of its own after the press's. */
+/** Opens the correction `part` of the press `ask`, with the VAT split its preview works out now. */
 export async function openCorrectionPart(
   tx: Transaction,
   deps: GiveBackWriteDeps,
@@ -355,7 +352,6 @@ export async function openCorrectionPart(
   ask: GiveBackWrite,
   part: GiveBackPart,
   actor: { personId: string; authorization: Authorization },
-  { customerChecked = false }: { customerChecked?: boolean } = {},
 ) {
   const { lineIds, allocation, selection } = correctionPartSelection(part);
   if (allocation !== undefined) {
@@ -371,8 +367,10 @@ export async function openCorrectionPart(
     }
   }
   const split = await previewInvoiceCorrection(tx, deps.backend, cfg, reading, saleId, selection);
+  // Checked again where the correction opens: a reader's press opens it, and reserves its card
+  // refund, in a transaction of its own after the press's.
   const asked = customerAsked(ask.request);
-  if (asked !== undefined && !customerChecked)
+  if (asked !== undefined)
     await checkGiveBackCustomer(tx, saleId, correctionChangeOf(split), asked);
   return openInvoiceCorrection(
     tx,

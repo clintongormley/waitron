@@ -1800,10 +1800,10 @@ it("words known and unknown refund failures in both languages", () => {
     "Lo que se puede devolver de este ticket cambió desde que se comprobó. No se ha devuelto nada.",
   );
   expect(codeMessage("give_back.customer_changed", "en")).toBe(
-    "This invoice's customer details changed since they were checked. Nothing has been refunded.",
+    "This invoice's customer details changed since they were checked.",
   );
   expect(codeMessage("give_back.customer_changed", "es")).toBe(
-    "Los datos del cliente de esta factura cambiaron desde que se comprobaron. No se ha devuelto nada.",
+    "Los datos del cliente de esta factura cambiaron desde que se comprobaron.",
   );
   expect(codeMessage("sale.customer_fix_after_difference", "en")).toBe(
     "An earlier refund's corrective invoice lists only the money taken off, so this invoice's customer details cannot be corrected.",

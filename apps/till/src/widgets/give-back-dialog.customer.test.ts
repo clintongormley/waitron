@@ -314,7 +314,7 @@ describe("the Customer row of a give-back on a full invoice", () => {
     ],
     [
       "give_back.customer_changed",
-      "This invoice's customer details changed since they were checked. Nothing has been refunded.",
+      "This invoice's customer details changed since they were checked.",
     ],
   ])("shows the box's refusal %s of a press with a corrected customer", async (code, words) => {
     const api = answering();

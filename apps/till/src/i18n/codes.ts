@@ -551,8 +551,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Esta devolución no puede corregir los datos del cliente.",
   },
   "give_back.customer_changed": {
-    en: "This invoice's customer details changed since they were checked. Nothing has been refunded.",
-    es: "Los datos del cliente de esta factura cambiaron desde que se comprobaron. No se ha devuelto nada.",
+    en: "This invoice's customer details changed since they were checked.",
+    es: "Los datos del cliente de esta factura cambiaron desde que se comprobaron.",
   },
   "sale.customer_unchanged": {
     en: "These details match the invoice, so nothing was issued.",

@@ -867,7 +867,7 @@ carries a customer only when core would restate the invoice (`correctionRestates
 stays above zero; otherwise the preview offers no Customer line and a press carrying one is refused
 `give_back.customer_not_correctable`. The press also sends `customerShown`, the customer the preview
 offered, and is refused `give_back.customer_changed` when the invoice's customer has changed since; the
-checks run again where a card reader's correction opens. When less money goes back than planned
+checks run again where the correction opens. When less money goes back than planned
 and that amount can no longer be restated (File now filing 36.95 of a planned 36.99 on 37.00), the
 corrective files by differences naming the latest customer (core's `counterpartyIfRestating`). Files: `apps/server/src/give-back-customer.ts`
 and `correction-change.ts`; the till's `widgets/corrective-customer.ts` and `widgets/change-row.ts`

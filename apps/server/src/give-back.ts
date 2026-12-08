@@ -523,19 +523,11 @@ export async function giveBack(
     reading: TrustedReading,
     part: GiveBackPart,
     rectify: Authorization,
-    options?: { customerChecked: boolean },
   ) =>
-    openCorrectionPart(
-      into,
-      deps,
-      cfg,
-      reading,
-      saleId,
-      ask,
-      part,
-      { personId: who.personId, authorization: rectify },
-      options,
-    );
+    openCorrectionPart(into, deps, cfg, reading, saleId, ask, part, {
+      personId: who.personId,
+      authorization: rectify,
+    });
 
   if (!cashInstead && !plan.manual && ask.request.way !== "cash")
     return {
@@ -639,9 +631,7 @@ export async function giveBack(
   }
   let fileAfter: string | null = null;
   if (correction !== undefined) {
-    const opened = await open(tx, reading, correction, granted.rectify!, {
-      customerChecked: true,
-    });
+    const opened = await open(tx, reading, correction, granted.rectify!);
     if (leg > 0 && manual === null)
       await giveCorrectionCash(
         tx,
