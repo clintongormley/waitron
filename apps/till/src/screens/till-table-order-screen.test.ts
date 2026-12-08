@@ -4185,7 +4185,7 @@ describe("till-table-order-screen", () => {
       expect(billChoice(el)).toBeNull();
     });
 
-    it("names a seated party with no name of its own by the name the floor shows for it", async () => {
+    it("says only Seated for a seated party with no name of its own", async () => {
       const floor = partyTables();
       const unnamed = floor.tables.map((table) =>
         table.id === "t7"
@@ -4203,8 +4203,50 @@ describe("till-table-order-screen", () => {
       await el.updateComplete;
 
       expect(target(el, "t7")!.shadowRoot!.querySelector("[part=hint]")!.textContent).toBe(
-        t("table.held_by").replace("{party}", "Table 7"),
+        t("floor.status_seated"),
       );
+    });
+
+    it("names an unnamed party's numbered tables as Table N in the Move guests and Join tables headings", async () => {
+      const numbered = (atTwo: boolean) => {
+        const floor = partyTables(atTwo);
+        const party = { ...floor.party, name: null, displayName: atTwo ? "4, 5" : "4" };
+        const tables = floor.tables.map((table) => {
+          const label = table.label.replace("Table ", "");
+          return {
+            ...table,
+            label,
+            shortName: label,
+            party: table.party?.id === party.id ? party : table.party,
+          };
+        });
+        return { party, tables };
+      };
+      const one = await mount({ lines: [pendingLine], orderId: "wo-4", ...numbered(false) });
+      await toMenu(one.el);
+      click(one.el, '[data-action="move"]');
+      await one.el.updateComplete;
+      expect(targetHeading(one.el)).toBe("Move Table 4 to:");
+      expect(target(one.el, "t9")!.shadowRoot!.querySelector("[part=label]")!.textContent).toBe(
+        "Table 9",
+      );
+
+      const two = await mount({ lines: [pendingLine], orderId: "wo-4", ...numbered(true) });
+      await toMenu(two.el);
+      click(two.el, '[data-action="join"]');
+      await two.el.updateComplete;
+      expect(targetHeading(two.el)).toBe("Join a table to Tables 4, 5:");
+
+      const floor = partyTables(true);
+      const party = { ...floor.party, name: null, displayName: "Table 4, 5" };
+      const tables = floor.tables.map((table) =>
+        table.party?.id === party.id ? { ...table, party } : table,
+      );
+      const words = await mount({ lines: [pendingLine], orderId: "wo-4", party, tables });
+      await toMenu(words.el);
+      click(words.el, '[data-action="move"]');
+      await words.el.updateComplete;
+      expect(targetHeading(words.el)).toBe("Move Table 4, 5 to:");
     });
 
     it("Move guests to a free table dispatches move-guests { toTableId } at once and closes", async () => {

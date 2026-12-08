@@ -79,6 +79,16 @@ export function shownName(table: TableState): string {
   return table.today?.name ?? table.label;
 }
 
+/** A table's name as a picker or a heading gives it: "Table 2" for a name of digits alone, any other
+ * name ("12A", "4+5", "Terrace 4") as it stands. */
+export function titledName(name: string): string {
+  return /^\d+$/.test(name) ? fill(t("floor.table_title"), { table: name }) : name;
+}
+
+export function tableTitle(table: TableState): string {
+  return titledName(shownName(table));
+}
+
 /** A sentence naming the table: by its saved label in `saved`'s words ("Table 3 …"), or by today's
  * name in `named`'s ("Ventana …"). */
 export function tableSentence(table: TableState, saved: StringKey, named: StringKey): string {

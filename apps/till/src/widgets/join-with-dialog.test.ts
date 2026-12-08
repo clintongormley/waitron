@@ -97,10 +97,10 @@ it("lists the zone's other tables with their condition and sends the pick", asyn
   expect(dialogOf(el).open).toBe(true);
   expect(dialogOf(el).heading).toBe("Join 1 with");
   expect(await rows(el)).toEqual([
-    { id: "t2", text: "2 Free", disabled: false },
-    { id: "t3", text: "3 Seated: Ana", disabled: false },
+    { id: "t2", text: "Table 2 Free", disabled: false },
+    { id: "t3", text: "Table 3 Seated: Ana", disabled: false },
     { id: "t4", text: "4+5 Free", disabled: false },
-    { id: "t6", text: "6 Needs clearing", disabled: true },
+    { id: "t6", text: "Table 6 Needs clearing", disabled: true },
   ]);
 
   el.shadowRoot!.querySelector<HTMLElement>('[data-target="t3"]')!.click();
@@ -125,8 +125,8 @@ it("lists a table that needs moving but cannot pick it, showing only its state, 
   const seen = captured(el);
 
   expect(await rows(el)).toEqual([
-    { id: "t7", text: "7 Needs moving", disabled: true },
-    { id: "t8", text: "8 Needs clearing", disabled: true },
+    { id: "t7", text: "Table 7 Needs moving", disabled: true },
+    { id: "t8", text: "Table 8 Needs clearing", disabled: true },
   ]);
   expect(el.shadowRoot!.querySelector("[data-target-reason]")).toBeNull();
   const [moving, clearing] = tiles(el);

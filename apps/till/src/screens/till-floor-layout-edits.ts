@@ -39,6 +39,7 @@ import {
   sheetActions,
   shownName,
   spareSpot,
+  tableTitle,
   withoutTodaysNames,
   type CarriedRevision,
 } from "../state/floor-today.js";
@@ -567,7 +568,7 @@ export class FloorLayoutEdits {
     return html`<till-join-with-dialog
       .table=${joining}
       .targets=${this.#joinTargets(joining, joining.today.placement)}
-      .heading=${t("floor.join_with_title").replace("{table}", () => shownName(joining))}
+      .heading=${t("floor.join_with_title").replace("{table}", () => tableTitle(joining))}
       @join-with-pick=${(event: Event) => this.#onJoinWithPick(event)}
       @join-with-close=${(event: Event) => {
         event.stopPropagation();

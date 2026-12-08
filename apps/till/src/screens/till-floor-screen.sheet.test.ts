@@ -207,7 +207,7 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
 
     expect(sheetOf(el)).toBeNull();
     const dialog = joinDialog(el)!;
-    expect(dialog.heading).toBe("Join 1 with");
+    expect(dialog.heading).toBe("Join Table 1 with");
     expect(dialog.table!.id).toBe("t1");
     expect(targetIds(el)).toEqual(["t2"]);
 

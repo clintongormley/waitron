@@ -152,6 +152,7 @@ import "../widgets/modifier-picker.js";
 import type { ModifierChangeDetail, ModifierConfirmDetail } from "../widgets/modifier-picker.js";
 import { focusWithSent } from "./sent-change-flow.js";
 import {
+  partyHeadingName,
   partyScope,
   partyTablesLabel,
   seatedRead,
@@ -238,7 +239,7 @@ import {
   type SubmitGroup,
 } from "../state/draft-layout.js";
 import { billRequestOf } from "../state/table-signals.js";
-import { detailsHeading, shownName as tableShownName } from "../state/floor-today.js";
+import { detailsHeading, shownName as tableShownName, tableTitle } from "../state/floor-today.js";
 import { pickableTables } from "../widgets/table-picker.js";
 import type { AdjustKind, AdjustTarget } from "../widgets/adjustment-dialog.js";
 import type { PayLine, PayWay } from "../widgets/bill-pay-dialog.js";
@@ -5259,15 +5260,9 @@ export class TillTableOrderScreen extends LitElement {
             : this.#partyScope(this.party),
       closed,
       counterClosed: () => closed(this.counterZoneId),
-      tableName: (table) => this.#targetTableName(table),
       onCounter: () => this.#moveBillToCounter(),
       onPick: (picked) => this.#pickTable(picked),
     });
-  }
-
-  #targetTableName(table: TableState): string {
-    const name = tableShownName(table);
-    return /^\d+$/.test(name) ? fill(t("floor.table_title"), { table: name }) : name;
   }
 
   #moveDishesSubtitle(): string {
@@ -5290,7 +5285,7 @@ export class TillTableOrderScreen extends LitElement {
         : fill(t("table.move_bill_heading").replace(/:$/, ""), { bill });
     }
     const key = this.actionVerb === "move" ? "table.move_guests_heading" : "table.join_heading";
-    return t(key).replace("{party}", () => this.#partyScope(party));
+    return t(key).replace("{party}", () => partyHeadingName(party, this.tables));
   }
 
   #dishSources(): DishSources {
@@ -5377,7 +5372,7 @@ export class TillTableOrderScreen extends LitElement {
         : undefined;
     const to =
       table !== undefined
-        ? fill(t("table.move_dishes_table_destination"), { table: this.#targetTableName(table) })
+        ? fill(t("table.move_dishes_table_destination"), { table: tableTitle(table) })
         : toBill === undefined
           ? t("table.move_dishes_new_destination")
           : fill(t("table.move_dishes_destination"), { bill: inText(billNumberLabel(toBill)) });
@@ -5412,7 +5407,7 @@ export class TillTableOrderScreen extends LitElement {
       freeOf: this.#freePickRows(this.#dishGroupsFor(sources), sources.lines, sources.discounts),
       money: (amount) => this.#money(amount),
       hasTableTargets: () => this.#tableTargets().length > 0,
-      tableName: table === undefined ? undefined : this.#targetTableName(table),
+      tableName: table === undefined ? undefined : tableTitle(table),
       onDestination: (to, event) => {
         if (!this.#actionControlCurrent(event)) return;
         this.moveDishesTo = to;

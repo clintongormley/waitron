@@ -1,8 +1,8 @@
 import { html, type TemplateResult } from "lit";
-import { partyTablesName } from "@waitron/shared";
+import { partyTablesName, TABLE_SEPARATOR } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import { fill, t } from "../i18n/t.js";
-import { needsMovingToday, shownName, shownUnder } from "../state/floor-today.js";
+import { needsMovingToday, shownUnder, tableTitle, titledName } from "../state/floor-today.js";
 import type { TableActionRevisions, TableParty, TableState } from "../api/floor-api.js";
 
 /** The party a picker showed seated at a table, which a move sends as what it read there; null for
@@ -55,12 +55,24 @@ export function partyScope(party: TableParty, tables: readonly TableState[]): st
     : fill(t("table.party_scope"), { name: party.name, tables: labels });
 }
 
+/** {@link partyScope} as a heading names the party: an unnamed party's numbered tables read
+ * "Table 3" or "Tables 3, 4", as a picker names a table. */
+export function partyHeadingName(party: TableParty, tables: readonly TableState[]): string {
+  if (party.name !== null) return partyScope(party, tables);
+  const labels = partyTablesLabel(party, tables);
+  const each = labels.split(TABLE_SEPARATOR);
+  if (each.length === 1) return titledName(labels);
+  return each.every((label) => /^\d+$/.test(label))
+    ? fill(t("floor.tables_title"), { tables: labels })
+    : labels;
+}
+
 export function tableChoice(
   table: TableState,
   hint: string,
   pick: (event: Event) => void,
   disabled = false,
-  label = shownName(table),
+  label = tableTitle(table),
 ): TemplateResult {
   return html`<wt-choice-tile
     check-position="none"
@@ -82,7 +94,6 @@ export function tableTarget(
   ownPartyId: string | undefined,
   pick: (table: TableState) => void,
   zoneClosed = false,
-  label?: string,
   occupiedHint?: string,
 ): TemplateResult {
   const blocked =
@@ -99,7 +110,10 @@ export function tableTarget(
         ? t("floor.free")
         : held.id === ownPartyId
           ? t("table.this_party")
-          : (occupiedHint ?? fill(t("table.held_by"), { party: held.displayName }));
+          : (occupiedHint ??
+            (held.name === null
+              ? t("floor.status_seated")
+              : fill(t("table.held_by"), { party: held.name })));
   const state = zoneClosed ? `${condition} · ${t("floor.closed")}` : condition;
-  return tableChoice(table, state, () => pick(table), blocked !== null, label);
+  return tableChoice(table, state, () => pick(table), blocked !== null);
 }

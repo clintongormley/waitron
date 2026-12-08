@@ -230,6 +230,56 @@ describe("till-floor-screen's details sheet", () => {
     await expect.element(tables, { timeout: 2000 }).not.toBeInTheDocument();
   });
 
+  it("names a table by number as Table N and an unnamed party's table as just Seated in a delivery move", async () => {
+    const order = { id: "order-20", orderNumber: 20, dish: null, paid: false };
+    const el = await mount([
+      table("t4", {
+        label: "4",
+        state: "delivery-pending",
+        pendingDeliveries: 1,
+        movableDeliveries: [order],
+      }),
+      table("t5", { label: "5", ...seated, party: party({ tableIds: ["t5"], displayName: "5" }) }),
+      table("t6", {
+        label: "6",
+        ...seated,
+        party: party({ id: "p6", tableIds: ["t6"], name: "Luis", displayName: "Luis" }),
+      }),
+      table("t7", { label: "7A" }),
+    ]);
+    const moveDelivery = vi.fn().mockResolvedValue(undefined);
+    Object.assign(el, { canChangeToday: true, api: { moveDelivery } });
+    await askDetails(el, "t4");
+    await page.getByRole("button", { name: "Move delivery", exact: true }).click({ timeout: 2000 });
+    await page
+      .getByRole("button", { name: "Order #20 Unpaid", exact: true })
+      .click({ timeout: 2000 });
+    await expect
+      .element(page.getByRole("dialog", { name: "Choose a table" }), { timeout: 2000 })
+      .toBeVisible();
+
+    const tiles = [...el.shadowRoot!.querySelectorAll("wt-step-sheet wt-choice-tile")];
+    expect(tiles.map((tile) => tile.getAttribute("data-target"))).toEqual(["t5", "t6", "t7"]);
+    expect(
+      tiles.map((tile) => [
+        (tile as HTMLElement & { label: string }).label,
+        (tile as HTMLElement & { hint: string }).hint,
+      ]),
+    ).toEqual([
+      ["Table 5", "Seated"],
+      ["Table 6", "Seated: Luis"],
+      ["7A", "Free"],
+    ]);
+    await page
+      .getByRole("button", { name: "Table 5 Seated", exact: true })
+      .click({ timeout: 2000 });
+    await expect
+      .element(page.getByText("Order #20 · From Table 4 to Table 5", { exact: true }), {
+        timeout: 2000,
+      })
+      .toBeVisible();
+  });
+
   it("shows the shared empty status when a delivery has no other table in its zone", async () => {
     const el = await mount([
       table("t4", {

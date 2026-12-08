@@ -62,7 +62,6 @@ interface TableTargetPicker {
   subtitle: string;
   closed: (zoneId: string | null) => boolean;
   counterClosed: () => boolean;
-  tableName: (table: TableState) => string;
   onCounter: () => void;
   onPick: (table: TableState) => void;
 }
@@ -79,7 +78,6 @@ export function tableTargetPicker({
   subtitle,
   closed,
   counterClosed,
-  tableName,
   onCounter,
   onPick,
 }: TableTargetPicker): TemplateResult {
@@ -99,7 +97,6 @@ export function tableTargetPicker({
               partyId,
               onPick,
               closed(table.zoneId),
-              moveBill || moveDishes ? tableName(table) : undefined,
               moveDishes ? occupiedHint : undefined,
             );
           })}

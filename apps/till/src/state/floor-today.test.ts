@@ -22,6 +22,8 @@ import {
   sheetActions,
   shownName,
   spareSpot,
+  tableTitle,
+  titledName,
   sparesOf,
   takenOffOf,
   joinMembersById,
@@ -690,6 +692,16 @@ describe("today's names", () => {
     expect(shownName(c4)).toBe("Counter 4");
     expect(shownName(table("c4", "Counter 4", { today: today({ name: null }) }))).toBe("Counter 4");
     expect(shownName(table("c4", "Counter 4", { today: null }))).toBe("Counter 4");
+  });
+
+  it("puts Table before a shown name of digits alone, in the till's language, and leaves any other name as it stands", () => {
+    expect(tableTitle(table("t2", "2", { today: null }))).toBe("Table 2");
+    expect(tableTitle(table("t2", "2", { today: today({ name: "12" }) }))).toBe("Table 12");
+    expect(tableTitle(table("t2", "2", { today: today({ name: "Window" }) }))).toBe("Window");
+    for (const name of ["12A", "4+5", "Terrace 4", "García birthday", "4, 5", " 2", ""])
+      expect(titledName(name)).toBe(name);
+    setLocale("es");
+    expect(titledName("2")).toBe("Mesa 2");
   });
 
   it("names a group by its own name, else its tables' shown names in number order", () => {
