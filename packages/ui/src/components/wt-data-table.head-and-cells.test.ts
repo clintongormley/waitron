@@ -1480,3 +1480,38 @@ test("a searchable list that is loading or failed shows its message beside the t
   const ready = await table({ searchable: true });
   expect(ready.shadowRoot!.querySelector(".table-search")).not.toBeNull();
 });
+
+test("a table whose first column stays put fades its far edge only while columns lie beyond it", async () => {
+  const el = await table({
+    columns: [
+      { ...nameColumn, rowHeader: true, pinned: "start" },
+      { key: "a", label: "A", cell: (row) => row.id },
+      { key: "b", label: "B", cell: (row) => row.id },
+    ],
+  });
+  const root = el.shadowRoot!;
+  const scroll = root.querySelector<HTMLElement>(".scroll")!;
+  const faded = () => getComputedStyle(scroll).maskImage !== "none";
+  el.style.inlineSize = "600px";
+  await vi.waitFor(() => expect(scroll.clientWidth).toBeGreaterThan(500));
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  expect(scroll.scrollWidth).toBe(scroll.clientWidth);
+  expect(faded()).toBe(false);
+  root.querySelector("table")!.style.minInlineSize = "1000px";
+  await vi.waitFor(() => expect(faded()).toBe(true));
+  const scrolled = (left: number) => {
+    const done = new Promise((resolve) =>
+      scroll.addEventListener("scroll", resolve, { once: true }),
+    );
+    scroll.scrollLeft = left;
+    return done;
+  };
+  await scrolled(scroll.scrollWidth - scroll.clientWidth);
+  expect(faded()).toBe(false);
+  root.querySelector("table")!.style.minInlineSize = "1400px";
+  await vi.waitFor(() => expect(faded()).toBe(true));
+  await scrolled(scroll.scrollWidth - scroll.clientWidth);
+  expect(faded()).toBe(false);
+  await scrolled(scroll.scrollWidth - scroll.clientWidth - 1);
+  expect(faded()).toBe(true);
+});
