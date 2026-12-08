@@ -6,7 +6,7 @@ import type { TabLine } from "../api/kitchen-api.js";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import { billLabel, billLabelInText } from "../state/bill-state.js";
 import type { PickRow, Picks } from "../state/portion-selection.js";
-import { heldLinesFree } from "../state/adjust-target.js";
+import { heldLinesFree } from "../state/discounted-whole.js";
 import type { DishSources } from "./table-order-sources.js";
 import { tableTarget } from "../widgets/table-targets.js";
 import { tableActionStep } from "./table-action-panel.js";

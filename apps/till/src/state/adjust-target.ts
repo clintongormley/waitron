@@ -5,7 +5,6 @@ import {
   decimal,
   divideDecimal,
   grossOf,
-  subtractDecimal,
   sumDecimals,
   toScale,
   type BillSetMenuState,
@@ -13,7 +12,6 @@ import {
 } from "@waitron/shared";
 import { trimQuantity } from "../widgets/dish-format.js";
 import { portionLineFacts } from "./portion-groups.js";
-import { discountsTakeWhole, heldLineTakes } from "./discounted-whole.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { AdjustTarget } from "../widgets/adjustment-dialog.js";
 import type { PartyBill } from "../api/floor-api.js";
@@ -81,37 +79,6 @@ export function withExtras<T extends Pick<TabLine, "lineNo" | "parentLineNo">>(
 ): T[] {
   const lineNos = new Set(dishes.map(({ lineNo }) => lineNo));
   return lines.filter((line) => lineNos.has(line.lineNo) || lineNos.has(line.parentLineNo ?? NaN));
-}
-
-/** What a dish and its extras (`rowLines`) still cost once the line discounts held on them are
- * taken off, never below zero. Whole-bill and set-menu discounts are not taken off. */
-export function heldLinesOwed(
-  rowLines: readonly TabLine[],
-  discounts: readonly PendingDiscountView[],
-): Decimal {
-  const takes = heldLineTakes(
-    discounts,
-    rowLines.map(({ id }) => id),
-  );
-  const owed = subtractDecimal(billGross(rowLines), sumDecimals(takes));
-  return compareDecimal(owed, decimal("0")) < 0
-    ? toScale(decimal("0"), MONEY_SCALE)
-    : toScale(owed, MONEY_SCALE);
-}
-
-/** Whether the line discounts held on the dishes `dishes`, and on their extras among `lines`, make
- * them free. */
-export function heldLinesFree(
-  dishes: readonly TabLine[],
-  lines: readonly TabLine[],
-  discounts: readonly PendingDiscountView[],
-): boolean {
-  const rowLines = withExtras(dishes, lines);
-  return discountsTakeWhole(
-    discounts,
-    rowLines.map(({ id }) => id),
-    billGross(rowLines),
-  );
 }
 
 /** The line's total before a give-away or a discount changed its price; its total now when none
