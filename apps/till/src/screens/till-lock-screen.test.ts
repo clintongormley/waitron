@@ -15,6 +15,7 @@ import { FIXTURE_ANSWER } from "@waitron/ui/test/venue-theme-fixture.js";
 import { nextLogoLoad, png } from "@waitron/ui/test/venue-logo-fixture.js";
 import { codeMessage } from "../i18n/codes.js";
 import { staffNoticeText } from "../i18n/staff-notices.js";
+import { catalogues } from "../i18n/strings.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import {
   blurAll,
@@ -698,19 +699,25 @@ describe("till-lock-screen", () => {
     },
   );
 
-  it("shows the localised pin.invalid error and clears the PIN, without logging in", async () => {
+  it.each(["en-GB", "ca-ES", "ca-ES-valencia"])("PIN refusal in %s", async (locale) => {
+    const before = currentLocale();
+    onTestFinished(() => setLocale(before));
+    setLocale(locale);
+    const words = { ...catalogues["ca-ES"], ...catalogues[locale] };
     const login = vi.fn().mockRejectedValue({ code: "pin.invalid" });
     const api = stubApi({ login });
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api });
     await flush(el);
     const spy = vi.fn();
     el.addEventListener("logged-in", () => spy());
+    expect(query(el, "h1")?.textContent?.trim()).toBe(words["login.pick_operator"]);
     click(el, 'wt-button.operator-button[data-person="p1"]');
     await el.updateComplete;
+    expect(query(el, ".pin-status")?.textContent?.trim()).toBe(words["login.enter_pin"]);
     await type(el, "9999");
     click(el, ".submit");
     await flush(el);
-    expect(query(el, ".error")!.textContent).toContain(t("pin.invalid"));
+    expect(query(el, ".error")!.textContent?.trim()).toBe(words["pin.invalid"]);
     expect(query(el, ".submit")!.hasAttribute("disabled")).toBe(true); // PIN cleared → empty again
     expect(spy).not.toHaveBeenCalled();
     expect(query(el, "till-numeric-pad")).not.toBeNull(); // still on the PIN screen to retry

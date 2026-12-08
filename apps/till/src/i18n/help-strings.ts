@@ -1,5 +1,6 @@
 // The till's help-mode texts, kept apart from `strings.ts`. English is the source of truth and `helpEs`
 // is typed `Record<HelpKey, string>`, so a key added without its Spanish sibling fails typecheck.
+import { staffCatalogueText } from "@waitron/shared";
 import { currentLocale } from "./t.js";
 
 export const helpEn = {
@@ -106,11 +107,18 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
   "en-GB": helpEn,
   es: helpEs,
   "es-ES": helpEs,
+  "ca-ES": {
+    "help.label": "Ajuda",
+    "help.badge_label": "Ajuda: {part}",
+    "help.guide_link": "Més informació a la guia",
+    "help.guide_title": "Guia",
+    "help.guide_close": "Tanca",
+  },
 };
 
 /** An unknown locale, or one missing the key, degrades to the English text. */
 export function helpText(key: HelpKey, locale: string = currentLocale()): string {
-  return helpCatalogues[locale]?.[key] ?? helpEn[key];
+  return staffCatalogueText(locale, (tag) => helpCatalogues[tag]?.[key]) ?? helpEn[key];
 }
 
 /** The accessible name of a part's badge, with the part's own label in `{part}`. */
