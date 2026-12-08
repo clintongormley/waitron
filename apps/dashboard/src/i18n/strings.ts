@@ -1,4 +1,5 @@
 import { catalanCardReaders, valencianCardReaders } from "./strings/card-readers.js";
+import { catalanDiagnostics, valencianDiagnostics } from "./strings/diagnostics.js";
 import { catalanInvoices, valencianInvoices } from "./strings/invoices.js";
 import { catalanOrders, valencianOrders } from "./strings/orders.js";
 import { catalanOverview, valencianOverview } from "./strings/overview.js";
@@ -258,7 +259,7 @@ export const en = {
   "problem_report.send": "Send to Waitron Cloud",
   "problem_report.sent": "Sent to Waitron Cloud.",
   "problem_report.queued": "Saved on this box. It will try sending again.",
-  "problem_report.refused": "Could not send the report. Download it to keep a copy.",
+  "problem_report.refused": "Could not send the report.",
   "problem_report.description_refused": "Could not send the report with the description.",
   "zone_repair.sign_in": "Sign in as a manager",
   "zone_repair.sign_in_explanation":
@@ -5604,7 +5605,7 @@ export const es: Record<StringKey, string> = {
   "problem_report.send": "Enviar a Waitron Cloud",
   "problem_report.sent": "Enviado a Waitron Cloud.",
   "problem_report.queued": "Guardado en este servidor. Volverá a intentar enviarlo.",
-  "problem_report.refused": "No se ha podido enviar el informe. Descárgalo para guardar una copia.",
+  "problem_report.refused": "No se ha podido enviar el informe.",
   "problem_report.description_refused": "No se ha podido enviar el informe con la descripción.",
   "zone_repair.sign_in": "Iniciar sesión como responsable",
   "zone_repair.sign_in_explanation":
@@ -10883,6 +10884,7 @@ export const regionalDashboardCatalogues = {
     ...catalanPaymentChecks,
     ...catalanInvoices,
     ...catalanCardReaders,
+    ...catalanDiagnostics,
   },
   "ca-ES-valencia": {
     ...valencianSignInAndShell,
@@ -10909,6 +10911,7 @@ export const regionalDashboardCatalogues = {
     ...valencianPaymentChecks,
     ...valencianInvoices,
     ...valencianCardReaders,
+    ...valencianDiagnostics,
   },
 };
 
