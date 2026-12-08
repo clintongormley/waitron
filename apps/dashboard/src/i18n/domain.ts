@@ -30,7 +30,7 @@ const ALLERGEN_STATE_NAMES: NameTable = {
   declared: { en: "Declared", es: "Declarado" },
 };
 
-// Keep the EN/ES names in step with the shared catalogue.
+// Keep the EN/ES names aligned with the shared catalogue (scripts/allergen-names-drift.test.ts).
 const ALLERGEN_NAMES: NameTable = {
   gluten: { en: "Cereals containing gluten", es: "Cereales con gluten" },
   crustaceans: { en: "Crustaceans", es: "Crustáceos" },

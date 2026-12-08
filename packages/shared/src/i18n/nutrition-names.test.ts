@@ -8,8 +8,8 @@ describe("staff nutrition names", () => {
     expect(dietName("vegetarian", "ca-ES")).toBe("Vegetarian");
   });
 
-  it("names dietary declarations in Spanish", () => {
-    expect(dietName("no_fish", "es-ES")).toBe("Sin pescado");
+  it.each(["es", "es-ES"])("names dietary declarations in Spanish for %s", (locale) => {
+    expect(dietName("no_fish", locale)).toBe("Sin pescado");
   });
 
   it("keeps unknown kinds as entered in a localised label", () => {
@@ -20,8 +20,8 @@ describe("staff nutrition names", () => {
 });
 
 describe("allergen names", () => {
-  it.each(["constructor", "toString", "__proto__"])(
-    "falls back to the English allergen name for inherited locale key %s",
+  it.each(["constructor", "toString", "__proto__", "es-ES\n"])(
+    "falls back to the English allergen name for unsupported locale %j",
     (locale) => {
       expect(allergenName("milk", locale)).toBe("Milk");
     },
@@ -40,8 +40,8 @@ describe("allergen names", () => {
     expect(allergenName("unknown", "es")).toBe("unknown");
   });
 
-  it.each(["constructor", "toString", "__proto__"])(
-    "renders inherited key %s as the raw code",
+  it.each(["constructor", "toString", "__proto__", "wheat", "vegan"])(
+    "renders non-allergen key %s as the raw code",
     (code) => {
       expect(allergenName(code, "en")).toBe(code);
       expect(allergenName(code, "es-ES")).toBe(code);

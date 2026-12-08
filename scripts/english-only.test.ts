@@ -178,7 +178,7 @@ describe("configuration", () => {
     ["packages/country-es/src/holidays.ts", "packages/country-gb/src/holidays.ts"],
     ["packages/workforce-es/src/convenio.ts", "packages/workforce/src/shifts.ts"],
     ["packages/reporting/src/dr303-layout.ts", "packages/reporting-extra/src/form.ts"],
-    ["apps/till/src/i18n/allergen-names.ts", "apps/till/src/i18n-helpers.ts"],
+    ["packages/shared/src/i18n/nutrition-names.ts", "apps/till/src/i18n-helpers.ts"],
     ["packages/recovery-pack/src/i18n/pack-words.ts", "apps/till/src/i18n.ts"],
     [
       "packages/payments-stripe/src/dashboard/strings.ts",

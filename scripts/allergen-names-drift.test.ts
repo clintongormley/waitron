@@ -62,7 +62,7 @@ describe("EU allergen names stay in step across shared wording and Dashboard", (
   );
   const dashboard = parseAllergenMap(DASHBOARD_FILE);
 
-  it("shared wording names exactly the 14 EU allergen codes", () => {
+  it("uses exactly the 14 EU allergen codes from shared menu data", () => {
     expect(Object.keys(shared).sort()).toEqual([...EU_ALLERGEN_CODES].sort());
   });
 

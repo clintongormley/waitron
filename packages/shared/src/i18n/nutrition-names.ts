@@ -77,6 +77,7 @@ export function allergenLabel(
     : name;
 }
 
+// Diet names use the Till catalogue’s exact Spanish tags.
 export function dietName(label: DietaryLabel, locale: string): string {
   return nutritionWords(locale === "es" || locale === "es-ES" ? "es" : "en")[label]!;
 }
