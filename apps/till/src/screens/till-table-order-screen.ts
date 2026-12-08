@@ -153,10 +153,9 @@ import type { ModifierChangeDetail, ModifierConfirmDetail } from "../widgets/mod
 import { focusWithSent } from "./sent-change-flow.js";
 import {
   partyHeadingName,
-  partyScope,
   partyTablesLabel,
   seatedRead,
-  tablesLabel,
+  titledTablesLabel,
   type SeatedRead,
 } from "../widgets/table-targets.js";
 import {
@@ -239,7 +238,7 @@ import {
   type SubmitGroup,
 } from "../state/draft-layout.js";
 import { billRequestOf } from "../state/table-signals.js";
-import { detailsHeading, shownName as tableShownName, tableTitle } from "../state/floor-today.js";
+import { detailsHeading, tableTitle } from "../state/floor-today.js";
 import { pickableTables } from "../widgets/table-picker.js";
 import type { AdjustKind, AdjustTarget } from "../widgets/adjustment-dialog.js";
 import type { PayLine, PayWay } from "../widgets/bill-pay-dialog.js";
@@ -4082,10 +4081,6 @@ export class TillTableOrderScreen extends LitElement {
     </wt-dialog>`;
   }
 
-  #partyScope(party: TableParty): string {
-    return partyScope(party, this.tables);
-  }
-
   #shownBillLabel(): string | undefined {
     const shown = this.#shownBills().find((bill) => bill.workingOrderId === this.orderId);
     return shown === undefined ? undefined : billLabel(shown);
@@ -4341,7 +4336,7 @@ export class TillTableOrderScreen extends LitElement {
     return splitTableStep(
       party.tableIds,
       this.tables,
-      this.#partyScope(party),
+      partyHeadingName(party, this.tables),
       this.busy,
       (id, event) => {
         if (!this.#actionControlCurrent(event)) return;
@@ -4670,8 +4665,8 @@ export class TillTableOrderScreen extends LitElement {
   #splitPickStep(): TemplateResult {
     const party = this.party!;
     const row = this.tables.find((candidate) => candidate.id === this.splitTableId);
-    const leaving = row === undefined ? "" : tableShownName(row);
-    const kept = tablesLabel(
+    const leaving = row === undefined ? "" : tableTitle(row);
+    const kept = titledTablesLabel(
       party.tableIds.filter((id) => id !== this.splitTableId),
       this.tables,
     );
@@ -4701,7 +4696,7 @@ export class TillTableOrderScreen extends LitElement {
       subtitle: row === undefined ? "" : detailsHeading(row, null),
       label: fill(t("table.split_pick_heading"), {
         table: leaving,
-        party: this.#partyScope(party),
+        party: partyHeadingName(party, this.tables),
       }),
     };
     return splitPickStep({

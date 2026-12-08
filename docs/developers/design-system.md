@@ -2316,7 +2316,9 @@ no guests and sort by name. `zones` marks a table in a closed zone; `ownPartyId`
 party's tables read as theirs. `pick` is never called for a table that needs clearing or moving.
 `counter: { closed, pick }` draws The counter above the tables, and above the empty sentence when
 there are none, through `counterTarget(closed, pick)`, which a list drawing its own table rows
-(Move this bill) calls directly. Tests: `table-picker.test.ts`.
+(Move this bill) calls directly. Each tile names a table whose name is digits alone "Table 2"
+("Mesa 2") through `tableTitle`, and any other name as it stands; a table held by another party
+with no name of its own reads "Seated". Tests: `table-picker.test.ts`.
 
 ### The notice strip (till)
 

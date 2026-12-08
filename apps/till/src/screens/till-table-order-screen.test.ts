@@ -4207,7 +4207,7 @@ describe("till-table-order-screen", () => {
       );
     });
 
-    it("names an unnamed party's numbered tables as Table N in the Move guests and Join tables headings", async () => {
+    it("names a party's numbered tables as Table N in the Move guests and Join tables headings, after a named party's name", async () => {
       const subtitle = (el: TillTableOrderScreen) =>
         el.shadowRoot!.querySelector<HTMLElement & { subtitle: string }>(
           "[data-target-picker] wt-top-bar",
@@ -4259,6 +4259,22 @@ describe("till-table-order-screen", () => {
       click(named.el, '[data-action="move"]');
       await named.el.updateComplete;
       expect(subtitle(named.el)).toBe("Ana (Table 4)");
+
+      const namedNumbered = numbered(true);
+      const ana = { ...namedNumbered.party, name: "Ana", displayName: "Ana" };
+      const anaTables = namedNumbered.tables.map((table) =>
+        table.party?.id === ana.id ? { ...table, party: ana } : table,
+      );
+      const anas = await mount({
+        lines: [pendingLine],
+        orderId: "wo-4",
+        party: ana,
+        tables: anaTables,
+      });
+      await toMenu(anas.el);
+      click(anas.el, '[data-action="move"]');
+      await anas.el.updateComplete;
+      expect(targetHeading(anas.el)).toBe("Move Ana (Tables 4, 5) to:");
     });
 
     it("Move guests to a free table dispatches move-guests { toTableId } at once and closes", async () => {

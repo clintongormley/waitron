@@ -36,7 +36,7 @@ describe.each(["light", "dark"] as const)("till-join-with-dialog a11y (%s theme)
       "till-join-with-dialog",
       {
         table: table("t1"),
-        heading: "Unir 1 con",
+        heading: "Unir Mesa 1 con",
         targets: [
           table("t2"),
           table("t3", { condition: "needs_clearing" }),
@@ -76,7 +76,7 @@ describe.each(["light", "dark"] as const)("till-join-with-dialog a11y (%s theme)
     setLocale("es-ES");
     const { host } = await mountWidget<TillJoinWithDialog>(
       "till-join-with-dialog",
-      { table: table("t1"), heading: "Unir 1 con", targets: [] },
+      { table: table("t1"), heading: "Unir Mesa 1 con", targets: [] },
       theme,
     );
     await expectNoA11yViolations(host);

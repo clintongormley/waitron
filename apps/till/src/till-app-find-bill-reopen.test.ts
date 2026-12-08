@@ -126,7 +126,7 @@ describe("Reopen bill from Find a bill", () => {
     await tapTable(el, "t2");
     expect(
       questionRoot(el).querySelector<HTMLElement & { heading: string }>("wt-dialog")!.heading,
-    ).toBe("Reopen bill at 2");
+    ).toBe("Reopen bill at Table 2");
     expect(api.splitAfterPrint).not.toHaveBeenCalled();
 
     questionRoot(el).querySelector<HTMLElement>("[data-cancel-credit-close]")!.click();
@@ -235,7 +235,7 @@ describe("Reopen bill from Find a bill", () => {
       [...collection(el)!.querySelectorAll<HTMLElement & { label: string }>("[data-target]")].map(
         (row) => row.label,
       ),
-    ).toEqual(["The counter", "2"]);
+    ).toEqual(["The counter", "Table 2"]);
     await tapTable(el, "counter");
     expect(
       questionRoot(el).querySelector<HTMLElement & { heading: string }>("wt-dialog")!.heading,

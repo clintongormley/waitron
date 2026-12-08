@@ -433,7 +433,7 @@ it("acceptance sends a selected table in its chosen zone", async () => {
     )!.options,
   ).toEqual([
     { value: "", label: expect.any(String) },
-    { value: "table-one", label: "1" },
+    { value: "table-one", label: "Table 1" },
   ]);
   await change(el, "tableId", "table-one");
   click(el, "[data-save-transfer]");
@@ -594,7 +594,7 @@ it("refuses a retained selected table removed from the current table list", asyn
     )!.options,
   ).toEqual([
     { value: "", label: expect.any(String) },
-    { value: "table-one", label: "1" },
+    { value: "table-one", label: "Table 1" },
   ]);
   await change(el, "tableId", "table-one");
   const save = el.shadowRoot!.querySelector<HTMLElement>("[data-save-transfer]")!;
@@ -677,5 +677,51 @@ it("offers a table renamed for today by its name, sorted by it", async () => {
     { value: "", label: expect.any(String) },
     { value: "stool-2", label: "Stool 2" },
     { value: "c4", label: "Window" },
+  ]);
+});
+
+it("titles tables named by digits alone and keeps them in their own names' number order", async () => {
+  const numbered = (id: string, label: string): TableState => ({
+    id,
+    label,
+    shortName: label,
+    zoneId: "terrace",
+    state: "free",
+    hasOpenTab: false,
+    condition: "free",
+    pendingDeliveries: 0,
+    pendingToServe: 0,
+    readyToServe: 0,
+    timingBand: "fresh",
+    nextReservation: null,
+    today: null,
+    party: null,
+    signals: [],
+  });
+  const { el } = await mount(undefined, [
+    numbered("t10", "10"),
+    numbered("t12a", "12A"),
+    numbered("t9", "9"),
+    numbered("t2", "2"),
+  ]);
+  click(el, "[data-accept]");
+  await vi.waitFor(() =>
+    expect(
+      el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")
+        ?.disabled,
+    ).toBe(false),
+  );
+  await change(el, "zoneId", "terrace");
+  expect(
+    el
+      .shadowRoot!.querySelector<HTMLElement & { options: { value: string; label: string }[] }>(
+        "[name=tableId]",
+      )!
+      .options.slice(1),
+  ).toEqual([
+    { value: "t2", label: "Table 2" },
+    { value: "t9", label: "Table 9" },
+    { value: "t10", label: "Table 10" },
+    { value: "t12a", label: "12A" },
   ]);
 });

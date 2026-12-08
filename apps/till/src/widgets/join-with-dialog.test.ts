@@ -50,7 +50,7 @@ const ana: TableParty = {
 async function mount(over: Partial<TillJoinWithDialog> = {}): Promise<TillJoinWithDialog> {
   const { el } = await mountWidget<TillJoinWithDialog>("till-join-with-dialog", {
     table: table("t1"),
-    heading: "Join 1 with",
+    heading: "Join Table 1 with",
     targets: [
       table("t2"),
       table("t3", { label: "3", state: "open-tab", condition: "held", party: ana }),
@@ -95,7 +95,7 @@ it("lists the zone's other tables with their condition and sends the pick", asyn
   const el = await mount();
   const seen = captured(el);
   expect(dialogOf(el).open).toBe(true);
-  expect(dialogOf(el).heading).toBe("Join 1 with");
+  expect(dialogOf(el).heading).toBe("Join Table 1 with");
   expect(await rows(el)).toEqual([
     { id: "t2", text: "Table 2 Free", disabled: false },
     { id: "t3", text: "Table 3 Seated: Ana", disabled: false },

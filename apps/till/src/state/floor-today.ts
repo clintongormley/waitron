@@ -79,10 +79,12 @@ export function shownName(table: TableState): string {
   return table.today?.name ?? table.label;
 }
 
-/** A table's name as a picker or a heading gives it: "Table 2" for a name of digits alone, any other
- * name ("12A", "4+5", "Terrace 4") as it stands. */
+export function isNumberedName(name: string): boolean {
+  return /^\d+$/.test(name);
+}
+
 export function titledName(name: string): string {
-  return /^\d+$/.test(name) ? fill(t("floor.table_title"), { table: name }) : name;
+  return isNumberedName(name) ? fill(t("floor.table_title"), { table: name }) : name;
 }
 
 export function tableTitle(table: TableState): string {

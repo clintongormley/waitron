@@ -3,6 +3,7 @@ import { render } from "lit";
 import type { WtChoiceTile } from "@waitron/ui/src/components/wt-choice-tile.js";
 import { pickableTables, tablePicker } from "./table-picker.js";
 import { codeMessage } from "../i18n/codes.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
 import type { FloorZone, TableParty, TableState } from "../api/floor-api.js";
 
 const tableRow = (id: string, label: string, over: Partial<TableState> = {}): TableState => ({
@@ -55,7 +56,11 @@ const zone = (id: string, over: Partial<FloorZone> = {}): FloorZone => ({
 });
 
 let host: HTMLElement | undefined;
-afterEach(() => host?.remove());
+const startLocale = currentLocale();
+afterEach(() => {
+  host?.remove();
+  setLocale(startLocale);
+});
 
 function draw(
   tables: TableState[],
@@ -101,6 +106,16 @@ describe("tablePicker", () => {
       { tag: "wt-choice-tile", id: "t3", label: "Table 3", hint: "Seated", disabled: false },
       { tag: "wt-choice-tile", id: "t4", label: "Table 4", hint: "Seated: Ana", disabled: false },
     ]);
+  });
+
+  it.each([
+    ["en-GB", "Table 2"],
+    ["es-ES", "Mesa 2"],
+  ])("in %s names a table whose name is digits alone with its title", (locale, label) => {
+    setLocale(locale);
+    const root = draw([tableRow("t2", "2"), tableRow("t3", "12A")]);
+
+    expect(tiles(root).map((tile) => tile.label)).toEqual([label, "12A"]);
   });
 
   it("marks a table in a closed zone, and greys a blocked table showing only its state", () => {

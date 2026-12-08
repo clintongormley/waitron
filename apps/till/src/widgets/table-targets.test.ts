@@ -2,8 +2,8 @@ import { render } from "lit";
 import { afterEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { codeMessage } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
-import { partyScope, tableTarget } from "./table-targets.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { partyHeadingName, tableTarget } from "./table-targets.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 
 const tableRow = (id: string, label: string, over: Partial<TableState> = {}): TableState => ({
@@ -47,17 +47,73 @@ const tables = [
   tableRow("t9", "Table 9"),
 ];
 
-describe("partyScope", () => {
+describe("partyHeadingName", () => {
+  const startLocale = currentLocale();
+  afterEach(() => setLocale(startLocale));
+
+  const heading = (labels: readonly string[], name: string | null = null): string => {
+    const party = {
+      ...luis,
+      name,
+      displayName: name ?? labels.join(", "),
+      tableIds: labels.map((_, index) => `p${index}`),
+    };
+    return partyHeadingName(
+      party,
+      labels.map((label, index) =>
+        tableRow(`p${index}`, label, { state: "open-tab", condition: "held", party }),
+      ),
+    );
+  };
+
+  it("puts Table before each table named by digits alone, and Tables before several", () => {
+    expect(heading(["3"])).toBe("Table 3");
+    expect(heading(["3", "4"])).toBe("Tables 3, 4");
+  });
+
+  it("leaves names that are not digits alone as they stand", () => {
+    expect(heading(["Table 4", "Table 5"])).toBe("Table 4, 5");
+    expect(heading(["12A"])).toBe("12A");
+    expect(heading(["4+5"])).toBe("4+5");
+  });
+
+  it("titles each numbered table of a mixed party before joining, naming a shared first word once", () => {
+    expect(heading(["3", "12A"])).toBe("Table 3, 12A");
+    expect(heading(["3", "Table 5"])).toBe("Table 3, 5");
+    expect(heading(["3", "Terrace 4"])).toBe("Table 3, Terrace 4");
+  });
+
+  it("reads one table named with a comma as one name, not as several tables", () => {
+    expect(heading(["3, 4"])).toBe("3, 4");
+  });
+
   it("names a seated party with no name by the tables the floor lists for it", () => {
     const unnamed = { ...luis, name: null, displayName: "Table 7", tableIds: ["t7", "t-gone"] };
 
-    expect(partyScope(unnamed, [{ ...tables[0]!, party: unnamed }, tables[2]!])).toBe("Table 7");
+    expect(partyHeadingName(unnamed, [{ ...tables[0]!, party: unnamed }, tables[2]!])).toBe(
+      "Table 7",
+    );
   });
 
   it("names a party exactly as typed when its name spells the tables' slot", () => {
     const typed = { ...luis, name: "Ana {tables} $&" };
 
-    expect(partyScope(typed, [{ ...tables[0]!, party: typed }])).toBe("Ana {tables} $& (Table 7)");
+    expect(partyHeadingName(typed, [{ ...tables[0]!, party: typed }])).toBe(
+      "Ana {tables} $& (Table 7)",
+    );
+  });
+
+  it("names a named party with its titled tables", () => {
+    expect(heading(["3"], "Ana")).toBe("Ana (Table 3)");
+    expect(heading(["3", "4"], "Ana")).toBe("Ana (Tables 3, 4)");
+    expect(heading(["12A"], "Ana")).toBe("Ana (12A)");
+  });
+
+  it("titles numbered tables in the till's language", () => {
+    setLocale("es");
+    expect(heading(["3"])).toBe("Mesa 3");
+    expect(heading(["3", "4"])).toBe("Mesas 3, 4");
+    expect(heading(["3", "4"], "Ana")).toBe("Ana (Mesas 3, 4)");
   });
 });
 

@@ -24,7 +24,7 @@ import type { ServiceZoneSummary } from "../api/menu-api.js";
 import type { TransferSnapshot } from "../state/department-transfer-monitor.js";
 import { limited } from "../state/draft-sync.js";
 import { writeWithClosedZone, type LateSendPrompt } from "./late-send-prompts.js";
-import { shownName } from "../state/floor-today.js";
+import { shownName, tableTitle } from "../state/floor-today.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -692,8 +692,8 @@ export class TillDepartmentTransfers extends LitElement {
                     { value: "", label: t("department_transfer.no_table") },
                     ...this.tables
                       .filter((table) => table.zoneId === this.zoneId)
-                      .map((table) => ({ value: table.id, label: shownName(table) }))
-                      .sort((a, b) => inNumberOrder(a.label, b.label)),
+                      .sort((a, b) => inNumberOrder(shownName(a), shownName(b)))
+                      .map((table) => ({ value: table.id, label: tableTitle(table) })),
                   ]}
                   .error=${tableError}
                   ?disabled=${this.busy || !this.#validZone()}

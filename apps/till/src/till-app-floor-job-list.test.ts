@@ -703,12 +703,14 @@ it("moves a due booking from Other jobs without opening the order", async () => 
   await expect.element(picker, { timeout: 2000 }).toBeVisible();
   await expect.element(page.getByText("Garcia · 4 guests"), { timeout: 2000 }).toBeVisible();
   const target = page.getByRole("button", {
-    name: "9 Booked for 18:30 · Miller · 2 guests",
+    name: "Table 9 Booked for 18:30 · Miller · 2 guests",
     exact: true,
   });
   await expect.element(target, { timeout: 2000 }).toBeVisible();
   expect(target.element().querySelector('[part="hint"]')?.textContent).toContain("2\u00a0guests");
-  await expect.element(page.getByRole("button", { name: "8 Free", exact: true })).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Table 8 Free", exact: true }))
+    .toBeVisible();
   const choice = target.element();
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
@@ -733,7 +735,7 @@ it("moves a due booking from Other jobs without opening the order", async () => 
   }
   const confirm = page.getByRole("dialog", { name: "Move to another table" });
   await expect.element(confirm, { timeout: 2000 }).toBeVisible();
-  await expect.element(page.getByText("Garcia · 4 guests · From 4 to 9")).toBeVisible();
+  await expect.element(page.getByText("Garcia · 4 guests · From Table 4 to Table 9")).toBeVisible();
   expect(confirm.getByText(/Miller/).query()).toBeNull();
   await page.getByRole("button", { name: "Move the booking", exact: true }).click();
   await expect
@@ -843,7 +845,7 @@ it.each(["Escape", "a tap outside", "a swipe down from the grip"])(
       ),
     });
     await page.getByRole("button", { name: "Move the booking · Table 4", exact: true }).click();
-    await page.getByRole("button", { name: "9 Free", exact: true }).click();
+    await page.getByRole("button", { name: "Table 9 Free", exact: true }).click();
     const screen = floor(el)!;
     const sheet = () => screen.shadowRoot!.querySelector("[data-booking-move]");
     expect(sheet()!.shadowRoot!.querySelector("[aria-busy=true]")).not.toBeNull();
@@ -981,7 +983,7 @@ it.each([true, false])("stages the Move booking read (free table: %s)", async (h
     });
   }
   if (hasFreeTable)
-    await expect.element(page.getByRole("button", { name: "9 Free" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Table 9 Free" })).toBeVisible();
   else
     await expect
       .element(page.getByRole("status").filter({ hasText: "There are no free tables." }))

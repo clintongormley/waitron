@@ -454,6 +454,83 @@ describe("Split a table's panel", () => {
     }
   });
 
+  it.each([
+    [null, "Split a table off Tables 4, 5:"],
+    ["García", "Split a table off García (Tables 4, 5):"],
+  ])(
+    "the list step titles a party's tables named by digits alone, in its choices and its heading (%s)",
+    async (name, heading) => {
+      const party = { ...garcia, name, displayName: name ?? "4, 5" };
+      const el = await mountScreen({
+        party,
+        tables: [
+          table("t7", { label: "4", shortName: "4", party }),
+          table("t8", { label: "5", shortName: "5", party }),
+        ],
+      });
+      await click(el, "[data-move-split]");
+      await click(el, '[data-action="split-table"]');
+
+      await expect
+        .element(
+          page
+            .elementLocator(q(el, '[data-target="t7"]')!)
+            .getByRole("button", { name: "Table 4 Seats not set" }),
+        )
+        .toBeVisible();
+      expect(
+        q<HTMLElementTagNameMap["wt-full-screen-panel"]>(el, "[data-split-table]")!.bodyLabel,
+      ).toBe(heading);
+    },
+  );
+
+  it.each([
+    [null, "Table 4 leaves Tables 4, 5"],
+    ["García", "Table 4 leaves García (Tables 4, 5)"],
+  ])(
+    "the pick step titles tables named by digits alone in every sentence (%s)",
+    async (name, heading) => {
+      const party = { ...garcia, name, displayName: name ?? "4, 5" };
+      const el = await mountScreen({
+        party,
+        tables: [
+          table("t7", { label: "4", shortName: "4", party }),
+          table("t8", { label: "5", shortName: "5", party }),
+        ],
+      });
+      await toPanel(el, "t7");
+
+      expect(
+        q<HTMLElementTagNameMap["wt-full-screen-panel"]>(el, "[data-split-pick]")!.bodyLabel,
+      ).toBe(heading);
+      expect(textOf(el, "[data-split-hint]")).toBe(
+        "Tick what goes with Table 4. Everything else stays at Table 5.",
+      );
+      expect(stepper(el, "staying").label).toBe("Guests at Table 5");
+      expect(stepper(el, "leaving").label).toBe("Guests at Table 4");
+      expect(textOf(el, "[data-split-takes]")).toBe("Table 4 takes an empty bill · €0.00");
+      expect(textOf(el, "[data-split-keeps]")).toBe(
+        "Table 5 keeps Bill 1, Bill 2 and Bill 3 · €176.00",
+      );
+
+      await pickDish(el, "b1", "soup");
+      expect(textOf(el, "[data-split-new-bill-note]")).toBe(
+        "Single dishes go on a new bill at Table 4.",
+      );
+      await pickDish(el, "b1", "soup");
+
+      for (const bill of el.bills) await tickBill(el, bill.workingOrderId);
+      split(el).click();
+      await settled(el);
+      expect(textOf(el, "[data-split-question]")).toBe(
+        "Nothing would stay at Table 5. Move the guests to Table 4 instead?",
+      );
+      expect(textOf(el, "[data-split-anyway-note]")).toBe(
+        "Split anyway leaves Table 5 with an empty bill.",
+      );
+    },
+  );
+
   it("the list step names a table renamed for today by its name, in its choice and its heading", async () => {
     const el = await mountScreen({
       tables: [table("t7"), table("t8", { today: { name: "Window" } as TableState["today"] })],

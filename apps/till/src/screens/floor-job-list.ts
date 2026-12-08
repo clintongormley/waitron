@@ -9,6 +9,7 @@ import type { TableState } from "../api/floor-api.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { countText, currentLocale, elapsedAgo, fill, t } from "../i18n/t.js";
 import { readyText } from "../state/floor-look.js";
+import { titledName } from "../state/floor-today.js";
 import type { CounterReadyZone } from "../state/counter-ready.js";
 import {
   floorOrderAction,
@@ -100,9 +101,7 @@ function row(
 }
 
 function tableJobName(table: TableState, name: string): string {
-  return table.party?.name == null && /^\d+$/.test(name)
-    ? fill(t("floor.table_title"), { table: name })
-    : name;
+  return table.party?.name == null ? titledName(name) : name;
 }
 
 function tableDetails(table: TableState, name: string, kind: string): TemplateResult {

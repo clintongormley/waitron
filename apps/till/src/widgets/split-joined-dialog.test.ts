@@ -637,3 +637,35 @@ it.each([
     expect(seen.confirmed).toEqual([{ partIds: ["c5"], seats: Number(want) }]);
   }
 });
+
+describe("tables named by digits alone", () => {
+  const numbered = () => [part("t3", "3", 2), part("t4", "4", 6), part("t5", "5", 4)];
+
+  it("titles each table in its choices and the seats heading, leaving the joined name as it stands", async () => {
+    const el = await mount({ parts: numbered(), name: "3+4+5" });
+    expect(heading(el)).toBe("Split 3+4+5");
+    expect(choiceLabels(el)).toEqual([
+      "Table 3 · 2 seats",
+      "Table 4 · 6 seats",
+      "Table 5 · 4 seats",
+    ]);
+    await choose(el, ["t5"]);
+    await press(el);
+    expect(heading(el)).toBe("How many seats at Table 3 + Table 4?");
+  });
+
+  it("titles both tables of an empty pair, and a joined name of digits alone", async () => {
+    const el = await mount({ parts: numbered().slice(0, 2), name: "34" });
+    expect(text(el)).toContain("Split Table 3 and Table 4?");
+
+    cleanupWidgets();
+    const named = await mount({ parts: numbered(), name: "34" });
+    expect(heading(named)).toBe("Split Table 34");
+  });
+
+  it("titles them in Spanish", async () => {
+    setLocale("es-ES");
+    const el = await mount({ parts: numbered().slice(0, 2), name: "3+4" });
+    expect(text(el)).toContain("¿Separar Mesa 3 y Mesa 4?");
+  });
+});

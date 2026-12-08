@@ -10,7 +10,7 @@ import { countText, fill, t } from "../i18n/t.js";
 import { asRefusal } from "../state/draft-sync.js";
 import { FloorBookingWarnings, type FloorBookingHost } from "../state/floor-booking-warning.js";
 import type { FloorOtherJob } from "../state/floor-jobs.js";
-import { needsMovingToday, shownName } from "../state/floor-today.js";
+import { needsMovingToday, tableTitle } from "../state/floor-today.js";
 import { firstReadNotice } from "./first-read-notice.js";
 import { floorMoveConfirm, floorMoveTargets } from "./floor-move-steps.js";
 import {
@@ -231,8 +231,8 @@ export class FloorBookingMove {
     return floorMoveConfirm(
       fill(t("floor.booking_move_destination"), {
         booking: summary,
-        source: shownName(source),
-        table: shownName(target),
+        source: tableTitle(source),
+        table: tableTitle(target),
       }),
       label,
       move.busy === true || move.approval === true,

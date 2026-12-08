@@ -9,7 +9,7 @@ import { expectedEditOf, foundBillEdit } from "../state/bill-edit.js";
 import { refusalOf } from "../state/bill-payment.js";
 import { foundDeferredOffer } from "../state/deferred-close.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "../state/draft-sync.js";
-import { shownName } from "../state/floor-today.js";
+import { tableTitle } from "../state/floor-today.js";
 import { t } from "../i18n/t.js";
 import type { OpenTableDetail } from "../state/floor-job-actions.js";
 import type { WholePayment } from "../state/till-app-types.js";
@@ -265,7 +265,7 @@ export class FoundBillReopen {
       .mode=${"split"}
       .invoiceNumber=${open.bill.invoiceNumber}
       .customer=${open.bill.reopenElsewhere?.customer ?? null}
-      .placeName=${"id" in open.place ? shownName(open.place) : t("find_bill.reopen_counter")}
+      .placeName=${"id" in open.place ? tableTitle(open.place) : t("find_bill.reopen_counter")}
       .refusal=${open.refusal}
       .busy=${open.busy}
       @cancel-credit-continue=${(event: CustomEvent<CancelCreditContinue>) => {

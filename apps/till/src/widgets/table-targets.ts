@@ -1,8 +1,14 @@
 import { html, type TemplateResult } from "lit";
-import { partyTablesName, TABLE_SEPARATOR } from "@waitron/shared";
+import { partyTablesName } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import { fill, t } from "../i18n/t.js";
-import { needsMovingToday, shownUnder, tableTitle, titledName } from "../state/floor-today.js";
+import {
+  isNumberedName,
+  needsMovingToday,
+  shownUnder,
+  tableTitle,
+  titledName,
+} from "../state/floor-today.js";
 import type { TableActionRevisions, TableParty, TableState } from "../api/floor-api.js";
 
 /** The party a picker showed seated at a table, which a move sends as what it read there; null for
@@ -40,31 +46,22 @@ export function shownTableNames(ids: readonly string[], tables: readonly TableSt
   });
 }
 
-export function tablesLabel(ids: readonly string[], tables: readonly TableState[]): string {
-  return partyTablesName(shownTableNames(ids, tables));
-}
-
 export function partyTablesLabel(party: TableParty, tables: readonly TableState[]): string {
-  return tablesLabel(party.tableIds, tables);
+  return partyTablesName(shownTableNames(party.tableIds, tables));
 }
 
-export function partyScope(party: TableParty, tables: readonly TableState[]): string {
-  const labels = partyTablesLabel(party, tables);
+export function titledTablesLabel(ids: readonly string[], tables: readonly TableState[]): string {
+  const names = shownTableNames(ids, tables);
+  return names.length > 1 && names.every(isNumberedName)
+    ? fill(t("floor.tables_title"), { tables: partyTablesName(names) })
+    : partyTablesName(names.map(titledName));
+}
+
+export function partyHeadingName(party: TableParty, tables: readonly TableState[]): string {
+  const labels = titledTablesLabel(party.tableIds, tables);
   return party.name === null
     ? labels
     : fill(t("table.party_scope"), { name: party.name, tables: labels });
-}
-
-/** {@link partyScope} as a heading names the party: an unnamed party's numbered tables read
- * "Table 3" or "Tables 3, 4", as a picker names a table. */
-export function partyHeadingName(party: TableParty, tables: readonly TableState[]): string {
-  if (party.name !== null) return partyScope(party, tables);
-  const labels = partyTablesLabel(party, tables);
-  const each = labels.split(TABLE_SEPARATOR);
-  if (each.length === 1) return titledName(labels);
-  return each.every((label) => /^\d+$/.test(label))
-    ? fill(t("floor.tables_title"), { tables: labels })
-    : labels;
 }
 
 export function tableChoice(
