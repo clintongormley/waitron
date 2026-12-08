@@ -129,6 +129,14 @@ export class WtDialog extends LitElement {
         flex-shrink: 1000000;
       }
 
+      :host([form-width]:not([full-screen])) slot:not([name])::slotted(*) {
+        inline-size: min(
+          var(--wt-form-max-width),
+          calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5))
+        );
+        max-inline-size: 100%;
+      }
+
       :host([full-screen]) dialog {
         inset-block: var(--wt-keyboard-top) var(--wt-keyboard-inset);
         inset-inline: var(--wt-dialog-inset-inline-start) 0;

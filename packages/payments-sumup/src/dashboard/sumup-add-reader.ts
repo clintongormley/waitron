@@ -48,13 +48,6 @@ export class SumUpAddReader extends LitElement {
       .steps {
         margin-bottom: var(--wt-space-4);
       }
-      .body {
-        width: min(
-          var(--wt-form-max-width),
-          calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5))
-        );
-        max-width: 100%;
-      }
       .waiting wt-spinner {
         --wt-spinner-track: var(--wt-color-border);
         --wt-spinner-arc: var(--wt-color-primary);
@@ -338,6 +331,7 @@ export class SumUpAddReader extends LitElement {
     const opening = this.#opening;
     return html`
       <wt-dialog
+        form-width
         heading=${t("payments.sumup.add_reader_heading")}
         .open=${!this.#closed}
         .beforeClose=${this.#scope ? this.#beforeClose : undefined}
@@ -354,7 +348,7 @@ export class SumUpAddReader extends LitElement {
           guide-label=${t("payments.sumup.guide_link")}
           >${t("payments.sumup.pair_help")}</wt-help-tooltip
         >
-        <div class="body">${this.#renderBody(opening)}</div>
+        <div>${this.#renderBody(opening)}</div>
         ${this.#renderFooter(opening)}
       </wt-dialog>
     `;

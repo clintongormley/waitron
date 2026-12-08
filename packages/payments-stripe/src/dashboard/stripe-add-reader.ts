@@ -20,13 +20,6 @@ export class StripeAddReader extends LitElement {
       :host {
         display: block;
       }
-      .body {
-        inline-size: min(
-          var(--wt-form-max-width),
-          calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5))
-        );
-        max-inline-size: 100%;
-      }
       .field {
         display: block;
         margin-bottom: var(--wt-space-4);
@@ -200,6 +193,7 @@ export class StripeAddReader extends LitElement {
     const referenceError = errors.reference || this.refusedReference;
     return html`
       <wt-dialog
+        form-width
         heading=${t("payments.stripe.add_reader_heading")}
         .open=${!this.#closed}
         .beforeClose=${this.#scope ? this.#beforeClose : undefined}
@@ -208,7 +202,7 @@ export class StripeAddReader extends LitElement {
           if (opening === this.#opening) this.#close();
         }}
       >
-        <div class="body">
+        <div>
           <wt-input
             class="field"
             name="name"

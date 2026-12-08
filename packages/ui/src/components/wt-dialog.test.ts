@@ -104,6 +104,25 @@ test("opens when the open property is set", async () => {
   expect(dialog.open).toBe(true);
 });
 
+test.each([
+  [1280, 626],
+  [390, 351],
+])("gives a short form the existing dialog width at %i px", async (width, formWidth) => {
+  const viewport = { width: innerWidth, height: innerHeight };
+  try {
+    await page.viewport(width, 900);
+    expect(innerWidth).toBe(width);
+    const el = (await mount("<wt-dialog open><div>Name</div></wt-dialog>")) as WtDialog;
+    const dialog = el.shadowRoot!.querySelector("dialog")!;
+    expect(dialog.getBoundingClientRect().width).toBeLessThan(formWidth);
+    el.setAttribute("form-width", "");
+    await el.updateComplete;
+    expect(dialog.getBoundingClientRect().width).toBe(formWidth);
+  } finally {
+    await page.viewport(viewport.width, viewport.height);
+  }
+});
+
 test("a full-screen dialog can start at the order edge while the backdrop still dims the display", async () => {
   const el = (await mount("<wt-dialog full-screen>Details</wt-dialog>")) as WtDialog;
   el.open = true;
