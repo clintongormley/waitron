@@ -1444,41 +1444,49 @@ describe("Undo after removing an unsent dish from the Counter's basket", () => {
     width: number,
     height: number,
     over: Partial<TillCounterScreen> = {},
+    store = new WorkingOrderStore(),
   ) {
     await pageAt(width, height);
-    const store = new WorkingOrderStore();
     store.addProduct(coffee, "1");
     const { el, host } = await mount({ store, ...over });
     host.style.height = "100%";
     expect(el.wide).toBe(width >= 800);
     const basket = el.shadowRoot!.querySelector("till-basket")!;
     await basket.updateComplete;
-    await userEvent.click(basket.shadowRoot!.querySelector<HTMLElement>("[data-draft-row]")!);
+    const rows = [...basket.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-row]")];
+    const before = new Map(rows.map((row) => [row, row.getBoundingClientRect().top]));
+    await userEvent.click(rows.find((row) => row.textContent?.includes("Café"))!);
     const stepper = basket.querySelector<WtStepper>("[data-draft-open] wt-stepper")!;
     await stepper.updateComplete;
     const bin = stepper.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
     expect(bin.getAttribute("aria-label")).toBe("Remove Café");
     await userEvent.click(bin);
     await el.updateComplete;
-    return { el, store, cell: el.shadowRoot!.querySelector(".basket-cell")! };
+    return { el, store, basket, before, foot: el.shadowRoot!.querySelector(".payment-cell")! };
+  }
+
+  /** The bar sits in the order's foot, directly above Park and Pay, and never over the rows. */
+  function expectInFoot(el: TillCounterScreen, offer: HTMLElement) {
+    expect(offer.closest(".basket-cell")).toBeNull();
+    expect(offer.parentElement?.classList.contains("payment-cell")).toBe(true);
+    const bar = offer.getBoundingClientRect();
+    const pay = tender(el).getBoundingClientRect();
+    expect(bar.bottom).toBeLessThanOrEqual(pay.top);
+    expect(bar.bottom).toBeGreaterThan(pay.top - 24);
+    const rows = el.shadowRoot!.querySelector(".basket-cell")!.getBoundingClientRect();
+    expect(bar.top).toBeGreaterThanOrEqual(rows.bottom);
   }
 
   it.each([
     [390, 844],
     [1024, 768],
   ])("at %i px, takes the dish off at once and puts it back with Undo", async (width, height) => {
-    const { el, store, cell } = await removedFromBasket(width, height);
+    const { el, store, foot } = await removedFromBasket(width, height);
     expect(store.lineCount).toBe(0);
-    const offer = cell.querySelector<HTMLElement>("[data-undo-bar]");
+    const offer = foot.querySelector<HTMLElement>("[data-undo-bar]");
     expect(offer?.getAttribute("message")).toBe("Café removed");
     expect(offer).toBeVisible();
-    const bar = offer!.getBoundingClientRect();
-    const foot = cell.getBoundingClientRect().bottom;
-    expect(bar.bottom).toBeLessThanOrEqual(foot);
-    expect(bar.bottom).toBeGreaterThan(foot - 24);
-    expect(
-      el.shadowRoot!.querySelector(".payment-cell")!.getBoundingClientRect().top,
-    ).toBeGreaterThanOrEqual(foot);
+    expectInFoot(el, offer!);
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement?.id).toBe("counter-title"));
     await userEvent.click(offer!.querySelector<HTMLButtonElement>("[data-undo]")!);
     await el.updateComplete;
@@ -1488,6 +1496,45 @@ describe("Undo after removing an unsent dish from the Counter's basket", () => {
     expect(el.shadowRoot!.querySelector("[data-undo-bar]")).toBeNull();
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement?.id).toBe("counter-title"));
   });
+
+  it.each([
+    [390, 844],
+    [1024, 768],
+  ])(
+    "at %i px, a part-paid order's total stays under its rows while Undo shows",
+    async (width, height) => {
+      const store = new WorkingOrderStore();
+      const beer = { ...coffee, id: "beer", name: "Jarra de cerveza", unitPrice: "5.00" };
+      store.loadFrom("order-41", [{ product: beer, quantity: "1", workingOrderLineId: "beer" }]);
+      store.addProduct({ ...coffee, id: "bravas", name: "Patatas bravas", unitPrice: "6.50" }, "1");
+      const { el, basket, before } = await removedFromBasket(
+        width,
+        height,
+        {
+          roundNumber: 41,
+          nutritionLines: {
+            orderId: "order-41",
+            revision: 0,
+            lines: [tabLine({ id: "beer", name: beer.name, unitPriceGross: "5.00" })],
+          },
+        },
+        store,
+      );
+      const offer = el.shadowRoot!.querySelector<HTMLElement>("[data-undo-bar]");
+      expect(offer?.getAttribute("message")).toBe("Café removed");
+      const rows = [...basket.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-row]")];
+      expect(rows.map((row) => row.textContent?.includes("Café"))).not.toContain(true);
+      expect(rows.map((row) => row.getBoundingClientRect().top)).toEqual(
+        rows.map((row) => before.get(row)),
+      );
+      const total = el.shadowRoot!.querySelector(".basket-cell till-total")!;
+      expect(total.shadowRoot!.textContent).toContain("No. 41");
+      const gap = total.getBoundingClientRect().top - rows.at(-1)!.getBoundingClientRect().bottom;
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThan(24);
+      expectInFoot(el, offer!);
+    },
+  );
 
   it.each([
     [390, 844],
@@ -1504,18 +1551,18 @@ describe("Undo after removing an unsent dish from the Counter's basket", () => {
     await userEvent.click(remove!);
     await el.updateComplete;
     expect(store.lineCount).toBe(0);
-    const offer = el.shadowRoot!.querySelector(".basket-cell [data-undo-bar]");
+    const offer = el.shadowRoot!.querySelector(".payment-cell [data-undo-bar]");
     expect(offer?.getAttribute("message")).toBe("Cake removed");
     await userEvent.click(offer!.querySelector<HTMLButtonElement>("[data-undo]")!);
     expect(store.lines.map(({ product }) => product.name)).toEqual(["Cake"]);
   });
 
   it("ends the offer when another dish is added, leaving the removal in place", async () => {
-    const { el, store, cell } = await removedFromBasket(390, 844);
-    expect(cell.querySelector("[data-undo-bar]")).not.toBeNull();
+    const { el, store, foot } = await removedFromBasket(390, 844);
+    expect(foot.querySelector("[data-undo-bar]")).not.toBeNull();
     store.addProduct({ ...coffee, id: "p2", name: "Té" }, "1");
     await el.updateComplete;
-    expect(cell.querySelector("[data-undo-bar]")).toBeNull();
+    expect(foot.querySelector("[data-undo-bar]")).toBeNull();
     expect(store.lines.map(({ product }) => product.id)).toEqual(["p2"]);
   });
 

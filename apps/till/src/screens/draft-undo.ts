@@ -205,7 +205,7 @@ export const undoBarStyles = css`
   .order-dock .undo-bar,
   .order-dock ::slotted([slot="served-undo"][open]),
   .menu-sheet-footer .undo-bar,
-  .basket-cell > .undo-bar {
+  .payment-cell > .undo-bar {
     margin: 0 var(--wt-space-3) calc(var(--wt-space-2) + var(--wt-space-1) / 2);
   }
 `;

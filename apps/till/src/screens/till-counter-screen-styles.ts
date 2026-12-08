@@ -129,19 +129,6 @@ export const counterScreenStyles = [
       grid-column: 2;
       grid-row: 3;
     }
-    .basket-cell:has(> .undo-bar) {
-      display: flex;
-      flex-direction: column;
-    }
-    .basket-cell:has(> .undo-bar) > * {
-      flex-shrink: 0;
-    }
-    .basket-cell > .undo-bar {
-      position: sticky;
-      bottom: 0;
-      z-index: 1;
-      margin-top: auto;
-    }
     .basket-cell > .bill-order-totals {
       padding-inline: var(--wt-space-3);
     }

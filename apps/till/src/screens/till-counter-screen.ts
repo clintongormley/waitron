@@ -908,7 +908,6 @@ export class TillCounterScreen extends LitElement {
                 )}`,
             )}
           </till-basket>
-          ${this.wide || !this.#undoInMenu ? undoBar(this.#undo, () => void this.#undoRemoval()) : nothing}
           ${totals}
           ${
             heldOverpaid && balance === null
@@ -919,6 +918,7 @@ export class TillCounterScreen extends LitElement {
         </div>
         ${headScrolls || roundLabel !== undefined ? nothing : totalCell}
         <div class="payment-cell" ?inert=${menuUp}>
+          ${this.wide || !this.#undoInMenu ? undoBar(this.#undo, () => void this.#undoRemoval()) : nothing}
           ${
             this.payRest !== null && !heldOverpaid && totals === nothing
               ? this.#takeRest(this.payRest)
