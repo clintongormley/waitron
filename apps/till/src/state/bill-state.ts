@@ -135,13 +135,10 @@ export function stillToPay(
   );
 }
 
-/**
- * What a bill still owes: for a bill whose ticket is issued, its amount due (correctives counted)
- * less what it has received (`total − outstanding`); else its outstanding.
- */
-export function stillOwed(bill: Pick<PartyBill, "total" | "outstanding" | "amountDue">): string {
-  if (bill.amountDue === undefined) return bill.outstanding;
-  return toScale(subtractDecimal(decimal(bill.amountDue), receivedOf(bill)), MONEY_SCALE);
+/** What a bill still owes: the box's own figure where it sends one (an open or placed bill with a
+ * filed sale), else its outstanding. */
+export function stillOwed(bill: Pick<PartyBill, "outstanding" | "stillOwed">): string {
+  return bill.stillOwed ?? bill.outstanding;
 }
 
 /** What a bill has received: its total less what it still owes. */
@@ -149,8 +146,9 @@ export function receivedOf(bill: { total: string; outstanding: string }): Decima
   return subtractDecimal(decimal(bill.total), decimal(bill.outstanding));
 }
 
-/** What a held-list row's `outstanding` leaves to pay: the list gives an order paid over its total a
- * negative outstanding, where the party bills read gives zero. */
+/** What an amount owed leaves to pay, zero when it is below zero: the held list gives an order paid
+ * over its total a negative outstanding, and the party bills read a negative `stillOwed` to a bill
+ * whose payments kept more than its amount due. */
 export function amountToPay(outstanding: string): string {
   return compareDecimal(decimal(outstanding), decimal("0")) < 0
     ? toScale(decimal("0"), MONEY_SCALE)

@@ -593,7 +593,7 @@ describe("Table and bill actions", () => {
 
   it.each([
     partyBill("wo-2", 2, "0.00"),
-    partyBill("wo-2", 2, "18.00", { status: "placed", amountDue: "0.00" }),
+    partyBill("wo-2", 2, "18.00", { status: "placed", amountDue: "0.00", stillOwed: "0.00" }),
     partyBill("wo-2", 2, "10.00", {
       status: "placed",
       total: "30.00",
@@ -602,6 +602,7 @@ describe("Table and bill actions", () => {
       invoiceNumber: "A/1",
       correctives: ["R/1"],
       amountDue: "17.90",
+      stillOwed: "-2.10",
     }),
   ])("keeps a zero-due bill out of unpaid departure and leaves Pay available", async (zero) => {
     const el = await mountScreen({ bills: [zero] });

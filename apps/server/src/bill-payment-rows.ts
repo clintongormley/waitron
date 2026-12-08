@@ -95,6 +95,10 @@ export interface HeldMoney {
   held: PaymentMoney[];
   advances: BillAdvances;
 }
+/** The {@link HeldMoney} of bills holding no payment. */
+export function noHeldMoney(): HeldMoney {
+  return { held: [], advances: noAdvances() };
+}
 /** {@link HeldMoney} of these bills; `advances` are theirs when the caller has read them. */
 export async function readHeld(
   tx: Transaction,
@@ -106,14 +110,7 @@ export async function readHeld(
   const read = advances ?? (await advancesPaidBy(tx, workingOrderIds, advanced));
   return { held: moneyOf(rows, await completedRefundsOf(tx, rows), read.payments), advances: read };
 }
-/** Each payment of the bills, with what its completed refunds leave of it. */
-export async function readPaymentMoney(
-  tx: Transaction,
-  workingOrderIds: readonly string[],
-): Promise<PaymentMoney[]> {
-  return (await readHeld(tx, workingOrderIds)).held;
-}
-/** {@link readPaymentMoney} for one payment already read, which paid no advance. */
+/** {@link readHeld}'s money for one payment already read, which paid no advance. */
 export async function readOnePaymentMoney(tx: Transaction, row: PaymentRow): Promise<PaymentMoney> {
   return moneyOf([row], await completedRefundsOf(tx, [row]), new Map())[0]!;
 }
@@ -206,16 +203,24 @@ export async function refuseBillHoldingMoney(
   }
 }
 /** The money each received payment of an issued bill has kept, the payments of its advances
- * aside: an advance's money is on its own ticket, and the bill's amount due has it taken off. */
-async function keptByIssuedBill(tx: Transaction, workingOrderId: string): Promise<Decimal[]> {
-  const { held, advances } = await readHeld(tx, [workingOrderId]);
+ * aside: an advance's money is on its own ticket, and the bill's amount due has it taken off.
+ * The {@link HeldMoney} given may hold other bills' payments too; only `workingOrderId`'s count. */
+function keptByIssuedBill({ held, advances }: HeldMoney, workingOrderId: string): Decimal[] {
   return held
-    .filter(({ row }) => row.state === "received" && !advances.payments.has(row.id))
+    .filter(
+      ({ row }) =>
+        row.workingOrderId === workingOrderId &&
+        row.state === "received" &&
+        !advances.payments.has(row.id),
+    )
     .map(({ netApplied }) => netApplied);
 }
 /** What an issued bill's own payments have kept so far ({@link keptByIssuedBill}), tips aside. */
 export async function paidOnIssuedBill(tx: Transaction, workingOrderId: string): Promise<Decimal> {
-  return sumDecimals([ZERO, ...(await keptByIssuedBill(tx, workingOrderId))]);
+  return sumDecimals([
+    ZERO,
+    ...keptByIssuedBill(await readHeld(tx, [workingOrderId]), workingOrderId),
+  ]);
 }
 /** What an issued bill still owes: its amount due less the money its payments have kept. */
 export async function stillOwedOnIssuedBill(
@@ -223,7 +228,12 @@ export async function stillOwedOnIssuedBill(
   workingOrderId: string,
   amountDue: Decimal,
 ): Promise<Decimal> {
-  return owedOf(amountDue, await keptByIssuedBill(tx, workingOrderId));
+  return stillOwedOf(await readHeld(tx, [workingOrderId]), workingOrderId, amountDue);
+}
+/** {@link stillOwedOnIssuedBill} from the bills' money already read ({@link readPaymentsByBill}'s
+ * `money`), so a read of many bills reads their payments once. */
+export function stillOwedOf(money: HeldMoney, workingOrderId: string, amountDue: Decimal): Decimal {
+  return owedOf(amountDue, keptByIssuedBill(money, workingOrderId));
 }
 /**
  * Those of these bills that hold money: a pending payment, or received money not given back.
@@ -272,25 +282,31 @@ export async function holdsPayment(tx: Transaction, workingOrderId: string): Pro
   return held !== undefined;
 }
 /**
- * For these bills: the net applied money each has received, for those that have received any, the
- * bills holding a payment as {@link holdsPayment} reads it, and those holding money as
- * {@link billsHoldingMoney} reads it.
+ * For these bills: the net applied money each has received (`received`, for those that have
+ * received any), the bills holding a payment as {@link holdsPayment} reads it, those holding money
+ * as {@link billsHoldingMoney} reads it, and their payments' {@link HeldMoney} (`money`).
  */
 export async function readPaymentsByBill(
   tx: Transaction,
   workingOrderIds: readonly string[],
-): Promise<{ received: Map<string, Decimal>; holding: Set<string>; holdingMoney: Set<string> }> {
+): Promise<{
+  received: Map<string, Decimal>;
+  holding: Set<string>;
+  holdingMoney: Set<string>;
+  money: HeldMoney;
+}> {
   const received = new Map<string, Decimal>();
   const holding = new Set<string>();
   const holdingMoney = new Set<string>();
-  for (const payment of await readPaymentMoney(tx, workingOrderIds)) {
+  const money = await readHeld(tx, workingOrderIds);
+  for (const payment of money.held) {
     const { state, workingOrderId: bill } = payment.row;
     if (HOLDING_STATES.includes(state)) holding.add(bill);
     if (holdsMoney([payment])) holdingMoney.add(bill);
     if (state === "received")
       received.set(bill, addDecimal(received.get(bill) ?? ZERO, payment.netApplied));
   }
-  return { received, holding, holdingMoney };
+  return { received, holding, holdingMoney, money };
 }
 /**
  * Point the provider row of each of these received card bill payments at the sale, a payment

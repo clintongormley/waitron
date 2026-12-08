@@ -12,6 +12,7 @@ import {
   unsentLines,
   withLeftUnsent,
 } from "./foot-amounts.js";
+import { owesPayment } from "./paid-payment.js";
 
 function bill(over: Partial<PartyBill>): PartyBill {
   return {
@@ -74,17 +75,19 @@ describe("Pay's amount in the order foot", () => {
       total: "20.00",
       outstanding: "5.00",
       amountDue: "20.00",
+      stillOwed: "5.00",
       hasPayments: true,
     });
     expect(footPayAmount(shown, decimal("20.00"), [])).toBe("5.00");
   });
 
-  it("takes a corrected printed bill's amount due less what it received", () => {
+  it("takes a corrected printed bill's still-owed figure as the box sends it", () => {
     const shown = bill({
       status: "placed",
       total: "20.00",
       outstanding: "20.00",
       amountDue: "14.00",
+      stillOwed: "14.00",
     });
     expect(footPayAmount(shown, decimal("20.00"), [])).toBe("14.00");
   });
@@ -116,15 +119,40 @@ describe("Pay's amount in the order foot", () => {
     expect(footPayAmount(shown, decimal("40.50"), [beer], "46.35")).toBe("36.35");
   });
 
-  it("takes the set-menu bill's figure less what a printed bill has received", () => {
+  it("takes a printed bill's still-owed figure as the box sends it; the set-menu quote adds nothing with no unsent dishes", () => {
     const shown = bill({
       status: "placed",
       total: "28.00",
       outstanding: "18.00",
       amountDue: "28.00",
+      stillOwed: "18.00",
       hasPayments: true,
     });
     expect(footPayAmount(shown, decimal("28.00"), [], "28.00")).toBe("18.00");
+  });
+
+  /** A printed €72.00 bill whose receipt took a deposit off, which the box sends as owing `owed`. */
+  const printedWithAdvance = (owed: string) =>
+    bill({
+      status: "placed",
+      total: "72.00",
+      outstanding: owed,
+      hasPayments: true,
+      receiptAvailable: true,
+      invoiceNumber: "A/2",
+      correctives: [],
+      amountDue: owed,
+      stillOwed: owed,
+    });
+
+  it("on a printed bill with a €20.00 deposit taken off its receipt, Pay, and the bill chip that shows Pay's amount, read 52.00", () => {
+    expect(footPayAmount(printedWithAdvance("52.00"), decimal("72.00"), [])).toBe("52.00");
+  });
+
+  it("on a printed bill with a €50.00 deposit, over half of it, taken off its receipt, Pay reads 22.00, and the bill is still one to pay", () => {
+    const printed = printedWithAdvance("22.00");
+    expect(footPayAmount(printed, decimal("72.00"), [])).toBe("22.00");
+    expect(owesPayment(printed)).toBe(true);
   });
 });
 
@@ -173,6 +201,7 @@ describe("Still to pay at this table", () => {
       total: "18.00",
       outstanding: "18.00",
       amountDue: "15.80",
+      stillOwed: "15.80",
     });
     const pay = footPayAmount(corrected, decimal("18.00"), []);
     expect(pay).toBe("15.80");
@@ -197,6 +226,7 @@ describe("Still to pay at this table", () => {
       total: "20.00",
       outstanding: "5.00",
       amountDue: "10.00",
+      stillOwed: "-5.00",
       hasPayments: true,
     });
     expect(tableStillToPay([first, over], "wo-1", "10.00")).toBe("10.00");
@@ -211,6 +241,7 @@ describe("Still to pay at this table", () => {
       total: "20.00",
       outstanding: "5.00",
       amountDue: "10.00",
+      stillOwed: "-5.00",
       hasPayments: true,
     });
     const pay = footPayAmount(over, decimal("20.00"), []);

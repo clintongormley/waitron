@@ -190,6 +190,10 @@ export interface PartyBill {
   /** Its sale's total plus its correctives, whether or not the bill has been paid, or 0.00 once the
    * sale is voided; absent while no sale is filed. */
   amountDue?: string;
+  /** What an open or placed bill with a filed sale still owes, as the box counts it for an unpaid
+   * departure: its amount due less what its own payments kept, below zero when they kept more.
+   * Absent on any other bill. */
+  stillOwed?: string;
   /** The bill was closed as a deferred payment: the customer pays outside Waitron. */
   deferred?: true;
   /** The customer's legal name on the full invoice the bill's receipt was made into. */

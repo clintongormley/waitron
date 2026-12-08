@@ -192,12 +192,24 @@ function adminSession(venue: BillVenue, tx: Transaction) {
 }
 
 /** A corrective of `base` at 10% totalling `total` against the bill's invoice, through `recordCorrection`. */
-export async function credit(
+export function credit(venue: BillVenue, billId: string, base: string, total: string) {
+  return correctInvoice(venue, billId, "-1", base, total);
+}
+
+/** A corrective raising the bill's invoice by `base` at 10%, totalling `total`, through
+ * `recordCorrection`. */
+export function charge(venue: BillVenue, billId: string, base: string, total: string) {
+  return correctInvoice(venue, billId, "1", base, total);
+}
+
+async function correctInvoice(
   venue: BillVenue,
   billId: string,
+  quantity: "1" | "-1",
   base: string,
   total: string,
 ): Promise<void> {
+  const name = quantity === "-1" ? "Descuento" : "Surcharge";
   const saleId = await invoiceOf(venue, billId);
   await inTx(venue, async (tx) => {
     const [series] = await tx
@@ -217,12 +229,12 @@ export async function credit(
       lines: [
         {
           lineNo: 1,
-          name: "Descuento",
-          descriptions: { [venue.cfg.locale]: "Descuento" },
-          quantity: "-1",
+          name,
+          descriptions: { [venue.cfg.locale]: name },
+          quantity,
           unitPrice: base,
           vatRate: "10.00",
-          lineTotal: `-${base}`,
+          lineTotal: quantity === "-1" ? `-${base}` : base,
         },
       ],
       clock: venue.clock,

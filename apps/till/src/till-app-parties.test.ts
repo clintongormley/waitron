@@ -11118,6 +11118,7 @@ describe("till-app: recording an unpaid departure", () => {
     invoiceNumber: `A/${workingOrderId}`,
     correctives: [`R/${workingOrderId}`],
     amountDue,
+    stillOwed: amountDue,
   });
   const confirmText = (el: TillApp) =>
     dialog(el)!
@@ -11168,6 +11169,7 @@ describe("till-app: recording an unpaid departure", () => {
           ...creditedBill("wo-4", "18.00"),
           total: "23.00",
           outstanding: "18.00",
+          stillOwed: "13.00",
           hasPayments: true,
           holdsMoney: true,
         },
@@ -11586,7 +11588,10 @@ describe("till-app: recording an unpaid departure", () => {
     const { el } = await openDeparture({
       getPartyBills: vi
         .fn()
-        .mockResolvedValue([{ ...tabBill, status: "placed", amountDue: "0.00" }, checkBill]),
+        .mockResolvedValue([
+          { ...tabBill, status: "placed", amountDue: "0.00", stillOwed: "0.00" },
+          checkBill,
+        ]),
     });
     expect(dialog(el)).toBeNull();
     expect(tableOrder(el)).not.toBeNull();
