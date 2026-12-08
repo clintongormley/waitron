@@ -246,6 +246,31 @@ describe("till-pay-equipment", () => {
       expect(printer.options.map((each) => each.label)).toEqual(["Barra", "Terraza"]);
     });
 
+    it("a printer another device holds reads its plain name, then its paper and busy, and still asks who has it", async () => {
+      const portable = item("p3", "Portátil", {
+        kind: "receipt",
+        portable: true,
+        heldBy: { deviceId: "d2", deviceName: "Móvil 2", personName: "Marc" },
+      });
+      const office = item("p4", "Oficina", { kind: "a4" });
+      const el = await mount({
+        open: true,
+        equipment: equipment(chosen(BAR_PRINTER, [BAR_PRINTER, portable, office])),
+      });
+      const printer = box(el, "receiptPrinterId")!;
+      expect(printer.options).toEqual([
+        { value: "p1", label: "Barra" },
+        { value: "p4", label: "Oficina", trailing: "A4" },
+        { value: "p3", label: "Portátil", trailing: "papel de ticket · ocupada" },
+      ]);
+      const picks = events(el, "pay-equipment-pick");
+      await pick(printer, "Portátil");
+      expect(picks).toEqual([]);
+      expect(q(el, "[data-pay-take-question]")!.textContent!.trim()).toBe(
+        "¿Quitar Portátil a Móvil 2 (Marc)?",
+      );
+    });
+
     it("lists the receipt printers with the default first, then the others by name", async () => {
       const [kitchen, zeta, beta, alley] = ["Kitchen", "Zeta", "beta", "Alley"].map((name) =>
         item(name, name),

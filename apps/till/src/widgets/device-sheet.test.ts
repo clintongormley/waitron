@@ -178,6 +178,38 @@ describe("till-device-sheet", () => {
     ]);
   });
 
+  it("draws each printer by its plain name, its paper and busy after it, and a stored choice off the list by name only", async () => {
+    const carried = equipmentItem("p4", "Carried", {
+      kind: "receipt",
+      portable: true,
+      heldBy: { deviceId: "d2", deviceName: "Phone 2", personName: null },
+    });
+    const office = equipmentItem("p5", "Office", { kind: "a4" });
+    const gone = equipmentItem("p6", "Gone");
+    const base = equipment();
+    const { el } = await mountSheet({
+      equipment: {
+        roles: base.roles.map((role) =>
+          role.role === "receipt"
+            ? roleOf("receipt", BAR, [BAR, carried, office])
+            : role.role === "payment_slip"
+              ? roleOf("payment_slip", gone, [carried])
+              : role,
+        ),
+      },
+    });
+    await open(el);
+    expect(box(el, "receiptPrinterId").options).toEqual([
+      { value: "p1", label: "Bar" },
+      { value: "p4", label: "Carried", trailing: "receipt paper · busy" },
+      { value: "p5", label: "Office", trailing: "A4" },
+    ]);
+    expect(box(el, "paymentSlipPrinterId").options).toEqual([
+      { value: "p6", fixed: true, label: "Gone" },
+      { value: "p4", label: "Carried", trailing: "receipt paper · busy" },
+    ]);
+  });
+
   it("keeps the upright camera gap and lets Done scroll into the sideways panel", async () => {
     film();
     const viewport = { width: window.innerWidth, height: window.innerHeight };
