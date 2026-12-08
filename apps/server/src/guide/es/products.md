@@ -23,10 +23,10 @@ abierta hasta que lo corriges.
 En **Lista**, busca por nombre de producto o variante. Para encontrar platos de una categoría y
 sus subcategorías, elige una **Categoría** en **Filtros**. En **Disponible**, elige **No** para encontrar platos o
 variantes que no están a la venta. Para quitar un filtro, pulsa la **✕** de su etiqueta, debajo de la barra de herramientas. Un plato con una variante no disponible puede aparecer bajo
-**Sí** y **No**. Para cambiar la disponibilidad, usa el interruptor **Disponible** cuando aparezca.
-En las filas compactas de **Lista**, la categoría está debajo del nombre del producto. Abre su
-menú **⋮** y elige **Marcar como disponible** o **Marcar como no disponible**. En **Árbol**, sal
-de **Seleccionar** en un teléfono para ver los precios y el interruptor.
+**Sí** y **No**. En **Lista** en un teléfono, la categoría está debajo del nombre del producto.
+Abre su menú **⋮** y elige **Marcar como disponible** o **Marcar como no disponible**. Si la tabla
+tiene una columna **Disponible**, usa su interruptor. En **Árbol** en un teléfono, pulsa
+**Cancelar** en la barra de selección para ver los precios y el interruptor.
 
 Para cambiar varios productos a la vez, activa **Seleccionar**, marca los productos y elige
 **Marcar como disponible** o **Marcar como no disponible**. Si tu región grava de otra forma la
