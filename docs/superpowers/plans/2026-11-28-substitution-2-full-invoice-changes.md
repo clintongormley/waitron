@@ -746,6 +746,11 @@ and the writer and route half.
 **Leaves:** (5a) the server fixes a customer's details; (5b) it moves an invoice to another customer.
 No till offers either until PR 6.
 
+_2026-12-08 (fix after PR 5b): moving an invoice, and Make full invoice on a receipt, refuse
+`sale.reissue_not_admitted` with reason `left_not_invoiceable` when what is left would fail the
+record check on the new invoice, as a 37.00 invoice at 10% left with 0.05 by a correction by
+differences does (`recordCheckRefuses`, `packages/core/src/restatement-figures.ts`)._
+
 ---
 
 ## PR 6 — Change customer in Find a bill (till)

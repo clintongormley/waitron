@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decimal } from "@waitron/shared";
-import { restate } from "./restatement-figures.js";
+import { recordCheckRefuses, restate } from "./restatement-figures.js";
 import type { Figures } from "./restatement-figures.js";
 
 function figures(total: string, rates: [string, string, string][]): Figures {
@@ -75,5 +75,47 @@ describe("restate", () => {
         ["21.00", "1.00", "0.21"],
       ]),
     );
+  });
+});
+
+describe("recordCheckRefuses", () => {
+  const refuses = (total: string, rates: [string, string, string][]) =>
+    recordCheckRefuses(figures(total, rates));
+
+  it("refuses no VAT on a base whose VAT rounds to a cent, and passes one whose VAT rounds to none", () => {
+    expect(refuses("0.05", [["10.00", "0.05", "0.00"]])).toBe(true);
+    expect(refuses("0.04", [["10.00", "0.04", "0.00"]])).toBe(false);
+    expect(refuses("-0.05", [["10.00", "-0.05", "0.00"]])).toBe(true);
+    expect(refuses("0.03", [["21.00", "0.03", "0.00"]])).toBe(true);
+    expect(refuses("0.02", [["21.00", "0.02", "0.00"]])).toBe(false);
+  });
+
+  it("refuses VAT on no base, and base and VAT of opposite signs", () => {
+    expect(refuses("0.01", [["10.00", "0.00", "0.01"]])).toBe(true);
+    expect(refuses("0.09", [["10.00", "0.10", "-0.01"]])).toBe(true);
+    expect(refuses("-0.09", [["10.00", "-0.10", "0.01"]])).toBe(true);
+    expect(refuses("-0.11", [["10.00", "-0.10", "-0.01"]])).toBe(false);
+  });
+
+  it("refuses VAT 10.00 or more from base times rate, and passes it just under", () => {
+    expect(refuses("110.00", [["10.00", "100.00", "10.00"]])).toBe(false);
+    expect(refuses("120.00", [["10.00", "100.00", "20.00"]])).toBe(true);
+    expect(refuses("119.99", [["10.00", "100.00", "19.99"]])).toBe(false);
+  });
+
+  it("refuses a total of 100,000,000.00 or more either side of zero", () => {
+    const at = (total: string) => refuses(total, []);
+    expect(at("99999999.99")).toBe(false);
+    expect(at("100000000.00")).toBe(true);
+    expect(at("-100000000.00")).toBe(true);
+  });
+
+  it("refuses when any one rate would be refused", () => {
+    expect(
+      refuses("12.15", [
+        ["10.00", "11.00", "1.10"],
+        ["21.00", "0.05", "0.00"],
+      ]),
+    ).toBe(true);
   });
 });

@@ -1288,6 +1288,10 @@ const REISSUE_NOT_ADMITTED: Record<string, { en: string; es: string }> = {
     en: "Everything on this receipt has been refunded, so there is nothing to invoice.",
     es: "Todo lo de este ticket se ha devuelto, así que no hay nada que facturar.",
   },
+  left_not_invoiceable: {
+    en: "What is left of this receipt cannot go on a full invoice.",
+    es: "Lo que queda de este ticket no puede ir en una factura completa.",
+  },
   correction_open: {
     en: "A refund on this receipt is under way.",
     es: "Hay una devolución en curso en este ticket.",

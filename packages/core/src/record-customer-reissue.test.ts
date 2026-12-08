@@ -576,6 +576,60 @@ describe("recordCustomerReissue", () => {
     });
   });
 
+  describe("an F1 of 37.00 at 10% given back by differences down to a few cents", () => {
+    /** The F1 with `gross` taken off its one line. */
+    async function leaving(gross: string): Promise<SaleId> {
+      const originalId = await sellFull({
+        total: "37.00",
+        lines: [
+          {
+            lineNo: 1,
+            name: "Dinner",
+            descriptions: { "es-ES": "Cena" },
+            quantity: "1",
+            unitPrice: "33.64",
+            vatRate: "10.00",
+            lineTotal: "33.64",
+            lineGross: "37.00",
+          },
+        ],
+        settlement: {
+          kind: "immediate",
+          tenders: [{ method: "cash", amount: "37.00", tipAmount: "0", settledAt: SOLD }],
+        },
+      });
+      await takeOff(originalId, gross, seedReceiptCorrectionByDifferences);
+      return originalId;
+    }
+
+    it("refuses a 0.05 left, whose new F1 would carry no VAT on a base whose VAT rounds to a cent, with nothing written", async () => {
+      const originalId = await leaving("36.95");
+      const refused = {
+        code: "sale.reissue_not_admitted",
+        params: { saleId: originalId, reason: "left_not_invoiceable" },
+      };
+
+      await expectRefused(originalId, refused);
+      expect(
+        await captureError(() =>
+          withTransaction(suite.db, (tx) =>
+            previewCustomerReissue(tx, backend, originalId, nodeId),
+          ),
+        ),
+      ).toMatchObject(refused);
+    });
+
+    it("moves a 0.04 left, whose VAT rounds to none", async () => {
+      const originalId = await leaving("36.96");
+
+      const { invoiceSaleId } = await move(originalId);
+
+      expect((await stored(invoiceSaleId)).vatBreakdown).toEqual([
+        { rate: decimal("10.00"), base: decimal("0.04"), tax: decimal("0.00") },
+      ]);
+    });
+  });
+
   it("refuses with no registered business address before any number is taken", async () => {
     const originalId = await sellFull();
     await suite.db.update(taxpayer).set({ taxpayerDomicile: null });

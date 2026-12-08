@@ -34,6 +34,7 @@ import {
   refusal,
 } from "./reissue-checks.js";
 import { writeSale } from "./record-sale.js";
+import { recordCheckRefuses } from "./restatement-figures.js";
 import { standingCreditAndLines, type StandingCreditRead } from "./standing-credit.js";
 
 export interface RecordCustomerReissueInput {
@@ -164,7 +165,8 @@ export async function previewCustomerReissue(
  * invoice that is a link's new invoice, its original's included (`already_moved`); a voided one;
  * one not paid yet; one with a give-back open; one with a card refund pending; one that took an
  * advance off or was taken off as one; one issued as an advance, taken off or not (`is_advance`);
- * what the regime does not admit a correction of; one standing at zero (`nothing_left`); no
+ * what the regime does not admit a correction of; one standing at zero (`nothing_left`); one
+ * standing at figures the record check would refuse on the new invoice (`left_not_invoiceable`); no
  * registered business address (`fiscal.taxpayer_domicile_missing`).
  */
 async function admitCustomerReissue(
@@ -238,6 +240,9 @@ async function admitCustomerReissue(
   const read = await standingCreditAndLines(tx, target);
   if (compareDecimal(read.credit.total, decimal("0.00")) >= 0)
     throw refusal(saleId, "nothing_left");
+  // The new invoice files what the credit takes off, rate by rate, and unlike the credit it is not
+  // a correction by differences, so the record check holds its VAT to its base.
+  if (recordCheckRefuses(read.standing)) throw refusal(saleId, "left_not_invoiceable");
   await requireTaxpayerDomicile(tx);
   return { ...read, original, originalId, target };
 }
