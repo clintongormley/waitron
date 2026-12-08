@@ -58,13 +58,10 @@ export function chosenGuestTip(
 
 /**
  * What Done hands over for the total the guest typed: null, keeping Done off, while the bill's total
- * is unknown or the entry is not an amount at least the bill; otherwise the tip above the bill, with
- * no upper limit, null when the guest typed the bill itself.
+ * is unknown or the entry is not an amount at least the bill; otherwise the tip above the bill, null
+ * when the guest typed the bill itself.
  */
-export function customGuestTip(
-  total: string | null,
-  typed: string,
-): { tip: string | null } | null {
+export function customGuestTip(total: string | null, typed: string): { tip: string | null } | null {
   const pays = typedMoney(typed);
   if (total === null || pays === null) return null;
   const bill = decimal(total);

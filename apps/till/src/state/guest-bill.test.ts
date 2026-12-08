@@ -51,7 +51,7 @@ const paying = (over: Partial<BillPaying> = {}): BillPaying => ({
 const unpaid = { hasPayments: false, total: "20.00" };
 
 describe("showsGuestBill", () => {
-  it("shows on a table's whole, unpaid, unprinted bill at a venue with tips on", () => {
+  it("shows on a table's whole, unpaid bill at a venue with tips on", () => {
     expect(showsGuestBill(paying(), true, unpaid)).toBe(true);
     expect(showsGuestBill(paying({ balance: balance() }), true, unpaid)).toBe(true);
   });

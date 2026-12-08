@@ -260,7 +260,7 @@ it("a part-paid bill issued unpaid lists its payment and owes the rest", async (
   expect(receipt).toMatchObject({ owed: "20.00", payments: ticket.payments });
 });
 
-it("a printed bill paid whole by card with a tip stores the tip apart and reprints it, under the same invoice number", async () => {
+it("a printed bill paid whole by card with a tip stores the tip apart, and its receipt lists the tip under the same invoice number", async () => {
   const { billId } = await printedBill();
   const saleId = await saleOf(billId);
   const invoiceNumbers = () =>
