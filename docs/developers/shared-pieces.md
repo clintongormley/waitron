@@ -84,11 +84,12 @@ see [Primitives](design-system.md#primitives).
 
 ## Status, identity and order details
 
-- `wt-banner` shows a message across a page with space for an action. See **Waitron was updated.** with **Reload**, and the Printers attention line with **Show only these**. With `variant="panel"` it is the till's danger panel instead; see **Can't reach the box.** with **Try again**.
+- `wt-banner` shows a message across a page with space for an action. See **Waitron was updated.** with **Reload**, and the Printers attention line with **Show only these**. With `variant="panel"` it draws the till's danger panel, such as **Can't reach the box.** with **Try again**. Use `variant="floating-dismissible"` for a Dashboard list refusal, with a warning icon, a factual sentence and a thin Close mark. [Source](../../packages/ui/src/components/wt-banner.ts)
+- `ListRefusalActions` puts a Dashboard list refusal at the toolbar boundary and clears it on a list action or Close. [Source](../../packages/ui/src/list-refusal-actions.ts)
 - `dangerPanelStyles(selector)` and `dangerPanelIcon()` draw the till's danger panel on a screen's own markup: the pink lifted panel with an icon, a bold title and its button at the end of the title's line, or under the words when the line is too narrow. See the till's Counter "could not refresh" notice. [Source](../../packages/ui/src/danger-panel.ts)
 - `wt-demo-bar` shows the current mode and navigation in the dashboard's practice environment. [Source](../../packages/ui/src/components/wt-demo-bar.ts)
 - `wt-notice` displays a short message near the affected content. See **Unpaired**.
-- `wt-toast` announces a short, dismissible message. Its notice action moves below the message when the two would squeeze the text. See **2 new alerts**.
+- `wt-toast` announces a short, dismissible message such as a saved result or Undo. Its notice action moves below the message when the two would squeeze the text. See **2 new alerts**.
 - `wt-spinner` shows that work is in progress. See the spinners beside **Searching…**.
 - `wt-placeholder` reserves space for content while its first read is pending. See the grey shape beside the spinners.
 - `wt-count-badge` shows a count in a small badge with an optional status colour. The shared table puts its notice badge beside the funnel inside the Filters button. See **3**, **12**, **120** and **5** below the spinners.

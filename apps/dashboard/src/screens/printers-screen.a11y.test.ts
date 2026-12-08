@@ -10,6 +10,7 @@ import {
   detailsEditButton,
   detailsEditTest,
 } from "../widgets/test-helpers.js";
+import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import type { WtRowActions } from "@waitron/ui";
 import { SCAN_LISTEN_MS, SCAN_POLL_MS } from "./printers-screen.js";
@@ -1555,7 +1556,7 @@ const a4States = [
   "test page printed",
   "test page failed",
   "delete confirmation",
-  "alerts under the table",
+  "a row refusal alongside a read alert",
 ] as const;
 type A4State = (typeof a4States)[number];
 
@@ -1587,7 +1588,7 @@ describe.each(["light", "dark"] as const)("A4 printers in the printers table (%s
           ? vi.fn().mockRejectedValue({ code: "page_printer.not_found" })
           : vi.fn().mockResolvedValue(undefined),
       printPagePrinterTestPage: vi.fn((id: string) =>
-        state === "alerts under the table" && id === "pp2"
+        state === "a row refusal alongside a read alert" && id === "pp2"
           ? Promise.reject({ code: "page_printer.not_found" })
           : Promise.resolve({ id: "tp1", status: "waiting" }),
       ),
@@ -1595,7 +1596,7 @@ describe.each(["light", "dark"] as const)("A4 printers in the printers table (%s
     Object.assign(api, {
       background: {
         readPagePrinterTestPage:
-          state === "test page read failed" || state === "alerts under the table"
+          state === "test page read failed" || state === "a row refusal alongside a read alert"
             ? vi.fn().mockRejectedValue({ code: "connection.failed" })
             : vi.fn().mockResolvedValue(testPage ?? null),
       },
@@ -1685,15 +1686,19 @@ describe.each(["light", "dark"] as const)("A4 printers in the printers table (%s
       await flush(el);
       expect(q(el, "[data-test=delete-confirm]")).not.toBeNull();
     }
-    if (state === "alerts under the table") {
+    if (state === "a row refusal alongside a read alert") {
       // pp1's page goes out and its re-read fails; pp2's is refused from the row menu.
       q(el, "[data-test=print-test-page-pp1]")!.click();
       await vi.waitFor(() => expect(q(el, "[data-test=page-printers-read-error]")).not.toBeNull());
       q(el, "[data-test=print-test-page-pp2]")!.click();
-      await vi.waitFor(() =>
-        expect(q(el, "[data-test=page-printers-action-error]")).not.toBeNull(),
-      );
-      await flush(el);
+      await vi.waitFor(() => {
+        const refusal = q(el, '#printers-table wt-banner[variant="floating-dismissible"]');
+        expect(refusal?.getAttribute("role")).toBe("alert");
+        expect(refusal?.shadowRoot?.querySelector(".message")?.textContent?.trim()).toBe(
+          codeMessage("page_printer.not_found"),
+        );
+      });
+      expect(q(el, "[data-test=page-printers-read-error]")).not.toBeNull();
     }
     await expectNoA11yViolations(host);
   });

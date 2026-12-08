@@ -6044,7 +6044,9 @@ describe("Delete", () => {
     [...dialogOf(el)!.shadowRoot!.querySelectorAll<HTMLElement>("[data-group], [data-note]")].map(
       (node) => node.dataset.group ?? "note",
     );
-  const pageError = (el: DevicesScreen) => q(el, "[data-test=page-error]")?.textContent?.trim();
+  const pageError = (el: DevicesScreen) =>
+    devicesTable(el).querySelector<HTMLElementTagNameMap["wt-banner"]>("wt-banner")?.message ||
+    q(el, "[data-test=page-error]")?.textContent?.trim();
   const rowOf = (el: DevicesScreen, id: string) =>
     devicesTable(el).shadowRoot!.querySelector(`tr[data-row-key="${id}"]`);
 
@@ -6281,6 +6283,42 @@ describe("Delete", () => {
       expect(api.deleteDevice).toHaveBeenCalledTimes(from === "read" ? 0 : 1);
       cleanupWidgets();
     }
+  });
+
+  it("floats a stale row refusal below the table toolbar until the next search", async () => {
+    const { api, el } = await mounted({
+      getDeviceDeleteImpact: vi.fn().mockRejectedValue(coded("device.not_found")),
+    });
+    vi.mocked(api.listDevices).mockResolvedValue([devices[1]!]);
+    await openDelete(el, "d1");
+
+    const table = devicesTable(el);
+    const panel = () =>
+      table.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        'wt-banner[variant="floating-dismissible"]',
+      );
+    expect(panel()?.message).toBe(codeMessage("device.not_found"));
+    const toolbar = table.shadowRoot!.querySelector('[part="toolbar"]')!;
+    const boundary = panel()!.parentElement!;
+    expect(boundary.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      toolbar.getBoundingClientRect().bottom,
+    );
+    const heading = table.shadowRoot!.querySelector("thead")!;
+    expect(panel()!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      heading.getBoundingClientRect().bottom - 0.5,
+    );
+
+    let search: unknown;
+    table.addEventListener("wt-search-change", (event) => {
+      search = (event as CustomEvent).detail;
+    });
+    await userEvent.fill(
+      page.elementLocator(tableSearchInput(table.shadowRoot!)),
+      "Another device",
+    );
+    await flush(el);
+    expect(panel()).toBeNull();
+    expect(search).toEqual({ value: "Another device" });
   });
 
   it("a device deleted in another tab closes its open edit without asking about drafts", async () => {

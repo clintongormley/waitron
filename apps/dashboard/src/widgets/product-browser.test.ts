@@ -859,21 +859,30 @@ it("shows a refused drop in the Move footer and keeps the destination and select
   const move = dialog(el)!;
   await vi.waitFor(() =>
     expect(move.querySelector('[slot="footer"] [role="alert"]')?.textContent).toContain(
-      "Choose a parent outside",
+      "The parent category cannot be this category",
     ),
   );
   expect(count(el)).toBe("1 selected");
   expect(move.open).toBe(true);
   expect(move.querySelector("wt-combobox")!.value).toBe("f");
-  const notice = () => el.shadowRoot!.querySelector<HTMLElement>('[data-test="list-action-error"]');
-  expect(notice()?.textContent).toContain("Choose a parent outside");
-  expect(notice()?.getAttribute("role")).toBeNull();
-  const scrolled = vi.spyOn(notice()!, "scrollIntoView");
+  const notice = () =>
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+      "wt-banner[variant=floating-dismissible]",
+    );
+  expect(notice()).toBeNull();
+  expect(el.shadowRoot!.querySelector('[data-test="list-action-error"]')).toBeNull();
+  const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+  scrolled.mockClear();
   const closed = dialogClosed(move);
   await userEvent.keyboard("{Escape}");
   await closed;
-  await vi.waitFor(() => expect(notice()?.getAttribute("role")).toBe("alert"));
-  expect(scrolled).toHaveBeenCalled();
+  await vi.waitFor(() => expect(notice()?.getAttribute("role")).toBe("group"));
+  expect(notice()?.message).toContain("The parent category cannot be this category");
+  const heading = (await tableOf(el)).shadowRoot!.querySelector("thead")!;
+  expect(notice()!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    heading.getBoundingClientRect().bottom - 0.5,
+  );
+  expect(scrolled).not.toHaveBeenCalled();
   scrolled.mockRestore();
   await press(el, "cancel-selection");
   expect(notice()).toBeNull();
@@ -1384,15 +1393,18 @@ it("shows a refused Move ahead of a category refusal left over from Tree", async
   await nameBox(el);
   await userEvent.keyboard("Drinks");
   await chooseView(el, "List");
-  const notice = () => el.shadowRoot!.querySelector('[data-test="list-action-error"]');
-  await vi.waitFor(() =>
-    expect(notice()?.textContent).toContain(codeMessage("category.name_taken")),
-  );
+  const notice = () => el.shadowRoot!.querySelector("wt-banner");
+  await vi.waitFor(() => expect(notice()?.message).toContain(codeMessage("category.name_taken")));
   await selectKeys(el, ["bread"]);
   await press(el, "move");
   await destination(el, "f");
   await confirmDrop(el);
-  await vi.waitFor(() => expect(notice()?.textContent).toContain("Choose a parent outside"));
+  await vi.waitFor(() =>
+    expect(operationAlert(el)?.textContent).toContain(
+      "The parent category cannot be this category",
+    ),
+  );
+  expect(notice()).toBeNull();
 });
 
 it("ends Select when the last List product goes away", async () => {
@@ -3182,10 +3194,7 @@ it("shows a move refused for a duplicate name in the move dialog, keeping the ch
   );
   expect(el.shadowRoot!.querySelector("wt-combobox")!.value).toBe("d");
   expect(count(el)).toBe("1 selected");
-  expect(
-    el.shadowRoot!.querySelector('[slot="toolbar-bottom"][data-test="list-action-error"]')
-      ?.textContent,
-  ).toContain("Another category in the same place already has this name.");
+  expect(el.shadowRoot!.querySelector("wt-banner")).toBeNull();
 });
 it("shows a delete refused because a moved-up category's name is taken in the delete dialog", async () => {
   const el = await mountBrowser();
@@ -4589,7 +4598,7 @@ it.each(["move", "delete"])(
     await vi.waitFor(() => expect(operationAlert(el)).not.toBeNull());
     expect(dialog(el)!.open).toBe(true);
     expect(operationAlert(el)!.textContent).toBe(
-      "Choose a parent outside this category and its descendants.",
+      "The parent category cannot be this category or one of its subcategories.",
     );
     const alert = operationAlert(el)!;
     expect(alert.closest("[slot=footer]") ?? alert.closest(".footer")).not.toBeNull();
@@ -4916,14 +4925,10 @@ it.each(["typed blur", "blank blur", "Escape"])(
     await menuAction(el, exit === "typed blur" ? "rename-f" : "add-category-root");
     const box = await nameBox(el);
     refuse({ code: "category.invalid" });
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent?.trim()).toBe(
-        codeMessage("category.invalid"),
-      ),
-    );
-    expect(el.shadowRoot!.querySelector('[role="alert"]')?.getAttribute("slot")).toBe(
-      "toolbar-bottom",
-    );
+    const panel = () => el.shadowRoot!.querySelector("wt-banner");
+    await vi.waitFor(() => expect(panel()?.message).toBe(codeMessage("category.invalid")));
+    expect(panel()?.getAttribute("role")).toBe("alert");
+    expect(panel()!.getBoundingClientRect().width).toBeGreaterThan(0);
     expect(box.error).toBe("");
     if (exit === "Escape") await userEvent.keyboard("{Escape}");
     else {
@@ -4934,11 +4939,9 @@ it.each(["typed blur", "blank blur", "Escape"])(
     if (exit === "typed blur")
       expect(el.api.updateCategory).toHaveBeenCalledExactlyOnceWith("f", { name: "Fresh" });
     else expect(el.api.createCategory).toHaveBeenCalledOnce();
-    expect(
-      el.shadowRoot!.querySelector('[slot="toolbar-bottom"][role="alert"]')?.textContent?.trim(),
-    ).toBe(codeMessage("category.invalid"));
+    expect(panel()?.message).toBe(codeMessage("category.invalid"));
     await menuAction(el, "add-category-d");
-    expect(el.shadowRoot!.querySelector('[slot="toolbar-bottom"][role="alert"]')).toBeNull();
+    expect(panel()).toBeNull();
   },
 );
 
@@ -4959,8 +4962,8 @@ it("keeps the old name, and sends nothing more, when a refused rename is left wi
   const box = await nameBox(el);
   await userEvent.keyboard("Beverages{Enter}");
   await vi.waitFor(() => expect(box.error).not.toBe(""));
-  const notice = () => el.shadowRoot!.querySelector('[slot="toolbar-bottom"][role="alert"]');
-  expect(notice()?.textContent?.trim()).toBe(box.error);
+  const notice = () => el.shadowRoot!.querySelector("wt-banner");
+  expect(notice()?.message).toBe(box.error);
   await userEvent.keyboard("{Escape}");
   const table = await tableOf(el);
   await vi.waitFor(() =>

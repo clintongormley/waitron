@@ -1,0 +1,63 @@
+import { css, html, nothing, type ReactiveController, type ReactiveControllerHost } from "lit";
+import "./components/wt-banner.js";
+
+const actions = [
+  "wt-row-actions-toggle",
+  "wt-search-change",
+  "wt-query-change",
+  "wt-filter-change",
+  "wt-sort-change",
+  "wt-selection-change",
+];
+
+export class ListRefusalActions implements ReactiveController {
+  static readonly styles = css`
+    .list-refusal {
+      position: sticky;
+      inset-block-start: 0;
+      inset-inline-start: 0;
+      z-index: 4;
+    }
+  `;
+
+  constructor(
+    private readonly host: ReactiveControllerHost & HTMLElement,
+    private readonly list: string,
+    readonly clear: () => void,
+  ) {
+    host.addController(this);
+  }
+
+  hostConnected(): void {
+    for (const action of actions) this.host.addEventListener(action, this.#onAction, true);
+  }
+
+  hostDisconnected(): void {
+    for (const action of actions) this.host.removeEventListener(action, this.#onAction, true);
+  }
+
+  readonly #onAction = (event: Event): void => {
+    if (
+      event.type === "wt-row-actions-toggle" &&
+      !(event as CustomEvent<{ open: boolean }>).detail.open
+    )
+      return;
+    if (event.composedPath().some((part) => part instanceof Element && part.matches(this.list)))
+      this.clear();
+  };
+
+  render(message: string | null, closeLabel: string, slot?: string, announce = true) {
+    return message
+      ? html`<div class="list-refusal" slot=${slot ?? nothing}>
+          <wt-banner
+            variant="floating-dismissible"
+            tone="error"
+            role=${announce ? "alert" : "group"}
+            .message=${message}
+            .closeLabel=${closeLabel}
+            @wt-close=${this.clear}
+          ></wt-banner>
+        </div>`
+      : nothing;
+  }
+}

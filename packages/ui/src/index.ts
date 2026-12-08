@@ -309,6 +309,7 @@ export { WtPoweredBy } from "./components/wt-powered-by.js";
 export { WtWaitronLockup } from "./components/wt-waitron-lockup.js";
 
 export { ReorderController, type ReorderModel } from "./reorder-table.js";
+export { ListRefusalActions } from "./list-refusal-actions.js";
 export { reorder } from "./reorder.js";
 export {
   pinnedRowLink,

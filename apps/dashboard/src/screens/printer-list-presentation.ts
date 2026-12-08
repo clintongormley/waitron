@@ -490,3 +490,27 @@ export function renderPrinterAttention(rows: PrinterTableRow[], showOnly?: () =>
     >
   </wt-banner>`;
 }
+
+const listNoticeCopy = {
+  testPageSent: { test: "print-test-page-notice", key: "printers.test_page_sent", param: "name" },
+  everyStation: { test: "every-station-notice", key: "printers.every_station_done", param: "name" },
+  pairedAgain: { test: "pair-again-done", key: "printers.pair_again_done", param: "printer" },
+} as const;
+
+export const PRINTER_NOTICE_MS = 4000;
+
+export function printerListNotice(
+  kind: keyof typeof listNoticeCopy,
+  name: string | null,
+  dismiss: () => void,
+): TemplateResult | typeof nothing {
+  if (name === null) return nothing;
+  const { test, key, param } = listNoticeCopy[kind];
+  return html`<wt-notice
+    class="sent"
+    data-test=${test}
+    .duration=${PRINTER_NOTICE_MS}
+    @wt-notice-gone=${dismiss}
+    >${fill(key, { [param]: name })}</wt-notice
+  >`;
+}

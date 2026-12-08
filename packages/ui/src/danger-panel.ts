@@ -87,7 +87,7 @@ export function dangerPanelStyles(panel: string): CSSResult {
     }
 
     /* A wrapped button or a further line starts under the words, past the icon and its gap. */
-    ${at}:has(> [data-danger-icon])
+    ${at}:not([data-floating-refusal]):has(> [data-danger-icon])
       > :not([data-danger-icon], [data-danger-title], [data-danger-words]) {
       margin-inline-start: calc(${iconSize} + ${columnGap});
     }
@@ -97,7 +97,7 @@ export function dangerPanelStyles(panel: string): CSSResult {
       max-inline-size: calc(100% - ${iconSize} - ${columnGap});
     }
 
-    ${at}:has(> [data-danger-icon])
+    ${at}:not([data-floating-refusal]):has(> [data-danger-icon])
       > :not([data-danger-icon], [data-danger-title], [data-danger-words], wt-button) {
       flex-basis: calc(100% - ${iconSize} - ${columnGap});
     }
@@ -131,6 +131,30 @@ export function dangerPanelStyles(panel: string): CSSResult {
       ${at}:has(> [data-danger-icon]) > :is([data-danger-title], [data-danger-words]) {
         margin-inline-start: calc(${iconSize} + ${columnGap});
       }
+    }
+
+    ${at}[data-floating-refusal] {
+      flex-wrap: nowrap;
+      padding-block: 0;
+      border: 1px solid var(--wt-color-danger-pulse-dim);
+      border-radius: var(--wt-radius-lg);
+    }
+
+    ${at}[data-floating-refusal] > [data-danger-title] {
+      flex-basis: 0;
+      font: inherit;
+    }
+
+    ${at}[data-floating-refusal] > wt-icon-button {
+      flex: none;
+      margin: 0;
+      --wt-font-size-md: var(--wt-space-4);
+    }
+
+    ${at}[data-floating-refusal] > wt-icon-button::part(button) {
+      border-color: transparent;
+      background: transparent;
+      color: var(--wt-color-text-muted);
     }
 
     @media (forced-colors: active) {

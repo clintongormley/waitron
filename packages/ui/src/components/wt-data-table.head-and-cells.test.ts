@@ -6,11 +6,13 @@ import {
   cleanup,
   elementPixels,
   emulateForcedColours,
+  host,
   mount,
 } from "../test-helpers.js";
 import type { WtButton } from "./wt-button.js";
 import type { WtCombobox } from "./wt-combobox.js";
 import type { DataTableColumn, WtDataTable } from "./wt-data-table.js";
+import "./wt-banner.js";
 import "./wt-button.js";
 import "./wt-switch.js";
 import "./wt-data-table.js";
@@ -1514,4 +1516,48 @@ test("a table whose first column stays put fades its far edge only while columns
   expect(faded()).toBe(false);
   await scrolled(scroll.scrollWidth - scroll.clientWidth - 1);
   expect(faded()).toBe(true);
+});
+
+async function tableWithRefusal(rows: number, width: number) {
+  const table =
+    (await mount(`<wt-data-table><div slot="row-refusal" style="position:sticky;inset-block-start:0;z-index:4">
+    <wt-banner variant="floating-dismissible" tone="error" close-label="Close" message="This category and its subcategories cannot be chosen as its parent category."></wt-banner>
+    </div></wt-data-table>`)) as WtDataTable<string>;
+  host.style.width = width + "px";
+  table.denseRows = true;
+  table.columns = [{ key: "name", label: "Name", cell: (name) => name }];
+  table.rows = Array.from({ length: rows }, (_, index) => "Row " + index);
+  table.rowKey = (name) => name;
+  await table.updateComplete;
+  await new Promise(requestAnimationFrame);
+  await new Promise(requestAnimationFrame);
+  return table.querySelector("wt-banner")!;
+}
+
+test.each([390, 1440])(
+  "the whole refusal is visible beside a one-row list (%d px)",
+  async (width) => {
+    const previous = [innerWidth, innerHeight] as const;
+    try {
+      await page.viewport(width, 844);
+      const panel = await tableWithRefusal(1, width);
+      const close = panel.shadowRoot!.querySelector("wt-icon-button")!;
+      const box = close.getBoundingClientRect();
+      expect(panel.shadowRoot!.elementFromPoint(box.x + box.width / 2, box.bottom - 2)).toBe(close);
+    } finally {
+      await page.viewport(...previous);
+    }
+  },
+);
+
+test("a refusal remains visible when the pane surrounding an uncapped table scrolls", async () => {
+  const panel = await tableWithRefusal(35, 390);
+  host.style.height = "340px";
+  host.style.overflowY = "auto";
+  host.scrollTop = 500;
+  await new Promise(requestAnimationFrame);
+  expect(host.scrollTop).toBeGreaterThan(0);
+  expect(panel.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    host.getBoundingClientRect().top - 0.5,
+  );
 });

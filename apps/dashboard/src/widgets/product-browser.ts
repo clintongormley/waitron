@@ -11,6 +11,7 @@ import {
   leaveCoordinatorFor,
   FormFeedback,
   formMessage,
+  ListRefusalActions,
   formMessageStyles,
 } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
@@ -54,7 +55,6 @@ import { refusalText } from "./delete-refusal.js";
 import {
   clearProductSearch,
   hiddenProductSave,
-  productListActionFeedback,
   productRoutingFeedback,
   productAvailabilityFeedback,
   productAvailabilityFeedbackStyles,
@@ -98,6 +98,7 @@ export class ProductBrowser extends LitElement {
     observeProductsWidth(this, (phone) => (this.phone = phone));
   }
   static override styles = [
+    ListRefusalActions.styles,
     baseStyles,
     deleteExtraListWarningStyles,
     routingPreviewStyles,
@@ -192,7 +193,7 @@ export class ProductBrowser extends LitElement {
   readonly #takeawayVatActions = new ProductTakeawayVatActions(this, this.#availability, () =>
     this.#focusSelectionExit(),
   );
-  @state() private actionError = "";
+  @state() private actionError: { message: string; announced: boolean } | null = null;
   readonly #operationOwner = {};
   #operationScope?: DraftScope<OperationDraft>;
   #operationLeave?: LeaveCoordinator;
@@ -312,9 +313,16 @@ export class ProductBrowser extends LitElement {
       this.#folderMadeAt = this.routing ? folderMadeAt(this.routing, this.categories) : new Map();
   }
 
-  get #actionNotice(): string {
-    if (this.view === "list") return this.actionError || this.nameError;
-    return (this.nameDraft?.kind === "rename" && this.nameError) || this.actionError;
+  readonly #listRefusals = new ListRefusalActions(this, "dashboard-product-list", () => {
+    if (!this.#actionNotice) return;
+    this.actionError = null;
+    this.nameError = "";
+  });
+
+  get #actionNotice() {
+    const nameError = this.nameError ? { message: this.nameError, announced: false } : null;
+    if (this.view === "list") return this.actionError ?? nameError;
+    return (this.nameDraft?.kind === "rename" ? nameError : null) ?? this.actionError;
   }
 
   override updated(changed: PropertyValues): void {
@@ -345,16 +353,6 @@ export class ProductBrowser extends LitElement {
         this.#revealed = id;
         void this.#list()?.revealCategory(id);
       }
-    }
-    if (
-      this.#actionNotice &&
-      !this.operation &&
-      !this.colorTarget &&
-      ["actionError", "nameError", "operation", "colorTarget"].some((key) => changed.has(key))
-    ) {
-      this.renderRoot
-        .querySelector('[data-test="list-action-error"]')
-        ?.scrollIntoView({ block: "nearest" });
     }
   }
 
@@ -404,6 +402,7 @@ export class ProductBrowser extends LitElement {
     if (created && id !== null && name === undefined) await list?.revealProduct(id);
   }
   readonly #clearProductSearch = (): void => {
+    this.#listRefusals.clear();
     const saved = this.hiddenSave;
     this.search = "";
     this.hiddenSave = null;
@@ -525,7 +524,7 @@ export class ProductBrowser extends LitElement {
 
   #openMove(keys = this.selected, droppedDestination?: string): void {
     if (this.operationBusy || this.summaryLoading) return;
-    this.actionError = "";
+    this.#listRefusals.clear();
     this.#operationFeedback.reset();
     this.summaryFailed = false;
     this.operationSelection = this.#outermost(productSelectionOf(keys));
@@ -537,7 +536,7 @@ export class ProductBrowser extends LitElement {
   }
   async #openDelete(keys = this.selected): Promise<void> {
     if (this.operationBusy || this.summaryLoading) return;
-    this.actionError = "";
+    this.#listRefusals.clear();
     this.#operationFeedback.reset();
     const selection = productSelectionOf(keys);
     this.operationSelection = selection;
@@ -621,7 +620,7 @@ export class ProductBrowser extends LitElement {
     )
       return;
     this.operationBusy = true;
-    this.actionError = "";
+    this.actionError = null;
     this.#operationScope?.commit(this.#operationBaseline);
     this.operationError = "";
     try {
@@ -670,7 +669,8 @@ export class ProductBrowser extends LitElement {
       this.operationError = refusalText(code, (error as { params?: unknown } | null)?.params, {
         includeSingleProduct: this.operationSelection.categoryIds.length > 0,
       });
-      if (operation === "move") this.actionError = this.operationError;
+      if (operation === "move")
+        this.actionError = { message: this.operationError, announced: true };
     } finally {
       this.operationBusy = false;
     }
@@ -959,7 +959,7 @@ export class ProductBrowser extends LitElement {
     } catch (error) {
       const message = Object.values(categoryRefusalErrors(error, parentId))[0]!;
       if (this.nameDraft === draft) this.nameError = message;
-      else this.actionError = message;
+      else this.actionError = { message, announced: false };
     }
   }
   #renamed(draft: CategoryNameDraft | null): CategorySummary | undefined {
@@ -1010,7 +1010,7 @@ export class ProductBrowser extends LitElement {
   }
 
   async #leaveSelection(): Promise<void> {
-    this.actionError = "";
+    this.#listRefusals.clear();
     this.#resetSelection();
     this.selecting = false;
     await this.updateComplete;
@@ -1060,6 +1060,7 @@ export class ProductBrowser extends LitElement {
     const batchNotice = this.tableHidden
       ? null
       : this.#availability.noticeFor(this.selecting, this.#selectionVersion);
+    const actionNotice = this.operation || this.colorTarget ? null : this.#actionNotice;
     return html`${productAvailabilityFeedback(this.#availability.refusal)}${productBatchNotice(
         batchNotice,
         this.#dismissBatchNotice,
@@ -1105,7 +1106,7 @@ export class ProductBrowser extends LitElement {
         @add-category=${(event: CustomEvent<{ parentId: string | null }>) => {
           event.stopPropagation();
           this.search = "";
-          this.actionError = "";
+          this.actionError = null;
           this.nameError = "";
           this.nameDraft = { kind: "create", parentId: event.detail.parentId };
         }}
@@ -1118,7 +1119,7 @@ export class ProductBrowser extends LitElement {
         .optionLists=${this.optionLists}
         @rename-folder=${(event: CustomEvent<{ folderId: string }>) => {
           event.stopPropagation();
-          this.actionError = "";
+          this.actionError = null;
           this.nameError = "";
           this.nameDraft = { kind: "rename", categoryId: event.detail.folderId };
         }}
@@ -1153,6 +1154,7 @@ export class ProductBrowser extends LitElement {
         ${productSearchAndSelect(
           this.search,
           (search) => {
+            if (search !== this.search) this.#listRefusals.clear();
             this.search = search;
             if (search === "" && !this.#hasRowsToActOn) {
               this.renderRoot.querySelector("wt-segmented-control")?.focus();
@@ -1160,7 +1162,7 @@ export class ProductBrowser extends LitElement {
           },
           this.selecting,
           () => {
-            this.actionError = "";
+            this.actionError = null;
             this.#resetSelection();
             this.selecting = !this.selecting;
           },
@@ -1181,9 +1183,15 @@ export class ProductBrowser extends LitElement {
           availabilityWaiting: availability.some((id) => this.#availability.pending.has(id)),
           availabilityWriting: this.#availability.batch,
           showAvailabilityProgress: this.#availability.selectionVersion === this.#selectionVersion,
-          markAvailability: (available) => void this.#availability.markSelected(available),
+          markAvailability: (available) => {
+            this.#listRefusals.clear();
+            void this.#availability.markSelected(available);
+          },
           takeawayVat: this.takeawayVat,
-          changeTakeawayVat: () => this.#takeawayVatActions.open(),
+          changeTakeawayVat: () => {
+            this.#listRefusals.clear();
+            this.#takeawayVatActions.open();
+          },
           move: () => this.#openMove(),
           remove: () => void this.#openDelete(),
           done: () => void this.#leaveSelection(),
@@ -1194,7 +1202,12 @@ export class ProductBrowser extends LitElement {
             ? clearProductSearch(this.#clearProductSearch, "no-matches-action")
             : hiddenProductSave(this.hiddenSave.name, this.#clearProductSearch)
         }
-        ${productListActionFeedback(this.#actionNotice, !this.operation && !this.colorTarget)}
+        ${this.#listRefusals.render(
+          actionNotice?.message ?? null,
+          t("action.close"),
+          "row-refusal",
+          !actionNotice?.announced,
+        )}
       </dashboard-product-list>
       ${this.#operationDialog()}${this.#takeawayVatActions.render({ vatRates: this.vatRates, today: this.takeawayVatToday })}<dashboard-category-color-form
         .open=${this.colorTarget !== null}

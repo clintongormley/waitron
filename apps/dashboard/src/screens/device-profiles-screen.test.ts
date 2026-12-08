@@ -1485,7 +1485,9 @@ it.each(["connection.failed", "server.internal"])(
       { liveData: new LiveData() },
     );
     const el = await mount(api);
-    const alert = () => inScreenOrRow(el, "[role=alert]")?.textContent?.trim();
+    const alert = () =>
+      el.shadowRoot!.querySelector("wt-banner")?.message ||
+      inScreenOrRow(el, "[role=alert]")?.textContent?.trim();
     vi.mocked(api.listDeviceProfiles).mockRejectedValue({ code: "connection.failed" });
     api.liveData.refresh();
     await vi.waitFor(() => expect(alert()).toBe(codeMessage("connection.failed")));
@@ -1507,6 +1509,26 @@ it.each(["connection.failed", "server.internal"])(
     );
     await flush(el);
     expect(alert()).toBe(codeMessage("connection.failed"));
+  },
+);
+
+it.each(["connection.failed", "device_profile.not_found"])(
+  "floats a refused profile copy (%s) until a row menu opens again",
+  async (code) => {
+    const el = await mount(stubApi({ copyDeviceProfile: vi.fn().mockRejectedValue({ code }) }));
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    const panel = () =>
+      table.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        "wt-banner[variant=floating-dismissible]",
+      );
+    await profileAction(el, "duplicate-p1");
+    await vi.waitFor(() => expect(panel()).not.toBeNull());
+    expect(panel()!.message).toBe(codeMessage(code));
+
+    const menu = profileListRoot(el).querySelector('tr[data-row-key="p2"] wt-row-actions')!;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await flush(el);
+    expect(panel()).toBeNull();
   },
 );
 
@@ -4177,14 +4199,14 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     );
   });
 
-  it("a duplicate whose reader copy fails says so at the bottom, and the copy stays", async () => {
+  it("a duplicate whose reader copy fails shows the refusal, and the copy stays", async () => {
     const { api, el } = await duplicateListed({
       setProfileReaders: vi.fn().mockRejectedValue({ code: "reader.not_found" }),
     });
     expect(vi.mocked(api.copyDeviceProfile).mock.calls[0]![0]).toBe("p1");
     expect(api.copyDeviceProfile).toHaveBeenCalledTimes(1);
     expect(api.deleteDeviceProfile).not.toHaveBeenCalled();
-    expect(inScreenOrRow(el, "[role=alert]")?.textContent?.trim()).toBe(
+    expect(el.shadowRoot!.querySelector("wt-banner")?.message).toBe(
       codeMessage("reader.not_found"),
     );
   });

@@ -173,6 +173,56 @@ const panelMarkup =
 const bar = (el: WtBanner) => el.shadowRoot!.querySelector<HTMLElement>(".bar")!;
 const icon = (el: WtBanner) => el.shadowRoot!.querySelector<SVGElement>("svg[data-danger-icon]");
 
+const refusalMarkup =
+  '<wt-banner variant="floating-dismissible" tone="error" close-label="Close" message="The device could not be updated."></wt-banner>';
+
+test("the floating refusal covers the top of the list without moving its rows", async () => {
+  const el = (await mount(`${refusalMarkup}<p>First row</p>`)) as WtBanner;
+  host.style.cssText = "position: relative; width: 390px";
+  const row = el.nextElementSibling!;
+  const rowTop = row.getBoundingClientRect().top;
+  await shown(el);
+  const panel = getComputedStyle(bar(el));
+  expect(panel.borderTopWidth).toBe("1px");
+  expect(panel.borderTopLeftRadius).toBe("16px");
+  expect(icon(el)?.querySelector("path")?.getAttribute("d")).toContain("M12 3 2 21h20L12 3Z");
+  expect(el.getBoundingClientRect().top).toBe(host.getBoundingClientRect().top);
+  expect(el.getBoundingClientRect().bottom).toBeGreaterThan(row.getBoundingClientRect().top);
+  const close = el.shadowRoot!.querySelector("wt-icon-button")!.getBoundingClientRect();
+  const panelBox = bar(el).getBoundingClientRect();
+  const words = el.shadowRoot!.querySelector(".message")!.getBoundingClientRect();
+  expect(panelBox.right - close.right).toBeLessThan(24);
+  expect(words.width).toBeGreaterThan(240);
+  el.remove();
+  expect(row.getBoundingClientRect().top).toBe(rowTop);
+});
+
+test("the floating refusal announces the failure and its Close button emits wt-close", async () => {
+  const el = (await mount(refusalMarkup)) as WtBanner;
+  host.style.position = "relative";
+  await shown(el);
+  expect(el.getAttribute("role")).toBe("alert");
+  expect(message(el)).toBe("The device could not be updated.");
+  const close = el.shadowRoot!.querySelector("wt-icon-button")!;
+  await close.updateComplete;
+  const control = close.shadowRoot!.querySelector("button")!;
+  expect(control.getAttribute("aria-label")).toBe("Close");
+  expect(control.getBoundingClientRect().height).toBe(44);
+  expect(control.getBoundingClientRect().width).toBe(44);
+  const closeIcon = control.querySelector("wt-icon")!;
+  await closeIcon.updateComplete;
+  const drawing = closeIcon.shadowRoot!.querySelector("svg")!;
+  expect(drawing.getBoundingClientRect().width).toBe(16);
+  expect(drawing.getBoundingClientRect().height).toBe(16);
+  expect(drawing.getBBox().width).toBe(12);
+  const closed = vi.fn();
+  host.addEventListener("wt-close", closed);
+  control.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(closed).toHaveBeenCalledOnce();
+  expect(closed.mock.calls[0]![0]).toMatchObject({ composed: true, detail: {} });
+});
+
 test("the panel variant draws a lifted danger-tinted panel with 10 px corners and no strip edges", async () => {
   const el = (await mount(panelMarkup)) as WtBanner;
   host.style.setProperty("--wt-color-notice-danger-tint", "rgb(31, 32, 33)");

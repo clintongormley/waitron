@@ -35,7 +35,10 @@ import {
 import {
   columnGroups,
   headingLabel,
+  padTableScrollForHeading,
+  placeRowRefusal,
   tableHeadingStyles,
+  tableRefusalStyles,
   withHeadingHelp,
 } from "./wt-data-table-heading.js";
 import {
@@ -200,6 +203,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
   static override styles = [
     baseStyles,
     tableHeadingStyles,
+    tableRefusalStyles,
     tableReportStyles,
     tableFilterStyles,
     rowActivateButtonStyles,
@@ -444,11 +448,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
         flex: 1 1 auto;
         min-block-size: 0;
         gap: var(--wt-space-3);
-      }
-
-      .table-body > :is(.scroll, .empty, .table-loading) {
-        flex: 1 1 0;
-        min-width: 0;
       }
 
       .filters-panel[data-side] {
@@ -1008,7 +1007,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
   #widthsReleased = false;
   #observedScroll: Element | null = null;
   /** Keeps a revealed or focused row clear of the headings held over the top of the box. */
-  readonly #headObserver = new ResizeObserver(() => this.#padScroll());
+  readonly #headObserver = new ResizeObserver(() => padTableScrollForHeading(this.renderRoot));
   #observedHead: Element | null = null;
   #remembered: Set<string> | null = null;
 
@@ -1087,20 +1086,13 @@ export class WtDataTable<Row = unknown> extends LitElement {
     this.#narrowFrame = null;
   }
 
-  #padScroll(): void {
-    const scroll = this.renderRoot.querySelector<HTMLElement>(".scroll");
-    const head = this.renderRoot.querySelector("thead");
-    if (scroll)
-      scroll.style.scrollPaddingBlockStart = head ? `${head.getBoundingClientRect().height}px` : "";
-  }
-
   #observeHead(): void {
     const head = this.renderRoot.querySelector("thead");
     if (head === this.#observedHead) return;
     this.#headObserver.disconnect();
     if (head) this.#headObserver.observe(head);
     this.#observedHead = head;
-    this.#padScroll();
+    padTableScrollForHeading(this.renderRoot);
   }
 
   #hasFilters(): boolean {
@@ -2601,7 +2593,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
     }
     if (closed.length > 0) this.#setOpen(closed, true);
     await this.updateComplete;
-    this.#padScroll();
+    padTableScrollForHeading(this.renderRoot);
     const tr = this.shadowRoot!.querySelector(`tr[data-row-key="${CSS.escape(key)}"]`);
     if (!tr) return;
     tr.scrollIntoView({ block: "nearest" });
@@ -2863,7 +2855,15 @@ export class WtDataTable<Row = unknown> extends LitElement {
                 .value=${this.searchText}
                 @wt-change=${(event: CustomEvent<{ value: string }>) => {
                   event.stopPropagation();
+                  if (this.searchText === event.detail.value) return;
                   this.searchText = event.detail.value;
+                  this.dispatchEvent(
+                    new CustomEvent("wt-search-change", {
+                      bubbles: true,
+                      composed: true,
+                      detail: { value: this.searchText },
+                    }),
+                  );
                 }}
               ></wt-input>`
             : nothing
@@ -3030,13 +3030,17 @@ export class WtDataTable<Row = unknown> extends LitElement {
         ? this.#readState.error(this.readError)
         : nothing;
     const tags = this.#filterTags.active();
+    const rows = html`<div class="table-rows">
+      <slot name="row-refusal" @slotchange=${placeRowRefusal}></slot>
+      ${content}
+    </div>`;
     return html`${this.#renderToolbar(tags.length)}${this.#filterTags.render(tags, (event) => this.#clearAllFilters(event), !this.filtersOpen)}<slot
         name="toolbar-bottom"
       ></slot
       >${notice}${
         this.#hasFilters()
-          ? html`<div class="table-body">${this.#renderFiltersPanel()}${content}</div>`
-          : content
+          ? html`<div class="table-body">${this.#renderFiltersPanel()}${rows}</div>`
+          : rows
       }${this.#renderPaging()}`;
   }
 

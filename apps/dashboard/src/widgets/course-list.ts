@@ -2,6 +2,7 @@ import { guideHref } from "../help-guide.js";
 import {
   rowActionTail,
   ReorderController,
+  ListRefusalActions,
   baseStyles,
   belongsToComposition,
   reorder,
@@ -13,6 +14,7 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { keyed } from "lit/directives/keyed.js";
+import { ref } from "lit/directives/ref.js";
 import { live } from "lit/directives/live.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -112,6 +114,7 @@ function timingOptions(savedMinutes: number | null) {
 @customElement("dashboard-course-list")
 export class CourseList extends LitElement {
   static override styles = [
+    ListRefusalActions.styles,
     baseStyles,
     ReorderController.styles,
     ReorderController.tableStyles,
@@ -119,6 +122,7 @@ export class CourseList extends LitElement {
     css`
       :host {
         display: block;
+        --wt-floating-refusal-offset: 0px;
       }
       thead th {
         padding: var(--wt-space-3) var(--wt-space-1);
@@ -198,6 +202,28 @@ export class CourseList extends LitElement {
   #deletingWaiters: (() => void)[] = [];
   /** Whether `errorKey` is a read's failure, the only message the reads' recovery may clear. */
   #readErrorShown = false;
+  readonly #listRefusals = new ListRefusalActions(this, ".table-wrap", () => {
+    if (this.#listRefusal) this.#showError(null);
+  });
+
+  readonly #headingSize = new ResizeObserver(([entry]) => this.#setHeadingOffset(entry?.target));
+
+  #setHeadingOffset(heading?: Element): void {
+    this.style.setProperty(
+      "--wt-floating-refusal-offset",
+      `${heading?.getBoundingClientRect().height ?? 0}px`,
+    );
+  }
+
+  readonly #observeHeading = (heading?: Element): void => {
+    this.#headingSize.disconnect();
+    this.#setHeadingOffset(heading);
+    if (heading) this.#headingSize.observe(heading);
+  };
+
+  get #listRefusal(): string | null {
+    return this.#readErrorShown ? null : this.errorKey;
+  }
   readonly #writes = new ListWriteQueue();
   /** Moves shown on screen but not yet answered: a list read meanwhile would put their rows back. */
   #movesOut = 0;
@@ -401,6 +427,7 @@ export class CourseList extends LitElement {
   // ── Names ──────────────────────────────────────────────────────────────────────────────────────
 
   async #open(id: string, name: string): Promise<void> {
+    this.#listRefusals.clear();
     this.edit = { id, name, error: "", saving: false, done: false };
     await this.#focus('wt-input[name="course-name"]');
   }
@@ -833,7 +860,7 @@ export class CourseList extends LitElement {
       aria-label=${t("kitchen.courses_title")}
     >
       <table class=${this.showCourseSettings ? "with-course-settings" : ""}>
-        <thead>
+        <thead ${ref(this.#observeHeading)}>
           <tr>
             <th scope="col"><span class="visually-hidden">${t("kitchen.reorder_course")}</span></th>
             <th scope="col" class="name-heading">
@@ -912,13 +939,14 @@ export class CourseList extends LitElement {
     const adding = this.edit?.id === NEW ? this.edit : null;
     const names = this.editingNames;
     return html`${this.readOnly ? nothing : this.#reorder.liveRegion()}
+    ${this.#listRefusals.render(this.#listRefusal ? codeMessage(this.#listRefusal) : "", t("action.close"))}
     ${
       this.courses.length === 0 && adding === null
         ? html`<p class="empty" data-test="empty">${t("kitchen.no_courses")}</p>`
         : this.#table(adding)
     }
     ${
-      this.errorKey
+      this.errorKey && this.#readErrorShown
         ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>`
         : nothing
     }

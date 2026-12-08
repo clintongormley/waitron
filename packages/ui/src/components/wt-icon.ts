@@ -121,6 +121,8 @@ export const MENU_ICONS: Record<string, string> = {
 registerIcons({
   ...MENU_ICONS,
   check: CHECK_ICON_PATH,
+  "close-thin":
+    "M2 3.06 3.06 2 8 6.94 12.94 2 14 3.06 9.06 8 14 12.94 12.94 14 8 9.06 3.06 14 2 12.94 6.94 8Z",
   // Material Symbols Outlined "home", Copyright Google, Apache-2.0, moved from its 960 grid to the 16 grid.
   home: "M4 12.67h2v-4h4v4h2v-6L8 3.67 4 6.67v6Zm-1.33 1.33v-8l5.33-4 5.33 4v8H8.67v-4H7.33v4H2.67Z",
   // Filled-in copies of the stroke icons in the till redesign's frames (where they are kept: docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md §12), moved from the 24 grid to the 16 grid.

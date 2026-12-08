@@ -4,14 +4,12 @@ import { baseStyles } from "../base-styles.js";
 import { dangerPanelIcon, dangerPanelStyles, type DangerPanelIcon } from "../danger-panel.js";
 import { delegatesFocusShadowRootOptions } from "../interactive.js";
 import "./wt-button.js";
+import "./wt-icon-button.js";
 
 export type WtBannerTone = "info" | "error";
-export type WtBannerVariant = "strip" | "panel";
+export type WtBannerVariant = "strip" | "panel" | "floating-dismissible";
 
-/**
- * A full-width strip with one message and, when given an action label, one action. The `panel`
- * variant is the danger panel instead, whatever its tone.
- */
+/** A strip or danger panel with one message and at most one action. */
 @customElement("wt-banner")
 export class WtBanner extends LitElement {
   static override shadowRootOptions = delegatesFocusShadowRootOptions;
@@ -24,15 +22,22 @@ export class WtBanner extends LitElement {
         color: var(--wt-color-text);
       }
 
-      :host(:not([variant="panel"])) {
+      :host(:not([variant="panel"], [variant="floating-dismissible"])) {
         background: var(--wt-color-surface-raised);
         border-block-end: 1px solid var(--wt-color-border);
         border-inline-start: var(--wt-space-1) solid var(--wt-color-primary);
       }
 
-      :host([tone="error"]:not([variant="panel"])) {
+      :host([tone="error"]:not([variant="panel"], [variant="floating-dismissible"])) {
         border-inline-start-color: var(--wt-color-danger);
         border-block-end-color: var(--wt-color-danger);
+      }
+
+      :host([variant="floating-dismissible"]) {
+        position: var(--wt-floating-refusal-position, absolute);
+        inset-block-start: var(--wt-floating-refusal-offset, 0px);
+        inset-inline: 0;
+        z-index: 4;
       }
 
       .bar {
@@ -63,6 +68,7 @@ export class WtBanner extends LitElement {
   @property({ attribute: "danger-icon" }) dangerIcon: DangerPanelIcon | "" = "";
   @property() message = "";
   @property({ attribute: "action-label" }) actionLabel = "";
+  @property({ attribute: "close-label" }) closeLabel = "";
   @property({ attribute: "action-variant" }) actionVariant: "primary" | "secondary" | "link" =
     "primary";
 
@@ -73,7 +79,9 @@ export class WtBanner extends LitElement {
    * arrives as a change to a live region already on the page rather than together with it. */
   override connectedCallback(): void {
     super.connectedCallback();
-    if (!this.hasAttribute("role")) this.setAttribute("role", "status");
+    if (!this.hasAttribute("role")) {
+      this.setAttribute("role", this.variant === "floating-dismissible" ? "alert" : "status");
+    }
     this.shown = false;
     this.#frame = requestAnimationFrame(() => {
       this.#frame = requestAnimationFrame(() => {
@@ -96,6 +104,11 @@ export class WtBanner extends LitElement {
     );
   };
 
+  readonly #onClose = (event: Event): void => {
+    event.stopPropagation();
+    this.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true, detail: {} }));
+  };
+
   #action() {
     return this.actionLabel === ""
       ? nothing
@@ -104,14 +117,27 @@ export class WtBanner extends LitElement {
         >`;
   }
 
+  #close() {
+    return this.closeLabel === ""
+      ? nothing
+      : html`<wt-icon-button
+          icon="close-thin"
+          .label=${this.closeLabel}
+          @click=${this.#onClose}
+        ></wt-icon-button>`;
+  }
+
   override render(): TemplateResult {
     const message = this.shown ? html`<slot name="message">${this.message}</slot>` : nothing;
-    if (this.variant === "panel")
-      return html`<div class="bar panel" part="bar">
-        ${this.dangerIcon === "" ? nothing : dangerPanelIcon(this.dangerIcon)}
+    const floating = this.variant === "floating-dismissible";
+    if (floating || this.variant === "panel") {
+      const icon = floating ? "warning" : this.dangerIcon;
+      return html`<div class="bar panel" ?data-floating-refusal=${floating} part="bar">
+        ${icon === "" ? nothing : dangerPanelIcon(icon)}
         <p class="message" data-danger-title>${message}</p>
-        ${this.#action()}
+        ${floating ? this.#close() : this.#action()}
       </div>`;
+    }
     return html`<div class="bar" part="bar">
       <div class="content" part="content">
         <slot name="icon"></slot>

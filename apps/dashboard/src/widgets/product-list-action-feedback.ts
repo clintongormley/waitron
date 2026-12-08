@@ -9,19 +9,6 @@ import type {
   ProductBatchNotice,
 } from "./product-availability-actions.js";
 
-export function productListActionFeedback(message: string, announce: boolean) {
-  return message
-    ? html`<p
-        slot="toolbar-bottom"
-        class="error"
-        data-test="list-action-error"
-        role=${announce ? "alert" : nothing}
-      >
-        ${message}
-      </p>`
-    : nothing;
-}
-
 export function productRoutingFeedback() {
   return html`<p slot="toolbar-bottom" class="error" role="status" data-test="routing-unavailable">
     ${t("folders.routing_unavailable")}
