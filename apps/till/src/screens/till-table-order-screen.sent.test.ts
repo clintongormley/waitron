@@ -88,7 +88,7 @@ it.each(["en", "es"])("shows the sent rows before New order in %s", async (local
   ) as HTMLElementTagNameMap["wt-course-heading"];
   await heading.updateComplete;
   expect(heading.shadowRoot!.querySelector('[part="mark"]')!.textContent?.trim()).toBe(
-    locale === "en" ? "Held · fire later" : es["table.group_held"],
+    locale === "en" ? "Held · fire later" : es["table.group_held_badge"],
   );
   expect(panel(el).billId).toBe("wo-4");
   expect(inside(el, '[data-held-line="l-flan"]').textContent).toContain("Cream ×2");

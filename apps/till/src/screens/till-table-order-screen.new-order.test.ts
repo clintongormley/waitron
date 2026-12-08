@@ -327,7 +327,10 @@ describe("New order: stored placement and selection", () => {
     await el.updateComplete;
     const heading = group(el, "join:held")!.querySelector("wt-course-heading")!;
     expect(heading.textContent!.trim()).toBe("No course · Joins Group 7 · Table 4");
-    expect(heading.markLabel).toBe("Held · fire later");
+    await heading.updateComplete;
+    expect(heading.shadowRoot!.querySelector('wt-lozenge[part="mark"]')?.textContent?.trim()).toBe(
+      "Held · fire later",
+    );
   });
 
   it("moves to a held group, then to Fire now, leaving the other row's stored place intact", async () => {
