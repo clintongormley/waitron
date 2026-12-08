@@ -5124,8 +5124,11 @@ test("an open row breaks a trailing word too long for its share rather than draw
 });
 
 test("an open row with a long name and long trailing text gives each half the line", async () => {
+  const [width, height] = [window.innerWidth, window.innerHeight];
+  await page.viewport(316, 700);
+  onTestFinished(() => page.viewport(width, height));
   const el = await mountWith(
-    '<wt-combobox label="Printer" value="kitchen" preserve-order style="width: 300px"></wt-combobox>',
+    '<wt-combobox label="Printer" value="kitchen" preserve-order></wt-combobox>',
     [
       { value: "kitchen", label: "Kitchen", trailing: "58 mm" },
       {
@@ -5135,7 +5138,9 @@ test("an open row with a long name and long trailing text gives each half the li
       },
     ],
   );
+  host.style.margin = "0 8px";
   await userEvent.click(fieldParts(el).trigger);
+  expect(fieldParts(el).popup.getBoundingClientRect().width).toBeCloseTo(300, 0);
   const row = optionRows(el)[1]!;
   const half = (row.querySelector(".option-line")!.getBoundingClientRect().width - 16) / 2;
   const label = row.querySelector<HTMLElement>(".option-label")!.getBoundingClientRect().width;
@@ -5154,25 +5159,31 @@ function widthAt(el: HTMLElement, size: "min-content" | "max-content"): number {
   return width;
 }
 
-/** Opens a pick-one list of `options` on a field `width` px wide (its own width where null) and
- * returns its rows' parts, with how much of the field a row's line does not get. */
+/** Opens a pick-one list of `options` and returns its rows' parts, with how much of the list a
+ * row's line does not get. Where `width` is given, the window is sized so that its 8 px gutters
+ * hold the field and the list to `width` rounded to a whole pixel; the caller restores the window. */
 async function openTrailingRows(options: ComboboxOption[], value: string, width: number | null) {
+  if (width !== null) await page.viewport(Math.round(width) + 16, 700);
   const el = await mountWith(
     `<wt-combobox label="Printer" value="${value}" preserve-order></wt-combobox>`,
     options,
   );
-  if (width !== null) el.style.width = `${width}px`;
+  if (width !== null) host.style.margin = "0 8px";
   await userEvent.click(fieldParts(el).trigger);
   const rows = optionRows(el).map((row) => ({
     line: row.querySelector<HTMLElement>(".option-line")!,
     label: row.querySelector<HTMLElement>(".option-label")!,
     trailing: row.querySelector<HTMLElement>(".option-trailing")!,
   }));
-  const chrome = el.getBoundingClientRect().width - rows[0]!.line.getBoundingClientRect().width;
+  const chrome =
+    fieldParts(el).popup.getBoundingClientRect().width -
+    rows[0]!.line.getBoundingClientRect().width;
   return { el, rows, chrome };
 }
 
 test("a short name keeps trailing text that fits beside it on one line, and wraps it between words a pixel narrower", async () => {
+  const [width, height] = [window.innerWidth, window.innerHeight];
+  onTestFinished(() => page.viewport(width, height));
   const options = [
     { value: "kitchen", label: "Kitchen", trailing: "receipt paper" },
     { value: "bar", label: "Back bar", trailing: "receipt paper · switched off" },
@@ -5197,6 +5208,8 @@ test("a short name keeps trailing text that fits beside it on one line, and wrap
 });
 
 test("a narrow open row wraps its name rather than break a Spanish trailing word, while both longest words fit", async () => {
+  const [width, height] = [window.innerWidth, window.innerHeight];
+  onTestFinished(() => page.viewport(width, height));
   const options = [
     { value: "kitchen", label: "Kitchen", trailing: "papel de ticket" },
     { value: "terrace", label: "Terrace", trailing: "papel de ticket · ocupada" },
@@ -5281,7 +5294,36 @@ test("stable-width with trailing text opens a list exactly as wide as the closed
   }
 });
 
-test("on a phone, a field its container keeps narrower than a long trailing row opens a list exactly as wide as the field", async () => {
+test("a narrow field in a wide window opens a list wider than the field, its long row's name and trailing text each on one line", async () => {
+  const [width, height] = [window.innerWidth, window.innerHeight];
+  await page.viewport(1024, 700);
+  onTestFinished(() => page.viewport(width, height));
+  const el = await mountWith(
+    '<wt-combobox label="Printer" value="kitchen" preserve-order style="width: 172px"></wt-combobox>',
+    [
+      { value: "kitchen", label: "Kitchen", trailing: "58 mm" },
+      {
+        value: "long",
+        label: "Downstairs terrace receipt printer by the doors",
+        trailing: "receipt paper · switched off",
+      },
+    ],
+  );
+  host.style.margin = "0 17px";
+  await userEvent.click(fieldParts(el).trigger);
+  const { trigger, popup } = fieldParts(el);
+  const field = trigger.getBoundingClientRect();
+  const list = popup.getBoundingClientRect();
+  expect(list.width).toBeGreaterThan(field.width + 100);
+  expect(list.left).toBeGreaterThanOrEqual(8);
+  expect(list.right).toBeLessThanOrEqual(innerWidth - 8);
+  const row = optionRows(el)[1]!;
+  expect(textLines(row.querySelector<HTMLElement>(".option-label")!).length).toBe(1);
+  const trailing = textLines(row.querySelector<HTMLElement>(".option-trailing")!);
+  expect(trailing.map((line) => line.text)).toEqual(["receipt paper · switched off"]);
+});
+
+test("on a phone, a long trailing row widens the list past its field only as far as the 8 px gutters, and shares its line there", async () => {
   const [width, height] = [window.innerWidth, window.innerHeight];
   await page.viewport(390, 700);
   onTestFinished(() => page.viewport(width, height));
@@ -5303,8 +5345,13 @@ test("on a phone, a field its container keeps narrower than a long trailing row 
     const { trigger, popup } = fieldParts(el);
     const field = trigger.getBoundingClientRect();
     const list = popup.getBoundingClientRect();
-    expect(Math.abs(list.left - field.left), `${stable} ${status}: left`).toBeLessThanOrEqual(1);
-    expect(Math.abs(list.right - field.right), `${stable} ${status}: right`).toBeLessThanOrEqual(1);
+    expect(list.width, `${stable} ${status}: width`).toBeGreaterThan(field.width);
+    expect(list.left, `${stable} ${status}: left`).toBeGreaterThanOrEqual(8);
+    expect(list.right, `${stable} ${status}: right`).toBeLessThanOrEqual(innerWidth - 8);
+    if (status === LONG_STATUS) {
+      expect(list.left, `${stable}: left`).toBeCloseTo(8, 0);
+      expect(list.right, `${stable}: right`).toBeCloseTo(innerWidth - 8, 0);
+    }
     const [kitchen, bar] = optionRows(el);
     const label = bar!.querySelector<HTMLElement>(".option-label")!;
     const trailing = bar!.querySelector<HTMLElement>(".option-trailing")!;
@@ -5315,6 +5362,7 @@ test("on a phone, a field its container keeps narrower than a long trailing row 
     );
     const lines = textLines(trailing);
     expect(lines.map((line) => line.text).join(" "), status).toBe(status);
+    if (status === LONG_STATUS) expect(lines.length, stable).toBeGreaterThan(1);
     const right = trailing.getBoundingClientRect().right;
     for (const line of lines) expect(line.right, status).toBeLessThanOrEqual(right + 0.01);
     cleanup();

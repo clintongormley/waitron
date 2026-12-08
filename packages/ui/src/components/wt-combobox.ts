@@ -947,8 +947,7 @@ export class WtCombobox extends LitElement {
     // Measure at the final width so wrapped rows contribute their drawn height.
     this.popup.style.width = "max-content";
     this.popup.style.minWidth = `${anchor.width}px`;
-    // Rows with trailing text share their line rather than widen the list past its field.
-    this.popup.style.maxWidth = `${this.hasTrailing ? anchor.width : innerWidth - 16}px`;
+    this.popup.style.maxWidth = `${innerWidth - 16}px`;
     keepWordsWhole(this.listbox);
     this.listbox.style.maxHeight = "";
     const natural = this.popup.getBoundingClientRect();

@@ -1820,8 +1820,8 @@ a pixel too long for its share takes that pixel from the space before the arrow 
 In an open row both wrap, the `trailing` text's lines ending at the row's shared edge; where its share
 would break one of its words, each part gets at least its longest word instead, so the name wraps
 between its words first, unless the two longest words do not fit side by side. An open list
-where any option has `trailing` text is exactly as wide as its field, so a row too long for the field
-shares its line that way.
+grows past its field to fit its longest row, up to the window's width less 8 px a side, so only a row
+too long for the window shares its line that way.
 
 A printer row puts the printer's name in `label` and `printerDetail(locale, { paper, state })`
 from `@waitron/ui` in `trailing`. `paper` is `58mm`, `80mm`, `a4`, `letter`, or `receipt` where
