@@ -3,10 +3,11 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
+  dashboardSessions,
   invoiceDeliveries,
   invoicePdfDownloads,
   invoiceSeries,
@@ -24,9 +25,10 @@ import {
   seriesId as brandSeriesId,
   workingOrderId as brandWorkingOrderId,
 } from "@waitron/shared";
-import { inTx } from "./testing/bill-venue.js";
+import { inTx, send } from "./testing/bill-venue.js";
 import {
   billlessSale,
+  collect,
   credit,
   parked,
   placedIssuedBill,
@@ -43,6 +45,8 @@ import { DEFAULT_PRINTER, layOutSaleReceipt } from "./receipt-print.js";
 import { mountTaxOfficeApi } from "./tax-office-api.js";
 import type { TaxOfficeMonthBuilds } from "./tax-office-month-builds.js";
 import { sessionHolding } from "./testing/session-holding.js";
+import { readInvoiceDocument } from "./invoice-document.js";
+import { previewA4Invoice } from "./print-job-a4.js";
 
 let venue: OrderVenue;
 let managerDashboard = "";
@@ -91,7 +95,10 @@ useVenueDb({
 });
 
 /** A full invoice on a new open bill, in `seriesId` (the venue's full series by default). */
-async function fullInvoice(seriesId = fullSeriesId): Promise<{ billId: string; saleId: string }> {
+async function fullInvoice(
+  seriesId = fullSeriesId,
+  lineCount = 1,
+): Promise<{ billId: string; saleId: string }> {
   const billId = await parked(venue, "Small beer");
   const { saleId } = await inTx(venue, (tx) =>
     recordSale(tx, venue.backend, {
@@ -104,18 +111,16 @@ async function fullInvoice(seriesId = fullSeriesId): Promise<{ billId: string; s
       invoiceLocales: [venue.cfg.locale],
       counterparty: { taxId: "12345678Z", legalName: "Cliente Mayorista SL", countryCode: "ES" },
       recipientAddress: "Calle Cliente 9, Madrid",
-      total: "3.00",
-      lines: [
-        {
-          lineNo: 1,
-          name: "Small beer",
-          descriptions: { [venue.cfg.locale]: "Glass of lager" },
-          quantity: "1",
-          unitPrice: "3.00",
-          vatRate: "10",
-          lineTotal: "3.00",
-        },
-      ],
+      total: `${3 * lineCount}.00`,
+      lines: Array.from({ length: lineCount }, (_, at) => ({
+        lineNo: at + 1,
+        name: lineCount === 1 ? "Small beer" : `Beer ${at + 1}`,
+        descriptions: { [venue.cfg.locale]: "Glass of lager" },
+        quantity: "1",
+        unitPrice: "3.00",
+        vatRate: "10",
+        lineTotal: "3.00",
+      })),
       clock: venue.clock,
       settlement: { kind: "deferred" },
       operatorId: venue.operatorId,
@@ -461,6 +466,127 @@ const seededTicket = (lineCount: number) =>
 
 const TICKET_80MM = 226.77;
 const A4 = 595.28;
+
+const preview = (cookie: string, saleId: string) =>
+  taxOffice.request(`/management-api/tax-office/invoices/${saleId}/preview`, {
+    headers: { cookie },
+  });
+
+describe("tax office invoice preview", () => {
+  it("requires invoice.inspect and a known invoice", async () => {
+    const saleId = await kinds.F2();
+    const reporter = await sessionHolding(venue.db, ["report.view", "report.export"]);
+    for (const [cookie, id, status, code] of [
+      ["", saleId, 401, "management_session.required"],
+      [reporter.cookie, saleId, 403, "authorization.not_permitted"],
+      [managerDashboard, randomUUID(), 404, "invoice_delivery.not_found"],
+      [managerDashboard, "not-a-uuid", 404, "invoice_delivery.not_found"],
+    ] as const) {
+      const answer = await preview(cookie, id);
+      expect(answer.status).toBe(status);
+      expect(await answer.json()).toMatchObject({ error: { code } });
+    }
+  });
+
+  it("answers during a write with two A4 pages in print order and the matching visible bill", async () => {
+    const { billId, saleId } = await fullInvoice(fullSeriesId, 42);
+    const { code, number } = await numberOf(saleId);
+    const document = await readInvoiceDocument(venue.backend, venue.db, venue.cfg, saleId);
+    const printed = await previewA4Invoice({ ...document, duplicate: true });
+    expect(printed.pages).toHaveLength(2);
+    expect(printed.pages[0]!.data === printed.pages[1]!.data).toBe(false);
+
+    let started!: () => void;
+    const entered = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    let release!: () => void;
+    const writer = venue.db.withWriteLock(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+          started();
+        }),
+    );
+    await entered;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const answer = await Promise.race([
+        preview(managerDashboard, saleId),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error("Preview waited for the write lock")), 5_000);
+        }),
+      ]);
+      expect(answer.status).toBe(200);
+      expect(answer.headers.get("cache-control")).toBe("no-store");
+      expect(await answer.json()).toMatchObject({
+        kind: "a4",
+        invoiceNumber: `${code}/${number}`,
+        pages: printed.pages,
+        order: { id: billId, kind: "bill", saleId },
+      });
+    } finally {
+      clearTimeout(timer);
+      release();
+      await writer;
+    }
+  });
+
+  it("gives inspectors a receipt-shaped F2 without the bill, a session touch or a new row", async () => {
+    const saleId = await kinds.F2();
+    const inspector = await sessionHolding(venue.db, ["invoice.inspect"]);
+    const session = eq(dashboardSessions.personId, inspector.personId);
+    const lastSeenAt = new Date(Date.now() - 5 * 60_000).toISOString();
+    await inTx(venue, async (tx) => {
+      await tx.update(dashboardSessions).set({ lastSeenAt }).where(session);
+    });
+    const before = await rowCounts();
+    const answer = await preview(inspector.cookie, saleId);
+    expect(answer.status).toBe(200);
+    const body = await answer.json();
+    expect(body).toMatchObject({ kind: "ticket", order: null });
+    expect(body.pages).toHaveLength(1);
+    const [page] = body.pages;
+    const png = Buffer.from(page.data, "base64");
+    expect(png.subarray(1, 4).toString()).toBe("PNG");
+    expect(png.readUInt32BE(16)).toBe(page.width);
+    expect(png.readUInt32BE(20)).toBe(page.height);
+    expect(page.width).toBeLessThan(600);
+    expect(page.height).toBeGreaterThan(page.width);
+    expect(await rowCounts()).toEqual(before);
+    expect(
+      await venue.db
+        .select({ lastSeenAt: dashboardSessions.lastSeenAt })
+        .from(dashboardSessions)
+        .where(session),
+    ).toEqual([{ lastSeenAt }]);
+  });
+
+  it("shows the invoice of an older finished bill without exposing the bill outside Orders scope", async () => {
+    const staff = await sessionHolding(venue.db, ["invoice.inspect", "payment.take"]);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-01-01T12:00:00.000Z"));
+    let billId: string;
+    try {
+      billId = await placedIssuedBill(venue, "Small beer");
+      expect((await collect(venue, billId, "3.00")).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(
+      (await send(venue.orders, staff.cookie, "GET", `/management-api/orders/${billId}`)).status,
+    ).toBe(404);
+    const answer = await preview(staff.cookie, await saleOfBill(billId));
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toMatchObject({ kind: "ticket", order: null });
+  });
+
+  it("shows an invoice with no bill without supplying a print target", async () => {
+    const answer = await preview(managerDashboard, await seededTicket(1));
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toMatchObject({ kind: "ticket", order: null });
+  });
+});
 
 describe("tax office copy: a ticket at ticket width, a full invoice on A4", () => {
   async function opened(saleId: string) {

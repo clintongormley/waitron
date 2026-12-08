@@ -33,6 +33,7 @@ import {
   listOrders,
   listOrdersTablePage,
   optionalSearch,
+  orderScope,
   type OrderListFilter,
   type OrderTableRequest,
 } from "./orders-list.js";
@@ -141,16 +142,6 @@ export interface OrdersApiDeps {
 }
 
 export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): void {
-  const orderScope = (
-    authority: Parameters<typeof holds>[0],
-    clock: Awaited<ReturnType<typeof resolveVenueClock>>,
-  ): OrderListFilter["scope"] => {
-    const today = currentBusinessDay(clock);
-    return holds(authority, "report.view")
-      ? "all"
-      : { today: { from: today, to: today, ...clock } };
-  };
-
   /** The session's person; without `report.view`, only once their Orders list shows the order. */
   const visibleOrderPerson = async (
     tx: Transaction,

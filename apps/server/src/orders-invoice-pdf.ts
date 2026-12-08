@@ -59,7 +59,7 @@ export function rememberedReceiptPrinters(): ReceiptPrinterOf {
   };
 }
 
-export type SaleCopy = { code: string; number: number } & (
+export type SaleCopy = { code: string; number: number; workingOrderId: string | null } & (
   { kind: "invoice"; document: ReceiptDocumentInput } | { kind: "ticket"; drawing: TicketDrawing }
 );
 
@@ -93,6 +93,7 @@ export async function copyOfSale(
       id: sales.id,
       code: invoiceSeries.code,
       number: sales.invoiceNumber,
+      workingOrderId: sales.workingOrderId,
       taxId: sales.counterpartyTaxId,
       deviceId: sales.deviceId,
       issuedAt: sales.issuedAt,
@@ -101,7 +102,7 @@ export async function copyOfSale(
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
     .where(eq(sales.id, saleId));
   if (sale === undefined) throw new AppError("invoice_delivery.not_found", {});
-  const named = { code: sale.code, number: sale.number };
+  const named = { code: sale.code, number: sale.number, workingOrderId: sale.workingOrderId };
   if (sale.taxId === null) {
     const printer =
       (sale.deviceId === null ? undefined : await receiptPrinterOf(tx, sale.deviceId)) ??
