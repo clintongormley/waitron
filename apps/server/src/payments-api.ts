@@ -46,6 +46,22 @@ import { mountPaymentsRefundRoutes } from "./payments-refunds-routes.js";
  * and a new management session does not start the count again. */
 const DASHBOARD_PIN_SLOT = "management";
 
+/** Admits a session holding any of `permissions`; one holding none is refused naming the first. */
+async function authorizeEither(
+  tx: Transaction,
+  managementSessionId: string,
+  [first, ...others]: readonly Permission[],
+): ReturnType<typeof authorizeManager> {
+  for (const permission of others) {
+    try {
+      return await authorizeManager(tx, { managementSessionId, permission });
+    } catch (error) {
+      if (!isAppError(error) || error.code !== "authorization.not_permitted") throw error;
+    }
+  }
+  return authorizeManager(tx, { managementSessionId, permission: first! });
+}
+
 /**
  * Provider calls reach the network, so they run outside any transaction; the `gated` authorisation
  * runs first, in its own transaction, so an unauthorised caller never reaches the provider.
@@ -77,15 +93,12 @@ export function mountPaymentsApi(app: Hono, deps: PaymentsApiDeps, log: Logger):
   const gated = <T>(
     sessionId: string,
     fn: (tx: Transaction, personId: string) => Promise<T>,
-    permission: Permission = PAYMENTS_MANAGE,
+    permission: Permission | readonly Permission[] = PAYMENTS_MANAGE,
   ): Promise<T> =>
     withIssuanceTransaction(
       deps.db,
       async (tx) => {
-        const { authorizedBy } = await authorizeManager(tx, {
-          managementSessionId: sessionId,
-          permission,
-        });
+        const { authorizedBy } = await authorizeEither(tx, sessionId, [permission].flat());
         await requireEconomicWrite(tx, deps.cfg, deps.admission);
         return fn(tx, authorizedBy);
       },

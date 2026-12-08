@@ -2650,4 +2650,42 @@ describe("a stuck refund's outcome is a Refund payments decision", () => {
       attestationNote: NOTE,
     });
   });
+
+  it("lists the stuck refunds to a person holding Refund payments alone, but not the stuck payments", async () => {
+    const { refundId } = await pendingRefund();
+    const { cookie } = await holding(["sale.refund"]);
+    const get = (path: string) =>
+      send(managerApp(), cookie, "GET", `/management-api/payments/${path}`);
+
+    const bills = await get("bill-refunds");
+    const tenders = await get("tender-refunds");
+    const abandoned = await get("abandoned-refunds");
+    const payments = await get("bill-payments");
+
+    expect(bills.status).toBe(200);
+    expect((bills.json as unknown as { refundId: string }[]).map((r) => r.refundId)).toContain(
+      refundId,
+    );
+    expect(tenders.status).toBe(200);
+    expect(tenders.json).toEqual([]);
+    expect(abandoned.status).toBe(200);
+    expect(abandoned.json).toEqual([]);
+    expect(payments.status).toBe(403);
+    expect(payments.json).toEqual({
+      code: "authorization.not_permitted",
+      params: { permission: "hardware.manage" },
+    });
+  });
+
+  it("refuses the stuck refund lists to a person holding neither, naming Manage hardware", async () => {
+    const { cookie } = await holding(["venue.view"]);
+    for (const path of ["bill-refunds", "tender-refunds", "abandoned-refunds"]) {
+      const listed = await send(managerApp(), cookie, "GET", `/management-api/payments/${path}`);
+      expect(listed.status, path).toBe(403);
+      expect(listed.json, path).toEqual({
+        code: "authorization.not_permitted",
+        params: { permission: "hardware.manage" },
+      });
+    }
+  });
 });
