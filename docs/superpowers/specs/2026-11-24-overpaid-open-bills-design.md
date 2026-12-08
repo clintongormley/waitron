@@ -4,6 +4,8 @@
 > [Overpaid bills, made simpler](2026-12-02-overpaid-bills-simpler-design.md), which the owner
 > approved that day. Its section 11 lists which parts.
 > The owner’s 4 December decision in that design removes the note below the overpaid total.
+> Its 8 December note puts Keep as tip on card payments only, so a Keep as tip may leave the bill
+> overpaid rather than close it.
 
 Status: design approved by the owner, 24 November 2026 at 23:2x in the watcher's window: "yes build it,
 and make the cash back an assignable permission". The owner was shown the watcher's summaries of both drafts and five of the seven pictures, not this
