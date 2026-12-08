@@ -5056,6 +5056,43 @@ test("stable-width with trailing text opens a list exactly as wide as the closed
   }
 });
 
+test("on a phone, a field its container keeps narrower than a long trailing row opens a list exactly as wide as the field", async () => {
+  const [width, height] = [window.innerWidth, window.innerHeight];
+  await page.viewport(390, 700);
+  onTestFinished(() => page.viewport(width, height));
+  const cases = [
+    { status: "80 mm · switched off · not on this profile", stable: "" },
+    { status: LONG_STATUS, stable: "" },
+    { status: LONG_STATUS, stable: "stable-width" },
+  ];
+  for (const { status, stable } of cases) {
+    const el = await mountWith(
+      `<wt-combobox label="Printer" value="bar" preserve-order ${stable}></wt-combobox>`,
+      [
+        { value: "kitchen", label: "Kitchen", trailing: "58 mm" },
+        { value: "bar", label: "Back bar", trailing: status },
+      ],
+    );
+    host.style.margin = "0 17px";
+    await userEvent.click(fieldParts(el).trigger);
+    const { trigger, popup } = fieldParts(el);
+    const field = trigger.getBoundingClientRect();
+    const list = popup.getBoundingClientRect();
+    expect(Math.abs(list.left - field.left), `${stable} ${status}: left`).toBeLessThanOrEqual(1);
+    expect(Math.abs(list.right - field.right), `${stable} ${status}: right`).toBeLessThanOrEqual(1);
+    const [kitchen, bar] = optionRows(el);
+    const label = bar!.querySelector<HTMLElement>(".option-label")!;
+    const trailing = bar!.querySelector<HTMLElement>(".option-trailing")!;
+    expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+    expect(label.getBoundingClientRect().height).toBeCloseTo(
+      kitchen!.querySelector(".option-label")!.getBoundingClientRect().height,
+      0,
+    );
+    expect(trailing.scrollWidth).toBeGreaterThan(trailing.clientWidth);
+    cleanup();
+  }
+});
+
 test("a single choice without trailing text keeps no space for a tick on its unchosen rows", async () => {
   const el = await mountWith(
     '<wt-combobox label="Dietary tags" value="vegan" preserve-order></wt-combobox>',
