@@ -40,10 +40,6 @@ export function observeProductsWidth(host: LitElement, update: (phone: boolean) 
 }
 
 export const productsToolbarStyles = css`
-  .empty-tree-action {
-    text-align: center;
-    margin-block-start: var(--wt-space-3);
-  }
   wt-input[name="menu-search"] {
     flex: 1 1 calc(var(--wt-tap-min) * 7);
     min-width: 0;

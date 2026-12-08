@@ -1205,7 +1205,9 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   with Try again for a failed load, a grey sentence centred in the list's frame for nothing here.
   Shared tables and the Menus and Set menus lists show the loading shapes. Servers and the alerts
   popup offer Try again after a failed list read.
-  Convert the other screen failures and empty lists in the remaining adoption slices.
+  Catalogue editors and previews use shared first-read shapes. Products, Units, Extras and Options
+  put the only Add action for an empty list in its heading. Convert the remaining first reads and
+  empty lists by area. A1915 covers failed reads.
   Till Floor, Close drawer and Floor plans use the shared states. The shared table, till Basket,
   Counter and menu search use the common empty state. The alerts bell, Device home search, held
   orders and their Move to table picker, station queues and the station chooser, table and bill

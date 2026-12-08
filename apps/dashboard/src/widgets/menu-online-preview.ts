@@ -1,3 +1,4 @@
+import { FirstListRead } from "./first-list-read.js";
 import { addMenuFont } from "@waitron/customer-menu";
 import { renderPrintMenu } from "@waitron/customer-menu/print";
 import { prepareMenuAppearance, staffMenuFontUrl } from "@waitron/customer-menu/appearance";
@@ -40,6 +41,7 @@ function editionOf(status: MenuStatus): number | null {
 @customElement("dashboard-menu-online-preview")
 export class MenuOnlinePreview extends LitElement {
   static override styles = [
+    FirstListRead.styles,
     baseStyles,
     css`
       :host {
@@ -191,6 +193,7 @@ export class MenuOnlinePreview extends LitElement {
 
   @state() private answer: CustomerMenuPreview | null = null;
   @state() private failed = false;
+  readonly #firstRead = new FirstListRead(this, () => this.answer === null && !this.failed);
   @state() private languages: string[] = [];
   @state() private language = "";
   @state() private size: PreviewSize = matchMedia("(max-width: 760px)").matches
@@ -568,7 +571,7 @@ export class MenuOnlinePreview extends LitElement {
         <wt-button variant="secondary" @click=${() => void this.reload()}
           >${t("menus.retry")}</wt-button
         >`;
-    if (this.answer === null) return html`<p role="status">${t("customer_menu.loading")}</p>`;
+    if (this.answer === null) return this.#firstRead.render();
     if (this.answer.state === "unpublished" && this.standaloneSet)
       return html`<div class="unpublished"><p>${t("customer_menu.set_unpublished")}</p></div>`;
     if (this.answer.state === "unpublished")

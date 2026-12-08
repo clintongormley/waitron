@@ -1135,6 +1135,12 @@ it("explains a failed read and reads again on Try again", async () => {
 
 it("reads nothing while closed, and starts afresh each time it opens", async () => {
   const api = stubApi();
+  let finish!: (value: PatchDraftAnswer) => void;
+  api.getLiveMenu.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
   const { el } = await mountWidget<MenuPatchDialog>("dashboard-menu-patch-dialog", {
     api,
     menuId: "menu-lunch",
@@ -1144,6 +1150,10 @@ it("reads nothing while closed, and starts afresh each time it opens", async () 
   expect(api.getLiveMenu).not.toHaveBeenCalled();
   expect(el.changes).toEqual([]);
   el.open = true;
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("wt-placeholder")?.checkVisibility()).toBe(true),
+  );
+  finish(live());
   await flush(el);
   await pick(el, "Soup");
   await type(el, "wt-price-input", "price", "4");

@@ -1,3 +1,4 @@
+import { FirstListRead } from "./first-list-read.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, ContentLanguageController, currentContentLanguages } from "@waitron/ui";
@@ -13,6 +14,7 @@ import "./set-menu-dishes.js";
 @customElement("dashboard-set-menu-editor")
 export class SetMenuEditor extends LitElement {
   static override styles = [
+    FirstListRead.styles,
     baseStyles,
     css`
       :host {
@@ -31,6 +33,7 @@ export class SetMenuEditor extends LitElement {
   @property() menuId = "";
   @state() private details: SetMenuDetails | null = null;
   @state() private failed = false;
+  readonly #firstRead = new FirstListRead(this, () => this.details === null && !this.failed);
   @state() private lineNotices: string[] = [];
   @state() private retrying = false;
   // A fresh read of inclusion lines must not reset a separate edit to the terms.
@@ -154,10 +157,7 @@ export class SetMenuEditor extends LitElement {
 
   override render() {
     const details = this.details;
-    if (details === null)
-      return this.failed
-        ? this.#renderFailure()
-        : html`<p role="status">${t("menus.set_menu_loading")}</p>`;
+    if (details === null) return this.failed ? this.#renderFailure() : this.#firstRead.render();
     return html`
       <h2>${t("menus.set_menu_terms")}</h2>
       ${

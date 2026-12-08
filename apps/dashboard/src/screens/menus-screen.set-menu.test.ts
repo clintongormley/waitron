@@ -513,12 +513,32 @@ it("starts an ordinary menu's structure read while the menus list is still loadi
       finishList = resolve;
     }),
   );
+  const structure = await client.getMenuStructure("lunch");
+  client.getMenuStructure.mockClear();
+  let finishStructure!: (value: typeof structure) => void;
+  client.getMenuStructure.mockReturnValue(
+    new Promise((resolve) => {
+      finishStructure = resolve;
+    }),
+  );
   try {
     const screen = await mount("/menus/menu/lunch/view/structure", client);
     expect(screen.shadowRoot?.querySelector("wt-tabs")?.value).toBe("structure");
+    expect(screen.shadowRoot?.querySelector("h1 wt-placeholder")).not.toBeNull();
     await vi.waitFor(() => expect(client.getMenuStructure).toHaveBeenCalledWith("lunch"));
+    const shapes = () =>
+      [...screen.shadowRoot!.querySelectorAll(".read-list-shapes")].filter((element) =>
+        element.checkVisibility(),
+      );
+    await vi.waitFor(() =>
+      expect(
+        screen.shadowRoot!.querySelector('[data-test="structure-loading"] wt-placeholder'),
+      ).not.toBeNull(),
+    );
+    expect(shapes()).toHaveLength(1);
   } finally {
     finishList([menu, daily]);
+    finishStructure(structure);
   }
 });
 

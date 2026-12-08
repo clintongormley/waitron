@@ -400,7 +400,9 @@ describe("dashboard-add-to-menus", () => {
 
   it("shows loading, then a load failure that still says the product is saved", async () => {
     const el = await mount({ menus: null });
-    expect(button(el, "loading")!.textContent!.trim()).toBe(t("add_to_menus.loading"));
+    await vi.waitFor(() =>
+      expect(button(el, "loading")?.querySelector("wt-placeholder")).toBeTruthy(),
+    );
     expect(button(el, "add-to-menus")).toBeNull();
     el.loadError = "The server could not do that.";
     await el.updateComplete;

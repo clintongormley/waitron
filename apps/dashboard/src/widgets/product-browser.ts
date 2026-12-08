@@ -136,6 +136,7 @@ export class ProductBrowser extends LitElement {
   @property({ attribute: false }) categoryId: string | null = null;
   @property({ type: Boolean }) canAddProduct = false;
   @property({ type: Boolean }) tableHidden = false;
+  @property({ type: Boolean }) tableLoading = false;
   @property({ attribute: false }) defaultColor: CalendarColour | null = null;
   @property({ attribute: false }) takeawayVat = false;
   @property({ attribute: false }) vatRates: string[] = [];
@@ -1055,7 +1056,6 @@ export class ProductBrowser extends LitElement {
   override render() {
     const renamed = this.#renamed(this.nameDraft);
     const boxColor = this.nameColor !== undefined ? this.nameColor : (renamed?.color ?? null);
-    const emptyTree = !this.tableHidden && this.view === "tree" && this.#emptyProducts;
     const availability = this.#availability.ids();
     const batchNotice = this.tableHidden
       ? null
@@ -1069,7 +1069,8 @@ export class ProductBrowser extends LitElement {
         .view=${this.view}
         .availabilityPending=${this.#availability.pending}
         @change-availability=${this.#changeAvailability}
-        .hidden=${this.tableHidden}
+        .hidden=${this.tableHidden && !this.tableLoading}
+        .loading=${this.tableLoading}
         @drop-items=${(event: CustomEvent<{ keys: string[]; folderId: string | null }>) => {
           event.stopPropagation();
           this.#drop(event.detail.keys, event.detail.folderId);
@@ -1164,7 +1165,7 @@ export class ProductBrowser extends LitElement {
             this.selecting = !this.selecting;
           },
           this.view,
-          !this.#hasRowsToActOn,
+          this.tableLoading || !this.#hasRowsToActOn,
           this.phone,
         )}
         ${productViewSwitch(this.view, this.phone, this.#chooseView)}
@@ -1195,7 +1196,6 @@ export class ProductBrowser extends LitElement {
         }
         ${productListActionFeedback(this.#actionNotice, !this.operation && !this.colorTarget)}
       </dashboard-product-list>
-      ${emptyTree ? html`<div class="empty-tree-action"><slot name="empty-action"></slot></div>` : nothing}
       ${this.#operationDialog()}${this.#takeawayVatActions.render({ vatRates: this.vatRates, today: this.takeawayVatToday })}<dashboard-category-color-form
         .open=${this.colorTarget !== null}
         .busy=${this.colorBusy}

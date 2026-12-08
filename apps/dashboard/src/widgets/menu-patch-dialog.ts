@@ -1,3 +1,4 @@
+import { FirstListRead } from "./first-list-read.js";
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
@@ -134,16 +135,10 @@ const changeKey = (change: MenuPatchChange) => `${targetKey(change.target)}/${ch
 /** The target key of a `changeKey`; field names hold no "/". */
 const targetOf = (key: string) => key.slice(0, key.lastIndexOf("/"));
 
-/**
- * Patches the live version of one menu: a tree of what the version holds, a search narrowing it,
- * and the picked item's form, which shows only the fields a patch may change. Each value is
- * checked by the patch's own parser before it is staged.
- *
- * @fires wt-menu-patched - `detail` is the `MenuPatchResult`, after a patch is put live.
- */
+/** @fires wt-menu-patched - `detail` is the `MenuPatchResult`, after a patch is put live. */
 @customElement("dashboard-menu-patch-dialog")
 export class MenuPatchDialog extends LitElement {
-  static override styles = menuPatchDialogStyles;
+  static override styles = [menuPatchDialogStyles, FirstListRead.styles];
 
   @property({ attribute: false }) api!: DashboardApi;
   @property() menuId = "";
@@ -162,6 +157,10 @@ export class MenuPatchDialog extends LitElement {
   @state() private live: PatchDraftAnswer | null = null;
   @state() private notPublished = false;
   @state() private readError: string | null = null;
+  readonly #firstRead = new FirstListRead(
+    this,
+    () => this.open && this.live === null && !this.notPublished && this.readError === null,
+  );
   @state() private search = "";
   @state() private picked: string | null = null;
   @state() private step: "edit" | "review" = "edit";
@@ -1025,7 +1024,7 @@ export class MenuPatchDialog extends LitElement {
         <span>${codeMessage(this.readError)}</span>
         <wt-button @click=${() => void this.#load(this.menuId)}>${t("menus.retry")}</wt-button>
       </div>`;
-    if (this.live === null) return nothing;
+    if (this.live === null) return this.#firstRead.render();
     if (this.step === "review") return this.#renderReview();
     const tree = patchTree(this.live.document, t("menu_patch.lists"));
     const search = textSearch(this.search);

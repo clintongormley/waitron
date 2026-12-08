@@ -741,8 +741,12 @@ describe("staged translation dialog", () => {
       { api, open: true, language: "es", config },
     );
     try {
-      await vi.waitFor(() => expect(q(el, "[data-test=loading]")).not.toBeNull());
+      const shapes = () => q(el, "[data-test=loading] wt-placeholder");
+      await vi.waitFor(() => expect(shapes()?.checkVisibility()).toBe(true));
       const filter = q<HTMLElementTagNameMap["wt-combobox"]>(el, "[name=kind]")!;
+      expect(
+        Boolean(filter.compareDocumentPosition(shapes()!) & Node.DOCUMENT_POSITION_FOLLOWING),
+      ).toBe(true);
       expect(filter.options.map(({ value }) => value)).toEqual([""]);
     } finally {
       resolvePage({ ...result([target()]), kinds: ["product"] });

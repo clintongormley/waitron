@@ -565,12 +565,13 @@ export class ProductsScreen extends LitElement {
         ${productsAddAction(readyToAdd, hasLanguages, hasUnits, this.#addFromHeading)}
       </div>
       ${
-        tableHidden || readError !== null
+        readError !== null
           ? productsListLoadFeedback(readError, this.retrying, () => void this.#retryTable())
           : nothing
       }
       <dashboard-product-browser
         .tableHidden=${tableHidden}
+        .tableLoading=${tableHidden && readError === null}
         .api=${this.api}
         .categoryId=${this.categoryId}
         @open-category=${(event: CustomEvent<{ categoryId: string | null }>) => {
@@ -610,8 +611,7 @@ export class ProductsScreen extends LitElement {
           event.stopPropagation();
           this.#openDelete(event.detail.productId);
         }}
-        >${productsAddAction(readyToAdd, hasLanguages, hasUnits, this.#addFromHeading, "empty-action")}</dashboard-product-browser
-      >
+      ></dashboard-product-browser>
       ${errorText ? html`<p class="error" role="alert">${errorText}</p>` : nothing}
       ${this.#editor.render(this.#editorChoices(), this.busy)}
       <dashboard-add-to-menus

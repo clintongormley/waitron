@@ -1,3 +1,4 @@
+import { FirstListRead } from "./first-list-read.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, draftScopeFor, FormFeedback, saveActionState } from "@waitron/ui";
@@ -66,6 +67,7 @@ export function placementMenus(
 @customElement("dashboard-add-to-menus")
 export class AddToMenus extends LitElement {
   static override styles = [
+    FirstListRead.styles,
     baseStyles,
     css`
       :host {
@@ -133,6 +135,10 @@ export class AddToMenus extends LitElement {
   ];
 
   @property({ type: Boolean }) open = false;
+  readonly #firstRead = new FirstListRead(
+    this,
+    () => this.open && this.menus === null && this.loadError === null,
+  );
   @property({ type: Boolean }) busy = false;
   /** The product's staff name. */
   @property() productName = "";
@@ -324,10 +330,7 @@ export class AddToMenus extends LitElement {
       return html`<p class="error" role="alert" data-test="load-error">
         ${fill("add_to_menus.load_error", { name: this.productName })} ${this.loadError}
       </p>`;
-    if (this.menus === null)
-      return html`<p class="notice" role="status" data-test="loading">
-        ${t("add_to_menus.loading")}
-      </p>`;
+    if (this.menus === null) return this.#firstRead.render();
     return html`${this.#failures()}
       <p>${fill("add_to_menus.intro", { name: this.productName })}</p>
       ${this.#hasShared ? html`<p class="notice">${t("add_to_menus.shared_note")}</p>` : nothing}

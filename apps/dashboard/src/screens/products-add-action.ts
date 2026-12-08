@@ -23,14 +23,13 @@ export function productsAddAction(
   hasLanguages: boolean,
   hasUnits: boolean,
   add: () => void,
-  slot?: "empty-action",
 ) {
   const reason =
     !loaded || (hasLanguages && hasUnits)
       ? ""
       : t(hasLanguages ? "products.add_needs_unit" : "products.add_needs_language");
   const ready = loaded && reason === "";
-  return html`<span class="add-action" slot=${slot ?? nothing}>
+  return html`<span class="add-action">
     <wt-button
       data-test="add-product"
       variant="primary"

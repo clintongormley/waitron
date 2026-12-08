@@ -106,7 +106,6 @@ export const catalanMenuStructure = {
   "menu_prices.variant_clash": "{variant}: {candidates}.",
   "menus.tree_heading": "Contingut de la carta",
   "menus.structure_empty": "Aquesta carta encara és buida.",
-  "menus.structure_loading": "S’està carregant la carta…",
   "menus.structure_error": "No s’ha pogut carregar aquesta carta.",
   "menus.structure_dropped": "S’ha desat la carta sense {names}.",
   "menus.expand": "Mostra el contingut de {name}",

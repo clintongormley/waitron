@@ -4,8 +4,8 @@ Un producto describe lo que vendes. Una carta decide si ese producto se vende en
 y a qué precio. Al mantener separadas las dos tareas, puedes usar el mismo café en varias cartas sin
 copiar su nombre de estación de preparación, sus declaraciones dietéticas ni sus opciones.
 
-Puedes añadir productos antes de crear una carta. Abre **Productos** en el panel de gestión y elige **Añadir producto**. Ponle un nombre al producto e
-introduce su precio.
+Puedes añadir productos antes de crear una carta. Abre **Productos** en el panel de gestión y elige
+**Añadir producto** en la parte superior de la página. Ponle un nombre al producto e introduce su precio.
 
 Para comparar dos productos sin perder tu sitio en la lista, mantén pulsada la tecla Ctrl
 (Comando en Mac) al hacer clic en la fila de un producto o variante. El editor se abre en una

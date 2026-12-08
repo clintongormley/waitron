@@ -1,3 +1,4 @@
+import { FirstListRead } from "./first-list-read.js";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -20,12 +21,13 @@ import "@waitron/ui/src/components/wt-modal.js";
 
 @customElement("dashboard-set-menu-copy-dishes")
 export class SetMenuCopyDishes extends LitElement {
-  static override styles = baseStyles;
+  static override styles = [baseStyles, FirstListRead.styles];
   @property({ attribute: false }) api!: DashboardApi;
   @property() menuId = "";
   @state() private sources: MenuSummary[] | null = null;
   @state() private source = "";
   @state() private failed = false;
+  readonly #firstRead = new FirstListRead(this, () => this.sources === null && !this.failed);
   @state() private saving = false;
   @state() private error = "";
   #scope?: DraftScope<string>;
@@ -98,7 +100,7 @@ export class SetMenuCopyDishes extends LitElement {
         <wt-button variant="secondary" @click=${() => void this.#load()}
           >${t("menus.retry")}</wt-button
         >`;
-    if (this.sources === null) return html`<p role="status">${t("menus.set_menu_loading")}</p>`;
+    if (this.sources === null) return this.#firstRead.render();
     if (!this.sources.length) return html`<p>${t("menus.set_menu_no_copy_source")}</p>`;
     return html`<wt-combobox
       name="sourceMenu"

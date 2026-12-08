@@ -274,11 +274,11 @@ describe("units-screen", () => {
     expect(el.shadowRoot!.querySelector(".toolbar")).toBeNull();
   });
 
-  it("puts the create button under the empty table's sentence, opening the same editor", async () => {
+  it("offers one Add unit button from the heading when the table is empty", async () => {
+    setLocale("es-ES");
     const el = await mountWith([]);
-    const table = el.shadowRoot!.querySelector("wt-data-table")!;
-    const button = table.querySelector<HTMLElement>(":scope > [slot=empty-action]")!;
-    expect(button.assignedSlot).not.toBeNull();
+    expect(el.shadowRoot!.querySelectorAll('[data-test="create"]')).toHaveLength(1);
+    const button = el.shadowRoot!.querySelector<HTMLElement>('.heading [data-test="create"]')!;
     expect(button.textContent!.trim()).toBe("Añadir unidad");
     button.click();
     await el.updateComplete;
@@ -296,7 +296,7 @@ describe("units-screen", () => {
     expect(table.querySelector(":scope > [slot=empty-action]")).toBeNull();
   });
 
-  it("returns focus to the header's create button after the first unit is made from the empty table", async () => {
+  it("returns focus to the header's create button after saving the first unit", async () => {
     const made: Unit = {
       staffName: "Staff unit",
       staffAbbreviation: "su",
@@ -310,9 +310,7 @@ describe("units-screen", () => {
       { ...made, productCount: 0 },
     ]);
     const el = await mount(api);
-    el.shadowRoot!.querySelector("wt-data-table")!
-      .querySelector<HTMLElement>(":scope > [slot=empty-action]")!
-      .click();
+    el.shadowRoot!.querySelector<HTMLElement>('.heading [data-test="create"]')!.click();
     await el.updateComplete;
     el.shadowRoot!.querySelector("dashboard-unit-form")!.dispatchEvent(
       new CustomEvent("wt-submit", {
@@ -328,11 +326,9 @@ describe("units-screen", () => {
     );
   });
 
-  it("returns focus to the empty table's create button after Cancel", async () => {
+  it("returns focus to the heading's create button after cancelling on an empty list", async () => {
     const el = await mountWith([]);
-    const button = el
-      .shadowRoot!.querySelector("wt-data-table")!
-      .querySelector<HTMLElement>(":scope > [slot=empty-action]")!;
+    const button = el.shadowRoot!.querySelector<HTMLElement>('.heading [data-test="create"]')!;
     button.click();
     await el.updateComplete;
     el.shadowRoot!.querySelector("dashboard-unit-form")!.dispatchEvent(

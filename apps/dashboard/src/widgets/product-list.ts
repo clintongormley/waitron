@@ -181,6 +181,7 @@ export class ProductList extends LitElement {
   @property({ attribute: false }) addressCategoryId: string | null = null;
   @state() private phone = false;
   @property({ type: Boolean }) selecting = false;
+  @property({ type: Boolean }) loading = false;
   /** Whether rows carry grips and can be dragged. On by default, so a mount that wants a tree
    * without them passes `.reordering=${false}`. */
   @property({ type: Boolean, reflect: true }) reordering = true;
@@ -1540,6 +1541,8 @@ export class ProductList extends LitElement {
   override render() {
     return html`<slot name="above-table"></slot
       ><wt-data-table
+        .loading=${this.loading}
+        loadingMessage=${t("products.loading")}
         noMatchesMessage=${tableNoMatches()}
         emptyMessage=${t("add_products.empty")}
         filterSearchPlaceholder=${t("categories.combobox_search")}

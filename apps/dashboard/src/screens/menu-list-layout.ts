@@ -1,17 +1,10 @@
-import { css, html, nothing, type LitElement, type ReactiveController } from "lit";
-import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
-import {
-  firstReadNotice,
-  firstReadNoticeStyles,
-  listReadShapes,
-} from "@waitron/ui/src/first-read-notice.js";
-import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
-import { currentLocale } from "../i18n/t.js";
+import { css } from "lit";
+import { FirstListRead } from "../widgets/first-list-read.js";
 
 export type ListLayout = "narrow" | "wide";
 
 export const menuListStyles = css`
-  ${firstReadNoticeStyles}
+  ${FirstListRead.styles}
   h1 {
     margin: 0 0 var(--wt-space-4);
   }
@@ -107,47 +100,4 @@ export class MenuListLayout {
     });
     this.#listSize.observe(probe);
   };
-}
-
-export class MenuListRead implements ReactiveController {
-  #view: FirstReadView = "quiet";
-  #stop?: () => void;
-
-  constructor(
-    private readonly host: LitElement,
-    private readonly pending: () => boolean,
-  ) {
-    host.addController(this);
-  }
-
-  hostConnected(): void {
-    this.host.requestUpdate();
-  }
-
-  hostUpdate(): void {
-    if (!this.host.isConnected || !this.pending()) {
-      this.hostDisconnected();
-      return;
-    }
-    this.#stop ??= watchFirstRead((stage) => {
-      this.#view = stage;
-      this.host.requestUpdate();
-    });
-  }
-
-  hostDisconnected(): void {
-    this.#stop?.();
-    this.#stop = undefined;
-    this.#view = "quiet";
-  }
-
-  render() {
-    return html`<div
-      data-test="loading"
-      class=${this.#view === "quiet" ? "" : "first-content-read"}
-    >
-      ${this.#view === "quiet" ? nothing : listReadShapes()}
-      ${firstReadNotice(this.#view, readStateCopy(currentLocale()))}
-    </div>`;
-  }
 }

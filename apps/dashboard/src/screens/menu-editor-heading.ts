@@ -1,6 +1,9 @@
 import { css, html, nothing, type TemplateResult } from "lit";
+import "@waitron/ui/src/components/wt-placeholder.js";
 import { t } from "../i18n/t.js";
 import { leftToBrowser } from "../navigation.js";
+
+export const menuEditorNamePlaceholder = html`<wt-placeholder></wt-placeholder>`;
 
 export const menuEditorHeadingStyles = css`
   .heading {
@@ -20,6 +23,10 @@ export const menuEditorHeadingStyles = css`
   .heading h1 {
     margin: 0;
     overflow-wrap: anywhere;
+  }
+  .heading wt-placeholder {
+    inline-size: min(8ch, 30vw);
+    block-size: calc(0.75 * var(--wt-font-size-xl));
   }
   .heading nav {
     display: flex;

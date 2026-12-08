@@ -13,7 +13,6 @@ import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.j
 import type { DeleteDialogCopy } from "@waitron/ui/src/components/wt-delete-dialog.js";
 import { selectionEscape } from "@waitron/ui/src/components/wt-selecting-header.js";
 import { LitElement, css, html, nothing } from "lit";
-import { ifDefined } from "lit/directives/if-defined.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import type { DashboardApi } from "../api/client.js";
@@ -324,12 +323,8 @@ export class UnitsScreen extends LitElement {
     if (this.error === null || this.#readErrorShown) this.#showError(error as UnitError, true);
   }
 
-  #renderCreate(slot?: "empty-action") {
-    return html`<wt-button
-      data-test="create"
-      slot=${ifDefined(slot)}
-      variant="primary"
-      @click=${this.#openCreate}
+  #renderCreate() {
+    return html`<wt-button data-test="create" variant="primary" @click=${this.#openCreate}
       >${t("units.add")}</wt-button
     >`;
   }
@@ -362,7 +357,6 @@ export class UnitsScreen extends LitElement {
     const opener = this.focusTarget;
     this.focusTarget = null;
     requestAnimationFrame(() => {
-      // The empty table's create button is gone once the unit it made is listed.
       const header = this.shadowRoot!.querySelector<HTMLElement>(
         ".header-actions [data-test=create]",
       );
@@ -861,8 +855,7 @@ export class UnitsScreen extends LitElement {
         .rowClickLabel=${(unit: Unit) => t("units.edit_named").replace("{name}", () => unit.staffName)}
         .loading=${this.loading}
         emptyMessage=${t("units.empty")}
-        >${this.units.length === 0 ? this.#renderCreate("empty-action") : nothing}</wt-data-table
-      >
+      ></wt-data-table>
       <dashboard-unit-form
         .open=${this.editorOpen}
         .api=${this.api}

@@ -295,7 +295,6 @@ export const catalanProducts = {
   "add_to_menus.shared": "També a {menus}",
   "add_to_menus.shared_note":
     "Si afegeixes un producte aquí, també s’afegeix a totes les cartes que inclouen aquesta carta.",
-  "add_to_menus.loading": "S’estan carregant les cartes…",
   "add_to_menus.load_error":
     "S’ha desat {name}, però les cartes no s’han pogut carregar i no s’ha afegit a cap.",
   "add_to_menus.failed": "S’ha desat {name}, però no s’ha pogut afegir als llocs seleccionats:",

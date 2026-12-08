@@ -6,7 +6,6 @@ export const catalanSetMenus = {
   "set_menus.unavailable": "Aquest menú tancat no està disponible en aquesta llista.",
   "set_menus.offered_on": "S’ofereix a",
   "set_menus.no_holder": "No s’ofereix en cap carta",
-  "menus.set_menu_dishes_loading": "S’estan carregant els plats…",
   "menus.set_menu_help_label": "Ajuda amb els menús tancats",
   "menus.set_menu_help_guide": "Guia de menús tancats",
   "menus.set_menu_help":

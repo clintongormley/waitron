@@ -143,7 +143,7 @@ describe("required content languages", () => {
 
   it("shows a loading status until the rules arrive", async () => {
     const el = await mount(api({ getContentLanguageRules: vi.fn(() => new Promise(() => {})) }));
-    expect(q(el, "[role=status]")!.textContent!.trim()).toBe(t("content_languages.loading"));
+    await vi.waitFor(() => expect(q(el, "wt-placeholder")).not.toBeNull());
     expect(q(el, "[data-test=languages]")).toBeNull();
   });
 
@@ -302,7 +302,7 @@ describe("content languages screen", () => {
 
   it("shows a loading status before the languages arrive", async () => {
     const el = await mount(api({ getContentLanguages: vi.fn(() => new Promise(() => {})) }));
-    expect(q(el, "[role=status]")!.textContent!.trim()).toBe(t("content_languages.loading"));
+    await vi.waitFor(() => expect(q(el, "wt-placeholder")).not.toBeNull());
     expect(q(el, "[data-test=languages]")).toBeNull();
   });
 

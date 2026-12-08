@@ -170,6 +170,8 @@ see [Primitives](design-system.md#primitives).
 - `subscribeLocalDay` updates relative date labels at local midnight and catches up when a tab becomes visible. [Source](../../packages/shared/src/date-time.ts)
 - `watchFirstRead` stages loading feedback and `firstReadNotice` displays it. `readStateCopy` supplies the waiting, retry and connection-failure wording. Pass a retry handler for a failure or `{ whileWaiting: retry }` to offer Try again while the read is still pending. [Timer](../../packages/ui/src/first-read.ts), [notice](../../packages/ui/src/first-read-notice.ts), [wording](../../packages/ui/src/i18n/read-state-strings.ts)
 
+- `FirstListRead` wires the Dashboard’s list placeholder and waiting notice to the host’s pending read. Tables use their own `loading` property. [Source](../../apps/dashboard/src/widgets/first-list-read.ts)
+
 - Use `emptyReadMessage` and `emptyReadMessageStyles` for the muted empty sentence in an existing list frame. A `wt-data-table` takes the sentence through `emptyMessage`. [Source](../../packages/ui/src/empty-read-message.ts)
 
 The till and dashboard use `workforce-hours-view` for My hours. It renders the period selector,

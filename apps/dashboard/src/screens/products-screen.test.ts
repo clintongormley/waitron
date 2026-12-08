@@ -394,13 +394,13 @@ describe("menu-screen", () => {
     const table = await productTable(el);
     try {
       await vi.waitFor(() => expect(list(el).products).toEqual(products));
-      expect(table.checkVisibility()).toBe(false);
+      expect(table.loading).toBe(true);
       expect(location.pathname).toBe("/products/product/p1");
       expect(editor(el).open).toBe(false);
     } finally {
       pending.resolve(categories);
     }
-    await vi.waitFor(() => expect(table.checkVisibility()).toBe(true));
+    await vi.waitFor(() => expect(!table.loading && table.checkVisibility()).toBe(true));
     expect(list(el).categories).toEqual(categories);
     await vi.waitFor(() => expect(editor(el).value?.id).toBe("p1"));
   });
@@ -413,15 +413,15 @@ describe("menu-screen", () => {
     });
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
     const table = await productTable(el);
-    const count = table.shadowRoot!.querySelector('[data-test="count-root"]')!;
+    const count = () => table.shadowRoot!.querySelector('[data-test="count-root"]');
     await vi.waitFor(() => expect(api.listProducts).toHaveBeenCalledOnce());
-    expect(count.checkVisibility()).toBe(false);
-    expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
-      t("products.loading"),
-    );
+    expect(count()?.checkVisibility() ?? false).toBe(false);
+    const placeholder = () => table.shadowRoot!.querySelector("wt-placeholder");
+    await vi.waitFor(() => expect(placeholder()?.checkVisibility()).toBe(true));
     pending.resolve([]);
-    await vi.waitFor(() => expect(count.checkVisibility()).toBe(true));
-    expect(count.textContent?.trim()).toContain("0 products");
+    await vi.waitFor(() => expect(count()?.checkVisibility()).toBe(true));
+    expect(placeholder()).toBeNull();
+    expect(count()?.textContent?.trim()).toContain("0 products");
   });
 
   it.each(["listUnits", "listProducts"] as const)(
@@ -441,7 +441,7 @@ describe("menu-screen", () => {
       });
       expect(el.shadowRoot!.querySelector("[role=status]")).toBeNull();
       retry()!.click();
-      await vi.waitFor(() => expect(table.checkVisibility()).toBe(true));
+      await vi.waitFor(() => expect(!table.loading && table.checkVisibility()).toBe(true));
       expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
       expect(api[read]).toHaveBeenCalledTimes(2);
     },
@@ -461,7 +461,7 @@ describe("menu-screen", () => {
     expect(table.checkVisibility()).toBe(false);
     el.shadowRoot!.querySelector<HTMLElement>('[data-test="products-retry"]')!.click();
     await vi.waitFor(() => expect(shell.snapshot.status).toBe("ready"));
-    await vi.waitFor(() => expect(table.checkVisibility()).toBe(true));
+    await vi.waitFor(() => expect(!table.loading && table.checkVisibility()).toBe(true));
     expect(api.getContentLanguages).toHaveBeenCalledTimes(3);
   });
 
@@ -477,7 +477,7 @@ describe("menu-screen", () => {
     await vi.waitFor(() => expect(api.listUnits).toHaveBeenCalledTimes(2));
     await flush(el);
     pending.resolve(products);
-    await vi.waitFor(() => expect(table.checkVisibility()).toBe(true));
+    await vi.waitFor(() => expect(!table.loading && table.checkVisibility()).toBe(true));
     expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
       codeMessage("connection.failed"),
     );
@@ -593,7 +593,7 @@ describe("menu-screen", () => {
       host.style.setProperty("--wt-font-size-md", "21px");
       const table = await productTable(el);
       await vi.waitFor(() => expect(api.listProducts).toHaveBeenCalledOnce());
-      expect(table.checkVisibility()).toBe(false);
+      expect(table.loading).toBe(true);
       await new Promise(requestAnimationFrame);
       pending.resolve(products);
       await new Promise(requestAnimationFrame);
@@ -1023,7 +1023,7 @@ describe("menu-screen", () => {
     expect(table.checkVisibility()).toBe(false);
     vi.mocked(api.listUnits).mockResolvedValue([]);
     api.liveData.refresh();
-    await vi.waitFor(() => expect(table.checkVisibility()).toBe(true));
+    await vi.waitFor(() => expect(!table.loading && table.checkVisibility()).toBe(true));
     expect(list(el).products).toEqual(products);
     expect(alert()).toBeNull();
   });
@@ -1386,12 +1386,12 @@ describe("menu-screen", () => {
   });
 
   it.each([
-    { view: "list", width: 390, chooser: false, addCount: 1 },
-    { view: "list", width: 1280, chooser: true, addCount: 1 },
-    { view: "tree", width: 1280, chooser: true, addCount: 2 },
+    { view: "list", width: 390, chooser: false },
+    { view: "list", width: 1280, chooser: true },
+    { view: "tree", width: 1280, chooser: true },
   ])(
-    "keeps the toolbar and the expected Add actions in an empty $view at $width px",
-    async ({ view, width, chooser, addCount }) => {
+    "keeps the toolbar and one Add action in an empty $view at $width px",
+    async ({ view, width, chooser }) => {
       const previous = [window.innerWidth, window.innerHeight] as const;
       onTestFinished(() => page.viewport(...previous));
       await page.viewport(width, 844);
@@ -1420,7 +1420,7 @@ describe("menu-screen", () => {
       const addButtons = [...el.shadowRoot!.querySelectorAll('[data-test="add-product"]')].filter(
         (button) => button.checkVisibility(),
       );
-      expect(addButtons).toHaveLength(addCount);
+      expect(addButtons).toHaveLength(1);
       expect(addButtons).toContain(
         el.shadowRoot!.querySelector('.heading [data-test="add-product"]'),
       );
@@ -1432,10 +1432,10 @@ describe("menu-screen", () => {
     },
   );
 
-  it.each(["heading", "empty"] as const)(
-    "adds an unfiled product from the %s action and returns focus to the heading",
+  it.each(["populated", "empty"] as const)(
+    "opens the product editor from the heading and restores focus on a %s list",
     async (from) => {
-      localStorage.setItem("waitron.products.view", from === "empty" ? "tree" : "list");
+      localStorage.setItem("waitron.products.view", "list");
       const api = stubApi({
         listProducts: vi.fn().mockResolvedValue(from === "empty" ? [] : products),
       });
@@ -1444,17 +1444,16 @@ describe("menu-screen", () => {
       const heading = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
         '.heading [data-test="add-product"]',
       )!;
-      const opener =
-        from === "heading"
-          ? heading
-          : el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-              '[slot="empty-action"] wt-button',
-            )!;
-      expect(opener?.checkVisibility()).toBe(true);
-      await userEvent.click(opener);
+      if (from === "empty") {
+        expect((await productTable(el)).shadowRoot!.querySelector(".message")?.textContent).toBe(
+          "There are no products yet.",
+        );
+      }
+      expect(heading.checkVisibility()).toBe(true);
+      await userEvent.click(heading);
       expect(editor(el).open).toBe(true);
       expect(editor(el).newCategoryId).toBeNull();
-      if (from === "heading") {
+      if (from === "populated") {
         emit(editor(el), "wt-submit", { value: value as ProductEditorInput });
         await vi.waitFor(() => expect(step(el).open).toBe(true));
         const closed = dialogClosed(step(el));
@@ -4720,7 +4719,7 @@ describe("menu-screen", () => {
     await vi.waitFor(() => expect(api.getProductEditor).toHaveBeenCalledWith("p1"));
   });
 
-  it("shows the Products browser after products have loaded", async () => {
+  it("keeps search and one Add visible while Products loads", async () => {
     const pending: ((value: Product[]) => void)[] = [];
     const api = stubApi({
       listProducts: vi.fn(() => new Promise<Product[]>((resolve) => pending.push(resolve))),
@@ -4732,11 +4731,12 @@ describe("menu-screen", () => {
       [...el.shadowRoot!.querySelectorAll('[data-test="add-product"]')].filter((button) =>
         button.checkVisibility(),
       );
-    expect(table.checkVisibility()).toBe(false);
+    expect(table.loading).toBe(true);
+    expect(table.shadowRoot!.querySelector(".table-toolbar")?.checkVisibility()).toBe(true);
     expect(visibleAddButtons()).toHaveLength(1);
     for (const resolve of pending) resolve([]);
-    await vi.waitFor(() => expect(table.checkVisibility()).toBe(true));
-    expect(visibleAddButtons()).toHaveLength(2);
+    await vi.waitFor(() => expect(!table.loading && table.checkVisibility()).toBe(true));
+    expect(visibleAddButtons()).toHaveLength(1);
   });
 });
 
@@ -4877,12 +4877,11 @@ it("waits for the venue's dine-in VAT rate before enabling Add product", async (
   await expect.poll(() => editor(el)?.units.length).toBeGreaterThan(0);
   await expect.poll(() => editor(el)?.locales.length).toBeGreaterThan(0);
   await flush(el);
-  const add = async () =>
-    (await productTable(el)).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-      '[data-test="add-product-root"]',
-    )!;
-  expect((await add()).disabled).toBe(true);
-  (await add()).click();
+  const add = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    '.heading [data-test="add-product"]',
+  )!;
+  expect(add.disabled).toBe(true);
+  add.click();
   await el.updateComplete;
   expect(editor(el).open).toBe(false);
   resolve({
@@ -4895,8 +4894,8 @@ it("waits for the venue's dine-in VAT rate before enabling Add product", async (
   });
   await pending;
   await flush(el);
-  expect((await add()).disabled).toBe(false);
-  (await add()).click();
+  expect(add.disabled).toBe(false);
+  add.click();
   await flush(el);
   expect(editor(el).open).toBe(true);
   expect(editor(el).shadowRoot!.querySelector('[name="tax"]')).toBeNull();

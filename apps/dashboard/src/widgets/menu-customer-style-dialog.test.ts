@@ -565,7 +565,9 @@ it("offers Try again when the style cannot be read, and shows the style once it 
   expect(colourField("Page colour").query()).toBeNull();
   await expect.element(saveButton()).toBeDisabled();
   await page.getByRole("button", { name: "Try again", exact: true }).click();
-  await expect.element(page.getByRole("status").getByText("Loading menus…")).toBeVisible();
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("wt-placeholder")?.checkVisibility()).toBe(true),
+  );
   expect(page.getByText("Could not load the customer menu style.").query()).toBeNull();
   retry.resolve(stored({ pageColor: "#abcdef" }));
   await expect.element(colourField("Page colour")).toHaveValue("#abcdef");
