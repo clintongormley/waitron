@@ -41,7 +41,12 @@ import {
   initialSetupStrings,
   initialSetupValencia,
 } from "../apps/setup/src/screens/initial-setup-strings.js";
-import { en as tillEnglish, es as tillSpanish } from "../apps/till/src/i18n/strings.js";
+import { CODE_TABLES as tillCodeTables } from "../apps/till/src/i18n/codes.js";
+import {
+  catalogues as tillCatalogues,
+  en as tillEnglish,
+  es as tillSpanish,
+} from "../apps/till/src/i18n/strings.js";
 import {
   firstHourStrings,
   firstHourValencia,
@@ -66,6 +71,31 @@ import { SUMUP_STRINGS } from "../packages/payments-sumup/src/dashboard/strings.
 import { PACK_WORDS } from "../packages/recovery-pack/src/i18n/pack-words.js";
 
 type Strings = Readonly<Record<string, string>>;
+
+const tillSignInAndShellKeys = [
+  /^(login|pin|override|shell|theme|press_buzz|pad|unsaved|about|boot|mode)\./,
+  /^device\.(join_|chooser\.|type\.|switch$)/,
+  /^action\.(login|logout|back|cancel|authorize)$/,
+  /^form\.(name_required|fix_fields)$/,
+  /^(equipment|profile|schedule|find_bill|department_transfer)\.open$/,
+  /^(problem_report\.title|tab\.(floor|counter))$/,
+  /^floor\.(menu_(bills_cash|device(_subtitle)?|time|you)|(cash|drawer|schedule|transfer)_subtitle|(all_)?zones)$/,
+];
+const tillSignInCodes = Object.entries(
+  tillCodeTables.CODE_MESSAGES as Record<string, Strings>,
+).filter(([code]) =>
+  /^(?:device\.join_|device\.(?:pairing_closed|unauthorized|name_taken)$|device_profile\.not_(?:admitted|approved)$|till\.origin_refused$|authorization\.not_permitted$|session\.required$|storage\.disk_full$|server\.internal$)/.test(
+    code,
+  ),
+);
+
+function tillSignInAndShell(strings: Partial<Record<string, string>> = {}): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) =>
+      tillSignInAndShellKeys.some((rule) => rule.test(key)),
+    ),
+  );
+}
 
 it.each([
   ["ca-ES", "Treu del local", "Treu de la llista"],
@@ -169,6 +199,26 @@ const topics: {
     name: "Spanish till order counts",
     english: orderCounts(tillEnglish),
     base: orderCounts(tillSpanish),
+  },
+  {
+    name: "Catalan and Valencian till sign-in, pairing and shell",
+    english: tillSignInAndShell(tillEnglish),
+    base: tillSignInAndShell(tillCatalogues["ca-ES"]),
+    overrides: tillSignInAndShell(tillCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian till sign-in and pairing refusals",
+    english: Object.fromEntries(tillSignInCodes.map(([code, words]) => [code, words.en!])),
+    base: Object.fromEntries(
+      tillSignInCodes.flatMap(([code, words]) =>
+        words["ca-ES"] === undefined ? [] : [[code, words["ca-ES"]]],
+      ),
+    ),
+    overrides: Object.fromEntries(
+      tillSignInCodes.flatMap(([code, words]) =>
+        words["ca-ES-valencia"] === undefined ? [] : [[code, words["ca-ES-valencia"]]],
+      ),
+    ),
   },
   {
     name: "Catalan and Valencian dashboard sign-in and navigation",

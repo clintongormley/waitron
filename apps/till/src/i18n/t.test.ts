@@ -14,6 +14,8 @@ import {
   t,
 } from "./t.js";
 import { catalogues, en } from "./strings.js";
+import { codeMessage } from "./codes.js";
+import { helpBadgeLabel, helpText } from "./help-strings.js";
 import { refusalText } from "../widgets/pay-refusal.js";
 import { staffNoticeText } from "./staff-notices.js";
 
@@ -24,10 +26,14 @@ vi.mock(import("./strings.js"), async (importOriginal) => {
     catalogues: {
       ...strings.catalogues,
       "ca-ES": {
+        ...strings.catalogues["ca-ES"],
         "menu.switcher": "Catalan menu label",
         "menu.search": "Catalan search label",
       },
-      "ca-ES-valencia": { "menu.switcher": "Valencian menu label" },
+      "ca-ES-valencia": {
+        ...strings.catalogues["ca-ES-valencia"],
+        "menu.switcher": "Valencian menu label",
+      },
     },
   };
 });
@@ -38,6 +44,49 @@ it("uses the Valencian till wording, then Catalan, then English for each key", (
   expect(t("menu.search", "ca-ES-valencia")).toBe("Catalan search label");
   expect(t("menu.search", "en-GB")).toBe(en["menu.search"]);
   expect(t("order_counts.items_one", "ca-ES-valencia")).toBe("1 item");
+});
+
+it.each([
+  ["ca-ES", "Introdueix el teu PIN", "Afegeix un dispositiu", "aquest dispositiu"],
+  ["ca-ES-valencia", "Introduïx el teu PIN", "Afig un dispositiu", "este dispositiu"],
+])("reads the staged till wording in %s", (locale, prompt, add, device) => {
+  expect(t("login.pick_operator", locale)).toBe("Tria el teu nom");
+  expect(t("login.enter_pin", locale)).toBe(prompt);
+  expect(t("pin.invalid", locale)).toBe("PIN incorrecte.");
+  expect(t("device.join_dashboard_add", locale)).toBe(add);
+  expect(t("device.join_dashboard_hint", locale).match(/\{\w+\}/g)).toEqual(["{devices}", "{add}"]);
+  expect(t("device.join_waiting_hint", locale).match(/\{\w+\}/g)).toEqual(["{pair}", "{name}"]);
+  expect(t("shell.logout", locale)).toBe("Tanca la sessió");
+  expect(t("floor.menu_device", locale).toLowerCase()).toBe(device);
+  expect(t("floor.zones", locale)).toBe("Zones");
+  expect(codeMessage("device.unauthorized", locale)).toContain(device);
+  expect(helpText("help.label", locale)).toBe("Ajuda");
+  setLocale(locale);
+  expect(helpBadgeLabel("Perfil")).toBe("Ajuda: Perfil");
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "names the pairing action in the instructions in %s",
+  (locale) => {
+    const action = t("device.join_submit", locale);
+    expect(action).toBe("Demana l’aparellament");
+    expect(t("device.join_name_hint", locale)).toContain(`«${action}»`);
+  },
+);
+
+it("uses the Valencian verb when asking staff to open the Dashboard", () => {
+  expect(t("device.join_dashboard_title", "ca-ES-valencia")).toBe("Ara obri el tauler");
+  expect(t("device.join_dashboard_hint", "ca-ES-valencia")).toMatch(/^Obri el tauler /);
+});
+
+it("keeps the pending-transfer count grammatical for one transfer", () => {
+  expect(fill(t("department_transfer.open", "ca-ES"), { count: "1" })).toBe(
+    "Traspassos (pendents: 1)",
+  );
+});
+
+it("uses the Valencian search action for Find a bill", () => {
+  expect(t("find_bill.open", "ca-ES-valencia")).toBe("Busca un compte");
 });
 
 it("selects a Valencian name, otherwise the Catalan or English name", () => {
