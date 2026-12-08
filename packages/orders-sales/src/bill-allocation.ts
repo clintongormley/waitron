@@ -27,11 +27,11 @@ export interface BillFunds {
 }
 
 /**
- * `addedTip` is what the payer adds on top of what the payment's own rule makes a tip: for a card,
- * the amount charged above `due`. The box's payment routes refuse one with cash.
+ * `addedTip` is what the payer adds on top of what the payment's own rule makes a tip: the amount
+ * charged above `due`.
  */
 export type AllocationPayment =
-  { method: "cash"; tendered: Decimal; addedTip: Decimal } | { method: "card"; addedTip: Decimal };
+  { method: "cash"; tendered: Decimal } | { method: "card"; addedTip: Decimal };
 
 export type AllocationRequest = (
   { kind: "contribution"; amount: Decimal } | { kind: "share"; shareOf: number }
@@ -86,24 +86,19 @@ function finish(
   payment: AllocationPayment,
   config: AllocationConfig,
   applied: Decimal,
-  ruleTip: Decimal,
+  tip: Decimal,
 ): Allocation {
-  const tip = money(addDecimal(ruleTip, payment.addedTip));
   if (!config.tipsEnabled && compareDecimal(tip, ZERO) > 0) {
     throw new AppError("bill.tip_not_allowed", {
       workingOrderId: funds.workingOrderId,
       chargeable: money(applied),
     });
   }
-  const paid = addDecimal(applied, tip);
   if (payment.method === "card") {
-    return { applied: money(applied), tip, change: null, charged: money(paid) };
+    return { applied: money(applied), tip, change: null, charged: money(addDecimal(applied, tip)) };
   }
-  const change = subtractDecimal(payment.tendered, paid);
-  if (compareDecimal(change, ZERO) < 0) {
-    // Cash that covers the applied amount is short only of the tip the payer added.
-    throw invalid(compareDecimal(payment.tendered, applied) >= 0 ? "addedTip" : "tendered");
-  }
+  const change = subtractDecimal(payment.tendered, applied);
+  if (compareDecimal(change, ZERO) < 0) throw invalid("tendered");
   return { applied: money(applied), tip, change: money(change), charged: null };
 }
 
@@ -116,7 +111,8 @@ export function previewAllocation(
   request: AllocationRequest,
   config: AllocationConfig,
 ): AllocationPreview {
-  if (compareDecimal(request.payment.addedTip, ZERO) < 0) throw invalid("tip");
+  const { payment } = request;
+  if (payment.method === "card" && compareDecimal(payment.addedTip, ZERO) < 0) throw invalid("tip");
   const available = subtractDecimal(subtractDecimal(funds.total, funds.received), funds.reserved);
   if (compareDecimal(available, ZERO) <= 0) {
     if (compareDecimal(funds.reserved, ZERO) > 0) {
@@ -126,8 +122,11 @@ export function previewAllocation(
   }
   const due = dueOf(request, available);
   const applied = minDecimal(due, available);
-  const ruleTip = request.payment.method === "card" ? subtractDecimal(due, applied) : ZERO;
-  return { kind: "allocated", ...finish(funds, request.payment, config, applied, ruleTip) };
+  const tip =
+    payment.method === "card"
+      ? money(addDecimal(subtractDecimal(due, applied), payment.addedTip))
+      : ZERO;
+  return { kind: "allocated", ...finish(funds, payment, config, applied, tip) };
 }
 
 /**

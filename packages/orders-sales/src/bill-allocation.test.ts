@@ -42,11 +42,7 @@ describe("previewAllocation: the design's §3.2 table", () => {
 
   it("contribution €40.00, cash €50.00: applied €40.00, change €10.00, no tip", () => {
     expect(
-      previewAllocation(
-        funds("40.00"),
-        pay40({ method: "cash", tendered: d("50.00"), addedTip: d("0.00") }),
-        TIPS_ON,
-      ),
+      previewAllocation(funds("40.00"), pay40({ method: "cash", tendered: d("50.00") }), TIPS_ON),
     ).toEqual({
       kind: "allocated",
       applied: "40.00",
@@ -54,16 +50,6 @@ describe("previewAllocation: the design's §3.2 table", () => {
       change: "10.00",
       charged: null,
     });
-  });
-
-  it("the same, with the operator marking the €10.00 as a tip: no change", () => {
-    expect(
-      previewAllocation(
-        funds("40.00"),
-        pay40({ method: "cash", tendered: d("50.00"), addedTip: d("10.00") }),
-        TIPS_ON,
-      ),
-    ).toMatchObject({ applied: "40.00", tip: "10.00", change: "0.00", charged: null });
   });
 
   it("contribution €40.00, card €50.00: applied €40.00, tip €10.00, charged €50.00", () => {
@@ -85,7 +71,7 @@ describe("previewAllocation: the design's §3.2 table", () => {
         {
           kind: "contribution",
           amount: d("50.00"),
-          payment: { method: "cash", tendered: d("50.00"), addedTip: d("0.00") },
+          payment: { method: "cash", tendered: d("50.00") },
         },
         TIPS_ON,
       ),
@@ -113,7 +99,7 @@ describe("previewAllocation: the design's §3.2 table", () => {
         {
           kind: "contribution",
           amount: d("50.00"),
-          payment: { method: "cash", tendered: d("50.00"), addedTip: d("0.00") },
+          payment: { method: "cash", tendered: d("50.00") },
         },
         TIPS_ON,
       ),
@@ -155,7 +141,7 @@ describe("previewAllocation: what is refused", () => {
         {
           kind: "contribution",
           amount: d("5.00"),
-          payment: { method: "cash", tendered: d("5.00"), addedTip: d("0.00") },
+          payment: { method: "cash", tendered: d("5.00") },
         },
         TIPS_ON,
       ),
@@ -164,14 +150,14 @@ describe("previewAllocation: what is refused", () => {
     expect(error.params).toEqual({ workingOrderId: BILL });
   });
 
-  it("with tips off, refuses a cash tip: bill.tip_not_allowed, naming what can be charged", () => {
+  it("with tips off, refuses a tip added to a card payment: bill.tip_not_allowed, naming what can be charged", () => {
     const error = thrown(() =>
       previewAllocation(
         funds("40.00"),
         {
           kind: "contribution",
           amount: d("40.00"),
-          payment: { method: "cash", tendered: d("50.00"), addedTip: d("1.00") },
+          payment: { method: "card", addedTip: d("1.00") },
         },
         TIPS_OFF,
       ),
@@ -217,7 +203,7 @@ describe("previewAllocation: what is refused", () => {
         {
           kind: "contribution",
           amount: d("40.00"),
-          payment: { method: "cash", tendered: d("39.00"), addedTip: d("1.00") },
+          payment: { method: "cash", tendered: d("39.00") },
         },
         TIPS_ON,
       ),
@@ -226,40 +212,18 @@ describe("previewAllocation: what is refused", () => {
     expect(error.params).toEqual({ field: "tendered" });
   });
 
-  it.each([
-    ["no change at all", "20.00", "20.00", "5.00"],
-    ["less change than the tip", "45.00", "40.00", "6.00"],
-  ])(
-    "refuses an added tip larger than the change when the cash covers the bill (%s), naming the tip",
-    (_name, tendered, due, addedTip) => {
-      const error = thrown(() =>
-        previewAllocation(
-          funds(due),
-          {
-            kind: "contribution",
-            amount: d(due),
-            payment: { method: "cash", tendered: d(tendered), addedTip: d(addedTip) },
-          },
-          TIPS_ON,
-        ),
-      );
-      expect(error.code).toBe("management.request_invalid");
-      expect(error.params).toEqual({ field: "addedTip" });
-    },
-  );
-
-  it("accepts cash that exactly covers the applied amount plus the tip", () => {
+  it("accepts cash that exactly covers the applied amount: no change", () => {
     expect(
       previewAllocation(
         funds("40.00"),
         {
           kind: "contribution",
           amount: d("40.00"),
-          payment: { method: "cash", tendered: d("45.00"), addedTip: d("5.00") },
+          payment: { method: "cash", tendered: d("40.00") },
         },
         TIPS_ON,
       ),
-    ).toMatchObject({ change: "0.00" });
+    ).toMatchObject({ applied: "40.00", tip: "0.00", change: "0.00", charged: null });
   });
 
   it.each([
