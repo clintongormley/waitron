@@ -7,6 +7,7 @@ import { decodeEscapes, sourceFilesIn } from "./no-till-as-issuer.mjs";
 // Weaker than its name; its limits are in docs/developers/design-system.md, "Status badges".
 
 const BADGE = "packages/ui/src/components/wt-lozenge.ts";
+const PORTION_PICKER = "apps/till/src/widgets/portion-picker.ts";
 
 /** File → how many selectors match and why it is kept. Each count must be exact. */
 const allowed: Record<string, { count: number; reason: string }> = {
@@ -31,7 +32,11 @@ const NAMES = /\b(?:pill|badge|tag)\b/;
 const isBadgeName = (name: string) => name === "pill" || name === "badge" || name === "tag";
 
 function badgeSelectors(path: string, source: string): string[] {
-  if (!NAMES.test(source) && (!source.includes("\\") || !NAMES.test(decodeEscapes(source))))
+  if (
+    path !== PORTION_PICKER &&
+    !NAMES.test(source) &&
+    (!source.includes("\\") || !NAMES.test(decodeEscapes(source)))
+  )
     return [];
   const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
   const found: string[] = [];
@@ -50,7 +55,11 @@ function badgeSelectors(path: string, source: string): string[] {
         const parts = [...selector.matchAll(/::part\(([^)]*)\)/g)].flatMap((m) =>
           m[1]!.trim().split(/\s+/),
         );
-        if ([...classes, ...parts].some(isBadgeName)) found.push(selector);
+        if (
+          [...classes, ...parts].some(isBadgeName) ||
+          (path === PORTION_PICKER && classes.includes("mark"))
+        )
+          found.push(selector);
       }
     }
     ts.forEachChild(node, visit);

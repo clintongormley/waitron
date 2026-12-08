@@ -4719,7 +4719,8 @@ export class TillTableOrderScreen extends LitElement {
       hasTable: row !== undefined,
       busy: this.busy,
       nameOf: (line) => this.#nameForLine(line),
-      markOf: (line) => this.#pickMark(line, placed, lines),
+      markOf: (line) => this.#waitingMark(line),
+      contentsOf: (line) => this.#pickContents(line, placed, lines),
       money: (amount) => this.#money(amount),
       summary: (sources) => this.#splitSummaryLines(sources, leaving, kept),
       stayingField: () =>
@@ -5344,8 +5345,7 @@ export class TillTableOrderScreen extends LitElement {
     this.#actionScope?.changed();
   }
 
-  /** A set menu's mark names its dishes on the bill; any other dish's says it is waiting. */
-  #pickMark(line: TabLine, dishes: readonly PlacedDish[], lines: readonly TabLine[]): string {
+  #pickContents(line: TabLine, dishes: readonly PlacedDish[], lines: readonly TabLine[]): string {
     const names = dishes
       .filter(({ setMenuLineId }) => setMenuLineId === line.id)
       .flatMap(({ lineId }) => {
@@ -5354,7 +5354,7 @@ export class TillTableOrderScreen extends LitElement {
       });
     return names.length > 0
       ? fill(t("table.move_dishes_includes"), { dishes: conjunctionList(names, currentLocale()) })
-      : this.#waitingMark(line);
+      : "";
   }
 
   #moveDishesStep(): TemplateResult {
@@ -5400,7 +5400,8 @@ export class TillTableOrderScreen extends LitElement {
       heading,
       busy: this.busy,
       nameOf: (line) => this.#nameForLine(line),
-      markOf: (line) => this.#pickMark(line, sources.setMenus?.dishes ?? [], sources.lines),
+      markOf: (line) => this.#waitingMark(line),
+      contentsOf: (line) => this.#pickContents(line, sources.setMenus?.dishes ?? [], sources.lines),
       menuOf: setMenuNameOf(sources.setMenus?.dishes ?? [], sources.lines, (line) =>
         this.#nameForLine(line),
       ),

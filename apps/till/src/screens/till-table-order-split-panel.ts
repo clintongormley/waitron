@@ -72,6 +72,7 @@ interface SplitPickStep {
   busy: boolean;
   nameOf: (line: TabLine) => string;
   markOf: (line: TabLine) => string;
+  contentsOf: (line: TabLine) => string;
   money: (amount: string) => string;
   summary: (sources: readonly SplitSource[]) => TemplateResult;
   stayingField: () => TemplateResult;
@@ -105,6 +106,7 @@ export function splitPickStep({
   busy,
   nameOf,
   markOf,
+  contentsOf,
   money,
   summary,
   stayingField,
@@ -134,6 +136,7 @@ export function splitPickStep({
               .split=${picks}
               .nameOf=${nameOf}
               .markOf=${markOf}
+              .contentsOf=${contentsOf}
               .money=${money}
               @split-picks=${onPicks}
               @split-bills-gone=${onBillsGone}

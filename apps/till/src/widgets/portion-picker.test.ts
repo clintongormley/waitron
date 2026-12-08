@@ -544,7 +544,10 @@ describe("till-portion-picker's mark", () => {
     await el.updateComplete;
 
     expect(mark(el, "c1")).toBe("Held · Mains");
-    expect(tick(el, "c1").closest("label")!.textContent).toContain("Held · Mains");
+    expect(q(el, '[data-pick-row="c1"] .name')!.textContent).toMatch(/Caña\s+Held · Mains/);
+    expect(page.getByRole("checkbox", { name: /Caña\s+Held · Mains/ }).element()).toBe(
+      tick(el, "c1"),
+    );
   });
 
   it("draws nothing for a dish markOf has no words for, and by default", async () => {
@@ -555,51 +558,33 @@ describe("till-portion-picker's mark", () => {
     expect(q(el, "[data-pick-mark]")).toBeNull();
   });
 
-  it("paints from the brand's text token on the lifted surface", async () => {
-    const { el } = await picker(BEERS);
-    el.markOf = () => "Held · Mains";
-    await el.updateComplete;
-
-    const probe = document.createElement("div");
-    probe.style.color = "var(--wt-color-primary-text)";
-    probe.style.background = "var(--wt-color-surface-lifted)";
-    el.shadowRoot!.append(probe);
-    const wanted = getComputedStyle(probe);
-    const drawn = getComputedStyle(q(el, '[data-pick-mark="c1"]')!);
-    expect(drawn.color).toBe(wanted.color);
-    expect(drawn.backgroundColor).toBe(wanted.backgroundColor);
-  });
-
   it.each(["checkbox", "quantity"] as const)(
-    "starts a %s row's wrapped mark under the dish's name, and keeps its gap beside it",
+    "shows a neutral Held badge in a %s row",
     async (mode) => {
       const { el } = await picker(BEERS.slice(0, 1));
       if (mode === "quantity") el.setAttribute("mode", "quantity");
-      el.style.display = "block";
-      el.style.width = "390px";
-      el.markOf = () => "With Soup and Hake";
+      el.markOf = () => "Held · Mains";
       await el.updateComplete;
-      const name = q(el, '[data-pick-row="c1"] .name')!;
-      const chip = q(el, '[data-pick-mark="c1"]')!;
-      const probe = document.createElement("div");
-      probe.style.inlineSize = "var(--wt-space-2)";
-      el.shadowRoot!.append(probe);
-      const gap = probe.getBoundingClientRect().width;
-      const words = document.createRange();
-      words.selectNodeContents(name);
-      words.setEndBefore(chip);
-      expect(chip.getBoundingClientRect().left - words.getBoundingClientRect().right).toBeCloseTo(
-        gap,
-        0,
+
+      const badge = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-lozenge"]>(
+        'wt-lozenge[data-pick-mark="c1"]',
       );
-      el.style.width = "160px";
-      await el.updateComplete;
-      expect(chip.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-        words.getBoundingClientRect().bottom - 1,
-      );
-      expect(chip.getBoundingClientRect().left).toBeCloseTo(name.getBoundingClientRect().left, 0);
+      expect(badge?.tone).toBe("neutral");
+      expect(badge?.textContent?.trim()).toBe("Held · Mains");
+      expect(getComputedStyle(badge!).marginInlineStart).toBe("8px");
     },
   );
+
+  it("names the held status on Move dishes count controls", async () => {
+    const { el } = await picker(BEERS);
+    el.setAttribute("mode", "quantity");
+    el.markOf = () => "Held · Mains";
+    await el.updateComplete;
+
+    expect(
+      page.getByRole("button", { name: "Increase Caña, Held · Mains, 4 on the bill" }).element(),
+    ).toBeInstanceOf(HTMLButtonElement);
+  });
 
   it("marks a whole bill's row too", async () => {
     const { el } = await picker(BEERS);
@@ -635,6 +620,43 @@ describe("till-portion-picker's details", () => {
   });
 
   const LONG_MENU = "Daily menu of three courses with bread, a glass of wine and coffee";
+
+  it.each([
+    {
+      locale: "en",
+      contents:
+        "With Sirloin with rosemary potatoes, Seasonal tomato salad, and Roasted vegetable soup",
+      count: /\w·1onthebill$/,
+    },
+    {
+      locale: "es",
+      contents:
+        "Con Solomillo con patatas al romero, Ensalada de tomates de temporada y Sopa de verduras asadas",
+      count: /\w·1enlacuenta$/,
+    },
+  ] as const)(
+    "keeps the count with the end of the set menu's details on a phone in $locale",
+    async ({ locale, contents, count }) => {
+      const font = await loadPhoneFont();
+      const previous = currentLocale();
+      try {
+        setLocale(locale);
+        const { el } = await quantity(BEERS.slice(0, 1));
+        el.contentsOf = () => contents;
+        el.style.display = "block";
+        el.style.width = "350px";
+        el.style.setProperty("--wt-font-family", PHONE_FONT);
+        await el.updateComplete;
+
+        const extra = q(el, '[data-pick-row="c1"] .extra')!;
+        expect(drawnLines(extra).at(-1)).toMatch(count);
+      } finally {
+        setLocale(previous);
+        document.fonts.delete(font);
+      }
+    },
+  );
+
   const longDish = line("long", 1, {
     sentAt: "2026-12-07T12:00:00.000Z",
     optionSnapshots: [
