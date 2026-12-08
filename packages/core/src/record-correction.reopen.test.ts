@@ -376,6 +376,15 @@ it("records the approver the caller names as the credit's authorizer", async () 
   expect(row).toMatchObject({ authorizedBy: managerId, correctsSaleId: ticketId });
 });
 
+it("refuses a named approver who does not hold sale.refund", async () => {
+  const reopenedBillId = await reopen(printedBillId);
+  await expectRefused(
+    await wholeCredit(),
+    { reopenedBillId, tillSessionId: managerSessionId, approvedBy: staffId },
+    { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+  );
+});
+
 it("refuses an ended session even with an approver named", async () => {
   const reopenedBillId = await reopen(printedBillId);
   await suite.db

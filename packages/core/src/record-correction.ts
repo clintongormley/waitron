@@ -138,8 +138,8 @@ export interface RecordCorrectionInput {
    * A till or management session must hold `sale.rectify`, or a till session's override must. An
    * `invoiceCorrectionId` files on the approval given when that correction was opened, whose
    * approver must still hold it (`authorizeCorrectionApproval`), with nobody signed in. A
-   * `reopenedBillId` files a whole credit for the open session's person, or `approvedBy`, without
-   * `sale.rectify` (`authorizeReopenedCredit`). */
+   * `reopenedBillId` files a whole credit for the open session's person, or for `approvedBy`, who
+   * must hold `sale.refund`, without `sale.rectify` (`authorizeReopenedCredit`). */
   authz:
     | AuthzInput
     | { managementSessionId: string }

@@ -2,7 +2,7 @@ import "./errors.js";
 import { and, eq, sql } from "drizzle-orm";
 import { sales, workingOrderLines, workingOrders } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
-import { signedInPerson } from "@waitron/identity";
+import { authorizeApproval, signedInPerson } from "@waitron/identity";
 import { AppError, saleId as brandSaleId } from "@waitron/shared";
 import type { SaleId } from "@waitron/shared";
 import { correctionTargetFor } from "./correction-target.js";
@@ -14,7 +14,8 @@ import { correctionTargetFor } from "./correction-target.js";
  * product, quantity and list price, the price before any comp or discount was written into it
  * (`dishes_missing`); then refuses `session.not_open` unless
  * `sessionId` is open. Its person authorizes, with no permission, unless the caller names
- * `approvedBy`, the approver it checked for the reopen. Only `openSplitBill`
+ * `approvedBy`, the approver it checked for the reopen, who must hold `sale.refund`
+ * (`authorizeApproval`). Only `openSplitBill`
  * (apps/server/src/split-after-print.ts) sets the link; nothing guards that. */
 export async function authorizeReopenedCredit(
   tx: Transaction,
@@ -47,7 +48,8 @@ export async function authorizeReopenedCredit(
     copies.set(key, left - 1);
   }
   const operatorId = await signedInPerson(tx, args.sessionId);
-  return { authorizedBy: args.approvedBy ?? operatorId };
+  if (args.approvedBy === undefined) return { authorizedBy: operatorId };
+  return authorizeApproval(tx, { personId: args.approvedBy, permission: "sale.refund" });
 }
 
 async function dishKeys(tx: Transaction, billId: string): Promise<string[]> {
