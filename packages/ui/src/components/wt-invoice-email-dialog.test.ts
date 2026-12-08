@@ -1,7 +1,6 @@
-import { createLeaveCoordinator, type LeaveCoordinator } from "@waitron/ui-core/unsaved-changes";
-import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { cleanup, formMessageOf, host, mount } from "../test-helpers.js";
+import { cleanup, formMessageOf, frames, host, mount } from "../test-helpers.js";
 import {
   emailLabels as labels,
   fillEmail,
@@ -123,8 +122,6 @@ it("Cancel discards a refused draft and allows an empty reopen", async () => {
   expect(dialog.querySelector("wt-input")!.value).toBe("");
 });
 
-const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-
 it("opens with the cursor in the address field, keeping its changes inside", async () => {
   const { field, fill } = await open();
   const outside = vi.fn();
@@ -153,7 +150,7 @@ it("a delivery refusal leaves focus on Send and stays through edits until Send i
   send.focus();
   form.refusal = { message: "Email is unavailable." };
   await form.updateComplete;
-  await frame();
+  await frames(1);
   expect(send.matches(":focus-within")).toBe(true);
   expect(field.matches(":focus-within")).toBe(false);
   await fill("other@example.com");
@@ -179,22 +176,18 @@ it("reopens without an error mark after a sent email dismissed it", async () => 
 it("Escape with a typed address asks first and stays open when the draft is kept", async () => {
   await mount("<div></div>");
   const asked = vi.fn(async () => "keep" as const);
-  const coordinator = createLeaveCoordinator(asked, window);
-  onTestFinished(() => coordinator.dispose());
-  host.addEventListener("wt-leave-coordinator", (event) =>
-    (event as CustomEvent<{ accept(coordinator: LeaveCoordinator): void }>).detail.accept(
-      coordinator,
-    ),
-  );
-  const { form, field } = await mountInvoiceEmailForm(host);
+  const { form, field, coordinator } = await mountInvoiceEmailForm(host, {
+    withDrafts: true,
+    ask: asked,
+  });
   await fillEmail(field!, "ana@example.com");
   await userEvent.keyboard("{Escape}");
   await vi.waitFor(() => expect(asked).toHaveBeenCalledOnce());
   await asked.mock.results[0]!.value;
-  await frame();
+  await frames(1);
   expect(form.open).toBe(true);
   expect(field!.value).toBe("ana@example.com");
-  expect(coordinator.isDirty()).toBe(true);
+  expect(coordinator!.isDirty()).toBe(true);
   form.remove();
-  expect(coordinator.isDirty()).toBe(false);
+  expect(coordinator!.isDirty()).toBe(false);
 });

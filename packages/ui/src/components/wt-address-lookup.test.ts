@@ -961,7 +961,7 @@ test("a saved street shows no list and no line, and the field is described by no
   expect(input(el).hasAttribute("aria-describedby")).toBe(false);
 });
 
-test("the list's keys do not also act on the field, and mark the active suggestion", async () => {
+test("the list's keys cancel their default action and mark the active suggestion", async () => {
   const el = await mountLookup();
   const press = (key: string) => {
     const event = new KeyboardEvent("keydown", { key, cancelable: true });

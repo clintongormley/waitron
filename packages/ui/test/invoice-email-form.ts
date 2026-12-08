@@ -1,4 +1,8 @@
-import { createLeaveCoordinator, type LeaveCoordinator } from "@waitron/ui-core/unsaved-changes";
+import {
+  createLeaveCoordinator,
+  type ConfirmLeave,
+  type LeaveCoordinator,
+} from "@waitron/ui-core/unsaved-changes";
 import { onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import "../src/components/wt-invoice-email-dialog.js";
@@ -15,10 +19,14 @@ export const emailLabels = {
 
 export async function mountInvoiceEmailForm(
   host: HTMLElement,
-  { open = true, withDrafts = false } = {},
+  {
+    open = true,
+    withDrafts = false,
+    ask = async () => "keep" as const,
+  }: { open?: boolean; withDrafts?: boolean; ask?: ConfirmLeave } = {},
 ) {
-  if (withDrafts) {
-    const coordinator = createLeaveCoordinator(async () => "keep", window);
+  const coordinator = withDrafts ? createLeaveCoordinator(ask, window) : undefined;
+  if (coordinator) {
     onTestFinished(() => coordinator.dispose());
     host.addEventListener("wt-leave-coordinator", (event) =>
       (event as CustomEvent<{ accept(coordinator: LeaveCoordinator): void }>).detail.accept(
@@ -36,7 +44,7 @@ export async function mountInvoiceEmailForm(
   const field = dialog.querySelector("wt-input");
   const send = dialog.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-email-send]")!;
   const actions = dialog.querySelector("wt-form-actions")!;
-  return { form, dialog, field, send, actions };
+  return { form, dialog, field, send, actions, coordinator };
 }
 
 export async function fillEmail(field: WtInput, value: string): Promise<void> {

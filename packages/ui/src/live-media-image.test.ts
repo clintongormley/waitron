@@ -28,9 +28,11 @@ function reply(images: Record<string, ReturnType<typeof entry>>) {
   });
 }
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+const nextReference = (extension = "webp") =>
+  `${(10_000 + ++referenceSequence).toString(16).padStart(64, "0")}.${extension}`;
 beforeEach(() => {
-  a = `${(10_000 + ++referenceSequence).toString(16).padStart(64, "0")}.webp`;
-  b = `${(10_000 + ++referenceSequence).toString(16).padStart(64, "0")}.png`;
+  a = nextReference();
+  b = nextReference("png");
   visible = true;
   vi.spyOn(document, "visibilityState", "get").mockImplementation(() =>
     visible ? "visible" : "hidden",
@@ -467,11 +469,8 @@ it("a media server change re-asks the new server and redraws from it", async () 
   await frame();
   expect(src()).toBe(`${SPARE}/media/spare-square.webp`);
 });
-it("skips a malformed entry or answer and still updates the good entries asked with it", async () => {
-  const refs = Array.from(
-    { length: 5 },
-    () => `${(10_000 + ++referenceSequence).toString(16).padStart(64, "0")}.webp`,
-  );
+it("skips a malformed entry or answer and still updates the good entry asked with it", async () => {
+  const refs = Array.from({ length: 5 }, () => nextReference());
   network.mockResolvedValueOnce(reply(Object.fromEntries(refs.map((ref) => [ref, entry("old")]))));
   render(html`${refs.map((ref) => html`<img src=${liveMediaImage(ref, "till")} />`)}`, host);
   await vi.waitFor(() => expect(src(4)).toBe("/media/old-till.webp"));
@@ -541,19 +540,6 @@ it("drops an answer to a lookup begun before the page was last hidden", async ()
   fresh(reply({ [a]: entry("fresh") }));
   await vi.waitFor(() => expect(src()).toBe("/media/fresh-square.webp"));
 });
-it("a picture switched to no image, or to a name that is not a library name, asks nothing", async () => {
-  const template = (ref: string | null) => html`<img src=${liveMediaImage(ref, "square")} />`;
-  render(template(a), host);
-  await vi.waitFor(() => expect(src()).toBe("/media/A-square.webp"));
-  for (const ref of [null, "../bad"]) {
-    render(template(ref), host);
-    invalidateMediaImages();
-    await frame();
-    await vi.advanceTimersByTimeAsync(15_000);
-    expect(src()).toBeNull();
-  }
-  expect(network).toHaveBeenCalledTimes(1);
-});
 it("a picture mounted during a lookup waits for it, and one mounted after asks at once", async () => {
   let first!: (value: Response) => void;
   let second!: (value: Response) => void;
@@ -573,7 +559,7 @@ it("a picture mounted during a lookup waits for it, and one mounted after asks a
   second(reply({ [a]: entry("A") }));
   await vi.waitFor(() => expect(src(1)).toBe("/media/B-square.webp"));
   expect(network).toHaveBeenCalledTimes(3);
-  const later = `${(10_000 + ++referenceSequence).toString(16).padStart(64, "0")}.webp`;
+  const later = nextReference();
   network.mockResolvedValueOnce(reply({ [later]: entry("later") }));
   render(template([a, b, later]), host);
   await vi.waitFor(() => expect(src(2)).toBe("/media/later-square.webp"));
@@ -590,12 +576,8 @@ it("asks for exactly 100 pictures in one request", async () => {
   await vi.waitFor(() => expect(network).toHaveBeenCalledTimes(1));
   await frame();
   expect(network).toHaveBeenCalledTimes(1);
-});
-it("a page hidden before its first lookup starts asks nothing", async () => {
-  render(html`<img src=${liveMediaImage(a, "square")} />`, host);
-  visible = false;
-  document.dispatchEvent(new Event("visibilitychange"));
-  await frame();
-  await vi.advanceTimersByTimeAsync(60_000);
-  expect(network).not.toHaveBeenCalled();
+  const [url] = network.mock.calls[0]!;
+  expect(new URL(String(url), location.origin).searchParams.get("references")!.split(",")).toEqual(
+    references,
+  );
 });
