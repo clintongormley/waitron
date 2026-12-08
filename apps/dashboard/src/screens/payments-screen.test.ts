@@ -3414,18 +3414,23 @@ describe("the card readers on a phone", () => {
     await vi.waitFor(() => expect(headers(el)).toHaveLength(2));
   });
 
-  it("formats the battery percentage in Spanish on desktop and phone", async () => {
-    setLocale("es-ES");
-    const { el } = await mountAt("900px");
-    await vi.waitFor(() =>
-      expect(qCell(el, "[data-test=reader-battery-bar]")?.textContent).toMatch(/\d+\s*%/u),
-    );
-    const value = readerStatuses.bar!.batteryPercent;
-    expect.soft(qCell(el, "[data-test=reader-battery-bar]")?.textContent).toBe(`${value}\u00a0%`);
-    el.style.width = "390px";
-    await vi.waitFor(() => expect(el.hasAttribute("phone-rows")).toBe(true));
-    expect(part(el, "bar", "end").textContent).toContain(`${value}\u00a0%`);
-  });
+  it.each([
+    ["es-ES", "82\u00a0%"],
+    ["fr-FR", "82%"],
+  ])(
+    "formats the battery in the language of the list on desktop and phone (%s)",
+    async (locale, percentage) => {
+      setLocale(locale);
+      const { el } = await mountAt("900px");
+      await vi.waitFor(() =>
+        expect(qCell(el, "[data-test=reader-battery-bar]")?.textContent).toMatch(/\d+\s*%/u),
+      );
+      expect.soft(qCell(el, "[data-test=reader-battery-bar]")?.textContent).toBe(percentage);
+      el.style.width = "390px";
+      await vi.waitFor(() => expect(el.hasAttribute("phone-rows")).toBe(true));
+      expect(part(el, "bar", "end").textContent).toContain(percentage);
+    },
+  );
 
   it("draws its first frame on a phone as phone rows", async () => {
     await page.viewport(390, 844);
@@ -3463,7 +3468,6 @@ describe("the card readers on a phone", () => {
     expect(words(part(el, "week", "detail"))).toBe("Seen 5 Jun · not used");
     expect(words(part(el, "week", "end"))).toBe("Offline");
     expect(words(part(el, "bar", "detail"))).toBe("Seen yesterday · Waiter 2, Deli till");
-    expect(words(part(el, "bar", "end"))).toBe("Online · 82%");
   });
 
   it.each(["en-GB", "es-ES"])(

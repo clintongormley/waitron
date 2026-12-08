@@ -98,6 +98,7 @@ export const CODE_MESSAGES: Readonly<
   "module.disabled": {
     en: "Payments is off or waiting for restart. Open Modules, turn Payments on and restart the box before adding readers or turning a provider on.",
     es: "Pagos está desactivado o pendiente de reinicio. Abre Módulos, activa Pagos y reinicia el servidor antes de añadir lectores o activar un proveedor.",
+    "ca-ES": "Pagaments està desactivat o pendent de reinici.",
   },
   "module.not_prepared": {
     en: "This box is not prepared to turn this module on. The change was not saved.",

@@ -100,6 +100,10 @@ function statusDot(context: ReaderListColumns, reader: ReaderRow): TemplateResul
   ></dashboard-status-dot>`;
 }
 
+function batteryText(battery: number): string {
+  return formatPercent(battery, wordsLocale("payments.reader_col_battery"));
+}
+
 function phoneSummary(context: ReaderListColumns, reader: ReaderRow): TemplateResult {
   const battery = statusView(context, reader)?.batteryPercent;
   const at = lastSeen(context, reader);
@@ -113,7 +117,7 @@ function phoneSummary(context: ReaderListColumns, reader: ReaderRow): TemplateRe
   return phoneRow({
     title: reader.name,
     end: html`${statusDot(context, reader)}${readerStatusLabel(context.statusKey(reader))}${
-      battery === undefined ? nothing : ` · ${formatPercent(battery, locale)}`
+      battery === undefined ? nothing : ` · ${batteryText(battery)}`
     }`,
     detail:
       at === undefined
@@ -244,9 +248,7 @@ export function readerListColumns(context: ReaderListColumns): DataTableColumn<R
             battery <= LOW_BATTERY_PERCENT
               ? html`<dashboard-status-dot tone="warning"></dashboard-status-dot>`
               : nothing
-          }<span data-test=${test}
-            >${formatPercent(battery, wordsLocale("payments.reader_col_battery"))}</span
-          ></span
+          }<span data-test=${test}>${batteryText(battery)}</span></span
         >`;
       },
     },
