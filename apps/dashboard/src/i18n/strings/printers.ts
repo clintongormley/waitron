@@ -479,7 +479,7 @@ export const catalanPrinters = {
   "demo_printer.refresh": "Actualitza les impressions",
   "demo_printer.empty": "Encara no s’ha imprès res.",
   "demo_printer.drawer_opened": "S’ha obert el calaix de caixa.",
-  "equipment_profiles.reader_paired": "{name} està aparellat",
+  "equipment_profiles.reader_paired": "S’ha aparellat {name}",
   "equipment_profiles.reader_heading": "Quins perfils de dispositiu hi cobren amb targeta?",
   "equipment_profiles.printer_heading": "Quins perfils de dispositiu la poden fer servir?",
   "equipment_profiles.receipt": "Per a tiquets i comprovants de pagament.",

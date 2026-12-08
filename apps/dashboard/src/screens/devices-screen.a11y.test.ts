@@ -799,9 +799,33 @@ describe.each(["light", "dark"] as const)("devices-screen a11y (%s theme)", (the
 
   it("renders device filters and the joined confirmation accessibly", async () => {
     sessionStorage.removeItem("devices");
+    const profile = { ...deviceProfiles[0]!, capabilities: ["print-receipt"] };
+    const api = stubApi({
+      acceptDeviceJoinRequest: vi
+        .fn()
+        .mockResolvedValue({ deviceId: "d9", name: "Bar 2", formFactor: "pos" }),
+      listDeviceProfiles: vi.fn().mockResolvedValue([profile, ...deviceProfiles.slice(1)]),
+      listDevices: vi.fn().mockResolvedValue([
+        ...devices,
+        {
+          ...devices[0]!,
+          id: "d9",
+          label: "Bar 2",
+          kind: "pos",
+          equipment: [
+            {
+              role: "receipt",
+              selection: "default",
+              chosenId: null,
+              resolved: { id: "pr1", name: "Kitchen", available: true },
+            },
+          ],
+        },
+      ]),
+    });
     const { el, host } = await mountWidget<DevicesScreen>(
       "dashboard-devices-screen",
-      { api: stubApi() },
+      { api },
       theme,
     );
     await flush(el);
@@ -819,7 +843,16 @@ describe.each(["light", "dark"] as const)("devices-screen a11y (%s theme)", (the
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[data-test=pair-modal]")).toBeNull(),
     );
-    expect(el.shadowRoot!.querySelector("[data-test=joined-modal]")).not.toBeNull();
+    const confirmation = page.getByRole("dialog", {
+      name: t("devices.added").replace("{name}", "Bar 2"),
+    });
+    await expect.element(confirmation).toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: t("devices.change_paired_printers") }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: t("action.done"), exact: true }))
+      .toBeVisible();
     await expectNoA11yViolations(host);
   });
 

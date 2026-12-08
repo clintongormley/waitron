@@ -1781,4 +1781,5 @@ Elige dispositivos distintos en cada pestaña para iniciar y cerrar sesión por 
 pestañas que eligen el mismo dispositivo comparten su sesión. Para añadir uno, elige
 **Emparejar otro dispositivo**. En el panel, abre **Hardware → Dispositivos**, pulsa **Añadir
 un dispositivo** y luego **Emparejar** junto al dispositivo. Pulsa el número que muestra y elige
-el perfil TPV que usará el personal.
+el perfil TPV que usará el personal. Tras emparejarlo, pulsa **Cambiar sus impresoras** para
+abrir los ajustes de un dispositivo cuyo perfil permite imprimir.

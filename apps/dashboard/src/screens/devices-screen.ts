@@ -42,6 +42,7 @@ import { titleRowStyles } from "../widgets/title-row.js";
 import { holdNotice, holdNoticeStyles } from "../widgets/hold-notice.js";
 import {
   devicePairingStyles,
+  renderPairConfirmation,
   renderPairMatch,
   renderPairProfileChoices,
 } from "../widgets/device-pairing-fields.js";
@@ -74,6 +75,7 @@ import type {
   ProfileReaderList,
 } from "../api/devices-api.js";
 import type { Station } from "../api/kitchen-api.js";
+type PairedDevice = Awaited<ReturnType<DashboardApi["acceptDeviceJoinRequest"]>>;
 type PairField = "name" | "profile";
 type EditField = PairField | "receipt" | "slip" | "drawer" | "invoice" | "reader" | "approved";
 type IdentityErrors = Record<PairField, string>;
@@ -493,7 +495,7 @@ export class DevicesScreen extends LitElement {
   @state() private addingDevice = false;
   @state() private deviceAddress = "";
   @state() private qr = "";
-  @state() private added: { name: string } | null = null;
+  @state() private added: PairedDevice | null = null;
   @state() private hasJoined = false;
   /** The device whose open Pair dialog its own new ask replaced. */
   @state() private askedAgain: string | null = null;
@@ -1161,7 +1163,7 @@ export class DevicesScreen extends LitElement {
     this.submitting = true;
     this.pairError = null;
     this.fieldRefusal = null;
-    let result: { name: string };
+    let result: PairedDevice;
     const save = (async () => this.api.acceptDeviceJoinRequest(request.id, submitted))();
     this.#pairSave = save;
     try {
@@ -1185,7 +1187,7 @@ export class DevicesScreen extends LitElement {
     this.hasJoined = true;
     this.#addEpoch++;
     this.#hold.stop();
-    this.added = { name: result.name };
+    this.added = result;
     if (!scope?.isDirty()) await this.#finishPair(epoch, "saved");
   }
 
@@ -1975,36 +1977,31 @@ export class DevicesScreen extends LitElement {
   #renderJoinedDialog(): TemplateResult | typeof nothing {
     if (!this.addingDevice || this.added === null || this.pairRequest !== null) return nothing;
     const epoch = this.#addEpoch;
-    return html`<wt-modal
-      size="compact"
-      data-test="joined-modal"
-      heading=${fill("devices.added", { name: this.added.name })}
-      description=${t("devices.add_another_question")}
-      .open=${true}
-      .opener=${this.renderRoot.querySelector<HTMLElement>(".heading [data-test=open-add-device]")}
-      @wt-close=${(event: Event) => {
-        event.stopPropagation();
+    const device = this.devices.find(({ id }) => id === this.added?.deviceId);
+    const profile = this.deviceProfiles.find(({ id }) => id === device?.deviceProfileId);
+    return renderPairConfirmation({
+      added: this.added,
+      opener: this.renderRoot.querySelector<HTMLElement>(".heading [data-test=open-add-device]"),
+      printers:
+        device && profile?.capabilities.includes("print-receipt")
+          ? {
+              equipment: device.equipment,
+              profile: profile.name,
+              href: devicesAddress(this.profileFilterId, device.id),
+              open: () => {
+                // The native close report can arrive after Edit opens.
+                this.#endAdding();
+                void this.#editFromList(device);
+              },
+            }
+          : undefined,
+      onClose: () => {
         if (epoch === this.#addEpoch && this.added !== null) this.#endAdding();
-      }}
-    >
-      <wt-form-actions slot="footer">
-        <wt-button
-          slot="cancel"
-          data-test="joined-close"
-          @click=${() => void this.renderRoot.querySelector<WtModal>("[data-test=joined-modal]")?.requestClose("navigation")}
-          >${t("action.close")}</wt-button
-        >
-        <wt-button
-          variant="primary"
-          data-test="add-another-device"
-          @click=${() => {
-            if (epoch !== this.#addEpoch || this.added === null) return;
-            void this.#openAddDevice(true);
-          }}
-          >${t("devices.add_another")}</wt-button
-        >
-      </wt-form-actions>
-    </wt-modal>`;
+      },
+      onAddAnother: () => {
+        if (epoch === this.#addEpoch && this.added !== null) void this.#openAddDevice(true);
+      },
+    });
   }
 
   #renderAddDialog(): TemplateResult | typeof nothing {

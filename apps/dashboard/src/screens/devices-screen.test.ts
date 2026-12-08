@@ -4517,31 +4517,36 @@ describe("add a device", () => {
     );
   });
 
-  for (const [locale, first, more, added, question, another, close] of [
+  for (const [locale, first, more, added, signIn, another, done] of [
     [
       "en-GB",
       "Waiting for devices…",
       "Waiting for more devices…",
-      "Bar 2 has been added.",
-      "Do you want to add another device?",
+      "Bar 2 is paired",
+      "Staff can log in on it now.",
       "Add another device",
-      "Close",
+      "Done",
     ],
     [
       "es-ES",
       "Esperando dispositivos…",
       "Esperando más dispositivos…",
-      "Bar 2 se ha añadido.",
-      "¿Quieres añadir otro dispositivo?",
+      "Se ha emparejado Bar 2",
+      "El personal ya puede iniciar sesión en este dispositivo.",
       "Añadir otro dispositivo",
-      "Cerrar",
+      "Listo",
     ],
   ] as const) {
     it(`pauses at a compact confirmation and resumes only on Add another device in ${locale}`, async () => {
       const before = currentLocale();
       setLocale(locale);
       try {
-        const api = stubApi({ joinRequests: vi.fn().mockResolvedValue([]) });
+        const api = stubApi({
+          joinRequests: vi.fn().mockResolvedValue([]),
+          acceptDeviceJoinRequest: vi
+            .fn()
+            .mockResolvedValue({ deviceId: "d9", name: "Bar 2", formFactor: "pos" }),
+        });
         const el = await openAdd(api);
         expect(text(el, "[data-test=waiting-empty]")).toBe(first);
         vi.mocked(api.joinRequests).mockResolvedValue([pending[0]!]);
@@ -4556,12 +4561,16 @@ describe("add a device", () => {
         const releases = vi.mocked(api.releasePairingHold).mock.calls.length;
         q(el, "[data-test=pair-submit]")!.click();
         await vi.waitFor(() => expect(q(el, "[data-test=joined-modal]")).not.toBeNull());
-        await expect.element(page.getByRole("dialog", { name: added, exact: true })).toBeVisible();
         expect(q(el, "[data-test=joined-modal]")?.getAttribute("heading")).toBe(added);
-        expect(q(el, "[data-test=joined-modal]")?.getAttribute("description")).toBe(question);
-        expect(text(el, "[data-test=joined-close]")).toBe(close);
+        await expect.element(page.getByRole("dialog", { name: added, exact: true })).toBeVisible();
+        expect(
+          q(el, '[data-test="joined-modal"] [slot="heading-icon"]')!.getBoundingClientRect().width,
+        ).toBe(24);
+        await expect.element(page.getByText(signIn, { exact: true })).toBeVisible();
+        expect(text(el, "[data-test=joined-close]")).toBe(done);
+        expect(q(el, "[data-test=joined-close]")!.getAttribute("variant")).toBe("primary");
         expect(text(el, "[data-test=add-another-device]")).toBe(another);
-        expect(q(el, "[data-test=add-another-device]")!.getAttribute("variant")).toBe("primary");
+        expect(q(el, "[data-test=add-another-device]")!.getAttribute("variant")).toBe("secondary");
         expect(q(el, "[data-test=add-device-modal]")).toBeNull();
         expect(q(el, "[data-test=waiting-empty]")).toBeNull();
         expect(api.releasePairingHold).toHaveBeenCalledTimes(releases + 1);
@@ -4765,30 +4774,141 @@ describe("add a device", () => {
     expect(api.denyJoinRequest).not.toHaveBeenCalled();
   });
 
-  it("a paired device reaches the list with no live notice, read once, and once more on the notice", async () => {
+  it("offers the paired device's printer shortcut after a delayed list read", async () => {
+    setLocale("en-GB");
     const liveData = new LiveData();
-    const api = Object.assign(stubApi(), { liveData });
+    const profile = { ...deviceProfiles[0]!, capabilities: ["print-receipt"] };
+    const api = stubApi({
+      liveData,
+      listDeviceProfiles: vi.fn().mockResolvedValue([profile, ...deviceProfiles.slice(1)]),
+      acceptDeviceJoinRequest: vi
+        .fn()
+        .mockResolvedValue({ deviceId: "d9", name: "Bar 2", formFactor: "pos" }),
+    });
     const el = await openAdd(api);
     await toSettings(el);
-    await choosePairProfile(el, "dp3");
-    await el.updateComplete;
-    typeField(el, "[data-test=pair-name]", "Bar 2");
-    await el.updateComplete;
+    await choosePairProfile(el, "dp1");
     const reads = vi.mocked(api.listDevices).mock.calls.length;
-    vi.mocked(api.listDevices).mockResolvedValue([
-      ...devices,
-      { ...devices[0]!, id: "d9", label: "Bar 2" },
-    ]);
+    let answer!: (rows: DeviceRow[]) => void;
+    vi.mocked(api.listDevices).mockReturnValue(new Promise((resolve) => (answer = resolve)));
     q(el, "[data-test=pair-submit]")!.click();
-    await vi.waitFor(() => expect(q(el, "[data-test=pair-modal]")).toBeNull());
+    await expect.element(page.getByRole("button", { name: "Done", exact: true })).toBeVisible();
+    const shortcut = page.getByRole("link", { name: "Change its printers" });
+    await expect.element(shortcut).not.toBeInTheDocument();
+
+    const resolved = { id: "pr1", name: "Kitchen", available: true };
+    answer([
+      ...devices,
+      {
+        ...devices[0]!,
+        id: "d9",
+        label: "Bar 2",
+        kind: "pos",
+        equipment: [
+          {
+            role: "receipt",
+            selection: "item",
+            chosenId: "bar",
+            resolved: { id: "bar", name: "Bar", available: true },
+          },
+          { role: "payment_slip", selection: "default", chosenId: null, resolved },
+          { role: "invoice", selection: "default", chosenId: null, resolved },
+          {
+            role: "cash_drawer",
+            selection: "default",
+            chosenId: null,
+            resolved: { id: "drawer", name: "Drawer", available: true },
+          },
+        ],
+      },
+    ]);
     await vi.waitFor(() => expect(deepText(el, "[data-test=device-label-d9]")).toBe("Bar 2"));
-    await flush(el);
+    await expect
+      .element(page.getByText("It prints to Bar and Kitchen.", { exact: true }))
+      .toBeVisible();
+    await expect.element(shortcut).toHaveAttribute("href", "/devices/device/d9");
     expect(api.listDevices).toHaveBeenCalledTimes(reads + 1);
     liveData.invalidate([{ type: "devices", id: "d9" }]);
     await vi.waitFor(() => expect(api.listDevices).toHaveBeenCalledTimes(reads + 2));
+
+    // Withhold the later close notification while Edit takes over.
+    q(el, "[data-test=joined-modal]")!.addEventListener(
+      "wt-close",
+      (event) => event.stopImmediatePropagation(),
+      { capture: true, once: true },
+    );
+    (shortcut.element() as HTMLAnchorElement).focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(page.getByRole("dialog", { name: "Edit Bar 2" })).toBeVisible();
+    expect(q(el, "[data-test=joined-modal]")).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "h1")));
+    q(el, "[data-test=open-add-device]")!.click();
+    await vi.waitFor(() => expect(q(el, "[data-test=add-device-modal]")).not.toBeNull());
   });
 
-  it("Pair sends the typed name, profile and kitchen screen, then says Added", async () => {
+  it.each([true, false])(
+    "shows the printer shortcut only for a printing profile (prints: %s)",
+    async (prints) => {
+      setLocale("en-GB");
+      const profile = {
+        ...deviceProfiles[0]!,
+        capabilities: prints ? ["print-receipt"] : [],
+        receiptPrinterDefaultId: prints ? null : "pr1",
+      };
+      const el = await openAdd(
+        stubApi({
+          listDeviceProfiles: vi.fn().mockResolvedValue([profile, ...deviceProfiles.slice(1)]),
+          listDevices: vi.fn().mockResolvedValue([
+            {
+              ...devices[0]!,
+              kind: "pos",
+              id: "d9",
+              label: "Bar 2",
+              equipment: prints
+                ? [
+                    {
+                      role: "receipt",
+                      selection: "default",
+                      chosenId: null,
+                      resolved: { id: "down", name: "Unavailable printer", available: false },
+                    },
+                  ]
+                : [
+                    {
+                      role: "receipt",
+                      selection: "default",
+                      chosenId: null,
+                      resolved: { id: "pr1", name: "Kitchen", available: true },
+                    },
+                  ],
+            },
+          ]),
+          acceptDeviceJoinRequest: vi
+            .fn()
+            .mockResolvedValue({ deviceId: "d9", name: "Bar 2", formFactor: "pos" }),
+        }),
+      );
+      await toSettings(el);
+      await choosePairProfile(el, "dp1");
+      q(el, "[data-test=pair-submit]")!.click();
+      const confirmation = page.getByRole("dialog", { name: "Bar 2 is paired", exact: true });
+      await expect.element(confirmation).toBeVisible();
+      const shortcut = page.getByRole("link", { name: "Change its printers" });
+      const noPrinter = page.getByText("It has no printer yet.", { exact: true });
+      if (prints) {
+        await expect.element(shortcut).toBeVisible();
+        await expect.element(noPrinter, { timeout: 2000 }).toBeVisible();
+      } else {
+        await expect.element(shortcut).not.toBeInTheDocument();
+        await expect.element(noPrinter).not.toBeInTheDocument();
+      }
+      await expect.element(page.getByText(/It prints to/)).not.toBeInTheDocument();
+    },
+  );
+
+  it("Pair sends the name and kitchen profile and confirms without a sign-in prompt", async () => {
+    setLocale("en-GB");
     const api = stubApi();
     const el = await openAdd(api);
     await toSettings(el);
@@ -4804,10 +4924,16 @@ describe("add a device", () => {
       name: "Bar 2",
       profileId: "dp3",
     });
-    expect(q(el, "[data-test=joined-modal]")?.getAttribute("heading")).toBe(
-      t("devices.added").replace("{name}", "Bar 2"),
-    );
-    expect(q(el, "[data-test=joined-modal]")!.shadowRoot!.querySelector("dialog")!.open).toBe(true);
+    const confirmation = page.getByRole("dialog", { name: "Bar 2 is paired", exact: true });
+    await expect.element(confirmation).toBeVisible();
+    await expect.element(page.getByText("Staff can log in on it now.")).not.toBeInTheDocument();
+    const modal = q(el, "[data-test=joined-modal]")!;
+    const dialog = modal.shadowRoot!.querySelector("dialog")!;
+    const title = dialog.querySelector("h2")!.getBoundingClientRect();
+    const footer = dialog.querySelector(".footer")!.getBoundingClientRect();
+    const above = title.top - dialog.getBoundingClientRect().top;
+    expect(Math.abs(above - (footer.top - title.bottom))).toBeLessThanOrEqual(2);
+    expect(modal.querySelector('[role="status"]')).toBeNull();
     expect(api.listDevices).toHaveBeenCalledTimes(1);
     expect(api.denyJoinRequest).not.toHaveBeenCalled();
     expect(q(el, "[data-test=add-device-modal]")).toBeNull();
@@ -5525,13 +5651,13 @@ describe("add a device", () => {
             "en",
             "Pair",
             "Deleted device. Add it again to restore its settings.",
-            "Revoked pass has been added.",
+            "Revoked pass is paired",
           ],
           [
             "es-ES",
             "Emparejar",
             "Dispositivo eliminado. Añádelo de nuevo para recuperar sus ajustes.",
-            "Revoked pass se ha añadido.",
+            "Se ha emparejado Revoked pass",
           ],
         ] as const) {
           setLocale(locale);
