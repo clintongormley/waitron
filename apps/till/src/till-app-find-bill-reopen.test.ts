@@ -169,6 +169,24 @@ describe("Reopen bill from Find a bill", () => {
     );
   });
 
+  it("names the customer a full invoice was moved to, not the one the bill chose", async () => {
+    const moved = {
+      ...left,
+      invoiceType: "F1" as const,
+      recipient: { taxId: "B12345674", legalName: "Harbour Foods SL" },
+      reissued: true as const,
+      reissuedTo: "Lighthouse Supplies SA",
+    };
+    const { el } = await openLeftBill({
+      getFindBill: vi.fn().mockResolvedValue(moved),
+      getTablesState: vi.fn().mockResolvedValue([free("t2", "2")]),
+    });
+    await pressTile(el);
+    await tapTable(el, "t2");
+
+    expect(question(el)!.customer).toBe("Lighthouse Supplies SA");
+  });
+
   it("files at once with the table and who was read seated there, then opens that table", async () => {
     const seated = heldTable({ id: "v7", revision: 6 });
     const edit = { billId: "wo-4", editorVersion: 2, draftId: null, draftRevision: null };

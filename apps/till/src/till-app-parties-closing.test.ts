@@ -3730,4 +3730,14 @@ describe("till-app: a printed full invoice naming a customer", () => {
       "Corrective invoice FR/4 for Acme SL issued. The bill is reopened.",
     );
   });
+
+  it("Reopen bill on a moved invoice names the customer it was moved to", async () => {
+    const { el } = await openBill({ ...fullInvoice, reissuedTo: "Lighthouse Supplies SA" });
+    menuItem(el, "[data-split-after-print]")!.click();
+    await flush(el);
+
+    expect(said(el, "[data-cancel-credit-scope]")).toBe(
+      "This cancels the invoice to Lighthouse Supplies SA with a corrective invoice and reopens the bill. The reopened bill, and each new bill you move its dishes to, starts as a full invoice to Lighthouse Supplies SA.",
+    );
+  });
 });

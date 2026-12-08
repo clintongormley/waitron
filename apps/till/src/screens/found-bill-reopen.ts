@@ -68,7 +68,7 @@ function foundCollectionBill(
         pending === undefined &&
         device.permissions.includes("payment.take") &&
         device.capabilities.includes("take-orders")
-          ? { customer: row.recipient?.legalName ?? row.reissuedTo ?? null }
+          ? { customer: row.reissuedTo ?? row.recipient?.legalName ?? null }
           : undefined,
     }
   );
