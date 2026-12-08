@@ -33,7 +33,7 @@
   "apps/till/src/screens/till-table-order-screen.ts": 5483,
   "apps/till/src/till-app.ts": 15835,
   "apps/till/src/widgets/bill-pay-dialog.ts": 2500,
-  "apps/till/src/widgets/tender-pay.ts": 1609,
+  "apps/till/src/widgets/tender-pay.ts": 1477,
   "packages/adjustments/src/dashboard/adjustment-report-screen.ts": 1250,
   "packages/adjustments/src/dashboard/reasons-screen.ts": 1500,
   "packages/fiscal-verifactu/src/dashboard/fiscal-filing-screen.ts": 1500,

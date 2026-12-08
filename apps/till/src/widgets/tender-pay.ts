@@ -40,12 +40,10 @@ import {
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { receiptLanguageLabel } from "./receipt-language.js";
-import { amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
+import { typedAmountEntryStyles } from "./till-amount-entry.js";
 import { tipEntry, tipEntryStyles } from "./tender-pay-tip.js";
 import { padInputFor, pressIfEnabled } from "../state/pad-keys.js";
 import "./reader-picker.js";
-import "./modifier-picker.js";
-import type { ModifierConfirmDetail } from "./modifier-picker.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import { StoreChangeController } from "../state/store-controller.js";
 import type { OrderFlow } from "../api/orders-api.js";
@@ -54,10 +52,14 @@ import type { TillActiveReader } from "../api/device-session-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
 import type { PropertyValues } from "lit";
-import { lineProductName, productUnit, soldByTheUnit, unitName } from "./product-name.js";
-import { refreshProductDeclarations } from "../state/menu-refresh.js";
-import { assertQuantityPrecision } from "@waitron/menu/src/unit-validation.js";
-import { needsModifierPicker } from "../state/order-line.js";
+import {
+  refreshWeighedDish,
+  renderWeighedDishOptions,
+  renderWeighing,
+  selectWeighedDish,
+  type WeighedDishDraft,
+  type WeighedDishOptions,
+} from "./tender-pay-weighed-dish.js";
 import { trackDialog } from "./track-dialog.js";
 import { helpAnchorStyles, helpBadge } from "./help-badge.js";
 import type { OrderSheetInsets } from "../screens/table-action-panel-placement.js";
@@ -152,7 +154,8 @@ type CardDraft = {
   simulation: "captured" | "declined" | "attempting";
 };
 
-type View = "idle" | "paying" | "weighing" | "holding" | "card" | "collecting" | "card_outcome";
+export type View =
+  "idle" | "paying" | "weighing" | "holding" | "card" | "collecting" | "card_outcome";
 
 export function opensCounterPay(
   hasSetMenus: boolean,
@@ -252,6 +255,8 @@ export class TillTenderPay extends LitElement {
   @property({ attribute: false }) products: readonly TillProduct[] = [];
 
   @state() private selected?: TillProduct;
+  @state() private modifierDraft?: WeighedDishDraft;
+  readonly #weighing: WeighedDishOptions;
   @state() private tipEntry = "";
   /** Until the tip is typed on after the card entry opens, the keypad's Enter confirms nothing. */
   #tipTyped = false;
@@ -422,10 +427,6 @@ export class TillTenderPay extends LitElement {
     this.#entryBaseline = undefined;
   }
 
-  #quantityBlocked(): boolean {
-    return (this.busy && !this.held) || this.store.sending || this.store.editsLocked;
-  }
-
   #cancelBlocked(): boolean {
     return this.busy && (this.view !== "weighing" || !this.held);
   }
@@ -450,42 +451,35 @@ export class TillTenderPay extends LitElement {
 
   constructor() {
     super();
+    this.#weighing = {
+      host: this,
+      getView: () => this.view,
+      setView: (value) => (this.view = value),
+      getEntry: () => this.entry,
+      setEntry: (value) => (this.entry = value),
+      getSelected: () => this.selected,
+      setSelected: (value) => (this.selected = value),
+      getModifierDraft: () => this.modifierDraft,
+      setModifierDraft: (value) => (this.modifierDraft = value),
+      requestNavigation: (proceed) => {
+        if (this.#entryScope && this.#leave)
+          void this.#leave.request({ scopes: [this.#entryOwner], reason: "navigation", proceed });
+        else proceed();
+      },
+      finishEntry: () => this.#finishEntry(),
+      entryChanged: () => this.#entryScope?.changed(),
+      requestCancel: () => this.#requestCancel(),
+      cancelBlocked: () => this.#cancelBlocked(),
+      onFormKey: (event) => this.#onFormKey(event),
+      button: (selector) => this.#button(selector),
+    };
     new StoreChangeController(this, () => this.store);
     new StoreChangeController(
       this,
       () => this.store,
       "product-selected",
-      (product) => this.#onProductSelected(product as TillProduct),
+      (product) => selectWeighedDish(this.#weighing, product as TillProduct),
     );
-  }
-
-  #onProductSelected(product: TillProduct): void {
-    const canOpen = () =>
-      this.isConnected &&
-      this.counterFoot?.openMenu === undefined &&
-      !this.#quantityBlocked() &&
-      this.view !== "card_outcome" &&
-      this.view !== "collecting";
-    if (soldByTheUnit(product) || !canOpen()) return;
-    const select = () => {
-      if (!canOpen()) return;
-      this.#finishEntry();
-      this.selected = product;
-      this.entry = "";
-      this.view = "weighing";
-      if (!this.weighOnly)
-        requestAnimationFrame(() => {
-          if (this.isConnected && this.view === "weighing" && this.selected === product)
-            this.scrollIntoView({ block: "nearest" });
-        });
-    };
-    if (this.#entryScope && this.#leave)
-      void this.#leave.request({
-        scopes: [this.#entryOwner],
-        reason: "navigation",
-        proceed: select,
-      });
-    else select();
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
@@ -510,14 +504,7 @@ export class TillTenderPay extends LitElement {
       this.#resetTip();
       this.#tipOrderId = this.store.id;
     }
-    if (changed.has("products")) {
-      if (this.selected) this.selected = this.#withDeclarationsNow(this.selected);
-      if (this.modifierDraft)
-        this.modifierDraft = {
-          ...this.modifierDraft,
-          product: this.#withDeclarationsNow(this.modifierDraft.product),
-        };
-    }
+    if (changed.has("products")) refreshWeighedDish(this.#weighing);
     this.#syncScopes();
     this.#syncCash();
   }
@@ -527,23 +514,6 @@ export class TillTenderPay extends LitElement {
     if (this.view === "paying" && this.#owesCash) {
       if (this.isConnected) (this.#cash ??= new TenderCash(this)).open(this.#leave, ".pay");
     } else if (this.#cash?.shown) this.#cash.close();
-  }
-
-  #withDeclarationsNow(product: TillProduct): TillProduct {
-    const { menuItemId } = product;
-    return refreshProductDeclarations(
-      product,
-      this.products.find((offered) => offered.menuItemId === menuItemId),
-    );
-  }
-
-  #onPadChange(event: Event): void {
-    event.stopPropagation();
-    const pad = event.currentTarget as HTMLElement;
-    if (!this.isConnected || !pad.isConnected || this.#quantityBlocked()) return;
-    const { value } = (event as CustomEvent<{ value: string }>).detail;
-    this.entry = /^\d+,$/.test(value) ? value.replace(",", ".") : value;
-    this.#entryScope?.changed();
   }
 
   #checkBeforeTender(onProceed: () => void): void {
@@ -878,37 +848,6 @@ export class TillTenderPay extends LitElement {
     );
   }
 
-  @state() private modifierDraft?: { product: TillProduct; quantity: string };
-
-  /** Single-flight, so two rapid clicks before Lit re-renders ring the line ONCE: the view is
-   * flipped to `"idle"` first, so the second synchronous call sees `view !== "weighing"` and
-   * returns. */
-  #addWeight(product: TillProduct): void {
-    if (!this.isConnected || this.#quantityBlocked() || this.view !== "weighing") return;
-    const quantity = this.#quantityEntry();
-    if (!this.#quantityFitsUnit(product, quantity)) return;
-    this.#finishEntry();
-    this.selected = undefined;
-    this.entry = "";
-    this.view = "idle";
-    if (needsModifierPicker(product)) {
-      this.modifierDraft = { product, quantity };
-    } else {
-      this.store.addProduct(product, quantity);
-    }
-  }
-
-  #quantityFitsUnit(product: TillProduct, quantity: string): boolean {
-    const { precision } = productUnit(product);
-    if (precision === 0 && !/^\d+$/.test(this.entry)) return false;
-    try {
-      assertQuantityPrecision(quantity, precision, { positive: true });
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
   /** Escape presses Cancel; Enter in the weight field presses Add. */
   #onFormKey(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.repeat) return;
@@ -921,38 +860,13 @@ export class TillTenderPay extends LitElement {
     }
   }
 
-  #quantityEntry(): string {
-    return this.entry.replace(/^(\d+)\.$/, "$1");
-  }
-
   override render() {
-    return html`${this.#renderView()}${this.#renderHolding()}${this.#renderReaderPicker()}${
-      this.modifierDraft
-        ? html`<till-modifier-picker
-            .product=${this.modifierDraft.product}
-            .filters=${this.filters}
-            .quantity=${this.modifierDraft.quantity}
-            .orderSheetInsets=${this.readOrderSheetInsets?.()}
-            @wt-modifier-confirm=${(event: CustomEvent<ModifierConfirmDetail>) => {
-              event.stopPropagation();
-              if (!this.modifierDraft) return;
-              const quantity = this.modifierDraft.quantity;
-              this.modifierDraft = undefined;
-              // The detail IS the selection: it extends `LineSelection`, note included.
-              this.store.addProduct(event.detail.product, quantity, event.detail);
-            }}
-            @wt-modifier-cancel=${(event: Event) => {
-              event.stopPropagation();
-              this.modifierDraft = undefined;
-            }}
-          ></till-modifier-picker>`
-        : nothing
-    }`;
+    return html`${this.#renderView()}${this.#renderHolding()}${this.#renderReaderPicker()}${renderWeighedDishOptions(this.#weighing)}`;
   }
 
   #renderView() {
     if (this.confirmation !== undefined) return this.#renderConfirmation(this.confirmation);
-    if (this.view === "weighing") return this.#renderWeighing();
+    if (this.view === "weighing") return renderWeighing(this.#weighing);
     if (this.weighOnly) return nothing;
     if (this.view === "paying") return this.#renderPaying();
     if (this.view === "holding") return nothing;
@@ -1491,52 +1405,6 @@ export class TillTenderPay extends LitElement {
           ${t("action.confirm_payment")}
         </wt-button>
         <wt-button class="cancel" variant="secondary" @click=${() => this.#requestCancel()}>
-          ${t("action.cancel")}
-        </wt-button>
-      </div>
-    `;
-  }
-
-  #renderWeighing() {
-    // `view === "weighing"` is only ever entered with a product set (see #onProductSelected).
-    const product = this.selected as TillProduct;
-    const quantity = this.#quantityEntry();
-    const invalid = !this.#quantityFitsUnit(product, quantity);
-    const blocked = this.#quantityBlocked();
-    const canAdd = !invalid && !blocked;
-    const showError = invalid && quantity !== "" && quantity !== "0";
-    const weight = amountEntry({
-      name: "quantity",
-      label: lineProductName(product),
-      unit: unitName(product),
-      value: this.entry,
-      placeholder: " ",
-      required: true,
-      error: showError ? t("line.quantity_invalid") : "",
-      disabled: blocked,
-      change: (event) => this.#onPadChange(event),
-      keydown: (event) => this.#onFormKey(event),
-      enter: () => pressIfEnabled(this.#button(".add")),
-      escape: () => pressIfEnabled(this.#button(".cancel")),
-    });
-    return html`
-      ${weight.field} ${weight.pad}
-      <div class="actions">
-        <wt-button
-          class="add"
-          variant=${canAdd ? "primary" : "secondary"}
-          size="lg"
-          ?disabled=${!canAdd}
-          @click=${() => this.#addWeight(product)}
-        >
-          ${t("action.add")}
-        </wt-button>
-        <wt-button
-          class="cancel"
-          variant="secondary"
-          ?disabled=${this.#cancelBlocked()}
-          @click=${() => this.#requestCancel()}
-        >
           ${t("action.cancel")}
         </wt-button>
       </div>
