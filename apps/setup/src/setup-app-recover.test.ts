@@ -473,6 +473,7 @@ it("a Reconnect that finds the setup claimed and then cannot read it still forge
   await click(app, "reconnect-first");
   await expect.poll(() => q<WtButton>(app, "reconnect-first")?.disabled).toBe(false);
   await settled(app);
+  expect(formErrors(app)).toContain("This page could not check the setup status.");
   expect(q(app, "screen-role")).toBeNull();
   box.claimedAgain = false;
   box.inspectionDown = false;
@@ -517,6 +518,8 @@ it("taking the page off the screen forgets the choice: put back, Reconnect opens
   app.remove();
   host.append(app);
   await expect.poll(() => q(app, "reconnect-first")).not.toBeNull();
+  await settled(app);
+  expect(formErrors(app).filter(Boolean)).toEqual([]);
   await click(app, "reconnect-first");
   await expect.poll(() => q(app, "screen-first-owner")).toBeNull();
   expect(q(app, "screen-venue")).not.toBeNull();

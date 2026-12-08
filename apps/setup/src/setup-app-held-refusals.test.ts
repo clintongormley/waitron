@@ -133,7 +133,7 @@ it("Start again refused at the send with setup-finished: the page says why, and 
   await settled(app);
   expect(q(app, "start-again")).toBeNull();
   expect(q(app, "retire-confirmed")).toBeNull();
-  expect(shown(app)).not.toContain(t.error);
+  expect(shown(app)).not.toContain(t.statusUnreadable);
   expect(shown(app)).not.toContain(shellEn["shell.not_ready"]);
 });
 
