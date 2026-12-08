@@ -151,6 +151,7 @@ export {
 export type { Decimal } from "./money.js";
 export { cancelRefundShare, rowCancelRefund } from "./cancel-refund-share.js";
 export { shareByWeight } from "./share-by-weight.js";
+export { baseFromGross, centToMove, splitGross, vatSignRefused } from "./vat-split.js";
 export { equalShare, equalShares } from "./equal-share.js";
 export {
   addDecimal,
