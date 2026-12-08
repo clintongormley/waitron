@@ -366,6 +366,7 @@ describe("payments-screen", () => {
     expect(qCell(el, "[data-test=reader-status-r-1]")?.textContent).toBe(
       words["payments.reader_status_online"],
     );
+    expect(headers(el)).toContain("Usat per");
   });
 
   it("offers Remove directly and removes Disable, Enable and the status filter", async () => {

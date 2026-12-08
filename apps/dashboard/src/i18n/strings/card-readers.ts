@@ -84,7 +84,7 @@ export const catalanCardReaders = {
   "payments.prints_own_slip_hint":
     "El lector imprimeix el justificant de la targeta i el punt de venda no l’imprimeix.",
   "payments.reader_col_provider": "Proveïdor",
-  "payments.reader_col_used_by": "Ús",
+  "payments.reader_col_used_by": "Usat per",
   "payments.reader_used_by_none": "Cap",
   "payments.reader_used_by_on_device": "triat al dispositiu",
   "payments.reader_used_by_profiles": "perfils de dispositiu",
@@ -117,7 +117,7 @@ export const catalanCardReaders = {
   "other_card_machines.remove_new": "Treu el datàfon nou",
   "other_card_machines.name_required": "El datàfon no té nom.",
   "other_card_machines.name_repeated": "Un altre datàfon ja té aquest nom.",
-  "other_card_machines.name_refused": "El nom ja es fa servir o té més de 60 caràcters.",
+  "other_card_machines.name_refused": "No s’ha acceptat aquest nom.",
   "other_card_machines.refreshed": "La llista ha canviat mentre l’editaves.",
 } satisfies Partial<Record<StringKey, string>>;
 
@@ -143,9 +143,12 @@ export const valencianCardReaders = {
   "payments.already_added": "Ja està en Waitron",
   "payments.reader_not_in_waitron": "encara no està en Waitron",
   "payments.pair_hint": "No ix en la llista? Prem Aparella un lector nou.",
+  "payments.prints_own_slip": "Imprimix el seu justificant",
+  "payments.prints_own_slip_hint":
+    "El lector imprimix el justificant de la targeta i el punt de venda no l’imprimix.",
   "other_card_machines.add": "Afig un datàfon",
   "other_card_machines.remove": "Trau {name}",
   "other_card_machines.remove_new": "Trau el datàfon nou",
   "other_card_machines.name_repeated": "Un altre datàfon ja té este nom.",
-  "other_card_machines.name_refused": "El nom ja s’usa o té més de 60 caràcters.",
+  "other_card_machines.name_refused": "No s’ha acceptat este nom.",
 } satisfies Partial<Record<keyof typeof catalanCardReaders, string>>;

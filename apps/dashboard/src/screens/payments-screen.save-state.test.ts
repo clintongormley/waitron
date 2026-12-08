@@ -248,6 +248,17 @@ describe("the Edit reader dialog's content", () => {
     expect(q(el, "[data-test=reader-used-by-none]")).toBeNull();
   });
 
+  it("uses Valencian for the card slip switch in Edit", async () => {
+    setLocale("ca-ES-valencia");
+    const { el } = await openRename(stubApi());
+    const field = q(el, "wt-switch[name=prints-own-slip-automatically]");
+    expect(field).toHaveProperty("label", "Imprimix el seu justificant");
+    expect(field).toHaveProperty(
+      "description",
+      "El lector imprimix el justificant de la targeta i el punt de venda no l’imprimix.",
+    );
+  });
+
   it("joins the names in the screen's language", async () => {
     setLocale("es");
     const listReaders = vi

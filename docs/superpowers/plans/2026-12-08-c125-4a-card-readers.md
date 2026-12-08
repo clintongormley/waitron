@@ -22,9 +22,13 @@ Pin the English sentences in the browser tests that exercise the fields and the 
 | Refusal | English | Spanish | Catalan | Valencian |
 | --- | --- | --- | --- | --- |
 | Other card machines, missing name | The machine has no name. | El datáfono no tiene nombre. | El datàfon no té nom. | El datàfon no té nom. |
-| Other card machines, rejected name | The name is already in use or is longer than 60 characters. | El nombre ya está en uso o tiene más de 60 caracteres. | El nom ja es fa servir o té més de 60 caràcters. | El nom ja s’usa o té més de 60 caràcters. |
+| Other card machines, rejected name | This name wasn’t accepted. | No se aceptó este nombre. | No s’ha acceptat aquest nom. | No s’ha acceptat este nom. |
 | Other card machines, stale save | The list changed while you were editing. | La lista ha cambiado mientras editabas. | La llista ha canviat mentre l’editaves. | La llista ha canviat mentre l’editaves. |
 | Reader name missing in Edit, discovery, SumUp or Stripe | The reader has no name. | El lector no tiene nombre. | El lector no té nom. | El lector no té nom. |
 | SumUp, missing pairing code | The pairing code is missing. | Falta el código de emparejamiento. | Falta el codi d’aparellament. | Falta el codi d’aparellament. |
 | Stripe, missing reader ID | The Stripe reader ID is missing. | Falta el ID del lector Stripe. | Falta l’ID del lector Stripe. | Falta l’ID del lector Stripe. |
 | Stripe, unknown reader ID | Stripe reader ID not found. | No se encontró el ID en Stripe. | No s’ha trobat l’ID a Stripe. | No s’ha trobat l’ID a Stripe. |
+
+### Picture review corrections · 8 December
+
+Lane P’s 07:20 review and the watcher’s 07:26 and 07:32 rulings keep the shared Card readers toolbar at every list size, following the owner’s 7 December decision in DESIGN.md. Stripe uses SumUp’s form width and both Add forms label the field **Name**. The SumUp end state keeps **Back** and **Try again** in `wt-form-actions`. The paired reader uses the full-size variant of `tickListRows`, with 44 px rows and no dividers. Edit keeps `readerUsedBy`; the picture fixture supplies a profile default and profile edit access. The Other card machines route uses one indexed name refusal for all rejected names, so the field now shows the factual sentence above. The existing inline duplicate and empty checks still name their causes.

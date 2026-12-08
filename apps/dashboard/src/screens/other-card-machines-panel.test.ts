@@ -159,7 +159,7 @@ it("puts a name refusal under that row's name", async () => {
   await mount(r);
   await nameField(row("Terrace")).fill("Terrace 2");
   await save().click();
-  const refusal = "The name is already in use or is longer than 60 characters.";
+  const refusal = "This name wasn’t accepted.";
   await expect.element(row("Terrace 2").getByText(refusal)).toBeVisible();
   await expect.element(row("Bar terminal").getByText(refusal)).not.toBeInTheDocument();
   await expect.element(page.getByText("1 field is not valid.")).toBeVisible();
@@ -361,7 +361,7 @@ function refuseSecondName(r: ReturnType<typeof rig>) {
     params: { field: "otherCardMachines.1.name" },
   });
 }
-const nameRefusal = "The name is already in use or is longer than 60 characters.";
+const nameRefusal = "This name wasn’t accepted.";
 const fixFields = () => page.getByText(/fields? (?:is|are) not valid\./);
 
 it("clears a refused name's correction message when its machine is removed", async () => {
