@@ -1,3 +1,4 @@
+import { catalanInvoices, valencianInvoices } from "./strings/invoices.js";
 import { catalanOrders, valencianOrders } from "./strings/orders.js";
 import { catalanOverview, valencianOverview } from "./strings/overview.js";
 import { catalanPaymentChecks, valencianPaymentChecks } from "./strings/payment-checks.js";
@@ -607,14 +608,16 @@ export const en = {
   "tax_office.open_label": "Open invoice {number}",
   "tax_office.more": "Show more invoices",
   "tax_office.loading": "Loading invoices",
-  "tax_office.date_required": "Choose a date",
-  "tax_office.refused.date": "Enter a date as day, month and year",
-  "tax_office.refused.range": "Pick an Issued to date on or after Issued from, within 366 days",
-  "tax_office.refused.operation_range": "Pick an Operation to date on or after Operation from",
-  "tax_office.refused.search": "Keep the search to 100 characters or fewer",
-  "tax_office.refused.rate": "Enter a rate such as 10 or 21, without extra zeros at the start.",
-  "tax_office.refused.amount": "Enter an amount such as 12.10, without extra zeros at the start.",
-  "tax_office.refused.kind": "Choose a kind from the list",
+  "tax_office.date_required": "Date missing",
+  "tax_office.refused.date": "The date is invalid. The format is day, month and year.",
+  "tax_office.refused.range": "The Issued range ends before it starts or exceeds 366 days.",
+  "tax_office.refused.operation_range": "The operation end date is before the start date.",
+  "tax_office.refused.search": "The search is longer than 100 characters.",
+  "tax_office.refused.rate":
+    "The VAT rate is invalid. Accepted rates include 10 and 21, without extra zeros at the start.",
+  "tax_office.refused.amount":
+    "The amount is invalid. Accepted amounts include 12.10, without extra zeros at the start.",
+  "tax_office.refused.kind": "The invoice kind isn't in the list.",
   "tax_office.download_month": "Download {month}",
   "tax_office.download_no_month": "Download the month",
   "tax_office.downloading_month": "Preparing {month}…",
@@ -5955,16 +5958,17 @@ export const es: Record<StringKey, string> = {
   "tax_office.open_label": "Abrir factura {number}",
   "tax_office.more": "Mostrar más facturas",
   "tax_office.loading": "Cargando facturas",
-  "tax_office.date_required": "Elige una fecha",
-  "tax_office.refused.date": "Escribe la fecha con día, mes y año",
+  "tax_office.date_required": "Falta la fecha",
+  "tax_office.refused.date": "La fecha no es válida. El formato es día, mes y año.",
   "tax_office.refused.range":
-    "Elige una fecha Emitidas hasta igual o posterior a Emitidas desde, dentro de 366 días",
-  "tax_office.refused.operation_range":
-    "Elige una fecha Operación hasta igual o posterior a Operación desde",
-  "tax_office.refused.search": "Usa 100 caracteres como mucho para la búsqueda",
-  "tax_office.refused.rate": "Introduce un tipo como 10 o 21, sin ceros de más al principio.",
-  "tax_office.refused.amount": "Introduce un importe como 12,10, sin ceros de más al principio.",
-  "tax_office.refused.kind": "Elige un tipo de factura de la lista",
+    "El periodo de emisión termina antes de empezar o supera los 366 días.",
+  "tax_office.refused.operation_range": "La fecha final de operación es anterior a la inicial.",
+  "tax_office.refused.search": "La búsqueda supera los 100 caracteres.",
+  "tax_office.refused.rate":
+    "El tipo de IVA no es válido. Se admiten tipos como 10 o 21, sin ceros de más al principio.",
+  "tax_office.refused.amount":
+    "El importe no es válido. Se admiten importes como 12,10, sin ceros de más al principio.",
+  "tax_office.refused.kind": "El tipo de factura no está en la lista.",
   "tax_office.download_month": "Descargar {month}",
   "tax_office.download_no_month": "Descargar el mes",
   "tax_office.downloading_month": "Preparando {month}…",
@@ -10874,6 +10878,7 @@ export const regionalDashboardCatalogues = {
     ...catalanSales,
     ...catalanVatReturn,
     ...catalanPaymentChecks,
+    ...catalanInvoices,
   },
   "ca-ES-valencia": {
     ...valencianSignInAndShell,
@@ -10898,6 +10903,7 @@ export const regionalDashboardCatalogues = {
     ...valencianSales,
     ...valencianVatReturn,
     ...valencianPaymentChecks,
+    ...valencianInvoices,
   },
 };
 

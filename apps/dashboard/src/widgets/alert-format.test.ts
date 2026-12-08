@@ -120,11 +120,14 @@ it("labels a notice in both languages, apart from the alert column it sits under
   expect(severityLabel("notice")).not.toBe(severityLabel("warning"));
 });
 
-it("names the destination screen by its navigation label", () => {
-  setLocale("en-GB");
-  expect(goToLabel("backup")).toBe("Go to Backups");
-  setLocale("es-ES");
-  expect(goToLabel("backup")).toBe("Ir a Copias de seguridad");
+it.each([
+  ["en-GB", "Go to Backups"],
+  ["es-ES", "Ir a Copias de seguridad"],
+  ["ca-ES", "Ves a Còpies de seguretat"],
+  ["ca-ES-valencia", "Ves a Còpies de seguretat"],
+])("names the Backups destination by its navigation label in %s", (locale, label) => {
+  setLocale(locale);
+  expect(goToLabel("backup")).toBe(label);
 });
 
 it("names a destination whose screen name is hyphenated by its navigation label", () => {

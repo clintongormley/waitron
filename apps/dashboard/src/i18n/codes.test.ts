@@ -14,6 +14,36 @@ it("resolves a known code to its Spanish copy", () => {
   expect(codeMessage("password.invalid", "es")).toBe("Contraseña incorrecta");
 });
 
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "explains a month file already in preparation in %s",
+  (locale) => {
+    expect(codeMessage("tax_office.export_running", locale)).toBe(
+      "El servidor ja està preparant les factures d’un mes.",
+    );
+  },
+);
+
+it.each([
+  ["ca-ES", "és gairebé"],
+  ["ca-ES-valencia", "està quasi"],
+])("gives the free and required disk space in %s", (locale, full) => {
+  expect(
+    codeMessage("tax_office.space_low", locale, {
+      freeBytes: 2_300_000_000,
+      neededBytes: 2_416_000_000,
+    }),
+  ).toBe(`El disc del servidor ${full} ple. Hi ha 2,3 GB lliures i el fitxer necessita 2,4 GB.`);
+});
+
+it.each([
+  ["ca-ES", "aquest"],
+  ["ca-ES-valencia", "este"],
+])("gives the size of the file when disk space ran out in %s", (locale, file) => {
+  expect(codeMessage("tax_office.space_ran_out", locale, { writtenBytes: 412_000_000 })).toBe(
+    `El servidor s’ha quedat sense espai mentre preparava ${file} fitxer i l’ha esborrat. El fitxer ja ocupava 412 MB.`,
+  );
+});
+
 it.each(["ca-ES", "ca-ES-valencia"])("words an invalid business-day time in %s", (locale) => {
   expect(codeMessage("venue.business_day_invalid", locale)).toBe("L’hora d’inici no és vàlida.");
 });

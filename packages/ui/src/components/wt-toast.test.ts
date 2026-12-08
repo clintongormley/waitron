@@ -390,18 +390,19 @@ test("an open toast draws its action between the message and the close button", 
   const slot = part(el, '.toast slot[name="action"]')!;
   expect(slot).not.toBeNull();
   expect(slot.previousElementSibling!.classList.contains("message")).toBe(true);
-  expect(slot.nextElementSibling!.classList.contains("close")).toBe(true);
   const action = el.querySelector("button")!;
   const box = action.getBoundingClientRect();
   expect(box.width).toBeGreaterThan(0);
   expect(box.height).toBeGreaterThan(0);
   const message = part(el, ".message")!.getBoundingClientRect();
-  const close = part(el, ".close")!.getBoundingClientRect();
+  const closeButton = part(el, ".close")!;
+  expect(slot.compareDocumentPosition(closeButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const close = closeButton.getBoundingClientRect();
   expect(box.left).toBeGreaterThanOrEqual(message.right);
   expect(box.right).toBeLessThanOrEqual(close.left);
 });
 
-test("keeps its action on one line beside a long message in a narrow toast", async () => {
+test("keeps its action on one line below a long message in a narrow toast", async () => {
   const el = await mount(
     `<wt-toast open style="width: 240px" message="${"A long notice. ".repeat(12)}" close-label="Close"><button slot="action">Save the file</button></wt-toast>`,
   );
@@ -411,10 +412,31 @@ test("keeps its action on one line beside a long message in a narrow toast", asy
   document.body.append(unwrapped);
   try {
     const action = el.querySelector("button")!.getBoundingClientRect();
+    const message = part(el, ".message")!.getBoundingClientRect();
     expect(action.width).toBeGreaterThanOrEqual(unwrapped.getBoundingClientRect().width - 0.5);
+    expect(action.top).toBeGreaterThanOrEqual(message.bottom);
   } finally {
     unwrapped.remove();
   }
+});
+
+test("moves a long action below the message only when the toast runs out of room", async () => {
+  const el = await mount(
+    '<wt-toast open style="width: 560px" message="The box ran short of disk space while preparing this file." close-label="Close"><button slot="action" style="width: 210px">Go to backup settings</button></wt-toast>',
+  );
+  const action = el.querySelector("button")!;
+  const message = part(el, ".message")!;
+  expect(action.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+    message.getBoundingClientRect().right,
+  );
+
+  el.style.width = "374px";
+  expect(action.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    message.getBoundingClientRect().bottom,
+  );
+  expect(action.getBoundingClientRect().right).toBeLessThanOrEqual(
+    part(el, ".close")!.getBoundingClientRect().left,
+  );
 });
 
 test("a closed toast draws no action", async () => {

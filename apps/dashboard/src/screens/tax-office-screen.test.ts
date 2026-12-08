@@ -9,7 +9,7 @@ import type {
   TaxOfficePageDto,
   TaxOfficeQuery,
 } from "../api/reporting-api.js";
-import { en, es } from "../i18n/strings.js";
+import { en, es, regionalDashboardCatalogues } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale } from "../i18n/t.js";
 import { clockTime } from "../tax-office-download.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -435,6 +435,43 @@ it("marks a leading-zero amount when leaving the filter", async () => {
   expect(amount.error).toBe(en["tax_office.refused.amount"]);
 });
 
+it.each([
+  ["ca-ES", "Cerca"],
+  ["ca-ES-valencia", "Busca"],
+] as const)("shows the invoice heading and filters in %s", async (locale, search) => {
+  setLocale(locale);
+  const words = { ...regionalDashboardCatalogues["ca-ES"], ...regionalDashboardCatalogues[locale] };
+  const el = await mount({ listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([invoice()])) });
+  await setFiltersOpen(el, true);
+
+  expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe("Factures");
+  expect(dateFilter(el, "issued").heading).toBe(words["tax_office.issued_dates"]);
+  expect(field(el, "q").getAttribute("label")).toBe(search);
+  expect([...el.shadowRoot!.querySelectorAll("h3")].map((heading) => heading.textContent)).toEqual([
+    words["tax_office.amount"],
+    words["tax_office.rate"],
+    words["tax_office.kind"],
+    words["tax_office.operation_dates"],
+  ]);
+});
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "explains an invalid invoice amount in %s",
+  async (locale) => {
+    setLocale(locale);
+    const el = await mount({ listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([])) });
+    await setFiltersOpen(el, true);
+    const amount = field(el, "amount");
+    const input = amount.shadowRoot!.querySelector("input")!;
+    await userEvent.fill(input, "07");
+    input.blur();
+    await el.updateComplete;
+
+    expect(amount.error).toBe(regionalDashboardCatalogues["ca-ES"]["tax_office.refused.amount"]);
+    expect(amount.error).toContain("12,10");
+  },
+);
+
 it("sends the issue range, the operation range and the kind as their query parameters", async () => {
   history.replaceState(null, "", "/invoices/from/2026-11-01/to/2026-11-30");
   const listTaxOfficeInvoices = vi.fn().mockResolvedValue(page([]));
@@ -778,6 +815,29 @@ const actionError = (el: TaxOfficeScreen) =>
   el.shadowRoot!.querySelector("[data-test=action-error]")?.textContent!.trim();
 const preparing = (month: string) =>
   `Preparing the invoices for ${month}. You can leave this page: a notice appears when they are ready.`;
+
+it.each(["ca-ES", "ca-ES-valencia"])("shows preparation for April in %s", async (locale) => {
+  setLocale(locale);
+  history.replaceState(null, "", "/invoices/from/2026-04-01/to/2026-04-30");
+  const el = await mount(
+    { listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([])) },
+    { monthFile: building("2026-04") },
+  );
+  expect(monthButton(el).textContent!.trim()).toBe("Preparant abril del 2026…");
+  expect(lineText(el)).toContain("les factures corresponents a abril del 2026");
+});
+
+it.each([
+  ["ca-ES", "Desa el fitxer (154 MB)"],
+  ["ca-ES-valencia", "Guarda el fitxer (154 MB)"],
+])("labels the invoice file's Save button in %s", async (locale, label) => {
+  setLocale(locale);
+  const el = await mount(
+    { listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([])) },
+    { monthFile: ready("2026-04") },
+  );
+  expect(saveButton(el)?.textContent?.trim()).toBe(label);
+});
 
 it("Download asks the server to prepare the month, tells the app, and shows it being prepared", async () => {
   history.replaceState(null, "", "/invoices/from/2026-03-15/to/2026-04-10");
@@ -1309,21 +1369,29 @@ it("shows the load message, not an empty list, when the read fails", async () =>
 });
 
 it.each([
-  ["rate", "rate"],
-  ["amount", "amount"],
-  ["q", "q"],
-  ["from", "from"],
-  ["range", "to"],
-  ["operationRange", "operationTo"],
-  ["kind", "kind"],
-] as const)("puts a refusal naming %s beside its field", async (refused, control) => {
+  [
+    "rate",
+    "rate",
+    "The VAT rate is invalid. Accepted rates include 10 and 21, without extra zeros at the start.",
+  ],
+  [
+    "amount",
+    "amount",
+    "The amount is invalid. Accepted amounts include 12.10, without extra zeros at the start.",
+  ],
+  ["q", "q", "The search is longer than 100 characters."],
+  ["from", "from", "The date is invalid. The format is day, month and year."],
+  ["range", "to", "The Issued range ends before it starts or exceeds 366 days."],
+  ["operationRange", "operationTo", "The operation end date is before the start date."],
+  ["kind", "kind", "The invoice kind isn't in the list."],
+] as const)("puts a refusal naming %s beside its field", async (refused, control, message) => {
   const el = await mount({
     listTaxOfficeInvoices: vi
       .fn()
       .mockRejectedValue({ code: "management.request_invalid", params: { field: refused } }),
   });
 
-  await vi.waitFor(() => expect(field(el, control).error).not.toBe(""));
+  await vi.waitFor(() => expect(field(el, control).error).toBe(message));
   const outsidePanel = control === "q" || control === "from" || control === "to";
   expect(table(el).errorMessage).toBe(outsidePanel ? "" : field(el, control).error);
 });
@@ -1366,7 +1434,7 @@ it.each(["from", "to"] as const)(
 
     change("");
     await el.updateComplete;
-    expect(field(el, name).error).toBe(en["tax_office.date_required"]);
+    expect(field(el, name).error).toBe("Date missing");
     expect(listTaxOfficeInvoices).toHaveBeenCalledTimes(1);
     expect(table(el).rows).toHaveLength(1);
 

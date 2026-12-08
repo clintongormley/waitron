@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
 import type { WtToast } from "@waitron/ui";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { goToLabel } from "./widgets/alert-format.js";
 import "./dashboard-app.js";
 import type { DashboardApp } from "./dashboard-app.js";
 import type { DashboardApi } from "./api/client.js";
@@ -220,6 +221,26 @@ describe("the shell's notice for the tax office's month file", () => {
     await expect.poll(() => toast(el).open).toBe(true);
     expect(toast(el).message).toBe(READY_ES);
     expect(saveButton(el)!.textContent!.trim()).toBe(es["tax_office.save_file"]);
+  });
+
+  it.each([
+    ["ca-ES", "desar"],
+    ["ca-ES-valencia", "guardar"],
+  ])("words the April ready notice in %s", async (locale, save) => {
+    const background = vi
+      .fn()
+      .mockResolvedValueOnce(building("b1", "2026-04"))
+      .mockResolvedValue(ready("b1", "2026-04"));
+    const { api, liveData } = shellApi(background);
+    const { el } = await mount(api);
+    await expect.poll(() => background.mock.calls.length).toBe(1);
+    setLocale(locale);
+    changed(liveData);
+    await expect.poll(() => toast(el).open).toBe(true);
+
+    expect(toast(el).message).toBe(
+      `Pots ${save} les factures corresponents a abril del 2026 fins a les 19:42.`,
+    );
   });
 
   it("shows no notice when the sign-in's first read already finds the file ready", async () => {
@@ -535,7 +556,7 @@ describe("the shell's notice for the tax office's month file", () => {
     await expect.poll(() => toast(el).open).toBe(true);
     expect(toast(el).querySelector("[data-test=tax-office-admin-sign-in]")).toBeNull();
     const goTo = toast(el).querySelector<HTMLElement>("[data-test=tax-office-go-to-backups]")!;
-    expect(goTo.textContent!.trim()).toBe("Go to Backups");
+    expect(goTo?.textContent?.trim()).toBe(goToLabel("backup"));
     goTo.click();
     await expect.poll(() => location.pathname).toBe("/backup");
     expect(api.logout).not.toHaveBeenCalled();

@@ -351,6 +351,18 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     overrides: dashboardSalesAndTax(regionalDashboardCatalogues["ca-ES-valencia"]),
   },
   {
+    name: "Catalan and Valencian Dashboard Invoices",
+    english: dashboardInvoices(dashboardEnglish),
+    base: dashboardInvoices(regionalDashboardCatalogues["ca-ES"]),
+    overrides: dashboardInvoices(regionalDashboardCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian Dashboard invoice month refusals",
+    english: dashboardInvoiceCodeText("en"),
+    base: dashboardInvoiceCodeText("ca-ES"),
+    overrides: dashboardInvoiceCodeText("ca-ES-valencia"),
+  },
+  {
     name: "Catalan and Valencian Dashboard payment check refusals",
     english: dashboardPaymentCheckCodeText("en"),
     base: dashboardPaymentCheckCodeText("ca-ES"),
@@ -725,6 +737,23 @@ function dashboardSalesAndTax(strings: Strings): Strings {
   return Object.fromEntries(Object.entries(strings).filter(([key]) => keys.test(key)));
 }
 
+function dashboardInvoices(strings: Strings): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) => key.startsWith("tax_office.")),
+  );
+}
+
+function dashboardInvoiceCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+  return localizedCodeText(
+    {
+      "tax_office.export_running": dashboardCodes["tax_office.export_running"],
+      "tax_office.space_low": dashboardCodes["tax_office.space_low"],
+      "tax_office.space_ran_out": dashboardCodes["tax_office.space_ran_out"],
+    },
+    locale,
+  );
+}
+
 function dashboardPaymentCheckCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
   const codes =
     /^(payment\.(not_stuck|resolve_unsupported|outcome_unknown|hold_not_found|hold_already_recorded|not_refundable|refund_exceeds_capture)|bill\.(payment_(not_found|not_stuck|outcome_unconfirmed)|refund_(not_found|not_stuck|outcome_unconfirmed)|attestation_contradicted)|tender\.(refund_(not_found|not_stuck|outcome_unconfirmed)|attestation_contradicted)|pin\.(invalid|throttled))$/;
@@ -1028,6 +1057,7 @@ function dashboardSignInAndShell(strings: Strings): Strings {
     "action.set_password",
     "alerts.bell",
     "alerts.bell_count",
+    "alerts.go_to",
     "alerts.toast_many",
     "content_languages.load_error",
     "content_languages.loading",
