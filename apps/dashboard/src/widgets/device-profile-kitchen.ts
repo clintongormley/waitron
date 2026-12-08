@@ -217,13 +217,15 @@ export function renderTillKitchenChoice({
     ),
   }));
   const hint =
-    kitchenDisplay && selected === undefined
-      ? ""
-      : t(
-          kitchenDisplay && selected === "station"
+    selected === "station"
+      ? t(
+          kitchenDisplay
             ? "device_profiles.kitchen_hint.station"
-            : `device_profiles.till.kitchen_hint.${selected ?? "none"}`,
-        );
+            : "device_profiles.till.kitchen_hint.station",
+        )
+      : selected === "pass_monitor"
+        ? t("device_profiles.till.kitchen_hint.pass_monitor")
+        : "";
   return html`<wt-segmented-control
       data-test="profile-kitchen-choice"
       name="kitchenScreens"

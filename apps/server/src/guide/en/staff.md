@@ -220,8 +220,8 @@ screen** or **Pass screen**. Choose **Next** to review and adjust the settings b
 change between a till and a kitchen screen, add a new profile.
 
 For a till profile, open **What it can do**. Choose the kitchen screen and the stations or zones
-it covers, then use **Opens on** to pick the first screen. With **Tables or Counter**, the till
-opens the screen that matches its [serving zones](table-service.md#device-zones). To fire and mark
+it covers, then use **Opens on** to pick the first screen. The default name in **Opens on** is
+**Tables** or **Counter**, taken from the profile’s [starting zone](table-service.md#device-zones). To fire and mark
 orders ready from a Pass, switch on both **Can fire and mark orders ready** and **Marks dishes ready**.
 
 For a kitchen profile, open **Kitchen screen**. Choose the board and the stations or zones it

@@ -91,6 +91,5 @@ export function renderProfileKind(kind: FormFactor) {
       <dt>${t("device_profiles.kind")}</dt>
       <dd>${t(`device_profiles.kind.${kind}`)}</dd>
     </dl>
-    <p>${t("device_profiles.kind_fixed")}</p>
   </div>`;
 }

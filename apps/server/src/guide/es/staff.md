@@ -234,8 +234,8 @@ ajustar la configuración antes de guardar. Para pasar de una caja a una pantall
 añade un perfil nuevo.
 
 En un perfil de TPV, abre **Qué puede hacer**. Elige la pantalla de cocina y las estaciones o
-zonas que abarca. Después, usa **Se abre en** para elegir la primera pantalla. Con **Mesas o
-Mostrador**, la caja abre la pantalla que corresponde a sus [zonas de servicio](table-service.md#device-zones).
+zonas que abarca. Después, usa **Se abre en** para elegir la primera pantalla. El nombre
+predeterminado, **Mesas** o **Mostrador**, corresponde a la [zona de inicio](table-service.md#device-zones) del perfil.
 Para dar salida y marcar pedidos como listos desde el pase, activa **Permite dar salida y marcar
 pedidos como listos** y **Marca platos como listos**.
 

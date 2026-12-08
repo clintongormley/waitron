@@ -74,13 +74,15 @@ function layout(el: WtTabs) {
   };
 }
 
-test("a tab with help hangs a badge over its label's top trailing corner while help is on", async () => {
-  const el = await setup();
+test.each([false, true])("the help badge clears its label and error mark (%s)", async (marked) => {
+  const el = await setup(
+    items().map((item) => (item.help && marked ? { ...item, marked: "Invalid field" } : item)),
+  );
   await turnHelp(true, el);
-  const label = el.shadowRoot!.querySelector(".tab-label")!.getBoundingClientRect();
-  const centre = centreOf(badgeButton(el));
-  expect(Math.abs(centre.x - label.right)).toBeLessThanOrEqual(1);
-  expect(Math.abs(centre.y - label.top)).toBeLessThanOrEqual(1);
+  const last = el
+    .shadowRoot!.querySelector(marked ? ".mark" : ".tab-label")!
+    .getBoundingClientRect();
+  expect(badgeButton(el).getBoundingClientRect().left - last.right).toBeGreaterThan(0);
 });
 
 test("the badge is outside the tablist", async () => {
@@ -90,15 +92,14 @@ test("the badge is outside the tablist", async () => {
   expect(badgeOf(el).closest('[role="tablist"]')).toBeNull();
 });
 
-test("it moves nothing", async () => {
+test("turning help on or off leaves the tab strip in place", async () => {
   const plain = await setup(items(false));
   expect(plain.shadowRoot!.querySelector(".tab-label")).toBeNull();
   expect(plain.shadowRoot!.querySelector("wt-help-tooltip")).toBeNull();
-  const before = layout(plain);
   cleanup();
-
   const el = await setup();
-  for (const on of [false, true]) {
+  const before = layout(el);
+  for (const on of [true, false]) {
     await turnHelp(on, el);
     expect(layout(el)).toEqual(before);
   }
@@ -238,15 +239,13 @@ test("the help badge opens the guide link without selecting the tab", async () =
   expect(tabs(el)[0]!.getAttribute("aria-selected")).toBe("true");
 });
 
-test("in a right-to-left page it hangs over the label's top left corner", async () => {
+test("in a right-to-left page the help badge clears the left end of its label", async () => {
   const el = await setup();
   el.setAttribute("dir", "rtl");
   await turnHelp(true, el);
   await frame();
   const label = el.shadowRoot!.querySelector(".tab-label")!.getBoundingClientRect();
-  const centre = centreOf(badgeButton(el));
-  expect(Math.abs(centre.x - label.left)).toBeLessThanOrEqual(1);
-  expect(Math.abs(centre.y - label.top)).toBeLessThanOrEqual(1);
+  expect(label.left - badgeButton(el).getBoundingClientRect().right).toBeGreaterThan(0);
 });
 
 test("while help is off it cannot be reached; with help on, Tab goes from the selected tab to the badges", async () => {

@@ -105,8 +105,8 @@ const NO_PRINTERS = { receiptPrinterIds: [], paymentSlipPrinterIds: [] };
 const scopeChoices: ProfileScopeChoices = {
   departments: [{ id: "d1", name: "Restaurant", active: true }],
   zones: [
-    { id: "z1", name: "Dining room", departmentId: "d1", active: true },
-    { id: "z2", name: "Terrace", departmentId: "d1", active: true },
+    { id: "z1", name: "Dining room", departmentId: "d1", active: true, serviceMode: "table_tab" },
+    { id: "z2", name: "Terrace", departmentId: "d1", active: true, serviceMode: "prepay" },
     { id: "z4", name: "Old bar", departmentId: "d1", active: false },
   ],
 };
@@ -1939,9 +1939,7 @@ describe("device-profiles-screen kitchen screens", () => {
       pass.click();
       await flush(el);
       expect(pass.getAttribute("aria-checked")).toBe("true");
-      expect(bar!.shadowRoot!.querySelector(".hint")?.textContent).toBe(
-        t("device_profiles.till.kitchen_hint.pass"),
-      );
+      expect(bar!.shadowRoot!.querySelector(".hint")).toBeNull();
       expect(sw(el, "profile-station-screen-every-station")).toBeNull();
       expect(sw(el, "profile-pass-screen-every-station")!.checked).toBe(true);
       await save(el);
@@ -2619,9 +2617,11 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
           .mockResolvedValue([{ id: "job-waiter", name: "Waiter $&", holderIds: [] }]),
       }),
     );
-    expect(text(el, "profile-zones-hint")).toBe(
-      t("device_profiles.every_zone_hint").split("{department}").join("Restaurant $&"),
-    );
+    expect(
+      q(el, "profile-department")!
+        .shadowRoot!.querySelector("button[role=combobox]")
+        ?.textContent?.trim(),
+    ).toBe("Restaurant $&");
     expect(q(el, "profile-role-job-waiter")!.label).toBe("Waiter $&");
   });
 
@@ -2631,9 +2631,7 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     expect(q(el, "profile-department")!.value).toBe("d1");
     expect(q(el, "profile-department")!.required).toBe(true);
     expect(q(el, "profile-every-zone")!.checked).toBe(true);
-    expect(text(el, "profile-zones-hint")).toBe(
-      t("device_profiles.every_zone_hint").replace("{department}", "Restaurant"),
-    );
+    expect(text(el, "profile-zones-hint")).toBeNull();
     expect(q(el, "profile-starting-zone")!.value).toBe("z1");
     expect(q(el, "profile-starting-zone")!.required).toBe(true);
     expect(options(el, "profile-starting-zone")).toEqual(["z1", "z2"]);
@@ -2888,7 +2886,10 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     expect(extras(api)).toEqual({ startingScreen: null });
   });
 
-  it("can clear a starting screen from its own field", async () => {
+  it.each([
+    ["z1", "Tables"],
+    ["z2", "Counter"],
+  ])("clears a saved opening screen to the %s profile zone", async (startingZoneId, label) => {
     const previous = currentLocale();
     onTestFinished(() => setLocale(previous));
     setLocale("en-GB");
@@ -2896,12 +2897,13 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
       ...profiles[0]!,
       capabilities: ["show-schedule"],
       startingScreen: "show-schedule",
+      startingZoneId,
     });
     const field = el.shadowRoot!.querySelector<Combobox>("[data-test=profile-starting-screen]")!;
     await chooseOption(field, "");
     await flush(el);
     expect(field.shadowRoot!.querySelector("button[role=combobox]")?.textContent?.trim()).toBe(
-      "Tables or Counter",
+      label,
     );
     await save(el);
     expect(extras(api)).toEqual({ startingScreen: null });
@@ -3152,13 +3154,6 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
       expect(box.showEmptyOption).toBe(true);
       expect(box.placeholder).toBe("");
     }
-  });
-
-  it("describes the every-zone switch by its hint", async () => {
-    const { el } = await openEdit(profiles[0]!);
-    expect((q(el, "profile-every-zone") as unknown as { description: string }).description).toBe(
-      t("device_profiles.every_zone_hint").replace("{department}", "Restaurant"),
-    );
   });
 
   it("copies a kitchen-display profile with no job roles and no wait, whatever it stored", async () => {

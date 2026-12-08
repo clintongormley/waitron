@@ -170,6 +170,39 @@ async function visibleHelp(root: ShadowRoot): Promise<number> {
   return badges.filter((badge) => badge.checkVisibility()).length;
 }
 
+it.each([
+  ["pos", "capabilities", "Help with What it can do"],
+  ["kds", "kitchen", "Help with Kitchen screen"],
+] as const)(
+  "links the %s tab help to the device profiles guide",
+  async (formFactor, key, label) => {
+    const previous = currentLocale();
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => setLocale(previous));
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    setLocale("en-GB");
+    setHelpMode(true);
+    await page.viewport(1280, 900);
+    const profile = { ...profiles[0]!, formFactor };
+    const api = stubApi(venuePrinters, { getDeviceProfile: vi.fn().mockResolvedValue(profile) });
+    const { el } = await mountWidget<DeviceProfilesScreen>(
+      "dashboard-device-profiles-screen",
+      { api },
+      "light",
+    );
+    await flush(el);
+    await profileAction(el, "edit-p1");
+    const tabs = el.shadowRoot!.querySelector("wt-tabs")!;
+    await tabs.updateComplete;
+    const badge = tabs.shadowRoot!.querySelector(`wt-help-tooltip[data-key=${key}]`);
+    expect(badge?.getAttribute("aria-label")).toBe(label);
+    await userEvent.click(badge!.shadowRoot!.querySelector("button")!);
+    expect(badge!.shadowRoot!.querySelector("a")?.getAttribute("href")).toBe(
+      "/help/en/staff#device-profiles",
+    );
+  },
+);
+
 describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme)", (theme) => {
   it("renders the profile gallery with its controls accessibly", async () => {
     const { el, host } = await mountWidget<DeviceProfilesScreen>(
@@ -373,6 +406,9 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
   );
 
   it("renders the editor form accessibly with help on", async () => {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(1440, 900);
     setHelpMode(true);
     const { el, host } = await mountWidget<DeviceProfilesScreen>(
       "dashboard-device-profiles-screen",
@@ -385,78 +421,22 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
       expect(el.shadowRoot!.querySelector("[data-test=profile-save]")).not.toBeNull(),
     );
     await flush(el);
-    await selectProfileTab(el, "where");
-    expect(await visibleHelp(el.shadowRoot!)).toBe(2);
-    await expectNoA11yViolations(host, { enable: ["target-size"] });
-  });
-
-  it.each([
-    ["pos", "capabilities", "Help with What it can do"],
-    ["kds", "kitchen", "Help with Kitchen screen"],
-  ] as const)(
-    "links the %s editor tab help to the device profiles guide",
-    async (formFactor, key, label) => {
-      const { innerWidth, innerHeight } = window;
-      onTestFinished(() => page.viewport(innerWidth, innerHeight));
-      await page.viewport(1280, 900);
-      const previous = currentLocale();
-      onTestFinished(() => setLocale(previous));
-      setLocale("en-GB");
-      setHelpMode(true);
-      const profile = { ...profiles[0]!, formFactor };
-      const { el } = await mountWidget<DeviceProfilesScreen>(
-        "dashboard-device-profiles-screen",
-        { api: stubApi(venuePrinters, { getDeviceProfile: vi.fn().mockResolvedValue(profile) }) },
-        theme,
-      );
-      await flush(el);
-      await profileAction(el, "edit-p1");
-      await flush(el);
-      const tabs = el.shadowRoot!.querySelector("wt-tabs")!;
-      await tabs.updateComplete;
-      const badge = tabs.shadowRoot!.querySelector(`wt-help-tooltip[data-key=${key}]`);
-      expect(badge?.getAttribute("aria-label")).toBe(label);
-      await userEvent.click(badge!.shadowRoot!.querySelector("button")!);
-      expect(badge!.shadowRoot!.querySelector("a")?.getAttribute("href")).toBe(
-        "/help/en/staff#device-profiles",
-      );
-    },
-  );
-
-  it("keeps editor fields at the standard form width on a wide screen", async () => {
-    await page.viewport(1440, 900);
-    onTestFinished(() => page.viewport(1280, 900));
-    const { el } = await mountWidget<DeviceProfilesScreen>(
-      "dashboard-device-profiles-screen",
-      { api: stubApi() },
-      theme,
-    );
-    await flush(el);
-    await profileAction(el, "edit-p1");
-    await flush(el);
     const root = el.shadowRoot!;
-    const name = root.querySelector("[data-test=profile-name]")!;
-    expect(name.getBoundingClientRect().width).toBeLessThanOrEqual(576);
+    expect(
+      root.querySelector("[data-test=profile-name]")!.getBoundingClientRect().width,
+    ).toBeLessThanOrEqual(576);
     expect(root.querySelector("wt-form-actions")!.getBoundingClientRect().width).toBeGreaterThan(
       576,
     );
-  });
-
-  it("gives the device profiles parent link a 44px target without an arrow", async () => {
+    expect(root.querySelector("[data-test=profile-form-factor] p")).toBeNull();
     await page.viewport(390, 844);
-    onTestFinished(() => page.viewport(1280, 900));
-    const { el } = await mountWidget<DeviceProfilesScreen>(
-      "dashboard-device-profiles-screen",
-      { api: stubApi() },
-      theme,
-    );
-    await flush(el);
-    await profileAction(el, "edit-p1");
-    await flush(el);
-    const nav = el.shadowRoot!.querySelector("nav")!;
+    const nav = root.querySelector("nav")!;
     const link = nav.querySelector("a")!;
     expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     expect(nav.textContent?.trim()).toBe(link.textContent?.trim());
+    await selectProfileTab(el, "where");
+    expect(await visibleHelp(root)).toBe(2);
+    await expectNoA11yViolations(host, { enable: ["target-size"] });
   });
 
   it("renders the editor with Save quiet, and then with a change, accessibly", async () => {

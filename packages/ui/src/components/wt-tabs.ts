@@ -15,7 +15,7 @@ export interface TabItem {
   /** Draws the tab in the primary colour with a "*" after its label; the text is what the star
    * means, and the tab is named "label, text". */
   marked?: string;
-  /** A help-mode badge over the tab's label; `label` is the badge's whole accessible name. */
+  /** A help-mode badge after the tab's label; `label` is the badge's whole accessible name. */
   help?: { text: string; label: string; guideHref?: string; guideLabel?: string };
 }
 
@@ -111,6 +111,11 @@ export class WtTabs extends LitElement {
         font: inherit;
         cursor: pointer;
       }
+      button[data-has-help] {
+        padding-inline-end: calc(
+          var(--wt-space-4) + var(--wt-space-1) + var(--wt-help-badge-target)
+        );
+      }
       /* A hidden bold copy sets every label's width, so selecting a tab moves nothing. */
       .label {
         display: inline-flex;
@@ -142,7 +147,7 @@ export class WtTabs extends LitElement {
       button:hover {
         background: var(--wt-color-surface);
       }
-      /* Outside the tablist, which may own only tabs; #placeBadges puts each over its tab. */
+      /* The tablist may own only tabs. */
       wt-help-tooltip {
         position: absolute;
         inset: auto;
@@ -343,14 +348,18 @@ export class WtTabs extends LitElement {
     const bar = row.querySelector<HTMLElement>('[role="tablist"]')!;
     const rowBounds = row.getBoundingClientRect();
     const barBounds = bar.getBoundingClientRect();
-    const rtl = getComputedStyle(bar).direction === "rtl";
+    const style = getComputedStyle(bar);
+    const rtl = style.direction === "rtl";
+    const gap = parseFloat(style.getPropertyValue("--wt-space-1"));
+    const halfTarget = parseFloat(style.getPropertyValue("--wt-help-badge-target")) / 2;
     for (const badge of badges) {
-      const label = bar.querySelector(`[data-key="${CSS.escape(badge.dataset.key!)}"] .tab-label`)!;
-      const bounds = label.getBoundingClientRect();
-      const x = rtl ? bounds.left : bounds.right;
+      const tab = bar.querySelector(`[data-key="${CSS.escape(badge.dataset.key!)}"]`)!;
+      const label = tab.querySelector(".tab-label")!.getBoundingClientRect();
+      const last = tab.querySelector(".mark")?.getBoundingClientRect() ?? label;
+      const x = rtl ? last.left - gap - halfTarget : last.right + gap + halfTarget;
       badge.style.left = `${x - rowBounds.left}px`;
-      badge.style.top = `${bounds.top - rowBounds.top}px`;
-      const out = x < barBounds.left || x > barBounds.right;
+      badge.style.top = `${label.top + label.height / 2 - rowBounds.top}px`;
+      const out = x - halfTarget < barBounds.left || x + halfTarget > barBounds.right;
       if (out && !badge.hasAttribute("data-out-of-view")) this.#leaveView(badge);
       badge.toggleAttribute("data-out-of-view", out);
     }
@@ -446,6 +455,7 @@ export class WtTabs extends LitElement {
                 class=${item.marked ? "marked" : ""}
                 aria-label=${item.marked ? `${item.label}, ${item.marked}` : nothing}
                 data-key=${item.key}
+                ?data-has-help=${item.help !== undefined}
                 id=${`${this.#id}-tab-${index}`}
                 aria-selected=${item.key === this.#selected}
                 aria-controls=${`${this.#id}-panel-${index}`}

@@ -2164,11 +2164,13 @@ describe("DashboardApi — devices, pairing mode and join requests", () => {
 
   it("reads the departments and zones a profile can serve, and nothing else of the venue's setup", async () => {
     const departments = [{ id: "d1", name: "Restaurant", active: true }];
-    const zones = [{ id: "z1", name: "Terrace", departmentId: "d1", active: false }];
+    const zones = [
+      { id: "z1", name: "Terrace", departmentId: "d1", active: false, serviceMode: "prepay" },
+    ];
     const fetchImpl = vi.fn().mockResolvedValue(
       jsonResponse({
         departments: departments.map((department) => ({ ...department, tradingName: "R" })),
-        zones: zones.map((zone) => ({ ...zone, serviceMode: "prepay" })),
+        zones: zones.map((zone) => ({ ...zone, departmentName: "R" })),
       }),
     );
     const api = new DashboardApi("", fetchImpl);

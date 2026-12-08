@@ -2503,7 +2503,11 @@ export class DeviceProfilesScreen extends LitElement {
   }
 
   #renderStartingScreen(errors: FieldErrors, kind: KitchenScreenKind | undefined): TemplateResult {
-    const options = [{ value: "", label: t("device_profiles.starting_screen_tables_or_counter") }];
+    const mode = this.#allowedZones().find(
+      (zone) => zone.id === this.draftStartingZoneId,
+    )?.serviceMode;
+    const home = mode === undefined ? "default" : mode === "table_tab" ? "tables" : "counter";
+    const options = [{ value: "", label: t(`device_profiles.starting_screen_${home}`) }];
     if (kind !== undefined)
       options.push({
         value: KITCHEN_NAVIGATION[kind],
