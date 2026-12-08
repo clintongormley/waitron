@@ -1,5 +1,5 @@
 import { currentLocale } from "@waitron/dashboard-kit";
-import { formatDayAndMonth, formatMonthName, formatWeekday } from "@waitron/shared";
+import { formatMonthName, formatWeekday } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, periodStepper, periodStepperStyles } from "@waitron/ui";
@@ -677,7 +677,7 @@ export class OpeningHoursYearView extends LitElement {
 
   #todayLine(model: OpeningHoursYear, today: LocalDate) {
     const season = seasonOn(model.seasons, today);
-    const label = formatDayAndMonth(today, currentLocale());
+    const label = formatShortDate(today, !today.startsWith(`${yearKey(model.year)}-`));
     return html`<div class="today-line">
       <strong>${format("year.today_is", { date: label })}</strong>
       ${season ? html`<span>· ${season.name}</span>` : nothing}

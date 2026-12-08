@@ -2,13 +2,7 @@ import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
-import {
-  formatBusinessDate,
-  formatDayLength,
-  formatDayNumber,
-  formatDuration,
-  formatWeekday,
-} from "@waitron/shared";
+import { formatBusinessDate, formatDayLength, formatDuration } from "@waitron/shared";
 import type {
   AttendanceChange,
   AttendanceCommand,
@@ -443,10 +437,6 @@ export class HoursApprovalQueue extends LitElement {
     return formatBusinessDate(date, this.locale);
   }
 
-  #weekdayAndDay(date: string): string {
-    return `${formatWeekday(date, this.locale, "short")} ${formatDayNumber(date, this.locale)}`;
-  }
-
   #onDate(change: { at: string; offsetMinutes: number }, date: string) {
     return storedAttendanceTime(change.at, change.offsetMinutes).slice(0, 10) === date;
   }
@@ -552,7 +542,7 @@ export class HoursApprovalQueue extends LitElement {
     const facts = html`
       <strong>${this.#name(day.personId)}</strong>
       <span>
-        <time datetime=${day.date}>${this.#weekdayAndDay(day.date)}</time
+        <time datetime=${day.date}>${this.#shortDate(day.date)}</time
         >${starts.map((start, i) => html` · <span class="time-range">${clock(start, " –")} ${clock(ends[i]!)}</span>`)}
         ${notes ? html`<small class="muted">${notes}</small>` : nothing}
       </span>

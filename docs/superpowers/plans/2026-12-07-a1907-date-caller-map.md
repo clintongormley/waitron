@@ -1,5 +1,10 @@
 # A1907 caller map
 
+8 Dec follow-up. The watcher’s 01:05 ruling makes the whole phone Calendar date one button.
+The 01:19 ruling adds the month to each finished day in To approve. Both use
+`formatBusinessDate`. These rulings supersede the phone split and the weekday-and-day-only
+finished row below.
+
 This supplements the one-page plan. The base is `522bbac5ce54a8ec2ff5425965ab2b818cb33c73`, including #5453 and #5511. Lane H’s `receipts/a1907-dates/sources.md` covers the broader display inventory. The current search includes calls through the local wrappers.
 
 `rg -n 'DateTimeFormatOptions|\bdateWords\(|\bcalendarDateFormatter\(|\bdateTimeFormat\(' apps packages -g '*.ts' -g '!*.test.ts'`
