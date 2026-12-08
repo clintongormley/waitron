@@ -1,5 +1,6 @@
+import { formatPercent } from "@waitron/shared";
+
 const moneyFormatters = new Map<string, Intl.NumberFormat>();
-const rateFormatters = new Map<string, Intl.NumberFormat>();
 const amountFormatters = new Map<string, Intl.NumberFormat>();
 
 function cached(
@@ -30,9 +31,12 @@ export function formatMoney(value: string, locale: string): string {
     .replace(/\u{2212}/gu, "-");
 }
 
-/** A VAT rate as a receipt prints it: significant digits only, the locale's decimal mark, then "%". */
+/**
+ * Unlike formatMoney, keeps the no-break space between the number and "%": the roll and A4
+ * wrappers do not break at it.
+ */
 export function formatVatRate(rate: string, locale: string): string {
-  return `${cached(rateFormatters, locale, { maximumFractionDigits: 2 }).format(Number(rate))}%`;
+  return formatPercent(Number(rate), locale);
 }
 
 /** An amount in `locale` without the currency sign, with formatMoney's space and minus-sign replacements. */

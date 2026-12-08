@@ -1190,7 +1190,7 @@ describe("a restatement's reductions", () => {
     const figures = receiptFigures(restatedReceipt());
     expect(takenOff(figures)).toEqual([
       { item: label.reduction, amount: decimal("-1.00"), rateLetter: "A" },
-      { item: label.reduction, amount: decimal("-3.63"), rateLetter: "21%" },
+      { item: label.reduction, amount: decimal("-3.63"), rateLetter: "21\u00a0%" },
     ]);
     expect(figures.vat.map((row) => [row.rate, row.letter])).toEqual([
       [decimal("10.00"), "A"],
@@ -1203,7 +1203,11 @@ describe("a restatement's reductions", () => {
     input.result.vatBreakdown.reverse();
     input.result.reductions!.reverse();
     input.result.reductions!.push({ rate: "4.00", gross: "1.04", base: "1.00", tax: "0.04" });
-    expect(takenOff(receiptFigures(input)).map((row) => row.rateLetter)).toEqual(["A", "B", "21%"]);
+    expect(takenOff(receiptFigures(input)).map((row) => row.rateLetter)).toEqual([
+      "A",
+      "B",
+      "21\u00a0%",
+    ]);
     expect(takenOff(receiptFigures(input)).map((row) => row.amount)).toEqual([
       decimal("-1.04"),
       decimal("-1.00"),
@@ -1217,7 +1221,10 @@ describe("a restatement's reductions", () => {
     input.result.reductions![1]!.rate = "5.5";
     expect(takenOff(receiptFigures(input)).map((row) => row.rateLetter)).toEqual(["A", "5.5%"]);
     input.invoiceLocale = "es-ES";
-    expect(takenOff(receiptFigures(input)).map((row) => row.rateLetter)).toEqual(["A", "5,5%"]);
+    expect(takenOff(receiptFigures(input)).map((row) => row.rateLetter)).toEqual([
+      "A",
+      "5,5\u00a0%",
+    ]);
   });
 
   it("leaves a reduction off a receipt with one rate unlettered and unnamed, as every row on it", () => {
@@ -1238,7 +1245,7 @@ describe("a restatement's reductions", () => {
     input.result.total = "5.00";
     expect(takenOff(receiptFigures(input))).toEqual([
       { item: label.reduction, amount: decimal("-1.00"), rateLetter: "" },
-      { item: label.reduction, amount: decimal("-3.63"), rateLetter: "21%" },
+      { item: label.reduction, amount: decimal("-3.63"), rateLetter: "21\u00a0%" },
     ]);
   });
 
@@ -1252,7 +1259,7 @@ describe("a restatement's reductions", () => {
     ).toEqual([
       ["Croquetas", decimal("6.00"), "A"],
       ["Pan", decimal("1.04"), "B"],
-      ["Beer", decimal("3.63"), "21%"],
+      ["Beer", decimal("3.63"), "21\u00a0%"],
     ]);
   });
 
@@ -1272,12 +1279,12 @@ describe("a restatement's reductions", () => {
     const [group] = withVatRows(receiptFigures(input));
     expect(group!.rateLetter).toBe("A");
     expect(group!.options.map((option) => [option.item, option.rateLetter])).toEqual([
-      ["Beer", "21%"],
+      ["Beer", "21\u00a0%"],
     ]);
     expect(group!.adjustments.map((adjustment) => adjustment.rateLetter)).toEqual([""]);
     input.result.lines[0]!.vatRate = "21.00";
     const [alone] = withVatRows(receiptFigures(input));
-    expect(alone!.adjustments.map((adjustment) => adjustment.rateLetter)).toEqual(["21%"]);
+    expect(alone!.adjustments.map((adjustment) => adjustment.rateLetter)).toEqual(["21\u00a0%"]);
   });
 
   it("names the rate of a dish on a receipt with one VAT row when the dish is at another", () => {
@@ -1287,7 +1294,7 @@ describe("a restatement's reductions", () => {
     input.result.total = "5.00";
     expect(withVatRows(receiptFigures(input)).map((group) => group.rateLetter)).toEqual([
       "",
-      "21%",
+      "21\u00a0%",
     ]);
   });
 
@@ -1331,7 +1338,7 @@ describe("a restatement's reductions", () => {
     ).toEqual([
       ["Set menu", ""],
       ["Sopa", "A"],
-      ["Beer", "21%"],
+      ["Beer", "21\u00a0%"],
     ]);
   });
 
@@ -1364,17 +1371,20 @@ describe("a restatement's reductions", () => {
       ]),
     ).toEqual([
       ["Agua", "1", decimal("2.00"), ""],
-      ["Agua", "1", decimal("2.00"), "21%"],
+      ["Agua", "1", decimal("2.00"), "21\u00a0%"],
     ]);
     expect(takenOff(figures)).toEqual([
-      { item: label.reduction, amount: decimal("-2.00"), rateLetter: "21%" },
+      { item: label.reduction, amount: decimal("-2.00"), rateLetter: "21\u00a0%" },
     ]);
   });
 
   it("leaves off a receipt a reduction that charged nothing", () => {
     const input = restatedReceipt();
     input.result.reductions!.push({ rate: "4.00", gross: "0.00", base: "0.01", tax: "-0.01" });
-    expect(takenOff(receiptFigures(input)).map((row) => row.rateLetter)).toEqual(["A", "21%"]);
+    expect(takenOff(receiptFigures(input)).map((row) => row.rateLetter)).toEqual([
+      "A",
+      "21\u00a0%",
+    ]);
   });
 
   it("gives a bill adjustment beside a reduction no letter", () => {
@@ -1447,7 +1457,7 @@ describe("a restatement's reductions", () => {
     expect(tables.flat()[2]).toEqual({
       kind: "answer",
       units: "",
-      item: ownFigures("27,27", "10%", "2,73"),
+      item: ownFigures("27,27", "10\u00a0%", "2,73"),
       indent: 2,
     });
   });
@@ -1464,7 +1474,7 @@ describe("the advance's own base and VAT, beneath the line taking it off", () =>
   it("prints on the ticket as the one line beneath the advance", () => {
     const groups = advanceGroups(receiptFigures(simplifiedAdvanceTakenOff()));
     expect(groups).toHaveLength(1);
-    expect(groups[0]!.answers).toEqual([ownFigures("27,27", "10%", "2,73")]);
+    expect(groups[0]!.answers).toEqual([ownFigures("27,27", "10\u00a0%", "2,73")]);
   });
 
   it("prints on the full invoice as the one row beneath the advance's row", () => {
@@ -1473,7 +1483,7 @@ describe("the advance's own base and VAT, beneath the line taking it off", () =>
     );
     const at = rows.findIndex((row) => row.kind === "advance");
     expect(rows.slice(at + 1)).toEqual([
-      { kind: "answer", units: "", item: ownFigures("27,27", "10%", "2,73"), indent: 2 },
+      { kind: "answer", units: "", item: ownFigures("27,27", "10\u00a0%", "2,73"), indent: 2 },
     ]);
     expect(rows[at]).toMatchObject({ amountExVat: decimal("-27.27") });
   });
@@ -1491,8 +1501,8 @@ describe("the advance's own base and VAT, beneath the line taking it off", () =>
 
     const groups = advanceGroups(receiptFigures(input));
     expect(groups.map((group) => [group.amount, group.answers])).toEqual([
-      [decimal("-30.00"), [ownFigures("27,27", "10%", "2,73")]],
-      [decimal("-10.00"), [ownFigures("9,09", "10%", "0,91")]],
+      [decimal("-30.00"), [ownFigures("27,27", "10\u00a0%", "2,73")]],
+      [decimal("-10.00"), [ownFigures("9,09", "10\u00a0%", "0,91")]],
     ]);
   });
 

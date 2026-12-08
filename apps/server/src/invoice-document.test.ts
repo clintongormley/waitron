@@ -618,7 +618,7 @@ describe("stored invoice document projection", () => {
     expect(pageRows(document)[2]![0]).toBe(
       receiptLabelsFor("es-ES")
         .advanceOwnFigures.replace("{base}", "5,00")
-        .replace("{rate}", "21%")
+        .replace("{rate}", "21\u00a0%")
         .replace("{tax}", "1,05"),
     );
     expect(receipt.lines.map((line) => line.gross)).toEqual(["12.10", "-6.05"]);
@@ -1402,7 +1402,7 @@ describe("the simplified receipt's A4 tax table", () => {
     const right = (cell: (typeof texts)[number]): number =>
       cell.x + invoiceTextWidth(cell.text, cell.size, cell.weight);
     const heading = texts.find(({ text }) => text === labels.taxRateColumn)!;
-    const firstRow = texts.find(({ text, y }) => y > heading.y && text === "A 21%")!;
+    const firstRow = texts.find(({ text, y }) => y > heading.y && text === "A 21\u00a0%")!;
     const headingLines = texts.filter(({ y }) => y >= heading.y && y < firstRow.y);
     const headings = headingLines.filter(({ y }) => y === heading.y);
     expect(
@@ -1422,8 +1422,8 @@ describe("the simplified receipt's A4 tax table", () => {
       true,
     );
     const rows = [
-      ["A 21%", "9,00 €", "1,89 €", "10,89 €"],
-      ["B 10%", "8,00 €", "0,80 €", "8,80 €"],
+      ["A 21\u00a0%", "9,00 €", "1,89 €", "10,89 €"],
+      ["B 10\u00a0%", "8,00 €", "0,80 €", "8,80 €"],
     ];
     for (const row of rows) {
       const first = texts.findIndex(({ text, y }) => y > heading.y && text === row[0]);
@@ -1696,10 +1696,10 @@ describe("a free item holding its share of the price paid", () => {
     const saleId = await comped("takeaway", true);
     const document = await read(venue.backend, saleId);
     expect(tableRows(document)).toEqual([
-      { item: "House salad", price: "9,62", amount: "9,62", rate: "4%" },
-      { item: DISCOUNT, price: "", amount: "-1,61", rate: "4%" },
-      { item: "Mineral water", price: "1,65", amount: "1,65", rate: "21%" },
-      { item: DISCOUNT, price: "", amount: "-0,27", rate: "21%" },
+      { item: "House salad", price: "9,62", amount: "9,62", rate: "4\u00a0%" },
+      { item: DISCOUNT, price: "", amount: "-1,61", rate: "4\u00a0%" },
+      { item: "Mineral water", price: "1,65", amount: "1,65", rate: "21\u00a0%" },
+      { item: DISCOUNT, price: "", amount: "-0,27", rate: "21\u00a0%" },
     ]);
     expect(tableRows({ ...document, invoiceLocale: "en-GB" }).map(({ item }) => item)).toEqual([
       "House salad",
@@ -1714,30 +1714,30 @@ describe("a free item holding its share of the price paid", () => {
   it("a takeaway salad's 50% off prints as a bare discount when it also carries the water's share", async () => {
     const saleId = await comped("takeaway", true, { dishOffBp: 5000, paid: 500 });
     expect(tableRows(await read(venue.backend, saleId))).toEqual([
-      { item: "House salad", price: "9,62", amount: "9,62", rate: "4%" },
-      { item: DISCOUNT, price: "", amount: "-5,61", rate: "4%" },
-      { item: "Mineral water", price: "1,65", amount: "1,65", rate: "21%" },
-      { item: DISCOUNT, price: "", amount: "-0,96", rate: "21%" },
+      { item: "House salad", price: "9,62", amount: "9,62", rate: "4\u00a0%" },
+      { item: DISCOUNT, price: "", amount: "-5,61", rate: "4\u00a0%" },
+      { item: "Mineral water", price: "1,65", amount: "1,65", rate: "21\u00a0%" },
+      { item: DISCOUNT, price: "", amount: "-0,96", rate: "21\u00a0%" },
     ]);
   });
 
   it("a takeaway pizza's 10% off prints as a bare discount when it also carries the water's share", async () => {
     const saleId = await comped("takeaway", true, { dish: "Pizza", dishOffBp: 1000, paid: 810 });
     expect(tableRows(await read(venue.backend, saleId))).toEqual([
-      { item: "Margherita pizza", price: "8,18", amount: "8,18", rate: "10%" },
-      { item: DISCOUNT, price: "", amount: "-2,15", rate: "10%" },
-      { item: "Mineral water", price: "1,65", amount: "1,65", rate: "21%" },
-      { item: DISCOUNT, price: "", amount: "-0,44", rate: "21%" },
+      { item: "Margherita pizza", price: "8,18", amount: "8,18", rate: "10\u00a0%" },
+      { item: DISCOUNT, price: "", amount: "-2,15", rate: "10\u00a0%" },
+      { item: "Mineral water", price: "1,65", amount: "1,65", rate: "21\u00a0%" },
+      { item: DISCOUNT, price: "", amount: "-0,44", rate: "21\u00a0%" },
     ]);
   });
 
   it("10% off the bill prints as a bare discount at the end when the water holds a share", async () => {
     const saleId = await comped("takeaway", true, { billOffBp: 1000, paid: 900 });
     expect(tableRows(await read(venue.backend, saleId))).toEqual([
-      { item: "House salad", price: "9,62", amount: "9,62", rate: "4%" },
-      { item: "Mineral water", price: "1,65", amount: "1,65", rate: "21%" },
-      { item: DISCOUNT, price: "", amount: "-0,41", rate: "21%" },
-      { item: DISCOUNT, price: "", amount: "-2,41", rate: "4%" },
+      { item: "House salad", price: "9,62", amount: "9,62", rate: "4\u00a0%" },
+      { item: "Mineral water", price: "1,65", amount: "1,65", rate: "21\u00a0%" },
+      { item: DISCOUNT, price: "", amount: "-0,41", rate: "21\u00a0%" },
+      { item: DISCOUNT, price: "", amount: "-2,41", rate: "4\u00a0%" },
     ]);
   });
 
@@ -1745,9 +1745,9 @@ describe("a free item holding its share of the price paid", () => {
     const saleId = await comped("here", true);
     const document = await read(venue.backend, saleId);
     expect(tableRows(document)).toEqual([
-      { item: "House salad", price: "9,09", amount: "9,09", rate: "10%" },
-      { item: "Mineral water", price: "1,82", amount: "1,82", rate: "10%" },
-      { item: `${DISCOUNT} 100%`, price: "", amount: "-1,82", rate: "10%" },
+      { item: "House salad", price: "9,09", amount: "9,09", rate: "10\u00a0%" },
+      { item: "Mineral water", price: "1,82", amount: "1,82", rate: "10\u00a0%" },
+      { item: `${DISCOUNT} 100\u00a0%`, price: "", amount: "-1,82", rate: "10\u00a0%" },
     ]);
   });
 
@@ -1814,16 +1814,16 @@ describe("a free item holding its share of the price paid", () => {
       900,
     );
     expect(a4Rows(page)).toEqual([
-      "Margherita pizza | 7,44 | 21%",
-      "Marinated olives | 1,36 | 10%",
-      `${DISCOUNT} | -1,07 | 21%`,
-      `${DISCOUNT} | -0,19 | 10%`,
+      "Margherita pizza | 7,44 | 21\u00a0%",
+      "Marinated olives | 1,36 | 10\u00a0%",
+      `${DISCOUNT} | -1,07 | 21\u00a0%`,
+      `${DISCOUNT} | -0,19 | 10\u00a0%`,
     ]);
     for (const paperWidth of ["80mm", "58mm"] as const) {
       const printer = { paperWidth, resolution: "180dpi" } as const;
       const ticket = decodeTicket(formatReceipt({ ...roll, printer })).replace(/\s+/gu, " ");
-      expect(ticket).toContain(`${DISCOUNT} -1,07 21% ${DISCOUNT} -0,19 10%`);
-      expect(ticket).not.toContain("100%");
+      expect(ticket).toContain(`${DISCOUNT} -1,07 21 % ${DISCOUNT} -0,19 10 %`);
+      expect(ticket).not.toContain("100 %");
     }
   });
 
@@ -1835,10 +1835,10 @@ describe("a free item holding its share of the price paid", () => {
         900,
       ),
     ).toEqual([
-      "Margherita pizza | 7,44 | 21%",
-      "Marinated olives | 1,36 | 10%",
-      `${DISCOUNT} | -1,07 | 21%`,
-      `${DISCOUNT} | -0,19 | 10%`,
+      "Margherita pizza | 7,44 | 21\u00a0%",
+      "Marinated olives | 1,36 | 10\u00a0%",
+      `${DISCOUNT} | -1,07 | 21\u00a0%`,
+      `${DISCOUNT} | -0,19 | 10\u00a0%`,
     ]);
   });
 
@@ -1846,10 +1846,10 @@ describe("a free item holding its share of the price paid", () => {
     expect(
       await pizzaRows([{ name: "Pizza" }, { name: "Olives" }], [{ line: 2, action: "comp" }], 900),
     ).toEqual([
-      "Margherita pizza | 7,44 | 21%",
-      `${DISCOUNT} | -1,07 | 21%`,
-      "Marinated olives | 1,36 | 10%",
-      `${DISCOUNT} | -0,19 | 10%`,
+      "Margherita pizza | 7,44 | 21\u00a0%",
+      `${DISCOUNT} | -1,07 | 21\u00a0%`,
+      "Marinated olives | 1,36 | 10\u00a0%",
+      `${DISCOUNT} | -0,19 | 10\u00a0%`,
     ]);
   });
 
@@ -1861,12 +1861,12 @@ describe("a free item holding its share of the price paid", () => {
         1000,
       ),
     ).toEqual([
-      "Margherita pizza | 7,44 | 21%",
-      "Marinated olives | 1,36 | 10%",
-      `${DISCOUNT} | -3,81 | 21%`,
-      `${DISCOUNT} | -0,70 | 10%`,
-      "House salad | 9,09 | 10%",
-      `${DISCOUNT} | -4,65 | 10%`,
+      "Margherita pizza | 7,44 | 21\u00a0%",
+      "Marinated olives | 1,36 | 10\u00a0%",
+      `${DISCOUNT} | -3,81 | 21\u00a0%`,
+      `${DISCOUNT} | -0,70 | 10\u00a0%`,
+      "House salad | 9,09 | 10\u00a0%",
+      `${DISCOUNT} | -4,65 | 10\u00a0%`,
     ]);
   });
 
@@ -1878,10 +1878,10 @@ describe("a free item holding its share of the price paid", () => {
         525,
       ),
     ).toEqual([
-      "Margherita pizza | 7,44 | 21%",
-      "Marinated olives | 1,36 | 10%",
-      `${DISCOUNT} 50% | -3,72 | 21%`,
-      `${DISCOUNT} 50% | -0,68 | 10%`,
+      "Margherita pizza | 7,44 | 21\u00a0%",
+      "Marinated olives | 1,36 | 10\u00a0%",
+      `${DISCOUNT} 50\u00a0% | -3,72 | 21\u00a0%`,
+      `${DISCOUNT} 50\u00a0% | -0,68 | 10\u00a0%`,
     ]);
   });
 
@@ -1896,10 +1896,10 @@ describe("a free item holding its share of the price paid", () => {
         810,
       ),
     ).toEqual([
-      "Margherita pizza | 7,44 | 21%",
-      "Marinated olives | 1,36 | 10%",
-      `${DISCOUNT} | -1,70 | 21%`,
-      `${DISCOUNT} | -0,31 | 10%`,
+      "Margherita pizza | 7,44 | 21\u00a0%",
+      "Marinated olives | 1,36 | 10\u00a0%",
+      `${DISCOUNT} | -1,70 | 21\u00a0%`,
+      `${DISCOUNT} | -0,31 | 10\u00a0%`,
     ]);
   });
 
@@ -1918,14 +1918,14 @@ describe("a free item holding its share of the price paid", () => {
         { Burger: "21.00", Pizza: "21.00", Bread: "21.00", Olives: "10.00" },
       ),
     ).toEqual([
-      "Beef burger | 0,02 | 21%",
-      `${DISCOUNT} 50% | -0,01 | 21%`,
-      "Country bread | 0,02 | 21%",
-      `${DISCOUNT} 50% | -0,01 | 21%`,
-      "Margherita pizza | 0,02 | 21%",
-      "Marinated olives | 0,02 | 10%",
-      `${DISCOUNT} | -0,02 | 21%`,
-      `${DISCOUNT} | -0,01 | 10%`,
+      "Beef burger | 0,02 | 21\u00a0%",
+      `${DISCOUNT} 50\u00a0% | -0,01 | 21\u00a0%`,
+      "Country bread | 0,02 | 21\u00a0%",
+      `${DISCOUNT} 50\u00a0% | -0,01 | 21\u00a0%`,
+      "Margherita pizza | 0,02 | 21\u00a0%",
+      "Marinated olives | 0,02 | 10\u00a0%",
+      `${DISCOUNT} | -0,02 | 21\u00a0%`,
+      `${DISCOUNT} | -0,01 | 10\u00a0%`,
     ]);
   });
 
@@ -1940,12 +1940,12 @@ describe("a free item holding its share of the price paid", () => {
         1710,
       ),
     ).toEqual([
-      "Margherita pizza | 7,44 | 21%",
-      "Marinated olives | 1,36 | 10%",
-      `${DISCOUNT} | -1,23 | 21%`,
-      `${DISCOUNT} | -0,22 | 10%`,
-      "House salad | 9,09 | 10%",
-      `${DISCOUNT} | -1,51 | 10%`,
+      "Margherita pizza | 7,44 | 21\u00a0%",
+      "Marinated olives | 1,36 | 10\u00a0%",
+      `${DISCOUNT} | -1,23 | 21\u00a0%`,
+      `${DISCOUNT} | -0,22 | 10\u00a0%`,
+      "House salad | 9,09 | 10\u00a0%",
+      `${DISCOUNT} | -1,51 | 10\u00a0%`,
     ]);
   });
 
@@ -1961,11 +1961,11 @@ describe("a free item holding its share of the price paid", () => {
         { Pizza: "10.00", Olives: "10.00" },
       ),
     ).toEqual([
-      "Margherita pizza | 8,18 | 10%",
-      "Marinated olives | 1,36 | 10%",
-      `${DISCOUNT} 100% | -1,36 | 10%`,
-      "House salad | 9,09 | 10%",
-      `${DISCOUNT} 10% | -1,73 | 10%`,
+      "Margherita pizza | 8,18 | 10\u00a0%",
+      "Marinated olives | 1,36 | 10\u00a0%",
+      `${DISCOUNT} 100\u00a0% | -1,36 | 10\u00a0%`,
+      "House salad | 9,09 | 10\u00a0%",
+      `${DISCOUNT} 10\u00a0% | -1,73 | 10\u00a0%`,
     ]);
   });
 
@@ -1982,22 +1982,22 @@ describe("a free item holding its share of the price paid", () => {
     );
     expect(page.result.lines.map(({ gross }) => gross)).toEqual(["7.13", "1.19", "1.58"]);
     expect(a4Rows(page)).toEqual([
-      "Margherita pizza | 8,18 | 10%",
-      "Marinated olives | 1,36 | 10%",
-      `${DISCOUNT} | -1,36 | 10%`,
-      "Mineral water | 1,65 | 21%",
-      `${DISCOUNT} | -0,62 | 10%`,
-      `${DISCOUNT} | -0,34 | 21%`,
+      "Margherita pizza | 8,18 | 10\u00a0%",
+      "Marinated olives | 1,36 | 10\u00a0%",
+      `${DISCOUNT} | -1,36 | 10\u00a0%`,
+      "Mineral water | 1,65 | 21\u00a0%",
+      `${DISCOUNT} | -0,62 | 10\u00a0%`,
+      `${DISCOUNT} | -0,34 | 21\u00a0%`,
     ]);
   });
 
   it("10% off the bill keeps its words eaten here beside a free water", async () => {
     const saleId = await comped("here", true, { billOffBp: 1000, paid: 900 });
     expect(a4Rows(await read(venue.backend, saleId))).toEqual([
-      "House salad | 9,09 | 10%",
-      "Mineral water | 1,82 | 10%",
-      `${DISCOUNT} 100% | -1,82 | 10%`,
-      `${DISCOUNT} 10% | -0,91 | 10%`,
+      "House salad | 9,09 | 10\u00a0%",
+      "Mineral water | 1,82 | 10\u00a0%",
+      `${DISCOUNT} 100\u00a0% | -1,82 | 10\u00a0%`,
+      `${DISCOUNT} 10\u00a0% | -0,91 | 10\u00a0%`,
     ]);
   });
 
@@ -2008,9 +2008,9 @@ describe("a free item holding its share of the price paid", () => {
         Olives: "10.00",
       }),
     ).toEqual([
-      "Margherita pizza | 8,18 | 10%",
-      "Marinated olives | 1,36 | 10%",
-      `${DISCOUNT} 100% | -1,36 | 10%`,
+      "Margherita pizza | 8,18 | 10\u00a0%",
+      "Marinated olives | 1,36 | 10\u00a0%",
+      `${DISCOUNT} 100\u00a0% | -1,36 | 10\u00a0%`,
     ]);
   });
 });
@@ -2152,8 +2152,8 @@ describe("a correction's receipts", () => {
     expect(shown(document.result.lines)).toEqual(FILED);
     // A full invoice's page also prints each row's base and rate.
     expect(itemRows(document)).toEqual([
-      ["House salad", "", "", "-2,28", "10%", "-2,50"],
-      ["Mineral water", "", "", "-0,45", "10%", "-0,50"],
+      ["House salad", "", "", "-2,28", "10\u00a0%", "-2,50"],
+      ["Mineral water", "", "", "-0,45", "10\u00a0%", "-0,50"],
     ]);
   });
 
@@ -2189,7 +2189,7 @@ describe("a correction's receipts", () => {
     const discount = receiptLabelsFor("es-ES").discount;
     expect(itemRows(document)).toEqual([
       ["House salad", "1", "", "10,00"],
-      [`${discount} 10%`, "", "", "-1,00"],
+      [`${discount} 10\u00a0%`, "", "", "-1,00"],
       [discount, "", "", "-2,50"],
       ["Mineral water", "1", "", "2,00"],
       [discount, "", "", "-0,50"],

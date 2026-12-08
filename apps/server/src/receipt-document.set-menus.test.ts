@@ -431,7 +431,7 @@ it("a surcharge reduced inside its set menu by a whole-bill discount prints its 
     readTransactionReceipt(venue.backend, tx, venue.cfg, saleId),
   );
   expect(receipt.lines.filter((line) => line.adjustments !== undefined)).toEqual([]);
-  expect(items(receipt).slice(-1)).toEqual([["Descuento 10%", "-7,20"]]);
+  expect(items(receipt).slice(-1)).toEqual([["Descuento 10\u00a0%", "-7,20"]]);
 });
 
 it("after a set menu leaves the bill, a reprint by sale id prints each discount under its own row", async () => {
@@ -488,9 +488,9 @@ it("after a set menu leaves the bill, a reprint by sale id prints each discount 
     ["1  Sirloin", "+5,00"],
     ["1  Daily menu", "14,00"],
     ["1  Daily menu", "14,00"],
-    ["  Descuento 100%", "-19,00"],
+    ["  Descuento 100\u00a0%", "-19,00"],
     ["1  Special menu", "20,00"],
-    ["  Descuento 10%", "-2,00"],
+    ["  Descuento 10\u00a0%", "-2,00"],
   ]);
   const adjusted = (result: Result) =>
     result.lines.flatMap(({ setMenuRole, adjustments }, at) =>

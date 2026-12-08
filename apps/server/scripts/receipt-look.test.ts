@@ -96,8 +96,9 @@ it("renders English sample identities and dishes while retaining the Spanish inv
       // As the live reader prints a restatement: both waters kept, the one given back a discount.
       const money = (amount: string) => formatMoney(amount, locale);
       const water = locale === "es-ES" ? "Agua mineral" : "Mineral water";
+      const rate = locale === "es-ES" ? "10 %" : "10%";
       expect(restated).toContain(
-        `${water} 2 ${money("4.00")} ${money("8.00")} 10% ${money("8.80")} ${labels.discount} ${money("-4.00")} 10% ${money("-4.40")}`,
+        `${water} 2 ${money("4.00")} ${money("8.00")} ${rate} ${money("8.80")} ${labels.discount} ${money("-4.00")} ${rate} ${money("-4.40")}`,
       );
     }
     const restatedAgain = texts["restated-transfer-es-ES-a4.pdf"]!;
@@ -109,7 +110,7 @@ it("renders English sample identities and dishes while retaining the Spanish inv
     ])
       expect(restatedAgain).toContain(text);
     expect(restatedAgain).toContain(
-      `Agua mineral 2 4,00 € 8,00 € 10% 8,80 € ${spanish.discount} 100% -8,00 € 10% -8,80 €`,
+      `Agua mineral 2 4,00 € 8,00 € 10 % 8,80 € ${spanish.discount} 100 % -8,00 € 10 % -8,80 €`,
     );
     const correctiveR1 = texts["a1566-corrective-a4.pdf"]!;
     for (const text of ["FR/1", "FF/1", "B11223344", "-8,80"]) expect(correctiveR1).toContain(text);

@@ -100,9 +100,9 @@ describe("the rest's ticket prints each advance it takes off", () => {
     const at = lines.findIndex((line) => line.includes(words));
     expect(lines[at]).toBe(`1 ${words} -30,00`);
     expect(lines[at - 1]).toBe("1 Tasting menu (customer) 120,00");
-    expect(lines[at + 1]).toBe(ownFigures("27,27", "10%", "2,73"));
+    expect(lines[at + 1]).toBe(ownFigures("27,27", "10 %", "2,73"));
     expect(lines[at + 2]).toMatch(new RegExp(`^${spanish.total} 90,00`));
-    expect(lines).toContain("10% 81,82 8,18 90,00");
+    expect(lines).toContain("10 % 81,82 8,18 90,00");
     expectBalanced(invoice, recordBreakdown(rest));
   });
 
@@ -117,7 +117,7 @@ describe("the rest's ticket prints each advance it takes off", () => {
     const words = await caption(advanceId);
     expect(lines.filter((line) => line === "1 Bread roll (customer) 1,05")).toHaveLength(7);
     expect(lines).toContain(`1 ${words} -3,00`);
-    expect(lines).toContain("10% 3,92 0,43 4,35");
+    expect(lines).toContain("10 % 3,92 0,43 4,35");
     expect(recordBreakdown(rest)).toEqual([["10.00", "3.92", "0.43"]]);
     expectBalanced(invoice, recordBreakdown(rest));
   });
@@ -136,7 +136,7 @@ describe("the rest's ticket prints each advance it takes off", () => {
       .split(" ")
       .at(-1);
     expect(lines).toContain(`1 ${words} -50,00 ${letter}`);
-    expect(lines.some((line) => line.endsWith("10% -27,27 -2,73 -30,00"))).toBe(true);
+    expect(lines.some((line) => line.endsWith("10 % -27,27 -2,73 -30,00"))).toBe(true);
     expectBalanced(invoice, recordBreakdown(rest));
   });
 
@@ -149,7 +149,7 @@ describe("the rest's ticket prints each advance it takes off", () => {
     const rest = await restId(billId);
     const lines = printed(invoice);
     expect(lines).toContain(`1 ${await caption(advanceId)} -30,00`);
-    expect(lines).toContain("10% 0,04 0,01 0,05");
+    expect(lines).toContain("10 % 0,04 0,01 0,05");
     expectBalanced(invoice, recordBreakdown(rest));
   });
 
@@ -170,7 +170,7 @@ describe("the rest's ticket prints each advance it takes off", () => {
     expect(invoice.lines.at(-1)!.advance).toMatchObject({ base: "27.27", tax: "2.73" });
     const lines = printed(invoice);
     const at = lines.indexOf(`1 ${await caption(advanceId)} -30,00`);
-    expect(lines[at + 1]).toBe(ownFigures("27,27", "10%", "2,73"));
+    expect(lines[at + 1]).toBe(ownFigures("27,27", "10 %", "2,73"));
   });
 
   it("a line taking the advance off at a rate the advance never had prints with nothing beneath it, and the receipt still reads", async () => {
@@ -200,7 +200,7 @@ describe("the rest's ticket prints each advance it takes off", () => {
     const second = lines.findIndex((line, i) => i > first && line.includes(words));
     expect(first).toBeGreaterThanOrEqual(0);
     expect(second).toBeGreaterThan(first);
-    expect(lines[first + 1]).toBe(ownFigures("27,27", "10%", "2,73"));
+    expect(lines[first + 1]).toBe(ownFigures("27,27", "10 %", "2,73"));
     expect(lines[second + 1]).not.toMatch(/^Base /);
   });
 
@@ -257,7 +257,7 @@ describe("the rest's ticket prints each advance it takes off", () => {
 });
 
 describe("the rest's full invoice prints each advance it takes off", () => {
-  it("example 1 on A4: the advance's base −27.27 in the base column, and Base imponible 10% 81.82", async () => {
+  it("example 1 on A4: the advance's base −27.27 in the base column, and Base imponible 10 % 81.82", async () => {
     const billId = await seated("Tasting menu");
     const advanceId = await advance(billId, "30.00");
     await setFullInvoice(billId);
@@ -274,7 +274,7 @@ describe("the rest's full invoice prints each advance it takes off", () => {
     });
     expect(rows.at(-2)!.item).toBe(words);
     expect(rows.at(-1)).toMatchObject({
-      item: ownFigures("27,27", "10%", "2,73"),
+      item: ownFigures("27,27", "10\u00a0%", "2,73"),
       units: "",
       price: "",
       amount: "",
@@ -306,7 +306,7 @@ describe("the rest's full invoice prints each advance it takes off", () => {
           }),
         ),
       );
-      const own = lines.indexOf(`  ${ownFigures("27,27", "10%", "2,73")}`);
+      const own = lines.indexOf(`  ${ownFigures("27,27", "10 %", "2,73")}`);
       const deduction = lines.findIndex((line) => line.includes("-27,27"));
       expect(deduction).toBeGreaterThanOrEqual(0);
       expect(own).toBeGreaterThan(deduction);
@@ -321,7 +321,7 @@ describe("the rest's full invoice prints each advance it takes off", () => {
     },
   );
 
-  it("example 8 on A4: the advance's base −2.73, and Base imponible 10% 3.92", async () => {
+  it("example 8 on A4: the advance's base −2.73, and Base imponible 10 % 3.92", async () => {
     const billId = await seated(...Array<string>(7).fill("Bread roll"));
     const advanceId = await advance(billId, "3.00");
     await setFullInvoice(billId);
@@ -404,7 +404,7 @@ describe("the advance line as the ticket draws it", () => {
     );
 
     const at = printed.findIndex((line) => line.endsWith(" -30,00"));
-    expect(printed[at + 1]).toBe(ownFigures("27,27", "10%", "2,73"));
+    expect(printed[at + 1]).toBe(ownFigures("27,27", "10 %", "2,73"));
     expect(printed[at + 2]).toMatch(new RegExp(`^${spanish.total} `));
   });
 });
@@ -454,14 +454,14 @@ describe("a bill with a whole-bill discount and an advance", () => {
     );
     const at = (found: (line: string) => boolean) => lines.findIndex(found);
     const dish = at((line) => line.includes("Tasting menu"));
-    const discount = at((line) => line.startsWith(`${spanish.discount} 10%`));
+    const discount = at((line) => line.startsWith(`${spanish.discount} 10 %`));
     const advance = at((line) => line.includes(words));
     const total = at((line) => line.startsWith(`${spanish.total} `));
     expect([dish, discount, advance, total].every((index) => index >= 0)).toBe(true);
     expect(dish).toBeLessThan(discount);
     expect(discount).toBeLessThan(advance);
     expect(advance).toBeLessThan(total);
-    expect(lines[advance + 1]).toBe(ownFigures("27,27", "10%", "2,73"));
+    expect(lines[advance + 1]).toBe(ownFigures("27,27", "10 %", "2,73"));
     expect(advance + 2).toBe(total);
 
     const a4 = structuredClone(FULL_INVOICE_DOCUMENT_FIXTURE);
@@ -499,9 +499,9 @@ describe("a bill with a whole-bill discount and an advance", () => {
     );
     expect(rows.map((row) => row.item)).toEqual([
       "Pan de pueblo",
-      `${spanish.discount} 10%`,
+      `${spanish.discount} 10\u00a0%`,
       words,
-      ownFigures("27,27", "10%", "2,73"),
+      ownFigures("27,27", "10\u00a0%", "2,73"),
     ]);
   });
 
@@ -537,14 +537,14 @@ describe("a bill with a whole-bill discount and an advance", () => {
     const dish = lines.indexOf("1 Tasting menu (customer) 120,00");
     expect(lines.slice(dish, dish + 5)).toEqual([
       "1 Tasting menu (customer) 120,00",
-      `${spanish.discount} 10% -12,00`,
+      `${spanish.discount} 10 % -12,00`,
       `1 ${await caption(advanceId)} -30,00`,
-      ownFigures("27,27", "10%", "2,73"),
+      ownFigures("27,27", "10 %", "2,73"),
       `${spanish.total} 78,00 €`,
     ]);
     const record = recordBreakdown(await restId(billId));
     expect(record).toEqual([["10.00", "70.91", "7.09"]]);
-    expect(lines).toContain("10% 70,91 7,09 78,00");
+    expect(lines).toContain("10 % 70,91 7,09 78,00");
     expectBalanced(invoice, record);
   });
 });

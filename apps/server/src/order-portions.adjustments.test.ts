@@ -525,11 +525,11 @@ describe("A803 portions: a discount or comp on a whole row of identical portions
         [
           '["1  Country bread                    2,50 B"]',
           '["1  Ham croquettes                   3,33 A"]',
-          '["2  Ham croquettes                   6,66 A","   3,33 € por unidad","  Descuento 10%                    -1,00 A"]',
+          '["2  Ham croquettes                   6,66 A","   3,33 € por unidad","  Descuento 10 %                   -1,00 A"]',
         ],
         [
           '["1  Country bread                    2,50 B"]',
-          '["3  Ham croquettes                   9,99 A","   3,33 € por unidad","  Descuento 10%                    -0,99 A"]',
+          '["3  Ham croquettes                   9,99 A","   3,33 € por unidad","  Descuento 10 %                   -0,99 A"]',
         ],
       ],
       printedTotal: ["TOTAL         11,49 €", "TOTAL         11,50 €"],
@@ -622,11 +622,11 @@ describe("A803 portions: a discount or comp on a whole row of identical portions
         [
           '["1  Country bread                      2,50"]',
           '["2  Ham croquettes                     6,66","   3,33 € por unidad"]',
-          '["5  Ham croquettes                    16,65","   3,33 € por unidad","  Descuento 4,29%                    -1,00"]',
+          '["5  Ham croquettes                    16,65","   3,33 € por unidad","  Descuento 4,29 %                   -1,00"]',
         ],
         [
           '["1  Country bread                      2,50"]',
-          '["2  Ham croquettes                     6,66","   3,33 € por unidad","  Descuento 4,29%                    -1,00"]',
+          '["2  Ham croquettes                     6,66","   3,33 € por unidad","  Descuento 4,29 %                   -1,00"]',
           '["5  Ham croquettes                    16,65","   3,33 € por unidad"]',
         ],
       ],
@@ -1106,14 +1106,14 @@ describe("A803 portions: part of a row, and a row's extras", () => {
       printed: [
         [
           '["1  Country bread                      2,50"]',
-          '["1  Ham croquettes                     3,33","  Descuento 10%                      -0,67"]',
+          '["1  Ham croquettes                     3,33","  Descuento 10 %                     -0,67"]',
           '["1  Ham croquettes                     3,33"]',
           '["1  Ham croquettes                     3,33"]',
         ],
         [
           '["1  Country bread                      2,50"]',
           '["1  Ham croquettes                     3,33"]',
-          '["2  Ham croquettes                     6,66","   3,33 € por unidad","  Descuento 10%                      -0,66"]',
+          '["2  Ham croquettes                     6,66","   3,33 € por unidad","  Descuento 10 %                     -0,66"]',
         ],
       ],
       printedTotal: ["TOTAL         11,82 €", "TOTAL         11,83 €"],

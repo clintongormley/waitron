@@ -5602,7 +5602,7 @@ describe("giving back the excess from a reduction", () => {
     expect(printed[start]).toBe("TOTAL 40,00 €");
     expect(withoutRules(printed.slice(start + 1))).toEqual([
       "Tipo Base IVA Total",
-      "10% 36,36 3,64 40,00",
+      "10 % 36,36 3,64 40,00",
       "Efectivo 50,00 €",
       "Devolución -10,00 €",
     ]);

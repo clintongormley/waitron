@@ -28,6 +28,9 @@ import { formatAmount, formatMoney } from "./receipt-money.js";
 import { ticketLinesFrom } from "./receipt-lines.js";
 import { RESTATEMENTS } from "../scripts/receipt-look-restatements.js";
 
+const rateIn = (locale: string, rate: string): string =>
+  locale === "en-GB" ? `${rate}%` : `${rate} %`;
+
 describe("format-neutral invoice content", () => {
   it.each([false, true])(
     "prints no invented order for an orderless invoice, duplicate=%s",
@@ -161,10 +164,10 @@ describe("format-neutral invoice content", () => {
       ["Mesa 6", "Pedido 41"],
       ["FACTURA", "FF/1"],
       ["Fecha", "18 ago 2026, 00:34"],
-      ["Base imponible 21%", "9,00 €"],
-      ["IVA 21%", "1,89 €"],
-      ["Base imponible 10%", "8,00 €"],
-      ["IVA 10%", "0,80 €"],
+      ["Base imponible 21\u00a0%", "9,00 €"],
+      ["IVA 21\u00a0%", "1,89 €"],
+      ["Base imponible 10\u00a0%", "8,00 €"],
+      ["IVA 10\u00a0%", "0,80 €"],
       ["TOTAL", "19,69 €"],
       ["Efectivo", "20,00 €"],
       ["Cambio", "0,31 €"],
@@ -187,10 +190,10 @@ describe("format-neutral invoice content", () => {
     );
     expect(captions).toEqual(
       expect.arrayContaining([
-        "Base imponible 21%",
-        "IVA 21%",
-        "Base imponible 17,5%",
-        "IVA 17,5%",
+        "Base imponible 21\u00a0%",
+        "IVA 21\u00a0%",
+        "Base imponible 17,5\u00a0%",
+        "IVA 17,5\u00a0%",
       ]),
     );
     expect(captions.some((c) => c.includes(".00%") || c.includes("17.5"))).toBe(false);
@@ -209,12 +212,12 @@ describe("format-neutral invoice content", () => {
     const totalAt = rows.findIndex((row) => Array.isArray(row) && row[0] === "TOTAL");
     expect(rows.slice(totalAt - 4, totalAt + 1)).toEqual([
       "rule",
-      ["Base imponible 10%", "17,90 €"],
-      ["IVA 10%", "1,79 €"],
+      ["Base imponible 10\u00a0%", "17,90 €"],
+      ["IVA 10\u00a0%", "1,79 €"],
       "rule",
       ["TOTAL", "19,69 €"],
     ]);
-    expect(rows).not.toContainEqual(["IVA 10% incluido", "1,79 €"]);
+    expect(rows).not.toContainEqual(["IVA 10\u00a0% incluido", "1,79 €"]);
   });
 });
 
@@ -558,7 +561,7 @@ describe("the simplified receipt's own layout (A663)", () => {
       ["FF/1", expect.stringMatching(/^1[78] ago 2026, \d{2}:34$/u), undefined],
       "rule",
       ["1  Menú del día con un nombre especialmente largo", "12,10", undefined],
-      ["  Descuento 10%", "-1,21", undefined],
+      ["  Descuento 10\u00a0%", "-1,21", undefined],
       ["2  Agua mineral", "8,80", undefined],
       "rule",
       ["TOTAL", "19,69 €", { double: true }],
@@ -566,8 +569,8 @@ describe("the simplified receipt's own layout (A663)", () => {
       [
         "taxTable",
         ES_TAX_HEADER,
-        { rate: "A 21%", base: "9,00", tax: "1,89", total: "10,89" },
-        { rate: "B 10%", base: "8,00", tax: "0,80", total: "8,80" },
+        { rate: "A 21\u00a0%", base: "9,00", tax: "1,89", total: "10,89" },
+        { rate: "B 10\u00a0%", base: "8,00", tax: "0,80", total: "8,80" },
       ],
       "rule",
       ["Efectivo", "20,00 €", undefined],
@@ -587,7 +590,7 @@ describe("the simplified receipt's own layout (A663)", () => {
         },
       });
     const es = oneRate("es-ES");
-    const oneRow = { rate: "10%", base: "17,90", tax: "1,79", total: "19,69" };
+    const oneRow = { rate: "10\u00a0%", base: "17,90", tax: "1,79", total: "19,69" };
     expect(es.slice(es.indexOf("rule", 5) + 1, es.indexOf("rule", 5) + 5)).toEqual([
       ["TOTAL", "19,69 €", { double: true }],
       "rule",
@@ -781,10 +784,17 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
         item: "Menú del día con un nombre especialmente largo",
         price: "10,00",
         amount: "10,00",
-        rate: "21%",
+        rate: "21\u00a0%",
       },
-      { units: "", item: "Descuento 10%", itemIndent: 2, price: "", amount: "-1,00", rate: "21%" },
-      { units: "2", item: "Agua mineral", price: "4,00", amount: "8,00", rate: "10%" },
+      {
+        units: "",
+        item: "Descuento 10\u00a0%",
+        itemIndent: 2,
+        price: "",
+        amount: "-1,00",
+        rate: "21\u00a0%",
+      },
+      { units: "2", item: "Agua mineral", price: "4,00", amount: "8,00", rate: "10\u00a0%" },
     ]);
   });
 
@@ -793,12 +803,12 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
     expect(tableOf(document).withRate).toBe(false);
     expect(tableOf(document).rows).toMatchObject([
       { units: "1", item: "Menú del día", price: "9,09", amount: "9,09" },
-      { units: "", item: "Descuento 10%", price: "", amount: "-0,91" },
+      { units: "", item: "Descuento 10\u00a0%", price: "", amount: "-0,91" },
     ]);
     expect(amountRows(document)).toEqual(
       expect.arrayContaining([
-        ["Base imponible 10%", "8,18 €"],
-        ["IVA 10%", "0,82 €"],
+        ["Base imponible 10\u00a0%", "8,18 €"],
+        ["IVA 10\u00a0%", "0,82 €"],
       ]),
     );
     expect(JSON.stringify(document.elements)).not.toContain("IVA incluido");
@@ -809,8 +819,8 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
     const document = ownerMenu([{ rate: "10.00", base: "8.19", tax: "0.81" }]);
     expect(amountRows(document)).toEqual(
       expect.arrayContaining([
-        ["Base imponible 10%", "8,19 €"],
-        ["IVA 10%", "0,81 €"],
+        ["Base imponible 10\u00a0%", "8,19 €"],
+        ["IVA 10\u00a0%", "0,81 €"],
       ]),
     );
     expect(tableOf(document).rows[1]).toMatchObject({ amount: "-0,91" });
@@ -896,10 +906,10 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
     const document = buildReceiptDocument(input);
     const rows = tableOf(document).rows;
     expect(rows.map((r) => [r.item, r.amount, r.rate])).toEqual([
-      ["Rioja crianza", "24,79", "21%"],
-      ["Pan de pueblo", "2,27", "10%"],
-      ["Descuento 10%", "-2,48", "21%"],
-      ["Descuento 10%", "-0,22", "10%"],
+      ["Rioja crianza", "24,79", "21\u00a0%"],
+      ["Pan de pueblo", "2,27", "10\u00a0%"],
+      ["Descuento 10\u00a0%", "-2,48", "21\u00a0%"],
+      ["Descuento 10\u00a0%", "-0,22", "10\u00a0%"],
     ]);
     expect(rows.slice(2).map((r) => r.itemIndent)).toEqual([undefined, undefined]);
     expect(amountRows(document).some(([caption]) => caption!.startsWith("Descuento"))).toBe(false);
@@ -911,11 +921,11 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
     expect(
       tableOf(buildReceiptDocument(input)).rows.map((r) => [r.item, r.amount, r.rate]),
     ).toEqual([
-      ["Hamburguesa", "9,92", "21%"],
-      ["Descuento 10%", "-0,99", "21%"],
-      ["Pan de pueblo", "2,27", "10%"],
-      ["Descuento 10%", "-0,90", "21%"],
-      ["Descuento 10%", "-0,22", "10%"],
+      ["Hamburguesa", "9,92", "21\u00a0%"],
+      ["Descuento 10\u00a0%", "-0,99", "21\u00a0%"],
+      ["Pan de pueblo", "2,27", "10\u00a0%"],
+      ["Descuento 10\u00a0%", "-0,90", "21\u00a0%"],
+      ["Descuento 10\u00a0%", "-0,22", "10\u00a0%"],
     ]);
   });
 
@@ -928,8 +938,8 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
     expect(tables).toHaveLength(1);
     expect(tables[0]!.header).toBeDefined();
     expect(tables[0]!.rows.slice(-2).map((r) => [r.item, r.amount, r.rate])).toEqual([
-      ["Descuento 10%", "-0,90", "21%"],
-      ["Descuento 10%", "-0,22", "10%"],
+      ["Descuento 10\u00a0%", "-0,90", "21\u00a0%"],
+      ["Descuento 10\u00a0%", "-0,22", "10\u00a0%"],
     ]);
     const at = (found: (e: (typeof elements)[number]) => boolean) => elements.findIndex(found);
     expect(at((e) => e.kind === "table")).toBeLessThan(
@@ -988,14 +998,14 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
   it("prints the jamón under a kilo at its price, with its own discount (owner, Q9)", () => {
     expect(hamRows(false)).toMatchObject([
       { units: "0,123 kg", item: "Jamón ibérico", price: "21,82", amount: "2,68" },
-      { item: "Descuento 10%", amount: "-0,27" },
+      { item: "Descuento 10\u00a0%", amount: "-0,27" },
     ]);
   });
 
-  it("prints a comped jamón's value and Descuento 100%", () => {
+  it("prints a comped jamón's value and Descuento 100 %", () => {
     expect(hamRows(true)).toMatchObject([
       { units: "0,123 kg", item: "Jamón ibérico", price: "21,82", amount: "2,68" },
-      { item: "Descuento 100%", amount: "-2,68" },
+      { item: "Descuento 100\u00a0%", amount: "-2,68" },
     ]);
   });
 
@@ -1024,7 +1034,7 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
     expect(tableOf(buildReceiptDocument(input)).rows.map((r) => r.item)).toEqual([
       "Hamburguesa",
       "Descuento",
-      "Descuento 100%",
+      "Descuento 100\u00a0%",
     ]);
   });
 
@@ -1034,8 +1044,8 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
     );
     expect(captions).not.toContain("Precio sin IVA");
     expect(captions.filter((c) => c!.startsWith("Base"))).toEqual([
-      "Base imponible 21%",
-      "Base imponible 10%",
+      "Base imponible 21\u00a0%",
+      "Base imponible 10\u00a0%",
     ]);
   });
 
@@ -1046,7 +1056,7 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
     expect(amountRows(document)).toEqual(
       expect.arrayContaining([
         ["1  Menú del día con un nombre especialmente largo (IVA incluido)", "12,10 €"],
-        ["Descuento 10% (IVA incluido)", "-1,21 €"],
+        ["Descuento 10\u00a0% (IVA incluido)", "-1,21 €"],
       ]),
     );
     const tables = document.elements.flatMap((e) => (e.kind === "table" ? [e.table] : []));
@@ -1520,7 +1530,7 @@ describe("identical dishes on the receipt (A803)", () => {
       ["1  Caña", "1,60"],
       ["1  Caña", "2,00"],
       ["1  Caña", "1,50"],
-      ["  Descuento 100%", "-1,50"],
+      ["  Descuento 100\u00a0%", "-1,50"],
     ]);
     const twoRates = [
       { rate: "10.00", base: "1.36", tax: "0.14" },
@@ -1570,7 +1580,7 @@ describe("identical dishes on the receipt (A803)", () => {
     expect(cents).toBe(900);
     expect(rows.slice(-2)).toEqual([
       ["TOTAL", "9,00 €"],
-      ["10%", "8,18 + 0,82 = 9,00"],
+      ["10\u00a0%", "8,18 + 0,82 = 9,00"],
     ]);
   });
 
@@ -1694,7 +1704,7 @@ describe("the corrective invoice (R5)", () => {
         `${label.taxRateColumn} ${label.taxBaseColumn} ${label.taxAmountColumn} ${label.taxTotalColumn}`,
       );
       expect(lines).toContain(
-        `21% ${formatAmount("-4.13", locale)} ${formatAmount("-0.87", locale)} ${formatAmount("-5.00", locale)}`,
+        `${rateIn(locale, "21")} ${formatAmount("-4.13", locale)} ${formatAmount("-0.87", locale)} ${formatAmount("-5.00", locale)}`,
       );
       expect(qrs).toHaveLength(1);
     },
@@ -1758,7 +1768,7 @@ describe("the corrective invoice (R5)", () => {
         `${label.taxRateColumn} ${label.taxBaseColumn} ${label.taxAmountColumn} ${label.taxTotalColumn}`,
       );
       expect(lines).toContain(
-        `21% ${formatAmount("4.96", locale)} ${formatAmount("1.04", locale)} ${formatAmount("6.00", locale)}`,
+        `${rateIn(locale, "21")} ${formatAmount("4.96", locale)} ${formatAmount("1.04", locale)} ${formatAmount("6.00", locale)}`,
       );
     },
   );
@@ -1851,7 +1861,9 @@ describe("the corrective invoice (R5)", () => {
       expect(text).toContain(`${label.customer} ${FULL.recipient!.legalName}`);
       expect(text).toContain(FULL.recipient!.taxId);
       expect(text).toContain(label.pricesExcludeVat);
-      expect(text).toContain(`${label.taxableBase} 21% ${formatMoney("9.00", locale)}`);
+      expect(text).toContain(
+        `${label.taxableBase} ${rateIn(locale, "21")} ${formatMoney("9.00", locale)}`,
+      );
       const table = buildReceiptDocument({
         result: FULL_REPLACEMENT,
         issuer: { venueName: "Charcutería La Buena", nif: "B12345678" },
@@ -1912,17 +1924,23 @@ describe("the corrective invoice (R5)", () => {
       ].join(" ");
       expect(lines.slice(at).join(" ").startsWith(`${heading} ---`), lines.join("\n")).toBe(true);
       const [croquetas, cana] = RESTATEMENT.lines.map((line) => line.descriptions[locale]!);
-      expect(lines).toContain(`1 ${croquetas} ${formatAmount("6.00", locale)}`);
+      if (paperWidth === "58mm" && locale === "es-ES") {
+        const croquetasAt = lines.indexOf(`1 ${croquetas}`);
+        expect(lines.slice(croquetasAt, croquetasAt + 2)).toEqual([
+          `1 ${croquetas}`,
+          formatAmount("6.00", locale),
+        ]);
+      } else expect(lines).toContain(`1 ${croquetas} ${formatAmount("6.00", locale)}`);
       // Nothing is left at 21%, so the caña and its comp name their rate.
-      expect(lines).toContain(`1 ${cana} ${formatAmount("2.00", locale)} 21%`);
-      const comp = adjustmentLabel({ kind: "comp" }, locale, label);
-      expect(lines).toContain(`${comp} -${formatAmount("2.00", locale)} 21%`);
+      expect(lines).toContain(`1 ${cana} ${formatAmount("2.00", locale)} ${rateIn(locale, "21")}`);
+      const comp = adjustmentLabel({ kind: "comp" }, locale, label).replace("\u00a0", " ");
+      expect(lines).toContain(`${comp} -${formatAmount("2.00", locale)} ${rateIn(locale, "21")}`);
       const reduction = lines.indexOf(`${label.reduction} -${formatAmount("1.00", locale)}`);
       const total = lines.indexOf(`${label.total} ${formatMoney("5.00", locale)}`);
       expect(reduction, lines.join("\n")).toBeGreaterThan(-1);
       expect(total).toBeGreaterThan(reduction);
       expect(lines).toContain(
-        `10% ${formatAmount("4.55", locale)} ${formatAmount("0.45", locale)} ${formatAmount("5.00", locale)}`,
+        `${rateIn(locale, "10")} ${formatAmount("4.55", locale)} ${formatAmount("0.45", locale)} ${formatAmount("5.00", locale)}`,
       );
       expect(lines.join("\n")).not.toContain(formatAmount("0.00", locale));
     },
@@ -2016,7 +2034,9 @@ describe("the corrective invoice (R5)", () => {
       expect(text, lines.join("\n")).toContain(
         `${label.rectificationAmount} ${formatMoney("-1.10", locale)}`,
       );
-      expect(text).toContain(`${label.taxableBase} 10% ${formatMoney("7.00", locale)}`);
+      expect(text).toContain(
+        `${label.taxableBase} ${rateIn(locale, "10")} ${formatMoney("7.00", locale)}`,
+      );
       expect(text).toContain(`${label.total} ${formatMoney("18.59", locale)}`);
       const table = buildReceiptDocument({
         result: FULL_RESTATEMENT,
@@ -2031,7 +2051,7 @@ describe("the corrective invoice (R5)", () => {
         item: label.reduction,
         price: "",
         amount: `-${formatAmount("1.00", locale)}`,
-        rate: "10%",
+        rate: locale === "en-GB" ? "10%" : "10\u00a0%",
       });
     },
   );
@@ -2075,19 +2095,25 @@ describe("the corrective invoice (R5)", () => {
       const reductions = lines.filter((line) => line.startsWith(label.reduction));
       expect(reductions, lines.join("\n")).toEqual([
         `${label.reduction} -${formatAmount("1.00", locale)} A`,
-        `${label.reduction} -${formatAmount("3.63", locale)} 21%`,
+        `${label.reduction} -${formatAmount("3.63", locale)} ${rateIn(locale, "21")}`,
       ]);
       const [croquetas, bread, beer] = RESTATED_AWAY.lines.map(
         (line) => line.descriptions[locale]!,
       );
-      expect(lines).toContain(`1 ${croquetas} ${formatAmount("6.00", locale)} A`);
+      if (paperWidth === "58mm" && locale === "es-ES") {
+        const croquetasAt = lines.indexOf(`1 ${croquetas}`);
+        expect(lines.slice(croquetasAt, croquetasAt + 2)).toEqual([
+          `1 ${croquetas}`,
+          `${formatAmount("6.00", locale)} A`,
+        ]);
+      } else expect(lines).toContain(`1 ${croquetas} ${formatAmount("6.00", locale)} A`);
       expect(lines).toContain(`1 ${bread} ${formatAmount("1.04", locale)} B`);
-      expect(lines).toContain(`1 ${beer} ${formatAmount("3.63", locale)} 21%`);
+      expect(lines).toContain(`1 ${beer} ${formatAmount("3.63", locale)} ${rateIn(locale, "21")}`);
       const vatRows = lines.slice(lines.indexOf(`${label.total} ${formatMoney("6.04", locale)}`));
       expect(vatRows).toContain(
-        `B 4% ${formatAmount("1.00", locale)} ${formatAmount("0.04", locale)} ${formatAmount("1.04", locale)}`,
+        `B ${rateIn(locale, "4")} ${formatAmount("1.00", locale)} ${formatAmount("0.04", locale)} ${formatAmount("1.04", locale)}`,
       );
-      expect(vatRows.join("\n")).not.toContain("21%");
+      expect(vatRows.join("\n")).not.toContain(rateIn(locale, "21"));
     },
   );
 
@@ -2119,8 +2145,10 @@ describe("the corrective invoice (R5)", () => {
       );
       const name = water("10.00").descriptions[locale];
       expect(lines, lines.join("\n")).toContain(`1 ${name} ${formatAmount("2.00", locale)}`);
-      expect(lines).toContain(`1 ${name} ${formatAmount("2.00", locale)} 21%`);
-      expect(lines).toContain(`${label.reduction} -${formatAmount("2.00", locale)} 21%`);
+      expect(lines).toContain(`1 ${name} ${formatAmount("2.00", locale)} ${rateIn(locale, "21")}`);
+      expect(lines).toContain(
+        `${label.reduction} -${formatAmount("2.00", locale)} ${rateIn(locale, "21")}`,
+      );
     },
   );
 
@@ -2143,7 +2171,7 @@ describe("the corrective invoice (R5)", () => {
     (paperWidth, locale) => {
       const label = receiptLabelsFor(locale);
       const text = joined(printed(FULL_RESTATED_AWAY, paperWidth, locale));
-      expect(text).not.toContain(`${label.taxableBase} 21%`);
+      expect(text).not.toContain(`${label.taxableBase} ${rateIn(locale, "21")}`);
       const table = buildReceiptDocument({
         result: FULL_RESTATED_AWAY,
         issuer: { venueName: "Charcutería La Buena", nif: "B12345678" },
@@ -2157,7 +2185,7 @@ describe("the corrective invoice (R5)", () => {
         item: label.reduction,
         price: "",
         amount: `-${formatAmount("9.00", locale)}`,
-        rate: "21%",
+        rate: locale === "en-GB" ? "21%" : "21\u00a0%",
       });
     },
   );

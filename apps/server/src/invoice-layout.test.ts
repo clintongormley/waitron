@@ -21,7 +21,7 @@ import { receiptDateTime, receiptDay } from "./receipt-dates.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
 import type { TillSaleLine } from "./till-sale.js";
 import { receiptFacts } from "./receipt-facts.js";
-import { formatMoney, formatVatRate } from "./receipt-money.js";
+import { formatMoney } from "./receipt-money.js";
 import { FULL_INVOICE_DOCUMENT_FIXTURE } from "./testing/full-invoice-fixture.js";
 import * as receiptCases from "./testing/receipt-cases.js";
 import { sampleDocument } from "./sample-receipt.js";
@@ -921,7 +921,7 @@ describe("layoutA4Invoice", () => {
     const lettered = texts(
       allElements(layoutA4Invoice(receiptCases.simplifiedDishDiscountOverExtraAtAnotherRate())),
     ).map((text) => text.text);
-    expect(lettered).toContain("A 10%");
+    expect(lettered).toContain("A 10\u00a0%");
     expect(lettered).toContain(`${money("10.00")} A`);
   });
 
@@ -933,7 +933,7 @@ describe("layoutA4Invoice", () => {
     ];
     const words = texts(allElements(layoutA4Invoice(input))).map((text) => text.text);
     expect(words).toContain(`${money("-1.00")} A`);
-    expect(words).toContain(`${money("-1.04")} 4%`);
+    expect(words).toContain(`${money("-1.04")} 4\u00a0%`);
   });
 
   it("lists a full invoice's set menu and surcharge, leaves a covered dish off or without figures, and still adds up to TOTAL", () => {
@@ -957,9 +957,9 @@ describe("layoutA4Invoice", () => {
     const [page] = layoutA4Invoice(input);
     const elements = page!.elements;
     expect(rowsNamed(elements, "Hake")).toEqual([]);
-    expect(rowsNamed(elements, "Soup")).toEqual([["Soup", "1", formatVatRate("10", "es-ES")]]);
+    expect(rowsNamed(elements, "Soup")).toEqual([["Soup", "1", "10\u00a0%"]]);
     expect(rowsNamed(elements, "Sirloin")).toEqual([
-      ["Sirloin", "1", money("4.55"), money("4.55"), formatVatRate("10", "es-ES"), money("5.00")],
+      ["Sirloin", "1", money("4.55"), money("4.55"), "10\u00a0%", money("5.00")],
     ]);
     const summaryTop = named(elements, labels.taxRateColumn).y;
     const amounts = texts(elements).filter(
@@ -1629,8 +1629,8 @@ describe("layoutA4Invoice, printed", () => {
       .sort(([one], [other]) => one - other)
       .map(([, cells]) => cells.sort((one, other) => one.x - other.x).map((text) => text.text));
     expect(shown).toEqual([
-      [formatVatRate("21", "es-ES"), money("9.00"), money("1.89"), money("10.89")],
-      [formatVatRate("10", "es-ES"), money("8.00"), money("0.80"), money("8.80")],
+      ["21\u00a0%", money("9.00"), money("1.89"), money("10.89")],
+      ["10\u00a0%", money("8.00"), money("0.80"), money("8.80")],
     ]);
   });
 

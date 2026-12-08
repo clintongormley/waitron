@@ -746,7 +746,7 @@ describe("the receipt (ruling R13)", () => {
     ["Country bread", "2.50", undefined, undefined],
   ];
 
-  it("prints the Burger at €12.00 with a Descuento 100% line beneath it, when the bill is paid and when it is printed again", async () => {
+  it("prints the Burger at €12.00 with a Descuento 100 % line beneath it, when the bill is paid and when it is printed again", async () => {
     const billId = await compBurgerAndDiscountBottle();
 
     const ticket = await payAdjustedBill(billId, "29.50");
@@ -770,7 +770,7 @@ describe("the receipt (ruling R13)", () => {
     );
     const burger = printed.findIndex((line) => /^1 {2}Beef burger +12,00$/u.test(line));
     expect(burger).toBeGreaterThanOrEqual(0);
-    expect(printed[burger + 1]).toMatch(/^ {2}Descuento 100% +-12,00$/u);
+    expect(printed[burger + 1]).toMatch(/^ {2}Descuento 100 % +-12,00$/u);
   });
 
   async function payOnReader(billId: string, provider: FakePaymentProvider) {

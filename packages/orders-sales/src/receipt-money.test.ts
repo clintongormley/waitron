@@ -16,12 +16,13 @@ describe("formatMoney", () => {
 
 describe("formatVatRate", () => {
   it.each([
-    ["10.00", "es-ES", "10%"],
-    ["10", "es-ES", "10%"],
-    ["17.50", "es-ES", "17,5%"],
-    ["17.5", "ca-ES", "17,5%"],
-    ["5.25", "eu-ES", "5,25%"],
-    ["0.00", "es-ES", "0%"],
+    ["10.00", "es-ES", "10\u00a0%"],
+    ["10", "es-ES", "10\u00a0%"],
+    ["17.50", "es-ES", "17,5\u00a0%"],
+    ["17.5", "ca-ES", "17,5\u00a0%"],
+    ["21", "gl-ES", "21\u00a0%"],
+    ["5.25", "eu-ES", "%\u00a05,25"],
+    ["0.00", "es-ES", "0\u00a0%"],
     ["17.50", "en-GB", "17.5%"],
   ])("writes %s in %s as %s", (rate, locale, expected) => {
     expect(formatVatRate(rate, locale)).toBe(expected);

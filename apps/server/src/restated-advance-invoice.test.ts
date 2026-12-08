@@ -381,7 +381,7 @@ describe("a ticket restated with its payment on account backed out", () => {
       `${spanish.reduction} -55,00`,
       "TOTAL 16,50 €",
       vatHeader(spanish),
-      "10% 15,00 1,50 16,50",
+      "10 % 15,00 1,50 16,50",
     ]);
     expect(spanishLines.filter((entry) => entry.includes(advanceCaption))).toEqual([]);
     expect(spanishLines.filter((entry) => entry.includes(spanish.paymentOnAccount))).toEqual([]);
@@ -422,14 +422,14 @@ describe("a ticket restated with its payment on account backed out", () => {
     expect(fromTheBurger(spanishLines)).toEqual([
       "1 Burger (customer) 16,50",
       "1 Salad (customer) 11,00",
-      `${spanish.discount} 100% -11,00`,
+      `${spanish.discount} 100 % -11,00`,
       "1 Bottle of wine (customer) 22,00",
-      `${spanish.discount} 100% -22,00`,
+      `${spanish.discount} 100 % -22,00`,
       "1 Bottle of wine (customer) 22,00",
-      `${spanish.discount} 100% -22,00`,
+      `${spanish.discount} 100 % -22,00`,
       "TOTAL 16,50 €",
       vatHeader(spanish),
-      "10% 15,00 1,50 16,50",
+      "10 % 15,00 1,50 16,50",
     ]);
     expect(spanishLines.filter((entry) => entry.includes(spanish.paymentOnAccount))).toEqual([]);
 

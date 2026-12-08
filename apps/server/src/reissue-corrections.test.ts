@@ -572,7 +572,7 @@ describe("FF/12 replaced, AEAT having refused it", () => {
       {
         kind: "discount",
         units: "",
-        item: "Descuento 100%",
+        item: "Descuento 100\u00a0%",
         amountExVat: "-2.73",
         chargedWithVat: "-3.00",
       },
@@ -743,7 +743,7 @@ describe("a dish given back in full before the swap", () => {
       {
         kind: "discount",
         units: "",
-        item: "Descuento 100%",
+        item: "Descuento 100\u00a0%",
         amountExVat: "-2.48",
         chargedWithVat: "-3.00",
       },

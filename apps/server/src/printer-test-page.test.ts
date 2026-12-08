@@ -105,7 +105,7 @@ describe("formatPrinterTestPage", () => {
     expect(printed.some((line) => /^1 +Café y tostada +5,50$/.test(line))).toBe(true);
     expect(printed.some((line) => /^1 +Jamón con melón +2,20$/.test(line))).toBe(true);
     expect(printed.some((line) => /^TOTAL +9,90 €$/.test(line))).toBe(true);
-    expect(printed.some((line) => /^10% +9,00 +0,90 +9,90$/.test(line))).toBe(true);
+    expect(printed.some((line) => /^10 % +9,00 +0,90 +9,90$/.test(line))).toBe(true);
     expect(printed.some((line) => /^Cambio +0,10 €$/.test(line))).toBe(true);
     expect(printed.at(-1)).toBe("Front Epson · 58mm · 180dpi");
   });
@@ -145,7 +145,7 @@ describe("formatPrinterTestPage", () => {
       );
       expect(printed).toContain(`${labels.total} ${formatMoney(sums.total, locale)}`);
       expect(printed).toContain(
-        `${formatVatRate("10", locale)} ${amount(sums.base)} ${amount(sums.tax)} ${amount(sums.total)}`,
+        `${formatVatRate("10", locale).replace("\u00a0", " ")} ${amount(sums.base)} ${amount(sums.tax)} ${amount(sums.total)}`,
       );
       expect(printed).toContain(`${labels.cash} ${formatMoney("10.00", locale)}`);
       expect(printed).toContain(`${labels.change} ${formatMoney(sums.change, locale)}`);
