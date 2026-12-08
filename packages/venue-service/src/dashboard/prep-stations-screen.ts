@@ -11,6 +11,9 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   rowActionTail,
   baseStyles,
+  DialogEntryHistory,
+  encodePathSegment,
+  itemEditLink,
   pageTitleStyles,
   leaveCoordinatorFor,
   leftToBrowser,
@@ -91,6 +94,7 @@ type StationAction = {
 const PREP_TABS = ["stations", "routing"] as const;
 type PrepTab = (typeof PREP_TABS)[number];
 const sameAddress = (a: CellAddress, b: CellAddress) => cellKey(a) === cellKey(b);
+const stationHref = (id: string) => `/prep-stations/view/stations/station/${encodePathSegment(id)}`;
 
 function screenDevices(devices: PrepStationsView["devices"], stationId: string) {
   const shown = devices.filter(
@@ -177,6 +181,11 @@ export class PrepStationsScreen extends LitElement {
   };
   @state() private stationEditBusy = false;
   @state() private stationEditRefusal?: StationRefusal;
+  #pendingLinkedSave?: Promise<void>;
+
+  blocksNavigation(): false | Promise<void> {
+    return this.#pendingLinkedSave ?? false;
+  }
   readonly #url = new UrlStateController(
     this,
     () => {
@@ -198,7 +207,7 @@ export class PrepStationsScreen extends LitElement {
       if (id !== null) {
         if (this.view) this.#openLinkedStation();
       } else if (this.#linkedEdit && this.#linkedEdit === this.stationEdit?.token) {
-        this.stationEdit = undefined;
+        this.#clearStationEditor();
       }
     },
     {
@@ -210,6 +219,8 @@ export class PrepStationsScreen extends LitElement {
       },
     },
   );
+  readonly #stationHistory = new DialogEntryHistory(this.#url, "station");
+  #stationOpener?: HTMLElement;
   #linkedStation: string | null = null;
   #addressStation: string | null = null;
   #addressDefault: "default" | null = null;
@@ -220,7 +231,6 @@ export class PrepStationsScreen extends LitElement {
     this.#linkedStation = this.#addressStation = null;
     this.#url.write({ station: null }, true);
   }
-  /** A link to a station that is unknown, deleted or behind another open editor leaves the address. */
   #openLinkedStation() {
     const id = this.#linkedStation;
     if (id === null) return;
@@ -231,9 +241,13 @@ export class PrepStationsScreen extends LitElement {
     }
     const station = this.view?.stations.find((each) => each.active && each.id === id);
     if (station && !this.stationEdit) {
+      this.#showError("");
       this.#editStation(station);
       this.#linkedEdit = this.stationEdit!.token;
-    } else this.#clearStationAddress();
+    } else {
+      if (!this.stationEdit) this.#showError(t("prep.station_not_found"));
+      this.#clearStationAddress();
+    }
   }
   /** A cell choice whose route-change preview is open. */
   @state() private pending?: {
@@ -364,14 +378,6 @@ export class PrepStationsScreen extends LitElement {
     }
     this.#syncCellDraft();
     const changedState = changed as Map<PropertyKey, unknown>;
-    if (
-      changedState.has("stationEdit") &&
-      this.#linkedEdit &&
-      this.stationEdit?.token !== this.#linkedEdit
-    ) {
-      this.#linkedEdit = undefined;
-      this.#clearStationAddress();
-    }
     if (changedState.has("view") && this.#writtenChoice !== undefined) {
       if (this.cellChoice === this.#writtenChoice) this.cellChoice = null;
       this.#writtenChoice = undefined;
@@ -521,7 +527,8 @@ export class PrepStationsScreen extends LitElement {
             );
             if (listed && edit.unlisted) this.stationEdit = { ...edit, unlisted: false };
             if (!listed && !edit.unlisted) {
-              this.stationEdit = undefined;
+              if (this.#linkedEdit === edit.token) this.#showError(t("prep.station_not_found"));
+              this.#closeStationEditor();
               this.stationEditBusy = false;
               this.#stationEditRun++;
             }
@@ -686,6 +693,42 @@ export class PrepStationsScreen extends LitElement {
     this.pending = undefined;
     this.cellChoice = null;
   }
+  async #openSavedStation(station: PrepStation, opener: HTMLElement) {
+    if (this.busy) return;
+    if (this.#url.read("dashboard") === "prep-stations") {
+      await this.#stationHistory.push(station.id);
+      if (!this.isConnected || this.#url.read("station") !== station.id) return;
+      if (this.#addressStation !== station.id) {
+        this.#linkedStation = this.#addressStation = station.id;
+        this.#openLinkedStation();
+      }
+    } else {
+      this.#editStation(station);
+    }
+    if (this.stationEdit?.station.id === station.id) this.#stationOpener = opener;
+  }
+  #clearStationEditor() {
+    this.stationEdit = undefined;
+    this.#linkedEdit = undefined;
+    const opener = this.#stationOpener;
+    this.#stationOpener = undefined;
+    if (opener) {
+      void this.updateComplete.then(() => {
+        if (opener.isConnected && !this.stationEdit) opener.focus();
+      });
+    }
+  }
+  #closeStationEditor() {
+    const edit = this.stationEdit;
+    const id = edit && this.#linkedEdit === edit.token ? edit.station.id : undefined;
+    this.#clearStationEditor();
+    if (id === undefined || this.#url.read("station") !== id) return;
+    if (!navigationGuardFor(window)?.hasPendingNavigation) {
+      void this.#stationHistory.close(id);
+      // A standalone address replacement doesn't notify the screen.
+      if (this.#url.read("station") === null) this.#addressStation = null;
+    }
+  }
   #editStation(station: PrepStation) {
     this.#openStationEditor({ ...station, printerIds: this.#printersOf(station.id) });
   }
@@ -700,13 +743,17 @@ export class PrepStationsScreen extends LitElement {
       data-test=${`station-menu-${station.id}`}
       label=${format("prep.row_actions", { name: station.name })}
     >
-      <wt-button
-        icon="menu-edit"
-        data-test=${`edit-${station.id}`}
-        ?disabled=${this.busy}
-        @click=${() => this.#editStation(station)}
-        >${t("venue.edit")}</wt-button
-      >
+      ${itemEditLink({
+        test: `edit-${station.id}`,
+        href: stationHref(station.id),
+        disabled: this.busy,
+        content: t("venue.edit"),
+        open: (link) => {
+          const menu = link.closest("wt-row-actions")!;
+          menu.hide();
+          void this.#openSavedStation(station, menu);
+        },
+      })}
       ${rowActionTail(true, [
         html`<wt-button
           icon="menu-delete"
@@ -793,8 +840,8 @@ export class PrepStationsScreen extends LitElement {
     // A render while the screen was away removes the editor, so its return draws a new one that
     // never sent this save and cannot answer saved(); that one closes unless the person has
     // changed it since.
-    if (shown === sender ? shown.saved() : shown?.dirty === false) this.stationEdit = undefined;
-    await this.#load({ coverage: true });
+    if (shown === sender ? shown.saved() : shown?.dirty === false) this.#closeStationEditor();
+    void this.#load({ coverage: true });
   }
   #stationEditor() {
     const edit = this.stationEdit;
@@ -816,17 +863,24 @@ export class PrepStationsScreen extends LitElement {
         .stations=${this.#colourUsers()}
         .canManagePrinters=${canManagePrinters}
         .refusal=${this.stationEditRefusal}
-        @station-save=${(event: CustomEvent<StationEditorSubmission>) => {
+        @station-save=${async (event: CustomEvent<StationEditorSubmission>) => {
           event.stopPropagation();
-          void this.#saveStationEdit(
+          const write = this.#saveStationEdit(
             token,
             event.currentTarget as HTMLElementTagNameMap["prep-station-editor"],
             event.detail,
           );
+          if (this.#linkedEdit === token && !this.#pendingLinkedSave)
+            this.#pendingLinkedSave = write;
+          try {
+            await write;
+          } finally {
+            if (this.#pendingLinkedSave === write) this.#pendingLinkedSave = undefined;
+          }
         }}
         @station-close=${(event: Event) => {
           event.stopPropagation();
-          if (this.stationEdit?.token === token) this.stationEdit = undefined;
+          if (this.stationEdit?.token === token) this.#closeStationEditor();
         }}
       ></prep-station-editor>`,
     );
@@ -891,7 +945,7 @@ export class PrepStationsScreen extends LitElement {
     this.#stationActionIdentity = undefined;
   }
   #stationGone(id: string) {
-    if (this.stationEdit?.station.id === id) this.stationEdit = undefined;
+    if (this.stationEdit?.station.id === id) this.#closeStationEditor();
     if (this.view)
       this.view = {
         ...this.view,
@@ -909,7 +963,7 @@ export class PrepStationsScreen extends LitElement {
         ?.shadowRoot?.querySelector("wt-modal");
       if (modal && !(await modal.requestClose("navigation"))) return;
       if (this.stationEdit && this.stationEdit.token !== opening) return;
-      this.stationEdit = undefined;
+      this.#closeStationEditor();
     }
     if (!this.isConnected || previous !== this.#stationActionIdentity) return;
     this.#closeStationAction();
@@ -1291,7 +1345,10 @@ export class PrepStationsScreen extends LitElement {
                 <prep-station-table
                   .stations=${view.stations}
                   .disabled=${this.busy}
-                  @station-edit=${(event: CustomEvent<{ station: PrepStation }>) => this.#editStation(event.detail.station)}
+                  .stationHref=${stationHref}
+                  @station-edit=${(
+                    event: CustomEvent<{ station: PrepStation; opener: HTMLElement }>,
+                  ) => void this.#openSavedStation(event.detail.station, event.detail.opener)}
                   .actions=${Object.fromEntries(view.stations.map((station) => [station.id, this.#stationMenu(station)]))}
                   .outputs=${this.#stationOutputs(view)}
                   .statusNotes=${Object.fromEntries(

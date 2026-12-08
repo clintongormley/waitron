@@ -67,6 +67,7 @@ export class StationTable extends LitElement {
   @property({ attribute: false }) actions: Readonly<Record<string, TemplateResult>> = {};
   @property({ attribute: false }) stations: readonly PrepStation[] = [];
   @property({ type: Boolean }) disabled = false;
+  @property({ attribute: false }) stationHref?: (id: string) => string;
   @property({ attribute: false }) outputs: Readonly<
     Record<string, { printedOn: string | TemplateResult; shownOn: string | TemplateResult }>
   > = {};
@@ -145,14 +146,15 @@ export class StationTable extends LitElement {
       .rows=${rows}
       .rowKey=${(station: PrepStation) => station.id}
       .rowCellParts=${() => "station-cell"}
+      .rowHref=${(station: PrepStation) => this.stationHref?.(station.id) ?? null}
       .rowClickLabel=${(station: PrepStation) => `${t("prep.edit_station")}: ${station.name}`}
       .rowClick=${
         this.disabled
           ? undefined
-          : (station: PrepStation) =>
+          : (station: PrepStation, opener: HTMLElement) =>
               this.dispatchEvent(
                 new CustomEvent("station-edit", {
-                  detail: { station },
+                  detail: { station, opener },
                   bubbles: true,
                   composed: true,
                 }),

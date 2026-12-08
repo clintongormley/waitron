@@ -3,6 +3,7 @@ import type { VenueOperationsScreen } from "./venue-operations-screen.js";
 import { html } from "lit";
 import type { DashboardContribution, DashboardFurtherScreen } from "@waitron/dashboard-kit";
 import { PrepStationsApi } from "./routing-client.js";
+import type { PrepStationsScreen } from "./prep-stations-screen.js";
 import "./prep-stations-screen.js";
 import { zoneSettingSearchDestinations } from "./zone-setting-search.js";
 import { departmentSettingSearchDestinations } from "./department-setting-search.js";
@@ -123,9 +124,14 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
       },
       create(ctx) {
         const api = new PrepStationsApi(ctx.request, ctx.liveData);
+        const screen = createRef<PrepStationsScreen>();
         return {
+          blocksNavigation: () => screen.value?.blocksNavigation() ?? false,
           render: () =>
-            html`<dashboard-prep-stations-screen .api=${api}></dashboard-prep-stations-screen>`,
+            html`<dashboard-prep-stations-screen
+              ${ref(screen)}
+              .api=${api}
+            ></dashboard-prep-stations-screen>`,
         };
       },
     },

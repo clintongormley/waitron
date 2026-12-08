@@ -2088,6 +2088,44 @@ describe("a link naming a station", () => {
       { ...view.stations[0]!, id: "grill", name: "Grill", active: false },
     ],
   };
+  it("offers the same escaped station address on the row and in its Edit menu", async () => {
+    const id = "bar / service";
+    const address = "/prep-stations/view/stations/station/bar%20%2F%20service";
+    history.replaceState(null, "", "/prep-stations/view/stations");
+    const a = api({
+      load: vi.fn().mockResolvedValue({ ...view, stations: [{ ...view.stations[0]!, id }] }),
+    });
+    const el = await mount(a);
+    const row = stationTable(el)!.querySelector("a.row-activate");
+    const edit = q(el, `a[data-test="edit-${id}"]`);
+    expect(row?.getAttribute("href")).toBe(address);
+    expect(edit?.getAttribute("href")).toBe(address);
+    expect(row?.getAttribute("aria-label")).toContain("Bar");
+
+    const push = vi.spyOn(history, "pushState");
+    edit!.click();
+    await expect.poll(() => stationEditor(el)?.station?.id).toBe(id);
+    expect(writtenPaths(push)).toEqual([address]);
+  });
+
+  it("closes a pasted station editor and explains why when a live read finds it gone", async () => {
+    const liveData = new LiveData();
+    const load = vi
+      .fn()
+      .mockResolvedValueOnce(view)
+      .mockResolvedValue({ ...view, stations: [] });
+    history.replaceState(null, "", "/prep-stations/view/stations/station/bar");
+    const el = await mount(api({ liveData, load }));
+    await expect.poll(() => stationEditor(el)?.station?.id).toBe("bar");
+
+    liveData.invalidate([{ type: "kitchen_stations", id: "bar" }]);
+    await expect.poll(() => stationEditor(el)).toBeNull();
+    expect(location.pathname).toBe("/prep-stations/view/stations");
+    expect(q(el, 'p[role="alert"]')?.textContent).toBe(
+      VENUE_SERVICE_STRINGS.en["prep.station_not_found"],
+    );
+  });
+
   it("opens that station's editor once the stations have loaded", async () => {
     history.replaceState(null, "", "/prep-stations/view/stations/station/bar");
     const push = vi.spyOn(history, "pushState");
@@ -2109,6 +2147,9 @@ describe("a link naming a station", () => {
       const el = await mount(api({ load: vi.fn().mockResolvedValue(withDeletedGrill) }));
       await settleEditor(el);
       expect(stationEditor(el)).toBeNull();
+      expect(q(el, 'p[role="alert"]')?.textContent).toBe(
+        VENUE_SERVICE_STRINGS.en["prep.station_not_found"],
+      );
       expect(location.pathname).toBe("/prep-stations/view/stations");
       expect(writtenPaths(replace)).toEqual(["/prep-stations/view/stations"]);
       expect(push).not.toHaveBeenCalled();
@@ -2153,6 +2194,7 @@ describe("a link naming a station", () => {
     window.dispatchEvent(new PopStateEvent("popstate"));
     await settleEditor(el);
     expect(stationEditor(el)?.station?.id).toBe("bar");
+    expect(q(el, 'p[role="alert"]')).toBeNull();
     expect(location.pathname).toBe("/prep-stations/view/stations");
     expect(push).not.toHaveBeenCalled();
   });
@@ -3201,6 +3243,7 @@ it("the station editor retains printer memberships independently for each statio
     expect(next.getAttribute("aria-selected")).toBe("false");
     combo.shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!.click();
     await cancelEditor(el);
+    await expect.poll(() => location.pathname).toBe("/prep-stations/view/stations");
   }
   expect(a.updateStation).not.toHaveBeenCalled();
 });
@@ -5183,6 +5226,8 @@ describe("The station editor", () => {
       load: vi.fn().mockResolvedValue(ticketView),
       createStation: vi.fn().mockResolvedValue({ id: "grill" }),
     });
+    history.replaceState(null, "", "/prep-stations/view/stations");
+    const push = vi.spyOn(history, "pushState");
     const el = await mount(a);
     q(el, '[data-test="new-station"]')!.click();
     await settle(el);
@@ -5204,6 +5249,9 @@ describe("The station editor", () => {
       colour: "red",
       printerIds: ["next"],
     });
+    await expect.poll(() => stationEditor(el)).toBeNull();
+    expect(location.pathname).toBe("/prep-stations/view/stations");
+    expect(push).not.toHaveBeenCalled();
   });
   it("Add station starts with the active printers every active station lists", async () => {
     const a = api({
@@ -5450,7 +5498,7 @@ it.each(["en", "es"] as const)(
     );
     const el = await mount(api({ load: vi.fn().mockResolvedValue(loaded) }));
     await settle(el);
-    expect(stationTable(el)!.querySelectorAll('a[href^="/prep-stations"]')).toHaveLength(0);
+    expect(stationTable(el)!.querySelector('a[href^="/prep-stations/view/times"]')).toBeNull();
     const rows = [...stationTable(el)!.querySelectorAll("tbody tr")];
     expect(rows.map((row) => row.querySelector('[part="name"]')!.textContent?.trim())).toEqual([
       "Bar",

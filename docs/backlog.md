@@ -725,9 +725,9 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   saved option over its list. Courses rows link to Rename, and Customer-facing names has its own
   address. Saved cancel and discount reasons, Staff roles, Users and Access roles open from their
   rows or Edit links. In the Adjustment report, person and Guests links open their entries with
-  the chosen business dates.
-  Device profiles, Devices, Extras, Options, Orders, Card readers, Printers, Units, Periods, Users
-  and Access roles support dragging their row links to another browser tab. Other tables and
+  the chosen business dates. Saved Prep stations open from their rows or Edit links.
+  Device profiles, Devices, Extras, Options, Orders, Card readers, Printers, Units, Periods, Users,
+  Access roles and Prep stations support dragging their row links to another browser tab. Other tables and
   item mentions are still open. The dashboard's To approve and Hours pages open a
   worker's day, and a finished day, in the editor with no address (left by A1817-2 cut 6). Lane H.
   [spec](superpowers/specs/2026-12-04-items-open-as-links-design.md).

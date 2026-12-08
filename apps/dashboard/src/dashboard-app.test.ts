@@ -6530,7 +6530,11 @@ describe("dashboard URL navigation", () => {
   });
 
   /** The dashboard at `path`, whose Prep stations screen loads one active station, Grill. */
-  async function mountWithGrill(path: string, canMakeDefault = false) {
+  async function mountWithGrill(
+    path: string,
+    canMakeDefault = false,
+    saveStation: () => Promise<void> = async () => {},
+  ) {
     history.replaceState(null, "", path);
     const { el } = await mountWidget<DashboardApp>("dashboard-app", {
       api: stubApi({
@@ -6582,7 +6586,9 @@ describe("dashboard URL navigation", () => {
                   whenClosedSendsTo: null,
                 },
               ] as never)
-            : stubRequest(path, method, body, options),
+            : path === "/management-api/stations/grill" && method === "PATCH"
+              ? ((await saveStation()) as never)
+              : stubRequest(path, method, body, options),
     });
     await flush(el);
     return el;
@@ -6635,12 +6641,18 @@ describe("dashboard URL navigation", () => {
     await expect.poll(() => grillEditor(el)).toBeNull();
   });
 
-  it("Back from an address naming a station asks before closing a changed editor: Keep keeps it, Discard closes it", async () => {
+  const grillRow = (el: DashboardApp) =>
+    el
+      .shadowRoot!.querySelector("dashboard-prep-stations-screen")
+      ?.shadowRoot?.querySelector("prep-station-table")
+      ?.shadowRoot?.querySelector("wt-data-table")
+      ?.shadowRoot?.querySelector<HTMLElement>('[data-row-key="grill"] .row-activate');
+
+  it("Back from a station row asks before closing a changed editor and Forward reopens it", async () => {
     const el = await mountWithGrill("/prep-stations/view/stations");
-    void navigationGuardFor(window)!.write(
-      new URL("/prep-stations/view/stations/station/grill", location.href),
-    );
+    await userEvent.click(grillRow(el)!);
     await expect.poll(() => grillEditor(el)?.station?.id).toBe("grill");
+    expect(location.pathname).toBe("/prep-stations/view/stations/station/grill");
     const nameField = () =>
       grillEditor(el)!.shadowRoot!.querySelector<WtInput>("wt-input[name=stationName]")!;
     nameField().dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Hot grill" } }));
@@ -6661,6 +6673,133 @@ describe("dashboard URL navigation", () => {
     }
     await expect.poll(() => location.pathname).toBe("/prep-stations/view/stations");
     await expect.poll(() => grillEditor(el)).toBeNull();
+    history.forward();
+    await expect.poll(() => grillEditor(el)?.station?.id).toBe("grill");
+    expect(nameField().value).toBe("Grill");
+  });
+
+  it.each(["cancel", "save"] as const)(
+    "%s from a station row returns to the list and Back takes the preceding step",
+    async (action) => {
+      const el = await mountWithGrill("/prep-stations/view/routing");
+      await navigationGuardFor(window)!.write(
+        new URL("/prep-stations/view/stations", location.href),
+      );
+      await expect.poll(() => grillRow(el)).toBeTruthy();
+      // A scripted activation leaves focus off the opener until the editor returns it.
+      grillRow(el)!.click();
+      await expect.poll(() => grillEditor(el)?.station?.id).toBe("grill");
+      expect(location.pathname).toBe("/prep-stations/view/stations/station/grill");
+      if (action === "save") {
+        grillEditor(el)!
+          .shadowRoot!.querySelector("wt-input[name=stationName]")!
+          .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Hot grill" } }));
+        await flush(el);
+      }
+      await userEvent.click(
+        grillEditor(el)!.shadowRoot!.querySelector<HTMLElement>(
+          `[data-test="${action}-station-edit"]`,
+        )!,
+      );
+      await expect.poll(() => location.pathname).toBe("/prep-stations/view/stations");
+      await expect.poll(() => grillEditor(el)).toBeNull();
+      const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+      expect(question.open).toBe(false);
+      if (action === "cancel") {
+        await expect
+          .poll(
+            () =>
+              grillRow(el)?.getRootNode() instanceof ShadowRoot &&
+              (grillRow(el)!.getRootNode() as ShadowRoot).activeElement,
+          )
+          .toBe(grillRow(el));
+      }
+      history.back();
+      await expect.poll(() => location.pathname).toBe("/prep-stations/view/routing");
+    },
+  );
+
+  it("Cancel from Edit focuses the visible station menu trigger", async () => {
+    const el = await mountWithGrill("/prep-stations/view/stations");
+    const row = grillRow(el)!.closest("tr")!;
+    const menu = row.querySelector("wt-row-actions")!;
+    const trigger = menu.shadowRoot!.querySelector("button[part=trigger]")!;
+    await userEvent.click(trigger);
+    el.shadowRoot!.querySelector("dashboard-prep-stations-screen")!
+      .shadowRoot!.querySelector<HTMLElement>('[data-test="new-station"]')!
+      .focus();
+    menu.querySelector<HTMLElement>('a[data-test="edit-grill"]')!.click();
+    await expect.poll(() => grillEditor(el)?.station?.id).toBe("grill");
+    await userEvent.click(
+      grillEditor(el)!.shadowRoot!.querySelector<HTMLElement>('[data-test="cancel-station-edit"]')!,
+    );
+    await expect.poll(() => grillEditor(el)).toBeNull();
+    await expect.poll(() => menu.shadowRoot!.activeElement).toBe(trigger);
+  });
+
+  it.each(["succeeds", "is refused"] as const)(
+    "Back waits when station Save %s, then takes one history step",
+    async (outcome) => {
+      const written = deferred<void>();
+      const save = vi.fn(() => written.promise);
+      const el = await mountWithGrill("/prep-stations/view/routing", false, save);
+      const guard = navigationGuardFor(window)!;
+      await guard.write(new URL("/prep-stations/view/stations", location.href));
+      await expect.poll(() => grillRow(el)).toBeTruthy();
+      await userEvent.click(grillRow(el)!);
+      await expect.poll(() => grillEditor(el)?.station?.id).toBe("grill");
+      const name = () =>
+        grillEditor(el)!.shadowRoot!.querySelector<WtInput>("wt-input[name=stationName]")!;
+      name().dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Hot grill" } }));
+      await flush(el);
+      await userEvent.click(
+        grillEditor(el)!.shadowRoot!.querySelector<HTMLElement>('[data-test="save-station-edit"]')!,
+      );
+      await expect.poll(() => save.mock.calls.length).toBe(1);
+
+      const back = history.back.bind(history);
+      const extraBack = vi.spyOn(history, "back").mockImplementation(() => {});
+      onTestFinished(() => {
+        extraBack.mockRestore();
+        written.resolve();
+      });
+      back();
+      const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+      await expect.poll(() => guard.hasPendingNavigation).toBe(true);
+      await expect.poll(() => location.pathname).toBe("/prep-stations/view/stations/station/grill");
+      await flush(el);
+      expect(question.open).toBe(false);
+      if (outcome === "succeeds") written.resolve();
+      else {
+        written.reject(new Error("Station write failed"));
+        await expect.poll(() => question.open).toBe(true);
+        expect(name().value).toBe("Hot grill");
+        question.shadowRoot!.querySelector<HTMLElement>('[data-choice="discard"]')!.click();
+      }
+      await expect.poll(() => location.pathname).toBe("/prep-stations/view/stations");
+      await expect.poll(() => grillEditor(el)).toBeNull();
+      expect(extraBack).not.toHaveBeenCalled();
+    },
+  );
+
+  it("Save from a pasted station address leaves the list ready to open a row again", async () => {
+    const el = await mountWithGrill("/prep-stations/view/stations/station/grill");
+    await expect.poll(() => grillEditor(el)?.station?.id).toBe("grill");
+    grillEditor(el)!
+      .shadowRoot!.querySelector("wt-input[name=stationName]")!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Hot grill" } }));
+    await flush(el);
+    await userEvent.click(
+      grillEditor(el)!.shadowRoot!.querySelector<HTMLElement>('[data-test="save-station-edit"]')!,
+    );
+    const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    await expect.poll(() => location.pathname).toBe("/prep-stations/view/stations");
+    await expect.poll(() => grillEditor(el)).toBeNull();
+    expect(question.open).toBe(false);
+    expect(navigationGuardFor(window)!.hasPendingNavigation).toBe(false);
+    await userEvent.click(grillRow(el)!);
+    await expect.poll(() => grillEditor(el)?.station?.id).toBe("grill");
+    expect(location.pathname).toBe("/prep-stations/view/stations/station/grill");
   });
 
   it("an old tester link opens the Routing tab", async () => {
