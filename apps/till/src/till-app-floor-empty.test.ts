@@ -370,11 +370,13 @@ it("keeps saying the zone has no tables when a later poll fails", async () => {
 it("keeps the last Floor and its read time when a later poll gets no answer", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 11, 7, 21, 40));
+  let answer!: (tables: TableState[]) => void;
+  const recovery = new Promise<TableState[]>((resolve) => (answer = resolve));
   const getTablesState = vi
     .fn()
     .mockResolvedValueOnce([freeTable])
     .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-    .mockResolvedValue([openTable]);
+    .mockReturnValue(recovery);
   const el = await onFloor(stubApi({ getTablesState }));
   expect(drawn(el, "t1")).toBeTruthy();
 
@@ -387,7 +389,13 @@ it("keeps the last Floor and its read time when a later poll gets no answer", as
   expect(readFailed(el)?.textContent ?? "").toContain("Showing the tables as they were at 21:40.");
   expect(noTables(el)).toBeNull();
 
-  floorOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-floor-retry]")!.click();
+  const retry = floorOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-floor-retry]")!;
+  retry.click();
+  retry.click();
+  await settle(el);
+  expect(getTablesState).toHaveBeenCalledTimes(3);
+  expect(retry.hasAttribute("loading")).toBe(true);
+  answer([openTable]);
   await vi.waitFor(() => expect(drawn(el, "t2")).toBeTruthy());
   expect(drawn(el, "t1")).toBeNull();
   expect(readFailed(el)).toBeNull();

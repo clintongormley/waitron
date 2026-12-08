@@ -202,17 +202,25 @@ export function firstReadNotice(view: FirstReadView, retry?: () => void, inline 
   );
 }
 
-export function offlineFloorNotice(at: number | undefined, retry: () => void) {
+export function offlineFloorNotice(
+  at: number | undefined,
+  retry: () => void,
+  retrying: boolean,
+  overList = false,
+) {
   if (at === undefined) return nothing;
-  return renderFirstReadNotice(
+  const notice = renderFirstReadNotice(
     "unreachable",
     {
       ...readStateCopy(currentLocale()),
       unreachable: t("server.none_answering"),
-      connectionHint: fill(t("floor.last_read"), { time: clockTime(at) }),
+      connectionDetail: fill(t("floor.last_read"), { time: clockTime(at) }),
     },
     retry,
+    false,
+    retrying,
   );
+  return overList ? html`<div class="offline-notice-anchor">${notice}</div>` : notice;
 }
 
 export function firstMenuRead(stage: FirstReadView, retry?: () => void) {

@@ -210,6 +210,8 @@ export class TillFloorScreen extends LitElement {
   @property({ attribute: false }) floorReadFailed = false;
   @property({ attribute: false }) firstRead?: FirstReadView;
   @property({ attribute: false }) offlineAt?: number;
+  @property({ attribute: false }) offlineRetrying = false;
+  @property({ attribute: false }) showOfflineNotice = true;
   @property({ attribute: false }) rememberedPlan?: ReadonlyMap<string, PlanRect[]>;
   @property({ attribute: false }) knownZones?: readonly Pick<FloorZone, "id" | "name">[];
   @property({ attribute: false }) onZoneShown?: (zone: Pick<FloorZone, "id" | "name">) => void;
@@ -1030,12 +1032,9 @@ export class TillFloorScreen extends LitElement {
     this.shadowRoot!.querySelector<HTMLElement>(".screen")?.focus();
   }
 
-  #offlineNotice() {
-    return offlineFloorNotice(this.offlineAt, () => this.#requestFloorRefresh({ zones: true }));
-  }
+  readonly #retryOfflineFloor = () => this.#requestFloorRefresh({ zones: true });
   override render() {
     if (this.collectionStation) return this.#renderStation(this.collectionStation);
-
     const { refusedZone, activeKey, planned, view, listed, onMap, overviewRooms } = this.#zone;
     const transferZoneId = this.#showAllZones ? undefined : activeKey;
     const firstRead = this.firstRead;
@@ -1097,7 +1096,6 @@ export class TillFloorScreen extends LitElement {
         tabindex="-1"
         aria-label=${t("floor.title")}
       >
-        ${showMapCard ? nothing : this.#offlineNotice()}
         <div class="actions help-anchor">
           ${
             this.useFloorFooter ||
@@ -1163,6 +1161,7 @@ export class TillFloorScreen extends LitElement {
               )
         }
         ${jobs === null && !showMap ? transferJobs(this.incomingTransfers, this.#drawnAt, transferZoneId, offline) : nothing}
+        ${showMapCard || !this.showOfflineNotice ? nothing : offlineFloorNotice(this.offlineAt, this.#retryOfflineFloor, this.offlineRetrying, true)}
         ${
           firstRead !== undefined
             ? firstFloorRead(
@@ -1226,7 +1225,7 @@ export class TillFloorScreen extends LitElement {
       tabindex="-1"
       aria-label=${t("floor.title")}
     >
-      ${this.#offlineNotice()}${floorRefusal(
+      ${this.showOfflineNotice ? offlineFloorNotice(this.offlineAt, retry, this.offlineRetrying, true) : nothing}${floorRefusal(
         typeof this.refusal === "string" ? this.refusal : (this.refusal?.booking ?? null),
       )}
       ${content}${this.#dialogs()}
@@ -1256,7 +1255,9 @@ export class TillFloorScreen extends LitElement {
     const offline = this.offlineAt !== undefined;
     const map = floorMapPanel({
       onMap,
-      notice: this.#offlineNotice(),
+      notice: this.showOfflineNotice
+        ? offlineFloorNotice(this.offlineAt, this.#retryOfflineFloor, this.offlineRetrying)
+        : nothing,
       refusal: typeof this.refusal === "string" ? null : (this.refusal?.booking ?? null),
       unplaced,
       activeKey,

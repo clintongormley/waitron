@@ -460,7 +460,7 @@ and a predicate that is true while the visible view waits for its first answer. 
 feedback in the pending branch. The controller stops its timer when the predicate turns false
 or the host disconnects.
 
-Use `firstReadNotice` for a failed read. For a connection failure, `connectionHint` appears below
+Use `firstReadNotice` for a failed read. For a connection failure, `connectionDetail` appears below
 the bold title. Only the message is inside `role="alert"`; **Try again**
 stays outside the announcement and calls the screen's own read. Where the notice stays on screen
 while that read is out, pass `retrying` so the button stays where it is, keeps focus and ignores

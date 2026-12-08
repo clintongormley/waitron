@@ -1,5 +1,5 @@
 import { css, unsafeCSS } from "lit";
-import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
+import { LANDSCAPE_PHONE, PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { floorMoveStepStyles } from "../widgets/floor-move-steps.js";
 
 export const tillFloorScreenStyles = css`
@@ -35,12 +35,31 @@ export const tillFloorScreenStyles = css`
     opacity: 0.55;
   }
 
-  [data-floor-offline] > .first-read-notice {
-    inset-inline: var(--wt-space-3);
+  .offline-notice-anchor {
+    position: relative;
+    block-size: 0;
+    margin-block-end: calc(-1 * var(--wt-space-4));
+    margin-inline: var(--wt-space-3);
   }
 
+  .offline-notice-anchor > .first-read-notice,
   .map-card > .first-read-notice {
     inset-block-start: 0;
+  }
+
+  @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+    .map-card:has(> .first-read-notice) {
+      flex-direction: column;
+    }
+
+    .map-card > .first-read-notice {
+      position: relative;
+      order: -1;
+    }
+
+    .map-card:has(> .first-read-notice) > wt-floor-map {
+      min-block-size: 0;
+    }
   }
 
   @media ${unsafeCSS(PHONE_WIDTH)} {

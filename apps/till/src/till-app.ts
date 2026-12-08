@@ -8502,9 +8502,16 @@ export class TillApp extends LitElement {
     if (poll !== true && zones === true && this.#floorRead.offlineAt !== undefined) {
       const session = this.#operatorSession;
       const router = this.router;
-      if (router?.noBoxAnswering) await router.checkNow();
-      if (session !== this.#operatorSession || router !== this.router) return;
-      if (this.deviceZonesUnread) void this.#menuPoll.refreshContext();
+      return this.#floorRead.retry(async () => {
+        if (router?.noBoxAnswering) await router.checkNow();
+        if (session !== this.#operatorSession || router !== this.router) return;
+        await Promise.all([
+          this.#refreshFloor(),
+          this.#refreshFloorZones(),
+          this.#counterListRefresh.retryPending(),
+          this.deviceZonesUnread ? this.#menuPoll.refreshContext() : undefined,
+        ]);
+      });
     }
     if (poll === true) void this.#pollFloor();
     else void this.#refreshFloor();
@@ -14429,6 +14436,8 @@ export class TillApp extends LitElement {
         .floorReadFailed=${!signingIn && this.floorReadFailed}
         .firstRead=${firstRead}
         .offlineAt=${offlineAt}
+        .offlineRetrying=${this.#floorRead.retrying}
+        .showOfflineNotice=${!this.router?.waiting || this.router.noBoxAnswering}
         .rememberedPlan=${memory === undefined ? undefined : rememberedFloorPlan(memory)}
         .knownZones=${memory === undefined ? undefined : (knownZones ?? rememberedFloorZone(memory))}
         .onZoneShown=${this.#rememberShownFloorZone}
@@ -15490,6 +15499,7 @@ export class TillApp extends LitElement {
                   staleFloorShown ||
                   (this.activeTabKey === "floor" &&
                     (this.signInReadView ?? this.firstFloorView) === "box-unreachable"),
+                floorReadAt: staleFloorShown ? this.#floorRead.offlineAt : undefined,
                 fullScreen: !this.deviceMode,
                 switchBusy: this.spareSwitchBusy,
                 refused: this.mainServerRefused,
@@ -15499,6 +15509,7 @@ export class TillApp extends LitElement {
                 switchToSpare: () => void this.#onSwitchToSpare(),
                 startInCloud: () => void this.#onStartInCloud(),
                 retryLists: async () => {
+                  if (staleFloorShown) return this.#onFloorRefresh({ zones: true });
                   await Promise.all([
                     this.#counterListRefresh.retryPending(),
                     this.deviceZonesUnread ? this.#menuPoll.refreshContext() : undefined,

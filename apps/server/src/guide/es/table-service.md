@@ -822,8 +822,8 @@ En una pantalla de mano ancha, usa **✎** para volver a cualquier mesa donde te
 Si ves **Esperando al servidor…** en Mesas o la carta, espera un momento a que se cargue.
 Pulsa **Reintentar** cuando aparezca.
 
-Si ves **No se puede conectar con el servidor**, puedes consultar el último plano o lista y la
-hora de lectura. Pulsa **Reintentar** para actualizarlo.
+Si Mesas muestra **No se puede conectar con el servidor**, puedes consultar el último plano o
+lista y la hora de lectura. Las acciones vuelven a estar disponibles cuando se actualiza la lista.
 
 ## Tomar un pedido en un móvil {#phone-order}
 

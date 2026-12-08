@@ -131,7 +131,13 @@ export const firstReadNoticeStyles = css`
 
 export function firstReadNotice(
   view: FirstReadView | { failed: string },
-  copy: { waiting: string; retry: string; unreachable?: string; connectionHint?: string },
+  copy: {
+    waiting: string;
+    retry: string;
+    unreachable?: string;
+    connectionHint?: string;
+    connectionDetail?: string;
+  },
   retry?: (() => void) | { whileWaiting: () => void },
   inline = false,
   retrying = false,
@@ -146,9 +152,10 @@ export function firstReadNotice(
       : waiting && typeof retry === "object"
         ? retry.whileWaiting
         : undefined;
+  const detail = unreachable ? copy.connectionDetail : undefined;
   const errorMessage = unreachable
-    ? html`<strong data-danger-title>${copy.unreachable}</strong
-        >${copy.connectionHint === undefined ? nothing : html`<p>${copy.connectionHint}</p>`}`
+    ? html`<strong ?data-danger-title=${detail !== undefined}>${copy.unreachable}</strong>
+        ${detail === undefined ? copy.connectionHint : html`<p>${detail}</p>`}`
     : typeof view === "object"
       ? view.failed
       : nothing;
@@ -164,8 +171,8 @@ export function firstReadNotice(
       role="alert"
       ?data-first-read-status=${failed}
       ?data-floor-read-failed=${failed}
-      ?data-danger-title=${failed && !unreachable}
-      ?data-danger-words=${unreachable}
+      ?data-danger-title=${failed && detail === undefined}
+      ?data-danger-words=${detail !== undefined}
     >
       ${errorMessage}
     </div>

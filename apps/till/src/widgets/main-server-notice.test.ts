@@ -43,7 +43,7 @@ function silentRouter(answersNext = false) {
 async function draw(
   router: ServerRouter,
   strip: { spareAnswering: boolean } | undefined,
-  options: { fullScreen: boolean; floorSaysUnreachable: boolean },
+  options: { fullScreen: boolean; floorSaysUnreachable: boolean; floorReadAt?: number },
   retryLists: () => Promise<void> = vi.fn(async () => undefined),
 ) {
   const host = document.createElement("div");
@@ -161,9 +161,10 @@ it.each([
     const { host } = await draw(router, undefined, {
       fullScreen: true,
       floorSaysUnreachable: true,
+      floorReadAt: new Date(2026, 11, 8, 21, 40).getTime(),
     });
     const banner = host.querySelector<WtBanner>("wt-banner[data-server-notice]")!;
-    expect(banner.message).toBe(t(message));
+    expect(banner.message).toBe(`${t(message)} Showing the tables as they were at 21:40.`);
     expect(banner.actionLabel).toBe(t("server.try_again"));
 
     banner.dispatchEvent(new CustomEvent("wt-banner-action"));

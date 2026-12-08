@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
   mountWidget,
@@ -142,6 +142,36 @@ async function tapMap(el: TillFloorScreen, tableId: string): Promise<void> {
 
 const seatDialog = (el: TillFloorScreen) =>
   el.shadowRoot!.querySelector<TillSeatDialog>("till-seat-dialog");
+
+it("keeps the Map button usable when the list is offline", async ({ onTestFinished }) => {
+  const size = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...size));
+  await page.viewport(1024, 768);
+  const el = await mount({ zones: [zone({ hasPlan: true })], canChangeToday: true });
+  await click(el, "[data-view-toggle]");
+  el.offlineAt = Date.now();
+  await el.updateComplete;
+
+  const root = el.shadowRoot!;
+  const toggle = root.querySelector("[data-view-toggle]")!;
+  const { x, y, width, height } = toggle.getBoundingClientRect();
+  expect(root.elementFromPoint(x + width / 2, y + height / 2)).toBe(toggle);
+});
+
+it("fits the stale map below the notice on a short landscape screen", async ({
+  onTestFinished,
+}) => {
+  const size = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...size));
+  await page.viewport(844, 390);
+  const el = await mount({ zones: [zone({ hasPlan: true })], offlineAt: Date.now() });
+  const root = el.shadowRoot!;
+  const notice = root.querySelector(".first-read-notice")!;
+  const map = root.querySelector("wt-floor-map")!;
+  expect(map.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    notice.getBoundingClientRect().bottom,
+  );
+});
 
 it("blocks keyboard activation of a stale map table until a fresh read", async () => {
   const el = await mount({ zones: [zone({ hasPlan: true })], canChangeToday: true });

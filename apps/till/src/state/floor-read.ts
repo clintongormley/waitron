@@ -5,11 +5,30 @@ export class FloorRead {
   #lastAnswer?: number;
   #offline = false;
   #poll?: AbortController;
+  #retry?: object;
 
   constructor(private readonly redraw: () => void) {}
 
   get offlineAt(): number | undefined {
     return this.#offline ? this.#lastAnswer : undefined;
+  }
+
+  get retrying(): boolean {
+    return this.#retry !== undefined;
+  }
+
+  async retry(refresh: () => Promise<void>): Promise<void> {
+    if (this.#retry !== undefined) return;
+    const pending = (this.#retry = {});
+    this.redraw();
+    try {
+      await refresh();
+    } finally {
+      if (this.#retry === pending) {
+        this.#retry = undefined;
+        this.redraw();
+      }
+    }
   }
 
   answered(routerOffline: boolean): void {
@@ -50,6 +69,7 @@ export class FloorRead {
   reset(): void {
     this.#poll?.abort();
     this.#poll = undefined;
+    this.#retry = undefined;
     this.#lastAnswer = undefined;
     this.#setOffline(false);
   }
