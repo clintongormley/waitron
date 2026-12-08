@@ -634,6 +634,41 @@ describe("the open alerts at phone width", () => {
     },
   );
 
+  it("keeps Yesterday whole in the phone Since column", async () => {
+    const { innerWidth: width, innerHeight: height } = window;
+    vi.setSystemTime(new Date("2026-09-15T12:00:00Z"));
+    try {
+      await page.viewport(390, 844);
+      const alert: AlertView = {
+        ...open,
+        area: "invoice_delivery",
+        code: "example.alert",
+        params: {},
+      };
+      const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {
+        api: stubApi({ listAlerts: vi.fn().mockResolvedValue({ visible: true, alerts: [alert] }) }),
+      });
+      await flush(el);
+      await document.fonts.ready;
+      const row = rows(el, "open-alerts-table")[0]!;
+      const since = row.querySelector("time")!;
+      expect(since.textContent).toBe("Yesterday 12:00");
+      const range = document.createRange();
+      range.setStart(since.lastChild!, 0);
+      range.setEnd(since.lastChild!, "Yesterday".length);
+      expect(range.getClientRects(), "Yesterday").toHaveLength(1);
+      expect(range.getBoundingClientRect().right).toBeLessThanOrEqual(
+        Math.min(
+          since.getBoundingClientRect().right + 1,
+          row.lastElementChild!.getBoundingClientRect().left,
+        ),
+      );
+    } finally {
+      vi.useRealTimers();
+      await page.viewport(width, height);
+    }
+  });
+
   it.each([
     ["es-ES", "fiscal", 2],
     ["ca-ES", "invoice_delivery", 3],
@@ -679,6 +714,7 @@ describe("the open alerts at phone width", () => {
       const width = window.innerWidth,
         height = window.innerHeight;
       const before = currentLocale();
+      vi.setSystemTime(new Date("2026-09-15T12:00:00Z"));
       try {
         setLocale(locale);
         await page.viewport(390, 844);
@@ -727,6 +763,7 @@ describe("the open alerts at phone width", () => {
           expect(hit, `row ${index} is covered`).toBe(action);
         }
       } finally {
+        vi.useRealTimers();
         window.scrollTo(0, 0);
         setLocale(before);
         await page.viewport(width, height);
