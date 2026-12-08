@@ -211,9 +211,9 @@ test.each([
   },
 );
 
-/** A 1000 × 600 window-sized layer whose order column starts at 600, with a row from 620 to 980
- * at `rowTop`, `rowHeight` tall, its ⋮ 40 px square 10 px above its bottom at `openerLeft`, a
- * 300 px panel and a floor at 560. */
+/** A 1000 × 600 window-sized layer whose order column starts at 600, with a row 360 px wide from
+ * `rowLeft` (620 by default) at `rowTop`, `rowHeight` tall, its ⋮ 40 px square 10 px above its
+ * bottom at `openerLeft` (930 by default), a 300 px panel and a floor at 560. */
 async function rowPlacement(rowTop: number, rowHeight = 100, rowLeft = 620, openerLeft = 930) {
   const layer = await mount(`<div style="position: fixed; top: 0; left: 0;
     box-sizing: border-box; width: 1000px; height: 600px; padding: 0 0 0 600px;
@@ -434,7 +434,7 @@ test.each([
   },
 );
 
-test("a panel too tall for the room on every side of its row is placed as without the row: above its opener, over the row", async () => {
+test("a panel with no room beside its row and just too tall for the room above or below it is placed as without the row: above its opener, over the row", async () => {
   const { row, panel, show } = await rowPlacement(230, 100, 100, 410);
   expectPlacement(panel, show(220), { side: "above", top: 52, bottom: 272 });
   expect(panel.getBoundingClientRect().bottom).toBeGreaterThan(row.getBoundingClientRect().top);

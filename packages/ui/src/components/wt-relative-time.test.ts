@@ -930,7 +930,11 @@ describe("once a press elsewhere or a new reading comes", () => {
     const outside = document.createElement("div");
     outside.textContent = "Outside";
     host.append(outside);
+    const opened = new Promise((resolve) =>
+      tip.addEventListener("toggle", resolve, { once: true }),
+    );
     await userEvent.click(button);
+    await opened;
     await vi.waitFor(() => expect(tip.matches(":popover-open")).toBe(true));
     const closed = new Promise<ToggleEvent>((resolve) =>
       tip.addEventListener("toggle", (event) => resolve(event as ToggleEvent), { once: true }),
