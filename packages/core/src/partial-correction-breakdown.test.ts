@@ -640,6 +640,19 @@ it.each([
   },
 );
 
+it("takes a cent from base to VAT where the usual split would leave 0.05 with no VAT at 10%", async () => {
+  const dinner = await sell("37.00", [["10.00", "1", "33.64", "37.00"]]);
+  const giveBack = (base: string, tax: string): Draft => ({
+    total: "-36.95",
+    lines: [line(1, 0, "10.00", base, "-36.95")],
+    split: [["10.00", base, tax]],
+  });
+  await expectRefused("sale.correction_breakdown_invalid", giveBack("-33.59", "-3.36"), {
+    to: dinner,
+  });
+  await file(giveBack("-33.60", "-3.35"), { to: dinner });
+});
+
 it("answers a session that may not correct with the permission refusal, not the history's", async () => {
   const draft = passing();
   draft.split[1] = ["21.00", "-0.88", "-0.17"];
