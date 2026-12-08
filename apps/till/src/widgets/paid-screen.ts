@@ -187,6 +187,13 @@ export class TillPaidScreen extends LitElement {
           flex: 1 1 0;
         }
 
+        /* Centred on the buttons alone: centring on the footer would straddle the refusal line over them. */
+        .slip,
+        .slip-printed {
+          align-self: end;
+          margin-block-end: calc((var(--wt-foot-action-height) - var(--wt-foot-link-height)) / 2);
+        }
+
         slot[name="message"]::slotted(*),
         .form-message {
           flex-basis: 100%;

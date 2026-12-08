@@ -421,6 +421,16 @@ describe("till-paid-screen", () => {
       );
       const refusal = root(el).querySelector(".form-message")!.getBoundingClientRect();
       expect([slip!.left >= back!.right, refusal.bottom <= next!.top]).toEqual([true, true]);
+      const row = {
+        top: Math.min(next!.top, back!.top),
+        bottom: Math.max(next!.bottom, back!.bottom),
+      };
+      const middle = (box: { top: number; bottom: number }) => (box.top + box.bottom) / 2;
+      expect({
+        belowRefusal: slip!.top >= refusal.bottom,
+        withinRow: slip!.top >= row.top && slip!.bottom <= row.bottom,
+        centredOnRow: Math.abs(middle(slip!) - middle(row)) <= 1,
+      }).toEqual({ belowRefusal: true, withinRow: true, centredOnRow: true });
       await scrollToEnd(el);
       expectWhole();
     },
