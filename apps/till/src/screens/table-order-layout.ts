@@ -29,9 +29,18 @@ export const orderLayoutStyles = css`
     --order-end-reach: calc(var(--screen-inline) + var(--wt-screen-edge, 0px));
   }
 
+  /* The lines between sent rows run to the window's sides. */
+  .screen:not(.columns) till-sent-orders {
+    --sent-row-bleed: var(--order-end-reach);
+  }
+
   @media ${unsafeCSS(PHONE_WIDTH)} {
     .screen:not(.columns) :is(.head-actions, .allergy-heading, .draft-pane) {
       padding-inline: var(--wt-space-2);
+    }
+
+    .screen:not(.columns) till-sent-orders {
+      --sent-row-bleed: calc(var(--order-end-reach) + var(--wt-space-2));
     }
 
     /* Give the draft rows room for their grip without taking the gutter from the headings. */

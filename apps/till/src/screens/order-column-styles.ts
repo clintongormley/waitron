@@ -172,6 +172,7 @@ export const orderColumnStyles = css`
   .columns .draft-pane till-sent-orders {
     margin-inline: calc(-1 * var(--wt-space-3));
     padding-inline: var(--wt-space-3);
+    --sent-row-bleed: var(--wt-space-3);
     background: var(--wt-color-bg);
   }
 

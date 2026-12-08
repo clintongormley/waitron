@@ -1,6 +1,6 @@
 import { compareDecimal, decimal } from "@waitron/shared";
 import { currentContentLanguages, preventTouchContextMenu } from "@waitron/ui";
-import { type TemplateResult, css, html, nothing } from "lit";
+import { type CSSResult, type TemplateResult, css, html, nothing } from "lit";
 import type { CurrentOrderRow } from "../api/kitchen-api.js";
 import { elapsedAgo, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -178,6 +178,13 @@ export function sentCompanion(
   </li>`;
 }
 
+/** Paints the row's bottom line `bleed` past each side, as far as the screen says the order area
+ * reaches beyond the list, without moving the row's box or words. An opened row's `border`
+ * shorthand resets it, so its frame stays where it is. */
+export const sentLineBleed = (bleed: CSSResult) => css`
+  border-image: linear-gradient(var(--wt-color-border) 0 0) 0 0 1 / 0 0 1px / 0 ${bleed};
+`;
+
 export const sentRowStyles = [
   rowTextStyles,
   css`
@@ -194,6 +201,7 @@ export const sentRowStyles = [
       align-items: center;
       min-height: calc(var(--wt-tap-min) + var(--wt-space-2));
       border-bottom: 1px solid var(--wt-color-border);
+      ${sentLineBleed(css`var(--sent-row-bleed, 0px)`)}
       color: var(--wt-color-text-muted);
     }
     .sent-row-open {
