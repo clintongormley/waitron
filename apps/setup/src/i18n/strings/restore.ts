@@ -169,12 +169,9 @@ export const restoreEn = {
   "fiscal_test.name_limit":
     "An accepted test submission does not prove the registered name matches. Check that your legal name and tax ID match your tax registration.",
   "fiscal_test.accepted": "AEAT accepted the test submission.",
-  "fiscal_test.rejected":
-    "AEAT rejected the test submission. Correct the certificate or restaurant details, then try again.",
-  "fiscal_test.certificate_not_accepted":
-    "AEAT did not accept this certificate. Select Back to choose another certificate, then run the fiscal test again.",
-  "fiscal_test.uncertain":
-    "The result is uncertain. Wait a moment and retry; Waitron will keep the same test record.",
+  "fiscal_test.rejected": "AEAT rejected the test submission.",
+  "fiscal_test.certificate_not_accepted": "AEAT did not accept this certificate.",
+  "fiscal_test.uncertain": "The result is uncertain.",
   "fiscal_test.back": "Back",
   "fiscal_test.continue": "Continue",
   "fiscal_test.running": "Running test…",
@@ -361,12 +358,9 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "fiscal_test.name_limit":
     "Un envío de prueba aceptado no demuestra que el nombre coincida con el registrado. Comprueba que tu razón social y NIF coincidan con tus datos fiscales.",
   "fiscal_test.accepted": "La AEAT ha aceptado el envío de prueba.",
-  "fiscal_test.rejected":
-    "La AEAT ha rechazado el envío de prueba. Corrige el certificado o los datos del restaurante e inténtalo de nuevo.",
-  "fiscal_test.certificate_not_accepted":
-    "La AEAT no ha aceptado este certificado. Pulsa Volver para elegir otro certificado y repite la prueba fiscal.",
-  "fiscal_test.uncertain":
-    "El resultado no es seguro. Espera un momento y vuelve a intentarlo; Waitron conservará el mismo registro de prueba.",
+  "fiscal_test.rejected": "La AEAT ha rechazado el envío de prueba.",
+  "fiscal_test.certificate_not_accepted": "La AEAT no ha aceptado este certificado.",
+  "fiscal_test.uncertain": "El resultado no es seguro.",
   "fiscal_test.back": "Volver",
   "fiscal_test.continue": "Continuar",
   "fiscal_test.running": "Haciendo la prueba…",
@@ -555,12 +549,9 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "fiscal_test.name_limit":
     "Que l’enviament de prova s’accepti no demostra que el nom coincideixi. Comprova que el nom legal i el NIF coincideixen amb els del registre fiscal.",
   "fiscal_test.accepted": "L’AEAT ha acceptat l’enviament de prova.",
-  "fiscal_test.rejected":
-    "L’AEAT ha rebutjat l’enviament de prova. Corregeix el certificat o les dades del restaurant i torna-ho a provar.",
-  "fiscal_test.certificate_not_accepted":
-    "L’AEAT no ha acceptat el certificat. Tria Enrere per seleccionar-ne un altre i repeteix la prova fiscal.",
-  "fiscal_test.uncertain":
-    "El resultat és incert. Espera un moment i torna-ho a provar. Waitron conservarà el mateix registre de prova.",
+  "fiscal_test.rejected": "L’AEAT ha rebutjat l’enviament de prova.",
+  "fiscal_test.certificate_not_accepted": "L’AEAT no ha acceptat el certificat.",
+  "fiscal_test.uncertain": "El resultat és incert.",
   "fiscal_test.back": "Enrere",
   "fiscal_test.continue": "Continua",
   "fiscal_test.running": "Prova en curs…",
@@ -628,8 +619,4 @@ export const restoreValencia = {
   "config_preview.no_reconnect": "No hi ha cap aparell en la llista per a tornar a connectar.",
   "fiscal_test.name_limit":
     "Que s’accepte l’enviament de prova no demostra que el nom coincidisca. Comprova que el nom legal i el NIF coincidixen amb els del registre fiscal.",
-  "fiscal_test.rejected":
-    "L’AEAT ha rebutjat l’enviament de prova. Corregix el certificat o les dades del restaurant i torna-ho a provar.",
-  "fiscal_test.certificate_not_accepted":
-    "L’AEAT no ha acceptat el certificat. Tria Enrere per a seleccionar-ne un altre i repetix la prova fiscal.",
 } satisfies Partial<typeof restoreCa>;
