@@ -784,7 +784,7 @@ it("shows the box's price for an unsent set menu in Courses, Bill and the menu's
   );
   const order = page.elementLocator(screen);
   await expect.element(order.getByText("+€2.00", { exact: true }), { timeout: 2000 }).toBeVisible();
-  await userEvent.click(order.getByRole("button", { name: "Bill", exact: true }));
+  await userEvent.click(order.getByRole("radio", { name: "Bill", exact: true }));
   const billView = order.getByRole("region", { name: "Bill", exact: true });
   await expect.element(billView.getByText("Daily menu", { exact: true })).toBeVisible();
   await expect.element(billView.getByText(/not sent yet/)).toBeVisible();
@@ -795,16 +795,16 @@ it("shows the box's price for an unsent set menu in Courses, Bill and the menu's
   try {
     await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledTimes(2));
     await expect
-      .element(order.getByRole("button", { name: "Bill", exact: true }))
-      .toHaveAttribute("aria-pressed", "true");
+      .element(order.getByRole("radio", { name: "Bill", exact: true }))
+      .toHaveAttribute("aria-checked", "true");
     await expect.element(billView.getByRole("status")).toHaveTextContent("Updating prices…");
     await expect.element(billView.getByText("€16.00", { exact: true })).not.toBeInTheDocument();
   } finally {
     releasePrice();
   }
   await expect
-    .element(order.getByRole("button", { name: "Bill", exact: true }), { timeout: 1000 })
-    .toHaveAttribute("aria-pressed", "true");
+    .element(order.getByRole("radio", { name: "Bill", exact: true }), { timeout: 1000 })
+    .toHaveAttribute("aria-checked", "true");
   await expect.element(billView.getByText("€21.00", { exact: true })).toBeVisible();
 
   await showView(screen, "menu", { scripted: true });
@@ -920,8 +920,8 @@ it(
       throw new Error("price request refused");
     });
     const order = page.elementLocator(screen);
-    const billButton = order.getByRole("button", { name: "Bill", exact: true });
-    await userEvent.click(billButton);
+    const billChoice = order.getByRole("radio", { name: "Bill", exact: true });
+    await userEvent.click(billChoice);
     const beer = screen.products.find(({ menuItemId }) => menuItemId === "offer-beer")!;
     screen.draftStore!.addProduct(beer, "1");
 
@@ -930,8 +930,8 @@ it(
     await expect
       .element(billView.getByRole("status"), { timeout: 1000 })
       .toHaveTextContent("Could not update prices.");
-    await expect.element(billButton).toHaveAttribute("aria-pressed", "true");
-    await userEvent.click(order.getByRole("button", { name: "Courses", exact: true }));
+    await expect.element(billChoice).toHaveAttribute("aria-checked", "true");
+    await userEvent.click(order.getByRole("radio", { name: "Courses", exact: true }));
     const courses = order.getByRole("region", { name: "New order", exact: true });
     await expect.element(courses.getByText("Beer", { exact: true })).toBeVisible();
   },
@@ -1362,7 +1362,7 @@ it("keeps the local total when a quote for the previous saved draft finishes and
   await flush(el);
 
   const order = page.elementLocator(screen);
-  await userEvent.click(order.getByRole("button", { name: "Bill", exact: true }));
+  await userEvent.click(order.getByRole("radio", { name: "Bill", exact: true }));
   const listing = order.getByRole("region", { name: "Bill", exact: true });
   const itemised = screen.shadowRoot!.querySelector("till-set-menu-bill-view")!;
   expect(itemised.shadowRoot!.querySelector(".total .amount")!.textContent).toBe("€57.00");

@@ -44,15 +44,18 @@ it("shows an unsent dish in Bill and the same included price in Courses while a 
   expect(pane.querySelector("till-set-menu-counts")).toBeNull();
   expect(pane.querySelector("till-set-menu-bill-view")).toBeNull();
   const order = page.elementLocator(el);
-  const courses = order.getByRole("button", { name: "Courses", exact: true });
-  const billButton = order.getByRole("button", { name: "Bill", exact: true });
-  await expect.element(courses).toHaveAttribute("aria-pressed", "true");
+  const views = order.getByRole("radiogroup", { name: "Courses or Bill" });
+  const courses = views.getByRole("radio", { name: "Courses", exact: true });
+  const billChoice = views.getByRole("radio", { name: "Bill", exact: true });
+  await expect.element(courses, { timeout: 3000 }).toHaveAttribute("aria-checked", "true");
   const row = draftRow(el, 0)!;
   const price = row.querySelector(".row-price")!;
   expect(price.textContent?.trim()).toBe("in menu");
   expect(getComputedStyle(price).fontSize).toBe("15px");
 
-  await userEvent.click(billButton);
+  ((await courses.element()) as HTMLElement).focus();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(billChoice).toHaveAttribute("aria-checked", "true");
   const listing = order.getByRole("region", { name: "Bill", exact: true });
   await expect.element(listing.getByText(/^Sea bass/)).toBeVisible();
   await expect.element(listing.getByText(/not sent yet/)).toBeVisible();
@@ -68,7 +71,7 @@ it("shows an unsent dish in Bill and the same included price in Courses while a 
   el.bills = [...el.bills, partyBill("wo-5", 2, "47.00", { setMenus: bill })];
   await el.updateComplete;
   await showView(el, "order", { ifShown: true });
-  await expect.element(courses).toHaveAttribute("aria-pressed", "true");
+  await expect.element(courses).toHaveAttribute("aria-checked", "true");
 });
 
 it.each([
@@ -104,7 +107,7 @@ it.each([
       el.bills = [partyBill("wo-4", 1, "47.00", { setMenus: bill })];
       await el.updateComplete;
       await expect
-        .element(order.getByRole("group", { name: strings["set_menu.view_switch"] }))
+        .element(order.getByRole("radiogroup", { name: strings["set_menu.view_switch"] }))
         .toBeVisible();
       await expectNoA11yViolations(host);
     } finally {
@@ -121,7 +124,7 @@ it("keeps the balance due below the full Bill total on a till", async () => {
   });
   await showView(el, "order", { ifShown: true });
   const order = page.elementLocator(el);
-  await userEvent.click(order.getByRole("button", { name: "Bill", exact: true }));
+  await userEvent.click(order.getByRole("radio", { name: "Bill", exact: true }));
   const listing = order.getByRole("region", { name: "Bill", exact: true });
   await expect.element(listing.getByText("€47.00", { exact: true })).toBeVisible();
   // One bill owes, so Still to pay is not drawn; the bill's own balance due shows in its pay section.
@@ -155,7 +158,7 @@ it("disables the Bill view's Send while the New order is sending or holds nothin
   });
   await showView(el, "order", { ifShown: true });
   const order = page.elementLocator(el);
-  await userEvent.click(order.getByRole("button", { name: "Bill", exact: true }));
+  await userEvent.click(order.getByRole("radio", { name: "Bill", exact: true }));
   // One Send on the Bill view: the order foot's, counting what it sends.
   const sends = () =>
     el.shadowRoot!.querySelectorAll<HTMLElement & { disabled: boolean }>(
@@ -237,7 +240,7 @@ it.each([
     const withBar = dockSize();
     expectDockHolds("[data-selection-foot]");
 
-    await userEvent.click(order.getByRole("button", { name: "Bill", exact: true }));
+    await userEvent.click(order.getByRole("radio", { name: "Bill", exact: true }));
     await el.updateComplete;
     expect(barControls()).toEqual([]);
     expect(root.querySelector<WtSelectingHeader>("wt-selecting-header")!.open).toBe(false);
@@ -248,7 +251,7 @@ it.each([
     expect(withBar).not.toBe("0px");
     expectDockHolds("[data-order-foot-bar]");
 
-    await userEvent.click(order.getByRole("button", { name: "Courses", exact: true }));
+    await userEvent.click(order.getByRole("radio", { name: "Courses", exact: true }));
     await el.updateComplete;
     expect(barControls()).toEqual([]);
     expect(root.querySelectorAll('[data-draft-select][aria-checked="true"]')).toHaveLength(0);
@@ -265,7 +268,7 @@ it("waits for the Bill rows before showing a newer total", async () => {
   });
   await showView(el, "order", { ifShown: true });
   const order = page.elementLocator(el);
-  const openBill = order.getByRole("button", { name: "Bill", exact: true });
+  const openBill = order.getByRole("radio", { name: "Bill", exact: true });
   await userEvent.click(openBill);
   const listing = order.getByRole("region", { name: "Bill", exact: true });
   await expect.element(listing.getByText("€47.00", { exact: true })).toBeVisible();
@@ -360,7 +363,7 @@ async function savedMenuRows(status: "open" | "placed", discounts: PendingDiscou
     setMenuCopies: [daily, special].map((copy) => ({ copy, versionId: "lunch" })),
   });
   await showView(el, "order", { ifShown: true });
-  await userEvent.click(page.elementLocator(el).getByRole("button", { name: "Bill", exact: true }));
+  await userEvent.click(page.elementLocator(el).getByRole("radio", { name: "Bill", exact: true }));
   const rows = el.shadowRoot!.querySelector("till-set-menu-bill-view")!;
   await rows.updateComplete;
   const seen: AdjustDetail[] = [];
@@ -517,7 +520,7 @@ it("draws a dish's and an extra's discount once in Bill, by the dish they are on
 
   expect(ids(await visibleDiscountRows(el))).toEqual(["d-bacon", "d-burger", "d-sirloin"]);
 
-  await userEvent.click(page.elementLocator(el).getByRole("button", { name: "Bill", exact: true }));
+  await userEvent.click(page.elementLocator(el).getByRole("radio", { name: "Bill", exact: true }));
   const view = el.shadowRoot!.querySelector("till-set-menu-bill-view")!;
   await view.updateComplete;
   const rows = await visibleDiscountRows(el);
@@ -590,7 +593,7 @@ it("shows in Bill what the box's quote takes off for each discount, and whether 
   });
   await showView(el, "order", { ifShown: true });
   await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalled());
-  await userEvent.click(page.elementLocator(el).getByRole("button", { name: "Bill", exact: true }));
+  await userEvent.click(page.elementLocator(el).getByRole("radio", { name: "Bill", exact: true }));
   const view = el.shadowRoot!.querySelector("till-set-menu-bill-view")!;
   await vi.waitFor(() =>
     expect(view.shadowRoot!.querySelector(".total .amount")!.textContent).toBe("€18.00"),
