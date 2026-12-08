@@ -551,6 +551,8 @@ export const en = {
   "paid.receipt_no_printer": "No receipt printer selected",
   "paid.delivery_loading": "Checking delivery…",
   "paid.open_delivery": "Open delivery options",
+  "paid.receipt_options": "Receipt options",
+  "paid.invoice_options": "Invoice options",
   "paid.checking_bills": "Checking what is still owed…",
   "paid.bills_read_failed": "Could not check what is still owed on {table}.",
   "paid.receipt_read_failed": "Could not check the receipt’s delivery.",
@@ -857,6 +859,8 @@ export const en = {
   "waiting.paid_not_handed_over": "Paid, not handed over",
   "waiting.deferred_not_handed_over": "Deferred payment, not handed over",
   "waiting.hand_over": "Handed over",
+  "waiting.note": "Note",
+  "waiting.move_station": "Move…",
   "waiting.hand_over_error": "Could not hand the order over.",
   "waiting.pay_error": "Could not open the order to take its payment.",
   // An order's dishes counted, then by where they stand
@@ -2312,11 +2316,18 @@ export const en = {
     "The order was handed over, but the list of waiting orders could not refresh.",
   "refresh.waiting_after_move":
     "The dishes were moved, but the list of waiting orders could not refresh.",
+  "refresh.both": "The order lists could not refresh.",
+  "refresh.both_after_park": "The order was parked, but the order lists could not refresh.",
+  "refresh.both_after_sale": "The sale was recorded, but the order lists could not refresh.",
+  "refresh.both_after_bill_move": "The bill was moved, but the order lists could not refresh.",
+  "refresh.both_after_place": "The order was placed, but the order lists could not refresh.",
+  "refresh.both_after_hand_over":
+    "The order was handed over, but the order lists could not refresh.",
+  "refresh.both_after_dishes_move": "The dishes were moved, but the order lists could not refresh.",
   // `{n}` is substituted at the call site; `t()` does not interpolate.
   "refresh.retry_in": "Trying again in {n} seconds.",
   "refresh.retry_in_one": "Trying again in 1 second.",
   "refresh.retrying": "Trying again…",
-  "refresh.try_now": "Try now",
   "locale.save_failed": "Could not save your language.",
   "table.error": "Request unsuccessful, please try again.",
   "table.bills_title": "Bills",
@@ -2895,15 +2906,12 @@ export const en = {
   "basket.blocked.unit": "The quantity no longer fits its unit",
   "basket.blocked.server": "Not available now",
   // Server status
-  "server.waiting_sales":
-    "No box is taking sales right now. The till carries on as soon as one does.",
+  "server.waiting_sales": "No box is taking sales right now.",
   "server.checking_backup": "The box is checking its backup before taking sales.",
-  "server.check_again": "Check again",
   "server.cover.unreachable.heading": "Can't reach the box",
   "server.cover.unreachable.description":
     "It may be restarting, or this device may be off the venue's WiFi.",
   "server.cover.waiting.heading": "No box is taking sales",
-  "server.cover.waiting.description": "The till carries on as soon as one does.",
   "server.cover.bucket.heading": "The box is starting up",
   "server.cover.bucket.description": "The till carries on as soon as it is ready.",
   "server.cover.checking": "Checking…",
@@ -2914,6 +2922,7 @@ export const en = {
   "server.last_contact_ago": "Last contact: {ago}.",
   "server.carries_on": "If the main box answers again, the till carries on by itself.",
   "server.none_answering": "Can't reach the box.",
+  "server.try_again": "Try again",
   "cloud_emergency.start": "Start the venue in the cloud",
   "cloud_emergency.main_answering": "The main box is answering again.",
   "cloud_emergency.master_key": "You will need a copy of the current master key.",
@@ -3596,6 +3605,8 @@ export const es: Record<StringKey, string> = {
   "paid.receipt_no_printer": "Sin impresora de tickets seleccionada",
   "paid.delivery_loading": "Comprobando la entrega…",
   "paid.open_delivery": "Ver opciones de entrega",
+  "paid.receipt_options": "Opciones del ticket",
+  "paid.invoice_options": "Opciones de la factura",
   "paid.checking_bills": "Comprobando el importe pendiente…",
   "paid.bills_read_failed": "No se pudo comprobar el importe pendiente en {table}.",
   "paid.receipt_read_failed": "No se pudo comprobar la entrega del ticket.",
@@ -3906,6 +3917,8 @@ export const es: Record<StringKey, string> = {
   "waiting.paid_not_handed_over": "Pagado, sin entregar",
   "waiting.deferred_not_handed_over": "Pago aplazado, sin entregar",
   "waiting.hand_over": "Entregado",
+  "waiting.note": "Nota",
+  "waiting.move_station": "Mover…",
   "waiting.hand_over_error": "No se pudo entregar el pedido.",
   "waiting.pay_error": "No se pudo abrir el pedido para cobrarlo.",
   "order_counts.items": "{n} artículos",
@@ -5343,10 +5356,22 @@ export const es: Record<StringKey, string> = {
     "El pedido se entregó, pero la lista de pedidos pendientes no se pudo actualizar.",
   "refresh.waiting_after_move":
     "Los platos se pasaron, pero la lista de pedidos pendientes no se pudo actualizar.",
+  "refresh.both": "Las listas de pedidos no se pudieron actualizar.",
+  "refresh.both_after_park":
+    "El pedido se aparcó, pero las listas de pedidos no se pudieron actualizar.",
+  "refresh.both_after_sale":
+    "La venta se registró, pero las listas de pedidos no se pudieron actualizar.",
+  "refresh.both_after_bill_move":
+    "La cuenta se movió, pero las listas de pedidos no se pudieron actualizar.",
+  "refresh.both_after_place":
+    "El pedido se envió, pero las listas de pedidos no se pudieron actualizar.",
+  "refresh.both_after_hand_over":
+    "El pedido se entregó, pero las listas de pedidos no se pudieron actualizar.",
+  "refresh.both_after_dishes_move":
+    "Los platos se pasaron, pero las listas de pedidos no se pudieron actualizar.",
   "refresh.retry_in": "Se reintentará en {n} segundos.",
   "refresh.retry_in_one": "Se reintentará en 1 segundo.",
   "refresh.retrying": "Reintentando…",
-  "refresh.try_now": "Reintentar ahora",
   "locale.save_failed": "No se pudo guardar tu idioma.",
   "table.error": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "table.bills_title": "Cuentas",
@@ -5924,16 +5949,13 @@ export const es: Record<StringKey, string> = {
   "basket.blocked.extra": "Ha cambiado un extra u opción",
   "basket.blocked.unit": "La cantidad ya no encaja con su unidad",
   "basket.blocked.server": "No disponible ahora",
-  "server.waiting_sales":
-    "Ningún servidor acepta ventas ahora mismo. La caja continúa en cuanto uno las acepte.",
+  "server.waiting_sales": "Ningún servidor acepta ventas ahora mismo.",
   "server.checking_backup":
     "El servidor está comprobando su copia de seguridad antes de aceptar ventas.",
-  "server.check_again": "Comprobar de nuevo",
   "server.cover.unreachable.heading": "No se puede conectar con el\u00a0servidor",
   "server.cover.unreachable.description":
     "Puede que se esté reiniciando o que este dispositivo no esté conectado a la red WiFi del local.",
   "server.cover.waiting.heading": "Ningún servidor acepta ventas",
-  "server.cover.waiting.description": "La caja continúa en cuanto uno las acepte.",
   "server.cover.bucket.heading": "El servidor se está iniciando",
   "server.cover.bucket.description": "La caja continúa en cuanto esté listo.",
   "server.cover.checking": "Comprobando…",
@@ -5944,6 +5966,7 @@ export const es: Record<StringKey, string> = {
   "server.last_contact_ago": "Último contacto: {ago}.",
   "server.carries_on": "Si el servidor principal vuelve a responder, la caja continúa sola.",
   "server.none_answering": "No se puede conectar con el servidor.",
+  "server.try_again": "Reintentar",
   "cloud_emergency.start": "Iniciar el local en la nube",
   "cloud_emergency.main_answering": "El servidor principal vuelve a responder.",
   "cloud_emergency.master_key": "Necesitarás una copia de la clave maestra actual.",

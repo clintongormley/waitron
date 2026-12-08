@@ -108,15 +108,6 @@ export const tillTicketViewStyles = css`
     border-block-start: 1px solid var(--wt-color-border);
   }
 
-  .simulation-notice {
-    margin: 0 0 var(--wt-space-3);
-    padding: var(--wt-space-2);
-    border: 2px solid var(--wt-color-danger);
-    border-radius: var(--wt-radius-md);
-    font-weight: var(--wt-font-weight-bold);
-    text-align: center;
-  }
-
   .logo {
     display: block;
     max-width: 100%;

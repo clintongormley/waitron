@@ -1,4 +1,4 @@
-import type { TemplateResult } from "lit";
+import { html, type TemplateResult } from "lit";
 import type { TillApi } from "../api/client.js";
 import type { CounterWaitingOrder, HeldOrderSummary } from "../api/orders-api.js";
 import type { ReadOptions } from "../api/till-request.js";
@@ -10,6 +10,33 @@ import { renderRefreshNotice } from "./counter-refresh-notice.js";
 const NO_REFRESH_RETRIES: Partial<Record<RefreshList, RefreshRetry>> = Object.freeze({});
 
 const REFRESH_RETRY_SECONDS = [5, 10, 30] as const;
+
+export const AFTER_SALE_READS: readonly (readonly [RefreshList, StringKey])[] = [
+  // A just-paid retrieved order must drop off the held list.
+  ["held", "refresh.held_after_sale"],
+  ["waiting", "refresh.waiting_after_sale"],
+];
+
+/** A list's after-write message, as the one notice that names both lists says it. */
+const BOTH_AFTER: Partial<Record<StringKey, StringKey>> = {
+  "refresh.held_after_park": "refresh.both_after_park",
+  "refresh.held_after_sale": "refresh.both_after_sale",
+  "refresh.held_after_move": "refresh.both_after_bill_move",
+  "refresh.waiting_after_sale": "refresh.both_after_sale",
+  "refresh.waiting_after_place": "refresh.both_after_place",
+  "refresh.waiting_after_hand_over": "refresh.both_after_hand_over",
+  "refresh.waiting_after_move": "refresh.both_after_dishes_move",
+};
+
+/** Both lists failed: one notice, naming the held list's write if it had one, else the waiting list's. */
+function bothRetry(held: RefreshRetry, waiting: RefreshRetry): RefreshRetry {
+  return {
+    messageKey: BOTH_AFTER[held.messageKey] ?? BOTH_AFTER[waiting.messageKey] ?? "refresh.both",
+    failures: Math.min(held.failures, waiting.failures),
+    secondsLeft: Math.min(held.secondsLeft, waiting.secondsLeft),
+    inFlight: held.inFlight || waiting.inFlight,
+  };
+}
 
 interface CounterListRefreshCallbacks {
   api(): Pick<TillApi, "listCounterWaiting" | "listWorkingOrders">;
@@ -32,6 +59,11 @@ export class CounterListRefresh {
 
   get heldGeneration(): number {
     return this.#refreshGeneration.held;
+  }
+
+  /** Both lists have answered since the last {@link abandonListRefreshes}. */
+  get ordersRead(): boolean {
+    return this.#counterListsAnswered.size === 2;
   }
 
   get ordersAnswered(): boolean {
@@ -170,7 +202,7 @@ export class CounterListRefresh {
     void this.#retryRefresh(list);
   }
 
-  /** Called by the countdown and by "Try now"; an attempt already in flight is not doubled. */
+  /** Called by the countdown and by "Try again"; an attempt already in flight is not doubled. */
   async #retryRefresh(list: RefreshList): Promise<void> {
     const retry = this.#refreshRetries[list];
     if (retry === undefined || retry.inFlight) return;
@@ -196,7 +228,25 @@ export class CounterListRefresh {
     this.callbacks.requestUpdate();
   }
 
-  renderRefreshNotice(list: RefreshList): TemplateResult {
-    return renderRefreshNotice(list, this.#refreshRetries[list], () => this.#retryRefresh(list));
+  /** Retries every list whose refresh is waiting to try again. */
+  async retryPending(): Promise<void> {
+    const lists = Object.keys(this.#refreshRetries) as RefreshList[];
+    await Promise.all(lists.map((list) => this.#retryRefresh(list)));
+  }
+
+  /**
+   * `hidden` keeps the retries running but says nothing, while a notice says no box answers. When
+   * both lists are retrying, the first status region names both and the second stays empty.
+   */
+  renderRefreshNotices(hidden = false): TemplateResult {
+    const held = hidden ? undefined : this.#refreshRetries.held;
+    const waiting = hidden ? undefined : this.#refreshRetries.waiting;
+    const both = held !== undefined && waiting !== undefined;
+    return html`${renderRefreshNotice(
+      both ? "both" : "held",
+      both ? bothRetry(held, waiting) : held,
+      () => (both ? this.retryPending() : this.#retryRefresh("held")),
+    )}
+    ${renderRefreshNotice("waiting", both ? undefined : waiting, () => this.#retryRefresh("waiting"))}`;
   }
 }

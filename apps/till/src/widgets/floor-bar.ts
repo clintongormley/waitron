@@ -237,6 +237,14 @@ export function floorControls(
   );
   const marks = floorZoneMarks(context?.tables ?? [], tabs, now);
   const select = (zoneId: string | null) => emit("select-floor-zone", zoneId);
+  const onlyZone =
+    floor === undefined &&
+    shell.allowedZoneCount === 1 &&
+    actions.kitchen.length === 0 &&
+    tabs.length === 0 &&
+    actions.counters.length === 1
+      ? actions.counters[0]!.name
+      : undefined;
   return html`<div
     class="floor-controls"
     ?data-counter-controls=${floor === undefined}
@@ -260,23 +268,25 @@ export function floorControls(
     ${floor?.pagingDots() ?? nothing}${shortcuts}
     <footer data-floor-bar class="floor-bar" role="presentation">
       ${
-        floor === undefined
-          ? floorZoneControls(
-              tabs,
-              marks,
-              {
-                active: undefined,
-                activeCounter: shell.selectedCounterZoneId,
-                view: "list",
-                allZones: false,
-                select,
-                selectAll: () => select(null),
-              },
-              actions,
-            )
-          : floor.footerControls(actions)
+        onlyZone !== undefined
+          ? html`<span class="floor-zone-name" data-floor-zone-name>${onlyZone}</span>`
+          : floor === undefined
+            ? floorZoneControls(
+                tabs,
+                marks,
+                {
+                  active: undefined,
+                  activeCounter: shell.selectedCounterZoneId,
+                  view: "list",
+                  allZones: false,
+                  select,
+                  selectAll: () => select(null),
+                },
+                actions,
+              )
+            : floor.footerControls(actions)
       }
-      ${shell.starting && shell.formFactor === "phone-portrait" && shell.isNarrowFloor && floor === undefined ? html`<wt-button variant="secondary" disabled data-view-toggle>${t("floor.view_list")}</wt-button>` : nothing}
+      ${shell.starting && shell.formFactor === "phone-portrait" && shell.isNarrowFloor && floor === undefined && onlyZone === undefined ? html`<wt-button variant="secondary" disabled data-view-toggle>${t("floor.view_list")}</wt-button>` : nothing}
       ${menu}
     </footer>
   </div>`;

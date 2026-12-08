@@ -1,6 +1,13 @@
-import { css } from "lit";
+import { css, unsafeCSS } from "lit";
+import { dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
+import { PHONE_WIDTH } from "./widgets/chooser-styles.js";
+import { floatingPanelShadow } from "./widgets/server-connection-notice.js";
 import { tillAppLayoutStyles } from "./till-app-layout-styles.js";
 import { finishOverpaidStyles } from "./widgets/finish-overpaid-sheet.js";
+import { COUNTER_LIST_WIDTH } from "./screens/till-counter-floor.js";
+
+const COUNTER_PANEL =
+  'wt-banner[data-server-notice][variant="panel"]:has(~ till-shell > till-counter-screen[data-counter-floor])';
 
 /** The till app's own styles, after the shared notice and base styles it lists first. */
 export const tillAppStyles = css`
@@ -67,24 +74,56 @@ export const tillAppStyles = css`
     margin: 0;
   }
 
+  ${dangerPanelStyles(".refresh-notice[data-active]")}
+
   .refresh-notice[data-active] {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--wt-space-2) var(--wt-space-3);
     margin: 0 0 var(--wt-space-3);
-    padding: var(--wt-space-3);
-    border-radius: var(--wt-radius-md);
-    background: var(--wt-color-warning);
-    color: var(--wt-color-on-warning);
   }
 
-  .refresh-notice[data-active] .refresh-message {
-    font-weight: var(--wt-font-weight-bold);
+  /* On a phone the Counter runs to the screen's edges and insets its New order button. */
+  @media ${unsafeCSS(PHONE_WIDTH)} {
+    .refresh-notice[data-active],
+    wt-banner[data-server-notice]:has(~ till-shell) {
+      margin-inline: calc(var(--wt-space-3) - var(--wt-page-padding, 0px));
+    }
+
+    /* Only the panel first on the page moves down, to 10 from its top. */
+    :is(.refresh-notice[data-active], wt-banner[data-server-notice]:has(~ till-shell)):not(
+      :is(.mode-indicator, .error, .refresh-notice[data-active], wt-banner[data-server-notice]) ~ *
+    ) {
+      margin-block-start: calc(
+        var(--wt-space-2) + var(--wt-space-1) / 2 - var(--wt-page-padding, 0px)
+      );
+    }
+  }
+
+  /* On the Counter's list view the box-level panel takes New order's place, as wide as the button
+     it replaces, its shadow over the lists. */
+  ${unsafeCSS(COUNTER_PANEL)} {
+    position: relative;
+    z-index: 1;
+  }
+
+  ${floatingPanelShadow(COUNTER_PANEL)}
+
+  @media not ${unsafeCSS(PHONE_WIDTH)} {
+    ${unsafeCSS(COUNTER_PANEL)} {
+      inline-size: 100%;
+      max-inline-size: calc(${COUNTER_LIST_WIDTH} - 2 * var(--wt-space-3));
+      margin-inline: auto;
+    }
+  }
+
+  .app:has(
+      > wt-banner[data-server-notice][variant="panel"]
+        ~ till-shell
+        > till-counter-screen[data-counter-floor]
+    )
+    > till-shell {
+    --wt-counter-new-order-display: none;
   }
 
   .refresh-countdown {
-    flex: 1;
     margin: 0;
   }
 

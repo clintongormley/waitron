@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, TickingClock } from "@waitron/ui";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { firstReadNoticeBaseStyles, listReadShapes } from "@waitron/ui/src/first-read-notice.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
@@ -12,16 +13,19 @@ import { floorJobListStyles, transferJobs } from "./floor-job-list.js";
 import "../widgets/counter-waiting.js";
 import "../widgets/held-orders.js";
 
+export const COUNTER_LIST_WIDTH = css`700px`;
+
 @customElement("till-counter-floor")
 export class TillCounterFloor extends LitElement {
   static override styles = [
     baseStyles,
     emptyReadMessageStyles,
+    firstReadNoticeBaseStyles,
     floorJobListStyles,
     css`
       :host {
         display: block;
-        max-inline-size: 700px;
+        max-inline-size: ${COUNTER_LIST_WIDTH};
         margin-inline: auto;
       }
       h2 {
@@ -35,12 +39,16 @@ export class TillCounterFloor extends LitElement {
       }
       .new-order {
         padding: var(--wt-space-3);
+        display: var(--wt-counter-new-order-display, block);
       }
       .new-order wt-button {
         display: block;
       }
       .new-order wt-button::part(button) {
         min-block-size: calc(var(--wt-tap-min) + var(--wt-space-4));
+      }
+      .first-content-read {
+        margin-inline: var(--wt-space-3);
       }
     `,
   ];
@@ -52,6 +60,8 @@ export class TillCounterFloor extends LitElement {
   @property({ attribute: false }) incomingTransfers: readonly DepartmentTransfer[] = [];
   @property({ attribute: false }) parked: HeldOrderSummary[] = [];
   @property({ type: Boolean }) ordersAnswered = false;
+  /** The lists have not loaded because no box answers. */
+  @property({ type: Boolean }) ordersUnreachable = false;
   @property({ attribute: false }) tables: TableState[] = [];
   @property({ attribute: false }) zones: FloorZone[] = [];
   @property({ type: Boolean }) canEditKitchenNote = false;
@@ -87,6 +97,10 @@ export class TillCounterFloor extends LitElement {
       .now=${this.#clock.now}
       .canEditKitchenNote=${this.canEditKitchenNote}
       .canMoveStation=${this.canMoveStation}
+      @waiting-order-open=${(event: Event) => {
+        for (const list of this.renderRoot.querySelectorAll("till-counter-waiting"))
+          if (list !== event.currentTarget) list.closePreview();
+      }}
     ></till-counter-waiting>`;
   }
 
@@ -115,9 +129,13 @@ export class TillCounterFloor extends LitElement {
         >
       </div>
       ${
-        this.ordersAnswered && ready.length === 0 && openCount === 0
-          ? emptyReadMessage(t("counter.floor_empty"))
-          : nothing
+        ready.length > 0 || openCount > 0
+          ? nothing
+          : this.ordersAnswered
+            ? emptyReadMessage(t("counter.floor_empty"))
+            : this.ordersUnreachable
+              ? html`<div class="first-content-read">${listReadShapes()}</div>`
+              : nothing
       }
       ${
         openCount === 0

@@ -121,8 +121,8 @@ it.each([
   ],
   [
     "server.waiting_sales",
-    "No box is taking sales right now. The till carries on as soon as one does.",
-    "Ningún servidor acepta ventas ahora mismo. La caja continúa en cuanto uno las acepte.",
+    "No box is taking sales right now.",
+    "Ningún servidor acepta ventas ahora mismo.",
   ],
   [
     "party.not_found",
@@ -152,6 +152,27 @@ it.each([
 ])("explains %s in English and Spanish", (code, english, spanish) => {
   expect(codeMessage(code, "en-GB")).toBe(english);
   expect(codeMessage(code, "es-ES")).toBe(spanish);
+});
+
+it("says only that the box cannot be reached, in English and Spanish", () => {
+  expect(en["server.none_answering"]).toBe("Can't reach the box.");
+  expect(es["server.none_answering"]).toBe("No se puede conectar con el servidor.");
+});
+
+it("names the Counter's order lists without the parked and waiting names, in English and Spanish", () => {
+  expect(es["refresh.both"]).toBe("Las listas de pedidos no se pudieron actualizar.");
+  expect(es["refresh.both_after_sale"]).toBe(
+    "La venta se registró, pero las listas de pedidos no se pudieron actualizar.",
+  );
+  for (const words of [en, es])
+    for (const [key, sentence] of Object.entries(words))
+      if (key.startsWith("refresh.both"))
+        expect(sentence, key).not.toMatch(/(parked|waiting) orders|pedidos (aparcados|pendientes)/);
+});
+
+it("offers Try again beside it, in English and Spanish", () => {
+  expect(en["server.try_again"]).toBe("Try again");
+  expect(es["server.try_again"]).toBe("Reintentar");
 });
 
 it.each(["constructor", "toString", "__proto__"])(

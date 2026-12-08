@@ -99,7 +99,7 @@ describe.each(["light", "dark"] as const)("till-lock-screen a11y (%s theme)", (t
     ["with the switch to the spare", true],
     ["with no box answering, so no switch", false],
   ])(
-    "has no violations on the full-screen panel %s, Check again inside it",
+    "has no violations on the full-screen panel %s, Try again inside it",
     async (_name, spareAnswering) => {
       const { el, host } = await mountWidget<TillLockScreen>(
         "till-lock-screen",

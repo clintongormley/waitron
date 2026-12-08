@@ -24,6 +24,10 @@ const STATES: [string, Partial<TillMainServerStrip>][] = [
   ["the spare answers", { spareAnswering: true, showSwitch: true }],
   ["the switch was refused", { spareAnswering: true, showSwitch: true, refused: true }],
   ["no server answers", { noBoxAnswering: true, showSwitch: true }],
+  [
+    "no server answers, with its last contact, Try again and Cloud",
+    { noBoxAnswering: true, showTryNow: true, showCloud: true, silentSince: Date.now() - 22_000 },
+  ],
   ["the spare answers but the switch is not offered", { spareAnswering: true, showSwitch: false }],
   [
     "the last contact is counted",

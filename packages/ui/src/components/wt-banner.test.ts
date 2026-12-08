@@ -37,16 +37,25 @@ test("shows a slotted icon and formatted message with a link-style action", asyn
   expect(action(el)!.getAttribute("variant")).toBe("link");
 });
 
-test("draws its live region empty for a whole frame before putting the message in", async () => {
-  const el = (await mount('<wt-banner message="Waitron was updated."></wt-banner>')) as WtBanner;
-  expect(message(el)).toBe("");
-  await nextFrame();
-  await el.updateComplete;
-  expect(message(el)).toBe("");
-  await nextFrame();
-  await el.updateComplete;
-  expect(message(el)).toBe("Waitron was updated.");
-});
+test.each([
+  ["strip", '<wt-banner message="Waitron was updated."></wt-banner>'],
+  [
+    "panel",
+    '<wt-banner variant="panel" danger-icon="no-wifi" message="Waitron was updated."></wt-banner>',
+  ],
+])(
+  "the %s draws its live region empty for a whole frame before putting the message in",
+  async (_variant, markup) => {
+    const el = (await mount(markup)) as WtBanner;
+    expect(message(el)).toBe("");
+    await nextFrame();
+    await el.updateComplete;
+    expect(message(el)).toBe("");
+    await nextFrame();
+    await el.updateComplete;
+    expect(message(el)).toBe("Waitron was updated.");
+  },
+);
 
 test("empties its live region again when it is moved, and refills it two frames later", async () => {
   const el = (await mount('<wt-banner message="Waitron was updated."></wt-banner>')) as WtBanner;
@@ -157,4 +166,96 @@ test("tone defaults to info and reflects to its attribute", async () => {
   el.tone = "error";
   await el.updateComplete;
   expect(el.getAttribute("tone")).toBe("error");
+});
+
+const panelMarkup =
+  '<wt-banner variant="panel" tone="error" danger-icon="no-wifi" message="Can\'t reach the box." action-label="Try again" action-variant="secondary"></wt-banner>';
+const bar = (el: WtBanner) => el.shadowRoot!.querySelector<HTMLElement>(".bar")!;
+const icon = (el: WtBanner) => el.shadowRoot!.querySelector<SVGElement>("svg[data-danger-icon]");
+
+test("the panel variant draws a lifted danger-tinted panel with 10 px corners and no strip edges", async () => {
+  const el = (await mount(panelMarkup)) as WtBanner;
+  host.style.setProperty("--wt-color-notice-danger-tint", "rgb(31, 32, 33)");
+  host.style.setProperty("--wt-color-surface-raised", "rgb(1, 2, 3)");
+  host.style.setProperty("--wt-shadow-2", "rgb(41, 42, 43) 0px 8px 24px 0px");
+  await shown(el);
+  const panel = getComputedStyle(bar(el));
+  expect(panel.backgroundColor).toBe("rgb(31, 32, 33)");
+  expect(panel.boxShadow).toBe("rgb(41, 42, 43) 0px 8px 24px 0px");
+  expect(panel.borderTopLeftRadius).toBe("10px");
+  expect(panel.borderBottomRightRadius).toBe("10px");
+  expect([panel.paddingTop, panel.paddingInlineStart]).toEqual(["10px", "14px"]);
+  const strip = getComputedStyle(el);
+  expect(strip.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  expect([strip.borderLeftWidth, strip.borderBottomWidth]).toEqual(["0px", "0px"]);
+  expect(el.getAttribute("variant")).toBe("panel");
+});
+
+test("the panel's title is bold 15 px beside the no-WiFi icon in the danger colour", async () => {
+  const el = (await mount(panelMarkup)) as WtBanner;
+  host.style.setProperty("--wt-color-danger", "rgb(21, 22, 23)");
+  await shown(el);
+  const title = el.shadowRoot!.querySelector<HTMLElement>(".message")!;
+  expect(getComputedStyle(title).fontWeight).toBe("600");
+  expect(getComputedStyle(title).fontSize).toBe("15px");
+  const drawn = icon(el)!;
+  expect(drawn.getAttribute("aria-hidden")).toBe("true");
+  expect(drawn.querySelector("path")!.getAttribute("d")).toContain("M3 3l18 18");
+  expect(getComputedStyle(drawn).color).toBe("rgb(21, 22, 23)");
+  expect(drawn.getBoundingClientRect().width).toBe(22);
+  expect(drawn.getBoundingClientRect().right).toBeLessThan(title.getBoundingClientRect().left);
+});
+
+test("the panel's outlined action ends the title's line when it fits, 44 px tall, and still sends wt-banner-action", async () => {
+  const el = (await mount(panelMarkup)) as WtBanner;
+  el.style.width = "600px";
+  await shown(el);
+  await action(el)!.updateComplete;
+  const panel = bar(el).getBoundingClientRect();
+  const title = el.shadowRoot!.querySelector(".message")!.getBoundingClientRect();
+  const control = button(el)!;
+  const drawn = control.getBoundingClientRect();
+  expect(action(el)!.getAttribute("variant")).toBe("secondary");
+  expect(getComputedStyle(control).borderTopWidth).toBe("1px");
+  expect(getComputedStyle(control).borderTopColor).not.toBe("rgba(0, 0, 0, 0)");
+  expect(drawn.height).toBe(44);
+  expect(panel.right - drawn.right).toBeCloseTo(14, 0);
+  expect(drawn.left).toBeGreaterThan(title.right);
+  expect(drawn.top + drawn.height / 2).toBeCloseTo(title.top + title.height / 2, 0);
+  const pressed = vi.fn();
+  el.addEventListener("wt-banner-action", pressed);
+  await userEvent.click(control);
+  expect(pressed).toHaveBeenCalledOnce();
+});
+
+test("the panel's action goes under the title, lined up with it, when the line is too narrow", async () => {
+  const el = (await mount(panelMarkup)) as WtBanner;
+  el.style.width = "220px";
+  await shown(el);
+  await action(el)!.updateComplete;
+  const title = el.shadowRoot!.querySelector(".message")!.getBoundingClientRect();
+  const drawn = button(el)!.getBoundingClientRect();
+  expect(drawn.height).toBe(44);
+  expect(drawn.top).toBeGreaterThanOrEqual(title.bottom);
+  expect(drawn.left).toBeCloseTo(title.left, 0);
+});
+
+test("a panel with no icon starts its title at the panel's inner edge", async () => {
+  const el = (await mount(
+    '<wt-banner variant="panel" tone="error" message="Could not load the floor."></wt-banner>',
+  )) as WtBanner;
+  await shown(el);
+  expect(icon(el)).toBeNull();
+  const title = el.shadowRoot!.querySelector(".message")!.getBoundingClientRect();
+  expect(title.left - bar(el).getBoundingClientRect().left).toBe(14);
+});
+
+test("the warning icon draws the triangle, and the strip variant draws no icon", async () => {
+  const el = (await mount(
+    '<wt-banner variant="panel" tone="error" danger-icon="warning" message="x"></wt-banner>',
+  )) as WtBanner;
+  expect(icon(el)!.querySelector("path")!.getAttribute("d")).toContain("M12 3 2 21h20L12 3Z");
+  el.variant = "strip";
+  await el.updateComplete;
+  expect(icon(el)).toBeNull();
 });

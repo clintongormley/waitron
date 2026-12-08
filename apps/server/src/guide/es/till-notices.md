@@ -19,8 +19,7 @@ Si ves **No se puede conectar con el servidor**, comprueba que este dispositivo 
 WiFi del local y que el servidor esté encendido. Si lo está, puede que tengas que
 [volver a instalar su certificado](table-service.md#certificate-trust).
 
-Si ya has iniciado sesión, deja la caja abierta mientras vuelve a comprobar la conexión. En
-**Comprueba tus horas**, pulsa **Reintentar** si no se pudieron cargar.
+Deja la caja abierta mientras vuelve a comprobar la conexión o pulsa **Reintentar**. En **Comprueba tus horas**, pulsa **Reintentar** si no se pudieron cargar.
 
 ## Lee la línea de avisos {#notice-line}
 
@@ -162,8 +161,7 @@ servidor principal y vuelve a intentarlo. Si ya has cobrado con tarjeta en el da
 antes el importe ahí.
 
 Si la caja dice **El servidor está comprobando su copia de seguridad antes de aceptar ventas**
-o **Ningún servidor acepta ventas ahora mismo**, déjala abierta. La caja continúa en cuanto un
-servidor vuelve a aceptar ventas.
+o **Ningún servidor acepta ventas ahora mismo**, déjala abierta.
 
 ## Guarda un informe sobre un problema {#problem-report}
 

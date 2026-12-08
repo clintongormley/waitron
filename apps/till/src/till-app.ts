@@ -95,7 +95,7 @@ import {
 } from "./state/table-draft-placement.js";
 import { activeReaderOf, readyPayReader, type FixedReader } from "./state/pay-equipment.js";
 import { TillDeviceEquipment } from "./screens/till-device-equipment.js";
-import { LeaveController, type WtDialog, type DraftScope, type LeaveReason } from "@waitron/ui";
+import { LeaveController, type DraftScope, type LeaveReason } from "@waitron/ui";
 import type { BillRow, TransactionOpen } from "./api/find-bill-types.js";
 import "./screens/till-find-bill-screen.js";
 import { EMPTY_MENU_FILTERS, type MenuFilters } from "./menu-filter.js";
@@ -209,7 +209,12 @@ import { TillOwnTime } from "./screens/till-own-time.js";
 import { StationChoices } from "./screens/station-choices.js";
 import { TableAllergy } from "./screens/table-allergy.js";
 import { HeldOrderMove } from "./screens/held-order-move.js";
-import { DeviceSettings, emptyZones, zoneReadNotice } from "./screens/till-device-settings.js";
+import {
+  DeviceSettings,
+  deviceSettingsDialog,
+  emptyZones,
+  zoneReadNotice,
+} from "./screens/till-device-settings.js";
 import { ManualDrawer } from "./screens/till-manual-drawer.js";
 import { CounterKitchenNote } from "./screens/counter-kitchen-note.js";
 import { PartyKitchenNote } from "./screens/till-party-kitchen-note.js";
@@ -365,7 +370,6 @@ import "./widgets/cancel-credit-dialog.js";
 import "./widgets/dead-ends-section.js";
 import { foundBillEdit } from "./state/bill-edit.js";
 import "./widgets/bill-edit-conflicts-dialog.js";
-import { trackDialog } from "./widgets/track-dialog.js";
 import { renderEditDeadEnds } from "./widgets/edit-dead-ends-dialog.js";
 import { recallResultOf, recallSentLine, type RecallLineDetail } from "./state/recall-command.js";
 import {
@@ -482,7 +486,7 @@ import type {
   SplitRefusal,
 } from "./screens/till-table-order-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
-import { CounterListRefresh } from "./screens/counter-list-refresh.js";
+import { AFTER_SALE_READS, CounterListRefresh } from "./screens/counter-list-refresh.js";
 import {
   renderDifferentPeopleConfirmation,
   renderMergeInvoiceQuestion,
@@ -4309,7 +4313,7 @@ export class TillApp extends LitElement {
       this.sendingTender = null;
     }
     if (session !== this.#operatorSession) return;
-    if (paid) void this.#refreshListsAfterWrite(session, this.#afterSaleReads());
+    if (paid) void this.#refreshListsAfterWrite(session, AFTER_SALE_READS);
     if (paidMeanwhile) await this.#readHeldAfterPaidMeanwhile();
     if (refreshed !== undefined)
       await this.#afterVersionRefusal(refreshed, retried, () =>
@@ -4353,14 +4357,6 @@ export class TillApp extends LitElement {
    * its pay card offers to take the rest as a bill payment. A failed read leaves the list. */
   async #readHeldAfterPaidMeanwhile(): Promise<void> {
     await this.#counterListRefresh.refreshHeldOrders().catch(() => undefined);
-  }
-
-  #afterSaleReads(): (readonly [RefreshList, StringKey])[] {
-    return [
-      // A just-paid retrieved order must drop off the held list.
-      ["held", "refresh.held_after_sale"],
-      ["waiting", "refresh.waiting_after_sale"],
-    ];
   }
 
   async #onCollectCard(event: Event, lateSend?: LateSend, closedZoneId?: string): Promise<void> {
@@ -4596,7 +4592,7 @@ export class TillApp extends LitElement {
       this.sendingTender = null;
     }
     if (session !== this.#operatorSession) return;
-    if (paid) void this.#refreshListsAfterWrite(session, this.#afterSaleReads());
+    if (paid) void this.#refreshListsAfterWrite(session, AFTER_SALE_READS);
     if (paidMeanwhile) await this.#readHeldAfterPaidMeanwhile();
     if (refreshed !== undefined)
       await this.#afterVersionRefusal(refreshed, retried, () =>
@@ -8507,6 +8503,7 @@ export class TillApp extends LitElement {
     if (this.firstFloorView !== undefined) {
       if (poll !== true || this.#firstFloorRead === undefined)
         void this.#loadFloorData(undefined, poll !== true);
+      if (poll !== true && this.deviceZonesUnread) void this.#menuPoll.refreshContext();
       return;
     }
     if (poll === true) void this.#pollFloor();
@@ -14299,7 +14296,6 @@ export class TillApp extends LitElement {
       paymentSlip: this.#paymentSlip(this.ticketWorkingOrderId, document.slipPaymentId),
       canOpenDrawer: this.#mayOpenDrawer,
       canPrintReceipt: this.#mayPrintReceipt,
-      simulated: this.onboardingIntent === "prepare" || this.onboardingIntent === "demo",
       invoiceLocale: this.invoiceLocale,
       invoicePrintersEnabled: this.deviceId !== undefined,
       documentDelivery: this.#documentDelivery,
@@ -14348,6 +14344,7 @@ export class TillApp extends LitElement {
         .heldOrders=${this.heldOrders}
         .counterWaiting=${this.counterWaiting}
         .ordersAnswered=${this.#counterListRefresh.ordersAnswered}
+        .ordersUnreachable=${this.#noBoxSpeaks() && !this.#counterListRefresh.ordersRead}
         .counterFloor=${this.showCounterFloor}
         .incomingTransfers=${transfers ?? []}
         .live=${this.#live}
@@ -14622,6 +14619,10 @@ export class TillApp extends LitElement {
         ></till-station-screen>`;
   }
 
+  #noBoxSpeaks(): boolean {
+    return (this.router?.noBoxAnswering ?? false) && this.formFactor !== "kds";
+  }
+
   #unreadFloorWithoutTables(): boolean {
     return (
       this.#handheld() &&
@@ -14662,8 +14663,10 @@ export class TillApp extends LitElement {
         this.#deviceNavigation()?.home === null ||
         this.#unreadFloorWithoutTables());
     if (tab !== undefined && !noZones) return this.#tabBody(tab);
+    const readFailed = this.deviceZoneSelection === null && this.deviceZonesUnread;
+    if (readFailed && this.#noBoxSpeaks()) return nothing;
     return emptyZones(
-      this.deviceZoneSelection === null && this.deviceZonesUnread,
+      readFailed,
       () => this.#retryDeviceZones(),
       handheld ? undefined : () => (this.deviceSettingsOpen = true),
     );
@@ -15350,9 +15353,9 @@ export class TillApp extends LitElement {
             : nothing
         }
         ${mealEndError === undefined ? nothing : errorLine(mealEndError)}
-        ${this.errorKey ? errorLine(this.errorKey) : nothing}
+        ${this.errorKey && !(this.errorKey === "boot.error" && this.#noBoxSpeaks()) ? errorLine(this.errorKey) : nothing}
         ${
-          this.deviceZonesNotice && !this.#unreadFloorWithoutTables()
+          this.deviceZonesNotice && !this.#unreadFloorWithoutTables() && !this.#noBoxSpeaks()
             ? zoneReadNotice(
                 this.deviceZonesNotice,
                 this.deviceZonesUnread && this.drill === undefined && this.#activeTab() === "floor"
@@ -15365,37 +15368,11 @@ export class TillApp extends LitElement {
         ${this.#pendingZoneLine()}
         ${
           this.deviceSettingsOpen
-            ? html`<wt-dialog
-                ${trackDialog()}
-                .open=${true}
-                .heading=${t("device_zones.settings")}
-                dismiss-on-backdrop
-                @wt-close=${() => (this.deviceSettingsOpen = false)}
-              >
-                <div class="device-settings-options">
-                  <wt-button
-                    data-settings-equipment
-                    variant="secondary"
-                    @click=${() => {
-                      this.deviceSettingsOpen = false;
-                      void this.#equipmentFlow.open();
-                    }}
-                    >${t("equipment.open")}</wt-button
-                  >
-                  <wt-button
-                    data-settings-zones
-                    variant="secondary"
-                    @click=${() => this.#deviceSettings.openZones()}
-                    >${t("device_zones.title")}</wt-button
-                  >
-                </div>
-                <wt-button
-                  slot="footer"
-                  variant="secondary"
-                  @click=${(event: Event) => void (event.currentTarget as HTMLElement).closest<WtDialog>("wt-dialog")!.requestClose("cancel")}
-                  >${t("equipment.close")}</wt-button
-                >
-              </wt-dialog>`
+            ? deviceSettingsDialog(
+                () => (this.deviceSettingsOpen = false),
+                () => void this.#equipmentFlow.open(),
+                () => this.#deviceSettings.openZones(),
+              )
             : nothing
         }
         ${this.#deviceSettings.renderZones()} ${this.#ownTime.renderStatus()}
@@ -15500,12 +15477,14 @@ export class TillApp extends LitElement {
               ></till-find-bill-dialog>`
             : nothing
         }
-        ${this.#counterListRefresh.renderRefreshNotice("held")}
-        ${this.#counterListRefresh.renderRefreshNotice("waiting")}
+        ${this.#counterListRefresh.renderRefreshNotices(noBoxAnswering && shellFormFactor !== undefined)}
         ${
           shellFormFactor === undefined
             ? nothing
             : renderShellServerNotice(this.router, mainServerStrip, {
+                floorSaysUnreachable:
+                  this.activeTabKey === "floor" &&
+                  (this.signInReadView ?? this.firstFloorView) === "box-unreachable",
                 fullScreen: !this.deviceMode,
                 switchBusy: this.spareSwitchBusy,
                 refused: this.mainServerRefused,
@@ -15514,6 +15493,12 @@ export class TillApp extends LitElement {
                 cloudRefused: this.cloudEmergencyRefused,
                 switchToSpare: () => void this.#onSwitchToSpare(),
                 startInCloud: () => void this.#onStartInCloud(),
+                retryLists: async () => {
+                  await Promise.all([
+                    this.#counterListRefresh.retryPending(),
+                    this.deviceZonesUnread ? this.#menuPoll.refreshContext() : undefined,
+                  ]);
+                },
               })
         }
         ${
@@ -15673,6 +15658,7 @@ export class TillApp extends LitElement {
                               this.#onTabSelect("floor");
                             });
                           }}
+                          .allowedZoneCount=${this.deviceZoneSelection?.zones.length}
                           .floorKitchenRows=${floorKitchenRows(this.profileKitchenScreen, this.#affordanceList, this.#kitchenEntryCounts.counts)}
                           .floorKitchenOpen=${this.drill?.fromFloorChooser ?? false}
                           .drillMenu=${!signingIn && this.drill !== undefined && this.drill.kind !== "table-order"}
@@ -15790,6 +15776,7 @@ export class TillApp extends LitElement {
                           .serverWaiting=${this.router?.waiting ?? false}
                           .salesWait=${salesWait}
                           .noBoxAnswering=${noBoxAnswering}
+                          .bootFailed=${this.errorKey === "boot.error"}
                           .mainServerSilent=${mainServerStrip !== undefined}
                           .spareAnswering=${mainServerStrip?.spareAnswering ?? false}
                           .mainSilentSince=${this.router?.mainSilentSince ?? null}
@@ -15805,6 +15792,7 @@ export class TillApp extends LitElement {
                           .clockNotice=${this.pinClockNotice}
                           .notices=${this.pinNotices}
                           @check-again=${() => void this.router?.checkNow()}
+                          @box-answers-again=${this.#onSalesWait}
                         ></till-lock-screen>`,
                       )
         }

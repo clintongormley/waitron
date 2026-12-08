@@ -27,6 +27,15 @@ interface ServerNoticeControls {
   cloudRefused: boolean;
   switchToSpare: () => void;
   startInCloud: () => void;
+  /** Reads again what failed while no box answered. */
+  retryLists: () => Promise<void>;
+  /** The Floor's own notice already says the box cannot be reached, with its own retry. */
+  floorSaysUnreachable: boolean;
+}
+
+async function tryNow(router: ServerRouter | undefined, retryLists: () => Promise<void>) {
+  await router?.checkNow();
+  if (router?.noBoxAnswering === false) await retryLists();
 }
 
 export function renderShellServerNotice(
@@ -46,11 +55,16 @@ export function renderShellServerNotice(
       .showCloud=${controls.showCloud}
       .cloudBusy=${controls.cloudBusy}
       .cloudRefused=${controls.cloudRefused}
+      .showTryNow=${controls.fullScreen || !controls.floorSaysUnreachable}
       .silentSince=${router?.mainSilentSince ?? null}
       .lastAnsweredAt=${router?.mainLastAnsweredAt ?? null}
       @switch-to-spare=${controls.switchToSpare}
       @start-in-cloud=${controls.startInCloud}
+      @try-now=${() => void tryNow(router, controls.retryLists)}
     ></till-main-server-strip>`;
-  if (!router?.waiting) return nothing;
-  return serverConnectionNotice(router.noBoxAnswering, router.waitingFor);
+  if (!router?.waiting || controls.floorSaysUnreachable) return nothing;
+  return serverConnectionNotice(router.noBoxAnswering, router.waitingFor, {
+    label: "server.try_again",
+    run: () => void tryNow(router, controls.retryLists),
+  });
 }

@@ -1,4 +1,12 @@
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import {
+  LitElement,
+  css,
+  html,
+  nothing,
+  unsafeCSS,
+  type PropertyValues,
+  type TemplateResult,
+} from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { MIN_PIN_LENGTH } from "@waitron/shared";
 import {
@@ -21,13 +29,19 @@ import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import type { StringKey } from "../i18n/strings.js";
 import "../widgets/numeric-pad.js";
-import { chooserStyles } from "../widgets/chooser-styles.js";
+import { chooserStyles, PHONE_WIDTH } from "../widgets/chooser-styles.js";
+import { listReadShapes } from "@waitron/ui/src/first-read-notice.js";
 import { firstReadNotice, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import { themeChooser } from "../widgets/theme-chooser.js";
 import "../widgets/about-button.js";
 import "../widgets/main-server-strip.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import { noticeLine, noticeLineStyles } from "../widgets/notice-strip.js";
+import {
+  serverConnectionNotice,
+  serverConnectionNoticeStyles,
+  floatingServerNotice,
+} from "../widgets/server-connection-notice.js";
 import type { TillApi } from "../api/client.js";
 import type { SalesWait } from "../api/server-router.js";
 import type { StaffMember, StaffNotice } from "../api/device-session-api.js";
@@ -73,6 +87,7 @@ export class TillLockScreen extends LitElement {
     chooserStyles,
     noticeLineStyles,
     firstReadNoticeStyles,
+    serverConnectionNoticeStyles,
     css`
       :host {
         display: flex;
@@ -84,6 +99,15 @@ export class TillLockScreen extends LitElement {
         inline-size: 100%;
         max-width: var(--wt-till-form-column-width);
         margin-inline: auto;
+      }
+
+      /* The page pads a phone less than the till keeps its text from the edge. */
+      @media ${unsafeCSS(PHONE_WIDTH)} {
+        .language-corner,
+        .screen {
+          inline-size: auto;
+          margin-inline: calc(var(--wt-space-4) - var(--wt-page-padding, 0px));
+        }
       }
 
       /* Both full-screen steps fill the window, so the device choice sits in one place on each. */
@@ -100,6 +124,19 @@ export class TillLockScreen extends LitElement {
         min-block-size: var(--wt-tap-min);
         overflow: auto;
         contain: size;
+      }
+
+      ${floatingServerNotice("wt-banner[data-server-notice]")}
+
+      /* Under Choose your name the panel overlaps only the card's top edge, whatever its words wrap
+         to, and the card's grey shapes start below it. */
+      .heading + wt-banner[data-server-notice] {
+        block-size: auto;
+        margin-block-end: calc(-1 * var(--wt-space-5));
+      }
+
+      .heading + wt-banner[data-server-notice] + .first-content-read .read-list-shapes {
+        padding-block-start: calc(var(--wt-space-4) + var(--wt-space-5));
       }
 
       .switch-place {
@@ -285,6 +322,13 @@ export class TillLockScreen extends LitElement {
         min-inline-size: 0;
       }
 
+      /* Half a phone row wraps a long "Not {name}?" onto lines that push Log in off the screen. */
+      @media ${unsafeCSS(PHONE_WIDTH)} {
+        .actions .submit {
+          flex: none;
+        }
+      }
+
       .pin-screen .actions wt-button::part(button) {
         block-size: 100%;
       }
@@ -315,6 +359,8 @@ export class TillLockScreen extends LitElement {
   @property({ type: Boolean }) serverWaiting = false;
   @property({ attribute: false }) salesWait?: SalesWait;
   @property({ type: Boolean }) noBoxAnswering = false;
+  /** The till's own start read failed; while no box answers, the screen names that cause instead. */
+  @property({ type: Boolean }) bootFailed = false;
 
   @property({ type: Boolean }) mainServerSilent = false;
   @property({ attribute: false }) mainSilentSince: number | null = null;
@@ -367,11 +413,8 @@ export class TillLockScreen extends LitElement {
 
   override willUpdate(changed: PropertyValues): void {
     if (changed.has("kitchenLoading")) this.#watchKitchenRead();
-    if (
-      changed.get("salesWait") !== undefined &&
-      this.salesWait === undefined &&
-      this.errorKey === "login.load_failed"
-    ) {
+    const salesResumed = changed.get("salesWait") !== undefined && this.salesWait === undefined;
+    if ((salesResumed || this.#boxAnswersAgain(changed)) && this.errorKey === "login.load_failed") {
       this.staff = undefined;
       this.errorKey = undefined;
       this.#initialStaffRead = this.#loadStaff();
@@ -389,7 +432,13 @@ export class TillLockScreen extends LitElement {
     }
   }
 
+  #boxAnswersAgain(changed: PropertyValues): boolean {
+    return changed.get("noBoxAnswering") === true && !this.noBoxAnswering;
+  }
+
   override updated(changed: PropertyValues): void {
+    if (this.#boxAnswersAgain(changed) && this.bootFailed)
+      this.dispatchEvent(new CustomEvent("box-answers-again", { bubbles: true, composed: true }));
     if (changed.has("live")) {
       this.#staffLive?.stop();
       this.#staffLive = undefined;
@@ -541,6 +590,13 @@ export class TillLockScreen extends LitElement {
     const salesWait = this.#visibleSalesWait();
     if (salesWait !== undefined) return this.#renderSalesWait(salesWait);
     const pinScreen = this.selected !== undefined && !this.#kitchen();
+    const noBox = this.#noBoxCausedFailure()
+      ? serverConnectionNotice(true, undefined, {
+          label: "server.try_again",
+          run: this.#checkAgain,
+        })
+      : nothing;
+    const list = !this.#kitchen() && this.selected === undefined;
     return html`
       <div class="language-corner">
         <till-about-button></till-about-button>
@@ -551,7 +607,7 @@ export class TillLockScreen extends LitElement {
         ></wt-language-chooser>
       </div>
       <div class=${pinScreen ? "screen pin-screen" : "screen chooser-screen"}>
-        ${this.#renderLogo()}
+        ${this.#renderLogo()} ${list ? nothing : noBox}
         ${
           this.kitchenUnavailable
             ? html`<p class="status" role="status">${t("login.kitchen_unavailable")}</p>
@@ -565,7 +621,7 @@ export class TillLockScreen extends LitElement {
               ? html`<div class="first-content-read">${firstReadNotice(this.kitchenRead)}</div>`
               : this.selected
                 ? this.#renderPin(this.selected)
-                : this.#renderList()
+                : this.#renderList(noBox)
         }
         ${pinScreen ? nothing : this.#renderNotices()}
         ${
@@ -659,12 +715,17 @@ export class TillLockScreen extends LitElement {
         this.serverWaiting
           ? html`<p class="servers status" role="status" data-server-status>
               <wt-button variant="secondary" size="lg" data-check-again @click=${this.#checkAgain}
-                >${t("server.check_again")}</wt-button
+                >${t("server.try_again")}</wt-button
               >
             </p>`
           : nothing
       }</till-main-server-strip
     >`;
+  }
+
+  /** A load failure that no box answering explains; the screen shows that cause instead. */
+  #noBoxCausedFailure(): boolean {
+    return this.noBoxAnswering && (this.bootFailed || this.errorKey === "login.load_failed");
   }
 
   #visibleSalesWait(): SalesWait | undefined {
@@ -686,7 +747,7 @@ export class TillLockScreen extends LitElement {
       open
       tone=${reason === "bucket" ? "neutral" : "danger"}
       heading=${t(`server.cover.${reason}.heading`)}
-      description=${t(`server.cover.${reason}.description`)}
+      description=${reason === "waiting" ? "" : t(`server.cover.${reason}.description`)}
     >
       <div class="box-check" data-width-text=${countdown.replace("{n}", "00")}>
         <span
@@ -709,8 +770,9 @@ export class TillLockScreen extends LitElement {
     return html`<h1 class="heading">${this.deviceName ?? t(fallback)}</h1>`;
   }
 
-  #renderList() {
-    return html` ${this.#renderHeading("login.pick_operator")} ${this.#renderRoster()} `;
+  /** `notice` floats under the heading, over the top of the list. */
+  #renderList(notice: TemplateResult | typeof nothing) {
+    return html` ${this.#renderHeading("login.pick_operator")} ${notice} ${this.#renderRoster()} `;
   }
 
   #renderRoster() {
@@ -718,6 +780,8 @@ export class TillLockScreen extends LitElement {
       return html`<p class="status" role="status">${t("login.loading")}</p>`;
     }
     if (this.staff.length === 0) {
+      if (this.errorKey === "login.load_failed" && this.#noBoxCausedFailure())
+        return html`<div class="first-content-read">${listReadShapes()}</div>`;
       return this.errorKey
         ? html`<p class="status error" role="alert">
             ${this.errorKey === "storage.disk_full" ? codeMessage(this.errorKey) : t(this.errorKey)}

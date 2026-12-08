@@ -1,4 +1,4 @@
-import type { LeaveController } from "@waitron/ui";
+import type { LeaveController, WtDialog } from "@waitron/ui";
 import type { DeviceZoneSelection, DeviceZoneSelectionInput } from "@waitron/venue-service";
 import { html, nothing, type LitElement, type TemplateResult } from "lit";
 import type { TillApi } from "../api/client.js";
@@ -9,6 +9,7 @@ import { DRAFT_REFUSALS, type DraftSync } from "../state/draft-sync.js";
 import { lostNothing } from "../state/refusal-errors.js";
 import type { DeviceZonesRefusal } from "../widgets/device-zones-dialog.js";
 import type { ProfileNotice } from "../widgets/profile-dialog.js";
+import { trackDialog } from "../widgets/track-dialog.js";
 
 function zoneRetryButton(retry: () => void, loading = false): TemplateResult {
   return html`<wt-button
@@ -48,6 +49,44 @@ export function emptyZones(
       ${zoneRetryButton(retry)}
     </div>
   </section>`;
+}
+
+export function deviceSettingsDialog(
+  close: () => void,
+  openEquipment: () => void,
+  openZones: () => void,
+): TemplateResult {
+  return html`<wt-dialog
+    ${trackDialog()}
+    .open=${true}
+    .heading=${t("device_zones.settings")}
+    dismiss-on-backdrop
+    @wt-close=${close}
+  >
+    <div class="device-settings-options">
+      <wt-button
+        data-settings-equipment
+        variant="secondary"
+        @click=${() => {
+          close();
+          openEquipment();
+        }}
+        >${t("equipment.open")}</wt-button
+      >
+      <wt-button data-settings-zones variant="secondary" @click=${() => openZones()}
+        >${t("device_zones.title")}</wt-button
+      >
+    </div>
+    <wt-button
+      slot="footer"
+      variant="secondary"
+      @click=${(event: Event) =>
+        void (event.currentTarget as HTMLElement)
+          .closest<WtDialog>("wt-dialog")!
+          .requestClose("cancel")}
+      >${t("equipment.close")}</wt-button
+    >
+  </wt-dialog>`;
 }
 
 interface DeviceSettingsCallbacks {

@@ -190,6 +190,7 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) heldOrders: HeldOrderSummary[] = [];
   @property({ attribute: false }) counterWaiting: CounterWaitingOrder[] = [];
   @property({ type: Boolean }) ordersAnswered = false;
+  @property({ type: Boolean }) ordersUnreachable = false;
   /** The floor, which a held order's Move to table lists. */
   @property({ attribute: false }) tables: TableState[] = [];
   @property({ attribute: false }) zones: FloorZone[] = [];
@@ -225,7 +226,6 @@ export class TillCounterScreen extends LitElement {
   /** See the tender card's `takesCash`. */
   @property({ type: Boolean }) takesCash = true;
   @property({ type: Boolean }) takesManualCard = false;
-  /** See the waiting list's `canMoveStation`. */
   @property({ type: Boolean }) canMoveStation = false;
   @property({ type: Boolean }) canEditKitchenNote = false;
   @property({ type: Boolean }) tipsEnabled = false;
@@ -373,6 +373,10 @@ export class TillCounterScreen extends LitElement {
   }
 
   override updated(): void {
+    this.toggleAttribute(
+      "data-counter-floor",
+      [...this.renderRoot.children].some((node) => node.localName === "till-counter-floor"),
+    );
     this.#placeOrderPanels();
     void this.#dropRemovedWeigher();
   }
@@ -965,6 +969,7 @@ export class TillCounterScreen extends LitElement {
         .waiting=${this.counterWaiting}
         .incomingTransfers=${this.incomingTransfers}
         .ordersAnswered=${this.ordersAnswered}
+        .ordersUnreachable=${this.ordersUnreachable}
         .canEditKitchenNote=${this.canEditKitchenNote}
         .canMoveStation=${this.canMoveStation}
         @counter-new-order=${() => {

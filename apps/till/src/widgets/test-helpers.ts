@@ -1360,3 +1360,15 @@ export async function focusTick(tick: HTMLElement): Promise<void> {
   await userEvent.keyboard("{Shift>}{Tab}{/Shift}{Tab}");
   expect(tick.matches(":focus-visible")).toBe(true);
 }
+
+/** The layers of a computed `box-shadow` that paint anything, and how dark they make the page
+ * together where they all fall at full strength. */
+export function shadowStrength(boxShadow: string): { painted: string[]; alpha: number } {
+  const layers = boxShadow.split(/,(?![^(]*\))/).map((layer) => layer.trim());
+  const alphaOf = (layer: string) => {
+    const channels = /rgba?\(([^)]*)\)/.exec(layer)?.[1].split(",") ?? [];
+    return channels.length === 4 ? Number(channels[3]) : channels.length === 3 ? 1 : 0;
+  };
+  const painted = layers.filter((layer) => alphaOf(layer) > 0);
+  return { painted, alpha: 1 - painted.reduce((clear, layer) => clear * (1 - alphaOf(layer)), 1) };
+}

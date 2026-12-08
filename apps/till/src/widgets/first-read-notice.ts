@@ -1,12 +1,14 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import {
   firstReadNotice as renderFirstReadNotice,
-  firstReadNoticeStyles as noticeStyles,
+  firstReadNoticeBaseStyles as noticeStyles,
 } from "@waitron/ui/src/first-read-notice.js";
+import { dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { FirstReadView } from "../state/first-read.js";
+import { serverConnectionNotice } from "./server-connection-notice.js";
 
 const tillReadStyles = css`
   .first-floor-read {
@@ -58,8 +60,44 @@ const tillReadStyles = css`
     max-block-size: calc(var(--wt-tap-min) * 2.5);
   }
 
+  .screen[data-floor-footer] .first-floor-read:has(> .first-floor-read-tables) {
+    flex: 0 1 auto;
+    block-size: calc(var(--wt-tap-min) * 12 + var(--wt-space-6) * 2 + var(--wt-space-2));
+    min-block-size: 0;
+  }
+
+  .screen[data-floor-footer] .first-floor-read-tables {
+    flex: 0 1 auto;
+    min-block-size: 0;
+    grid-template-columns: repeat(2, calc(var(--wt-tap-min) * 2 + var(--wt-space-5)));
+    grid-template-rows:
+      minmax(0, calc(var(--wt-tap-min) * 2 + var(--wt-space-4)))
+      repeat(2, minmax(0, calc(var(--wt-tap-min) * 2 + var(--wt-space-1))))
+      minmax(0, calc(var(--wt-tap-min) * 2.5));
+    row-gap: var(--wt-space-5);
+    inline-size: 100%;
+    padding: var(--wt-space-5) calc(var(--wt-space-4) + var(--wt-space-1));
+  }
+
+  .screen[data-floor-footer] .first-floor-read-tables > wt-placeholder {
+    max-block-size: none;
+  }
+
   .first-floor-read .first-read-notice {
     inset-inline: var(--wt-space-2);
+  }
+
+  /* Over the white card's top edge, edge to edge, its 1px border included. */
+  .first-read-banner {
+    position: absolute;
+    inset-block-start: -1px;
+    inset-inline: -1px;
+    z-index: 1;
+  }
+
+  .first-floor-read.map .first-read-banner {
+    inset-block-start: 0;
+    inset-inline: 0;
   }
 
   .first-menu-read {
@@ -145,7 +183,12 @@ const tillReadStyles = css`
   }
 `;
 
-export const firstReadNoticeStyles = [noticeStyles, tillReadStyles, emptyReadMessageStyles];
+export const firstReadNoticeStyles = [
+  noticeStyles,
+  tillReadStyles,
+  dangerPanelStyles(".first-read-notice[data-first-read-failed]"),
+  emptyReadMessageStyles,
+];
 
 export function firstReadNotice(view: FirstReadView, retry?: () => void) {
   const stage =
@@ -207,7 +250,13 @@ export function firstFloorRead(
             ${Array.from({ length: 8 }, () => html`<wt-placeholder></wt-placeholder>`)}
           </div>`)
     }
-    ${firstReadNotice(stage, retry)}
+    ${
+      stage === "box-unreachable"
+        ? html`<div class="first-read-banner">
+            ${serverConnectionNotice(true, undefined, { label: "server.try_again", run: retry })}
+          </div>`
+        : firstReadNotice(stage, retry)
+    }
   </div>`;
 }
 

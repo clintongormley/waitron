@@ -17,7 +17,6 @@ export function settlementDocumentView({
   paymentSlip,
   canOpenDrawer,
   canPrintReceipt,
-  simulated,
   invoiceLocale,
   invoicePrintersEnabled,
   documentDelivery,
@@ -31,7 +30,6 @@ export function settlementDocumentView({
   paymentSlip: PaymentSlipAction | undefined;
   canOpenDrawer: boolean;
   canPrintReceipt: boolean;
-  simulated: boolean;
   invoiceLocale: string | undefined;
   invoicePrintersEnabled: boolean;
   documentDelivery: TillDocumentDelivery;
@@ -42,8 +40,6 @@ export function settlementDocumentView({
     slot=${counterPaid === undefined ? nothing : "counter-paid"}
     .counterPaid=${counterPaid}
     .paidTendered=${document.cashTendered}
-    .simulated=${simulated}
-    .simulatedCardPayment=${result.simulatedCardPayment === true}
     .result=${result}
     .cashChange=${document.cashChange}
     .paid=${document.paid ?? null}

@@ -169,6 +169,8 @@ const floorOf = (el: TillApp) => el.shadowRoot!.querySelector<TillFloorScreen>("
 const noTables = (el: TillApp) => floorOf(el)?.shadowRoot?.querySelector("[data-floor-no-tables]");
 const readFailed = (el: TillApp) =>
   floorOf(el)?.shadowRoot?.querySelector("[data-floor-read-failed]");
+const noBox = (el: TillApp) =>
+  floorOf(el)?.shadowRoot?.querySelector<HTMLElement>("wt-banner[data-no-box]");
 const readStatus = (el: TillApp) =>
   floorOf(el)?.shadowRoot?.querySelector("[role=status][data-first-read-status]");
 const drawn = (el: TillApp, id: string) =>
@@ -220,14 +222,15 @@ it("says the read failed when the first tables read fails, and draws the tables 
     return [freeTable];
   });
   const el = await onFloor(stubApi({ getTablesState }), true);
-  expect(readFailed(el)?.textContent?.trim()).toBe("This device could not reach the box.");
+  expect(noBox(el)?.getAttribute("message")).toBe("Can't reach the box.");
   expect(noTables(el)).toBeNull();
 
   failing = false;
-  floorOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-floor-retry]")!.click();
+  emit(noBox(el)!, "wt-banner-action");
   await settle(el);
 
   expect(drawn(el, "t1")).toBeTruthy();
+  expect(noBox(el)).toBeNull();
   expect(readFailed(el)).toBeNull();
   expect(noTables(el)).toBeNull();
 });
@@ -271,7 +274,7 @@ it("names the unreachable box when the Floor router finds none answering", async
   const client = new TillApi("", withServerTarget(fetchBox, router));
   const el = await onFloor(stubApi({ getTablesState: client.getTablesState.bind(client) }), true);
 
-  expect(readFailed(el)?.textContent?.trim()).toBe("This device could not reach the box.");
+  expect(noBox(el)?.getAttribute("message")).toBe("Can't reach the box.");
   expect(fetchBox).not.toHaveBeenCalledWith(
     expect.stringContaining("/api/tables/state"),
     expect.anything(),

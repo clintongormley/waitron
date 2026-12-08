@@ -70,9 +70,6 @@ export class TillTicketView extends LitElement {
   @property({ attribute: false }) result!: TransactionReceipt;
   /** The receipt language for a result that names none. NEVER the operator-UI `currentLocale()`. */
   @property() invoiceLocale = "es-ES";
-  /** Used by the settlement document dialog. */
-  @property({ type: Boolean }) simulated = false;
-  @property({ type: Boolean }) simulatedCardPayment = false;
   @property({ type: Boolean, reflect: true }) historical = false;
   @property({ type: Boolean }) historicalDelivery = false;
   @property({ attribute: false }) backKey: "find_bill.title" | "action.back" = "find_bill.title";

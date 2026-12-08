@@ -161,6 +161,33 @@ describe("till-floor-screen: the map's look", () => {
     },
   );
 
+  it("lays the no-box panel edge to edge across the remembered map's card, on its top edge, on a 390 px phone", async () => {
+    await pageAt(390, 844);
+    try {
+      const tables = [free("t1", 2), free("t2", 11)];
+      const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+        useFloorFooter: true,
+        handheld: true,
+        knownZones: [zone],
+        rememberedPlan: new Map([
+          [zone.id, tables.map(({ today }) => rotatedRect(today!.placement!))],
+        ]),
+        firstRead: "box-unreachable",
+      });
+      const root = el.shadowRoot!;
+      const banner = root.querySelector("wt-banner[data-no-box]")!.getBoundingClientRect();
+      const map = root.querySelector(".first-floor-read.map")!.getBoundingClientRect();
+
+      expect(banner.top).toBeCloseTo(map.top, 0);
+      expect(banner.left).toBeCloseTo(map.left, 0);
+      expect(banner.right).toBeCloseTo(map.right, 0);
+      expect(banner.left).toBeCloseTo(12, 0);
+      expect(banner.right).toBeCloseTo(390 - 12, 0);
+    } finally {
+      await resetPage();
+    }
+  });
+
   it("draws the table name in bold on the fixed till's map", async () => {
     await pageAt(1180, 820);
     try {

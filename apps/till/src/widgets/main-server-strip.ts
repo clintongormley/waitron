@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, TickingClock } from "@waitron/ui";
+import { dangerPanelIcon, dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
 import { elapsedAgo, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { trackDialog } from "./track-dialog.js";
@@ -102,7 +103,14 @@ export class TillMainServerStrip extends LitElement {
       :host([panel]) .carries-on {
         font-size: var(--wt-font-size-md);
       }
+      .strip[data-danger-panel] p {
+        margin: 0;
+      }
+      .strip[data-danger-panel] > .carries-on {
+        font-size: inherit;
+      }
     `,
+    dangerPanelStyles(".strip[data-danger-panel]"),
   ];
 
   @property({ type: Boolean }) spareAnswering = false;
@@ -113,6 +121,8 @@ export class TillMainServerStrip extends LitElement {
   @property({ type: Boolean }) showCloud = false;
   @property({ type: Boolean }) cloudBusy = false;
   @property({ type: Boolean }) cloudRefused = false;
+  /** While no box answers, offer Try again, which asks the boxes again through a `try-now` event. */
+  @property({ type: Boolean }) showTryNow = false;
   /** When the main box was first found silent; the last contact is drawn only while it is set. */
   @property({ attribute: false }) silentSince: number | null = null;
   /** When the main box last answered; the last contact counts up from it once a second. */
@@ -138,31 +148,37 @@ export class TillMainServerStrip extends LitElement {
   override render() {
     const switchable = this.spareAnswering && this.showSwitch;
     const answering = (this.showCloud && this.cloudRefused) || (switchable && this.refused);
+    const heading =
+      this.showCloud && this.cloudRefused
+        ? "cloud_emergency.main_answering"
+        : switchable && this.refused
+          ? "server.main_still_answering"
+          : this.noBoxAnswering && !switchable
+            ? "server.none_answering"
+            : "server.main_silent";
+    const danger = heading === "server.none_answering" && !this.panel && !this.modal;
+    const words = html`<p class="heading" id="outage-heading" ?data-danger-title=${danger}>
+        ${t(heading)}
+      </p>
+      ${
+        answering || this.silentSince === null
+          ? nothing
+          : html`<p class="last-contact" aria-live="off" data-last-contact>
+              ${this.#lastContact()}
+            </p>`
+      }`;
     const content = html`<div
       class="strip"
       role=${this.modal ? nothing : "alert"}
       data-main-server-strip
+      ?data-danger-panel=${danger}
     >
-      <div class="words">
-        <p class="heading" id="outage-heading">
-          ${t(
-            this.showCloud && this.cloudRefused
-              ? "cloud_emergency.main_answering"
-              : switchable && this.refused
-                ? "server.main_still_answering"
-                : this.noBoxAnswering && !switchable
-                  ? "server.none_answering"
-                  : "server.main_silent",
-          )}
-        </p>
-        ${
-          answering || this.silentSince === null
-            ? nothing
-            : html`<p class="last-contact" aria-live="off" data-last-contact>
-                ${this.#lastContact()}
-              </p>`
-        }
-      </div>
+      ${
+        danger
+          ? html`${dangerPanelIcon("no-wifi")}
+              <div class="words" data-danger-words>${words}</div>`
+          : html`<div class="words">${words}</div>`
+      }
       ${
         switchable
           ? html`<wt-button
@@ -175,6 +191,18 @@ export class TillMainServerStrip extends LitElement {
                   new CustomEvent("switch-to-spare", { bubbles: true, composed: true }),
                 )}
               >${t("server.switch_to_spare")}</wt-button
+            >`
+          : nothing
+      }
+      ${
+        this.noBoxAnswering && this.showTryNow
+          ? html`<wt-button
+              variant="secondary"
+              size=${this.panel ? "lg" : "md"}
+              data-try-now
+              @click=${() =>
+                this.dispatchEvent(new CustomEvent("try-now", { bubbles: true, composed: true }))}
+              >${t("server.try_again")}</wt-button
             >`
           : nothing
       }
