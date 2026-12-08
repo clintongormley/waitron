@@ -15,6 +15,7 @@ import {
   saleId as brandSaleId,
 } from "@waitron/shared";
 import { refusePlainRefundOfAdvance } from "./advance-taken-off.js";
+import { money } from "./bill-allocation.js";
 import type { RefundProviderFor } from "./bill-refunds.js";
 import { cancelsAndFreeByLine, correctionTargetLines } from "./cancelled-lines.js";
 import { assertTakesTender, type DeviceBinding } from "./device-session.js";
@@ -364,10 +365,12 @@ function waysOf(
       last4: first.last4,
       manual: first.manual,
       moneyLeft: sumDecimals(group.map((tender) => decimal(tender.appliedRemaining))),
-      extraLeft: sumDecimals(
-        group
-          .filter((tender) => tender.saleId === ownSaleId)
-          .map((tender) => decimal(tender.tipRemaining)),
+      extraLeft: money(
+        sumDecimals(
+          group
+            .filter((tender) => tender.saleId === ownSaleId)
+            .map((tender) => decimal(tender.tipRemaining)),
+        ),
       ),
       pending: pending !== undefined,
       allowedHere: refused === null,

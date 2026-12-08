@@ -890,7 +890,7 @@ describe("a tip on the deposit's payment", () => {
 
     const card = await tenderOf(depositId);
     const view = await viewOf(saleId);
-    expect(view.ways.find((way) => way.way === card)?.extraLeft).toBe("0");
+    expect(view.ways.find((way) => way.way === card)?.extraLeft).toBe("0.00");
     expect(view.choices.extra.available).toBe(false);
     const ask = { purpose: "extra", amount: "2.00", extra: "0.00", way: card };
     const shown = await previewGiveBack(saleId, ask);
