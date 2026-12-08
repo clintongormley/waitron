@@ -167,6 +167,46 @@ describe("opening and closing", () => {
       opener.remove();
     }
   });
+
+  it("opens once drawn when its page asks to place it before it was first drawn", async () => {
+    const container = await mount("<div></div>");
+    const el = document.createElement("wt-step-sheet");
+    el.heading = "Why?";
+    el.innerHTML = ROWS;
+    el.open = true;
+    container.append(el);
+    el.reposition();
+    await el.updateComplete;
+    await expect.element(page.getByRole("dialog", { name: "Why?" })).toBeVisible();
+    expect(deepActive()).toBe(el.querySelectorAll("button")[2]);
+  });
+
+  it("leaves no rejected promise when its page puts it back and takes it off again before it reopens, and opens once put back", async () => {
+    const el = await openSheet();
+    const failures: unknown[] = [];
+    const failed = (event: PromiseRejectionEvent) => failures.push(event.reason);
+    window.addEventListener("unhandledrejection", failed);
+    onTestFinished(() => window.removeEventListener("unhandledrejection", failed));
+    el.remove();
+    host.append(el);
+    el.remove();
+    await frames(2);
+    expect(failures).toEqual([]);
+    host.append(el);
+    await expect.element(page.getByRole("dialog", { name: "Why?" })).toBeVisible();
+    await expect.poll(deepActive).toBe(el.querySelectorAll("button")[2]);
+  });
+
+  it("stays closed when its page closes it while it is off the page and then puts it back", async () => {
+    const el = await openSheet();
+    el.remove();
+    el.open = false;
+    host.append(el);
+    await el.updateComplete;
+    expect(el.hasAttribute("open")).toBe(false);
+    expect(layer(el).matches(":popover-open")).toBe(false);
+    expect(page.getByRole("dialog").query()).toBeNull();
+  });
 });
 
 function dragFromHeading(el: WtStepSheet, travelX: number, travelY: number): void {
@@ -296,6 +336,32 @@ describe("modal sheets", () => {
     expect(reasons).toEqual(["close"]);
   });
 
+  it("keeps a modal that is not a form to the form width at a wide window", async () => {
+    const original = [window.innerWidth, window.innerHeight] as const;
+    try {
+      await page.viewport(1280, 800);
+      const el = await openSheet("modal");
+      const dialog = el
+        .shadowRoot!.querySelector("wt-dialog")!
+        .shadowRoot!.querySelector("dialog")!;
+      const probe = document.createElement("div");
+      probe.style.inlineSize = "var(--wt-form-max-width)";
+      host.append(probe);
+      const formWidth = probe.getBoundingClientRect().width;
+      expect(formWidth).toBeGreaterThan(0);
+      expect(formWidth).toBeLessThan(1280);
+      expect(dialog.getBoundingClientRect().width).toBeCloseTo(formWidth, 0);
+    } finally {
+      await page.viewport(...original);
+    }
+  });
+
+  it("draws no close cross on a form without a close label", async () => {
+    const el = await openSheet("modal form-layout");
+    await expect.element(page.getByRole("dialog", { name: "Why?" })).toBeVisible();
+    expect(el.shadowRoot!.querySelector("wt-icon-button")).toBeNull();
+  });
+
   it("keeps an open form docked on a phone and centred on either side of a resize", async () => {
     const viewport = { width: window.innerWidth, height: window.innerHeight };
     try {
@@ -408,6 +474,53 @@ describe("modal sheets", () => {
       await page.viewport(...original);
     }
   });
+
+  it("centres an open modal when its page sets centered, and docks it again when unset", async () => {
+    const original = [window.innerWidth, window.innerHeight] as const;
+    try {
+      await page.viewport(1280, 800);
+      const el = await openSheet('modal style="--wt-step-sheet-centered-width: 400px"');
+      const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+      const box = () => dialog.shadowRoot!.querySelector("dialog")!.getBoundingClientRect();
+      await expect.poll(() => box().bottom).toBeCloseTo(800, 0);
+      el.centered = true;
+      await el.updateComplete;
+      await expect.poll(() => box().width).toBeCloseTo(400, 0);
+      await expect.poll(() => box().y + box().height / 2).toBeCloseTo(400, 0);
+      el.centered = false;
+      await el.updateComplete;
+      await expect.poll(() => box().bottom).toBeCloseTo(800, 0);
+    } finally {
+      await page.viewport(...original);
+    }
+  });
+
+  it("leaves focus where a person put it when its page changes the message or busy", async () => {
+    const el = await openSheet("modal");
+    const last = el.querySelectorAll("button")[3]!;
+    last.focus();
+    el.message = "Refund refused";
+    await el.updateComplete;
+    await frames(2);
+    expect(deepActive()).toBe(last);
+    el.busy = true;
+    await el.updateComplete;
+    await frames(2);
+    expect(deepActive()).toBe(last);
+  });
+
+  it("tells its page nothing, and stays open, when its window is asked to close for another reason", async () => {
+    const el = await openSheet("modal");
+    const reasons: string[] = [];
+    el.addEventListener("wt-step-sheet-dismiss", (event) => {
+      reasons.push((event as CustomEvent<{ reason: string }>).detail.reason);
+    });
+    const dialog = el.shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
+    for (const reason of ["cancel", "navigation", "signout"] as const)
+      expect(await dialog.requestClose(reason)).toBe(false);
+    expect(reasons).toEqual([]);
+    await expect.element(page.getByRole("dialog", { name: "Why?" })).toBeVisible();
+  });
 });
 
 describe("a window opened over the sheet", () => {
@@ -475,6 +588,13 @@ describe("events", () => {
   it("draws no Back without a back-label", async () => {
     const { el } = await openInShadow();
     expect(back(el)).toBeNull();
+  });
+
+  it("sends wt-step-sheet-dismiss for a form's close cross, keeping its click inside", async () => {
+    const { events, clicks } = await openInShadow('modal form-layout close-label="Close refund"');
+    await page.getByRole("button", { name: "Close refund" }).click();
+    expect(events.map((event) => event.detail)).toEqual([{ reason: "close" }]);
+    expect(clicks).toEqual([]);
   });
 
   it("sends wt-step-sheet-dismiss for Escape, claiming the key, and stays open until its page closes it", async () => {
@@ -554,6 +674,13 @@ describe("busy", () => {
     expect(sheet(el).hasAttribute("aria-busy")).toBe(false);
     await userEvent.click(row);
     expect(taps).toHaveLength(1);
+  });
+
+  it("leaves a row's tick box as it was when tapped while busy", async () => {
+    const el = await openSheet("busy", '<label><input type="checkbox" />Refund the tip</label>');
+    const tick = el.querySelector("input")!;
+    await userEvent.click(tick);
+    expect(tick.checked).toBe(false);
   });
 });
 
@@ -686,6 +813,7 @@ describe("continuing a menu sheet from its anchor", () => {
   it("on a wide window draws the menu's panel, lined up with the anchor's start and 8 px above it", async () => {
     await page.viewport(1280, 900);
     const { el, opener } = await anchoredSheet("left: 600px; top: 600px");
+    expect(el.align).toBe("start");
     host.style.setProperty("--wt-radius-lg", "19px");
     const box = sheet(el).getBoundingClientRect();
     expect(el.hasAttribute("data-sheet-panel")).toBe(true);
@@ -916,6 +1044,19 @@ describe("continuing a menu sheet from its anchor", () => {
     expect(sheet(el).getBoundingClientRect().bottom).toBeGreaterThan(300);
   });
 
+  it("follows a floor that replaced its first one when that grows", async () => {
+    const { el } = await flooredSheet(6, "bottom: 0; height: 80px", 200);
+    const next = document.createElement("div");
+    next.style.cssText = "position: fixed; right: 0; bottom: 0; width: 400px; height: 80px";
+    host.append(next);
+    el.floor = next;
+    await el.updateComplete;
+    await frames(4);
+    expect(sheet(el).getBoundingClientRect().bottom).toBeCloseTo(712, 0);
+    next.style.height = "145px";
+    await expect.poll(() => sheet(el).getBoundingClientRect().bottom).toBeCloseTo(655 - 8, 0);
+  });
+
   it("grows up from its floor, rows whole, when a message arrives once it is held there", async () => {
     const { el } = await flooredSheet(6, "bottom: 0; height: 80px", 200);
     // Placements started by opening have finished, so only the message can move it now.
@@ -1012,6 +1153,46 @@ describe("continuing a menu sheet from its anchor", () => {
     const box = sheet(el).getBoundingClientRect();
     expect(box.height).toBeGreaterThan(height + 100);
     expect(box.bottom).toBeLessThanOrEqual(792.5);
+  });
+
+  it("still follows a row it already held when its page adds another, hidden, row", async () => {
+    await page.viewport(1280, 800);
+    const { el } = await anchoredSheet("right: 30px; top: 100px", 'align="end"');
+    const opener = el.anchor as HTMLElement;
+    await frames(2);
+    const { height } = sheet(el).getBoundingClientRect();
+    opener.style.top = `${792 - height - 8 - 44}px`;
+    el.reposition();
+    el.insertAdjacentHTML("beforeend", "<button hidden>Comp the dish</button>");
+    await frames(2);
+    const row = el.querySelectorAll("button")[3]!;
+    row.style.blockSize = `${row.getBoundingClientRect().height + 120}px`;
+    await frames(4);
+    const rows = sheet(el).querySelector<HTMLElement>('[part="rows"]')!;
+    expect(rows.scrollHeight).toBeLessThanOrEqual(rows.clientHeight + 1);
+    expect(sheet(el).getBoundingClientRect().height).toBeGreaterThan(height + 100);
+  });
+
+  it("follows a row that grows once it is closed and opened again", async () => {
+    await page.viewport(1280, 800);
+    const { el } = await anchoredSheet("right: 30px; top: 100px", 'align="end"');
+    const opener = el.anchor as HTMLElement;
+    el.open = false;
+    await el.updateComplete;
+    el.open = true;
+    await el.updateComplete;
+    await frames(2);
+    const { height } = sheet(el).getBoundingClientRect();
+    opener.style.top = `${792 - height - 8 - 44}px`;
+    el.reposition();
+    expect(sheet(el).getBoundingClientRect().bottom).toBeCloseTo(792, 0);
+    await frames(2);
+    const row = el.querySelector<HTMLElement>("button:last-of-type")!;
+    row.style.blockSize = `${row.getBoundingClientRect().height + 120}px`;
+    await frames(4);
+    const rows = sheet(el).querySelector<HTMLElement>('[part="rows"]')!;
+    expect(rows.scrollHeight).toBeLessThanOrEqual(rows.clientHeight + 1);
+    expect(sheet(el).getBoundingClientRect().height).toBeGreaterThan(height + 100);
   });
 
   it("stops watching a row once it leaves the sheet", async () => {
@@ -1179,6 +1360,9 @@ describe("continuing a menu sheet from its anchor", () => {
     for (const row of el.querySelectorAll("button")) row.remove();
     await frames(2);
     const recording = recordFrames(() => sheet(el));
+    onTestFinished(() => {
+      recording.stop();
+    });
     el.open = true;
     void el.updateComplete.then(() => el.insertAdjacentHTML("beforeend", answers(5)));
     await expect.poll(() => el.querySelectorAll("wt-answer-row")).toHaveLength(5);
@@ -1191,6 +1375,9 @@ describe("continuing a menu sheet from its anchor", () => {
     const { menu, panel, step } = await fromLowMenu();
     const menuTop = panel.getBoundingClientRect().top;
     const recording = recordFrames(() => sheet(step));
+    onTestFinished(() => {
+      recording.stop();
+    });
     menu.hide();
     step.insertAdjacentHTML("beforeend", answers(4));
     step.open = true;
@@ -1211,6 +1398,9 @@ describe("continuing a menu sheet from its anchor", () => {
       const menuLayer = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
       const seen: { shown: boolean; dims: number }[] = [];
       let running = true;
+      onTestFinished(() => {
+        running = false;
+      });
       const tick = () => {
         if (!running) return;
         const open = [
@@ -1277,6 +1467,9 @@ describe("continuing a menu sheet from its anchor", () => {
     menu.replaceChildren();
     menu.insertAdjacentHTML("beforeend", menuRows(3));
     const recording = recordFrames(() => panel);
+    onTestFinished(() => {
+      recording.stop();
+    });
     menu.show();
     step.open = false;
     await step.updateComplete;
@@ -1294,6 +1487,34 @@ describe("continuing a menu sheet from its anchor", () => {
     );
     const box = sheet(el).getBoundingClientRect();
     expect([box.left, box.right]).toEqual([860, 1272]);
+  });
+
+  it("closed as a panel and opened again at once as a bottom sheet, is seen from its first frame", async () => {
+    await page.viewport(1280, 900);
+    const { el } = await anchoredSheet("left: 600px; top: 600px");
+    const opener = el.anchor;
+    await frames(2);
+    el.open = false;
+    await el.updateComplete;
+    await frames(2);
+    const recording = recordFrames(() => sheet(el));
+    onTestFinished(() => {
+      recording.stop();
+    });
+    el.anchor = opener;
+    el.open = true;
+    await el.updateComplete;
+    expect(el.hasAttribute("data-sheet-panel")).toBe(true);
+    el.open = false;
+    await el.updateComplete;
+    el.anchor = null;
+    el.open = true;
+    await el.updateComplete;
+    await frames(3);
+    const drawn = recording.stop();
+    expect(el.hasAttribute("data-sheet-panel")).toBe(false);
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(drawn.every((frame) => frame.shown)).toBe(true);
   });
 
   it("centres the panel when its anchor is not drawn as it opens", async () => {
@@ -1333,6 +1554,45 @@ describe("continuing a menu sheet from its anchor", () => {
     await expect.poll(phone).toEqual([0, 390, 844]);
     expect(el.hasAttribute("data-sheet-panel")).toBe(false);
   });
+
+  it.each([
+    { width: 390, seenFromFirstFrame: true },
+    { width: 1280, seenFromFirstFrame: false },
+  ])(
+    "opened with no menu open at $width wide, dims the page from its first frame",
+    async ({ width, seenFromFirstFrame }) => {
+      await page.viewport(width, 900);
+      const el = (await mount(
+        `<wt-step-sheet heading="Move to station">${ROWS}</wt-step-sheet>`,
+      )) as WtStepSheet;
+      const opener = document.createElement("button");
+      opener.style.cssText = "position: fixed; width: 44px; height: 44px; left: 300px; top: 600px";
+      host.append(opener);
+      el.anchor = opener;
+      const seen: { shown: boolean; dimmed: boolean }[] = [];
+      let running = true;
+      onTestFinished(() => {
+        running = false;
+      });
+      const tick = () => {
+        if (!running) return;
+        seen.push({
+          shown: sheet(el).checkVisibility({ opacityProperty: true }),
+          dimmed: getComputedStyle(layer(el)).backgroundColor !== "rgba(0, 0, 0, 0)",
+        });
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      el.open = true;
+      await el.updateComplete;
+      await frames(3);
+      running = false;
+      expect(seen.length).toBeGreaterThan(2);
+      expect(seen.filter((frame) => !frame.dimmed)).toEqual([]);
+      expect(seen[0]!.shown).toBe(seenFromFirstFrame);
+      expect(seen.at(-1)!.shown).toBe(true);
+    },
+  );
 });
 
 describe("on a phone, keeping clear of the row it acts on", () => {
@@ -1347,11 +1607,19 @@ describe("on a phone, keeping clear of the row it acts on", () => {
   /** A 390 × 844 order 2000 px long that scrolls under a 60 px header, scrolled `scrolled` px, with
    * a 100 px row at `rowTop` in it, and a step of `count` reasons, then `after`, opened on that row.
    * With `fits` the order is 844 px long; with `scrolls: false` it is that long and cannot scroll;
-   * `length` sets its length instead. */
+   * `length` sets its length instead; `keyboard` is the on-screen keyboard's height. */
   async function phoneStep(
     rowTop: number,
     count: number,
-    { clear = true, scrolls = true, fits = false, length = 0, scrolled = 0, after = "" } = {},
+    {
+      clear = true,
+      scrolls = true,
+      fits = false,
+      length = 0,
+      scrolled = 0,
+      after = "",
+      keyboard = "",
+    } = {},
   ) {
     await page.viewport(390, 844);
     const order = document.createElement("div");
@@ -1368,6 +1636,7 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     host.append(order);
     order.scrollTop = scrolled;
     if (clear) step.clear = row;
+    if (keyboard) host.style.setProperty("--wt-keyboard-inset", keyboard);
     await opened(step);
     return { step, row, order };
   }
@@ -1423,7 +1692,7 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     expect(sheet(step).style.maxHeight).toBe("");
   });
 
-  it("gives an order with empty space below its end just enough room to lift a low row in one placement", async () => {
+  it("gives an order with empty space below its end just enough room to lift a low row, once its placement has settled", async () => {
     const { step, row, order } = await phoneStep(575, 2, { length: 677, clear: false });
     order.style.boxSizing = "border-box";
     order.style.setProperty("min-height", "844px", "important");
@@ -1435,6 +1704,20 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     expect(order.style.minHeight).toBe("844px");
     expect(order.style.getPropertyPriority("min-height")).toBe("important");
     expect(order.style.maxHeight).toBe("");
+  });
+
+  it("gives an order whose style sheet sets its least height just enough room to lift a low row, once its placement has settled", async () => {
+    const { step, row, order } = await phoneStep(575, 2, { length: 677, clear: false });
+    const rule = document.createElement("style");
+    rule.textContent = ".at-least { box-sizing: border-box; min-height: 844px }";
+    host.append(rule);
+    order.classList.add("at-least");
+    step.clear = row;
+    await frames(3);
+    expect(order.scrollTop).toBeGreaterThan(0);
+    expect(box(row).bottom).toBeCloseTo(box(sheet(step)).top - 8, 0);
+    expect(order.scrollHeight).toBe(order.clientHeight + order.scrollTop);
+    expect(order.style.minHeight).toBe("");
   });
 
   it("scrolls the page where the box a low row sits in grows with its content, never padding that box", async () => {
@@ -1504,6 +1787,16 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     removed.step.remove();
     expect(removed.order.style.paddingBlockEnd).toBe("");
     expect(removed.order.scrollHeight).toBe(2000);
+  });
+
+  it("leaves the order alone when the window resizes after it closed", async () => {
+    const { step, order } = await phoneStep(1900, 3, { scrolled: 1156 });
+    step.open = false;
+    await step.updateComplete;
+    await page.viewport(390, 800);
+    await frames(2);
+    expect(order.style.paddingBlockEnd).toBe("");
+    expect(order.scrollTop).toBe(1156);
   });
 
   it("puts an order's own padding back as it was, even one marked important", async () => {
@@ -1588,6 +1881,7 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     await frames(3);
     expect(box(sheet(first)).top).toBeLessThan(box(sheet(second)).top);
     expect(box(row).bottom).toBeCloseTo(box(sheet(first)).top - 8, 0);
+    expect(rows(first).scrollHeight).toBeLessThanOrEqual(rows(first).clientHeight + 1);
   });
 
   it("gives the room back when it no longer keeps clear of a row", async () => {
@@ -1614,6 +1908,26 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     step.clear = high;
     await frames(3);
     expect(other.scrollTop).toBe(0);
+    expect(order.style.paddingBlockEnd).toBe("");
+    expect(order.scrollHeight).toBe(2000);
+  });
+
+  it("gives the room back when it keeps clear of a row already clear in a list inside the order", async () => {
+    const { step, order } = await phoneStep(1900, 3, { scrolled: 1156 });
+    expect(order.scrollHeight).toBeGreaterThan(2000);
+    const list = document.createElement("div");
+    list.style.cssText =
+      "position: fixed; top: 0; left: 0; right: 0; height: 300px; overflow: auto";
+    const content = document.createElement("div");
+    content.style.cssText = "height: 600px";
+    const high = document.createElement("div");
+    high.style.cssText = "height: 50px";
+    content.append(high);
+    list.append(content);
+    order.firstElementChild!.append(list);
+    step.clear = high;
+    await frames(3);
+    expect(list.scrollTop).toBe(0);
     expect(order.style.paddingBlockEnd).toBe("");
     expect(order.scrollHeight).toBe(2000);
   });
@@ -1704,12 +2018,143 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     expect(rows(step).scrollHeight).toBeLessThanOrEqual(rows(step).clientHeight);
   });
 
+  it("scrolls a row 8 px above a sheet raised by the on-screen keyboard", async () => {
+    const { step, row } = await phoneStep(500, 3, { keyboard: "300px" });
+    expect(Math.round(box(sheet(step)).bottom)).toBe(544);
+    expect(box(row).bottom).toBeCloseTo(box(sheet(step)).top - 8, 0);
+  });
+
   it("grows to keep a marked row whole when it arrives after the sheet was capped", async () => {
     const { step } = await phoneStep(700, 1, { scrolls: false });
     step.insertAdjacentHTML("beforeend", reasons(4) + go);
     await expect.poll(() => box(kept(step)).bottom <= box(rows(step)).bottom).toBe(true);
     expect(rows(step).scrollHeight).toBeLessThanOrEqual(rows(step).clientHeight);
     expect(Math.round(box(sheet(step)).bottom)).toBe(844);
+  });
+
+  it("leaves the order alone when its page asks a closed sheet to place itself again", async () => {
+    const { step, order } = await phoneStep(1900, 3, { scrolled: 1156 });
+    step.open = false;
+    await step.updateComplete;
+    step.reposition();
+    await frames(2);
+    expect(order.style.paddingBlockEnd).toBe("");
+    expect(order.scrollHeight).toBe(2000);
+    expect(order.scrollTop).toBe(1156);
+  });
+
+  it("leaves the order alone when its page changes a closed sheet's heading or centring", async () => {
+    const { step, order } = await phoneStep(1900, 3, { scrolled: 1156 });
+    step.open = false;
+    await step.updateComplete;
+    step.heading = "Why not?";
+    await step.updateComplete;
+    step.centered = true;
+    await step.updateComplete;
+    await frames(2);
+    expect(order.style.paddingBlockEnd).toBe("");
+    expect(order.scrollHeight).toBe(2000);
+    expect(order.scrollTop).toBe(1156);
+  });
+
+  it("scrolls the page where the box a low row sits in grows with its content, though its style sheet marks its padding important", async () => {
+    await page.viewport(390, 844);
+    const step = (await mount(
+      `<wt-step-sheet heading="Why?" back-label="Hake">${reasons(2)}</wt-step-sheet>`,
+    )) as WtStepSheet;
+    const rule = document.createElement("style");
+    rule.textContent = ".padded { padding-block-end: 0px !important }";
+    const tall = document.createElement("div");
+    tall.style.cssText = "height: 3000px; padding-top: 1000px; box-sizing: border-box";
+    const inner = document.createElement("div");
+    inner.className = "padded";
+    inner.style.cssText = "overflow: auto";
+    const row = document.createElement("div");
+    row.style.cssText = "margin-top: 100px; height: 100px";
+    inner.append(row);
+    tall.append(inner);
+    host.append(rule, tall);
+    document.scrollingElement!.scrollTop = 400;
+    step.clear = row;
+    await opened(step);
+    expect(document.scrollingElement!.scrollTop).toBeGreaterThan(400);
+    expect(box(row).bottom).toBeCloseTo(box(sheet(step)).top - 8, 0);
+    expect(inner.style.paddingBlockEnd).toBe("");
+    expect(inner.clientHeight).toBe(200);
+  });
+
+  it("covers the row a row menu's sheet acts on rather than scroll the order", async () => {
+    const order = document.createElement("div");
+    order.style.cssText = "position: fixed; inset: 0; overflow: auto";
+    const content = document.createElement("div");
+    content.style.cssText = "position: relative; height: 2000px";
+    const row = document.createElement("div");
+    row.style.cssText = "position: absolute; left: 0; right: 0; top: 700px; height: 100px";
+    content.append(row);
+    order.append(content);
+    await page.viewport(390, 844);
+    const menu = (await mount(
+      `<wt-row-actions label="Dish" bottom-sheet><wt-menu-row action label="Void"></wt-menu-row><wt-menu-row action label="Move"></wt-menu-row><wt-menu-row action label="Discount"></wt-menu-row></wt-row-actions>`,
+    )) as WtRowActions;
+    host.append(order);
+    menu.clear = row;
+    await menu.updateComplete;
+    menu.show();
+    const panel = actionSheetPart(menu.shadowRoot!, "sheet");
+    await expect.poll(() => Math.round(panel.getBoundingClientRect().bottom)).toBe(844);
+    await frames(3);
+    expect(order.scrollTop).toBe(0);
+    expect(order.style.paddingBlockEnd).toBe("");
+    expect(panel.getBoundingClientRect().top).toBeLessThan(box(row).bottom);
+  });
+
+  it("scrolls a row in a list under a header only to 8 px under the list's top", async () => {
+    await page.viewport(390, 844);
+    const step = (await mount(
+      `<wt-step-sheet heading="Why?" back-label="Hake">${reasons(14)}</wt-step-sheet>`,
+    )) as WtStepSheet;
+    const screen = document.createElement("div");
+    screen.style.cssText = "position: fixed; inset: 0; display: flex; flex-direction: column";
+    const header = document.createElement("div");
+    header.style.cssText = "flex: none; height: 60px";
+    const list = document.createElement("div");
+    list.style.cssText = "flex: 1; min-height: 0; overflow: auto";
+    const content = document.createElement("div");
+    content.style.cssText = "position: relative; height: 2000px";
+    const row = document.createElement("div");
+    row.style.cssText = "position: absolute; left: 0; right: 0; top: 640px; height: 100px";
+    content.append(row);
+    list.append(content);
+    screen.append(header, list);
+    host.append(screen);
+    step.clear = row;
+    await opened(step);
+    expect(list.scrollTop).toBeGreaterThan(0);
+    expect(box(row).top).toBeCloseTo(68, 0);
+    expect(box(sheet(step)).top).toBeCloseTo(176, 0);
+  });
+
+  it("leaves a row whose top is already under the header where it is, ending the sheet 8 px below it", async () => {
+    const { step, row, order } = await phoneStep(530, 20, { scrolled: 500 });
+    expect(order.scrollTop).toBe(500);
+    expect(box(row).bottom).toBeCloseTo(130, 0);
+    expect(box(sheet(step)).top).toBeCloseTo(138, 0);
+  });
+
+  it("keeps every row up to the marked one whole when it is placed again with its rows scrolled", async () => {
+    const { step } = await phoneStep(700, 3, { scrolls: false, after: go + reasons(30) });
+    const cap = sheet(step).style.maxHeight;
+    expect(cap).not.toBe("");
+    rows(step).scrollTop = 120;
+    expect(rows(step).scrollTop).toBe(120);
+    const last = step.querySelector<HTMLElement>("wt-answer-row:last-of-type")!;
+    const before = rows(step).scrollHeight;
+    last.style.minHeight = `${box(last).height + 35}px`;
+    await expect.poll(() => rows(step).scrollHeight).toBeGreaterThan(before);
+    await frames(5);
+    expect(sheet(step).style.maxHeight).toBe(cap);
+    rows(step).scrollTop = 0;
+    expect(box(kept(step)).bottom).toBeLessThanOrEqual(box(rows(step)).bottom);
   });
 });
 
@@ -1929,6 +2374,13 @@ describe("keeping focus in the sheet", () => {
     expect(deepActive()).toBe(sheet(el));
   });
 
+  it("sends Shift+Tab from a sheet that takes focus itself to its last control", async () => {
+    const el = await openBetweenButtons("focus-sheet");
+    expect(deepActive()).toBe(sheet(el));
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(deepActive()).toBe(increase(el));
+  });
+
   it("focuses an answer row's button when the sheet is created already open", async () => {
     const el = (await mount(
       `<wt-step-sheet heading="Why?" back-label="Void 1 Croquettes" open>${RICH_ROWS}</wt-step-sheet>`,
@@ -1959,6 +2411,18 @@ describe("keeping focus in the sheet", () => {
     expect(deepActive()).toBe(rowButton(el.querySelector("wt-answer-row")!));
     await userEvent.keyboard("{Escape}");
     expect(events.map((event) => event.detail)).toEqual([{ reason: "escape" }]);
+  });
+
+  it("moves focus to the new first row when the page replaces the focused row inside a group", async () => {
+    const el = await openBetweenButtons(
+      "",
+      '<div role="group"><button>Kitchen</button><button>Bar</button></div>',
+    );
+    const group = el.querySelector('[role="group"]')!;
+    expect(deepActive()?.textContent).toBe("Kitchen");
+    group.innerHTML = "<button>Terrace</button><button>Dining room</button>";
+    await el.updateComplete;
+    expect(deepActive()).toBe(group.querySelector("button"));
   });
 
   it("leaves focus that is still inside the sheet where it is when the rows change", async () => {
@@ -2037,6 +2501,28 @@ describe("keeping focus in the sheet", () => {
       opener.remove();
     }
   });
+
+  it("waits for a row still drawing inside a plain box before focusing the first control", async () => {
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    try {
+      opener.focus();
+      const el = (await mount(
+        '<wt-step-sheet heading="Why?"><div><test-slow-row></test-slow-row></div><button>Entry error</button></wt-step-sheet>',
+      )) as WtStepSheet;
+      el.open = true;
+      await nextTask();
+      expect(layer(el).matches(":popover-open")).toBe(true);
+      expect(document.activeElement).toBe(opener);
+      const slow = el.querySelector<SlowRow>("test-slow-row")!;
+      slow.innerHTML = "<button>Fewer</button>";
+      slow.release();
+      await el.updateComplete;
+      expect(deepActive()?.textContent).toBe("Fewer");
+    } finally {
+      opener.remove();
+    }
+  });
 });
 
 test("a Back a page puts in a menu sheet's rows starts where a step's own Back does", async () => {
@@ -2067,6 +2553,56 @@ test("a Back a page puts in a menu sheet's rows starts where a step's own Back d
     await expect.poll(() => Math.round(panel.getBoundingClientRect().bottom)).toBe(844);
     const chevron = menu.querySelector("wt-icon")!.getBoundingClientRect().left;
     expect(chevron - panel.getBoundingClientRect().left).toBeCloseTo(ownChevron - ownSheet, 0);
+  } finally {
+    await page.viewport(1280, 900);
+  }
+});
+
+test("a row menu's panel takes its row's top corners only while it is drawn level with its trigger", async () => {
+  const opened = async (top: number) => {
+    const menu = (await mount(
+      `<wt-row-actions label="Table 4" bottom-sheet opens-over style="position: fixed; top: ${top}px; left: 36px"><button>Edit</button></wt-row-actions>`,
+    )) as WtRowActions;
+    const trigger = menu.shadowRoot!.querySelector("button")!;
+    await userEvent.click(trigger);
+    return { trigger, panel: actionSheetPart(menu.shadowRoot!, "sheet") };
+  };
+  const tops = (panel: HTMLElement) => {
+    const drawn = getComputedStyle(panel);
+    return [drawn.borderTopLeftRadius, drawn.borderTopRightRadius];
+  };
+  try {
+    await page.viewport(1280, 900);
+    const level = await opened(16);
+    await expect
+      .poll(() => level.panel.getBoundingClientRect().top)
+      .toBeCloseTo(level.trigger.getBoundingClientRect().top, 0);
+    const row = getComputedStyle(level.trigger).borderTopLeftRadius;
+    const own = getComputedStyle(level.panel).borderBottomLeftRadius;
+    expect(row).not.toBe(own);
+    expect(tops(level.panel)).toEqual([row, row]);
+
+    await page.viewport(390, 844);
+    await expect.poll(() => Math.round(level.panel.getBoundingClientRect().bottom)).toBe(844);
+    expect(tops(level.panel)).not.toContain(row);
+    cleanup();
+
+    await page.viewport(1280, 900);
+    const above = await opened(300);
+    await expect
+      .poll(() => above.panel.getBoundingClientRect().bottom)
+      .toBeCloseTo(above.trigger.getBoundingClientRect().top - 8, 0);
+    expect(tops(above.panel)).toEqual([own, own]);
+    cleanup();
+
+    // The window's 8 px margin holds the panel half a pixel below a trigger drawn at 7.5 px.
+    const nearly = await opened(7.5);
+    await expect
+      .poll(
+        () => nearly.panel.getBoundingClientRect().top - nearly.trigger.getBoundingClientRect().top,
+      )
+      .toBe(0.5);
+    expect(tops(nearly.panel)).toEqual([own, own]);
   } finally {
     await page.viewport(1280, 900);
   }
