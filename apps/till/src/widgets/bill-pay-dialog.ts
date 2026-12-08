@@ -27,8 +27,7 @@ import {
 } from "./payment-taken.js";
 import { outsideCardFields, outsideCardValues } from "./outside-card.js";
 import type { OutsideCardDetails } from "../api/payments-api.js";
-import { LANDSCAPE_PHONE } from "./chooser-styles.js";
-import { MediaQueryController } from "../state/media-query-controller.js";
+import { SidewaysFoot } from "./sideways-foot.js";
 import { CashFit, compactKeys } from "./compact-keys.js";
 import {
   quietPay,
@@ -289,7 +288,7 @@ export class TillBillPayDialog extends LitElement {
   readonly #takeOff = new BookingTakeOff(this);
   readonly #editedAmounts = new Set<Field>();
   @state() private selectedAmount: PayAmountName | null = null;
-  readonly #landscape = new MediaQueryController(this, LANDSCAPE_PHONE);
+  readonly #landscape = new SidewaysFoot(this, "data-quiet-pay-");
   readonly #compactKeys = compactKeys(this);
   readonly #cashFit = new CashFit(this, this.#compactKeys);
   @state() private simulationOutcome: "captured" | "declined" | "attempting" = "captured";

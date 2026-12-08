@@ -25,8 +25,8 @@ import "@waitron/ui/src/components/wt-placeholder.js";
 import { fill, t } from "../i18n/t.js";
 import { guestLanguage, type GuestBillDiscount, type GuestBillView } from "../state/guest-bill.js";
 import { chosenGuestTip, type GuestTipPercent } from "../state/guest-tip.js";
-import { MediaQueryController } from "../state/media-query-controller.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
+import { SidewaysFoot } from "./sideways-foot.js";
 import {
   guestTipChoices,
   guestTipFoot,
@@ -149,8 +149,8 @@ export class TillGuestBill extends LitElement {
   @property({ type: Boolean }) tipStep = false;
   @state() private tip: GuestTipPercent | null = null;
   #shownStep?: boolean;
-  #refocus: string | null = null;
-  readonly #landscape = new MediaQueryController(this, LANDSCAPE_PHONE);
+  #headingFocus = false;
+  readonly #landscape = new SidewaysFoot(this, "data-guest-");
 
   get #onTipStep(): boolean {
     return this.tipStep && this.tipOffered;
@@ -162,27 +162,16 @@ export class TillGuestBill extends LitElement {
     const focused = this.shadowRoot!.activeElement;
     // Focus follows the step to its heading, unless it sits on the language choice, which stays.
     if (this.#shownStep !== undefined && shown !== this.#shownStep)
-      this.#refocus = focused?.closest(".top") ? null : "#guest-bill-heading";
-    // Turning the phone redraws the heading and the foot's buttons, so focus on them must follow.
-    else if (focused?.id === "guest-bill-heading") this.#refocus = "#guest-bill-heading";
-    else if (focused?.matches("wt-foot-button-bar > wt-button")) {
-      const key = focused.getAttributeNames().find((name) => name.startsWith("data-guest-"));
-      this.#refocus = key ? `[${key}]` : null;
-    } else this.#refocus = null;
+      this.#headingFocus = !focused?.closest(".top");
+    // Turning the phone redraws the heading, so focus on it must follow.
+    else this.#headingFocus = focused?.id === "guest-bill-heading";
     this.#shownStep = shown;
   }
 
   override updated(): void {
-    const selector = this.#refocus;
-    if (!selector) return;
-    this.#refocus = null;
-    const target = this.renderRoot.querySelector<HTMLElement>(selector);
-    // A new button hands focus on only once it has drawn the control inside it.
-    if (target instanceof LitElement)
-      void target.updateComplete.then(() => {
-        if (!this.shadowRoot?.activeElement) target.focus();
-      });
-    else target?.focus();
+    if (!this.#headingFocus) return;
+    this.#headingFocus = false;
+    this.renderRoot.querySelector<HTMLElement>("#guest-bill-heading")!.focus();
   }
 
   #step(tip: boolean): void {

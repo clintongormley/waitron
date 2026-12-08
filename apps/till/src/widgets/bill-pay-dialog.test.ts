@@ -5,6 +5,7 @@ import { setHelpMode, type WtButton } from "@waitron/ui";
 import {
   cleanupWidgets,
   expectNoA11yViolations,
+  focusThroughTurns,
   loadPhoneFont,
   mountWidget,
   pageAt,
@@ -4836,7 +4837,7 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
 });
 
 describe("till-bill-pay-dialog: Pay on a phone", () => {
-  const phonePay = () =>
+  const phonePay = (over: Partial<TillBillPayDialog> = {}) =>
     mount({
       quiet: true,
       handheld: true,
@@ -4848,9 +4849,32 @@ describe("till-bill-pay-dialog: Pay on a phone", () => {
       takesManualCard: true,
       invoiceChoiceOffered: true,
       equipment: equipmentWith(SECOND_READER),
+      ...over,
     });
   const box = (el: TillBillPayDialog, selector: string) =>
     root(el).querySelector(selector)!.getBoundingClientRect();
+
+  for (const [turned, from, to] of [
+    ["upright to sideways", [390, 844], [844, 390]],
+    ["sideways to upright", [844, 390], [390, 844]],
+  ] as const) {
+    for (const [button, method, over] of [
+      ["Charge", "card", {}],
+      ["Cash", "cash", {}],
+      ["Card for the other card machine", "manual", { takesReaderCard: false }],
+    ] as const) {
+      it(`keeps focus on ${button} when the phone turns ${turned} and back`, async () => {
+        await pageAt(from[0], from[1]);
+        onTestFinished(resetPage);
+        const el = await phonePay(over);
+        await showCardQuote(el, "120.00");
+        el.checkedQuote = { ...el.checkedQuote!, cash: el.checkedQuote!.preview };
+        await el.updateComplete;
+        const turns = await focusThroughTurns(el, `data-quiet-pay-${method}`, [to, from]);
+        expect(turns).toEqual([true, true, true]);
+      });
+    }
+  }
 
   it.each([
     [1024, 768, 69],

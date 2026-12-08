@@ -286,6 +286,33 @@ export async function resetPage(): Promise<void> {
 }
 
 /**
+ * Focuses the control inside `host`'s foot button carrying `attribute`, then turns the page to each
+ * frame in `turns` in order (a frame wider than tall draws the foot as a row), and reports whether
+ * that button held focus before the first turn and after each one.
+ */
+export async function focusThroughTurns(
+  host: HTMLElement & { updateComplete: Promise<boolean> },
+  attribute: string,
+  turns: readonly (readonly [number, number])[],
+): Promise<boolean[]> {
+  type Drawn = HTMLElement & { updateComplete: Promise<boolean> };
+  const button = () => host.shadowRoot!.querySelector<Drawn>(`wt-foot-button-bar > [${attribute}]`);
+  const held = () => host.shadowRoot!.activeElement?.hasAttribute(attribute) ?? false;
+  button()!.shadowRoot!.querySelector("button")!.focus();
+  const seen = [held()];
+  for (const [width, height] of turns) {
+    await page.viewport(width, height);
+    await expect
+      .poll(() => button()?.closest("wt-foot-button-bar")?.getAttribute("layout") ?? null)
+      .toBe(width > height ? "row" : null);
+    await host.updateComplete;
+    await button()?.updateComplete;
+    seen.push(held());
+  }
+  return seen;
+}
+
+/**
  * A `--wt-font-family` value naming Noto Sans, loaded by {@link loadPhoneFont} from the server's
  * copy of the file, for a check of what fits on a phone: the page's `system-ui` is San Francisco on
  * macOS but the much wider DejaVu Sans on CI's Linux runner, while a phone draws Roboto or San

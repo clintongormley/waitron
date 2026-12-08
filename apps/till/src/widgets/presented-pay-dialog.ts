@@ -17,8 +17,7 @@ import {
 } from "./cash-pay.js";
 import { quietPay, quietPayStyles, quietTenderActions } from "./quiet-pay.js";
 import { payDeviceSheet, showPayDeviceSheet } from "./pay-device-sheet.js";
-import { LANDSCAPE_PHONE } from "./chooser-styles.js";
-import { MediaQueryController } from "../state/media-query-controller.js";
+import { SidewaysFoot } from "./sideways-foot.js";
 import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
 import type { CapabilityFlag } from "../layout.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
@@ -188,7 +187,7 @@ export class TillPresentedPayDialog extends LitElement {
   /** The refusal still shown: it goes when the field it names changes, or at the next request. */
   @state() private shownRefusal: PayRefusal | null = null;
   #rowWanted = false;
-  readonly #landscape = new MediaQueryController(this, LANDSCAPE_PHONE);
+  readonly #landscape = new SidewaysFoot(this, "data-quiet-pay-");
   @property({ attribute: false }) readerStop?: ReaderStopControl;
   /** The card payment out on a reader. */
   #sent: SentCard | null = null;

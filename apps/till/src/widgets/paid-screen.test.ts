@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vit
 import type { WtAmountBlock, WtButton, WtTopBar } from "@waitron/ui";
 import {
   cleanupWidgets,
+  focusThroughTurns,
   measured,
   mountWidget,
   pageAt,
@@ -219,7 +220,7 @@ describe("till-paid-screen", () => {
     expect(tops()).toEqual(before);
   });
 
-  it("puts Next first upright and last, at the right, on a landscape phone", async () => {
+  it("draws Next first upright and last on a landscape phone", async () => {
     const order = (el: TillPaidScreen) =>
       [...root(el).querySelectorAll("wt-foot-button-bar > wt-button")].map((button) =>
         button.getAttributeNames().find((name) => name.startsWith("data-pay-"))!,
@@ -232,6 +233,18 @@ describe("till-paid-screen", () => {
       .poll(() => order(el))
       .toEqual(["data-pay-rest", "data-pay-close", "data-pay-next"]);
   });
+
+  for (const [turned, from, to] of [
+    ["upright to sideways", [390, 844], [844, 390]],
+    ["sideways to upright", [844, 390], [390, 844]],
+  ] as const) {
+    it(`keeps focus on Next when the phone turns ${turned} and back`, async () => {
+      await pageAt(from[0], from[1]);
+      onTestFinished(resetPage);
+      const el = await mount({ payRest: "Pay the rest" });
+      expect(await focusThroughTurns(el, "data-pay-next", [to, from])).toEqual([true, true, true]);
+    });
+  }
 
   it("on a landscape phone, keeps the result whole below the top bar with a failed slip and a refusal in the foot, however far the list scrolls", async () => {
     await pageAt(844, 390);

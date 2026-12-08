@@ -558,6 +558,11 @@ the surrounding screen supplies its own bottom inset. Use the `footer` part to r
 when the buttons share the sheet's surface; a rule on that part that puts the link in a column
 beside the actions assumes the foot holds only the actions and the link.
 
+On the till, a screen that puts its foot's main button last on a sideways phone reads the turn from
+`SidewaysFoot` (`apps/till/src/widgets/sideways-foot.ts`), not from its own media query. Give it the
+start of the foot buttons' `data-` attribute: when an update draws the focused foot button afresh,
+it focuses the new copy, unless something else in the screen took focus meanwhile.
+
 `wt-choice-tile` exposes its own pressed state and native click, so a group can allow one choice or
 several without changing the tile. `check-position="none"` is for an immediate action and, on a tile
 that is not a pill, drops the pressed state too; `check-position="hidden"` draws no tick but keeps

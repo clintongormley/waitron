@@ -8,8 +8,8 @@ import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { largeSuccessMark, largeSuccessMarkStyles } from "@waitron/ui/src/success-mark.js";
 import { t } from "../i18n/t.js";
-import { MediaQueryController } from "../state/media-query-controller.js";
 import { LANDSCAPE_PHONE, PHONE_WIDTH } from "./chooser-styles.js";
+import { SidewaysFoot } from "./sideways-foot.js";
 import type { PaymentSlipAction } from "./pay-equipment.js";
 
 /** Print payment slip as the foot's link: once queued it is plain text, so it cannot print twice. */
@@ -205,7 +205,7 @@ export class TillPaidScreen extends LitElement {
   @property({ attribute: false }) backToTable: string | null = null;
   @property({ attribute: false }) slip: PaymentSlipAction | null = null;
   @state() private resultGiven = false;
-  readonly #landscape = new MediaQueryController(this, LANDSCAPE_PHONE);
+  readonly #landscape = new SidewaysFoot(this, "data-pay-");
 
   async focusBack({ preserveFocus = false } = {}): Promise<void> {
     await this.updateComplete;

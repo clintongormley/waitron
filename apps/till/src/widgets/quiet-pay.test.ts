@@ -19,7 +19,7 @@ function footOrder(row: boolean, ways: Parameters<typeof quietTenderActions>[3])
 describe("quietTenderActions", () => {
   const card = { run, retry: false };
 
-  it("puts the main button first upright and last, at the right, on a sideways phone", () => {
+  it("draws the main button first upright and last when sideways", () => {
     const withCard = { card, cash: { run }, manual: { run } };
     expect(footOrder(false, withCard)).toEqual(["data-quiet-pay-card", "data-quiet-pay-cash"]);
     expect(footOrder(true, withCard)).toEqual(["data-quiet-pay-cash", "data-quiet-pay-card"]);
