@@ -274,7 +274,7 @@ it("opens a listed agent immediately when its list refresh has failed", async ()
   await expect.poll(() => name()?.value).toBe("Kitchen box");
 });
 
-it("keeps a Forward address for Retry after the agent list refresh fails", async () => {
+it("keeps the Forward address and leaves the agent editor closed while the read is failing", async () => {
   const { screen, row, name, failRefresh } = await mountAgentsWithFailingRefresh();
   await userEvent.click(row);
   await expect.poll(() => name()?.value).toBe("Kitchen box");

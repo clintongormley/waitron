@@ -17573,7 +17573,7 @@ describe("the printers and print agents tables' row click", () => {
     return rowBlankSpot(cell, (box) => ({ x: box.width - 6, y: 2 }));
   }
   function keepFocusOnClick(table: HTMLElement) {
-    // Stands in for a browser that does not focus a clicked button: the dialog then has nothing of its own to return to.
+    // Pointer activation can leave focus away from the row, so native dialog focus return can miss it.
     table.shadowRoot!.addEventListener("mousedown", (event) => event.preventDefault(), {
       capture: true,
     });
