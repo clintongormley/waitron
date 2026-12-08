@@ -151,11 +151,7 @@ describe("setup's Recovery pack step", () => {
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
     const el = await mountStep();
     await userEvent.click(q(el, "[data-test=copy]")!);
-    await vi.waitFor(() =>
-      expect(text(el, "[data-test=copy-failed]")).toBe(
-        "Copy did not work. Use Download or Print, or write the key down.",
-      ),
-    );
+    await vi.waitFor(() => expect(text(el, "[data-test=copy-failed]")).toBe("Copy did not work."));
     expect(q(el, "[data-test=copy-failed]")!.previousElementSibling?.className).toBe("master-key");
     expect(q(el, "[data-test=copied]")).toBeNull();
     expect(q(el, "[data-test=pack-continue]")).toBeNull();
@@ -182,10 +178,7 @@ describe("setup's Recovery pack step", () => {
     const el = await mountStep();
     await userEvent.click(q(el, "[data-test=copy]")!);
     await vi.waitFor(() => expect(q(el, "[data-test=copy-failed]")).not.toBeNull());
-    expect(text(el, "[data-test=copy-failed]")).toBe(finishEs["done.pack.copy_failed"]);
-    expect(finishEs["done.pack.copy_failed"]).not.toBe(
-      "Copy did not work. Use Download or Print, or write the key down.",
-    );
+    expect(text(el, "[data-test=copy-failed]")).toBe("No se ha podido copiar.");
   });
 
   it("Download saves the pack PDF and Print opens it in a new tab", async () => {

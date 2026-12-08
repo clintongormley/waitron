@@ -226,7 +226,7 @@ describe("setup-done-screen", () => {
     expect(q(el, "[data-test=link-dashboard]")).toBeNull();
     expect(q(el, "[data-test=link-till]")).toBeNull();
     expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(
-      "The box is back but cannot take sales yet. Open its page below to see why and what to do. This page keeps checking and will show Dashboard and Point of Sale once it can.",
+      "The box is back but cannot take sales yet. This page keeps checking and will show Dashboard and Point of Sale once it can.",
     );
     expect(q(el, 'a[href="/setup/trust"]')).not.toBeNull();
     getBoxHealth.mockResolvedValue("ready");
@@ -1658,7 +1658,7 @@ describe("setup-done-screen layout", () => {
 });
 
 describe("setup-done-screen after a start that failed", () => {
-  const FAILED_EN = "The box did not start. Open it to see what went wrong and what you can do:";
+  const FAILED_EN = "The box did not start.";
   const GONE = { code: "server.internal", status: 404 };
   const RECOVERY = {
     failures: 3,
@@ -1830,9 +1830,7 @@ describe("setup-done-screen after a start that failed", () => {
       vi.fn().mockResolvedValue(RECOVERY),
     );
     await vi.waitFor(() =>
-      expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(
-        "El servidor no ha arrancado. Ábrelo para ver qué ha fallado y qué puedes hacer:",
-      ),
+      expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe("El servidor no ha arrancado."),
     );
     expect(q(el, "[data-test=link-server]")?.textContent?.trim()).toBe(
       "Su página tiene un botón para intentar arrancarlo de nuevo.",

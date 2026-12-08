@@ -44,9 +44,9 @@ export const finishEn = {
   "done.extended_restart":
     "The box has not come back yet. Check that the box is switched on and connected to the network. Then open {address} in a new tab. This page will keep checking.",
   "done.needs_attention":
-    "The box is back but cannot take sales yet. Open its page below to see why and what to do. This page keeps checking and will show Dashboard and Point of Sale once it can.",
+    "The box is back but cannot take sales yet. This page keeps checking and will show Dashboard and Point of Sale once it can.",
   "done.ready": "The box is ready. Open it here:",
-  "done.start_failed": "The box did not start. Open it to see what went wrong and what you can do:",
+  "done.start_failed": "The box did not start.",
   "done.waiting_for_clock":
     "Before it creates the new invoice series, the box needs you to confirm its time again. Check that both times below are right, then press Confirm the time. If the box's time is wrong, press This device to set it from this device's time.",
   "done.clock_confirmed": "Time confirmed. This page shows when the box is ready.",
@@ -85,7 +85,7 @@ export const finishEn = {
   "done.pack.print": "Print",
   "done.pack.copy": "Copy",
   "done.pack.copied": "Copied.",
-  "done.pack.copy_failed": "Copy did not work. Use Download or Print, or write the key down.",
+  "done.pack.copy_failed": "Copy did not work.",
   "done.pack.print_failed": "Your browser blocked printing. Use Download instead.",
   "done.pack.continue": "Continue",
   "done.joining.heading": "This box is joining",
@@ -165,10 +165,9 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.extended_restart":
     "El servidor todavía no ha vuelto. Comprueba que el servidor esté encendido y conectado a la red. Luego abre {address} en otra pestaña. Esta página seguirá comprobándolo.",
   "done.needs_attention":
-    "El servidor vuelve a estar disponible, pero todavía no puede cobrar. Abre su página aquí abajo para ver por qué y qué hacer. Esta página sigue comprobándolo y mostrará Panel y Punto de venta cuando pueda.",
+    "El servidor vuelve a estar disponible, pero todavía no puede cobrar. Esta página sigue comprobándolo y mostrará Panel y Punto de venta cuando pueda.",
   "done.ready": "El servidor está listo. Ábrelo desde aquí:",
-  "done.start_failed":
-    "El servidor no ha arrancado. Ábrelo para ver qué ha fallado y qué puedes hacer:",
+  "done.start_failed": "El servidor no ha arrancado.",
   "done.waiting_for_clock":
     "Antes de crear las series de facturas nuevas, el servidor necesita que vuelvas a confirmar su hora. Comprueba que las dos horas de abajo son correctas y pulsa Confirmar la hora. Si la hora del servidor está mal, pulsa Este dispositivo para ponerla con la hora de este dispositivo.",
   "done.clock_confirmed": "Hora confirmada. Esta página te avisa cuando el servidor esté listo.",
@@ -208,7 +207,7 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.pack.print": "Imprimir",
   "done.pack.copy": "Copiar",
   "done.pack.copied": "Copiada.",
-  "done.pack.copy_failed": "No se ha podido copiar. Usa Descargar o Imprimir, o apunta la clave.",
+  "done.pack.copy_failed": "No se ha podido copiar.",
   "done.pack.print_failed": "El navegador ha bloqueado la impresión. Usa Descargar.",
   "done.pack.continue": "Continuar",
   "done.joining.heading": "Este servidor se está uniendo",
@@ -290,10 +289,9 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.extended_restart":
     "El servidor encara no ha tornat. Comprova que el servidor estigui encès i connectat a la xarxa. Després obre {address} en una altra pestanya. Aquesta pàgina ho continuarà comprovant.",
   "done.needs_attention":
-    "El servidor torna a estar disponible, però encara no pot cobrar. Obre’n la pàgina de sota per veure per què i què pots fer. Aquesta pàgina ho continua comprovant i mostrarà Tauler i Punt de venda quan es pugui cobrar.",
+    "El servidor torna a estar disponible, però encara no pot cobrar. Aquesta pàgina ho continua comprovant i mostrarà Tauler i Punt de venda quan es pugui cobrar.",
   "done.ready": "El servidor està a punt. Obre’l aquí:",
-  "done.start_failed":
-    "El servidor no s’ha iniciat. Obre’l per veure què ha passat i què pots fer:",
+  "done.start_failed": "El servidor no s’ha iniciat.",
   "done.waiting_for_clock":
     "Abans de crear les noves sèries de facturació, el servidor necessita que tornis a confirmar l’hora. Comprova que totes dues hores siguin correctes i prem Confirma l’hora. Si l’hora del servidor és incorrecta, prem Aquest dispositiu per ajustar-la amb l’hora d’aquest dispositiu.",
   "done.clock_confirmed":
@@ -336,8 +334,7 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.pack.print": "Imprimeix",
   "done.pack.copy": "Copia",
   "done.pack.copied": "S’ha copiat.",
-  "done.pack.copy_failed":
-    "No s’ha pogut copiar la clau. Tria Descarrega o Imprimeix, o apunta-la.",
+  "done.pack.copy_failed": "No s’ha pogut copiar la clau.",
   "done.pack.print_failed": "El navegador ha bloquejat la impressió. Tria Descarrega.",
   "done.pack.continue": "Continua",
   "done.joining.heading": "El servidor s’està incorporant",
@@ -401,10 +398,9 @@ export const finishValencia = {
   "done.extended_restart":
     "El servidor encara no ha tornat. Comprova que el servidor estiga encés i connectat a la xarxa. Després obri {address} en una altra pestanya. Esta pàgina ho continuarà comprovant.",
   "done.needs_attention":
-    "El servidor torna a estar disponible, però encara no pot cobrar. Obri’n la pàgina de baix per a vore per què i què pots fer. Esta pàgina ho continua comprovant i mostrarà Tauler i Punt de venda quan es puga cobrar.",
+    "El servidor torna a estar disponible, però encara no pot cobrar. Esta pàgina ho continua comprovant i mostrarà Tauler i Punt de venda quan es puga cobrar.",
   "done.ready": "El servidor està a punt. Obri’l ací:",
-  "done.start_failed":
-    "El servidor no s’ha iniciat. Obri’l per a vore què ha passat i què pots fer:",
+  "done.start_failed": "El servidor no s’ha iniciat.",
   "done.waiting_for_clock":
     "Abans de crear les noves sèries de facturació, el servidor necessita que tornes a confirmar l’hora. Comprova que les dos hores siguen correctes i prem Confirma l’hora. Si l’hora del servidor és incorrecta, prem Este dispositiu per a ajustar-la amb l’hora d’este dispositiu.",
   "done.clock_confirmed": "Hora confirmada. Esta pàgina t’indicarà quan el servidor estiga a punt.",
@@ -427,7 +423,7 @@ export const finishValencia = {
     "Descarrega, imprimix o copia la clau mestra i guarda-la en un lloc segur, lluny d’este servidor.",
   "done.pack.warning": "La clau mestra només es mostra esta vegada.",
   "done.pack.print": "Imprimix",
-  "done.pack.copy_failed": "No s’ha pogut copiar la clau. Tria Descarrega o Imprimix, o apunta-la.",
+  "done.pack.copy_failed": "No s’ha pogut copiar la clau.",
   "done.joining.copy_waiting":
     "El servidor s’està incorporant. Espera que el servidor principal envie la còpia de les dades del restaurant.",
   "done.joining.ended_heading": "El servidor principal ha retirat este servidor",
