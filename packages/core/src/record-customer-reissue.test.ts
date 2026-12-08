@@ -1,5 +1,5 @@
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { decimal, deviceOrigin, negateDecimal } from "@waitron/shared";
 import type { DeviceId, NodeId, SaleId, SeriesId } from "@waitron/shared";
@@ -17,6 +17,7 @@ import {
   refunds,
   saleLines,
   saleReissues,
+  saleSettlements,
   saleVoids,
   sales,
   taxpayer,
@@ -407,13 +408,26 @@ describe("recordCustomerReissue", () => {
       });
   });
 
-  it("refuses an F1 not paid yet with nothing written", async () => {
+  it("moves an F1 not paid yet, writing no settlement", async () => {
     const originalId = await sellFull({ settlement: { kind: "deferred" } });
 
-    await expectRefused(originalId, {
-      code: "sale.reissue_not_admitted",
-      params: { saleId: originalId, reason: "unpaid" },
+    const { creditSaleId, invoiceSaleId } = await move(originalId);
+
+    expect(await stored(creditSaleId)).toMatchObject({ correctsSaleId: originalId, total: -3630 });
+    expect(await stored(invoiceSaleId)).toMatchObject({
+      counterpartyTaxId: BOB.taxId,
+      total: 3630,
     });
+    const three = [originalId, creditSaleId, invoiceSaleId];
+    expect(
+      await suite.db
+        .select({ id: saleSettlements.id })
+        .from(saleSettlements)
+        .where(inArray(saleSettlements.saleId, three)),
+    ).toEqual([]);
+    expect(
+      await suite.db.select({ id: tenders.id }).from(tenders).where(inArray(tenders.saleId, three)),
+    ).toEqual([]);
   });
 
   it("refuses an F1 that took an advance off, and an advance another invoice took off, with nothing written", async () => {

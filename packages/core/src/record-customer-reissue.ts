@@ -1,7 +1,7 @@
 // Side-effect only: registers this package's error codes (./errors.ts).
 import "./errors.js";
 import { and, eq, inArray, isNotNull, or } from "drizzle-orm";
-import { billAdvances, saleLines, saleReissues, saleSettlements, sales } from "@waitron/db";
+import { billAdvances, saleLines, saleReissues, sales } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import {
   AppError,
@@ -63,7 +63,7 @@ interface AdmittedMove extends StandingCreditRead {
 }
 
 /**
- * Invoices a paid full invoice again: an R4 credit to zero of what the invoice still stands at,
+ * Invoices a full invoice again: an R4 credit to zero of what the invoice still stands at,
  * naming its customer; a full invoice to `counterparty` for the same lines and amount,
  * carrying the original's day of operation; and the `sale_reissues` row linking the three. Neither
  * document moves money: the original keeps its payments. Refused, with nothing written, as
@@ -162,7 +162,7 @@ export async function previewCustomerReissue(
  * session that does not hold `sale.rectify` (`authorization.not_permitted`); a sale naming nobody
  * (`sale.correction_unsupported`); a corrective other than a replacement (`is_corrective`); a full
  * invoice that is a link's new invoice, its original's included (`already_moved`); a voided one;
- * one not paid yet; one with a give-back open; one with a card refund pending; one that took an
+ * one with a give-back open; one with a card refund pending; one that took an
  * advance off or was taken off as one; one issued as an advance, taken off or not (`is_advance`);
  * what the regime does not admit a correction of; one standing at zero (`nothing_left`); no
  * registered business address (`fiscal.taxpayer_domicile_missing`).
@@ -204,12 +204,6 @@ async function admitCustomerReissue(
   if (moved !== undefined) throw refusal(saleId, "already_moved");
 
   if (await anyVoided(tx, either)) throw refusal(saleId, "voided");
-
-  const [settled] = await tx
-    .select({ id: saleSettlements.id })
-    .from(saleSettlements)
-    .where(eq(saleSettlements.saleId, originalId));
-  if (settled === undefined) throw refusal(saleId, "unpaid");
 
   const moving = await moneyMoving(tx, either, originalId);
   if (moving !== null) throw refusal(saleId, moving);

@@ -31,18 +31,10 @@ function attempt(over: Partial<InvoiceDeliveryAttempt>): InvoiceDeliveryAttempt 
 describe("customerChangeRefusal", () => {
   it("words each refusal the box can give a press, at the bottom", () => {
     const cases: [Error, string][] = [
-      [
-        refused("customer_change.reopen_first"),
-        "This bill is not paid yet, so its customer cannot be changed.",
-      ],
       [refused("customer_change.give_back_open"), "A refund on this invoice is still under way."],
       [
         refused("sale.customer_unchanged"),
         "These details match the invoice, so nothing was issued.",
-      ],
-      [
-        refused("sale.reissue_not_admitted", { reason: "unpaid" }),
-        "This invoice is not fully paid, so it cannot go to another customer.",
       ],
       [
         refused("sale.reissue_not_admitted", { reason: "advance_taken_off" }),
@@ -97,16 +89,11 @@ describe("customerChangeRefusal", () => {
 
   it("words them in Spanish", () => {
     setLocale("es");
-    for (const code of [
-      "sale.customer_unchanged",
-      "customer_change.reopen_first",
-      "customer_change.give_back_open",
-    ]) {
+    for (const code of ["sale.customer_unchanged", "customer_change.give_back_open"]) {
       expect(customerChangeRefusal(refused(code)).message).toBe(codeMessage(code, "es"));
       expect(codeMessage(code, "es")).not.toBe(codeMessage(code, "en"));
     }
     const reasons = [
-      ["unpaid", "customer_change.not_fully_paid"],
       ["advance_taken_off", "customer_change.advance_taken_off"],
       ["is_advance", "customer_change.is_advance"],
       ["already_moved", "customer_change.already_moved"],
@@ -115,7 +102,7 @@ describe("customerChangeRefusal", () => {
       expect(customerChangeRefusal(refused("sale.reissue_not_admitted", { reason })).message).toBe(
         es[key],
       );
-    expect(new Set(reasons.map(([, key]) => es[key])).size).toBe(4);
+    expect(new Set(reasons.map(([, key]) => es[key])).size).toBe(3);
   });
 });
 

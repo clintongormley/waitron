@@ -38,6 +38,7 @@ import { cancelItemHttp } from "./testing/cancel-line.js";
 import { createTable } from "./testing/live-table.js";
 import { lineIdOf } from "./testing/adjustment-venue.js";
 import { observedTableActionBody } from "./testing/table-action-fixture.js";
+import { adminTillCookie, chooseFullInvoice } from "./testing/full-invoice-give-back.js";
 import { printOrderForTest } from "./testing/issue-order.js";
 import { REISSUE_CUSTOMER } from "./testing/reissued-receipt.js";
 import { serve, split } from "./testing/split-after-print-fixture.js";
@@ -375,6 +376,29 @@ describe("a marked bill refuses money and invoices until it is answered", () => 
 
     await refusedWithNothingWritten(billId, () =>
       direct(() => printOrderForTest(deps(), venue.cfg, billId, venue.operatorId)),
+    );
+  });
+
+  it("Change customer on a printed full invoice nobody has paid is refused copied_bill.unanswered with nothing written", async () => {
+    const billId = await tab(false);
+    await chooseFullInvoice(venue, billId);
+    const served = await serve(venue, await partyOf(billId), billId);
+    expect(served.status, JSON.stringify(served.json)).toBe(200);
+    await printOrderForTest(deps(), venue.cfg, billId, venue.operatorId);
+    await mark(billId);
+    const [sale] = await salesOf(billId);
+    const adminCookie = await inTx(venue, (tx) => adminTillCookie(tx, venue));
+
+    await refusedWithNothingWritten(billId, () =>
+      send(venue.app, adminCookie, "POST", `/api/transactions/${sale!.id}/customer-change`, {
+        submissionId: randomUUID(),
+        recipient: {
+          taxId: "A58818501",
+          legalName: "Lighthouse Supplies SA",
+          address: "9 Quay Street, 08001 Barcelona, Barcelona",
+          countryCode: "ES",
+        },
+      }),
     );
   });
 

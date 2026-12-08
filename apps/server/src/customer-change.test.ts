@@ -310,7 +310,7 @@ describe("GET /api/transactions/:saleId/customer-change", () => {
     expect((await read(fixedId)).json).toMatchObject({ offered: false });
 
     const unpaid = await printedUnpaidInvoice();
-    expect((await read(unpaid)).json).toMatchObject({ customer: HARBOUR, offered: false });
+    expect((await read(unpaid)).json).toMatchObject({ customer: HARBOUR, offered: true });
 
     const zero = await fixture.fullInvoice(venue, { cash: "37.00" });
     await goodwillBack(zero.saleId, "37.00");
@@ -1001,25 +1001,21 @@ describe("POST /api/transactions/:saleId/customer-change", () => {
     ]);
   });
 
-  it("refuses a printed invoice nobody has paid with reopen_first, writing nothing", async () => {
+  it("files a details fix and a move on printed invoices nobody has paid", async () => {
     const renamedSale = await printedUnpaidInvoice();
     const retaxed = await printedUnpaidInvoice();
     const before = await saleCount();
 
-    expect(await change(renamedSale, renamed("Harbour Foods Ltd"))).toEqual({
-      status: 409,
-      json: { code: "customer_change.reopen_first", params: { saleId: renamedSale } },
+    const fixed = await change(renamedSale, renamed("Harbour Foods Ltd"));
+    expect(fixed.status, JSON.stringify(fixed.json)).toBe(200);
+    expect(fixed.json).toMatchObject({ kind: "details" });
+    const moved = await change(retaxed, {
+      submissionId: randomUUID(),
+      recipient: { ...HARBOUR, taxId: "A58818501" },
     });
-    expect(
-      await change(retaxed, {
-        submissionId: randomUUID(),
-        recipient: { ...HARBOUR, taxId: "A58818501" },
-      }),
-    ).toEqual({
-      status: 409,
-      json: { code: "customer_change.reopen_first", params: { saleId: retaxed } },
-    });
-    expect(await saleCount()).toBe(before);
+    expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+    expect(moved.json).toMatchObject({ kind: "reissued" });
+    expect(await saleCount()).toBe(before + 3);
   });
 
   it("after four wrong PINs even the right one is 429 pin.throttled and files nothing, until the wait is over", async () => {

@@ -41,17 +41,9 @@ import {
 import { readOrderDetail } from "./orders-detail.js";
 import { listOrders } from "./orders-list.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
-import {
-  inTx,
-  provisionBillVenue,
-  seatedWith,
-  send,
-  tabWith,
-  type BillVenue,
-} from "./testing/bill-venue.js";
+import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
-import { printed } from "./testing/split-after-print-fixture.js";
 
 vi.mock("@waitron/layouts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@waitron/layouts")>();
@@ -771,20 +763,6 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
           params: { saleId: id, reason: "already_moved" },
         },
       });
-    expect(written()).toEqual(before);
-  });
-
-  it("refuses an F1 not paid yet, writing nothing", async () => {
-    const party = await seatedWith(sold, "Steak");
-    await fixture.chooseFullInvoice(sold, party.tabId);
-    await printed(sold, party);
-    const saleId = await fixture.saleOf(venue, party.tabId);
-    const before = written();
-
-    expect(await change(saleId, toLighthouse())).toEqual({
-      status: 409,
-      json: { code: "customer_change.reopen_first", params: { saleId } },
-    });
     expect(written()).toEqual(before);
   });
 
