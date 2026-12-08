@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
 import { LitElement, html } from "lit";
-import { page, userEvent } from "vitest/browser";
+import { page } from "vitest/browser";
 import { LiveData, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { applyTokens, LeaveController, type WtDataTable } from "@waitron/ui";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
@@ -138,25 +138,28 @@ async function removePeriod(el: PeriodsList, id = "p1") {
   await dialog!.updateComplete;
   return dialog!;
 }
+const sharedRoot = (dialog: PeriodDeleteDialog) =>
+  dialog.shadowRoot!.querySelector("wt-delete-dialog")!.shadowRoot!;
 const confirm = (dialog: PeriodDeleteDialog) =>
-  dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-    "[data-test=confirm-delete]",
+  sharedRoot(dialog).querySelector<HTMLElementTagNameMap["wt-button"]>(
+    "[data-test=delete-confirm]",
   )!;
 const cancel = (dialog: PeriodDeleteDialog) =>
-  dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-    "[data-test=cancel-delete]",
+  sharedRoot(dialog).querySelector<HTMLElementTagNameMap["wt-button"]>(
+    "[data-test=delete-cancel]",
   )!;
 const retry = (dialog: PeriodDeleteDialog) =>
-  dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=retry-delete]");
+  sharedRoot(dialog).querySelector<HTMLElement>(
+    "[data-test=delete-retry], [data-test=delete-secondary]",
+  );
 const heading = (dialog: PeriodDeleteDialog) =>
-  dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>("wt-modal")?.heading;
+  sharedRoot(dialog).querySelector("wt-modal")?.heading;
 const body = (dialog: PeriodDeleteDialog) =>
   (dialog.shadowRoot!.querySelector("[data-test=body]")?.textContent ?? "")
     .replace(/\s+/g, " ")
     .trim();
 const bottom = (dialog: PeriodDeleteDialog) =>
-  dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")
-    ?.error ?? "";
+  sharedRoot(dialog).querySelector("wt-form-actions")?.error ?? "";
 async function impactShown(dialog: PeriodDeleteDialog) {
   await expect.poll(() => body(dialog)).not.toBe("");
 }
@@ -823,20 +826,6 @@ it("cancels deletion without writing and ignores the departed cancel control", a
   expect(writes).toBe(0);
 });
 
-it("offers a visible native Cancel button in the delete dialog", async () => {
-  const el = await mount();
-  const dialog = await removePeriod(el);
-  await impactShown(dialog);
-  expect(confirm(dialog).variant).toBe("danger");
-  const button = cancel(dialog);
-  expect(button.variant).toBe("secondary");
-  await button.updateComplete;
-  const native = button.shadowRoot!.querySelector("button")!;
-  expect(native.getBoundingClientRect().width).toBeGreaterThan(0);
-  await userEvent.click(native);
-  await expect.poll(() => deleteDialog(el)).toBeNull();
-});
-
 it("does not show a late deletion refusal on a disconnected screen", async () => {
   let reject!: (error: unknown) => void;
   const el = await mount(
@@ -930,7 +919,7 @@ async function inLeaveApp(request: DashboardRequest = fake({})) {
   return { app, screen, question };
 }
 
-it("Cancel and native Escape close a deletion without a draft or a write", async () => {
+it("an open deletion stays out of the unsaved-changes scope", async () => {
   let writes = 0;
   const { app, screen, question } = await inLeaveApp(
     fake({
@@ -939,20 +928,16 @@ it("Cancel and native Escape close a deletion without a draft or a write", async
       },
     }),
   );
-  for (const reason of ["cancel", "escape"] as const) {
-    const dialog = await removePeriod(screen);
-    await impactShown(dialog);
-    expect(dialog.open).toBe(true);
-    expect(app.leave.coordinator.isDirty()).toBe(false);
-    const modal = dialog.shadowRoot!.querySelector("wt-modal")!;
-    const closed = new Promise((done) => modal.addEventListener("wt-close", done, { once: true }));
-    if (reason === "cancel") cancel(dialog).click();
-    else await userEvent.keyboard("{Escape}");
-    await closed;
-    await screen.updateComplete;
-    expect(deleteDialog(screen)).toBeNull();
-    expect(question().open).toBe(false);
-  }
+  const dialog = await removePeriod(screen);
+  await impactShown(dialog);
+  expect(app.leave.coordinator.isDirty()).toBe(false);
+  const closed = new Promise((done) =>
+    dialog.addEventListener("period-delete-close", done, { once: true }),
+  );
+  cancel(dialog).click();
+  await closed;
+  await screen.updateComplete;
+  expect(question().open).toBe(false);
   expect(app.leave.coordinator.isDirty()).toBe(false);
   expect(writes).toBe(0);
 });

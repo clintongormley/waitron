@@ -111,6 +111,21 @@ test("exports and registers the shared delete confirmation", () => {
   expect(ui.WtDeleteDialog).toBe(customElements.get("wt-delete-dialog"));
 });
 
+test("announces why Delete is disabled until the choice is complete", async () => {
+  const el = await openDialog();
+  el.confirmDisabled = true;
+  el.confirmDescription = "Choose what happens to the hours.";
+  await settle(el);
+  const action = inner(el, "confirm");
+  expect(action.getAttribute("aria-description")).toBe("Choose what happens to the hours.");
+  await expect.element(action).toHaveAccessibleDescription("Choose what happens to the hours.");
+
+  el.confirmDisabled = false;
+  el.confirmDescription = "";
+  await settle(el);
+  expect(inner(el, "confirm").hasAttribute("aria-description")).toBe(false);
+});
+
 test("can promote the blocked action while keeping initial focus on the safe choice", async () => {
   const el = await openDialog({ impact: refusedImpact() });
   el.closeOnly = true;

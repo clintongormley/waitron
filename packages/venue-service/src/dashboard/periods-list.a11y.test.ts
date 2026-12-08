@@ -170,9 +170,10 @@ async function mount(state: string, theme: "light" | "dark", inWindow = false) {
       .click();
     await screen.updateComplete;
     const dialog = screen.shadowRoot!.querySelector("period-delete-dialog")!;
+    const shared = dialog.shadowRoot!.querySelector("wt-delete-dialog")!;
     const confirm = () =>
-      dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-        "[data-test=confirm-delete]",
+      shared.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        "[data-test=delete-confirm]",
       )!;
     await expect.poll(() => dialog.impact).toBeDefined();
     await dialog.updateComplete;
@@ -187,7 +188,7 @@ async function mount(state: string, theme: "light" | "dark", inWindow = false) {
       expect(confirm().disabled).toBe(false);
       confirm().click();
       await expect
-        .poll(() => dialog.shadowRoot!.querySelector("wt-form-actions")!.error)
+        .poll(() => shared.shadowRoot!.querySelector("wt-form-actions")!.error)
         .toBe(
           "The business-day start changed. Check what deleting it changes, then delete it again.",
         );

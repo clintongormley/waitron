@@ -49,14 +49,14 @@ const picker = (el: PeriodDeleteDialog) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
     "wt-combobox[name=replacementPeriodId]",
   );
+const sharedRoot = (el: PeriodDeleteDialog) =>
+  el.shadowRoot!.querySelector("wt-delete-dialog")!.shadowRoot!;
 const confirm = (el: PeriodDeleteDialog) =>
-  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=confirm-delete]")!;
-const cancel = (el: PeriodDeleteDialog) =>
-  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=cancel-delete]")!;
-const bottom = (el: PeriodDeleteDialog) =>
-  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")!.error;
-const heading = (el: PeriodDeleteDialog) =>
-  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>("wt-modal")!.heading;
+  sharedRoot(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=delete-confirm]")!;
+const retry = (el: PeriodDeleteDialog, mode: "retry" | "secondary") =>
+  sharedRoot(el).querySelector<HTMLElement>(`[data-test=delete-${mode}]`);
+const bottom = (el: PeriodDeleteDialog) => sharedRoot(el).querySelector("wt-form-actions")!.error;
+const heading = (el: PeriodDeleteDialog) => sharedRoot(el).querySelector("wt-modal")!.heading;
 async function choose(el: PeriodDeleteDialog, value: string) {
   picker(el)!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
@@ -68,6 +68,23 @@ function listen(el: PeriodDeleteDialog, name: string) {
   el.addEventListener(name, (event) => seen.push((event as CustomEvent).detail));
   return seen;
 }
+
+it("shows the named shared confirmation and keeps Delete inactive until the hours are resolved", async () => {
+  const el = await mount(impactOf({ seasons: ["Winter"] }));
+  const shared = el.shadowRoot!.querySelector("wt-delete-dialog");
+  expect(shared, "The saved period must use the shared confirmation").not.toBeNull();
+  const modal = shared!.shadowRoot!.querySelector("wt-modal")!;
+  expect(modal.heading).toBe("Delete Lunch?");
+  expect(body(el)).toContain("Lunch is open in Winter.");
+  expect(shared!.shadowRoot!.querySelector("[data-irreversible] strong")?.textContent).toBe(
+    "This can't be undone.",
+  );
+  const action = shared!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    "[data-test=delete-confirm]",
+  )!;
+  expect(action.textContent!.trim()).toBe("Delete");
+  expect(action.disabled).toBe(true);
+});
 
 it("names affected seasons and special days, and labels the hours with their season", async () => {
   const el = await mount(
@@ -117,7 +134,7 @@ it("warns that deleting the only painted period closes the department every day"
     "Deleting it closes Restaurant every day of the year",
   );
   expect(body(el)).toContain("To keep Restaurant open, add another period for it first.");
-  expect(confirm(el).textContent!.trim()).toBe("Close Restaurant and delete Lunch");
+  expect(confirm(el).textContent!.trim()).toBe("Delete");
   expect(confirm(el).disabled).toBe(false);
   expect(picker(el)).toBeNull();
 });
@@ -135,7 +152,7 @@ it("a period painted nowhere and named nowhere says only that no hours change", 
   expect(body(el)).toBe("Not painted anywhere. No hours change.");
   expect(picker(el)).toBeNull();
   expect(heading(el)).toBe("Delete Lunch?");
-  expect(confirm(el).textContent!.trim()).toBe("Delete Lunch");
+  expect(confirm(el).textContent!.trim()).toBe("Delete");
 });
 
 it("a period named only in routing says its lines are deleted and offers no replacement", async () => {
@@ -182,7 +199,7 @@ it("requires an explicit choice and sends the chosen replacement or closure", as
 it("gives the disabled Delete button a description for both incomplete choices", async () => {
   const el = await mount(impactOf({ seasons: ["Winter"] }));
   const button = confirm(el);
-  const hint = () => el.shadowRoot!.getElementById(button.getAttribute("aria-describedby") ?? "");
+  const hint = () => el.shadowRoot!.getElementById("delete-choice-hint");
   await button.updateComplete;
   expect(hint()?.textContent).toBe("Choose what happens to the hours to enable Delete.");
   await expect
@@ -195,7 +212,8 @@ it("gives the disabled Delete button a description for both incomplete choices",
     .element(button.shadowRoot!.querySelector("button")!)
     .toHaveAccessibleDescription("Choose a replacement period to enable Delete.");
   await choose(el, "p2");
-  expect(button.hasAttribute("aria-describedby")).toBe(false);
+  expect(hint()).toBeNull();
+  await expect.element(button.shadowRoot!.querySelector("button")!).toHaveAccessibleDescription("");
 });
 
 it("the Replace-with choice resets when another period is shown", async () => {
@@ -268,7 +286,7 @@ it("a failed read is shown at the bottom over a refusal, with Try again, and the
   el.readError = "What deleting it changes could not be read.";
   await el.updateComplete;
   expect(bottom(el)).toBe("What deleting it changes could not be read.");
-  expect(el.shadowRoot!.querySelector("[data-test=retry-delete]")).not.toBeNull();
+  expect(retry(el, "retry")).not.toBeNull();
   expect(confirm(el).disabled).toBe(true);
   el.readError = "";
   el.impact = impactOf();
@@ -286,7 +304,7 @@ it("a failed re-read beside a shown impact keeps a refusal's sentence at the bot
   el.readError = "What deleting it changes could not be read.";
   await el.updateComplete;
   expect(bottom(el)).toBe(clockChangeConflictSentence);
-  expect(el.shadowRoot!.querySelector("[data-test=retry-delete]")).not.toBeNull();
+  expect(retry(el, "secondary")).not.toBeNull();
   expect(body(el)).toContain("in Summer and Winter.");
   expect(confirm(el).disabled).toBe(false);
 
@@ -294,7 +312,7 @@ it("a failed re-read beside a shown impact keeps a refusal's sentence at the bot
   await el.updateComplete;
   expect(bottom(el)).toBe("What deleting it changes could not be read.");
   expect(picker(el)!.error).toBe("Choose another period.");
-  expect(el.shadowRoot!.querySelector("[data-test=retry-delete]")).not.toBeNull();
+  expect(retry(el, "secondary")).not.toBeNull();
 });
 
 it("a Replace-with choice is dropped when a new impact no longer offers the picker", async () => {
@@ -318,7 +336,7 @@ it.each([false, true])(
     const remove = confirm(el);
     await remove.updateComplete;
     remove.shadowRoot!.querySelector("button")!.focus();
-    expect(el.shadowRoot!.activeElement).toBe(remove);
+    expect(sharedRoot(el).activeElement).toBe(remove);
     el.busy = busy;
     await el.updateComplete;
     el.refusal = { code: "menu_period.invalid", params: { field: "replacementPeriodId" } };
@@ -376,9 +394,7 @@ it("Spanish: the delete heading, routing and replacement picker", async () => {
     }),
   );
   expect(heading(el)).toBe(strings["opening.delete_confirm"].replace("{name}", "Lunch"));
-  expect(confirm(el).textContent!.trim()).toBe(
-    strings["period.delete_named"].replace("{name}", "Lunch"),
-  );
+  expect(confirm(el).textContent!.trim()).toBe(strings["venue.delete"]);
   const text = body(el);
   const seasons = strings["period.delete_in_seasons"].replace(
     "{seasons}",
@@ -404,18 +420,18 @@ it("while loading Confirm is quiet (secondary) and disabled; a failed read shows
   const el = await mount();
   expect(confirm(el).variant).toBe("secondary");
   expect(confirm(el).disabled).toBe(true);
-  expect(el.shadowRoot!.querySelector("[role=status]")!.textContent!.trim()).toBe(
+  expect(sharedRoot(el).querySelector("[role=status]")!.textContent!.trim()).toBe(
     "Checking what changes…",
   );
-  expect(el.shadowRoot!.querySelector("[data-test=retry-delete]")).toBeNull();
+  expect(retry(el, "retry")).toBeNull();
 
   el.readError = "The deletion impact could not be loaded.";
   await el.updateComplete;
   expect(bottom(el)).toBe("The deletion impact could not be loaded.");
   const retries = listen(el, "period-delete-retry");
-  const retry = el.shadowRoot!.querySelector<HTMLElement>("[data-test=retry-delete]")!;
-  expect(retry.textContent!.trim()).toBe("Try again");
-  retry.click();
+  const action = retry(el, "retry")!;
+  expect(action.textContent!.trim()).toBe("Try again");
+  action.click();
   expect(retries).toEqual([{}]);
   expect(confirm(el).disabled).toBe(true);
 
@@ -424,70 +440,47 @@ it("while loading Confirm is quiet (secondary) and disabled; a failed read shows
   await el.updateComplete;
   expect(confirm(el).variant).toBe("danger");
   expect(confirm(el).disabled).toBe(false);
-  const status = el.shadowRoot!.querySelector("[role=status]")!;
+  const status = sharedRoot(el).querySelector("[role=status]")!;
   expect(status.querySelector("wt-spinner")).toBeNull();
   expect(status.textContent!.trim()).toBe("");
-});
-
-it("the loading line is spoken by changing the text of a status line already in the page", async () => {
-  const el = await mount(impactOf());
-  const before = el.shadowRoot!.querySelector<HTMLElement>("[role=status]");
-  expect(before).not.toBeNull();
-  expect(before!.textContent!.trim()).toBe("");
-  expect(before!.getBoundingClientRect().height).toBe(0);
-  el.impact = undefined;
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("[role=status]")).toBe(before);
-  expect(before!.textContent!.trim()).toBe("Checking what changes…");
-  expect(before!.querySelector("wt-spinner")).not.toBeNull();
-  expect(before!.getBoundingClientRect().height).toBeGreaterThan(0);
 });
 
 it("a failed re-read while an earlier impact is on screen shows the error and Retry, and keeps the impact", async () => {
   const el = await mount(impactOf({ seasons: ["Summer", "Winter"] }));
   await choose(el, "p2");
-  expect(el.shadowRoot!.querySelector("[data-test=retry-delete]")).toBeNull();
+  expect(retry(el, "retry")).toBeNull();
   el.readError = "What deleting it changes could not be read.";
   await el.updateComplete;
   expect(bottom(el)).toBe("What deleting it changes could not be read.");
   expect(body(el)).toContain("in Summer and Winter.");
   const retries = listen(el, "period-delete-retry");
-  const retry = el.shadowRoot!.querySelector<HTMLElement>("[data-test=retry-delete]");
-  expect(retry, "Retry beside a shown impact").not.toBeNull();
-  retry!.click();
+  const action = retry(el, "secondary");
+  expect(action, "Retry beside a shown impact").not.toBeNull();
+  action!.click();
   expect(retries).toEqual([{}]);
   expect(confirm(el).disabled).toBe(false);
 });
 
-it("Cancel and the modal's close emit period-delete-close", async () => {
-  const el = await mount(impactOf());
-  const closes = listen(el, "period-delete-close");
-  cancel(el).click();
-  await expect.poll(() => closes.length).toBe(1);
-});
-
-it("busy blocks Cancel, close and a second confirm", async () => {
+it("disables the period choices and Cancel while Delete is in flight", async () => {
   const el = await mount(impactOf({ seasons: ["Winter"] }));
   await choose(el, "p2");
   const transfer = el.shadowRoot!.querySelector<HTMLInputElement>("#transfer-hours")!;
   expect(confirm(el).disabled).toBe(false);
   expect(getComputedStyle(transfer).opacity).toBe("1");
+  const shared = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+  const cancel = shared.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    "[data-test=delete-cancel]",
+  )!;
+  await cancel.updateComplete;
+  const nativeCancel = cancel.shadowRoot!.querySelector("button")!;
+  expect(nativeCancel.disabled).toBe(false);
   el.busy = true;
   await el.updateComplete;
-  const closes = listen(el, "period-delete-close");
-  const confirmed = listen(el, "period-delete-confirm");
-  expect(cancel(el).disabled).toBe(true);
-  expect(confirm(el).disabled).toBe(true);
+  await shared.updateComplete;
+  await cancel.updateComplete;
+  expect(nativeCancel.disabled).toBe(true);
   expect(confirm(el).loading).toBe(true);
   expect(picker(el)!.disabled).toBe(true);
   expect(transfer.matches(":disabled")).toBe(true);
   expect(getComputedStyle(transfer).opacity).toBe("0.5");
-  const modal = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>("wt-modal")!;
-  expect(modal.dismissible).toBe(false);
-  cancel(el).click();
-  confirm(el).click();
-  await modal.requestClose("cancel");
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  expect(closes).toEqual([]);
-  expect(confirmed).toEqual([]);
 });

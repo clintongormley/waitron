@@ -951,7 +951,6 @@ const en = {
   "period.delete_only_closes": "Deleting it closes {department} every day of the year",
   "period.delete_only_where": ", {where}.",
   "period.delete_only_hint": "To keep {department} open, add another period for it first.",
-  "period.delete_only_action": "Close {department} and delete {name}",
   "period.delete_routing": "Its prep-station routing ({targets}) is removed.",
   "period.delete_routing_either": "Its prep-station routing ({targets}) is removed either way.",
   "period.delete_choice": "What should happen to those hours?",
@@ -964,9 +963,7 @@ const en = {
   "period.replace_with": "Replace with",
   "period.replace_pick": "Choose a period",
   "period.replace_invalid": "Choose another period.",
-  "period.delete_named": "Delete {name}",
-  "period.delete_loading": "Checking what changes…",
-  "period.delete_retry": "Try again",
+  "period.delete_row_action": "Delete {name}",
   "period.delete_nothing": "Not painted anywhere. No hours change.",
   "period.delete_read_error": "What deleting it changes could not be read.",
   "period.delete_clock_changed":
@@ -2088,7 +2085,6 @@ const es: Record<keyof typeof en, string> = {
   "period.delete_only_closes": "Si lo eliminas, {department} cierra todos los días del año",
   "period.delete_only_where": ", {where}.",
   "period.delete_only_hint": "Para no cerrar {department}, añade antes otro periodo.",
-  "period.delete_only_action": "Cerrar {department} y eliminar {name}",
   "period.delete_routing": "Se quita su asignación a estaciones de preparación ({targets}).",
   "period.delete_routing_either":
     "En ambos casos se quita su asignación a estaciones de preparación ({targets}).",
@@ -2103,9 +2099,7 @@ const es: Record<keyof typeof en, string> = {
   "period.replace_with": "Sustituir por",
   "period.replace_pick": "Elige un periodo",
   "period.replace_invalid": "Elige otro periodo.",
-  "period.delete_named": "Eliminar {name}",
-  "period.delete_loading": "Comprobando qué cambia…",
-  "period.delete_retry": "Volver a intentar",
+  "period.delete_row_action": "Eliminar {name}",
   "period.delete_nothing": "Sin pintar en ningún sitio. No cambia ningún horario.",
   "period.delete_read_error": "No se pudo leer qué cambia al eliminarlo.",
   "period.delete_clock_changed":

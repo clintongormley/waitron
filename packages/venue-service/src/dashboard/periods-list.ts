@@ -353,7 +353,7 @@ export class PeriodsList extends LitElement {
           icon="menu-delete"
           variant="danger"
           data-test="delete-period"
-          aria-label=${format("period.delete_named", { name: row.name })}
+          aria-label=${format("period.delete_row_action", { name: row.name })}
           @click=${() => this.askDelete(row)}
           >${t("prep.delete_dialog")}</wt-button
         >`,
