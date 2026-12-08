@@ -3772,8 +3772,7 @@ export const en = {
   "device_profiles.err_starting_zone":
     "The starting zone must be one of the zones this profile serves.",
   "device_profiles.err_roles": "A selected job role is no longer available.",
-  "device_profiles.err_shared_display_action":
-    "This kitchen screen cannot use one or more of the selected actions.",
+  "device_profiles.err_shared_display_action": "This kitchen screen has an unsupported action.",
   "device_profiles.err_starting_screen": "The starting screen is unavailable in this profile.",
   "payments.abandoned.title": "Abandoned-order refunds",
   "payments.abandoned.confirmed": "Refund confirmed",
@@ -9219,7 +9218,7 @@ export const es: Record<StringKey, string> = {
     "La zona inicial debe estar entre las que atiende este perfil.",
   "device_profiles.err_roles": "Un puesto seleccionado ya no está disponible.",
   "device_profiles.err_shared_display_action":
-    "Esta pantalla de cocina no admite una o más de las acciones seleccionadas.",
+    "Esta pantalla de cocina tiene una acción no permitida.",
   "device_profiles.err_starting_screen": "La pantalla inicial no está disponible en este perfil.",
   "payments.abandoned.title": "Devoluciones de pedidos abandonados",
   "payments.abandoned.confirmed": "Devolución confirmada",

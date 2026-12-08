@@ -1691,6 +1691,7 @@ export class DeviceProfilesScreen extends LitElement {
   /** Switching off the screen a profile starts on starts it on the first tab instead. */
   #onCapToggle(event: CustomEvent<{ checked: boolean }>, flag: CapabilityFlag): void {
     event.stopPropagation();
+    const focused = this.shadowRoot?.activeElement;
     if (flag === "run-the-pass") {
       if (this.#ordering()) this.#editedPassActions = event.detail.checked;
       else if (event.detail.checked && !this.draftCapabilities.includes("prepare-orders"))
@@ -1705,6 +1706,12 @@ export class DeviceProfilesScreen extends LitElement {
     if (!event.detail.checked && this.draftStartingScreen === flag) this.draftStartingScreen = null;
     this.#clearRefusal("actions", "startingScreen");
     this.#draftScope?.changed();
+    if (flag === "run-the-pass" && focused && focused === event.currentTarget) {
+      void this.updateComplete.then(() => {
+        if (!focused.isConnected)
+          this.renderRoot.querySelector<HTMLElement>(FIELD_TARGET.kitchenScreens)?.focus();
+      });
+    }
   }
 
   #onStartingScreen(event: CustomEvent<{ value: string }>): void {

@@ -270,8 +270,7 @@ export const catalanDevices = {
   "device_profiles.err_starting_zone":
     "La zona inicial ha de ser una de les zones on dona servei aquest perfil.",
   "device_profiles.err_roles": "Un dels rols de feina seleccionats ja no està disponible.",
-  "device_profiles.err_shared_display_action":
-    "Aquesta pantalla de cuina no admet alguna de les accions seleccionades.",
+  "device_profiles.err_shared_display_action": "Aquesta pantalla de cuina té una acció no permesa.",
   "device_profiles.err_starting_screen": "La pantalla inicial no està disponible en aquest perfil.",
   "device_profiles.receipt_default": "Impressora de tiquets predeterminada",
   "device_profiles.payment_slip_default": "Impressora de comprovants de pagament predeterminada",
@@ -421,7 +420,6 @@ export const valencianDevices = {
   "device_profiles.err_starting_zone_required": "Este perfil no té cap zona inicial seleccionada.",
   "device_profiles.err_starting_zone":
     "La zona inicial ha de ser una de les zones on dona servici este perfil.",
-  "device_profiles.err_shared_display_action":
-    "Esta pantalla de cuina no admet alguna de les accions seleccionades.",
+  "device_profiles.err_shared_display_action": "Esta pantalla de cuina té una acció no permesa.",
   "device_profiles.err_starting_screen": "La pantalla inicial no està disponible en este perfil.",
 } satisfies Partial<Record<keyof typeof catalanDevices, string>>;

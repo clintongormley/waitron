@@ -1898,10 +1898,17 @@ describe("device-profiles-screen kitchen screens", () => {
       { ...till, capabilities: ["show-station", "prepare-orders", "run-the-pass"] },
       { station: { stationIds: ["s1"], zoneIds: null } },
     );
+    await selectProfileTab(el, "capabilities");
     const passActions = sw(el, "cap-run-the-pass");
     expect(passActions?.checked).toBe(true);
-    passActions!.shadowRoot!.querySelector("label")!.click();
+    passActions!.shadowRoot!.querySelector("input")!.focus();
+    expect(el.shadowRoot!.activeElement).toBe(passActions);
+    await userEvent.keyboard(" ");
     await flush(el);
+    expect(el.shadowRoot!.activeElement).toBe(profileKitchenBar(el));
+    expect(profileKitchenBar(el)!.shadowRoot!.activeElement).toBe(
+      profileKitchenChoice(el, "station"),
+    );
     expect(text(el, "stored-pass-actions")).toBeNull();
     expect(profileKitchenChoice(el, "station")?.getAttribute("aria-checked")).toBe("true");
     await save(el);
@@ -1918,6 +1925,7 @@ describe("device-profiles-screen kitchen screens", () => {
       });
       const bar = profileKitchenBar(el);
       expect(bar).not.toBeNull();
+      expect(bar!.hasAttribute("scroll-overflow")).toBe(profile.formFactor === "pos");
       const stationHint = t(
         profile.formFactor === "kds"
           ? "device_profiles.kitchen_hint.station"
@@ -2271,7 +2279,7 @@ describe("device-profiles-screen kitchen screens", () => {
       }
       expect(el.shadowRoot!.querySelector("wt-tabs")!.value).toBe("kitchen");
       expect(text(el, "profile-actions-error")).toBe(
-        "Esta pantalla de cocina no admite una o más de las acciones seleccionadas.",
+        "Esta pantalla de cocina tiene una acción no permitida.",
       );
       expect(el.shadowRoot!.activeElement).toBe(sw(el, "cap-prepare-orders"));
       profileKitchenChoice(el, "pass")!.click();
