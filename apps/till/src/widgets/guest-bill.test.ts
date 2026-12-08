@@ -565,6 +565,48 @@ describe("till-guest-bill's tip", () => {
     expect(foot(el)[0]!.disabled).toBe(true);
   });
 
+  const focusTile = (el: TillGuestBill, percent: number) => {
+    const tile = root(el).querySelector<HTMLElement>(`[data-guest-tip="${percent}"]`)!;
+    tile.shadowRoot!.querySelector<HTMLElement>("button")!.focus();
+    expect(root(el).activeElement).toBe(tile);
+  };
+
+  it("keeps focus on 10% when the bill grows and 5% appears before it, so Enter picks 10%", async () => {
+    const el = await mount(view({ total: "0.09" }), true);
+    const { tips } = heard(el);
+    await press(el, "[data-guest-leave-tip]");
+    focusTile(el, 10);
+    el.view = view({ total: "1.00" });
+    await el.updateComplete;
+
+    expect(tiles(el).map(({ label }) => label)).toEqual(["5%", "10%", "15%"]);
+    expect((root(el).activeElement as HTMLElement | null)?.dataset.guestTip).toBe("10");
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(tiles(el).map(({ pressed }) => pressed)).toEqual(["false", "true", "false"]);
+    await press(el, "[data-guest-tip-done]");
+    expect(tips).toEqual([{ amount: "0.10" }]);
+  });
+
+  it("moves focus from 5% to the tip's heading when the bill shrinks and 5% is left out, so Enter picks nothing", async () => {
+    const el = await mount(view(), true);
+    const { tips } = heard(el);
+    await press(el, "[data-guest-leave-tip]");
+    await expect.poll(() => root(el).activeElement?.id).toBe("guest-bill-heading");
+    focusTile(el, 5);
+    el.view = view({ total: "0.09" });
+    await el.updateComplete;
+
+    await expect.poll(() => root(el).activeElement?.id).toBe("guest-bill-heading");
+    expect(text(el, "h2")).toBe("Leave a tip");
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(tiles(el).map(({ pressed }) => pressed)).toEqual(["false", "false"]);
+    expect(foot(el)[0]!.disabled).toBe(true);
+    await press(el, "[data-guest-tip-done]");
+    expect(tips).toEqual([]);
+  });
+
   it("words the tip, its percentages and its money in the guest's language", async () => {
     const el = await mount(view(), true);
     await pick(el, "ca-ES");

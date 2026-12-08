@@ -1,4 +1,5 @@
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
+import { repeat } from "lit/directives/repeat.js";
 import type { GuestBillLabels } from "@waitron/country";
 import { formatMoney, formatPercent } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
@@ -52,7 +53,9 @@ export function guestTipChoices(
       .selected=${percent === chosen}
       @click=${() => choose(percent)}
     ></wt-choice-tile>`;
-  return html`<div class="tips" lang=${language}>${guestTipOptions(total).map(tile)}</div>`;
+  return html`<div class="tips" lang=${language}>
+    ${repeat(guestTipOptions(total), ({ percent }) => percent, tile)}
+  </div>`;
 }
 
 /** `tip` is the tip Done hands over, null while there is none, which keeps Done off. */

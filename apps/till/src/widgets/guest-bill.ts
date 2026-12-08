@@ -147,6 +147,7 @@ export class TillGuestBill extends LitElement {
   @state() private tip: GuestTipPercent | null = null;
   #shownStep?: boolean;
   #headingFocus = false;
+  #focusedTile: Element | null = null;
   readonly #landscape = new SidewaysFoot(this, "data-guest-");
 
   get #onTipStep(): boolean {
@@ -164,11 +165,15 @@ export class TillGuestBill extends LitElement {
       this.#headingFocus = !focused?.closest(".top");
     // Turning the phone redraws the heading, so focus on it must follow.
     else this.#headingFocus = focused?.id === "guest-bill-heading";
+    this.#focusedTile = focused?.matches("[data-guest-tip]") ? focused : null;
     this.#shownStep = shown;
   }
 
   override updated(): void {
-    if (!this.#headingFocus) return;
+    // A focused tile the bill now leaves out is gone, so focus moves to the heading.
+    const tileLeftOut = this.#focusedTile?.isConnected === false;
+    this.#focusedTile = null;
+    if (!this.#headingFocus && !tileLeftOut) return;
     this.#headingFocus = false;
     this.renderRoot.querySelector<HTMLElement>("#guest-bill-heading")!.focus();
   }
