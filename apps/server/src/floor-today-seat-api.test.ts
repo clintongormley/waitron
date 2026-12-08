@@ -711,14 +711,12 @@ it("refuses a destination with a booking at the same time when staff choose it",
   await book(a);
   await book(b, "Miller");
   expect((await post(`/api/tables/${a}/seat`, { guestCount: 2 })).status).toBe(200);
-  const selected = app.request(`/api/tables/${a}/move-booking?time=13:45&targetId=${b}`, {
+  const selected = await app.request(`/api/tables/${a}/move-booking?time=13:45&targetId=${b}`, {
     headers: { cookie },
   });
-  expect(await refusal(selected)).toEqual({
-    status: 409,
-    body: {
-      error: { code: "table.booked", params: { tableId: b, date: "2026-10-10", time: "13:45" } },
-    },
+  expect(selected.status).toBe(409);
+  expect(await selected.json()).toEqual({
+    error: { code: "table.booked", params: { tableId: b, date: "2026-10-10", time: "13:45" } },
   });
 });
 
