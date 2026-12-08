@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import type { DashboardPermissionContinuation } from "@waitron/dashboard-kit";
+import { signInInPlace, type DashboardPermissionContinuation } from "@waitron/dashboard-kit";
 import type { MenuDeleteImpact } from "@waitron/shared";
 import {
   baseStyles,
@@ -11,8 +11,7 @@ import {
 } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import type { MenuSummary } from "../api/menu-api.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
-import { refusedPermission, signInFor } from "../permission-sign-in.js";
+import { codeMessage, codeOf, refusedPermission } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
@@ -118,9 +117,9 @@ export class MenuDeleteDialog extends LitElement {
     );
   };
 
-  private async signIn(): Promise<void> {
-    const continuation = this.permissionContinuation;
-    if (continuation && (await signInFor(continuation, this.permission, this))) void this.load();
+  private signIn(): void {
+    if (this.permissionContinuation)
+      void signInInPlace(this.permissionContinuation, this.permission);
   }
 
   private async deleteMenu(): Promise<void> {

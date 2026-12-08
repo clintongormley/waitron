@@ -89,85 +89,88 @@ class DeleteLeaveApp extends LitElement {
 customElements.define("menu-delete-leave-test-app", DeleteLeaveApp);
 afterEach(cleanupWidgets);
 
-const signInCases = ["not needed", "default changed", "default retained"] as const;
-
-it.each(signInCases)("requires a replacement through Delete (%s)", async (signIn) => {
-  const locale = currentLocale();
-  setLocale("en-GB");
-  onTestFinished(() => setLocale(locale));
-  const { el: app } = await mountWidget<DeleteLeaveApp>("menu-delete-leave-test-app", {});
-  const form = app.shadowRoot!.querySelector("dashboard-menu-delete-dialog")!;
-  const submit = () => confirmDelete(form);
-  await vi.waitFor(() => expect(form.shadowRoot!.querySelector("wt-combobox")).not.toBeNull());
-  expect(submit().disabled).toBe(true);
-  const picker = form.shadowRoot!.querySelector("wt-combobox")!;
-  expect(picker.search).toBe("auto");
-  expect(picker.placeholder).toBe("Choose a menu");
-  const defaultPicker = form.shadowRoot!.querySelector('wt-combobox[name="default-menu"]')!;
-  const defaultNote = defaultPicker.nextElementSibling;
-  expect(defaultNote?.textContent).toBe("New departments start with the venue default menu.");
-  await expect.element(page.elementLocator(defaultNote!)).toBeVisible();
-  await vi.waitFor(() =>
-    expect(
-      picker
-        .shadowRoot!.querySelector('wt-icon[name="chevron-down"]')
-        ?.shadowRoot?.querySelector("svg"),
-    ).toBeTruthy(),
-  );
-  expect(shared(form).shadowRoot!.querySelector("[data-irreversible]")!.textContent).toBe(
-    "This can't be undone.",
-  );
-  await expect.element(page.getByText("This menu has 3 products.", { exact: true })).toBeVisible();
-  form.shadowRoot!.querySelector('wt-combobox[name="default-menu"]')!.dispatchEvent(
-    new CustomEvent("wt-change", {
-      detail: { value: "spring" },
-      bubbles: true,
-      composed: true,
-    }),
-  );
-  await form.updateComplete;
-  await shared(form).updateComplete;
-  expect(submit().disabled).toBe(true);
-  picker.dispatchEvent(
-    new CustomEvent("wt-change", { detail: { value: "spring" }, bubbles: true, composed: true }),
-  );
-  await form.updateComplete;
-  await shared(form).updateComplete;
-  expect(submit().disabled).toBe(false);
-  if (signIn !== "not needed") {
-    const signInAgain = vi
-      .fn<NonNullable<typeof form.permissionContinuation>["signIn"]>()
-      .mockResolvedValue("signed-in");
-    form.permissionContinuation = {
-      snapshot: () => ({ accountGeneration: 0, authenticated: true, permissions: [] }),
-      subscribe: () => () => {},
-      signIn: signInAgain,
-    };
-    app.api.deleteMenu.mockRejectedValueOnce({
-      code: "authorization.not_permitted",
-      params: { permission: "venue.configure" },
-    });
-    await userEvent.click(page.elementLocator(submit().shadowRoot!.querySelector("button")!));
-    const resume = page.getByRole("button", { name: t("permission_sign_in.heading") });
-    if (signIn === "default changed") {
-      app.api.getMenuDeleteImpact.mockResolvedValueOnce({ ...impact, defaultChoices: null });
-    } else {
-      signInAgain.mockResolvedValueOnce("stopped");
+it.each(["allowed", "refused"] as const)(
+  "requires a replacement through Delete (%s)",
+  async (signIn) => {
+    const locale = currentLocale();
+    setLocale("en-GB");
+    onTestFinished(() => setLocale(locale));
+    const { el: app } = await mountWidget<DeleteLeaveApp>("menu-delete-leave-test-app", {});
+    const form = app.shadowRoot!.querySelector("dashboard-menu-delete-dialog")!;
+    const submit = () => confirmDelete(form);
+    await vi.waitFor(() => expect(form.shadowRoot!.querySelector("wt-combobox")).not.toBeNull());
+    expect(submit().disabled).toBe(true);
+    const picker = form.shadowRoot!.querySelector("wt-combobox")!;
+    expect(picker.search).toBe("auto");
+    expect(picker.placeholder).toBe("Choose a menu");
+    const defaultPicker = form.shadowRoot!.querySelector('wt-combobox[name="default-menu"]')!;
+    const defaultNote = defaultPicker.nextElementSibling;
+    expect(defaultNote?.textContent).toBe("New departments start with the venue default menu.");
+    await expect.element(page.elementLocator(defaultNote!)).toBeVisible();
+    await vi.waitFor(() =>
+      expect(
+        picker
+          .shadowRoot!.querySelector('wt-icon[name="chevron-down"]')
+          ?.shadowRoot?.querySelector("svg"),
+      ).toBeTruthy(),
+    );
+    expect(shared(form).shadowRoot!.querySelector("[data-irreversible]")!.textContent).toBe(
+      "This can't be undone.",
+    );
+    await expect
+      .element(page.getByText("This menu has 3 products.", { exact: true }))
+      .toBeVisible();
+    form.shadowRoot!.querySelector('wt-combobox[name="default-menu"]')!.dispatchEvent(
+      new CustomEvent("wt-change", {
+        detail: { value: "spring" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await form.updateComplete;
+    await shared(form).updateComplete;
+    expect(submit().disabled).toBe(true);
+    picker.dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "spring" }, bubbles: true, composed: true }),
+    );
+    await form.updateComplete;
+    await shared(form).updateComplete;
+    expect(submit().disabled).toBe(false);
+    if (signIn === "refused") {
+      const signInAgain = vi
+        .fn<NonNullable<typeof form.permissionContinuation>["signIn"]>()
+        .mockResolvedValue("signed-in");
+      form.permissionContinuation = {
+        snapshot: () => ({ accountGeneration: 0, authenticated: true, permissions: [] }),
+        subscribe: () => () => {},
+        signIn: signInAgain,
+      };
+      app.api.deleteMenu.mockRejectedValueOnce({
+        code: "authorization.not_permitted",
+        params: { permission: "venue.configure" },
+      });
+      await userEvent.click(page.elementLocator(submit().shadowRoot!.querySelector("button")!));
+      const resume = page.getByRole("button", { name: t("permission_sign_in.heading") });
       await resume.click();
-      await expect.element(resume).toBeVisible();
+      await vi.waitFor(() => expect(signInAgain).toHaveBeenCalledOnce());
+      expect(signInAgain).toHaveBeenCalledWith({
+        permission: "venue.configure",
+        signal: expect.any(AbortSignal),
+      });
+      expect(signInAgain.mock.calls[0]![0].signal.aborted).toBe(false);
       expect(app.api.getMenuDeleteImpact).toHaveBeenCalledTimes(1);
+      expect(submit().disabled).toBe(true);
+      expect(app.deleted).toBe(false);
+      return;
     }
-    await resume.click();
-    await vi.waitFor(() => expect(submit()?.disabled).toBe(false));
-    expect(app.deleted).toBe(false);
-  }
-  await userEvent.click(page.elementLocator(submit().shadowRoot!.querySelector("button")!));
-  await vi.waitFor(() => expect(app.deleted).toBe(true));
-  expect(app.api.deleteMenu).toHaveBeenLastCalledWith("winter", {
-    replacements: { evening: "spring" },
-    ...(signIn === "default changed" ? {} : { defaultMenuId: "spring" }),
-  });
-});
+    await userEvent.click(page.elementLocator(submit().shadowRoot!.querySelector("button")!));
+    await vi.waitFor(() => expect(app.deleted).toBe(true));
+    expect(app.api.deleteMenu).toHaveBeenLastCalledWith("winter", {
+      replacements: { evening: "spring" },
+      defaultMenuId: "spring",
+    });
+  },
+);
 
 it.each(["replace", "remove"] as const)(
   "explains when deleting a menu will %s a staff choice",

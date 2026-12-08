@@ -36,6 +36,7 @@ import {
   QueryController,
   tableNoMatches,
   type CardProviderPanel,
+  signInInPlace,
   type DashboardPermissionContinuation,
   type DashboardRequest,
   t as tRaw,
@@ -63,8 +64,7 @@ import {
   connectProviderButton,
 } from "./card-provider-needed.js";
 import { DashboardQueries } from "../api/query-controller.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
-import { refusedPermission, signInFor } from "../permission-sign-in.js";
+import { codeMessage, codeOf, refusedPermission } from "../i18n/codes.js";
 import { passwordVisibility, currentLocale, fill, t } from "../i18n/t.js";
 import { formatAlertTime, sourceLabel } from "../widgets/alert-format.js";
 import {
@@ -1384,12 +1384,6 @@ export class PaymentsScreen extends LitElement {
     }
   }
 
-  async #signInForBill(continuation: DashboardPermissionContinuation, permission: string) {
-    if (!(await signInFor(continuation, permission, this))) return;
-    this.billResult = null;
-    await this.#loadBillRecovery(true);
-  }
-
   async #attestBill(): Promise<void> {
     const action = this.billAction;
     if (action === null || action.mode !== "attest" || this.billBusy) return;
@@ -1742,7 +1736,7 @@ export class PaymentsScreen extends LitElement {
           : nothing
       }
       ${this.billResult ? html`<p data-test="bill-action-result" role=${this.billResult.refused ? "alert" : "status"} class=${this.billResult.refused ? "error" : ""}>${this.billResult.text}</p>` : nothing}
-      ${this.billResult?.permission && this.permissionContinuation ? html`<wt-button variant="secondary" data-test="bill-permission-sign-in" @click=${() => void this.#signInForBill(this.permissionContinuation!, this.billResult!.permission!)}>${t("permission_sign_in.heading")}</wt-button>` : nothing}
+      ${this.billResult?.permission && this.permissionContinuation ? html`<wt-button variant="secondary" data-test="bill-permission-sign-in" @click=${() => void signInInPlace(this.permissionContinuation!, this.billResult!.permission!)}>${t("permission_sign_in.heading")}</wt-button>` : nothing}
       ${errors.length ? html`<p data-test="bill-load-error" role="alert" class="error">${errors.join(" ")}</p>` : nothing}
       <wt-button
         variant="secondary"

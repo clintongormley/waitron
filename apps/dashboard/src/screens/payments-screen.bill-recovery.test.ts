@@ -792,7 +792,7 @@ describe("a stuck refund action refused for a missing permission", () => {
     return { el, signIn };
   }
 
-  it("shows the refusal and an in-place sign-in for the check, and reloads once signed in", async () => {
+  it("shows the refusal and an in-place sign-in for the check, which the shell runs", async () => {
     const api = stubApi({ resolveStuckBillRefund: vi.fn().mockRejectedValue(REFUSED) });
     const { el, signIn } = await mountWith(api);
     q(el, "[data-test=check-bill-refund-br-1]")!.click();
@@ -813,9 +813,8 @@ describe("a stuck refund action refused for a missing permission", () => {
       permission: "sale.refund",
       signal: expect.any(AbortSignal),
     });
-    expect(vi.mocked(api.listStuckBillRefunds).mock.calls.length).toBeGreaterThan(loads);
-    expect(q(el, "[data-test=bill-permission-sign-in]")).toBeNull();
-    expect(q(el, "[data-test=bill-action-result]")).toBeNull();
+    expect(signIn.mock.calls[0]![0].signal.aborted).toBe(false);
+    expect(vi.mocked(api.listStuckBillRefunds).mock.calls.length).toBe(loads);
   });
 
   it("closes a refused recording and offers the same sign-in", async () => {

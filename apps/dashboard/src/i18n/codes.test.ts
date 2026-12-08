@@ -1,6 +1,6 @@
 import { en, es } from "./strings.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { codeMessage, codeOf, fieldOf } from "./codes.js";
+import { codeMessage, codeOf, fieldOf, refusedPermission } from "./codes.js";
 import { currentLocale, setLocale } from "./t.js";
 
 let previousLocale: string;
@@ -1627,4 +1627,26 @@ it("words each takeaway VAT refusal's rate and reason in Spanish", () => {
 it("ends the missing purchase invoice refusal with a full stop in English and Spanish", () => {
   expect(codeMessage("purchase.not_found", "en")).toBe("That purchase invoice could not be found.");
   expect(codeMessage("purchase.not_found", "es")).toBe("No se ha encontrado esa factura recibida.");
+});
+
+describe("refusedPermission", () => {
+  it("names the permission a not-permitted refusal names", () => {
+    expect(
+      refusedPermission({
+        code: "authorization.not_permitted",
+        params: { permission: "sale.refund" },
+      }),
+    ).toBe("sale.refund");
+  });
+
+  it("names none for another refusal, or a not-permitted one naming none", () => {
+    expect(refusedPermission({ code: "bill.refund_not_stuck", params: { permission: "x" } })).toBe(
+      undefined,
+    );
+    expect(refusedPermission({ code: "authorization.not_permitted" })).toBe(undefined);
+    expect(
+      refusedPermission({ code: "authorization.not_permitted", params: { permission: 7 } }),
+    ).toBe(undefined);
+    expect(refusedPermission(null)).toBe(undefined);
+  });
 });
