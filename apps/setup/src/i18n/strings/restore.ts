@@ -63,7 +63,7 @@ export const restoreEn = {
   "restore.acknowledge_missing": "Confirm that no other running box has newer data.",
   "restore.review_first": "The backup review is incomplete.",
   "restore.check.backup_file": "The backup file was not accepted.",
-  "restore.check.master_key": "No valid master key was provided.",
+  "restore.check.master_key": "Check the master key.",
   "restore.back": "Back",
   "restore.submit": "Restore backup",
 
@@ -247,7 +247,7 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
     "Confirma que ningún otro servidor en funcionamiento tiene datos más recientes.",
   "restore.review_first": "La revisión de la copia de seguridad está incompleta.",
   "restore.check.backup_file": "No se ha aceptado el archivo de copia de seguridad.",
-  "restore.check.master_key": "No se ha proporcionado una clave maestra válida.",
+  "restore.check.master_key": "Revisa la clave maestra.",
   "restore.back": "Volver",
   "restore.submit": "Restaurar la copia",
 
@@ -436,7 +436,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
     "Confirma que no hi ha cap altre servidor en funcionament amb dades més recents.",
   "restore.review_first": "La revisió de la còpia de seguretat està incompleta.",
   "restore.check.backup_file": "No s’ha acceptat el fitxer de còpia de seguretat.",
-  "restore.check.master_key": "No s’ha proporcionat cap clau mestra vàlida.",
+  "restore.check.master_key": "Comprova la clau mestra.",
   "restore.back": "Enrere",
   "restore.submit": "Restaura la còpia",
 

@@ -333,11 +333,11 @@ it("shows a refusal beside the review action and allows another attempt", async 
   await vi.waitFor(() =>
     expect(
       child(el)!.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.textContent,
-    ).toContain("No valid master key was provided."),
+    ).toContain("Check the master key."),
   );
   expect(
     el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[data-test=master-key]")!.error,
-  ).toBe("No valid master key was provided.");
+  ).toBe("Check the master key.");
   review(el);
   await vi.waitFor(() => expect(child(el)!.shadowRoot!.textContent).toContain("Amber Hill"));
 });
@@ -357,7 +357,7 @@ it.each([
   const [refused, other, line] =
     code === "recovery.passphrase_invalid"
       ? ["file", "master-key", "The backup file was not accepted."]
-      : ["master-key", "file", "No valid master key was provided."];
+      : ["master-key", "file", "Check the master key."];
   await vi.waitFor(() => expect(field(refused).error).toBe(line));
   expect(field(other).error).toBe("");
 });

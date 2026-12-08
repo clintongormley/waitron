@@ -61,7 +61,7 @@ it.each(["light", "dark"] as const)(
     );
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.textContent).toContain(
-        "No valid master key was provided.",
+        "Check the master key.",
       ),
     );
     await expectNoA11yViolations(host);

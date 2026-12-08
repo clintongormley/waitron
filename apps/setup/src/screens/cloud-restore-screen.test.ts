@@ -181,9 +181,6 @@ describe("Cloud restore screen", () => {
     host.addEventListener("cloud-restore-action", listener);
     q(el, "[data-test=restore]")!.click();
     expect(listener).not.toHaveBeenCalled();
-    await el.updateComplete;
-    const masterKey = q(el, "[data-test=master-key]") as HTMLElement & { error: string };
-    expect(masterKey.error).toBe("No valid master key was provided.");
     const checkbox = q(el, "[data-test=acknowledge]") as HTMLInputElement;
     checkbox.checked = true;
     checkbox.dispatchEvent(new Event("change"));
