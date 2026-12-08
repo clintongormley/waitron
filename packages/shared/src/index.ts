@@ -612,11 +612,7 @@ export {
   type PendingDiscountView,
 } from "./adjustment-policy-types.js";
 
-export {
-  canonicalDeliveryIntent,
-  parseDeliveryIntent,
-  parseInvoiceSave,
-} from "./document-delivery.js";
+export { parseDeliveryIntent } from "./document-delivery.js";
 export type {
   RoutingOrigin,
   DocumentChoice,
