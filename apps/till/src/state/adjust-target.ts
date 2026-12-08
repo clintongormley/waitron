@@ -75,7 +75,7 @@ export function billGross(
 }
 
 /** What a dish and its extras (`rowLines`) still cost once the line discounts held on them are
- * taken off, never below zero. Whole-bill and set-menu discounts are left on. */
+ * taken off, never below zero. Whole-bill and set-menu discounts are not taken off. */
 export function heldLinesOwed(
   rowLines: readonly TabLine[],
   discounts: readonly PendingDiscountView[],
@@ -90,8 +90,8 @@ export function heldLinesOwed(
     : toScale(owed, MONEY_SCALE);
 }
 
-/** The dishes `dishes` and their extras among `lines`, which the line discounts held on them make
- * free. */
+/** Whether the line discounts held on the dishes `dishes`, and on their extras among `lines`, make
+ * them free. */
 export function heldLinesFree(
   dishes: readonly TabLine[],
   lines: readonly TabLine[],

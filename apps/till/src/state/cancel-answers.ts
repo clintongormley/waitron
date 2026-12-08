@@ -119,7 +119,7 @@ export function cancelRemaining(facts: CancelSubject): string {
   return sumDecimals(rows.map((row) => remainingOf(row, settled)));
 }
 
-/** How many whole portions of the row are not yet cancelled; null for a weighed dish. */
+/** How many whole portions of the row are not yet cancelled; null for a weighed dish or when none are left. */
 export function cancelRowPortions(
   facts: CancelSubject & Pick<CancelFacts, "unitPrecision">,
 ): string | null {

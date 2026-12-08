@@ -33,7 +33,8 @@ export interface CancelSheetView {
   dismissed: () => void;
 }
 
-/** The dish's ⋮ sheet's heading, which Back returns to. */
+/** The dish's ⋮ sheet's heading, which Back returns to, for a dish of whole portions; a weighed dish
+ * is named bare. */
 function dishSheetHeading(open: CancellingItem): string {
   const { lineId, lineIds, consent, unitPrecision } = open;
   const n = cancelRowPortions({ lineId, lineIds, consent, unitPrecision });
