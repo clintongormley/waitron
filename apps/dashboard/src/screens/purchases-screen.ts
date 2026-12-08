@@ -3,7 +3,8 @@ import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
-import { t } from "../i18n/t.js";
+import "@waitron/ui/src/components/wt-delete-dialog.js";
+import { fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import "../widgets/purchase-list.js";
 import "../widgets/purchase-form.js";
@@ -55,6 +56,8 @@ export class PurchasesScreen extends LitElement {
   /** Whether `errorKey` is a read's failure, the only message the reads' recovery may clear. */
   #readErrorShown = false;
   @state() private formErrors: PurchaseFormErrors = {};
+  @state() private deleting: PurchaseInvoice | null = null;
+  @state() private deleteError: string | null = null;
   // Set synchronously on entry, so a double-fired event files at most one mutation.
   @state() private busy = false;
 
@@ -168,22 +171,77 @@ export class PurchasesScreen extends LitElement {
     }
   }
 
-  async #onDelete(event: CustomEvent<{ id: string }>): Promise<void> {
+  #onDelete(event: CustomEvent<{ id: string }>): void {
     event.stopPropagation();
     if (this.busy) return;
+    const invoice = this.invoices.find((i) => i.id === event.detail.id);
+    if (invoice === undefined) return;
+    this.deleteError = null;
+    this.deleting = invoice;
+  }
+
+  async #confirmDelete(event: Event): Promise<void> {
+    event.stopPropagation();
+    const invoice = this.deleting;
+    if (this.busy || invoice === null) return;
     this.busy = true;
-    this.#showError(null);
-    let written = false;
+    this.deleteError = null;
     try {
-      await this.api.deletePurchaseInvoice(event.detail.id);
-      written = true;
-      await this.#reload();
-    } catch (error) {
-      if (written) this.#showReadError(error);
-      else this.#showError(codeOf(error));
+      try {
+        await this.api.deletePurchaseInvoice(invoice.id);
+      } catch (error) {
+        if (this.deleting === invoice) this.deleteError = codeOf(error);
+        return;
+      }
+      if (this.deleting === invoice) this.deleting = null;
+      try {
+        await this.#reload();
+      } catch (error) {
+        this.#showReadError(error);
+      }
     } finally {
       this.busy = false;
     }
+  }
+
+  #renderDeleteDialog(): TemplateResult {
+    const invoice = this.deleting;
+    return html`<wt-delete-dialog
+      .open=${invoice !== null}
+      .impact=${
+        invoice === null
+          ? null
+          : {
+              target: { id: invoice.id, name: invoice.supplierInvoiceNumber },
+              ends: [],
+              removes: [],
+              refusals: [],
+            }
+      }
+      .copy=${{
+        heading: fill("purchase.delete_question", { number: invoice?.supplierInvoiceNumber ?? "" }),
+        summary: () => ({
+          sentence: fill("purchase.delete_text", { supplier: invoice?.supplierName ?? "" }),
+          ends: [],
+          irreversible: t("action.delete_warning"),
+        }),
+        ends: "",
+        refusals: "",
+        cancel: t("action.cancel"),
+        confirm: t("action.delete"),
+        retry: "",
+        loading: "",
+        refusal: () => "",
+      }}
+      .submitting=${this.busy && invoice !== null}
+      .actionError=${this.deleteError ? codeMessage(this.deleteError) : ""}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        this.deleting = null;
+        this.deleteError = null;
+      }}
+      @wt-delete-confirm=${(event: Event) => void this.#confirmDelete(event)}
+    ></wt-delete-dialog>`;
   }
 
   override render(): TemplateResult {
@@ -201,11 +259,12 @@ export class PurchasesScreen extends LitElement {
           ? html`<dashboard-purchase-list
               .invoices=${this.invoices}
               @edit-purchase=${(e: CustomEvent<{ id: string }>) => this.#onEdit(e)}
-              @delete-purchase=${(e: CustomEvent<{ id: string }>) => void this.#onDelete(e)}
+              @delete-purchase=${(e: CustomEvent<{ id: string }>) => this.#onDelete(e)}
             ></dashboard-purchase-list>`
           : html`<p class="prompt" data-test="no-invoices">${t("purchase.empty")}</p>`
       }
       ${this.errorKey ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>` : nothing}
+      ${this.#renderDeleteDialog()}
 
       <dashboard-purchase-form
         .open=${this.formOpen}

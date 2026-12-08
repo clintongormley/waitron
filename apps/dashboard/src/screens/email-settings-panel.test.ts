@@ -23,6 +23,9 @@ const stored: EmailSettingsView = {
   },
 };
 const q = (el: Panel, selector: string) => el.shadowRoot!.querySelector<HTMLElement>(selector);
+const removeDialog = (el: Panel) => el.shadowRoot!.querySelector("wt-delete-dialog")!;
+const inDialog = (el: Panel, selector: string) =>
+  removeDialog(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(selector)!;
 async function mount(settings: EmailSettingsView = stored, canConfigureDailyReport = false) {
   const read = vi.fn().mockResolvedValue(settings);
   const getDailyReportSettings = vi.fn().mockResolvedValue({
@@ -339,7 +342,7 @@ it("refreshes the reopened card when an earlier removal finishes on the server",
     return { removed: true };
   });
   await askToRemove(el);
-  q(el, "[data-test=remove-confirm]")!.click();
+  inDialog(el, "[data-test=delete-confirm]").click();
   await vi.waitFor(() => expect(client.removeEmailSettings).toHaveBeenCalledOnce());
   el.remove();
   host.appendChild(el);
@@ -429,7 +432,7 @@ async function askToRemove(el: Panel) {
   expect(button, "a saved editable relay has a removal action").not.toBeNull();
   button!.click();
   await el.updateComplete;
-  const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+  const dialog = removeDialog(el);
   await dialog.updateComplete;
   expect(dialog.open).toBe(true);
   return dialog;
@@ -444,7 +447,17 @@ it.each([
   el.intent = intent;
   await el.updateComplete;
   const dialog = await askToRemove(el);
-  expect(dialog.textContent).toContain(consequence);
+  const text = dialog.shadowRoot!.textContent!;
+  expect(text).toContain(consequence);
+  expect(text).not.toContain("Stop");
+  expect(dialog.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Remove the mail server?");
+  expect(dialog.shadowRoot!.querySelector("[data-irreversible]")!.textContent).toBe(
+    t("action.delete_warning"),
+  );
+  expect(inDialog(el, "[data-test=delete-cancel]").textContent!.trim()).toBe("Cancel");
+  expect(inDialog(el, "[data-test=delete-confirm]").textContent!.trim()).toBe("Remove");
+  expect(inDialog(el, "[data-test=delete-confirm]").variant).toBe("danger");
+  expect(dialog.shadowRoot!.querySelector("a")!.textContent).toBe(t("email.settings.remove_help"));
 });
 
 it("requires confirmation, lets Stop keep the relay, then clears a removed relay before a failed refresh", async () => {
@@ -454,18 +467,15 @@ it("requires confirmation, lets Stop keep the relay, then clears a removed relay
   const stopped = new Promise<void>((resolve) =>
     dialog.addEventListener("wt-close", () => resolve(), { once: true }),
   );
-  q(el, "[data-test=remove-stop]")!.click();
+  inDialog(el, "[data-test=delete-cancel]").click();
   await stopped;
   expect(client.removeEmailSettings).not.toHaveBeenCalled();
   expect(q(el, "[data-test=summary]")!.textContent).toContain("smtp.example.test");
 
   await askToRemove(el);
   read.mockRejectedValueOnce({ code: "connection.failed" });
-  const closed = new Promise<void>((resolve) =>
-    dialog.addEventListener("wt-close", () => resolve(), { once: true }),
-  );
-  q(el, "[data-test=remove-confirm]")!.click();
-  await closed;
+  inDialog(el, "[data-test=delete-confirm]").click();
+  await vi.waitFor(() => expect(dialog.open).toBe(false));
   await vi.waitFor(() => expect(q(el, "[data-test=retry]")).not.toBeNull());
   expect(client.removeEmailSettings).toHaveBeenCalledOnce();
   expect(q(el, "[data-test=remove]")).toBeNull();
@@ -473,6 +483,26 @@ it("requires confirmation, lets Stop keep the relay, then clears a removed relay
   expect(q(el, "[data-test=summary]")!.textContent).not.toContain("uses this mail server");
   expect(q(el, "[data-test=change]")!.textContent).toContain("Set up mail server");
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=change]")));
+});
+
+it("shows the removal as running and keeps both buttons still until it settles", async () => {
+  const { el, client } = await mount();
+  let finish!: () => void;
+  vi.mocked(client.removeEmailSettings).mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = () => resolve({ removed: true });
+    }),
+  );
+  const dialog = await askToRemove(el);
+  inDialog(el, "[data-test=delete-confirm]").click();
+  await vi.waitFor(() => expect(dialog.submitting).toBe(true));
+  await dialog.updateComplete;
+  expect(inDialog(el, "[data-test=delete-confirm]").loading).toBe(true);
+  expect(inDialog(el, "[data-test=delete-cancel]").disabled).toBe(true);
+  inDialog(el, "[data-test=delete-confirm]").click();
+  finish();
+  await vi.waitFor(() => expect(dialog.open).toBe(false));
+  expect(client.removeEmailSettings).toHaveBeenCalledOnce();
 });
 
 it.each([
@@ -490,15 +520,15 @@ it("retains a refused removal and its relay so the administrator can retry", asy
   const { el, client } = await mount();
   vi.mocked(client.removeEmailSettings).mockRejectedValueOnce({ code: "connection.failed" });
   const dialog = await askToRemove(el);
-  q(el, "[data-test=remove-confirm]")!.click();
+  inDialog(el, "[data-test=delete-confirm]").click();
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
+    expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
       codeMessage("connection.failed"),
     ),
   );
   expect(dialog.open).toBe(true);
   expect(q(el, "[data-test=summary]")!.textContent).toContain("smtp.example.test");
-  const confirm = q(el, "[data-test=remove-confirm]") as HTMLElementTagNameMap["wt-button"];
+  const confirm = inDialog(el, "[data-test=delete-confirm]");
   await confirm.updateComplete;
   expect(confirm.shadowRoot!.querySelector("button")!.disabled).toBe(false);
 });
@@ -514,7 +544,7 @@ it.each(["resolve", "reject"] as const)(
     });
     vi.mocked(client.removeEmailSettings).mockReturnValueOnce(pending);
     await askToRemove(el);
-    q(el, "[data-test=remove-confirm]")!.click();
+    inDialog(el, "[data-test=delete-confirm]").click();
     await vi.waitFor(() => expect(client.removeEmailSettings).toHaveBeenCalledOnce());
     el.remove();
     host.appendChild(el);

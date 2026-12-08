@@ -14,7 +14,6 @@ const deleteConfirm = /\bdata-test=["']confirm-delete["']/;
 // Keep the counts for existing confirmations and actions that only remove an attachment or draft.
 const existing = {
   "apps/dashboard/src/screens/access-roles-screen.ts": 1,
-  "apps/dashboard/src/screens/email-settings-panel.ts": 1,
   "apps/dashboard/src/screens/profile-screen.ts": 1,
   "apps/dashboard/src/widgets/image-upload.ts": 1,
   "packages/staffing/src/dashboard/shift-edit-dialog.ts": 2,

@@ -1,4 +1,4 @@
-import { afterEach, describe, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import "./purchases-screen.js";
 import type { PurchasesScreen } from "./purchases-screen.js";
@@ -44,6 +44,23 @@ describe.each(["light", "dark"] as const)("purchases-screen a11y (%s theme)", (t
       theme,
     );
     await flush(el);
+    await expectNoA11yViolations(host);
+  });
+
+  it("renders accessibly with the delete dialog open", async () => {
+    const { el, host } = await mountWidget<PurchasesScreen>(
+      "dashboard-purchases-screen",
+      { api: stubApi() },
+      theme,
+    );
+    await flush(el);
+    el.shadowRoot!.querySelector("dashboard-purchase-list")!.dispatchEvent(
+      new CustomEvent("delete-purchase", { detail: { id: "pi-1" }, bubbles: true, composed: true }),
+    );
+    await el.updateComplete;
+    const dialog = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+    await dialog.updateComplete;
+    await vi.waitFor(() => expect(dialog.open).toBe(true));
     await expectNoA11yViolations(host);
   });
 

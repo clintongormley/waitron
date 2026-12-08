@@ -4,7 +4,7 @@ import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type { PurchaseInvoice } from "../api/reporting-api.js";
 import type { PurchaseList } from "../widgets/purchase-list.js";
@@ -74,6 +74,19 @@ async function bottomOf(form: PurchaseForm): Promise<string> {
 
 function emitFromChild(child: Element, type: string, detail: unknown): void {
   child.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
+}
+
+const deleteDialog = (el: PurchasesScreen) => el.shadowRoot!.querySelector("wt-delete-dialog")!;
+const inDelete = (el: PurchasesScreen, selector: string) =>
+  deleteDialog(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(selector)!;
+const deleteError = (el: PurchasesScreen) =>
+  deleteDialog(el).shadowRoot!.querySelector("wt-form-actions")!.error;
+
+async function askToDelete(el: PurchasesScreen): Promise<void> {
+  emitFromChild(list(el)!, "delete-purchase", { id: "pi-1" });
+  await el.updateComplete;
+  await deleteDialog(el).updateComplete;
+  expect(deleteDialog(el).open).toBe(true);
 }
 
 async function fillForm(el: PurchasesScreen): Promise<void> {
@@ -209,14 +222,64 @@ describe("purchases-screen", () => {
     expect(api.listPurchaseInvoices).toHaveBeenCalledTimes(2);
   });
 
-  it("deletes an invoice when the list asks to, then reloads", async () => {
+  it("asks in the shared delete dialog, then deletes the invoice and reloads", async () => {
     const api = stubApi();
     const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", { api });
     await flush(el);
-    emitFromChild(list(el)!, "delete-purchase", { id: "pi-1" });
+    await askToDelete(el);
+    expect(api.deletePurchaseInvoice).not.toHaveBeenCalled();
+    const dialog = deleteDialog(el);
+    expect(dialog.shadowRoot!.querySelector("wt-modal")!.heading).toBe(
+      fill("purchase.delete_question", { number: "F-2026/001" }),
+    );
+    expect(dialog.shadowRoot!.querySelector(".summary")!.textContent).toBe(
+      fill("purchase.delete_text", { supplier: "Westfield Distribution Ltd" }),
+    );
+    expect(dialog.shadowRoot!.querySelector("[data-irreversible]")!.textContent).toBe(
+      t("action.delete_warning"),
+    );
+    expect(inDelete(el, "[data-test=delete-cancel]").textContent!.trim()).toBe(t("action.cancel"));
+    expect(inDelete(el, "[data-test=delete-confirm]").textContent!.trim()).toBe(t("action.delete"));
+    inDelete(el, "[data-test=delete-confirm]").click();
     await flush(el);
     expect(api.deletePurchaseInvoice).toHaveBeenCalledWith("pi-1");
     expect(api.listPurchaseInvoices).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(deleteDialog(el).open).toBe(false));
+  });
+
+  it("sends nothing when the delete dialog's Cancel is pressed", async () => {
+    const api = stubApi();
+    const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", { api });
+    await flush(el);
+    await askToDelete(el);
+    inDelete(el, "[data-test=delete-cancel]").click();
+    await flush(el);
+    expect(deleteDialog(el).open).toBe(false);
+    expect(api.deletePurchaseInvoice).not.toHaveBeenCalled();
+    expect(api.listPurchaseInvoices).toHaveBeenCalledOnce();
+  });
+
+  it("shows the delete as running until the server answers", async () => {
+    let finish!: () => void;
+    const api = stubApi({
+      deletePurchaseInvoice: vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          }),
+      ),
+    });
+    const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", { api });
+    await flush(el);
+    await askToDelete(el);
+    inDelete(el, "[data-test=delete-confirm]").click();
+    await el.updateComplete;
+    await deleteDialog(el).updateComplete;
+    expect(deleteDialog(el).submitting).toBe(true);
+    expect(inDelete(el, "[data-test=delete-confirm]").loading).toBe(true);
+    expect(inDelete(el, "[data-test=delete-cancel]").disabled).toBe(true);
+    finish();
+    await vi.waitFor(() => expect(deleteDialog(el).open).toBe(false));
   });
 
   it("keeps the form open and says a create refusal in its bottom message, not on the page", async () => {
@@ -328,16 +391,22 @@ describe("purchases-screen", () => {
     );
   });
 
-  it("shows the error when a delete fails", async () => {
+  it("shows a refused delete inside the dialog, which stays open", async () => {
     const api = stubApi({
       deletePurchaseInvoice: vi.fn().mockRejectedValue({ code: "purchase.not_found" }),
     });
     const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", { api });
     await flush(el);
-    emitFromChild(list(el)!, "delete-purchase", { id: "pi-1" });
-    await flush(el);
-    const alert = el.shadowRoot!.querySelector("[role=alert]")!;
-    expect(alert.textContent).toContain(codeMessage("purchase.not_found", "es-ES"));
+    await askToDelete(el);
+    inDelete(el, "[data-test=delete-confirm]").click();
+    await vi.waitFor(() =>
+      expect(deleteError(el)).toBe(codeMessage("purchase.not_found", "es-ES")),
+    );
+    expect(deleteDialog(el).open).toBe(true);
+    expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
+    expect(api.listPurchaseInvoices).toHaveBeenCalledOnce();
+    await deleteDialog(el).updateComplete;
+    expect(inDelete(el, "[data-test=delete-confirm]").disabled).toBe(false);
   });
 
   it("single-flights create: a second create while one is in flight is dropped", async () => {
@@ -428,12 +497,19 @@ describe("purchases-screen — single-flight and dismissal", () => {
     await flush(el);
   });
 
-  it("deletes at most once when delete-purchase fires twice", async () => {
+  it("deletes at most once when the dialog's confirm fires twice", async () => {
     const api = stubApi();
     const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", { api });
     await flush(el);
     emitFromChild(list(el)!, "delete-purchase", { id: "pi-1" });
-    emitFromChild(list(el)!, "delete-purchase", { id: "pi-1" });
+    await askToDelete(el);
+    const confirm = new CustomEvent("wt-delete-confirm", {
+      detail: { id: "pi-1" },
+      bubbles: true,
+      composed: true,
+    });
+    deleteDialog(el).dispatchEvent(confirm);
+    deleteDialog(el).dispatchEvent(new CustomEvent(confirm.type, confirm));
     await flush(el);
     expect(api.deletePurchaseInvoice).toHaveBeenCalledTimes(1);
   });
@@ -502,7 +578,8 @@ it.each(["connection.failed", "server.internal"])(
     vi.mocked(api.listPurchaseInvoices).mockRejectedValue({ code: "connection.failed" });
     liveData.refresh();
     await vi.waitFor(() => expect(alert()).toBe(codeMessage("connection.failed")));
-    emitFromChild(list(el)!, "delete-purchase", { id: "pi-1" });
+    await askToDelete(el);
+    inDelete(el, "[data-test=delete-confirm]").click();
     await vi.waitFor(() => expect(api.deletePurchaseInvoice).toHaveBeenCalledOnce());
     await flush(el);
     vi.mocked(api.listPurchaseInvoices).mockRejectedValue({ code: rereadCode });
@@ -516,7 +593,8 @@ it.each(["connection.failed", "server.internal"])(
     liveData.refresh();
     await vi.waitFor(() => expect(list(el)?.invoices).toHaveLength(2));
     await flush(el);
-    expect(alert()).toBe(codeMessage("connection.failed"));
+    expect(deleteDialog(el).open).toBe(true);
+    expect(deleteError(el)).toBe(codeMessage("connection.failed"));
   },
 );
 
