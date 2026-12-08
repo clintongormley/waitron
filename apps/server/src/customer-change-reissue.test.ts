@@ -800,5 +800,10 @@ describe("Change customer on an invoice given back to five cents at 10%", () => 
       total: 5,
       split: [{ rate: "10.00", base: "0.04", tax: "0.01" }],
     });
+    expect(filedInvoiceOf(venue.db, invoiceSaleId)).toMatchObject({
+      kind: "F1",
+      total: "0.05",
+      breakdown: [expect.objectContaining({ rate: "10.00", base: "0.04", vat: "0.01" })],
+    });
   });
 });
