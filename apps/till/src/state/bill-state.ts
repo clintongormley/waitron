@@ -146,8 +146,9 @@ export function receivedOf(bill: { total: string; outstanding: string }): Decima
   return subtractDecimal(decimal(bill.total), decimal(bill.outstanding));
 }
 
-/** What a held-list row's `outstanding` leaves to pay: the list gives an order paid over its total a
- * negative outstanding, where the party bills read gives zero. */
+/** What an amount owed leaves to pay, zero when it is below zero: the held list gives an order paid
+ * over its total a negative outstanding, and the party bills read a negative `stillOwed` to a bill
+ * whose payments kept more than its amount due. */
 export function amountToPay(outstanding: string): string {
   return compareDecimal(decimal(outstanding), decimal("0")) < 0
     ? toScale(decimal("0"), MONEY_SCALE)

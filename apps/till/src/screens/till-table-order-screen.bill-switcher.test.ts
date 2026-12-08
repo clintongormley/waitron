@@ -182,6 +182,40 @@ describe("A803 switcher: the table screen's bill switcher", () => {
     expect(items(el)).toEqual(["Bill 1 €5.00 overpaid", "Bill 2 €30.00", "New bill"]);
   });
 
+  it("another bill's row reads what the box says it still owes: a printed €72.00 bill with a €20.00 deposit off its receipt and a €22.00 credit reads €30.00, as its own chip does", async () => {
+    const corrected = partyBill("wo-4", 4, "52.00", {
+      status: "placed",
+      total: "72.00",
+      hasPayments: true,
+      receiptAvailable: true,
+      invoiceNumber: "A/2",
+      correctives: ["R/1"],
+      amountDue: "30.00",
+      stillOwed: "30.00",
+    });
+    const el = await mountScreen([partyBill("wo-1", 1, "67.00"), corrected], "wo-1");
+
+    expect(items(el)).toEqual(["Bill 1 €67.00", "Bill 4 €30.00", "New bill"]);
+    const shown = await mountScreen([partyBill("wo-1", 1, "67.00"), corrected], "wo-4");
+    expect(closedLabel(shown)).toBe("Bill 4 · €30.00 · 2 of 2");
+  });
+
+  it("another bill's row reads €0.00, never below zero, when the box counts it as overpaid but sends no excess", async () => {
+    const overpaid = partyBill("wo-4", 4, "0.00", {
+      status: "placed",
+      total: "72.00",
+      hasPayments: true,
+      receiptAvailable: true,
+      invoiceNumber: "A/2",
+      correctives: [],
+      amountDue: "22.00",
+      stillOwed: "-2.80",
+    });
+    const el = await mountScreen([partyBill("wo-1", 1, "67.00"), overpaid], "wo-1");
+
+    expect(items(el)).toEqual(["Bill 1 €67.00", "Bill 4 €0.00", "New bill"]);
+  });
+
   it("says Paid for a paid bill on screen", async () => {
     const el = await mountScreen(three, "wo-3");
 

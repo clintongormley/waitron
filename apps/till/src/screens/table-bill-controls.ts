@@ -6,12 +6,21 @@ import { decimal, formatMoney, TABLE_SEPARATOR } from "@waitron/shared";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import { countText, currentLocale, fill, named, t } from "../i18n/t.js";
-import { billLabel, billNumberLabel, shownBills } from "../state/bill-state.js";
+import {
+  amountToPay,
+  billLabel,
+  billNumberLabel,
+  shownBills,
+  stillOwed,
+} from "../state/bill-state.js";
 import { dropdownBoxChevron, dropdownBoxStyles } from "../widgets/dropdown-box-styles.js";
 import { checkColumnRowStyles } from "./check-column-rows.js";
 import type { AdjustTarget } from "../widgets/adjustment-dialog.js";
 
-function owes(bill: PartyBill, amount: string | null = bill.outstanding): string | undefined {
+function owes(
+  bill: PartyBill,
+  amount: string | null = amountToPay(stillOwed(bill)),
+): string | undefined {
   if (bill.deferred === true) return t("table.bill_deferred");
   if (bill.leftUnpaid && bill.status !== "settled") return t("departure.left_unpaid");
   if (bill.status === "settled") return t("table.bill_paid");
