@@ -1587,7 +1587,7 @@ it("opens a set menu's Discount… as the Discount sheet with no Back, and Escap
   });
   await vi.waitFor(() => expect(screen.lines).toHaveLength(2));
   await userEvent.click(
-    page.elementLocator(screen).getByRole("button", { name: "Bill", exact: true }),
+    page.elementLocator(screen).getByRole("radio", { name: "Bill", exact: true }),
   );
   await flush(el);
   const rows = screen.shadowRoot!.querySelector("till-set-menu-bill-view")!;

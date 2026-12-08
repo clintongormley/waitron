@@ -1026,7 +1026,7 @@ describe("till-app: a refused adjustment", () => {
     await expect
       .poll(() => sheetMessage(el))
       .toBe("This would raise the bill above the limit for a simplified invoice.");
-    expect(confirmText(el)).toBe("Take 10% off Wine");
+    expect(confirmText(el)).toBe("Take 10% off 1 Wine");
     expect((confirmSheet(el) as HTMLElement & { disabled: boolean }).disabled).toBe(false);
 
     await typeSheet(el, "percent", "50");
@@ -1034,7 +1034,7 @@ describe("till-app: a refused adjustment", () => {
     expect(api.previewAdjustment).toHaveBeenLastCalledWith(...percent(5000));
     await expect
       .poll(() => confirmText(el))
-      .toBe(`Take 50% off Wine ·\u00a0−\u2060${formatMoney("30.00", currentLocale())}`);
+      .toBe(`Take 50% off 1 Wine ·\u00a0−\u2060${formatMoney("30.00", currentLocale())}`);
     expect(api.applyAdjustment).not.toHaveBeenCalled();
   });
 
@@ -5615,7 +5615,7 @@ it("a Discount preview cannot become a write after its bill is paid", async () =
   await expect.poll(() => sheet(el)!.busy).toBe(false);
   const confirm = confirmSheet(el);
   expect(confirmText(el)).toBe(
-    `Make Wine free ·\u00a0−\u2060${formatMoney("30.00", currentLocale())}`,
+    `Make 1 Wine free ·\u00a0−\u2060${formatMoney("30.00", currentLocale())}`,
   );
   const store = order.draftStore;
   expect(store).toBeInstanceOf(DraftStore);
