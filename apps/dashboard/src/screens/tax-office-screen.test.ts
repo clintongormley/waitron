@@ -651,6 +651,10 @@ const preview = (order: OrderRowDto | null = null) => ({
   order,
 });
 
+const linkedInvoice = { ...twoRates, id: "00000000-0000-4000-8000-000000000002" };
+const issuedList = "/invoices/from/2026-11-01/to/2026-11-30";
+const invoiceAddress = `${issuedList}/invoice/${linkedInvoice.id}`;
+
 function invoiceWindow(el: TaxOfficeScreen) {
   return el.shadowRoot!.querySelector("dashboard-invoice-preview-dialog");
 }
@@ -665,41 +669,44 @@ async function visiblePreview(el: TaxOfficeScreen) {
 async function previewOpener(el: TaxOfficeScreen, index = 0) {
   await vi.waitFor(() => expect(table(el).loading).toBe(false));
   await table(el).updateComplete;
-  return table(el).shadowRoot!.querySelectorAll<HTMLButtonElement>("[data-test=open]")[index]!;
+  return table(el).shadowRoot!.querySelectorAll<HTMLAnchorElement>("a.row-activate")[index]!;
 }
 
-it("opens the invoice number as a preview without requesting a PDF, and Escape returns focus", async () => {
+it("gives an invoice row one link, opens its preview with Enter and returns focus on Escape", async () => {
+  history.replaceState(null, "", `${issuedList}/q/B%2F7`);
   const getTaxOfficeInvoicePreview = vi.fn().mockResolvedValue(preview());
   const downloadTaxOfficeInvoicePdf = vi.fn();
   const el = await mount({
-    listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([twoRates])),
+    listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([linkedInvoice])),
     getTaxOfficeInvoicePreview,
     downloadTaxOfficeInvoicePdf,
   });
 
-  const button = await previewOpener(el);
-  expect(button.localName).toBe("button");
-  expect(button.textContent!.trim()).toBe("B/7");
-  expect(button.getAttribute("aria-label")).toBe(
+  const link = await previewOpener(el);
+  expect(link?.getAttribute("href")).toBe(invoiceAddress);
+  const row = link.closest("tr")!;
+  expect(row.querySelectorAll("a, button")).toHaveLength(1);
+  expect(row.querySelector('[part="open"]')?.textContent?.trim()).toBe("B/7");
+  expect(link.getAttribute("aria-label")).toBe(
     en["tax_office.open_label"].replace("{number}", "B/7"),
   );
-  await userEvent.click(button);
+  link.focus();
+  await userEvent.keyboard("{Enter}");
 
   const dialog = await visiblePreview(el);
   expect(dialog.heading).toBe("B/7");
   expect(getTaxOfficeInvoicePreview).toHaveBeenCalledExactlyOnceWith(
-    "sale-2",
+    linkedInvoice.id,
     expect.any(AbortSignal),
   );
   expect(downloadTaxOfficeInvoicePdf).not.toHaveBeenCalled();
-  expect(table(el).shadowRoot!.querySelectorAll("[data-test=open]")).toHaveLength(1);
   const closed = new Promise((resolve) =>
     dialog.addEventListener("wt-close", resolve, { once: true }),
   );
   await userEvent.keyboard("{Escape}");
   await closed;
   expect(dialog.open).toBe(false);
-  expect(table(el).shadowRoot!.activeElement).toBe(button);
+  expect(table(el).shadowRoot!.activeElement).toBe(link);
 });
 
 it("opens one preview from a later cell's blank space and restores focus to that row", async () => {
@@ -728,6 +735,44 @@ it("opens one preview from a later cell's blank space and restores focus to that
   await userEvent.click(dialog.querySelector<HTMLElement>("[data-test=preview-close]")!);
   await closed;
   expect(found.shadowRoot!.activeElement).toBe(opener);
+});
+
+it("reads the named invoice without downloading a PDF when opening its address", async () => {
+  history.replaceState(null, "", invoiceAddress);
+  const listTaxOfficeInvoices = vi.fn((query: TaxOfficeQuery) =>
+    Promise.resolve(query.saleId === linkedInvoice.id ? page([linkedInvoice]) : page([invoice()])),
+  );
+  const downloadTaxOfficeInvoicePdf = vi.fn();
+  const el = await mount({ listTaxOfficeInvoices, downloadTaxOfficeInvoicePdf });
+
+  await vi.waitFor(() => expect(table(el).rows).toEqual([linkedInvoice]));
+  expect(listTaxOfficeInvoices).toHaveBeenCalledExactlyOnceWith({
+    from: "2026-11-01",
+    to: "2026-11-30",
+    saleId: linkedInvoice.id,
+  });
+  expect(downloadTaxOfficeInvoicePdf).not.toHaveBeenCalled();
+});
+
+it("ignores an invoice's delayed reply after returning to the dated list", async () => {
+  history.replaceState(null, "", invoiceAddress);
+  let answer!: (result: TaxOfficePageDto) => void;
+  const pending = new Promise<TaxOfficePageDto>((resolve) => (answer = resolve));
+  const listTaxOfficeInvoices = vi.fn((query: TaxOfficeQuery) =>
+    query.saleId === linkedInvoice.id ? pending : Promise.resolve(page([invoice()])),
+  );
+  const el = await mount({ listTaxOfficeInvoices });
+  await vi.waitFor(() => expect(listTaxOfficeInvoices).toHaveBeenCalledOnce());
+  const linkedRead = listTaxOfficeInvoices.mock.results[0]!.value;
+
+  history.replaceState(null, "", issuedList);
+  dispatchEvent(new PopStateEvent("popstate"));
+  await vi.waitFor(() => expect(listTaxOfficeInvoices).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(table(el).rows).toEqual([invoice()]));
+  answer(page([linkedInvoice]));
+  await linkedRead;
+  await el.updateComplete;
+  expect(table(el).rows).toEqual([invoice()]);
 });
 
 it("leaves a closed invoice's late reply out of the next preview", async () => {

@@ -118,6 +118,7 @@ export const dashboardPath: UrlPathConfig = {
     invoices: {
       from: "from",
       to: "to",
+      invoice: "invoice",
       q: "q",
       rate: "rate",
       amount: "amount",

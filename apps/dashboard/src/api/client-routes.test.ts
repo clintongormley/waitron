@@ -2109,6 +2109,24 @@ it("leaves out the tax office filters a person cleared or never set", async () =
   ]);
 });
 
+it("requests the exact invoice within the linked issue range", async () => {
+  const fetchImpl = vi
+    .fn()
+    .mockResolvedValue(jsonResponse({ rows: [], next: null, timeZone: "Europe/Madrid" }));
+  const saleId = "00000000-0000-4000-8000-000000000002";
+  const query = { from: "2026-11-01", to: "2026-11-30", saleId };
+
+  await new DashboardApi("", fetchImpl).listTaxOfficeInvoices(query);
+
+  expect(callsOf(fetchImpl)).toEqual([
+    [
+      `/management-api/tax-office/invoices?from=2026-11-01&to=2026-11-30&saleId=${saleId}`,
+      "GET",
+      undefined,
+    ],
+  ]);
+});
+
 it("downloads one of the tax office's invoices as a POST, bytes untouched", async () => {
   const fetchImpl = vi
     .fn()
