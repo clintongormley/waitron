@@ -1,6 +1,13 @@
 import { afterEach, expect, test } from "vitest";
 import { cleanup, mount } from "../test-helpers.js";
-import { placeMenuPanel, type MenuPanelFrom, type MenuPanelPlace } from "./menu-panel-placement.js";
+import {
+  forgetMenuPanel,
+  menuPanelBeside,
+  placeMenuPanel,
+  rememberMenuPanel,
+  type MenuPanelFrom,
+  type MenuPanelPlace,
+} from "./menu-panel-placement.js";
 
 afterEach(cleanup);
 
@@ -373,4 +380,114 @@ test.each([
   const { row, panel, show } = await rowPlacement(rowTop);
   expectPlacement(panel, show(height, { place: from, same }), expected);
   expectClear(panel, row);
+});
+
+test.each([
+  { height: 100, top: 146 },
+  { height: 300, top: 54 },
+])(
+  "docks a $height px panel to the bar's edge, no taller than the layer's room",
+  async ({ height, top }) => {
+    const { panel, trigger } = await placement();
+    panel.style.height = `${height}px`;
+    const layer = panel.parentElement!;
+    const place = placeMenuPanel(
+      layer,
+      panel,
+      trigger,
+      "start",
+      () => height,
+      undefined,
+      "above",
+      true,
+    );
+    expectPlacement(panel, place, { side: "kept-bottom", top, bottom: 246 });
+    expect(panel.style.maxHeight).toBe("192px");
+  },
+);
+
+test("puts a panel exactly as tall as the room above its opener above it, though it fits below", async () => {
+  const { panel, show } = await placement(130);
+  expectPlacement(panel, show(68), { side: "above", top: 54, bottom: 122 });
+});
+
+test("a resized panel held at the top of the room keeps its top rather than jump below its opener", async () => {
+  const { panel, show } = await placement(90);
+  const place = { side: "kept-top", top: 54, bottom: 104 } as const;
+  expectPlacement(panel, show(80, "start", { place, same: true }), {
+    side: "kept-top",
+    top: 54,
+    bottom: 134,
+  });
+});
+
+test.each([
+  { rowTop: 100, rowLeft: 100, height: 344, side: "below", top: 208, bottom: 552 },
+  { rowTop: 230, rowLeft: 100, height: 214, side: "above", top: 8, bottom: 222 },
+  { rowTop: 230, rowLeft: 100, height: 220, side: "above", top: 52, bottom: 272 },
+  { rowTop: 100, rowLeft: 316, height: 200, side: "beside", top: 100, bottom: 300 },
+] as const)(
+  "a $height px panel with exactly or just past the room around a row at $rowTop, $rowLeft goes $side",
+  async ({ rowTop, rowLeft, height, ...expected }) => {
+    const { panel, show } = await rowPlacement(rowTop, 100, rowLeft);
+    expectPlacement(panel, show(height), expected);
+  },
+);
+
+test.each([
+  {
+    name: "a panel beside a row with no room beside it any more goes below before above",
+    from: "beside",
+    row: [250, 60, 100],
+    expected: { side: "below", top: 318, bottom: 518 },
+  },
+  {
+    name: "a panel beside a row with room only above it goes above",
+    from: "beside",
+    row: [300, 100, 100],
+    expected: { side: "above", top: 92, bottom: 292 },
+  },
+  {
+    name: "a panel above a row stays above while it fits there, though it fits beside",
+    from: "above",
+    row: [300, 100, 620],
+    expected: { side: "above", top: 92, bottom: 292 },
+  },
+  {
+    name: "a panel above a row with room only below it goes below",
+    from: "above",
+    row: [100, 100, 100],
+    expected: { side: "below", top: 208, bottom: 408 },
+  },
+  {
+    name: "a panel below a row with room only above it goes above",
+    from: "below",
+    row: [300, 100, 100],
+    expected: { side: "above", top: 92, bottom: 292 },
+  },
+] as const)("$name", async ({ from, row: [rowTop, rowHeight, rowLeft], expected }) => {
+  const { row, panel, show } = await rowPlacement(rowTop, rowHeight, rowLeft);
+  const place = { side: from, top: 100, bottom: 300 } as const;
+  expectPlacement(panel, show(200, { place, same: true }), expected);
+  expectClear(panel, row);
+  if (expected.side === "above") expect(panel.style.maxHeight).toBe(`${expected.bottom - 8}px`);
+});
+
+test("a panel against a row is offered to another panel only while it is open, until forgotten", () => {
+  const row = document.createElement("div");
+  const rowMenu = document.createElement("div");
+  const sheet = document.createElement("div");
+  const place = { side: "beside", top: 100, bottom: 300 } as const;
+  expect(menuPanelBeside(row, sheet, false)).toBeUndefined();
+  let open = true;
+  rememberMenuPanel(row, rowMenu, place, () => open);
+  expect(menuPanelBeside(row, sheet, true)).toBe(place);
+  expect(menuPanelBeside(row, rowMenu, false), "never its own").toBeUndefined();
+  open = false;
+  expect(menuPanelBeside(row, sheet, true)).toBeUndefined();
+  expect(menuPanelBeside(row, sheet, false)).toBe(place);
+  rememberMenuPanel(row, sheet, place, () => true);
+  forgetMenuPanel(row, sheet);
+  forgetMenuPanel(row, rowMenu);
+  expect(menuPanelBeside(row, rowMenu, false)).toBeUndefined();
 });
