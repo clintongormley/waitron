@@ -198,6 +198,7 @@ export const GUEST_BILL_LABEL_KEYS = [
   "customBill",
   "customTip",
   "customBack",
+  "customInvalid",
   "failed",
 ] as const;
 

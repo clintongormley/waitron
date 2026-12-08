@@ -1125,6 +1125,45 @@ describe("till-guest-bill's custom amount", () => {
     expect(handBacks).toEqual([true]);
   });
 
+  it("takes an edit typed into the field, so Done is off and hands back nothing for an entry that is not an amount", async () => {
+    const { el, tips, handBacks } = await custom();
+    await press(el, "[data-guest-custom]");
+    await type(el, "45.12");
+    expect(foot(el)[0]).toMatchObject({ disabled: false });
+    const input = field(el);
+    input.focus();
+    input.setSelectionRange(5, 5);
+    await userEvent.keyboard("3");
+    await el.updateComplete;
+    expect(input.value).toBe("45.123");
+    expect(text(el, "[data-guest-custom-row]")).toBe("Bill €39.15 Tip €0.00");
+    expect(root(el).querySelector("wt-price-input")!.error).toBe(english.customInvalid);
+    expect(foot(el)[0]).toMatchObject({ variant: "secondary", disabled: true });
+    await press(el, "[data-guest-tip-done]");
+    expect(tips).toEqual([]);
+    expect(handBacks).toEqual([]);
+  });
+
+  it("reads the guest's decimal comma typed into the field, an unfinished one marked as nothing wrong", async () => {
+    const { el, tips } = await custom();
+    await pick(el, "ca-ES");
+    await press(el, "[data-guest-custom]");
+    await type(el, "45");
+    const input = field(el);
+    input.focus();
+    input.setSelectionRange(2, 2);
+    await userEvent.keyboard(",");
+    await el.updateComplete;
+    expect(input.value).toBe("45,");
+    expect(root(el).querySelector("wt-price-input")!.error).toBe("");
+    expect(foot(el)[0]).toMatchObject({ disabled: true });
+    await userEvent.keyboard("5");
+    await el.updateComplete;
+    expect(foot(el)[0]).toMatchObject({ disabled: false });
+    await press(el, "[data-guest-tip-done]");
+    expect(tips).toEqual([{ amount: "6.35" }]);
+  });
+
   it("goes Back to the percentages and keeps what was typed", async () => {
     const steps: unknown[] = [];
     const { el } = await custom();

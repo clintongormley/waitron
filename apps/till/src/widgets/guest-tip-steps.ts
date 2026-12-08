@@ -2,6 +2,7 @@ import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import type { GuestBillLabels } from "@waitron/country";
 import { formatMoney, formatPercent } from "@waitron/shared";
+import { formatDecimalInput } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import { fill } from "../i18n/t.js";
@@ -123,8 +124,8 @@ export function guestCustomHeading(
     }`;
 }
 
-/** Step 3's field, Bill and Tip row and keypad. `typed` is the total typed, in the keypad's own
- * dot-decimal form. */
+/** Step 3's field, Bill and Tip row and keypad. `typed` is the total typed, in the dot-decimal form
+ * the field and keypad hand back, or the field's own text when that is not a number. */
 export function guestCustomEntry(
   labels: GuestBillLabels,
   total: string | null,
@@ -133,17 +134,25 @@ export function guestCustomEntry(
   compact: boolean,
   type: (typed: string) => void,
 ): TemplateResult {
+  const invalid = !cashTyped(formatDecimalInput(typed, "en"));
   const entry = amountEntry({
     name: "guest-pays",
     label: labels.customPays,
     value: typed,
+    error: invalid ? labels.customInvalid : "",
     locale: language,
     compact,
     active: true,
     change: (event) => {
       event.stopPropagation();
       const { value } = event.detail;
-      if (cashTyped(value) || value.length < typed.length) type(value);
+      // The keypad's keys stop at what an amount can hold; the field shows whatever was typed into it.
+      if (
+        (event.currentTarget as HTMLElement).localName === "wt-price-input" ||
+        value.length < typed.length ||
+        cashTyped(value)
+      )
+        type(value);
     },
   });
   const tip = formatMoney(customGuestTip(total, typed)?.tip ?? "0.00", language);
