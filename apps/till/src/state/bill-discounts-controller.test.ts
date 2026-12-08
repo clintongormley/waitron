@@ -677,6 +677,9 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
         refocus: expect.any(Function),
       },
     ]);
+    const [, onDish, onSetMenu] = ports.openComp.mock.calls.map(([detail]) => detail.target);
+    expect(onDish!.setMenu, "a dish keeps its count").toBeUndefined();
+    expect(onSetMenu!.setMenu, "a set menu is named bare").toBe(true);
   });
 
   it("a dish or set menu the till no longer finds is given its new discount on the bill", () => {

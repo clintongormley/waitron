@@ -1,5 +1,5 @@
 import { openRefundMethod, refundBackButton } from "./widgets/give-back-dialog.test-helpers.js";
-import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import { accessibleDialogs, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -49,6 +49,7 @@ import type { TillFloorScreen } from "./screens/till-floor-screen.js";
 import type { TillAdjustmentDialog } from "./widgets/adjustment-dialog.js";
 import type { TillDiscountSheet } from "./widgets/discount-sheet.js";
 import type { WtStepSheet } from "@waitron/ui";
+import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
 import type { CapabilityFlag } from "./layout.js";
 import type { TillApi } from "./api/client.js";
@@ -656,7 +657,11 @@ describe("till-app: giving away a dish", () => {
         expect(editor.backLabel).toBe("");
         expect(editor.anchor).toBeNull();
         expect(step.shadowRoot!.querySelector("[part='back']")).toBeNull();
-        expect(step.getAttribute("heading")).toBe(t("table.discount_bill_dialog"));
+        expect(step.getAttribute("heading")).toBe(t("table.discount_line"));
+        expect(
+          editor.shadowRoot!.querySelector("[data-discount-title]")?.textContent?.trim(),
+          "the title names the bill as the bill ⋮ does",
+        ).toBe(locale === "es-ES" ? "Mesa 4 · Cuenta 1" : "Table 4 · Bill 1");
         const inset = () =>
           editor.style.getPropertyValue("--wt-row-actions-sheet-inline-inset").trim();
         const orderLeft = Math.round(
@@ -681,6 +686,28 @@ describe("till-app: giving away a dish", () => {
       }
     },
   );
+
+  it("brings Tab from the bill ⋮'s Discount sheet's last control back to its first, not the page behind, and names the bill in its dialog's name", async () => {
+    const { el } = await mountApp();
+    const order = await openTable4(el, "en-GB");
+    await openTableMenu(order);
+    const menu = order.shadowRoot!.querySelector("[data-table-menu]")!;
+    await userEvent.click(menu.querySelector<HTMLElement>("[data-discount-bill]")!);
+    await flush(el);
+    await expect.poll(() => sheet(el)).not.toBeNull();
+    const editor = sheet(el)!;
+    await editor.updateComplete;
+    const step = editor.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!;
+    const reasons = [...editor.shadowRoot!.querySelectorAll<HTMLElement>("[data-reason]")];
+    expect(reasons.length).toBeGreaterThan(0);
+    const button = (row: HTMLElement) => row.shadowRoot!.querySelector("button")!;
+    button(reasons.at(-1)!).focus();
+    expect(deepActiveElement()).toBe(button(reasons.at(-1)!));
+    await userEvent.keyboard("{Tab}");
+    expect(composedContains(step, deepActiveElement()), "focus stays in the sheet").toBe(true);
+    expect(deepActiveElement()).toBe(button(reasons[0]!));
+    await expect.poll(accessibleDialogs).toEqual(["DISCOUNT Table 4 · Bill 1"]);
+  });
 });
 
 describe("till-app: an adjustment someone must approve", () => {
@@ -5604,7 +5631,7 @@ it("a Discount amount refusal returns to its amount field and permits correction
   };
   expect(corrected).not.toBeNull();
   expect(corrected.value).toBe("5");
-  expect(inSheet(el, '[data-kind="amount"]')).toHaveProperty("selected", true);
+  expect(inSheet(el, "[data-kind]"), "an amount-only reason draws no kinds row").toBeNull();
   expect((confirmSheet(el) as HTMLElement & { disabled: boolean }).disabled).toBe(false);
 });
 

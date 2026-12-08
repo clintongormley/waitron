@@ -1231,7 +1231,7 @@ export class TillTableOrderScreen extends LitElement {
   #compMenu = (lineId: string, name: string) => {
     const line = this.lines.find(({ id }) => id === lineId);
     if (line !== undefined && this.#shownBill?.revision === this.revision && this.#adjustable())
-      this.#adjust("comp", lineAdjustTarget(line, this.lines, name));
+      this.#adjust("comp", { ...lineAdjustTarget(line, this.lines, name), setMenu: true });
   };
 
   get #draftStore(): WorkingOrderStore | null {

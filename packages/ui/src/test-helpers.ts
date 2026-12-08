@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, vi } from "vitest";
-import { commands, page, userEvent } from "vitest/browser";
+import { cdp, commands, page, userEvent } from "vitest/browser";
 import { applyTokens } from "./tokens/index.js";
 import type { WtDialog } from "./components/wt-dialog.js";
 import type { WtFormActions } from "./components/wt-form-actions.js";
@@ -526,4 +526,34 @@ export function actionSheetPart(
   return root
     ?.querySelector("wt-step-sheet")
     ?.shadowRoot?.querySelector<HTMLElement>(`[part="${part}"]`) as HTMLElement;
+}
+
+export interface AccessibilityNode {
+  nodeId: string;
+  childIds?: string[];
+  ignored: boolean;
+  role?: { value: string };
+  name?: { value: string };
+  properties?: { name: string; value: { value: unknown } }[];
+}
+
+/** What Chromium's accessibility tree holds for the page under test. */
+export async function accessibilityNodes(): Promise<AccessibilityNode[]> {
+  // Typed here: `send` comes from the Playwright provider's types, which packages that typecheck
+  // this file without that provider do not load.
+  const session = cdp() as unknown as { send(method: string, params?: object): Promise<unknown> };
+  const frames = (await session.send("Page.getFrameTree")) as {
+    frameTree: { childFrames: { frame: { id: string } }[] };
+  };
+  const tree = (await session.send("Accessibility.getFullAXTree", {
+    frameId: frames.frameTree.childFrames[0]!.frame.id,
+  })) as { nodes: AccessibilityNode[] };
+  return tree.nodes;
+}
+
+/** The name Chromium gives each dialog a screen reader finds on the page. */
+export async function accessibleDialogs(): Promise<(string | undefined)[]> {
+  return (await accessibilityNodes())
+    .filter((node) => !node.ignored && node.role?.value === "dialog")
+    .map((node) => node.name?.value);
 }

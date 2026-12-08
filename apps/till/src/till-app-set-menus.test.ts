@@ -10,6 +10,7 @@ import {
   resetAllergyFixture,
   till as tillOf,
 } from "../test/allergy-app-fixture.js";
+import { accessibleDialogs } from "@waitron/ui/src/test-helpers.js";
 import { t } from "./i18n/t.js";
 import { setMenuCopyOf } from "@waitron/shared";
 import {
@@ -1618,6 +1619,7 @@ it("opens a set menu's Discount… as the Discount sheet with no Back, and Escap
   const step = sheet()!.shadowRoot!.querySelector("wt-step-sheet")!;
   await step.updateComplete;
   expect(step.shadowRoot!.querySelector("[part='back']")).toBeNull();
+  await expect.poll(accessibleDialogs).toEqual(["DISCOUNT Daily menu 2"]);
   expect(sheet()!.style.getPropertyValue("--wt-row-actions-sheet-inline-inset").trim()).toBe(
     `${screen.orderSheetInsets.start}px ${screen.orderSheetInsets.end}px`,
   );

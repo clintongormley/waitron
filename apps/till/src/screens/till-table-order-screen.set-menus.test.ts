@@ -393,6 +393,7 @@ it("comps one saved set-menu row from Bill", async () => {
   expect(seen.map(({ kind, target }) => [kind, target.lineId, target.name, target.total])).toEqual([
     ["comp", "daily-2", "Daily menu 2", "14.00"],
   ]);
+  expect(seen[0]!.target.setMenu, "named bare, without its count").toBe(true);
 });
 
 it("shows the Menu row without Discount… when the bill can no longer be adjusted", async () => {

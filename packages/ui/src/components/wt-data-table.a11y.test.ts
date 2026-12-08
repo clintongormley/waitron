@@ -1,7 +1,14 @@
 import { html } from "lit";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { cdp, commands, page, userEvent } from "vitest/browser";
-import { chooseOption, chooseOptions, cleanup, host, tableSearchInput } from "../test-helpers.js";
+import { commands, page, userEvent } from "vitest/browser";
+import {
+  accessibilityNodes,
+  chooseOption,
+  chooseOptions,
+  cleanup,
+  host,
+  tableSearchInput,
+} from "../test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "../a11y-helpers.js";
 import { setHelpMode } from "../help-mode.js";
 import type { WtHelpTooltip } from "./wt-help-tooltip.js";
@@ -163,22 +170,7 @@ test.each(["light", "dark"] as const)(
     await el.updateComplete;
     await expectNoA11yViolations(host);
 
-    const session = cdp();
-    const frames = (await session.send("Page.getFrameTree" as never)) as {
-      frameTree: { childFrames: { frame: { id: string } }[] };
-    };
-    const { nodes } = (await session.send(
-      "Accessibility.getFullAXTree" as never,
-      { frameId: frames.frameTree.childFrames[0]!.frame.id } as never,
-    )) as {
-      nodes: {
-        nodeId: string;
-        childIds?: string[];
-        role?: { value: string };
-        name?: { value: string };
-        properties?: { name: string; value: { value: unknown } }[];
-      }[];
-    };
+    const nodes = await accessibilityNodes();
     expect(nodes.filter((node) => node.role?.value === "treegrid")).toHaveLength(1);
     const byId = new Map(nodes.map((node) => [node.nodeId, node]));
     const rows = nodes.filter((node) => node.role?.value === "row");

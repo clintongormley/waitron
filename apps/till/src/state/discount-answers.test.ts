@@ -17,6 +17,7 @@ import {
   discountKinds,
   factLines,
   finishesOnTap,
+  namedCount,
   offeredReasons,
   previewFacts,
   quickPercents,
@@ -587,6 +588,17 @@ describe("buttonParts", () => {
     const measured = { ...burger, quantity: "250", weighed: true };
     expect(buttonText(state({ reason: free, target: measured }), null)).toBe("Make Burger free");
     expect(buttonText(state({ reason: free, target: extra }), null)).toBe("Make Cheese free");
+  });
+
+  it("names a set menu bare, without its count", () => {
+    const menu: AdjustTarget = { ...burger, name: "Menu of the day", setMenu: true };
+    expect(namedCount({ target: menu, extraId: null, count: null })).toBeNull();
+    expect(buttonText(state({ reason: free, target: menu }), null)).toBe(
+      "Make Menu of the day free",
+    );
+    expect(buttonText(state({ reason: percent, target: menu, value: "10" }), null)).toBe(
+      "Take 10% off Menu of the day",
+    );
   });
 
   it("names the bill", () => {

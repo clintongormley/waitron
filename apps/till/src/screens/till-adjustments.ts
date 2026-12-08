@@ -33,7 +33,7 @@ import {
   type AdjustTarget,
 } from "../widgets/adjustment-dialog.js";
 import type { StoredLines } from "../widgets/basket.js";
-import { receivedOf } from "../state/bill-state.js";
+import { billName, receivedOf } from "../state/bill-state.js";
 import { approvalText, appliesAtOnce } from "../state/discount-answers.js";
 import { discountSheetView } from "../widgets/discount-sheet-view.js";
 import type { DiscountPreviewDetail } from "../widgets/discount-sheet.js";
@@ -57,7 +57,10 @@ interface TillAdjustmentsHost {
   readonly billDiscounts: BillDiscountsController;
   /** Where the table screen is drawn. */
   readonly root: ParentNode;
-  readonly partyBills: readonly Pick<PartyBill, "workingOrderId" | "total" | "outstanding">[];
+  readonly partyBills: readonly Pick<
+    PartyBill,
+    "workingOrderId" | "total" | "outstanding" | "billNumber" | "billName"
+  >[];
   adjusting: Adjusting | null;
   adjustApprovers: StaffMember[] | undefined;
   adjustApproverError: ApproverRefusal | null;
@@ -242,7 +245,8 @@ export class TillAdjustments {
       id: ++this.#adjustments,
       ...opened,
       kind,
-      target,
+      target:
+        surface === "table" && target.lineId === null ? this.#namedBill(target, orderId) : target,
       reasons,
       choice: null,
       preview: null,
@@ -251,6 +255,17 @@ export class TillAdjustments {
       ...(replacesDiscountId === undefined ? {} : { replacesDiscountId }),
       ...(sentLineId === undefined || surface !== "table" ? {} : { sentLineId }),
     };
+  }
+
+  /** The table's bill, named as its ⋮ names it, whichever way the sheet was opened. */
+  #namedBill(target: AdjustTarget, orderId: string): AdjustTarget {
+    const bill = this.host.partyBills.find((row) => row.workingOrderId === orderId);
+    const party =
+      this.host.root.querySelector("till-table-order-screen")?.billPanelPartyName ??
+      this.host.orderParty?.displayName;
+    return bill === undefined || party === undefined
+      ? target
+      : { ...target, name: billName(party, bill) };
   }
 
   hasLeftAdjusted(open: Pick<Adjusting, "surface" | "orderId" | "visit">): boolean {

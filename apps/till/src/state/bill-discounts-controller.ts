@@ -365,7 +365,13 @@ export class BillDiscountsController implements ReactiveController {
               unitTotal: null,
             },
           }
-        : { kind: "comp", target: lineAdjustTarget(line, lines, line.name ?? "") }),
+        : {
+            kind: "comp",
+            target: {
+              ...lineAdjustTarget(line, lines, line.name ?? ""),
+              ...(target?.kind === "set_menu" ? { setMenu: true } : {}),
+            },
+          }),
       ...(check.counter ? { counter: true } : {}),
       replacesDiscountId: discountId,
       // The check is drawn anew once the sheet closes, so the control that opened it is gone.

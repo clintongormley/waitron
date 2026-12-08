@@ -302,6 +302,9 @@ export class WtStepSheet extends LitElement {
   @property({ type: Boolean, reflect: true, attribute: "action-sheet" }) actionSheet = false;
   @property({ type: Boolean, reflect: true, attribute: "dock-to-bar" }) dockToBar = false;
   @property({ attribute: "aria-label" }) override ariaLabel: string | null = null;
+  /** Read after `heading` in the dialog's name, for a page that draws what the step is about in
+   * its own rows. */
+  @property({ attribute: "name-detail" }) nameDetail = "";
   /** What the step is about, drawn after a chevron on the Back button; no Back without it. */
   @property({ attribute: "back-label" }) backLabel = "";
   /** While set, no row takes a tap or a key. */
@@ -816,10 +819,21 @@ export class WtStepSheet extends LitElement {
         part="sheet"
         role=${this.modal ? nothing : "dialog"}
         tabindex="-1"
-        aria-labelledby=${!this.modal && this.heading ? "heading" : nothing}
+        aria-labelledby=${
+          !this.modal && this.heading
+            ? this.nameDetail
+              ? "heading name-detail"
+              : "heading"
+            : nothing
+        }
         aria-label=${!this.modal && !this.heading ? this.ariaLabel : nothing}
         aria-busy=${this.busy ? "true" : nothing}
       >
+        ${
+          !this.modal && this.nameDetail
+            ? html`<span id="name-detail" hidden>${this.nameDetail}</span>`
+            : nothing
+        }
         <div class="grip" @click=${this.gripTap}>
           <div class="handle" part="handle" aria-hidden="true"></div>
           ${
@@ -863,7 +877,7 @@ export class WtStepSheet extends LitElement {
       ? html`<wt-dialog
           class=${form ? "form" : nothing}
           .open=${this.open}
-          .ariaLabel=${this.ariaLabel ?? this.heading}
+          .ariaLabel=${this.ariaLabel ?? [this.heading, this.nameDetail].filter(Boolean).join(" ")}
           .beforeClose=${this.modalDismiss}
           dismiss-on-backdrop
           @wt-close=${(event: Event) => event.stopPropagation()}
