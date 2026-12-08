@@ -35,7 +35,7 @@ export const catalanCardReaders = {
   "payments.delete_refusals": "Per què no es pot treure",
   "payments.delete_ends": "A {provider}",
   "payments.delete_removes": "On es fa servir ara",
-  "payments.delete_irreversible":
+  "payments.delete_kept":
     "Es conserva l’historial de pagaments. Si el tornes a afegir, no es recupera on es feia servir.",
   "payments.deleted": "S’ha tret {name}",
   "payments.delete_retry": "Torna-ho a provar",
@@ -135,7 +135,7 @@ export const valencianCardReaders = {
   "payments.delete_heading": "Vols traure {name}?",
   "payments.delete_refusals": "Per què no es pot traure",
   "payments.delete_removes": "On s’usa ara",
-  "payments.delete_irreversible":
+  "payments.delete_kept":
     "Es conserva l’historial de pagaments. Si el tornes a afegir, no es recupera on s’usava.",
   "payments.delete_paying_on": "No es pot traure mentre està cobrant a {device}.",
   "payments.delete_paying_on_unnamed": "No es pot traure mentre està cobrant.",
