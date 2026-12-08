@@ -147,10 +147,13 @@ design-system.md says how to use each shared component in code.
 - **Rules replace rules.** An owner-approved new look changes its rule here in place and deletes the
   rule it replaces. This file holds no history; the commit message does. Each rule names the owner
   decision it rests on.
-- **Who edits it.** Only the design-review lane (lane P) edits this file, the shared pieces list and
-  design-system.md. A pull request that changes how something looks writes one
-  `Design rule change:` line in its description for each rule it adds or replaces; lane P writes it
-  in here once the owner approves the look.
+- **Who edits it.** Only the design-review lane (lane P) edits this file (owner, 7 Dec 2026,
+  "Impeccable needs to be involved with pruning that document, keeping it up to date, and setting
+  the rules"). A pull request that changes how something looks writes one `Design rule change:` line
+  in its description for each rule it adds or replaces; lane P writes it in here once the owner
+  approves the look. A pull request that adds, changes or deletes a shared piece updates its entries
+  in the shared pieces list and design-system.md itself; lane P prunes and rewords them (watcher,
+  7 Dec 2026 19:05).
 - **UNDECIDED** marks a kind where today's screens disagree and the owner has not picked; the item
   named beside it carries the question.
 
@@ -628,8 +631,9 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### Page banner and notices
 
-- **Use:** `wt-banner` (`packages/ui/src/components/wt-banner.ts`): one message across the page, at most one action. `wt-notice`: a short message beside its subject that fades. `wt-toast`: a dismissible message, and the Undo bar. Till: `till-notice-strip` (`apps/till/src/widgets/notice-strip.ts`), the box's staff notices as one line above the screen with "+N".
+- **Use:** `wt-banner` (`packages/ui/src/components/wt-banner.ts`): one message across the page, at most one action. `wt-notice`: a short message beside its subject that fades after a few seconds, or stays with `duration="0"`. `wt-toast`: a dismissible message, and the Undo bar. Till: `till-notice-strip` (`apps/till/src/widgets/notice-strip.ts`), the box's staff notices as one line above the screen with "+N".
 - **Owner decision:** notice strip: 12 Oct 2026, "notices are a strip, never a dialog or a step" (`docs/superpowers/specs/2026-10-19-a798-degraded-trading-design.md` §6 item 4). Undo bar: 2 Dec 2026, one-of-each spec, Round 11. `wt-banner` itself: none recorded.
+- **UNDECIDED:** An item whose saved address no longer opens (lane P's OWNER-PICK of 8 Dec 2026): Access roles and Orders show a `wt-notice` that stays above the list ("This access role is no longer available."); Reasons and Staff roles show it in their action-error line with a second sentence guessing the cause ("That reason could not be found. It may have been removed").
 
 ### "Can't reach the box"
 
