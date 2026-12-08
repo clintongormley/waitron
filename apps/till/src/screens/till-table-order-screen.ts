@@ -5257,7 +5257,7 @@ export class TillTableOrderScreen extends LitElement {
           ? (this.#shownBillLabel() ?? "")
           : this.party === null
             ? ""
-            : this.#partyScope(this.party),
+            : partyHeadingName(this.party, this.tables),
       closed,
       counterClosed: () => closed(this.counterZoneId),
       onCounter: () => this.#moveBillToCounter(),
