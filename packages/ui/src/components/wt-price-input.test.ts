@@ -1807,3 +1807,21 @@ test.each([
     expect(root.querySelector('wt-icon[name="inherit"]')?.checkVisibility() ?? false).toBe(false);
   },
 );
+
+test.each([
+  ["es-ES", "12.5", "12,50"],
+  ["en-GB", "1234.5", "1234.50"],
+])("with a %s locale, an amount of %s is shown to two decimals", async (locale, value, shown) => {
+  const { input } = await mountPrice(
+    `<wt-price-input locale="${locale}" fixed-unit value="${value}"></wt-price-input>`,
+  );
+  expect(input.value).toBe(shown);
+});
+
+test("a Spanish percentage keeps the space before its sign in the unit, not in the amount", async () => {
+  const { el, input } = await mountPrice(
+    '<wt-price-input label="VAT rate" value="21" unit="%" fixed-unit decimal-locale="es-ES"></wt-price-input>',
+  );
+  expect(input.value).toBe("21");
+  expect(el.shadowRoot!.querySelector("span.unit")!.textContent).toBe("\u00a0%");
+});

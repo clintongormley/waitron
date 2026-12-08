@@ -249,3 +249,38 @@ test("the badge takes its name from help.label, and the tab's own name is unchan
   await expect.element(page.elementLocator(badgeButton(el))).toHaveAccessibleName("Help: Menus");
   await expect.element(page.elementLocator(tabs(el)[1]!)).toHaveAccessibleName("Menus");
 });
+
+test("an open badge stays open while the strip scrolls with its tab still in view", async () => {
+  const el = await setup(items(), "220px");
+  await turnHelp(true, el);
+  await frame();
+  const badge = badgeOf(el);
+  const popup = badge.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  await userEvent.click(page.elementLocator(badgeButton(el)));
+  await vi.waitFor(() => expect(popup.matches(":popover-open")).toBe(true));
+  const left = badge.style.left;
+  stripOf(el).scrollLeft += 20;
+  await vi.waitFor(() => expect(badge.style.left).not.toBe(left));
+  await badge.updateComplete;
+  expect(badge.hasAttribute("data-out-of-view")).toBe(false);
+  expect(popup.matches(":popover-open")).toBe(true);
+  expect(badgeButton(el).getAttribute("aria-expanded")).toBe("true");
+});
+
+test("a badge whose tab a narrowing strip cuts off, with no scroll, is hidden", async () => {
+  const el = await setup(
+    [
+      { key: "status", label: "Status" },
+      { key: "menus", label: "Menus" },
+      { key: "routes", label: "Preparation routing", help: { ...help, label: "Help: Routing" } },
+    ],
+    "600px",
+  );
+  await turnHelp(true, el);
+  await frame();
+  const badge = badgeOf(el);
+  expect(badge.hasAttribute("data-out-of-view")).toBe(false);
+  host.style.width = "150px";
+  await vi.waitFor(() => expect(badge.hasAttribute("data-out-of-view")).toBe(true));
+  expect(stripOf(el).scrollLeft).toBe(0);
+});

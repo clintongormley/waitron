@@ -913,6 +913,8 @@ describe("wt-language-chooser keyboard, dismissal and focus", () => {
 
     await userEvent.keyboard("{Enter}");
     heard.length = 0;
+    const pressed: KeyboardEvent[] = [];
+    innerTriggerOf(el).addEventListener("keydown", (event) => pressed.push(event));
     await userEvent.keyboard("{Escape}");
     load.finish();
     await settle(el);
@@ -920,6 +922,9 @@ describe("wt-language-chooser keyboard, dismissal and focus", () => {
     expect(menuOf(el)).toBeNull();
     expect(deepActive()).toBe(innerTriggerOf(el));
     expect(heard).toEqual([]);
+    expect(pressed.map(({ key, defaultPrevented }) => [key, defaultPrevented])).toEqual([
+      ["Escape", true],
+    ]);
   });
 
   it("however a pending load ends, no document listener is left behind once the menu is closed", async () => {
@@ -963,6 +968,36 @@ describe("wt-language-chooser keyboard, dismissal and focus", () => {
     await open(el);
     expect(nameOf(el)).toBe("Español");
     expect(el.shadowRoot!.querySelector('[aria-checked="true"]')).toBeNull();
+  });
+
+  it("a second press on the trigger while the list loads is not taken as a press outside, so it takes the opening back", async () => {
+    const load = deferredLoad();
+    const el = await mountChooser({ active: "es-ES", loadLocales: load.loadLocales });
+    await userEvent.click(innerTriggerOf(el));
+    await userEvent.click(innerTriggerOf(el));
+    await load.finish();
+    await settle(el);
+    expect(menuOf(el)).toBeNull();
+  });
+
+  it("while the list loads, a key other than Escape passes on and the opening goes ahead", async () => {
+    const load = deferredLoad();
+    const el = await mountChooser({ active: "es-ES", loadLocales: load.loadLocales });
+    const heard: string[] = [];
+    host.addEventListener("keydown", (event) => heard.push(event.key));
+    triggerOf(el).click();
+    const press = new KeyboardEvent("keydown", {
+      key: "ArrowDown",
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    innerTriggerOf(el).dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(false);
+    expect(heard).toEqual(["ArrowDown"]);
+    await load.finish();
+    await settle(el);
+    expect(menuOf(el)).not.toBeNull();
   });
 });
 
@@ -1226,4 +1261,50 @@ describe('wt-language-chooser layout="group"', () => {
       expect(label.fontSize).toBe(want.fontSize);
     },
   );
+});
+
+describe("wt-language-chooser opening below and picking by pointer", () => {
+  it.each([
+    { space: 100, belowOnly: true, scrolls: true },
+    { space: 20, belowOnly: true, scrolls: false },
+    { space: 100, belowOnly: false, scrolls: false },
+  ])(
+    "in a panel $space px from its top, below-only $belowOnly, it scrolls the trigger to the panel's top first: $scrolls",
+    async ({ space, belowOnly, scrolls }) => {
+      const panel =
+        await mount(`<div style="position: fixed; inset: auto 0 0 0; height: 200px; overflow: auto">
+        <div style="height: ${space}px"></div>
+        <wt-language-chooser ${belowOnly ? "below-only" : ""}></wt-language-chooser>
+        <div style="height: 400px"></div>
+      </div>`);
+      const el = panel.querySelector("wt-language-chooser")!;
+      Object.assign(el, { active: "es-ES", loadLocales: twoLocales });
+      await el.updateComplete;
+      const room = innerHeight - triggerOf(el).getBoundingClientRect().bottom;
+      expect(room, "the trigger is on screen").toBeGreaterThan(0);
+      await open(el);
+      expect(menuOf(el)).not.toBeNull();
+      const top = triggerOf(el).getBoundingClientRect().top;
+      if (scrolls) expect(top).toBeCloseTo(panel.getBoundingClientRect().top, 0);
+      else expect(panel.scrollTop).toBe(0);
+    },
+  );
+
+  it("a pick by pointer returns focus to the trigger, and the menu's opening and closing stay inside", async () => {
+    const el = await mountChooser({ active: "es-ES", loadLocales: twoLocales });
+    const toggles = vi.fn();
+    host.addEventListener("wt-row-actions-toggle", toggles);
+    await userEvent.click(innerTriggerOf(el));
+    await settle(el);
+    const menu = vi.fn();
+    el.shadowRoot!.querySelector("wt-row-actions")!.addEventListener("wt-row-actions-toggle", menu);
+    await userEvent.click(optionOf(el, "en-GB")!);
+    await vi.waitFor(() =>
+      expect(menu).toHaveBeenLastCalledWith(expect.objectContaining({ detail: { open: false } })),
+    );
+    await el.updateComplete;
+    expect(menuOf(el)).toBeNull();
+    expect(deepActive()).toBe(innerTriggerOf(el));
+    expect(toggles).not.toHaveBeenCalled();
+  });
 });

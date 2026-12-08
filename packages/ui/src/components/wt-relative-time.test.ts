@@ -922,3 +922,44 @@ describe("as a calendar, for a moment more than a day gone", () => {
     expect(vi.getTimerCount()).toBe(1);
   });
 });
+
+describe("once a press elsewhere or a new reading comes", () => {
+  test("lets an Escape through once a press on something that takes no focus has closed it", async () => {
+    const el = await shown(MINUTE);
+    const { button, tip } = parts(el);
+    const outside = document.createElement("div");
+    outside.textContent = "Outside";
+    host.append(outside);
+    const opened = new Promise((resolve) =>
+      tip.addEventListener("toggle", resolve, { once: true }),
+    );
+    await userEvent.click(button);
+    await opened;
+    await vi.waitFor(() => expect(tip.matches(":popover-open")).toBe(true));
+    const closed = new Promise<ToggleEvent>((resolve) =>
+      tip.addEventListener("toggle", (event) => resolve(event as ToggleEvent), { once: true }),
+    );
+    await userEvent.click(outside);
+    expect((await closed).newState).toBe("closed");
+    const seen: boolean[] = [];
+    const record = (event: KeyboardEvent) => seen.push(event.defaultPrevented);
+    document.addEventListener("keydown", record);
+    try {
+      await userEvent.keyboard("{Escape}");
+    } finally {
+      document.removeEventListener("keydown", record);
+    }
+    expect(seen).toEqual([false]);
+  });
+
+  test("day-only, a tapped exact time stays open when the words are read again", async () => {
+    const el = await shown(5 * MINUTE, 'locale="en-GB" day-only');
+    const { button, tip } = parts(el);
+    await userEvent.click(button);
+    await vi.waitFor(() => expect(tip.matches(":popover-open")).toBe(true));
+    el.now = () => new Date(Date.parse(AT) + 6 * MINUTE);
+    await el.updateComplete;
+    expect(words(el)).toBe("6 min ago");
+    expect(tip.matches(":popover-open")).toBe(true);
+  });
+});
