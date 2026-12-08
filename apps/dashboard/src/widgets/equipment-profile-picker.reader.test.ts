@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LeaveController } from "@waitron/ui";
 import { codeMessage } from "../i18n/codes.js";
-import { fill, t } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import type { EquipmentProfilePicker } from "./equipment-profile-picker.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import "./equipment-profile-picker.js";
@@ -100,6 +100,22 @@ it("shows full-size checkboxes on undivided touch rows after pairing", async () 
     expect(getComputedStyle(row).borderBlockEndWidth).toBe("0px");
   }
 });
+
+it.each(["es-ES", "ca-ES", "ca-ES-valencia"])(
+  "confirms pairing without guessing the reader name’s gender in %s",
+  async (locale) => {
+    const previous = currentLocale();
+    setLocale(locale);
+    try {
+      const { root } = await mountPaired();
+      expect(root().querySelector("wt-dialog")!.heading).toBe(
+        locale === "es-ES" ? "Se ha emparejado Terrace Solo" : "S’ha aparellat Terrace Solo",
+      );
+    } finally {
+      setLocale(previous);
+    }
+  },
+);
 
 it("Done saves the ticked profiles and closes", async () => {
   const { el, root, tick, events, closed } = await mountPaired();

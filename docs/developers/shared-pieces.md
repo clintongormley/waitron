@@ -10,6 +10,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-button` draws a text action with optional icon and busy state. Set `href` for navigation and style either mode through the `button` part. See **Pay**, **Searching…** and **Dialog examples**.
 - `wt-icon-button` draws an icon-only action with an accessible label. See **Add** and **Select basket** beside the button examples.
 - `wt-icon` draws a registered icon. See the cart beside **Basket**.
+- `pairedHeadingTick` draws the green check beside the paired device or card reader’s name. [Source](../../apps/dashboard/src/widgets/device-pairing-fields.ts)
 - `wt-choice-row` offers a choice with a heading and explanation. See **Demo**, **Prepare your restaurant** and **Live**.
 - `wt-choice-tile` marks a selected option in a group of large buttons or pills. Its button sits in its own shadow root, with no field name or error link, and its pill draws no check. With `size="row"` and `check-position="none"` it is an action row: a leading icon, the label and a hint at the end, or under the label when the line has no room for it, as in Find a bill's Full invoice instead and Close as deferred payment, and the found receipt's Print again, Make it a full invoice and Refund. [Source](../../packages/ui/src/components/wt-choice-tile.ts)
 - `wt-segmented-control` offers a short, visible list of mutually exclusive choices in the shared medium text size. It balances wrapping labels on rows that stay in view. See **Anyone**, **Staff only** and **Nobody**.

@@ -8,8 +8,28 @@ import { leftToBrowser } from "../navigation.js";
 import { renderGroupError } from "./device-profile-switch-group.js";
 import { radioChoiceStyles, renderRadioChoices } from "./radio-choice-row.js";
 
+export const pairedHeadingStyles = css`
+  .pair-match,
+  .paired-tick {
+    --wt-action-native-icon-color: var(--wt-color-success);
+    color: var(--wt-color-success);
+  }
+  .paired-tick {
+    width: var(--wt-space-5);
+    height: var(--wt-space-5);
+  }
+`;
+
+export const pairedHeadingTick = html`<wt-icon
+  slot="heading-icon"
+  class="paired-tick"
+  name="check"
+  aria-hidden="true"
+></wt-icon>`;
+
 export const devicePairingStyles = [
   radioChoiceStyles,
+  pairedHeadingStyles,
   css`
     .pairing-dialog::part(dialog) {
       height: fit-content;
@@ -51,11 +71,6 @@ export const devicePairingStyles = [
     }
     .pair-fields > wt-input {
       --wt-field-max-width: none;
-    }
-    .pair-match,
-    .pair-confirmed-icon {
-      --wt-action-native-icon-color: var(--wt-color-success);
-      color: var(--wt-color-success);
     }
     .pair-match {
       display: flex;
@@ -133,17 +148,23 @@ interface PairedPrinters {
   open: () => void;
 }
 
-function pairedPrinterNames(equipment: readonly RoleEquipment[]): string[] {
+function pairedPrinterSummary({ equipment, profile }: PairedPrinters): string {
   const printers = new Map<string, string>();
+  let allFromProfile = true;
   for (const { role, selection, resolved } of equipment) {
     if (
       (role === "receipt" || role === "payment_slip" || role === "invoice") &&
-      selection === "default" &&
       resolved?.available
-    )
+    ) {
       printers.set(resolved.id, resolved.name);
+      allFromProfile &&= selection === "default";
+    }
   }
-  return [...printers.values()];
+  if (printers.size === 0) return t("devices.paired_no_printer");
+  return fill(allFromProfile ? "devices.paired_printers" : "devices.paired_printers_mixed", {
+    printers: conjunctionList([...printers.values()], currentLocale()),
+    profile,
+  });
 }
 
 export function renderPairConfirmation({
@@ -159,7 +180,6 @@ export function renderPairConfirmation({
   onClose: () => void;
   onAddAnother: () => void;
 }): TemplateResult {
-  const names = printers ? pairedPrinterNames(printers.equipment) : [];
   return html`<wt-modal
     size="compact"
     data-test="joined-modal"
@@ -172,24 +192,9 @@ export function renderPairConfirmation({
       onClose();
     }}
   >
-    <wt-icon
-      class="pair-confirmed-icon"
-      slot="heading-icon"
-      name="check"
-      size="lg"
-      aria-hidden="true"
-    ></wt-icon>
+    ${pairedHeadingTick}
     <div class="paired-printers">
-      <span role="status"
-        >${
-          printers && names.length > 0
-            ? fill("devices.paired_printers", {
-                printers: conjunctionList(names, currentLocale()),
-                profile: printers.profile,
-              })
-            : nothing
-        }</span
-      >${
+      <span role="status">${printers ? pairedPrinterSummary(printers) : nothing}</span>${
         printers
           ? html` <a
               href=${printers.href}

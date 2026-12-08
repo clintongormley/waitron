@@ -4563,6 +4563,9 @@ describe("add a device", () => {
         await vi.waitFor(() => expect(q(el, "[data-test=joined-modal]")).not.toBeNull());
         expect(q(el, "[data-test=joined-modal]")?.getAttribute("heading")).toBe(added);
         await expect.element(page.getByRole("dialog", { name: added, exact: true })).toBeVisible();
+        expect(
+          q(el, '[data-test="joined-modal"] [slot="heading-icon"]')!.getBoundingClientRect().width,
+        ).toBe(24);
         await expect.element(page.getByText(signIn, { exact: true })).toBeVisible();
         expect(text(el, "[data-test=joined-close]")).toBe(done);
         expect(q(el, "[data-test=joined-close]")!.getAttribute("variant")).toBe("primary");
@@ -4802,20 +4805,38 @@ describe("add a device", () => {
         label: "Bar 2",
         kind: "pos",
         equipment: [
-          { role: "receipt", selection: "default", chosenId: null, resolved },
+          {
+            role: "receipt",
+            selection: "item",
+            chosenId: "bar",
+            resolved: { id: "bar", name: "Bar", available: true },
+          },
           { role: "payment_slip", selection: "default", chosenId: null, resolved },
+          { role: "invoice", selection: "default", chosenId: null, resolved },
+          {
+            role: "cash_drawer",
+            selection: "default",
+            chosenId: null,
+            resolved: { id: "drawer", name: "Drawer", available: true },
+          },
         ],
       },
     ]);
     await vi.waitFor(() => expect(deepText(el, "[data-test=device-label-d9]")).toBe("Bar 2"));
     await expect
-      .element(page.getByText("It prints to Kitchen, from the Counter till profile."))
+      .element(page.getByText("It prints to Bar and Kitchen.", { exact: true }))
       .toBeVisible();
     await expect.element(shortcut).toHaveAttribute("href", "/devices/device/d9");
     expect(api.listDevices).toHaveBeenCalledTimes(reads + 1);
     liveData.invalidate([{ type: "devices", id: "d9" }]);
     await vi.waitFor(() => expect(api.listDevices).toHaveBeenCalledTimes(reads + 2));
 
+    // Withhold the later close notification while Edit takes over.
+    q(el, "[data-test=joined-modal]")!.addEventListener(
+      "wt-close",
+      (event) => event.stopImmediatePropagation(),
+      { capture: true, once: true },
+    );
     (shortcut.element() as HTMLAnchorElement).focus();
     await userEvent.keyboard("{Enter}");
     await expect.element(page.getByRole("dialog", { name: "Edit Bar 2" })).toBeVisible();
@@ -4845,7 +4866,14 @@ describe("add a device", () => {
               id: "d9",
               label: "Bar 2",
               equipment: prints
-                ? []
+                ? [
+                    {
+                      role: "receipt",
+                      selection: "default",
+                      chosenId: null,
+                      resolved: { id: "down", name: "Unavailable printer", available: false },
+                    },
+                  ]
                 : [
                     {
                       role: "receipt",
@@ -4867,8 +4895,14 @@ describe("add a device", () => {
       const confirmation = page.getByRole("dialog", { name: "Bar 2 is paired", exact: true });
       await expect.element(confirmation).toBeVisible();
       const shortcut = page.getByRole("link", { name: "Change its printers" });
-      if (prints) await expect.element(shortcut).toBeVisible();
-      else await expect.element(shortcut).not.toBeInTheDocument();
+      const noPrinter = page.getByText("It has no printer yet.", { exact: true });
+      if (prints) {
+        await expect.element(shortcut).toBeVisible();
+        await expect.element(noPrinter, { timeout: 2000 }).toBeVisible();
+      } else {
+        await expect.element(shortcut).not.toBeInTheDocument();
+        await expect.element(noPrinter).not.toBeInTheDocument();
+      }
       await expect.element(page.getByText(/It prints to/)).not.toBeInTheDocument();
     },
   );

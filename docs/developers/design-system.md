@@ -635,7 +635,9 @@ What each element sends, and what its code does not show at a glance:
 - `wt-dialog`: set `.dismissible=${false}` so Escape cannot close it. `opener` is where focus goes on
   close when it would otherwise be left on the body or inside the dialog. A `wt-form-actions` placed
   directly in `footer` shows its message once in the footer instead. Mark an icon in `heading-icon`
-  `aria-hidden="true"`. An open dialog taken off the page and put back is modal again and sends no
+  `aria-hidden="true"`. For a Dashboard pairing confirmation, add `pairedHeadingStyles` and use
+  `pairedHeadingTick` from `apps/dashboard/src/widgets/device-pairing-fields.ts` in the dialog. An
+  open dialog taken off the page and put back is modal again and sends no
   `wt-close`. Set `form-width` and wrap a short form in one block in the body slot. The block uses
   `--wt-form-max-width` or the space left inside the dialog, whichever is smaller. `wt-modal` adds
   `size` (unset is `wide`) and `height`. Both send `wt-close`.

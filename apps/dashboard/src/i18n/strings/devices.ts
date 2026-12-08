@@ -51,6 +51,8 @@ export const catalanDevices = {
   "devices.added": "S’ha aparellat {name}",
   "devices.paired_sign_in": "El personal ja hi pot iniciar sessió.",
   "devices.paired_printers": "Imprimeix a {printers}, segons el perfil {profile}.",
+  "devices.paired_printers_mixed": "Imprimeix a {printers}.",
+  "devices.paired_no_printer": "Encara no té impressora.",
   "devices.change_paired_printers": "Canvia les seves impressores",
   "devices.add_another": "Afegeix un altre dispositiu",
   "devices.returning_hint":
@@ -328,6 +330,7 @@ export const valencianDevices = {
   "devices.search": "Busca dispositius",
   "devices.add_another": "Afig un altre dispositiu",
   "devices.paired_printers": "Imprimix a {printers}, segons el perfil {profile}.",
+  "devices.paired_printers_mixed": "Imprimix a {printers}.",
   "devices.change_paired_printers": "Canvia les seues impressores",
   "devices.returning_hint":
     "Dispositiu eliminat. Torna’l a afegir per a recuperar-ne la configuració.",

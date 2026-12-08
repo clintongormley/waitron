@@ -14,9 +14,9 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-icon.js";
 import { codeOf, codeMessage } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
+import { pairedHeadingStyles, pairedHeadingTick } from "./device-pairing-fields.js";
 
 export interface EquipmentProfileAssignment {
   name: string;
@@ -31,15 +31,11 @@ export class EquipmentProfilePicker extends LitElement {
   static override styles = [
     baseStyles,
     tickListStyles,
+    pairedHeadingStyles,
     css`
       .hint {
         display: block;
         color: var(--wt-color-text-muted);
-      }
-      .paired-tick {
-        width: var(--wt-space-5);
-        height: var(--wt-space-5);
-        color: var(--wt-color-success);
       }
       .later {
         color: var(--wt-color-text-muted);
@@ -153,12 +149,7 @@ export class EquipmentProfilePicker extends LitElement {
     >
       ${
         reader
-          ? html`<wt-icon
-                slot="heading-icon"
-                class="paired-tick"
-                name="check"
-                aria-hidden="true"
-              ></wt-icon>
+          ? html`${pairedHeadingTick}
               <p>${t("equipment_profiles.reader_heading")}</p>`
           : html`<p>${name}<span class="hint">${t(`equipment_profiles.${kind}`)}</span></p>`
       }
