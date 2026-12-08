@@ -82,7 +82,7 @@ export const restoreEn = {
   "restore_bucket.endpoint_hint": "For storage other than Amazon S3",
   "restore_bucket.choose_folder": "This folder holds several copies.",
   "restore_bucket.folder_required":
-    "Enter the exact folder the old box used and review the backup again.",
+    "The box could not identify the backup without its exact folder.",
   "restore_bucket.check.bucket": "Check your backup location's details.",
   "restore_bucket.acknowledge": "I confirm no other running box has newer restaurant data.",
   "restore_bucket.acknowledge_missing": "Confirm that no other running box has newer data.",
@@ -270,7 +270,7 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.endpoint_hint": "Para proveedores distintos de Amazon S3",
   "restore_bucket.choose_folder": "Esta carpeta contiene varias copias.",
   "restore_bucket.folder_required":
-    "Introduce la carpeta exacta que usaba el servidor anterior y revisa la copia de nuevo.",
+    "El servidor no pudo identificar la copia de seguridad sin su carpeta exacta.",
   "restore_bucket.check.bucket": "Revisa los datos de la ubicación de la copia de seguridad.",
   "restore_bucket.acknowledge":
     "Confirmo que ningún otro servidor en funcionamiento tiene datos más recientes del restaurante.",
@@ -463,7 +463,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.endpoint_hint": "Per a serveis diferents d’Amazon S3",
   "restore_bucket.choose_folder": "Aquesta carpeta conté diverses còpies.",
   "restore_bucket.folder_required":
-    "Introdueix la carpeta exacta que feia servir el servidor antic i torna a revisar la còpia.",
+    "El servidor no ha pogut identificar la còpia de seguretat sense la seva carpeta exacta.",
   "restore_bucket.check.bucket": "Comprova les dades de la ubicació de la còpia de seguretat.",
   "restore_bucket.acknowledge":
     "Confirmo que no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.",
@@ -599,7 +599,7 @@ export const restoreValencia = {
     "Introduïx les dades de la ubicació de la còpia de seguretat i les claus d’accés que t’ha donat el proveïdor d’emmagatzematge. Després introduïx la clau mestra.",
   "restore_bucket.choose_folder": "Esta carpeta conté diverses còpies.",
   "restore_bucket.folder_required":
-    "Introduïx la carpeta exacta que feia servir el servidor antic i torna a revisar la còpia.",
+    "El servidor no ha pogut identificar la còpia de seguretat sense la seua carpeta exacta.",
   "restore_bucket.acknowledge":
     "Confirme que no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.",
   "restore_bucket.heading": "Restaura des de la meua ubicació de la còpia de seguretat",
