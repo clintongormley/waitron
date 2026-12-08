@@ -263,7 +263,7 @@ describe("itemsRefusal", () => {
     );
     setLocale("es");
     expect(refusalText(itemsRefusal(refusal, items))).toBe(
-      "Esta cuenta está pagada de más y no tienes permiso para hacer devoluciones.",
+      t("bill_pay.items_refund_not_permitted"),
     );
     expect(itemsRefusal(refusal, { kind: "whole" })).toEqual(refusal);
   });
