@@ -194,6 +194,7 @@ export class ProductBrowser extends LitElement {
     this.#focusSelectionExit(),
   );
   @state() private actionError = "";
+  #moveRefusalAnnounced = false;
   readonly #operationOwner = {};
   #operationScope?: DraftScope<OperationDraft>;
   #operationLeave?: LeaveCoordinator;
@@ -668,7 +669,10 @@ export class ProductBrowser extends LitElement {
       this.operationError = refusalText(code, (error as { params?: unknown } | null)?.params, {
         includeSingleProduct: this.operationSelection.categoryIds.length > 0,
       });
-      if (operation === "move") this.actionError = this.operationError;
+      if (operation === "move") {
+        this.#moveRefusalAnnounced = true;
+        this.actionError = this.operationError;
+      }
     } finally {
       this.operationBusy = false;
     }
@@ -957,7 +961,10 @@ export class ProductBrowser extends LitElement {
     } catch (error) {
       const message = Object.values(categoryRefusalErrors(error, parentId))[0]!;
       if (this.nameDraft === draft) this.nameError = message;
-      else this.actionError = message;
+      else {
+        this.#moveRefusalAnnounced = false;
+        this.actionError = message;
+      }
     }
   }
   #renamed(draft: CategoryNameDraft | null): CategorySummary | undefined {
@@ -1192,10 +1199,6 @@ export class ProductBrowser extends LitElement {
           move: () => this.#openMove(),
           remove: () => void this.#openDelete(),
           done: () => void this.#leaveSelection(),
-          refusal: this.#listRefusals.render(
-            this.operation || this.colorTarget ? "" : this.#actionNotice,
-            t("action.close"),
-          ),
         })}
         ${this.routingFailed && this.categories.length ? productRoutingFeedback() : nothing}
         ${
@@ -1203,6 +1206,12 @@ export class ProductBrowser extends LitElement {
             ? clearProductSearch(this.#clearProductSearch, "no-matches-action")
             : hiddenProductSave(this.hiddenSave.name, this.#clearProductSearch)
         }
+        ${this.#listRefusals.render(
+          this.operation || this.colorTarget ? "" : this.#actionNotice,
+          t("action.close"),
+          "row-refusal",
+          !this.#moveRefusalAnnounced || this.#actionNotice !== this.actionError,
+        )}
       </dashboard-product-list>
       ${this.#operationDialog()}${this.#takeawayVatActions.render({ vatRates: this.vatRates, today: this.takeawayVatToday })}<dashboard-category-color-form
         .open=${this.colorTarget !== null}

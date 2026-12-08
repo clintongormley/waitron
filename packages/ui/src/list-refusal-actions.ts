@@ -15,6 +15,7 @@ export class ListRefusalActions implements ReactiveController {
     .list-refusal {
       position: sticky;
       inset-block-start: 0;
+      inset-inline-start: 0;
       z-index: 4;
     }
   `;
@@ -45,12 +46,13 @@ export class ListRefusalActions implements ReactiveController {
       this.clear();
   };
 
-  render(message: string | null, closeLabel: string, slot?: string) {
+  render(message: string | null, closeLabel: string, slot?: string, announce = true) {
     return message
       ? html`<div class="list-refusal" slot=${slot ?? nothing}>
           <wt-banner
             variant="floating-dismissible"
             tone="error"
+            role=${announce ? "alert" : "group"}
             .message=${message}
             .closeLabel=${closeLabel}
             @wt-close=${this.clear}

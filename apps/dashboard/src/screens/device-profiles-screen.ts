@@ -2321,7 +2321,7 @@ export class DeviceProfilesScreen extends LitElement {
         refusal: this.#listRefusals.render(
           this.#listRefusal ? codeMessage(this.#listRefusal) : "",
           t("action.close"),
-          "toolbar-bottom",
+          "row-refusal",
         ),
         onSearch: (value) => {
           if (value !== this.listSearch) this.#listRefusals.clear();

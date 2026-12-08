@@ -12008,6 +12008,22 @@ describe("Print test page in a printer's row menu", () => {
     expect(isDisabled(el, "print-test-page-p1")).toBe(false);
   });
 
+  it("shows a row-menu test page refusal that arrives after switching to Jobs", async () => {
+    let reject!: (error: unknown) => void;
+    const { el } = await mounted({
+      printTestPage: vi.fn().mockReturnValue(new Promise((_, fail) => (reject = fail))),
+    });
+    q(el, sel("print-test-page-p1"))!.click();
+    await selectTab(el, "queue");
+    reject({ code: "printer.not_found" });
+    await flush(el);
+    expect(text(el, "p.error[role=alert]")).toBe(codeMessage("printer.not_found"));
+
+    await selectTab(el, "printers");
+    expect(listRefusal(el)?.message).toBe(codeMessage("printer.not_found"));
+    expect(text(el, "p.error[role=alert]")).toBeUndefined();
+  });
+
   it.each(["en-GB", "es-ES"] as const)(
     "is named differently from the calibration wizard's ruler button (%s)",
     (locale) => {
@@ -13103,7 +13119,7 @@ describe("Deleting a printer", () => {
     await flush(el);
     expect(questionOf(el).open).toBe(false);
     expect(location.pathname).not.toContain("/printer/p1");
-    expect(refusalShown(el)).toContain(codeMessage("printer.not_found"));
+    expect(listRefusal(el)?.message).toBe(codeMessage("printer.not_found"));
     expect(api.updatePrinter).not.toHaveBeenCalled();
   });
 

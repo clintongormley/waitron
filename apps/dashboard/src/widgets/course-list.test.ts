@@ -308,7 +308,10 @@ describe("loading", () => {
       { liveData },
     );
     const { el } = await mount(api, false);
-    await vi.waitFor(() => expect(alertText(el)).toBe(codeMessage("connection.failed")));
+    await vi.waitFor(() =>
+      expect(q(el, "p[role=alert]")?.textContent?.trim()).toBe(codeMessage("connection.failed")),
+    );
+    expect(el.shadowRoot!.querySelector("wt-banner")).toBeNull();
     liveData.refresh();
     await vi.waitFor(() => expect(alertLine(el)).toBeNull());
     expect(rowIds(el)).toEqual(["c1", "c2", "c3"]);
@@ -1388,6 +1391,9 @@ describe("reordering", () => {
         "wt-banner[variant=floating-dismissible]",
       );
     expect(panel()?.message).toBe(codeMessage("course.not_found"));
+    expect(panel()!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      q(el, "thead")!.getBoundingClientRect().bottom - 0.5,
+    );
 
     const menu = q(el, 'tr[data-course="c2"] wt-row-actions')!;
     await userEvent.click(menu.shadowRoot!.querySelector("button")!);

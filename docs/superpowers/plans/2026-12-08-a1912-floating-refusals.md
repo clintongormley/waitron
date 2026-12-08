@@ -2,6 +2,12 @@
 
 Staff see a refused row action or unavailable saved item just below the toolbar, even when the list is scrolled. This follows [cut 1](2026-12-07-a1912-shared-refusal-lines.md) (#5539) and reuses the panel from #5386 (`fab85cd56c`). The watcher cleared this addendum on 8 December at 13:50, subject to the five changes recorded here. Build after any A1879 wording changes in the same files.
 
+The watcher cleared two review corrections on 8 December at 15:23. Keep the table headings and
+selection controls clear by placing the panel over the first rows. For the Products category
+hierarchy refusal, align English and Spanish with the existing Catalan wording about which
+category the parent cannot be. Recapture Devices, Products and Printers for Lane P before the
+owner reviews the pictures.
+
 ## Current design
 
 - [DESIGN.md Current drawings](../../../DESIGN.md#current-drawings) lists Devices `d1`–`d5`, `m1`–`m7` and Device profiles `list` (A1851 and A1849, 4 Dec). Use Products `products-mock-b2-list` and `-tree` (24 Nov redesign), Courses `list`, `open`, `phone` (A1650 §4, 28 Nov) and Printers `p1`–`p9` (1 Dec printer spec, columns reaffirmed 5 Dec). Keep the 7 Dec phone rows and each saved link's list and [address behaviour](../specs/2026-12-04-items-open-as-links-design.md#43-an-address-that-cannot-open) (4 Dec).
@@ -21,5 +27,5 @@ Staff see a refused row action or unavailable saved item just below the toolbar,
 
 Allow three hours to open each PR. Update `shared-pieces.md` and `design-system.md` with cut 2 and `docs/backlog.md` with each cut. Include these lines in the respective PRs for Lane P:
 
-- Cut 2 — `Design rule change: For Dashboard list action refusals, the floating pale red panel (wt-banner tone="error") replaces the white strip.`
+- Cut 2 — `Design rule change: For Dashboard list action refusals, the floating pale red panel (wt-banner tone="error") replaces the red text line beside the list and floats over the first rows below their headings.`
 - Cut 3 — `Design rule change: A Dashboard item whose saved address no longer opens uses the same floating panel and one factual sentence. This settles the UNDECIDED entry under Page banner and notices in DESIGN.md.`

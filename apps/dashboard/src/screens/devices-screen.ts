@@ -1895,7 +1895,7 @@ export class DevicesScreen extends LitElement {
       >${this.#listRefusals.render(
         this.#listRefusal ? codeMessage(this.#listRefusal) : "",
         t("action.close"),
-        "toolbar-bottom",
+        "row-refusal",
       )}</wt-data-table
     >`;
   }

@@ -35,7 +35,7 @@ export class WtBanner extends LitElement {
 
       :host([variant="floating-dismissible"]) {
         position: absolute;
-        inset-block-start: 0;
+        inset-block-start: var(--wt-floating-refusal-offset, 0px);
         inset-inline: 0;
         z-index: 4;
       }

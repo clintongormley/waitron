@@ -859,7 +859,7 @@ it("shows a refused drop in the Move footer and keeps the destination and select
   const move = dialog(el)!;
   await vi.waitFor(() =>
     expect(move.querySelector('[slot="footer"] [role="alert"]')?.textContent).toContain(
-      "Choose a parent outside",
+      "The parent category cannot be this category",
     ),
   );
   expect(count(el)).toBe("1 selected");
@@ -876,8 +876,12 @@ it("shows a refused drop in the Move footer and keeps the destination and select
   const closed = dialogClosed(move);
   await userEvent.keyboard("{Escape}");
   await closed;
-  await vi.waitFor(() => expect(notice()?.getAttribute("role")).toBe("alert"));
-  expect(notice()?.message).toContain("Choose a parent outside");
+  await vi.waitFor(() => expect(notice()?.getAttribute("role")).toBe("group"));
+  expect(notice()?.message).toContain("The parent category cannot be this category");
+  const heading = (await tableOf(el)).shadowRoot!.querySelector("thead")!;
+  expect(notice()!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    heading.getBoundingClientRect().bottom - 0.5,
+  );
   expect(scrolled).not.toHaveBeenCalled();
   scrolled.mockRestore();
   await press(el, "cancel-selection");
@@ -1396,7 +1400,9 @@ it("shows a refused Move ahead of a category refusal left over from Tree", async
   await destination(el, "f");
   await confirmDrop(el);
   await vi.waitFor(() =>
-    expect(operationAlert(el)?.textContent).toContain("Choose a parent outside"),
+    expect(operationAlert(el)?.textContent).toContain(
+      "The parent category cannot be this category",
+    ),
   );
   expect(notice()).toBeNull();
 });
@@ -4592,7 +4598,7 @@ it.each(["move", "delete"])(
     await vi.waitFor(() => expect(operationAlert(el)).not.toBeNull());
     expect(dialog(el)!.open).toBe(true);
     expect(operationAlert(el)!.textContent).toBe(
-      "Choose a parent outside this category and its descendants.",
+      "The parent category cannot be this category or one of its subcategories.",
     );
     const alert = operationAlert(el)!;
     expect(alert.closest("[slot=footer]") ?? alert.closest(".footer")).not.toBeNull();
@@ -4921,7 +4927,7 @@ it.each(["typed blur", "blank blur", "Escape"])(
     refuse({ code: "category.invalid" });
     const panel = () => el.shadowRoot!.querySelector("wt-banner");
     await vi.waitFor(() => expect(panel()?.message).toBe(codeMessage("category.invalid")));
-    expect(panel()?.closest("[slot=toolbar-bottom]")).not.toBeNull();
+    expect(panel()?.closest("[slot=row-refusal]")).not.toBeNull();
     expect(box.error).toBe("");
     if (exit === "Escape") await userEvent.keyboard("{Escape}");
     else {
@@ -5553,7 +5559,7 @@ it("says above the list that routing could not be read, when there are categorie
   probe.remove();
   await press(el, "select");
   const bar = el.shadowRoot!.querySelector<HTMLElement>('[data-test="selection-bar"]')!;
-  expect(bar.parentElement?.nextElementSibling).toBe(routingLine(el));
+  expect(bar.nextElementSibling).toBe(routingLine(el));
   expect(routingLine(el)!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
     bar.getBoundingClientRect().bottom,
   );

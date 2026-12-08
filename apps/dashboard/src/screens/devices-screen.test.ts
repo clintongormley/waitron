@@ -6300,17 +6300,25 @@ describe("Delete", () => {
     expect(panel()?.message).toBe(codeMessage("device.not_found"));
     const toolbar = table.shadowRoot!.querySelector('[part="toolbar"]')!;
     const boundary = panel()!.parentElement!;
-    expect(boundary.assignedSlot?.name).toBe("toolbar-bottom");
     expect(boundary.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       toolbar.getBoundingClientRect().bottom,
     );
+    const heading = table.shadowRoot!.querySelector("thead")!;
+    expect(panel()!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      heading.getBoundingClientRect().bottom - 0.5,
+    );
 
+    let search: unknown;
+    table.addEventListener("wt-search-change", (event) => {
+      search = (event as CustomEvent).detail;
+    });
     await userEvent.fill(
       page.elementLocator(tableSearchInput(table.shadowRoot!)),
       "Another device",
     );
     await flush(el);
     expect(panel()).toBeNull();
+    expect(search).toEqual({ value: "Another device" });
   });
 
   it("a device deleted in another tab closes its open edit without asking about drafts", async () => {

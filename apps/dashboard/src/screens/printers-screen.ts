@@ -240,8 +240,6 @@ const OFFICE_REFUSAL: Record<
   unsupported_raster: "printers.page_printer_unsupported_raster",
 };
 
-/** How long a command's success notice stays before it fades. */
-
 interface EditablePrinter {
   id: string;
   name: string;
@@ -518,6 +516,7 @@ export class PrintersScreen extends LitElement {
       if (!this.#agentAddress.inPrinters) return;
       const printerId = this.#agentAddress.agent === null ? this.#url.read("printer") : null;
       if (printerId !== this.selectedPrinterId) {
+        this.#detailsOpener = null;
         const editing = this.editingPrinter;
         if (editing && editing.id !== printerId) {
           this.#disposeCalibrationDraft();
@@ -3336,8 +3335,7 @@ export class PrintersScreen extends LitElement {
 
   #renderPagePrinterActions(row: PagePrinterRow): TemplateResult {
     const pages = this.#testPages;
-    const refused =
-      !pages.actionErrorOnList && pages.actionErrorFrom === row.id ? pages.actionError : null;
+    const refused = pages.actionErrorFrom === row.id ? pages.actionError : null;
     const note = pages.noteFor(row);
     const readError = pages.readError;
     return html`<div slot="footer" class="a4-footer">
@@ -3743,12 +3741,16 @@ export class PrintersScreen extends LitElement {
     if (this.#testPages.actionErrorOnList) this.#testPages.setActionError(null);
   });
 
+  get #listRefusal(): string | null {
+    const pages = this.#testPages;
+    return (pages.actionErrorOnList ? pages.actionError : null) ?? this.listRefusalKey;
+  }
+
   #renderPrintersSection(rows: PrinterTableRow[], dialogOpen: boolean): TemplateResult {
     const compare = createLabelComparator(currentLocale());
     const ordered = [...rows].sort((a, b) => compare(printerListName(a), printerListName(b)));
     this.#seenPrinters = new Map(this.printers.map((p) => [p.id, this.#printerObservation(p)]));
     const pages = this.#testPages;
-    const action = (pages.actionErrorOnList ? pages.actionError : null) ?? this.listRefusalKey;
     const table = () => this.renderRoot.querySelector<WtDataTable>("#printers-table");
     const selected = table()?.filterValues("printerStatus") ?? [];
     const attentionOnly =
@@ -3811,9 +3813,11 @@ export class PrintersScreen extends LitElement {
             .errorMessage=${errorMessage}
             >${rows.length === 0 ? this.#renderAddPrinter("empty-action") : nothing}
             ${this.#listRefusals.render(
-              !dialogOpen && this.view === "printers" ? this.#bluetoothRefusal(action) : null,
+              !dialogOpen && this.view === "printers"
+                ? this.#bluetoothRefusal(this.#listRefusal)
+                : null,
               t("action.close"),
-              "toolbar-bottom",
+              "row-refusal",
             )}</wt-data-table
           >`,
       )}
@@ -5116,7 +5120,7 @@ export class PrintersScreen extends LitElement {
 
   #printerGone(id: string, refuse: boolean, focusTo?: HTMLElement | null): void {
     const ours = this.#deleteDialog.submitting && this.#deleteDialog.target === id;
-    const details = this.selectedPrinterId === id;
+    const byAddress = this.selectedPrinterId === id && this.#detailsOpener === null;
     let open = false;
     if (this.#deleteDialog.target === id) {
       open = true;
@@ -5145,7 +5149,7 @@ export class PrintersScreen extends LitElement {
     this.printers = this.printers.filter((p) => p.id !== id);
     this.pagePrinters = this.pagePrinters.filter((p) => p.id !== id);
     if (refuse && open && !ours) {
-      if (details) this.errorKey = "printer.not_found";
+      if (byAddress) this.errorKey = "printer.not_found";
       else this.listRefusalKey = "printer.not_found";
     }
   }
@@ -5185,6 +5189,7 @@ export class PrintersScreen extends LitElement {
       () => (this.reprintSentTo = null),
     );
     const dialogOpen = this.#dialogShowsRefreshError || this.selectedPrinterId !== null;
+    const pageError = this.errorKey ?? (this.view === "printers" ? null : this.#listRefusal);
     const rows = printerListRows(
       this.printers,
       this.pagePrinters,
@@ -5209,7 +5214,7 @@ export class PrintersScreen extends LitElement {
           { key: "agents", label: t("printers.agents_tab") },
         ]}
         @wt-tab-change=${(event: CustomEvent<{ value: string }>) => {
-          this.#listRefusals.clear();
+          if (this.view === "printers") this.#listRefusals.clear();
           this.view = event.detail.value;
           this.#url.write({ dashboard: "printers", view: this.view, agent: null });
         }}
@@ -5221,7 +5226,7 @@ export class PrintersScreen extends LitElement {
       ${
         dialogOpen
           ? nothing
-          : html`${printerListNotice("testPageSent", this.testPageSent, () => (this.testPageSent = null))}${printerListNotice("everyStation", this.everyStationDone, () => (this.everyStationDone = null))}${this.#preview.job ? nothing : reprinted}${this.#renderPairedAgain()}${this.errorKey || this.agentUnavailable ? html`<p class="error" role="alert">${this.errorKey ? this.#bluetoothRefusal(this.errorKey) : t("printers.agent_unavailable")}</p>` : nothing}
+          : html`${printerListNotice("testPageSent", this.testPageSent, () => (this.testPageSent = null))}${printerListNotice("everyStation", this.everyStationDone, () => (this.everyStationDone = null))}${this.#preview.job ? nothing : reprinted}${this.#renderPairedAgain()}${pageError || this.agentUnavailable ? html`<p class="error" role="alert">${pageError ? this.#bluetoothRefusal(pageError) : t("printers.agent_unavailable")}</p>` : nothing}
             ${this.#renderRefreshError()}`
       }
       ${this.#renderPrinterDetails(rows)}${this.#renderAgentModal()}${this.#renderDeleteAgent()}${this.#renderEditAgent()}${this.#renderNewPrinter()}${this.#renderPrinterName()}${this.#renderPagePrinterAdd()}${this.#renderPairAgain()}${this.#renderPairDialog()}${this.#renderEditPrinter()}${this.#renderAcceptDialog()}${this.#renderEquipmentLabel()}${this.#deleteDialog.render("delete-printer-dialog", printerDeleteCopy(this.#deleteDialog.targetName ?? this.#deletePrinter.name, this.#deletePrinter.bluetooth))}${this.#renderEveryStationDialog()}

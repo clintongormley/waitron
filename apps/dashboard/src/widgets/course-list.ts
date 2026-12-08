@@ -14,6 +14,7 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { keyed } from "lit/directives/keyed.js";
+import { ref } from "lit/directives/ref.js";
 import { live } from "lit/directives/live.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -203,6 +204,21 @@ export class CourseList extends LitElement {
   readonly #listRefusals = new ListRefusalActions(this, ".table-wrap", () => {
     if (this.#listRefusal) this.#showError(null);
   });
+
+  readonly #headingSize = new ResizeObserver(([entry]) => this.#setHeadingOffset(entry?.target));
+
+  #setHeadingOffset(heading?: Element): void {
+    this.style.setProperty(
+      "--wt-floating-refusal-offset",
+      `${heading?.getBoundingClientRect().height ?? 0}px`,
+    );
+  }
+
+  readonly #observeHeading = (heading?: Element): void => {
+    this.#headingSize.disconnect();
+    this.#setHeadingOffset(heading);
+    if (heading) this.#headingSize.observe(heading);
+  };
 
   get #listRefusal(): string | null {
     return this.#readErrorShown ? null : this.errorKey;
@@ -843,7 +859,7 @@ export class CourseList extends LitElement {
       aria-label=${t("kitchen.courses_title")}
     >
       <table class=${this.showCourseSettings ? "with-course-settings" : ""}>
-        <thead>
+        <thead ${ref(this.#observeHeading)}>
           <tr>
             <th scope="col"><span class="visually-hidden">${t("kitchen.reorder_course")}</span></th>
             <th scope="col" class="name-heading">

@@ -1645,7 +1645,8 @@ export class ProductList extends LitElement {
         ><slot name="toolbar-start" slot="toolbar-start"></slot
         ><slot name="toolbar-search" slot="toolbar-search"></slot
         ><slot name="toolbar-end" slot="toolbar-end"></slot
-        ><slot name="toolbar-bottom" slot="toolbar-bottom"></slot></wt-data-table
+        ><slot name="toolbar-bottom" slot="toolbar-bottom"></slot
+        ><slot name="row-refusal" slot="row-refusal"></slot></wt-data-table
       >${treeDragCopy(this.dragCopy)}`;
   }
 }
