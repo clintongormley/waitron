@@ -89,3 +89,21 @@ test("an action given an empty slot name stretches with the others in a row", as
   expect(long).toBeGreaterThan(52);
   expect(short).toBe(long);
 });
+
+test("the message slot draws its line above the actions, in its own row of the footer, in a stack and in a row", async () => {
+  const element = await mount(`
+    <wt-foot-button-bar style="width: 360px">
+      <p slot="message">The bill could not be closed.</p>
+      <wt-button>Next</wt-button>
+      <wt-button slot="link" variant="ghost">Print payment slip</wt-button>
+    </wt-foot-button-bar>`);
+  const message = element.querySelector("p")!;
+  const [action, link] = [...element.querySelectorAll("wt-button")];
+  const footer = element.shadowRoot!.querySelector("footer")!;
+  expect(message.assignedSlot?.parentElement).toBe(footer);
+  expect(message.getBoundingClientRect().bottom).toBeLessThan(action!.getBoundingClientRect().top);
+  expect(action!.getBoundingClientRect().bottom).toBeLessThan(link!.getBoundingClientRect().top);
+
+  element.setAttribute("layout", "row");
+  expect(message.getBoundingClientRect().bottom).toBeLessThan(action!.getBoundingClientRect().top);
+});

@@ -554,10 +554,13 @@ button. `wt-amount-block` takes the formatted amount in its default slot, a `lab
 Place your `wt-button` actions in `wt-foot-button-bar`. It stacks them by default; `layout="row"`
 sets them side by side, makes every visible button on a line as tall as the line, and wraps one
 that does not fit unless `--wt-foot-actions-wrap` is `nowrap`.
-A ghost button in the `link` slot goes below the main actions. Set `--wt-foot-padding-bottom` when
-the surrounding screen supplies its own bottom inset. Use the `footer` part to remove the top border
-when the buttons share the sheet's surface; a rule on that part that puts the link in a column
-beside the actions assumes the foot holds only the actions and the link.
+A ghost button in the `link` slot goes below the main actions. A line in the `message` slot, such
+as `formMessage(message, "message")`, goes above them as its own row of the `footer` part's grid,
+outside the actions' row. Set `--wt-foot-padding-bottom` when the surrounding screen supplies its
+own bottom inset. Use the `footer` part to remove the top border when the buttons share the sheet's
+surface; a rule on that part that puts the link in a column beside the actions assumes the foot
+holds only the actions and the link, apart from `message` lines the rule places on rows of their own
+(`grid-column: 1 / -1`), as the till's Paid screen does.
 
 On the till, a screen that puts its foot's main button last on a sideways phone reads the turn from
 `SidewaysFoot` (`apps/till/src/widgets/sideways-foot.ts`), not from its own media query, and orders
@@ -724,7 +727,8 @@ What each element sends, and what its code does not show at a glance:
 - `wt-form-error-summary`: retiring: a form no longer shows a summary; Waitron Cloud's portal still
   uses the published component, so keep the export until that consumer and the pages listed in
   `docs/backlog/dashboard.md` are gone.
-- `wt-form-actions`: a shadow root using its `formMessage(message)` includes `formMessageStyles`. The
+- `wt-form-actions`: a shadow root using its `formMessage(message)` includes `formMessageStyles`;
+  `formMessage(message, slot)` puts the line in that slot. The
   row stays at the bottom of whatever scrolls unless it is directly in a dialog's `footer` or an
   ancestor sets `--wt-form-actions-in-place: true`. `wt-form-error` — `{ message }`.
 - `wt-help-tooltip`: the guide link needs both `guide-href` and `guide-label`. See "Help mode".

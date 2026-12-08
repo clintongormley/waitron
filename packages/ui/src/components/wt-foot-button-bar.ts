@@ -56,6 +56,7 @@ export class WtFootButtonBar extends LitElement {
 
   override render() {
     return html`<footer part="footer">
+      <slot name="message"></slot>
       <div class="actions"><slot></slot></div>
       <slot name="link"></slot>
     </footer>`;

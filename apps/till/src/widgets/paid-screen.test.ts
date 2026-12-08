@@ -113,6 +113,27 @@ function thirdOfFoot(el: TillPaidScreen): number {
   return (inner - parseFloat(style.columnGap)) / 3;
 }
 
+/** Where the slip link sits against the foot's buttons and its refusal line, if one shows. */
+function slipPlacement(el: TillPaidScreen) {
+  const slip = root(el).querySelector(".slip, .slip-printed")!.getBoundingClientRect();
+  const buttons = [...root(el).querySelectorAll("wt-foot-button-bar > wt-button")].map((button) =>
+    button.getBoundingClientRect(),
+  );
+  const row = {
+    top: Math.min(...buttons.map((box) => box.top)),
+    bottom: Math.max(...buttons.map((box) => box.bottom)),
+  };
+  const refusal = root(el).querySelector(".form-message")?.getBoundingClientRect();
+  const middle = (box: { top: number; bottom: number }) => (box.top + box.bottom) / 2;
+  return {
+    belowRefusal: refusal === undefined || slip.top >= refusal.bottom,
+    withinRow: slip.top >= row.top && slip.bottom <= row.bottom,
+    centredOnRow: Math.abs(middle(slip) - middle(row)) <= 1,
+  };
+}
+
+const PLACED = { belowRefusal: true, withinRow: true, centredOnRow: true };
+
 function deepActive(): Element | null {
   let focused = document.activeElement;
   while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
@@ -267,7 +288,7 @@ describe("till-paid-screen", () => {
       .toEqual(["data-pay-rest", "data-pay-close", "data-pay-next"]);
   });
 
-  it("in the docked Counter pane, keeps the slip link to a third of the foot in Spanish with three actions", async () => {
+  it("in the docked Counter pane, keeps the slip link to a third of the foot in Spanish with three actions and a refusal, centred on the buttons below the refusal", async () => {
     await pageAt(1000, 450);
     onTestFinished(resetPage);
     setLocale("es");
@@ -278,6 +299,7 @@ describe("till-paid-screen", () => {
         place: fill(t("find_page.order_number"), { number: "12" }),
       }),
       slip: { print: () => {} },
+      refusal: t("deferred_close.unanswered"),
     });
     el.toggleAttribute("data-counter-paid", true);
     el.toggleAttribute("data-counter-docked", true);
@@ -292,40 +314,50 @@ describe("till-paid-screen", () => {
     const box = (selector: string) => root(el).querySelector(selector)!.getBoundingClientRect();
     await expect.poll(() => box(".slip").top).toBeLessThan(box("[data-pay-next]").bottom);
     expect(box(".slip").width).toBeLessThanOrEqual(thirdOfFoot(el) + 0.5);
+    expect(slipPlacement(el)).toEqual(PLACED);
   });
 
-  it("on a landscape phone in Spanish, keeps Pay the rest's words together on its first line beside two more actions and the slip", async () => {
-    await pageAt(844, 390);
-    onTestFinished(resetPage);
-    setLocale("es");
-    const el = await mountFull(
-      {
-        next: fill(t("paid.pay_the_rest"), { amount: "43,20\u00a0€" }),
-        payRest: t("paid.another_amount"),
-        backToTable: fill(t("paid.back_to"), {
-          place: fill(t("floor.table_title"), { table: "4" }),
-        }),
-        slip: { print: () => {} },
-      },
-      guests,
-    );
-    await inPhoneFont(el);
-    const next = root(el).querySelector("[data-pay-next]")!;
-    const rest = root(el).querySelector("[data-pay-rest]")!;
-    await expect
-      .poll(() => next.getBoundingClientRect().top - rest.getBoundingClientRect().top)
-      .toBe(0);
-    const label = [...next.childNodes].find(
-      (node): node is Text => node instanceof Text && node.data.includes("resto"),
-    )!;
-    const words = document.createRange();
-    words.setStart(label, label.data.indexOf("Cobrar"));
-    words.setEnd(label, label.data.indexOf("·") + 1);
-    expect(new Set([...words.getClientRects()].map((line) => Math.round(line.top))).size).toBe(1);
-    const slip = root(el).querySelector(".slip")!.getBoundingClientRect();
-    expect(slip.left).toBeGreaterThanOrEqual(next.getBoundingClientRect().right);
-    expect(slip.top).toBeLessThan(next.getBoundingClientRect().bottom);
-  });
+  it.each([
+    ["", false],
+    [", with a refusal above them", true],
+  ] as const)(
+    "on a landscape phone in Spanish%s, keeps Pay the rest's words together on its first line beside two more actions and the slip, centred on them",
+    async (_, refused) => {
+      await pageAt(844, 390);
+      onTestFinished(resetPage);
+      setLocale("es");
+      const el = await mountFull(
+        {
+          next: fill(t("paid.pay_the_rest"), { amount: "43,20\u00a0€" }),
+          payRest: t("paid.another_amount"),
+          backToTable: fill(t("paid.back_to"), {
+            place: fill(t("floor.table_title"), { table: "4" }),
+          }),
+          slip: { print: () => {} },
+          ...(refused ? { refusal: t("deferred_close.unanswered") } : {}),
+        },
+        guests,
+      );
+      await inPhoneFont(el);
+      const next = root(el).querySelector("[data-pay-next]")!;
+      const rest = root(el).querySelector("[data-pay-rest]")!;
+      await expect
+        .poll(() => next.getBoundingClientRect().top - rest.getBoundingClientRect().top)
+        .toBe(0);
+      const label = [...next.childNodes].find(
+        (node): node is Text => node instanceof Text && node.data.includes("resto"),
+      )!;
+      const words = document.createRange();
+      words.setStart(label, label.data.indexOf("Cobrar"));
+      words.setEnd(label, label.data.indexOf("·") + 1);
+      expect(new Set([...words.getClientRects()].map((line) => Math.round(line.top))).size).toBe(1);
+      const slip = root(el).querySelector(".slip")!.getBoundingClientRect();
+      expect(slip.left).toBeGreaterThanOrEqual(next.getBoundingClientRect().right);
+      expect(slip.top).toBeLessThan(next.getBoundingClientRect().bottom);
+      expect(root(el).querySelector(".form-message") !== null).toBe(refused);
+      expect(slipPlacement(el)).toEqual(PLACED);
+    },
+  );
 
   it.each([
     [
@@ -358,6 +390,7 @@ describe("till-paid-screen", () => {
         footer(el).getBoundingClientRect().right - parseFloat(style.paddingRight),
         0,
       );
+      expect(slipPlacement(el)).toEqual(PLACED);
     },
   );
 

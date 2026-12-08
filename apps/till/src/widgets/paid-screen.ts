@@ -175,28 +175,21 @@ export class TillPaidScreen extends LitElement {
           inset-block-start: 0;
         }
 
-        /* The slip sits beside the buttons, not under them, or the foot leaves the result too little height. */
-        wt-foot-button-bar::part(footer) {
-          grid-auto-flow: column;
-          grid-template-columns: minmax(0, 1fr);
-          grid-auto-columns: fit-content(calc((100% - var(--wt-space-2)) / 3));
+        /* The slip sits beside the buttons, not under them, or the foot leaves the result too little
+           height. The lines above the buttons take whole rows, so the slip centres on the buttons'
+           row alone. */
+        wt-foot-button-bar:has(> [slot="link"])::part(footer) {
+          grid-template-columns: minmax(0, 1fr) fit-content(calc((100% - var(--wt-space-2)) / 3));
           align-items: center;
+        }
+
+        .form-message,
+        slot[name="message"]::slotted(*) {
+          grid-column: 1 / -1;
         }
 
         wt-foot-button-bar wt-button {
           flex: 1 1 0;
-        }
-
-        /* Centred on the buttons alone: centring on the footer would straddle the refusal line over them. */
-        .slip,
-        .slip-printed {
-          align-self: end;
-          margin-block-end: calc((var(--wt-foot-action-height) - var(--wt-foot-link-height)) / 2);
-        }
-
-        slot[name="message"]::slotted(*),
-        .form-message {
-          flex-basis: 100%;
         }
       }
     `,
@@ -289,8 +282,9 @@ export class TillPaidScreen extends LitElement {
             this.refusal === nothing ? null : this.refusal,
             this.slip?.state === "failed" ? t("payment_slip.print_failed") : null,
           ),
+          "message",
         )}
-        <slot name="message"></slot>
+        <slot name="message" slot="message"></slot>
         ${mainLast(
           sideways,
           next,

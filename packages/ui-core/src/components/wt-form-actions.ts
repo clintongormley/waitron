@@ -34,11 +34,11 @@ export const formMessageLinkStyles = css`
 `;
 
 /** A form's one message about a failed submission, on its own line; nothing when it is empty.
- * Its shadow root must include `formMessageStyles`. */
-export function formMessage(message: string | TemplateResult) {
+ * Its shadow root must include `formMessageStyles`. `slot` names the slot it goes in, if any. */
+export function formMessage(message: string | TemplateResult, slot?: string) {
   return message === ""
     ? nothing
-    : html`<p class="form-message" role="alert" data-error>${message}</p>`;
+    : html`<p class="form-message" role="alert" data-error slot=${slot ?? nothing}>${message}</p>`;
 }
 
 export type FormErrorEvent = CustomEvent<{ message: string | TemplateResult }>;

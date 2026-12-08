@@ -997,3 +997,11 @@ test("on a browser without custom states, still takes no room when empty, shows 
   expect(scroller.scrollTop).toBeGreaterThan(0);
   expect(getComputedStyle(row).position, "held again afterwards").toBe("sticky");
 });
+
+test("formMessage puts its line in the slot it is given, and in none otherwise", async () => {
+  const root = await mount("<div></div>");
+  render(formMessage("The bill could not be closed.", "message"), root);
+  expect(root.querySelector(".form-message")!.getAttribute("slot")).toBe("message");
+  render(formMessage("The bill could not be closed."), root);
+  expect(root.querySelector(".form-message")!.hasAttribute("slot")).toBe(false);
+});
