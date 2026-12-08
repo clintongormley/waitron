@@ -207,7 +207,7 @@ it("keeps a same-day finished day’s times together and keeps both notes visibl
     });
     const row = root.querySelector(".day-facts")!;
     expect(row.querySelector("time")?.textContent).toBe("Tue 13 Oct");
-    for (const times of ["10:00 – 14:00", "18:00 – 23:45"]) {
+    for (const times of ["10:00–14:00", "18:00–23:45"]) {
       const range = page.getByText(times, { exact: true });
       await expect.element(range).toBeVisible();
       expect(new Set([...range.element().getClientRects()].map((rect) => rect.top)).size).toBe(1);
@@ -790,7 +790,7 @@ it("answers the queue's and the dialog's events once each and stops them at the 
   page.remove();
 });
 
-it("dates a finished day's clock-out that falls on the next day", async () => {
+it("marks a finished day’s clock-out that falls on the next day", async () => {
   const { root } = await mount({
     items: [],
     finishedDays: [
@@ -804,12 +804,9 @@ it("dates a finished day's clock-out that falls on the next day", async () => {
     ],
   });
   expect([...root.querySelectorAll(".time-range")].map((range) => range.textContent)).toEqual([
-    "20:00 – Wed 14 Oct 01:30",
+    "20:00–01:30 (+1)",
   ]);
 });
-
-const leafTexts = (range: Element) =>
-  [...range.querySelectorAll("span")].filter((span) => !span.querySelector("span"));
 
 it.each([
   { width: 320, dashboard: false, wide: false, large: false },
@@ -855,12 +852,13 @@ it.each([
       // Wider letters stand in for a device whose fonts are wider than this machine's.
       const ranges = [dated, ownRange, sameDay] as HTMLElement[];
       if (wide) for (const range of ranges) range.style.letterSpacing = "2px";
-      expect(dated!.textContent).toBe("20:00 – Wed 14 Oct 01:30");
-      const overruns = rows.map(
-        (row, i) =>
-          ranges[i]!.getBoundingClientRect().right -
-          row.querySelector("[data-worked]")!.getBoundingClientRect().left,
-      );
+      expect(dated!.textContent).toBe("20:00–01:30 (+1)");
+      const overruns = rows.map((row, i) => {
+        const rendered = document.createRange();
+        rendered.selectNodeContents(ranges[i]!);
+        const right = Math.max(...Array.from(rendered.getClientRects(), (rect) => rect.right));
+        return right - row.querySelector("[data-worked]")!.getBoundingClientRect().left;
+      });
       expect(
         overruns.every((overrun) => overrun <= 0),
         `overruns ${overruns.join(", ")}`,
@@ -869,33 +867,11 @@ it.each([
         (row) => row.querySelector("[data-worked]")!.getBoundingClientRect().right,
       );
       expect(new Set(rights).size).toBe(1);
-      const pieces = leafTexts(dated!);
-      expect(pieces.map((piece) => piece.textContent)).toEqual(["20:00 –", "Wed 14 Oct", "01:30"]);
-      const piecesFit = pieces.map((piece) => {
-        const whole = piece.cloneNode(true) as HTMLElement;
-        whole.style.cssText = "position: absolute; display: inline-block; text-wrap: nowrap";
-        dated!.append(whole);
-        const fits =
-          whole.getBoundingClientRect().width <=
-          parseFloat(getComputedStyle(dated!.parentElement!).width);
-        whole.remove();
-        return fits;
-      });
-      expect(pieces.map((piece) => lineCount(piece) === 1)).toEqual(piecesFit);
-      const [, date, time] = pieces.map((piece) => piece.getBoundingClientRect());
-      const end = pieces[1]!.parentElement!.cloneNode(true) as HTMLElement;
-      end.style.cssText = "position: absolute; display: inline-block; text-wrap: nowrap";
-      dated!.append(end);
-      const endFits =
-        end.getBoundingClientRect().width <=
-        parseFloat(getComputedStyle(dated!.parentElement!).width);
-      end.remove();
-      expect(date!.top === time!.top).toBe(endFits);
       expect([ownRange, sameDay].map((range) => range!.textContent)).toEqual([
-        "10:00 – 17:00",
-        "10:00 – 17:00",
+        "10:00–17:00",
+        "10:00–17:00",
       ]);
-      for (const range of [ownRange!, sameDay!]) {
+      for (const range of ranges) {
         const whole = range.cloneNode(true) as HTMLElement;
         whole.style.cssText += "; position: absolute; display: inline-block; text-wrap: nowrap";
         range.after(whole);
@@ -939,5 +915,5 @@ it("names a finished day's button with a space on each side of the dot after its
     nodes
       .filter((node) => node.role?.value === "button" && node.name?.value.startsWith("Edit"))
       .map((node) => node.name?.value),
-  ).toEqual(["Edit Javier Torres Tue 13 Oct · 20:00 – Wed 14 Oct 01:30 5 hours and 30 minutes"]);
+  ).toEqual(["Edit Javier Torres Tue 13 Oct · 20:00–01:30 (+1) 5 hours and 30 minutes"]);
 });

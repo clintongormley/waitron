@@ -86,7 +86,7 @@ export function rotaWeek(week = "2026-11-30"): RotaWeek {
       { ...shift("part", "joan", 1), endsAt: `${day(1)}T13:00:00Z`, end: 480 },
       shift("outside", "marc", 2, "head"),
       shift("over", "laia", 3),
-      { ...shift("unlinked", "ana", 0), area: null, staffRoleId: null, businessDay: day(-1) },
+      { ...shift("unlinked", "ana", -1), area: null, staffRoleId: null },
     ],
     people: [
       {

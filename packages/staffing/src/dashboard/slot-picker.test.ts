@@ -109,7 +109,7 @@ describe("the slot picker", () => {
     };
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-person=marc]")!.textContent).toContain(
-      "working 00:00–11:00",
+      "working 00:00 (+1)–11:00 (+1)",
     );
   });
   it("dispatches a person choice with detail and keeps a refusal available for retry", async () => {

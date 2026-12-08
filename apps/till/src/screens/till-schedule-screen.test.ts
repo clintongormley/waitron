@@ -125,8 +125,22 @@ describe("till-schedule-screen", () => {
     const { el } = await mount(stubApi());
     const rows = root(el).querySelectorAll(".shift");
     expect(rows).toHaveLength(1);
-    expect(root(el).textContent).toContain("2026-05-04 09:00–17:00");
+    expect(root(el).textContent).toContain("Mon 4 May 09:00–17:00");
     expect(root(el).textContent).toContain("bar");
+  });
+
+  it("marks an upcoming shift that ends the following day", async () => {
+    const api = stubApi({
+      listMyShifts: vi.fn().mockResolvedValue([
+        {
+          ...shifts[0],
+          startsAt: "2026-05-04T22:00:00Z",
+          endsAt: "2026-05-05T02:00:00Z",
+        },
+      ]),
+    });
+    const { el } = await mount(api);
+    expect(root(el).textContent).toContain("Mon 4 May 22:00–02:00 (+1)");
   });
 
   it("renders a shift with no description without a trailing separator", async () => {
@@ -136,7 +150,7 @@ describe("till-schedule-screen", () => {
         .mockResolvedValue([{ ...shifts[0], id: "s-norole", description: null }]),
     });
     const { el } = await mount(api);
-    expect(root(el).textContent).toContain("2026-05-04 09:00–17:00");
+    expect(root(el).textContent).toContain("Mon 4 May 09:00–17:00");
     expect(root(el).textContent).not.toContain("· null");
   });
 
@@ -210,7 +224,7 @@ describe("till-schedule-screen", () => {
     expect(shift!.placeholder).toBe("—");
     expect(shift!.options).toEqual([
       { value: "", label: "—" },
-      { value: "s1", label: "2026-05-04 09:00–17:00 · bar" },
+      { value: "s1", label: "Mon 4 May 09:00–17:00 · bar" },
     ]);
     expect(shift!.value).toBe("");
     expect(colleague!.label).toBe(t("schedule.cover_colleague"));
@@ -890,7 +904,7 @@ it("shows the module description in the shift label", async () => {
     }),
   );
   await flush(el);
-  expect(el.shadowRoot!.textContent).toContain("2026-05-04 09:00–17:00 · Kitchen · Sous chef");
+  expect(el.shadowRoot!.textContent).toContain("Mon 4 May 09:00–17:00 · Kitchen · Sous chef");
   expect(
     el.shadowRoot!.querySelector(".shift")?.textContent ?? el.shadowRoot!.textContent,
   ).not.toContain("· bar");

@@ -3,6 +3,7 @@ import {
   formatRecentMinute,
   subscribeLocalDay,
   formatMonthInSentence,
+  TIME_RANGE_SEPARATOR,
 } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
@@ -137,8 +138,8 @@ export class HoursRecord extends LitElement {
     const standaloneAutomatic = view.pending.automaticEntryIds.filter(
       (id) => !grouped || !prompts.some((prompt) => prompt.automaticEntryId === id),
     );
-    const time = (at: string, offset: number, zone: string, sameDay?: string) =>
-      hoursTime(at, offset, zone, sameDay, view.period.start);
+    const time = (at: string, offset: number, zone: string, workDate?: string) =>
+      hoursTime(at, offset, zone, workDate, view.period.start);
     const history = (entry: PersonHours["record"]["entries"][number]["entry"]) =>
       attendanceHistory(
         entry,
@@ -180,8 +181,8 @@ export class HoursRecord extends LitElement {
                     const zone = hoursZone(view, session.workDate);
                     return html`<p>
                         <time datetime=${session.startedAt}
-                          >${time(session.startedAt, session.startOffsetMinutes, zone)}</time
-                        >–<time datetime=${session.endedAt}
+                          >${time(session.startedAt, session.startOffsetMinutes, zone, session.workDate)}</time
+                        >${TIME_RANGE_SEPARATOR}<time datetime=${session.endedAt}
                           >${time(session.endedAt, session.endOffsetMinutes, zone, session.workDate)}</time
                         >
                       </p>

@@ -208,6 +208,27 @@ describe("Opening hours week", () => {
     expect(getComputedStyle(sixth).backgroundColor).toBe(resolved(el, "--wt-color-track"));
   });
 
+  it("keeps the complete breakfast time visible on a desktop bar", async () => {
+    const el = await mount({ date: "2026-12-07", departmentId: "rest" });
+    await document.fonts.ready;
+    const trackElement = track(el, "2026-12-07", "rest");
+    const range = "08:00–11:00";
+    const bar = [...trackElement.querySelectorAll(".block")].find((block) =>
+      block.textContent?.includes(range),
+    )!;
+    expect(getComputedStyle(bar.querySelector(".text")!).visibility).toBe("visible");
+    const walker = document.createTreeWalker(bar, NodeFilter.SHOW_TEXT);
+    let node = walker.nextNode();
+    while (node && !node.textContent?.includes(range)) node = walker.nextNode();
+    const start = node!.textContent!.indexOf(range);
+    const clock = document.createRange();
+    clock.setStart(node!, start);
+    clock.setEnd(node!, start + range.length);
+    expect(clock.getBoundingClientRect().right).toBeLessThanOrEqual(
+      bar.getBoundingClientRect().right,
+    );
+  });
+
   it("speaks each row whole", async () => {
     const el = await mount({ departmentId: "rest" });
     expect(text(row(el, "2026-12-01", "terrace").querySelector(".spoken"))).toBe(
@@ -499,7 +520,9 @@ describe("Opening hours week on a phone", () => {
     await vi.waitFor(() => expect(el.shownMonth).toBe("2026-11"));
     await page.viewport(390, 800);
     expect(window.innerWidth).toBe(390);
-    await vi.waitFor(() => expect(step(el, "next")).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(step(el, "previous")?.getAttribute("aria-label")).toBe("Previous day"),
+    );
 
     let monday = "0100-02-01";
     while (weekdayOf(monday) !== 1) monday = addDays(monday, 1);

@@ -22,9 +22,9 @@ it("shows authoritative completed totals, readable shift times and an empty cale
   const { el } = await mount();
   const root = el.shadowRoot!;
   expect(root.querySelector("[data-total]")!.textContent?.trim()).toBe("Worked time: 8 h");
-  expect(root.querySelector('[data-day="2026-01-05"]')!.textContent).toContain(
-    "Mon 5 Jan, 10:00–18:00",
-  );
+  const worked = root.querySelector('[data-day="2026-01-05"]')!;
+  expect(worked.querySelector("h2")!.textContent).toBe("Mon 5 Jan");
+  expect(worked.textContent).toContain("10:00–18:00");
   expect(root.querySelector('[data-day="2026-01-06"]')!.textContent).toContain("No recorded times");
   expect(root.textContent).toContain("This automatic finish already counts");
   expect(root.querySelector("[data-fix]")).toBeNull();
@@ -164,11 +164,11 @@ it("does not describe a replaced automatic finish as still counted", async () =>
 });
 
 it.each([
-  ["en-GB", "Sun 25 Oct", "Mon 26 Oct"],
-  ["es-ES", "dom 25 oct", "lun 26 oct"],
+  ["en-GB", "Sun 25 Oct"],
+  ["es-ES", "dom 25 oct"],
 ])(
-  "shows both offsets of a repeated hour and spells out the next date in %s",
-  async (language, day, nextDay) => {
+  "shows the repeated hour offsets and marks the next day in %s for a shift that crosses midnight",
+  async (language, day) => {
     const view = hoursView();
     const shift = view.days[0]!.sessions[0]!;
     view.days = [
@@ -199,8 +199,33 @@ it.each([
     setLocale(language);
     await el.updateComplete;
     const text = el.shadowRoot!.querySelector("[data-day]")!.textContent;
-    expect(text).toContain(`${day}, 02:30 +02:00–02:30 +01:00`);
-    expect(text).toContain(`${day}, 23:00–${nextDay}, 01:00`);
+    expect(text).toContain(day);
+    expect(text).toContain("02:30 +02:00–02:30 +01:00");
+    expect(text).toContain("23:00–01:00 (+1)");
+
+    el.view = {
+      ...view,
+      days: [
+        {
+          date: "2026-10-24",
+          workedMinutes: 330,
+          sessions: [
+            {
+              ...shift,
+              workDate: "2026-10-24",
+              startedAt: "2026-10-24T20:00:00Z",
+              endedAt: "2026-10-25T01:30:00Z",
+              startOffsetMinutes: 120,
+              endOffsetMinutes: 60,
+            },
+          ],
+        },
+      ],
+    };
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-day]")!.textContent).toContain(
+      "22:00–02:30 +01:00 (+1)",
+    );
   },
 );
 

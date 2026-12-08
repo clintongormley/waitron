@@ -243,6 +243,7 @@ it("uses the dashboard locale for recorded times, rota and Close", async () => {
     "23:00",
     "02:00 (+1)",
   ]);
+  expect(rota.textContent).toContain("09:00–13:00 · 23:00–02:00 (+1)");
   const closed = new Promise((resolve) =>
     el.addEventListener("attendance-day-close", resolve, { once: true }),
   );
@@ -264,6 +265,37 @@ it("opens Fix my hours for the selected day while a stale day is uneditable", as
   await el.updateComplete;
   expect(fixes).toHaveLength(1);
   expect(el.shadowRoot!.querySelector("[data-fix-entry]")).toBeNull();
+});
+
+it.each([
+  ["plain", null, "13:00–13:15"],
+  ["corrected start", "break_start", "13:00–13:15 Break started: Corrected"],
+  ["corrected end", "break_end", "13:00–13:15 Break ended: Corrected"],
+] as const)("shows a compact %s break", async (_scenario, corrected, label) => {
+  const view = hoursDay();
+  const [base] = view.record.entries;
+  view.record.entries = [
+    {
+      ...base!.entry,
+      entryId: "break-start",
+      entryKind: "break_start" as const,
+      eventAt: "2026-10-14T11:00:00Z",
+    },
+    {
+      ...base!.entry,
+      entryId: "break-end",
+      entryKind: "break_end" as const,
+      eventAt: "2026-10-14T11:15:00Z",
+    },
+  ].map((entry) => ({
+    ...base!,
+    entry,
+    author: { kind: "worker", personId: view.personId },
+    corrected: entry.entryKind === corrected,
+  }));
+  const { el } = await mount({ view });
+  const text = button(el, "[data-effective=break-start] dd").textContent;
+  expect(text?.replace(/\s+/g, " ").trim()).toBe(label);
 });
 
 it("groups the break and shows the reason for a correction beside the affected time", async () => {
@@ -331,6 +363,9 @@ it("groups the break and shows the reason for a correction beside the affected t
     "13:00",
     "13:15",
   ]);
+  expect(breakRow.textContent?.replace(/\s+/g, " ")).toContain(
+    "13:00–13:15 Break started: Added by Sam · Corrected",
+  );
   expect(breakRow.textContent).toContain("Added by Sam");
   expect(breakRow.textContent).toContain("Added by a manager");
   expect(breakRow.textContent).toContain("Corrected");

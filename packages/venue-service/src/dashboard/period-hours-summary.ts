@@ -1,3 +1,4 @@
+import { formatTimeRange } from "@waitron/shared";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import { weekdayLabel } from "./season-week-view.js";
 import { t } from "./strings.js";
@@ -12,7 +13,7 @@ export function periodHours(week: Week, periodId: string): PeriodHours[] {
       weekday,
       slots
         .filter((slot) => slot.periodId === periodId)
-        .map(({ startsAt, endsAt }) => `${startsAt}–${endsAt}`),
+        .map(({ startsAt, endsAt }) => formatTimeRange(startsAt, endsAt)),
     ]),
   );
   const runs: PeriodHours[] = [];

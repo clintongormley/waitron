@@ -1,5 +1,5 @@
 import { liveReadFixture } from "../test/live-connection.js";
-import { attendanceInbox, attendancePrompt } from "../test/attendance-fixtures.js";
+import { attendanceEntry, attendanceInbox, attendancePrompt } from "../test/attendance-fixtures.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations, openTillMore } from "./widgets/test-helpers.js";
@@ -647,6 +647,39 @@ describe("till clocking integration", () => {
       }
     },
   );
+
+  it.each([
+    ["2026-10-14T09:00:00.000Z", "2026-10-14T15:00:00.000Z", "11:00–17:00"],
+    ["2026-10-14T20:00:00.000Z", "2026-10-15T00:00:00.000Z", "22:00–02:00 (+1)"],
+  ])("shows a compact clock-out preview for %s", async (eventAt, now, range) => {
+    vi.setSystemTime(new Date(now));
+    try {
+      const shiftStart = { eventAt, offsetMinutes: 120 };
+      const f = await clockApp({ state: { ...clockState("working", "in"), shiftStart } });
+      const day = await f.api.getAttendanceDay("2026-10-14");
+      day.clockOutPreviewEntries = [
+        attendanceEntry({
+          ...shiftStart,
+          entryId: "in",
+          entryKind: "in",
+          recordedAt: eventAt,
+          personId: "p1",
+          extension: null,
+        }),
+      ];
+      f.api.getAttendanceDay.mockResolvedValue(day);
+      await signIn(f.el);
+      await working(f.el);
+      await shellAction(f.el, '[data-clock-action="out"]');
+      await vi.waitFor(() =>
+        expect(clockOutSheet(f.el)?.shadowRoot?.querySelector("dd")?.textContent?.trim()).toBe(
+          range,
+        ),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("refreshes an open summary when a live entry arrives and confirms against that entry", async () => {
     const stream = liveReadFixture();

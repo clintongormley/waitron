@@ -138,7 +138,7 @@ describe("till-menu-switcher", () => {
       ]),
     ).toEqual([
       ["Now", "Bar until 13:00", "Bar"],
-      ["Next", "Lunch 13:00 to 16:30", "Lunch"],
+      ["Next", "Lunch 13:00–16:30", "Lunch"],
     ]);
     expect(menuBoxRows(el).map(text)).toEqual(["Bar menu"]);
     expect(el.shadowRoot!.querySelector("[data-menu-audience]")).toBeNull();
@@ -243,7 +243,7 @@ describe("till-menu-switcher", () => {
     expect(menuBoxTrigger(el).getAttribute("aria-label")).toBe("Menu: No menu on");
     await openMenuBox(el);
     const period = el.shadowRoot!.querySelector("dl")!;
-    expect(text(period)).toBe("Now Closed no period on Next Dinner 20:00 to 23:30");
+    expect(text(period)).toBe("Now Closed no period on Next Dinner 20:00–23:30");
     expect(el.shadowRoot!.querySelector('[role="menu"]')).toBeNull();
     expect(menuBoxRows(el)).toHaveLength(0);
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(period));
@@ -398,7 +398,7 @@ describe("till-menu-switcher", () => {
         es["menu.period_until"].replace("{time}", "13:00"),
         es["menu.period_next"],
         "Lunch",
-        es["menu.period_span"].replace("{start}", "13:00").replace("{end}", "16:30"),
+        "13:00–16:30",
       ].join(" "),
     );
     expect(el.shadowRoot!.querySelector('[role="menu"]')!.getAttribute("aria-label")).toBe(
@@ -420,7 +420,6 @@ describe("till-menu-switcher", () => {
       "menu.period_now",
       "menu.period_next",
       "menu.period_until",
-      "menu.period_span",
       "menu.for_guests",
       "menu.for_staff",
     ] as const)

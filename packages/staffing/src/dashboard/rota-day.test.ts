@@ -81,6 +81,20 @@ describe("rota-day in an area", () => {
     ).toEqual(["sous"]);
     expect(text(root.querySelector("[data-shift=over]"))).toContain("not needed");
   });
+  it.each([
+    ["2026-12-03T21:00:00Z", "2026-12-04T01:00:00Z", "22:00–02:00 (+1)"],
+    ["2026-12-03T23:30:00Z", "2026-12-04T02:00:00Z", "00:30 (+1)–03:00 (+1)"],
+  ])(
+    "marks clocks on the next calendar date for a rota shift starting at %s",
+    async (start, end, range) => {
+      const week = rotaWeek();
+      const shift = week.shifts.find((item) => item.shiftId === "over")!;
+      shift.startsAt = start;
+      shift.endsAt = end;
+      const { root } = await mount(kitchen, "2026-12-03", { week });
+      expect(text(root.querySelector("[data-shift=over]"))).toContain(range);
+    },
+  );
   it("a dashed slot sends pick-slot with its anchor; a card sends edit-shift", async () => {
     const { el, root } = await mount(kitchen, "2026-12-04");
     const picks = heard(el, "pick-slot");
@@ -103,14 +117,20 @@ describe("rota-day in an area", () => {
     const week = rotaWeek();
     week.days[0]!.hasHours = true;
     const over = week.shifts.find((s) => s.shiftId === "over")!;
-    week.shifts.push({ ...over, shiftId: "loose", businessDay: "2026-11-30" });
+    week.shifts.push({
+      ...over,
+      shiftId: "loose",
+      businessDay: "2026-11-30",
+      startsAt: "2026-11-30T08:00:00Z",
+      endsAt: "2026-11-30T16:00:00Z",
+    });
     week.days[0]!.notInSlot.push({ shiftId: "loose", outsideWeek: false });
     const { root } = await mount(kitchen, "2026-11-30", { week });
     const group = root.querySelector("[data-role=not-in-slot]")!;
     expect(text(group.querySelector("h4"))).toBe("Not in a slot");
     expect(text(group.querySelector("[data-shift=loose]"))).toBe("09:00–17:00 Laia");
-    expect(text(group.querySelector("[data-shift=unlinked]"))).toContain(
-      "belongs to the previous week",
+    expect(text(group.querySelector("[data-shift=unlinked]"))).toBe(
+      "09:00–17:00 Ana belongs to the previous week",
     );
   });
   it("draws only the heading for an area the day's read does not carry", async () => {
@@ -228,8 +248,15 @@ describe("rota-day's cards keep the grids' notes", () => {
     const week = rotaWeek();
     week.openSwaps = [{ swapId: "s", fromShiftId: "x", toShiftId: "filled" }];
     week.days[0]!.hasHours = true;
-    week.shifts.find((s) => s.shiftId === "unlinked")!.businessDay = "2026-12-07";
-    week.shifts.find((s) => s.shiftId === "unlinked")!.personId = "gone";
+    Object.assign(
+      week.shifts.find((s) => s.shiftId === "unlinked")!,
+      {
+        businessDay: "2026-12-07",
+        startsAt: "2026-12-07T08:00:00Z",
+        endsAt: "2026-12-07T16:00:00Z",
+        personId: "gone",
+      },
+    );
     const { el, root } = await mount(kitchen, "2026-12-01", { week });
     el.breaches = [
       {
@@ -259,7 +286,14 @@ describe("rota-day's cards keep the grids' notes", () => {
     const week = rotaWeek();
     week.openSwaps = [{ swapId: "s", fromShiftId: "filled", toShiftId: null }];
     week.shifts.find((s) => s.shiftId === "part")!.staffRoleId = "head";
-    week.shifts.find((s) => s.shiftId === "unlinked")!.businessDay = "2026-12-07";
+    Object.assign(
+      week.shifts.find((s) => s.shiftId === "unlinked")!,
+      {
+        businessDay: "2026-12-07",
+        startsAt: "2026-12-07T08:00:00Z",
+        endsAt: "2026-12-07T16:00:00Z",
+      },
+    );
     const { root } = await mount(everyone, "2026-12-01", { week });
     expect(text(root.querySelector("[data-shift=filled]"))).toContain("Open swap request");
     expect(text(root.querySelector("[data-shift=part]"))).toContain("outside staff role");

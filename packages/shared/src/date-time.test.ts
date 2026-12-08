@@ -18,6 +18,7 @@ import {
   formatDateRange,
   formatMonthInSentence,
   formatMonthTitle,
+  formatTimeRange,
   formatRecentDate,
   formatRecentMinute,
   formatZoneName,
@@ -44,6 +45,10 @@ it.each([
       timeZone: "Europe/Madrid",
     }),
   ).toBe(expected);
+});
+
+it("joins two clock times in order across midnight", () => {
+  expect(formatTimeRange("22:00", "02:00")).toBe("22:00–02:00");
 });
 
 it("uses the display zone across midnight and keeps calendar dates on their own day", () => {

@@ -1,3 +1,4 @@
+import { formatTimeRange } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
@@ -111,7 +112,7 @@ export class OpenSlotsMenu extends LitElement {
       ?disabled=${this.busy}
       @click=${() => this.#emit("choose-slot", { slot })}
     >
-      <strong>${slot.startsAt}–${slot.endsAt} · ${areaName} · ${role.name}</strong>${
+      <strong>${formatTimeRange(slot.startsAt, slot.endsAt)} · ${areaName} · ${role.name}</strong>${
         outside ? html`<small class="outside">${t("staffing.rota.outside_role")}</small>` : nothing
       }${
         person.contractedMinutes !== null && planned > person.contractedMinutes

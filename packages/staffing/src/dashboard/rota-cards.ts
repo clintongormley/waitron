@@ -1,3 +1,4 @@
+import { formatTimeRange } from "@waitron/shared";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import { html, nothing, type TemplateResult } from "lit";
 import { areaKey, type Slot, type SlotStatus } from "../slots.js";
@@ -40,8 +41,8 @@ function indexOf(week: RotaWeek): CardIndex {
           if (status.kind === "partly_uncovered")
             index.uncovered.set(status.shiftId, [
               ...(index.uncovered.get(status.shiftId) ?? []),
-              ...status.uncovered.map(
-                (u) => `${minuteTime(u.start, d.cutover)}–${minuteTime(u.end, d.cutover)}`,
+              ...status.uncovered.map((u) =>
+                formatTimeRange(minuteTime(u.start, d.cutover), minuteTime(u.end, d.cutover)),
               ),
             ]);
       }
@@ -108,10 +109,10 @@ export function slotCard(host: CardHost, slot: Slot, status: SlotStatus, cutover
     status.kind === "unfilled"
       ? nothing
       : html` <strong>${personName(host.week, status.shiftId)}</strong>
-          ${status.kind === "partly_uncovered" ? html`<small class="danger">${tf("staffing.rota.uncovered", { times: status.uncovered.map((u) => `${minuteTime(u.start, cutover)}–${minuteTime(u.end, cutover)}`).join(", ") })}</small>` : nothing}
+          ${status.kind === "partly_uncovered" ? html`<small class="danger">${tf("staffing.rota.uncovered", { times: status.uncovered.map((u) => formatTimeRange(minuteTime(u.start, cutover), minuteTime(u.end, cutover))).join(", ") })}</small>` : nothing}
           ${status.outsideRole ? html`<small class="warning">${t("staffing.rota.outside_role")}</small>` : nothing}
           ${areaNotes(host, status.shiftId)}`;
-  const content = html`<span>${slot.startsAt}–${slot.endsAt}</span>
+  const content = html`<span>${formatTimeRange(slot.startsAt, slot.endsAt)}</span>
     ${status.kind === "unfilled" ? html`· <strong>${t("staffing.rota.fill")}</strong>` : assigned}`;
   return host.editable
     ? html`<button

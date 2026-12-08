@@ -3,6 +3,7 @@ import { formatAbsoluteDate, formatMonthTitle, formatDateRange } from "@waitron/
 
 import type { ManagerHours, PersonHours } from "@waitron/dashboard-modules";
 import { localTimeOccurrences } from "@waitron/venue-service/hours-occurrences";
+import { attendanceDaySuffix } from "@waitron/dashboard-modules";
 import { MS_PER_DAY, wallClock } from "./date-utils.js";
 import { currentLocale } from "./i18n/t.js";
 
@@ -84,14 +85,15 @@ export function hoursTime(
   at: string,
   offset: number,
   timeZone: string,
-  sameDay?: string,
+  workDate?: string,
   periodStart?: string,
 ): string {
   const { date, time } = wallClock(at, offset);
-  const label = sameDay === date ? time : `${hoursDate(date, periodStart)}, ${time}`;
-  if (localTimeOccurrences(date, time, timeZone).length < 2) return label;
+  const label = workDate === undefined ? `${hoursDate(date, periodStart)}, ${time}` : time;
+  const daySuffix = workDate === undefined ? "" : attendanceDaySuffix(date, workDate);
+  if (localTimeOccurrences(date, time, timeZone).length < 2) return label + daySuffix;
   const abs = Math.abs(offset);
   const hours = String(Math.floor(abs / 60)).padStart(2, "0");
   const minutes = String(abs % 60).padStart(2, "0");
-  return `${label} ${offset < 0 ? "-" : "+"}${hours}:${minutes}`;
+  return `${label} ${offset < 0 ? "-" : "+"}${hours}:${minutes}${daySuffix}`;
 }

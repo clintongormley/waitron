@@ -1,3 +1,4 @@
+import { formatTimeRange } from "@waitron/shared";
 import { showAnchoredPopup } from "@waitron/ui/src/popup-helpers.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
@@ -495,7 +496,7 @@ export class PaintGrid extends LitElement {
         data-colour=${this.#colour(paint.periodId) ?? nothing}
         style=${this.#position(start, end)}
       >
-        <span>${name}</span> ${paint.startsAt}–${paint.endsAt}
+        <span>${name}</span> ${formatTimeRange(paint.startsAt, paint.endsAt)}
       </div>`;
     const expanded = this.selected?.key === column.key && this.selected.startsAt === paint.startsAt;
     return html`<button
@@ -505,7 +506,7 @@ export class PaintGrid extends LitElement {
       data-starts=${paint.startsAt}
       data-colour=${this.#colour(paint.periodId) ?? nothing}
       tabindex="-1"
-      aria-label=${`${name} ${paint.startsAt}–${paint.endsAt}, ${column.label}`}
+      aria-label=${`${name} ${formatTimeRange(paint.startsAt, paint.endsAt)}, ${column.label}`}
       aria-haspopup="dialog"
       aria-controls="block-menu"
       aria-expanded=${expanded ? "true" : "false"}
@@ -514,7 +515,7 @@ export class PaintGrid extends LitElement {
         void this.#select(column.key, paint.startsAt, event.currentTarget as HTMLElement)}
       @keydown=${(event: KeyboardEvent) => this.#onGridKeydown(event, column, paint.startsAt)}
     >
-      <span>${name}</span> ${paint.startsAt}–${paint.endsAt}
+      <span>${name}</span> ${formatTimeRange(paint.startsAt, paint.endsAt)}
     </button>`;
   }
   #underlay(paint: Paint, cutover: string) {
@@ -526,7 +527,7 @@ export class PaintGrid extends LitElement {
     >
       <span
         ><b>${this.#name(paint.periodId)}</b>
-        <span class="when">${paint.startsAt}–${paint.endsAt}</span></span
+        <span class="when">${formatTimeRange(paint.startsAt, paint.endsAt)}</span></span
       >
     </div>`;
   }
@@ -550,7 +551,7 @@ export class PaintGrid extends LitElement {
       style=${this.#position(stretch.start, stretch.end)}
     >
       <span
-        >${`${this.#name(this.chosen)} ${clockAt(stretch.start, cutover)}–${clockAt(stretch.end, cutover)}`}</span
+        >${`${this.#name(this.chosen)} ${formatTimeRange(clockAt(stretch.start, cutover), clockAt(stretch.end, cutover))}`}</span
       >${
         replaced.length > 0
           ? html`<span>${t("paint.replaces").replace("{names}", replaced.join(", "))}</span>`
@@ -570,7 +571,7 @@ export class PaintGrid extends LitElement {
       aria-label=${
         paint === undefined
           ? t("paint.change_to")
-          : `${this.#name(paint.periodId)} ${paint.startsAt}–${paint.endsAt}`
+          : `${this.#name(paint.periodId)} ${formatTimeRange(paint.startsAt, paint.endsAt)}`
       }
       @keydown=${(event: KeyboardEvent) => this.#onMenuKeydown(event)}
       @toggle=${(event: ToggleEvent) => {

@@ -1,3 +1,4 @@
+import { formatTimeRange } from "@waitron/shared";
 import type { MenuState } from "../api/client.js";
 import { fill, t } from "../i18n/t.js";
 
@@ -33,7 +34,7 @@ export function menuPeriod(service: MenuState["service"] | null): MenuPeriod | n
       : {
           label: t("menu.period_next"),
           name: coming.name,
-          detail: fill(t("menu.period_span"), { start: coming.startsAt, end: coming.endsAt }),
+          detail: formatTimeRange(coming.startsAt, coming.endsAt),
         };
   return { now, next };
 }

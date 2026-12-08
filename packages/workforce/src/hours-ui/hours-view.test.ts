@@ -71,6 +71,7 @@ it("an open break stays separate from totals and retains its stored offset", asy
   const root = el.shadowRoot!;
   expect(root.querySelector('[data-day="2026-01-05"] [data-open-shift]')).toBeNull();
   const open = root.querySelector('[data-day="2026-01-06"] [data-open-shift]')!;
+  expect(open.textContent).toContain("00:30–now");
   expect(open.textContent).toContain("On a break");
   expect(open.textContent).toContain("02:00");
 });
@@ -295,6 +296,8 @@ it("shows recorded and rota totals while keeping split and overnight time ranges
     "22:00",
     "00:00 (+1)",
   ]);
+  expect(monday.textContent).toContain("10:00–18:00");
+  expect(monday.textContent).toContain("22:00–00:00 (+1)");
   expect(monday.textContent).toContain("Clocked out automatically");
   expect(root.textContent).toContain(
     "Up to 31 Dec 2025 is with the payroll and cannot change here.",

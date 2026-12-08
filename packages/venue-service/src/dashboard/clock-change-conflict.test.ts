@@ -22,9 +22,9 @@ const conflict = (
         departmentId: "d1",
         departmentName: "Restaurant",
         weekday: 5,
-        ...range,
         startsAt: "21:00",
         endsAt: "02:45",
+        ...range,
         rangeIndex: 0,
         reason,
       },
@@ -36,14 +36,22 @@ const conflict = (
 
 it("names the clashing range, the new start, when it takes effect and why", () => {
   expect(clockChangeConflictText(conflict("transition_strip"))).toBe(
-    "Restaurant · Friday · Dinner · 21:00–02:45 clashes with the new business-day start, 03:00 from Wed 21 Oct, 03:00: Hours overlap the changed start.",
+    "Restaurant · Friday · Dinner · 21:00–02:45 clashes with the new business-day start from Wed 21 Oct, 03:00: Hours overlap the changed start.",
+  );
+});
+
+it("names the conflict without a range when the end time is missing", () => {
+  expect(
+    clockChangeConflictText(conflict("range", { periodName: "Dinner", endsAt: undefined })),
+  ).toBe(
+    "Restaurant · Friday · Dinner clashes with the new business-day start from Wed 21 Oct, 03:00: Crosses the new start.",
   );
 });
 
 it("says it in Spanish", () => {
   setLocale("es-ES");
   expect(clockChangeConflictText(conflict("transition_strip"))).toBe(
-    "Restaurant · viernes · Dinner · 21:00–02:45 choca con el nuevo inicio del día de trabajo, 03:00 desde mié 21 oct, 03:00: El horario coincide con el cambio de inicio.",
+    "Restaurant · viernes · Dinner · 21:00–02:45 choca con el nuevo inicio del día de trabajo desde mié 21 oct, 03:00: El horario coincide con el cambio de inicio.",
   );
 });
 
@@ -54,7 +62,7 @@ it.each([
   ["all_day", "All-day range needs new hours"],
 ])("words the %s reason", (reason, label) => {
   expect(clockChangeConflictText(conflict(reason))).toBe(
-    `Restaurant · Friday · Dinner · 21:00–02:45 clashes with the new business-day start, 03:00 from Wed 21 Oct, 03:00: ${label}.`,
+    `Restaurant · Friday · Dinner · 21:00–02:45 clashes with the new business-day start from Wed 21 Oct, 03:00: ${label}.`,
   );
 });
 

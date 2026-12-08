@@ -9,6 +9,7 @@ import {
   formatWeekday,
   formatMonthTitle,
   formatDateRange,
+  TIME_RANGE_SEPARATOR,
 } from "@waitron/shared";
 import type { HoursSelection, PersonHours } from "../attendance-contract.js";
 import { attendanceStatusKey, hoursText, type hoursViewEnglish } from "./strings.js";
@@ -311,8 +312,7 @@ export class HoursView extends LitElement {
         ${sessions.map(
           (session) => html`
             <span class="line"
-              >${shortAttendanceTime(session.startedAt, session.startOffsetMinutes, date)} –
-              ${shortAttendanceTime(session.endedAt, session.endOffsetMinutes, date)}</span
+              >${shortAttendanceTime(session.startedAt, session.startOffsetMinutes, date)}${TIME_RANGE_SEPARATOR}${shortAttendanceTime(session.endedAt, session.endOffsetMinutes, date)}</span
             >
             ${session.breakMinutes ? html`<small>${this.#t("hours.break_minutes", { minutes: String(session.breakMinutes) })}${session === lastBreak && approved ? ` · ${approved}` : ""}</small>` : nothing}
           `,
@@ -320,8 +320,7 @@ export class HoursView extends LitElement {
         ${shifts.map(
           ({ start, breakStart }) =>
             html`<span class="line" data-open-shift>
-              ${shortAttendanceTime(start.eventAt, start.offsetMinutes, date)} –
-              ${this.#t("hours.now")}
+              ${shortAttendanceTime(start.eventAt, start.offsetMinutes, date)}${TIME_RANGE_SEPARATOR}${this.#t("hours.now")}
               ${breakStart ? html`<small>${this.#t("clock.on_break")} · ${shortAttendanceTime(breakStart.eventAt, breakStart.offsetMinutes, date)}</small>` : nothing}
               <wt-lozenge tone="success" wrap>${this.#t("hours.working_now")}</wt-lozenge>
             </span>`,

@@ -1,7 +1,7 @@
 import "../widgets/handover-report-warning.js";
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { capitaliseFirst, formatMonthName } from "@waitron/shared";
+import { formatMonthName } from "@waitron/shared";
 import {
   saveFile,
   baseStyles,
@@ -42,8 +42,11 @@ function periodOptions(): ComboboxOption[] {
   const locale = currentLocale();
   const months = Array.from({ length: 12 }, (_, index) => {
     const token = String(index + 1).padStart(2, "0");
-    const name = capitaliseFirst(formatMonthName(index + 1, locale), locale);
-    return { value: token, label: `${name} (${token})`, group: t("vat_return.months") };
+    return {
+      value: token,
+      label: formatMonthName(index + 1, locale),
+      group: t("vat_return.months"),
+    };
   });
   return [...quarters, ...months];
 }

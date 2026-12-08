@@ -1,5 +1,10 @@
 import { currentLocale } from "@waitron/dashboard-kit";
-import { formatBusinessDate, formatDayNumber, formatWeekday } from "@waitron/shared";
+import {
+  formatBusinessDate,
+  formatDayNumber,
+  formatTimeRange,
+  formatWeekday,
+} from "@waitron/shared";
 import type { StaffingBlock } from "../slots.js";
 import { peopleNeeded } from "./strings.js";
 
@@ -27,10 +32,10 @@ export function formatStaffingBlock(
   roleName: string | undefined,
   { keepTimeTogether = false }: { keepTimeTogether?: boolean } = {},
 ) {
-  const time = `${startsAt}–${endsAt}`;
+  const time = formatTimeRange(startsAt, endsAt);
   const count = `×${headcount}`;
   const countAndTime = keepTimeTogether
-    ? `${count}\u00a0${startsAt}–\u2060${endsAt}`
+    ? `${count}\u00a0${formatTimeRange(startsAt, `\u2060${endsAt}`)}`
     : `${count} ${time}`;
   return {
     text: [roleName, countAndTime].filter(Boolean).join(" "),
