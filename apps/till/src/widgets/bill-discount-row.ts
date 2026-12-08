@@ -3,10 +3,10 @@ import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-course-heading.js";
-import { decimal, sumDecimals, type PendingDiscountView } from "@waitron/shared";
+import { capitaliseFirst, decimal, sumDecimals, type PendingDiscountView } from "@waitron/shared";
 import type { QuotedDiscount } from "../api/drafts-api.js";
-import { fill, t } from "../i18n/t.js";
-import { discountValueText, money } from "../state/discount-check-words.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
+import { discountNames, discountValueText, money } from "../state/discount-check-words.js";
 
 export interface RemoveDiscountDetail {
   discountId: string;
@@ -296,16 +296,24 @@ export class TillBillDiscountRow extends LitElement {
   }
 
   #name(): string {
-    return this.form === "dish"
-      ? fill(t("bill_discount.dish_named"), { dish: this.dishName })
-      : this.label;
+    if (this.form !== "dish") return this.label;
+    const kind = this.discount.target.kind === "set_menu" ? "set_menu" : "dish";
+    const { what } = discountNames({
+      ...this.discount,
+      discountId: this.discount.id,
+      on: { kind, targetName: this.dishName },
+    });
+    return what;
   }
 
   #remove(): void {
     if (this.removing !== null) return;
     const detail: RemoveDiscountDetail = {
       discountId: this.discount.id,
-      removed: fill(t("bill_discount.removed"), { name: this.#name() }),
+      removed: capitaliseFirst(
+        fill(t("bill_discount.removed"), { name: this.#name() }),
+        currentLocale(),
+      ),
       counter: this.counter,
     };
     this.dispatchEvent(

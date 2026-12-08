@@ -120,7 +120,7 @@ it("draws the counter basket's dish discount under the dish, by its value, and R
   ]);
   rows[0]!.shadowRoot!.querySelector<HTMLElement>("[data-discount-remove]")!.click();
   expect(heard).toEqual([
-    { discountId: "d-burger", removed: "The Burger's discount removed", counter: true },
+    { discountId: "d-burger", removed: "€2.00 off the Burger removed", counter: true },
   ]);
 });
 

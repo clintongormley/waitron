@@ -246,7 +246,7 @@ describe("under a dish", () => {
     remove(rows[0]!).click();
     expect(heard).toHaveBeenCalledExactlyOnceWith({
       discountId: "d-share",
-      removed: "The Burger's discount removed",
+      removed: "€1.20 off the Burger removed",
       counter: false,
     });
   });
@@ -309,9 +309,36 @@ describe("under a dish", () => {
     remove(rows[1]!).click();
     expect(heard).toHaveBeenCalledExactlyOnceWith({
       discountId: "d-two",
-      removed: "The Burger's discount removed",
+      removed: "€2.00 off the Burger removed",
       counter: false,
     });
+  });
+
+  it("says what Remove took off its dish, as the bar does after a discount at the foot, in English and Spanish", async () => {
+    const own = (over: Partial<PendingDiscountView>): PendingDiscountView => ({
+      ...burgerShare,
+      origin: "given",
+      ...over,
+    });
+    const discounts = view([
+      own({ id: "d-pc", action: "discount_percent", percentBp: 1000, amount: null }),
+      own({ id: "d-free", action: "comp", amount: null, takes: "14.50" }),
+    ]);
+    const heard: string[] = [];
+    host.addEventListener("remove-discount", (event) =>
+      heard.push((event as CustomEvent<RemoveDiscountDetail>).detail.removed),
+    );
+
+    for (const row of await drawn(discountsUnder(discounts, ["burger"], true))) remove(row).click();
+    setLocale("es");
+    for (const row of await drawn(discountsUnder(discounts, ["burger"], true))) remove(row).click();
+
+    expect(heard).toEqual([
+      "10% off the Burger removed",
+      "Free on the Burger removed",
+      "Quitado: descuento del 10\u00a0% en Burger",
+      "Quitado: Burger gratis",
+    ]);
   });
 
   it("labels a dish's held Free Gratis in Spanish, and one on an extra its row shows as words Gratis · the extra", async () => {
@@ -418,7 +445,7 @@ describe("under a set menu", () => {
     remove(rows[0]!).click();
     expect(heard).toHaveBeenCalledExactlyOnceWith({
       discountId: "d-menu",
-      removed: "The Lunch menu's discount removed",
+      removed: "50% off the Lunch menu removed",
       counter: false,
     });
   });

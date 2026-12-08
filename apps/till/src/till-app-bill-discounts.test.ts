@@ -118,7 +118,7 @@ it("Remove under a table's dish sends that dish's own discount, drawn by its val
     expect.objectContaining({ signal: expect.any(AbortSignal) }),
   );
   await bar(el).updateComplete;
-  expect(said(bar(el))).toBe("The Paella's discount removed");
+  expect(said(bar(el))).toBe("10% off the Paella removed");
 });
 
 it("a refused Remove says the code's words and keeps the discount", async () => {
