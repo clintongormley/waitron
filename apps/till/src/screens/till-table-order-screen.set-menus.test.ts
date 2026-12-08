@@ -48,6 +48,11 @@ it("shows an unsent dish in Bill and the same included price in Courses while a 
   const courses = views.getByRole("radio", { name: "Courses", exact: true });
   const billChoice = views.getByRole("radio", { name: "Bill", exact: true });
   await expect.element(courses, { timeout: 3000 }).toHaveAttribute("aria-checked", "true");
+  await expect.element(order.getByText("Courses or Bill", { exact: true })).not.toBeInTheDocument();
+  const courseChoice = (await courses.element()) as HTMLElement;
+  expect(courseChoice.getBoundingClientRect().width).toBeCloseTo(
+    (await billChoice.element()).getBoundingClientRect().width,
+  );
   const billControls = el.shadowRoot!.querySelector(".head-bill-controls")!.getBoundingClientRect();
   const viewBar = (await views.element()).getBoundingClientRect();
   expect(viewBar.left).toBeCloseTo(billControls.left);
@@ -57,7 +62,7 @@ it("shows an unsent dish in Bill and the same included price in Courses while a 
   expect(price.textContent?.trim()).toBe("in menu");
   expect(getComputedStyle(price).fontSize).toBe("15px");
 
-  ((await courses.element()) as HTMLElement).focus();
+  courseChoice.focus();
   await userEvent.keyboard("{ArrowRight}");
   await expect.element(billChoice).toHaveAttribute("aria-checked", "true");
   const listing = order.getByRole("region", { name: "Bill", exact: true });
