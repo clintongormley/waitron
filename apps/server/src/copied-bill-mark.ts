@@ -18,6 +18,15 @@ export async function refuseUnansweredCopiedBill(
   tx: Transaction,
   workingOrderIds: string[],
 ): Promise<void> {
+  const refusal = await unansweredCopiedBillRefusal(tx, workingOrderIds);
+  if (refusal !== null) throw refusal;
+}
+
+/** The refusal {@link refuseUnansweredCopiedBill} throws, or null. */
+export async function unansweredCopiedBillRefusal(
+  tx: Transaction,
+  workingOrderIds: string[],
+): Promise<AppError | null> {
   const rows = await tx
     .select({
       id: workingOrders.id,
@@ -28,6 +37,7 @@ export async function refuseUnansweredCopiedBill(
     .where(inArray(workingOrders.id, workingOrderIds));
   const unanswered = new Set(rows.filter(isUnansweredCopy).map(({ id }) => id));
   const workingOrderId = workingOrderIds.find((id) => unanswered.has(id));
-  if (workingOrderId !== undefined)
-    throw new AppError("copied_bill.unanswered", { workingOrderId });
+  return workingOrderId === undefined
+    ? null
+    : new AppError("copied_bill.unanswered", { workingOrderId });
 }

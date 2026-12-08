@@ -27,7 +27,8 @@ import {
 import type { DeviceBinding } from "./device-session.js";
 import type { InvoiceDeliveryAttempt } from "./invoice-delivery-status.js";
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
-import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
+import { unansweredCopiedBillRefusal } from "./copied-bill-mark.js";
+import { resolveTransactionScope } from "./find-bill-transactions.js";
 import { openCorrectionOf } from "./invoice-correction-legs.js";
 import { moveToCustomer } from "./customer-reissue.js";
 import { withEmailFailure, type EmailFailure } from "./unsent-email-cause.js";
@@ -61,8 +62,8 @@ export interface CustomerChangeView {
   latestNumber: string;
   /** Whether the sale is a full invoice whose history admits a change of its customer. */
   offered: boolean;
-  /** A reason the write would refuse the invoice: with `offered`, money moving on the invoice
-   * now; without, the invoice's history. */
+  /** A reason the write would refuse the invoice: with `offered`, an unanswered copied bill or
+   * money moving on the invoice now; without, the invoice's history. */
   refusal?: { code: string };
   /** Whether a press keeping the customer's identifier moves the invoice too, as one holding a
    * correction by differences does. */
@@ -97,26 +98,20 @@ const MOVES = new Set(["sale.customer_different", "sale.customer_fix_after_diffe
 
 const moves = (error: unknown) => error instanceof AppError && MOVES.has(error.code);
 
-/** The refusal a change of `ids`' customer meets now while money is moving on it: an open
- * give-back, then a pending card refund; null when none. */
-async function movingMoneyRefusal(
+/** The refusal a change of `ids`' customer meets now, whatever its history: a bill of the invoice
+ * copied from the old box whose table's payment is still unanswered, as the old box may already
+ * have credited it; then an open give-back, then a pending card refund; null when none. */
+async function standingRefusal(
   tx: Transaction,
   ids: CustomerChangeIds,
 ): Promise<AppError | null> {
+  const { workingOrderIds } = await resolveTransactionScope(tx, ids.saleId);
+  const copied = await unansweredCopiedBillRefusal(tx, workingOrderIds);
+  if (copied !== null) return copied;
   const correctionId = await openCorrectionOf(tx, ids.contactId);
   if (correctionId !== undefined)
     return new AppError("customer_change.give_back_open", { saleId: ids.saleId, correctionId });
   return pendingRefundRefusal(ids.saleId, await readRefundableTenders(tx, ids.contactId));
-}
-
-/** Refuses a change on a bill copied from the old box whose table's payment is still unanswered,
- * as the old box may already have credited its invoice. */
-async function refuseUnansweredCopy(tx: Transaction, ids: CustomerChangeIds): Promise<void> {
-  const [sale] = await tx
-    .select({ billId: sales.workingOrderId })
-    .from(sales)
-    .where(eq(sales.id, ids.contactId));
-  if (sale?.billId != null) await refuseUnansweredCopiedBill(tx, [sale.billId]);
 }
 
 /** Core's `requireCustomerCorrectable` answer for `target`, or the refusal it throws, then a missing
@@ -197,7 +192,7 @@ export async function readCustomerChange(
   const latest = checked.correctable?.latestId ?? (await latestVersionOf(tx, target));
   const latestRow = checked.correctable?.latest ?? (await customerOfVersion(tx, latest));
   const offered = checked.offered;
-  const refusal = offered ? await movingMoneyRefusal(tx, ids) : checked.refusal;
+  const refusal = offered ? await standingRefusal(tx, ids) : checked.refusal;
   return {
     customer: storedInvoiceRecipient(latestRow),
     latestNumber: await readInvoiceNumber(tx, latest),
@@ -227,8 +222,7 @@ export async function changeCustomer(
   ask: { recipient: InvoiceRecipient; delivery?: CorrectiveDelivery },
   actor: { device: DeviceBinding; personId: string; authz: AuthzInput },
 ): Promise<CustomerChangeFiled> {
-  await refuseUnansweredCopy(tx, ids);
-  const refusal = await movingMoneyRefusal(tx, ids);
+  const refusal = await standingRefusal(tx, ids);
   if (refusal !== null) throw refusal;
   await requireEconomicWrite(tx, cfg, deps.admission);
   if (ask.delivery !== undefined)
