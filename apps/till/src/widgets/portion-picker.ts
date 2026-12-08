@@ -236,7 +236,7 @@ export class TillPortionPicker extends LitElement {
     const mark = contents === "" ? this.markOf(line) : "";
     const extras = row.extras.map((extra) => this.#what(extra));
     const details = contents === "" ? extras : [contents, ...extras];
-    const name = [mark === "" ? dish : `${dish}, ${mark}`, ...details].join(", ");
+    const name = [dish, ...extras].join(", ");
     const reason = this.#reason(row);
     const reasonId = `pick-reason-${id}`;
     const amount = toScale(

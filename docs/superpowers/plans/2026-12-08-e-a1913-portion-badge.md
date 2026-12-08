@@ -11,7 +11,7 @@ When staff move dishes or split a table, the labels beside a dish use the same b
 ## Pieces used
 
 - `packages/ui/src/components/wt-lozenge.ts` draws Held. `apps/till/src/widgets/portion-picker.ts` supplies the existing muted detail line, dish name, quantity, amounts, row layout, checkboxes, `wt-stepper` and `wt-button`. `split-picker.ts` and `till-table-order-move-panel.ts` share that picker.
-- The order screen supplies the translated Held words and set-menu contents to each picker. The checkbox and count controls include those words in their accessible names. Dish selection, counts, destinations and the other A1913 duplicates stay outside this cut.
+- The order screen supplies the translated Held words and set-menu contents to each picker. The Split checkbox and the Move dishes count controls include those words in their accessible names. Dish selection, counts, destinations and the other A1913 duplicates stay outside this cut.
 
 ## Build and checks
 
