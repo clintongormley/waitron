@@ -80,6 +80,7 @@ describe("GET /api/staff (pre-login roster) + GET /api/till (public boot info)",
       receiptLanguages: ["es-ES"],
       onboardingIntent: "prepare",
       venueName: "Test SL",
+      venueDisplayName: "Counter",
       nif: venueTaxId,
       // The venue's ACTIVE kitchen courses — the seeded venue has none, so `[]` reaches
       // the wire (the tab course picker offers nothing then).

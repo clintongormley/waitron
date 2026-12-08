@@ -33,6 +33,7 @@ export interface TillInfo {
    */
   receiptLanguages: string[];
   venueName: string;
+  venueDisplayName: string;
   nif: string;
   /** The venue's ACTIVE kitchen courses, by `displayOrder`; `[]` for a venue with none. */
   courses: TillCourse[];

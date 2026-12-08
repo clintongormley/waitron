@@ -85,6 +85,7 @@ export async function clockApp(
     invoiceLocale: "es-ES",
     receiptLanguages: ["es-ES"],
     venueName: "Clock venue",
+    venueDisplayName: "Front room",
     nif: "B10101010",
     courses: [],
     cardProvider: "none",

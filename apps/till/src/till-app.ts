@@ -1407,6 +1407,7 @@ export class TillApp extends LitElement {
   #localeList?: Awaited<ReturnType<TillApi["getLocales"]>>["locales"];
   #bootGeneration = 0;
   #setupRevision?: string;
+  @state() private venueDisplayName = "";
   #themeHash?: string;
   #setupRead?: Promise<void>;
   /** Each read of the setup is numbered when it is sent; an answer applies its venue values only
@@ -7050,6 +7051,7 @@ export class TillApp extends LitElement {
     this.receiptLanguages = till.receiptLanguages ?? [];
     this.onboardingIntent = till.onboardingIntent;
     this.issuer = { venueName: till.venueName, nif: till.nif };
+    this.venueDisplayName = till.venueDisplayName;
     this.courses = till.courses;
     this.cloudEmergency = till.cloudEmergency;
     this.cardProvider = till.cardProvider;
@@ -15138,9 +15140,13 @@ export class TillApp extends LitElement {
             ? html`<till-device-chooser
                 .api=${this.api}
                 .list=${this.devDevices}
+                .venueDisplayName=${this.venueDisplayName}
               ></till-device-chooser>`
             : this.frontDoor === "enrol"
-              ? html`<till-enrol-screen .api=${this.api}></till-enrol-screen>`
+              ? html`<till-enrol-screen
+                  .api=${this.api}
+                  .venueDisplayName=${this.venueDisplayName}
+                ></till-enrol-screen>`
               : this.attendancePage
                 ? this.#ownTime.renderQuestions(attendanceMessage)
                 : this.clockPage

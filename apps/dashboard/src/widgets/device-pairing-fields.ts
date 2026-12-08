@@ -1,5 +1,6 @@
 import { type TemplateResult, css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-icon.js";
+import { pairedHeadingStyles, pairedHeadingTick } from "@waitron/ui/src/paired-heading.js";
 import { conjunctionList } from "@waitron/shared/src/list.js";
 import type { DeviceProfile, FormFactor, RoleEquipment } from "../api/devices-api.js";
 import { isSharedDisplay } from "../device-profile-types.js";
@@ -8,29 +9,14 @@ import { leftToBrowser } from "../navigation.js";
 import { renderGroupError } from "./device-profile-switch-group.js";
 import { radioChoiceStyles, renderRadioChoices } from "./radio-choice-row.js";
 
-export const pairedHeadingStyles = css`
-  .pair-match,
-  .paired-tick {
-    --wt-action-native-icon-color: var(--wt-color-success);
-    color: var(--wt-color-success);
-  }
-  .paired-tick {
-    width: var(--wt-space-5);
-    height: var(--wt-space-5);
-  }
-`;
-
-export const pairedHeadingTick = html`<wt-icon
-  slot="heading-icon"
-  class="paired-tick"
-  name="check"
-  aria-hidden="true"
-></wt-icon>`;
-
 export const devicePairingStyles = [
   radioChoiceStyles,
   pairedHeadingStyles,
   css`
+    .pair-match {
+      --wt-action-native-icon-color: var(--wt-color-success);
+      color: var(--wt-color-success);
+    }
     .pairing-dialog::part(dialog) {
       height: fit-content;
     }
@@ -223,7 +209,7 @@ export function renderPairConfirmation({
       onClose();
     }}
   >
-    ${pairedHeadingTick}
+    ${pairedHeadingTick()}
     ${
       headingOnly
         ? nothing

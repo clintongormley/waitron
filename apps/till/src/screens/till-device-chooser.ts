@@ -93,6 +93,7 @@ export class TillDeviceChooser extends LitElement {
   ];
 
   @property({ attribute: false }) api!: TillApi;
+  @property({ attribute: false }) venueDisplayName = "";
 
   /** Injectable so a test can assert the navigation without navigating the runner. */
   @property({ attribute: false }) navigate: (url: string) => void = (url) => location.assign(url);
@@ -195,6 +196,7 @@ export class TillDeviceChooser extends LitElement {
               <till-enrol-screen
                 class="dialog-enrol"
                 .api=${this.api}
+                .venueDisplayName=${this.venueDisplayName}
                 @enrolled=${(e: Event) => this.#onEnrolled(e)}
               >
                 <wt-button

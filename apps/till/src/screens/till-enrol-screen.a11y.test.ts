@@ -4,7 +4,7 @@ import "./till-enrol-screen.js";
 import type { TillEnrolScreen } from "./till-enrol-screen.js";
 import type { TillApi } from "../api/client.js";
 
-type JoinVerbs = "join" | "joinStatus" | "pairingWindow" | "getLocales";
+type JoinVerbs = "join" | "joinStatus" | "pairingWindow" | "getLocales" | "getDeviceIdentity";
 function stubApi(overrides: Partial<Record<JoinVerbs, unknown>> = {}): TillApi {
   return {
     join: vi.fn().mockResolvedValue({ joinId: "jr-1", verificationNumber: "47" }),
@@ -72,6 +72,30 @@ describe.each(["light", "dark"] as const)("till-enrol-screen a11y (%s theme)", (
     expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent).toContain(
       "Waiting for the dashboard",
     );
+    await expectNoA11yViolations(host);
+  });
+
+  it("has no violations while confirming a paired device", async () => {
+    const { el, host } = await mountWidget<TillEnrolScreen>(
+      "till-enrol-screen",
+      {
+        venueDisplayName: "Harbour Cafe",
+        api: stubApi({
+          joinStatus: async () => ({ status: "approved" }),
+          getDeviceIdentity: async () => ({
+            deviceId: "jr-1",
+            name: "Patio",
+            formFactor: "pos",
+            kitchenScreens: [],
+          }),
+        }),
+      },
+      theme,
+    );
+    await knock(el);
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("h1")?.textContent?.trim(), { timeout: 3_000 })
+      .toBe("Patio is paired");
     await expectNoA11yViolations(host);
   });
 

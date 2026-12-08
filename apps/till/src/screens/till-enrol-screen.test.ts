@@ -7,7 +7,7 @@ import { expectChooserFaces, cleanupWidgets, mountWidget } from "../widgets/test
 import { TillEnrolScreen } from "./till-enrol-screen.js";
 import type { TillApi } from "../api/client.js";
 
-type JoinVerbs = "join" | "joinStatus" | "pairingWindow" | "getLocales";
+type JoinVerbs = "join" | "joinStatus" | "pairingWindow" | "getLocales" | "getDeviceIdentity";
 function stubApi(overrides: Partial<Record<JoinVerbs, unknown>> = {}): TillApi {
   return {
     join: vi.fn().mockResolvedValue({ joinId: "jr-1", verificationNumber: "47" }),
@@ -196,7 +196,7 @@ it("submits on Enter from the name field itself", async () => {
   expect(query(el, "[data-number]")).not.toBeNull();
 });
 
-it("polls the status route and emits `enrolled` carrying the joinId as the deviceId when approved", async () => {
+it("shows the saved till name and venue for two seconds before emitting the approved device id", async () => {
   vi.useFakeTimers();
   try {
     const joinStatus = vi
@@ -204,9 +204,16 @@ it("polls the status route and emits `enrolled` carrying the joinId as the devic
       .mockResolvedValueOnce({ status: "pending" })
       .mockResolvedValue({ status: "approved" });
     const { el } = await mountWidget<TillEnrolScreen>("till-enrol-screen", {
+      venueDisplayName: "Harbour Cafe",
       api: stubApi({
         join: vi.fn().mockResolvedValue({ joinId: "jr-77", verificationNumber: "31" }),
         joinStatus,
+        getDeviceIdentity: async () => ({
+          deviceId: "jr-77",
+          name: "Patio",
+          formFactor: "pos",
+          kitchenScreens: [],
+        }),
       }),
     });
     await flushFake(el);
@@ -223,17 +230,58 @@ it("polls the status route and emits `enrolled` carrying the joinId as the devic
     expect(enrolled).not.toHaveBeenCalled(); // still pending
     await vi.advanceTimersByTimeAsync(2_000);
     await el.updateComplete;
-    // The detail carries the join request's id, which accept carries onto the devices row — and NOT the
-    // name or form factor, which this device is never told.
+    expect(query(el, "h1")?.textContent?.trim()).toBe("Patio is paired");
+    expect(el.shadowRoot!.textContent).toContain(
+      "It’s now part of Harbour Cafe. Staff can log in.",
+    );
+    expect(query(el, '[role="status"]')?.textContent).toContain("Opening log in…");
+    expect(query(el, "[data-number]")).toBeNull();
+    await vi.advanceTimersByTimeAsync(1_999);
+    expect(enrolled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
     expect(enrolled).toHaveBeenCalledWith({ deviceId: "jr-77" });
     // Approval stops the poll: no further asking against a screen the parent is about to replace.
     const calls = joinStatus.mock.calls.length;
     await vi.advanceTimersByTimeAsync(10_000);
     expect(joinStatus.mock.calls.length).toBe(calls);
+    expect(enrolled).toHaveBeenCalledTimes(1);
   } finally {
     vi.useRealTimers();
   }
 });
+
+it.each([
+  { formFactor: "kds", title: "Pass is paired", status: "Opening kitchen screen…" },
+  { formFactor: "unknown", title: "Front counter is paired", status: "Opening…" },
+  { formFactor: undefined, title: "Front counter is paired", status: "Opening…" },
+])(
+  "shows the paired confirmation for a $formFactor details reply",
+  async ({ formFactor, title, status }) => {
+    vi.useFakeTimers();
+    try {
+      const { el } = await mountWidget<TillEnrolScreen>("till-enrol-screen", {
+        venueDisplayName: "Harbour Cafe",
+        api: stubApi({
+          joinStatus: async () => ({ status: "approved" }),
+          getDeviceIdentity: async () => {
+            if (formFactor === undefined) throw new Error("Connection lost");
+            return { deviceId: "jr-1", name: "Pass", formFactor, kitchenScreens: [] };
+          },
+        }),
+      });
+      typeName(el, "Front counter");
+      await flushFake(el);
+      query(el, "[data-submit]")!.click();
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(query(el, "h1")?.textContent?.trim()).toBe(title);
+      expect(el.shadowRoot!.textContent).toContain("It’s now part of Harbour Cafe.");
+      expect(el.shadowRoot!.textContent).not.toContain("Staff can log in.");
+      expect(query(el, '[role="status"]')?.textContent?.trim()).toBe(status);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
 
 it("keeps waiting through a transient status failure — the admin has not answered either way", async () => {
   vi.useFakeTimers();

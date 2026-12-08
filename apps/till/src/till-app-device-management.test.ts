@@ -2003,6 +2003,7 @@ describe("switching the device's profile from More", () => {
         finish({
           takeawayVat: true,
           ...till,
+          venueDisplayName: "Front room",
           formFactor: "pos",
           courses: till.courses.map((course) => ({ ...course, fireNowZoneIds: ["dining"] })),
           clockingAvailable: false,

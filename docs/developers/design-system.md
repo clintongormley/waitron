@@ -681,7 +681,8 @@ What each element sends, and what its code does not show at a glance:
   close when it would otherwise be left on the body or inside the dialog. A `wt-form-actions` placed
   directly in `footer` shows its message once in the footer instead. Mark an icon in `heading-icon`
   `aria-hidden="true"`. For a Dashboard pairing confirmation, add `pairedHeadingStyles` and use
-  `pairedHeadingTick` from `apps/dashboard/src/widgets/device-pairing-fields.ts` in the dialog. An
+  `pairedHeadingTick()` from `packages/ui/src/paired-heading.ts` in the dialog. The on-device
+  confirmation calls `pairedHeadingTick("")` to render it outside a named slot. An
   open dialog taken off the page and put back is modal again and sends no
   `wt-close`. Set `form-width` and wrap a short form in one block in the body slot. The block uses
   `--wt-form-max-width` or the space left inside the dialog, whichever is smaller. `wt-modal` adds

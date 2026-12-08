@@ -276,6 +276,45 @@ it("a departed approval poll cannot emit enrollment for a new visit", async () =
   expect(nameField(screen)?.value).toBe("New counter");
   expect(unload()).toBe(true);
 });
+
+it.each(["details read", "confirmation pause"])(
+  "a visit left during the %s cannot enroll the next visit",
+  async (leaveDuring) => {
+    const identity = {
+      deviceId: "join-1",
+      name: "Old counter",
+      formFactor: "pos",
+      kitchenScreens: [],
+    };
+    let readDetails!: (value: typeof identity) => void;
+    const details = new Promise<typeof identity>((resolve) => {
+      readDetails = resolve;
+    });
+    if (leaveDuring === "confirmation pause") readDetails(identity);
+    const { app, screen } = await mount({
+      joinStatus: async () => ({ status: "approved" }),
+      getDeviceIdentity: () => details,
+    });
+    await fill(screen, "Old counter");
+    vi.useFakeTimers();
+    submit(screen);
+    await vi.advanceTimersByTimeAsync(2_000);
+    await screen.updateComplete;
+    if (leaveDuring === "confirmation pause") {
+      expect(screen.shadowRoot!.querySelector("h1")?.textContent).toContain(
+        "Old counter is paired",
+      );
+    }
+    screen.remove();
+    app.shadowRoot!.appendChild(screen);
+    await screen.updateComplete;
+    change(screen, "New counter");
+    readDetails(identity);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(app.approved).toEqual([]);
+    expect(nameField(screen)?.value).toBe("New counter");
+  },
+);
 it("retained departed name and submit controls cannot issue a join or replace a new visit", async () => {
   const { app, screen, api } = await mount();
   await fill(screen, "Private name");

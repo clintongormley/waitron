@@ -107,7 +107,7 @@ async function readSetupFields(tx: Transaction, deps: TillSetupDeps, device: Dev
     paymentSettings.providers,
     deps.paymentsEnabled,
   );
-  const territory = (await readVenueSettings(tx)).doc.fiscalTerritory;
+  const { name: venueDisplayName, fiscalTerritory: territory } = (await readVenueSettings(tx)).doc;
   const takeawayVat = chargesTakeawayVat(taxpayer.country, territory);
   const takeawayVatRates = takeawayVat
     ? [...(vatRatesFor(taxpayer.country, territory)?.pickable ?? [])]
@@ -121,6 +121,7 @@ async function readSetupFields(tx: Transaction, deps: TillSetupDeps, device: Dev
     receiptLanguages,
     onboardingIntent: deps.onboardingIntent,
     venueName: taxpayer.legalName,
+    venueDisplayName,
     nif: taxpayer.taxId,
     courses,
     cardProvider: (simulator
