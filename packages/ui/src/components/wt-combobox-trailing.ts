@@ -29,12 +29,12 @@ export const trailingStyles = css`
     min-width: 0;
   }
 
-  /* An open row is wider than the closed text by its bold chosen name, the panel's 1px borders, the
-     list's padding and the row's gap and tick, less the field's gap and chevron; reserving that
+  /* An open row is wider than the closed text by its bold chosen name, the panel's two 1px borders,
+     the list's padding and the row's gap and tick, less the field's gap and chevron; reserving that
      difference makes the open list exactly as wide as the field. */
   .width-option:has(.option-trailing) {
     padding-inline-end: calc(
-      2px + var(--wt-space-2) + var(--wt-font-size-md) - var(--wt-font-size-lg)
+      2 * 1px + var(--wt-space-2) + var(--wt-font-size-md) - var(--wt-font-size-lg)
     );
   }
 
