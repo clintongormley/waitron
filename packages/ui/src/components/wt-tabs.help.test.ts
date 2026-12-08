@@ -212,6 +212,7 @@ test("tapping the badge opens its box and does not select the tab", async () => 
   expect(listener).not.toHaveBeenCalled();
   expect(el.value).toBe("");
   expect(tabs(el)[0]!.getAttribute("aria-selected")).toBe("true");
+  expect(popup.querySelector("a")).toBeNull();
 });
 
 test("the help badge opens the guide link without selecting the tab", async () => {

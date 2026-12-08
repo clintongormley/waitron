@@ -396,6 +396,9 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
   ] as const)(
     "links the %s editor tab help to the device profiles guide",
     async (formFactor, key, label) => {
+      const { innerWidth, innerHeight } = window;
+      onTestFinished(() => page.viewport(innerWidth, innerHeight));
+      await page.viewport(1280, 900);
       const previous = currentLocale();
       onTestFinished(() => setLocale(previous));
       setLocale("en-GB");

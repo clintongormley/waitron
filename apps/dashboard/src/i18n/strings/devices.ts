@@ -252,10 +252,10 @@ export const catalanDevices = {
   "device_profiles.starting_screen": "Pantalla inicial",
   "device_profiles.starting_screen_tables_or_counter": "Taules o Taulell",
   "device_profiles.capabilities_help":
-    "Tria què pot fer el personal en aquesta caixa i quina pantalla s’obre primer. Si hi afegeixes una pantalla de cuina, tria també les estacions o zones que hi mostra.",
+    "Aquesta pestanya defineix què pot fer el personal en aquest punt de venda i quina pantalla s’obre primer. També defineix les estacions o zones de la pantalla de cuina.",
   "device_profiles.capabilities_help_label": "Ajuda sobre Què pot fer",
   "device_profiles.kitchen_help":
-    "Tria quina pantalla obre aquest dispositiu, quines comandes hi mostra i què hi pot fer el personal. La Pantalla del passe és només de consulta.",
+    "Aquesta pestanya defineix quina pantalla obre aquest dispositiu, quines comandes hi mostra i què hi pot fer el personal. La pantalla del passaplats és només de consulta.",
   "device_profiles.kitchen_help_label": "Ajuda sobre Pantalla de cuina",
   "device_profiles.screen.show-schedule": "El meu horari",
   "device_profiles.department_disabled_mark": "Eliminat",
@@ -377,9 +377,9 @@ export const valencianDevices = {
   "device_profiles.search": "Busca perfils",
   "device_profiles.save": "Guarda",
   "device_profiles.capabilities_help":
-    "Tria què pot fer el personal en esta caixa i quina pantalla s’obri primer. Si hi afiges una pantalla de cuina, tria també les estacions o zones que hi mostra.",
+    "Esta pestanya definix què pot fer el personal en este punt de venda i quina pantalla s’obri primer. També definix les estacions o zones de la pantalla de cuina.",
   "device_profiles.kitchen_help":
-    "Tria quina pantalla obri este dispositiu, quines comandes hi mostra i què hi pot fer el personal. La Pantalla del passe és només de consulta.",
+    "Esta pestanya definix quina pantalla obri este dispositiu, quines comandes hi mostra i què hi pot fer el personal. La pantalla del passaplats és només de consulta.",
   "device_profiles.capability.close-deferred": "Tanca comptes per a cobrar-los més avant",
   "device_profiles.capability.open-cash-drawer": "Obri el calaix de caixa",
   "device_profiles.capability.print-receipt": "Imprimix tiquets i comprovants de pagament",

@@ -3758,10 +3758,10 @@ export const en = {
   "device_profiles.starting_screen": "Opens on",
   "device_profiles.starting_screen_tables_or_counter": "Tables or Counter",
   "device_profiles.capabilities_help":
-    "Choose what staff can do on this till and which screen opens first. If you add a kitchen screen to the till, choose the stations or zones it shows here too.",
+    "This tab sets what staff can do on this till and which screen it opens first. It also sets the stations or zones for a kitchen screen on the till.",
   "device_profiles.capabilities_help_label": "Help with What it can do",
   "device_profiles.kitchen_help":
-    "Choose the board this device opens, which orders it shows and what staff can do from it. A Pass display is for watching only.",
+    "This tab sets the board this device opens, which orders it shows and what staff can do from it. A Pass display is for watching only.",
   "device_profiles.kitchen_help_label": "Help with Kitchen screen",
   "device_profiles.screen.show-schedule": "My schedule",
   "device_profiles.department_disabled_mark": "Deleted",
@@ -9184,10 +9184,9 @@ export const es: Record<StringKey, string> = {
   "device_profiles.till.marks_ready": "Marca platos como listos",
   "device_profiles.till.pass_actions": "Permite dar salida y marcar pedidos como listos",
   "device_profiles.till.pass_requires_ready": "También requiere Marca platos como listos.",
-  "device_profiles.till.kitchen_question":
-    "¿Qué pantalla de cocina puede abrir este punto de venta?",
+  "device_profiles.till.kitchen_question": "¿Qué pantalla de cocina puede abrir esta caja?",
   "device_profiles.till.kitchen_none": "Ninguna",
-  "device_profiles.till.kitchen_hint.none": "Este punto de venta no tiene pantalla de cocina.",
+  "device_profiles.till.kitchen_hint.none": "Esta caja no tiene pantalla de cocina.",
   "device_profiles.till.kitchen_hint.station":
     "Muestra los platos de sus estaciones. Durante el servicio, se abre en un dispositivo de mano.",
   "device_profiles.till.kitchen_hint.pass":
@@ -9199,10 +9198,10 @@ export const es: Record<StringKey, string> = {
   "device_profiles.starting_screen": "Se abre en",
   "device_profiles.starting_screen_tables_or_counter": "Mesas o Mostrador",
   "device_profiles.capabilities_help":
-    "Elige qué puede hacer el personal en esta caja y qué pantalla se abre primero. Si añades una pantalla de cocina a la caja, elige aquí también las estaciones o zonas que muestra.",
+    "Esta pestaña define qué puede hacer el personal en esta caja y qué pantalla se abre primero. También define las estaciones o zonas de su pantalla de cocina.",
   "device_profiles.capabilities_help_label": "Ayuda sobre Qué puede hacer",
   "device_profiles.kitchen_help":
-    "Elige qué pantalla abre este dispositivo, qué pedidos muestra y qué puede hacer el personal desde ella. La Pantalla de pase es solo de consulta.",
+    "Esta pestaña define qué pantalla abre este dispositivo, qué pedidos muestra y qué puede hacer el personal desde ella. La pantalla de pase es solo de consulta.",
   "device_profiles.kitchen_help_label": "Ayuda sobre Pantalla de cocina",
   "device_profiles.screen.show-schedule": "Mi horario",
   "device_profiles.department_disabled_mark": "Eliminado",

@@ -645,9 +645,7 @@ export class DeviceProfilesScreen extends LitElement {
       }
       nav {
         display: flex;
-        gap: var(--wt-space-1);
         margin-bottom: var(--wt-space-2);
-        color: var(--wt-color-primary-text);
       }
       nav a {
         display: inline-flex;
@@ -1700,7 +1698,6 @@ export class DeviceProfilesScreen extends LitElement {
     this.#draftScope?.changed();
   }
 
-  /** Switching off the screen a profile starts on starts it on the first tab instead. */
   #onCapToggle(event: CustomEvent<{ checked: boolean }>, flag: CapabilityFlag): void {
     event.stopPropagation();
     const focused = this.shadowRoot?.activeElement;
