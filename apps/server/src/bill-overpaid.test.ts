@@ -493,7 +493,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
   });
 
   it("only lets a manager give back the extra on an issued day-close bill", async () => {
-    const { partyId, billId, paymentId } = await overpaidBill("cash", false, ["15.00"], "1.00");
+    const { partyId, billId, paymentId } = await overpaidBill("card", false, ["15.00"], "1.00");
     await saveDish(partyId, billId, venue.offerFor("Tarta"));
     const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
     if (outcome.kind !== "issued") throw new Error(`Expected to issue, got ${outcome.kind}`);
@@ -532,7 +532,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
       });
       expect(await giveBack(billId, paymentId, "3.00", submissionId)).toEqual(done);
     });
-    expect(await drawers()).toBe(before + 1);
+    expect(await drawers()).toBe(before);
     expect(await invoicesOf(billId)).toEqual(["10.00"]);
     expect(await tendersOfBill(venue, billId)).toMatchObject([{ amount: 1100, tip: 100 }]);
     expect(fiscalRecordCount(venue, billId)).toBe(1);
@@ -608,7 +608,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     const party = await seatedWith(venue, "Croquettes", "Croquettes");
     const billId = party.tabId;
     await take(billId, "cash", "12.00");
-    const tipped = await take(billId, "cash", "3.00", "2.00");
+    const tipped = await take(billId, "card", "3.00", "2.00");
     await payForCroquettes(party.partyId, billId);
 
     const given = await giveBack(billId, tipped, "3.00", randomUUID(), { tip: "2.00" });
@@ -621,7 +621,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     const party = await seatedWith(venue, "Croquettes", "Croquettes");
     const billId = party.tabId;
     const first = await take(billId, "cash", "12.00");
-    const tipped = await take(billId, "cash", "3.00", "2.00");
+    const tipped = await take(billId, "card", "3.00", "2.00");
     await payForCroquettes(party.partyId, billId);
     const given = await giveBack(billId, tipped, "3.00", randomUUID(), { tip: "2.00" });
     expect(given.status, JSON.stringify(given.json)).toBe(200);
@@ -639,7 +639,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     const party = await seatedWith(venue, "Croquettes", "Croquettes");
     const billId = party.tabId;
     const first = await take(billId, "cash", "13.00");
-    const tipped = await take(billId, "cash", "3.00", "2.00");
+    const tipped = await take(billId, "card", "3.00", "2.00");
     await payForCroquettes(party.partyId, billId);
     const given = await giveBack(billId, tipped, "3.00", randomUUID(), { tip: "2.00" });
     expect(given.status, JSON.stringify(given.json)).toBe(200);
@@ -654,7 +654,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     const party = await seatedWith(venue, "Croquettes", "Croquettes");
     const billId = party.tabId;
     await take(billId, "cash", "11.00");
-    const tipped = await take(billId, "cash", "4.00", "2.00");
+    const tipped = await take(billId, "card", "4.00", "2.00");
     await payForCroquettes(party.partyId, billId);
 
     const given = await giveBack(billId, tipped, "4.00", randomUUID(), { tip: "2.00" });

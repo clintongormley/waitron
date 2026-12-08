@@ -508,7 +508,7 @@ describe("change versus tip (design §8 test 1)", () => {
     });
   });
 
-  it("records the €10.00 as a tip, not change, when the operator marks it so", async () => {
+  it("refuses to record €10.00 of cash as a tip, writing nothing: cash carries no tip", async () => {
     const billId = await bill();
 
     const paid = await pay(billId, {
@@ -521,9 +521,11 @@ describe("change versus tip (design §8 test 1)", () => {
       tip: "10.00",
     });
 
-    expect(paid.json).toMatchObject({
-      payment: { applied: "40.00", change: "0.00", tip: "10.00" },
+    expect(paid).toEqual({
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "addedTip" } },
     });
+    expect(await paymentRows(venue, billId)).toEqual([]);
   });
 
   it("shows €40.00 applied and a €10.00 tip for €50.00 by card BEFORE the reader is asked", async () => {

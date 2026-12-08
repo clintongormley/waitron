@@ -1277,7 +1277,6 @@ it("reads every pre-invoice payment in order without replaying settlement", asyn
           amount,
           tendered: amount,
           applied: amount,
-          addedTip: "0.00",
           tip: "0.00",
         })
       ).status,

@@ -88,10 +88,10 @@ async function contribute(
     submissionId: randomUUID(),
     kind: "contribution",
     amount,
-    method: "cash",
-    tendered: (Number(amount) + Number(tip)).toFixed(2),
+    ...(tip === "0.00"
+      ? { method: "cash", tendered: amount }
+      : { method: "card", entry: "reader", addedTip: tip }),
     applied: amount,
-    addedTip: tip,
     tip,
     ...extra,
   });
@@ -467,7 +467,7 @@ describe("Find Bills SQL paging", () => {
   });
   it("a settled counter bill reads as paid what its balance reads as received once Correct invoice gave €5 back, and owes nothing", async () => {
     const id = await parked(venue, "Croquettes");
-    await contribute(id, "10.00", "2.00");
+    await contribute(id, "10.00");
     const [sale] = await inTx(venue, (tx) =>
       tx.select({ id: sales.id }).from(sales).where(eq(sales.workingOrderId, id)),
     );

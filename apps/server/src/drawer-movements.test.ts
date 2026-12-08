@@ -107,7 +107,7 @@ it.each(["no assignment", "no drawer permission"])(
   },
 );
 
-it("records cash and a returned tip once despite payment and refund replays", async () => {
+it("records cash and its refund once despite payment and refund replays", async () => {
   const bill = await tabWith(venue, "Croquettes");
   const path = `/api/working-orders/${bill}/payments`;
   const request = {
@@ -117,11 +117,10 @@ it("records cash and a returned tip once despite payment and refund replays", as
     method: "cash",
     tendered: "5.00",
     applied: "3.00",
-    tip: "1.00",
-    addedTip: "1.00",
+    tip: "0.00",
   };
   const paid = await send(venue.app, venue.cookie, "POST", path, request);
-  expect(paid).toMatchObject({ status: 200, json: { payment: { change: "1.00" } } });
+  expect(paid).toMatchObject({ status: 200, json: { payment: { change: "2.00" } } });
   const paymentId = (paid.json.payment as { id: string }).id;
   expect(await send(venue.app, venue.cookie, "POST", path, request)).toMatchObject({
     status: 200,
@@ -132,7 +131,7 @@ it("records cash and a returned tip once despite payment and refund replays", as
   const refund = {
     submissionId: randomUUID(),
     appliedAmount: "3.00",
-    tipAmount: "1.00",
+    tipAmount: "0.00",
     reason: "Overcharged",
     override: { personId: venue.adminId, pin: "1234" },
   };
@@ -144,8 +143,8 @@ it("records cash and a returned tip once despite payment and refund replays", as
     json: { refund: { id: refundId } },
   });
   expect(await entries()).toMatchObject([
-    { billPaymentId: paymentId, deviceId: venue.deviceId, amount: 400, sequence: 1 },
-    { refundId, deviceId: venue.device2Id, amount: -400, sequence: 2 },
+    { billPaymentId: paymentId, deviceId: venue.deviceId, amount: 300, sequence: 1 },
+    { refundId, deviceId: venue.device2Id, amount: -300, sequence: 2 },
   ]);
 });
 

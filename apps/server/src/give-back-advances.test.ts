@@ -14,7 +14,7 @@ import { listAdjustmentReasons } from "@waitron/adjustments";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { readPaymentsSettings } from "@waitron/payments";
-import { centsToDecimal, decimal, decimalToCents, saleId as brandSaleId } from "@waitron/shared";
+import { saleId as brandSaleId } from "@waitron/shared";
 import {
   advanceBills,
   printed,
@@ -865,21 +865,20 @@ describe("a tip on the deposit's payment", () => {
     onTestFinished(() => setTipsForTest(venue().db, doc.tipsEnabled));
   }
 
-  /** §1's table, its €22.00 cash deposit carrying `depositTip` and its €49.50 cash on the night
-   * `ownTip`; the ticket's sale id and the deposit's. */
+  /** §1's table, its €22.00 reader deposit carrying `depositTip` and its €49.50 on a reader on the
+   * night `ownTip`; the ticket's sale id and the deposit's. */
   async function tippedTable(depositTip: string, ownTip: string) {
     const billId = await seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
-    const tipped = (amount: string, tip: string) => ({
+    const tipped = (tip: string) => ({
+      method: "card",
+      entry: "reader",
+      tendered: undefined,
       addedTip: tip,
       tip,
-      tendered: centsToDecimal(decimalToCents(decimal(amount)) + decimalToCents(decimal(tip))),
     });
-    const deposit = await cash(billId, "22.00", {
-      ownReceipt: true,
-      ...tipped("22.00", depositTip),
-    });
+    const deposit = await cash(billId, "22.00", { ownReceipt: true, ...tipped(depositTip) });
     expect(deposit.status, JSON.stringify(deposit.json)).toBe(200);
-    const own = await cash(billId, "49.50", tipped("49.50", ownTip));
+    const own = await cash(billId, "49.50", tipped(ownTip));
     expect(own.status, JSON.stringify(own.json)).toBe(200);
     const [depositId] = await advanceBills(() => advanceVenue).advancesOf(billId);
     return { saleId: await restId(billId), depositId: depositId! };
@@ -889,17 +888,18 @@ describe("a tip on the deposit's payment", () => {
     await withTips();
     const { saleId, depositId } = await tippedTable("2.00", "0.00");
 
+    const card = await tenderOf(depositId);
     const view = await viewOf(saleId);
-    expect(view.ways.find((way) => way.way === "cash")?.extraLeft).toBe("0.00");
+    expect(view.ways.find((way) => way.way === card)?.extraLeft).toBe("0");
     expect(view.choices.extra.available).toBe(false);
-    const ask = { purpose: "extra", amount: "2.00", extra: "0.00", way: "cash" };
+    const ask = { purpose: "extra", amount: "2.00", extra: "0.00", way: card };
     const shown = await previewGiveBack(saleId, ask);
     const [reason] = await inTx(venue(), (tx) => listAdjustmentReasons(tx));
     const pressed = await press(saleId, {
       ...ask,
       reasonId: reason!.id,
       note: "Money given back",
-      expected: [{ kind: "extra", amount: "2.00", way: "cash" }],
+      expected: [{ kind: "extra", amount: "2.00", way: card }],
       submissionIds: {
         refund: randomUUID(),
         extra: randomUUID(),
@@ -922,10 +922,11 @@ describe("a tip on the deposit's payment", () => {
     await withTips();
     const { saleId, depositId } = await tippedTable("2.00", "1.00");
 
-    expect((await viewOf(saleId)).ways.find((way) => way.way === "cash")?.extraLeft).toBe("1.00");
+    const card = await tenderOf(saleId);
+    expect((await viewOf(saleId)).ways.find((way) => way.way === card)?.extraLeft).toBe("1.00");
     const pressed = await press(
       saleId,
-      await pressBody(saleId, "1.00", "cash", { purpose: "extra" }),
+      await pressBody(saleId, "1.00", card, { purpose: "extra" }),
     );
 
     expect(pressed.status, JSON.stringify(pressed.json)).toBe(200);

@@ -1060,22 +1060,6 @@ describe("a payment after the ticket was issued", () => {
       lines: [row(labels.paymentAmount, "2,00")],
     },
     {
-      name: "cash with a tip and change",
-      body: {
-        method: "cash",
-        amount: "20.00",
-        applied: "20.00",
-        tip: "2.00",
-        addedTip: "2.00",
-        tendered: "50.00",
-      },
-      lines: [
-        ...tipped("20,00", "2,00", "22,00"),
-        row(labels.cashTendered, "50,00"),
-        row(labels.change, "28,00"),
-      ],
-    },
-    {
       name: "a reader card with a tip",
       body: {
         ...readerContribution,
