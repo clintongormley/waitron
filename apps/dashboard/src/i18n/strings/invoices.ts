@@ -61,6 +61,7 @@ export const catalanInvoices = {
 
 export const valencianInvoices = {
   "tax_office.date_this_month": "Este mes",
+  "tax_office.open_label": "Obri la factura {number}",
   "tax_office.search": "Busca",
   "tax_office.refused.search": "La busca supera els 100 caràcters.",
   "tax_office.save_file_size": "Guarda el fitxer ({size})",

@@ -218,16 +218,19 @@ it.each([
 });
 
 it.each([
-  ["ca-ES", "El servidor s’ha reiniciat abans que les factures de {month} estiguessin a punt."],
+  [
+    "ca-ES",
+    "El servidor s’ha reiniciat abans que les factures corresponents a {month} estiguessin a punt.",
+  ],
   [
     "ca-ES-valencia",
-    "El servidor s’ha reiniciat abans que les factures de {month} estigueren a punt.",
+    "El servidor s’ha reiniciat abans que les factures corresponents a {month} estigueren a punt.",
   ],
 ])(
   "names the failed invoice preparation and unconfirmed menu schedule in the %s notices",
   (locale, restarted) => {
     expect(t("tax_office.notice_failed", locale)).toBe(
-      "No s’han pogut preparar les factures de {month}.",
+      "No s’han pogut preparar les factures corresponents a {month}.",
     );
     expect(t("tax_office.notice_restarted", locale)).toBe(restarted);
     expect(t("menus.schedule_not_saved", locale)).toBe(
@@ -235,6 +238,10 @@ it.each([
     );
   },
 );
+
+it("names an invoice link in Valencian", () => {
+  expect(t("tax_office.open_label", "ca-ES-valencia")).toBe("Obri la factura {number}");
+});
 
 it.each(["ca-ES", "ca-ES-valencia"])(
   "names the email page in permission help and invitation recovery in %s",

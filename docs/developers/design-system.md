@@ -597,7 +597,8 @@ What each element sends, and what its code does not show at a glance:
   and a hidden row still counts as first or last. `href` makes the row a native link.
 - `wt-toast`: `close-label` is required. `show()` restarts the countdown, which is how to re-announce
   an identical message. Pressing the `action` slot's control neither closes the toast nor fires
-  `wt-activate`. An open toast is not drawn while a `wt-dialog` or `wt-modal` it is not inside is
+  `wt-activate`. A notice action sits beside the message while there is room for the text,
+  then moves below it. An open toast is not drawn while a `wt-dialog` or `wt-modal` it is not inside is
   open. `variant="bar"` is the Undo bar, opened with `duration=0` and closed by its owner. Positioning
   belongs to the consumer. `wt-activate` — `{}`; `wt-close` — `{}`.
 - `wt-notice`: the host takes `role="status"` unless given a role, hides itself (`hidden`) when its
@@ -864,6 +865,9 @@ A tree also answers `isExpanded(key)`, opens or closes a branch with `setExpande
 search and filters show with `shownKeys()`.
 
 ### Remembered, searchable, filterable tables
+
+The Filters panel puts Clear all and Close filters on separate rows when the buttons cannot fit
+side by side.
 
 Dashboard main lists offer remembered column choices. `scripts/dashboard-table-customisation.test.ts`
 checks literal table tags for a preference key and chooser label. It is weaker than a rendered check:

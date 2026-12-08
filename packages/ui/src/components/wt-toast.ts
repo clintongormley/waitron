@@ -53,10 +53,24 @@ export class WtToast extends LitElement {
         padding: 0 var(--wt-space-2);
         text-align: start;
       }
-      /* The message wraps; the action keeps its one line. */
+      .notice-content {
+        display: flex;
+        flex: 1;
+        min-inline-size: 0;
+        flex-wrap: wrap;
+        gap: var(--wt-space-1);
+      }
+      .notice-content .message {
+        flex-basis: min(100%, 22ch);
+        min-inline-size: 0;
+        overflow-wrap: anywhere;
+      }
       ::slotted([slot="action"]) {
         flex: none;
         align-self: center;
+      }
+      .notice-content ::slotted([slot="action"]) {
+        max-inline-size: 100%;
       }
       :host([variant="bar"]) .toast {
         align-items: center;
@@ -205,8 +219,11 @@ export class WtToast extends LitElement {
 
   #noticeContent() {
     const text = this.message;
-    return html`<button class="message" type="button" @click=${this.#onMessage}>${text}</button>
-      <slot name="action"></slot>${this.#closeButton()}`;
+    return html`<div class="notice-content">
+        <button class="message" type="button" @click=${this.#onMessage}>${text}</button>
+        <slot name="action"></slot>
+      </div>
+      ${this.#closeButton()}`;
   }
 
   override render() {

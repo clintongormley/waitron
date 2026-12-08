@@ -905,6 +905,23 @@ test("Tab in the full-screen Filters panel moves on from Clear all and from a fi
   expect(root.activeElement).toBe(second);
 });
 
+test("puts the Close filters button on its own row if the two filter actions cannot fit", async () => {
+  await wide();
+  const el = await table({
+    columns: [nameColumn, statusColumn],
+    filtersClearAllLabel: "Clear all selected table filters",
+    filtersCloseLabel: "Close this table's filters",
+  });
+  const root = el.shadowRoot!;
+  root.querySelector<HTMLButtonElement>(".filters-trigger")!.click();
+  await el.updateComplete;
+  const panel = root.querySelector<HTMLElement>(".filters-panel")!;
+  await vi.waitFor(() => expect(panel.hasAttribute("data-side")).toBe(true));
+  const clear = panel.querySelector(".filters-clear-all")!.getBoundingClientRect();
+  const close = panel.querySelector(".filters-close")!.getBoundingClientRect();
+  expect(close.top).toBeGreaterThanOrEqual(clear.bottom);
+});
+
 test("Escape in the Filters panel beside the rows closes it, returns focus to Filters and is consumed", async () => {
   await wide();
   const el = await table({ columns: [nameColumn, statusColumn] });

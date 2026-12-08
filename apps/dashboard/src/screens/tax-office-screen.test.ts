@@ -1369,21 +1369,29 @@ it("shows the load message, not an empty list, when the read fails", async () =>
 });
 
 it.each([
-  ["rate", "rate"],
-  ["amount", "amount"],
-  ["q", "q"],
-  ["from", "from"],
-  ["range", "to"],
-  ["operationRange", "operationTo"],
-  ["kind", "kind"],
-] as const)("puts a refusal naming %s beside its field", async (refused, control) => {
+  [
+    "rate",
+    "rate",
+    "The VAT rate is invalid. Examples are 10 and 21, without extra zeros at the start.",
+  ],
+  [
+    "amount",
+    "amount",
+    "The amount is invalid. An example is 12.10, without extra zeros at the start.",
+  ],
+  ["q", "q", "The search is longer than 100 characters."],
+  ["from", "from", "The date is invalid. The format is day, month and year."],
+  ["range", "to", "The Issued range ends before it starts or exceeds 366 days."],
+  ["operationRange", "operationTo", "The operation end date is before the start date."],
+  ["kind", "kind", "The invoice kind isn't in the list."],
+] as const)("puts a refusal naming %s beside its field", async (refused, control, message) => {
   const el = await mount({
     listTaxOfficeInvoices: vi
       .fn()
       .mockRejectedValue({ code: "management.request_invalid", params: { field: refused } }),
   });
 
-  await vi.waitFor(() => expect(field(el, control).error).not.toBe(""));
+  await vi.waitFor(() => expect(field(el, control).error).toBe(message));
   const outsidePanel = control === "q" || control === "from" || control === "to";
   expect(table(el).errorMessage).toBe(outsidePanel ? "" : field(el, control).error);
 });
@@ -1426,7 +1434,7 @@ it.each(["from", "to"] as const)(
 
     change("");
     await el.updateComplete;
-    expect(field(el, name).error).toBe(en["tax_office.date_required"]);
+    expect(field(el, name).error).toBe("Date missing");
     expect(listTaxOfficeInvoices).toHaveBeenCalledTimes(1);
     expect(table(el).rows).toHaveLength(1);
 
