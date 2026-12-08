@@ -6,7 +6,7 @@ import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 
 const root = join(import.meta.dirname, "..");
 
-it("leaves the minus sign on Till and Dashboard amounts to the money formatter", () => {
+it("flags known handwritten minus patterns in Till and Dashboard app sources", () => {
   const sources = ["apps/till/src", "apps/dashboard/src"].flatMap((dir) =>
     sourceFilesIn(root, dir),
   );
