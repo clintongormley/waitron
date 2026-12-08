@@ -3,7 +3,7 @@ import { fill, t } from "../i18n/t.js";
 import { typedAmount } from "../state/bill-payment.js";
 import { paysOnNewBill } from "../state/pay-for-items.js";
 import type { PayLine, PayRequest, PayWay } from "./bill-pay-dialog.js";
-import { pickedDishNames } from "./items-pay.js";
+import { pickedDishNames, reviewedPicks } from "./items-pay.js";
 import { PEOPLE } from "./split-equally-pay.js";
 
 interface PayScope {
@@ -33,9 +33,10 @@ export function payScope(scope: PayScope): string {
             ),
           );
     case "items": {
-      const picked = lines.filter((line) => picks.has(line.lineNo));
+      const shown = reviewedPicks(lines, picks);
+      const picked = lines.filter((line) => shown.has(line.lineNo));
       if (picked.length === 0) return t("bill_pay.scope_items_none");
-      const names = pickedDishNames(picked, picks);
+      const names = pickedDishNames(picked, shown);
       return paysOnNewBill(preview)
         ? fill(t("bill_pay.scope_items"), { items: names, amount: money(preview.total) })
         : fill(t("bill_pay.scope_items_unpriced"), { items: names });

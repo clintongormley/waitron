@@ -1306,6 +1306,27 @@ describe("till-bill-pay-dialog: paying for items", () => {
     expect(scope(el)).toBe(fill(t("bill_pay.scope_items_unpriced"), { items: "Paella, Beer ×3" }));
   });
 
+  it("A1762: names a free dish too when the dishes chosen beside it are the whole bill", async () => {
+    const croquette = (lineNo: number, name: string, owed?: string): PayLine => ({
+      lineNo,
+      lineId: `line-${lineNo}`,
+      name,
+      quantity: "1",
+      total: "3.33",
+      unitTotal: null,
+      ...(owed === undefined ? {} : { owed }),
+    });
+    const el = await mount({
+      lines: [croquette(1, "Croquettes", "0.00"), croquette(2, "Bravas"), croquette(3, "Olives")],
+    });
+    await pick(el, "line", "2");
+    expect(scope(el)).toBe(fill(t("bill_pay.scope_items_unpriced"), { items: "Bravas" }));
+    await pick(el, "line", "3");
+    expect(scope(el)).toBe(
+      fill(t("bill_pay.scope_items_unpriced"), { items: "Croquettes, Bravas, Olives" }),
+    );
+  });
+
   it("asks for chosen whole lines, and for fewer units of a line by their count", async () => {
     const el = await mount();
     const asked = capture<PayRequest>(el, "bill-pay-preview");
