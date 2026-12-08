@@ -224,6 +224,10 @@ describe("till-table-order-screen: the ways to pay part of a bill", () => {
     expect(
       payPortionGroups(asked[0]!.lines).map((group) => group.map(({ lineId }) => lineId)),
     ).toEqual([["line-1"], ["line-2"]]);
+    expect(asked[0]!.lines.map(({ total, owed }) => [total, owed])).toEqual([
+      ["3.33", "0.00"],
+      ["3.33", undefined],
+    ]);
   });
 
   it("says what a partly paid bill has received so far", async () => {

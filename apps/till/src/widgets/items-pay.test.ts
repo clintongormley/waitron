@@ -1,7 +1,8 @@
 import { expect, it, onTestFinished } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "lit";
-import { setLocale } from "../i18n/t.js";
+import { formatMoney } from "@waitron/shared";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { itemsChoiceOf } from "../state/pay-for-items.js";
 import type { PayLine } from "./bill-pay-dialog.js";
 import { itemsField } from "./items-pay.js";
@@ -36,6 +37,8 @@ function picker(lines: PayLine[], review = false, picked = new Map<number, numbe
       )!,
   };
 }
+
+const money = (amount: string) => formatMoney(amount, currentLocale());
 
 const ham = {
   lineNo: 4,
@@ -146,4 +149,54 @@ it("draws an ordinary dish's options as parts that each end in their dot, in the
   }
   const { row } = picker([steak, ham]);
   expect(row(4).querySelector('[slot="details"]')).toBeNull();
+});
+
+it("A1762: shows a free portion as Free and not to tick, and the other at what is left on it", async () => {
+  const croquette = (lineNo: number, owed?: string): PayLine => ({
+    lineNo,
+    lineId: `line-${lineNo}`,
+    name: "Croquettes",
+    quantity: "1",
+    total: "3.33",
+    unitTotal: null,
+    ...(owed === undefined ? {} : { owed }),
+  });
+  for (const locale of ["en", "es"] as const) {
+    setLocale(locale);
+    try {
+      const { row, choice } = picker([croquette(1, "0.00"), croquette(2, "3.00"), croquette(3)]);
+      const free = row(1);
+      await free.updateComplete;
+      expect(free.amount).toBe(t("comp.free"));
+      expect(free.displayOnly).toBe(true);
+      expect(free.shadowRoot!.querySelector("input")).toBeNull();
+      expect(row(2).amount).toBe(money("3.00"));
+      expect(row(3).amount).toBe(money("3.33"));
+      await row(2).updateComplete;
+      await userEvent.click(row(2).shadowRoot!.querySelector("input")!);
+      expect(choice()).toEqual({ kind: "items", picks: [{ lineNo: 2, lineId: "line-2" }] });
+    } finally {
+      setLocale("en");
+    }
+  }
+});
+
+it("A1762: shows a dish paid a unit at a time at what is left on it, and a unit's share of that", async () => {
+  const wine: PayLine = {
+    lineNo: 7,
+    lineId: "line-7",
+    name: "Wine",
+    quantity: "2",
+    total: "6.00",
+    unitTotal: "3.00",
+    owed: "5.40",
+  };
+  const { row } = picker([wine, ham]);
+  const dish = row(7);
+  await dish.updateComplete;
+  expect(dish.amount).toBe(money("5.40"));
+  await userEvent.click(dish.shadowRoot!.querySelector("input")!);
+  quantityButton(dish.querySelector("wt-stepper")!, -1).click();
+  await dish.updateComplete;
+  expect(dish.portionAmount).toBe(money("2.70"));
 });

@@ -5,6 +5,7 @@ import {
   decimal,
   divideDecimal,
   grossOf,
+  subtractDecimal,
   sumDecimals,
   toScale,
   type BillSetMenuState,
@@ -70,6 +71,24 @@ export function billGross(
   gross: (line: TabLine) => Decimal = tabLineGross,
 ): Decimal {
   return toScale(sumDecimals(lines.map(gross)), MONEY_SCALE);
+}
+
+/** What a dish and its extras (`rowLines`) still cost once the line discounts held on them are
+ * taken off, never below zero. Whole-bill and set-menu discounts are left on. */
+export function heldLinesOwed(
+  rowLines: readonly TabLine[],
+  discounts: readonly PendingDiscountView[],
+): Decimal {
+  const ids = new Set(rowLines.map(({ id }) => id));
+  const takes = discounts.flatMap(({ target, lines }) =>
+    target.kind === "line"
+      ? lines.filter(({ lineId }) => ids.has(lineId)).map(({ takes }) => decimal(takes))
+      : [],
+  );
+  const owed = subtractDecimal(billGross(rowLines), sumDecimals(takes));
+  return compareDecimal(owed, decimal("0")) < 0
+    ? toScale(decimal("0"), MONEY_SCALE)
+    : toScale(owed, MONEY_SCALE);
 }
 
 /** The line's total before a give-away or a discount changed its price; its total now when none

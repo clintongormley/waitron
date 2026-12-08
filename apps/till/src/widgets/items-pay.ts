@@ -2,6 +2,7 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import {
   MONEY_SCALE,
   decimal,
+  divideDecimal,
   formatMoney,
   multiplyDecimal,
   sumDecimals,
@@ -33,6 +34,9 @@ export interface PayLine {
   /** One unit's price when the dish can be paid for a unit at a time; null when only whole. */
   unitTotal: string | null;
   portionKey?: string;
+  /** What is left to pay on the row once the line discounts held on it are taken off, when that
+   * differs from `total`. */
+  owed?: string;
   setMenu?: Pick<PayLine, "lineId" | "name" | "total" | "quantity">;
 }
 
@@ -139,6 +143,16 @@ function pickAmount(line: PayLine, units: number): Decimal {
     ? decimal(line.total)
     : toScale(multiplyDecimal(decimal(line.unitTotal), decimal(String(units))), MONEY_SCALE);
 }
+
+/** As {@link pickAmount}, less the line discounts held on the row. */
+function owedAmount(line: PayLine, units: number): Decimal {
+  if (line.owed === undefined) return pickAmount(line, units);
+  if (line.unitTotal === null) return decimal(line.owed);
+  const share = multiplyDecimal(decimal(line.owed), decimal(String(units)));
+  return divideDecimal(share, decimal(line.quantity), MONEY_SCALE);
+}
+
+const owedOf = (line: PayLine): Decimal => decimal(line.owed ?? line.total);
 
 export function shownPickQuantity(line: PayLine, units: number): string {
   if (line.unitName !== undefined) return quantityText(line.quantity, line.unitName);
@@ -267,19 +281,20 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
   const quantity = grouped
     ? String(review ? units : remaining)
     : shownPickQuantity(line, review ? units : remaining);
-  const total = grouped
-    ? sumDecimals((review ? selected : group).map((member) => decimal(member.total)))
-    : pickAmount(line, review ? units : remaining);
+  const total = review
+    ? grouped
+      ? sumDecimals(selected.map((member) => decimal(member.total)))
+      : pickAmount(line, units)
+    : grouped
+      ? sumDecimals(group.map(owedOf))
+      : owedAmount(line, remaining);
   const stepping = !review && units > 0 && remaining > 1;
   const covered = line.setMenu !== undefined && Number(total) === 0;
+  const free = !review && !covered && line.owed !== undefined && Number(total) === 0;
   const portion =
     !stepping || covered
       ? ""
-      : money(
-          grouped
-            ? sumDecimals(selected.map((member) => decimal(member.total)))
-            : pickAmount(line, units),
-        );
+      : money(grouped ? sumDecimals(selected.map(owedOf)) : owedAmount(line, units));
   const details = [
     ...(review || line.setMenu === undefined ? [] : [line.setMenu.name]),
     ...(line.description ?? []),
@@ -300,10 +315,10 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
   return html`<wt-dish-pick-row
     name="line"
     data-pay-line=${line.lineNo}
-    .displayOnly=${review ?? false}
+    .displayOnly=${(review ?? false) || free}
     .label=${line.name}
     .quantity=${quantity}
-    .amount=${(review && field.unpriced) || covered ? "" : money(total)}
+    .amount=${(review && field.unpriced) || covered ? "" : free ? t("comp.free") : money(total)}
     .checked=${units > 0}
     .indeterminate=${units > 0 && units < remaining}
     .disabled=${busy}

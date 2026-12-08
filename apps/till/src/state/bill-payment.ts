@@ -29,7 +29,7 @@ import type { BillEditExpected } from "../api/order-types.js";
 import type { ItemsInvoice } from "../api/item-payment-types.js";
 import { NO_BOX_ANSWERING } from "../api/server-router.js";
 import type { StringKey } from "../i18n/strings.js";
-import { moreThanOneWholeUnit, tabLineGross } from "./adjust-target.js";
+import { heldLinesOwed, moreThanOneWholeUnit, tabLineGross } from "./adjust-target.js";
 import { countedExtraText, trimQuantity } from "../widgets/dish-format.js";
 import { savedDishChoices } from "../widgets/option-snapshot.js";
 import type { PayLine, PayRefusal } from "../widgets/bill-pay-dialog.js";
@@ -447,7 +447,7 @@ export function itemsPayLines(
 ): PayLine[] {
   const heldKey = (line: TabLine) =>
     tabLinePortionKey(line, lines, tabLineHeldDiscountIds(line, lines, discounts));
-  if (setMenus === undefined) return payLines(lines, name, undefined, heldKey);
+  if (setMenus === undefined) return withOwed(payLines(lines, name, undefined, heldKey));
   const menus = new Set(setMenus.setMenus.map(({ lineId }) => lineId));
   const menuByDish = new Map<string, NonNullable<PayLine["setMenu"]>>();
   const keyOf = apartInSetMenus(setMenus, heldKey);
@@ -459,12 +459,24 @@ export function itemsPayLines(
       if (dish.setMenuLineId === lineId) menuByDish.set(dish.lineId, menu);
     }
   }
-  return rows
-    .filter(({ lineId }) => !menus.has(lineId))
-    .map((row) => {
-      const setMenu = menuByDish.get(row.lineId);
-      return setMenu === undefined ? row : { ...row, setMenu };
+  return withOwed(
+    rows
+      .filter(({ lineId }) => !menus.has(lineId))
+      .map((row) => {
+        const setMenu = menuByDish.get(row.lineId);
+        return setMenu === undefined ? row : { ...row, setMenu };
+      }),
+  );
+
+  function withOwed(rows: PayLine[]): PayLine[] {
+    return rows.map((row) => {
+      const rowLines = lines.filter(
+        (line) => line.id === row.lineId || line.parentLineNo === row.lineNo,
+      );
+      const owed = heldLinesOwed(rowLines, discounts);
+      return compareDecimal(owed, decimal(row.total)) === 0 ? row : { ...row, owed };
     });
+  }
 }
 
 /** Refusals about the money already on a bill: after one, the party's bills and the shown bill's

@@ -810,6 +810,39 @@ describe("A1762 Pay for items: two Croquettes, one made free", () => {
     expect(shown(false)).toEqual([["line-1"], ["line-2"]]);
     expect(shown(true)).toEqual([["line-1", "line-2"]]);
   });
+
+  const owed = (discounts: PendingDiscountView[], refunding = false) =>
+    payWindowRows(refunding, lines, undefined, discounts).map(({ total, owed }) => [total, owed]);
+
+  it("gives each row to pay for what is left on it once its held line discounts are taken off", () => {
+    expect(owed([free(["line-1"])])).toEqual([
+      ["3.33", "0.00"],
+      ["3.33", undefined],
+    ]);
+    const tenPercent = { ...free(["line-2"]), lines: [{ lineId: "line-2", takes: "0.33" }] };
+    expect(owed([tenPercent])).toEqual([
+      ["3.33", undefined],
+      ["3.33", "3.00"],
+    ]);
+    expect(owed([])).toEqual([
+      ["3.33", undefined],
+      ["3.33", undefined],
+    ]);
+    const overTaken = { ...free(["line-1"]), lines: [{ lineId: "line-1", takes: "5.00" }] };
+    expect(owed([overTaken])[0]).toEqual(["3.33", "0.00"]);
+  });
+
+  it("leaves a row's own amount at its price for whole-bill discounts and refunds", () => {
+    const wholeBill: PendingDiscountView = { ...free(["line-1"]), target: { kind: "bill" } };
+    expect(owed([wholeBill])).toEqual([
+      ["3.33", undefined],
+      ["3.33", undefined],
+    ]);
+    expect(owed([free(["line-1"])], true)).toEqual([
+      ["3.33", undefined],
+      ["3.33", undefined],
+    ]);
+  });
 });
 
 describe("a payment's refunds", () => {
