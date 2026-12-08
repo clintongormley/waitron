@@ -1,4 +1,4 @@
-import { LitElement, type TemplateResult, css, html } from "lit";
+import { LitElement, type TemplateResult, css, html, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
@@ -12,11 +12,13 @@ import {
 import "@waitron/ui/src/components/wt-language-chooser.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-spinner.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { largeSuccessMark, largeSuccessMarkStyles } from "@waitron/ui/src/success-mark.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import type { TillApi } from "../api/client.js";
-import { chooserStyles } from "../widgets/chooser-styles.js";
+import { kindOfFormFactor, type DeviceKind } from "../layout.js";
+import { chooserStyles, PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { themeChooser } from "../widgets/theme-chooser.js";
 import "../widgets/about-button.js";
 
@@ -30,14 +32,15 @@ const POLL_MS = 2_000;
  *
  * On approval it emits `enrolled` carrying `{ deviceId }` and never routes itself. The id is the join
  * response's `joinId`: accept carries the request's id onto the `devices` row
- * (`apps/server/src/join-requests.ts`). The detail carries no `name`/`formFactor` because this device is
- * never told its profile.
+ * (`apps/server/src/join-requests.ts`). The confirmation uses the saved identity, and the parent
+ * opens the device's usual first screen.
  */
 @customElement("till-enrol-screen")
 export class TillEnrolScreen extends LitElement {
   static override styles = [
     baseStyles,
     chooserStyles,
+    largeSuccessMarkStyles,
     css`
       :host {
         display: flex;
@@ -91,10 +94,40 @@ export class TillEnrolScreen extends LitElement {
       }
 
       .dashboard-status {
+        --wt-spinner-track: var(--wt-color-border);
+        --wt-spinner-arc: var(--wt-color-primary);
         display: flex;
         align-items: center;
         gap: var(--wt-space-2);
         margin-block-start: var(--wt-space-2);
+      }
+
+      .paired {
+        align-items: center;
+        text-align: center;
+        overflow-wrap: anywhere;
+        padding-inline: var(--wt-space-4);
+      }
+
+      .paired .title {
+        font-size: var(--wt-font-size-xl);
+      }
+
+      .paired .large-success-mark {
+        margin-block-end: var(--wt-space-3);
+      }
+
+      #paired-venue {
+        margin: 0;
+        color: var(--wt-color-text);
+        font-size: var(--wt-space-4);
+        text-wrap: balance;
+      }
+
+      @media ${unsafeCSS(PHONE_WIDTH)} {
+        .paired {
+          padding-block-start: calc(var(--wt-space-5) - var(--wt-space-1));
+        }
       }
 
       [data-start-over] {
@@ -120,8 +153,9 @@ export class TillEnrolScreen extends LitElement {
   }
 
   @property({ attribute: false }) api!: TillApi;
+  @property({ attribute: false }) venueDisplayName = "";
 
-  @state() private phase: "name" | "dashboard" | "waiting" | "refused" = "name";
+  @state() private phase: "name" | "dashboard" | "waiting" | "refused" | "paired" = "name";
   @state() private name = "";
   @state() private verificationNumber = "";
   @state() private joinId = "";
@@ -129,7 +163,10 @@ export class TillEnrolScreen extends LitElement {
   @state() private busy = false;
   @state() private attempted = false;
   #pairingName = "";
+  #pairedKind?: DeviceKind;
   #windowCheck?: AbortController;
+  #detailsRead?: AbortController;
+  readonly #pairedPause = new TickingClock(this, 2_000, undefined, { startOnConnect: false });
   readonly #clock = new TickingClock(this, POLL_MS, undefined, {
     startOnConnect: false,
     onTick: () => {
@@ -162,6 +199,8 @@ export class TillEnrolScreen extends LitElement {
     super.disconnectedCallback();
     this.#requestGeneration++;
     this.#cancelWindowCheck();
+    this.#detailsRead?.abort();
+    this.#detailsRead = undefined;
     this.#pairingName = "";
     this.#scope?.dispose();
     this.#scope = undefined;
@@ -262,6 +301,7 @@ export class TillEnrolScreen extends LitElement {
   /** A transient failure keeps waiting: a knock the device abandons on a network blip cannot be
    * resumed. */
   async #tick(): Promise<void> {
+    if (this.phase !== "waiting" || this.#detailsRead) return;
     const generation = this.#requestGeneration;
     let status: string;
     try {
@@ -269,20 +309,36 @@ export class TillEnrolScreen extends LitElement {
     } catch {
       return;
     }
-    if (!this.isConnected || generation !== this.#requestGeneration) return;
+    if (generation !== this.#requestGeneration || this.phase !== "waiting" || this.#detailsRead)
+      return;
     if (status === "approved") {
       this.#clock.stop();
-      this.dispatchEvent(
-        new CustomEvent("enrolled", {
-          detail: { deviceId: this.joinId },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      await this.#confirmPairing(this.joinId);
     } else if (status === "not_approved") {
       this.#clock.stop();
       this.phase = "refused";
     }
+  }
+
+  async #confirmPairing(deviceId: string): Promise<void> {
+    const read = new AbortController();
+    this.#detailsRead = read;
+    const signal = AbortSignal.any([read.signal, AbortSignal.timeout(500)]);
+    const identity = await this.api.getDeviceIdentity({ signal }).catch(() => undefined);
+    if (read.signal.aborted) return;
+    this.#detailsRead = undefined;
+    this.#pairedKind =
+      identity?.deviceId === deviceId ? kindOfFormFactor(identity.formFactor) : undefined;
+    if (this.#pairedKind !== undefined && identity !== undefined) this.#pairingName = identity.name;
+    this.phase = "paired";
+    await this.updateComplete;
+    if (this.phase !== "paired") return;
+    this.shadowRoot!.querySelector<HTMLElement>("#paired-heading")?.focus();
+    this.#pairedPause.schedule(() => {
+      this.dispatchEvent(
+        new CustomEvent("enrolled", { detail: { deviceId }, bubbles: true, composed: true }),
+      );
+    });
   }
 
   override render(): TemplateResult {
@@ -295,7 +351,9 @@ export class TillEnrolScreen extends LitElement {
           .loadLocales=${() => this.api.getLocales().then((r) => r.locales)}
         ></wt-language-chooser>
       </div>
-      <section class=${this.phase === "dashboard" ? "screen dashboard-wait" : "screen"}>
+      <section
+        class=${this.phase === "dashboard" ? "screen dashboard-wait" : this.phase === "paired" ? "screen paired" : "screen"}
+      >
         ${
           this.phase === "waiting"
             ? this.#renderWaiting()
@@ -303,7 +361,9 @@ export class TillEnrolScreen extends LitElement {
               ? this.#renderRefused()
               : this.phase === "dashboard"
                 ? this.#renderDashboardWait()
-                : this.#renderName()
+                : this.phase === "paired"
+                  ? this.#renderPaired()
+                  : this.#renderName()
         }
       </section>
     `;
@@ -408,6 +468,27 @@ export class TillEnrolScreen extends LitElement {
       >
         ${t("device.join_retry")}
       </wt-button>
+    `;
+  }
+
+  #renderPaired(): TemplateResult {
+    const opening =
+      this.#pairedKind === "pos"
+        ? "device.paired_open_login"
+        : this.#pairedKind === "kds_station"
+          ? "device.paired_open_kitchen"
+          : "device.paired_open";
+    return html`
+      ${largeSuccessMark}
+      <h1 class="title" id="paired-heading" tabindex="-1" aria-describedby="paired-venue">
+        ${fill(t("device.paired_title"), { name: this.#pairingName })}
+      </h1>
+      <p id="paired-venue">
+        ${fill(t("device.paired_venue"), { venue: this.venueDisplayName })}${this.#pairedKind === "pos" ? ` ${t("device.paired_staff")}` : ""}
+      </p>
+      <p class="hint dashboard-status" role="status">
+        <wt-spinner size="lg" decorative></wt-spinner>${t(opening)}
+      </p>
     `;
   }
 }

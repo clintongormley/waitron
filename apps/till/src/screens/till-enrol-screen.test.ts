@@ -7,7 +7,7 @@ import { expectChooserFaces, cleanupWidgets, mountWidget } from "../widgets/test
 import { TillEnrolScreen } from "./till-enrol-screen.js";
 import type { TillApi } from "../api/client.js";
 
-type JoinVerbs = "join" | "joinStatus" | "pairingWindow" | "getLocales";
+type JoinVerbs = "join" | "joinStatus" | "pairingWindow" | "getLocales" | "getDeviceIdentity";
 function stubApi(overrides: Partial<Record<JoinVerbs, unknown>> = {}): TillApi {
   return {
     join: vi.fn().mockResolvedValue({ joinId: "jr-1", verificationNumber: "47" }),
@@ -196,17 +196,25 @@ it("submits on Enter from the name field itself", async () => {
   expect(query(el, "[data-number]")).not.toBeNull();
 });
 
-it("polls the status route and emits `enrolled` carrying the joinId as the deviceId when approved", async () => {
+it("keeps the approved till's confirmation and device id despite an older status reply", async () => {
   vi.useFakeTimers();
   try {
+    let finishOlderPoll!: (result: { status: "approved" }) => void;
+    let finishDetails!: (result: unknown) => void;
+    const identity = { deviceId: "jr-77", name: "Patio", formFactor: "pos", kitchenScreens: [] };
     const joinStatus = vi
       .fn()
-      .mockResolvedValueOnce({ status: "pending" })
+      .mockImplementationOnce(() => new Promise((resolve) => (finishOlderPoll = resolve)))
       .mockResolvedValue({ status: "approved" });
     const { el } = await mountWidget<TillEnrolScreen>("till-enrol-screen", {
+      venueDisplayName: "Harbour Cafe",
       api: stubApi({
         join: vi.fn().mockResolvedValue({ joinId: "jr-77", verificationNumber: "31" }),
         joinStatus,
+        getDeviceIdentity: vi
+          .fn()
+          .mockImplementationOnce(() => new Promise((resolve) => (finishDetails = resolve)))
+          .mockResolvedValue(identity),
       }),
     });
     await flushFake(el);
@@ -220,20 +228,66 @@ it("polls the status route and emits `enrolled` carrying the joinId as the devic
     expect(joinStatus).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(2_000);
     expect(joinStatus).toHaveBeenCalledTimes(1);
-    expect(enrolled).not.toHaveBeenCalled(); // still pending
+    expect(enrolled).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(2_000);
-    await el.updateComplete;
-    // The detail carries the join request's id, which accept carries onto the devices row — and NOT the
-    // name or form factor, which this device is never told.
+    finishOlderPoll({ status: "approved" });
+    await flushFake(el);
+    expect(query(el, "[data-number]")).not.toBeNull();
+    finishDetails(identity);
+    await flushFake(el);
+    expect(query(el, "h1")?.textContent?.trim()).toBe("Patio is paired");
+    expect(el.shadowRoot!.textContent).toContain(
+      "It’s now part of Harbour Cafe. Staff can log in.",
+    );
+    expect(query(el, '[role="status"]')?.textContent).toContain("Opening log in…");
+    expect(query(el, "[data-number]")).toBeNull();
+    await vi.advanceTimersByTimeAsync(1_999);
+    expect(enrolled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
     expect(enrolled).toHaveBeenCalledWith({ deviceId: "jr-77" });
     // Approval stops the poll: no further asking against a screen the parent is about to replace.
     const calls = joinStatus.mock.calls.length;
     await vi.advanceTimersByTimeAsync(10_000);
     expect(joinStatus.mock.calls.length).toBe(calls);
+    expect(enrolled).toHaveBeenCalledTimes(1);
   } finally {
     vi.useRealTimers();
   }
 });
+
+it.each([
+  ["kds", "jr-1", "Pass is paired", "Opening kitchen screen…"],
+  ["unknown", "jr-1", "Front counter is paired", "Opening…"],
+  [undefined, "jr-1", "Front counter is paired", "Opening…"],
+  ["pos", "another-device", "Front counter is paired", "Opening…"],
+])(
+  "shows the paired confirmation for a %s details reply about %s",
+  async (formFactor, deviceId, title, status) => {
+    vi.useFakeTimers();
+    try {
+      const { el } = await mountWidget<TillEnrolScreen>("till-enrol-screen", {
+        venueDisplayName: "Harbour Cafe",
+        api: stubApi({
+          joinStatus: async () => ({ status: "approved" }),
+          getDeviceIdentity: async () => {
+            if (formFactor === undefined) throw new Error("Connection lost");
+            return { deviceId, name: "Pass", formFactor, kitchenScreens: [] };
+          },
+        }),
+      });
+      typeName(el, "Front counter");
+      await flushFake(el);
+      query(el, "[data-submit]")!.click();
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(query(el, "h1")?.textContent?.trim()).toBe(title);
+      expect(el.shadowRoot!.textContent).toContain("It’s now part of Harbour Cafe.");
+      expect(el.shadowRoot!.textContent).not.toContain("Staff can log in.");
+      expect(query(el, '[role="status"]')?.textContent?.trim()).toBe(status);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
 
 it("keeps waiting through a transient status failure — the admin has not answered either way", async () => {
   vi.useFakeTimers();

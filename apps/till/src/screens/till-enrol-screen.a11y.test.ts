@@ -3,8 +3,9 @@ import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/
 import "./till-enrol-screen.js";
 import type { TillEnrolScreen } from "./till-enrol-screen.js";
 import type { TillApi } from "../api/client.js";
+import type { ReadOptions } from "../api/till-request.js";
 
-type JoinVerbs = "join" | "joinStatus" | "pairingWindow" | "getLocales";
+type JoinVerbs = "join" | "joinStatus" | "pairingWindow" | "getLocales" | "getDeviceIdentity";
 function stubApi(overrides: Partial<Record<JoinVerbs, unknown>> = {}): TillApi {
   return {
     join: vi.fn().mockResolvedValue({ joinId: "jr-1", verificationNumber: "47" }),
@@ -71,6 +72,39 @@ describe.each(["light", "dark"] as const)("till-enrol-screen a11y (%s theme)", (
     expect(el.shadowRoot!.querySelector("[data-start-over]")).not.toBeNull();
     expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent).toContain(
       "Waiting for the dashboard",
+    );
+    const ring = el.shadowRoot!.querySelector("wt-spinner")!.shadowRoot!.querySelector(".ring")!;
+    expect(getComputedStyle(ring).borderRightColor).not.toBe("rgba(0, 0, 0, 0)");
+    expect(getComputedStyle(ring).borderTopColor).not.toBe(getComputedStyle(ring).borderRightColor);
+    await expectNoA11yViolations(host);
+  });
+
+  it.each(["saved", "timed-out"])("focuses the confirmation with %s details", async (details) => {
+    const identity = { deviceId: "jr-1", name: "Patio", formFactor: "pos", kitchenScreens: [] };
+    const { el, host } = await mountWidget<TillEnrolScreen>(
+      "till-enrol-screen",
+      {
+        venueDisplayName: "Harbour Cafe",
+        api: stubApi({
+          joinStatus: async () => ({ status: "approved" }),
+          getDeviceIdentity: ({ signal }: ReadOptions) => {
+            if (details === "saved") return Promise.resolve(identity);
+            return new Promise((_, reject) => {
+              signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+            });
+          },
+        }),
+      },
+      theme,
+    );
+    await knock(el);
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("h1")?.textContent?.trim(), { timeout: 4_000 })
+      .toBe(details === "saved" ? "Patio is paired" : "Front counter is paired");
+    expect(el.shadowRoot!.activeElement?.id).toBe("paired-heading");
+    expect(getComputedStyle(el.shadowRoot!.querySelector("#paired-venue")!).fontSize).toBe("16px");
+    expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      details === "saved" ? "Opening log in…" : "Opening…",
     );
     await expectNoA11yViolations(host);
   });

@@ -16,7 +16,7 @@ import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { codeOf, codeMessage } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
-import { pairedHeadingStyles, pairedHeadingTick } from "./device-pairing-fields.js";
+import { pairedHeadingStyles, pairedHeadingTick } from "@waitron/ui/src/paired-heading.js";
 import "@waitron/ui/src/components/wt-card.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { FirstListRead } from "./first-list-read.js";

@@ -8,7 +8,7 @@ import type { TillApi } from "../api/client.js";
 import type { DevDeviceList } from "../api/device-session-api.js";
 import type { TillEnrolScreen } from "./till-enrol-screen.js";
 
-type ChooserVerbs = "getDevDevices" | "join" | "joinStatus" | "getLocales";
+type ChooserVerbs = "getDevDevices" | "join" | "joinStatus" | "getLocales" | "getDeviceIdentity";
 function stubApi(overrides: Partial<Record<ChooserVerbs, unknown>> = {}): TillApi {
   return {
     getDevDevices: vi.fn().mockResolvedValue(emptyList()),
@@ -246,9 +246,16 @@ describe("till-device-chooser", () => {
     try {
       const navigate = vi.fn();
       const { el } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
+        venueDisplayName: "Harbour Cafe",
         api: stubApi({
           join: vi.fn().mockResolvedValue({ joinId: "fresh-99", verificationNumber: "47" }),
           joinStatus: vi.fn().mockResolvedValue({ status: "approved" }),
+          getDeviceIdentity: async () => ({
+            deviceId: "fresh-99",
+            name: "Front",
+            formFactor: "pos",
+            kitchenScreens: [],
+          }),
         }),
         navigate,
       });
@@ -271,6 +278,10 @@ describe("till-device-chooser", () => {
       screen.shadowRoot!.querySelector<HTMLElement>("[data-submit]")!.click();
       await vi.advanceTimersByTimeAsync(0);
       await screen.updateComplete;
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(screen.shadowRoot!.textContent).toContain("Harbour Cafe");
+      expect(sessionStorage.getItem(DEV_DEVICE_STORAGE_KEY)).toBeNull();
+      expect(navigate).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(2_000);
       await el.updateComplete;
       expect(sessionStorage.getItem(DEV_DEVICE_STORAGE_KEY)).toBe("fresh-99");
