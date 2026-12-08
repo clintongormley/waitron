@@ -1304,10 +1304,10 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Este ordre de plat ja no existix",
   },
   "device.not_found": {
-    en: "That device no longer exists",
-    es: "Ese dispositivo ya no existe",
-    "ca-ES": "Aquest dispositiu ja no existeix",
-    "ca-ES-valencia": "Este dispositiu ja no existix",
+    en: "That device no longer exists.",
+    es: "Ese dispositivo ya no existe.",
+    "ca-ES": "Aquest dispositiu ja no existeix.",
+    "ca-ES-valencia": "Este dispositiu ja no existix.",
   },
   // `device.join_mismatch` is terminal: the server has already deleted the request, so the copy
   // sends the operator back to the device rather than inviting a second tap.

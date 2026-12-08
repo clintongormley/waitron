@@ -599,7 +599,8 @@ What each element sends, and what its code does not show at a glance:
 - `wt-banner`: the host takes `role="status"` unless given a role. `wt-banner-action` — `{}`
   (the click is stopped). For `variant="floating-dismissible"`, put the banner in a positioned
   container below the list toolbar and give it a localized `close-label`. The banner floats over
-  the rows and defaults to `role="alert"`. Handle `wt-close` — `{}` — to clear the message.
+  the rows and defaults to `role="alert"`. Close uses a thin 16 px mark and a 44 px target.
+  Handle `wt-close` — `{}` — to clear the message.
 - `ListRefusalActions`: give it the list's selector and a callback that clears the action
   message. Add its styles to the host and render the message at the list boundary,
   using `row-refusal` for `wt-data-table` to keep its headings clear. It handles Close and list menu, search,

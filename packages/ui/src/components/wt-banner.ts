@@ -121,7 +121,7 @@ export class WtBanner extends LitElement {
     return this.closeLabel === ""
       ? nothing
       : html`<wt-icon-button
-          icon="close"
+          icon="close-thin"
           .label=${this.closeLabel}
           @click=${this.#onClose}
         ></wt-icon-button>`;

@@ -209,6 +209,12 @@ test("the floating refusal announces the failure and its Close button emits wt-c
   expect(control.getAttribute("aria-label")).toBe("Close");
   expect(control.getBoundingClientRect().height).toBe(44);
   expect(control.getBoundingClientRect().width).toBe(44);
+  const closeIcon = control.querySelector("wt-icon")!;
+  await closeIcon.updateComplete;
+  const drawing = closeIcon.shadowRoot!.querySelector("svg")!;
+  expect(drawing.getBoundingClientRect().width).toBe(16);
+  expect(drawing.getBoundingClientRect().height).toBe(16);
+  expect(drawing.getBBox().width).toBe(12);
   const closed = vi.fn();
   host.addEventListener("wt-close", closed);
   control.focus();

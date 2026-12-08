@@ -148,11 +148,13 @@ export function dangerPanelStyles(panel: string): CSSResult {
     ${at}[data-floating-refusal] > wt-icon-button {
       flex: none;
       margin: 0;
+      --wt-font-size-md: var(--wt-space-4);
     }
 
     ${at}[data-floating-refusal] > wt-icon-button::part(button) {
       border-color: transparent;
       background: transparent;
+      color: var(--wt-color-text-muted);
     }
 
     @media (forced-colors: active) {

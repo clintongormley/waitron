@@ -60,6 +60,15 @@ it("explains the size and free-space limits that can stop a backup check", () =>
   );
 });
 
+it.each([
+  ["en", "That device no longer exists."],
+  ["es", "Ese dispositivo ya no existe."],
+  ["ca-ES", "Aquest dispositiu ja no existeix."],
+  ["ca-ES-valencia", "Este dispositiu ja no existix."],
+])("ends the missing-device refusal with a full stop in %s", (locale, sentence) => {
+  expect(codeMessage("device.not_found", locale)).toBe(sentence);
+});
+
 it("names the deleted menu in the shared Spanish refusal", () => {
   expect(codeMessage("menu.deleted", "es")).toBe("Se ha eliminado esta carta o este menú.");
 });
