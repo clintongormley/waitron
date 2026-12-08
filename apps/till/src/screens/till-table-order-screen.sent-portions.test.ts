@@ -9,7 +9,7 @@ import {
 import type { WtAnswerRow, WtRowActions } from "@waitron/ui";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CurrentOrderRow, TabLine } from "../api/kitchen-api.js";
-import { es } from "../i18n/strings.js";
+import { en, es } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import {
@@ -760,6 +760,39 @@ it("the which-part step says its counts in Spanish, one served portion in the si
       es["table.part_served"].replace("{n}", "2"),
     ]);
 });
+
+it.each(["en", "es"] as const)(
+  "a part-served measured dish's sheet counts what is served with its unit (%s)",
+  async (locale) => {
+    setLocale(locale);
+    const strings = locale === "en" ? en : es;
+    const measured = { countsWholePortions: false, unitName: { en: "ml", es: "ml" } };
+    const juice = row("j-1", "Juice", "250.000", {
+      ...measured,
+      servedQuantity: "100.000",
+      kitchen: { stationId: "grill", movable: true, state: "queued", firedAt: fired },
+    });
+    const [line] = steakLines("j-1", 1, "fired");
+    const { el } = await mount({
+      currentOrders: current({
+        reminder: null,
+        groups: [currentGroup("g1", 3, "fired", [juice])],
+        ungrouped: [],
+      }),
+      groups,
+      now,
+      bills: [bill],
+      lines: [{ ...line!, ...measured, name: "Juice", quantity: "250.000", portion: false }],
+    });
+    await resized(el);
+    const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
+    await panel.updateComplete;
+    await openSentDetails(panel, "j-1");
+    expect(text(facts(el))).toContain(
+      strings["table.row_served_of"].replace("{served}", "100 ml").replace("{quantity}", "250 ml"),
+    );
+  },
+);
 
 it("a part-served row whose served part may not be cancelled cancels the rest without asking", async () => {
   const el = await openPartServed({ bills: [{ ...bill, status: "settled" }] });
