@@ -10971,8 +10971,8 @@ it.each(["home", "clash"] as const)(
 );
 
 describe("inline translation application leave paths", () => {
-  it.each(["navigation", "locale", "logout", "editor"] as const)(
-    "%s retains translation edits on Keep and performs the action after Discard",
+  it.each(["navigation", "locale", "logout", "editor", "Back during Save"] as const)(
+    "%s while a translation draft is open",
     async (route) => {
       const config = { defaultLanguage: "en", languages: ["en", "es"] };
       const row = {
@@ -10998,7 +10998,12 @@ describe("inline translation application leave paths", () => {
           expected: `baseline-${language}`,
         })),
       };
+      let finishSave = () => {};
+      const save = new Promise((resolve) => {
+        finishSave = () => resolve({ saved: [{ ...row.cells[1], text: "New customer soup" }] });
+      });
       const api = stubApi({
+        saveContentTranslations: vi.fn(() => save),
         getMe: vi.fn().mockResolvedValue({
           ...meResponse,
           permissions: ["person.manage", "menu.manage", "venue.view"],
@@ -11064,6 +11069,18 @@ describe("inline translation application leave paths", () => {
       await field.updateComplete;
       await userEvent.fill(field.shadowRoot!.querySelector("input")!, "New customer soup");
       await form.updateComplete;
+      const warning = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+      if (route === "Back during Save") {
+        form.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
+        await vi.waitFor(() => expect(api.saveContentTranslations).toHaveBeenCalledOnce());
+        history.back();
+        await vi.waitFor(() => expect(warning.open).toBe(true));
+        finishSave();
+        await vi.waitFor(() => expect(location.pathname).toBe("/translations"));
+        expect(warning.open).toBe(false);
+        expect(form.open).toBe(false);
+        return;
+      }
       const act = () => {
         if (route === "navigation") navStaff(el)!.click();
         else if (route === "editor")
@@ -11072,7 +11089,6 @@ describe("inline translation application leave paths", () => {
           emit(shellChooser(el)!, "wt-locale-selected", { code: "en-GB" });
         else logoutBtn(el)!.click();
       };
-      const warning = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
       act();
       await vi.waitFor(() => expect(warning.open).toBe(true));
       await warning.updateComplete;
@@ -11080,7 +11096,7 @@ describe("inline translation application leave paths", () => {
       await vi.waitFor(() => expect(warning.open).toBe(false));
       expect(form.open).toBe(true);
       expect(field.value).toBe("New customer soup");
-      expect(location.pathname).toBe("/translations");
+      expect(location.pathname).toBe("/translations/language/es/view/missing");
       expect(api.logout).not.toHaveBeenCalled();
       expect(api.putLocale).not.toHaveBeenCalled();
       await new Promise((resolve) => requestAnimationFrame(resolve));

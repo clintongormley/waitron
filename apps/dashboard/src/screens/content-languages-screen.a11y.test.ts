@@ -3,7 +3,7 @@ import type {
   TranslationItemPage,
   TranslationCell,
 } from "@waitron/menu/src/content-translation-types.js";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DashboardApi, LanguageTranslationGaps } from "../api/client.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import { page, userEvent } from "vitest/browser";
@@ -107,7 +107,12 @@ async function flush(el: ContentLanguagesScreen): Promise<void> {
   await el.updateComplete;
 }
 
-afterEach(cleanupWidgets);
+const initialUrl = location.href;
+beforeEach(() => history.replaceState(null, "", "/translations"));
+afterEach(() => {
+  cleanupWidgets();
+  history.replaceState(null, "", initialUrl);
+});
 
 describe.each(["light", "dark"] as const)("content-languages-screen a11y (%s theme)", (theme) => {
   it.each([
@@ -145,7 +150,7 @@ describe.each(["light", "dark"] as const)("content-languages-screen a11y (%s the
         "[data-test=missing-translations-ca]",
       )!;
       await action.updateComplete;
-      const trigger = action.shadowRoot!.querySelector("button")!;
+      const trigger = action.shadowRoot!.querySelector("a")!;
       const icon = action.querySelector("wt-icon")!;
       await icon.updateComplete;
       expect(icon.shadowRoot!.querySelector("svg")).not.toBeNull();

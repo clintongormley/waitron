@@ -8,9 +8,9 @@ export function leftToBrowser(event: MouseEvent): boolean {
 
 /** Opens a click on a same-origin link accepted by `isAppPath` inside `host` with `open` instead of
  * the browser, and returns the function that stops it. Listening in the capture phase, this runs
- * before an anchor's own click handler, so an anchor that handles a plain click itself says so
- * with `data-own-click`. A disabled anchor's navigation is cancelled here; its own click handler
- * still runs. */
+ * before an anchor's own click handler. Put `data-own-click` on the anchor, or on the element
+ * whose shadow root renders it, to handle a plain click there. A disabled anchor's navigation is
+ * cancelled here; its own click handler still runs. */
 export function captureAppLinks(
   host: HTMLElement,
   isAppPath: (path: string) => boolean,
@@ -29,9 +29,11 @@ export function captureAppLinks(
       event.preventDefault();
       return;
     }
+    const root = anchor.getRootNode();
     if (
       leftToBrowser(event) ||
       anchor.hasAttribute("data-own-click") ||
+      (root instanceof ShadowRoot && root.host.hasAttribute("data-own-click")) ||
       anchor.hasAttribute("download") ||
       anchor.getAttribute("href")?.startsWith("#") ||
       (anchor.target !== "" && anchor.target !== "_self")

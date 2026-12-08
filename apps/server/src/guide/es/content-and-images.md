@@ -50,7 +50,8 @@ la tarjeta muestra un aviso.
 
 Abre **Traducciones** en **Productos y cartas** o sigue el enlace de la tarjeta de idiomas.
 Pulsa el número de nombres pendientes para traducirlos. Elige **Editar todo** para incluir nombres
-que ya tienen texto o para editar una variante regional. Puedes editar los nombres regionales de
+que ya tienen texto o para editar una variante regional. Abre la fila del idioma o su número de
+nombres pendientes en una pestaña nueva para conservar la lista en la primera pestaña. Puedes editar los nombres regionales de
 productos, variantes, opciones, extras, cartas, menús, secciones, carpetas incluidas, unidades,
 orden de platos, fotos y motivos de cancelación y descuento. Los recuentos y **Traducir todo**
 no incluyen las variantes regionales.

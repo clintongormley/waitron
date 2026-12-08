@@ -2,6 +2,7 @@ import { isDashboardPath } from "@waitron/shared";
 import { afterEach, expect, it, vi } from "vitest";
 import { captureAppLinks, leftToBrowser } from "./app-links.js";
 import { NavigationGuard } from "./navigation-guard.js";
+import "./components/wt-button.js";
 
 const originalUrl = location.href;
 const cleanups: (() => void)[] = [];
@@ -90,6 +91,23 @@ it("captures a link inside a shadow root through the composed path", () => {
   const event = click(label);
   expect(opened).toEqual(["/shadow"]);
   expect(event.defaultPrevented).toBe(true);
+});
+
+it("lets a link button with data-own-click handle its own in-place action", async () => {
+  const { host, opened } = fixture({});
+  const button = document.createElement("wt-button");
+  button.href = "/translations/language/de/view/missing";
+  button.setAttribute("data-own-click", "");
+  button.textContent = "3 missing";
+  host.append(button);
+  await button.updateComplete;
+  const ownClick = vi.fn((event: Event) => event.preventDefault());
+  button.addEventListener("click", ownClick);
+
+  click(button.shadowRoot!.querySelector("a")!);
+
+  expect(ownClick).toHaveBeenCalledOnce();
+  expect(opened).toEqual([]);
 });
 
 it("leaves a click another listener already cancelled alone", () => {

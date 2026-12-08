@@ -99,6 +99,7 @@ export const dashboardPath: UrlPathConfig = {
     units: { view: "view", unit: "unit" },
     staff: { person: "person" },
     "access-roles": { role: "role" },
+    translations: { language: "language", view: "view" },
     courses: { course: "course", names: "names" },
     extras: { list: "list" },
     options: { list: "list", [optionEditor]: optionEditor },
