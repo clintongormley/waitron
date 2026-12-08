@@ -9,12 +9,7 @@ import { fill } from "../i18n/t.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { mainLast } from "./sideways-foot.js";
 import { cashTyped } from "../state/cash-amounts.js";
-import {
-  customGuestTip,
-  guestTipOptions,
-  type GuestTipOption,
-  type GuestTipPercent,
-} from "../state/guest-tip.js";
+import { guestTipOptions, type GuestTipOption, type GuestTipPercent } from "../state/guest-tip.js";
 import {
   amountEntry,
   keypadAmountEntryStyles,
@@ -59,17 +54,22 @@ export const guestTipStyles = css`
   }
 `;
 
+/** The heading of step 2, the percentages, or with `custom` of step 3, the custom amount. */
 export function guestTipHeading(
   labels: GuestBillLabels,
   total: string | null,
   language: string,
+  custom: boolean,
 ): TemplateResult {
-  return html`<h2 id="guest-bill-heading" tabindex="-1">${labels.tipHeading}</h2>
+  const heading = custom ? labels.customHeading : labels.tipHeading;
+  return html`<h2 id="guest-bill-heading" tabindex="-1">${heading}</h2>
     ${
       total === null
         ? nothing
-        : html`<p class="when" data-guest-tip-bill>
-            ${fill(labels.tipOnBill, { amount: formatMoney(total, language) })}
+        : html`<p class="when" ?data-guest-tip-bill=${!custom} ?data-guest-custom-bill=${custom}>
+            ${fill(custom ? labels.customOnBill : labels.tipOnBill, {
+              amount: formatMoney(total, language),
+            })}
           </p>`
     }`;
 }
@@ -106,27 +106,14 @@ export function guestTipChoices(
     </div>`;
 }
 
-export function guestCustomHeading(
-  labels: GuestBillLabels,
-  total: string | null,
-  language: string,
-): TemplateResult {
-  return html`<h2 id="guest-bill-heading" tabindex="-1">${labels.customHeading}</h2>
-    ${
-      total === null
-        ? nothing
-        : html`<p class="when" data-guest-custom-bill>
-            ${fill(labels.customOnBill, { amount: formatMoney(total, language) })}
-          </p>`
-    }`;
-}
-
 export interface GuestCustomEntry {
   labels: GuestBillLabels;
   total: string | null;
   /** The total typed, in the dot-decimal form the field and keypad hand back, or the field's own
    * text when that is not a number. */
   typed: string;
+  /** The tip above the bill that `typed` comes to, null while there is none. */
+  tip: string | null;
   language: string;
   compact: boolean;
   /** Done's action, which Enter also takes; null while Done stays off. */
@@ -139,6 +126,7 @@ export function guestCustomEntry({
   labels,
   total,
   typed,
+  tip,
   language,
   compact,
   done,
@@ -170,7 +158,6 @@ export function guestCustomEntry({
     },
     enter: () => done?.(),
   });
-  const tip = formatMoney(customGuestTip(total, typed)?.tip ?? "0.00", language);
   const [before, after = ""] = labels.customTip.split("{amount}");
   return html`<div class="custom" lang=${language}>
     ${entry.field}
@@ -178,7 +165,7 @@ export function guestCustomEntry({
       <span
         >${total === null ? nothing : fill(labels.customBill, { amount: formatMoney(total, language) })}</span
       >
-      <span>${before}<b>${tip}</b>${after}</span>
+      <span>${before}<b>${formatMoney(tip ?? "0.00", language)}</b>${after}</span>
     </p>
     ${entry.pad}
   </div>`;

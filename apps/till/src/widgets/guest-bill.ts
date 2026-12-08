@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
   adjustmentLabel,
@@ -28,6 +29,7 @@ import {
   chosenGuestTip,
   customGuestTip,
   guestTipShown,
+  type CustomGuestTip,
   type GuestTipPercent,
 } from "../state/guest-tip.js";
 import { compactKeys } from "./compact-keys.js";
@@ -35,7 +37,6 @@ import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { SidewaysFoot, mainLast } from "./sideways-foot.js";
 import {
   guestCustomEntry,
-  guestCustomHeading,
   guestTipChoices,
   guestTipFoot,
   guestTipHeading,
@@ -243,8 +244,7 @@ export class TillGuestBill extends LitElement {
   }
 
   /** Step 3's Done, null while it stays off. */
-  #customDone(): (() => void) | null {
-    const custom = customGuestTip(this.view.total, this.typed);
+  #customDone(custom: CustomGuestTip | null): (() => void) | null {
     const tip = custom?.tip;
     return custom === null ? null : tip ? () => this.#tipDone(tip) : () => this.#done();
   }
@@ -351,15 +351,14 @@ export class TillGuestBill extends LitElement {
     const opened = `${formatAbsoluteDate(view.shownAt, language)}, ${formatClockTime(view.shownAt, undefined, language)}`;
     return html`<div class="heading" lang=${language} data-guest-part>
       ${
-        step === "custom"
-          ? guestCustomHeading(labels, view.total, language)
-          : step === "tip"
-            ? guestTipHeading(labels, view.total, language)
-            : html`<p class="venue" data-guest-venue>${view.venueName}</p>
-                <h2 id="guest-bill-heading" tabindex="-1">${labels.heading}</h2>
-                <p class="when" data-guest-when>
-                  ${fill(labels.table, { table: view.table })} · ${opened}
-                </p>`
+        step === "bill"
+          ? html`<p class="venue" data-guest-venue>${view.venueName}</p>
+              <h2 id="guest-bill-heading" tabindex="-1">${labels.heading}</h2>
+              <p class="when" data-guest-when>
+                ${fill(labels.table, { table: view.table })} · ${opened}
+              </p>`
+          : // A heading element of its own for each step, not one whose words change in place.
+            keyed(step, guestTipHeading(labels, view.total, language, step === "custom"))
       }
     </div>`;
   }
@@ -368,7 +367,8 @@ export class TillGuestBill extends LitElement {
     const { view } = this;
     const tipStep = this.#onTipStep;
     const step = this.#onCustomStep ? "custom" : tipStep ? "tip" : "bill";
-    const customDone = step === "custom" ? this.#customDone() : null;
+    const custom = step === "custom" ? customGuestTip(view.total, this.typed) : null;
+    const customDone = this.#customDone(custom);
     const language = guestLanguage(view, this.picked);
     const labels = guestBillLabelsFor(language);
     const sideways = this.#landscape.matches;
@@ -400,6 +400,7 @@ export class TillGuestBill extends LitElement {
               labels,
               total: view.total,
               typed: this.typed,
+              tip: custom?.tip ?? null,
               language,
               compact: this.#compactKeys.matches,
               done: customDone,

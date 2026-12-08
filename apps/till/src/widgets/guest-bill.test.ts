@@ -118,6 +118,18 @@ const choices = (el: TillGuestBill) =>
 const menuOpen = (el: TillGuestBill) =>
   chip(el)!.shadowRoot!.querySelector("[popover]")!.matches(":popover-open");
 
+type FootButton = HTMLElement & { variant: string; disabled: boolean };
+const foot = (el: TillGuestBill) =>
+  [...root(el).querySelectorAll<FootButton>("wt-foot-button-bar wt-button")].map((button) => ({
+    text: button.textContent!.trim(),
+    variant: button.variant,
+    disabled: button.disabled,
+  }));
+async function press(el: TillGuestBill, selector: string) {
+  root(el).querySelector(selector)!.shadowRoot!.querySelector<HTMLElement>("button")!.click();
+  await el.updateComplete;
+}
+
 async function pick(el: TillGuestBill, code: string) {
   await chip(el)!.updateComplete;
   await userEvent.click(chip(el)!.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
@@ -419,26 +431,12 @@ describe("till-guest-bill", () => {
 });
 
 describe("till-guest-bill's tip", () => {
-  const foot = (el: TillGuestBill) =>
-    [
-      ...root(el).querySelectorAll<HTMLElement & { variant: string; disabled: boolean }>(
-        "wt-foot-button-bar wt-button",
-      ),
-    ].map((button) => ({
-      text: button.textContent!.trim(),
-      variant: button.variant,
-      disabled: button.disabled,
-    }));
   const tiles = (el: TillGuestBill) =>
     [...root(el).querySelectorAll<HTMLElement>("[data-guest-tip]")].map((tile) => ({
       label: tile.shadowRoot!.querySelector('[part="label"]')!.textContent!.trim(),
       hint: tile.shadowRoot!.querySelector('[part="hint"]')?.textContent?.trim() ?? "",
       pressed: tile.shadowRoot!.querySelector("button")!.getAttribute("aria-pressed"),
     }));
-  async function press(el: TillGuestBill, selector: string) {
-    root(el).querySelector(selector)!.shadowRoot!.querySelector<HTMLElement>("button")!.click();
-    await el.updateComplete;
-  }
   const focusTile = (el: TillGuestBill, percent: number) => {
     const tile = root(el).querySelector<HTMLElement>(`[data-guest-tip="${percent}"]`)!;
     tile.shadowRoot!.querySelector<HTMLElement>("button")!.focus();
@@ -1027,17 +1025,6 @@ describe("till-guest-bill on a sideways phone", () => {
 });
 
 describe("till-guest-bill's custom amount", () => {
-  type Button = HTMLElement & { variant: string; disabled: boolean };
-  const foot = (el: TillGuestBill) =>
-    [...root(el).querySelectorAll<Button>("wt-foot-button-bar wt-button")].map((button) => ({
-      text: button.textContent!.trim(),
-      variant: button.variant,
-      disabled: button.disabled,
-    }));
-  async function press(el: TillGuestBill, selector: string) {
-    root(el).querySelector(selector)!.shadowRoot!.querySelector<HTMLElement>("button")!.click();
-    await el.updateComplete;
-  }
   async function type(el: TillGuestBill, keys: string) {
     for (const key of keys) {
       const pad = root(el).querySelector("till-numeric-pad")!;
