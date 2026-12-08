@@ -826,3 +826,10 @@ describe("the till's Spanish uses one word per thing (design §7.18)", () => {
     expect(dropped.some(([word]) => word.test(prose(text)))).toBe(!allowed);
   });
 });
+
+it.each(Object.entries(catalogues))(
+  "keeps the dot of Pay the rest with its word, so a wrap puts the amount on its own line (%s)",
+  (_locale, catalogue) => {
+    expect(catalogue["paid.pay_the_rest"]).toMatch(/\S\u00a0· \{amount\}$/);
+  },
+);
