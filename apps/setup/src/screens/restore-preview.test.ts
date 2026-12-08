@@ -214,20 +214,18 @@ it("refuses a filing backup that holds no master key beside the review action, o
   );
   await fill(el);
   review(el);
-  const actions = () =>
-    child(el)!.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.textContent;
+  const refusal = () =>
+    child(el)!
+      .shadowRoot!.querySelector("wt-form-actions")!
+      .shadowRoot!.querySelector("[data-error]")?.textContent;
   await vi.waitFor(() =>
-    expect(actions()).toContain(
-      "This backup holds no master key, so it cannot be restored. Choose a newer backup.",
-    ),
+    expect(refusal()).toBe("This backup holds no master key, so it cannot be restored."),
   );
   expect(child(el)!.shadowRoot!.querySelector("[data-test=selected-copy]")).toBeNull();
   expect(child(el)!.shadowRoot!.querySelector("setup-recovery-allocation")).toBeNull();
   setLocale("es-ES");
   await child(el)!.updateComplete;
-  expect(actions()).toContain(
-    "Esta copia no contiene clave maestra, así que no se puede restaurar. Elige una copia más reciente.",
-  );
+  expect(refusal()).toBe("Esta copia no contiene clave maestra, así que no se puede restaurar.");
 });
 it("names the Selected backup's master key in English and Spanish", async () => {
   const { el } = await mount(

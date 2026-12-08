@@ -189,7 +189,12 @@ it("reviews the folder the owner chooses when the bucket holds several copies", 
   const { el } = await mount("bucket", transport);
   click(el);
   const choice = () => el.shadowRoot!.querySelector<HTMLElement>("[data-test=folder-choice]")!;
-  await vi.waitFor(() => expect(choice()).not.toBeNull());
+  const refusal = () => choice()?.shadowRoot?.querySelector("[data-error]")?.textContent;
+  await vi.waitFor(() => expect(refusal()).toBe("This folder holds several copies."));
+  setLocale("es-ES");
+  await vi.waitFor(() => expect(refusal()).toBe("Esta carpeta contiene varias copias."));
+  setLocale("en-GB");
+  await el.updateComplete;
   expect(transport).toHaveBeenCalledTimes(1);
   await chooseOption(choice(), "restaurant/old-box");
   await el.updateComplete;
