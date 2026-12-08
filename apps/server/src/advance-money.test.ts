@@ -391,15 +391,7 @@ describe("money and cards around an advance", () => {
     const bill = await seated("Tasting menu");
     const advanceId = await advanceOf(
       bill.billId,
-      await pay(bill.billId, {
-        amount: "30.00",
-        method: "card",
-        entry: "reader",
-        addedTip: "2.00",
-        applied: "30.00",
-        tip: "2.00",
-        ownReceipt: true,
-      }),
+      await readerCard(bill.billId, "30.00", { addedTip: "2.00", tip: "2.00", ownReceipt: true }),
     );
     const [tender] = await inTx(venue, (tx) =>
       tx.select({ id: tenders.id }).from(tenders).where(eq(tenders.saleId, advanceId)),
