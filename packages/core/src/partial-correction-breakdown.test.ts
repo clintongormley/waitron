@@ -794,6 +794,16 @@ describe("an invoice that takes an advance off (example 8)", () => {
     ).not.toThrow();
   });
 
+  it("takes a cent from VAT to base where €4.34 back would leave 0.01 of VAT on no base", () => {
+    const allButACent = take([0, "-1.05"], [1, "-1.05"], [2, "-1.05"], [3, "-1.05"], [4, "-0.14"]);
+    expect(() =>
+      checkPartialCorrectionHistory(allButACent, split("-3.91", "-0.43"), history(lines)),
+    ).not.toThrow();
+    expect(() =>
+      checkPartialCorrectionHistory(allButACent, split("-3.92", "-0.42"), history(lines)),
+    ).toThrow(expect.objectContaining({ code: "sale.correction_breakdown_invalid" }));
+  });
+
   it("cannot read an invoice with no single group at the advance's rate, a dish there with no gross, or an advance with no gross", () => {
     const unusable = expect.objectContaining({ code: "sale.correction_history_unusable" });
     const one = take([0, "-1.05"]);
