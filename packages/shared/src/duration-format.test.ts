@@ -32,6 +32,11 @@ describe("formatDuration", () => {
     expect(formatDuration(400, "es")).toMatch(/^0,4 \S+$/);
   });
 
+  it("can write an exact zero in minutes while keeping elapsed seconds", () => {
+    expect(formatDuration(0, "en", "minute")).toBe("0 minutes");
+    expect(formatDuration(S, "en", "minute")).toBe("1 second");
+  });
+
   it("writes a dash for anything that is not a number of milliseconds", () => {
     for (const value of ["1000", null, undefined, NaN, Infinity, -Infinity, {}]) {
       expect(formatDuration(value, "en")).toBe("—");

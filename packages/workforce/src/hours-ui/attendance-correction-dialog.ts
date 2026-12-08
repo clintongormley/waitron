@@ -570,14 +570,15 @@ export class AttendanceCorrectionDialog extends LitElement {
       manager && all && !timesInvalid && !shiftStillOpen
         ? previewDayMinutes(manager.view, all)
         : undefined;
+    const workedSentence = (total: number) =>
+      this.#t("hours.worked_would_be", {
+        time: formatDuration(total * 60_000, this.locale, "minute"),
+      });
+    const managerSentence = minutes === undefined ? undefined : workedSentence(minutes);
     const worked =
-      minutes === undefined
+      managerSentence === undefined
         ? nothing
-        : html` <span aria-hidden="true"
-            >${this.#t("hours.worked_would_be", {
-              time: formatDuration(minutes * 60_000, this.locale),
-            })}</span
-          >`;
+        : html` <span aria-hidden="true">${managerSentence}</span>`;
     const timeRows = this.draft.rows.map((row, index) => {
       const field = dayFields?.[index];
       const dateSuffix = manager ? dayOffsetSuffix(row.date, referenceDate(row)) : "";
@@ -706,8 +707,8 @@ export class AttendanceCorrectionDialog extends LitElement {
           : timeRows
       }
       ${lastNote === -1 && worked !== nothing ? html`<p>${worked}</p>` : nothing}
-      ${manager ? html`<span class="spoken-total" aria-live="polite">${minutes === undefined ? "" : this.#t("hours.worked_would_be", { time: formatDuration(minutes * 60_000, this.locale) })}</span>` : nothing}
-      ${workerMinutes === undefined ? nothing : html`<p class="preview" role="status">${this.#t("hours.worked_would_be", { time: formatDuration(workerMinutes * 60_000, this.locale) })}</p>`}
+      ${manager ? html`<span class="spoken-total" aria-live="polite">${managerSentence ?? ""}</span>` : nothing}
+      ${workerMinutes === undefined ? nothing : html`<p class="preview" role="status">${workedSentence(workerMinutes)}</p>`}
       <div class=${manager ? "manager-reason" : nothing}>
         ${manager || worker ? html`<span class="clock-label" aria-hidden="true">${this.#t("hours.why")} <strong>*</strong></span>` : nothing}
         <wt-textarea

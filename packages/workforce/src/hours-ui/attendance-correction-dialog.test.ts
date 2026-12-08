@@ -174,6 +174,35 @@ it.each(["worker_request", "manager_proposal"] as const)(
   },
 );
 
+it.each([
+  ["en-GB", hoursViewEnglish],
+  ["es-ES", hoursViewSpanish],
+] as const)("shows and announces zero worked minutes in %s", async (locale, words) => {
+  const view = hoursDay();
+  const item = dayRequest({
+    direction: "worker_request",
+    changes: [
+      { target: { entryId: "automatic-out" }, at: "2026-10-14T16:00:00.000Z", offsetMinutes: 120 },
+    ],
+  });
+  const { el } = await mount({ locale, managerDay: { name: "Javier", view, item } });
+  const duration = new Intl.NumberFormat(locale, {
+    style: "unit",
+    unit: "minute",
+    unitDisplay: "long",
+  }).format(0);
+  const expected = words["hours.worked_would_be"].replace("{time}", duration);
+  const root = el.shadowRoot!;
+  expect.soft(root.querySelector("p span[aria-hidden=true]")?.textContent).toBe(expected);
+  expect.soft(root.querySelector(".spoken-total")?.textContent).toBe(expected);
+});
+
+it("shows zero worked minutes when a worker edits an unpaired clock-out", async () => {
+  const { el } = await mount({ workerDay: hoursDay(), initialChanges: [] });
+  await fill(el, "attendanceTime0", "18:00");
+  await expect.element(page.getByRole("status")).toHaveTextContent("Worked would be 0 minutes.");
+});
+
 describe("a dispute's note names both versions", () => {
   const proposal = (workerAt: string) =>
     dayRequest({
