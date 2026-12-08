@@ -154,8 +154,7 @@ function keptAsTip(notice: BillOrderTotals, balance: BillBalance, excess: string
 }
 
 /** Up to `excess`, what the received card payments that paid no advance have left of their applied
- * money after their completed refunds. The box also leaves out a card payment that has a tender, but
- * on a bill it lets keep a tip only a payment that paid an advance has one. */
+ * money after their completed refunds. */
 function tipCardsHold(balance: BillBalance, excess: string): Decimal {
   const held = sumDecimals([
     decimal("0"),
