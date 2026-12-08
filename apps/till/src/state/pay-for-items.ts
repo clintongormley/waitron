@@ -247,10 +247,17 @@ export function itemsAllocatedFrom(preview: AllocationPreview): AllocationPrevie
 }
 
 /** The Pay window's words for a set-menu dish that leaves only with its set menu, and, on Pay for
- * items, for customer details refused: the code's own words serve screens without its Change. */
+ * items, for customer details refused: the code's own words serve screens without its Change; and
+ * for an overpaid printed bill, which Pay for items reopens, refused for `sale.refund`. */
 export function itemsRefusal(refusal: PayRefusal, choice?: PayChoice): PayRefusal {
   if (refusal.code === "invoice.recipient_invalid" && choice?.kind === "items")
     return { ...refusal, text: t("bill_pay.items_recipient_invalid") };
+  if (
+    refusal.code === "authorization.not_permitted" &&
+    refusal.permission === "sale.refund" &&
+    choice?.kind === "items"
+  )
+    return { ...refusal, text: t("bill_pay.items_refund_not_permitted") };
   if (refusal.code !== "set_menu.moves_with_set_menu" || refusal.dishName === undefined)
     return refusal;
   return {

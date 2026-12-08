@@ -2640,6 +2640,8 @@ export const en = {
     "This cancels the invoice to {customer} with a corrective invoice and reopens the bill.",
   "bill_pay.items_invoice_save": "Use for this payment",
   "bill_pay.items_recipient_invalid": "The customer's details for this full invoice are invalid.",
+  "bill_pay.items_refund_not_permitted":
+    "This bill is overpaid, and you do not have permission to give refunds.",
   "bill_pay.card_declined": "The card was declined.",
   "bill_pay.card_unreachable":
     "The card reader could not reach the card network, so nothing was taken.",
@@ -5688,6 +5690,8 @@ export const es: Record<StringKey, string> = {
   "bill_pay.items_invoice_save": "Usar en este cobro",
   "bill_pay.items_recipient_invalid":
     "Los datos del cliente para esta factura completa no son válidos.",
+  "bill_pay.items_refund_not_permitted":
+    "Esta cuenta está pagada de más y no tienes permiso para hacer devoluciones.",
   "bill_pay.card_declined": "La tarjeta se ha rechazado.",
   "bill_pay.card_unreachable":
     "El lector no ha podido conectar con la red de pagos, así que no se ha cobrado nada.",
