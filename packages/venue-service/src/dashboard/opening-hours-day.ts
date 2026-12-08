@@ -8,7 +8,7 @@ import type { ClosedRange } from "../service-day.js";
 import type { StationsServiceTimes } from "../station-service-times.js";
 import { joinPlacedRanges, placeOnDay, zoneOwnHours, type Placed } from "../zone-own-hours.js";
 import type { DayBoxRow } from "./calendar-day-box.js";
-import { dateFormat, format, formatLocale, zoneEdgeCaption } from "./hours-view.js";
+import { formatDayHeading, format, formatLocale, zoneEdgeCaption } from "./hours-view.js";
 import { periodsPath } from "./opening-hours-paths.js";
 import type { MonthDepartment } from "./opening-hours-month.js";
 import { stationShowModel, type ShowStation } from "./station-show.js";
@@ -235,9 +235,7 @@ function followDayLink(open: () => void) {
 
 export function calendarDayBox(view: CalendarDayBoxView) {
   const { source, special, season, readOnly, addSpecial, openWeek, openPeriods } = view;
-  const heading = dateFormat({ weekday: "long", day: "numeric", month: "long" }).format(
-    new Date(`${view.date}T00:00:00Z`),
-  );
+  const heading = formatDayHeading(view.date);
   return html`<calendar-day-box
     .heading=${heading}
     .name=${source.name}

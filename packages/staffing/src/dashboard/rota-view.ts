@@ -1,13 +1,12 @@
 import { PHONE_WIDTH } from "@waitron/venue-service/dashboard/painter-parts";
 import { mondayOf } from "@waitron/venue-service/dashboard/calendar-grid";
-import { dateFormat } from "@waitron/venue-service/dashboard/hours-view";
 import type { RosterBreach, WorkTimeRuleset } from "@waitron/workforce/roster-validation";
 import "./publish-dialog.js";
 import "./shift-edit-dialog.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { QueryController, codeMessage, codeOf } from "@waitron/dashboard-kit";
-import { businessDayAt } from "@waitron/shared";
+import { QueryController, codeMessage, codeOf, currentLocale } from "@waitron/dashboard-kit";
+import { businessDayAt, formatDayNumber, formatWeekday } from "@waitron/shared";
 import {
   baseStyles,
   HorizontalSwipe,
@@ -19,7 +18,6 @@ import { rotaTitleCandidates, rotaWeekTitle } from "./rota-date-title.js";
 import { areaKey, type AreaRef, type Slot } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
-import { utc } from "./format.js";
 import {
   EVERYONE,
   attentionTargets,
@@ -762,8 +760,8 @@ export class RotaView extends LitElement {
             this.day = businessDay;
           }}
         >
-          <span>${dateFormat({ weekday: "short" }).format(utc(businessDay))}</span>
-          <span class="date">${dateFormat({ day: "numeric" }).format(utc(businessDay))}</span>
+          <span>${formatWeekday(businessDay, currentLocale(), "short")}</span>
+          <span class="date">${formatDayNumber(businessDay, currentLocale())}</span>
           ${
             attention
               ? html`<span class="dot" aria-hidden="true"></span>

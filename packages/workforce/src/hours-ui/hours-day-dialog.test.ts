@@ -196,9 +196,21 @@ it("says when the request was sent on the 24-hour clock in the venue's time zone
       ],
     },
   });
+  expect(el.shadowRoot!.querySelector("wt-top-bar")?.heading).toBe("Wed 14 Oct");
   expect(el.shadowRoot!.querySelector("[data-waiting] small")?.textContent).toBe(
     "Sent to the managers at 21:02.",
   );
+});
+
+it("names the chosen day in the dashboard's language while its hours load", async () => {
+  const { el } = await mount({
+    dashboard: true,
+    locale: "es-ES",
+    date: "2026-10-13",
+    view: null,
+    reading: true,
+  });
+  expect(el.shadowRoot!.querySelector("wt-dialog")?.heading).toBe("mar 13 oct");
 });
 
 it("uses the dashboard locale for recorded times, rota and Close", async () => {

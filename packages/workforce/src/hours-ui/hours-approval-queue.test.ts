@@ -206,7 +206,7 @@ it("keeps a same-day finished day’s times together and keeps both notes visibl
       ],
     });
     const row = root.querySelector(".day-facts")!;
-    expect(row.querySelector("time")?.textContent).toBe("Tue 13");
+    expect(row.querySelector("time")?.textContent).toBe("Tue 13 Oct");
     for (const times of ["10:00 – 14:00", "18:00 – 23:45"]) {
       const range = page.getByText(times, { exact: true });
       await expect.element(range).toBeVisible();
@@ -939,5 +939,5 @@ it("names a finished day's button with a space on each side of the dot after its
     nodes
       .filter((node) => node.role?.value === "button" && node.name?.value.startsWith("Edit"))
       .map((node) => node.name?.value),
-  ).toEqual(["Edit Javier Torres Tue 13 · 20:00 – Wed 14 Oct 01:30 5 hours and 30 minutes"]);
+  ).toEqual(["Edit Javier Torres Tue 13 Oct · 20:00 – Wed 14 Oct 01:30 5 hours and 30 minutes"]);
 });

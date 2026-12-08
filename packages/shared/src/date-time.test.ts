@@ -1,11 +1,15 @@
 import { expect, it, vi } from "vitest";
 import {
   browserTimeZone,
-  calendarDateFormatter,
   calendarDateKey,
   formatAbsoluteDate,
   formatAbsoluteTime,
   formatBusinessDate,
+  formatCalendarCellParts,
+  formatDayNumber,
+  formatMonthName,
+  formatSpokenDate,
+  formatWeekday,
   formatChangeoverMoment,
   formatClockTime,
   formatDayAndMonth,
@@ -126,11 +130,37 @@ it("keeps the locale's own day punctuation for German civil dates", () => {
   expect(formatAbsoluteDate("2026-12-07", "de-DE")).toBe("7. Dez. 2026");
 });
 
-it("keeps a calendar format in UTC even with a viewer zone in the options", () => {
-  const options = { day: "numeric", month: "short", timeZone: "America/New_York" } as const;
-  const format = calendarDateFormatter("en-GB", options);
-  expect(format.format(new Date("2026-01-01T00:05:00Z"))).toBe("1 Jan");
-  expect(calendarDateFormatter("en-GB", { ...options })).toBe(format);
+it("names calendar cells in their own language on the stored calendar day", () => {
+  const day = "2026-12-07";
+  expect(formatDayNumber(day, "en-US")).toBe("7");
+  expect(formatWeekday(day, "en-US", "narrow")).toBe("M");
+  expect(formatWeekday(day, "es-ES", "narrow")).toBe("L");
+  expect(formatWeekday(day, "ca-ES", "long")).toBe("dilluns");
+  expect(formatWeekday(day, "ca-ES-valencia", "long")).toBe("dilluns");
+  expect(formatMonthName(9, "en", "short")).toBe("Sep");
+  expect(formatMonthName(9, "es", "short")).toBe("sep");
+  expect(formatMonthName(12, "ca-ES-valencia")).toBe("desembre");
+  expect(formatSpokenDate(day, "en-US")).toBe("Monday, 7 December 2026");
+  expect(formatSpokenDate(day, "es")).toBe("lunes, 7 de diciembre de 2026");
+});
+
+it("preserves the words around the grid’s day number in spoken labels", () => {
+  expect(formatCalendarCellParts("2026-12-08", "en")).toEqual({
+    before: "Tuesday, ",
+    after: " December 2026",
+  });
+  expect(formatCalendarCellParts("2026-12-08", "es")).toEqual({
+    before: "martes, ",
+    after: " de diciembre de 2026",
+  });
+  expect(formatCalendarCellParts("2026-12-08", "es", false)).toEqual({
+    before: "martes, ",
+    after: " de diciembre",
+  });
+});
+
+it("keeps the Valencian wording in a trading-day heading", () => {
+  expect(formatBusinessDate("2026-12-01", "ca-ES-valencia")).toBe("dt. 1 de des.");
 });
 
 it("reports the browser's own current time zone", () => {

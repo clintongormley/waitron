@@ -1,5 +1,4 @@
 import { compareNamedLabels } from "@waitron/shared";
-import { dateFormat } from "@waitron/venue-service/dashboard/hours-view";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
@@ -17,7 +16,7 @@ import {
   warnings,
   weekBreaches,
 } from "./rota-cards.js";
-import { utc } from "./format.js";
+import { dateLabel } from "./format.js";
 import { hours } from "./rota-format.js";
 import { peopleInOrder, type Show, type Target } from "./rota-model.js";
 import { t } from "./strings.js";
@@ -149,7 +148,7 @@ export class RotaDay extends LitElement {
     const day = this.week?.days.find((d) => d.businessDay === this.businessDay);
     if (!day || !this.show) return nothing;
     return html`<h3 data-day-head=${day.businessDay}>
-        ${dateFormat({ weekday: "short", day: "numeric" }).format(utc(day.businessDay))}${dayNote(this.week, this.show, day.businessDay)}
+        ${dateLabel(day.businessDay)}${dayNote(this.week, this.show, day.businessDay)}
       </h3>
       ${this.show.kind === "area" ? this.#area(day, this.show) : this.#everyone(day)}`;
   }

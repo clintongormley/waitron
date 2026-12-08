@@ -1,8 +1,7 @@
-import { dateFormat, formatMonthDay } from "@waitron/venue-service/dashboard/hours-view";
+import { formatMonthDay } from "@waitron/venue-service/dashboard/hours-view";
 import { css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { conjunctionList } from "@waitron/shared";
-import { formatAbsoluteDate } from "@waitron/shared";
+import { conjunctionList, formatAbsoluteDate, formatWeekday } from "@waitron/shared";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -184,7 +183,7 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
     this.refused = {
       message: tf("staffing.painter.refused_on", {
         area: read.areas.find(({ area }) => areaKey(area) === key)!.name,
-        day: dateFormat({ weekday: "long" }).format(weekdayDate(edit.weekday)),
+        day: formatWeekday(weekdayDate(edit.weekday), currentLocale(), "long"),
         message,
       }),
       area: key,
@@ -196,12 +195,11 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
   private columns(): readonly StaffingColumn[] {
     const locale = currentLocale();
     if (this.weekColumns?.locale !== locale) {
-      const format = dateFormat({ weekday: "long" });
       this.weekColumns = {
         locale,
         columns: WEEKDAYS.map((weekday) => ({
           key: String(weekday),
-          label: format.format(weekdayDate(weekday)),
+          label: formatWeekday(weekdayDate(weekday), locale, "long"),
         })),
       };
     }

@@ -1,5 +1,5 @@
 import { currentLocale } from "@waitron/dashboard-kit";
-import { formatMonthTitle } from "@waitron/shared";
+import { formatCalendarCellParts, formatMonthTitle, formatWeekday } from "@waitron/shared";
 import { nowMark, nowMarkStyles, type NowMark } from "./calendar-now.js";
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -18,7 +18,7 @@ import {
   monthNames,
   type MonthNames,
 } from "./opening-hours-day.js";
-import { dateAroundDay, format, formatLongDate, formatWeekday } from "./hours-view.js";
+import { format, formatLongDate } from "./hours-view.js";
 import { DayPicker, type DayPoint } from "./day-picking.js";
 import {
   calendarSelection,
@@ -547,16 +547,11 @@ export class OpeningHoursMonthView extends LitElement {
             >${dayNameWords(line.name)}</span
           >`,
     );
-    const around = dateAroundDay(day.date, {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    });
+    const around = formatCalendarCellParts(day.date, currentLocale());
     const more = isToday || lines.length > 0;
     const dateTag = html`<span class="top">
       <span class="visually-hidden">${around.before}</span>
-      ${this.narrow ? html`<span aria-hidden="true">${formatWeekday(day.date, "short")} </span>` : nothing}
+      ${this.narrow ? html`<span aria-hidden="true">${formatWeekday(day.date, currentLocale(), "short")} </span>` : nothing}
       <span class="date" data-test="date-heading">${Number(day.date.slice(8))}</span>
       <span class="visually-hidden">${around.after}${more || unseen ? ", " : ""}</span>
       ${isToday ? html`<span class="today" data-test="today">${t("hours.today")}</span>` : nothing}
@@ -741,9 +736,9 @@ export class OpeningHoursMonthView extends LitElement {
                     return html`<th
                       scope="col"
                       data-test="weekday"
-                      abbr=${formatWeekday(date, "long")}
+                      abbr=${formatWeekday(date, currentLocale(), "long")}
                     >
-                      ${formatWeekday(date, "short")}
+                      ${formatWeekday(date, currentLocale(), "short")}
                     </th>`;
                   })}
                 </tr>

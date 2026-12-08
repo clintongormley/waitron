@@ -1,5 +1,10 @@
 import { currentLocale } from "@waitron/dashboard-kit";
-import { calendarDateFormatter, formatAbsoluteDate, formatDayAndMonth } from "@waitron/shared";
+import {
+  formatAbsoluteDate,
+  formatBusinessDate,
+  formatDayAndMonth,
+  formatSpokenDate,
+} from "@waitron/shared";
 import type { LocalDate } from "../hours-types.js";
 import type { ClosedRange } from "../service-day.js";
 import type { Placed } from "../zone-own-hours.js";
@@ -27,32 +32,6 @@ export function zoneEdgeCaption(
 export const formatLocale = (language = currentLocale()) =>
   language.startsWith("es") ? "es-ES" : "en-GB";
 
-export function dateFormat(options: Intl.DateTimeFormatOptions, language?: string) {
-  return calendarDateFormatter(formatLocale(language), options);
-}
-const shortMonths = (parts: Intl.DateTimeFormatPart[]) =>
-  parts.map((part) => (part.type === "month" ? { ...part, value: part.value.slice(0, 3) } : part));
-const asUtc = (date: LocalDate) => new Date(`${date}T00:00:00Z`);
-const joined = (parts: Intl.DateTimeFormatPart[]) => parts.map((part) => part.value).join("");
-const shortDate = (date: LocalDate, options: Intl.DateTimeFormatOptions) =>
-  joined(shortMonths(dateFormat(options).formatToParts(asUtc(date))));
-
-/** A date as the dashboard reads it, "Mon, 12 Oct 2026", in the dashboard's language. */
-export function formatDate(date: LocalDate, threeLetterMonth = true): string {
-  const parts = dateFormat({
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).formatToParts(asUtc(date));
-  return joined(threeLetterMonth ? shortMonths(parts) : parts);
-}
-
-/** A date's weekday, "M", "Mon" or "Monday", in the dashboard's language. */
-export function formatWeekday(date: LocalDate | Date, style: "narrow" | "short" | "long"): string {
-  return dateFormat({ weekday: style }).format(typeof date === "string" ? asUtc(date) : date);
-}
-
 /** A day of the year from its MM-DD, "1 Dec", in the dashboard's language. */
 export function formatMonthDay(monthDay: string): string {
   // A leap year, so a leap year's last day of February, 02-29, reads as itself.
@@ -67,79 +46,12 @@ export function formatShortDate(date: LocalDate, year: boolean): string {
     : formatDayAndMonth(date, currentLocale());
 }
 
-/** A month's name from its number, 1 to 12, "December", in `language`, else the dashboard's. */
-export function formatMonthName(
-  month: number,
-  language?: string,
-  style: "long" | "short" = "long",
-): string {
-  const value = dateFormat({ month: style }, language).format(
-    asUtc(`2001-${String(month).padStart(2, "0")}-01`),
-  );
-  return style === "short" ? value.slice(0, 3) : value;
-}
-
-/** A date written out in full, "Monday, 12 October 2026", for a name read aloud. */
 export function formatLongDate(date: LocalDate): string {
-  return dateFormat({ weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(
-    asUtc(date),
-  );
+  return formatSpokenDate(date, currentLocale());
 }
 
-/** A date formatted with `options` in the dashboard's language, as the text before and after its
- *  day number. */
-export function dateAroundDay(
-  date: LocalDate,
-  options: Intl.DateTimeFormatOptions & { day: "numeric" },
-): { before: string; after: string } {
-  const raw = dateFormat(options).formatToParts(asUtc(date));
-  const parts = options.month === "short" ? shortMonths(raw) : raw;
-  const at = parts.findIndex((part) => part.type === "day");
-  return { before: joined(parts.slice(0, at)), after: joined(parts.slice(at + 1)) };
-}
-
-/** A day's column heading, "Mon 12 Oct", in the dashboard's language. */
 export function formatDayHeading(date: LocalDate): string {
-  return shortDate(date, { weekday: "short", day: "numeric", month: "short" });
-}
-
-/** A phone's day title in parts, "Fri 16" and "Oct", in `language`, else the dashboard's; see
- *  `dayTitleFromParts`. */
-export function formatDayTitleParts(
-  date: LocalDate,
-  language?: string,
-): { text: string; day?: true; month?: string }[] {
-  return dayTitleFromParts(
-    shortMonths(
-      dateFormat({ weekday: "short", day: "numeric", month: "short" }, language).formatToParts(
-        asUtc(date),
-      ),
-    ),
-    date,
-  );
-}
-
-/** A day title's formatted parts as one part marked `day`, its first letter a capital, holding the
- *  weekday, the day and the literals between them — or the day alone where the month falls between
- *  them — and the month part carrying `date`'s `YYYY-MM`. */
-export function dayTitleFromParts(
-  parts: Intl.DateTimeFormatPart[],
-  date: LocalDate,
-): { text: string; day?: true; month?: string }[] {
-  const at = (type: Intl.DateTimeFormatPartTypes) => parts.findIndex((part) => part.type === type);
-  const [weekday, day, month] = [at("weekday"), at("day"), at("month")];
-  const between = month > Math.min(weekday, day) && month < Math.max(weekday, day);
-  const [first, last] = between ? [day, day] : [Math.min(weekday, day), Math.max(weekday, day)];
-  const plain = (part: Intl.DateTimeFormatPart) =>
-    part.type === "month" ? { text: part.value, month: date.slice(0, 7) } : { text: part.value };
-  const shaped = [
-    ...parts.slice(0, first).map(plain),
-    { text: joined(parts.slice(first, last + 1)), day: true as const },
-    ...parts.slice(last + 1).map(plain),
-  ];
-  const [head] = shaped;
-  head!.text = head!.text.charAt(0).toUpperCase() + head!.text.slice(1);
-  return shaped;
+  return formatBusinessDate(date, currentLocale());
 }
 
 /** The browser's own date, which stands in for the venue's until the venue's date is read. */

@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { cutoverForBusinessDay, formatAbsoluteDate } from "@waitron/shared";
+import { cutoverForBusinessDay, formatAbsoluteDate, formatWeekday } from "@waitron/shared";
 import { codeOf, currentLocale } from "@waitron/dashboard-kit";
 import {
   baseStyles,
@@ -53,13 +53,7 @@ import {
   refusalReason,
   removedPeriods,
 } from "./painter-labels.js";
-import {
-  browserToday,
-  format,
-  formatLongDate,
-  formatMonthDay,
-  formatWeekday,
-} from "./hours-view.js";
+import { browserToday, format, formatLongDate, formatMonthDay } from "./hours-view.js";
 import { t } from "./strings.js";
 import { clockChangeConflictText } from "./clock-change-conflict.js";
 import { refusalOf } from "./refusal.js";
@@ -245,7 +239,7 @@ const paintCrossesStart = (paint: readonly Paint[], cutover: string) =>
     return start >= end;
   });
 const columnLabel = (date: LocalDate) =>
-  `${formatWeekday(date, "short")} ${formatMonthDay(date.slice(5))}`;
+  `${formatWeekday(date, currentLocale(), "short")} ${formatMonthDay(date.slice(5))}`;
 
 @customElement("special-day-painter")
 export class SpecialDayPainter extends LitElement {

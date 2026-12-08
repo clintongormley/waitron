@@ -12,7 +12,6 @@ import type {
   CorrectionItem,
   FinishedAttendanceDay,
 } from "../attendance-contract.js";
-import { dateWords } from "./hours-view.js";
 import { hoursText, type hoursViewEnglish } from "./strings.js";
 import { storedAttendanceTime } from "./time.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -438,10 +437,6 @@ export class HoursApprovalQueue extends LitElement {
     return formatBusinessDate(date, this.locale);
   }
 
-  #weekdayAndDay(date: string): string {
-    return `${dateWords(this.locale, date, { weekday: "short" })} ${dateWords(this.locale, date, { day: "numeric" })}`;
-  }
-
   #onDate(change: { at: string; offsetMinutes: number }, date: string) {
     return storedAttendanceTime(change.at, change.offsetMinutes).slice(0, 10) === date;
   }
@@ -547,7 +542,7 @@ export class HoursApprovalQueue extends LitElement {
     const facts = html`
       <strong>${this.#name(day.personId)}</strong>
       <span>
-        <time datetime=${day.date}>${this.#weekdayAndDay(day.date)}</time
+        <time datetime=${day.date}>${this.#shortDate(day.date)}</time
         >${starts.map((start, i) => html` · <span class="time-range">${clock(start, " –")} ${clock(ends[i]!)}</span>`)}
         ${notes ? html`<small class="muted">${notes}</small>` : nothing}
       </span>

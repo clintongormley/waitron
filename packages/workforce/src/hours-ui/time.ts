@@ -1,5 +1,5 @@
 import { html } from "lit";
-import { calendarDateFormatter } from "@waitron/shared";
+import { formatBusinessDate } from "@waitron/shared";
 import type { AttendanceChange } from "../attendance-contract.js";
 
 export function storedAttendanceTime(at: string, offset: number): string {
@@ -53,9 +53,7 @@ export function timeDraft(change: AttendanceChange, date = ""): TimeDraft {
 }
 
 export function attendanceDateInWords(locale: string, day: string): string {
-  return calendarDateFormatter(locale, { weekday: "long", day: "numeric", month: "long" }).format(
-    new Date(day),
-  );
+  return formatBusinessDate(day, locale);
 }
 
 export function attendanceHourArticle(text: string, at: string, offset: number): string {

@@ -356,6 +356,19 @@ it("keeps an unfinished clock-in alongside the worker's requested missing clock-
   expect(sent.map((event) => event.detail.changes)).toEqual([[change]]);
 });
 
+it("uses the trading-day date on the worker’s Back button", async () => {
+  const { el } = await mount({ workerDay: dayWithShifts(), initialChanges: [], locale: "en-GB" });
+  expect(el.shadowRoot!.querySelector("wt-top-bar")?.backLabel).toBe("Mon 5 Jan");
+});
+
+it("uses the trading-day date in the manager’s correction heading", async () => {
+  const { el } = await mount({
+    dashboard: true,
+    managerDay: { name: "Javier", view: dayWithShifts() },
+  });
+  expect(el.shadowRoot!.querySelector("wt-top-bar")?.heading).toBe("Javier · Mon 5 Jan");
+});
+
 it("keeps an amended overnight clock-out on the day after the shift starts", async () => {
   const day = dayWithShifts();
   const end = "2026-01-05T22:30:00.000Z";

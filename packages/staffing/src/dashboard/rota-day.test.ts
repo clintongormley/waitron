@@ -120,7 +120,7 @@ describe("rota-day in an area", () => {
       "2026-12-04",
     );
     expect(root.querySelector("[data-role]")).toBeNull();
-    expect(text(root.querySelector("[data-day-head]"))).toBe("Fri 4");
+    expect(text(root.querySelector("[data-day-head]"))).toBe("Fri 4 Dec");
   });
   it("offers no buttons in a published week", async () => {
     const { el, root } = await mount(kitchen, "2026-12-04", { editable: false });
@@ -274,11 +274,11 @@ describe("rota-day's cards keep the grids' notes", () => {
 describe("rota-day's heading", () => {
   it("names the day and what needs attention in scope", async () => {
     const { el, root } = await mount(everyone, "2026-12-04");
-    expect(text(root.querySelector("[data-day-head]"))).toBe("Fri 4 1 unfilled");
+    expect(text(root.querySelector("[data-day-head]"))).toBe("Fri 4 Dec 1 unfilled");
     el.show = kitchen;
     el.businessDay = "2026-12-03";
     await el.updateComplete;
-    expect(text(root.querySelector("[data-day-head]"))).toBe("Thu 3 1 over");
+    expect(text(root.querySelector("[data-day-head]"))).toBe("Thu 3 Dec 1 over");
   });
   it.each([
     ["an area", kitchen],
@@ -286,7 +286,7 @@ describe("rota-day's heading", () => {
   ])("a Closed day reads Closed once in %s", async (_, show) => {
     const { root } = await mount(show, "2026-11-30");
     expect(text(root).match(/Closed/g)).toHaveLength(1);
-    expect(text(root.querySelector("[data-day-head]"))).toBe("Mon 30 Closed");
+    expect(text(root.querySelector("[data-day-head]"))).toBe("Mon 30 Nov Closed");
   });
 });
 

@@ -342,7 +342,7 @@ describe("Opening hours year", () => {
     expect(weekdayTop("03")).toBe(weekdayTop("02"));
     expect(text(month("03").querySelector("[data-test=current-month]"))).toBe("This month");
     const today = root(el).querySelector(".today-line strong");
-    expect(text(today)).toBe("Today is Wednesday 10 March");
+    expect(text(today)).toBe("Today is 10 Mar");
     expect(getComputedStyle(today!).fontSize).toBe("20px");
     const holidayKey = root(el).querySelector(".key .sample.holiday")!;
     expect(getComputedStyle(holidayKey, "::after").width).toBe("9px");
@@ -705,6 +705,16 @@ describe("Opening hours year", () => {
       (button) => button.tabIndex === 0,
     );
     expect(stops.map((button) => button.closest("td")!.dataset.date)).toEqual(["2027-03-10"]);
+  });
+
+  it("includes today's year when the Calendar is showing a different year", async () => {
+    const next = yearModel();
+    const el = await mount({
+      ...next,
+      year: 2028,
+      days: next.days.map((day) => ({ ...day, date: `2028${day.date.slice(4)}` })),
+    });
+    expect(text(root(el).querySelector(".today-line strong"))).toBe("Today is 10 Mar 2027");
   });
 
   it("a viewer's Enter shows the day box and opens no run", async () => {

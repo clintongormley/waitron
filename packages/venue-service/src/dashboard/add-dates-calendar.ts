@@ -1,5 +1,5 @@
 import { currentLocale } from "@waitron/dashboard-kit";
-import { formatMonthTitle } from "@waitron/shared";
+import { formatMonthTitle, formatWeekday } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
@@ -7,7 +7,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import { HOURS_RANGE_MAX_DAYS, type CalendarColour, type LocalDate } from "../hours-types.js";
 import { addDays, weekdayOf } from "../hours-rules.js";
 import { DayPicker } from "./day-picking.js";
-import { format, formatLongDate, formatWeekday } from "./hours-view.js";
+import { format, formatLongDate } from "./hours-view.js";
 import { seasonTintStyles } from "./season-tint.js";
 import { t } from "./strings.js";
 import { addMonths, FIRST_MONTH, LAST_MONTH } from "./calendar-grid.js";
@@ -302,8 +302,12 @@ export class AddDatesCalendar extends LitElement {
           <tr>
             ${Array.from({ length: 7 }, (_, index) => {
               const date = addDays(A_MONDAY, index);
-              return html`<th scope="col" data-test="weekday" abbr=${formatWeekday(date, "long")}>
-                ${formatWeekday(date, "short")}
+              return html`<th
+                scope="col"
+                data-test="weekday"
+                abbr=${formatWeekday(date, currentLocale(), "long")}
+              >
+                ${formatWeekday(date, currentLocale(), "short")}
               </th>`;
             })}
           </tr>
