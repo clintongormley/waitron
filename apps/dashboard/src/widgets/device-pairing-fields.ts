@@ -1,7 +1,10 @@
 import { type TemplateResult, css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-icon.js";
-import type { DeviceProfile } from "../api/devices-api.js";
-import { fill, t } from "../i18n/t.js";
+import { conjunctionList } from "@waitron/shared/src/list.js";
+import type { DeviceProfile, FormFactor, RoleEquipment } from "../api/devices-api.js";
+import { isSharedDisplay } from "../device-profile-types.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
+import { leftToBrowser } from "../navigation.js";
 import { renderGroupError } from "./device-profile-switch-group.js";
 import { radioChoiceStyles, renderRadioChoices } from "./radio-choice-row.js";
 
@@ -49,14 +52,24 @@ export const devicePairingStyles = [
     .pair-fields > wt-input {
       --wt-field-max-width: none;
     }
-    .pair-match {
+    .pair-match,
+    .pair-confirmed-icon {
       --wt-action-native-icon-color: var(--wt-color-success);
+      color: var(--wt-color-success);
+    }
+    .pair-match {
       display: flex;
       align-items: center;
       gap: var(--wt-space-2);
       margin: 0;
-      color: var(--wt-color-success);
       font-weight: var(--wt-font-weight-bold);
+    }
+    .paired-printers {
+      color: var(--wt-color-text-muted);
+      overflow-wrap: anywhere;
+    }
+    .paired-printers a {
+      color: var(--wt-color-primary-text);
     }
     .pair-choices {
       display: grid;
@@ -111,4 +124,102 @@ export function renderPairProfileChoices(
       onChoice,
     })}
   </fieldset>`;
+}
+
+interface PairedPrinters {
+  equipment: readonly RoleEquipment[];
+  profile: string;
+  href: string;
+  open: () => void;
+}
+
+function pairedPrinterNames(equipment: readonly RoleEquipment[]): string[] {
+  const printers = new Map<string, string>();
+  for (const { role, selection, resolved } of equipment) {
+    if (
+      (role === "receipt" || role === "payment_slip" || role === "invoice") &&
+      selection === "default" &&
+      resolved?.available
+    )
+      printers.set(resolved.id, resolved.name);
+  }
+  return [...printers.values()];
+}
+
+export function renderPairConfirmation({
+  added,
+  opener,
+  printers,
+  onClose,
+  onAddAnother,
+}: {
+  added: { name: string; formFactor: FormFactor };
+  opener: HTMLElement | null;
+  printers?: PairedPrinters;
+  onClose: () => void;
+  onAddAnother: () => void;
+}): TemplateResult {
+  const names = printers ? pairedPrinterNames(printers.equipment) : [];
+  return html`<wt-modal
+    size="compact"
+    data-test="joined-modal"
+    heading=${fill("devices.added", { name: added.name })}
+    description=${isSharedDisplay(added.formFactor) ? "" : t("devices.paired_sign_in")}
+    .open=${true}
+    .opener=${opener}
+    @wt-close=${(event: Event) => {
+      event.stopPropagation();
+      onClose();
+    }}
+  >
+    <wt-icon
+      class="pair-confirmed-icon"
+      slot="heading-icon"
+      name="check"
+      size="lg"
+      aria-hidden="true"
+    ></wt-icon>
+    <div class="paired-printers">
+      <span role="status"
+        >${
+          printers && names.length > 0
+            ? fill("devices.paired_printers", {
+                printers: conjunctionList(names, currentLocale()),
+                profile: printers.profile,
+              })
+            : nothing
+        }</span
+      >${
+        printers
+          ? html` <a
+              href=${printers.href}
+              data-own-click
+              @click=${async (event: MouseEvent) => {
+                if (leftToBrowser(event)) return;
+                event.preventDefault();
+                const modal = (event.currentTarget as HTMLAnchorElement).closest("wt-modal");
+                if (await modal?.requestClose("navigation")) printers.open();
+              }}
+              >${t("devices.change_paired_printers")}</a
+            >`
+          : nothing
+      }
+    </div>
+    <wt-form-actions slot="footer">
+      <wt-button
+        slot="cancel"
+        variant="secondary"
+        data-test="add-another-device"
+        @click=${onAddAnother}
+        >${t("devices.add_another")}</wt-button
+      >
+      <wt-button
+        variant="primary"
+        data-test="joined-close"
+        @click=${(event: Event) =>
+          void (event.currentTarget as HTMLElement).closest("wt-modal")?.requestClose("navigation")}
+        >${t("action.done")}</wt-button
+      >
+    </wt-form-actions>
+  </wt-modal>`;
 }

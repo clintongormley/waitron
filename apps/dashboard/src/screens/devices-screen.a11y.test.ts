@@ -819,7 +819,13 @@ describe.each(["light", "dark"] as const)("devices-screen a11y (%s theme)", (the
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[data-test=pair-modal]")).toBeNull(),
     );
-    expect(el.shadowRoot!.querySelector("[data-test=joined-modal]")).not.toBeNull();
+    const confirmation = page.getByRole("dialog", {
+      name: t("devices.added").replace("{name}", "Pass display"),
+    });
+    await expect.element(confirmation).toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: t("action.done"), exact: true }))
+      .toBeVisible();
     await expectNoA11yViolations(host);
   });
 

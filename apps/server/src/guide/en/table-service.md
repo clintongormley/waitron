@@ -1665,4 +1665,5 @@ A kitchen display offers the same choice at the top of its screen.
 Choose different devices in different tabs to sign in and sign out independently. Tabs that
 choose the same device share its sign-in. To add one, choose **Pair another device**. In the
 dashboard, open **Hardware → Devices**, choose **Add a device**, then **Pair** beside the device.
-Tap the number it shows and choose the POS profile staff will use.
+Tap the number it shows and choose the POS profile staff will use. After pairing, choose
+**Change its printers** to open the settings for a device whose profile prints.

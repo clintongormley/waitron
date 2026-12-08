@@ -461,7 +461,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   phone and wording work, and shared style changes are open. Lane D; [spec](superpowers/specs/2026-12-04-a1849-device-profiles-redesign-design.md).
 
 - **A1851. Devices page and pairing a device** (owner, 2026-12-04, approved over mock-ups).
-  Finish the device’s Start over and paired screens and the Dashboard’s paired confirmation.
+  Finish the device’s Start over and paired screens.
   Show inherited printers in the device list and one row per device on a phone. Show edit fields
   according to what the profile supports. Update the Devices guide and print-agent wording. The
   Devices and Card readers use the shared table toolbar. The other pieces to bring over from

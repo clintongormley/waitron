@@ -273,6 +273,7 @@ it("successful pairing commits its exact payload before a failed refresh and ope
   await expect
     .poll(() => q(screen, "[data-test=joined-modal]")?.getAttribute("heading"))
     .toBe(t("devices.added").replace("{name}", "Renamed"));
+  expect(q(screen, "[data-test=joined-close]")?.textContent?.trim()).toBe(t("action.done"));
 });
 it("refused pairing retains changed settings and asks before cleanup", async () => {
   const { app, screen, deny } = await mount({

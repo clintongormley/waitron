@@ -48,8 +48,10 @@ export const catalanDevices = {
   "devices.pair": "Aparella",
   "devices.pair_title": "Aparella {name}",
   "devices.being_paired_by": "{name} l’està aparellant",
-  "devices.added": "S’ha afegit {name}.",
-  "devices.add_another_question": "Vols afegir un altre dispositiu?",
+  "devices.added": "S’ha aparellat {name}",
+  "devices.paired_sign_in": "El personal ja hi pot iniciar sessió.",
+  "devices.paired_printers": "Imprimeix a {printers}, segons el perfil {profile}.",
+  "devices.change_paired_printers": "Canvia les seves impressores",
   "devices.add_another": "Afegeix un altre dispositiu",
   "devices.returning_hint":
     "Dispositiu eliminat. Torna’l a afegir per recuperar-ne la configuració.",
@@ -325,6 +327,8 @@ export const valencianDevices = {
   "devices.qr_alt": "Codi QR amb l’adreça per aparellar un dispositiu",
   "devices.search": "Busca dispositius",
   "devices.add_another": "Afig un altre dispositiu",
+  "devices.paired_printers": "Imprimix a {printers}, segons el perfil {profile}.",
+  "devices.change_paired_printers": "Canvia les seues impressores",
   "devices.returning_hint":
     "Dispositiu eliminat. Torna’l a afegir per a recuperar-ne la configuració.",
   "devices.returning_hint_profile_deleted":
