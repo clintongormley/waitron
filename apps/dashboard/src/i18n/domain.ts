@@ -30,8 +30,7 @@ const ALLERGEN_STATE_NAMES: NameTable = {
   declared: { en: "Declared", es: "Declarado" },
 };
 
-// Regulated text (Regulation (EU) No 1169/2011, Annex II), copied from
-// `apps/till/src/i18n/allergen-names.ts`; `scripts/allergen-names-drift.test.ts` pins the two equal.
+// Keep the EN/ES names aligned with the shared catalogue (scripts/allergen-names-drift.test.ts).
 const ALLERGEN_NAMES: NameTable = {
   gluten: { en: "Cereals containing gluten", es: "Cereales con gluten" },
   crustaceans: { en: "Crustaceans", es: "Crustáceos" },

@@ -56,6 +56,13 @@ describe.each(["light", "dark"] as Theme[])("product information in %s", (theme)
       expect(el.shadowRoot!.textContent!.includes(t("allergens.as_served_none"))).toBe(
         state.allergens !== null && Object.keys(state.allergens).length === 0,
       );
+      if (state.state === "declared kinds") {
+        expect(
+          el
+            .shadowRoot!.querySelector('wt-icon[name="diet-vegan"]')
+            ?.shadowRoot?.querySelector("svg path"),
+        ).toBeTruthy();
+      }
       await expectNoA11yViolations(host);
     },
   );

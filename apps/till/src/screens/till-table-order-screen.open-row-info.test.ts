@@ -6,7 +6,7 @@ import type { TillBasket } from "../widgets/basket.js";
 import type { TillProductInfo } from "../widgets/product-info.js";
 import "../widgets/product-info.js";
 import { cleanupWidgets, mountWidget, resizeTestWindow } from "../widgets/test-helpers.js";
-import { allergenLabel } from "../i18n/allergen-names.js";
+import { allergenLabel } from "@waitron/shared";
 import { en, es } from "../i18n/strings.js";
 import { fill, setLocale } from "../i18n/t.js";
 import { beer, flan, mount, resized } from "./till-table-order-screen.test-helpers.js";

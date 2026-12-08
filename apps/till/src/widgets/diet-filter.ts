@@ -13,9 +13,10 @@ import {
   NUT_KINDS,
   type AllergenCode,
   type Kind,
+  allergenLabel,
+  allergenName,
 } from "@waitron/shared";
 import { currentLocale, t } from "../i18n/t.js";
-import { allergenLabel, allergenName } from "../i18n/allergen-names.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import {
   EMPTY_MENU_FILTERS,

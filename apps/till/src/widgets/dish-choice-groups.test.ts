@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, type TemplateResult } from "lit";
 import { page } from "vitest/browser";
-import { formatMoney } from "@waitron/shared";
+import { formatMoney, allergenName } from "@waitron/shared";
 import {
   currentContentLanguages,
   setContentLanguages,
@@ -9,7 +9,6 @@ import {
   type WtStepper,
 } from "@waitron/ui";
 import { currentLocale, setLocale } from "../i18n/t.js";
-import { allergenName } from "../i18n/allergen-names.js";
 import type { OfferedExtraItem, OfferedExtrasList, OfferedOptionsList } from "../api/client.js";
 import {
   dishChoiceGroupStyles,

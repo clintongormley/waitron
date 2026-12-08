@@ -37,7 +37,6 @@ import {
 } from "./table-view-scroll.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import { allergyGuestWho, allergyMark } from "../widgets/party-allergy-mark.js";
-import { allergenLabel } from "../i18n/allergen-names.js";
 import { type RetainedDraftCandidate } from "../state/draft-sync.js";
 import { asServedAllergens, asServedDiet } from "../state/as-served.js";
 import { nutritionIcons } from "../widgets/nutrition-icons.js";
@@ -89,6 +88,7 @@ import { byFiringOrder, waitsForFire } from "../state/sent-panel.js";
 import { type SentWindowCount, partlyServed } from "../state/sent-window.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import {
+  allergenLabel,
   conjunctionList,
   addDecimal,
   compareDecimal,

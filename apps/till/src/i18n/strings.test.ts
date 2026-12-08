@@ -86,7 +86,7 @@ describe("the Spanish strings call a restaurant menu a carta", () => {
   // «menú» is kept for a set menu (owner, 2026-11-23); every other "menu" the till's catalogue
   // strings mean is a restaurant menu, and no string here calls a popover a menu, which in the
   // dashboard keeps "menú". Weaker than its name: only the catalogue in
-  // strings.ts is read, not the Spanish in codes.ts or allergen-names.ts, so a code message saying
+  // strings.ts is read, not the Spanish in codes.ts, so a code message saying
   // menú passes.
   it("has no Spanish catalogue string that says menú, except for set menus", () => {
     const menuWord = /(?<!\p{L})men[úu]s?(?!\p{L})/iu;

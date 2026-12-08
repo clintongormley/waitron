@@ -1,7 +1,6 @@
-import type { ProductAllergens } from "@waitron/shared";
+import { type ProductAllergens, allergenName } from "@waitron/shared";
 import { type TemplateResult, css, html, nothing } from "lit";
 import { currentLocale, t } from "../i18n/t.js";
-import { allergenName } from "../i18n/allergen-names.js";
 import type { DietProfile } from "../api/client.js";
 import { nutritionIcons } from "./nutrition-icons.js";
 

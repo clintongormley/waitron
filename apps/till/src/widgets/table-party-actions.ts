@@ -3,7 +3,7 @@ import { live } from "lit/directives/live.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-switch.js";
-import { allergenLabel } from "../i18n/allergen-names.js";
+import { allergenLabel } from "@waitron/shared";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, t } from "../i18n/t.js";
 

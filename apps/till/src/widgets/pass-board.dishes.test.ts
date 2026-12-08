@@ -2,7 +2,7 @@ import { page } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setContentLanguages } from "@waitron/ui";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
-import { allergenLabel, allergenName } from "../i18n/allergen-names.js";
+import { allergenLabel, allergenName } from "@waitron/shared";
 import { cleanupWidgets, mountWidget, namedIcons, resetPage } from "./test-helpers.js";
 import { PASS_COLUMNS } from "../state/kitchen-columns.js";
 import type { DietProfile } from "../api/client.js";

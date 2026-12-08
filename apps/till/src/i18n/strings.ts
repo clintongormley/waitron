@@ -1,4 +1,6 @@
+import { dietName } from "@waitron/shared";
 import { hoursViewEnglish, hoursViewSpanish } from "@waitron/workforce/hours-strings";
+import { offlineEnglish, offlineSpanish } from "./offline-strings.js";
 
 // The till's string catalogue. English is the source of truth: `StringKey` is derived from `en`'s
 // keys, and `es` is typed `Record<StringKey, string>`, so a key added without its Spanish sibling
@@ -36,15 +38,10 @@ export const en = {
   "recovery.issuance_stopped": "New invoices are stopped.",
   "recovery.charged": "Card charged.",
   "recovery.manual_card": "Any charge made on the card terminal still stands.",
-  "offline.title": "This device could not reach the box.",
+  ...offlineEnglish,
   "first_read.failed": "Request unsuccessful, please try again.",
-  "offline.network": "This device uses the venue's network to reach the box.",
-  "offline.already_connected":
-    "If this device is already connected, the box may be switched off or its certificate may need installing again.",
-  "offline.opens_itself": "Point of Sale opens by itself when the box answers.",
   "trust.title": "Connect this device securely",
   "trust.explanation": "Install the box's certificate, then open the till again.",
-  "trust.open_setup": "Show me how",
 
   "venue.time_zone_wait": "Trading is starting.",
   "venue.time_zone_confirm":
@@ -1269,10 +1266,10 @@ export const en = {
   "allergens.extras_not_reviewed": "Not yet reviewed: {extras}",
   // Dietary classification
   "diet.label": "Diet",
-  "diet.vegan": "Vegan",
-  "diet.vegetarian": "Vegetarian",
-  "diet.halal": "Halal",
-  "diet.kosher": "Kosher",
+  "diet.vegan": dietName("vegan", "en"),
+  "diet.vegetarian": dietName("vegetarian", "en"),
+  "diet.halal": dietName("halal", "en"),
+  "diet.kosher": dietName("kosher", "en"),
   "diet.contains.meat": "Contains meat",
   "diet.contains.fish": "Contains fish",
   "diet.not_reviewed": "Diet not reviewed",
@@ -1283,8 +1280,8 @@ export const en = {
   "menu.filter.all": "All",
   "menu.filter.clear": "Clear all",
   "diet.filter.label": "Dietary filter",
-  "diet.filter.no_meat": "No meat",
-  "diet.filter.no_fish": "No fish",
+  "diet.filter.no_meat": dietName("no_meat", "en"),
+  "diet.filter.no_fish": dietName("no_fish", "en"),
   // Per-line kitchen note
   "line.note.add": "+ Add a note",
   "line.note.placeholder": "e.g. no onion, allergy — nut",
@@ -3116,15 +3113,10 @@ export const es: Record<StringKey, string> = {
   "recovery.issuance_stopped": "La emisión de facturas está detenida.",
   "recovery.charged": "La tarjeta ya se ha cobrado.",
   "recovery.manual_card": "Si ya se hizo un cobro en el datáfono, no se ha anulado.",
-  "offline.title": "Este dispositivo no pudo conectarse con el servidor.",
+  ...offlineSpanish,
   "first_read.failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
-  "offline.network": "Este dispositivo se conecta con el servidor a través de la red del local.",
-  "offline.already_connected":
-    "Si este dispositivo ya está conectado, es posible que el servidor esté apagado o que haga falta volver a instalar su certificado.",
-  "offline.opens_itself": "Punto de venta se abre solo cuando responde el servidor.",
   "trust.title": "Conecta este dispositivo de forma segura",
   "trust.explanation": "Instala el certificado del servidor y vuelve a abrir la caja.",
-  "trust.open_setup": "Ver cómo hacerlo",
 
   "venue.time_zone_wait": "El servicio se está iniciando.",
   "venue.time_zone_confirm":
@@ -4351,10 +4343,10 @@ export const es: Record<StringKey, string> = {
   "allergens.as_served_none": "Sin alérgenos declarados",
   "allergens.extras_not_reviewed": "Pendiente de revisión: {extras}",
   "diet.label": "Dieta",
-  "diet.vegan": "Vegano",
-  "diet.vegetarian": "Vegetariano",
-  "diet.halal": "Halal",
-  "diet.kosher": "Kosher",
+  "diet.vegan": dietName("vegan", "es"),
+  "diet.vegetarian": dietName("vegetarian", "es"),
+  "diet.halal": dietName("halal", "es"),
+  "diet.kosher": dietName("kosher", "es"),
   "diet.contains.meat": "Contiene carne",
   "diet.contains.fish": "Contiene pescado",
   "diet.not_reviewed": "Dieta pendiente de revisión",
@@ -4364,8 +4356,8 @@ export const es: Record<StringKey, string> = {
   "menu.filter.all": "Todos",
   "menu.filter.clear": "Borrar todos",
   "diet.filter.label": "Filtro dietético",
-  "diet.filter.no_meat": "Sin carne",
-  "diet.filter.no_fish": "Sin pescado",
+  "diet.filter.no_meat": dietName("no_meat", "es"),
+  "diet.filter.no_fish": dietName("no_fish", "es"),
   "line.note.add": "+ Añadir una nota",
   "line.note.placeholder": "p. ej. sin cebolla, alergia — frutos secos",
   "line.note.kitchen": "Nota para la cocina",

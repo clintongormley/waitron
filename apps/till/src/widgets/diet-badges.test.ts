@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { nothing, render } from "lit";
 import { applyTokens } from "@waitron/ui";
 import { currentLocale, t } from "../i18n/t.js";
-import { allergenLabel, allergenName } from "../i18n/allergen-names.js";
+import { allergenLabel, allergenName } from "@waitron/shared";
 import { dietBadgeStyles, dietBadges, extraNutrition } from "./diet-badges.js";
 import { namedIcons, tokenColour } from "./test-helpers.js";
 

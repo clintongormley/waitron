@@ -3,11 +3,10 @@ import { quantityText } from "./dish-format.js";
 import type { LineNutrition } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { nutritionDietLabels } from "../diet-labels.js";
-import { allergenLabel } from "../i18n/allergen-names.js";
+import { allergenLabel, dietName } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { offeredListsOf, quantityLabel } from "../state/order-line.js";
 import type { LineSelection } from "../state/working-order.js";
-import { dietLabel } from "./nutrition-icons.js";
 import { soldByTheUnit } from "./product-name.js";
 
 /** What a row that can no longer change and the panel's declarations draw: a group's heading over
@@ -173,7 +172,7 @@ export function renderPanelNutrition(
                 </p>`
           }`
     }
-    ${labels.length === 0 ? nothing : html`${heading(t("product_info.dietary"))}${chips(labels.map(dietLabel))}`}
+    ${labels.length === 0 ? nothing : html`${heading(t("product_info.dietary"))}${chips(labels.map((label) => dietName(label, locale)))}`}
     ${recordedWhenSent ? html`<p class="dish-facts-text">${t("allergens.recorded_when_sent")}</p>` : nothing}
   </section>`;
 }

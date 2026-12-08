@@ -9,12 +9,19 @@ import {
   kitchenAllergenLabel,
   KITCHEN_ALLERGY_WORDS,
 } from "../apps/server/src/i18n/kitchen-allergy.js";
-import { ALLERGEN_NAMES, allergenLabel } from "../apps/till/src/i18n/allergen-names.js";
+import { allergenLabel, allergenName } from "../packages/shared/src/i18n/nutrition-names.js";
 import { en, es } from "../apps/till/src/i18n/strings.js";
 
 describe("A669 kitchen words", () => {
   it("captures the same EU-14 names and every allowed cereal/nut kind that the till shows", () => {
-    expect(printedNames).toEqual(ALLERGEN_NAMES);
+    expect(printedNames).toEqual(
+      Object.fromEntries(
+        ALLERGEN_CODES.map((code) => [
+          code,
+          { en: allergenName(code, "en"), es: allergenName(code, "es") },
+        ]),
+      ),
+    );
     for (const locale of ["en", "es"] as const) {
       for (const code of ALLERGEN_CODES) {
         expect(kitchenAllergenLabel(code, {}, locale)).toBe(allergenLabel(code, {}, locale));
