@@ -7,12 +7,19 @@ export function storedAttendanceTime(at: string, offset: number): string {
   return `${wall.slice(0, 10)} ${wall.slice(11, 16)} ${offsetLabel(offset)}`;
 }
 
+export function attendanceDaySuffix(date: string, workDate: string): string {
+  const days = (Date.parse(date) - Date.parse(workDate)) / 86_400_000;
+  return days ? ` (${days > 0 ? "+" : ""}${days})` : "";
+}
+
+export function shortAttendanceLabel(stored: string, workDate: string): string {
+  return `${stored.slice(11, 16)}${attendanceDaySuffix(stored.slice(0, 10), workDate)}`;
+}
+
 export function shortAttendanceTime(at: string, offset: number, workDate: string) {
   const stored = storedAttendanceTime(at, offset);
-  const date = stored.slice(0, 10);
-  const days = (Date.parse(date) - Date.parse(workDate)) / 86_400_000;
   return html`<time datetime=${at} title=${stored}
-    >${stored.slice(11, 16)}${days ? ` (${days > 0 ? "+" : ""}${days})` : ""}</time
+    >${shortAttendanceLabel(stored, workDate)}</time
   >`;
 }
 

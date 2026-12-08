@@ -18,7 +18,7 @@ import type {
   FinishedAttendanceDay,
 } from "../attendance-contract.js";
 import { hoursText, type hoursViewEnglish } from "./strings.js";
-import { storedAttendanceTime } from "./time.js";
+import { shortAttendanceLabel, storedAttendanceTime } from "./time.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
 
@@ -372,10 +372,7 @@ export class HoursApprovalQueue extends LitElement {
       [data-worked] {
         text-wrap: nowrap;
       }
-      /* Each atomic piece moves to the next line whole, and breaks inside only when it
-         cannot fit a line by itself. */
-      .time-range,
-      .time-range span {
+      .time-range {
         display: inline-block;
       }
       .day-facts small {
@@ -528,13 +525,8 @@ export class HoursApprovalQueue extends LitElement {
   }
 
   #finishedDay(day: FinishedAttendanceDay, blocked: boolean) {
-    const clock = (time: FinishedAttendanceDay["times"][number], suffix = "") => {
-      const value = storedAttendanceTime(time.at, time.offsetMinutes);
-      const date = this.#onDate(time, day.date)
-        ? nothing
-        : html`<span>${this.#shortDate(value.slice(0, 10))}</span> `;
-      return html`<span>${date}<span>${value.slice(11, 16)}${suffix}</span></span>`;
-    };
+    const clock = (time: FinishedAttendanceDay["times"][number]) =>
+      shortAttendanceLabel(storedAttendanceTime(time.at, time.offsetMinutes), day.date);
     const starts = day.times.filter((time) => time.kind === "in");
     const ends = day.times.filter((time) => time.kind === "out");
     const notes = [
@@ -547,14 +539,11 @@ export class HoursApprovalQueue extends LitElement {
     const facts = html`
       <strong>${this.#name(day.personId)}</strong>
       <span>
-        <time datetime=${day.date}>${this.#shortDate(day.date)}</time>${starts.map((start, i) => {
-          const end = ends[i]!;
-          const range =
-            this.#onDate(start, day.date) && this.#onDate(end, day.date)
-              ? formatTimeRange(this.#timeText(start, day.date), this.#timeText(end, day.date))
-              : html`${clock(start, " –")} ${clock(end)}`;
-          return html` · <span class="time-range">${range}</span>`;
-        })}
+        <time datetime=${day.date}>${this.#shortDate(day.date)}</time>${starts.map(
+          (start, i) =>
+            html` ·
+              <span class="time-range">${formatTimeRange(clock(start), clock(ends[i]!))}</span>`,
+        )}
         ${notes ? html`<small class="muted">${notes}</small>` : nothing}
       </span>
       ${

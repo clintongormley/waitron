@@ -1,5 +1,5 @@
 import { currentLocale } from "@waitron/dashboard-kit";
-import { formatBusinessDate, formatDateRange } from "@waitron/shared";
+import { formatBusinessDate, formatDateRange, formatTimeRange } from "@waitron/shared";
 import { nowMark, nowMarkStyles, type NowMark } from "./calendar-now.js";
 import { PHONE_WIDTH } from "./painter-parts.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
@@ -300,6 +300,7 @@ export class OpeningHoursWeekView extends LitElement {
         white-space: nowrap;
       }
       .block {
+        container-type: inline-size;
         position: absolute;
         inset-block: 0;
         display: flex;
@@ -322,9 +323,23 @@ export class OpeningHoursWeekView extends LitElement {
         ${zoneClosureHatch}
       }
       .text {
+        display: flex;
+        gap: var(--wt-space-1);
+        min-inline-size: 0;
+        white-space: nowrap;
+      }
+      .period-name {
         overflow: hidden;
         text-overflow: ellipsis;
-        white-space: nowrap;
+      }
+      .period-time {
+        flex: none;
+        font-variant-numeric: tabular-nums;
+      }
+      @container (inline-size < 11ch) {
+        .text {
+          visibility: hidden;
+        }
       }
       .day-title {
         display: inline-flex;
@@ -716,7 +731,16 @@ export class OpeningHoursWeekView extends LitElement {
             }
             data-colour=${names.period(block.periodId).colour || nothing}
             style=${spanStyle(block, span)}
-            >${!this.narrow && block.text ? html`<span class="text">${block.text}</span>` : nothing}</span
+            >${
+              !this.narrow && block.text
+                ? html`<span class="text"
+                    >${row.station ? nothing : html`<span class="period-name">${names.period(block.periodId).name}</span> `}<span
+                      class="period-time"
+                      >${formatTimeRange(block.startsAt, block.endsAt)}</span
+                    ></span
+                  >`
+                : nothing
+            }</span
           >`,
       )}
     `;

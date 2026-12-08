@@ -129,6 +129,20 @@ describe("till-schedule-screen", () => {
     expect(root(el).textContent).toContain("bar");
   });
 
+  it("marks an upcoming shift that ends the following day", async () => {
+    const api = stubApi({
+      listMyShifts: vi.fn().mockResolvedValue([
+        {
+          ...shifts[0],
+          startsAt: "2026-05-04T22:00:00Z",
+          endsAt: "2026-05-05T02:00:00Z",
+        },
+      ]),
+    });
+    const { el } = await mount(api);
+    expect(root(el).textContent).toContain("2026-05-04 22:00–02:00 (+1)");
+  });
+
   it("renders a shift with no description without a trailing separator", async () => {
     const api = stubApi({
       listMyShifts: vi

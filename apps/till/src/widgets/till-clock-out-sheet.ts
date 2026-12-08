@@ -7,12 +7,13 @@ import {
   localCalendarDate,
   timeZoneOffsetMinutes,
 } from "@waitron/shared";
+import { shortAttendanceLabel, storedAttendanceTime } from "@waitron/workforce/hours-time";
 import type { AttendanceDayView } from "@waitron/workforce/attendance-contract";
 import type { AttendanceApi, TillClockState } from "../api/attendance-api.js";
 import { t } from "../i18n/t.js";
 import { clockOutDate, clockOutPreview } from "../state/clock-out-preview.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { attendanceDateInWords, storedAttendanceTime } from "./attendance-history.js";
+import { attendanceDateInWords } from "./attendance-history.js";
 import { trackDialog } from "./track-dialog.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
@@ -173,14 +174,17 @@ export class TillClockOutSheet extends LitElement {
                           (session) =>
                             html`<div>
                               ${formatTimeRange(
-                                storedAttendanceTime(
-                                  session.startedAt,
-                                  session.startOffsetMinutes,
-                                ).slice(11, 16),
-                                storedAttendanceTime(
-                                  session.endedAt,
-                                  session.endOffsetMinutes,
-                                ).slice(11, 16),
+                                shortAttendanceLabel(
+                                  storedAttendanceTime(
+                                    session.startedAt,
+                                    session.startOffsetMinutes,
+                                  ),
+                                  session.workDate,
+                                ),
+                                shortAttendanceLabel(
+                                  storedAttendanceTime(session.endedAt, session.endOffsetMinutes),
+                                  session.workDate,
+                                ),
                               )}
                             </div>`,
                         )}

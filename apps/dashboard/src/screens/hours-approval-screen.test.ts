@@ -1031,7 +1031,7 @@ it("with live data, a queue read again that fails ends the wait and says the rea
   await expect.poll(() => button(m.view, "Approve")?.disabled).toBe(false);
 });
 
-it("shows why approving finished days was refused, and dates a clock-out after midnight", async () => {
+it("shows why approving finished days was refused, and marks a clock-out after midnight", async () => {
   const finished: FinishedAttendanceDay = {
     personId: "former-worker",
     date: "2026-10-15",
@@ -1062,7 +1062,7 @@ it("shows why approving finished days was refused, and dates a clock-out after m
   const row = view.querySelector("[data-finished-days] li")!;
   expect(row.querySelector(".day-facts > strong")?.textContent).toBe("former-worker");
   expect([...row.querySelectorAll(".time-range")].map((range) => range.textContent)).toEqual([
-    "20:00 – Fri 16 Oct 01:30",
+    "20:00–01:30 (+1)",
   ]);
   await userEvent.click(view.querySelector<HTMLElement>("[data-approve-all]")!);
   await expect.poll(() => queue.actionError).toBe(codeMessage("authorization.not_permitted"));

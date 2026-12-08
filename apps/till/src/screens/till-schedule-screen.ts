@@ -1,4 +1,5 @@
 import { formatTimeRange } from "@waitron/shared";
+import { shortAttendanceLabel, storedAttendanceTime } from "@waitron/workforce/hours-time";
 import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -511,8 +512,11 @@ export class TillScheduleScreen extends LitElement {
 
   #shiftLabel(shift: MyShift): string {
     const start = wallClock(shift.startsAt, shift.startsOffsetMinutes);
-    const end = wallClock(shift.endsAt, shift.endsOffsetMinutes);
-    const time = `${start.date} ${formatTimeRange(start.time, end.time)}`;
+    const end = shortAttendanceLabel(
+      storedAttendanceTime(shift.endsAt, shift.endsOffsetMinutes),
+      start.date,
+    );
+    const time = `${start.date} ${formatTimeRange(start.time, end)}`;
     return shift.description ? `${time} · ${shift.description}` : time;
   }
 

@@ -29,6 +29,11 @@ export {
   originalEntry,
   projectWorkSessions,
 } from "@waitron/workforce/dashboard";
+export {
+  attendanceDaySuffix,
+  shortAttendanceLabel,
+  storedAttendanceTime,
+} from "@waitron/workforce/hours-time";
 export type {
   AttendanceCommand,
   AttendanceCommandPayload,

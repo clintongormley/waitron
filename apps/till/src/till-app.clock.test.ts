@@ -648,9 +648,11 @@ describe("till clocking integration", () => {
     },
   );
 
-  it("shows the clock-out preview as a compact range", async () => {
-    const eventAt = "2026-10-14T09:00:00.000Z";
-    vi.setSystemTime(new Date("2026-10-14T15:00:00.000Z"));
+  it.each([
+    ["2026-10-14T09:00:00.000Z", "2026-10-14T15:00:00.000Z", "11:00–17:00"],
+    ["2026-10-14T20:00:00.000Z", "2026-10-15T00:00:00.000Z", "22:00–02:00 (+1)"],
+  ])("shows a compact clock-out preview for %s", async (eventAt, now, range) => {
+    vi.setSystemTime(new Date(now));
     try {
       const shiftStart = { eventAt, offsetMinutes: 120 };
       const f = await clockApp({ state: { ...clockState("working", "in"), shiftStart } });
@@ -671,7 +673,7 @@ describe("till clocking integration", () => {
       await shellAction(f.el, '[data-clock-action="out"]');
       await vi.waitFor(() =>
         expect(clockOutSheet(f.el)?.shadowRoot?.querySelector("dd")?.textContent?.trim()).toBe(
-          "11:00–17:00",
+          range,
         ),
       );
     } finally {

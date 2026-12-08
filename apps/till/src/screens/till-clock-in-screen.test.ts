@@ -58,7 +58,7 @@ describe("first-sign-in clock page", () => {
   });
 
   it.each([
-    [at(27, 1, 5), "23:30–02:00 · Bar"],
+    [at(27, 1, 5), "23:30–02:00 (+1) · Bar"],
     [at(27, 12), "17:30–23:30 · Dining room"],
   ])("shows the current or next published shift at %s", async (now, expected) => {
     vi.useFakeTimers({ toFake: ["Date"] });

@@ -208,6 +208,26 @@ describe("Opening hours week", () => {
     expect(getComputedStyle(sixth).backgroundColor).toBe(resolved(el, "--wt-color-track"));
   });
 
+  it("keeps the complete breakfast time visible on a desktop bar", async () => {
+    const el = await mount({ date: "2026-12-07", departmentId: "rest" });
+    await document.fonts.ready;
+    const trackElement = track(el, "2026-12-07", "rest");
+    const range = "08:00–11:00";
+    const bar = [...trackElement.querySelectorAll(".block")].find((block) =>
+      block.textContent?.includes(range),
+    )!;
+    const walker = document.createTreeWalker(bar, NodeFilter.SHOW_TEXT);
+    let node = walker.nextNode();
+    while (node && !node.textContent?.includes(range)) node = walker.nextNode();
+    const start = node!.textContent!.indexOf(range);
+    const clock = document.createRange();
+    clock.setStart(node!, start);
+    clock.setEnd(node!, start + range.length);
+    expect(clock.getBoundingClientRect().right).toBeLessThanOrEqual(
+      bar.getBoundingClientRect().right,
+    );
+  });
+
   it("speaks each row whole", async () => {
     const el = await mount({ departmentId: "rest" });
     expect(text(row(el, "2026-12-01", "terrace").querySelector(".spoken"))).toBe(

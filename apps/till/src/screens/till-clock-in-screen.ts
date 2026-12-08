@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import { formatTimeRange } from "@waitron/shared";
+import { shortAttendanceLabel } from "@waitron/workforce/hours-time";
 import { TickingClock, baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
@@ -176,9 +177,13 @@ export class TillClockInScreen extends LitElement {
     }
     const shift = shiftFor(this.shifts, this.#clock.now);
     if (!shift) return nothing;
-    const start = storedAttendanceTime(shift.startsAt, shift.startsOffsetMinutes).slice(11, 16);
-    const end = storedAttendanceTime(shift.endsAt, shift.endsOffsetMinutes).slice(11, 16);
-    const label = `${formatTimeRange(start, end)}${shift.description ? ` · ${shift.description}` : ""}`;
+    const start = storedAttendanceTime(shift.startsAt, shift.startsOffsetMinutes);
+    const end = storedAttendanceTime(shift.endsAt, shift.endsOffsetMinutes);
+    const range = formatTimeRange(
+      start.slice(11, 16),
+      shortAttendanceLabel(end, start.slice(0, 10)),
+    );
+    const label = `${range}${shift.description ? ` · ${shift.description}` : ""}`;
     return html`<div class="details" data-rota>
       <p>${t("clock.shift_today")}</p>
       <strong>${label}</strong>

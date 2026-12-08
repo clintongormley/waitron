@@ -161,7 +161,9 @@ see [Primitives](design-system.md#primitives).
   labels. Use `formatSpokenDate` for a date read aloud, or `formatCalendarCellParts` where a grid
   already draws the day number. On phone Calendar the whole trading-day heading is a button.
   Use `formatTimeRange` for two clock labels and `TIME_RANGE_SEPARATOR` if each endpoint has
-  its own markup. Use `formatMonthName` for a bare month name in a pick list.
+  its own markup. Use `formatMonthName` for a bare month name in a pick list. Use
+  `shortAttendanceLabel` for dated shift endpoints such as `02:00 (+1)`. It takes the stored
+  clock reading and the work date. [Source](../../packages/workforce/src/hours-ui/time.ts)
 - `subscribeLocalDay` updates relative date labels at local midnight and catches up when a tab becomes visible. [Source](../../packages/shared/src/date-time.ts)
 - `watchFirstRead` stages loading feedback and `firstReadNotice` displays it. `readStateCopy` supplies the waiting, retry and connection-failure wording. Pass a retry handler for a failure or `{ whileWaiting: retry }` to offer Try again while the read is still pending. [Timer](../../packages/ui/src/first-read.ts), [notice](../../packages/ui/src/first-read-notice.ts), [wording](../../packages/ui/src/i18n/read-state-strings.ts)
 

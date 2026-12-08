@@ -320,8 +320,7 @@ export class HoursView extends LitElement {
         ${shifts.map(
           ({ start, breakStart }) =>
             html`<span class="line" data-open-shift>
-              ${shortAttendanceTime(start.eventAt, start.offsetMinutes, date)} –
-              ${this.#t("hours.now")}
+              ${shortAttendanceTime(start.eventAt, start.offsetMinutes, date)}${TIME_RANGE_SEPARATOR}${this.#t("hours.now")}
               ${breakStart ? html`<small>${this.#t("clock.on_break")} · ${shortAttendanceTime(breakStart.eventAt, breakStart.offsetMinutes, date)}</small>` : nothing}
               <wt-lozenge tone="success" wrap>${this.#t("hours.working_now")}</wt-lozenge>
             </span>`,

@@ -239,12 +239,12 @@ export class HoursDayDialog extends LitElement {
         row.disputed && this.#t("attendance.disputed"),
         row.corrected && this.#t("attendance.corrected"),
       ].filter(Boolean);
-      const time = shortAttendanceTime(entry.eventAt, entry.offsetMinutes, view.date);
-      return {
-        annotated: notes.length > 0,
-        content: html`${time}${notes.map((note) => html` <small>${note}</small>`)}`,
-      };
+      return { time: shortAttendanceTime(entry.eventAt, entry.offsetMinutes, view.date), notes };
     };
+    const breakNotes = (
+      notes: ReturnType<typeof timeParts>["notes"],
+      key: keyof typeof hoursViewEnglish,
+    ) => (notes.length ? html` <small>${this.#t(key)}: ${notes.join(" · ")}</small>` : nothing);
     return html`<dl class="times">
         ${entries.map((entry, index) => {
           const next = entries[index + 1];
@@ -256,11 +256,14 @@ export class HoursDayDialog extends LitElement {
             return nothing;
           const start = timeParts(entry);
           const end = paired ? timeParts(next) : null;
-          const dash = start.annotated || end?.annotated ? " – " : TIME_RANGE_SEPARATOR;
           return html`<div class="time-row" data-effective=${entry.entryId}>
             <dt>${this.#t(paired ? "hours.break_label" : `hours.entry_${kind}`)}</dt>
             <dd>
-              ${start.content}${end ? html`${dash}${end.content}` : nothing}
+              ${start.time}${
+                end
+                  ? html`${TIME_RANGE_SEPARATOR}${end.time}${breakNotes(start.notes, "hours.entry_break_start")}${breakNotes(end.notes, "hours.entry_break_end")}`
+                  : start.notes.map((note) => html` <small>${note}</small>`)
+              }
               ${view.items
                 .filter(
                   (item) =>

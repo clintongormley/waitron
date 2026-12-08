@@ -71,6 +71,7 @@ it("an open break stays separate from totals and retains its stored offset", asy
   const root = el.shadowRoot!;
   expect(root.querySelector('[data-day="2026-01-05"] [data-open-shift]')).toBeNull();
   const open = root.querySelector('[data-day="2026-01-06"] [data-open-shift]')!;
+  expect(open.textContent).toContain("00:30–now");
   expect(open.textContent).toContain("On a break");
   expect(open.textContent).toContain("02:00");
 });

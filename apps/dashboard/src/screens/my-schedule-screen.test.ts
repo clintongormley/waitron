@@ -124,6 +124,21 @@ describe("my-schedule-screen", () => {
     expect(text).toContain("Solicitada"); // absence status, es
   });
 
+  it("marks an upcoming shift that ends the following day", async () => {
+    const api = stubApi({
+      listMyShifts: vi.fn().mockResolvedValue([
+        {
+          ...shifts[0],
+          startsAt: "2026-05-04T22:00:00Z",
+          endsAt: "2026-05-05T02:00:00Z",
+        },
+      ]),
+    });
+    const { el } = await mount(api);
+    await flush(el);
+    expect(el.shadowRoot!.textContent).toContain("2026-05-04 22:00–02:00 (+1)");
+  });
+
   it("shows an Accept only on a swap offered to me that is still requested", async () => {
     const { el } = await mount(stubApi());
     await flush(el);

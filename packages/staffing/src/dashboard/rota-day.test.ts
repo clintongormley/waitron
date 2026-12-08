@@ -81,6 +81,14 @@ describe("rota-day in an area", () => {
     ).toEqual(["sous"]);
     expect(text(root.querySelector("[data-shift=over]"))).toContain("not needed");
   });
+  it("marks an overnight worker shift on its rota card", async () => {
+    const week = rotaWeek();
+    const shift = week.shifts.find((item) => item.shiftId === "over")!;
+    shift.startsAt = "2026-12-03T21:00:00Z";
+    shift.endsAt = "2026-12-04T01:00:00Z";
+    const { root } = await mount(kitchen, "2026-12-03", { week });
+    expect(text(root.querySelector("[data-shift=over]"))).toContain("22:00–02:00 (+1)");
+  });
   it("a dashed slot sends pick-slot with its anchor; a card sends edit-shift", async () => {
     const { el, root } = await mount(kitchen, "2026-12-04");
     const picks = heard(el, "pick-slot");

@@ -268,9 +268,10 @@ it("opens Fix my hours for the selected day while a stale day is uneditable", as
 });
 
 it.each([
-  [false, "13:00–13:15"],
-  [true, "13:00 – 13:15 Corrected"],
-])("formats a break with a corrected end (%s)", async (corrected, label) => {
+  ["plain", null, "13:00–13:15"],
+  ["corrected start", "break_start", "13:00–13:15 Break started: Corrected"],
+  ["corrected end", "break_end", "13:00–13:15 Break ended: Corrected"],
+] as const)("shows a compact %s break", async (_scenario, corrected, label) => {
   const view = hoursDay();
   const [base] = view.record.entries;
   view.record.entries = [
@@ -290,7 +291,7 @@ it.each([
     ...base!,
     entry,
     author: { kind: "worker", personId: view.personId },
-    corrected: entry.entryKind === "break_end" && corrected,
+    corrected: entry.entryKind === corrected,
   }));
   const { el } = await mount({ view });
   const text = button(el, "[data-effective=break-start] dd").textContent;
@@ -362,7 +363,9 @@ it("groups the break and shows the reason for a correction beside the affected t
     "13:00",
     "13:15",
   ]);
-  expect(breakRow.textContent?.replace(/\s+/g, " ")).toContain("Corrected – 13:15");
+  expect(breakRow.textContent?.replace(/\s+/g, " ")).toContain(
+    "13:00–13:15 Break started: Added by Sam · Corrected",
+  );
   expect(breakRow.textContent).toContain("Added by Sam");
   expect(breakRow.textContent).toContain("Added by a manager");
   expect(breakRow.textContent).toContain("Corrected");
