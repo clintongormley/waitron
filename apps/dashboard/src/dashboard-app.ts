@@ -3970,6 +3970,7 @@ export class DashboardApp extends LitElement {
           .api=${this.api}
           .request=${this.request}
           .surface=${"checks"}
+          .permissionContinuation=${this.#permissionContinuation}
         ></dashboard-payments-screen>`;
       case "payments":
         return html`<dashboard-payments-screen

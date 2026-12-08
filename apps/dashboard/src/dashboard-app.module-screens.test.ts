@@ -309,6 +309,7 @@ it.each([true, false])(
     );
     const checks = el.shadowRoot!.querySelector<PaymentsScreen>("dashboard-payments-screen")!;
     expect(checks.surface).toBe("checks");
+    expect(checks.permissionContinuation?.signIn).toBeTypeOf("function");
     expect(checks.shadowRoot!.querySelector("h1")?.textContent?.trim()).toBe(
       t("payments.checks_title"),
     );

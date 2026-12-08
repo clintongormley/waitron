@@ -36,6 +36,7 @@ import {
   QueryController,
   tableNoMatches,
   type CardProviderPanel,
+  type DashboardPermissionContinuation,
   type DashboardRequest,
   t as tRaw,
   wordsLocale,
@@ -63,6 +64,7 @@ import {
 } from "./card-provider-needed.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
+import { PermissionSignIn, refusedPermission } from "./refused-permission.js";
 import { passwordVisibility, currentLocale, fill, t } from "../i18n/t.js";
 import { formatAlertTime, sourceLabel } from "../widgets/alert-format.js";
 import {
@@ -392,6 +394,9 @@ export class PaymentsScreen extends LitElement {
   /** This session may open Device profiles and change a profile's readers there. */
   @property({ attribute: false }) canChangeProfiles = false;
 
+  @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
+  readonly #permissionSignIn = new PermissionSignIn(this);
+
   @property({ attribute: false }) panels: readonly CardProviderPanel[] = CARD_PROVIDER_PANELS;
 
   @state() private providers?: PaymentProviderRow[];
@@ -521,7 +526,8 @@ export class PaymentsScreen extends LitElement {
   @state() private heldPayments: HeldPaymentRow[] = [];
   @state() private heldLoadError: string | null = null;
   #heldRead = 0;
-  @state() private billResult: { text: string; refused: boolean } | null = null;
+  @state() private billResult: { text: string; refused: boolean; permission?: string } | null =
+    null;
   @state() private billAction: { target: BillTarget; mode: "check" | "attest" } | null = null;
   @state() private billBusy = false;
   @state() private billOutcome = "";
@@ -1366,6 +1372,7 @@ export class PaymentsScreen extends LitElement {
       this.billResult = {
         text: `${this.#billOrder(target.row)}: ${billRefusalText(error)}`,
         refused: true,
+        permission: refusedPermission(error),
       };
     }
     try {
@@ -1376,6 +1383,12 @@ export class PaymentsScreen extends LitElement {
         this.billBusy = false;
       }
     }
+  }
+
+  async #signInForBill(continuation: DashboardPermissionContinuation, permission: string) {
+    if (!(await this.#permissionSignIn.signIn(continuation, permission))) return;
+    this.billResult = null;
+    await this.#loadBillRecovery(true);
   }
 
   async #attestBill(): Promise<void> {
@@ -1439,7 +1452,8 @@ export class PaymentsScreen extends LitElement {
         code === "bill.payment_not_stuck" ||
         code === "bill.refund_not_stuck" ||
         code === "bill.payment_not_found" ||
-        code === "bill.refund_not_found"
+        code === "bill.refund_not_found" ||
+        code === "authorization.not_permitted"
       ) {
         this.renderRoot
           .querySelector<WtDialog>("[data-test=bill-attest-dialog]")
@@ -1448,6 +1462,7 @@ export class PaymentsScreen extends LitElement {
         this.billResult = {
           text: `${this.#billOrder(action.target.row)}: ${billRefusalText(error)}`,
           refused: true,
+          permission: refusedPermission(error),
         };
         await this.#loadBillRecovery(true);
       } else {
@@ -1728,6 +1743,7 @@ export class PaymentsScreen extends LitElement {
           : nothing
       }
       ${this.billResult ? html`<p data-test="bill-action-result" role=${this.billResult.refused ? "alert" : "status"} class=${this.billResult.refused ? "error" : ""}>${this.billResult.text}</p>` : nothing}
+      ${this.billResult?.permission && this.permissionContinuation ? html`<wt-button variant="secondary" data-test="bill-permission-sign-in" @click=${() => void this.#signInForBill(this.permissionContinuation!, this.billResult!.permission!)}>${t("permission_sign_in.heading")}</wt-button>` : nothing}
       ${errors.length ? html`<p data-test="bill-load-error" role="alert" class="error">${errors.join(" ")}</p>` : nothing}
       <wt-button
         variant="secondary"

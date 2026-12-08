@@ -775,3 +775,79 @@ describe("bill recovery's outcome field", () => {
     },
   );
 });
+
+describe("a stuck refund action refused for a missing permission", () => {
+  const REFUSED = { code: "authorization.not_permitted", params: { permission: "sale.refund" } };
+
+  async function mountWith(api: DashboardApi) {
+    const signIn = vi.fn().mockResolvedValue("signed-in");
+    const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
+      api,
+      request: vi.fn() as unknown as PaymentsScreen["request"],
+      panels: [],
+      surface: "checks",
+      permissionContinuation: { signIn },
+    });
+    await flush(el);
+    return { el, signIn };
+  }
+
+  it("shows the refusal and an in-place sign-in for the check, and reloads once signed in", async () => {
+    const api = stubApi({ resolveStuckBillRefund: vi.fn().mockRejectedValue(REFUSED) });
+    const { el, signIn } = await mountWith(api);
+    q(el, "[data-test=check-bill-refund-br-1]")!.click();
+    await flush(el);
+    q(el, "[data-test=confirm-bill-check]")!.click();
+    await flush(el);
+
+    expect(q(el, "[data-test=bill-action-result]")!.textContent!.trim()).toBe(
+      `Order 13: ${codeMessage("authorization.not_permitted")}`,
+    );
+    const button = q(el, "[data-test=bill-permission-sign-in]")!;
+    expect(button.textContent!.trim()).toBe(t("permission_sign_in.heading"));
+    const loads = vi.mocked(api.listStuckBillRefunds).mock.calls.length;
+    button.click();
+    await flush(el);
+
+    expect(signIn).toHaveBeenCalledExactlyOnceWith({
+      permission: "sale.refund",
+      signal: expect.any(AbortSignal),
+    });
+    expect(vi.mocked(api.listStuckBillRefunds).mock.calls.length).toBeGreaterThan(loads);
+    expect(q(el, "[data-test=bill-permission-sign-in]")).toBeNull();
+    expect(q(el, "[data-test=bill-action-result]")).toBeNull();
+  });
+
+  it("closes a refused recording and offers the same sign-in", async () => {
+    const api = stubApi({ attestStuckBillRefund: vi.fn().mockRejectedValue(REFUSED) });
+    const { el } = await mountWith(api);
+    q(el, "[data-test=attest-bill-refund-br-1]")!.click();
+    await flush(el);
+    await chooseOption(q(el, "[data-test=bill-attest-outcome]")!, "failed");
+    change(el, "[data-test=bill-attest-note]", "Provider shows no refund");
+    change(el, "[data-test=bill-attest-pin]", "1234");
+    await flush(el);
+    q(el, "[data-test=confirm-bill-attest]")!.click();
+    await flush(el);
+
+    expect(q(el, "[data-test=bill-attest-dialog]")).toBeNull();
+    expect(q(el, "[data-test=bill-action-result]")!.textContent).toContain(
+      codeMessage("authorization.not_permitted"),
+    );
+    expect(q(el, "[data-test=bill-permission-sign-in]")).not.toBeNull();
+  });
+
+  it("offers no sign-in for a refusal that names no permission", async () => {
+    const api = stubApi({
+      resolveStuckBillRefund: vi.fn().mockRejectedValue({ code: "bill.refund_not_stuck" }),
+    });
+    const { el } = await mountWith(api);
+    q(el, "[data-test=check-bill-refund-br-1]")!.click();
+    await flush(el);
+    q(el, "[data-test=confirm-bill-check]")!.click();
+    await flush(el);
+
+    expect(q(el, "[data-test=bill-action-result]")).not.toBeNull();
+    expect(q(el, "[data-test=bill-permission-sign-in]")).toBeNull();
+  });
+});
