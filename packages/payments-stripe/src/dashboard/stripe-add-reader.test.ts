@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import {
   codeMessage,
   currentLocale,
@@ -9,11 +9,12 @@ import {
 } from "@waitron/dashboard-kit";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { t } from "./strings.js";
+import { STRIPE_STRINGS, t } from "./strings.js";
 import { StripeAddReader } from "./stripe-add-reader.js";
 
 afterEach(() => {
   cleanupWidgets();
+  setLocale("en");
   vi.restoreAllMocks();
 });
 
@@ -92,6 +93,33 @@ registerCodeMessages({
 });
 
 describe("stripe-add-reader", () => {
+  it("uses the full form width and stays within the phone viewport", async () => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(1280, 900);
+    try {
+      const { el } = await mountWidget<StripeAddReader>("stripe-add-reader", {
+        request: vi.fn() as unknown as DashboardRequest,
+      });
+      const surface = () => q(el, "wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+      await expect.poll(() => surface().getBoundingClientRect().width).toBeGreaterThan(576);
+      await page.viewport(390, 900);
+      const { width, left, right } = surface().getBoundingClientRect();
+      expect(width).toBeGreaterThan(340);
+      expect(left).toBeGreaterThan(0);
+      expect(right).toBeLessThan(390);
+    } finally {
+      await page.viewport(innerWidth, innerHeight);
+    }
+  });
+
+  it("uses the pairing form's Name label", async () => {
+    setLocale("en-GB");
+    const { el } = await mountWidget<StripeAddReader>("stripe-add-reader", {
+      request: vi.fn() as unknown as DashboardRequest,
+    });
+    expect(q(el, "[data-test=reader-name]")).toHaveProperty("label", "Name");
+  });
+
   it("turns off autocorrect, the capital first letter and spellcheck on the reader id", async () => {
     const { el } = await mountWidget<StripeAddReader>("stripe-add-reader", {
       request: vi.fn() as unknown as DashboardRequest,
@@ -151,8 +179,8 @@ describe("stripe-add-reader", () => {
     await add(el);
 
     expect(request).not.toHaveBeenCalled();
-    expect(fieldError(el, "reader-name")).toBe(t("payments.stripe.reader_name_required"));
-    expect(fieldError(el, "reader-id")).toBe(t("payments.stripe.reader_id_required"));
+    expect.soft(fieldError(el, "reader-name")).toBe("The reader has no name.");
+    expect(fieldError(el, "reader-id")).toBe("The Stripe reader ID is missing.");
   });
 
   it("names the Reader ID field once and gives its help as the field's placeholder", async () => {
@@ -166,37 +194,49 @@ describe("stripe-add-reader", () => {
     expect(input.placeholder).toBe(t("payments.stripe.reader_id_hint"));
   });
 
-  it("puts a reader id Stripe does not know under the Reader ID field, leaving Save working", async () => {
-    const request = vi.fn(async () => {
-      throw {
-        code: "reader.reference_unknown",
-        params: { providerId: "stripe", field: "reference" },
+  it.each(["en", "es", "ca-ES", "ca-ES-valencia"])(
+    "puts a reader id Stripe does not know under the Reader ID field, leaving Save working in %s",
+    async (locale) => {
+      setLocale(locale);
+      const catalogues: Partial<Record<string, Readonly<Record<string, string>>>> = STRIPE_STRINGS;
+      const words = {
+        ...(locale.startsWith("ca") ? catalogues["ca-ES"] : {}),
+        ...catalogues[locale],
       };
-    }) as unknown as DashboardRequest;
-    const onAdded = vi.fn();
-    const { el } = await mountWidget<StripeAddReader>("stripe-add-reader", { request, onAdded });
+      const request = vi.fn(async () => {
+        throw {
+          code: "reader.reference_unknown",
+          params: { providerId: "stripe", field: "reference" },
+        };
+      }) as unknown as DashboardRequest;
+      const onAdded = vi.fn();
+      const { el } = await mountWidget<StripeAddReader>("stripe-add-reader", { request, onAdded });
 
-    await setInput(el, "reader-name", "Bar");
-    await setInput(el, "reader-id", "tmr_bad");
-    await add(el);
+      await setInput(el, "reader-name", "Bar");
+      await setInput(el, "reader-id", "tmr_bad");
+      await add(el);
 
-    await vi.waitFor(() =>
-      expect(fieldError(el, "reader-id")).toBe(t("payments.stripe.reader_id_unknown")),
-    );
-    expect(fieldError(el, "reader-name")).toBe("");
-    expect(await bottomOf(el)).toBe("");
-    expect(addDisabled(el)).toBe(false);
-    await vi.waitFor(() => expect(focused(el, "reader-id")).toBe(true));
-    expect(onAdded).not.toHaveBeenCalled();
+      const message =
+        locale === "en"
+          ? "Stripe reader ID not found."
+          : words["payments.stripe.reader_id_unknown"];
+      await vi.waitFor(() => expect(fieldError(el, "reader-id")).toBe(message));
+      expect(message).toMatch(/\.$/u);
+      expect(fieldError(el, "reader-name")).toBe("");
+      expect(await bottomOf(el)).toBe("");
+      expect(addDisabled(el)).toBe(false);
+      await vi.waitFor(() => expect(focused(el, "reader-id")).toBe(true));
+      expect(onAdded).not.toHaveBeenCalled();
 
-    await setInput(el, "reader-name", "Bar 2");
-    expect(fieldError(el, "reader-id")).toBe(t("payments.stripe.reader_id_unknown"));
+      await setInput(el, "reader-name", "Bar 2");
+      expect(fieldError(el, "reader-id")).toBe(t("payments.stripe.reader_id_unknown"));
 
-    await setInput(el, "reader-id", "tmr_good");
-    expect(fieldError(el, "reader-id")).toBe("");
-    expect(await bottomOf(el)).toBe("");
-    expect(addDisabled(el)).toBe(false);
-  });
+      await setInput(el, "reader-id", "tmr_good");
+      expect(fieldError(el, "reader-id")).toBe("");
+      expect(await bottomOf(el)).toBe("");
+      expect(addDisabled(el)).toBe(false);
+    },
+  );
 
   it("drops the Reader ID refusal on the next press", async () => {
     const request = vi

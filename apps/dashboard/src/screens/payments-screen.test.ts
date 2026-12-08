@@ -15,6 +15,7 @@ import type { CardProviderPanel } from "@waitron/dashboard-kit";
 import { createRequest, LiveData, registerCatalogue, type FetchLike } from "@waitron/dashboard-kit";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
+import { regionalDashboardCatalogues } from "../i18n/strings.js";
 import { guideHref } from "../help-guide.js";
 import { formatRecentMinute } from "../date-utils.js";
 import type { DashboardApi } from "../api/client.js";
@@ -350,6 +351,22 @@ describe("payments-screen", () => {
     expect(api.readerStatus).toHaveBeenCalledWith("r-1");
     expect(qCell(el, "[data-test=reader-status-r-1]")?.textContent).toContain("Online");
     expect(qCell(el, "[data-test=delete-r-1]")).not.toBeNull();
+  });
+
+  it.each(["ca-ES", "ca-ES-valencia"] as const)("words the reader list in %s", async (locale) => {
+    setLocale(locale);
+    const words: Readonly<Record<string, string>> = {
+      ...regionalDashboardCatalogues["ca-ES"],
+      ...regionalDashboardCatalogues[locale],
+    };
+    const { el } = await mount();
+    expect
+      .soft(q(el, "[data-test=add-reader]")?.textContent?.trim())
+      .toBe(words["payments.add_reader"]);
+    expect(qCell(el, "[data-test=reader-status-r-1]")?.textContent).toBe(
+      words["payments.reader_status_online"],
+    );
+    expect(headers(el)).toContain("Usat per");
   });
 
   it("offers Remove directly and removes Disable, Enable and the status filter", async () => {
@@ -908,7 +925,9 @@ describe("reader discovery and status", () => {
     q(el, "[data-test=adopt-v-1]")!.click();
     await flush(el);
     expect(api.adoptReader).not.toHaveBeenCalled();
-    expect(q(el, "[data-test=name-v-1]")!.shadowRoot!.textContent).toContain("Enter a reader name");
+    expect(q(el, "[data-test=name-v-1]")!.shadowRoot!.textContent).toContain(
+      "The reader has no name.",
+    );
     expect(await bottomOf(el, "reader-discovery")).toBe("");
     expect(isDisabled(el, "adopt-v-1")).toBe(true);
     expect(q(el, "wt-form-error-summary")).toBeNull();
@@ -1143,7 +1162,7 @@ describe("reader discovery and status", () => {
     await flush(el);
     expect(api.saveReader).not.toHaveBeenCalled();
     expect(q(el, "[data-test=edit-reader-name]")!.shadowRoot!.textContent).toContain(
-      "Enter a reader name",
+      "The reader has no name.",
     );
     changeName(el, "[data-test=edit-reader-name]", "Garden");
     vi.mocked(api.listReaders).mockRejectedValue({ code: "server.internal" });
@@ -1839,17 +1858,27 @@ describe("the card readers' load failure", () => {
     ["en-GB", "connection.timed_out", "Couldn't load your card readers. The box didn't answer."],
     ["en-GB", "server.internal", `Couldn't load your card readers. ${UNKNOWN_EN}`],
     ["en-GB", "reader.made_up_code", `Couldn't load your card readers. ${UNKNOWN_EN}`],
-    // The screen has no Catalan words, so the cause stays in the sentence's English.
     [
-      "ca-ES",
+      "gl-ES",
       "authorization.not_permitted",
       "Couldn't load your card readers. You don't have permission to do that",
     ],
-    ["ca-ES", "server.internal", `Couldn't load your card readers. ${UNKNOWN_EN}`],
+    ["gl-ES", "server.internal", `Couldn't load your card readers. ${UNKNOWN_EN}`],
+    ["gl-ES", "connection.timed_out", "Couldn't load your card readers. The box didn't answer."],
+    [
+      "ca-ES",
+      "authorization.not_permitted",
+      `${regionalDashboardCatalogues["ca-ES"]["payments.readers_load_failed"]} ${codeMessage("authorization.not_permitted", "ca-ES")}`,
+    ],
+    [
+      "ca-ES",
+      "server.internal",
+      `${regionalDashboardCatalogues["ca-ES"]["payments.readers_load_failed"]} ${codeMessage("server.internal", "ca-ES")}`,
+    ],
     [
       "ca-ES-valencia",
       "connection.timed_out",
-      "Couldn't load your card readers. The box didn't answer.",
+      `${regionalDashboardCatalogues["ca-ES"]["payments.readers_load_failed"]} ${regionalDashboardCatalogues["ca-ES"]["payments.readers_no_answer"]}`,
     ],
   ])("says what failed in %s when the list is refused with %s", async (locale, code, words) => {
     const before = currentLocale();
@@ -3388,6 +3417,24 @@ describe("the card readers on a phone", () => {
     await vi.waitFor(() => expect(headers(el)).toHaveLength(2));
   });
 
+  it.each([
+    ["es-ES", "82\u00a0%"],
+    ["fr-FR", "82%"],
+  ])(
+    "formats the battery in the language of the list on desktop and phone (%s)",
+    async (locale, percentage) => {
+      setLocale(locale);
+      const { el } = await mountAt("900px");
+      await vi.waitFor(() =>
+        expect(qCell(el, "[data-test=reader-battery-bar]")?.textContent).toMatch(/\d+\s*%/u),
+      );
+      expect.soft(qCell(el, "[data-test=reader-battery-bar]")?.textContent).toBe(percentage);
+      el.style.width = "390px";
+      await vi.waitFor(() => expect(el.hasAttribute("phone-rows")).toBe(true));
+      expect(part(el, "bar", "end").textContent).toContain(percentage);
+    },
+  );
+
   it("draws its first frame on a phone as phone rows", async () => {
     await page.viewport(390, 844);
     const { el } = await mount(stubApi({ listReaders: vi.fn().mockResolvedValue(PHONE_READERS) }));
@@ -3395,7 +3442,7 @@ describe("the card readers on a phone", () => {
   });
 
   it("writes the whole summary in English, with British dates, where the screen has no words for the language", async () => {
-    setLocale("ca-ES");
+    setLocale("fr-FR");
     const fiveDaysAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 5, 12);
     const readers = [
       ...PHONE_READERS,

@@ -86,6 +86,10 @@ export const CODE_MESSAGES: Readonly<
   "payment.test_providers_prepare_only": {
     en: "You can use test accounts on a Prepare box only. Your changes were not saved.",
     es: "Solo puedes usar cuentas de prueba en un servidor configurado para Preparar. No se han guardado tus cambios.",
+    "ca-ES":
+      "Els comptes de prova només estan disponibles al servidor de preparació. No s’han desat els canvis.",
+    "ca-ES-valencia":
+      "Els comptes de prova només estan disponibles en el servidor de preparació. No s’han guardat els canvis.",
   },
   "module.providers_enabled": {
     en: "Payments can't be turned off while a card provider is on.",
@@ -94,6 +98,7 @@ export const CODE_MESSAGES: Readonly<
   "module.disabled": {
     en: "Payments is off or waiting for restart. Open Modules, turn Payments on and restart the box before adding readers or turning a provider on.",
     es: "Pagos está desactivado o pendiente de reinicio. Abre Módulos, activa Pagos y reinicia el servidor antes de añadir lectores o activar un proveedor.",
+    "ca-ES": "Pagaments està desactivat o pendent de reinici.",
   },
   "module.not_prepared": {
     en: "This box is not prepared to turn this module on. The change was not saved.",
@@ -2046,34 +2051,50 @@ export const CODE_MESSAGES: Readonly<
   "reader.not_listed": {
     en: "This reader is no longer listed by the payment provider.",
     es: "Este lector ya no aparece en la lista del proveedor de pagos.",
+    "ca-ES": "El proveïdor de pagaments ja no té aquest lector a la llista.",
+    "ca-ES-valencia": "El proveïdor de pagaments ja no té este lector en la llista.",
   },
   "reader.not_found": {
     en: "That card reader no longer exists",
     es: "Ese lector de tarjetas ya no existe",
+    "ca-ES": "Aquest lector de targetes ja no existeix",
+    "ca-ES-valencia": "Este lector de targetes ja no existix",
   },
   "reader.reference_unknown": {
     en: "The payment provider has no reader with this ID",
     es: "El proveedor de pagos no tiene ningún lector con este ID",
+    "ca-ES": "El proveïdor de pagaments no té cap lector amb aquest ID",
+    "ca-ES-valencia": "El proveïdor de pagaments no té cap lector amb este ID",
   },
   "reader.provider_disconnected": {
     en: "This payment provider isn't connected.",
     es: "Este proveedor de pagos no está conectado.",
+    "ca-ES": "Aquest proveïdor de pagaments no està connectat.",
+    "ca-ES-valencia": "Este proveïdor de pagaments no està connectat.",
   },
   "reader.unpair_failed": {
     en: "The card provider didn't confirm the removal, so the card reader is switched off.",
     es: "El proveedor de pagos no confirmó la eliminación, así que el lector de tarjetas está desactivado.",
+    "ca-ES":
+      "El proveïdor de pagaments no ha confirmat la retirada i el lector ha quedat desactivat.",
   },
   "reader.unpair_in_progress": {
     en: "That card reader is already being removed.",
     es: "Ese lector de tarjetas ya se está eliminando.",
+    "ca-ES": "Aquest lector de targetes ja s’està retirant.",
+    "ca-ES-valencia": "Este lector de targetes ja s’està retirant.",
   },
   "reader.removed_while_adding": {
     en: "That card reader was being removed while it was being added.",
     es: "Ese lector de tarjetas se estaba eliminando mientras se añadía.",
+    "ca-ES": "Aquest lector de targetes s’estava retirant mentre s’afegia.",
+    "ca-ES-valencia": "Este lector de targetes s’estava retirant mentre s’afegia.",
   },
   "payment.provider_disabled": {
     en: "This payment provider is switched off.",
     es: "Este proveedor de pagos está desactivado.",
+    "ca-ES": "Aquest proveïdor de pagaments està desactivat.",
+    "ca-ES-valencia": "Este proveïdor de pagaments està desactivat.",
   },
   "payment.provider_in_use": {
     en: "This provider still has card readers switched on.",
@@ -2090,6 +2111,8 @@ export const CODE_MESSAGES: Readonly<
   "payment.provider_unknown": {
     en: "That payment provider is not available",
     es: "Ese proveedor de pagos no está disponible",
+    "ca-ES": "Aquest proveïdor de pagaments no està disponible",
+    "ca-ES-valencia": "Este proveïdor de pagaments no està disponible",
   },
   "payment.provider_duplicate": {
     en: "There is a problem with the payment provider setup",
@@ -2098,10 +2121,12 @@ export const CODE_MESSAGES: Readonly<
   "payment.pairing_expired": {
     en: "The reader did not pair in time.",
     es: "El lector no se emparejó a tiempo.",
+    "ca-ES": "El lector no s’ha aparellat a temps.",
   },
   "payment.pairing_refused": {
     en: "The reader refused to pair.",
     es: "El lector rechazó el emparejamiento.",
+    "ca-ES": "El lector ha rebutjat l’aparellament.",
   },
   "payment.credential_environment_mismatch": {
     en: "Those credentials are for a different environment (test vs live) than this venue",

@@ -270,13 +270,6 @@ export class PaymentsScreen extends LitElement {
         margin-block: var(--wt-space-3);
         flex-wrap: wrap;
       }
-      .discovery-body {
-        width: min(
-          var(--wt-form-max-width),
-          calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5))
-        );
-        max-width: 100%;
-      }
       .discovery-label {
         font-weight: var(--wt-font-weight-bold);
       }
@@ -2355,6 +2348,7 @@ export class PaymentsScreen extends LitElement {
       reader.serial ? [fill("payments.reader_serial", { serial: reader.serial })] : [];
     return html`<wt-dialog
       data-test="reader-discovery"
+      form-width
       .open=${true}
       .dismissible=${!this.busy}
       .beforeClose=${this.#discoveryScopes.size ? this.#beforeDiscoveryClose : undefined}
@@ -2372,7 +2366,7 @@ export class PaymentsScreen extends LitElement {
         guide-label=${t("help.guide_link")}
         >${t("payments.add_reader_help")}</wt-help-tooltip
       >
-      <div class="discovery-body">
+      <div>
         <p class="discovery-label">${fill("payments.discovery_intro", provider)}</p>
         ${
           this.listingFailed

@@ -633,7 +633,9 @@ What each element sends, and what its code does not show at a glance:
   close when it would otherwise be left on the body or inside the dialog. A `wt-form-actions` placed
   directly in `footer` shows its message once in the footer instead. Mark an icon in `heading-icon`
   `aria-hidden="true"`. An open dialog taken off the page and put back is modal again and sends no
-  `wt-close`. `wt-modal` adds `size` (unset is `wide`) and `height`. Both send `wt-close`.
+  `wt-close`. Set `form-width` and wrap a short form in one block in the body slot. The block uses
+  `--wt-form-max-width` or the space left inside the dialog, whichever is smaller. `wt-modal` adds
+  `size` (unset is `wide`) and `height`. Both send `wt-close`.
 - `wt-report-dialog`: give it a stable `beforeClose`. Closing, changing `cloud` or removing the dialog
   cancels its preview or send request. `wt-description-change`, `wt-description-saved`,
   `wt-report-download` — `{ description, preview }`, and `wt-close`, all bubbling and composed.
@@ -1046,7 +1048,8 @@ Use `tickList` and `tickListStyles` from `@waitron/ui` for a searchable tick lis
 `baseStyles` in the component for the shared keyboard focus ring and row sizing. **Select all
 listed** changes only visible choices that can be ticked. Keep the selection in the caller's draft. Set `--tick-list-footer-height` on the host to leave room for a sticky footer when a row
 receives focus. Use `tickListRows` with `tickListStyles` in shorter groups; give the group a
-fieldset and legend.
+fieldset and legend. Add `tick-list-full-size` beside `tick-list` for 20 px checkboxes on rows
+that are at least `--wt-tap-min` tall, with room for a reason under the label and no dividers.
 
 **A reused `wt-modal` and a late close.** The native `<dialog>`'s `close` event lands asynchronously
 relative to the `open` change that triggers it. `wt-dialog` drops a close report that arrives while

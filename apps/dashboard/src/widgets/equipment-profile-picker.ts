@@ -169,7 +169,7 @@ export class EquipmentProfilePicker extends LitElement {
             : nothing
           : this.choices.length === 0
             ? html`<p>${t("equipment_profiles.empty")}</p>`
-            : html`<fieldset class="tick-list">
+            : html`<fieldset class=${reader ? "tick-list tick-list-full-size" : "tick-list"}>
                 <legend>${t("device_profiles.title")}</legend>
                 ${tickListRows({
                   rows: this.choices.map(({ id, name, eligible }) => ({

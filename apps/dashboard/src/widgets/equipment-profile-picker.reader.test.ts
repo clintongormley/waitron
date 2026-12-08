@@ -89,6 +89,18 @@ it("names the step after the paired reader, with a tick, and asks which profiles
   expect(root().querySelector("[data-test=leave-equipment-unassigned]")).toBeNull();
 });
 
+it("shows full-size checkboxes on undivided touch rows after pairing", async () => {
+  const { tick } = await mountPaired();
+  for (const id of ["deli", "kitchen"]) {
+    const checkbox = tick(id);
+    const row = checkbox.closest("li")!;
+    expect(checkbox.getBoundingClientRect().width).toBe(20);
+    expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    expect(getComputedStyle(row).minBlockSize).toBe("44px");
+    expect(getComputedStyle(row).borderBlockEndWidth).toBe("0px");
+  }
+});
+
 it("Done saves the ticked profiles and closes", async () => {
   const { el, root, tick, events, closed } = await mountPaired();
   await userEvent.click(tick("deli"));

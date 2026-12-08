@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { DeleteImpact, DeleteImpactItem, DeleteImpactRefusal } from "@waitron/shared";
+import { regionalDashboardCatalogues } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { readerDeleteCopy } from "./reader-delete-copy.js";
 
@@ -113,6 +114,25 @@ const languages: Language[] = [
     ],
   },
 ];
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "names the removal impact and refusal in %s",
+  (locale) => {
+    setLocale(locale);
+    const words: Readonly<Record<string, string>> = {
+      ...regionalDashboardCatalogues["ca-ES"],
+      ...regionalDashboardCatalogues[locale],
+    };
+    const copy = readerDeleteCopy(solo, providerName);
+    expect.soft(copy.confirm).toBe(words["action.remove"]);
+    expect
+      .soft(copy.item(item("provider_pairing", [sumup])))
+      .toBe(words["payments.delete_pairing"]?.replace("{provider}", "SumUp"));
+    expect(copy.failure("reader.unpair_failed")).toBe(
+      words["payments.remove_refused"]?.replace("{provider}", "SumUp").replace("{name}", solo.name),
+    );
+  },
+);
 
 describe.each(languages)("a card reader's delete dialog copy ($locale)", (language) => {
   it("words the dialog's fixed text", () => {

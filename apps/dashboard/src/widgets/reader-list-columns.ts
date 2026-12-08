@@ -1,5 +1,6 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { pickLocale, wordsLocale } from "@waitron/dashboard-kit";
+import { formatPercent } from "@waitron/shared";
 import { isDayOnlyTime, rowActionTail, type DataTableColumn } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -99,17 +100,24 @@ function statusDot(context: ReaderListColumns, reader: ReaderRow): TemplateResul
   ></dashboard-status-dot>`;
 }
 
+function batteryText(battery: number): string {
+  return formatPercent(battery, wordsLocale("payments.reader_col_battery"));
+}
+
 function phoneSummary(context: ReaderListColumns, reader: ReaderRow): TemplateResult {
   const battery = statusView(context, reader)?.batteryPercent;
   const at = lastSeen(context, reader);
   const used = reader.usedBy.length === 0 ? t("payments.reader_not_used") : usedByNames(reader);
   // The time takes the sentence's language, so a locale this screen has no words for never mixes;
   // `en` alone would write "Dec 1".
-  const locale = pickLocale({ en: "en-GB", es: "es-ES" }, wordsLocale("payments.reader_seen"));
+  const locale = pickLocale(
+    { en: "en-GB", es: "es-ES", "ca-ES": "ca-ES", "ca-ES-valencia": "ca-ES-valencia" },
+    wordsLocale("payments.reader_seen"),
+  );
   return phoneRow({
     title: reader.name,
     end: html`${statusDot(context, reader)}${readerStatusLabel(context.statusKey(reader))}${
-      battery === undefined ? nothing : ` · ${battery}%`
+      battery === undefined ? nothing : ` · ${batteryText(battery)}`
     }`,
     detail:
       at === undefined
@@ -240,7 +248,7 @@ export function readerListColumns(context: ReaderListColumns): DataTableColumn<R
             battery <= LOW_BATTERY_PERCENT
               ? html`<dashboard-status-dot tone="warning"></dashboard-status-dot>`
               : nothing
-          }<span data-test=${test}>${battery}%</span></span
+          }<span data-test=${test}>${batteryText(battery)}</span></span
         >`;
       },
     },

@@ -1,3 +1,4 @@
+import { catalanCardReaders, valencianCardReaders } from "./strings/card-readers.js";
 import { catalanInvoices, valencianInvoices } from "./strings/invoices.js";
 import { catalanOrders, valencianOrders } from "./strings/orders.js";
 import { catalanOverview, valencianOverview } from "./strings/overview.js";
@@ -3907,7 +3908,7 @@ export const en = {
   "payments.reader_serial": "serial {serial}",
   "payments.pair_hint": "Not listed? Press Pair a new reader.",
   "payments.pair_new": "Pair a new reader",
-  "payments.name_required": "Enter a reader name",
+  "payments.name_required": "The reader has no name.",
   "payments.connection": "Connection",
   "payments.software": "Software",
   "payments.last_seen": "Last seen",
@@ -4062,12 +4063,10 @@ export const en = {
   "other_card_machines.add": "Add a machine",
   "other_card_machines.remove": "Remove {name}",
   "other_card_machines.remove_new": "Remove new machine",
-  "other_card_machines.name_required": "Give this machine a name.",
+  "other_card_machines.name_required": "The machine has no name.",
   "other_card_machines.name_repeated": "Another machine already has this name.",
-  "other_card_machines.name_refused":
-    "Use a name of up to 60 characters that no other machine has.",
-  "other_card_machines.refreshed":
-    "The list changed while you were editing. Check it and save again.",
+  "other_card_machines.name_refused": "This name wasn’t accepted.",
+  "other_card_machines.refreshed": "The list changed while you were editing.",
   "members.name": "Name",
   "members.kind": "Type",
   "members.kind_product": "Product",
@@ -9348,7 +9347,7 @@ export const es: Record<StringKey, string> = {
   "payments.reader_serial": "n.º de serie {serial}",
   "payments.pair_hint": "¿No aparece? Pulsa Emparejar un lector nuevo.",
   "payments.pair_new": "Emparejar un lector nuevo",
-  "payments.name_required": "Introduce un nombre para el lector",
+  "payments.name_required": "El lector no tiene nombre.",
   "payments.connection": "Conexión",
   "payments.software": "Software",
   "payments.last_seen": "Última conexión",
@@ -9503,12 +9502,10 @@ export const es: Record<StringKey, string> = {
   "other_card_machines.add": "Añadir un datáfono",
   "other_card_machines.remove": "Eliminar {name}",
   "other_card_machines.remove_new": "Eliminar datáfono nuevo",
-  "other_card_machines.name_required": "Ponle un nombre a este datáfono.",
+  "other_card_machines.name_required": "El datáfono no tiene nombre.",
   "other_card_machines.name_repeated": "Otro datáfono ya tiene este nombre.",
-  "other_card_machines.name_refused":
-    "Usa un nombre de hasta 60 caracteres que no tenga otro datáfono.",
-  "other_card_machines.refreshed":
-    "La lista ha cambiado mientras editabas. Revísala y vuelve a guardar.",
+  "other_card_machines.name_refused": "No se aceptó este nombre.",
+  "other_card_machines.refreshed": "La lista ha cambiado mientras editabas.",
   "members.name": "Nombre",
   "members.kind": "Tipo",
   "members.kind_product": "Producto",
@@ -10881,6 +10878,7 @@ export const regionalDashboardCatalogues = {
     ...catalanVatReturn,
     ...catalanPaymentChecks,
     ...catalanInvoices,
+    ...catalanCardReaders,
   },
   "ca-ES-valencia": {
     ...valencianSignInAndShell,
@@ -10906,6 +10904,7 @@ export const regionalDashboardCatalogues = {
     ...valencianVatReturn,
     ...valencianPaymentChecks,
     ...valencianInvoices,
+    ...valencianCardReaders,
   },
 };
 

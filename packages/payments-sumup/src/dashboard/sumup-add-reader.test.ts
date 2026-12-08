@@ -8,7 +8,7 @@ import {
 } from "@waitron/dashboard-kit";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { t } from "./strings.js";
+import { SUMUP_STRINGS, t } from "./strings.js";
 import { guideHref } from "./help-guide.js";
 import { SumUpAddReader, PAIRING_LIFETIME_MS, PAIRING_POLL_MS } from "./sumup-add-reader.js";
 import type { AddReaderResult, ReaderStatus } from "./client.js";
@@ -379,14 +379,19 @@ describe("sumup-add-reader", () => {
     }
   });
 
-  it("expires without paired: removes the created row and offers try again", async () => {
+  it.each(["try-again", "back"])("removes the expired reader and offers %s", async (action) => {
     vi.useFakeTimers();
     try {
       const request = stubRequest({
         status: () => ({ online: false, pairingStatus: "processing" }),
       });
       const onAdded = vi.fn();
-      const { el } = await mountWidget<SumUpAddReader>("sumup-add-reader", { request, onAdded });
+      const onClose = vi.fn();
+      const { el } = await mountWidget<SumUpAddReader>("sumup-add-reader", {
+        request,
+        onAdded,
+        onClose,
+      });
 
       await fillAndPair(el);
       await vi.advanceTimersByTimeAsync(PAIRING_LIFETIME_MS);
@@ -402,10 +407,17 @@ describe("sumup-add-reader", () => {
       await vi.advanceTimersByTimeAsync(PAIRING_POLL_MS);
       expect(request).toHaveBeenCalledTimes(requestCount);
 
-      // Try again returns to the form with a cleared code.
-      q(el, "[data-test=try-again]")!.click();
+      const button = q(el, `[data-test=${action}]`);
+      expect(button).not.toBeNull();
+      button!.click();
       await el.updateComplete;
-      expect(q(el, "[data-test=pairing-code]")).not.toBeNull();
+      if (action === "back") {
+        expect(button!.slot).toBe("cancel");
+        expect(onClose).toHaveBeenCalledOnce();
+        expect(request.removeCalls()).toBe(1);
+      } else {
+        expect(q(el, "[data-test=pairing-code]")).not.toBeNull();
+      }
     } finally {
       vi.useRealTimers();
     }
@@ -462,7 +474,8 @@ describe("sumup-add-reader", () => {
           throw { code: "server.internal" };
         },
       });
-      const { el } = await mountWidget<SumUpAddReader>("sumup-add-reader", { request });
+      const onClose = vi.fn();
+      const { el } = await mountWidget<SumUpAddReader>("sumup-add-reader", { request, onClose });
 
       await fillAndPair(el);
       await vi.advanceTimersByTimeAsync(PAIRING_POLL_MS);
@@ -471,6 +484,10 @@ describe("sumup-add-reader", () => {
       expect(polls).toBe(1);
       expect(text(el, "[data-test=pairing-failed]")).toBe(t("payments.sumup.pairing_failed"));
       expect(q(el, "[data-test=try-again]")).not.toBeNull();
+      expect(request.removeCalls()).toBe(1);
+      q(el, "[data-test=back]")!.click();
+      await el.updateComplete;
+      expect(onClose).toHaveBeenCalledOnce();
       expect(request.removeCalls()).toBe(1);
     } finally {
       vi.useRealTimers();
@@ -858,6 +875,34 @@ describe("sumup-add-reader", () => {
     }
   });
 
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "words pairing and expiry in %s",
+    async (locale) => {
+      setLocale(locale);
+      vi.useFakeTimers();
+      try {
+        const request = stubRequest({
+          status: () => ({ online: false, pairingStatus: "processing" }),
+        });
+        const { el } = await mountWidget<SumUpAddReader>("sumup-add-reader", { request });
+        const catalogues: Partial<Record<string, Readonly<Record<string, string>>>> = SUMUP_STRINGS;
+        const words = { ...catalogues["ca-ES"], ...catalogues[locale] };
+        expect.soft(text(el, "[data-test=pair]")).toBe(words["payments.sumup.pair"]);
+        await fillAndPair(el);
+        expect
+          .soft(text(el, "[data-test=pairing-progress]"))
+          .toBe(words["payments.sumup.pairing_time_left"]?.replace("{time}", "5:00"));
+        await vi.advanceTimersByTimeAsync(PAIRING_LIFETIME_MS);
+        await el.updateComplete;
+        expect(text(el, "[data-test=pairing-expired]")).toBe(
+          words["payments.sumup.pairing_expired"],
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it("blocks pairing until the name and code are filled", async () => {
     vi.useFakeTimers();
     try {
@@ -869,8 +914,8 @@ describe("sumup-add-reader", () => {
       await el.updateComplete;
 
       expect(request).not.toHaveBeenCalled();
-      expect(fieldError(el, "reader-name")).toBe(t("payments.sumup.reader_name_required"));
-      expect(fieldError(el, "pairing-code")).toBe(t("payments.sumup.pairing_code_required"));
+      expect.soft(fieldError(el, "reader-name")).toBe("The reader has no name.");
+      expect(fieldError(el, "pairing-code")).toBe("The pairing code is missing.");
     } finally {
       vi.useRealTimers();
     }

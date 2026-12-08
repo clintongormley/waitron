@@ -66,7 +66,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-top-bar` gives a screen its title, back or close action and a trailing action. [Source](../../packages/ui/src/components/wt-top-bar.ts)
 - `wt-foot-button-bar` lays out the primary actions and secondary link at the foot of a panel. [Source](../../packages/ui/src/components/wt-foot-button-bar.ts)
 - `wt-selecting-header` shows the selected count and Cancel. Its dashboard layout keeps the actions above the table while you scroll and moves secondary actions under More actions on a narrow table. See **3 selected** below the course headings.
-- `wt-dialog` opens a modal with a heading, body and footer. Select **Open dialog** to see **Void sale**.
+- `wt-dialog` opens a modal with a heading, body and footer. Use `form-width` for a short form, as in **Card readers** → **Add reader**. Select **Open dialog** to see **Void sale**.
 - `wt-modal` sizes a dialog for a form. Select **Open form modal** to see **Add printer**.
 - `wt-sheet` gives a sheet its heading, handle and content area. See **Tables** below **Table 4** and **Till menu**.
 - `wt-step-sheet` gives a till sheet a heading, a back action and a swipe to dismiss. The copied-bill
@@ -111,7 +111,7 @@ see [Primitives](design-system.md#primitives).
 
 ## Helpers
 
-- Use `tickList` and `tickListStyles` to show a searchable checkbox list with bulk selection and a selected count. See **Add products** in a menu section. [Source](../../packages/ui/src/tick-list.ts)
+- Use `tickList` and `tickListStyles` to show a searchable checkbox list with bulk selection and a selected count. See **Add products** in a menu section. For a short group with full-size checkboxes and no row dividers, use `tickListRows` inside `class="tick-list tick-list-full-size"`. See the paired reader’s profile step. [Source](../../packages/ui/src/tick-list.ts)
 
 - Use `requestPasskeyAssertion` for the browser's passkey prompt or email-field autofill. Call `supportsPasskeyAutofill` before offering autofill and `cancelPasskeyAuthentication` when leaving an active browser request owned by the screen. The screen owns server requests and how it handles the browser's answer. Use `wrongAddressOr` to turn the browser's refusal of a passkey at this address into `passkey.wrong_address` carrying the address the server names, and `linkAddress` to draw that address in a message as a link. The shared UI guard checks named imports of the assertion, autofill and cancellation APIs from `@simplewebauthn/browser` and its subpaths. It can miss namespace and default imports, dynamic imports, re-exports and direct browser calls. It skips tests and the UI demo. [Source](../../packages/ui/src/passkey-sign-in.ts)
 

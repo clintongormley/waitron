@@ -48,13 +48,6 @@ export class SumUpAddReader extends LitElement {
       .steps {
         margin-bottom: var(--wt-space-4);
       }
-      .body {
-        width: min(
-          var(--wt-form-max-width),
-          calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5))
-        );
-        max-width: 100%;
-      }
       .waiting wt-spinner {
         --wt-spinner-track: var(--wt-color-border);
         --wt-spinner-arc: var(--wt-color-primary);
@@ -338,6 +331,7 @@ export class SumUpAddReader extends LitElement {
     const opening = this.#opening;
     return html`
       <wt-dialog
+        form-width
         heading=${t("payments.sumup.add_reader_heading")}
         .open=${!this.#closed}
         .beforeClose=${this.#scope ? this.#beforeClose : undefined}
@@ -354,7 +348,7 @@ export class SumUpAddReader extends LitElement {
           guide-label=${t("payments.sumup.guide_link")}
           >${t("payments.sumup.pair_help")}</wt-help-tooltip
         >
-        <div class="body">${this.#renderBody(opening)}</div>
+        <div>${this.#renderBody(opening)}</div>
         ${this.#renderFooter(opening)}
       </wt-dialog>
     `;
@@ -427,28 +421,28 @@ export class SumUpAddReader extends LitElement {
   }
 
   #renderFooter(opening: object): TemplateResult {
-    if (this.phase === "expired" || this.phase === "failed") {
-      return html`<wt-button
-        slot="footer"
-        variant="primary"
-        data-test="try-again"
-        @click=${() => this.#tryAgain(opening)}
-        >${t("payments.sumup.try_again")}</wt-button
-      >`;
-    }
-    const blocked = this.#blocked();
+    const ended = this.phase === "expired" || this.phase === "failed";
     return html`
-      <wt-form-actions slot="footer" .error=${this.refusal}>
+      <wt-form-actions slot="footer" .error=${ended ? "" : this.refusal}>
         <wt-button slot="cancel" data-test="back" @click=${() => this.#cancel(opening)}
           >${t("payments.sumup.back")}</wt-button
         >
-        <wt-button
-          variant="primary"
-          data-test="pair"
-          ?disabled=${blocked || this.phase === "pairing"}
-          @click=${(e: Event) => void this.#pair(e, opening)}
-          >${t("payments.sumup.pair")}</wt-button
-        >
+        ${
+          ended
+            ? html`<wt-button
+                variant="primary"
+                data-test="try-again"
+                @click=${() => this.#tryAgain(opening)}
+                >${t("payments.sumup.try_again")}</wt-button
+              >`
+            : html`<wt-button
+                variant="primary"
+                data-test="pair"
+                ?disabled=${this.#blocked() || this.phase === "pairing"}
+                @click=${(e: Event) => void this.#pair(e, opening)}
+                >${t("payments.sumup.pair")}</wt-button
+              >`
+        }
       </wt-form-actions>
     `;
   }

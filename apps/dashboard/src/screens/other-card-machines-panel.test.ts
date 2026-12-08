@@ -139,7 +139,7 @@ it("checks blank and repeated names on Save and sends nothing", async () => {
   await page.getByRole("button", { name: "Add a machine" }).click();
   await nameField(row("Terrace")).fill(" bar TERMINAL ");
   await save().click();
-  await expect.element(page.getByText("Give this machine a name.")).toBeVisible();
+  await expect.element(page.getByText("The machine has no name.")).toBeVisible();
   await expect.element(page.getByText("Another machine already has this name.")).toBeVisible();
   await expect.element(page.getByText("2 fields are not valid.")).toBeVisible();
   await expect.element(save()).toBeDisabled();
@@ -159,7 +159,7 @@ it("puts a name refusal under that row's name", async () => {
   await mount(r);
   await nameField(row("Terrace")).fill("Terrace 2");
   await save().click();
-  const refusal = "Use a name of up to 60 characters that no other machine has.";
+  const refusal = "This name wasn’t accepted.";
   await expect.element(row("Terrace 2").getByText(refusal)).toBeVisible();
   await expect.element(row("Bar terminal").getByText(refusal)).not.toBeInTheDocument();
   await expect.element(page.getByText("1 field is not valid.")).toBeVisible();
@@ -224,9 +224,7 @@ it("keeps the edit and asks for a check when someone else changed the list", asy
   await page.getByRole("button", { name: "Add a machine" }).click();
   await nameField(row("New machine")).fill("Spare");
   await save().click();
-  await expect
-    .element(page.getByText("The list changed while you were editing. Check it and save again."))
-    .toBeVisible();
+  await expect.element(page.getByText("The list changed while you were editing.")).toBeVisible();
   await expect.element(page.getByRole("group", { name: "Terrace" })).not.toBeInTheDocument();
   await expect.element(nameField(row("Spare"))).toHaveValue("Spare");
   await expect.element(nameField(row("Bar"))).toHaveValue("Bar");
@@ -248,8 +246,7 @@ function refuseAsOutOfDate(r: ReturnType<typeof rig>, latest: OtherCardMachinesV
     throw { code: "settings.out_of_date", params: { revision: latest.revision } };
   });
 }
-const refreshed = () =>
-  page.getByText("The list changed while you were editing. Check it and save again.");
+const refreshed = () => page.getByText("The list changed while you were editing.");
 
 it("keeps another manager's change to a field of a machine this manager renamed", async () => {
   const r = rig();
@@ -364,7 +361,7 @@ function refuseSecondName(r: ReturnType<typeof rig>) {
     params: { field: "otherCardMachines.1.name" },
   });
 }
-const nameRefusal = "Use a name of up to 60 characters that no other machine has.";
+const nameRefusal = "This name wasn’t accepted.";
 const fixFields = () => page.getByText(/fields? (?:is|are) not valid\./);
 
 it("clears a refused name's correction message when its machine is removed", async () => {
@@ -440,7 +437,7 @@ it("starts the name, the dropdown and Remove on one line while the name shows an
     const { el } = await mount(rig(), false);
     await nameField(row("Bar terminal")).fill("");
     await save().click();
-    await expect.element(page.getByText("Give this machine a name.")).toBeVisible();
+    await expect.element(page.getByText("The machine has no name.")).toBeVisible();
     const parts = rowParts(el, 0);
     expect(parts.paysInto.top).toBe(parts.name.top);
     expect(parts.remove.top - parts.nameField.top).toBeGreaterThan(0);

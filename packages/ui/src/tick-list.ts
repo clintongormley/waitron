@@ -130,6 +130,32 @@ export const tickListStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
+  .tick-list-full-size .tick-list-rows li {
+    min-block-size: var(--wt-tap-min);
+    border-block-end: 0;
+  }
+  .tick-list-full-size .tick-list-rows li:has(> small) {
+    align-content: center;
+  }
+  .tick-list-full-size .tick-list-rows label {
+    padding-block: 0;
+  }
+  .tick-list-full-size .tick-list-rows input {
+    inline-size: calc(var(--wt-space-4) + var(--wt-space-1));
+    block-size: calc(var(--wt-space-4) + var(--wt-space-1));
+  }
+  .tick-list-full-size .tick-list-rows li:has(> small) > label {
+    min-block-size: 0;
+    grid-row: 1 / span 2;
+    grid-template-rows: subgrid;
+  }
+  .tick-list-full-size .tick-list-rows li:has(> small) input {
+    grid-row: 1 / span 2;
+  }
+  .tick-list-full-size .tick-list-rows small {
+    grid-row: 2;
+    padding-block-end: 0;
+  }
   .tick-list .notice,
   .tick-list-count {
     margin: var(--wt-space-2) 0;
