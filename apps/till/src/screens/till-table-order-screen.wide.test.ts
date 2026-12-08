@@ -1527,7 +1527,11 @@ describe.each(kinds)("the side-by-side order's selection foot and opening on %s"
         before(pane(el), dish === fresh[0]);
         el.bills = [priced];
         await drawn(el);
+        const switchBox = views()!.getBoundingClientRect();
+        const billBox = root(el).querySelector(".head-bill-controls")!.getBoundingClientRect();
         expect(views()?.checkVisibility()).toBe(true);
+        expect(switchBox.left).toBeCloseTo(billBox.left);
+        expect(switchBox.right).toBeCloseTo(billBox.right);
         expect(pane(el).scrollHeight).toBeGreaterThan(pane(el).clientHeight);
         await scrollSettled(pane(el));
         const added = [...root(el).querySelectorAll<TillBasket>("till-basket")]
