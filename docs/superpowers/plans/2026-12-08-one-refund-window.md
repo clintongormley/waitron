@@ -603,9 +603,14 @@ _2026-12-08, PR 2a-i's review: the sentence above on rounding does not describe 
 bill is issued with. `rateLines` (`packages/menu/src/pricing.ts:225-267`) takes each rate's tax as its
 lines' gross less their base, so at each rate fresh minus last equals the change lines' gross: the
 €10.05 + €3.05 case holds with a €3.35 dish (base €3.05, tax €0.30), and core checks a supplied split's
-base and gross against the lines at every rate. `rateLines` moves a cent of base onto the line furthest
-from zero (`:249-259`), which can be a row already on the receipt; Task 2a.4a's tests should cover a
-close where it does._
+base and gross against the lines at every rate. When a rate's VAT would otherwise be 0.00 on a base
+the record check refuses (`centToMove`, `:112-116`), `rateLines` takes a cent of base off the line
+furthest from zero, the last on a tie (`:249-259`); that line can be a row already on the receipt, so
+Task 2a.4a's tests should cover a close where it is. `checkPartialCorrectionHistory` skips only the
+base check at a rate holding a line naming no receipt row; the cap on what corrections take off, less
+what they add, applies at every rate where the correction holds a line other than an advance reversal
+(nothing where the receipt has no group). On the restated receipt, a removal comes off every added row
+linked to its dish lines, oldest first._
 
 Then `recordCorrection` (`packages/core/src/record-correction.ts:197`), authorised by the reopening
 (below), decides: above zero → substitution naming the latest version, unless an earlier correction
