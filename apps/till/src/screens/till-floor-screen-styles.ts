@@ -31,7 +31,7 @@ export const tillFloorScreenStyles = css`
   }
 
   [data-floor-offline]
-    :is(.map, .overview-maps wt-floor-map, .grid[inert], [data-job-table], .transfer-jobs) {
+    :is(wt-floor-map, .tray-item, .grid [aria-disabled="true"], [data-job-table], .transfer-jobs) {
     opacity: 0.55;
   }
 

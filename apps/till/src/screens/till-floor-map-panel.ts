@@ -54,7 +54,7 @@ export function floorMapPanel({
   onBinDrop,
 }: FloorMapPanel): TemplateResult {
   return html`
-    <div class="map" ?inert=${offline}>
+    <div class="map">
       ${transfers}
       ${
         showMap
@@ -67,14 +67,15 @@ export function floorMapPanel({
                 .fitRoundCaptions=${fitRoundCaptions}
                 .copy=${copy}
                 .reducedMotion=${reducedMotion}
-                .canDrag=${canDrag}
+                .canDrag=${canDrag && !offline}
+                .tableActionsDisabled=${offline}
                 .swipeZones=${swipes}
                 @wt-floor-map-page=${onPage}
                 @wt-table-tap=${onTap}
                 @wt-table-details=${onDetails}
                 @wt-table-drag-end=${onDragEnd}
                 @wt-table-bin-drop=${onBinDrop}
-                >${canDrag ? html`<till-drag-bin slot="drag-bin" kind="floor" .label=${t("floor.menu_take_off")}></till-drag-bin>` : nothing}</wt-floor-map
+                >${canDrag && !offline ? html`<till-drag-bin slot="drag-bin" kind="floor" .label=${t("floor.menu_take_off")}></till-drag-bin>` : nothing}</wt-floor-map
               >${floorBookingRefusal(refusal)}
             </div>`
           : nothing
@@ -107,6 +108,7 @@ export function floorTrayItem(
   fireDue: boolean,
   compact: boolean,
   reducedMotion: boolean | undefined,
+  offline: boolean,
   onOpen: () => void,
 ): TemplateResult {
   return html`<button
@@ -114,6 +116,7 @@ export function floorTrayItem(
     data-tray-table=${table.id}
     data-floor-table=${table.id}
     ?data-floor-draft=${compact}
+    aria-disabled=${offline ? "true" : nothing}
     @click=${onOpen}
   >
     <wt-table-token

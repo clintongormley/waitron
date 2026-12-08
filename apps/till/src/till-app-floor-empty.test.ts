@@ -384,7 +384,7 @@ it("keeps the last Floor and its read time when a later poll gets no answer", as
 
   expect(getTablesState).toHaveBeenCalledTimes(2);
   expect(drawn(el, "t1")).toBeTruthy();
-  expect(readFailed(el)?.textContent ?? "").toContain("21:40");
+  expect(readFailed(el)?.textContent ?? "").toContain("Showing the tables as they were at 21:40.");
   expect(noTables(el)).toBeNull();
 
   floorOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-floor-retry]")!.click();
@@ -466,6 +466,7 @@ it("blocks an unsent order shortcut while the Floor is stale", async ({ onTestFi
   emit(floorOf(el)!, "floor-refresh", { poll: true });
   await settle(el);
   shortcut()!.focus();
+  expect(shell.shadowRoot!.activeElement).toBe(shortcut());
   await userEvent.keyboard("{Enter}");
   expect(opened).not.toHaveBeenCalled();
 

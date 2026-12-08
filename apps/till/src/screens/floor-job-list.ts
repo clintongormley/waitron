@@ -49,7 +49,7 @@ interface ListActions {
   snooze?: (table: TableState, warning: TableWarning) => void;
 }
 
-type RowActions = Pick<ListActions, "open" | "rooms">;
+type RowActions = Pick<ListActions, "open" | "rooms" | "offline">;
 type CollectionActions = RowActions & Pick<ListActions, "collect"> & { stationOnly?: boolean };
 
 function action(text: string, name: string, run: () => void, disabled = false): TemplateResult {
@@ -57,7 +57,7 @@ function action(text: string, name: string, run: () => void, disabled = false): 
     variant="secondary"
     .disabled=${disabled}
     aria-label=${`${text} · ${name}`}
-    @click=${run}
+    @click=${disabled ? nothing : run}
     >${text}</wt-button
   >`;
 }
@@ -78,7 +78,6 @@ function row(
     class="floor-job"
     data-job=${kind}
     data-job-table=${table.id}
-    ?inert=${actions.offline}
     ?data-job-warning=${warning}
   >
     <button
@@ -86,6 +85,7 @@ function row(
       data-floor-table=${table.id}
       ?data-floor-draft=${kind === "not-sent"}
       type="button"
+      aria-disabled=${actions.offline ? "true" : nothing}
       @click=${() => actions.open(table, kind === "not-sent" ? { draft: true } : undefined)}
     >
       <span class="floor-job-title"
@@ -131,11 +131,11 @@ function tableDetails(table: TableState, name: string, kind: string): TemplateRe
 function tableCount(
   tables: TableState[],
   label: string,
-  { card, offline }: ListActions,
+  card: ListActions["card"],
 ): TemplateResult | typeof nothing {
   if (tables.length === 0) return nothing;
   return html`<wt-disclosure class="floor-job-tables" heading=${label}>
-    <div class="grid" ?inert=${offline}>${repeat(tables, ({ id }) => id, card)}</div>
+    <div class="grid">${repeat(tables, ({ id }) => id, card)}</div>
   </wt-disclosure>`;
 }
 
@@ -172,7 +172,7 @@ function collectionRows(
                 t("floor.job_collected"),
                 label,
                 () => collect.collect({ ...job, name: label }, items),
-                collect.busy,
+                actions.offline || collect.busy,
               )
             : nothing,
           minutes !== undefined && minutes >= station.readyWarningAfterMinutes,
@@ -196,7 +196,7 @@ function stationRows(stations: Jobs["stations"], now: number, actions: ListActio
   );
 }
 
-function undoCollection(collect: FloorJobActions | undefined) {
+function undoCollection(collect: FloorJobActions | undefined, offline?: boolean) {
   const name = collect?.undoName;
   return collect === undefined || name === undefined
     ? nothing
@@ -211,8 +211,8 @@ function undoCollection(collect: FloorJobActions | undefined) {
           slot="action"
           type="button"
           aria-label=${`${t("expo.undo")} · ${name}`}
-          ?disabled=${collect.undoBusy}
-          @click=${() => collect.undo()}
+          ?disabled=${offline || collect.undoBusy}
+          @click=${offline ? nothing : () => collect.undo()}
         >
           ${t("expo.undo")}
         </button>
@@ -234,7 +234,7 @@ export function floorStationList(
           : ` · ${countText(rows.length, "floor.job_table_count", "floor.job_table_one")}`
       }
     </p>
-    ${undoCollection(actions.collect)}
+    ${undoCollection(actions.collect, actions.offline)}
     ${
       rows.length === 0
         ? emptyReadMessage(t("floor.station_empty"))
@@ -276,30 +276,27 @@ function otherRows(other: Jobs["other"], actions: ListActions) {
             const warning = kind === "table-warning" ? tableWarning(table.signals) : undefined;
             const direct = floorOrderAction(table, kind);
             const shortcut = direct?.kind === "fire" ? actions.canFire : actions.canPay;
+            const actionFor = (text: string, run: () => void, busy?: boolean) =>
+              action(text, label, run, actions.offline || busy);
             const button =
               direct && shortcut
-                ? action(t(direct.kind === "fire" ? "table.group_fire" : "action.pay"), label, () =>
+                ? actionFor(t(direct.kind === "fire" ? "table.group_fire" : "action.pay"), () =>
                     actions.open(table, { floorAction: direct }),
                   )
                 : kind === "clearing"
-                  ? action(t("floor.job_cleared"), label, () => actions.clear(table))
+                  ? actionFor(t("floor.job_cleared"), () => actions.clear(table))
                   : kind === "moving" && actions.move
-                    ? action(
+                    ? actionFor(
                         t("floor.mark_moved"),
-                        label,
                         () => actions.move!(table),
                         actions.moving(table),
                       )
                     : warning && actions.snooze
-                      ? action(t("floor.snooze_warning"), label, () =>
-                          actions.snooze!(table, warning),
-                        )
+                      ? actionFor(t("floor.snooze_warning"), () => actions.snooze!(table, warning))
                       : kind === "delivery" &&
                           actions.moveDelivery &&
                           table.movableDeliveries?.length
-                        ? action(t("floor.move_delivery"), label, () =>
-                            actions.moveDelivery!(table),
-                          )
+                        ? actionFor(t("floor.move_delivery"), () => actions.moveDelivery!(table))
                         : nothing;
             return row(table, kind, text, tableDetails(table, label, kind), time, actions, button);
           },
@@ -328,7 +325,7 @@ export function floorJobList(jobs: Jobs, now: number, actions: ListActions): Tem
     ? [...jobs.stations].sort(([a], [b]) => a!.since - b!.since)
     : jobs.stations;
   return html`<div class="floor-jobs" data-floor-job-list>
-    ${undoCollection(collect)}
+    ${undoCollection(collect, actions.offline)}
     ${
       stations.length === 0
         ? nothing
@@ -358,8 +355,8 @@ export function floorJobList(jobs: Jobs, now: number, actions: ListActions): Tem
     }
     ${jobs.other.length > 0 || actions.transfers.length > 0 ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
     ${transferJobs(actions.transfers, now, actions.zoneId, actions.offline)}
-    ${otherRows(jobs.other, actions)} ${tableCount(jobs.calm, seated, actions)}
-    ${tableCount(jobs.free, free, actions)}
+    ${otherRows(jobs.other, actions)} ${tableCount(jobs.calm, seated, actions.card)}
+    ${tableCount(jobs.free, free, actions.card)}
   </div>`;
 }
 
@@ -370,11 +367,7 @@ export function transferJobs(
   offline = false,
 ) {
   if (rows.length === 0) return nothing;
-  return html`<ul
-    class="transfer-jobs"
-    ?inert=${offline}
-    aria-label=${t("department_transfer.incoming")}
-  >
+  return html`<ul class="transfer-jobs" aria-label=${t("department_transfer.incoming")}>
     ${repeat(
       rows,
       ({ id }) => id,
@@ -385,7 +378,9 @@ export function transferJobs(
           <button
             class="floor-job-open"
             type="button"
+            aria-disabled=${offline ? "true" : nothing}
             @click=${(event: Event) => {
+              if (offline) return;
               event.currentTarget!.dispatchEvent(
                 new CustomEvent("open-transfers", {
                   detail: { requestId: id, zoneId },

@@ -292,14 +292,15 @@ export function floorControls(
   </div>`;
 }
 
-export function floorBarTable(table: BarTable, open: () => void): TemplateResult {
+export function floorBarTable(table: BarTable, open: () => void, disabled: boolean): TemplateResult {
   return html`<button
     type="button"
     class="bar-table"
     data-bar-table=${table.tableId}
     aria-current=${table.current ? "true" : nothing}
+    aria-disabled=${disabled ? "true" : nothing}
     aria-label=${table.unsent ? t("shell.table_unsent").replace("{table}", () => table.name) : nothing}
-    @click=${open}
+    @click=${disabled ? nothing : open}
   >
     ${table.unsent ? html`<wt-icon name="floor-unsent" aria-hidden="true"></wt-icon>` : nothing}${table.name}
   </button>`;

@@ -153,7 +153,9 @@ it("blocks keyboard activation of a stale map table until a fresh read", async (
 
   el.offlineAt = Date.now();
   await el.updateComplete;
+  expect(map.tableActionsDisabled).toBe(true);
   target.focus();
+  expect(map.shadowRoot!.activeElement).toBe(target);
   await userEvent.keyboard("{Enter}");
   expect(seatDialog(el)).toBeNull();
 
@@ -180,8 +182,11 @@ it("blocks keyboard activation of stale table jobs until a fresh read", async ()
   el.offlineAt = Date.now();
   await el.updateComplete;
   target.focus();
+  expect(el.shadowRoot!.activeElement).toBe(target);
   await userEvent.keyboard("{Enter}");
   expect(opened).not.toHaveBeenCalled();
+  await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+  expect(el.shadowRoot!.querySelector("till-table-details-sheet")).toBeNull();
 
   el.offlineAt = undefined;
   await el.updateComplete;

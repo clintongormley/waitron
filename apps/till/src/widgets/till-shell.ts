@@ -401,7 +401,7 @@ export class TillShell extends LitElement {
     if (tables.length === 0) return nothing;
     return html`<nav class="table-shortcuts" aria-label=${t("floor.table_shortcuts")}>
       <div class="bar-tables edge-fade" @scroll=${this.#overflowFrame.schedule}>
-        ${tables.map((table) => floorBarTable(table, () => this.#emit("open-bar-table", { tableId: table.tableId, held: table.held })))}
+        ${tables.map((table) => floorBarTable(table, () => this.#emit("open-bar-table", { tableId: table.tableId, held: table.held }), this.floorOffline))}
       </div>
     </nav>`;
   }

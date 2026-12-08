@@ -19,6 +19,7 @@ export function warningChip(
   warning: TableWarning,
   now: number,
   onSnooze: () => void,
+  disabled = false,
 ): TemplateResult {
   const label = warningLabel(warning);
   return html`<span class="step-chip" data-chip="table-warning" data-warning-kind=${warning.kind}>
@@ -33,6 +34,7 @@ export function warningChip(
       type="button"
       class="step-done"
       data-warning-snooze
+      ?disabled=${disabled}
       aria-label=${`${t("floor.snooze_warning")} · ${label}`}
       @click=${(event: Event) => {
         event.stopPropagation();

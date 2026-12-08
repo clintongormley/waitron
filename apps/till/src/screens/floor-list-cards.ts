@@ -37,6 +37,7 @@ interface WaitingActions {
 
 interface CardOptions {
   drawnAt: number;
+  offline: boolean;
   pendingAction: TodayAction | undefined;
   canSnoozeWarnings: boolean;
   prefersReducedMotion(): boolean;
@@ -131,7 +132,7 @@ function waitingCard(table: TableState, kind: Waiting, options: CardOptions): Te
             variant="secondary"
             data-leave-here
             .loading=${sending === "leave-here"}
-            .disabled=${sending !== undefined}
+            .disabled=${options.offline || sending !== undefined}
             @click=${() => options.leaveHere(table)}
           >
             ${t("floor.leave_here")}
@@ -147,7 +148,7 @@ function waitingCard(table: TableState, kind: Waiting, options: CardOptions): Te
             ?data-mark-moved=${!clear}
             data-floor-table=${table.id}
             .loading=${!clear && sending === "mark-moved"}
-            .disabled=${!clear && sending !== undefined}
+            .disabled=${options.offline || (!clear && sending !== undefined)}
             @click=${() => options.markWaiting(kind, table)}
           >
             ${t(words.action)}
@@ -156,6 +157,7 @@ function waitingCard(table: TableState, kind: Waiting, options: CardOptions): Te
             type="button"
             class="card-open"
             data-floor-table=${table.id}
+            aria-disabled=${options.offline ? "true" : nothing}
             aria-label=${`${spokenName(table)}, ${t(words.state)}`}
             @click=${() => options.open(table)}
           ></button>`
@@ -211,6 +213,7 @@ export function floorListCard(table: TableState, options: CardOptions): Template
         class="card-open"
         data-card-open
         data-floor-table=${table.id}
+        aria-disabled=${options.offline ? "true" : nothing}
         aria-label=${`${spokenName(table)}, ${mapLook([table], options.drawnAt).description}`}
       ></button>
       ${cardBody(table, ring, moving, top, options)}
@@ -221,6 +224,7 @@ export function floorListCard(table: TableState, options: CardOptions): Template
     data-table=${table.id}
     data-top=${top ?? nothing}
     data-floor-table=${table.id}
+    aria-disabled=${options.offline ? "true" : nothing}
     @click=${() => options.open(table)}
   >
     ${cardBody(table, ring, moving, top, options)}
@@ -301,7 +305,12 @@ function marks(
     if (warning !== undefined && chip.key === "table-warning") {
       marks.push({
         kind,
-        mark: warningChip(warning, options.drawnAt, () => options.snooze(table, warning)),
+        mark: warningChip(
+          warning,
+          options.drawnAt,
+          () => options.snooze(table, warning),
+          options.offline,
+        ),
       });
     } else marks.push({ kind, mark: renderFloorChips([chip])[0]! });
   }

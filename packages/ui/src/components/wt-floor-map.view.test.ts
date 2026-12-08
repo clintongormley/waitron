@@ -487,6 +487,19 @@ it("the wheel pans, and Ctrl+wheel zooms about the pointer", async () => {
   expect(zoom.defaultPrevented).toBe(true);
 });
 
+it("keeps zoom and pan available while table actions are disabled", async () => {
+  const el = await map([t1]);
+  el.tableActionsDisabled = true;
+  await el.updateComplete;
+  expect(button(el, "t1").getAttribute("aria-disabled")).toBe("true");
+  tapAt(el, 300, 150);
+  expect(taps).toEqual([]);
+  wheel(el, 300, 150, { deltaY: -100 * Math.log2(2.5), ctrlKey: true });
+  expect((await boxOf(el, "t1")).width).toBeCloseTo(300);
+  wheel(el, 20, 20, { deltaY: 100 });
+  expect((await boxOf(el, "t1")).top).toBeCloseTo(-25);
+});
+
 it("a wheel in lines moves 16 px a line, and one in pages the map's width or height a page", async () => {
   const el = await zoomedMap([t1]);
   const refit = () => {

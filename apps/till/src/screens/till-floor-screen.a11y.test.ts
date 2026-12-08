@@ -711,6 +711,11 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
     const retry = el.shadowRoot!.querySelector<HTMLElement>("[data-floor-retry]")!;
     expect(alert?.textContent ?? "").toContain("Can't reach the box.");
     expect(retry.closest("[inert]")).toBeNull();
+    const namedTable = page.getByRole("button", { name: /^3,/ });
+    await expect.element(namedTable).toBeVisible();
+    const table = namedTable.element() as HTMLButtonElement;
+    table.focus();
+    expect((table.getRootNode() as ShadowRoot).activeElement).toBe(table);
     await expectNoA11yViolations(host);
   });
 

@@ -503,6 +503,7 @@ export class TillFloorScreen extends LitElement {
     seatingRefusal?: string,
     job?: FloorOrderOpen,
   ): void {
+    if (this.offlineAt !== undefined) return;
     if (!this.tables.some((current) => current.id === table.id)) return;
     if (needsClearing(table)) {
       this.clearing = table;
@@ -578,7 +579,7 @@ export class TillFloorScreen extends LitElement {
   }
 
   #showDetails(tableId: string, restoreFocus: () => void, draft: boolean): void {
-    if (this.tables.some((table) => table.id === tableId))
+    if (this.offlineAt === undefined && this.tables.some(({ id }) => id === tableId))
       this.details = { tableId, restoreFocus, draft };
   }
 
@@ -690,12 +691,13 @@ export class TillFloorScreen extends LitElement {
   }
 
   #markCleared(table: TableState): void {
-    if (!this.tables.some((current) => current.id === table.id)) return;
+    if (this.offlineAt !== undefined || !this.tables.some(({ id }) => id === table.id)) return;
     this.clearing = null;
     this.#emit("mark-cleared", { tableId: table.id });
   }
 
   #markMoved(table: TableState): void {
+    if (this.offlineAt !== undefined) return;
     this.moving = null;
     this.#layoutEdits.sendTodayAction(table, "mark-moved", (api, sent) =>
       api.markMovedToday(table.id, sent),
@@ -703,6 +705,7 @@ export class TillFloorScreen extends LitElement {
   }
 
   #leaveHere(table: TableState): void {
+    if (this.offlineAt !== undefined) return;
     this.moving = null;
     this.#layoutEdits.sendTodayAction(table, "leave-here", (api, sent) =>
       api.leaveHereToday(table.id, sent),
@@ -1197,7 +1200,7 @@ export class TillFloorScreen extends LitElement {
               ? empty
               : view === "list"
                 ? jobs === null
-                  ? html`<div class="grid" ?inert=${offline}>
+                  ? html`<div class="grid">
                       ${repeat(
                         listed,
                         ({ id }) => id,
@@ -1266,6 +1269,7 @@ export class TillFloorScreen extends LitElement {
 
   #plannedMap(showMap: boolean, jobs?: TemplateResult | typeof nothing): TemplateResult {
     const { onMap, unplaced, activeKey } = this.#zone;
+    const offline = this.offlineAt !== undefined;
     const map = floorMapPanel({
       onMap,
       refusal: typeof this.refusal === "string" ? null : (this.refusal?.booking ?? null),
@@ -1275,12 +1279,12 @@ export class TillFloorScreen extends LitElement {
       fitRoundCaptions: this.wideFloor,
       transfers: this.wideFloor
         ? nothing
-        : transferJobs(this.incomingTransfers, this.#drawnAt, activeKey),
+        : transferJobs(this.incomingTransfers, this.#drawnAt, activeKey, offline),
       compact: this.#compactFloor,
       copy: floorMapCopy(),
       reducedMotion: this.reducedMotion,
       canDrag: this.canChangeToday,
-      offline: this.offlineAt !== undefined,
+      offline,
       swipes: swipeRooms(
         this.#pagingRooms(),
         activeKey,
@@ -1295,6 +1299,7 @@ export class TillFloorScreen extends LitElement {
           this.#fireDue(table),
           this.#compactFloor,
           this.reducedMotion,
+          offline,
           () =>
             this.#openTable(
               table,
@@ -1338,6 +1343,7 @@ export class TillFloorScreen extends LitElement {
   #card(table: TableState): TemplateResult {
     return floorListCard(table, {
       drawnAt: this.#drawnAt,
+      offline: this.offlineAt !== undefined,
       pendingAction: this.#layoutEdits.pendingAction(table.id),
       canSnoozeWarnings: this.canSnoozeWarnings,
       prefersReducedMotion: () => this.#prefersReducedMotion(),
@@ -1360,6 +1366,7 @@ export class TillFloorScreen extends LitElement {
   }
 
   #onWarningSnooze(table: TableState, warning: TableWarning): void {
+    if (this.offlineAt !== undefined) return;
     this.#emit("table-warning-snooze", snoozeWarningDetail(table, warning));
   }
 }
