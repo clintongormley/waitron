@@ -1286,6 +1286,8 @@ line rules, read). No new piece and no new format.
 | What the bill owes | the collection window's summary (`find_bill.owes`) and Pay's total, unchanged |
 | The pay-later sheet's customer (P28) | `deferredView`'s existing customer line (`state/deferred-close.ts:286-297`), with a different source |
 
+_2026-12-08: as built, Change customer sits in the found receipt's actions (`apps/till/src/widgets/ticket-actions.ts`), not the collection window; A1914 renamed Close as deferred payment to Defer payment._
+
 Pay's line is `pay-invoice-line.ts`'s own text and Change, not PR 7's `ChangeLine`; whether Pay
 moves onto that piece is outside this task (run: `rg -n "change-line" apps/till/src/widgets/pay-invoice-line.ts`
 finds nothing). The new row has no hint, where its neighbours have one (`full_invoice.make_hint`,
