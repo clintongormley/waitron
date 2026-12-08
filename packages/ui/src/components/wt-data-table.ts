@@ -1908,6 +1908,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
   }
 
   #currentColumnWidths(): number[] | null {
+    if (this.hasAttribute("phone-rows")) return null;
     const headers = this.shadowRoot?.querySelectorAll("thead th");
     if (headers?.length) this.filterHostWidth = this.getBoundingClientRect().width;
     return headers?.length

@@ -5533,6 +5533,31 @@ test("draws compact rows on the first frame and keeps their actions and sort hea
   });
 });
 
+test("keeping a single filtered result leaves compact rows at the table's width", async () => {
+  await inWindow(390, 844, async () => {
+    const name = {
+      ...phoneList.columns[0]!,
+      filter: {
+        label: "Name",
+        allLabel: "Any name",
+        value: (row: Row) => row.id,
+        options: [{ value: "b", label: "Bea" }],
+      },
+    };
+    const el = await table({ ...phoneList, columns: [name, ...phoneList.columns.slice(1)] });
+    const root = el.shadowRoot!;
+    const summaryWidth = () =>
+      root.querySelector('[part="phone-row-top"]')!.getBoundingClientRect().width;
+    const before = summaryWidth();
+    await userEvent.click(root.querySelector<HTMLButtonElement>(".filters-trigger")!);
+    await chooseOption(root.querySelector("wt-combobox")!, "b");
+    await userEvent.click(root.querySelector<HTMLButtonElement>(".filters-close")!);
+    await el.updateComplete;
+    expect(rowText(el)).toEqual(["Bea2instockKitchenEdit"]);
+    expect(summaryWidth()).toBeCloseTo(before, 0);
+  });
+});
+
 test("wraps unbroken summary text without covering the row menus", async () => {
   await inWindow(390, 844, async () => {
     const longName = "LemonMintHibiscus".repeat(10);

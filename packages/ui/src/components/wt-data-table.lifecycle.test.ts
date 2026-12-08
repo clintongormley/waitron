@@ -402,6 +402,13 @@ test.each([
   ["tree", 1280, false, { rowParent: (item: Item) => item.parent }],
   ["dense-row", 390, true, { denseRows: true }],
   ["dense-row", 1280, false, { denseRows: true }],
+  ["phone rows", 390, true, { denseRows: true, phoneRow: (item: Item) => ({ title: item.name }) }],
+  [
+    "phone rows",
+    1280,
+    false,
+    { denseRows: true, phoneRow: (item: Item) => ({ title: item.name }) },
+  ],
 ])(
   "a %s table drawn hidden and measured when shown %i px wide has its phone layout or not from its first visible frame, and follows later resizes",
   async (_kind, width, narrow, props) => {
@@ -409,12 +416,7 @@ test.each([
     const el = document.createElement("wt-data-table") as WtDataTable<Item>;
     Object.assign(
       el,
-      {
-        rows: items,
-        columns: [nameColumn],
-        rowKey: (item: Item) => item.id,
-        phoneRow: (item: Item) => ({ title: item.name }),
-      },
+      { rows: items, columns: [nameColumn], rowKey: (item: Item) => item.id },
       props,
     );
     el.setAttribute("aria-label", "Items");
@@ -438,13 +440,13 @@ test.each([
     });
     place.hidden = false;
     el.measureWidth();
-    expect(await shown).toEqual([narrow, narrow]);
+    expect(await shown).toEqual([narrow, narrow && Boolean(el.phoneRow)]);
     await frames();
     expect(el.hasAttribute("narrow")).toBe(narrow);
     place.style.width = narrow ? "1280px" : "390px";
     await frames();
     expect(el.hasAttribute("narrow")).toBe(!narrow);
-    expect(el.hasAttribute("phone-rows")).toBe(!narrow);
+    expect(el.hasAttribute("phone-rows")).toBe(!narrow && Boolean(el.phoneRow));
     expect(errors).toEqual([]);
   },
 );
