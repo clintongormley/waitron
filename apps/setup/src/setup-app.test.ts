@@ -4448,7 +4448,7 @@ describe("restore, configuration and fiscal-test outcomes", () => {
     fiscalTestRequest(el);
     await flush(el);
     expect(await screenText(el, "fiscal-test", "[role=alert]")).not.toContain("1161");
-    expect(await screenText(el, "fiscal-test", "[role=alert]")).toContain("uncertain");
+    expect(await screenText(el, "fiscal-test", "[role=alert]")).toBe("The result is uncertain.");
   });
 
   it("reports a fiscal test that could not run and offers the run again", async () => {
