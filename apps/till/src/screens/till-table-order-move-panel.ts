@@ -6,6 +6,8 @@ import type { TabLine } from "../api/kitchen-api.js";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import { billLabel, billLabelInText } from "../state/bill-state.js";
 import type { PickRow, Picks } from "../state/portion-selection.js";
+import { heldLinesFree } from "../state/adjust-target.js";
+import type { DishSources } from "./table-order-sources.js";
 import { tableTarget } from "../widgets/table-targets.js";
 import { tableActionStep } from "./table-action-panel.js";
 
@@ -147,6 +149,7 @@ interface MoveDishesStep {
   markOf: (line: TabLine) => string;
   contentsOf: (line: TabLine) => string;
   menuOf: (line: TabLine) => string;
+  sources: Pick<DishSources, "lines" | "discounts">;
   money: (amount: string) => string;
   hasTableTargets: () => boolean;
   tableName: string | undefined;
@@ -159,6 +162,7 @@ interface MoveDishesStep {
 export function moveDishesStep({
   rows,
   picks,
+  sources,
   chosen,
   canMove,
   bills,
@@ -195,6 +199,7 @@ export function moveDishesStep({
       .markOf=${markOf}
       .contentsOf=${contentsOf}
       .menuOf=${menuOf}
+      .freeOf=${(row: PickRow) => heldLinesFree(row.members, sources.lines, sources.discounts)}
       .money=${money}
       @portion-picks=${onPicks}
     ></till-portion-picker>

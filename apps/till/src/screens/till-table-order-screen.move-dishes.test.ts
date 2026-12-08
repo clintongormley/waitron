@@ -333,19 +333,31 @@ describe("A803 move dishes panel", () => {
       origin: "given",
       reasonName: "Free",
     });
+    const sent = { sentAt: "2026-12-01T12:00:00Z" };
+    const details: string[][] = [];
     const rows = async (discounts: PartyBill["discounts"]) => {
       const el = await mountScreen({
-        lines: [BEERS[0]!, BEERS[1]!],
+        lines: [
+          { ...BEERS[0]!, ...sent },
+          { ...BEERS[1]!, ...sent },
+        ],
         bills: [partyBill("wo-2", 2, "10.00", { discounts }), partyBill("wo-1", 1, "0.00")],
       });
       await openMoveDishes(el);
       await picker(el).updateComplete;
       const members = picker(el).rows.map((row) => row.members.map((member) => member.id));
+      details.push(
+        [...picker(el).shadowRoot!.querySelectorAll("[data-pick-row] .extra")].map(textOf),
+      );
       cleanupWidgets();
       return members;
     };
     expect(await rows([free(["c1"])])).toEqual([["c1"], ["c2"]]);
     expect(await rows([free(["c1", "c2"])])).toEqual([["c1", "c2"]]);
+    expect(details).toEqual([
+      ["Sent · Free · 1 on the bill", "Sent · 1 on the bill"],
+      ["Sent · Free · 2 on the bill"],
+    ]);
   });
 
   it("offers the party's other open bills, one holding a payment included, in number order, then New bill", async () => {

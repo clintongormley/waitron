@@ -5398,6 +5398,7 @@ export class TillTableOrderScreen extends LitElement {
     };
     return moveDishesStep({
       rows,
+      sources,
       picks: this.moveDishesPicks,
       chosen,
       canMove,

@@ -13,7 +13,7 @@ import {
 } from "@waitron/shared";
 import { trimQuantity } from "../widgets/dish-format.js";
 import { portionLineFacts } from "./portion-groups.js";
-import { heldLineTakes } from "./discounted-whole.js";
+import { discountsTakeWhole, heldLineTakes } from "./discounted-whole.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { AdjustTarget } from "../widgets/adjustment-dialog.js";
 import type { PartyBill } from "../api/floor-api.js";
@@ -88,6 +88,24 @@ export function heldLinesOwed(
   return compareDecimal(owed, decimal("0")) < 0
     ? toScale(decimal("0"), MONEY_SCALE)
     : toScale(owed, MONEY_SCALE);
+}
+
+/** The dishes `dishes` and their extras among `lines`, which the line discounts held on them make
+ * free. */
+export function heldLinesFree(
+  dishes: readonly TabLine[],
+  lines: readonly TabLine[],
+  discounts: readonly PendingDiscountView[],
+): boolean {
+  const lineNos = new Set(dishes.map(({ lineNo }) => lineNo));
+  const rowLines = lines.filter(
+    (line) => dishes.includes(line) || lineNos.has(line.parentLineNo ?? -1),
+  );
+  return discountsTakeWhole(
+    discounts,
+    rowLines.map(({ id }) => id),
+    billGross(rowLines),
+  );
 }
 
 /** The line's total before a give-away or a discount changed its price; its total now when none

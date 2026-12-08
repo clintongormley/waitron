@@ -184,6 +184,8 @@ export class TillPortionPicker extends LitElement {
   @property({ attribute: false }) contentsOf: (line: TabLine) => string = () => "";
   /** The set menu a dish belongs to, leading its details in quantity mode; empty for none. */
   @property({ attribute: false }) menuOf: (line: TabLine) => string = () => "";
+  /** A row its own discounts make free, which a quantity row names in its detail line. */
+  @property({ attribute: false }) freeOf: (row: PickRow) => boolean = () => false;
   @property({ attribute: false }) money: (amount: string) => string = (amount) => amount;
 
   /** The other stepper button, once this press has moved the picks: the pressed one is disabled at
@@ -336,6 +338,7 @@ export class TillPortionPicker extends LitElement {
       ...optionAnswers(line.optionSnapshots, { reads: "staff" }),
       ...row.extras.map((extra) => this.#what(extra)),
       line.sentAt === null ? "" : t("table.sent_title"),
+      this.freeOf(row) ? t("comp.free") : "",
       fill(t("table.pick_on_bill"), { n: String(row.members.length) }),
     ].filter(Boolean);
     return html`<div
