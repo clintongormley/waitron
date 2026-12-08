@@ -717,7 +717,9 @@ What each element sends, and what its code does not show at a glance:
 - `wt-invoice-recipient-fields`: it draws in light DOM, so the host includes
   `invoiceRecipientFieldsStyles`. Pass `labels` and `locale` from the app's own strings. `check()`
   marks the fields and returns nothing, or returns the recipient and the send choice; `commit()`
-  takes them as the starting point. `wt-invoice-recipient-change` — `{}`;
+  takes them as the starting point. `identifier` reads the identifier as typed, unchecked.
+  `focusTaxId()` focuses the tax number field with the cursor after its text.
+  `wt-invoice-recipient-change` — `{}`;
   `wt-invoice-recipient-edit` — `{ field }`, only for the refused field.
 - `wt-colour-chooser`: `value` is controlled: the host sets it from `wt-change`.
 - `wt-language-chooser` and `wt-theme-chooser`: the parent sets `active`, and the component never
