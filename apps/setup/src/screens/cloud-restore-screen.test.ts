@@ -181,6 +181,9 @@ describe("Cloud restore screen", () => {
     host.addEventListener("cloud-restore-action", listener);
     q(el, "[data-test=restore]")!.click();
     expect(listener).not.toHaveBeenCalled();
+    await el.updateComplete;
+    const masterKey = q(el, "[data-test=master-key]") as HTMLElement & { error: string };
+    expect(masterKey.error).toBe("Enter the master key.");
     const checkbox = q(el, "[data-test=acknowledge]") as HTMLInputElement;
     checkbox.checked = true;
     checkbox.dispatchEvent(new Event("change"));
@@ -197,7 +200,7 @@ describe("Cloud restore screen", () => {
     expect(q(el, "[data-test=live-warning]")).toBeNull();
     expect(q(el, "time[datetime='2026-09-24T10:00:00.000Z']")).not.toBeNull();
   });
-  it("sends nothing and asks for Review backup first", async () => {
+  it("sends nothing and reports an incomplete backup review", async () => {
     const { el, host } = await mountWidget<SetupCloudRestoreScreen>(
       "setup-cloud-restore-screen",
       {},
@@ -212,9 +215,7 @@ describe("Cloud restore screen", () => {
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
     expect(listener).not.toHaveBeenCalled();
-    expect(await bottomOf(el)).toBe(
-      "Press Review backup and enter the recovery details it asks for before you restore.",
-    );
+    expect(await bottomOf(el)).toBe("The backup review is incomplete.");
   });
   it.each([
     ["another point is approved", false],
@@ -228,9 +229,7 @@ describe("Cloud restore screen", () => {
     await el.updateComplete;
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
-    expect(await bottomOf(el)).toBe(
-      "Press Review backup and enter the recovery details it asks for before you restore.",
-    );
+    expect(await bottomOf(el)).toBe("The backup review is incomplete.");
     if (viaPending) {
       el.view = { ...el.view, state: "awaiting_owner", point: undefined };
       await el.updateComplete;

@@ -96,8 +96,7 @@ function fieldMessages(el: SetupRestoreScreen): string[] {
     .filter((message) => message !== "");
 }
 
-const REVIEW_FIRST =
-  "Press Review backup and enter the recovery details it asks for before you restore.";
+const REVIEW_FIRST = "The backup review is incomplete.";
 
 describe("SetupRestoreScreen", () => {
   it("opens guided Cloud recovery from backup file restore", async () => {
@@ -127,12 +126,9 @@ describe("SetupRestoreScreen", () => {
   });
 
   it.each([
-    ["en-GB", "Press Review backup and enter the recovery details it asks for before you restore."],
-    [
-      "es-ES",
-      "Pulsa Revisar copia e introduce los datos de recuperación que pide antes de restaurar.",
-    ],
-  ] as const)("sends nothing and asks for Review backup first in %s", async (locale, line) => {
+    ["en-GB", "The backup review is incomplete."],
+    ["es-ES", "La revisión de la copia de seguridad está incompleta."],
+  ] as const)("sends nothing for incomplete review in %s", async (locale, line) => {
     setLocale(locale);
     try {
       const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
@@ -888,13 +884,16 @@ describe("SetupRestoreScreen drive file refusals", () => {
   }
 
   it.each([
-    [{ code: "setup.request_invalid", params: { field: "file" } }, "Check the backup file."],
+    [
+      { code: "setup.request_invalid", params: { field: "file" } },
+      "The backup file was not accepted.",
+    ],
     [{ code: "restore.drive_file_unreadable" }, "The backup file could not be read."],
   ])("a refused drive file %o at Review shows under the list", async (refusal, bottom) => {
     const { el, copy } = await mountWith(previewsAs(refusal));
     copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-    await vi.waitFor(() => expect(filePicker(el).error).toBe("Check the backup file."));
-    expect(fieldMessages(el)).toEqual(["Check the backup file."]);
+    await vi.waitFor(() => expect(filePicker(el).error).toBe("The backup file was not accepted."));
+    expect(fieldMessages(el)).toEqual(["The backup file was not accepted."]);
     const actions = copy.shadowRoot!.querySelector<
       HTMLElement & { error: string; updateComplete: Promise<unknown> }
     >("wt-form-actions")!;
@@ -924,8 +923,8 @@ describe("SetupRestoreScreen drive file refusals", () => {
       }),
     ).rejects.toBe(refusal);
     await el.updateComplete;
-    expect(filePicker(el).error).toBe("Check the backup file.");
-    expect(fieldMessages(el)).toEqual(["Check the backup file."]);
+    expect(filePicker(el).error).toBe("The backup file was not accepted.");
+    expect(fieldMessages(el)).toEqual(["The backup file was not accepted."]);
   });
 });
 
