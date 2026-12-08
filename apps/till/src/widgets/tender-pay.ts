@@ -426,68 +426,59 @@ export class TillTenderPay extends LitElement {
       onFormKey: (event) => this.#onFormKey(event),
       button: (selector) => this.#button(selector),
     };
-    const host = this;
     this.#card = new TenderPayCard({
-      host,
+      host: this,
       get view() {
-        return host.view;
+        return this.host.view;
       },
       set view(value) {
-        host.view = value;
+        this.host.view = value;
       },
       get refEntry() {
-        return host.refEntry;
+        return this.host.refEntry;
       },
       set refEntry(value) {
-        host.refEntry = value;
+        this.host.refEntry = value;
       },
       get outside() {
-        return host.outside;
+        return this.host.outside;
       },
       set outside(value) {
-        host.outside = value;
+        this.host.outside = value;
       },
       get tipEntry() {
-        return host.tipEntry;
+        return this.host.tipEntry;
       },
       set tipEntry(value) {
-        host.tipEntry = value;
+        this.host.tipEntry = value;
       },
-      get tipTyped() {
-        return host.#tipTyped;
-      },
-      set tipTyped(value) {
-        host.#tipTyped = value;
-      },
+      getTipTyped: () => this.#tipTyped,
+      setTipTyped: (value) => (this.#tipTyped = value),
       get simulationOutcome() {
-        return host.simulationOutcome;
+        return this.host.simulationOutcome;
       },
       set simulationOutcome(value) {
-        host.simulationOutcome = value;
+        this.host.simulationOutcome = value;
       },
       get chosenReaderId() {
-        return host.chosenReaderId;
+        return this.host.chosenReaderId;
       },
       set chosenReaderId(value) {
-        host.chosenReaderId = value;
+        this.host.chosenReaderId = value;
       },
-      get pickingReader() {
-        return host.pickingReader;
-      },
-      set pickingReader(value) {
-        host.pickingReader = value;
-      },
+      getPickingReader: () => this.pickingReader,
+      setPickingReader: (value) => (this.pickingReader = value),
       get reading() {
-        return host.#reading;
+        return this.host.#reading;
       },
       get due() {
-        return host.#due;
+        return this.host.#due;
       },
       get dueLabel() {
-        return host.#dueLabel;
+        return this.host.#dueLabel;
       },
       get owed() {
-        return amountOf(host.#owed?.owed);
+        return amountOf(this.host.#owed?.owed);
       },
       readOwedThen: (open) => this.#readOwedThen("card", open),
       checkBeforeTender: (onProceed) => this.#checkBeforeTender(onProceed),
@@ -503,21 +494,21 @@ export class TillTenderPay extends LitElement {
       renderFormMessage: () => this.#renderFormMessage(),
     });
     this.#hold = new TenderPayHold({
-      host,
+      host: this,
       get view() {
-        return host.view;
+        return this.host.view;
       },
       set view(value) {
-        host.view = value;
+        this.host.view = value;
       },
       get labelEntry() {
-        return host.labelEntry;
+        return this.host.labelEntry;
       },
       set labelEntry(value) {
-        host.labelEntry = value;
+        this.host.labelEntry = value;
       },
       get parkDisabled() {
-        return host.#parkDisabled;
+        return this.host.#parkDisabled;
       },
       beforeParkClose: this.#beforeParkClose,
       finishEntry: () => this.#finishEntry(),

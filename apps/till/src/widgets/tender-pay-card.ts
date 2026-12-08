@@ -24,10 +24,12 @@ interface TenderPayCardOptions {
   refEntry: string;
   outside: OutsideCardDetails;
   tipEntry: string;
-  tipTyped: boolean;
+  getTipTyped: () => boolean;
+  setTipTyped: (value: boolean) => void;
   simulationOutcome: SimulationOutcome;
   chosenReaderId: string | undefined;
-  pickingReader: boolean;
+  getPickingReader: () => boolean;
+  setPickingReader: (value: boolean) => void;
   readonly reading: "cash" | "card" | undefined;
   readonly due: Decimal;
   readonly dueLabel: StringKey;
@@ -106,7 +108,7 @@ export class TenderPayCard {
     this.#options.readOwedThen(() => {
       this.#options.refEntry = "";
       this.#options.outside = {};
-      this.#options.tipTyped = false;
+      this.#options.setTipTyped(false);
       this.#options.view = "card";
     });
   }
@@ -195,7 +197,7 @@ export class TenderPayCard {
     event.stopPropagation();
     if (!host.isConnected || !(event.currentTarget as HTMLElement).isConnected || host.busy) return;
     this.#options.tipEntry = (event as CustomEvent<{ value: string }>).detail.value;
-    this.#options.tipTyped = true;
+    this.#options.setTipTyped(true);
     if (this.#options.view === "card") this.#options.entryChanged();
     this.#options.extrasChanged();
   }
@@ -218,17 +220,17 @@ export class TenderPayCard {
   }
 
   #openReaderPicker(): void {
-    this.#options.pickingReader = true;
+    this.#options.setPickingReader(true);
   }
 
   #onReaderChosen(event: Event): void {
     this.#options.chosenReaderId = (event as CustomEvent<{ readerId: string }>).detail.readerId;
-    this.#options.pickingReader = false;
+    this.#options.setPickingReader(false);
     this.#options.extrasChanged();
   }
 
   #onReaderPickerCancel(): void {
-    this.#options.pickingReader = false;
+    this.#options.setPickingReader(false);
   }
 
   #onRefChange(event: Event): void {
@@ -271,7 +273,7 @@ export class TenderPayCard {
   /** Rendered outside `#renderIdle` so a view switch cannot tear the open dialog down. */
   renderReaderPicker() {
     const { host } = this.#options;
-    if (!this.#options.pickingReader) return nothing;
+    if (!this.#options.getPickingReader()) return nothing;
     return html`<till-reader-picker
       .readers=${this.#pickableReaders}
       .selectedReaderId=${this.#options.chosenReaderId ?? host.defaultReaderId}
@@ -476,7 +478,7 @@ export class TenderPayCard {
           >
         </div>
       </div>
-      ${this.#renderTip(".confirm", () => this.#options.tipTyped)}
+      ${this.#renderTip(".confirm", () => this.#options.getTipTyped())}
       <wt-input
         @keydown=${(e: KeyboardEvent) => submitOnEnter(e, host.shadowRoot!.querySelector<HTMLElement>(".confirm"))}
         name="externalRef"

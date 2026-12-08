@@ -27,8 +27,9 @@ and the state ownership described below, in Lane F’s `questions.md`. [Backlog]
   positions. Keep the original shadow-root focus calls and lifecycle hooks. Pay’s Lit fields
   (`tipEntry`, `chosenReaderId`, `pickingReader`, `simulationOutcome`, `refEntry`, `outside`)
   trigger its redraw, so this split makes an exception to the 2 December rule of moving data,
-  actions and display together. Card receives eight writable values, four read-only values
-  and twelve callbacks. It also uses sixteen public host members. Hold receives two writable
+  actions and display together. Card receives eight writable values, two through explicit
+  read and write callbacks, plus four read-only values and twelve action and render callbacks.
+  It also uses sixteen public host members. Hold receives two writable
   values, one read-only value and five callbacks, and uses five public host members directly
   plus its update request through FormFeedback. Card supplies the existing typed-amount styles
   through its export. Pay applies them in its own style list.
