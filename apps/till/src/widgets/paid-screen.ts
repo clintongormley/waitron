@@ -178,11 +178,6 @@ export class TillPaidScreen extends LitElement {
           --wt-action-padding: 0;
         }
 
-        .form-message,
-        slot[name="message"]::slotted(*) {
-          grid-column: 1 / -1;
-        }
-
         wt-foot-button-bar wt-button {
           flex: 1 1 0;
         }
