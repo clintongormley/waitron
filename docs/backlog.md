@@ -489,7 +489,10 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   (#4998) is set aside. The party bills read measures a bill's `overpaid` against its total, even
   on a printed bill a correction has changed since: the till's bill heading and switcher then show
   the wrong "Overpaid" figure, and the cancel prompt's "paid €X" (`paidOn`) leaves the overpayment
-  out (A1938 review).
+  out (A1938 review). The party's total on the floor (table card, table menu, the "bills changed"
+  notice) adds up each bill's `outstanding`, which a correction does not change, so a printed bill
+  credited after printing counts at its old amount there
+  (`apps/server/src/working-order-table-state.ts`, and the till's own sum in `till-app.ts`).
   [Design](superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md);
   [earlier design](superpowers/specs/2026-11-24-overpaid-open-bills-design.md).
 
