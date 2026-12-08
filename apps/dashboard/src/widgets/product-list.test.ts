@@ -2325,7 +2325,7 @@ it("keeps touch scrolling on the name cell and starts a drag from its grip", asy
 describe("the product list at phone width", () => {
   it("summarises a priced product with its category and variants in the shared phone row", async () => {
     await page.viewport(390, 844);
-    const { root, table } = await mountTree({
+    const { el, root, table } = await mountTree({
       view: "list",
       products: [
         product({
@@ -2351,9 +2351,12 @@ describe("the product list at phone width", () => {
     expect(row.querySelector('[part="phone-row-end"]')?.textContent).toContain("/ kg");
     expect(row.querySelector('[part="phone-row-end"]')?.textContent).toContain(euros("2,00"));
     expect(row.querySelector('[part="phone-row-detail"]')?.textContent).toContain("Drinks");
-    expect(row.querySelector('[part="phone-row-detail"]')?.textContent).toContain(
-      t("product.variant_count").replace("{count}", "2"),
-    );
+    const toggle = row.querySelector<HTMLElement>('[part="phone-row-toggle"]');
+    expect(toggle).not.toBeNull();
+    expect(toggle!.textContent?.trim()).toBe(t("product.variant_count").replace("{count}", "2"));
+    const button = toggle!.shadowRoot!.querySelector("button")!;
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(row.querySelector(".tree-toggle")).toBeNull();
     const name = row.querySelector('[part="phone-row-title"]')!.getBoundingClientRect();
     const detail = row.querySelector('[part="phone-row-detail"]')!.getBoundingClientRect();
     expect(detail.top).toBeGreaterThanOrEqual(name.bottom);
@@ -2364,7 +2367,9 @@ describe("the product list at phone width", () => {
     const teaRow = teaTitle.closest("tr")!;
     const teaCell = teaTitle.closest("td")!.getBoundingClientRect();
     expect(teaTitleBox.left - teaCell.left).toBeCloseTo(teaInset, 0);
-    expect(teaTitleBox.left).toBeLessThan(name.left);
+    expect(teaTitleBox.left).toBeCloseTo(name.left, 0);
+    expect(toggle!.getBoundingClientRect().left).toBeCloseTo(name.left, 0);
+    expect(toggle!.getBoundingClientRect().top).toBeGreaterThanOrEqual(detail.bottom);
     const teaDetail = teaRow.querySelector('[part="phone-row-detail"]')!;
     expect(teaDetail.textContent?.trim()).toBe(`Drinks · ${t("product.unavailable_badge")}`);
     const status = teaDetail.querySelector("wt-lozenge")!;
@@ -2382,14 +2387,27 @@ describe("the product list at phone width", () => {
     expect(row.querySelector("wt-switch")).toBeNull();
     expect(row.querySelector("wt-row-actions")).toBeVisible();
 
-    row.querySelector<HTMLButtonElement>(".tree-toggle")!.click();
+    const edit = vi.fn();
+    el.addEventListener("edit-product", edit);
+    await userEvent.click(button);
     await table.updateComplete;
+    expect(edit).not.toHaveBeenCalled();
+    expect(button.getAttribute("aria-expanded")).toBe("true");
     const variant = root.querySelector('tr[data-row-key="ham:small"]')!;
     const variantTitle = document.createRange();
     const title = variant.querySelector('[part="phone-row-title"]')!;
     variantTitle.selectNodeContents(title.firstElementChild ?? title);
     expect(variantTitle.getBoundingClientRect().left).toBeGreaterThan(name.left);
     expect(variant.querySelector('[part="phone-row-detail"]')).toBeNull();
+    await userEvent.keyboard("{Enter}");
+    await table.updateComplete;
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(root.querySelector('tr[data-row-key="ham:small"]')).toBeNull();
+    await userEvent.keyboard("{ArrowRight}");
+    await table.updateComplete;
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    row.querySelector<HTMLAnchorElement>(".row-activate")!.click();
+    expect(edit).toHaveBeenCalledOnce();
   });
 
   it.each([

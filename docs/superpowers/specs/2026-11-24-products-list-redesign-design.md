@@ -79,6 +79,9 @@ Show archived and the Archived state are gone before the list here is built).
 - Price: a unit other than each follows the amount, small and muted, in a place of its own so the
   amounts line up. "each" is not printed. A product with variants shows its price or range.
 - Variants open under their product in both views, indented past it, each with its picture and switch.
+- On the phone List, the owner chose the underlined **2 variants** control under the product name
+  on 8 December 2026 at 13:29, recorded by the watcher in Lane D’s questions. Its chevron
+  points down when closed and up when open. Product names share the same starting inset.
 
 ### 3. Available
 

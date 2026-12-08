@@ -67,6 +67,7 @@ import {
   productDetailText,
   productRowLabelItems,
   productRowLabels,
+  productVariantCounts,
   productRowStyles,
   unavailableCount,
   unavailableLabel,
@@ -851,14 +852,17 @@ export class ProductList extends LitElement {
     if (row.kind !== "product") return { title: nothing };
     const { product, variant } = row;
     const item = variant ?? product;
+    const variants = variant ? undefined : productVariantCounts(product);
     const details = [
       variant ? "" : this.#categoryPath(row),
+      unavailableCount(variants?.unavailable ?? 0, ""),
       ...(variant ? [] : productRowLabelItems(product)),
       unavailableLabel(item.available, "danger"),
     ].filter((detail) => detail && detail !== nothing);
     return {
       title: variant ? html`<span part="phone-variant-name">${variant.name}</span>` : item.name,
       end: this.#priceCell(row),
+      disclosureLabel: variants?.label,
       detail: details.length
         ? html`${details.map((detail, index) => html`${index === 0 ? nothing : " · "}${detail}`)}`
         : nothing,

@@ -1,6 +1,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { visuallyHiddenStyles } from "../base-styles.js";
 import type { DataTableColumn } from "./wt-data-table.js";
+import "./wt-button.js";
 
 type Content = string | TemplateResult | readonly TemplateResult[] | typeof nothing;
 
@@ -8,7 +9,10 @@ export interface TablePhoneRow {
   title: Content;
   end?: Content;
   detail?: Content;
+  disclosureLabel?: string;
 }
+
+type PhoneRowDisclosure = { expanded: boolean; toggle: () => void };
 
 const PHONE_WIDTH_REM = 48;
 
@@ -31,17 +35,37 @@ export function phoneRowColumns<Row>(
   const [first, ...rest] = columns;
   if (!first) return columns;
   return [
-    { ...first, label: label ?? first.label, cell: (row) => phoneRow(summary(row)) },
+    { ...first, label: label ?? first.label, cell: (row) => renderPhoneRow(summary(row)) },
     ...rest.filter((column) => column.pinned === "end"),
   ];
 }
 
-function phoneRow({ title, end, detail }: TablePhoneRow): TemplateResult {
+export function renderPhoneRow(
+  { title, end, detail, disclosureLabel }: TablePhoneRow,
+  disclosure?: PhoneRowDisclosure,
+): TemplateResult {
   return html`<span part="phone-row">
     <span part="phone-row-top"
       ><span part="phone-row-title">${title}</span
       >${end ? html`<span part="phone-row-end">${end}</span>` : nothing}</span
     >${detail && detail !== nothing ? html`<span part="phone-row-detail">${detail}</span>` : nothing}
+    ${
+      disclosureLabel
+        ? disclosure
+          ? html`<wt-button
+              part="phone-row-toggle"
+              variant="link"
+              size="sm"
+              aria-expanded=${String(disclosure.expanded)}
+              @click=${(event: Event) => {
+                event.stopPropagation();
+                disclosure.toggle();
+              }}
+              >${disclosureLabel}<wt-icon name="chevron-down" size="sm" aria-hidden="true"></wt-icon
+            ></wt-button>`
+          : html`<span part="phone-row-detail">${disclosureLabel}</span>`
+        : nothing
+    }
   </span>`;
 }
 
@@ -72,7 +96,7 @@ export const phoneRowStyles = css`
     display: flex;
   }
 
-  :host([phone-rows]) tr[aria-level="1"] .tree-spacer {
+  :host([phone-rows]) tr:is([aria-level="1"], .joined) .tree-spacer {
     display: none;
   }
 
@@ -109,5 +133,15 @@ export const phoneRowStyles = css`
     overflow-wrap: anywhere;
     font-size: var(--wt-font-size-sm);
     color: var(--wt-color-text-muted);
+  }
+
+  [part="phone-row-toggle"] {
+    display: block;
+    inline-size: fit-content;
+    margin-inline: var(--wt-space-4);
+  }
+
+  [part="phone-row-toggle"][aria-expanded="true"] > wt-icon {
+    rotate: 180deg;
   }
 `;

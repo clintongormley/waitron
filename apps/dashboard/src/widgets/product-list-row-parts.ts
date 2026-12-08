@@ -96,7 +96,7 @@ export const productRowStyles = css`
   }
   wt-data-table::part(phone-variant-name) {
     display: block;
-    padding-inline-start: var(--wt-space-2);
+    padding-inline-start: var(--wt-space-5);
     font-weight: var(--wt-font-weight-normal);
   }
   wt-data-table[phone-rows]::part(phone-row-end) {
@@ -191,19 +191,25 @@ export function unavailableLabel(available: boolean, tone: "neutral" | "danger" 
       >`;
 }
 
-export function unavailableCount(count: number) {
+export function unavailableCount(count: number, separator = " · ") {
   return count
     ? html`<span part="unavailable-count"
-        >${" · "}<span part="unavailable-total"
+        >${separator}<span part="unavailable-total"
           >${countOf("product.unavailable_count", count)}</span
         ></span
       >`
     : nothing;
 }
 
-export function productRowLabelItems(product: Product) {
+export function productVariantCounts(product: Product) {
   const variants = product.variants.filter(({ active }) => active);
-  const unavailable = variants.filter(({ available }) => !available).length;
+  return {
+    label: variants.length ? countOf("product.variant_count", variants.length) : undefined,
+    unavailable: variants.filter(({ available }) => !available).length,
+  };
+}
+
+export function productRowLabelItems(product: Product) {
   const ordering =
     product.ordering === "staff_only"
       ? t("product.ordering_staff_only")
@@ -211,17 +217,19 @@ export function productRowLabelItems(product: Product) {
         ? t("product.not_sold_separately")
         : "";
   return [
-    variants.length
-      ? html`<span part="variant-count" data-test="variant-count"
-          >${countOf("product.variant_count", variants.length)}${unavailableCount(unavailable)}</span
-        >`
-      : nothing,
     product.modifiers.length ? html`<span>${t("editor.modifiers")}</span>` : nothing,
     ordering ? html`<span>${ordering}</span>` : nothing,
   ].filter((label) => label !== nothing);
 }
 
 export function productRowLabels(product: Product) {
+  const { label, unavailable } = productVariantCounts(product);
   const labels = productRowLabelItems(product);
+  if (label)
+    labels.unshift(
+      html`<span part="variant-count" data-test="variant-count"
+        >${label}${unavailableCount(unavailable)}</span
+      >`,
+    );
   return labels.length ? html`<span part="row-labels">${labels}</span>` : nothing;
 }
