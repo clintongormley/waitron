@@ -283,6 +283,9 @@ export class TillAdjustments {
       expectedRevision: open.revision,
       lineId: open.target.lineId,
       ...choice,
+      ...(open.replacesDiscountId === undefined
+        ? {}
+        : { replacesDiscountId: open.replacesDiscountId }),
     };
   }
 
@@ -379,9 +382,6 @@ export class TillAdjustments {
       ...this.#adjustAsk(open, open.choice!),
       submissionId: crypto.randomUUID(),
       ...(approver === undefined ? {} : { approver }),
-      ...(open.replacesDiscountId === undefined
-        ? {}
-        : { replacesDiscountId: open.replacesDiscountId }),
     };
     this.host.adjusting = { ...open, refusal: null, busy: true };
     const session = this.host.operatorSession;

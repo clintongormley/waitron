@@ -68,14 +68,14 @@ export interface AdjustmentAsk {
   /** A money string, such as "2.50". */
   amount?: string;
   note: string | null;
+  /** The pending discount this one replaces. */
+  replacesDiscountId?: string;
 }
 /** An adjustment to apply: made once per person's confirmation, and sent again unchanged only when
  * a request got no answer. `approver` is someone the preview's `needsApproval` admits. */
 export interface AdjustmentCommand extends AdjustmentAsk {
   submissionId: string;
   approver?: { personId: string; pin: string };
-  /** The pending discount this one replaces. */
-  replacesDiscountId?: string;
 }
 /** What an adjustment would do, read before it is confirmed. `reduction` is what the bill actually
  * loses, which can differ from the discount asked for when a line cannot take its share in whole

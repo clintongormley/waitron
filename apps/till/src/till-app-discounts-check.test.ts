@@ -2,8 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PendingDiscountView } from "@waitron/shared";
 import { TillApp } from "./till-app.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
-import { fill, setLocale, t } from "./i18n/t.js";
-import { formatMoney } from "@waitron/shared";
+import { setLocale } from "./i18n/t.js";
 import { userEvent } from "vitest/browser";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
@@ -475,6 +474,25 @@ describe("answering the sheet", () => {
       expect(sheet(el)).toBeNull();
     });
 
+    it.each([
+      ["the bill", tooBig, "d-eur", null],
+      ["a set menu", menuGone, "d-50", "line-1"],
+    ])("previews the discount on %s as replacing the one asked about", async (_, asked, id, lineId) => {
+      const { api, el, comp } = await giveDifferent(asked, id);
+      emit(comp!, "adjust-preview", {
+        action: "discount_percent",
+        percentBp: 1500,
+        reasonId: "r-1",
+        note: null,
+      });
+      await flush(el);
+
+      expect(api.previewAdjustment).toHaveBeenCalledExactlyOnceWith(
+        "wo-4",
+        expect.objectContaining({ lineId, replacesDiscountId: id }),
+      );
+    });
+
     it("says at the PIN step which held discount it takes past its limit and by how much", async () => {
       const { api, el, comp } = await giveDifferent(tooBig, "d-eur");
       Object.assign(api, {
@@ -512,15 +530,15 @@ describe("answering the sheet", () => {
       expect(step?.reason).toBe(words);
     });
 
-    it("says in the Discount sheet which discount the new one replaces", async () => {
-      const { api, el, comp } = await giveDifferent(tooBig, "d-eur");
+    it("says in the Discount sheet which of the set menu's discounts the new one replaces", async () => {
+      const { api, el, comp } = await giveDifferent(menuGone, "d-50");
       vi.mocked(api.previewAdjustment).mockResolvedValue({
         reduction: "12.00",
         nominalValue: "12.00",
         billTotal: { before: "120.00", after: "108.00" },
         needsApproval: null,
         lines: [],
-        replaces: { action: "discount_amount", percentBp: null, amount: "10.00" },
+        replaces: { action: "discount_percent", percentBp: 5000, amount: "7.00" },
       });
       await comp!.updateComplete;
       comp!.shadowRoot!.querySelector<HTMLElement>('[data-reason="r-1"]')!.click();
@@ -528,7 +546,7 @@ describe("answering the sheet", () => {
       await vi.waitFor(() =>
         expect(
           comp!.shadowRoot!.querySelector("[data-discount-fact]")?.textContent?.trim(),
-        ).toContain(fill(t("adjust.replaces_amount"), { amount: formatMoney("10.00", "en") })),
+        ).toContain("This replaces the set menu's 50% (−€7.00)."),
       );
       expect(api.previewAdjustment).toHaveBeenCalledOnce();
       expect(api.applyAdjustment).not.toHaveBeenCalled();
