@@ -8,6 +8,7 @@ export const catalanCardReaders = {
   "payments.test_providers_hint":
     "En aquest servidor de preparació, pots cobrar amb targeta amb el compte de prova del proveïdor, en lloc de fer servir el simulador.",
   "payments.readers_search": "Cerca lectors de targetes",
+  "payments.readers_search_hint": "Cerca lectors",
   "payments.filter_provider_all": "Qualsevol proveïdor",
   "payments.filter_status_all": "Qualsevol estat",
   "payments.simulator_banner":
@@ -126,6 +127,7 @@ export const valencianCardReaders = {
   "payments.test_providers_hint":
     "En este servidor de preparació, pots cobrar amb targeta amb el compte de prova del proveïdor, en lloc d’usar el simulador.",
   "payments.readers_search": "Busca lectors de targetes",
+  "payments.readers_search_hint": "Busca lectors",
   "payments.add_reader": "Afig un lector de targetes",
   "payments.readers_empty_hint": "Prem Afig un lector de targetes per a aparellar-ne el primer.",
   "payments.connect_provider_body":
