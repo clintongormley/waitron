@@ -139,11 +139,19 @@ export class WtChoiceTile extends LitElement {
         overflow-wrap: break-word;
       }
 
-      /* Leave room for a short label when a choice has a long hint. */
+      :host([check-position="none"]:not([size="row"], [variant="pill"]))
+        button:not(:disabled)
+        .text {
+        flex: 0 1 max-content;
+      }
+
+      /* Start with room for the label and the widest hint word, and give the hint the rest. */
       :host([check-position="none"]:not([size="row"], [variant="pill"]))
         button:not(:disabled)
         [part="hint"] {
+        flex: 1 1 min-content;
         max-inline-size: calc(100% - var(--wt-choice-gap) - 3ch);
+        margin-inline-start: auto;
       }
 
       [part="label"] {

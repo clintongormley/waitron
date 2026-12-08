@@ -528,7 +528,8 @@ beside the actions assumes the foot holds only the actions and the link.
 `wt-choice-tile` exposes its own pressed state and native click, so a group can allow one choice or
 several without changing the tile. `check-position="none"` is for an immediate action and, on a tile
 that is not a pill, drops the pressed state too; `check-position="hidden"` draws no tick but keeps
-it. The default tile gives a short label room beside its hint and wraps long text inside the
+it. An enabled immediate tile in the default size starts with room for its label and the widest
+unbroken part of its hint, then gives the hint the remaining width. Both can wrap in a narrow
 tile. Mark a swatch in the `leading` slot `aria-hidden="true"`. A row that opens more choices
 carries `aria-expanded`, and the tile passes it to its button.
 
