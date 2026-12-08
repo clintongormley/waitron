@@ -1,0 +1,17 @@
+# C125-4a · Shared read labels in Catalan and Valencian
+
+**Goal.** Dashboard and Till previews in either regional language show translated waiting, retry and unreachable labels where they use `readStateCopy`. This is one independently landing cut of [the regional staff plan](2026-12-01-c125-4a-regional-staff.md) and [stage 4 of the spec](../specs/2026-11-30-c125-regional-languages.md#staged-implementation-plan). The owner chose Catalan and Valencian first on 30 November. On 8 December at 20:10 the watcher assigned these three shared labels to Lane K for both apps.
+
+## Current design and pieces used
+
+- **Current design.** Use [Current drawings → Shared pieces on every screen](../../../DESIGN.md#shared-pieces-on-every-screen), `option-L.png` A and `option-F.png` A, [one-of-each Round 2, choices 1 and 2](../specs/2026-12-02-one-of-each-ui-design.md#round-2--loading-couldnt-load-nothing-here-a1799), both approved 2 December. Apply the 7 December shared-panel decision to the unreachable wording. The Till reference is `cf-light.png`, phone 4, and the Till spec §§7.16–7.17 and 9.11, approved 27 November. Use DESIGN.md’s Loading, Couldn’t load and refusal rules. Keep the retry on its existing control.
+- **Pieces used.** `packages/ui/src/i18n/read-state-strings.ts` supplies the three labels. `packages/ui/src/first-read-notice.ts` draws the waiting text and the refusal with its existing `wt-button`. `packages/ui/src/components/wt-data-table-message.ts` already reads the page language for the Dashboard table. The Till uses `apps/till/src/widgets/first-read-notice.ts` with the active locale. Keep screen-owned overrides, including the Till’s `offline.title`, with their owning catalogue.
+
+## Implementation and checks
+
+- [ ] Add `packages/ui/src/i18n/read-state-strings.test.ts`. Assert all three values for `ca-ES` and `ca-ES-valencia` through `readStateCopy`. Pin the existing `es`, `es-ES` and `en-GB` results and the English fallback for an unrecognised tag. Run `pnpm --filter @waitron/ui exec vitest run src/i18n/read-state-strings.test.ts` and see both regional rows receive English before the change.
+- [ ] In `read-state-strings.ts`, let both staged regional tags use one complete set of wording. Proposed copy is “Encara esperem el servidor…”, “Torna-ho a provar” and “No es pot connectar amb el servidor.” The existing Dashboard retry controls use “Torna-ho a provar” in both variants. Keep the `readStateCopy(locale: string)` interface, the existing tags and fallback, and the public language list. Keep the A1915 panel migration separate.
+- [ ] Rerun the lookup test and `src/first-read-notice.test.ts` in Chromium, then run `pnpm --filter @waitron/ui typecheck`. Capture the existing waiting and unreachable notices with their actual regional labels in the browser for Lane P, using phone and desktop widths and both themes. Check that the retry remains a separate control where the view offers it. Keep pictures outside the repository.
+- [ ] Update the loading entries in `docs/developers/shared-pieces.md` and `docs/developers/design-system.md` and the regional entry in `docs/backlog.md` and its linked language detail. Record the three shared labels as staged, with other table wording and release checks still due. Sign off the changes and use the normal review, PR and CI checks.
+
+**Expected size.** 8–15 product lines and 25–40 test lines. Use the existing browser fixtures for the pictures. The remaining staff catalogue, kitchen, guide and release cuts stay in the rollout plan.
