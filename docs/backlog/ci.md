@@ -390,6 +390,17 @@ The watcher chose a one-off sweep for stale comments on 2026-11-23 because the
 [2026-09-14 run](https://github.com/clintongormley/waitron/blob/ea2178d378813e1b680444e53137616cc4bd312b/docs/backlog/ci.md#L205-L211)
 found that 13 of 19 matches were valid group headings a permanent guard would need to allow.
 
+### The CI controller's GitHub requests: enough after A1923's first cut
+
+On 8 December 2026 the watcher closed A1923 as measured. In the four busiest hours after the new
+controller was installed (7 December 19:10, 216–223 jobs each), GitHub's request count peaked at
+3,276–3,450 an hour, against 3,902–4,725 in five comparable hours before it (215–233 jobs); the
+quota hold starts at 4,000. The controller's own job listing fell from 832–1,643 requests an hour to
+393–580. The second cut, workers checking their job and runner once a minute instead of every 15
+seconds, saved nothing: about 4.3 job reads and 2.1 runner reads per job before and after, because a
+worker lives 3–4 minutes and most jobs get a runner at the first check. Reopen if a busy hour passes
+about 3,800 requests. Receipts: lane B's `receipts/a1923/after-figure-2026-12-08.txt`.
+
 ### Fiscal backup-history fixture edits use one transaction per copy
 
 The backup-history file took 323.1 s and 311.4 s on 14 November, then 328.4 s on 24 November.
