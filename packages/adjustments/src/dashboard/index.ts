@@ -1,5 +1,5 @@
 import { html } from "lit";
-import { createRef, ref } from "lit/directives/ref.js";
+import { createRef, ref, type Ref } from "lit/directives/ref.js";
 import { DialogEntryHistory } from "@waitron/ui";
 import type { DashboardContribution, DashboardFurtherScreen } from "@waitron/dashboard-kit";
 import { AdjustmentsApi } from "./client.js";
@@ -7,6 +7,11 @@ import { ADJUSTMENTS_STRINGS } from "./strings.js";
 import "./reasons-screen.js";
 import type { AdjustmentReasonsScreen } from "./reasons-screen.js";
 import "./adjustment-report-screen.js";
+
+const reasonsMounts = new WeakMap<
+  object,
+  { screen: Ref<AdjustmentReasonsScreen>; history: DialogEntryHistory }
+>();
 
 export const ADJUSTMENTS_DASHBOARD: DashboardContribution & DashboardFurtherScreen = {
   module: "adjustments",
@@ -36,8 +41,17 @@ export const ADJUSTMENTS_DASHBOARD: DashboardContribution & DashboardFurtherScre
       },
       create(ctx) {
         const api = new AdjustmentsApi(ctx.request, ctx.liveData);
-        const screen = createRef<AdjustmentReasonsScreen>();
-        const history = new DialogEntryHistory(() => screen.value!.reasonUrl, "reason");
+        const owner = ctx.permissionContinuation ?? ctx;
+        let mount = reasonsMounts.get(owner);
+        if (!mount) {
+          const screen = createRef<AdjustmentReasonsScreen>();
+          mount = {
+            screen,
+            history: new DialogEntryHistory(() => screen.value!.reasonUrl, "reason"),
+          };
+          reasonsMounts.set(owner, mount);
+        }
+        const { screen, history } = mount;
         return {
           navigationScopes: (destination) => screen.value?.navigationScopes(destination),
           render: () =>

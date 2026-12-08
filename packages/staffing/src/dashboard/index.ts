@@ -1,11 +1,19 @@
 import { html } from "lit";
+import { createRef, ref, type Ref } from "lit/directives/ref.js";
+import { DialogEntryHistory } from "@waitron/ui";
 import type { DashboardContribution, DashboardFurtherScreen } from "@waitron/dashboard-kit";
 import { OpeningHoursApi } from "@waitron/venue-service/dashboard/opening-hours-client";
 import { StaffingApi } from "./client.js";
 import { rotaPath } from "./rota-path.js";
 import { STAFFING_STRINGS } from "./strings.js";
 import "./staff-roles-screen.js";
+import type { StaffRolesScreen } from "./staff-roles-screen.js";
 import "./rota-screen.js";
+
+const staffRolesMounts = new WeakMap<
+  object,
+  { screen: Ref<StaffRolesScreen>; history: DialogEntryHistory }
+>();
 
 export const STAFFING_DASHBOARD: DashboardContribution & DashboardFurtherScreen = {
   module: "staffing",
@@ -72,10 +80,21 @@ export const STAFFING_DASHBOARD: DashboardContribution & DashboardFurtherScreen 
   ],
   create(ctx) {
     const api = new StaffingApi(ctx.request, ctx.liveData);
+    const owner = ctx.permissionContinuation ?? ctx;
+    let mount = staffRolesMounts.get(owner);
+    if (!mount) {
+      const screen = createRef<StaffRolesScreen>();
+      mount = { screen, history: new DialogEntryHistory(() => screen.value!.roleUrl, "role") };
+      staffRolesMounts.set(owner, mount);
+    }
+    const { screen, history } = mount;
     return {
+      blocksNavigation: (signal) => screen.value?.blocksNavigation(signal) ?? false,
       render: (readOnly = false) =>
         html`<dashboard-staff-roles-screen
+          ${ref(screen)}
           .api=${api}
+          .editHistory=${history}
           .readOnly=${readOnly}
           .canOpenAccessRoles=${ctx.permissionContinuation?.snapshot().permissions.includes("person.admin") ?? false}
         ></dashboard-staff-roles-screen>`,

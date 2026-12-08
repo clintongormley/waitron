@@ -102,6 +102,7 @@ export class StaffRoleDialog extends LitElement {
   @state() private draft: Draft = draftOf(undefined, NO_COLOUR_USERS);
   readonly #feedback = new FormFeedback(this);
   @state() private busy = false;
+  #pendingSave?: Promise<true | undefined>;
   @state() private refusal?: Refusal;
   /** Set when a write of the details succeeded and the holders' write after it did not. */
   @state() private holdersRefusal?: Refusal;
@@ -329,6 +330,10 @@ export class StaffRoleDialog extends LitElement {
   private emit(name: string, detail?: unknown) {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
+  get pendingSave(): Promise<true | undefined> | undefined {
+    return this.busy ? this.#pendingSave : undefined;
+  }
+
   private async save() {
     if (
       !this.open ||
@@ -345,6 +350,16 @@ export class StaffRoleDialog extends LitElement {
       void this.#feedback.focus(this.shadowRoot!);
       return;
     }
+    const pending = this.#writeDraft();
+    this.#pendingSave = pending;
+    try {
+      await pending;
+    } finally {
+      if (this.#pendingSave === pending) this.#pendingSave = undefined;
+    }
+  }
+
+  async #writeDraft() {
     const generation = this.generation;
     const identity = this.identity;
     // A save whose dialog was taken out since is dropped; while the same editing session is still
@@ -404,6 +419,7 @@ export class StaffRoleDialog extends LitElement {
     this.scope?.commit(submitted);
     this.emit("staff-role-saved", saved);
     this.shadowRoot!.querySelector("wt-modal")!.closeAfter("saved");
+    return true as const;
   }
   private readonly beforeClose = async (reason: LeaveReason): Promise<boolean> => {
     if (!this.isConnected || this.busy) return false;

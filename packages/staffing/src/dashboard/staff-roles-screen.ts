@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, unsafeCSS } from "lit";
+import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import {
@@ -11,6 +11,9 @@ import {
 import { compareNamedLabels, type DeleteImpact } from "@waitron/shared";
 import {
   CALENDAR_COLOUR_TOKENS,
+  DialogEntryHistory,
+  UrlStateController,
+  itemEditLink,
   rowActionTail,
   baseStyles,
   pageTitleStyles,
@@ -23,6 +26,7 @@ import "@waitron/ui/src/components/wt-row-actions.js";
 import { areaKey } from "../slots.js";
 import type { StaffRolesList } from "../staffing-types.js";
 import type { ListedStaffRole, StaffingArea, StaffRole, StaffingApi } from "./client.js";
+import { staffRoleHref, staffRolesPath } from "./staff-role-address.js";
 import { staffRoleDeleteCopy } from "./staff-role-delete-copy.js";
 import { holderNames, t, tf } from "./strings.js";
 import "./staff-role-dialog.js";
@@ -120,6 +124,8 @@ export class StaffRolesScreen extends LitElement {
   @property({ attribute: false }) api!: StaffingApi;
   @property({ type: Boolean }) readOnly = false;
   @property({ type: Boolean }) canOpenAccessRoles = false;
+  readonly roleUrl = new UrlStateController(this, () => this.#restoreAddress(), staffRolesPath);
+  @property({ attribute: false }) editHistory = new DialogEntryHistory(this.roleUrl, "role");
   @state() private list?: StaffRolesList;
   @state() private loadError?: string;
   /** A role that vanished during deletion is reported even after the list refreshes. */
@@ -129,6 +135,22 @@ export class StaffRolesScreen extends LitElement {
   @state() private deleting?: Deletion;
   /** Replaced each time the delete question opens or closes, so a late answer finds it changed. */
   #deletion?: object;
+  #editorOpener?: HTMLElement;
+  // The list can refresh before Back removes the address of the editor that closed.
+  #closingRole?: string;
+  #navigationWaitingForSave?: AbortSignal;
+
+  blocksNavigation(signal?: AbortSignal): boolean | Promise<void> {
+    if (this.deleting?.busy) return true;
+    const pending = this.renderRoot.querySelector("staff-role-dialog")?.pendingSave;
+    if (!pending) return false;
+    if (!signal) return true;
+    this.#navigationWaitingForSave = signal;
+    return pending.then((saved) => {
+      if (!saved && this.#navigationWaitingForSave === signal)
+        this.#navigationWaitingForSave = undefined;
+    });
+  }
 
   readonly #queries = new QueryController(
     this,
@@ -147,8 +169,15 @@ export class StaffRolesScreen extends LitElement {
 
   override disconnectedCallback(): void {
     this.editing = undefined;
+    this.#editorOpener = undefined;
+    this.#closingRole = undefined;
+    this.#navigationWaitingForSave = undefined;
     this.#closeDelete();
     super.disconnectedCallback();
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("readOnly") && this.readOnly) this.#restoreAddress();
   }
 
   async #load(): Promise<void> {
@@ -156,6 +185,7 @@ export class StaffRolesScreen extends LitElement {
       await this.api.watchStaffRoles(this.#queries, (list) => {
         this.list = { ...list, staffRoles: [...list.staffRoles].sort(compareNamedLabels) };
         this.loadError = undefined;
+        this.#restoreAddress();
       });
     } catch {
       // The controller's error callback has already said why.
@@ -247,23 +277,101 @@ export class StaffRolesScreen extends LitElement {
     await this.#afterWrite();
   }
 
-  #openEdit(staffRole: StaffRole): void {
+  #restoreAddress(): void {
+    if (this.roleUrl.read("dashboard") !== "staff-roles" || this.deleting?.busy) return;
+    const id = this.roleUrl.read("role");
+    if (id === this.#closingRole) return;
+    this.#closingRole = undefined;
+    if (id === null) {
+      if (this.editing) this.#clearEditor();
+      return;
+    }
+    if (!this.readOnly && this.editing?.id === id) return;
+    this.editing = undefined;
+    this.#editorOpener = undefined;
+    this.#navigationWaitingForSave = undefined;
+    this.#closeDelete();
+    if (!this.list) return;
+
+    const role = this.list.staffRoles.find((row) => row.id === id);
+    if (role && !this.readOnly) {
+      this.actionError = undefined;
+      this.editing = role;
+      return;
+    }
+    if (this.loadError) return;
+    this.actionError = this.readOnly
+      ? role
+        ? tf("staffing.role.edit_forbidden_named", { name: role.name })
+        : t("staffing.role.edit_forbidden")
+      : codeMessage("staff_role.not_found");
+    void this.roleUrl.write({ role: null }, true);
+  }
+
+  async #openEdit(staffRole: StaffRole, opener: HTMLElement): Promise<void> {
+    if (this.roleUrl.read("dashboard") === "staff-roles") {
+      await this.editHistory.push(staffRole.id);
+      if (!this.isConnected || this.roleUrl.read("role") !== staffRole.id) return;
+      this.#restoreAddress();
+    } else {
+      this.actionError = undefined;
+      this.editing = staffRole;
+    }
+    if (this.editing?.id === staffRole.id) this.#editorOpener = opener;
+  }
+
+  #clearEditor(): void {
+    const opener = this.#editorOpener;
+    this.#editorOpener = undefined;
+    this.editing = undefined;
+    void this.updateComplete.then(() => {
+      if (!this.isConnected || this.editing !== undefined) return;
+      const target = opener?.isConnected ? opener : this.renderRoot.querySelector("h1");
+      target?.focus();
+    });
+  }
+
+  #closeEditor(wrote: boolean): void {
+    const id = this.editing?.id;
+    const navigation = this.#navigationWaitingForSave;
+    this.#navigationWaitingForSave = undefined;
+    if (id !== undefined) this.#clearEditor();
+    else this.editing = undefined;
+    if (id !== undefined && this.roleUrl.read("role") === id) {
+      this.#closingRole = id;
+      if (!navigation || navigation.aborted)
+        void Promise.resolve(this.editHistory.close(id)).then(() => this.#restoreAddress());
+    }
+    if (wrote) void this.#afterWrite();
+  }
+
+  #addRole(): void {
     this.actionError = undefined;
-    this.editing = staffRole;
+    this.editing = null;
   }
 
   #rowMenu(staffRole: StaffRole) {
-    const item = (test: string, icon: string, label: string, run: () => void) =>
-      html`<wt-button
-        icon=${`menu-${icon}`}
-        variant=${test === "delete" ? "danger" : "secondary"}
-        data-test=${`${test}-${staffRole.id}`}
-        @click=${run}
-        >${label}</wt-button
-      >`;
     return html`<wt-row-actions label=${tf("staffing.role.actions", { name: staffRole.name })}>
-      ${item("edit", "edit", t("staffing.role.edit_dialog"), () => this.#openEdit(staffRole))}
-      ${rowActionTail(true, [item("delete", "delete", t("staffing.role.delete_dialog"), () => this.#openDelete(staffRole))])}
+      ${itemEditLink({
+        test: `edit-${staffRole.id}`,
+        href: staffRoleHref(staffRole.id),
+        disabled: false,
+        content: t("staffing.role.edit_dialog"),
+        open: (link) => {
+          const menu = link.closest("wt-row-actions")!;
+          menu.hide();
+          void this.#openEdit(staffRole, menu);
+        },
+      })}
+      ${rowActionTail(true, [
+        html`<wt-button
+          icon="menu-delete"
+          variant="danger"
+          data-test=${`delete-${staffRole.id}`}
+          @click=${() => this.#openDelete(staffRole)}
+          >${t("staffing.role.delete_dialog")}</wt-button
+        >`,
+      ])}
     </wt-row-actions>`;
   }
 
@@ -351,16 +459,11 @@ export class StaffRolesScreen extends LitElement {
   override render() {
     const staffRoles = this.list?.staffRoles;
     return html`<div class="heading">
-        <h1>${t("staffing.role.title")}</h1>
+        <h1 tabindex="-1">${t("staffing.role.title")}</h1>
         ${
           this.readOnly
             ? nothing
-            : html`<wt-button
-                data-test="new-staff-role"
-                @click=${() => {
-                  this.actionError = undefined;
-                  this.editing = null;
-                }}
+            : html`<wt-button data-test="new-staff-role" @click=${this.#addRole}
                 >${t("staffing.role.new")}</wt-button
               >`
         }
@@ -402,7 +505,8 @@ export class StaffRolesScreen extends LitElement {
         .rows=${staffRoles ?? NO_STAFF_ROLES}
         .columns=${this.#columns()}
         .rowKey=${(staffRole: ListedStaffRole) => staffRole.id}
-        .rowClick=${this.readOnly ? undefined : (role: ListedStaffRole) => this.#openEdit(role)}
+        .rowClick=${this.readOnly ? undefined : (role: ListedStaffRole, opener: HTMLElement) => void this.#openEdit(role, opener)}
+        .rowHref=${(role: ListedStaffRole) => staffRoleHref(role.id)}
         .rowClickLabel=${(role: ListedStaffRole) => tf("staffing.role.edit_named", { name: role.name })}
         .loading=${staffRoles === undefined && this.loadError === undefined}
         .loadingMessage=${t("staffing.role.loading")}
@@ -417,10 +521,7 @@ export class StaffRolesScreen extends LitElement {
               .staffRole=${this.editing ?? undefined}
               .open=${this.editing !== undefined}
               .staffRoles=${staffRoles ?? NO_STAFF_ROLES}
-              @staff-role-close=${(event: CustomEvent<{ wrote: boolean }>) => {
-                this.editing = undefined;
-                if (event.detail.wrote) void this.#afterWrite();
-              }}
+              @staff-role-close=${(event: CustomEvent<{ wrote: boolean }>) => this.#closeEditor(event.detail.wrote)}
             ></staff-role-dialog>`
       }
       ${this.#deleteDialog()}`;

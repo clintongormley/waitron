@@ -189,6 +189,8 @@ En **Roles de personal**, la columna **Trabaja en** muestra dónde se usa cada r
 elige **En todas partes** o **Solo en estos sitios**. Si limitas el rol, selecciona al menos un
 departamento o puesto de preparación. En el Calendario podrás pintar personal para ese rol en esos sitios.
 
+Para editar otro rol sin salir de la lista, abre su fila o el enlace **Editar** en otra pestaña.
+
 Para quitar un sitio, primero borra los bloques de ese rol en el sitio, en la temporada o el día
 especial donde los pintaste. Después vuelve a **Roles de personal** y guarda la lista más corta.
 

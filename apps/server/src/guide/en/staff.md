@@ -177,6 +177,8 @@ find roles by place. To change where a role works, select its row and choose **E
 **Only in these places**. If you limit the role, select at least one department or prep station.
 In Calendar, those are the places where you can paint staffing for it.
 
+To edit another role without leaving the list, open its row or **Edit** link in a new tab.
+
 To take a place off a role, first remove that role's paint from the place in the season or special
 day where you painted it. Then return to **Staff roles** and save the shorter list.
 

@@ -52,6 +52,9 @@ export interface DashboardScreenHandle {
   render(readOnly?: boolean): TemplateResult;
   /** Scopes this navigation may release; undefined protects every scope. */
   navigationScopes?(destination: URL): readonly object[] | undefined;
+  /** A write may refuse navigation or hold it until the returned promise settles. The guard
+   * supplies a signal when it is processing an actual navigation request. */
+  blocksNavigation?(signal?: AbortSignal): boolean | Promise<void>;
 }
 
 /** Where a contributed screen sits in the nav, and the permission that opens it. */
