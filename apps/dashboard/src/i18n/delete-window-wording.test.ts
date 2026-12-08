@@ -45,6 +45,7 @@ it.each(
       "venue.delete_irreversible": enEs,
       "prep.delete_irreversible": enEs,
       "staffing.role.delete_irreversible": enEs,
+      "staffing.shift.delete_irreversible": enEs,
     },
     undone,
   ),
@@ -71,11 +72,13 @@ it.each(
       "season.delete_heading": enEs,
       "floor_plans.delete_heading": enEs,
       "opening.delete_confirm": enEs,
+      "special.delete": enEs,
+      "access_roles.delete_question": enEs,
     },
     question,
   ),
 )("%s titles its delete window with the question naming the record in %s", (key, locale, line) => {
-  expect(t(key, locale).replace(/\{(name|set)\}/, "Patio")).toBe(line);
+  expect(t(key, locale).replace(/\{(name|set|role)\}/, "Patio")).toBe(line);
 });
 
 it.each(
