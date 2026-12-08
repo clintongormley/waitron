@@ -1275,6 +1275,12 @@ describe("refusals that name a way out the product already has", () => {
     );
   });
 
+  it("uses Valencian wording for a payment without a recorded match", () => {
+    expect(
+      alertMessage("payment.reconcile_missing_local", { count: 2 }, "ca-ES-valencia"),
+    ).toContain("sense cap pagament completat que hi corresponga ací");
+  });
+
   it("inherits Catalan for the Valencian SumUp partner key alert", () => {
     expect(
       alertMessage("payment.affiliate_rejected", { paymentRef: "ref-key" }, "ca-ES-valencia"),
