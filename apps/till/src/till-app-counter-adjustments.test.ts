@@ -38,7 +38,7 @@ import type { TillDiscountSheet } from "./widgets/discount-sheet.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
 import type { CapabilityFlag } from "./layout.js";
 import type { TillApi } from "./api/client.js";
-import type { HeldOrder } from "./api/orders-api.js";
+import type { HeldOrder, HeldOrderSummary } from "./api/orders-api.js";
 import type { AdjustmentPreview, AdjustmentReason, TillSaleResult } from "./api/payments-api.js";
 import type { TabLine, TabLines } from "./api/kitchen-api.js";
 import type { TillProduct, ZoneOffers } from "./api/menu-api.js";
@@ -5081,6 +5081,30 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
     await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
     await flush(el, 4);
     expect(api.applyAdjustment).toHaveBeenCalledOnce();
+  });
+
+  it("weighs the sheet against the held list once it has refreshed above what the box last said the order had taken", async () => {
+    const { el } = await opened('[data-comp-line="0"]', {
+      listWorkingOrders: vi.fn().mockResolvedValue([parkedCounterRow]),
+      getBillBalance: vi.fn().mockResolvedValue(taken("2.50", "6.00")),
+      previewAdjustment: vi.fn().mockResolvedValue(
+        preview({
+          reduction: "6.00",
+          nominalValue: "6.00",
+          billTotal: { before: "8.50", after: "2.50" },
+        }),
+      ),
+    });
+    await tapSheet(el, '[data-reason="r-house"]');
+    await confirmSheet(el);
+    expect(sheet(el)!.received).toBe("2.50");
+    // The held list as a later read lists it. "10.00" sorts below "2.50" as text, so only a
+    // comparison of amounts picks it.
+    (el as unknown as { heldOrders: HeldOrderSummary[] }).heldOrders = [
+      { ...parkedCounterRow, counter: true, total: "12.50", outstanding: "2.50" },
+    ];
+    await flush(el);
+    expect(sheet(el)!.received).toBe("10.00");
   });
 
   it("stops a one-tap Free on How much when the box cannot be read again for what the order has taken", async () => {

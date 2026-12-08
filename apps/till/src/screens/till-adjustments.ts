@@ -1,5 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { MONEY_SCALE, toScale } from "@waitron/shared";
+import { MONEY_SCALE, compareDecimal, decimal, toScale } from "@waitron/shared";
 import { deepActiveElement, focusOutward, takesFocus } from "@waitron/ui/src/tabbable.js";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
@@ -169,16 +169,18 @@ export class TillAdjustments {
     });
   }
 
-  /** What the bill has already taken, as the sheet weighs a one-tap Free against it: what the box
-   * last said while the sheet was open, or else the table's party bill or the Counter's order in its
-   * held list. */
+  /** What the bill has already taken, as the sheet weighs a one-tap Free against it: the larger of
+   * what the box last said while the sheet was open and what the table's party bill or the
+   * Counter's order in its held list says, since a larger figure only ever stops the sheet more. */
   #received(open: Adjusting): string | undefined {
-    if (open.taken !== undefined) return open.taken;
     const bill =
       open.surface === "counter"
         ? this.host.heldOrders.find((row) => row.id === open.orderId)
         : this.host.partyBills.find((row) => row.workingOrderId === open.orderId);
-    return bill && toScale(receivedOf(bill), MONEY_SCALE);
+    const listed = bill && receivedOf(bill);
+    if (open.taken === undefined) return listed && toScale(listed, MONEY_SCALE);
+    if (listed === undefined || compareDecimal(listed, decimal(open.taken)) <= 0) return open.taken;
+    return toScale(listed, MONEY_SCALE);
   }
 
   /** Whether a discount is open: it is drawn as the Discount sheet. */
@@ -387,7 +389,7 @@ export class TillAdjustments {
   }
 
   /** What the bill has taken, read from the box: the listed figure can miss a payment, and a Free
-   * that reaches it settles the bill and issues its invoice, which nothing can take back. Undefined
+   * that reaches it settles the bill and issues its invoice and fiscal record. Undefined
    * when it cannot be read. */
   async #takenNow(open: Adjusting): Promise<string | undefined> {
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
