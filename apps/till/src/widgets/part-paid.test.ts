@@ -222,3 +222,54 @@ it("with a refusal and a slip that could not print, says both on the one refusal
   ]);
   expect(alerts[0]!.classList.contains("form-message")).toBe(true);
 });
+
+it.each([
+  ["en", "Reader 2", "€30.00 by card on Reader\u00a02"],
+  ["es", "Lector 2", "30,00\u00a0€ con tarjeta en Lector\u00a02"],
+  ["en", "Bar", "€30.00 by card on Bar"],
+])("in %s keeps the reader %s whole on one line", async (locale, reader, sentence) => {
+  setLocale(locale as "en" | "es");
+  const card: BillPaymentView = {
+    ...received,
+    id: "card",
+    method: "card",
+    entry: "reader",
+    applied: "30.00",
+    tip: "0.00",
+    tendered: null,
+    change: null,
+  };
+  const balance: BillBalance = {
+    workingOrderId: "wo-4",
+    revision: 0,
+    status: "open",
+    total: "73.20",
+    received: "30.00",
+    reserved: "0.00",
+    outstanding: "43.20",
+    tips: "0.00",
+    payments: [card],
+  };
+  const { el } = await mountWidget<HTMLDivElement>("div", {});
+  render(
+    partPaidScreen({
+      balance,
+      payment: card,
+      reader,
+      billName: "Bill 1",
+      place: "Table 4",
+      slip: null,
+      fullInvoice: false,
+      notices: html``,
+      refusal: nothing,
+      next() {},
+      another() {},
+      close() {},
+    }),
+    el,
+  );
+
+  const paid = el.querySelector("till-paid-screen")!;
+  await paid.updateComplete;
+  expect(paid.sentence).toBe(sentence);
+});

@@ -51,7 +51,10 @@ export function partPaidScreen(paid: PartPaid): TemplateResult | null {
             ? "paid.by_card"
             : "paid.in_cash",
       ),
-      { amount: money(payment.amount), reader: payment.reader ?? "" },
+      {
+        amount: money(payment.amount),
+        reader: (payment.reader ?? "").replace(/ (?=\S+$)/, "\u00a0"),
+      },
     )}
     .receiptLine=${receiptLine(
       {

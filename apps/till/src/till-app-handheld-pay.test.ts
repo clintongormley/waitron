@@ -1322,7 +1322,7 @@ describe("till-app: paying a table from a handheld", () => {
     expect(paidScreen(el)?.sentence).toBe(
       t("bill_pay.taken_on_reader")
         .replace("{amount}", money("40.00"))
-        .replace("{reader}", t("card.instant_simulator")),
+        .replace("{reader}", "Instant\u00a0simulator"),
     );
   });
 
@@ -4291,7 +4291,7 @@ describe("till-app: a sticker's notice inside the sheet", () => {
       expect(paidScreen(el)?.sentence).toBe(
         t("bill_pay.taken_on_reader")
           .replace("{amount}", money("40.00"))
-          .replace("{reader}", "Lector 2"),
+          .replace("{reader}", "Lector\u00a02"),
       ),
     );
   });
