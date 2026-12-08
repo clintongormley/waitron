@@ -67,6 +67,15 @@ export const tillFloorScreenStyles = css`
       padding-inline: 0;
     }
 
+    [data-floor-list] > .offline-notice-anchor {
+      block-size: auto;
+      margin-block-end: 0;
+    }
+
+    [data-floor-list] > .offline-notice-anchor > .first-read-notice {
+      position: relative;
+    }
+
     /* Room for the badge hanging past the trailing edge, whether help is on or off. */
     .actions,
     .layout-due {

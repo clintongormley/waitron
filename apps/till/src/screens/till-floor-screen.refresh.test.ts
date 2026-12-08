@@ -158,6 +158,26 @@ it("keeps the Map button usable when the list is offline", async ({ onTestFinish
   expect(root.elementFromPoint(x + width / 2, y + height / 2)).toBe(toggle);
 });
 
+it("keeps the first job visible in the offline phone list", async ({ onTestFinished }) => {
+  const size = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...size));
+  await page.viewport(390, 844);
+  const el = await mount({
+    handheld: true,
+    useFloorFooter: true,
+    allZones: true,
+    tablesAnswered: true,
+    tables: [table2(3)],
+    offlineAt: Date.now(),
+  });
+  const root = el.shadowRoot!;
+  const notice = root.querySelector(".first-read-notice")!;
+  const job = root.querySelector('[data-job-table="t2"]')!;
+  expect(job.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    notice.getBoundingClientRect().bottom,
+  );
+});
+
 it("fits the stale map below the notice on a short landscape screen", async ({
   onTestFinished,
 }) => {

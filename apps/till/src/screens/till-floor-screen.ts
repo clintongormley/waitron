@@ -1093,6 +1093,7 @@ export class TillFloorScreen extends LitElement {
         class="screen"
         ?data-floor-footer=${this.useFloorFooter}
         ?data-floor-offline=${offline}
+        ?data-floor-list=${view === "list"}
         tabindex="-1"
         aria-label=${t("floor.title")}
       >
