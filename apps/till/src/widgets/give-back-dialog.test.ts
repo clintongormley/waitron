@@ -1098,16 +1098,18 @@ describe("How it goes back", () => {
   });
 
   it.each([
-    { purpose: "goodwill", amount: "35", label: "Refund €35.00" },
-    { purpose: "extra", amount: "5", label: "Refund €5.00" },
+    { purpose: "goodwill", amount: "35", label: "Refund €35.00", first: CASH },
+    {
+      purpose: "extra",
+      amount: "5",
+      label: "Refund €5.00",
+      first: { ...CARD, way: "card-2", last4: "1928", extraLeft: "2.00" },
+    },
   ])(
     "lets staff change method when the default holds less than the entered $purpose amount",
-    async ({ purpose, amount, label }) => {
+    async ({ purpose, amount, label, first }) => {
       const api = withView({
-        ways: [
-          { ...CASH, extraLeft: "2.00" },
-          { ...CARD, moneyLeft: "40.00", extraLeft: "5.00" },
-        ],
+        ways: [first, { ...CARD, moneyLeft: "40.00", extraLeft: "5.00" }],
       });
       api.previewGiveBack.mockImplementation(async (_saleId, request) => {
         if (request.purpose === "goodwill" && request.way === "cash")
