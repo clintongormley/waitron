@@ -1,5 +1,6 @@
 import type { StyleInfo } from "lit/directives/style-map.js";
 import { orderSheetPlacement } from "../screens/table-action-panel-placement.js";
+import type { TillBasket } from "./basket.js";
 
 export interface SentDishStepState {
   /** Whether the step is still the one being shown. */
@@ -50,18 +51,20 @@ export function sentDishStep(
   };
 }
 
-/** A step the Counter raises for a sent dish in its basket, with no Back on its answers, and
+/** A step the Counter raises for a dish in its basket, with no Back on its answers, and
  * `dismissed` handing focus back once a dismissal closes it. On a wide till it is drawn as a table's
- * is: beside the basket row whose Cancel is `lineId`'s, kept clear of that row and above Pay. */
+ * is: beside the basket row holding the control `control` finds, kept clear of that row and above
+ * Pay; with no such control, as a bottom sheet. */
 export function counterStep(
   root: ParentNode,
-  lineId: string,
+  control: (basket: TillBasket) => HTMLElement | null,
   step: Omit<SentDishStepState, "busy">,
   dismissed: () => void,
 ): SentDishStep {
   const counter = root.querySelector("till-counter-screen");
   const screen = counter?.shadowRoot;
-  const anchor = screen?.querySelector("till-basket")?.cancelControl(lineId) ?? null;
+  const basket = screen?.querySelector("till-basket");
+  const anchor = basket ? control(basket) : null;
   return {
     style: orderSheetPlacement(counter?.orderSheetInsets ?? { start: 0, end: 0 }),
     anchor,

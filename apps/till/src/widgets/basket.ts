@@ -162,6 +162,12 @@ export class TillBasket extends LitElement {
     );
   }
 
+  /** The Discount… drawn for the dish, the row of portions or the extra holding any of `lineIds`. */
+  compControl(lineIds: readonly string[]): HTMLElement | null {
+    const selector = lineIds.map((id) => `[data-comp-dish~="${CSS.escape(id)}"]`).join(",");
+    return selector === "" ? null : this.renderRoot.querySelector<HTMLElement>(selector);
+  }
+
   #cancelling(line: OrderLine): boolean {
     const id = this.cancellingLineId;
     return id !== undefined && (line.portionLineIds ?? [line.workingOrderLineId]).includes(id);

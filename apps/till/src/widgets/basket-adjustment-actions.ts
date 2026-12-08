@@ -147,6 +147,7 @@ function adjustActions(
             variant="secondary"
             data-comp-line=${row === "line" ? place : nothing}
             data-comp-extra=${row === "extra" ? place : nothing}
+            data-comp-dish=${cancelIds.join(" ")}
             aria-label=${`${t("comp.title")} · ${name}`}
             @click=${() => emitBasketAdjustment(basket, "comp", target())}
           >

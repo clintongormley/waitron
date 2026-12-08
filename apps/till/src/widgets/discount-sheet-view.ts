@@ -4,12 +4,12 @@ import type { StaffMember } from "../api/device-session-api.js";
 import type { Adjusting } from "../state/bill-windows.js";
 import "./discount-sheet.js";
 import { countedNameText, wholePortions } from "./dish-format.js";
-import { orderStep, sentDishStep } from "./sent-dish-step.js";
+import { counterStep, orderStep, sentDishStep } from "./sent-dish-step.js";
 import { type ApproverRefusal } from "./supervisor-override-dialog.js";
 import "./supervisor-override-dialog.js";
 
 export interface DiscountSheetView {
-  /** Where the table screen is drawn. */
+  /** Where the table or Counter screen is drawn. */
   root: ParentNode;
   open: Adjusting;
   /** What the bill has already taken; unknown when the till does not hold the bill. */
@@ -37,16 +37,28 @@ function dishSheetHeading({ target }: Adjusting): string {
   return countedNameText(n, target.name);
 }
 
-/** A table's Discount sheet, with the PIN window over it: for a sent dish, where the dish's ⋮ sheet
- * was, whose Back reopens that sheet; for anything else, under the order column with no Back. */
+/** The lines whose basket row a Counter discount `open` sits beside: none for the bill, or for
+ * one given in place of a held discount. */
+export function counterDiscounted(open: Adjusting): readonly string[] {
+  const { lineId, lineIds } = open.target;
+  if (open.replacesDiscountId !== undefined || lineId === null) return [];
+  return lineIds ?? [lineId];
+}
+
+/** The Discount sheet, with the PIN window over it. A table's: for a sent dish, where the dish's ⋮
+ * sheet was, whose Back reopens that sheet; for anything else, under the order column with no Back.
+ * The Counter's, with no Back: beside the basket row of what it discounts, else from the bottom. */
 export function discountSheetView(view: DiscountSheetView): TemplateResult {
   const { open } = view;
   const busy = open.busy || view.approvers !== undefined;
   const state = { showing: view.showing, close: view.close, busy };
+  const ids = counterDiscounted(open);
   const step =
-    open.sentLineId === undefined
-      ? orderStep(view.root, state, view.dismissed)
-      : sentDishStep(view.root, open.sentLineId, state);
+    open.surface === "counter"
+      ? counterStep(view.root, (basket) => basket.compControl(ids), state, view.dismissed)
+      : open.sentLineId === undefined
+        ? orderStep(view.root, state, view.dismissed)
+        : sentDishStep(view.root, open.sentLineId, state);
   return html`<till-discount-sheet
       style=${styleMap(step.style)}
       .anchor=${step.anchor}

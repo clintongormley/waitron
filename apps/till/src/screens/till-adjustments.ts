@@ -1,9 +1,10 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { MONEY_SCALE, toScale } from "@waitron/shared";
-import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
+import { deepActiveElement, focusOutward, takesFocus } from "@waitron/ui/src/tabbable.js";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
+import type { HeldOrderSummary } from "../api/orders-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type {
@@ -35,7 +36,7 @@ import {
 import type { StoredLines } from "../widgets/basket.js";
 import { billName, receivedOf } from "../state/bill-state.js";
 import { approvalText, appliesAtOnce } from "../state/discount-answers.js";
-import { discountSheetView } from "../widgets/discount-sheet-view.js";
+import { counterDiscounted, discountSheetView } from "../widgets/discount-sheet-view.js";
 import type { DiscountPreviewDetail } from "../widgets/discount-sheet.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import { partyTitle } from "../widgets/table-targets.js";
@@ -57,12 +58,15 @@ interface TillAdjustmentsHost {
   readonly cancellingItem: boolean;
   readonly readingCancellation: boolean;
   readonly billDiscounts: BillDiscountsController;
-  /** Where the table screen is drawn. */
+  /** Where the table and Counter screens are drawn. */
   readonly root: ParentNode;
+  readonly updateComplete: Promise<unknown>;
   readonly partyBills: readonly Pick<
     PartyBill,
     "workingOrderId" | "total" | "outstanding" | "billNumber" | "billName"
   >[];
+  /** The Counter's open orders, as last listed. */
+  readonly heldOrders: readonly Pick<HeldOrderSummary, "id" | "total" | "outstanding">[];
   adjusting: Adjusting | null;
   adjustApprovers: StaffMember[] | undefined;
   adjustApproverError: ApproverRefusal | null;
@@ -97,13 +101,13 @@ interface TillAdjustmentsHost {
 export class TillAdjustments {
   /** Each opening gets its own ID so an answer to a closed dialog cannot change the next one. */
   #adjustments = 0;
-  /** Gives focus back to what opened the table's Discount sheet, once a dismissal closes it. */
+  /** Gives focus back to what opened the Discount sheet, once a dismissal closes it. */
   #refocus = () => {};
 
   constructor(private readonly host: TillAdjustmentsHost) {}
 
-  /** A table's Discount sheet, or else the adjustment dialog, and over either its approver's PIN
-   * prompt, whose events stop here so the drawer's override handlers on the wrapper never see them. */
+  /** The Discount sheet, or else the adjustment dialog, and over either its approver's PIN prompt,
+   * whose events stop here so the drawer's override handlers on the wrapper never see them. */
   render(): TemplateResult | typeof nothing {
     const open = this.host.adjusting;
     if (open === null) return nothing;
@@ -142,7 +146,7 @@ export class TillAdjustments {
 
   #discountSheet(open: Adjusting): TemplateResult {
     const preview = open.preview;
-    const giving = this.host.billDiscounts.givingWords(preview, false);
+    const giving = this.host.billDiscounts.givingWords(preview, open.surface === "counter");
     const reason = open.reasons.find((row) => row.id === open.choice?.reasonId);
     return discountSheetView({
       root: this.host.root,
@@ -165,16 +169,33 @@ export class TillAdjustments {
     });
   }
 
-  /** What the table's bill has already taken, as the sheet weighs a one-tap Free against it. */
+  /** What the bill has already taken, as the sheet weighs a one-tap Free against it: the table's
+   * party bill, or the Counter's order in its held list. */
   #received(open: Adjusting): string | undefined {
-    const bill = this.host.partyBills.find((row) => row.workingOrderId === open.orderId);
+    const bill =
+      open.surface === "counter"
+        ? this.host.heldOrders.find((row) => row.id === open.orderId)
+        : this.host.partyBills.find((row) => row.workingOrderId === open.orderId);
     return bill && toScale(receivedOf(bill), MONEY_SCALE);
   }
 
-  /** Whether a discount on a table is open: it is drawn as the Discount sheet. */
+  /** Whether a discount is open: it is drawn as the Discount sheet. */
   sheetOpen(): boolean {
     const open = this.host.adjusting;
-    return open?.surface === "table" && open.kind !== "cancel";
+    return open !== null && open.kind !== "cancel";
+  }
+
+  /** Once the basket shows the Counter's order as it now is, focus goes to the Discount… of what
+   * `open` discounted while it is drawn; otherwise to the first control outward from the page. */
+  async #returnCounterFocus(open: Adjusting): Promise<void> {
+    await this.host.updateComplete;
+    const screen = this.host.root.querySelector("till-counter-screen");
+    await screen?.updateComplete;
+    const basket = screen?.shadowRoot?.querySelector("till-basket");
+    await basket?.updateComplete;
+    if (this.host.adjusting !== null) return;
+    const control = basket?.compControl(counterDiscounted(open)) ?? null;
+    if (control === null || !takesFocus(control)) focusOutward(this.host.root);
   }
 
   async onAdjust(event: Event): Promise<void> {
@@ -429,6 +450,8 @@ export class TillAdjustments {
         }
       }
       await this.#rereadAdjusted(open);
+      if (open.surface === "counter" && open.kind !== "cancel" && !this.hasLeftAdjusted(open))
+        void this.#returnCounterFocus(open);
     } catch (error) {
       if (!live()) return;
       if (this.#adjustingNow(open.id) === null) {

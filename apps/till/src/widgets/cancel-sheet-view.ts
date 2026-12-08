@@ -56,7 +56,12 @@ export function cancelSheetView(view: CancelSheetView): TemplateResult {
   const close = () => cancellation.closeCancelItem();
   const counter = open.counter !== undefined;
   const step = counter
-    ? counterStep(view.root, open.lineId, { showing: view.showing, close }, view.dismissed)
+    ? counterStep(
+        view.root,
+        (basket) => basket.cancelControl(open.lineId),
+        { showing: view.showing, close },
+        view.dismissed,
+      )
     : sentDishStep(view.root, open.lineId, { showing: view.showing, close, busy });
   const sheet = html`<till-cancel-sheet
     style=${styleMap(step.style)}

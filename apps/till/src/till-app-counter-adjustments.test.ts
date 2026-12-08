@@ -34,6 +34,7 @@ import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillBasket } from "./widgets/basket.js";
 import type { TillAdjustmentDialog } from "./widgets/adjustment-dialog.js";
 import type { TillCancelSheet } from "./widgets/cancel-sheet.js";
+import type { TillDiscountSheet } from "./widgets/discount-sheet.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
 import type { CapabilityFlag } from "./layout.js";
 import type { TillApi } from "./api/client.js";
@@ -4967,5 +4968,238 @@ describe("A1208 actions on a retrieved row of identical portions", () => {
       expect.objectContaining({ lineIds: ["b-1", "b-2", "b-3"], stationId: "grill" }),
       expect.anything(),
     );
+  });
+});
+
+describe("till-app: the Counter's discounts open the Discount sheet", () => {
+  const onTheHouse: AdjustmentReason = {
+    ...complaint,
+    id: "r-house",
+    name: "On the house",
+    actions: ["comp"],
+  };
+  const houseAsk = { ...ask, reasonId: "r-house" };
+  const sheet = (el: TillApp) =>
+    el.shadowRoot!.querySelector<TillDiscountSheet>("till-discount-sheet");
+  const inSheet = (el: TillApp, selector: string) =>
+    sheet(el)?.shadowRoot!.querySelector<HTMLElement>(selector) ?? null;
+  const focused = () => {
+    let at = document.activeElement;
+    while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+    return at;
+  };
+  const holds = (host: Node, node: Node | null) => {
+    for (let at = node; at; at = at.parentNode ?? (at instanceof ShadowRoot ? at.host : null))
+      if (at === host) return true;
+    return false;
+  };
+
+  /** Retrieves wo-9, with the held list read, and taps the basket's Discount… at `selector`. */
+  async function opened(selector: string, overrides: Record<string, unknown> = {}) {
+    const el = await retrieved(
+      { listAdjustmentReasons: vi.fn().mockResolvedValue([onTheHouse, complaint]), ...overrides },
+      { automaticZone: true },
+    );
+    const opener = inBasket(el, selector)!;
+    await userEvent.click(page.elementLocator(opener));
+    await flush(el);
+    await expect.poll(() => sheet(el)).not.toBeNull();
+    await sheet(el)!.updateComplete;
+    return { el, opener };
+  }
+  async function tap(el: TillApp, selector: string) {
+    await sheet(el)!.updateComplete;
+    const control = inSheet(el, selector);
+    expect(control, selector).not.toBeNull();
+    await userEvent.click(control!);
+    await flush(el);
+  }
+  const frames = async () => {
+    for (let i = 0; i < 2; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+  };
+
+  it("opens a dish's Discount… as a panel beside its basket row at 1280 × 800, with no Back, and Escape gives focus back", async () => {
+    await page.viewport(1280, 800);
+    try {
+      const { el, opener } = await opened('[data-comp-line="0"]');
+      expect(dialog(el)).toBeNull();
+      expect(sheet(el)!.anchor).toBe(opener);
+      expect(sheet(el)!.clear).toBe(opener.closest(".entry"));
+      expect(sheet(el)!.backLabel).toBe("");
+      const step = sheet(el)!.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!;
+      await frames();
+      expect(step.hasAttribute("data-sheet-panel")).toBe(true);
+      await userEvent.keyboard("{Escape}");
+      await flush(el, 4);
+      expect(sheet(el)).toBeNull();
+      await expect.poll(() => basket(el).shadowRoot!.activeElement).toBe(opener);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
+  it("anchors on the Discount… of a saved dish not yet sent, which has no Cancel", async () => {
+    const { el, opener } = await opened('[data-comp-line="1"]');
+    expect(inBasket(el, '[data-cancel-line="1"]')).toBeNull();
+    expect(sheet(el)!.anchor).toBe(opener);
+  });
+
+  it("raises Discount the bill from the bottom, with no anchor and no Back", async () => {
+    const { el } = await opened("[data-discount-bill]");
+    expect(dialog(el)).toBeNull();
+    expect(sheet(el)!.anchor).toBeNull();
+    expect(sheet(el)!.backLabel).toBe("");
+  });
+
+  it("applies a one-tap Free at once on an order the held list says has taken nothing", async () => {
+    const { el } = await opened('[data-comp-line="1"]', {
+      listWorkingOrders: vi.fn().mockResolvedValue([parkedCounterRow]),
+      previewAdjustment: vi
+        .fn()
+        .mockResolvedValue(preview({ billTotal: { before: "8.50", after: "6.00" } })),
+    });
+    expect(counter(el).heldOrders.map((row) => row.id)).toEqual(["wo-9"]);
+    await tap(el, '[data-reason="r-house"]');
+    await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
+    expect(applied()).toEqual([
+      { orderId: "wo-9", command: { ...houseAsk, submissionId: expect.any(String) } },
+    ]);
+  });
+
+  it("stops a one-tap Free on How much when the held list does not hold the order, and its button applies", async () => {
+    const { el } = await opened('[data-comp-line="1"]', {
+      previewAdjustment: vi
+        .fn()
+        .mockResolvedValue(preview({ billTotal: { before: "8.50", after: "6.00" } })),
+    });
+    await tap(el, '[data-reason="r-house"]');
+    await expect.poll(() => inSheet(el, "[data-discount-confirm]")).not.toBeNull();
+    expect(api.applyAdjustment).not.toHaveBeenCalled();
+    await tap(el, "[data-discount-confirm]");
+    expect(applied()).toEqual([
+      { orderId: "wo-9", command: { ...houseAsk, submissionId: expect.any(String) } },
+    ]);
+  });
+
+  it("stops a one-tap Free that takes a part-paid order to what it has taken", async () => {
+    const { el } = await opened('[data-comp-line="1"]', {
+      listWorkingOrders: vi
+        .fn()
+        .mockResolvedValue([{ ...parkedCounterRow, outstanding: "4.50", hasPayments: true }]),
+      getBillBalance: vi.fn().mockResolvedValue({
+        workingOrderId: "wo-9",
+        status: "open",
+        total: "8.50",
+        received: "4.00",
+        reserved: "0.00",
+        outstanding: "4.50",
+        tips: "0.00",
+        payments: [],
+      }),
+      previewAdjustment: vi
+        .fn()
+        .mockResolvedValue(
+          preview({ reduction: "4.50", billTotal: { before: "8.50", after: "4.00" } }),
+        ),
+    });
+    await tap(el, '[data-reason="r-house"]');
+    await expect.poll(() => inSheet(el, "[data-discount-confirm]")).not.toBeNull();
+    expect(api.applyAdjustment).not.toHaveBeenCalled();
+    expect(inSheet(el, "[data-discount-fact]")!.textContent).toContain(
+      t("adjust.bill_goes")
+        .replace("{before}", formatMoney("8.50", "en"))
+        .replace("{after}", formatMoney("4.00", "en")),
+    );
+  });
+
+  it("names, in the PIN window over the sheet, the Counter order's held discount it takes past its limit", async () => {
+    const held: PendingDiscountView = {
+      id: "d-50",
+      lines: [],
+      target: { kind: "bill" },
+      action: "discount_percent",
+      percentBp: 1000,
+      amount: null,
+      takes: "0.85",
+      holds: "yes",
+      origin: "given",
+      reasonName: "Regular",
+    };
+    const { el } = await opened('[data-comp-line="1"]', {
+      listWorkingOrders: vi.fn().mockResolvedValue([parkedCounterRow]),
+      retrieveWorkingOrder: vi.fn().mockResolvedValue({ ...heldOrder(4), discounts: [held] }),
+      previewAdjustment: vi.fn().mockResolvedValue(
+        preview({
+          billTotal: { before: "8.50", after: "6.00" },
+          needsApproval: {
+            by: "limit",
+            permission: "adjustment.approve",
+            limit: { kind: "reason", amount: null, percentBp: null },
+          },
+          pastLimits: {
+            discounts: [{ discountId: "d-50", reasonId: "r-1", takes: "4.00", over: "1.00" }],
+          },
+        }),
+      ),
+    });
+    await tap(el, '[data-reason="r-house"]');
+    await expect.poll(() => approval(el)).not.toBeNull();
+    expect(sheet(el)).not.toBeNull();
+    expect(approval(el)!.reason).toBe(
+      "With this discount, Regular discounts take €4.00, €1.00 over its limit.",
+    );
+  });
+
+  it("puts focus on the dish's Discount…, drawn again, after a discount that leaves it listed", async () => {
+    const { el, opener } = await opened('[data-comp-line="0"]', {
+      listWorkingOrders: vi.fn().mockResolvedValue([parkedCounterRow]),
+      previewAdjustment: vi.fn().mockResolvedValue(
+        preview({
+          reduction: "6.00",
+          nominalValue: "6.00",
+          billTotal: { before: "8.50", after: "2.50" },
+        }),
+      ),
+    });
+    await tap(el, '[data-reason="r-house"]');
+    await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
+    await flush(el, 8);
+    expect(sheet(el)).toBeNull();
+    expect(counter(el).store.revision).toBe(5);
+    const drawnAgain = inBasket(el, '[data-comp-line="0"]')!;
+    expect(drawnAgain.getAttribute("aria-label")).toBe(opener.getAttribute("aria-label"));
+    await expect.poll(() => basket(el).shadowRoot!.activeElement).toBe(drawnAgain);
+  });
+
+  it("puts focus on the first control the page offers once the discounted dish is gone", async () => {
+    const gone = listing(5);
+    gone.lines = gone.lines.filter((line) => line.id !== "l-1");
+    const order = heldOrder(5);
+    const { el } = await opened('[data-comp-line="0"]', {
+      listWorkingOrders: vi.fn().mockResolvedValue([parkedCounterRow]),
+      previewAdjustment: vi.fn().mockResolvedValue(
+        preview({
+          reduction: "6.00",
+          nominalValue: "6.00",
+          billTotal: { before: "8.50", after: "2.50" },
+        }),
+      ),
+      retrieveWorkingOrder: vi
+        .fn()
+        .mockResolvedValueOnce(heldOrder(4))
+        .mockResolvedValue({
+          ...order,
+          lines: order.lines.filter((line) => line.workingOrderLineId !== "l-1"),
+        }),
+      getTabLines: vi.fn().mockResolvedValueOnce(listing(4)).mockResolvedValue(gone),
+    });
+    await tap(el, '[data-reason="r-house"]');
+    await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
+    await flush(el, 8);
+    expect(sheet(el)).toBeNull();
+    expect(inBasket(el, '[data-comp-dish~="l-1"]')).toBeNull();
+    const first = [...tabbables(el.shadowRoot!)][0]!;
+    expect(first).toBeDefined();
+    await expect.poll(() => holds(first, focused())).toBe(true);
   });
 });
