@@ -110,7 +110,7 @@ Stays, said in the PR and the guard's list (my calls, the watcher may change the
   chips, `season-chips.ts`, `special-day-details.ts`, `periods-list.ts`, `painter-parts.ts`,
   `floor-plans-screen.ts`) and `order-counts.ts`'s counts: counts, colours or buttons, not status.
 - The till's allergen marks on dishes (`wt-dish-facts` pills): facts about a dish, not a status;
-  A1817-3 (lane N) settles their look.
+  A1817-3 (lane E) settles their look.
 
 ## Pull requests
 

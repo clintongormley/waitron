@@ -1,7 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import type { CurrentOrderGroup, CurrentOrderRow, TabLine } from "../api/kitchen-api.js";
-import { allergenLabel } from "../i18n/allergen-names.js";
+import { allergenLabel, dietName } from "@waitron/shared";
 import type { StringKey } from "../i18n/strings.js";
 import { clockTime, currentLocale, named, t } from "../i18n/t.js";
 import { nutritionDietLabels } from "../diet-labels.js";
@@ -9,7 +9,6 @@ import type { RecallStep } from "../state/recall-offer.js";
 import type { SentSlice } from "../state/sent-panel.js";
 import { sentWindowShare } from "../state/sent-window.js";
 import { countedExtraText, quantityText, sentQuantityText } from "./dish-format.js";
-import { dietLabel } from "./nutrition-icons.js";
 import { optionAnswers } from "./option-snapshot.js";
 import {
   type SentChangeStep,
@@ -134,7 +133,9 @@ function facts(view: SentDishSheetView): TemplateResult {
     ...Object.entries(allergens).map(([code, value]) =>
       allergenLabel(code, value, currentLocale()),
     ),
-    ...nutritionDietLabels(undefined, nutrition?.dietaryDeclarations).map(dietLabel),
+    ...nutritionDietLabels(undefined, nutrition?.dietaryDeclarations).map((label) =>
+      dietName(label, currentLocale()),
+    ),
   ];
   return html`<wt-dish-facts
     data-sent-facts

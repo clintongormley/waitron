@@ -1,7 +1,7 @@
 import { commands, page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setContentLanguages, setHelpMode } from "@waitron/ui";
-import type { StationThresholds } from "@waitron/shared";
+import { type StationThresholds, allergenLabel, allergenName } from "@waitron/shared";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import {
   cleanupWidgets,
@@ -17,7 +17,6 @@ import {
   segmentedButton,
   segmentedButtons,
 } from "./test-helpers.js";
-import { allergenLabel, allergenName } from "../i18n/allergen-names.js";
 import { helpBadgeLabel, helpEn, helpEs, helpText } from "../i18n/help-strings.js";
 import { es } from "../i18n/strings.js";
 import { TillStationQueue, stationColumnNames } from "./station-queue.js";

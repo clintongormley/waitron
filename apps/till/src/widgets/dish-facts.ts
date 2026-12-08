@@ -1,10 +1,10 @@
 import { type TemplateResult, html, nothing } from "lit";
 import type { TillProduct } from "../api/menu-api.js";
 import { nutritionDietLabels } from "../diet-labels.js";
-import { allergenLabel } from "../i18n/allergen-names.js";
+import { allergenLabel, dietName } from "@waitron/shared";
 import { currentLocale, t } from "../i18n/t.js";
 import { descriptionFor } from "./dish-format.js";
-import { dietLabel } from "./nutrition-icons.js";
+import "./nutrition-icons.js";
 
 /** A dish's description, allergens and diet labels, as the information window and an opened row
  * both show them; the host styles `h3`, `ul` and `li`, and may style `.pending`. */
@@ -39,7 +39,7 @@ export function dishFacts(
         ? nothing
         : html`<h3>${t("product_info.dietary")}</h3>
             <ul data-diet>
-              ${labels.map((label) => html`<li><wt-icon name=${`diet-${label}`}></wt-icon>${dietLabel(label)}</li>`)}
+              ${labels.map((label) => html`<li><wt-icon name=${`diet-${label}`}></wt-icon>${dietName(label, currentLocale())}</li>`)}
             </ul>`
     }`;
 }

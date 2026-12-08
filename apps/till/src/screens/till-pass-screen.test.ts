@@ -2,7 +2,7 @@ import { es } from "../i18n/strings.js";
 import { liveConnectionFixture } from "../../test/live-connection.js";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { allergenLabel } from "../i18n/allergen-names.js";
+import { allergenLabel } from "@waitron/shared";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { kitchenScreenNoticeText } from "../kitchen-screen-notice.js";
 import {

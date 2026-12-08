@@ -1,7 +1,7 @@
 import type { KitchenAllergyBlock } from "@waitron/module";
 import type { KitchenNotice, StationQueueGroup } from "../src/api/client.js";
 import type { PassBoard } from "../src/api/kitchen-api.js";
-import { ALLERGEN_NAMES } from "../src/i18n/allergen-names.js";
+import { allergenName } from "@waitron/shared";
 import { passBoard, passCard, passItem } from "./pass-board-fixtures.js";
 
 export const allergyBlock: KitchenAllergyBlock = {
@@ -12,8 +12,8 @@ export const allergyBlock: KitchenAllergyBlock = {
   labels: {
     en: { avoids: ["Captured milk"], clashes: ["Captured dish milk"] },
     es: {
-      avoids: [`${ALLERGEN_NAMES.milk.es} (snapshot)`],
-      clashes: [`${ALLERGEN_NAMES.milk.es} (dish snapshot)`],
+      avoids: [`${allergenName("milk", "es")} (snapshot)`],
+      clashes: [`${allergenName("milk", "es")} (dish snapshot)`],
     },
   },
 };
@@ -25,7 +25,7 @@ export const correctedBlock: KitchenAllergyBlock = {
   clashes: {},
   labels: {
     en: { avoids: ["Captured eggs"], clashes: [] },
-    es: { avoids: [ALLERGEN_NAMES.eggs.es], clashes: [] },
+    es: { avoids: [allergenName("eggs", "es")], clashes: [] },
   },
 };
 export const allergyTime = "2026-10-20T12:00:00.000Z";

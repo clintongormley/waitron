@@ -3,14 +3,13 @@ import { afterEach, describe, expect, it } from "vitest";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { type WtTextarea, currentContentLanguages, setContentLanguages } from "@waitron/ui";
-import { formatMoney } from "@waitron/shared";
+import { formatMoney, allergenName } from "@waitron/shared";
 import {
   choiceSelected,
   cleanupWidgets,
   expectNoA11yViolations,
   mountWidget,
 } from "./test-helpers.js";
-import { allergenName } from "../i18n/allergen-names.js";
 import { TillBasket } from "./basket.js";
 import type { TillModifierPicker } from "./modifier-picker.js";
 import { productAsVariant } from "../state/order-line.js";

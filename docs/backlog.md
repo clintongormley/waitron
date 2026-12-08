@@ -1218,7 +1218,8 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   (owner, 2026-12-02). Every printer line shows name, paper size and state. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-11--delete-questions-date-filters-a-field-per-language-printer-choosers-a1812).
 - **A1817. One of each, round 13: features built twice** (owner, 2026-12-02). On the till a dish's
-  allergens are icons only, with a chevron that lists them one per line. Lane item;
+  allergens and diet labels need the shared icon row and the chevron that lists them one per
+  line, including in the Counter’s unsent dish sheet. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-13--features-built-twice-a1817).
 - **A1308 closeout.** The 174 tables comprise 144 of the 145 planned tables, 24 later feature
   tables and six retained by recorded decisions. A1325 retired the planned `daily_closes` table.

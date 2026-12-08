@@ -1,18 +1,13 @@
-/**
- * The 14 EU allergen names (Regulation (EU) No 1169/2011, Annex II) are regulated text, copied in
- * `apps/till/src/i18n/allergen-names.ts` and `apps/dashboard/src/i18n/domain.ts` because the
- * dashboard does not import the till. This pins the two copies equal, reading both as TEXT.
- */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { ALLERGEN_CODES, allergenName } from "../packages/shared/src/index.js";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 
-const TILL_FILE = resolve(REPO_ROOT, "apps/till/src/i18n/allergen-names.ts");
 const DASHBOARD_FILE = resolve(REPO_ROOT, "apps/dashboard/src/i18n/domain.ts");
 
-// The key set is asserted so the text parse cannot pass vacuously: two empty objects are equal.
+// Pin the Dashboard key set independently of the shared names.
 const EU_ALLERGEN_CODES = [
   "gluten",
   "crustaceans",
@@ -33,8 +28,7 @@ const EU_ALLERGEN_CODES = [
 type NameEntry = { en: string; es: string };
 
 /**
- * The `ALLERGEN_NAMES` object literal's body, by a balanced-brace walk. The `[^=]*` skips the till
- * file's type annotation so the walk starts at the VALUE brace; the names hold no braces.
+ * Read the Dashboard `ALLERGEN_NAMES` literal without loading its UI imports.
  */
 function allergenMapBody(source: string): string {
   const decl = /(?:export\s+)?const ALLERGEN_NAMES\b[^=]*=\s*\{/.exec(source);
@@ -59,12 +53,17 @@ function parseAllergenMap(file: string): Record<string, NameEntry> {
   return out;
 }
 
-describe("EU allergen names stay in step across till and dashboard", () => {
-  const till = parseAllergenMap(TILL_FILE);
+describe("EU allergen names stay in step across shared wording and Dashboard", () => {
+  const shared = Object.fromEntries(
+    ALLERGEN_CODES.map((code) => [
+      code,
+      { en: allergenName(code, "en"), es: allergenName(code, "es") },
+    ]),
+  );
   const dashboard = parseAllergenMap(DASHBOARD_FILE);
 
-  it("the till map parsed to exactly the 14 EU allergen codes", () => {
-    expect(Object.keys(till).sort()).toEqual([...EU_ALLERGEN_CODES].sort());
+  it("shared wording names exactly the 14 EU allergen codes", () => {
+    expect(Object.keys(shared).sort()).toEqual([...EU_ALLERGEN_CODES].sort());
   });
 
   it("the dashboard map parsed to exactly the 14 EU allergen codes", () => {
@@ -72,6 +71,6 @@ describe("EU allergen names stay in step across till and dashboard", () => {
   });
 
   it("the two maps are identical (en and es) — a corrected spelling in one must mirror the other", () => {
-    expect(dashboard).toEqual(till);
+    expect(dashboard).toEqual(shared);
   });
 });

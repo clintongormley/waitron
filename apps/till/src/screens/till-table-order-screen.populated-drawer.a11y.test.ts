@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { formatMoney } from "@waitron/shared";
+import { formatMoney, allergenLabel } from "@waitron/shared";
 import { current, row } from "./till-table-order-screen.current-orders.test-helpers.js";
 import {
   storedDish,
@@ -12,7 +12,6 @@ import { resized, showView } from "./till-table-order-screen.test-helpers.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
-import { allergenLabel } from "../i18n/allergen-names.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import "./till-table-order-screen.js";
 import {

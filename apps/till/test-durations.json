@@ -32,7 +32,6 @@
   "src/full-invoice-reissue-flow.unsaved.test.ts": 2.6,
   "src/full-invoice-reissue-requests.test.ts": 0.4,
   "src/help-guide.test.ts": 0.7,
-  "src/i18n/allergen-names.test.ts": 0.9,
   "src/i18n/attendance.test.ts": 0.7,
   "src/i18n/box-word.test.ts": 0.6,
   "src/i18n/chain-handed-over.test.ts": 0.7,

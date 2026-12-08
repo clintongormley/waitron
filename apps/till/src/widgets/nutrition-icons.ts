@@ -1,24 +1,9 @@
 import { css, html, nothing } from "lit";
 import { NUTRITION_ICONS, registerIcons, type WtIconSize } from "@waitron/ui";
-import type { DietaryLabel, ProductAllergens } from "@waitron/shared";
-import { allergenLabel } from "../i18n/allergen-names.js";
-import { currentLocale, t } from "../i18n/t.js";
-import type { StringKey } from "../i18n/strings.js";
+import { type DietaryLabel, type ProductAllergens, allergenLabel, dietName } from "@waitron/shared";
+import { currentLocale } from "../i18n/t.js";
 
 registerIcons(NUTRITION_ICONS);
-
-const DIET_KEYS: Record<DietaryLabel, StringKey> = {
-  vegan: "diet.vegan",
-  vegetarian: "diet.vegetarian",
-  halal: "diet.halal",
-  kosher: "diet.kosher",
-  no_meat: "diet.filter.no_meat",
-  no_fish: "diet.filter.no_fish",
-};
-
-export function dietLabel(label: DietaryLabel): string {
-  return t(DIET_KEYS[label]);
-}
 
 // wt-icon reads no label; role and aria-label give it its name.
 function namedIcon(name: string, label: string, size: WtIconSize) {
@@ -36,7 +21,7 @@ export function nutritionIcons(
   const locale = currentLocale();
   return html`<span class="nutrition-icons">
     ${codes.map((code) => namedIcon(`allergen-${code}`, allergenLabel(code, allergens[code]!, locale), size))}
-    ${labels.map((label) => namedIcon(`diet-${label}`, dietLabel(label), size))}
+    ${labels.map((label) => namedIcon(`diet-${label}`, dietName(label, locale), size))}
   </span>`;
 }
 

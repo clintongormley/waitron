@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { ALLERGEN_CODES } from "../menu-document/allergens.js";
+import { allergenLabel, allergenName, dietName, nutritionWords } from "./nutrition-names.js";
+
+describe("staff nutrition names", () => {
+  it("keeps the staff English fallback even where the guest menu has Catalan names", () => {
+    expect(allergenName("milk", "ca-ES")).toBe("Milk");
+    expect(dietName("vegetarian", "ca-ES")).toBe("Vegetarian");
+  });
+
+  it("names dietary declarations in Spanish", () => {
+    expect(dietName("no_fish", "es-ES")).toBe("Sin pescado");
+  });
+
+  it("keeps unknown kinds as entered in a localised label", () => {
+    expect(allergenLabel("nuts", { kinds: ["almonds", "toString"] }, "es-ES")).toBe(
+      "Frutos de cáscara (Almendras, toString)",
+    );
+  });
+});
+
+describe("allergen names", () => {
+  it.each(["constructor", "toString", "__proto__"])(
+    "falls back to the English allergen name for inherited locale key %s",
+    (locale) => {
+      expect(allergenName("milk", locale)).toBe("Milk");
+    },
+  );
+
+  it("names all EU-14 codes in English and Spanish", () => {
+    for (const c of ALLERGEN_CODES) {
+      expect(nutritionWords("en")[c]).toBeTruthy();
+      expect(nutritionWords("es")[c]).toBeTruthy();
+    }
+  });
+
+  it("resolves by locale and falls back to en then the raw code", () => {
+    expect(allergenName("milk", "es")).toBe("Leche");
+    expect(allergenName("milk", "fr")).toBe("Milk");
+    expect(allergenName("unknown", "es")).toBe("unknown");
+  });
+
+  it.each(["constructor", "toString", "__proto__"])(
+    "renders inherited key %s as the raw code",
+    (code) => {
+      expect(allergenName(code, "en")).toBe(code);
+      expect(allergenName(code, "es-ES")).toBe(code);
+    },
+  );
+
+  it("strips a BCP-47 region subtag before the lookup (es-ES → Spanish)", () => {
+    expect(allergenName("milk", "es-ES")).toBe("Leche");
+  });
+});

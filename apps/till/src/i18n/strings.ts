@@ -1,3 +1,4 @@
+import { dietName } from "@waitron/shared";
 import { hoursViewEnglish, hoursViewSpanish } from "@waitron/workforce/hours-strings";
 
 // The till's string catalogue. English is the source of truth: `StringKey` is derived from `en`'s
@@ -1269,10 +1270,10 @@ export const en = {
   "allergens.extras_not_reviewed": "Not yet reviewed: {extras}",
   // Dietary classification
   "diet.label": "Diet",
-  "diet.vegan": "Vegan",
-  "diet.vegetarian": "Vegetarian",
-  "diet.halal": "Halal",
-  "diet.kosher": "Kosher",
+  "diet.vegan": dietName("vegan", "en"),
+  "diet.vegetarian": dietName("vegetarian", "en"),
+  "diet.halal": dietName("halal", "en"),
+  "diet.kosher": dietName("kosher", "en"),
   "diet.contains.meat": "Contains meat",
   "diet.contains.fish": "Contains fish",
   "diet.not_reviewed": "Diet not reviewed",
@@ -1283,8 +1284,8 @@ export const en = {
   "menu.filter.all": "All",
   "menu.filter.clear": "Clear all",
   "diet.filter.label": "Dietary filter",
-  "diet.filter.no_meat": "No meat",
-  "diet.filter.no_fish": "No fish",
+  "diet.filter.no_meat": dietName("no_meat", "en"),
+  "diet.filter.no_fish": dietName("no_fish", "en"),
   // Per-line kitchen note
   "line.note.add": "+ Add a note",
   "line.note.placeholder": "e.g. no onion, allergy — nut",
@@ -4328,10 +4329,10 @@ export const es: Record<StringKey, string> = {
   "allergens.as_served_none": "Sin alérgenos declarados",
   "allergens.extras_not_reviewed": "Pendiente de revisión: {extras}",
   "diet.label": "Dieta",
-  "diet.vegan": "Vegano",
-  "diet.vegetarian": "Vegetariano",
-  "diet.halal": "Halal",
-  "diet.kosher": "Kosher",
+  "diet.vegan": dietName("vegan", "es"),
+  "diet.vegetarian": dietName("vegetarian", "es"),
+  "diet.halal": dietName("halal", "es"),
+  "diet.kosher": dietName("kosher", "es"),
   "diet.contains.meat": "Contiene carne",
   "diet.contains.fish": "Contiene pescado",
   "diet.not_reviewed": "Dieta pendiente de revisión",
@@ -4341,8 +4342,8 @@ export const es: Record<StringKey, string> = {
   "menu.filter.all": "Todos",
   "menu.filter.clear": "Borrar todos",
   "diet.filter.label": "Filtro dietético",
-  "diet.filter.no_meat": "Sin carne",
-  "diet.filter.no_fish": "Sin pescado",
+  "diet.filter.no_meat": dietName("no_meat", "es"),
+  "diet.filter.no_fish": dietName("no_fish", "es"),
   "line.note.add": "+ Añadir una nota",
   "line.note.placeholder": "p. ej. sin cebolla, alergia — frutos secos",
   "line.note.kitchen": "Nota para la cocina",

@@ -2,8 +2,8 @@ import { afterEach, expect, it } from "vitest";
 import { render } from "lit";
 import { applyTokens } from "@waitron/ui";
 import { currentLocale } from "../i18n/t.js";
-import { allergenLabel, allergenName } from "../i18n/allergen-names.js";
-import { dietLabel, nutritionIcons } from "./nutrition-icons.js";
+import { allergenLabel, allergenName, dietName } from "@waitron/shared";
+import { nutritionIcons } from "./nutrition-icons.js";
 import { namedIcons } from "./test-helpers.js";
 
 const hosts: HTMLElement[] = [];
@@ -28,7 +28,7 @@ it("names each icon for a screen reader, cereal and nut kinds included", async (
     ["allergen-gluten", "img", allergenLabel("gluten", { kinds: ["rye"] }, currentLocale())],
     ["allergen-milk", "img", allergenName("milk", currentLocale())],
     ["allergen-nuts", "img", allergenLabel("nuts", { kinds: ["almonds"] }, currentLocale())],
-    ["diet-vegan", "img", dietLabel("vegan")],
+    ["diet-vegan", "img", dietName("vegan", currentLocale())],
   ]);
   expect(host.querySelector("wt-icon[label]")).toBeNull();
 });

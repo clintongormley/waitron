@@ -17,7 +17,13 @@ import type {
   AllergyPatch,
   PartyAllergyRead,
 } from "@waitron/module";
-import { ALLERGEN_CODES, allergenKinds, type Kind } from "@waitron/shared";
+import {
+  ALLERGEN_CODES,
+  allergenKinds,
+  type Kind,
+  allergenLabel,
+  allergenName,
+} from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
@@ -27,7 +33,6 @@ import { formMessage, formMessageStyles } from "@waitron/ui/src/components/wt-fo
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
-import { allergenLabel, allergenName } from "../i18n/allergen-names.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { allergyClashes, allergensWithExtras } from "../state/party-allergy.js";
 import { nutritionIcons, nutritionIconStyles } from "./nutrition-icons.js";
