@@ -13,6 +13,7 @@ import {
 } from "@waitron/shared";
 import { trimQuantity } from "../widgets/dish-format.js";
 import { portionLineFacts } from "./portion-groups.js";
+import { heldLineTakes } from "./discounted-whole.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { AdjustTarget } from "../widgets/adjustment-dialog.js";
 import type { PartyBill } from "../api/floor-api.js";
@@ -79,11 +80,9 @@ export function heldLinesOwed(
   rowLines: readonly TabLine[],
   discounts: readonly PendingDiscountView[],
 ): Decimal {
-  const ids = new Set(rowLines.map(({ id }) => id));
-  const takes = discounts.flatMap(({ target, lines }) =>
-    target.kind === "line"
-      ? lines.filter(({ lineId }) => ids.has(lineId)).map(({ takes }) => decimal(takes))
-      : [],
+  const takes = heldLineTakes(
+    discounts,
+    rowLines.map(({ id }) => id),
   );
   const owed = subtractDecimal(billGross(rowLines), sumDecimals(takes));
   return compareDecimal(owed, decimal("0")) < 0

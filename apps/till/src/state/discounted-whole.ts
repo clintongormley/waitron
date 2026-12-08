@@ -1,5 +1,25 @@
-import { compareDecimal, decimal, sumDecimals, type PendingDiscountView } from "@waitron/shared";
+import {
+  compareDecimal,
+  decimal,
+  sumDecimals,
+  type Decimal,
+  type PendingDiscountView,
+} from "@waitron/shared";
 import type { AdjustTarget } from "../widgets/adjustment-dialog.js";
+
+/** What each line discount held on the lines `lineIds` takes off them. The bill's and set menus'
+ * discounts are not the lines' own. */
+export function heldLineTakes(
+  discounts: readonly PendingDiscountView[],
+  lineIds: Iterable<string>,
+): Decimal[] {
+  const ids = new Set(lineIds);
+  return discounts.flatMap(({ target, lines }) =>
+    target.kind === "line"
+      ? lines.filter(({ lineId }) => ids.has(lineId)).map(({ takes }) => decimal(takes))
+      : [],
+  );
+}
 
 /** Whether the discounts held on the lines `lineIds` (a row's portions and extras) already take
  * all of `total`, the row's price, which leaves Discount… nothing to take off. The bill's and set
@@ -9,11 +29,7 @@ export function discountsTakeWhole(
   lineIds: readonly string[],
   total: string,
 ): boolean {
-  const taken = discounts
-    .filter((discount) => discount.target.kind === "line")
-    .flatMap((discount) => discount.lines)
-    .filter((line) => lineIds.includes(line.lineId))
-    .map((line) => decimal(line.takes));
+  const taken = heldLineTakes(discounts, lineIds);
   return taken.length > 0 && compareDecimal(sumDecimals(taken), decimal(total)) >= 0;
 }
 
