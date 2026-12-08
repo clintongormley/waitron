@@ -9,6 +9,7 @@ import { countText, fill, t } from "../i18n/t.js";
 import { asRefusal } from "../state/draft-sync.js";
 import { shownName } from "../state/floor-today.js";
 import { floorMoveConfirm, floorMoveTargets } from "./floor-move-steps.js";
+import { tableTarget } from "./table-targets.js";
 import { trackDialog } from "./track-dialog.js";
 
 type Delivery = NonNullable<TableState["movableDeliveries"]>[number];
@@ -131,8 +132,10 @@ export class FloorDeliveryMove {
                 orderName(order),
                 targets,
                 emptyReadMessage(t("floor.delivery_no_tables")),
-                (selected) => this.#set({ ...move, target: selected }),
-                false,
+                (table) =>
+                  tableTarget(table, undefined, (selected) =>
+                    this.#set({ ...move, target: selected }),
+                  ),
               )
             : floorMoveConfirm(
                 fill(t("floor.delivery_destination"), {

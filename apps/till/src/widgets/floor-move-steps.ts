@@ -1,6 +1,5 @@
 import { css, html, type TemplateResult } from "lit";
 import type { TableState } from "../api/floor-api.js";
-import { tableTarget } from "./table-targets.js";
 
 export const floorMoveStepStyles = css`
   .floor-move-summary {
@@ -12,15 +11,10 @@ export function floorMoveTargets(
   question: string,
   targets: readonly TableState[],
   empty: TemplateResult,
-  pick: (table: TableState) => void,
-  useTile = true,
+  renderTarget: (table: TableState) => TemplateResult,
 ) {
   return html`<p class="floor-move-summary" data-sheet-question>${question}</p>
-    ${
-      targets.length === 0
-        ? empty
-        : targets.map((table) => tableTarget(table, undefined, pick, useTile))
-    }`;
+    ${targets.length === 0 ? empty : targets.map(renderTarget)}`;
 }
 
 export function floorMoveConfirm(

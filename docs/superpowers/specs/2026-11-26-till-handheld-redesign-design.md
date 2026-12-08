@@ -1191,6 +1191,11 @@ opens for that table**, never in the floor read. (A call made in the write-up.)
 in Lane F `questions.md`. The due booking warning on an occupied table reads just the guest's
 name and party size separately. The Floor state and map reads still carry only the booking time.
 
+**8 December amendment:** The owner’s 09:37 answer in Lane F `questions.md` puts destination
+bookings in **Choose a table**. A booked table shows its next booking’s time, name and party size
+at the end of its row, where a table without a booking says **Free**. The confirmation shows the
+move summary and action.
+
 ### 9.8 Counter zones, and paying first at a table
 
 - **A counter zone has no floor plan** (owner: "the only reason to have a floor plan is if there is

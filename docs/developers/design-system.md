@@ -713,10 +713,10 @@ A `wt-row-actions` selection returns focus to its trigger before the action runs
 opens a dialog can take focus and return it there on close.
 
 The Floor’s [move steps](../../apps/till/src/widgets/floor-move-steps.ts) take the question, table
-options, empty-state template and selection callback for the picker. Confirmation takes its own
-sentence, button label, busy state and submit callback. Set the sheet’s `message` to show a
-destination warning above the summary. The caller checks the destination, handles refusals and
-closes the sheet.
+options, empty-state template and table renderer for the picker. Render a table through
+`tableTarget` for its usual state or `tableChoice` when supplying the hint, as the booking move
+does. Confirmation takes its sentence, button label, busy state and submit callback. The caller
+checks the destination, handles refusals and closes the sheet.
 
 #### Menu sheets
 

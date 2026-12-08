@@ -1,5 +1,6 @@
 import type { RecipientIdentifierType } from "@waitron/country";
 import type {
+  FloorDestinationBooking,
   FloorMoveBooking,
   FloorSeatBooking,
   PartyAllergyRead,
@@ -382,7 +383,7 @@ export function seatTableRequest(
 
 export interface FloorBookingMoveRead {
   booking: FloorMoveBooking;
-  destinationBooking: Omit<FloorMoveBooking, "id"> | null;
+  destinationBookings?: FloorDestinationBooking[];
   authorizers: StaffMember[];
 }
 export interface FloorBookingSlot {

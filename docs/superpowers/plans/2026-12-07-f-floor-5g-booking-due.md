@@ -91,3 +91,13 @@ party size, retry after a failed read, a released table and a request outside th
 The 22:22 Lane P retake covers All zones and the time-only fallback in both languages and
 compares the shared sheet with Move delivery. The due job writes “Garcia (4)”, the sheet summary
 writes “Garcia · 4 guests”, and the destination warning writes “Miller, 2”.
+
+
+## 8 December amendment · Destination booking in the table list
+
+The owner’s 09:37 answer and the watcher’s 10:04 direction in Lane F `questions.md` replace the
+confirmation warning with a hint in each booked table’s row. Keep the existing confirmation and
+manager approval. The existing opening read supplies the first waiting or later booking for each
+free table in the profile’s zones. It returns the table, venue-local time, name and party size.
+Use `tableChoice` in the shared `wt-step-sheet` and keep **Free** on the other rows. The selected
+table check still runs before confirmation. The write still checks the booking and destination.

@@ -18,6 +18,7 @@ import {
   type ApproverRefusal,
   type OverrideConfirmDetail,
 } from "./supervisor-override-dialog.js";
+import { tableChoice } from "./table-targets.js";
 import { trackDialog } from "./track-dialog.js";
 
 interface Move {
@@ -96,7 +97,12 @@ export class FloorBookingMove {
         this.#set({ ...move, details: undefined, refusal: "booking.invalid_transition" });
         return;
       }
-      this.#set({ ...move, details, target, refusal: undefined });
+      this.#set({
+        ...move,
+        details: { ...move.details, ...details },
+        target,
+        refusal: undefined,
+      });
     } catch (error) {
       if (this.#current(reading))
         this.#set({ ...move, refusal: asRefusal(error)?.refused ?? "server.internal" });
@@ -138,18 +144,6 @@ export class FloorBookingMove {
     const busy = move.busy === true;
     const label = t("floor.move_booking");
     const choose = t("floor.delivery_table");
-    const destinationBooking = details?.destinationBooking;
-    const message =
-      refusal !== undefined
-        ? codeMessage(refusal)
-        : target !== undefined && destinationBooking != null
-          ? fill(t("floor.booking_destination_warning"), {
-              table: shownName(target),
-              time: destinationBooking.time,
-              name: destinationBooking.name,
-              guests: String(destinationBooking.partySize),
-            })
-          : "";
     return html`<wt-step-sheet
         ${trackDialog()}
         data-booking-move
@@ -158,7 +152,7 @@ export class FloorBookingMove {
         ?busy=${busy || approval === true || (details !== undefined && checking !== undefined)}
         heading=${target !== undefined ? t("floor.delivery_confirm") : details === undefined && refusal !== undefined ? label : choose}
         back-label=${target === undefined ? "" : choose}
-        message=${message}
+        message=${refusal === undefined ? "" : codeMessage(refusal)}
         message-tone=${refusal === undefined ? "" : "danger"}
         @wt-step-sheet-dismiss=${() => {
           if (!busy && !approval) this.#set();
@@ -204,11 +198,23 @@ export class FloorBookingMove {
           table.today?.takenOff !== true &&
           !needsMovingToday(table),
       );
+      const bookings = new Map(details.destinationBookings?.map((row) => [row.tableId, row]));
       return html`${floorMoveTargets(
         summary,
         tables,
         emptyReadMessage(t("floor.booking_no_tables")),
-        (table) => void this.#read(move, table),
+        (table) => {
+          const reserved = bookings.get(table.id);
+          const hint =
+            reserved === undefined
+              ? t("floor.free")
+              : fill(t("floor.booking_target_booked"), {
+                  time: reserved.time,
+                  name: reserved.name,
+                  guests: String(reserved.partySize),
+                });
+          return tableChoice(table, hint, () => void this.#read(move, table));
+        },
       )}${
         checking === "waiting"
           ? html`<div data-booking-check-notice>${firstReadNotice(checking, undefined, true)}</div>`

@@ -15,6 +15,8 @@ export interface FloorSeatBooking {
 
 export type FloorMoveBooking = Omit<FloorSeatBooking, "note">;
 
+export type FloorDestinationBooking = Omit<FloorMoveBooking, "id"> & { tableId: string };
+
 export interface FloorBookingMove {
   id: string;
   sourceId: string;
@@ -36,12 +38,11 @@ export interface FloorAnnotator {
       tableId: string,
       time: string,
     ): Promise<FloorMoveBooking | null>;
-    destinationBooking(
+    destinationBookings(
       tx: Transaction,
       now: Date,
-      tableId: string,
-      time: string,
-    ): Promise<Omit<FloorMoveBooking, "id"> | null>;
+      tableIds: readonly string[],
+    ): Promise<FloorDestinationBooking[]>;
     move(
       tx: Transaction,
       now: Date,

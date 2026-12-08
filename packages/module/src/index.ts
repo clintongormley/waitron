@@ -1,4 +1,9 @@
-export type { FloorAnnotator, FloorMoveBooking, FloorSeatBooking } from "./floor-annotations.js";
+export type {
+  FloorAnnotator,
+  FloorDestinationBooking,
+  FloorMoveBooking,
+  FloorSeatBooking,
+} from "./floor-annotations.js";
 export type {
   BackupModuleStatus,
   BackupCheckCode,

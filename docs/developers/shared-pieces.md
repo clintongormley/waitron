@@ -72,8 +72,8 @@ see [Primitives](design-system.md#primitives).
 - `wt-step-sheet` gives a till sheet a heading, a back action and a swipe to dismiss. The copied-bill
   question uses its modal mode. Select **Step sheet** in the workbench to see **Why?**.
 - `floorMoveTargets` and `floorMoveConfirm` give the till’s delivery and booking moves the same table
-  tiles and confirmation layout inside `wt-step-sheet`. Supply the picker’s empty state as a
-  template. Put destination warnings in the sheet’s message above its summary.
+  tiles and confirmation layout inside `wt-step-sheet`. Supply the picker’s empty state and table
+  renderer. The booking move shows a destination’s next booking in the tile’s hint.
   [Source](../../apps/till/src/widgets/floor-move-steps.ts)
 - `wt-floor-plan-canvas` edits the position and shape of tables on a floor plan. See the upper floor preview with **T1**, **T2** and **Bar 1**.
 - `wt-floor-map` shows tables and their service state. See the lower floor preview with **Terrace 6** and **Terrace 7**.

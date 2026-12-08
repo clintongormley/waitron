@@ -6,9 +6,18 @@ import { bookings } from "@waitron/bookings";
 import { and, eq, isNull } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { seedDevice } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { TrustedClock } from "@waitron/fiscal";
-import { diningTables, floorResetTables, parties, partyTables, workingOrders } from "@waitron/db";
+import {
+  diningTables,
+  floorResetTables,
+  floorZones,
+  parties,
+  partyTables,
+  workingOrders,
+} from "@waitron/db";
+import { setProfileServiceAccess } from "@waitron/venue-service";
 import { loginWithPin, registerModulePermissions } from "@waitron/identity";
 import {
   ALL_MODULES,
@@ -34,6 +43,7 @@ import "./errors.js";
 let v: PartyVenue;
 let app: Hono;
 let cookie: string;
+let operatorId: string;
 
 const NOW = new Date("2026-10-10T12:00:00Z");
 const REMOVALS = enabledTableRemovals(ALL_MODULES);
@@ -80,7 +90,8 @@ beforeAll(async () => {
       pinHash: fixturePinHash("5555"),
       role: "staff",
     });
-    return loginWithPin(tx, { deviceId, personId: person!.id, pin: "5555" });
+    operatorId = person!.id;
+    return loginWithPin(tx, { deviceId, personId: operatorId, pin: "5555" });
   });
   cookie = await sessionCookieForTest(v.db, session.token);
 });
@@ -132,7 +143,7 @@ async function needsClearing(tableId: string): Promise<void> {
 }
 
 async function threeTables(fixed = false) {
-  const { table } = await plannedZone(
+  const { zoneId, table } = await plannedZone(
     v,
     [
       { key: "a", place: { x: 0, y: 0 }, fixed },
@@ -141,7 +152,7 @@ async function threeTables(fixed = false) {
     ],
     NOW,
   );
-  return { a: table.a!, b: table.b!, c: table.c! };
+  return { zoneId, a: table.a!, b: table.b!, c: table.c! };
 }
 
 async function takeOff(tableId: string): Promise<void> {
@@ -611,10 +622,13 @@ it("leaves a booking and table untouched when Bookings is switched off", async (
 });
 
 it("opens a due booking on an occupied table and moves only that booking after approval", async () => {
-  const { a, b, c } = await threeTables();
+  const { zoneId, a, b, c } = await threeTables();
+  const { a: outside } = await threeTables();
   const id = await book(a);
   await book(b, "Miller", "18:30");
   await book(c, "Morgan", "13:47");
+  await needsClearing(c);
+  await book(outside, "Ellis", "19:00");
   const seated = await post(`/api/tables/${a}/seat`, { guestCount: 2 });
   expect(seated.status).toBe(200);
   const [approver] = await inTx(v, (tx) =>
@@ -624,13 +638,33 @@ it("opens a due booking on an occupied table and moves only that booking after a
       role: "manager",
     }),
   );
+  const limited = await inTx(v, async (tx) => {
+    const { deviceId, profileId } = await seedDevice(tx, { capabilities: ["take-orders"] });
+    const [zone] = await tx
+      .select({ departmentId: floorZones.departmentId })
+      .from(floorZones)
+      .where(eq(floorZones.id, zoneId));
+    await setProfileServiceAccess(tx, profileId, {
+      departmentId: zone!.departmentId,
+      allowedZoneIds: [zoneId],
+      startingZoneId: zoneId,
+    });
+    return loginWithPin(tx, { deviceId, personId: operatorId, pin: "5555" });
+  });
+  const scopedCookie = await sessionCookieForTest(v.db, limited.token);
   const path = `/api/tables/${a}/move-booking`;
-  const read = await app.request(`${path}?time=13:45&targetId=${b}`, { headers: { cookie } });
+  const read = await app.request(`${path}?time=13:45`, { headers: { cookie: scopedCookie } });
   expect(read.status).toBe(200);
   expect(read.headers.get("Cache-Control")).toBe("no-store");
   expect(await read.json()).toEqual({
     booking: { id, time: "13:45", name: "Garcia", partySize: 4 },
-    destinationBooking: { time: "18:30", name: "Miller", partySize: 4 },
+    destinationBookings: [{ tableId: b, time: "18:30", name: "Miller", partySize: 4 }],
+    authorizers: expect.arrayContaining([expect.objectContaining({ personId: approver!.id })]),
+  });
+  const checked = await app.request(`${path}?time=13:45&targetId=${b}`, { headers: { cookie } });
+  expect(checked.status).toBe(200);
+  expect(await checked.json()).toEqual({
+    booking: { id, time: "13:45", name: "Garcia", partySize: 4 },
     authorizers: expect.arrayContaining([expect.objectContaining({ personId: approver!.id })]),
   });
   const warnings = "/api/tables/booking-warnings";

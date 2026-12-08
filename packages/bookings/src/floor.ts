@@ -1,5 +1,5 @@
-import { and, asc, eq, gte, inArray, lt, or } from "drizzle-orm";
-import type { FloorAnnotator } from "@waitron/module";
+import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
+import type { FloorAnnotator, FloorDestinationBooking } from "@waitron/module";
 import { AppError } from "@waitron/shared";
 import { getBooking, linkSeatedBooking, updateBooking } from "./bookings.js";
 import { bookings } from "./schema/bookings.js";
@@ -88,25 +88,25 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
         .limit(1);
       return booking === undefined ? null : { ...booking, time: shownTime };
     },
-    async destinationBooking(tx, now, tableId, shownTime) {
+    async destinationBookings(tx, now, tableIds) {
+      if (tableIds.length === 0) return [];
       const { date, time } = await venueWallClockAt(tx, now);
-      const [booking] = await tx
+      const rows = await tx
         .select({
+          tableId: bookings.tableId,
           time: bookings.bookingTime,
           name: bookings.contactName,
           partySize: bookings.partySize,
         })
         .from(bookings)
-        .where(
-          and(
-            eq(bookings.tableId, tableId),
-            bookedFrom(date, time),
-            or(lt(bookings.bookingTime, shownTime), gte(bookings.bookingTime, `${shownTime}:60`)),
-          ),
-        )
-        .orderBy(asc(bookings.bookingTime), asc(bookings.id))
-        .limit(1);
-      return booking === undefined ? null : { ...booking, time: booking.time.slice(0, 5) };
+        .where(and(inArray(bookings.tableId, tableIds), bookedFrom(date, time)))
+        .orderBy(asc(bookings.bookingTime), asc(bookings.id));
+      const firstByTable = new Map<string, FloorDestinationBooking>();
+      for (const { tableId, time, name, partySize } of rows) {
+        if (tableId === null || firstByTable.has(tableId)) continue;
+        firstByTable.set(tableId, { tableId, time: time.slice(0, 5), name, partySize });
+      }
+      return [...firstByTable.values()];
     },
     async move(tx, now, { id, sourceId, targetId, time: shownTime }, checkLayout) {
       const { date, time } = await venueWallClockAt(tx, now);

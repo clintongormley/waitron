@@ -1,5 +1,11 @@
-import { and, eq } from "drizzle-orm";
-import { diningTables, tableInService, type Transaction, withTransaction } from "@waitron/db";
+import { and, eq, isNull, ne, not } from "drizzle-orm";
+import {
+  diningTables,
+  needsMoving,
+  tableInService,
+  type Transaction,
+  withTransaction,
+} from "@waitron/db";
 import { authorize, listActivePersonsWithPermission, type PinThrottle } from "@waitron/identity";
 import { readJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
@@ -9,14 +15,14 @@ import { bookingTableOffLayout } from "./booking-floor-layout.js";
 import { requireTargetTable } from "./floor-today-api.js";
 import { refuseTakenOff, refuseUnfree } from "./floor-today-table.js";
 import type { Logger } from "./logger.js";
-import { holderOf } from "./parties.js";
+import { holderOf, holdersOf } from "./parties.js";
 import { overrideToCheck, withCheck, withPinCheckAhead } from "./pin-check-ahead.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { run } from "./till-api-errors.js";
 import { recheckFireSession } from "./till-order-commands.js";
 import { overridePinAttempts, parseOverrideField } from "./till-request-fields.js";
 import { requireSession } from "./till-session.js";
-import { checkZones } from "./zone-access.js";
+import { checkZones, inScope, readZoneScope } from "./zone-access.js";
 
 function bookingTime(value: unknown): string {
   if (typeof value !== "string" || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value))
@@ -37,6 +43,25 @@ async function checkDestination(
     .where(and(eq(diningTables.id, targetId), tableInService(diningTables.id)));
   if (active === undefined) throw new AppError("table.not_on_today_plan", { tableId: targetId });
   await refuseUnfree(tx, [targetId]);
+}
+
+async function freeDestinations(tx: Transaction, profileId: string, sourceId: string) {
+  const scope = await readZoneScope(tx, profileId);
+  const tables = await tx
+    .select({ id: diningTables.id, zoneId: diningTables.zoneId })
+    .from(diningTables)
+    .where(
+      and(
+        ne(diningTables.id, sourceId),
+        tableInService(diningTables.id),
+        eq(diningTables.takenOff, false),
+        isNull(diningTables.needsClearingSince),
+        not(needsMoving(diningTables.id)),
+      ),
+    );
+  const visible = tables.filter(({ zoneId }) => inScope(scope, zoneId)).map(({ id }) => id);
+  const held = await holdersOf(tx, visible);
+  return visible.filter((id) => !held.has(id));
 }
 
 export function mountFloorBookingMoveApi(
@@ -94,14 +119,11 @@ export function mountFloorBookingMoveApi(
         const booking = await relocation.read(tx, now, sourceId, time);
         if (booking === null) return null;
         if (targetId !== undefined) await checkDestination(tx, sourceId, targetId);
-        return {
-          booking,
-          authorizers: await listActivePersonsWithPermission(tx, "booking.manage"),
-          destinationBooking:
-            targetId === undefined
-              ? null
-              : await relocation.destinationBooking(tx, now, targetId, time),
-        };
+        const authorizers = await listActivePersonsWithPermission(tx, "booking.manage");
+        if (targetId !== undefined) return { booking, authorizers };
+        const choices = await freeDestinations(tx, current.device.deviceProfileId, sourceId);
+        const destinationBookings = await relocation.destinationBookings(tx, now, choices);
+        return { booking, authorizers, destinationBookings };
       });
       return c.json(details);
     });

@@ -1340,9 +1340,9 @@ de llegada para abrir el pedido con el nombre y el número de comensales de la r
 puedes sentar a un grupo sin reserva debajo de la tarjeta. La reserva sigue asignada a la mesa.
 
 Si la mesa sigue ocupada a la hora de la reserva, **Otras tareas** muestra el nombre, el número de
-comensales, la hora y la mesa durante 30 minutos como máximo. Toca **Mover la reserva**, elige una
-mesa libre y confirma. Si esa mesa tiene otra reserva pendiente o para más tarde ese día, verás su
-hora, nombre y número de comensales antes de confirmar. Los clientes ya sentados conservan su mesa y su pedido.
+comensales, la hora y la mesa durante 30 minutos como máximo. Toca **Mover la reserva**. En la lista
+verás la hora, el nombre y el número de comensales junto a cada mesa con una reserva pendiente o
+para más tarde ese día. Elige una mesa y confirma. Los clientes ya sentados conservan su mesa y su pedido.
 
 Para un grupo sin reserva, elige el número de comensales o toca **8 +** para indicar un grupo más
 grande. Escribe un nombre si quieres verlo en **Mesas** y en el pedido. Toca **Sentar a 3 comensales**

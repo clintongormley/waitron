@@ -53,8 +53,7 @@ export const tillFloorScreenStyles = css`
     padding-inline: var(--wt-space-1);
   }
 
-  [data-delivery-move] > wt-choice-tile + wt-choice-tile,
-  [data-booking-move] > .table-target + .table-target {
+  :is([data-delivery-move], [data-booking-move]) > wt-choice-tile + wt-choice-tile {
     margin-block-start: var(--wt-space-2);
   }
 

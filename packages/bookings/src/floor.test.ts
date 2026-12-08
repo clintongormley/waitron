@@ -341,17 +341,31 @@ describe("seating a booked guest", () => {
 });
 
 describe("moving a due booking", () => {
-  it("warns about the first destination booking still within its arrival window", async () => {
+  it("lists the first booking still waiting or later today at each destination", async () => {
     await setupVenue();
     const tableId = await makeTable("Target");
+    const elsewhere = await makeTable("Terrace");
+    const excluded = await makeTable("Window");
     const date = "2026-09-15";
     await insertBooking({ tableId, date, time: "11:29" });
     await insertBooking({ tableId, date, time: "11:30:45" });
     await insertBooking({ tableId, date, time: "12:30" });
-    const warning = await withTransaction(db, (tx) =>
-      BOOKINGS_FLOOR_ANNOTATIONS.relocation!.destinationBooking(tx, MADRID_NOON, tableId, "12:00"),
+    await insertBooking({ tableId: elsewhere, date, time: "18:30" });
+    await insertBooking({ tableId: excluded, date, time: "12:00" });
+    await insertBooking({ tableId: elsewhere, date, time: "17:15", status: "cancelled" });
+    const choices = await withTransaction(db, (tx) =>
+      BOOKINGS_FLOOR_ANNOTATIONS.relocation!.destinationBookings(tx, MADRID_NOON, [
+        tableId,
+        elsewhere,
+      ]),
     );
-    expect(warning).toEqual({ time: "11:30", name: "Ana", partySize: 2 });
+    expect(choices).toHaveLength(2);
+    expect(choices).toEqual(
+      expect.arrayContaining([
+        { tableId, time: "11:30", name: "Ana", partySize: 2 },
+        { tableId: elsewhere, time: "18:30", name: "Ana", partySize: 2 },
+      ]),
+    );
   });
 
   it.each(["cancelled", "reassigned", "same minute"] as const)(
