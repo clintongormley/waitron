@@ -3782,13 +3782,13 @@ describe("TillApi", () => {
   it("sends a delivery move, a booking's seating, a warning's snooze and an empty bill's close to their routes", async () => {
     const booking = { id: "b1", time: "20:30", name: "Ana", partySize: 4, note: null };
     const seated = { partyId: "p1", tabId: "wo-1", revision: 1, orderNumber: 12 };
-    const fetchStub = vi.fn(async (path: string, init: RequestInit) =>
+    const fetchStub = vi.fn(async (path: RequestInfo | URL, init?: RequestInit) =>
       jsonResponse(
-        init.method === "GET"
+        init?.method === "GET"
           ? booking
-          : path.endsWith("/seat")
+          : String(path).endsWith("/seat")
             ? seated
-            : path.endsWith("/close")
+            : String(path).endsWith("/close")
               ? { state: "bill_closed" }
               : null,
       ),
@@ -3806,8 +3806,8 @@ describe("TillApi", () => {
 
     const sent = fetchStub.mock.calls.map(([path, init]) => [
       path,
-      init.method,
-      init.body === undefined ? undefined : (JSON.parse(String(init.body)) as unknown),
+      init?.method,
+      init?.body === undefined ? undefined : (JSON.parse(String(init.body)) as unknown),
     ]);
     expect(sent).toEqual([
       ["/api/tables/t4/move-delivery", "POST", { orderId: "order-15", targetId: "t5" }],
