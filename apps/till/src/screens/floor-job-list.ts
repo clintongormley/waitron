@@ -9,7 +9,6 @@ import type { TableState } from "../api/floor-api.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { countText, currentLocale, elapsedAgo, fill, t } from "../i18n/t.js";
 import { readyText } from "../state/floor-look.js";
-import { titledName } from "../state/floor-today.js";
 import type { CounterReadyZone } from "../state/counter-ready.js";
 import {
   floorOrderAction,
@@ -100,10 +99,6 @@ function row(
   </li>`;
 }
 
-function tableJobName(table: TableState, name: string): string {
-  return table.party?.name == null ? titledName(name) : name;
-}
-
 function tableDetails(table: TableState, name: string, kind: string): TemplateResult {
   const { party } = table;
   if (kind === "fire") {
@@ -152,7 +147,7 @@ function collectionRows(
       ({ table }) => table.id,
       (job) => {
         const { table, station, since } = job;
-        const label = tableJobName(table, job.name);
+        const label = job.name;
         const items = stationOnly ? station.collection?.stationItems : station.collection?.items;
         const dishes = station.collection?.dishes.map(({ name, quantity }) =>
           dishQuantityText(name, quantity),
@@ -250,7 +245,7 @@ function otherRows(other: Jobs["other"], actions: ListActions) {
           other,
           ({ kind, table }) => `${kind}:${table.id}`,
           ({ table, kind, name, text, time }) => {
-            const label = tableJobName(table, name);
+            const label = name;
             if (kind === "reserved" && table.nextReservation?.due) {
               const [before, after = ""] = t("floor.booking_table_taken").split("{table}");
               const guest = actions.moveBooking?.warnings.guest(table);

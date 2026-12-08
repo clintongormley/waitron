@@ -171,7 +171,6 @@ export class TableSentLineChange {
           unanswered: isNetworkFailure(outcome.error),
           stationName: stationNameOf(outcome.error),
           ...(tableLabel === undefined ? {} : { tableLabel }),
-          ...(table !== undefined && tableLabel !== table.label ? { tableNamed: true } : {}),
           ...(code === undefined ? {} : { code }),
         },
       };

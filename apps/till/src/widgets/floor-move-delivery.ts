@@ -7,7 +7,7 @@ import type { TableState } from "../api/floor-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { countText, fill, t } from "../i18n/t.js";
 import { asRefusal } from "../state/draft-sync.js";
-import { tableTitle } from "../state/floor-today.js";
+import { shownName } from "../state/floor-today.js";
 import { floorMoveConfirm, floorMoveTargets } from "./floor-move-steps.js";
 import { tableTarget } from "./table-targets.js";
 import { trackDialog } from "./track-dialog.js";
@@ -140,8 +140,8 @@ export class FloorDeliveryMove {
             : floorMoveConfirm(
                 fill(t("floor.delivery_destination"), {
                   number: String(order.orderNumber),
-                  source: tableTitle(source),
-                  table: tableTitle(target),
+                  source: shownName(source),
+                  table: shownName(target),
                 }),
                 t("floor.move_delivery"),
                 move.busy === true,

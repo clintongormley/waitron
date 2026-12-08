@@ -260,8 +260,8 @@ it("finishes an occupied table from Floor and returns to Floor", async () => {
   expect(tableOrder(el)).toBeNull();
 });
 
-const collect = () => page.getByRole("button", { name: "Collected · Table 4", exact: true });
-const undo = () => page.getByRole("button", { name: "Undo · Table 4", exact: true });
+const collect = () => page.getByRole("button", { name: "Collected · 4", exact: true });
+const undo = () => page.getByRole("button", { name: "Undo · 4", exact: true });
 
 const reminder = { groupId: "mains", dueAt: "2026-11-01T12:00:00Z", courseName: "Mains" };
 const mains: OrderGroup = {
@@ -292,7 +292,7 @@ it.each([true, false])(
       return { revision: 4 };
     });
     const el = await phone({ getTablesState, listGroups, fireGroup });
-    const fire = page.getByRole("button", { name: "Fire · Table 4", exact: true });
+    const fire = page.getByRole("button", { name: "Fire · 4", exact: true });
     await page.getByRole("button", { name: "Comedor", exact: true }).click();
     await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
     await expect.element(fire).toBeVisible();
@@ -349,7 +349,7 @@ it.each(["owing", "missing", "merged"])(
       },
       ["take-orders", "take-cash"],
     );
-    await page.getByRole("button", { name: "Pay · Table 4", exact: true }).click();
+    await page.getByRole("button", { name: "Pay · 4", exact: true }).click();
     const pay = () => el.shadowRoot!.querySelector("till-bill-pay-dialog");
     if (state === "owing") {
       await vi.waitFor(() => expect(pay()?.balance?.workingOrderId).toBe("wo-check"));
@@ -376,8 +376,8 @@ it("shows the Fire and Pay jobs without offering unavailable actions", async () 
   );
   await expect.element(page.getByRole("button", { name: /fire the mains/i })).toBeVisible();
   await expect.element(page.getByRole("button", { name: /wants to pay/i })).toBeVisible();
-  expect(page.getByRole("button", { name: "Fire · Table 4", exact: true }).query()).toBeNull();
-  expect(page.getByRole("button", { name: "Pay · Table 7", exact: true }).query()).toBeNull();
+  expect(page.getByRole("button", { name: "Fire · 4", exact: true }).query()).toBeNull();
+  expect(page.getByRole("button", { name: "Pay · 7", exact: true }).query()).toBeNull();
 });
 
 it("shows the chosen collection station across the device’s zones until staff leave it", async () => {
@@ -439,8 +439,8 @@ it("shows the chosen collection station across the device’s zones until staff 
   await page.getByRole("button", { name: "Comedor", exact: true }).click();
   await page.getByRole("menuitemradio", { name: /Bar.*Collect.*min ago/ }).click();
   const heading = page.getByRole("heading", { name: "Bar", exact: true });
-  const table4 = page.getByRole("button", { name: "Collected · Table 4", exact: true });
-  const table7Row = page.getByRole("button", { name: /Table 7.*Terrace.*Lager/ });
+  const table4 = page.getByRole("button", { name: "Collected · 4", exact: true });
+  const table7Row = page.getByRole("button", { name: /7.*Terrace.*Lager/ });
   await expect.element(heading).toBeVisible();
   await expect.element(page.getByText("To collect · 2 tables", { exact: true })).toBeVisible();
   await expect.element(table4).toBeVisible();
@@ -448,7 +448,7 @@ it("shows the chosen collection station across the device’s zones until staff 
   const dishes = table7Row.element().querySelector(".floor-job-detail")!;
   expect(dishes.textContent).toBe("1.5 × Lager · 2 × Soda");
   expect(dishes.querySelector("strong")).toBeNull();
-  expect(page.getByRole("button", { name: "Collected · Table 8", exact: true }).query()).toBeNull();
+  expect(page.getByRole("button", { name: "Collected · 8", exact: true }).query()).toBeNull();
   expect(page.getByRole("button", { name: "Map", exact: true }).query()).toBeNull();
 
   floor(el)!.offlineAt = Date.now();
@@ -572,7 +572,7 @@ it("collects the table across stations and restores both rows with one Undo", as
   ]);
   await expect.element(page.getByText("1.5 × Lager", { exact: true })).not.toBeInTheDocument();
   await expect.element(page.getByText("1 × Bravas", { exact: true })).not.toBeInTheDocument();
-  await expect.element(page.getByText("Collected for Table 4", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("Collected for 4", { exact: true })).toBeVisible();
   expect(floor(el)!.shadowRoot!.querySelector('wt-toast[variant="bar"]')).toBeVisible();
   const scroller = shell(el).shadowRoot!.querySelector("main")!;
   scroller.scrollTop = scroller.scrollHeight;
@@ -695,22 +695,20 @@ it("moves a due booking from Other jobs without opening the order", async () => 
     getMoveBooking,
     moveBooking,
   });
-  const row = page.getByRole("button", { name: /Garcia \(4\) due 13:45.*Table 4 taken/ });
+  const row = page.getByRole("button", { name: /Garcia \(4\) due 13:45.*4 taken/ });
   await expect.element(row, { timeout: 2000 }).toBeVisible();
   expect(getMoveBooking).not.toHaveBeenCalled();
-  await page.getByRole("button", { name: "Move the booking · Table 4", exact: true }).click();
+  await page.getByRole("button", { name: "Move the booking · 4", exact: true }).click();
   const picker = page.getByRole("dialog", { name: "Choose a table" });
   await expect.element(picker, { timeout: 2000 }).toBeVisible();
   await expect.element(page.getByText("Garcia · 4 guests"), { timeout: 2000 }).toBeVisible();
   const target = page.getByRole("button", {
-    name: "Table 9 Booked for 18:30 · Miller · 2 guests",
+    name: "9 Booked for 18:30 · Miller · 2 guests",
     exact: true,
   });
   await expect.element(target, { timeout: 2000 }).toBeVisible();
   expect(target.element().querySelector('[part="hint"]')?.textContent).toContain("2\u00a0guests");
-  await expect
-    .element(page.getByRole("button", { name: "Table 8 Free", exact: true }))
-    .toBeVisible();
+  await expect.element(page.getByRole("button", { name: "8 Free", exact: true })).toBeVisible();
   const choice = target.element();
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
@@ -735,7 +733,7 @@ it("moves a due booking from Other jobs without opening the order", async () => 
   }
   const confirm = page.getByRole("dialog", { name: "Move to another table" });
   await expect.element(confirm, { timeout: 2000 }).toBeVisible();
-  await expect.element(page.getByText("Garcia · 4 guests · From Table 4 to Table 9")).toBeVisible();
+  await expect.element(page.getByText("Garcia · 4 guests · From 4 to 9")).toBeVisible();
   expect(confirm.getByText(/Miller/).query()).toBeNull();
   await page.getByRole("button", { name: "Move the booking", exact: true }).click();
   await expect
@@ -775,7 +773,7 @@ it("keeps a booked table name readable and leaves other choices available on ref
     getMoveBooking,
     moveBooking,
   });
-  await page.getByRole("button", { name: "Move the booking · Table 4", exact: true }).click();
+  await page.getByRole("button", { name: "Move the booking · 4", exact: true }).click();
   const choice = page.getByRole("button", {
     name: "T1 Booked for 13:45 · Miller Van Den Berg de la Vega · 1 guest",
     exact: true,
@@ -817,7 +815,7 @@ it("marks a booked table that becomes free while choosing a destination", async 
     getDueBookingWarnings: vi.fn(async () => []),
     getMoveBooking,
   });
-  await page.getByRole("button", { name: "Move the booking · Table 4", exact: true }).click();
+  await page.getByRole("button", { name: "Move the booking · 4", exact: true }).click();
   await expect.element(page.getByRole("button", { name: "T2 Free", exact: true })).toBeVisible();
   expect(page.getByRole("button", { name: /^T1 / }).query()).toBeNull();
   tables = [source, target, spare];
@@ -844,8 +842,8 @@ it.each(["Escape", "a tap outside", "a swipe down from the grip"])(
         target === undefined ? Promise.resolve(details) : check.promise,
       ),
     });
-    await page.getByRole("button", { name: "Move the booking · Table 4", exact: true }).click();
-    await page.getByRole("button", { name: "Table 9 Free", exact: true }).click();
+    await page.getByRole("button", { name: "Move the booking · 4", exact: true }).click();
+    await page.getByRole("button", { name: "9 Free", exact: true }).click();
     const screen = floor(el)!;
     const sheet = () => screen.shadowRoot!.querySelector("[data-booking-move]");
     expect(sheet()!.shadowRoot!.querySelector("[aria-busy=true]")).not.toBeNull();
@@ -958,7 +956,7 @@ it.each([true, false])("stages the Move booking read (free table: %s)", async (h
     getDueBookingWarnings: vi.fn(async () => []),
     getMoveBooking: read.call,
   });
-  const move = page.getByRole("button", { name: "Move the booking · Table 4", exact: true });
+  const move = page.getByRole("button", { name: "Move the booking · 4", exact: true });
   await expect.element(move).toBeVisible();
   const screen = floor(el)!;
   const sheet = () => screen.shadowRoot!.querySelector("[data-booking-move]")!;
@@ -983,7 +981,7 @@ it.each([true, false])("stages the Move booking read (free table: %s)", async (h
     });
   }
   if (hasFreeTable)
-    await expect.element(page.getByRole("button", { name: "Table 9 Free" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "9 Free" })).toBeVisible();
   else
     await expect
       .element(page.getByRole("status").filter({ hasText: "There are no free tables." }))
@@ -998,7 +996,7 @@ it("names the move when a due booking has already gone", async () => {
     getDueBookingWarnings: vi.fn(async () => []),
     getMoveBooking: vi.fn(async () => null),
   });
-  await page.getByRole("button", { name: "Move the booking · Table 4", exact: true }).click();
+  await page.getByRole("button", { name: "Move the booking · 4", exact: true }).click();
   await expect.element(page.getByRole("dialog", { name: "Move the booking" })).toBeVisible();
   await expect.element(page.getByText(codeMessage("booking.invalid_transition"))).toBeVisible();
 });

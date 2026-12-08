@@ -80,30 +80,14 @@ export function shownName(table: TableState): string {
   return table.today?.name ?? table.label;
 }
 
-export function isNumberedName(name: string): boolean {
-  return /^\d+$/.test(name);
-}
-
-export function titledName(name: string): string {
-  return isNumberedName(name) ? fill(t("floor.table_title"), { table: name }) : name;
-}
-
-/** Several tables as one list in the till's language, each titled on its own: "Table 3, Table 4
- * and B1". */
+/** Several tables as one list of their own names in the till's language: "3, 4 and B1". */
 export function tablesTitle(names: readonly string[]): string {
-  return conjunctionList(names.map(titledName), currentLocale());
+  return conjunctionList(names, currentLocale());
 }
 
-export function tableTitle(table: TableState): string {
-  return titledName(shownName(table));
-}
-
-/** A sentence naming the table: by its saved label in `saved`'s words ("Table 3 …"), or by today's
- * name in `named`'s ("Ventana …"). */
-export function tableSentence(table: TableState, saved: StringKey, named: StringKey): string {
-  return table.today?.name == null
-    ? t(saved).replace("{table}", () => table.label)
-    : t(named).replace("{table}", () => table.today!.name!);
+/** A sentence naming the table by its own name alone ("3 needs moving."). */
+export function tableSentence(table: TableState, key: StringKey): string {
+  return t(key).replace("{table}", () => shownName(table));
 }
 
 /** Its group's name for today, else its own name for today, else its saved label, as `shown()` in
@@ -143,18 +127,9 @@ export function tightName(
       );
 }
 
-export function withoutTodaysNames(table: TableState): TableState {
-  return table.today === null
-    ? table
-    : { ...table, today: { ...table.today, name: null, joinName: null } };
-}
-
-/** The details sheet's heading: the merge's name, else the table's own name for today, else
- * "Table 4". */
+/** The details sheet's heading: the merge's name, else the table's own name. */
 export function detailsHeading(table: TableState, mergeName: string | null): string {
-  return (
-    mergeName ?? table.today?.name ?? t("floor.table_title").replace("{table}", () => table.label)
-  );
+  return mergeName ?? shownName(table);
 }
 
 export function backGroupRefusal(
@@ -163,7 +138,7 @@ export function backGroupRefusal(
   refused: TableState | undefined,
 ): string | undefined {
   if (table.today?.joinId == null || refused === undefined) return undefined;
-  const name = refused.today?.name ?? fill(t("floor.back_group_table"), { table: refused.label });
+  const name = shownName(refused);
   const words = (key: StringKey) => fill(t(key), { table: name });
   switch (code) {
     case "table.not_on_today_plan":
@@ -345,9 +320,7 @@ export function dropSeatingRefusal(
   if (added.some((table) => table.condition === "needs_clearing"))
     return codeMessage("table.needs_clearing");
   const moving = added.find(needsMovingToday);
-  return moving === undefined
-    ? undefined
-    : tableSentence(moving, "floor.needs_moving_first", "floor.needs_moving_first_named");
+  return moving === undefined ? undefined : tableSentence(moving, "floor.needs_moving_first");
 }
 
 function nearestPair(

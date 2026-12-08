@@ -494,7 +494,7 @@ export class TillFloorScreen extends LitElement {
 
   #openTable(
     table: TableState,
-    seat: { heading: string; named: boolean; withTableIds: string[] } | null = null,
+    seat: { heading: string; withTableIds: string[] } | null = null,
     seatingRefusal?: string,
     job?: FloorOrderOpen,
   ): void {
@@ -769,24 +769,20 @@ export class TillFloorScreen extends LitElement {
     switch (code) {
       case "table.needs_moving": {
         const table = tableOf(refused.tableId);
-        return table === undefined
-          ? undefined
-          : tableSentence(table, "floor.needs_moving_first", "floor.needs_moving_first_named");
+        return table === undefined ? undefined : tableSentence(table, "floor.needs_moving_first");
       }
       case "table.booked": {
         const table = tableOf(refused.tableId);
         if (table === undefined) return undefined;
         return withBookingTime && typeof refused.time === "string"
-          ? fill(tableSentence(table, "floor.booked_at", "floor.booked_at_named"), {
+          ? fill(tableSentence(table, "floor.booked_at"), {
               time: refused.time,
             })
-          : tableSentence(table, "floor.booked_first", "floor.booked_first_named");
+          : tableSentence(table, "floor.booked_first");
       }
       case "table.open_delivery_order": {
         const table = tableOf(refused.tableId);
-        return table === undefined
-          ? undefined
-          : tableSentence(table, "floor.open_delivery_first", "floor.open_delivery_first_named");
+        return table === undefined ? undefined : tableSentence(table, "floor.open_delivery_first");
       }
 
       default:

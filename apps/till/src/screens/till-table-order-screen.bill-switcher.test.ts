@@ -393,7 +393,7 @@ describe("A803 switcher: the table screen's bill switcher", () => {
         sheet.getAttribute("aria-labelledby")!,
       );
       const rows = [...picker.querySelectorAll<HTMLElement>("[data-switch-bill]")];
-      expect(heading?.textContent).toBe("Bills on Table 4");
+      expect(heading?.textContent).toBe("Bills on 4");
       expect(getComputedStyle(heading!).textTransform).toBe("uppercase");
       expect(getComputedStyle(actionSheetPart(picker.shadowRoot!, "handle")).width).toBe("40px");
       expect(rows.map((row) => row.getBoundingClientRect().height)).toEqual([52, 52, 52]);
@@ -464,10 +464,8 @@ describe("A803 switcher: the table screen's bill switcher", () => {
       const switched = capture(el, "switch-bill");
       const created = capture(el, "new-bill");
       await userEvent.click(trigger);
-      expect(actionSheetPart(host.shadowRoot!).querySelector("h2")?.textContent).toBe(
-        "Bills on Table 4",
-      );
-      const dialog = page.getByRole("dialog", { name: "Bills on Table 4" });
+      expect(actionSheetPart(host.shadowRoot!).querySelector("h2")?.textContent).toBe("Bills on 4");
+      const dialog = page.getByRole("dialog", { name: "Bills on 4" });
       await expect.element(dialog).toBeVisible();
       expect(host.hasAttribute("data-sheet-panel")).toBe(width > 480);
       await userEvent.click(host.querySelector<HTMLElement>('[data-switch-bill="wo-3"]')!);
@@ -482,10 +480,10 @@ describe("A803 switcher: the table screen's bill switcher", () => {
   });
 
   it.each([
-    ["en", "4", "Bills on Table 4"],
-    ["en", "12A", "Bills on Table 12A"],
-    ["en", "4, 5", "Bills on Tables 4, 5"],
-    ["es", "4, 5", () => t("table.bills_on_numbered_tables").replace("{party}", "4, 5")],
+    ["en", "4", "Bills on 4"],
+    ["en", "12A", "Bills on 12A"],
+    ["en", "4, 5", "Bills on 4, 5"],
+    ["es", "4, 5", () => t("table.bills_on_table").replace("{party}", "4, 5")],
     ["en", "Table 4", "Bills on Table 4"],
     ["en", "Ventana", "Bills on Ventana"],
     ["es", "Table 4", () => t("table.bills_on_table").replace("{party}", "Table 4")],

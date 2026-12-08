@@ -1685,7 +1685,7 @@ describe("A768 the order screen shows at once", () => {
     const bar = tableOrder(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-top-bar"]>(
       "wt-top-bar[data-order-top-bar]",
     );
-    expect(bar?.heading).toBe("Table 4");
+    expect(bar?.heading).toBe("4");
     expect(bar?.subtitle).toBe("2 guests");
     lines.resolve({ lines: [], revision: 0 });
     drafts.resolve();

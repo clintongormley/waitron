@@ -573,8 +573,8 @@ describe("till-app: the read behind Split a table's panel", () => {
       expect(splitButton(el).variant).toBe("primary");
       expect(splitButton(el).disabled).toBe(false);
       expect(bottom(el).error).toBe("");
-      expect(text(el, "[data-split-takes]")).toBe("Table 5 takes an empty bill · €0.00");
-      expect(text(el, "[data-split-keeps]")).toBe("Table 4 is left with nothing to pay");
+      expect(text(el, "[data-split-takes]")).toBe("5 takes an empty bill · €0.00");
+      expect(text(el, "[data-split-keeps]")).toBe("4 is left with nothing to pay");
     }
 
     it.each<Binding>(["desktop", "handheld"])(
@@ -1040,7 +1040,7 @@ describe("till-app: the read behind Split a table's panel", () => {
 
         expectHeldByLuis(el);
         expect(picker(el)!.sources.map((each) => each.bill.workingOrderId)).toEqual(["b9"]);
-        expect(text(el, "[data-split-keeps]")).toBe("Table 4 keeps Bill 1 · €20.00");
+        expect(text(el, "[data-split-keeps]")).toBe("4 keeps Bill 1 · €20.00");
       });
 
       it("a bill nobody is working on is ticked as any other", async () => {
@@ -4088,7 +4088,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
 
         expect(said(el)).toBe(t("table.error"));
         expect(heading(el)).toContain("5");
-        expect(q(el, "[data-split-takes]")!.textContent).toContain("Table 5 takes");
+        expect(q(el, "[data-split-takes]")!.textContent!.trim()).toMatch(/^5 takes /);
       });
 
       it("party.out_of_date with the floor read failing does not say the party has gone from a table it still holds", async () => {
@@ -4583,7 +4583,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
           await rereadBills(el, movedList());
 
           expect(takes(el)).toContain("30.00");
-          expect(said(el)).toContain(t("party.changed").replace("{table}", "4, 5"));
+          expect(said(el)).toContain(t("party.changed").replace("{table}", "4 and 5"));
         });
 
         it("party.out_of_date, the rows read answering: the row's own words, as they are true", async () => {
@@ -4595,7 +4595,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
           await flush(el, 6);
 
           expect(takes(el)).toContain("30.00");
-          expect(said(el)).toContain(t("party.changed").replace("{table}", "4, 5"));
+          expect(said(el)).toContain(t("party.changed").replace("{table}", "4 and 5"));
         });
 
         it("a later timed read failing after the rows were reloaded leaves the row's own words", async () => {
@@ -4610,7 +4610,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
 
           await rereadBills(el, bills(9));
 
-          expect(said(el)).toContain(t("party.changed").replace("{table}", "4, 5"));
+          expect(said(el)).toContain(t("party.changed").replace("{table}", "4 and 5"));
         });
 
         it("a refused press after the rows read failed says its own words, not the old failure", async () => {
@@ -5754,9 +5754,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
           t("table.split_taken", "es-ES").replace("{who}", "Luis"),
         );
         expect(splitButton(el).textContent!.trim()).toBe(
-          fill(t("table.split_confirm", "es-ES"), {
-            table: fill(t("floor.table_title", "es-ES"), { table: "5" }),
-          }),
+          fill(t("table.split_confirm", "es-ES"), { table: "5" }),
         );
         expect(api.splitTable).not.toHaveBeenCalled();
       });

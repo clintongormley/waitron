@@ -50,7 +50,7 @@ it("opens Move delivery from the delivery row only when the till takes orders", 
     wideFloor: true,
     api: { moveDelivery: vi.fn() } as unknown as TillFloorScreen["api"],
   });
-  const move = page.getByRole("button", { name: /Move delivery · Table 4/ });
+  const move = page.getByRole("button", { name: /Move delivery · 4\b/ });
   await expect.element(move, { timeout: 2000 }).not.toBeInTheDocument();
 
   el.canChangeToday = true;
@@ -169,9 +169,7 @@ it.each([
       expect.soft(Math.max(...tops) - Math.min(...tops), selector).toBeLessThan(5);
       expect.soft(line.scrollWidth).toBeLessThanOrEqual(line.clientWidth);
     }
-    expect
-      .soft(row.querySelector(".floor-job-detail strong")?.textContent)
-      .toBe(t("floor.table_title").replace("{table}", "4"));
+    expect.soft(row.querySelector(".floor-job-detail strong")?.textContent).toBe("4");
     const emptySeated = countText(0, "floor.job_seated_count", "floor.job_seated_one");
     expect.soft(page.getByText(emptySeated, { exact: true }).query()).toBeNull();
     el.offlineAt = Date.now();
@@ -276,9 +274,9 @@ it("groups All zones collection by station, most urgent first, without repeating
   expect(jobs.querySelector('[data-job-table="t8"]')).not.toBeNull();
   expect(page.getByRole("button", { name: /Counter.*1 order ready/ }).all()).toHaveLength(1);
   expect(page.getByRole("button", { name: /Incoming tab transfer/ }).all()).toHaveLength(1);
-  await page.getByRole("button", { name: /Collected.*Table 4/ }).click();
+  await page.getByRole("button", { name: /Collected.*\b4\b/ }).click();
   expect(markServed).toHaveBeenCalledOnce();
-  const undo = page.getByRole("button", { name: /Undo.*Table 4/ });
+  const undo = page.getByRole("button", { name: /Undo.*\b4\b/ });
   expect(undo.all()).toHaveLength(1);
   await undo.click();
   expect(unmarkServed).toHaveBeenCalledOnce();
@@ -351,7 +349,7 @@ it("keeps opening the table and collecting its dishes on separate keyboard targe
   const opened = vi.fn();
   el.addEventListener("open-table", opened);
   await expect.element(page.getByText("2 × Lager")).toBeVisible();
-  const row = page.getByRole("button", { name: /Table 4.*2 × Lager/ });
+  const row = page.getByRole("button", { name: /\b4\b.*2 × Lager/ });
   expect(row.query()).not.toBeNull();
   (row.element() as HTMLElement).focus();
   await userEvent.keyboard("{Enter}");
@@ -369,7 +367,7 @@ async function tableOnList() {
     useFloorFooter: true,
     now,
   });
-  const opener = page.getByRole("button", { name: /Table 4.*2 × Lager/ });
+  const opener = page.getByRole("button", { name: /\b4\b.*2 × Lager/ });
   await expect.element(opener).toBeVisible();
   return { el, opener: opener.element() as HTMLButtonElement };
 }
@@ -380,7 +378,7 @@ it.each(["same row", "drag", "outside the row", "another party"] as const)(
     const { el, opener } = await tableOnList();
     const opened = vi.fn();
     el.addEventListener("open-table", opened);
-    const menu = page.getByRole("dialog", { name: /Table 4/ });
+    const menu = page.getByRole("dialog", { name: /^4( |$)/ });
     const { x, y } = opener.getBoundingClientRect();
     const pointer = (target: EventTarget, type: string, dx = 0, dy = 0) =>
       target.dispatchEvent(
@@ -430,7 +428,7 @@ it("opens a List table menu with Shift+F10 and returns focus on Escape", async (
   expect(getComputedStyle(opener).userSelect).toBe("none");
   opener.focus();
   await userEvent.keyboard("{Shift>}{F10}{/Shift}");
-  await expect.element(page.getByRole("dialog", { name: /Table 4/ })).toBeVisible();
+  await expect.element(page.getByRole("dialog", { name: /^4( |$)/ })).toBeVisible();
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => el.shadowRoot!.activeElement).toBe(opener);
 });
@@ -489,7 +487,7 @@ it("ticks the minutes of a second job even when collection leads the same table"
     });
     const pay = () => page.getByRole("button", { name: /wants to pay/i }).element();
     expect((await pay()).textContent).toContain("1 min");
-    expect((await pay()).querySelector("strong")?.textContent).toBe("Table 4");
+    expect((await pay()).querySelector("strong")?.textContent).toBe("4");
     const root = el.shadowRoot!;
     const count = root.querySelector(".floor-job-tables")!.shadowRoot!.querySelector("button")!;
     const station = root.querySelector(".floor-job-station")!;
@@ -527,7 +525,7 @@ it("shows the dishes the Fire job will release instead of the party totals", asy
     now,
   });
   const detail = el.shadowRoot!.querySelector('[data-job="fire"] .floor-job-detail')!;
-  expect(detail.textContent?.trim()).toBe("Table 4 · 4 dishes held");
+  expect(detail.textContent?.trim()).toBe("4 · 4 dishes held");
 });
 
 it("keeps opening the table and opening Pay on separate keyboard targets", async () => {
@@ -662,7 +660,7 @@ it("asks for a clearing table to be marked cleared from its row", async () => {
   });
   const cleared = vi.fn();
   el.addEventListener("mark-cleared", cleared);
-  await page.getByRole("button", { name: "Cleared · Table 6", exact: true }).click();
+  await page.getByRole("button", { name: "Cleared · 6", exact: true }).click();
   expect(cleared).toHaveBeenCalledOnce();
   expect((cleared.mock.calls[0]![0] as CustomEvent).detail).toEqual({ tableId: "t6" });
 });
@@ -693,7 +691,7 @@ it("sends Mark moved from the row of a table that needs moving and holds its but
       viewMemory: { read: () => "list", remember: () => {} },
       now,
     });
-  const button = () => page.getByRole("button", { name: "Mark moved · Table 7", exact: true });
+  const button = () => page.getByRole("button", { name: "Mark moved · 7", exact: true });
 
   const readOnly = await mount(false);
   await expect

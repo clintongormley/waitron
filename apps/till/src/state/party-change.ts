@@ -2,12 +2,12 @@ import { formatMoney } from "@waitron/shared";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { shownTableNames } from "../widgets/table-targets.js";
+import { tablesTitle } from "./floor-today.js";
 import { billRequestOf } from "./table-signals.js";
 
-/** The tables' shown names, and whether those differ from their saved names. */
+/** The tables' shown names as one list. */
 export interface TableNames {
   names: string;
-  named: boolean;
 }
 
 /** What another device changed about a party, worked out by comparing the floor before and after.
@@ -21,9 +21,7 @@ export type PartyChange = { tables: TableNames } & (
 );
 
 export function tableLabels(tables: TableState[], ids: readonly string[]): TableNames {
-  const names = shownTableNames(ids, tables).join(", ");
-  const saved = ids.flatMap((id) => tables.find((table) => table.id === id)?.label ?? []);
-  return { names, named: names !== saved.join(", ") };
+  return { names: tablesTitle(shownTableNames(ids, tables)) };
 }
 
 export function partyOf(tables: TableState[], partyId: string): TableParty | undefined {
@@ -56,10 +54,7 @@ function partyChangeDetail(change: PartyChange): string {
     case "gone":
       return t("party.changed_gone");
     case "tables":
-      return t(change.now.named ? "party.changed_tables_named" : "party.changed_tables").replace(
-        "{tables}",
-        () => change.now.names,
-      );
+      return t("party.changed_tables").replace("{tables}", () => change.now.names);
     case "bills":
       return t("party.changed_bills").replace("{amount}", () =>
         formatMoney(change.outstanding, currentLocale()),
@@ -75,11 +70,5 @@ function partyChangeDetail(change: PartyChange): string {
 
 export function partyChangeMessage(change: PartyChange): string {
   const detail = partyChangeDetail(change);
-  return [
-    t(change.tables.named ? "party.changed_named" : "party.changed").replace(
-      "{table}",
-      () => change.tables.names,
-    ),
-    detail,
-  ].join(" ");
+  return [t("party.changed").replace("{table}", () => change.tables.names), detail].join(" ");
 }

@@ -69,7 +69,7 @@ export function floorWaitingDialog(
     ?data-clear-dialog=${clear}
     ?data-move-dialog=${!clear}
     .open=${true}
-    .heading=${tableSentence(table, words.title, words.titleNamed)}
+    .heading=${tableSentence(table, words.title)}
     @wt-close=${actions.close}
   >
     ${

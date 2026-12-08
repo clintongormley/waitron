@@ -481,7 +481,7 @@ describe("till-app: paying a table from a handheld", () => {
 
       if (leave === "browser") history.back();
       else if (leave === "top bar") {
-        expect.soft(paidScreen(el)?.backLabel).toBe("Table 4");
+        expect.soft(paidScreen(el)?.backLabel).toBe("4");
         emit(paidScreen(el)!.shadowRoot!.querySelector("wt-top-bar")!, "wt-back");
       } else {
         paidScreen(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay-rest]")!.click();
@@ -990,7 +990,7 @@ describe("till-app: paying a table from a handheld", () => {
 
     expect(dialog(el)).not.toBeNull();
     expect(dialog(el)!.handheld).toBe(true);
-    expect(dialog(el)!.tableName).toBe(t("floor.table_title").replace("{table}", "4"));
+    expect(dialog(el)!.tableName).toBe("4");
     expect(
       inDialog(el, '[data-quiet-pay-way="whole"]')
         ?.shadowRoot?.querySelector("button")
@@ -1699,7 +1699,7 @@ describe("a presented bill on a handheld", () => {
     expect(sheet).not.toBeNull();
     expect(sheet!.open).toBe(true);
     expect(sheet!.amount).toBe("120.00");
-    expect(sheet!.tableName).toBe(t("floor.table_title").replace("{table}", "4"));
+    expect(sheet!.tableName).toBe("4");
     expect(text(inPresented(el, "[data-quiet-pay] [data-quiet-pay-amount]"))).toBe(money("120.00"));
     expect(inPresented(el, "[data-pay-way]")).toBeNull();
     expect(inPresented(el, "wt-dialog")).toHaveProperty("fullScreen", true);

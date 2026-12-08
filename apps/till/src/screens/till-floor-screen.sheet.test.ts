@@ -207,7 +207,7 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
 
     expect(sheetOf(el)).toBeNull();
     const dialog = joinDialog(el)!;
-    expect(dialog.heading).toBe("Join Table 1 with");
+    expect(dialog.heading).toBe("Join 1 with");
     expect(dialog.table!.id).toBe("t1");
     expect(targetIds(el)).toEqual(["t2"]);
 
@@ -468,7 +468,7 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     await settle(el);
 
     expect(api.takeOffToday).toHaveBeenCalledExactlyOnceWith("t1", 7);
-    expect(refusal(el)).toBe("Table 2 has a booking at 14:30.");
+    expect(refusal(el)).toBe("2 has a booking at 14:30.");
     expect(map.getBoundingClientRect().toJSON()).toEqual(mapBounds);
     const banner = el.shadowRoot!.querySelector("wt-banner[data-floor-refusal]")!;
     expect(banner.getAttribute("tone")).toBe("error");

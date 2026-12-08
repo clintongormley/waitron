@@ -39,8 +39,6 @@ import {
   sheetActions,
   shownName,
   spareSpot,
-  tableTitle,
-  withoutTodaysNames,
   type CarriedRevision,
 } from "../state/floor-today.js";
 import { drawnGroupKey, seatsFor, totalSeats } from "../state/floor-map.js";
@@ -131,7 +129,7 @@ interface FloorLayoutEditsOptions {
   zone: () => { activeKey: string | undefined; visible: ZonedTable[] };
   openTable: (
     table: TableState,
-    seat: { heading: string; named: boolean; withTableIds: string[] },
+    seat: { heading: string; withTableIds: string[] },
     seatingRefusal: string | undefined,
   ) => void;
   shownAs: (table: TableState) => string;
@@ -415,12 +413,10 @@ export class FloorLayoutEdits {
       }
       case "seat": {
         const table = this.options.zone().visible.find((each) => each.id === action.tableId)!;
-        const saved = dropAction(this.options.zone().visible.map(withoutTodaysNames), drop);
         this.options.openTable(
           table,
           {
             heading: action.heading,
-            named: saved.kind === "seat" && saved.heading !== action.heading,
             withTableIds: action.withTableIds,
           },
           dropSeatingRefusal(action, this.options.zone().visible),
@@ -568,7 +564,7 @@ export class FloorLayoutEdits {
     return html`<till-join-with-dialog
       .table=${joining}
       .targets=${this.#joinTargets(joining, joining.today.placement)}
-      .heading=${t("floor.join_with_title").replace("{table}", () => tableTitle(joining))}
+      .heading=${t("floor.join_with_title").replace("{table}", () => shownName(joining))}
       @join-with-pick=${(event: Event) => this.#onJoinWithPick(event)}
       @join-with-close=${(event: Event) => {
         event.stopPropagation();

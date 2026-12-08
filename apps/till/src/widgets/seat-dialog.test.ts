@@ -46,7 +46,7 @@ async function name(el: TillSeatDialog, value: string) {
 it("starts with Seat disabled, then keeps the chosen tile pressed and seats with an optional name", async () => {
   const el = await mountDialog();
   const seen = details(el);
-  expect(bar(el)?.heading).toBe("Seat at Table 2");
+  expect(bar(el)?.heading).toBe("Seat at 2");
   expect(bar(el).backLabel).toBe("Tables");
   expect(el.renderRoot.querySelector("wt-dialog")?.hasAttribute("full-screen")).toBe(true);
   expect(seat(el).disabled).toBe(true);
@@ -64,14 +64,14 @@ it("starts with Seat disabled, then keeps the chosen tile pressed and seats with
 });
 
 it.each([
-  ["en", "Seat at Window"],
-  ["es", "Sentar en Window"],
-])("names a table's name for today in %s", async (language, heading) => {
+  ["en", "Window", "Seat at Window"],
+  ["es", "Window", "Sentar en Window"],
+  ["en", "4", "Seat at 4"],
+  ["en", "B1", "Seat at B1"],
+  ["es", "4", "Sentar en 4"],
+])("names a table by its own name alone in %s: %s", async (language, tableLabel, heading) => {
   setLocale(language);
-  const { el } = await mountWidget<TillSeatDialog>("till-seat-dialog", {
-    tableLabel: "Window",
-    named: true,
-  });
+  const { el } = await mountWidget<TillSeatDialog>("till-seat-dialog", { tableLabel });
   expect(bar(el)?.heading).toBe(heading);
 });
 

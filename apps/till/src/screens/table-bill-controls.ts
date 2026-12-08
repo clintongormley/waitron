@@ -2,7 +2,7 @@ import { type TemplateResult, css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
-import { decimal, formatMoney, TABLE_SEPARATOR } from "@waitron/shared";
+import { decimal, formatMoney } from "@waitron/shared";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import { countText, currentLocale, fill, named, t } from "../i18n/t.js";
@@ -85,14 +85,7 @@ function billUnsentDetails(bill: PartyBill, party: TableParty, marked: boolean):
 
 function billSheetHeading(party: TableParty): string {
   const words = { party: party.displayName };
-  if (party.name !== null) return fill(t("table.bills_for_party"), words);
-  const labels = party.displayName.split(TABLE_SEPARATOR);
-  if (labels.some((label) => !/^\d+[a-z]?$/i.test(label)))
-    return fill(t("table.bills_on_table"), words);
-  return fill(
-    t(labels.length === 1 ? "table.bills_on_numbered_table" : "table.bills_on_numbered_tables"),
-    words,
-  );
+  return fill(t(party.name === null ? "table.bills_on_table" : "table.bills_for_party"), words);
 }
 
 export interface BillSwitcherOptions {

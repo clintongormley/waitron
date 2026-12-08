@@ -18,7 +18,6 @@ import {
   joinMembersById,
   shownName,
   sparesOf,
-  tableTitle,
   takenOffOf,
   tightName,
 } from "../state/floor-today.js";
@@ -176,7 +175,7 @@ export class TillFloorZoneMenu extends LitElement {
                   variant="secondary"
                   @click=${() => this.#emit("zone-place-spare", { tableId: table.id })}
                 >
-                  ${tableTitle(table)}
+                  ${shownName(table)}
                 </wt-button>`,
             )}
           </div>`

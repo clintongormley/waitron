@@ -345,7 +345,7 @@ describe("Split a table's panel", () => {
       await expect.poll(() => box().left).toBeCloseTo(0, 0);
       expect(box().right).toBeCloseTo(390, 0);
       const top = q<HTMLElementTagNameMap["wt-top-bar"]>(el, "[data-split-pick] wt-top-bar")!;
-      expect(top.subtitle).toBe("Table T8");
+      expect(top.subtitle).toBe("T8");
       expect(split(el).getBoundingClientRect().width).toBeGreaterThan(350);
       expect(split(el).getBoundingClientRect().bottom).toBeLessThanOrEqual(844);
       expect(textOf(el, "[data-split-takes]")).toContain("€2.00");
@@ -365,20 +365,18 @@ describe("Split a table's panel", () => {
   });
 
   it.each([
-    ["en-GB", "T8 leaves García (T7 and T8)", "Split off Table T8"],
+    ["en-GB", "T8 leaves García (T7 and T8)", "Split off T8"],
     [
       "es-ES",
       fill(t("table.split_pick_heading", "es-ES"), { table: "T8", party: "García (T7 y T8)" }),
-      fill(t("table.split_confirm", "es-ES"), {
-        table: fill(t("floor.table_title", "es-ES"), { table: "T8" }),
-      }),
+      fill(t("table.split_confirm", "es-ES"), { table: "T8" }),
     ],
   ])(
     "names its heading and Split in %s, and the heading has focus",
     async (locale, heading, action) => {
       setLocale(locale);
       const el = await mountScreen();
-      await userEvent.click(q(el, "[data-move-split]")!);
+      await userEvent.click(q(el, '[data-move-split] [slot="trigger"]')!);
       await userEvent.click(q(el, '[data-action="split-table"]')!);
       await el.updateComplete;
       await userEvent.click(q(el, '[data-target="t8"]')!);
@@ -455,10 +453,10 @@ describe("Split a table's panel", () => {
   });
 
   it.each([
-    [null, "Split a table off Table 4 and Table 5:"],
-    ["García", "Split a table off García (Table 4 and Table 5):"],
+    [null, "Split a table off 4 and 5:"],
+    ["García", "Split a table off García (4 and 5):"],
   ])(
-    "the list step titles a party's tables named by digits alone, in its choices and its heading (%s)",
+    "the list step names a party's tables by their numbers alone, in its choices and its heading (%s)",
     async (name, heading) => {
       const party = { ...garcia, name, displayName: name ?? "4, 5" };
       const el = await mountScreen({
@@ -475,7 +473,7 @@ describe("Split a table's panel", () => {
         .element(
           page
             .elementLocator(q(el, '[data-target="t7"]')!)
-            .getByRole("button", { name: "Table 4 Seats not set" }),
+            .getByRole("button", { name: "4 Seats not set" }),
         )
         .toBeVisible();
       expect(
@@ -485,10 +483,10 @@ describe("Split a table's panel", () => {
   );
 
   it.each([
-    [null, "Table 4 leaves Table 4 and Table 5"],
-    ["García", "Table 4 leaves García (Table 4 and Table 5)"],
+    [null, "4 leaves 4 and 5"],
+    ["García", "4 leaves García (4 and 5)"],
   ])(
-    "the pick step titles tables named by digits alone in every sentence (%s)",
+    "the pick step names numbered tables by their numbers alone in every sentence (%s)",
     async (name, heading) => {
       const party = { ...garcia, name, displayName: name ?? "4, 5" };
       const el = await mountScreen({
@@ -504,29 +502,25 @@ describe("Split a table's panel", () => {
         q<HTMLElementTagNameMap["wt-full-screen-panel"]>(el, "[data-split-pick]")!.bodyLabel,
       ).toBe(heading);
       expect(textOf(el, "[data-split-hint]")).toBe(
-        "Tick what goes with Table 4. Everything else stays at Table 5.",
+        "Tick what goes with 4. Everything else stays at 5.",
       );
-      expect(stepper(el, "staying").label).toBe("Guests at Table 5");
-      expect(stepper(el, "leaving").label).toBe("Guests at Table 4");
-      expect(textOf(el, "[data-split-takes]")).toBe("Table 4 takes an empty bill · €0.00");
-      expect(textOf(el, "[data-split-keeps]")).toBe(
-        "Table 5 keeps Bill 1, Bill 2 and Bill 3 · €176.00",
-      );
+      expect(stepper(el, "staying").label).toBe("Guests at 5");
+      expect(stepper(el, "leaving").label).toBe("Guests at 4");
+      expect(textOf(el, "[data-split-takes]")).toBe("4 takes an empty bill · €0.00");
+      expect(textOf(el, "[data-split-keeps]")).toBe("5 keeps Bill 1, Bill 2 and Bill 3 · €176.00");
 
       await pickDish(el, "b1", "soup");
-      expect(textOf(el, "[data-split-new-bill-note]")).toBe(
-        "Single dishes go on a new bill at Table 4.",
-      );
+      expect(textOf(el, "[data-split-new-bill-note]")).toBe("Single dishes go on a new bill at 4.");
       await pickDish(el, "b1", "soup");
 
       for (const bill of el.bills) await tickBill(el, bill.workingOrderId);
       split(el).click();
       await settled(el);
       expect(textOf(el, "[data-split-question]")).toBe(
-        "Nothing would stay at Table 5. Move the guests to Table 4 instead?",
+        "Nothing would stay at 5. Move the guests to 4 instead?",
       );
       expect(textOf(el, "[data-split-anyway-note]")).toBe(
-        "Split anyway leaves Table 5 with an empty bill.",
+        "Split anyway leaves 5 with an empty bill.",
       );
     },
   );

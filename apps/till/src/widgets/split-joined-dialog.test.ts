@@ -641,45 +641,37 @@ it.each([
 describe("tables named by digits alone", () => {
   const numbered = () => [part("t3", "3", 2), part("t4", "4", 6), part("t5", "5", 4)];
 
-  it("titles each table in its choices and the seats heading, leaving the joined name as it stands", async () => {
+  it("names each table in its choices and the seats heading by its own name alone", async () => {
     const el = await mount({ parts: numbered(), name: "3+4+5" });
     expect(heading(el)).toBe("Split 3+4+5");
-    expect(choiceLabels(el)).toEqual([
-      "Table 3 · 2 seats",
-      "Table 4 · 6 seats",
-      "Table 5 · 4 seats",
-    ]);
+    expect(choiceLabels(el)).toEqual(["3 · 2 seats", "4 · 6 seats", "5 · 4 seats"]);
     await choose(el, ["t5"]);
     await press(el);
-    expect(heading(el)).toBe("How many seats at Table 3 and Table 4?");
+    expect(heading(el)).toBe("How many seats at 3 and 4?");
   });
 
-  it("lists three tables left, a name that is not digits alone as it stands", async () => {
+  it("lists three tables left by their own names alone", async () => {
     const el = await mount({
       parts: [...numbered(), part("b1", "B1", 2)],
       name: "3+4+5+B1",
     });
     await choose(el, ["t4"]);
     await press(el);
-    expect(heading(el)).toBe("How many seats at Table 3, Table 5, and B1?");
+    expect(heading(el)).toBe("How many seats at 3, 5, and B1?");
   });
 
-  it("titles both tables of an empty pair, and a joined name of digits alone", async () => {
+  it("names both tables of an empty pair, and a joined name of digits alone, by their own names alone", async () => {
     const el = await mount({ parts: numbered().slice(0, 2), name: "34" });
-    expect(text(el)).toContain("Split Table 3 and Table 4?");
+    expect(text(el)).toContain("Split 3 and 4?");
 
     cleanupWidgets();
     const named = await mount({ parts: numbered(), name: "34" });
-    expect(heading(named)).toBe("Split Table 34");
+    expect(heading(named)).toBe("Split 34");
   });
 
-  it("titles them in Spanish", async () => {
+  it("lists them by their own names in Spanish", async () => {
     setLocale("es-ES");
     const el = await mount({ parts: numbered().slice(0, 2), name: "3+4" });
-    const title = (table: string): string => fill(t("floor.table_title"), { table });
-    expect(text(el)).not.toContain("Table 3");
-    expect(text(el)).toContain(
-      fill(t("floor.split_pair"), { tables: `${title("3")} y ${title("4")}` }),
-    );
+    expect(text(el)).toContain(fill(t("floor.split_pair"), { tables: "3 y 4" }));
   });
 });

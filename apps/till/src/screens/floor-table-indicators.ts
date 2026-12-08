@@ -15,14 +15,12 @@ export const WAITING = {
   clear: {
     state: "floor.needs_clearing",
     title: "floor.clear_title",
-    titleNamed: "floor.clear_title_named",
     body: "floor.clear_body",
     action: "floor.mark_cleared",
   },
   move: {
     state: "floor.needs_moving",
     title: "floor.move_title",
-    titleNamed: "floor.move_title_named",
     body: "floor.move_body",
     action: "floor.mark_moved",
   },

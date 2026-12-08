@@ -3994,9 +3994,7 @@ describe("till-table-order-screen", () => {
         expect(el.shadowRoot!.querySelector("[data-target-picker]")?.textContent).toContain(
           heading,
         );
-        expect(target(el, "t9")!.shadowRoot!.querySelector("[part=label]")!.textContent).toBe(
-          "Table 9",
-        );
+        expect(target(el, "t9")!.shadowRoot!.querySelector("[part=label]")!.textContent).toBe("9");
         expect(targetIds(el)).toEqual(["counter", "t6", "t7", "t9"]);
         expect(
           target(el, "counter")!.shadowRoot!.querySelector("[part=label]")!.textContent,
@@ -4233,7 +4231,7 @@ describe("till-table-order-screen", () => {
       );
     });
 
-    it("names a party's numbered tables as Table N in the Move guests and Join tables headings, after a named party's name", async () => {
+    it("names a party's numbered tables by their numbers alone in the Move guests and Join tables headings, after a named party's name", async () => {
       const subtitle = targetSubtitle;
       const numbered = (atTwo: boolean) => {
         const floor = partyTables(atTwo);
@@ -4253,17 +4251,17 @@ describe("till-table-order-screen", () => {
       await toMenu(one.el);
       click(one.el, '[data-action="move"]');
       await one.el.updateComplete;
-      expect(subtitle(one.el)).toBe("Table 4");
+      expect(subtitle(one.el)).toBe("4");
       expect(target(one.el, "t9")!.shadowRoot!.querySelector("[part=label]")!.textContent).toBe(
-        "Table 9",
+        "9",
       );
 
       const two = await mount({ lines: [pendingLine], orderId: "wo-4", ...numbered(true) });
       await toMenu(two.el);
       click(two.el, '[data-action="join"]');
       await two.el.updateComplete;
-      expect(targetHeading(two.el)).toBe("Join a table to Table 4 and Table 5:");
-      expect(subtitle(two.el)).toBe("Table 4 and Table 5");
+      expect(targetHeading(two.el)).toBe("Join a table to 4 and 5:");
+      expect(subtitle(two.el)).toBe("4 and 5");
 
       const floor = partyTables(true);
       const party = { ...floor.party, name: null, displayName: "Table 4, 5" };
@@ -4296,7 +4294,7 @@ describe("till-table-order-screen", () => {
       await toMenu(anas.el);
       click(anas.el, '[data-action="move"]');
       await anas.el.updateComplete;
-      expect(subtitle(anas.el)).toBe("Ana (Table 4 and Table 5)");
+      expect(subtitle(anas.el)).toBe("Ana (4 and 5)");
     });
 
     it("Move guests to a free table dispatches move-guests { toTableId } at once and closes", async () => {

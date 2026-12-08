@@ -134,9 +134,9 @@ it("lists the movable spares in number order, and places the one picked", async 
       text(row),
     ]),
   ).toEqual([
-    ["t2", "Table 2"],
-    ["t9", "Table 9"],
-    ["t10", "Table 10"],
+    ["t2", "2"],
+    ["t9", "9"],
+    ["t10", "10"],
   ]);
 
   dialog.querySelector<HTMLElement>('[data-spare="t10"]')!.click();
@@ -325,8 +325,8 @@ it("lists spares and tables taken off by their names for today, in that name's o
       text(row),
     ]),
   ).toEqual([
-    ["t9", "Table 9"],
-    ["t10", "Table 10"],
+    ["t9", "9"],
+    ["t10", "10"],
     ["t2", "Window"],
   ]);
   dialogOf(el, "spares").querySelector<HTMLElement>("[data-cancel]")!.click();

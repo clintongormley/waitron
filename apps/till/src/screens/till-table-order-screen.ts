@@ -155,7 +155,7 @@ import {
   partyHeadingName,
   partyTablesLabel,
   seatedRead,
-  titledTablesLabel,
+  tablesLabel,
   type SeatedRead,
 } from "../widgets/table-targets.js";
 import {
@@ -238,7 +238,7 @@ import {
   type SubmitGroup,
 } from "../state/draft-layout.js";
 import { billRequestOf } from "../state/table-signals.js";
-import { detailsHeading, tableTitle } from "../state/floor-today.js";
+import { detailsHeading, shownName as shownTableName } from "../state/floor-today.js";
 import { pickableTables } from "../widgets/table-picker.js";
 import type { AdjustKind, AdjustTarget } from "../widgets/adjustment-dialog.js";
 import type { PayLine, PayWay } from "../widgets/bill-pay-dialog.js";
@@ -4665,8 +4665,8 @@ export class TillTableOrderScreen extends LitElement {
   #splitPickStep(): TemplateResult {
     const party = this.party!;
     const row = this.tables.find((candidate) => candidate.id === this.splitTableId);
-    const leaving = row === undefined ? "" : tableTitle(row);
-    const kept = titledTablesLabel(
+    const leaving = row === undefined ? "" : shownTableName(row);
+    const kept = tablesLabel(
       party.tableIds.filter((id) => id !== this.splitTableId),
       this.tables,
     );
@@ -5368,7 +5368,7 @@ export class TillTableOrderScreen extends LitElement {
         : undefined;
     const to =
       table !== undefined
-        ? fill(t("table.move_dishes_table_destination"), { table: tableTitle(table) })
+        ? fill(t("table.move_dishes_table_destination"), { table: shownTableName(table) })
         : toBill === undefined
           ? t("table.move_dishes_new_destination")
           : fill(t("table.move_dishes_destination"), { bill: inText(billNumberLabel(toBill)) });
@@ -5403,7 +5403,7 @@ export class TillTableOrderScreen extends LitElement {
       freeOf: this.#freePickRows(this.#dishGroupsFor(sources), sources.lines, sources.discounts),
       money: (amount) => this.#money(amount),
       hasTableTargets: () => this.#tableTargets().length > 0,
-      tableName: table === undefined ? undefined : tableTitle(table),
+      tableName: table === undefined ? undefined : shownTableName(table),
       onDestination: (to, event) => {
         if (!this.#actionControlCurrent(event)) return;
         this.moveDishesTo = to;

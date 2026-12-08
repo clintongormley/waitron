@@ -122,7 +122,7 @@ describe("till-floor-screen: seating a party", () => {
     await el.updateComplete;
 
     expect(opened).toEqual([]);
-    expect(seatDialog(el)!.renderRoot.querySelector("wt-top-bar")?.heading).toBe("Seat at Table 4");
+    expect(seatDialog(el)!.renderRoot.querySelector("wt-top-bar")?.heading).toBe("Seat at 4");
     expect(seatDialog(el)!.renderRoot.querySelector("wt-top-bar")?.subtitle).toBe(
       "Comedor · 4 seats",
     );

@@ -8,8 +8,7 @@ import type { TableState } from "../api/floor-api.js";
 afterEach(cleanupWidgets);
 afterEach(() => setLocale("en"));
 
-const joinHeading = (): string =>
-  fill(t("floor.join_with_title"), { table: fill(t("floor.table_title"), { table: "1" }) });
+const joinHeading = (): string => fill(t("floor.join_with_title"), { table: "1" });
 
 function table(id: string, over: Partial<TableState> = {}): TableState {
   return {

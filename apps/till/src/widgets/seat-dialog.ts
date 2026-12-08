@@ -210,7 +210,6 @@ export class TillSeatDialog extends LitElement {
 
   @property({ attribute: false }) booking: FloorSeatBooking | null | undefined = null;
   @property() tableLabel = "";
-  @property({ type: Boolean }) named = false;
   @property() room = "";
   @property({ attribute: false }) seats: number | null = null;
 
@@ -392,10 +391,7 @@ export class TillSeatDialog extends LitElement {
   }
 
   override render() {
-    const title = t(this.named ? "seat.title_named" : "seat.title").replace(
-      "{table}",
-      () => this.tableLabel,
-    );
+    const title = t("seat.title").replace("{table}", () => this.tableLabel);
     const capacity =
       this.seats === null
         ? ""

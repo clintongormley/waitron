@@ -7790,8 +7790,7 @@ export class TillApp extends LitElement {
   }
 
   #activeTableTitle(): string {
-    const label = this.tables.find((table) => table.id === this.activeTableId)?.label;
-    return label === undefined ? "" : t("floor.table_title").replace("{table}", () => label);
+    return this.tables.find((table) => table.id === this.activeTableId)?.label ?? "";
   }
 
   #fixedPayReader(): FixedReader | null {

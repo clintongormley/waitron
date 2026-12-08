@@ -56,7 +56,7 @@ const ana: TableParty = {
 async function mount(over: Partial<TillJoinWithDialog> = {}): Promise<TillJoinWithDialog> {
   const { el } = await mountWidget<TillJoinWithDialog>("till-join-with-dialog", {
     table: table("t1"),
-    heading: "Join Table 1 with",
+    heading: "Join 1 with",
     targets: [
       table("t2"),
       table("t3", { label: "3", state: "open-tab", condition: "held", party: ana }),
@@ -101,12 +101,12 @@ it("lists the zone's other tables with their condition and sends the pick", asyn
   const el = await mount();
   const seen = captured(el);
   expect(dialogOf(el).open).toBe(true);
-  expect(dialogOf(el).heading).toBe("Join Table 1 with");
+  expect(dialogOf(el).heading).toBe("Join 1 with");
   expect(await rows(el)).toEqual([
-    { id: "t2", text: "Table 2 Free", disabled: false },
-    { id: "t3", text: "Table 3 Seated: Ana", disabled: false },
+    { id: "t2", text: "2 Free", disabled: false },
+    { id: "t3", text: "3 Seated: Ana", disabled: false },
     { id: "t4", text: "4+5 Free", disabled: false },
-    { id: "t6", text: "Table 6 Needs clearing", disabled: true },
+    { id: "t6", text: "6 Needs clearing", disabled: true },
   ]);
 
   el.shadowRoot!.querySelector<HTMLElement>('[data-target="t3"]')!.click();
@@ -131,8 +131,8 @@ it("lists a table that needs moving but cannot pick it, showing only its state, 
   const seen = captured(el);
 
   expect(await rows(el)).toEqual([
-    { id: "t7", text: "Table 7 Needs moving", disabled: true },
-    { id: "t8", text: "Table 8 Needs clearing", disabled: true },
+    { id: "t7", text: "7 Needs moving", disabled: true },
+    { id: "t8", text: "8 Needs clearing", disabled: true },
   ]);
   expect(el.shadowRoot!.querySelector("[data-target-reason]")).toBeNull();
   const [moving, clearing] = tiles(el);

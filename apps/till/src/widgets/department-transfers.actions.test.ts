@@ -433,7 +433,7 @@ it("acceptance sends a selected table in its chosen zone", async () => {
     )!.options,
   ).toEqual([
     { value: "", label: expect.any(String) },
-    { value: "table-one", label: "Table 1" },
+    { value: "table-one", label: "1" },
   ]);
   await change(el, "tableId", "table-one");
   click(el, "[data-save-transfer]");
@@ -594,7 +594,7 @@ it("refuses a retained selected table removed from the current table list", asyn
     )!.options,
   ).toEqual([
     { value: "", label: expect.any(String) },
-    { value: "table-one", label: "Table 1" },
+    { value: "table-one", label: "1" },
   ]);
   await change(el, "tableId", "table-one");
   const save = el.shadowRoot!.querySelector<HTMLElement>("[data-save-transfer]")!;
@@ -719,9 +719,9 @@ it("titles tables named by digits alone and keeps them in their own names' numbe
       )!
       .options.slice(1),
   ).toEqual([
-    { value: "t2", label: "Table 2" },
-    { value: "t9", label: "Table 9" },
-    { value: "t10", label: "Table 10" },
+    { value: "t2", label: "2" },
+    { value: "t9", label: "9" },
+    { value: "t10", label: "10" },
     { value: "t12a", label: "12A" },
   ]);
 });

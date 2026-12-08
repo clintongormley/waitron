@@ -578,7 +578,7 @@ describe("till-app: seating a party", () => {
     emit(screen, "open-table", { tableId: "t9", seated: false, guestCount: null });
     await flush(el);
 
-    expect(banner(el)!.textContent).toBe("Table 9 needs moving.");
+    expect(banner(el)!.textContent).toBe("9 needs moving.");
     expect(tableOrder(el)).toBeNull();
   });
 
@@ -1930,7 +1930,7 @@ describe("till-app: reads and refusals around the party", () => {
 
     expect(banner(el)!.textContent).toContain(t("party.changed").replace("{table}", "4"));
     expect(banner(el)!.textContent).toContain(
-      t("party.changed_tables").replace("{tables}", "4, 9"),
+      t("party.changed_tables").replace("{tables}", "4 and 9"),
     );
   });
 
@@ -1965,7 +1965,7 @@ describe("till-app: reads and refusals around the party", () => {
     expect(banner(el)!.textContent).toContain(
       "Another device changed Window, so it has been reloaded.",
     );
-    expect(banner(el)!.textContent).toContain("The party is now at Window, Arch.");
+    expect(banner(el)!.textContent).toContain("The party is now at Window and Arch.");
   });
 
   it("says the table changed, in general words, when a stale refusal names a party the floor did not show", async () => {
@@ -2478,7 +2478,7 @@ describe("till-app: table actions on the party", () => {
     await flush(el);
 
     expect(banner(el)!.textContent).toContain(
-      t("party.changed_tables").replace("{tables}", "4, 9"),
+      t("party.changed_tables").replace("{tables}", "4 and 9"),
     );
   });
 });
@@ -2666,14 +2666,14 @@ describe("A803 name bill", () => {
     screen.querySelector<HTMLElement>('[data-action="name-bill"]')!.click();
     await flush(el);
     const opened = billWindow(el)!;
-    expect(opened.bill).toBe("Table 4 · Bill 2");
+    expect(opened.bill).toBe("4 · Bill 2");
 
     refuse({ code: "management.request_invalid", field: "name" });
     await flush(el);
 
     expect(billWindow(el)).toBe(opened);
     expect(opened.value).toBe("");
-    expect(opened.bill).toBe("Table 4 · Bill 2");
+    expect(opened.bill).toBe("4 · Bill 2");
   });
 
   it.each([
@@ -2709,7 +2709,7 @@ describe("A803 name bill", () => {
     await flush(el);
 
     expect(banner(el)!.textContent).toContain(
-      t("party.changed_tables").replace("{tables}", "4, 9"),
+      t("party.changed_tables").replace("{tables}", "4 and 9"),
     );
   });
 
@@ -6478,7 +6478,7 @@ describe("till-app: another device changed the table first", () => {
     expect(api.getTabLines).toHaveBeenCalledTimes(lineReads + 1);
     const text = banner(el)!.textContent!;
     expect(text).toContain(t("party.changed").replace("{table}", "4"));
-    expect(text).toContain(t("party.changed_tables").replace("{tables}", "4, 5"));
+    expect(text).toContain(t("party.changed_tables").replace("{tables}", "4 and 5"));
     expect(text).not.toContain("Check it and try again.");
 
     emit(tableOrder(el)!, "move-guests", { toTableId: "t9" });
@@ -11090,7 +11090,7 @@ describe("till-app: recording an unpaid departure", () => {
 
     expect(dialog(el)!.bill).toEqual({
       workingOrderId: "wo-4",
-      name: "Table 4 · Bill 1",
+      name: "4 · Bill 1",
       outstanding: "14.00",
     });
     expect(api.recordUnpaidDeparture).not.toHaveBeenCalled();
@@ -11136,7 +11136,7 @@ describe("till-app: recording an unpaid departure", () => {
 
     expect(dialog(el)!.bill).toEqual({
       workingOrderId: "wo-4",
-      name: "Table 4 · Bill 1",
+      name: "4 · Bill 1",
       outstanding: "14.00",
     });
     expect(confirmText(el)).toBe(
@@ -11154,7 +11154,7 @@ describe("till-app: recording an unpaid departure", () => {
 
     expect(dialog(el)!.bill).toEqual({
       workingOrderId: "wo-4",
-      name: "Table 4 · Bill 1",
+      name: "4 · Bill 1",
       outstanding: "15.58",
     });
     expect(confirmText(el)).toBe(
@@ -11179,7 +11179,7 @@ describe("till-app: recording an unpaid departure", () => {
 
     expect(dialog(el)!.bill).toEqual({
       workingOrderId: "wo-4",
-      name: "Table 4 · Bill 1",
+      name: "4 · Bill 1",
       outstanding: "13.00",
     });
     expect(confirmText(el)).toBe(
@@ -11579,7 +11579,7 @@ describe("till-app: recording an unpaid departure", () => {
 
     expect(dialog(el)!.bill).toEqual({
       workingOrderId: "wo-4",
-      name: "Table 4 · Bill 1 · Clint",
+      name: "4 · Bill 1 · Clint",
       outstanding: "14.00",
     });
   });
@@ -11612,7 +11612,7 @@ describe("till-app: recording an unpaid departure", () => {
 
     expect(dialog(el)!.bill).toEqual({
       workingOrderId: "wo-4",
-      name: "Table 4 · Bill 1",
+      name: "4 · Bill 1",
       outstanding: "14.00",
     });
   });

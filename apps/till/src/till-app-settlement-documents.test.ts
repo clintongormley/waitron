@@ -596,7 +596,7 @@ function closingApi(overrides: Record<string, unknown> = {}): TillApi {
   });
 }
 
-it.each(["Back to Table 4", "Escape"])(
+it.each(["Back to 4", "Escape"])(
   "leaving Paid by %s requests the owed receipt once",
   async (way) => {
     const api = closingApi({

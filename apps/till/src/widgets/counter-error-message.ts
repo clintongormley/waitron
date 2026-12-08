@@ -50,8 +50,7 @@ export function errorText(
     }
     if (error.code === "table.needs_moving") {
       const table = tables.find((each) => each.id === error.tableId);
-      if (table !== undefined)
-        return tableSentence(table, "floor.needs_moving_first", "floor.needs_moving_first_named");
+      if (table !== undefined) return tableSentence(table, "floor.needs_moving_first");
     }
     const message =
       error.dishes === undefined

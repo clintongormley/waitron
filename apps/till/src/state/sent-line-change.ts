@@ -14,8 +14,6 @@ export interface LateChange {
   lineName: string;
   /** Absent when the floor no longer lists the table. */
   tableLabel?: string;
-  /** `tableLabel` is a name for today. */
-  tableNamed?: true;
   /** The server gave no answer, so the change may have been saved. */
   unanswered: boolean;
   code?: string;
@@ -24,18 +22,13 @@ export interface LateChange {
 
 export function lateChangeMessage(late: LateChange): string {
   const { tableLabel } = late;
-  const named = late.tableNamed === true;
   const key = late.unanswered
     ? tableLabel === undefined
       ? "table.change_unconfirmed_no_table"
-      : named
-        ? "table.change_unconfirmed_named"
-        : "table.change_unconfirmed"
+      : "table.change_unconfirmed"
     : tableLabel === undefined
       ? "table.change_not_saved_no_table"
-      : named
-        ? "table.change_not_saved_named"
-        : "table.change_not_saved";
+      : "table.change_not_saved";
   const sentDish = sentDishRefusal(late.code, late.lineName, late.stationName);
   return fill(t(key), {
     line: late.lineName,

@@ -158,10 +158,9 @@ two tables the choice really decides where the guests stay (`guestsMoveTo`,
   in a second step"). Step one chooses what comes away; when two or more tables stay joined, Split
   leads to the seats window of decision 7 headed by what stays, "How many seats at 6 + 8?",
   starting at today's suggestion. Today's "Seats for what stays" field (`floor.seats_staying`) goes.
-  (2026-12-08, A1942: a table named by digits alone now reads "Table 5" in these windows, as in
-  every picker, and a group of tables is listed in the person's language, each table titled on its
-  own: "Split Table 5 and Table 7?", "How many seats at Table 6 and Table 8?", "Join Table 5 and
-  Table 7"; owner, 8 Dec.)
+  (2026-12-08, A1942: a group of tables is listed by their own names in the person's language,
+  with no "Table" word anywhere a table is named: "Split 5 and 7?", "How many seats at 6 and 8?",
+  "Join 5 and 7"; owner, 8 Dec.)
 - **Seats are not guests, and the window shows it** (owner: "it is a point of confusion, worth making
   that clear"). While a party is seated there, a muted line under the number names its guests,
   "The party keeps its 6 guests." (the party's own count, changed under Guests). The join's seats

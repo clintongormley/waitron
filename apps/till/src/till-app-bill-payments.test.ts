@@ -4505,7 +4505,7 @@ describe("till-app: a bill that already holds money", () => {
           expect(page.getByRole("button", { name: "Pay Bill 2 · Ana" }).query()).toBeNull();
           const paid = settlement.shadowRoot!.querySelector("till-paid-screen")!;
           expect(paid.shadowRoot!.querySelector("[data-pay-next]")).toBeNull();
-          expect(text(paid.shadowRoot!.querySelector("[data-pay-close]"))).toBe("Back to Table 4");
+          expect(text(paid.shadowRoot!.querySelector("[data-pay-close]"))).toBe("Back to 4");
         } finally {
           releaseBills();
         }
@@ -4513,7 +4513,7 @@ describe("till-app: a bill that already holds money", () => {
       if (state === "read failed") {
         expect(page.getByRole("button", { name: "Pay Bill 2 · Ana" }).query()).toBeNull();
         expect(text(settlement.shadowRoot!.querySelector('[slot="message"] p'))).toBe(
-          "Could not check what is still owed on Table 4.",
+          "Could not check what is still owed on 4.",
         );
         expect(
           settlement
