@@ -124,9 +124,6 @@ export class TillGuestBill extends LitElement {
         inline-size: calc(var(--wt-space-6) * 3);
         block-size: var(--wt-font-size-xl);
       }
-      wt-foot-button-bar wt-button {
-        display: block;
-      }
       @media ${unsafeCSS(LANDSCAPE_PHONE)} {
         .total {
           position: sticky;

@@ -738,6 +738,18 @@ describe("till-guest-bill on a sideways phone", () => {
     expect(Math.abs(noTip!.width - leaveTip!.width)).toBeLessThan(1);
   });
 
+  it("draws the foot's two buttons the same height when one label wraps", async () => {
+    await pageAt(568, 320);
+    onTestFinished(resetPage);
+    const el = await mount({ ...fiveDishes, language: "es-ES" }, true);
+    await measured();
+    const [noTip, leaveTip] = [...footBar(el).querySelectorAll("wt-button")].map(
+      (button) => button.shadowRoot!.querySelector("button")!.getBoundingClientRect().height,
+    );
+    expect(noTip).toBeGreaterThan(52);
+    expect(leaveTip).toBe(noTip);
+  });
+
   it("shows every tip tile whole, three across, without scrolling", async () => {
     const el = await mountAt(844, 390);
     await toTipStep(el);
