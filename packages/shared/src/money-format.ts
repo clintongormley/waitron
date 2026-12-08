@@ -37,7 +37,10 @@ function formatEuros(value: string, locale: string, whole: boolean): string {
   return amount < 0
     ? formatter
         .formatToParts(amount)
-        .map((part) => (part.type === "minusSign" ? "−" : part.value))
+        .map((part, index, parts) => {
+          if (part.type !== "minusSign") return part.value;
+          return parts[index + 1]?.type === "integer" ? "−" : "−\u2060";
+        })
         .join("")
     : formatter.format(amount);
 }

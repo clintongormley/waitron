@@ -727,8 +727,8 @@ it("lists an open bill's pending discounts with their names and what they take o
   const discounts = [heldDiscount, heldComp];
   setLocale("en-GB");
   expect(await shownDiscounts({ ...detail, discounts })).toEqual([
-    "Discount: Guest complaint −€1.20",
-    "Discount: Guest complaint −€4.50",
+    "Discount: Guest complaint −\u2060€1.20",
+    "Discount: Guest complaint −\u2060€4.50",
   ]);
   cleanupWidgets();
   setLocale("es-ES");

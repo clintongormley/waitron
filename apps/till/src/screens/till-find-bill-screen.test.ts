@@ -952,7 +952,7 @@ it("keeps a refund row's identity, sign and the sale's number, under a Refund la
   expect(words(drawn.querySelector("[data-tag]"))).toBe("Refund");
   const tag = drawn.querySelector<HTMLElement & { tone?: string }>("[data-tag]")!;
   expect([tag.localName, tag.tone]).toEqual(["wt-lozenge", "danger"]);
-  expect(words(drawn.querySelector("[data-amount]"))).toBe("−€13.75");
+  expect(words(drawn.querySelector("[data-amount]"))).toBe("−\u2060€13.75");
   expect(words(drawn.querySelector("[data-number]"))).toBe("F/0012");
   const opened = vi.fn();
   el.addEventListener("find-transaction-open", opened);

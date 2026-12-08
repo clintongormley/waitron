@@ -19,7 +19,7 @@ import "./errors.js";
  * money, with a separator or a €, so its amount matches come before its word matches.
  */
 export function amountSearchCents(q: string): { cents: number; strong: boolean } | null {
-  const parts = /^([-−]?)(€?)([-−]?)(\d+(?:[.,]\d{1,2})?)(€?)$/.exec(q.replace(/\s+/g, ""));
+  const parts = /^([-−]?)(€?)([-−]?)(\d+(?:[.,]\d{1,2})?)(€?)$/.exec(q.replace(/[\s\u2060]+/g, ""));
   if (parts === null) return null;
   const [, signBefore, euroBefore, signAfter, digits, euroAfter] = parts;
   if ((signBefore !== "" && signAfter !== "") || (euroBefore !== "" && euroAfter !== ""))

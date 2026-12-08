@@ -506,7 +506,7 @@ describe("dashboard-sales-screen — category report", () => {
     cleanupWidgets();
     setLocale("en");
     expect(rows(await mount(api))).toEqual([
-      ["Payments on account", 0, "payments_on_account", "−€10.00", "−€9.09"],
+      ["Payments on account", 0, "payments_on_account", "−\u2060€10.00", "−\u2060€9.09"],
     ]);
   });
 

@@ -3778,7 +3778,7 @@ describe("a give-back still under way", () => {
       await settled(el, api.fileInvoiceCorrection);
 
       expect(text(inView(el, "[data-outcome]"))).toBe(
-        `${t("give_back.uw_finished").replace("{amount}", "€6.00")} A corrective invoice for Acme SL (−€4.50) is printing.`,
+        `${t("give_back.uw_finished").replace("{amount}", "€6.00")} A corrective invoice for Acme SL (−\u2060€4.50) is printing.`,
       );
       expect(inView(el, "[data-choice=finish]")).toBeNull();
     });

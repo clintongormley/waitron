@@ -602,7 +602,7 @@ describe("till-adjustment-dialog: before confirming", () => {
       (el) => chooseReason(el, "Complaint"),
     );
     const replaces = root(el).querySelector("[data-replaces]")!;
-    expect(text(replaces)).toBe("This replaces the set menu's 10% (−€1.40).");
+    expect(text(replaces)).toBe("This replaces the set menu's 10% (−\u2060€1.40).");
     expect(root(el).querySelector("[data-takes-off]")!.nextElementSibling).toBe(replaces);
     expect(getComputedStyle(replaces).color).toBe(
       getComputedStyle(root(el).querySelector(".detail:not([data-replaces])")!).color,
@@ -622,7 +622,7 @@ describe("till-adjustment-dialog: before confirming", () => {
     [
       "en",
       { action: "comp", percentBp: null, amount: "14.00" },
-      "This replaces the set menu being free (−€14.00).",
+      "This replaces the set menu being free (−\u2060€14.00).",
     ],
     [
       "es",

@@ -26,12 +26,12 @@ it("always shows two decimal places, rounding a third", () => {
   expect(formatMoney("0.005", "en")).toBe("€0.01");
   expect(formatMoney("0.004", "en")).toBe("€0.00");
   expect(formatMoney("-0.004", "en")).toBe("€0.00");
-  expect(formatMoney("-0.005", "en")).toBe("−€0.01");
+  expect(formatMoney("-0.005", "en")).toBe("−\u2060€0.01");
 });
 
 it("writes zero and negative amounts", () => {
   expect(formatMoney("0.00", "en")).toBe("€0.00");
-  expect(formatMoney("-4.50", "en")).toBe("−€4.50");
+  expect(formatMoney("-4.50", "en")).toBe("−\u2060€4.50");
   expect(norm(formatMoney("-4.50", "es-ES"))).toBe("−4,50 €");
   expect(norm(formatMoney("-4.50", "eu-ES"))).toBe("−4,50 €");
 });
@@ -95,7 +95,7 @@ it("shares one formatter per locale with formatMoney", () => {
 it("writes whole euros with no cents, and keeps cents where formatMoney asks for them", () => {
   expect(formatWholeEuros("85.00", "en")).toBe("€85");
   expect(formatWholeEuros("1500", "en")).toBe("€1,500");
-  expect(formatWholeEuros("-85.00", "en")).toBe("−€85");
+  expect(formatWholeEuros("-85.00", "en")).toBe("−\u2060€85");
   expect(norm(formatWholeEuros("100.00", "es-ES"))).toBe("100 €");
   expect(formatMoney("85.00", "en")).toBe("€85.00");
 });

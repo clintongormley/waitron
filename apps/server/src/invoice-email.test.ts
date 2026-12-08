@@ -289,7 +289,7 @@ describe("invoice SMTP transport", () => {
   );
 
   it.each([
-    ["en-GB", "Attached is corrective invoice R/7 for −€2.00. La Buena"],
+    ["en-GB", "Attached is corrective invoice R/7 for −\u2060€2.00. La Buena"],
     ["es-ES", "Adjuntamos la factura rectificativa R/7, de −2,00 €. La Buena"],
   ])("emails a corrective receipt with its signed total in %s", async (locale, body) => {
     const rig = await smtpRig("accepted");
@@ -346,7 +346,7 @@ describe("invoice SMTP transport", () => {
   );
 
   it.each([
-    ["en-GB", "Attached is corrective invoice RF/2 for −€2.00. La Buena"],
+    ["en-GB", "Attached is corrective invoice RF/2 for −\u2060€2.00. La Buena"],
     ["es-ES", "Adjuntamos la factura rectificativa RF/2, de −2,00 €. La Buena"],
   ])("emails a full invoice's corrective as a corrective invoice in %s", async (locale, body) => {
     const rig = await smtpRig("accepted");

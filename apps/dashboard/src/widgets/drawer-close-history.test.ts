@@ -241,5 +241,5 @@ it("marks a deleted drawer and shows cash taken out after the count without a pl
   const after = [...body(el)!.querySelectorAll("p")].find((p) =>
     p.textContent!.includes("Cash moved after the count"),
   )!;
-  expect(after.textContent!.replace(/\s+/g, " ").trim()).toMatch(/count −€4\.50$/);
+  expect(after.textContent!.replace(/\s+/g, " ").trim()).toMatch(/count −\u2060€4\.50$/);
 });

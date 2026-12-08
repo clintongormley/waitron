@@ -311,10 +311,7 @@ export function buttonParts(
     compareDecimal(decimal(typed), decimal(preview.reduction)) === 0;
   return {
     words,
-    off:
-      preview === null || named
-        ? null
-        : money(negateDecimal(decimal(preview.reduction))).replace("−", "$&\u2060"),
+    off: preview === null || named ? null : money(negateDecimal(decimal(preview.reduction))),
   };
 }
 

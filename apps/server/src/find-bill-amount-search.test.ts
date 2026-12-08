@@ -8,6 +8,7 @@ describe("Find Transactions amount search", () => {
     ["€80.52", 8052, true],
     ["80,52 €", 8052, true],
     ["−€8.50", 850, true],
+    ["−\u2060€8.50", 850, true],
     ["€-8.50", 850, true],
     ["-8,50", 850, true],
     ["12,5", 1250, true],

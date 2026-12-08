@@ -255,7 +255,7 @@ it("dt-d: a placed Counter order waiting for payment keeps Remove on its foot, a
   await row!.updateComplete;
   expect(row!.label).toBe("10%");
   expect(row!.shadowRoot!.querySelector("[data-discount-amount]")!.textContent!.trim()).toBe(
-    "−€1.20",
+    "−\u2060€1.20",
   );
   expect(removeOf(row!).disabled).toBe(false);
   const readsBefore = retrievePlacedOrder.mock.calls.length;
