@@ -634,6 +634,44 @@ describe("the open alerts at phone width", () => {
     },
   );
 
+  it.each([
+    ["es-ES", "fiscal", 2],
+    ["ca-ES", "invoice_delivery", 3],
+  ] as const)(
+    "keeps whole words in the phone Area column (%s)",
+    async (locale, area, wordCount) => {
+      const { innerWidth: width, innerHeight: height } = window;
+      try {
+        setLocale(locale);
+        await page.viewport(390, 844);
+        const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {
+          api: stubApi({
+            listAlerts: vi
+              .fn()
+              .mockResolvedValue({ visible: true, alerts: [{ ...ongoing, area }] }),
+          }),
+        });
+        await flush(el);
+        await document.fonts.ready;
+        const label = rows(el, "open-alerts-table")[0]!.querySelector('[part="alert-area"]')!;
+        const text = label.lastChild!;
+        const words = [...text.textContent!.matchAll(/\S+/g)];
+        expect(words).toHaveLength(wordCount);
+        const range = document.createRange();
+        for (const word of words) {
+          range.setStart(text, word.index);
+          range.setEnd(text, word.index + word[0].length);
+          expect(range.getClientRects(), word[0]).toHaveLength(1);
+          expect(range.getBoundingClientRect().right, word[0]).toBeLessThanOrEqual(
+            label.getBoundingClientRect().right + 1,
+          );
+        }
+      } finally {
+        await page.viewport(width, height);
+      }
+    },
+  );
+
   // This table's actions column holds a plain button rather than a row menu.
   it.each(["en-GB", "es-ES"])(
     "keeps every open alert's action button on screen and uncovered while the other columns scroll sideways (390 px, %s)",
