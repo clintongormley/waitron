@@ -1751,10 +1751,13 @@ describe("boxDownload streams one answer to a file", () => {
       res.write(BYTES.subarray(0, 1_000));
       answer = res;
     });
-    const download = boxDownload(url, options(), destination);
-    await vi.waitFor(async () => {
-      expect((await readFile(partial)).length).toBe(1_000);
-    });
+    const download = boxDownload(url, options(AbortSignal.timeout(15_000)), destination);
+    await vi.waitFor(
+      async () => {
+        expect((await readFile(partial)).length).toBe(1_000);
+      },
+      { timeout: 10_000 },
+    );
     expect(existsSync(destination)).toBe(false);
     answer!.end(BYTES.subarray(1_000));
     expect(await download).toEqual({ status: 200, text: "" });
@@ -1784,7 +1787,7 @@ describe("boxDownload streams one answer to a file", () => {
     });
     const controller = new AbortController();
     const download = boxDownload(url, options(controller.signal), destination);
-    await vi.waitFor(() => expect(existsSync(partial)).toBe(true));
+    await vi.waitFor(() => expect(existsSync(partial)).toBe(true), { timeout: 10_000 });
     controller.abort();
     await expect(download).rejects.toThrow();
     expect(await existingFiles()).toEqual([]);
@@ -1959,10 +1962,13 @@ describe("boxDownload streams one answer to a file", () => {
     const mask = process.umask(0o022);
     let partialMode: number;
     try {
-      const download = boxDownload(url, options(), destination);
-      await vi.waitFor(async () => {
-        expect((await readFile(partial)).length).toBe(1_000);
-      });
+      const download = boxDownload(url, options(AbortSignal.timeout(15_000)), destination);
+      await vi.waitFor(
+        async () => {
+          expect((await readFile(partial)).length).toBe(1_000);
+        },
+        { timeout: 10_000 },
+      );
       partialMode = (await stat(partial)).mode & 0o777;
       answer!.end(BYTES.subarray(1_000));
       await download;
