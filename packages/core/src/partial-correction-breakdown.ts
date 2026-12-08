@@ -55,9 +55,7 @@ interface Group {
  * checks one naming a deduction reverses it whole; `checkPartialCorrectionHistory` refuses one
  * naming a dish). A line naming none is a dish added, its quantity, unit price and gross above
  * zero and its base within nothing and that gross, or a dish row as above. The total is below zero
- * unless a reversal or a line naming none stands beside. At a rate holding a line naming none, only
- * the bases of the lines and the split are compared: a split sent as the bill priced afresh less
- * its last version rounds each rate's tax on its whole base, not line by line.
+ * unless a reversal or a line naming none stands beside.
  */
 export function checkPartialCorrectionBreakdown(
   total: string,
@@ -71,7 +69,7 @@ export function checkPartialCorrectionBreakdown(
   let dishes = false;
   const sources = new Set<string>();
   const numbers = new Set<number>();
-  const lineGroups = new Map<number, { base: number; gross: number; unnamed: boolean }>();
+  const lineGroups = new Map<number, { base: number; gross: number }>();
   for (const line of lines) {
     const id = line.correctsLineId ?? null;
     if (
@@ -103,12 +101,8 @@ export function checkPartialCorrectionBreakdown(
     unnamed ||= id === null;
     dishes ||= !raises || addition;
     const rate = basisPoints(line.vatRate);
-    const group = lineGroups.get(rate) ?? { base: 0, gross: 0, unnamed: false };
-    lineGroups.set(rate, {
-      base: group.base + base,
-      gross: group.gross + gross,
-      unnamed: group.unnamed || id === null,
-    });
+    const group = lineGroups.get(rate) ?? { base: 0, gross: 0 };
+    lineGroups.set(rate, { base: group.base + base, gross: group.gross + gross });
   }
   const groups = breakdown.map((group): Group => {
     const checked = {
@@ -117,10 +111,12 @@ export function checkPartialCorrectionBreakdown(
       tax: cents(group.tax),
     };
     const atRate = lineGroups.get(checked.rate);
+    // Exact: the till prices a rate's VAT as its lines' gross less their base (`rateLines`, in
+    // `@waitron/menu`), so a priced split's gross at a rate is its lines'.
     if (
       atRate === undefined ||
       atRate.base !== checked.base ||
-      (!atRate.unnamed && atRate.gross !== checked.base + checked.tax)
+      atRate.gross !== checked.base + checked.tax
     )
       refuse();
     lineGroups.delete(checked.rate);
@@ -179,17 +175,17 @@ export function checkDeductionReversals(
 /**
  * Refuses a checked split unless each dish row takes from an invoice line at its own rate, with a
  * stored gross nothing has yet exhausted, and no more than its quantity; and unless, at each rate
- * a dish row stands at, the dish rows' base is the one `correctionBaseAtRate` gives after every
- * earlier correction, and the running gross stays within the invoice's. A deduction line this
- * correction or an earlier one reverses (rows `checkDeductionReversals` has passed) takes nothing
- * from the meal; an earlier reversal counts in the running figures at its rate. Refused with
- * `sale.correction_history_unusable` instead when what is stored cannot be checked: an invoice
- * line a dish row takes from, a deduction line, or a dish line at a deduction's rate, with no gross;
- * an earlier correction of an invoice line with no gross; an invoice breakdown without exactly one
- * group at one of the split's rates. A line naming no invoice line takes from none, and at a rate
- * where this correction or an earlier one holds such a line only the running gross is checked,
- * against the invoice's where it has one group there: the base rule assumes every change at the
- * rate came off the invoice's lines. Every line naming one is known to name a line of the invoice.
+ * this correction holds a line other than a reversal, the gross this and earlier corrections take
+ * off there, less what they add, stays within what the invoice charged there (nothing where it has
+ * no group), and, where neither this correction nor an earlier one holds a line naming no invoice
+ * line, the dish rows' base is the one `correctionBaseAtRate` gives after every earlier correction.
+ * A deduction line this correction or an earlier one reverses (rows `checkDeductionReversals` has
+ * passed) takes nothing from the meal; an earlier reversal counts in the running figures at its
+ * rate. Refused with `sale.correction_history_unusable` instead when what is stored cannot be
+ * checked: an invoice line a dish row takes from, a deduction line, or a dish line at a
+ * deduction's rate, with no gross; an earlier correction of an invoice line with no gross; an
+ * invoice breakdown without exactly one group at a deduction's rate or at a rate where the base is
+ * checked. Every line naming an invoice line is known to name a line of the invoice.
  */
 export function checkPartialCorrectionHistory(
   lines: readonly RecordSaleLine[],
@@ -266,14 +262,11 @@ export function checkPartialCorrectionHistory(
   }
   for (const group of breakdown) {
     const rate = basisPoints(group.rate);
-    if (!dishes.some((line) => basisPoints(line.vatRate) === rate)) continue;
-    const atRate = invoice.get(rate);
+    if (lines.every((line) => basisPoints(line.vatRate) !== rate || reversals.includes(line)))
+      continue;
+    const atRate = invoice.get(rate) ?? [];
     const unlinked = unlinkedRates.has(rate);
-    if (atRate?.length !== 1) {
-      if (unlinked) continue;
-      unusable();
-    }
-    const original = atRate[0]!;
+    if (atRate.length !== 1 && !unlinked) unusable();
     const before = prior.get(rate) ?? { base: 0, gross: 0 };
     const reversed = reversals.filter((line) => basisPoints(line.vatRate) === rate);
     const dishBase =
@@ -281,8 +274,10 @@ export function checkPartialCorrectionHistory(
     const gross =
       reversed.reduce((sum, line) => sum + cents(line.lineGross!), 0) -
       (cents(group.base) + cents(group.tax));
-    if (before.gross + gross > original.base + original.tax) refuse();
+    const charged = atRate.reduce((sum, stored) => sum + stored.base + stored.tax, 0);
+    if (before.gross + gross > charged) refuse();
     if (unlinked) continue;
+    const original = atRate[0]!;
     // The original includes advances added back. The prior amounts sum advances and earlier corrections.
     const expected = correctionBaseAtRate(
       basisPointsToDecimal(rate),

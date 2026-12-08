@@ -3244,10 +3244,16 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
       const { saleId: firstId } = await correct(backend, receiptId, {
         total: "2.42",
         lines: [row("Coffee", "1", "21.00", "2.00", "2.42")],
+        partialVatBreakdown: [
+          { rate: decimal("21.00"), base: decimal("2.00"), tax: decimal("0.42") },
+        ],
       });
       const { saleId: secondId } = await correct(backend, receiptId, {
         total: "-5.50",
         lines: [row("Wine", "-1", "10.00", "-5.00", "-5.50", wineId)],
+        partialVatBreakdown: [
+          { rate: decimal("10.00"), base: decimal("-5.00"), tax: decimal("-0.50") },
+        ],
       });
 
       expect(await stored(firstId)).toMatchObject({
@@ -3283,10 +3289,10 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
         }),
       );
 
-      // 13.10 priced fresh is 1.31 tax, 0.30 more than 1.01; the row alone rounds 0.305 to 0.31.
+      // Priced fresh, 14.41 is 13.10 and 1.31, 0.30 more than 1.01; 10% of 3.05 alone rounds to 0.31.
       const { saleId } = await correct(backend, receiptId, {
         total: "3.35",
-        lines: [row("Bread", "1", "10.00", "3.05", "3.36")],
+        lines: [row("Bread", "1", "10.00", "3.05", "3.35")],
         partialVatBreakdown: [
           { rate: decimal("10.00"), base: decimal("3.05"), tax: decimal("0.30") },
         ],
@@ -3305,7 +3311,7 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
       const backend = new KeepsRequestsBackend(suite.db);
       const { saleId: receiptId } = await sell(backend, paellaAndWine());
       const [paellaId] = await lineIds(receiptId);
-      await correct(backend, receiptId, {
+      const { saleId: firstId } = await correct(backend, receiptId, {
         total: "2.20",
         lines: [row("Coffee", "1", "10.00", "2.00", "2.20")],
       });
@@ -3321,7 +3327,134 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
       expect(await stored(saleId)).toMatchObject({
         total: -110,
         vatBreakdown: [{ rate: "10.00", base: "-1.00", tax: "-0.10" }],
+        restatesSaleId: firstId,
       });
+    });
+
+    /** The receipt of one Paella at 10%: 10.05 and 1.01. */
+    async function paellaAlone(backend: FiscalBackend): Promise<SaleId> {
+      const { saleId } = await sell(
+        backend,
+        nineEuroReceipt({
+          total: "11.06",
+          lines: [row("Paella", "1", "10.00", "10.05", "11.06")],
+          settlement: {
+            kind: "immediate",
+            tenders: [{ method: "card", amount: "11.06", tipAmount: "0.00", settledAt: BASE }],
+          },
+        }),
+      );
+      return saleId;
+    }
+
+    function split(...groups: [rate: string, base: string, tax: string][]) {
+      return groups.map(([rate, base, tax]) => ({
+        rate: decimal(rate),
+        base: decimal(base),
+        tax: decimal(tax),
+      }));
+    }
+
+    it("takes a receipt row off at a rate an earlier correction added a dish at, as fresh pricing gives it", async () => {
+      const backend = new KeepsRequestsBackend(suite.db);
+      const receiptId = await paellaAlone(backend);
+      const [paellaId] = await lineIds(receiptId);
+      const { saleId: firstId } = await correct(backend, receiptId, {
+        total: "3.35",
+        lines: [row("Bread", "1", "10.00", "3.05", "3.35")],
+        partialVatBreakdown: split(["10.00", "3.05", "0.30"]),
+      });
+
+      // Priced fresh, the Bread alone is 3.05 and 0.30: less the 13.10 and 1.31 the first left.
+      const { saleId } = await correct(backend, receiptId, {
+        total: "-11.06",
+        lines: [row("Paella", "-1", "10.00", "-10.05", "-11.06", paellaId)],
+        partialVatBreakdown: split(["10.00", "-10.05", "-1.01"]),
+      });
+
+      expect(await stored(saleId)).toMatchObject({
+        total: -1106,
+        restatesSaleId: firstId,
+        restatedTotal: 335,
+        restatedVatBreakdown: [{ rate: "10.00", base: "3.05", tax: "0.30" }],
+      });
+    });
+
+    it("refuses with sale.correction_breakdown_invalid, taking no number, a split whose VAT is not its added lines' gross less their base", async () => {
+      const backend = new KeepsRequestsBackend(suite.db);
+      const receiptId = await paellaAlone(backend);
+
+      // The till prices a 3.36 Bread at 3.05 and 0.31: a 0.30 split leaves a cent of its gross out.
+      const refusal = await refusalOf(backend, receiptId, {
+        total: "3.35",
+        lines: [row("Bread", "1", "10.00", "3.05", "3.36")],
+        partialVatBreakdown: split(["10.00", "3.05", "0.30"]),
+      });
+
+      expect(refusal).toMatchObject({ code: "sale.correction_breakdown_invalid" });
+      expect(await rectSeriesNext()).toBe(1);
+      expect(backend.requests).toHaveLength(0);
+    });
+
+    it.each([
+      { name: "files", tenPercent: "0.10", twentyOnePercent: "0.21", code: undefined },
+      {
+        name: "refuses with sale.correction_breakdown_invalid",
+        tenPercent: "0.20",
+        twentyOnePercent: "0.11",
+        code: "sale.correction_breakdown_invalid",
+      },
+    ])(
+      "$name a split of 2.31 added at 10% and 21% whose VAT is $tenPercent and $twentyOnePercent",
+      async ({ tenPercent, twentyOnePercent, code }) => {
+        const backend = new KeepsRequestsBackend(suite.db);
+        const { saleId: receiptId } = await sell(backend, paellaAndWine());
+        const coffee = row("Coffee", "1", "10.00", "1.00", "1.10");
+        const tea = { ...row("Tea", "1", "21.00", "1.00", "1.21"), lineNo: 2 };
+
+        const change = {
+          total: "2.31",
+          lines: [coffee, tea],
+          partialVatBreakdown: split(
+            ["10.00", "1.00", tenPercent],
+            ["21.00", "1.00", twentyOnePercent],
+          ),
+        };
+
+        if (code === undefined) {
+          const { saleId } = await correct(backend, receiptId, change);
+          expect((await stored(saleId)).vatBreakdown).toEqual([
+            { rate: "10.00", base: "1.00", tax: "0.10" },
+            { rate: "21.00", base: "1.00", tax: "0.21" },
+          ]);
+        } else {
+          expect(await refusalOf(backend, receiptId, change)).toMatchObject({ code });
+          expect(await rectSeriesNext()).toBe(1);
+          expect(backend.requests).toHaveLength(0);
+        }
+      },
+    );
+
+    it("refuses with sale.correction_breakdown_invalid, taking no number, a line naming no row that takes more at a rate than was added there", async () => {
+      const backend = new KeepsRequestsBackend(suite.db);
+      const { saleId: receiptId } = await sell(backend, paellaAndWine());
+      await correct(backend, receiptId, {
+        total: "1.21",
+        lines: [row("Tea", "1", "21.00", "1.00", "1.21")],
+        partialVatBreakdown: split(["21.00", "1.00", "0.21"]),
+      });
+      const next = await rectSeriesNext();
+
+      // The bill stays at 15.29, but 21% stands at 1.21 and this takes 2.42 off there.
+      const refusal = await refusalOf(backend, receiptId, {
+        total: "-2.42",
+        lines: [row("Tea", "-2", "21.00", "-2.00", "-2.42")],
+        partialVatBreakdown: split(["21.00", "-2.00", "-0.42"]),
+      });
+
+      expect(refusal).toMatchObject({ code: "sale.correction_breakdown_invalid" });
+      expect(await rectSeriesNext()).toBe(next);
+      expect(backend.requests).toHaveLength(1);
     });
   });
 

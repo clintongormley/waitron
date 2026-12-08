@@ -442,10 +442,7 @@ it("refuses with 400, writing nothing, a correction whose VAT split does not add
   correction.total = "-5.00";
   await refuses(body, "sale.correction_breakdown_invalid", 400);
 });
-it.each([
-  { change: "-1.10", sign: "-", quantity: "-1" },
-  { change: "+1.10", sign: "", quantity: "1" },
-])(
+it.each([{ change: "-1.10", sign: "-", quantity: "-1" }])(
   "files by differences, refusing nothing, a change of $change at a rate the receipt does not carry",
   async ({ sign, quantity }) => {
     const before = await snapshot();
@@ -489,6 +486,50 @@ it.each([
     expect(after.events).toMatchObject([{ kind: "resolved", remedyRegistroId: result.registroId }]);
   },
 );
+it("restates, refusing nothing, a change of +1.10 at a rate the receipt does not carry", async () => {
+  const before = await snapshot();
+  correction.total = "1.10";
+  correction.lines[0] = {
+    ...correction.lines[0]!,
+    quantity: "1",
+    unitPrice: "1.00",
+    vatRate: "10.00",
+    lineTotal: "1.00",
+  };
+  const res = await send();
+  expect(res.status).toBe(200);
+  const result = (await res.json()) as { saleId: string; registroId: string };
+  const after = await snapshot();
+  expect(after.records).toHaveLength(2);
+  expect(after.records[1]).toMatchObject({
+    id: result.registroId,
+    tipoFactura: "R5",
+    tipoRectificativa: "S",
+    importeTotal: "13.20",
+    cuotaTotal: "2.20",
+    importeRectificacion: { BaseRectificada: "10.00", CuotaRectificada: "2.10" },
+    facturasRectificadas: {
+      IDFacturaRectificada: [
+        {
+          IDEmisorFactura: before.records[0]!.idEmisorFactura,
+          NumSerieFactura: "GA/1",
+          FechaExpedicionFactura: "01-03-2026",
+        },
+      ],
+    },
+  });
+  expect(after.sales.find((row) => row.id === result.saleId)).toMatchObject({
+    correctsSaleId: before.sales[0]!.id,
+    total: 110,
+    restatesSaleId: before.sales[0]!.id,
+    restatedTotal: 1320,
+    restatedVatBreakdown: [
+      { rate: "21.00", base: "10.00", tax: "2.10" },
+      { rate: "10.00", base: "1.00", tax: "0.10" },
+    ],
+  });
+  expect(after.events).toMatchObject([{ kind: "resolved", remedyRegistroId: result.registroId }]);
+});
 it("files by differences a change whose restated VAT would be more than 10.00 from its base times its rate", async () => {
   const backend = new VerifactuBackend({
     db: suite.db,
