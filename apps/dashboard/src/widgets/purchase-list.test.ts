@@ -1,5 +1,6 @@
 import { useLocale } from "../testing/locale-setup.js";
 import { afterEach, describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import { regimeName } from "../i18n/domain.js";
@@ -9,6 +10,15 @@ import { PurchaseList } from "./purchase-list.js";
 useLocale("es-ES");
 
 afterEach(cleanupWidgets);
+
+function dangerColour(root: ShadowRoot): string {
+  const probe = document.createElement("span");
+  probe.style.color = "var(--wt-color-danger)";
+  root.append(probe);
+  const colour = getComputedStyle(probe).color;
+  probe.remove();
+  return colour;
+}
 
 function invoice(overrides: Partial<PurchaseInvoice> = {}): PurchaseInvoice {
   return {
@@ -28,6 +38,23 @@ function invoice(overrides: Partial<PurchaseInvoice> = {}): PurchaseInvoice {
 }
 
 describe("purchase-list", () => {
+  it("keeps a row's Delete secondary at rest and turns it red only on hover", async () => {
+    const { el } = await mountWidget<PurchaseList>("dashboard-purchase-list", {
+      invoices: [invoice()],
+    });
+    const trigger = el.shadowRoot!.querySelector<HTMLElement & { variant: string }>(
+      "[data-test=delete-pi-1]",
+    )!;
+    expect(trigger.variant).toBe("secondary");
+    const inner = trigger.shadowRoot!.querySelector("button")!;
+    const red = dangerColour(trigger.shadowRoot!);
+    expect(getComputedStyle(inner).borderTopColor).not.toBe(red);
+    expect(getComputedStyle(inner).color).not.toBe(red);
+    await userEvent.hover(inner);
+    expect(getComputedStyle(inner).borderTopColor).toBe(red);
+    expect(getComputedStyle(inner).color).toBe(red);
+  });
+
   it("renders one wt-card row per invoice", async () => {
     const invoices = [invoice({ id: "a" }), invoice({ id: "b" }), invoice({ id: "c" })];
     const { el } = await mountWidget<PurchaseList>("dashboard-purchase-list", { invoices });

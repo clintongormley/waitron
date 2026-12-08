@@ -1207,7 +1207,7 @@ describe("Save", () => {
 
   it("maps the other refusals to their messages", async () => {
     const cases: [unknown, string][] = [
-      [{ code: "hours.clock_changed" }, "The business-day start changed. Reload hours."],
+      [{ code: "hours.clock_changed" }, "The business-day start changed."],
       [
         { code: "special_day.invalid", params: { field: "dates.1.date", reason: "overlap" } },
         "15 Dec 2026 meets another of these dates.",

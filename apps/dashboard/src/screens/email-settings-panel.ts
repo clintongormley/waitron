@@ -37,6 +37,10 @@ export class EmailSettingsPanel extends LitElement {
       .summary {
         overflow-wrap: anywhere;
       }
+      .card-action.accent-danger::part(button):hover {
+        border-color: var(--wt-color-danger);
+        color: var(--wt-color-danger);
+      }
       .actions {
         display: flex;
         flex-wrap: wrap;
@@ -262,7 +266,8 @@ export class EmailSettingsPanel extends LitElement {
                   view.settings
                     ? html`<wt-button
                         data-test="remove"
-                        variant="danger"
+                        variant="secondary"
+                        class="card-action accent-danger"
                         .disabled=${this.removing}
                         @click=${() => {
                           if (

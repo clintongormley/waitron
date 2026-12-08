@@ -1777,8 +1777,8 @@ export const CODE_MESSAGES: Readonly<
     es: "Las fechas de la ausencia no son válidas.",
   },
   "purchase.not_found": {
-    en: "That purchase invoice could not be found",
-    es: "No se ha encontrado esa factura recibida",
+    en: "That purchase invoice could not be found.",
+    es: "No se ha encontrado esa factura recibida.",
   },
   "purchase.duplicate": {
     en: "That supplier invoice is already recorded",

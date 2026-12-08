@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { DashboardApi } from "../api/client.js";
 import type { EmailSettingsView } from "../api/email-theme-api.js";
@@ -425,6 +426,29 @@ it("ignores a save notification from another child while the credential editor i
   await el.updateComplete;
   expect(q(el, "dashboard-email-settings-form")).toBe(form);
   expect(read).toHaveBeenCalledOnce();
+});
+
+function dangerColour(root: ShadowRoot): string {
+  const probe = document.createElement("span");
+  probe.style.color = "var(--wt-color-danger)";
+  root.append(probe);
+  const colour = getComputedStyle(probe).color;
+  probe.remove();
+  return colour;
+}
+
+it("keeps Remove mail server secondary at rest and turns it red only on hover", async () => {
+  const { el } = await mount();
+  await vi.waitFor(() => expect(q(el, "[data-test=remove]")).not.toBeNull());
+  const trigger = q(el, "[data-test=remove]") as HTMLElement & { variant: string };
+  expect(trigger.variant).toBe("secondary");
+  const inner = trigger.shadowRoot!.querySelector("button")!;
+  const red = dangerColour(trigger.shadowRoot!);
+  expect(getComputedStyle(inner).borderTopColor).not.toBe(red);
+  expect(getComputedStyle(inner).color).not.toBe(red);
+  await userEvent.hover(inner);
+  expect(getComputedStyle(inner).borderTopColor).toBe(red);
+  expect(getComputedStyle(inner).color).toBe(red);
 });
 
 async function askToRemove(el: Panel) {

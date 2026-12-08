@@ -1623,3 +1623,8 @@ it("words each takeaway VAT refusal's rate and reason in Spanish", () => {
     "Esta variante tiene cambios de IVA para llevar programados, así que conserva un IVA propio.",
   );
 });
+
+it("ends the missing purchase invoice refusal with a full stop in English and Spanish", () => {
+  expect(codeMessage("purchase.not_found", "en")).toBe("That purchase invoice could not be found.");
+  expect(codeMessage("purchase.not_found", "es")).toBe("No se ha encontrado esa factura recibida.");
+});

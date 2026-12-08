@@ -259,7 +259,7 @@ it.each([
   },
 );
 it.each([
-  [{ code: "hours.clock_changed" }, "The business-day start changed. Reload hours."],
+  [{ code: "hours.clock_changed" }, "The business-day start changed."],
   [clockChangeConflict, clockChangeConflictSentence],
   [
     { code: "season.invalid", params: { field: "delete", reason: "last" } },
