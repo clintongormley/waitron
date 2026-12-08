@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { setLocale } from "../i18n/t.js";
-import { cleanupWidgets, distance, paintedAt, rgb } from "../widgets/test-helpers.js";
+import { cleanupWidgets, distance, paintedPoints, rgb } from "../widgets/test-helpers.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import {
   beer,
@@ -28,6 +28,27 @@ function orderArea(el: HTMLElement, wide: boolean): { left: number; right: numbe
   return { left: box.left + parseFloat(getComputedStyle(pane).borderLeftWidth), right: box.right };
 }
 
+const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+
+/** Reads pixels from one screenshot of `host`, taken at the first read after the next frame and
+ * again only once `changed()` says the page has moved. */
+function shots(host: HTMLElement) {
+  let read: ((x: number, y: number) => number[]) | null = null;
+  return {
+    changed() {
+      read = null;
+    },
+    async at(x: number, y: number): Promise<number[]> {
+      if (read === null) {
+        await frame();
+        read = await paintedPoints(host);
+      }
+      return read(x, y);
+    },
+  };
+}
+type Shots = ReturnType<typeof shots>;
+
 it.each([
   // width, height, handheld, the quantity's left edge in a 24 px page padding. The browser window
   // is 720 px tall, so no frame here is scaled to fit it and a screenshot holds each pixel as drawn.
@@ -51,6 +72,7 @@ it.each([
     expect(lined.filter((row) => row.matches(".sent-row")).length).toBeGreaterThanOrEqual(2);
     expect(lined.some((row) => row.matches(".reminder"))).toBe(true);
     const area = orderArea(el, width === 1024);
+    const shot = shots(host);
     for (const row of lined) {
       const quantity = row.querySelector(".row-qty");
       if (quantity !== null) expect(quantity.getBoundingClientRect().left).toBe(quantityLeft);
@@ -58,8 +80,8 @@ it.each([
       const line = rgb(getComputedStyle(row).borderBottomColor);
       const y = Math.ceil(box.bottom) - 1;
       for (const x of [area.left, area.right - 1]) {
-        const painted = await paintedAt(host, x, y);
-        const above = await paintedAt(host, x, y - 3);
+        const painted = await shot.at(x, y);
+        const above = await shot.at(x, y - 3);
         const where = `${row.className} at x ${x}: ${painted}, above it ${above}`;
         expect(distance(painted, line), where).toBeLessThan(3);
         expect(distance(above, line), where).toBeGreaterThan(10);
@@ -86,8 +108,9 @@ it("an opened sent row keeps its frame inside the list, its line not drawn to th
   const line = rgb(getComputedStyle(others).borderBottomColor);
   const frame = rgb(getComputedStyle(opened).borderBottomColor);
   const y = Math.ceil(box.bottom) - 1;
+  const shot = shots(host);
   for (const x of [0, Math.floor(box.left) - 2, Math.ceil(box.right) + 1, window.innerWidth - 1]) {
-    const painted = await paintedAt(host, x, y);
+    const painted = await shot.at(x, y);
     expect(distance(painted, line), `x ${x}: ${painted}`).toBeGreaterThan(10);
     expect(distance(painted, frame), `x ${x}: ${painted}`).toBeGreaterThan(10);
   }
@@ -100,32 +123,66 @@ function lineColour(el: HTMLElement) {
   return rgb(getComputedStyle(row).borderBottomColor);
 }
 
-/** Scrolls `row` into view and checks its line and its own background reach the order area's
- * sides: the line at its last pixel row, from `edge` px in, the background at its middle 2 px
- * inside each side. */
+/** Waits until `row` has stayed put for a few frames, so a smooth reveal has finished. */
+async function settled(row: HTMLElement): Promise<void> {
+  let still = 0;
+  let last = row.getBoundingClientRect().top;
+  for (let frames = 0; frames < 300 && still < 5; frames++) {
+    await frame();
+    const top = row.getBoundingClientRect().top;
+    still = top === last ? still + 1 : 0;
+    last = top;
+  }
+}
+
+/** Whether `row` is drawn whole, clear of the screen's top bar, the order dock and the pane's
+ * scrolled-out parts. */
+function clear(el: HTMLElement, row: HTMLElement): boolean {
+  const box = row.getBoundingClientRect();
+  const rect = (selector: string) =>
+    el.shadowRoot!.querySelector<HTMLElement>(selector)?.getBoundingClientRect();
+  const pane = rect("[data-draft-pane]")!;
+  const top = Math.max(0, rect("[data-order-top-bar]")?.bottom ?? 0, pane.top);
+  const bottom = Math.min(
+    window.innerHeight,
+    rect("[data-order-dock]")?.top ?? Infinity,
+    pane.bottom,
+  );
+  return box.top >= top && box.bottom <= bottom;
+}
+
+/** Waits for `row` to settle, scrolls it into view unless it is already clear, and checks its line and its own background
+ * reach the order area's sides: the line at its last pixel row, from `edge` px in, the background
+ * at its middle 2 px inside each side. */
 async function reachesSides(
   el: HTMLElement,
-  host: HTMLElement,
+  shot: Shots,
   row: HTMLElement,
   area: { left: number; right: number },
   edge = 0,
 ): Promise<void> {
-  row.scrollIntoView({ block: "center" });
-  await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+  const top = row.getBoundingClientRect().top;
+  await settled(row);
+  if (row.getBoundingClientRect().top !== top) shot.changed();
+  if (!clear(el, row)) {
+    row.scrollIntoView({ block: "center" });
+    await settled(row);
+    shot.changed();
+  }
   const box = row.getBoundingClientRect();
   const line = lineColour(el);
   const fill = rgb(getComputedStyle(row).backgroundColor);
   const y = Math.ceil(box.bottom) - 1;
   const middle = Math.round((box.top + box.bottom) / 2);
   for (const x of [area.left + edge, area.right - 1]) {
-    const painted = await paintedAt(host, x, y);
-    const above = await paintedAt(host, x, y - 3);
+    const painted = await shot.at(x, y);
+    const above = await shot.at(x, y - 3);
     const where = `${row.className} line at x ${x}: ${painted}, above it ${above}`;
     expect(distance(painted, line), where).toBeLessThan(3);
     expect(distance(above, line), where).toBeGreaterThan(10);
   }
   for (const x of [area.left + edge + 2, area.right - 3]) {
-    const painted = await paintedAt(host, x, middle);
+    const painted = await shot.at(x, middle);
     expect(distance(painted, fill), `${row.className} fill at x ${x}: ${painted}`).toBeLessThan(3);
   }
 }
@@ -155,8 +212,9 @@ it.each([
     expect(drafts.length).toBeGreaterThanOrEqual(2);
     expect(drafts.some((row) => row.hasAttribute("data-last-added"))).toBe(true);
     const area = orderArea(el, width === 1024);
+    const shot = shots(host);
     for (const row of drafts) {
-      await reachesSides(el, host, row, area);
+      await reachesSides(el, shot, row, area);
       expect(row.querySelector(".row-qty")!.getBoundingClientRect().left).toBe(quantityLeft);
     }
   },
@@ -184,7 +242,8 @@ it.each([
     const ended = draftEntries(el).find((row) => row.matches(".period-ended-entry"))!;
     // The amber edge, a --wt-space-1 wide, takes the line's first pixels as it did before.
     const amberWidth = parseFloat(getComputedStyle(ended).getPropertyValue("--wt-space-1"));
-    await reachesSides(el, host, ended, area, amberWidth);
+    const shot = shots(host);
+    await reachesSides(el, shot, ended, area, amberWidth);
     expect(ended.querySelector(".row-qty")!.getBoundingClientRect().left).toBe(quantityLeft);
     const probe = ended.appendChild(document.createElement("span"));
     probe.style.color = "var(--wt-color-warning)";
@@ -193,19 +252,21 @@ it.each([
     const middle = Math.round(
       (ended.getBoundingClientRect().top + ended.getBoundingClientRect().bottom) / 2,
     );
-    expect(distance(await paintedAt(host, area.left + 1, middle), amber)).toBeLessThan(3);
+    expect(distance(await shot.at(area.left + 1, middle), amber)).toBeLessThan(3);
 
     el.shadowRoot!.querySelector<HTMLElement>('[data-split-draft-line="0"]')!.click();
     await el.updateComplete;
+    shot.changed();
     await reachesSides(
       el,
-      host,
+      shot,
       el.shadowRoot!.querySelector<HTMLElement>(".draft-family-controls")!,
       area,
     );
 
     await tickToSelect(el, 1);
+    shot.changed();
     const ticked = draftEntries(el).find((row) => row.hasAttribute("data-ticked"))!;
-    await reachesSides(el, host, ticked, area);
+    await reachesSides(el, shot, ticked, area);
   },
 );
