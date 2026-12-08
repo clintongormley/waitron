@@ -508,7 +508,7 @@ describe("change versus tip (design §8 test 1)", () => {
     });
   });
 
-  it("refuses to record €10.00 of cash as a tip, writing nothing: cash carries no tip", async () => {
+  it("refuses €10.00 of cash marked as a tip, writing nothing", async () => {
     const billId = await bill();
 
     const paid = await pay(billId, {

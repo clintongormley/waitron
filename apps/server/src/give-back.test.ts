@@ -3866,7 +3866,7 @@ describe("POST …/give-back: resends checked against the press's own fields", (
     );
   });
 
-  it("answers a cash extra-only resend as its first send, writing nothing, and refuses its ids reused for goodwill plus the extra", async () => {
+  it("answers an extra-only resend in cash as its first send, writing nothing, and refuses its ids reused for goodwill plus the extra", async () => {
     const b = await tab(FIVE);
     const saleId = await pay(b, [{ reader: "34.00" }], "3.00");
     const card = await tenderOf(saleId, "card");
