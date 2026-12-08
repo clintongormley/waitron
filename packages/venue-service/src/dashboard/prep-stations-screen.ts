@@ -181,6 +181,11 @@ export class PrepStationsScreen extends LitElement {
   };
   @state() private stationEditBusy = false;
   @state() private stationEditRefusal?: StationRefusal;
+  #pendingLinkedSave?: Promise<void>;
+
+  blocksNavigation(): false | Promise<void> {
+    return this.#pendingLinkedSave ?? false;
+  }
   readonly #url = new UrlStateController(
     this,
     () => {
@@ -197,8 +202,7 @@ export class PrepStationsScreen extends LitElement {
         this.requestUpdate();
       }
       this.#url.write({ dashboard: "prep-stations", view: this.tab, station: id, cell }, true);
-      if (id === this.#closingStation || id === this.#addressStation) return;
-      this.#closingStation = undefined;
+      if (id === this.#addressStation) return;
       this.#linkedStation = this.#addressStation = id;
       if (id !== null) {
         if (this.view) this.#openLinkedStation();
@@ -216,7 +220,6 @@ export class PrepStationsScreen extends LitElement {
     },
   );
   readonly #stationHistory = new DialogEntryHistory(this.#url, "station");
-  #closingStation?: string;
   #stationOpener?: HTMLElement;
   #linkedStation: string | null = null;
   #addressStation: string | null = null;
@@ -720,14 +723,10 @@ export class PrepStationsScreen extends LitElement {
     const id = edit && this.#linkedEdit === edit.token ? edit.station.id : undefined;
     this.#clearStationEditor();
     if (id === undefined || this.#url.read("station") !== id) return;
-    this.#closingStation = id;
     if (!navigationGuardFor(window)?.hasPendingNavigation) {
       void this.#stationHistory.close(id);
       // A standalone address replacement doesn't notify the screen.
-      if (this.#url.read("station") === null) {
-        this.#closingStation = undefined;
-        this.#addressStation = null;
-      }
+      if (this.#url.read("station") === null) this.#addressStation = null;
     }
   }
   #editStation(station: PrepStation) {
@@ -842,7 +841,7 @@ export class PrepStationsScreen extends LitElement {
     // never sent this save and cannot answer saved(); that one closes unless the person has
     // changed it since.
     if (shown === sender ? shown.saved() : shown?.dirty === false) this.#closeStationEditor();
-    await this.#load({ coverage: true });
+    void this.#load({ coverage: true });
   }
   #stationEditor() {
     const edit = this.stationEdit;
@@ -864,13 +863,20 @@ export class PrepStationsScreen extends LitElement {
         .stations=${this.#colourUsers()}
         .canManagePrinters=${canManagePrinters}
         .refusal=${this.stationEditRefusal}
-        @station-save=${(event: CustomEvent<StationEditorSubmission>) => {
+        @station-save=${async (event: CustomEvent<StationEditorSubmission>) => {
           event.stopPropagation();
-          void this.#saveStationEdit(
+          const write = this.#saveStationEdit(
             token,
             event.currentTarget as HTMLElementTagNameMap["prep-station-editor"],
             event.detail,
           );
+          if (this.#linkedEdit === token && !this.#pendingLinkedSave)
+            this.#pendingLinkedSave = write;
+          try {
+            await write;
+          } finally {
+            if (this.#pendingLinkedSave === write) this.#pendingLinkedSave = undefined;
+          }
         }}
         @station-close=${(event: Event) => {
           event.stopPropagation();

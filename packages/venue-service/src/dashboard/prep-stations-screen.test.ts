@@ -2088,19 +2088,42 @@ describe("a link naming a station", () => {
       { ...view.stations[0]!, id: "grill", name: "Grill", active: false },
     ],
   };
-  it("offers the same station link on the row and in its Edit menu", async () => {
+  it("offers the same escaped station address on the row and in its Edit menu", async () => {
+    const id = "bar / service";
+    const address = "/prep-stations/view/stations/station/bar%20%2F%20service";
     history.replaceState(null, "", "/prep-stations/view/stations");
-    const el = await mount(api());
+    const a = api({
+      load: vi.fn().mockResolvedValue({ ...view, stations: [{ ...view.stations[0]!, id }] }),
+    });
+    const el = await mount(a);
     const row = stationTable(el)!.querySelector("a.row-activate");
-    const edit = q(el, 'a[data-test="edit-bar"]');
-    expect(row?.getAttribute("href")).toBe("/prep-stations/view/stations/station/bar");
-    expect(edit?.getAttribute("href")).toBe("/prep-stations/view/stations/station/bar");
+    const edit = q(el, `a[data-test="edit-${id}"]`);
+    expect(row?.getAttribute("href")).toBe(address);
+    expect(edit?.getAttribute("href")).toBe(address);
     expect(row?.getAttribute("aria-label")).toContain("Bar");
 
     const push = vi.spyOn(history, "pushState");
     edit!.click();
+    await expect.poll(() => stationEditor(el)?.station?.id).toBe(id);
+    expect(writtenPaths(push)).toEqual([address]);
+  });
+
+  it("closes a pasted station editor and explains why when a live read finds it gone", async () => {
+    const liveData = new LiveData();
+    const load = vi
+      .fn()
+      .mockResolvedValueOnce(view)
+      .mockResolvedValue({ ...view, stations: [] });
+    history.replaceState(null, "", "/prep-stations/view/stations/station/bar");
+    const el = await mount(api({ liveData, load }));
     await expect.poll(() => stationEditor(el)?.station?.id).toBe("bar");
-    expect(writtenPaths(push)).toEqual(["/prep-stations/view/stations/station/bar"]);
+
+    liveData.invalidate([{ type: "kitchen_stations", id: "bar" }]);
+    await expect.poll(() => stationEditor(el)).toBeNull();
+    expect(location.pathname).toBe("/prep-stations/view/stations");
+    expect(q(el, 'p[role="alert"]')?.textContent).toBe(
+      VENUE_SERVICE_STRINGS.en["prep.station_not_found"],
+    );
   });
 
   it("opens that station's editor once the stations have loaded", async () => {

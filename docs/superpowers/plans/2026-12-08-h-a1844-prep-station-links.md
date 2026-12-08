@@ -47,3 +47,8 @@ list. Closing a pasted link leaves the list open.
   light and dark, at phone and desktop widths. Update `docs/backlog.md`.
 
 Expect +75–125/−10–30 product lines and +125–215/−0–15 test lines. Scope is saved Prep stations.
+
+The watcher cleared one addition on 8 December at 08:18 CET. Use the dashboard’s existing
+pending-write hook in `index.ts` for a station editor opened by its address. If Back is pressed
+during Save, the dashboard waits for the write. It takes the original step once on success and
+asks before leaving the draft on a refusal. The dashboard test covers both replies.
