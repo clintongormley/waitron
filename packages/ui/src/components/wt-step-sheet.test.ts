@@ -296,6 +296,25 @@ describe("modal sheets", () => {
     expect(reasons).toEqual(["close"]);
   });
 
+  it("keeps a modal that is not a form to the form width at a wide window", async () => {
+    const original = [window.innerWidth, window.innerHeight] as const;
+    try {
+      await page.viewport(1280, 800);
+      const el = await openSheet("modal");
+      const dialog = el.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+      const box = dialog.getBoundingClientRect();
+      expect(box.width).toBeLessThan(1280);
+    } finally {
+      await page.viewport(...original);
+    }
+  });
+
+  it("draws no close cross on a form without a close label", async () => {
+    const el = await openSheet("modal form-layout");
+    await expect.element(page.getByRole("dialog", { name: "Why?" })).toBeVisible();
+    expect(el.shadowRoot!.querySelector("wt-icon-button")).toBeNull();
+  });
+
   it("keeps an open form docked on a phone and centred on either side of a resize", async () => {
     const viewport = { width: window.innerWidth, height: window.innerHeight };
     try {
@@ -477,6 +496,13 @@ describe("events", () => {
     expect(back(el)).toBeNull();
   });
 
+  it("sends wt-step-sheet-dismiss for a form's close cross, keeping its click inside", async () => {
+    const { events, clicks } = await openInShadow('modal form-layout close-label="Close refund"');
+    await page.getByRole("button", { name: "Close refund" }).click();
+    expect(events.map((event) => event.detail)).toEqual([{ reason: "close" }]);
+    expect(clicks).toEqual([]);
+  });
+
   it("sends wt-step-sheet-dismiss for Escape, claiming the key, and stays open until its page closes it", async () => {
     const { el, events } = await openInShadow();
     const keys: KeyboardEvent[] = [];
@@ -554,6 +580,13 @@ describe("busy", () => {
     expect(sheet(el).hasAttribute("aria-busy")).toBe(false);
     await userEvent.click(row);
     expect(taps).toHaveLength(1);
+  });
+
+  it("leaves a row's tick box as it was when tapped while busy", async () => {
+    const el = await openSheet("busy", '<label><input type="checkbox" />Refund the tip</label>');
+    const tick = el.querySelector("input")!;
+    await userEvent.click(tick);
+    expect(tick.checked).toBe(false);
   });
 });
 
@@ -916,6 +949,19 @@ describe("continuing a menu sheet from its anchor", () => {
     expect(sheet(el).getBoundingClientRect().bottom).toBeGreaterThan(300);
   });
 
+  it("follows a floor that replaced its first one when that grows", async () => {
+    const { el } = await flooredSheet(6, "bottom: 0; height: 80px", 200);
+    const next = document.createElement("div");
+    next.style.cssText = "position: fixed; right: 0; bottom: 0; width: 400px; height: 80px";
+    host.append(next);
+    el.floor = next;
+    await el.updateComplete;
+    await frames(4);
+    expect(sheet(el).getBoundingClientRect().bottom).toBeCloseTo(712, 0);
+    next.style.height = "145px";
+    await expect.poll(() => sheet(el).getBoundingClientRect().bottom).toBeCloseTo(655 - 8, 0);
+  });
+
   it("grows up from its floor, rows whole, when a message arrives once it is held there", async () => {
     const { el } = await flooredSheet(6, "bottom: 0; height: 80px", 200);
     // Placements started by opening have finished, so only the message can move it now.
@@ -1012,6 +1058,46 @@ describe("continuing a menu sheet from its anchor", () => {
     const box = sheet(el).getBoundingClientRect();
     expect(box.height).toBeGreaterThan(height + 100);
     expect(box.bottom).toBeLessThanOrEqual(792.5);
+  });
+
+  it("still follows a row it already held when its page adds another, hidden, row", async () => {
+    await page.viewport(1280, 800);
+    const { el } = await anchoredSheet("right: 30px; top: 100px", 'align="end"');
+    const opener = el.anchor as HTMLElement;
+    await frames(2);
+    const { height } = sheet(el).getBoundingClientRect();
+    opener.style.top = `${792 - height - 8 - 44}px`;
+    el.reposition();
+    el.insertAdjacentHTML("beforeend", "<button hidden>Comp the dish</button>");
+    await frames(2);
+    const row = el.querySelectorAll("button")[3]!;
+    row.style.blockSize = `${row.getBoundingClientRect().height + 120}px`;
+    await frames(4);
+    const rows = sheet(el).querySelector<HTMLElement>('[part="rows"]')!;
+    expect(rows.scrollHeight).toBeLessThanOrEqual(rows.clientHeight + 1);
+    expect(sheet(el).getBoundingClientRect().height).toBeGreaterThan(height + 100);
+  });
+
+  it("follows a row that grows once it is closed and opened again", async () => {
+    await page.viewport(1280, 800);
+    const { el } = await anchoredSheet("right: 30px; top: 100px", 'align="end"');
+    const opener = el.anchor as HTMLElement;
+    el.open = false;
+    await el.updateComplete;
+    el.open = true;
+    await el.updateComplete;
+    await frames(2);
+    const { height } = sheet(el).getBoundingClientRect();
+    opener.style.top = `${792 - height - 8 - 44}px`;
+    el.reposition();
+    expect(sheet(el).getBoundingClientRect().bottom).toBeCloseTo(792, 0);
+    await frames(2);
+    const row = el.querySelector<HTMLElement>("button:last-of-type")!;
+    row.style.blockSize = `${row.getBoundingClientRect().height + 120}px`;
+    await frames(4);
+    const rows = sheet(el).querySelector<HTMLElement>('[part="rows"]')!;
+    expect(rows.scrollHeight).toBeLessThanOrEqual(rows.clientHeight + 1);
+    expect(sheet(el).getBoundingClientRect().height).toBeGreaterThan(height + 100);
   });
 
   it("stops watching a row once it leaves the sheet", async () => {
@@ -1333,6 +1419,42 @@ describe("continuing a menu sheet from its anchor", () => {
     await expect.poll(phone).toEqual([0, 390, 844]);
     expect(el.hasAttribute("data-sheet-panel")).toBe(false);
   });
+
+  it.each([
+    { width: 390, seenFromFirstFrame: true },
+    { width: 1280, seenFromFirstFrame: false },
+  ])(
+    "opened with no menu open at $width wide, dims the page from its first frame",
+    async ({ width, seenFromFirstFrame }) => {
+      await page.viewport(width, 900);
+      const el = (await mount(
+        `<wt-step-sheet heading="Move to station">${ROWS}</wt-step-sheet>`,
+      )) as WtStepSheet;
+      const opener = document.createElement("button");
+      opener.style.cssText = "position: fixed; width: 44px; height: 44px; left: 300px; top: 600px";
+      host.append(opener);
+      el.anchor = opener;
+      const seen: { shown: boolean; dimmed: boolean }[] = [];
+      let running = true;
+      const tick = () => {
+        if (!running) return;
+        seen.push({
+          shown: sheet(el).checkVisibility({ opacityProperty: true }),
+          dimmed: getComputedStyle(layer(el)).backgroundColor !== "rgba(0, 0, 0, 0)",
+        });
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      el.open = true;
+      await el.updateComplete;
+      await frames(3);
+      running = false;
+      expect(seen.length).toBeGreaterThan(2);
+      expect(seen.filter((frame) => !frame.dimmed)).toEqual([]);
+      expect(seen[0]!.shown).toBe(seenFromFirstFrame);
+      expect(seen.at(-1)!.shown).toBe(true);
+    },
+  );
 });
 
 describe("on a phone, keeping clear of the row it acts on", () => {
@@ -1347,11 +1469,19 @@ describe("on a phone, keeping clear of the row it acts on", () => {
   /** A 390 × 844 order 2000 px long that scrolls under a 60 px header, scrolled `scrolled` px, with
    * a 100 px row at `rowTop` in it, and a step of `count` reasons, then `after`, opened on that row.
    * With `fits` the order is 844 px long; with `scrolls: false` it is that long and cannot scroll;
-   * `length` sets its length instead. */
+   * `length` sets its length instead; `keyboard` is the on-screen keyboard's height. */
   async function phoneStep(
     rowTop: number,
     count: number,
-    { clear = true, scrolls = true, fits = false, length = 0, scrolled = 0, after = "" } = {},
+    {
+      clear = true,
+      scrolls = true,
+      fits = false,
+      length = 0,
+      scrolled = 0,
+      after = "",
+      keyboard = "",
+    } = {},
   ) {
     await page.viewport(390, 844);
     const order = document.createElement("div");
@@ -1368,6 +1498,7 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     host.append(order);
     order.scrollTop = scrolled;
     if (clear) step.clear = row;
+    if (keyboard) host.style.setProperty("--wt-keyboard-inset", keyboard);
     await opened(step);
     return { step, row, order };
   }
@@ -1506,6 +1637,16 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     expect(removed.order.scrollHeight).toBe(2000);
   });
 
+  it("leaves the order alone when the window resizes after it closed", async () => {
+    const { step, order } = await phoneStep(1900, 3, { scrolled: 1156 });
+    step.open = false;
+    await step.updateComplete;
+    await page.viewport(390, 800);
+    await frames(2);
+    expect(order.style.paddingBlockEnd).toBe("");
+    expect(order.scrollTop).toBe(1156);
+  });
+
   it("puts an order's own padding back as it was, even one marked important", async () => {
     const { step, row, order } = await phoneStep(1900, 3, { scrolled: 1156, clear: false });
     order.style.setProperty("padding-block-end", "10px", "important");
@@ -1588,6 +1729,7 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     await frames(3);
     expect(box(sheet(first)).top).toBeLessThan(box(sheet(second)).top);
     expect(box(row).bottom).toBeCloseTo(box(sheet(first)).top - 8, 0);
+    expect(rows(first).scrollHeight).toBeLessThanOrEqual(rows(first).clientHeight + 1);
   });
 
   it("gives the room back when it no longer keeps clear of a row", async () => {
@@ -1702,6 +1844,12 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     const { step, row } = await phoneStep(700, 5, { after: go });
     expect(box(row).bottom).toBeCloseTo(box(sheet(step)).top - 8, 0);
     expect(rows(step).scrollHeight).toBeLessThanOrEqual(rows(step).clientHeight);
+  });
+
+  it("scrolls a row 8 px above a sheet raised by the on-screen keyboard", async () => {
+    const { step, row } = await phoneStep(500, 3, { keyboard: "300px" });
+    expect(Math.round(box(sheet(step)).bottom)).toBe(544);
+    expect(box(row).bottom).toBeCloseTo(box(sheet(step)).top - 8, 0);
   });
 
   it("grows to keep a marked row whole when it arrives after the sheet was capped", async () => {
@@ -1929,6 +2077,13 @@ describe("keeping focus in the sheet", () => {
     expect(deepActive()).toBe(sheet(el));
   });
 
+  it("sends Shift+Tab from a sheet that takes focus itself to its last control", async () => {
+    const el = await openBetweenButtons("focus-sheet");
+    expect(deepActive()).toBe(sheet(el));
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(deepActive()).toBe(increase(el));
+  });
+
   it("focuses an answer row's button when the sheet is created already open", async () => {
     const el = (await mount(
       `<wt-step-sheet heading="Why?" back-label="Void 1 Croquettes" open>${RICH_ROWS}</wt-step-sheet>`,
@@ -1959,6 +2114,18 @@ describe("keeping focus in the sheet", () => {
     expect(deepActive()).toBe(rowButton(el.querySelector("wt-answer-row")!));
     await userEvent.keyboard("{Escape}");
     expect(events.map((event) => event.detail)).toEqual([{ reason: "escape" }]);
+  });
+
+  it("moves focus to the new first row when the page replaces the focused row inside a group", async () => {
+    const el = await openBetweenButtons(
+      "",
+      '<div role="group"><button>Kitchen</button><button>Bar</button></div>',
+    );
+    const group = el.querySelector('[role="group"]')!;
+    expect(deepActive()?.textContent).toBe("Kitchen");
+    group.innerHTML = "<button>Terrace</button><button>Dining room</button>";
+    await el.updateComplete;
+    expect(deepActive()).toBe(group.querySelector("button"));
   });
 
   it("leaves focus that is still inside the sheet where it is when the rows change", async () => {
