@@ -1521,7 +1521,7 @@ test("a table whose first column stays put fades its far edge only while columns
 async function tableWithRefusal(rows: number, width: number) {
   const table =
     (await mount(`<wt-data-table><div slot="row-refusal" style="position:sticky;inset-block-start:0;z-index:4">
-    <wt-banner variant="floating-dismissible" tone="error" close-label="Close" message="La categoría superior no puede ser esta categoría ni una de sus subcategorías."></wt-banner>
+    <wt-banner variant="floating-dismissible" tone="error" close-label="Close" message="This category and its subcategories cannot be chosen as its parent category."></wt-banner>
     </div></wt-data-table>`)) as WtDataTable<string>;
   host.style.width = width + "px";
   table.denseRows = true;
