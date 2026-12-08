@@ -172,9 +172,7 @@ export class TillPaidScreen extends LitElement {
           inset-block-start: 0;
         }
 
-        .slip,
-        .slip-printed {
-          --wt-tap-min: calc(var(--wt-space-6) + var(--wt-space-1));
+        .slip {
           --wt-action-padding: 0;
         }
 

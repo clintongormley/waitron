@@ -294,7 +294,7 @@ describe("till-paid-screen", () => {
       .toEqual(["data-pay-rest", "data-pay-close", "data-pay-next"]);
   });
 
-  it("in the docked Counter pane in Spanish with three actions and a refusal, puts the slip link in the result under the receipt line, as short as a sideways tap, and the refusal above the buttons", async () => {
+  it("in the docked Counter pane in Spanish with three actions and a refusal, puts the slip link in the result under the receipt line at the full 44 px tap height, and the refusal above the buttons", async () => {
     await pageAt(1000, 450);
     onTestFinished(resetPage);
     setLocale("es");
@@ -320,7 +320,7 @@ describe("till-paid-screen", () => {
     const box = (selector: string) => root(el).querySelector(selector)!.getBoundingClientRect();
     await expect.poll(() => box(".slip").bottom).toBeLessThanOrEqual(box("wt-foot-button-bar").top);
     expect([box(".slip").left >= 0, box(".slip").right <= 420]).toEqual([true, true]);
-    expect(slipButton(el)!.getBoundingClientRect().height).toBe(36);
+    expect(slipButton(el)!.getBoundingClientRect().height).toBe(44);
     expect(box(".form-message").bottom).toBeLessThanOrEqual(
       Math.min(
         ...["[data-pay-next]", "[data-pay-rest]", "[data-pay-close]"].map((at) => box(at).top),
@@ -379,7 +379,7 @@ describe("till-paid-screen", () => {
     ["not yet printed", undefined],
     ["failed", "failed"],
   ] as const)(
-    "on a landscape phone, gives the buttons the whole foot row and the slip link (%s) a shorter tap in the result",
+    "on a landscape phone, gives the buttons the whole foot row and the slip link (%s) a full 44 px tap in the result",
     async (_, state) => {
       await pageAt(844, 390);
       onTestFinished(resetPage);
@@ -391,7 +391,7 @@ describe("till-paid-screen", () => {
       const buttons = ["[data-pay-rest]", "[data-pay-close]", "[data-pay-next]"].map(box);
       expect(buttons[0]!.left).toBeCloseTo(inner.left + parseFloat(style.paddingLeft), 0);
       expect(buttons[2]!.right).toBeCloseTo(inner.right - parseFloat(style.paddingRight), 0);
-      expect(slipButton(el)!.getBoundingClientRect().height).toBe(36);
+      expect(slipButton(el)!.getBoundingClientRect().height).toBe(44);
       expect(slipPlacement(el)).toEqual(PLACED);
     },
   );
