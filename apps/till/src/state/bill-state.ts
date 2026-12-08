@@ -2,7 +2,6 @@ import type { HeldOrder } from "../api/orders-api.js";
 import {
   MONEY_SCALE,
   QUANTITY_SCALE,
-  addDecimal,
   compareDecimal,
   decimal,
   isZeroDecimal,
@@ -136,19 +135,10 @@ export function stillToPay(
   );
 }
 
-/**
- * What a bill still owes: for a bill whose ticket is issued, its amount due (correctives counted,
- * advances already taken off) less what it received (`total − outstanding + overpaid`) other than
- * what paid its advances, below zero when it received more than its amount due; else its
- * outstanding.
- */
-export function stillOwed(
-  bill: Pick<PartyBill, "total" | "outstanding" | "overpaid" | "amountDue" | "advancesPaid">,
-): string {
-  if (bill.amountDue === undefined) return bill.outstanding;
-  const received = addDecimal(receivedOf(bill), decimal(bill.overpaid ?? "0"));
-  const paidOnTicket = subtractDecimal(received, decimal(bill.advancesPaid ?? "0"));
-  return toScale(subtractDecimal(decimal(bill.amountDue), paidOnTicket), MONEY_SCALE);
+/** What a bill still owes: the box's own figure where it sends one (an open or placed bill with a
+ * filed sale), else its outstanding. */
+export function stillOwed(bill: Pick<PartyBill, "outstanding" | "stillOwed">): string {
+  return bill.stillOwed ?? bill.outstanding;
 }
 
 /** What a bill has received: its total less what it still owes. */

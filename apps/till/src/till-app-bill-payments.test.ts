@@ -4588,6 +4588,7 @@ describe("till-app: a bill that already holds money", () => {
               invoiceNumber: "F-0007",
               correctives: [],
               amountDue: "120.00",
+              stillOwed: "70.00",
             }
           : {}),
       });

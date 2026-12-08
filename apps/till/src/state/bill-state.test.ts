@@ -302,6 +302,7 @@ describe("stillOwed", () => {
           hasPayments: true,
           invoiceNumber: "A/7",
           amountDue: "30.00",
+          stillOwed: "25.00",
         }),
       ),
     ).toBe("25.00");
@@ -317,6 +318,7 @@ describe("stillOwed", () => {
           invoiceNumber: "A/7",
           correctives: ["R/1"],
           amountDue: "15.58",
+          stillOwed: "15.58",
         }),
       ),
     ).toBe("15.58");
@@ -333,6 +335,7 @@ describe("stillOwed", () => {
           invoiceNumber: "A/7",
           correctives: ["R/1"],
           amountDue: "18.00",
+          stillOwed: "13.00",
         }),
       ),
     ).toBe("13.00");
@@ -344,8 +347,8 @@ describe("stillOwed", () => {
     );
   });
 
-  /** A printed €72.00 bill whose receipt took `advance` of deposits off, owing `owed`. */
-  const printedWithAdvance = (advance: string, owed: string) =>
+  /** A printed €72.00 bill whose receipt took a deposit off, which the box sends as owing `owed`. */
+  const printedWithAdvance = (owed: string) =>
     bill({
       status: "placed",
       total: "72.00",
@@ -355,14 +358,15 @@ describe("stillOwed", () => {
       invoiceNumber: "A/2",
       correctives: [],
       amountDue: owed,
-      advancesPaid: advance,
+      stillOwed: owed,
     });
 
   describe("a printed bill with a €20.00 deposit taken off its receipt", () => {
-    const printed = printedWithAdvance("20.00", "52.00");
+    const printed = printedWithAdvance("52.00");
 
     it("control: the same bill with its 20.00 paid in part on the table's receipt still owes 52.00", () => {
-      expect(stillOwed({ ...printed, amountDue: "72.00", advancesPaid: undefined })).toBe("52.00");
+      const paidOnReceipt: PartyBill = { ...printed, amountDue: "72.00" };
+      expect(stillOwed(paidOnReceipt)).toBe("52.00");
     });
 
     it("still owes 52.00, not the deposit taken off twice (Record unpaid departure's amount)", () => {
@@ -371,15 +375,34 @@ describe("stillOwed", () => {
   });
 
   describe("a printed bill with a €50.00 deposit, over half of it, taken off its receipt", () => {
-    const printed = printedWithAdvance("50.00", "22.00");
+    const printed = printedWithAdvance("22.00");
 
     it("still owes 22.00, not below zero", () => {
       expect(stillOwed(printed)).toBe("22.00");
     });
 
     it("with €10.00 then paid on its printed receipt, still owes 12.00", () => {
-      expect(stillOwed({ ...printed, outstanding: "12.00" })).toBe("12.00");
+      expect(stillOwed({ ...printed, outstanding: "12.00", stillOwed: "12.00" })).toBe("12.00");
     });
+  });
+
+  it("reads the box's still-owed figure as sent, even where the bill's other figures would make another", () => {
+    const printed = { ...printedWithAdvance("52.00"), stillOwed: "40.00" };
+    expect(stillOwed(printed)).toBe("40.00");
+    expect(owesPayment(printed)).toBe(true);
+    const over = { ...printedWithAdvance("52.00"), stillOwed: "-1.00" };
+    expect(stillOwed(over)).toBe("-1.00");
+    expect(owesPayment(over)).toBe(false);
+  });
+
+  it("a printed bill the box sends no still-owed figure for, being paid in full, reads its outstanding", () => {
+    const settled: PartyBill = {
+      ...printedWithAdvance("52.00"),
+      status: "settled",
+      outstanding: "0.00",
+      stillOwed: undefined,
+    };
+    expect(stillOwed(settled)).toBe("0.00");
   });
 
   /** A printed €10.00 bill paid €15.00, which the box sends as nothing outstanding, 5.00 over. */
@@ -394,6 +417,7 @@ describe("stillOwed", () => {
       invoiceNumber: "A/2",
       correctives: [],
       amountDue: "10.00",
+      stillOwed: "-5.00",
       ...over,
     });
 
@@ -407,7 +431,7 @@ describe("stillOwed", () => {
     const printed = overpaidPrinted({
       correctives: ["R/1"],
       amountDue: "7.20",
-      advancesPaid: "5.00",
+      stillOwed: "-2.80",
     });
     expect(stillOwed(printed)).toBe("-2.80");
     expect(owesPayment(printed)).toBe(false);

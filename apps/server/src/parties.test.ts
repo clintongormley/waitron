@@ -1096,6 +1096,7 @@ describe("a merged party's invoiced bill, collected at the till (spec §12 item 
       invoiceNumber: expect.stringMatching(/^A\/\d+$/),
       correctives: [],
       amountDue: "18.00",
+      stillOwed: "18.00",
       dining: "eat_in",
       diningChoice: "none",
     });

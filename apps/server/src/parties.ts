@@ -45,7 +45,12 @@ import { readOrderDinings, type DiningChoice } from "./order-dining.js";
 import { createOpenOrder, openTab } from "./working-order-open.js";
 import { outstandingOf, overpaidBy } from "./bill-payment-money.js";
 import { ZERO } from "./bill-allocation.js";
-import { readPaymentsByBill } from "./bill-payment-rows.js";
+import {
+  type HeldMoney,
+  noHeldMoney,
+  readPaymentsByBill,
+  stillOwedOf,
+} from "./bill-payment-rows.js";
 import { seatMergeMembers } from "./floor-today-merges.js";
 import { ensureToday } from "./floor-today-store.js";
 import { refuseTakenOff } from "./floor-today-table.js";
@@ -120,10 +125,8 @@ export interface PartyBill {
   } | null;
   partyId: string;
   label: string | null;
-  /**
-   * The number the bill holds at its table; null when the bill is abandoned, or when a bill at a
-   * table was stored with none, which is a fault in Waitron.
-   */
+  /** The number the bill holds at its table; null when the bill is abandoned, or when a bill at a
+   * table was stored with none, which is a fault in Waitron. */
   billNumber: number | null;
   /** The name staff gave the bill; null when it has none. */
   billName: string | null;
@@ -135,10 +138,8 @@ export interface PartyBill {
   /** An abandoned bill answered, by staff or by the box itself, as paid on the old box. */
   paidOnOldBox?: true;
   total: string;
-  /**
-   * What is still to pay: the total of an open or placed bill less the money received against it,
-   * and nothing on a settled or abandoned one, or on one received more than its total.
-   */
+  /** What is still to pay: the total of an open or placed bill less the money received against it,
+   * and nothing on a settled or abandoned one, or on one received more than its total. */
   outstanding: string;
   /** What an open or placed bill has received over its total; absent when nothing is over. */
   overpaid?: string;
@@ -159,10 +160,10 @@ export interface PartyBill {
   /** Its sale's total plus its correctives, whether or not the bill has been paid, or 0.00 once the
    * sale is voided; absent while no sale is filed. */
   amountDue?: string;
-  /** What the received payments that paid the bill's advances hold; their money is on the
-   * advances' own receipts, which `amountDue` has taken off. Absent while no sale is filed, and
-   * when no received payment paid an advance. */
-  advancesPaid?: string;
+  /** What an open or placed bill with a filed sale still owes, as the unpaid departure, the meal
+   * end and the close of day count it ({@link stillOwedOf}): its amount due less what its own
+   * payments kept, below zero when they kept more. Absent on any other bill. */
+  stillOwed?: string;
   /** The bill was closed as a deferred payment: the customer pays outside Waitron. */
   deferred?: true;
   /** The customer's legal name on the full invoice the bill's receipt was made into; absent
@@ -573,9 +574,7 @@ export async function bumpPartyRevision(
   return bumped?.revision;
 }
 
-/**
- * The party and every party merged into it, directly or through a chain of merges.
- */
+/** The party and every party merged into it, directly or through a chain of merges. */
 export async function partyFamily(tx: Transaction, partyId: string): Promise<string[]> {
   return (await partyFamilies(tx, [partyId])).get(partyId)!;
 }
@@ -606,7 +605,7 @@ export async function readPartyBills(
   if ((await readParty(tx, partyId)) === undefined) {
     throw new AppError("party.not_open", { partyId });
   }
-  const { bills: family, off } = await readFamilyBills(tx, [partyId], log);
+  const { bills: family, off, money } = await readFamilyBills(tx, [partyId], log);
   const bills = family.get(partyId)!;
   const choices =
     bills.length === 0
@@ -699,6 +698,8 @@ export async function readPartyBills(
     const sale = filed.get(bill.workingOrderId);
     const choice = choiceByBill.get(bill.workingOrderId)!;
     const receiptLanguage = sale?.locale ?? choice.receiptLocale;
+    const due = issued.get(bill.workingOrderId)?.amountDue;
+    const owing = bill.status === "open" || bill.status === "placed";
     return {
       workingOrderId: bill.workingOrderId,
       ...setMenus.get(bill.workingOrderId)!,
@@ -728,8 +729,8 @@ export async function readPartyBills(
         : {
             invoiceNumber: formatInvoiceNumber(sale.code, sale.number),
             correctives: correctives.get(sale.id) ?? [],
-            amountDue: issued.get(bill.workingOrderId)!.amountDue,
-            ...(bill.advancesPaid === undefined ? {} : { advancesPaid: bill.advancesPaid }),
+            amountDue: due!,
+            ...(owing && { stillOwed: stillOwedOf(money, bill.workingOrderId, due!) }),
           }),
       ...(bill.deferred === undefined ? {} : { deferred: bill.deferred }),
       ...(sale !== undefined && reissuedTo.get(sale.id) != null
@@ -762,7 +763,7 @@ export type FamilyBill = Omit<
   | "invoiceNumber"
   | "correctives"
   | "amountDue"
-  | "advancesPaid"
+  | "stillOwed"
   | "revision"
   | "invoiceType"
   | "invoiceDelivery"
@@ -776,9 +777,6 @@ export type FamilyBill = Omit<
   | "unsentAmount"
 > & {
   lines: number;
-  /** What the received payments that paid the bill's advances hold, whether or not a sale is
-   * filed; absent when no received payment paid an advance. */
-  advancesPaid?: string;
 };
 
 /**
@@ -800,8 +798,9 @@ async function readFamilyBills(
   partyIds: readonly string[],
   log: Logger | undefined,
   read?: PendingOff,
-): Promise<{ bills: Map<string, FamilyBill[]>; off: PendingOff }> {
-  if (partyIds.length === 0) return { bills: new Map(), off: read ?? NO_PENDING_OFF };
+): Promise<{ bills: Map<string, FamilyBill[]>; off: PendingOff; money: HeldMoney }> {
+  if (partyIds.length === 0)
+    return { bills: new Map(), off: read ?? NO_PENDING_OFF, money: noHeldMoney() };
   const families = await partyFamilies(tx, partyIds);
   const members = [...new Set([...families.values()].flat())];
   const off = read ?? (await readPendingOff(tx, { parties: members }));
@@ -827,7 +826,7 @@ async function readFamilyBills(
     .where(inArray(workingOrders.partyId, members))
     .groupBy(workingOrders.id)
     .orderBy(workingOrders.openedAt, workingOrders.orderNumber, workingOrders.id);
-  const { received, advancesPaid, holding, holdingMoney } = await readPaymentsByBill(
+  const { received, holding, holdingMoney, money } = await readPaymentsByBill(
     tx,
     rows.map((row) => row.workingOrderId),
   );
@@ -855,7 +854,6 @@ async function readFamilyBills(
     }
     const outstanding = owing ? outstandingOf(total, received.get(row.workingOrderId)) : ZERO;
     const overpaid = overpaidBy(outstanding);
-    const advanced = advancesPaid.get(row.workingOrderId);
     return {
       workingOrderId: row.workingOrderId,
       partyId: row.partyId!,
@@ -869,7 +867,6 @@ async function readFamilyBills(
       total,
       outstanding: overpaid === undefined ? outstanding : ZERO,
       ...(overpaid === undefined ? {} : { overpaid }),
-      ...(advanced === undefined ? {} : { advancesPaid: advanced }),
       hasPayments: holding.has(row.workingOrderId),
       ...(holdingMoney.has(row.workingOrderId) ? { holdsMoney: true as const } : {}),
       ...(deferred.has(row.workingOrderId) ? { deferred: true as const } : {}),
@@ -889,6 +886,7 @@ async function readFamilyBills(
       }),
     ),
     off,
+    money,
   };
 }
 

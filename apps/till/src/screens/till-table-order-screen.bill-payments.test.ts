@@ -255,7 +255,10 @@ describe("till-table-order-screen: Pay on a handheld (A796 default 2)", () => {
         receiptAvailable: true,
         invoiceNumber: "A/7",
         amountDue: "45.00",
-        ...(holding ? { outstanding: "40.00", hasPayments: true, holdsMoney: true } : {}),
+        stillOwed: "45.00",
+        ...(holding
+          ? { outstanding: "40.00", stillOwed: "40.00", hasPayments: true, holdsMoney: true }
+          : {}),
       };
       const el = await mountScreen({ handheld: true, bills: [printed] });
       const presented = capture<{ workingOrderId: string }>(el, "pay-presented");
