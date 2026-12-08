@@ -64,7 +64,7 @@ export const catalanPaymentChecks = {
     "Comprovació incompleta. No s’han pogut comprovar alguns pagaments d’aquest dia.",
   "payments.paired.empty": "Cap pagament de lectors vinculats té aquest estat.",
   "payments.paired.problem": "Per comprovar",
-  "payments.paired.matched": "Coincideixen",
+  "payments.paired.matched": "Coincident",
   "payments.paired.resolved": "Resolt",
   "payments.paired.all": "Tots els estats",
   "payments.paired.refunded_before_check": "Retornat abans de comprovar",
@@ -198,7 +198,6 @@ export const valencianPaymentChecks = {
   "payments.backup.matched": "Pagaments de terminals independents que coincidixen",
   "payments.backup.note":
     "Els pagaments de terminals independents coincidixen si tenen el mateix import, amb la propina inclosa, i es van fer amb un màxim de 30 minuts de diferència. La comparació no modifica els pagaments ni envia devolucions.",
-  "payments.paired.matched": "Coincidixen",
   "payments.bill.payment_ambiguous":
     "La resposta del proveïdor no aclarix el resultat del pagament.",
   "payments.refunds.outside": "Registrades fora d’esta comparació",

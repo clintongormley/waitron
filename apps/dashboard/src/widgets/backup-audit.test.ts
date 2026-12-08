@@ -104,11 +104,11 @@ const result = {
 };
 
 it.each([
-  ["ca-ES", "Cerca", "Coincideixen"],
-  ["ca-ES-valencia", "Busca", "Coincidixen"],
+  ["ca-ES", "Cerca"],
+  ["ca-ES-valencia", "Busca"],
 ] as const)(
-  "labels the SumUp comparison and status picker in %s",
-  async (locale, search, matched) => {
+  "labels the SumUp comparison and filters matched rows by the translated status in %s",
+  async (locale, search) => {
     setLocale(locale);
     const refund = result.refundAudit.matches[0]!;
     const refundAudit = {
@@ -131,11 +131,12 @@ it.each([
     expect(el.shadowRoot!.querySelector("section")!.getAttribute("aria-label")).toBe(
       catalanPaymentChecks["payments.backup.title"],
     );
-    expect(status().options.find(({ value }) => value === "matched")?.label).toBe(matched);
+    expect(status().options.find(({ value }) => value === "matched")?.label).toBe("Coincident");
     const table = () => el.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
     expect.soft(el.shadowRoot!.textContent).toMatch(/1 amb coincid[^·]+ · 2 per comprovar/);
     await expect.poll(() => table().textContent).toContain("Retornat en part abans de comprovar");
     await chooseOption(status(), "matched");
+    await expect.poll(() => table().textContent).toContain("Coincident");
     await expect.poll(() => table().textContent).toContain("Retornat abans de comprovar");
 
     const entry = (ref: string) =>
