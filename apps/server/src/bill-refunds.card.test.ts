@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
+  readVenueClock,
   refunds,
   sales,
   devices,
@@ -42,7 +43,7 @@ import type { PaymentProvider, RefundAnswer, RefundLookup } from "@waitron/payme
 import { findPaymentByBillPayment, payments, recordRefund } from "@waitron/payments";
 import { SumUpCloudProvider } from "@waitron/payments-sumup";
 import type { SumUpClient, SumUpTransaction } from "@waitron/payments-sumup";
-import { AppError, decimal, jobOrigin } from "@waitron/shared";
+import { AppError, businessDayAt, businessDayBounds, decimal, jobOrigin } from "@waitron/shared";
 import type { RefundScript } from "@waitron/payments/src/testing/fake-provider.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
@@ -334,6 +335,86 @@ function expectRefusedInProgress(answers: Record<string, Answer>, billId: string
   }
 }
 
+describe("who may refund a bill payment (one refund window §2.6)", () => {
+  /** A cash payment taken `minutes` from the start of the venue's current trading day. */
+  async function cashReceivedAtDayStartPlus(billId: string, minutes: number) {
+    const start = await withTransaction(venue.db, async (tx) => {
+      const clock = await readVenueClock(tx);
+      return businessDayBounds(clock, businessDayAt(clock, new Date())).startAt;
+    });
+    const at = new Date(Date.parse(start) + minutes * 60_000).toISOString();
+    const answer = await send(
+      venue.appAt(clockAtIso(at)),
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${billId}/payments`,
+      {
+        submissionId: randomUUID(),
+        kind: "contribution",
+        amount: "10.00",
+        method: "cash",
+        tendered: "10.00",
+        applied: "10.00",
+        tip: "0.00",
+      },
+    );
+    expect(answer.status).toBe(200);
+    const payment = answer.json.payment as { id: string; receivedAt: string };
+    expect(payment.receivedAt).toBe(at);
+    return payment.id;
+  }
+
+  it("lets a person who takes payments refund a whole card payment to the card, with no PIN", async () => {
+    const billId = await bill("Octopus", "Croquettes", "Croquettes");
+    const card = await pay(billId, "card", "30.00");
+    expect(card.answer.status).toBe(200);
+
+    const { answer } = await refund(billId, card.id, { applied: "30.00", withoutPin: true });
+
+    expect(answer.json).toMatchObject({ refund: { state: "completed", appliedAmount: "30.00" } });
+    expect(await onlyRefundOf(card.id)).toMatchObject({
+      requestedBy: venue.operatorId,
+      authorizedBy: venue.operatorId,
+    });
+  });
+
+  it("refuses a cash refund of a cash payment received before today's changeover without the cash permission", async () => {
+    const billId = await bill("Octopus", "Croquettes", "Croquettes");
+    const cash = { id: await cashReceivedAtDayStartPlus(billId, -1) };
+
+    const { answer } = await refund(billId, cash.id, { applied: "10.00", withoutPin: true });
+
+    expect(answer).toMatchObject({
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+    });
+    expect(await refundRowsOf(cash.id)).toEqual([]);
+  });
+
+  it("lets a person who takes payments refund in cash a cash payment received at today's changeover", async () => {
+    const billId = await bill("Octopus", "Croquettes", "Croquettes");
+    const cash = { id: await cashReceivedAtDayStartPlus(billId, 0) };
+
+    const { answer } = await refund(billId, cash.id, { applied: "10.00", withoutPin: true });
+
+    expect(answer.json).toMatchObject({ refund: { state: "completed" } });
+    expect(await onlyRefundOf(cash.id)).toMatchObject({ authorizedBy: venue.operatorId });
+  });
+
+  it("refunds in cash an earlier day's cash payment on a holder's PIN, naming the holder", async () => {
+    const billId = await bill("Octopus", "Croquettes", "Croquettes");
+    const cash = { id: await cashReceivedAtDayStartPlus(billId, -1) };
+
+    const { answer } = await refund(billId, cash.id, { applied: "10.00" });
+
+    expect(answer.json).toMatchObject({ refund: { state: "completed" } });
+    expect(await onlyRefundOf(cash.id)).toMatchObject({
+      requestedBy: venue.operatorId,
+      authorizedBy: venue.adminId,
+    });
+  });
+});
+
 it("requires a PIN to give cash back even when the operator can refund the excess", async () => {
   const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
   const card = await pay(billId, "card", "15.00");
@@ -356,7 +437,7 @@ it("requires a PIN to give cash back even when the operator can refund the exces
   expect(await drawers()).toBe(before);
 });
 
-it("accepts the existing refund permission in a fresh PIN even for the open-bill excess", async () => {
+it("gives cash back for a card payment to a holder of the cash permission with no PIN, and not on a non-holder's own PIN", async () => {
   const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
   const card = await pay(billId, "card", "15.00");
   expect(card.answer.status).toBe(200);
@@ -378,15 +459,7 @@ it("accepts the existing refund permission in a fresh PIN even for the open-bill
     .set({ permissions: [...staff!.permissions, "sale.refund"] })
     .where(eq(roles.id, staff!.id));
   try {
-    expect((await refund(billId, card.id, { ...cash, withoutPin: true })).answer).toMatchObject(
-      denied,
-    );
-    expect(await refundRowsOf(card.id)).toEqual([]);
-    watchDerivationsAndLock(venue.db, "5555", () =>
-      withTransaction(venue.db, (tx) => tx.execute(sql`select 1`)),
-    );
-    const { answer } = await refund(billId, card.id, { ...cash, override });
-    expect(await watchedOrder()).toEqual(["writer", "derived"]);
+    const { answer } = await refund(billId, card.id, { ...cash, withoutPin: true });
     expect(answer).toMatchObject({
       status: 200,
       json: { refund: { method: "cash", state: "completed" } },

@@ -1950,7 +1950,7 @@ describe("a refund checks the action its payment was taken with", () => {
     const withoutCash = await signIn(allBut("take-cash"));
     const refused = await send(withoutCash.cookie, "POST", path, body);
     expect(refused.body.error?.code).toBe("device.cash_not_allowed");
-    const withoutReader = await signIn(allBut("integrated-card-payment"));
+    const withoutReader = await signIn(allBut("integrated-card-payment"), "staff");
     const needsPin = await send(withoutReader.cookie, "POST", path, body);
     expect(needsPin.body.error).toEqual({
       code: "authorization.not_permitted",

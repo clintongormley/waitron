@@ -405,6 +405,12 @@ export interface BillPaymentView extends OutsideCardDetails {
   state: "pending" | "received" | "failed" | "declined";
   createdAt: string;
   receivedAt: string | null;
+  /** What a refund of it to its card and one in cash need; absent for a payment that moves no
+   * money. */
+  refundNeeds?: {
+    toCard?: "payment.take" | "sale.refund";
+    inCash: "payment.take" | "sale.refund";
+  };
   refunds: BillRefundView[];
 }
 

@@ -1,0 +1,51 @@
+import type { Transaction } from "@waitron/db";
+import { authorize, type Authorization, type PinAttempts } from "@waitron/identity";
+import type { withCheck } from "./pin-check-ahead.js";
+
+export type RefundOf = {
+  /** Where the money goes now. */
+  payout: "card" | "cash";
+  /** How the payment was made. */
+  paidBy: "card" | "cash";
+  /** Keyed by hand on the separate card terminal. */
+  manual: boolean;
+  receivedOnEarlierDay: boolean;
+};
+
+export type RefundPermission = "payment.take" | "sale.refund";
+
+export function refundPermission(of: RefundOf): RefundPermission {
+  return of.manual ||
+    (of.paidBy === "card" && of.payout === "cash") ||
+    (of.payout === "cash" && of.receivedOnEarlierDay)
+    ? "sale.refund"
+    : "payment.take";
+}
+
+/** The operator holding the permission `of` needs is authorized as themselves; anyone else only on
+ * a holder's override. */
+export function authorizeRefund(
+  tx: Transaction,
+  operator: { sessionId: string; attempts: PinAttempts },
+  override: ReturnType<typeof withCheck> | undefined,
+  of: RefundOf,
+): Promise<Authorization> {
+  return authorize(
+    tx,
+    { sessionId: operator.sessionId, permission: refundPermission(of), override },
+    operator.attempts,
+  );
+}
+
+export type RefundNeeds = { toCard?: RefundPermission; inCash: RefundPermission };
+
+/** What each payout of a payment needs; a cash payment has no refund to a card. */
+export function refundNeedsOf(
+  paidBy: "card" | "cash",
+  manual: boolean,
+  receivedOnEarlierDay: boolean,
+): RefundNeeds {
+  const of = (payout: "card" | "cash") =>
+    refundPermission({ payout, paidBy, manual, receivedOnEarlierDay });
+  return paidBy === "card" ? { toCard: of("card"), inCash: of("cash") } : { inCash: of("cash") };
+}

@@ -407,7 +407,6 @@ describe("bill payment admission and issue clocks", () => {
           reason: "Goodwill",
         },
         v.operator,
-        "cash",
       ),
     ).rejects.toMatchObject({ code: "venue.time_zone_not_ready" });
     expect(v.snapshot()).toEqual(before);

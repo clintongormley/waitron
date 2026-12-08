@@ -803,7 +803,6 @@ export function mountBillPaymentsApi(
           paymentId,
           refund,
           { personId, sessionId, attempts: overridePinAttempts(pinThrottle, session.deviceId) },
-          tender,
         ),
       );
     }),

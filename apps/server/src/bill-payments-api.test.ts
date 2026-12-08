@@ -641,6 +641,24 @@ function contribute(billId: string, amount: string, submissionId = randomUUID())
   });
 }
 
+/** A cash contribution of `amount` received the day before, so giving it back in cash needs the
+ * cash permission. */
+async function contributeOnEarlierDay(billId: string, amount: string) {
+  const earlier = new Date(clock.now().instant.getTime() - 25 * 60 * 60 * 1000);
+  const moved = vi.spyOn(clock, "now").mockReturnValue({
+    instant: earlier,
+    offsetMinutes: 0,
+    confident: true,
+    confidence: "anchored",
+    anchorAgeSeconds: 0,
+  });
+  try {
+    return await contribute(billId, amount);
+  } finally {
+    moved.mockRestore();
+  }
+}
+
 /** Pays for one whole dish of a party's bill in cash, handed over exactly, on a bill of its own. */
 async function payForDish(partyId: string, billId: string, lineNo: number, amount: string) {
   const [lineId] = await lineIdsOf(billId, [lineNo]);
@@ -848,6 +866,64 @@ describe("the balance", () => {
     expect(entryOf(keyed)).toBe("manual");
     expect(entryOf(read)).toBe("reader");
     expect(entryOf(declined)).toBe("reader");
+  });
+
+  it("says, for each payment, which permission a refund to the card and one in cash need", async () => {
+    const billId = await bill120();
+    const cash = paymentIdOf(await contribute(billId, "10.00"));
+    const keyed = paymentIdOf(
+      await pay(billId, {
+        kind: "contribution",
+        amount: "20.00",
+        method: "card",
+        entry: "manual",
+        applied: "20.00",
+        tip: "0.00",
+      }),
+    );
+    const read = paymentIdOf(
+      await request("POST", `/api/working-orders/${billId}/payments`, {
+        submissionId: randomUUID(),
+        kind: "contribution",
+        amount: "30.00",
+        method: "card",
+        entry: "reader",
+        applied: "30.00",
+        tip: "0.00",
+        simulationOutcome: "captured",
+      }),
+    );
+    const needsOf = async () => {
+      const { json } = await balance(billId);
+      const payments = json.payments as { id: string; refundNeeds?: unknown }[];
+      return Object.fromEntries(
+        [cash, keyed, read].map((id) => [id, payments.find((p) => p.id === id)!.refundNeeds]),
+      );
+    };
+
+    expect(await needsOf()).toEqual({
+      [cash]: { inCash: "payment.take" },
+      [keyed]: { toCard: "sale.refund", inCash: "sale.refund" },
+      [read]: { toCard: "payment.take", inCash: "sale.refund" },
+    });
+
+    const later = new Date(clock.now().instant.getTime() + 25 * 60 * 60 * 1000);
+    const moved = vi.spyOn(clock, "now").mockReturnValue({
+      instant: later,
+      offsetMinutes: 0,
+      confident: true,
+      confidence: "anchored",
+      anchorAgeSeconds: 0,
+    });
+    try {
+      expect(await needsOf()).toEqual({
+        [cash]: { inCash: "sale.refund" },
+        [keyed]: { toCard: "sale.refund", inCash: "sale.refund" },
+        [read]: { toCard: "payment.take", inCash: "sale.refund" },
+      });
+    } finally {
+      moved.mockRestore();
+    }
   });
 
   it("returns a received reader payment's card digits before and after a partial refund", async () => {
@@ -4696,7 +4772,7 @@ describe("who can approve a refund (GET /api/refund-authorizers)", () => {
 describe("a bill refund before the invoice (design §6)", () => {
   it("gives the money back with a manager's PIN, recording who asked, who authorised it and the till", async () => {
     const billId = await bill120();
-    const paymentId = paymentIdOf(await contribute(billId, "50.00"));
+    const paymentId = paymentIdOf(await contributeOnEarlierDay(billId, "50.00"));
 
     const refunded = await refund(billId, paymentId, {
       appliedAmount: "20.00",
@@ -4769,7 +4845,7 @@ describe("a bill refund before the invoice (design §6)", () => {
 
   it("refuses an operator without the refund permission and no override, writing nothing", async () => {
     const billId = await bill120();
-    const paymentId = paymentIdOf(await contribute(billId, "50.00"));
+    const paymentId = paymentIdOf(await contributeOnEarlierDay(billId, "50.00"));
 
     const refused = await refund(billId, paymentId, {
       appliedAmount: "20.00",
@@ -4788,7 +4864,7 @@ describe("a bill refund before the invoice (design §6)", () => {
 
   it("refuses a wrong manager PIN, writing nothing", async () => {
     const billId = await bill120();
-    const paymentId = paymentIdOf(await contribute(billId, "50.00"));
+    const paymentId = paymentIdOf(await contributeOnEarlierDay(billId, "50.00"));
 
     const refused = await refund(billId, paymentId, {
       appliedAmount: "20.00",
@@ -5004,7 +5080,7 @@ describe("a bill refund before the invoice (design §6)", () => {
     expect(await refundRows(paymentId)).toEqual([]);
   });
 
-  it("requires a manager PIN even when the operator has the refund permission", async () => {
+  it("lets an operator with the cash permission confirm a standalone-terminal refund with no PIN", async () => {
     const billId = await bill120();
     const paymentId = paymentIdOf(
       await pay(billId, {
@@ -5024,43 +5100,6 @@ describe("a bill refund before the invoice (design §6)", () => {
       .find((part) => part.startsWith(`${DEVICE_COOKIE}=`));
     const adminCookie = `${SESSION_COOKIE}=${adminSession.token}; ${deviceCookie}`;
 
-    const refused = await request(
-      "POST",
-      `/api/working-orders/${billId}/payments/${paymentId}/refunds`,
-      {
-        submissionId: randomUUID(),
-        appliedAmount: "10.00",
-        tipAmount: "0.00",
-        reason: "Refunded on terminal",
-        manualConfirmed: true,
-      },
-      adminCookie,
-    );
-
-    expect(refused.status).toBe(403);
-    expect(refused.json).toMatchObject({
-      code: "bill.manual_refund_pin_required",
-      params: { paymentId },
-    });
-    expect(await refundRows(paymentId)).toEqual([]);
-
-    const wrongPin = await request(
-      "POST",
-      `/api/working-orders/${billId}/payments/${paymentId}/refunds`,
-      {
-        submissionId: randomUUID(),
-        appliedAmount: "10.00",
-        tipAmount: "0.00",
-        reason: "Refunded on terminal",
-        manualConfirmed: true,
-        override: { personId: venue.adminId, pin: "9999" },
-      },
-      adminCookie,
-    );
-    expect(wrongPin.status).toBe(401);
-    expect(wrongPin.json).toMatchObject({ code: "pin.invalid" });
-    expect(await refundRows(paymentId)).toEqual([]);
-
     const confirmed = await request(
       "POST",
       `/api/working-orders/${billId}/payments/${paymentId}/refunds`,
@@ -5070,12 +5109,14 @@ describe("a bill refund before the invoice (design §6)", () => {
         tipAmount: "0.00",
         reason: "Refunded on terminal",
         manualConfirmed: true,
-        override: { personId: venue.adminId, pin: "1234" },
       },
       adminCookie,
     );
+
     expect(confirmed.status).toBe(200);
-    expect(await refundRows(paymentId)).toMatchObject([{ authorizedBy: venue.adminId }]);
+    expect(await refundRows(paymentId)).toMatchObject([
+      { manual: true, requestedBy: venue.adminId, authorizedBy: venue.adminId },
+    ]);
   });
 
   it("refuses terminal confirmation by a wrong PIN or a person without refund permission", async () => {
@@ -5300,7 +5341,7 @@ describe("the limit on wrong refund PINs", () => {
   it("after four wrong manager PINs even the right one is 429 pin.throttled and refunds nothing, until the wait is over", async () => {
     const { clockAt, refundOn } = throttledApp();
     const billId = await bill120();
-    const paymentId = paymentIdOf(await contribute(billId, "50.00"));
+    const paymentId = paymentIdOf(await contributeOnEarlierDay(billId, "50.00"));
 
     for (let i = 0; i < 4; i += 1) {
       const wrong = await refundOn(billId, paymentId, { ...ask, ...byAdmin("9999") });
@@ -5320,7 +5361,7 @@ describe("the limit on wrong refund PINs", () => {
     expect(await refundRows(paymentId)).toMatchObject([{ authorizedBy: venue.adminId }]);
   });
 
-  it("limits the manager PIN that confirms a hand-keyed card refund, even for an operator who may refund", async () => {
+  it("limits the manager PIN that confirms a hand-keyed card refund", async () => {
     const { refundOn } = throttledApp();
     const billId = await bill120();
     const paymentId = paymentIdOf(
@@ -5333,20 +5374,14 @@ describe("the limit on wrong refund PINs", () => {
         tip: "0.00",
       }),
     );
-    const admin = await adminCookie();
     const confirmed = { ...ask, manualConfirmed: true };
 
     for (let i = 0; i < 4; i += 1) {
-      const wrong = await refundOn(billId, paymentId, { ...confirmed, ...byAdmin("9999") }, admin);
+      const wrong = await refundOn(billId, paymentId, { ...confirmed, ...byAdmin("9999") });
       expect(wrong.status).toBe(401);
       expect(wrong.json).toMatchObject({ code: "pin.invalid" });
     }
-    const throttled = await refundOn(
-      billId,
-      paymentId,
-      { ...confirmed, ...byAdmin("1234") },
-      admin,
-    );
+    const throttled = await refundOn(billId, paymentId, { ...confirmed, ...byAdmin("1234") });
 
     expect(throttled.status).toBe(429);
     expect(throttled.json).toMatchObject({ code: "pin.throttled" });
@@ -5356,7 +5391,7 @@ describe("the limit on wrong refund PINs", () => {
   it("a refund's wrong manager PINs count toward the same manager's drawer and adjustment approvals on that device", async () => {
     const { refundOn, post } = throttledApp();
     const billId = await bill120();
-    const paymentId = paymentIdOf(await contribute(billId, "50.00"));
+    const paymentId = paymentIdOf(await contributeOnEarlierDay(billId, "50.00"));
     const toAdjust = await tabWith("Paella");
     const reason = await inTx((tx) =>
       createAdjustmentReason(tx, {
@@ -5426,7 +5461,7 @@ describe("the limit on wrong refund PINs", () => {
   it("wrong refund PINs do not stop the manager signing in on that device, and wrong sign-in PINs do not limit the manager's refund approval", async () => {
     const { refundOn, post } = throttledApp();
     const billId = await bill120();
-    const paymentId = paymentIdOf(await contribute(billId, "50.00"));
+    const paymentId = paymentIdOf(await contributeOnEarlierDay(billId, "50.00"));
     const signIn = (pin: string) =>
       post("/api/session", { personId: venue.adminId, pin }, deviceCookie());
 
@@ -5461,7 +5496,7 @@ describe("the limit on wrong refund PINs", () => {
   it("an override sent by an operator who may refund cash is never checked, so its right PIN does not clear the count", async () => {
     const { refundOn } = throttledApp();
     const billId = await bill120();
-    const paymentId = paymentIdOf(await contribute(billId, "50.00"));
+    const paymentId = paymentIdOf(await contributeOnEarlierDay(billId, "50.00"));
     const admin = await adminCookie();
 
     for (let i = 0; i < 4; i += 1) {
@@ -6299,7 +6334,7 @@ describe("a refund's supervisor PIN is checked before the write lock is taken", 
     };
     for (const [cause, override] of Object.entries(causes)) {
       const billId = await bill120();
-      const paymentId = paymentIdOf(await contribute(billId, "50.00"));
+      const paymentId = paymentIdOf(await contributeOnEarlierDay(billId, "50.00"));
       const before = drawerJobCount();
       const { result, outside, order } = await watchingDerivations(() =>
         refundOn(billId, paymentId, { ...ask, override }),
@@ -6324,7 +6359,6 @@ describe("a refund's supervisor PIN is checked before the write lock is taken", 
       ]),
     );
     const refundOn = refundsWithOwnLimit({ rawBody: true });
-    const cookie = await adminCookie();
     const causes = {
       unknown: { personId: randomUUID(), pin: "5555" },
       suspended: { personId: suspended!.id, pin: "5555" },
@@ -6334,7 +6368,7 @@ describe("a refund's supervisor PIN is checked before the write lock is taken", 
       const { billId, paymentId } = await handKeyedCard();
       const before = drawerJobCount();
       const { result, outside, order } = await watchingDerivations(() =>
-        refundOn(billId, paymentId, { ...ask, manualConfirmed: true, override }, cookie),
+        refundOn(billId, paymentId, { ...ask, manualConfirmed: true, override }),
       );
       expect(result, cause).toEqual({
         status: 401,
@@ -6350,7 +6384,7 @@ describe("a refund's supervisor PIN is checked before the write lock is taken", 
   it("refunds on a supervisor's override while another writer commits during the PIN check", async () => {
     const refundOn = refundsWithOwnLimit();
     const billId = await bill120();
-    const paymentId = paymentIdOf(await contribute(billId, "50.00"));
+    const paymentId = paymentIdOf(await contributeOnEarlierDay(billId, "50.00"));
     watchDerivationsAndLock(suite.db, "1234", anotherWriter, anotherWriter, anotherWriter);
 
     const res = await refundOn(billId, paymentId, { ...ask, ...byAdmin("1234") });
@@ -6363,15 +6397,13 @@ describe("a refund's supervisor PIN is checked before the write lock is taken", 
   it("confirms a hand-keyed card refund while another writer commits during the confirmer's PIN check", async () => {
     const refundOn = refundsWithOwnLimit();
     const { billId, paymentId } = await handKeyedCard();
-    const admin = await adminCookie();
     watchDerivationsAndLock(suite.db, "1234", anotherWriter, anotherWriter, anotherWriter);
 
-    const res = await refundOn(
-      billId,
-      paymentId,
-      { ...ask, manualConfirmed: true, ...byAdmin("1234") },
-      admin,
-    );
+    const res = await refundOn(billId, paymentId, {
+      ...ask,
+      manualConfirmed: true,
+      ...byAdmin("1234"),
+    });
 
     expect(res.status).toBe(200);
     expect(await watchedOrder()).toEqual(["writer", "derived"]);
@@ -6383,7 +6415,7 @@ describe("a refund's supervisor PIN is checked before the write lock is taken", 
   it("refuses an override whose supervisor is suspended while the PIN's key is being derived, writing nothing", async () => {
     const refundOn = refundsWithOwnLimit();
     const billId = await bill120();
-    const paymentId = paymentIdOf(await contribute(billId, "50.00"));
+    const paymentId = paymentIdOf(await contributeOnEarlierDay(billId, "50.00"));
     watchDerivationsAndLock(suite.db, "1234", () => setAdmin({ status: "suspended" }));
 
     try {
@@ -6406,16 +6438,14 @@ describe("a refund's supervisor PIN is checked before the write lock is taken", 
   it("refuses a hand-keyed card refund whose confirmer's PIN changes while its key is being derived, writing nothing", async () => {
     const refundOn = refundsWithOwnLimit();
     const { billId, paymentId } = await handKeyedCard();
-    const admin = await adminCookie();
     watchDerivationsAndLock(suite.db, "1234", () => setAdmin({ pin: "4321" }));
 
     try {
-      const res = await refundOn(
-        billId,
-        paymentId,
-        { ...ask, manualConfirmed: true, ...byAdmin("1234") },
-        admin,
-      );
+      const res = await refundOn(billId, paymentId, {
+        ...ask,
+        manualConfirmed: true,
+        ...byAdmin("1234"),
+      });
 
       // The row changed after the early check, so the transaction derives the key again.
       expect(await watchedOrder()).toEqual([
@@ -6465,7 +6495,7 @@ describe("a refund's supervisor PIN is checked before the write lock is taken", 
   it("derives no key for an override the wrong-PIN limit refuses", async () => {
     const refundOn = refundsWithOwnLimit();
     const billId = await bill120();
-    const paymentId = paymentIdOf(await contribute(billId, "50.00"));
+    const paymentId = paymentIdOf(await contributeOnEarlierDay(billId, "50.00"));
     for (let i = 0; i < 4; i += 1) {
       expect((await refundOn(billId, paymentId, { ...ask, ...byAdmin("9999") })).status).toBe(401);
     }
@@ -6481,7 +6511,7 @@ describe("a refund's supervisor PIN is checked before the write lock is taken", 
   it("counts wrong override PINs sent at once as it counts them sent in turn", async () => {
     const refundOn = refundsWithOwnLimit();
     const billId = await bill120();
-    const paymentId = paymentIdOf(await contribute(billId, "50.00"));
+    const paymentId = paymentIdOf(await contributeOnEarlierDay(billId, "50.00"));
 
     const wrong = await Promise.all(
       Array.from({ length: 5 }, () => refundOn(billId, paymentId, { ...ask, ...byAdmin("9999") })),

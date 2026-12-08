@@ -8,6 +8,7 @@ import {
   billAdvances,
   workingOrders,
   saleReissues,
+  readVenueClock,
   withTransaction,
 } from "@waitron/db";
 import {
@@ -22,6 +23,7 @@ import {
   centsToDecimal,
   rawCentsToDecimal,
   AppError,
+  beforeCurrentBusinessDay,
   subtractDecimal,
   sumDecimals,
 } from "@waitron/shared";
@@ -41,6 +43,7 @@ import {
   readBillFigures,
 } from "./bill-payment-rows.js";
 import { type OutsideCardDetails, outsideCardDetails } from "./outside-card.js";
+import { refundNeedsOf, type RefundNeeds } from "./refund-permission.js";
 import { sentCounterOrderWithoutReceipt } from "./sent-order-open.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import type { BookingPayments } from "@waitron/module";
@@ -97,6 +100,9 @@ export interface BillPaymentView extends OutsideCardDetails {
   state: "pending" | "received" | "failed" | "declined";
   createdAt: string;
   receivedAt: string | null;
+  /** What a refund of it to its card and one in cash need; absent for a payment that moves no
+   * money. */
+  refundNeeds?: RefundNeeds;
   refunds: BillRefundView[];
 }
 
@@ -173,6 +179,7 @@ function toView(
           takenOffBy: TakenOffBy | undefined;
         })
     | undefined,
+  receivedOnEarlierDay: (receivedAt: string) => boolean,
 ): BillPaymentView {
   const manual = card?.provider === MANUAL_PROVIDER ? card : undefined;
   const cardLast4 = manual === undefined && payment.state === "received" ? card?.cardLast4 : null;
@@ -208,6 +215,15 @@ function toView(
     state: payment.state,
     createdAt: payment.createdAt,
     receivedAt: payment.receivedAt,
+    ...(payment.method === "card" || payment.method === "cash"
+      ? {
+          refundNeeds: refundNeedsOf(
+            payment.method,
+            manual !== undefined,
+            payment.receivedAt !== null && receivedOnEarlierDay(payment.receivedAt),
+          ),
+        }
+      : {}),
     refunds: refunds
       .filter((refund) => refund.billPaymentId === payment.id)
       .map((refund) => toRefundView(refund, payment.method)),
@@ -249,12 +265,19 @@ async function givenBackAfterSettling(tx: Transaction, workingOrderId: string): 
 }
 /**
  * The bill's balance and its payments; `working_order.not_found` for an unknown bill. `total` is
- * the bill's total when the caller has priced its current lines in this transaction already.
+ * the bill's total when the caller has priced its current lines in this transaction already. `now`
+ * places each payment's receipt in the trading day for its `refundNeeds`; without it the wall clock
+ * does, which only decides whether the till asks for a PIN up front: the refund itself judges the
+ * day again on the box's trusted clock.
  */
 export async function readBillBalance(
   tx: Transaction,
   workingOrderId: string,
-  { total, waiting }: { total?: Decimal; waiting?: WaitingSeats } = {},
+  {
+    total,
+    waiting,
+    now = waiting?.now ?? new Date(),
+  }: { total?: Decimal; waiting?: WaitingSeats; now?: Date } = {},
 ): Promise<BillBalance> {
   const [order] = await tx
     .select({
@@ -303,6 +326,9 @@ export async function readBillBalance(
           .from(saleReissues)
           .where(eq(saleReissues.originalSaleId, issued.saleId));
   const captureWarning = await findCaptureWarning(tx, { orderIds: [workingOrderId] });
+  const venueClock = await readVenueClock(tx);
+  const receivedOnEarlierDay = (receivedAt: string) =>
+    beforeCurrentBusinessDay(venueClock, receivedAt, now);
   const beingPaidOn = await itemsBeingPaidOn(tx, workingOrderId, order);
   const bookingPaymentsWaiting =
     waiting === undefined
@@ -334,7 +360,13 @@ export async function readBillBalance(
       sumDecimals(held.filter(({ row }) => row.state === "received").map(({ netTip }) => netTip)),
     ),
     payments: held.map((payment) =>
-      toView(payment.row, refunds, cards.get(payment.row.id), advanceOf(payment)),
+      toView(
+        payment.row,
+        refunds,
+        cards.get(payment.row.id),
+        advanceOf(payment),
+        receivedOnEarlierDay,
+      ),
     ),
     ...(bookingPaymentsWaiting === undefined ? {} : { bookingPaymentsWaiting }),
   };
