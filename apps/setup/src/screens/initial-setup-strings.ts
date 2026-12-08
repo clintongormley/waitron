@@ -1,7 +1,7 @@
 export const initialSetupStrings = {
   en: {
     heading: "Fiscal setup",
-    unavailable: "This setup screen is unavailable. Reload to reconnect.",
+    unavailable: "This setup screen is unavailable.",
     proof: "Confirm your administrator password",
     password: "Administrator password",
     required: "Enter your password.",
@@ -11,7 +11,7 @@ export const initialSetupStrings = {
     confirm: "Confirm",
     cancel: "Cancel",
     next: "Review",
-    reconnect: "Reconnect to check the saved result before continuing.",
+    reconnect: "This page could not verify what was saved.",
     reload: "Reconnect",
     download: "Download offline tool",
     outside:
@@ -19,7 +19,7 @@ export const initialSetupStrings = {
   },
   es: {
     heading: "Configuración fiscal",
-    unavailable: "Esta pantalla no está disponible. Recarga para reconectar.",
+    unavailable: "Esta pantalla no está disponible.",
     proof: "Confirma tu contraseña de administrador",
     password: "Contraseña de administrador",
     required: "Introduce tu contraseña.",
@@ -29,7 +29,7 @@ export const initialSetupStrings = {
     confirm: "Confirmar",
     cancel: "Cancelar",
     next: "Revisar",
-    reconnect: "Reconecta para comprobar el resultado guardado antes de continuar.",
+    reconnect: "Esta página no pudo comprobar qué se guardó.",
     reload: "Reconectar",
     download: "Descargar herramienta sin conexión",
     outside:
@@ -39,7 +39,7 @@ export const initialSetupStrings = {
 
 export const initialSetupCa: Record<keyof typeof initialSetupStrings.en, string> = {
   heading: "Configuració fiscal",
-  unavailable: "Aquesta pantalla no està disponible. Torna a connectar.",
+  unavailable: "Aquesta pantalla no està disponible.",
   proof: "Confirma la contrasenya d’administrador",
   password: "Contrasenya d’administrador",
   required: "Introdueix la contrasenya.",
@@ -49,7 +49,7 @@ export const initialSetupCa: Record<keyof typeof initialSetupStrings.en, string>
   confirm: "Confirma",
   cancel: "Cancel·la",
   next: "Revisa",
-  reconnect: "Torna a connectar per comprovar el resultat desat abans de continuar.",
+  reconnect: "Aquesta pàgina no ha pogut comprovar què s’ha desat.",
   reload: "Torna a connectar",
   download: "Descarrega l’eina sense connexió",
   outside:
@@ -57,9 +57,9 @@ export const initialSetupCa: Record<keyof typeof initialSetupStrings.en, string>
 };
 
 export const initialSetupValencia = {
-  unavailable: "Esta pantalla no està disponible. Torna a connectar.",
+  unavailable: "Esta pantalla no està disponible.",
   required: "Introduïx la contrasenya.",
-  reconnect: "Torna a connectar per a comprovar el resultat guardat abans de continuar.",
+  reconnect: "Esta pàgina no ha pogut comprovar què s’ha guardat.",
   outside:
     "Fes servir l’eina sense connexió en un altre ordinador del custodi. Mantín la clau, la contrasenya i el full secret de recuperació fora d’este servidor.",
 } satisfies Partial<typeof initialSetupCa>;
