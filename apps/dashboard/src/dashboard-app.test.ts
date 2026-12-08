@@ -4002,7 +4002,9 @@ describe("dashboard-app", () => {
       await expect.poll(() => staff(el)?.viewerPermissions).toEqual(["venue.view"]);
       read.resolve([{ ...people[0]!, personId: "late" }]);
       await expect.poll(() => location.pathname).toBe("/staff");
-      expect(staff(el)!.shadowRoot!.querySelector("dashboard-person-edit")!.open).toBe(false);
+      const staffRoot = staff(el)!.shadowRoot!;
+      expect(staffRoot.querySelector("dashboard-person-edit")!.open).toBe(false);
+      expect(staffRoot.querySelector('[role="alert"]')?.textContent).toContain("No tienes permiso");
     });
 
     it("keeps a dirty Users editor on Back until you discard its changes", async () => {

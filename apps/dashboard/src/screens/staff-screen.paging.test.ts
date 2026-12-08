@@ -3,6 +3,7 @@ import { LiveData } from "@waitron/dashboard-kit";
 import { page, userEvent } from "vitest/browser";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { deferred } from "../testing/backup-settings-evidence-fixture.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { accessRoleChoices } from "../testing/access-role-fixture.js";
 import type { DashboardApi } from "../api/client.js";
@@ -180,6 +181,10 @@ it("retries a failed address lookup without losing its person or page", async ()
   await expect.poll(retry).not.toBeNull();
   expect(location.pathname).toBe("/staff/person/Outside");
   await expect.poll(() => drawn(el)).toEqual(["Zed", "Ada"]);
+  const firstRow = tableOf(el).shadowRoot!.querySelector("tbody tr[data-row-key]")!;
+  expect(retry()!.getBoundingClientRect().bottom).toBeLessThan(
+    firstRow.getBoundingClientRect().top,
+  );
   history.back();
   await expect.poll(() => location.pathname).toBe("/staff");
   await expect.poll(() => el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
@@ -202,7 +207,7 @@ it.each(["success", "forbidden"] as const)(
     onTestFinished(() => history.replaceState(originalState, "", original));
     history.replaceState(null, "", "/staff");
     history.pushState(null, "", "/staff/person/Late");
-    const read = Promise.withResolvers<PersonSummary[]>();
+    const read = deferred<PersonSummary[]>();
     const listStaff = vi.fn(() => read.promise);
     const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
       api: {
@@ -222,6 +227,42 @@ it.each(["success", "forbidden"] as const)(
     expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
   },
 );
+
+it("shows one Retry when the Users page and copied person both fail to load", async () => {
+  const original = location.href;
+  const originalState = history.state;
+  onTestFinished(() => history.replaceState(originalState, "", original));
+  history.replaceState(null, "", "/staff/person/Outside");
+  const failure = { code: "server.internal" };
+  const listStaff = vi
+    .fn()
+    .mockRejectedValueOnce(failure)
+    .mockResolvedValue([person("Outside")]);
+  const listStaffPage = vi.fn().mockRejectedValueOnce(failure).mockResolvedValue(result());
+  const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
+    api: {
+      listAccessRoles: vi.fn().mockResolvedValue(accessRoleChoices),
+      listStaffPage,
+      listStaff,
+    } as unknown as DashboardApi,
+  });
+  const find = (selector: string) => [
+    ...el.shadowRoot!.querySelectorAll<HTMLElement>(selector),
+    ...tableOf(el).shadowRoot!.querySelectorAll<HTMLElement>(selector),
+  ];
+  await expect.poll(() => listStaffPage).toHaveBeenCalledOnce();
+  await tableOf(el).updateComplete;
+  await el.updateComplete;
+  await expect.poll(() => find('[role="alert"]').length).toBe(1);
+  expect(find("[data-first-read-retry]")).toHaveLength(1);
+  await userEvent.click(page.elementLocator(find("[data-first-read-retry]")[0]!));
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("dashboard-person-edit")?.person?.personId)
+    .toBe("Outside");
+  await expect.poll(() => drawn(el)).toEqual(["Zed", "Ada"]);
+  expect(listStaff).toHaveBeenCalledTimes(2);
+  expect(listStaffPage).toHaveBeenCalledTimes(2);
+});
 
 function search(el: StaffScreen, value: string) {
   el.shadowRoot!.querySelector("[data-test=search]")!.dispatchEvent(

@@ -417,20 +417,19 @@ export class StaffScreen extends LitElement {
     const read = {};
     this.#addressRead = read;
     this.addressFailure = null;
-    const current = () => this.#addressRead === read && this.address.person === id;
+    let person: PersonSummary | undefined;
     let error = "person.not_found";
     try {
-      const person = (await this.api.listStaff()).find((person) => person.personId === id);
-      if (!current()) return;
-      if (person && this.canReadPerson) {
-        this.#showEditor(person, null);
-        return;
-      }
+      person = (await this.api.listStaff()).find((person) => person.personId === id);
     } catch (failure) {
-      if (!current()) return;
       error = codeOf(failure);
     }
+    if (this.#addressRead !== read) return;
     if (!this.canReadPerson) error = "authorization.not_permitted";
+    else if (person) {
+      this.#showEditor(person, null);
+      return;
+    }
     if (error === "person.not_found" || error === "authorization.not_permitted") {
       this.addressFailure = { code: error };
       await this.address.clear(id);
@@ -441,10 +440,6 @@ export class StaffScreen extends LitElement {
   }
 
   async #openPerson(person: PersonSummary, opener: HTMLElement | null): Promise<void> {
-    if (!this.canReadPerson) {
-      this.addressFailure = { code: "authorization.not_permitted" };
-      return;
-    }
     if (!this.address.onList || this.address.person === person.personId) {
       this.#addressRead = undefined;
       this.addressFailure = null;
@@ -612,6 +607,16 @@ export class StaffScreen extends LitElement {
       this.rowAction !== null && this.errorKey === "person.email_missing" && !this.canChangeEmail;
     const addressFailure = this.addressFailure;
     const retryAddressId = addressFailure?.retryId;
+    const sameReadFailure = this.#readErrorShown && this.errorKey === addressFailure?.code;
+    const retryList = () =>
+      void (this.#queries.failing("listAccessRoles") ? this.#load(true) : this.#pages.reload());
+    const retryAddress =
+      retryAddressId === undefined
+        ? undefined
+        : () => {
+            if (sameReadFailure) retryList();
+            void this.#readAddress(retryAddressId);
+          };
     return html`
       <div class="heading">
         <h1 tabindex="-1">${t("staff.title")}</h1>
@@ -624,10 +629,7 @@ export class StaffScreen extends LitElement {
             ? undefined
             : {
                 message: t("staff.load_error"),
-                retry: () =>
-                  void (this.#queries.failing("listAccessRoles")
-                    ? this.#load(true)
-                    : this.#pages.reload()),
+                retry: (sameReadFailure && retryAddress) || retryList,
               }
         }
         .accessRoles=${this.accessRoles}
@@ -680,11 +682,28 @@ export class StaffScreen extends LitElement {
           @wt-change=${(event: CustomEvent<{ value: string }>) =>
             (this.search = event.detail.value)}
         ></wt-input>
+        ${
+          addressFailure && (!sameReadFailure || (retryAddress && firstPageError === null))
+            ? html`<div slot="toolbar-bottom">
+                ${
+                  retryAddress
+                    ? firstReadNotice(
+                        { failed: codeMessage(addressFailure.code) },
+                        readStateCopy(currentLocale()),
+                        retryAddress,
+                        true,
+                      )
+                    : html`<p class="error" role="alert">${codeMessage(addressFailure.code)}</p>`
+                }
+              </div>`
+            : nothing
+        }
         ${!this.anyPeople ? this.#renderAdd("empty-action") : nothing}</dashboard-staff-list
       >
       ${
         this.errorKey &&
         firstPageError === null &&
+        !(sameReadFailure && retryAddress) &&
         !this.editOpen &&
         !this.formOpen &&
         this.rowAction === null
@@ -699,18 +718,6 @@ export class StaffScreen extends LitElement {
                   : nothing
               }`
           : nothing
-      }
-      ${
-        addressFailure && retryAddressId !== undefined
-          ? firstReadNotice(
-              { failed: codeMessage(addressFailure.code) },
-              readStateCopy(currentLocale()),
-              () => void this.#readAddress(retryAddressId),
-              true,
-            )
-          : addressFailure && !(this.#readErrorShown && this.errorKey === addressFailure.code)
-            ? html`<p class="error" role="alert">${codeMessage(addressFailure.code)}</p>`
-            : nothing
       }
       ${this.#renderDownloadLines()}
       ${
