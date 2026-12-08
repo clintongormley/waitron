@@ -224,10 +224,7 @@ const refusals: { name: string; summary: () => Response; words: (lang: "en" | "e
     {
       name: "the setup database holds records Waitron never deletes",
       summary: () => refusedCause("kept-records"),
-      words: (lang) =>
-        lang === "en"
-          ? "The setup database holds records that Waitron never deletes. An unfinished setup should hold none, so this is a fault in Waitron. Deleting this setup is not offered."
-          : "La base de datos de configuración guarda registros que Waitron nunca borra. Una configuración sin terminar no debería tener ninguno, así que es un fallo de Waitron. No se ofrece borrar esta configuración.",
+      words: (lang) => initialOwnerStrings[lang].keptFault,
     },
     {
       name: "the box answers setup.connection_insecure",
