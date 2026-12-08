@@ -59,7 +59,7 @@ export const catalanPaymentChecks = {
   "payments.paired.time": "Hora",
   "payments.paired.bill_number": "compte {number}",
   "payments.paired.reader": "Lector",
-  "payments.paired.totals": "{matched} coincideixen · {toCheck} per comprovar",
+  "payments.paired.totals": "{matched} amb coincidència · {toCheck} per comprovar",
   "payments.paired.incomplete":
     "Comprovació incompleta. No s’han pogut comprovar alguns pagaments d’aquest dia.",
   "payments.paired.empty": "Cap pagament de lectors vinculats té aquest estat.",
@@ -67,8 +67,8 @@ export const catalanPaymentChecks = {
   "payments.paired.matched": "Coincideixen",
   "payments.paired.resolved": "Resolt",
   "payments.paired.all": "Tots els estats",
-  "payments.paired.refunded_before_check": "Retornat abans de la comprovació",
-  "payments.paired.partly_refunded_before_check": "Retornat en part abans de la comprovació",
+  "payments.paired.refunded_before_check": "Retornat abans de comprovar",
+  "payments.paired.partly_refunded_before_check": "Retornat en part abans de comprovar",
   "payments.paired.refunded_at_sumup": "Retornat només a SumUp",
   "payments.paired.not_checked": "Sense comprovar",
   "payments.paired.missing_local": "Falta el cobrament a Waitron",
@@ -198,7 +198,6 @@ export const valencianPaymentChecks = {
   "payments.backup.matched": "Pagaments de terminals independents que coincidixen",
   "payments.backup.note":
     "Els pagaments de terminals independents coincidixen si tenen el mateix import, amb la propina inclosa, i es van fer amb un màxim de 30 minuts de diferència. La comparació no modifica els pagaments ni envia devolucions.",
-  "payments.paired.totals": "{matched} coincidixen · {toCheck} per comprovar",
   "payments.paired.matched": "Coincidixen",
   "payments.bill.payment_ambiguous":
     "La resposta del proveïdor no aclarix el resultat del pagament.",

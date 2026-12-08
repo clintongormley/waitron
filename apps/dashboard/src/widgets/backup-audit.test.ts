@@ -132,6 +132,12 @@ it.each([
       catalanPaymentChecks["payments.backup.title"],
     );
     expect(status().options.find(({ value }) => value === "matched")?.label).toBe(matched);
+    const table = () => el.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
+    expect.soft(el.shadowRoot!.textContent).toMatch(/1 amb coincid[^·]+ · 2 per comprovar/);
+    await expect.poll(() => table().textContent).toContain("Retornat en part abans de comprovar");
+    await chooseOption(status(), "matched");
+    await expect.poll(() => table().textContent).toContain("Retornat abans de comprovar");
+
     const entry = (ref: string) =>
       [...el.shadowRoot!.querySelectorAll("li")].find((row) => row.textContent?.includes(ref))!;
     for (const ref of ["recorded-42", "ambiguous-8", "unknown-9"]) {
@@ -167,6 +173,7 @@ it("shows standalone matches and exceptions, filters paired readers and reads a 
   const api = new DashboardApi("", fetch, undefined, activity);
   const { el } = await mountWidget<LitElement>("dashboard-backup-audit", { api } as never);
   await expect.poll(() => el.shadowRoot?.textContent).toContain("Backup Solo");
+  expect(el.shadowRoot!.textContent).toMatch(/1 Jul 2026 ·\s+Central European Time/);
   for (const text of [
     "operation-7",
     "manual-7",
