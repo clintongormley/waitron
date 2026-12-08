@@ -1588,14 +1588,15 @@ En un local que acepta propinas, **Cobrar** en la cuenta de una mesa, impresa o 
 cuenta. Gira la pantalla hacia el cliente; **Omitir** o su botón **Devolver a su camarero**
 (**Sin propina · devolver a su camarero** si se ofrece propina) pasa a Cobrar.
 En un dispositivo que puede cobrar con tarjeta, la cuenta del cliente también ofrece **¿Dejar
-propina?**, con el 5, el 10 o el 15 % de la cuenta. **Listo · devolver a su camarero** pasa a
+propina?**, con el 5, el 10 o el 15 % de la cuenta, o **Importe personalizado**, donde el cliente escribe el
+total que quiere pagar y la propina es lo que supera la cuenta. **Listo · devolver a su camarero** pasa a
 Cobrar, que muestra la cuenta y la propina. La propina se cobra con el pago con tarjeta que
 sigue. Un pago en efectivo cobra solo la cuenta, y **Dividir a partes iguales**, **Artículos** o
 **Una cantidad** quita la propina.
 En una pantalla ancha, cobra en la columna del pedido, a la derecha.
 Para salir de **Cobrar**, usa el botón o el gesto Atrás del navegador hasta volver al pedido del
 mostrador o a la cuenta de la mesa. Desde la parte de un comensal, vuelves primero a
-**Dividir a partes iguales**, y desde **Dejar propina**, a la cuenta del cliente.
+**Dividir a partes iguales**, y desde **Dejar propina**, a la cuenta del cliente (desde **Importe personalizado**, a **Dejar propina**).
 Si has introducido un importe, o el cliente ha dejado propina, elige **Seguir editando** para quedarte en Cobrar o **Descartar** para salir.
 Para cerrar la cámara QR y seguir en **Cobrar**, retrocede una vez en el navegador.
 Para una factura completa, elige **Factura completa en su lugar** debajo de la elección de qué paga este comensal ([Emitir una factura completa](table-service.md#full-invoice)).

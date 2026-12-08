@@ -2074,8 +2074,8 @@ Table Pay uses the
 [shared panels and payment controls](../developers/design-system.md#full-screen-panels-and-payment-controls).
 At a venue with tips on, Pay on a table's whole bill, printed or not, with nothing yet received
 first shows the guest their bill. On a device that can take a card tip, the guest can leave a 5, 10
-or 15% tip there, charged once with the card; Pay's tip line offers Remove tip while a tip shows.
-Still open: a custom tip amount.
+or 15% tip, or type the total they want to pay, the tip being what is above the bill, charged once
+with the card; Pay's tip line offers Remove tip while a tip shows.
 After Charge, Table and Counter Pay and Pay for a presented bill show the sent amount, reader
 and elapsed time. Use **Cancel payment** from that screen on SumUp and Stripe Terminal readers.
 After a confirmed payment settles the bill, **Paid** shows that payment and the document’s

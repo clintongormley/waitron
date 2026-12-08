@@ -350,7 +350,7 @@ export class TillBillPayDialog extends LitElement {
   #sent: SentCard | null = null;
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
     if (!this.isConnected || !this.#active || this.busy) return false;
-    const step = this.scanning === "qr" ? "qr" : this.guest.tip ? "guest-tip" : null;
+    const step = this.scanning === "qr" ? "qr" : this.guest.step;
     if (reason === "escape" && step) {
       this.#backFromChild(step);
       return false;
@@ -509,7 +509,7 @@ export class TillBillPayDialog extends LitElement {
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("guestBill") && changed.get("guestBill") == null) this.guest = GUEST_START;
-    if (this.guest.tip && !guestTipShown(this.guestBill, this.#tipByCard)) this.#retireGuestTip();
+    if (this.guest.step && !guestTipShown(this.guestBill, this.#tipByCard)) this.#retireGuestTip();
     if (this.#cash && !this.busy && !this.confirmationLocked && !this.takesCash) {
       if (this.preview !== null) this.leavePayChild("confirm");
       this.#retireTender();
@@ -1221,7 +1221,7 @@ export class TillBillPayDialog extends LitElement {
     return guestBillPanel(view, this.guest, this.#tipByCard, {
       history: this.payHistory,
       change: (guest) => (this.guest = guest),
-      back: () => this.#backFromChild("guest-tip"),
+      back: (step) => this.#backFromChild(step),
       done: (tip) => {
         this.#retireGuestTip();
         if (tip !== null) {
@@ -1743,15 +1743,14 @@ export class TillBillPayDialog extends LitElement {
   }
 
   leavePayChild(phase: PayChild): void {
-    if (phase === "guest-tip") return void (this.guest = { ...this.guest, tip: false });
-    if (phase === "paid") {
-      this.#takeNext({ traversed: true });
-      return;
-    }
-    if (phase === "refund-acknowledgment") {
-      this.#emit("bill-refund-acknowledgment-close");
-      return;
-    }
+    if (phase === "guest-tip" || phase === "guest-custom")
+      return void (this.guest = {
+        ...this.guest,
+        step: phase === "guest-tip" ? null : "guest-tip",
+      });
+    if (phase === "paid") return void this.#takeNext({ traversed: true });
+    if (phase === "refund-acknowledgment")
+      return void this.#emit("bill-refund-acknowledgment-close");
     if (phase === "qr") {
       this.scanning = false;
       void this.#focusButton("till-pay-equipment", "[data-pay-qr]");

@@ -4,27 +4,28 @@ import { guestLanguage, type GuestBillView } from "../state/guest-bill.js";
 import type { PayHistory } from "./split-equally-pay.js";
 import "./guest-bill.js";
 
-/** What Pay keeps of the guest's bill while it shows: the language picked and whether the tip's
- * step is open, which names Pay's window. */
+/** What Pay keeps of the guest's bill while it shows: the language picked and the step of Pay's
+ * history open over it, if any, which names Pay's window. */
 export interface GuestPayState {
   picked: string | null;
-  tip: boolean;
+  step: "guest-tip" | "guest-custom" | null;
 }
 
-export const GUEST_START: GuestPayState = { picked: null, tip: false };
+export const GUEST_START: GuestPayState = { picked: null, step: null };
 
 export function guestBillHeading(view: GuestBillView, state: GuestPayState): string {
   const labels = guestBillLabelsFor(guestLanguage(view, state.picked));
-  return state.tip ? labels.tipHeading : labels.heading;
+  if (state.step === "guest-custom") return labels.customHeading;
+  return state.step === "guest-tip" ? labels.tipHeading : labels.heading;
 }
 
-/** What Pay does for the guest's bill. The tip's step is a step of Pay's history, opened here and
- * left by `back`; `done` hands back to the waiter with the guest's card tip, or with null when the
+/** What Pay does for the guest's bill. The tip's step and the custom amount's over it are steps of
+ * Pay's history, each opened here and left by `back`; `done` hands back to the waiter with the guest's card tip, or with null when the
  * guest leaves none. */
 export interface GuestBillActions {
   history?: Pick<PayHistory, "enterPayChild">;
   change(state: GuestPayState): void;
-  back(): void;
+  back(step: "guest-tip" | "guest-custom"): void;
   done(tip: string | null): void;
 }
 
@@ -39,13 +40,19 @@ export function guestBillPanel(
     .view=${view}
     .picked=${state.picked}
     .tipOffered=${tipOffered}
-    .tipStep=${state.tip}
+    .tipStep=${state.step !== null}
+    .customStep=${state.step === "guest-custom"}
     @guest-bill-language=${(event: CustomEvent<{ code: string }>) =>
       actions.change({ ...state, picked: event.detail.code })}
     @guest-bill-tip-step=${(event: CustomEvent<{ tip: boolean }>) => {
-      if (!event.detail.tip) return actions.back();
+      if (!event.detail.tip) return actions.back("guest-tip");
       actions.history?.enterPayChild("guest-tip");
-      actions.change({ ...state, tip: true });
+      actions.change({ ...state, step: "guest-tip" });
+    }}
+    @guest-bill-custom-step=${(event: CustomEvent<{ custom: boolean }>) => {
+      if (!event.detail.custom) return actions.back("guest-custom");
+      actions.history?.enterPayChild("guest-custom");
+      actions.change({ ...state, step: "guest-custom" });
     }}
     @guest-bill-done=${(event: Event) => {
       event.stopPropagation();
