@@ -777,7 +777,7 @@ describe("the table's invoice that took an advance off made a full invoice", () 
       "1",
       "109,09 €",
       "109,09 €",
-      "10 %",
+      "10\u00a0%",
       "120,00 €",
     ]);
     expect(await a4Row(invoiceSaleId, words)).toEqual([
@@ -785,7 +785,7 @@ describe("the table's invoice that took an advance off made a full invoice", () 
       "1",
       "-27,27 €",
       "-27,27 €",
-      "10 %",
+      "10\u00a0%",
       "-30,00 €",
     ]);
 

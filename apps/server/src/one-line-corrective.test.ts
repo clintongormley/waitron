@@ -171,7 +171,7 @@ it("Cancel with nothing served on a full invoice whose payment was given back pr
   const row = page.findIndex((text) => text.startsWith(spanish.restaurantService));
   expect(page.findIndex((text) => text.includes(CUSTOMER_TAX_ID))).toBeLessThan(row);
   expect(page[row]).toBe(
-    `${spanish.restaurantService} | -1 | 54,55 € | -54,55 € | 10 % | -60,00 €`,
+    `${spanish.restaurantService} | -1 | 54,55 € | -54,55 € | 10\u00a0% | -60,00 €`,
   );
   expect(page.join("\n")).not.toMatch(DISHES);
 });
