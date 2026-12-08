@@ -1,5 +1,6 @@
 import { dietName } from "@waitron/shared";
 import { hoursViewEnglish, hoursViewSpanish } from "@waitron/workforce/hours-strings";
+import { offlineEnglish, offlineSpanish } from "./offline-strings.js";
 
 // The till's string catalogue. English is the source of truth: `StringKey` is derived from `en`'s
 // keys, and `es` is typed `Record<StringKey, string>`, so a key added without its Spanish sibling
@@ -37,15 +38,10 @@ export const en = {
   "recovery.issuance_stopped": "New invoices are stopped.",
   "recovery.charged": "Card charged.",
   "recovery.manual_card": "Any charge made on the card terminal still stands.",
-  "offline.title": "This device could not reach the box.",
+  ...offlineEnglish,
   "first_read.failed": "Request unsuccessful, please try again.",
-  "offline.network": "This device uses the venue's network to reach the box.",
-  "offline.already_connected":
-    "If this device is already connected, the box may be switched off or its certificate may need installing again.",
-  "offline.opens_itself": "Point of Sale opens by itself when the box answers.",
   "trust.title": "Connect this device securely",
   "trust.explanation": "Install the box's certificate, then open the till again.",
-  "trust.open_setup": "Show me how",
 
   "venue.time_zone_wait": "Trading is starting.",
   "venue.time_zone_confirm":
@@ -3094,15 +3090,10 @@ export const es: Record<StringKey, string> = {
   "recovery.issuance_stopped": "La emisión de facturas está detenida.",
   "recovery.charged": "La tarjeta ya se ha cobrado.",
   "recovery.manual_card": "Si ya se hizo un cobro en el datáfono, no se ha anulado.",
-  "offline.title": "Este dispositivo no pudo conectarse con el servidor.",
+  ...offlineSpanish,
   "first_read.failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
-  "offline.network": "Este dispositivo se conecta con el servidor a través de la red del local.",
-  "offline.already_connected":
-    "Si este dispositivo ya está conectado, es posible que el servidor esté apagado o que haga falta volver a instalar su certificado.",
-  "offline.opens_itself": "Punto de venta se abre solo cuando responde el servidor.",
   "trust.title": "Conecta este dispositivo de forma segura",
   "trust.explanation": "Instala el certificado del servidor y vuelve a abrir la caja.",
-  "trust.open_setup": "Ver cómo hacerlo",
 
   "venue.time_zone_wait": "El servicio se está iniciando.",
   "venue.time_zone_confirm":
