@@ -1203,8 +1203,8 @@ export class WtCombobox extends LitElement {
             ? html`<span class=${selected ? "check checked" : "check"} aria-hidden="true"></span>`
             : nothing
         }
-        ${this.renderIcon(option, false)} ${this.renderOptionText(option)}
-        ${option.trailing ? html`<span class="option-trailing">${option.trailing}</span>` : nothing}
+        ${this.renderIcon(option, false)}
+        ${option.trailing ? html`<span class="option-line">${this.renderOptionText(option)}<span class="option-trailing">${option.trailing}</span></span>` : this.renderOptionText(option)}
         ${this.renderIcon(option, true)}
         ${this.multiple ? nothing : tick(selected, this.hasTrailing)}
       </li>

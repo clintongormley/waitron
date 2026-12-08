@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanup, emulateForcedColours, host, mount, mountInShadowRoot } from "../test-helpers.js";
 import "./wt-combobox.js";
@@ -4929,6 +4929,115 @@ test("stable-width with trailing text still cuts a name too long for the field's
   expect(value.scrollWidth).toBeGreaterThan(value.clientWidth);
   const trailing = trigger.querySelector<HTMLElement>(".option-trailing")!.getBoundingClientRect();
   expect(trailing.right).toBeLessThanOrEqual(fieldParts(el).chevron.getBoundingClientRect().left);
+});
+
+const LONG_STATUS = "80 mm · desactivada · no está en este perfil";
+
+test("a narrow closed field cuts long trailing text before the chosen name", async () => {
+  const el = await mountWith(
+    '<wt-combobox label="Printer" value="bar" stable-width style="width: 300px"></wt-combobox>',
+    [{ value: "bar", label: "Back bar", trailing: LONG_STATUS }, ...PAPER_PRINTERS.slice(1)],
+  );
+  const { trigger, value, chevron } = fieldParts(el);
+  const trailing = trigger.querySelector<HTMLElement>(".value-line .option-trailing")!;
+  expect(value.clientWidth).toBeGreaterThan(0);
+  expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth);
+  expect(trailing.scrollWidth).toBeGreaterThan(trailing.clientWidth);
+  expect(getComputedStyle(trailing).textOverflow).toBe("ellipsis");
+  expect(trailing.getBoundingClientRect().right).toBeLessThanOrEqual(
+    chevron.getBoundingClientRect().left,
+  );
+});
+
+test("a narrow closed field still shows short trailing text whole beside the chosen name", async () => {
+  const el = await mountWith(
+    '<wt-combobox label="Printer" value="bar" stable-width style="width: 300px"></wt-combobox>',
+    [{ value: "bar", label: "Back bar", trailing: "80 mm" }, ...PAPER_PRINTERS.slice(1)],
+  );
+  const { trigger, value, chevron } = fieldParts(el);
+  const trailing = trigger.querySelector<HTMLElement>(".value-line .option-trailing")!;
+  expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth);
+  expect(trailing.scrollWidth).toBeLessThanOrEqual(trailing.clientWidth);
+  expect(chevron.getBoundingClientRect().left - trailing.getBoundingClientRect().right).toBeCloseTo(
+    8,
+    0,
+  );
+});
+
+test("a narrow closed field keeps short trailing text whole beside a name too long to fit", async () => {
+  const long = "Downstairs terrace receipt printer by the back door";
+  const el = await mountWith(
+    '<wt-combobox label="Printer" value="long" style="width: 300px"></wt-combobox>',
+    [{ value: "long", label: long, trailing: "80 mm" }],
+  );
+  const { trigger, value } = fieldParts(el);
+  const trailing = trigger.querySelector<HTMLElement>(".value-line .option-trailing")!;
+  expect(value.scrollWidth).toBeGreaterThan(value.clientWidth);
+  expect(trailing.clientWidth).toBeGreaterThan(0);
+  expect(trailing.scrollWidth).toBeLessThanOrEqual(trailing.clientWidth);
+});
+
+test("a narrow closed field with a long name and long trailing text cuts each to half the line", async () => {
+  const el = await mountWith(
+    '<wt-combobox label="Printer" value="long" style="width: 300px"></wt-combobox>',
+    [{ value: "long", label: "Downstairs terrace receipt printer", trailing: LONG_STATUS }],
+  );
+  const { trigger, value } = fieldParts(el);
+  const line = trigger.querySelector<HTMLElement>(".value-line")!.getBoundingClientRect().width;
+  const trailing = trigger.querySelector<HTMLElement>(".value-line .option-trailing")!;
+  expect(value.scrollWidth).toBeGreaterThan(value.clientWidth);
+  expect(trailing.scrollWidth).toBeGreaterThan(trailing.clientWidth);
+  expect(getComputedStyle(value).textOverflow).toBe("ellipsis");
+  expect(getComputedStyle(trailing).textOverflow).toBe("ellipsis");
+  const half = (line - 16) / 2;
+  expect(Math.abs(value.getBoundingClientRect().width - half)).toBeLessThanOrEqual(2);
+  const margin = parseFloat(getComputedStyle(trailing).marginInlineEnd);
+  expect(Math.abs(trailing.getBoundingClientRect().width + margin - half)).toBeLessThanOrEqual(2);
+});
+
+test("an open row with a description and trailing text gives the description the width the trailing text leaves", async () => {
+  const el = await mountWith(
+    '<wt-combobox label="Printer" value="kitchen" preserve-order style="width: 320px"></wt-combobox>',
+    [
+      { value: "kitchen", label: "Kitchen", trailing: "58 mm" },
+      { value: "bar", label: "Bar", description: "Drinks and bar snacks", trailing: "80 mm" },
+    ],
+  );
+  await userEvent.click(fieldParts(el).trigger);
+  const bar = optionRows(el)[1]!;
+  const label = bar.querySelector<HTMLElement>(".option-label")!.getBoundingClientRect();
+  const description = bar.querySelector<HTMLElement>(".option-description")!;
+  const trailing = bar.querySelector<HTMLElement>(".option-trailing")!.getBoundingClientRect();
+  expect(trailing.left - description.getBoundingClientRect().right).toBeCloseTo(16, 0);
+  expect(description.getClientRects().length).toBe(1);
+  expect(description.getBoundingClientRect().height).toBeLessThan(2 * label.height);
+});
+
+test("an open row on a 320 px screen cuts long trailing text before its name", async () => {
+  const [width, height] = [window.innerWidth, window.innerHeight];
+  await page.viewport(320, 700);
+  onTestFinished(() => page.viewport(width, height));
+  const el = await mountWith(
+    '<wt-combobox label="Printer" value="kitchen" preserve-order></wt-combobox>',
+    [
+      { value: "kitchen", label: "Kitchen", trailing: "58 mm" },
+      { value: "bar", label: "Back bar", trailing: LONG_STATUS },
+    ],
+  );
+  await userEvent.click(fieldParts(el).trigger);
+  const [kitchen, bar] = optionRows(el);
+  const label = bar!.querySelector<HTMLElement>(".option-label")!;
+  const trailing = bar!.querySelector<HTMLElement>(".option-trailing")!;
+  expect(label.clientWidth).toBeGreaterThan(0);
+  expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+  expect(label.getBoundingClientRect().height).toBeCloseTo(
+    kitchen!.querySelector(".option-label")!.getBoundingClientRect().height,
+    0,
+  );
+  expect(trailing.scrollWidth).toBeGreaterThan(trailing.clientWidth);
+  expect(trailing.getBoundingClientRect().right).toBeLessThanOrEqual(
+    bar!.querySelector(".tick-space")!.getBoundingClientRect().left,
+  );
 });
 
 test("stable-width with trailing text opens a list exactly as wide as the closed field", async () => {
