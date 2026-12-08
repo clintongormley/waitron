@@ -1630,7 +1630,6 @@ export class ProductList extends LitElement {
         @pointerdown=${this.#pointerDown}
         @click=${this.#clickAvailableCell}
         @wt-expand-change=${this.#expandChange}
-        ><slot name="empty-action" slot="empty-action"></slot
         ><slot name="no-matches-action" slot="no-matches-action"></slot
         ><slot name="toolbar-start" slot="toolbar-start"></slot
         ><slot name="toolbar-search" slot="toolbar-search"></slot

@@ -2370,16 +2370,11 @@ describe("the product list at phone width", () => {
     const status = teaDetail.querySelector("wt-lozenge")!;
     expect(status.tone).toBe("danger");
     const teaBounds = teaRow.getBoundingClientRect();
-    expect(teaBounds.height).toBeGreaterThan(
-      teaTitleBox.height + teaDetail.getBoundingClientRect().height,
-    );
-    expect(
-      Math.abs(
-        teaTitle.getBoundingClientRect().top -
-          teaBounds.top -
-          (teaBounds.bottom - teaDetail.getBoundingClientRect().bottom),
-      ),
-    ).toBeLessThanOrEqual(3);
+    const topGap = teaTitleBox.top - teaBounds.top;
+    const bottomGap = teaBounds.bottom - teaDetail.getBoundingClientRect().bottom;
+    const regularPadding = parseFloat(getComputedStyle(teaRow).getPropertyValue("--wt-space-3"));
+    expect(Math.min(topGap, bottomGap)).toBeGreaterThanOrEqual(regularPadding);
+    expect(Math.abs(topGap - bottomGap)).toBeLessThanOrEqual(3);
     const end = row.querySelector('[part="phone-row-end"]')!;
     const actions = row.querySelector('td[data-pinned="end"]')!.getBoundingClientRect();
     const rowInset = parseFloat(getComputedStyle(end.parentElement!).paddingInlineEnd);

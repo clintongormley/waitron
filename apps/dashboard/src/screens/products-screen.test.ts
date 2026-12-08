@@ -1417,8 +1417,13 @@ describe("menu-screen", () => {
       const switcher = list(el).shadowRoot!.querySelector("wt-segmented-control")!;
       expect(switcher.checkVisibility()).toBe(true);
       expect(switcher.slot).toBe("toolbar-search");
-      const addButtons = [...el.shadowRoot!.querySelectorAll('[data-test="add-product"]')];
-      expect(addButtons.filter((button) => button.checkVisibility())).toHaveLength(addCount);
+      const addButtons = [...el.shadowRoot!.querySelectorAll('[data-test="add-product"]')].filter(
+        (button) => button.checkVisibility(),
+      );
+      expect(addButtons).toHaveLength(addCount);
+      expect(addButtons).toContain(
+        el.shadowRoot!.querySelector('.heading [data-test="add-product"]'),
+      );
       if (view === "list") {
         expect(table.shadowRoot!.querySelector(".message")?.textContent).toBe(
           "There are no products yet.",
