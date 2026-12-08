@@ -1073,8 +1073,8 @@ describe("dashboard Orders", () => {
   });
 
   it.each([
-    ["a simplified invoice", "F2", ["View details", "Print / Reprint…"]],
-    ["a full invoice", "F1", ["View details", "Print / Reprint…"]],
+    ["a simplified invoice", "F2", ["View details", "Print…"]],
+    ["a full invoice", "F1", ["View details", "Print…"]],
   ] as const)("offers the row menu's own print action for %s", async (_name, type, labels) => {
     const row = { ...ROW, invoiceType: type };
     const api = stubApi({ listOrdersPage: vi.fn().mockResolvedValue({ ...PAGE, rows: [row] }) });
@@ -1135,7 +1135,7 @@ describe("dashboard Orders", () => {
       [...opened.shadowRoot!.querySelectorAll("wt-form-actions wt-button")].map((button) =>
         button.textContent?.trim(),
       ),
-    ).toEqual(["Print / Reprint"]);
+    ).toEqual(["Print…"]);
     opened.shadowRoot!.querySelector<HTMLElement>("[data-test=print-invoice]")!.click();
     const picker = el.shadowRoot!.querySelector("dashboard-order-reprint-dialog")!;
     await vi.waitFor(() => expect(picker.row?.id).toBe(ROW.id));
@@ -1161,9 +1161,7 @@ describe("dashboard Orders", () => {
       const print = table
         .shadowRoot!.querySelector("wt-row-actions")!
         .querySelectorAll("wt-button")[1]!;
-      expect(print.textContent?.trim()).toBe(
-        locale === "en-GB" ? "Print / Reprint…" : "Imprimir / Reimprimir…",
-      );
+      expect(print.textContent?.trim()).toBe(locale === "en-GB" ? "Print…" : "Imprimir…");
       print.click();
       const picker = el.shadowRoot!.querySelector("dashboard-order-reprint-dialog")!;
       await vi.waitFor(() => expect(picker.row?.id).toBe(ROW.id));

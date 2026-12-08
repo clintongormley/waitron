@@ -172,7 +172,7 @@ export class InvoicePreviewDialog extends LitElement {
                     this.#printOpener = event.currentTarget as HTMLElement;
                     this.printRow = order;
                   }}
-                  >${t("tax_office.preview_print")}</wt-button
+                  >${t("orders.print_document.title_dialog")}</wt-button
                 >`
               : nothing
           }

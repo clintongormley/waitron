@@ -605,7 +605,7 @@ describe("the full invoice's delivery status", () => {
     const el = await open(stubApi(simplified));
     expect(find(el, "delivery-status")).toBeNull();
     expect(find(el, "delivery-history")).toBeNull();
-    expect(footerButtons(el)).toEqual(["Print / Reprint"]);
+    expect(footerButtons(el)).toEqual(["Print…"]);
   });
 });
 
@@ -626,17 +626,17 @@ describe("Print invoice and Download PDF", () => {
     setLocale("en-GB");
     const el = await open(stubApi(offered()), { mayReprint: () => true });
     expect(footerButtons(el)).toEqual(["print-invoice", "download-pdf"]);
-    expect(text(el, "print-invoice")).toBe("Print / Reprint");
+    expect(text(el, "print-invoice")).toBe("Print…");
     expect(text(el, "download-pdf")).toBe("Download PDF");
   });
 
   it.each([
-    ["en-GB", "original", null, "Print / Reprint"],
-    ["en-GB", "duplicate", null, "Print / Reprint"],
-    ["en-GB", "original", "a4", "Print / Reprint"],
-    ["es-ES", "original", null, "Imprimir / Reimprimir"],
-    ["es-ES", "duplicate", null, "Imprimir / Reimprimir"],
-    ["es-ES", "original", "a4", "Imprimir / Reimprimir"],
+    ["en-GB", "original", null, "Print…"],
+    ["en-GB", "duplicate", null, "Print…"],
+    ["en-GB", "original", "a4", "Print…"],
+    ["es-ES", "original", null, "Imprimir…"],
+    ["es-ES", "duplicate", null, "Imprimir…"],
+    ["es-ES", "original", "a4", "Imprimir…"],
   ] as const)(
     "labels the print action in %s for an %s (retry %s)",
     async (locale, designation, retry, label) => {
