@@ -247,10 +247,8 @@ export const catalanDevices = {
     "Mostra els plats de totes les estacions de les seves zones per donar-los sortida i servir-los.",
   "device_profiles.till.kitchen_hint.pass_monitor":
     "Mostra el passaplats sense les accions de donar sortida ni de marcar com a preparat.",
-  "device_profiles.till.stored_pass_actions":
-    "Les accions del passaplats continuen activades. Torna a seleccionar l’opció de cuina actual per desactivar-les.",
-  "device_profiles.till.stored_opening":
-    "La pantalla inicial desada no està disponible. Tria on s’ha d’obrir aquest punt de venda.",
+  "device_profiles.till.stored_pass_actions": "Les accions del passaplats continuen activades.",
+  "device_profiles.till.stored_opening": "La pantalla inicial desada no està disponible.",
   "device_profiles.starting_screen": "Pantalla inicial",
   "device_profiles.starting_screen_first_tab": "La primera pestanya del disseny",
   "device_profiles.screen.show-schedule": "El meu horari",
@@ -273,7 +271,7 @@ export const catalanDevices = {
     "La zona inicial ha de ser una de les zones on dona servei aquest perfil.",
   "device_profiles.err_roles": "Un dels rols de feina seleccionats ja no està disponible.",
   "device_profiles.err_shared_display_action":
-    "En una pantalla d’estació només es poden prendre, preparar i lliurar comandes.",
+    "Aquesta pantalla de cuina no admet alguna de les accions seleccionades.",
   "device_profiles.err_starting_screen": "La pantalla inicial no està disponible en aquest perfil.",
   "device_profiles.receipt_default": "Impressora de tiquets predeterminada",
   "device_profiles.payment_slip_default": "Impressora de comprovants de pagament predeterminada",
@@ -407,10 +405,7 @@ export const valencianDevices = {
     "Mostra els plats de totes les estacions de les seues zones per a donar-los eixida i servir-los.",
   "device_profiles.till.kitchen_hint.pass_monitor":
     "Mostra el passaplats sense les accions de donar eixida ni de marcar com a preparat.",
-  "device_profiles.till.stored_pass_actions":
-    "Les accions del passaplats continuen activades. Torna a seleccionar l’opció de cuina actual per a desactivar-les.",
-  "device_profiles.till.stored_opening":
-    "La pantalla inicial guardada no està disponible. Tria on s’ha d’obrir este punt de venda.",
+  "device_profiles.till.stored_opening": "La pantalla inicial guardada no està disponible.",
   "device_profiles.kitchen_hint.station":
     "Mostra els plats de les seues estacions perquè el personal de cuina els marque com a preparats.",
   "device_profiles.kitchen_lead":
@@ -427,6 +422,6 @@ export const valencianDevices = {
   "device_profiles.err_starting_zone":
     "La zona inicial ha de ser una de les zones on dona servici este perfil.",
   "device_profiles.err_shared_display_action":
-    "En una pantalla d’estació només es poden prendre, preparar i entregar comandes.",
+    "Esta pantalla de cuina no admet alguna de les accions seleccionades.",
   "device_profiles.err_starting_screen": "La pantalla inicial no està disponible en este perfil.",
 } satisfies Partial<Record<keyof typeof catalanDevices, string>>;

@@ -168,15 +168,14 @@ it.each([
 });
 
 it.each([
-  ["ca-ES", "per desactivar-les", "aquest punt de venda"],
-  ["ca-ES-valencia", "per a desactivar-les", "este punt de venda"],
-] as const)(
-  "keeps the saved profile's kitchen and opening guidance in %s",
-  (locale, pass, opening) => {
-    expect.soft(t("device_profiles.till.stored_pass_actions", locale)).toContain(pass);
-    expect(t("device_profiles.till.stored_opening", locale)).toContain(opening);
-  },
-);
+  ["ca-ES", "La pantalla inicial desada no està disponible."],
+  ["ca-ES-valencia", "La pantalla inicial guardada no està disponible."],
+] as const)("reports the saved profile's kitchen and opening state in %s", (locale, opening) => {
+  expect
+    .soft(t("device_profiles.till.stored_pass_actions", locale))
+    .toBe("Les accions del passaplats continuen activades.");
+  expect(t("device_profiles.till.stored_opening", locale)).toBe(opening);
+});
 
 it.each(["ca-ES", "ca-ES-valencia"])(
   "explains that a refused pairing needs a new request in %s",

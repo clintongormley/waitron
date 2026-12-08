@@ -2450,6 +2450,12 @@ export class DeviceProfilesScreen extends LitElement {
   #renderTillCapabilities(errors: FieldErrors): TemplateResult {
     const kind = this.#tillKitchenKind();
     const passHelp = t("device_profiles.till.pass_requires_ready");
+    const passActionsStillOn = kind !== "pass" && this.draftCapabilities.includes("run-the-pass");
+    const passSwitch = this.#capabilitySwitch(
+      "run-the-pass",
+      "device_profiles.till.pass_actions",
+      kind === "pass" ? passHelp : "",
+    );
     const switches = (flags: readonly CapabilityFlag[]) =>
       flags.map((flag) => this.#capabilitySwitch(flag, tillCapabilityLabel(flag)));
     return html`${this.#renderStartingScreen(errors, kind)}
@@ -2463,15 +2469,15 @@ export class DeviceProfilesScreen extends LitElement {
             "profile-kitchen",
             t("device_profiles.till.kitchen"),
             undefined,
-            renderTillKitchenChoice({
+            html`${renderTillKitchenChoice({
               selected: kind,
               error: errors.kitchenScreens ?? "",
               lists: kind === undefined ? undefined : this.#kitchenLists(kind, errors),
               onKind: (choice) => this.#chooseTillKitchenKind(choice),
-              passActions: html`${this.#capabilitySwitch("run-the-pass", "device_profiles.till.pass_actions", passHelp)}
+              passActions: html`${passSwitch}
                 <p class="hint" aria-hidden="true">${passHelp}</p>`,
-            }),
-            kind !== "pass" && this.draftCapabilities.includes("run-the-pass")
+            })}${passActionsStillOn ? passSwitch : nothing}`,
+            passActionsStillOn
               ? { test: "stored-pass-actions", text: t("device_profiles.till.stored_pass_actions") }
               : undefined,
           )}

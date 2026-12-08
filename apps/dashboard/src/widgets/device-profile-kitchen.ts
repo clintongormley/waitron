@@ -230,6 +230,7 @@ export function renderTillKitchenChoice({
       label=${t(kitchenDisplay ? "device_profiles.kitchen_question" : "device_profiles.till.kitchen_question")}
       ?hide-label=${kitchenDisplay}
       ?reselect=${!kitchenDisplay}
+      ?scroll-overflow=${!kitchenDisplay}
       .value=${selected ?? ""}
       .options=${kitchenDisplay ? options : [{ value: "", label: t("device_profiles.till.kitchen_none") }, ...options]}
       .hint=${hint}

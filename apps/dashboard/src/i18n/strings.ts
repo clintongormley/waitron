@@ -3752,10 +3752,8 @@ export const en = {
   "device_profiles.till.kitchen_hint.pass":
     "Shows dishes from every station for its zones, to fire and send out.",
   "device_profiles.till.kitchen_hint.pass_monitor": "Shows the pass without Fire or Ready.",
-  "device_profiles.till.stored_pass_actions":
-    "Pass actions are still switched on. Select the current kitchen choice again to turn them off.",
-  "device_profiles.till.stored_opening":
-    "The saved opening screen is unavailable. Choose where this till should open.",
+  "device_profiles.till.stored_pass_actions": "Pass actions are still switched on.",
+  "device_profiles.till.stored_opening": "The saved opening screen is unavailable.",
   "device_profiles.starting_screen": "Opens on",
   "device_profiles.starting_screen_first_tab": "The layout's first tab",
   "device_profiles.screen.show-schedule": "My schedule",
@@ -3775,7 +3773,7 @@ export const en = {
     "The starting zone must be one of the zones this profile serves.",
   "device_profiles.err_roles": "A selected job role is no longer available.",
   "device_profiles.err_shared_display_action":
-    "A prep station display can only take, prepare and hand over orders.",
+    "This kitchen screen cannot use one or more of the selected actions.",
   "device_profiles.err_starting_screen": "The starting screen is unavailable in this profile.",
   "payments.abandoned.title": "Abandoned-order refunds",
   "payments.abandoned.confirmed": "Refund confirmed",
@@ -9197,10 +9195,8 @@ export const es: Record<StringKey, string> = {
     "Muestra los platos de todas las estaciones para sus zonas, para darles salida y servirlos.",
   "device_profiles.till.kitchen_hint.pass_monitor":
     "Muestra el pase sin las acciones de dar salida o marcar como listo.",
-  "device_profiles.till.stored_pass_actions":
-    "Las acciones del pase siguen activadas. Vuelve a seleccionar la opción de cocina actual para desactivarlas.",
-  "device_profiles.till.stored_opening":
-    "La pantalla de inicio guardada no está disponible. Elige dónde se abre este punto de venta.",
+  "device_profiles.till.stored_pass_actions": "Las acciones del pase siguen activadas.",
+  "device_profiles.till.stored_opening": "La pantalla de inicio guardada no está disponible.",
   "device_profiles.starting_screen": "Se abre en",
   "device_profiles.starting_screen_first_tab": "La primera pestaña del diseño",
   "device_profiles.screen.show-schedule": "Mi horario",
@@ -9223,7 +9219,7 @@ export const es: Record<StringKey, string> = {
     "La zona inicial debe estar entre las que atiende este perfil.",
   "device_profiles.err_roles": "Un puesto seleccionado ya no está disponible.",
   "device_profiles.err_shared_display_action":
-    "Una pantalla de estación solo puede tomar, preparar y entregar pedidos.",
+    "Esta pantalla de cocina no admite una o más de las acciones seleccionadas.",
   "device_profiles.err_starting_screen": "La pantalla inicial no está disponible en este perfil.",
   "payments.abandoned.title": "Devoluciones de pedidos abandonados",
   "payments.abandoned.confirmed": "Devolución confirmada",

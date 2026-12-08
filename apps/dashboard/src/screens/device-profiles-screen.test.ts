@@ -577,6 +577,25 @@ describe("device-profiles-screen list mode", () => {
     expect(root.querySelector('[data-test="profile-caps-p2"]')).not.toBeNull();
   });
 
+  it("keeps Pass actions out of the list when its profile cannot mark orders ready", async () => {
+    const kitchen = { ...profiles[1]!, capabilities: ["run-the-pass"] };
+    const el = await mount(
+      stubApi({
+        listDeviceProfiles: async () => [kitchen],
+        listProfileKitchenScreens: async () => [
+          { profileId: kitchen.id, screens: { pass: { stationIds: null, zoneIds: null } } },
+        ],
+      }),
+    );
+    const root = profileListRoot(el);
+    await expect
+      .poll(() => root.querySelector('[data-test="profile-scope-p2"]')?.textContent)
+      .toContain(t("device_profiles.kitchen_screen.pass"));
+    expect(root.querySelector('[data-test="profile-caps-p2"]')?.textContent).toBe(
+      t("device_profiles.no_capabilities"),
+    );
+  });
+
   it.each([
     ["listProfileKitchenScreens", "Unavailable"],
     ["listStations", "Station: unavailable"],
@@ -1874,6 +1893,23 @@ describe("device-profiles-screen kitchen screens", () => {
     },
   );
 
+  it("can turn off stored Pass actions without changing the till's Station board", async () => {
+    const { api, el } = await edit(
+      { ...till, capabilities: ["show-station", "prepare-orders", "run-the-pass"] },
+      { station: { stationIds: ["s1"], zoneIds: null } },
+    );
+    const passActions = sw(el, "cap-run-the-pass");
+    expect(passActions?.checked).toBe(true);
+    passActions!.shadowRoot!.querySelector("label")!.click();
+    await flush(el);
+    expect(text(el, "stored-pass-actions")).toBeNull();
+    expect(profileKitchenChoice(el, "station")?.getAttribute("aria-checked")).toBe("true");
+    await save(el);
+    const call = vi.mocked(api.updateDeviceProfile).mock.calls[0]!;
+    expect(call[2]).toEqual(["show-station", "prepare-orders"]);
+    expect(call).toHaveLength(6);
+  });
+
   it.each([kitchen, till])(
     "selects one screen on a $formFactor profile and replaces the previous kind",
     async (profile) => {
@@ -2209,6 +2245,38 @@ describe("device-profiles-screen kitchen screens", () => {
       const error = bar.shadowRoot!.querySelector<HTMLElement>("[data-error]")!;
       expect(group.getAttribute("aria-describedby")?.split(" ")).toContain(error.id);
       expect(error.textContent).toBe(codeMessage("device_profile.access_invalid"));
+    },
+  );
+
+  it.each([
+    ["Station", stored],
+    ["Pass display", monitorStored],
+  ] as const)(
+    "shows an actions refusal where it can be addressed on %s",
+    async (board, screens) => {
+      const { el } = await edit(kitchen, screens, {
+        updateDeviceProfile: vi.fn().mockRejectedValue({
+          code: "device_profile.invalid",
+          params: { reason: "shared_display_action" },
+        }),
+      });
+      await selectProfileTab(el, "general");
+      rename(el);
+      await save(el);
+      if (board === "Pass display") {
+        expect(inScreenOrRow(el, ".form-message")?.textContent?.trim()).toBe(
+          codeMessage("device_profile.invalid"),
+        );
+        return;
+      }
+      expect(el.shadowRoot!.querySelector("wt-tabs")!.value).toBe("kitchen");
+      expect(text(el, "profile-actions-error")).toBe(
+        "Esta pantalla de cocina no admite una o más de las acciones seleccionadas.",
+      );
+      expect(el.shadowRoot!.activeElement).toBe(sw(el, "cap-prepare-orders"));
+      profileKitchenChoice(el, "pass")!.click();
+      await flush(el);
+      expect(text(el, "profile-actions-error")).toBeNull();
     },
   );
 
