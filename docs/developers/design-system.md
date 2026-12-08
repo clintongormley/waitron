@@ -603,7 +603,8 @@ What each element sends, and what its code does not show at a glance:
 - `ListRefusalActions`: give it the list's selector and a callback that clears the action
   message. Add its styles to the host and render the message at the list boundary,
   using `row-refusal` for `wt-data-table` to keep its headings clear. It handles Close and list menu, search,
-  filter, sort and selection changes. Call `clear()` from separate toolbar controls.
+  filter, sort and selection changes. Call `clear()` from separate toolbar controls. Pass
+  `false` as the fourth argument to `render` when the message already appeared in an alert.
   A list read owns its own feedback.
 - `wt-master-key-box`: nothing is drawn until `copy` and `masterKey` are set; the screen owns the
   button that carries on. `wt-master-key-used` — `{ action }`, for Download, a Print whose window
@@ -689,7 +690,9 @@ What each element sends, and what its code does not show at a glance:
 - `wt-row-actions`: a click on an element marked `data-keep-open` inside the menu leaves it open.
   `wt-row-actions-toggle` — `{ open }`, also when it leaves the page while open, so listen on the menu
   itself.
-- `wt-data-table`: `wt-selection-change` — `{ selected }`; `wt-filter-change` — `{ filters }` (not
+- `wt-data-table`: `wt-search-change` — `{ value }` from its built-in search. Put the floating refusal
+  in `row-refusal`; the table supplies the offset below its headings. `wt-selection-change` —
+  `{ selected }`; `wt-filter-change` — `{ filters }` (not
   for a choice restored from storage); `wt-sort-change`; `wt-expand-change` — `{ key, expanded }`
   (not from `setExpanded`); `wt-columns-change` — `{ shown }`. In a tree with static headings,
   `rowRepeatsHeadings(row)` repeats the headings after matching rows: match only rows that

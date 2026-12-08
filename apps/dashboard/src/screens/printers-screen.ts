@@ -2988,7 +2988,6 @@ export class PrintersScreen extends LitElement {
     return latest;
   }
 
-  /** What opened the details window, so closing it hands focus back there. */
   #detailsOpener: HTMLElement | null = null;
 
   #showPrinterStatus(id: string, opener: HTMLElement | null): void {
@@ -3002,6 +3001,7 @@ export class PrintersScreen extends LitElement {
   }
 
   #resetPrinterSections(): void {
+    this.#testPages.closeDetails(this.selectedPrinterId);
     this.#disposeDetailDrafts();
   }
 
@@ -3736,8 +3736,9 @@ export class PrintersScreen extends LitElement {
   }
 
   @state() private listRefusalKey: string | null = null;
+  #shownOutsideList: string | null = null;
   readonly #listRefusals = new ListRefusalActions(this, "#printers-table", () => {
-    this.listRefusalKey = null;
+    this.listRefusalKey = this.#shownOutsideList = null;
     if (this.#testPages.actionErrorOnList) this.#testPages.setActionError(null);
   });
 
@@ -3818,6 +3819,7 @@ export class PrintersScreen extends LitElement {
                 : null,
               t("action.close"),
               "row-refusal",
+              this.#shownOutsideList !== this.#listRefusal,
             )}</wt-data-table
           >`,
       )}
@@ -5182,7 +5184,6 @@ export class PrintersScreen extends LitElement {
   }
 
   override render(): TemplateResult {
-    // Every action inside an open dialog shows its own refusal.
     const reprinted = reprintNotice(
       this.reprintSentTo,
       PRINTER_NOTICE_MS,
@@ -5215,6 +5216,7 @@ export class PrintersScreen extends LitElement {
         ]}
         @wt-tab-change=${(event: CustomEvent<{ value: string }>) => {
           if (this.view === "printers") this.#listRefusals.clear();
+          else this.#shownOutsideList = this.#listRefusal;
           this.view = event.detail.value;
           this.#url.write({ dashboard: "printers", view: this.view, agent: null });
         }}

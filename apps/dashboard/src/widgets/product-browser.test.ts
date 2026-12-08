@@ -4927,7 +4927,8 @@ it.each(["typed blur", "blank blur", "Escape"])(
     refuse({ code: "category.invalid" });
     const panel = () => el.shadowRoot!.querySelector("wt-banner");
     await vi.waitFor(() => expect(panel()?.message).toBe(codeMessage("category.invalid")));
-    expect(panel()?.closest("[slot=row-refusal]")).not.toBeNull();
+    expect(panel()?.getAttribute("role")).toBe("alert");
+    expect(panel()!.getBoundingClientRect().width).toBeGreaterThan(0);
     expect(box.error).toBe("");
     if (exit === "Escape") await userEvent.keyboard("{Escape}");
     else {

@@ -88,6 +88,10 @@ export class PageTestPages implements ReactiveController {
     this.#changed();
   }
 
+  closeDetails(id: string | null): void {
+    if (this.actionErrorOnList && this.actionErrorFrom === id) this.setActionError(null);
+  }
+
   #setTestPage(id: string, page: PageTestPage | null): void {
     const pages = new Map(this.testPages);
     if (page === null) pages.delete(id);

@@ -5445,6 +5445,19 @@ it("opens a draggable printer row link and Close returns to its tab", async () =
   await expect.poll(() => location.pathname).toBe("/devices");
 });
 
+it("returns focus to the row link when browser Back closes the printer details", async () => {
+  history.replaceState(null, "", "/devices");
+  history.pushState(null, "", "/printers/view/printers");
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api: stubApi() });
+  await flush(el);
+  const link = printerRowLink(el, "p1");
+  await userEvent.click(link, { position: { x: 8, y: 12 } });
+  await expect.poll(() => detailsOpen(el)).toBe(true);
+  history.back();
+  await expect.poll(() => detailsOpen(el)).toBe(false);
+  await expect.poll(() => link.matches(":focus")).toBe(true);
+});
+
 it("opens the details from the print queue and closes back to the queue", async () => {
   history.replaceState(null, "", "/printers/view/queue");
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
@@ -12021,6 +12034,7 @@ describe("Print test page in a printer's row menu", () => {
 
     await selectTab(el, "printers");
     expect(listRefusal(el)?.message).toBe(codeMessage("printer.not_found"));
+    expect(listRefusal(el)?.getAttribute("role")).toBe("group");
     expect(text(el, "p.error[role=alert]")).toBeUndefined();
   });
 
@@ -15520,6 +15534,25 @@ describe("one table for every printer", () => {
     q(el, "[data-test=print-test-page-pp2]")!.click();
     await flush(el);
     expect(listRefusal(el)?.message).toBe(codeMessage("page_printer.not_found"));
+  });
+
+  it("shows a pending A4 row refusal in its open details without showing it again on Close", async () => {
+    let reject!: (error: unknown) => void;
+    const { el } = await mountTable({
+      printPagePrinterTestPage: vi.fn().mockReturnValue(new Promise((_, fail) => (reject = fail))),
+    });
+    q(el, "[data-test=print-test-page-pp2]")!.click();
+    printerRowLink(el, "pp2").click();
+    await flush(el);
+    reject({ code: "page_printer.not_found" });
+    await flush(el);
+    const footer = inDetails(el, "wt-form-actions") as HTMLElementTagNameMap["wt-form-actions"];
+    expect((await formMessageOf(footer))?.textContent?.trim()).toBe(
+      codeMessage("page_printer.not_found"),
+    );
+
+    await closeDetails(el);
+    expect(listRefusal(el)).toBeNull();
   });
 
   const refreshError = (el: PrintersScreen) =>
