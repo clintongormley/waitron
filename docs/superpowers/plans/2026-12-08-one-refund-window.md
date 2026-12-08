@@ -1729,3 +1729,4 @@ list, the plan follows the code.
 | 14. The reason for a full invoice's split correction | Task 2b.5 | Split alone carries `other` (R4 "S"); core admits `other` on part of a full invoice only as a substitution; a fallback to `article_80` when an earlier correction was by differences, listed for the owner |
 | 15. "R1 to zero" removed by O18 | PR 2b-i done when | Dropped; emptying is R4 to zero |
 | 16. "Nothing changed" against the receipt | §7 "Nothing changed"; Tasks 2a.4, 2a.6, 3.4 | Compared with the bill as last closed through `changeSinceLastClose`, the same computation the close files; the read field is `changedSinceLastClose` |
+| 16:40. Finish table redrawn (A1952, lane B) | Task 2b.4 | Box side as planned; the Finish dialog's look from A1952's approved frames |
