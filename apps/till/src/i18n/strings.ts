@@ -334,6 +334,28 @@ export const en = {
   "customer_change.sent_issued": "has been issued",
   "customer_change.sent_failed": "has been issued but could not be sent",
   "customer_change.send_again": "Send {number} again",
+  "customer_change.email_failed_not_set_up":
+    "The email could not be sent: this box has no email set up.",
+  "customer_change.email_failed_no_receipt_contact":
+    "The email could not be sent: this bill's receipt has no contact email.",
+  "customer_change.email_failed_host_not_found":
+    "The email could not be sent: the mail server could not be found.",
+  "customer_change.email_failed_connection_refused":
+    "The email could not be sent: the mail server refused the connection.",
+  "customer_change.email_failed_encryption":
+    "The email could not be sent: the mail server would not make an encrypted connection.",
+  "customer_change.email_failed_certificate":
+    "The email could not be sent: the mail server's certificate is not trusted.",
+  "customer_change.email_failed_login_refused":
+    "The email could not be sent: the mail server refused the user and password.",
+  "customer_change.email_failed_login_required":
+    "The email could not be sent: the mail server needs a user and password.",
+  "customer_change.email_failed_timeout":
+    "The email could not be sent: the mail server did not answer in time.",
+  "customer_change.email_failed_server_refused":
+    "The email could not be sent: the mail server refused it.",
+  "customer_change.email_failed_cloud_refused":
+    "The email could not be sent: Waitron Cloud did not accept it.",
   "customer_change.print_document": "Print {number}",
   "customer_change.not_fully_paid":
     "This invoice is not fully paid, so it cannot go to another customer.",
@@ -3338,6 +3360,28 @@ export const es: Record<StringKey, string> = {
   "customer_change.sent_issued": "se ha emitido",
   "customer_change.sent_failed": "se ha emitido, pero no se ha podido enviar",
   "customer_change.send_again": "Volver a enviar {number}",
+  "customer_change.email_failed_not_set_up":
+    "No se ha podido enviar el correo: este servidor no tiene el correo configurado.",
+  "customer_change.email_failed_no_receipt_contact":
+    "No se ha podido enviar el correo: el ticket de esta cuenta no tiene correo de contacto.",
+  "customer_change.email_failed_host_not_found":
+    "No se ha podido enviar el correo: no se ha encontrado el servidor de correo.",
+  "customer_change.email_failed_connection_refused":
+    "No se ha podido enviar el correo: el servidor de correo ha rechazado la conexión.",
+  "customer_change.email_failed_encryption":
+    "No se ha podido enviar el correo: el servidor de correo no ha establecido una conexión cifrada.",
+  "customer_change.email_failed_certificate":
+    "No se ha podido enviar el correo: el certificado del servidor de correo no es de confianza.",
+  "customer_change.email_failed_login_refused":
+    "No se ha podido enviar el correo: el servidor de correo ha rechazado el usuario y la contraseña.",
+  "customer_change.email_failed_login_required":
+    "No se ha podido enviar el correo: el servidor de correo necesita un usuario y una contraseña.",
+  "customer_change.email_failed_timeout":
+    "No se ha podido enviar el correo: el servidor de correo no ha respondido a tiempo.",
+  "customer_change.email_failed_server_refused":
+    "No se ha podido enviar el correo: el servidor de correo lo ha rechazado.",
+  "customer_change.email_failed_cloud_refused":
+    "No se ha podido enviar el correo: Waitron Cloud no lo ha aceptado.",
   "customer_change.print_document": "Imprimir {number}",
   "customer_change.not_fully_paid":
     "Esta factura no está pagada del todo, así que no puede pasar a otro cliente.",

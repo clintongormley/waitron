@@ -29,6 +29,7 @@ import type { InvoiceDeliveryAttempt } from "./invoice-delivery-status.js";
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
 import { openCorrectionOf } from "./invoice-correction-legs.js";
 import { moveToCustomer } from "./customer-reissue.js";
+import { withEmailFailure, type EmailFailure } from "./unsent-email-cause.js";
 import { storedInvoiceRecipient, type InvoiceRecipient } from "./invoice-selection.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
@@ -75,7 +76,7 @@ interface FiledDocument {
   saleId: string;
   number: string;
   customer: string | null;
-  sent: InvoiceDeliveryAttempt | null;
+  sent: (InvoiceDeliveryAttempt & { emailFailure?: EmailFailure }) | null;
 }
 
 /** What a change filed, as its answer shows it: a details fix, or a credit and a new invoice. */
@@ -274,6 +275,7 @@ export async function changeCustomer(
 /** The answer to the press that filed `filed`. */
 export async function readCustomerChangeOutcome(
   tx: Transaction,
+  deps: Pick<CustomerChangeDeps, "invoiceEmailAvailable">,
   cfg: DeviceRequestConfig,
   filed: CustomerChangeFiled,
 ): Promise<CustomerChangeOutcome> {
@@ -287,7 +289,7 @@ export async function readCustomerChangeOutcome(
     saleId: filed.correctiveSaleId,
     number: sent!.invoiceNumber,
     customer: sent!.customerName,
-    sent: sent!.delivery,
+    sent: await withEmailFailure(tx, deps, filed.correctiveSaleId, sent!.delivery),
   };
   if (filed.invoiceSaleId === undefined) return { kind: "details", corrective };
   const invoice = await readSentCorrective(
@@ -303,7 +305,7 @@ export async function readCustomerChangeOutcome(
       saleId: filed.invoiceSaleId,
       number: invoice!.invoiceNumber,
       customer: invoice!.customerName,
-      sent: invoice!.delivery,
+      sent: await withEmailFailure(tx, deps, filed.invoiceSaleId, invoice!.delivery),
     },
   };
 }

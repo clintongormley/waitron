@@ -73,6 +73,7 @@ const failedDetails = {
       designation: "original",
       status: "failed",
       invoiceRecipientEmail: "billing@acme.test",
+      emailFailure: "email.test_timeout",
     },
   },
 };
@@ -234,6 +235,7 @@ describe("Change customer from Find a bill", () => {
       designation: "original",
       status: "failed",
       invoiceRecipientEmail: "billing@acme.test",
+      emailFailure: "email.test_timeout",
     };
     el.shadowRoot!.querySelector("till-customer-change-screen")!.dispatchEvent(
       new CustomEvent("customer-change-done", {
@@ -246,9 +248,10 @@ describe("Change customer from Find a bill", () => {
     const ticket = () => el.shadowRoot!.querySelector("till-ticket-view")!;
     await vi.waitFor(() =>
       expect(endLine(el)).toBe(
-        "Corrective invoice R/2 for Acme Catering SL has been issued but could not be sent.",
+        "The email could not be sent: the mail server did not answer in time.",
       ),
     );
+    expect(factsLine(el)).toBe("Corrective invoice R/2 for Acme Catering SL has been issued.");
     const line = ticket().shadowRoot!.querySelector("[data-full-invoice-line]")!;
     expect(line.classList.contains("full-invoice-line")).toBe(false);
     const message = line.querySelector(".form-message")!;
@@ -594,10 +597,12 @@ describe("Change customer from Find a bill", () => {
     await vi.waitFor(() => expect(ticket()?.saleId).toBe("invoice-8"));
     await vi.waitFor(() =>
       expect(redLines(el)).toEqual([
-        "Invoice FF-0008 for Other SL has been issued but could not be sent.",
+        "The email could not be sent: the mail server did not answer in time.",
       ]),
     );
-    expect(factsLine(el)).toBe("Corrective invoice R/2 cancels R/1.");
+    expect(factsLine(el)).toBe(
+      "Invoice FF-0008 for Other SL has been issued. Corrective invoice R/2 cancels R/1.",
+    );
     const facts = ticket().shadowRoot!.querySelector("[data-full-invoice-facts]")!;
     expect(
       facts.compareDocumentPosition(ticket().shadowRoot!.querySelector(".form-message")!),

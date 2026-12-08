@@ -162,6 +162,7 @@ describe("CustomerChangeFlow", () => {
     designation: "original",
     status: "failed",
     invoiceRecipientEmail: "billing@acme.test",
+    emailFailure: "email.test_timeout",
   };
 
   /** The controls drawn under the end line on `receipt`, by their names. */
@@ -211,6 +212,34 @@ describe("CustomerChangeFlow", () => {
       await vi.waitFor(() =>
         expect(getTransactionDeliveries).toHaveBeenCalledExactlyOnceWith("sale-r1"),
       );
+      await Promise.resolve();
+      expect(controlsOn(opener, shown)).toEqual(controls);
+    });
+
+  for (const [emailFailure, controls] of [
+    ["mail.not_set_up", ["data-end-line-print"]],
+    ["mail.no_receipt_contact", ["data-end-line-print"]],
+    ["email.test_connection_refused", ["data-end-line-send-again", "data-end-line-print"]],
+    ["mail.relay_refused", ["data-end-line-send-again", "data-end-line-print"]],
+  ] as const)
+    it(`offers ${controls.length === 1 ? "only to print" : "to send and print"} a corrective whose email failed with ${emailFailure}, under its cause`, async () => {
+      const getTransactionDeliveries = vi.fn().mockResolvedValue(deliveries([], true));
+      const { opener, screen } = flow({ getTransactionDeliveries });
+      opener.start({ saleId: "sale-1", view: changeView() });
+      const shown = (shownReceipt = { saleId: "sale-1" });
+      const sent = { ...failedEmail, emailFailure };
+      screen()!.dispatchEvent(
+        new CustomEvent("customer-change-done", {
+          detail: {
+            kind: "details",
+            corrective: { saleId: "sale-r1", number: "R/1", customer: "Acme", sent },
+          },
+        }),
+      );
+      await vi.waitFor(() =>
+        expect(opener.partsFor(shown).failure).toMatch(/^The email could not be sent: /),
+      );
+      await vi.waitFor(() => expect(getTransactionDeliveries).toHaveBeenCalledOnce());
       await Promise.resolve();
       expect(controlsOn(opener, shown)).toEqual(controls);
     });

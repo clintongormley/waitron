@@ -121,7 +121,7 @@ export function mountCustomerChangeApi(
                   { device, personId: session.personId, authz },
                 ),
             );
-            return readCustomerChangeOutcome(tx, cfg, filed);
+            return readCustomerChangeOutcome(tx, changeDeps, cfg, filed);
           },
           log,
         ),

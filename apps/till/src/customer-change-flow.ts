@@ -66,6 +66,10 @@ function withSent(
     : { ...outcome, invoice: { ...outcome.invoice, sent } };
 }
 
+/** Whether `sent` failed because the box had no email to send with, which a resend cannot change. */
+const emailCannotWork = (sent: InvoiceDeliveryAttempt | null) =>
+  sent?.emailFailure === "mail.not_set_up" || sent?.emailFailure === "mail.no_receipt_contact";
+
 /** Change customer over the past invoice Find a bill shows, opened by its `customer-change-open`. */
 export class CustomerChangeFlow {
   readonly #deps: CustomerChangeFlowDeps;
@@ -149,7 +153,10 @@ export class CustomerChangeFlow {
     const now = this.#done;
     if (now?.receipt !== receipt || now.resend?.document !== document) return;
     const failed = status.current?.id ?? null;
-    const sendAgain = status.actions.retryOriginal?.medium === "email" ? failed : null;
+    const sendAgain =
+      status.actions.retryOriginal?.medium === "email" && !emailCannotWork(document.sent)
+        ? failed
+        : null;
     const printer = now.resend.print === null ? invoicePrintDestination(status, false) : undefined;
     this.#draw({
       ...now,

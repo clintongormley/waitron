@@ -1,5 +1,6 @@
 import { codeMessage } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
+import type { StringKey } from "../i18n/strings.js";
 import { RECIPIENT_REFUSAL_FIELDS } from "../widgets/invoice-details-fields.js";
 import type { InvoiceDeliveryAttempt } from "../api/invoice-delivery-api.js";
 import type { CustomerChangeOutcome } from "../api/customer-change-api.js";
@@ -49,6 +50,32 @@ const SENT_WORDS = {
   failed: "customer_change.sent_failed",
 } as const;
 
+/** Why an email failed, by the box's `emailFailure`; a cause missing here reads the generic sentence. */
+const EMAIL_FAILURES: Record<string, StringKey> = {
+  "mail.not_set_up": "customer_change.email_failed_not_set_up",
+  "mail.no_receipt_contact": "customer_change.email_failed_no_receipt_contact",
+  "email.test_host_not_found": "customer_change.email_failed_host_not_found",
+  "email.test_connection_refused": "customer_change.email_failed_connection_refused",
+  "email.test_starttls_refused": "customer_change.email_failed_encryption",
+  "email.test_tls_refused": "customer_change.email_failed_encryption",
+  "email.test_certificate_untrusted": "customer_change.email_failed_certificate",
+  "email.test_login_refused": "customer_change.email_failed_login_refused",
+  "email.test_login_required": "customer_change.email_failed_login_required",
+  "email.test_timeout": "customer_change.email_failed_timeout",
+  "email.test_refused": "customer_change.email_failed_server_refused",
+  "mail.relay_refused": "customer_change.email_failed_cloud_refused",
+};
+
+/** The red line for a failed email `sent`: its cause, else the generic sentence; "" for any other
+ * send. */
+function emailFailureLine(sent: InvoiceDeliveryAttempt | null): string {
+  if (sent?.medium !== "email" || sent.status !== "failed") return "";
+  const cause = sent.emailFailure;
+  return cause !== undefined && Object.hasOwn(EMAIL_FAILURES, cause)
+    ? t(EMAIL_FAILURES[cause]!)
+    : codeMessage("server.internal");
+}
+
 /** How a document was sent, as the end line's `{sent}`, and a held print's hold. */
 function sentWords(sent: InvoiceDeliveryAttempt | null): { sent: string; hold: string } {
   const went = documentWent(sent);
@@ -70,6 +97,8 @@ export function customerChangeEnd(
 ): { line: string; failure: string } {
   const document = outcome.kind === "details" ? outcome.corrective : outcome.invoice;
   const failed = documentWent(document.sent)?.way === "failed";
+  // A failed email says its cause in the red line, as a refusal of sending again does.
+  if (refusal === "") refusal = emailFailureLine(document.sent);
   const { sent, hold } =
     failed && refusal !== ""
       ? { sent: t("customer_change.sent_issued"), hold: "" }

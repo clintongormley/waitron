@@ -7,6 +7,7 @@ import {
   devices,
   floorZones,
   invoiceDeliveries,
+  outgoingMail,
   sales,
   taxpayer,
   withTransaction,
@@ -28,6 +29,8 @@ import type { Hono } from "hono";
 import { readBillEditState } from "./bill-editing.js";
 import { DEVICE_COOKIE } from "./device-session.js";
 import { settleInvoiceEmail, startInvoiceEmail } from "./invoice-delivery.js";
+import type { InvoiceDeliveryAttempt } from "./invoice-delivery-status.js";
+import { withEmailFailure } from "./unsent-email-cause.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 import { correctCustomer, replaceRefused } from "./testing/customer-fix.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
@@ -482,6 +485,59 @@ describe("POST /api/transactions/:saleId/customer-change", () => {
         sql`select printer_id as printer from print_jobs where sale_id = ${corrective.saleId}`,
       ),
     ).toEqual([{ printer: receiptPrinterId() }]);
+  });
+
+  it("says in a resent press's answer why the corrective's email failed, by the mail queue's code", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const body = {
+      ...renamed("Harbour Foods Ltd"),
+      correctiveDelivery: { medium: "email", recipient: "accounts@harbour.test" },
+    };
+    const first = await change(saleId, body, { app: mailApp });
+    const { corrective } = first.json as { corrective: { sent: { id: string } } };
+    await inTx(venue, async (tx) => {
+      await tx
+        .update(outgoingMail)
+        .set({ failureCode: "email.test_timeout" })
+        .where(eq(outgoingMail.dedupeKey, `invoice:${corrective.sent.id}`));
+      const started = await startInvoiceEmail(tx, corrective.sent.id);
+      const failed = { status: "failed", failureCode: "transport_failed" } as const;
+      await settleInvoiceEmail(tx, started!, 5, failed, new Date());
+    });
+
+    const again = await change(saleId, body, { app: mailApp });
+
+    expect(again.status, JSON.stringify(again.json)).toBe(200);
+    expect(again.json).toMatchObject({
+      corrective: { sent: { status: "failed", emailFailure: "email.test_timeout" } },
+    });
+  });
+
+  it("names an email recorded unsent at filing by what the box lacks: email, or a receipt contact", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const unsent = {
+      id: randomUUID(),
+      medium: "email",
+      status: "failed",
+      failureCode: "transport_failed",
+    } as InvoiceDeliveryAttempt;
+    const cause = (invoiceEmailAvailable: () => Promise<boolean>, sent = unsent) =>
+      inTx(venue, (tx) => withEmailFailure(tx, { invoiceEmailAvailable }, saleId, sent));
+    const yes = () => Promise.resolve(true);
+
+    expect(await cause(() => Promise.resolve(false))).toEqual({
+      ...unsent,
+      emailFailure: "mail.not_set_up",
+    });
+    expect(await cause(() => Promise.reject(new Error("mail settings unreadable")))).toEqual(
+      unsent,
+    );
+    expect(await cause(yes)).toEqual(unsent);
+    const noCode = { ...unsent, failureCode: null };
+    expect(await cause(() => Promise.resolve(false), noCode)).toEqual(noCode);
+    await inTx(venue, (tx) => fixture.setReceiptContact(tx));
+    onTestFinished(() => inTx(venue, (tx) => fixture.setReceiptContact(tx, "dining@example.test")));
+    expect(await cause(yes)).toEqual({ ...unsent, emailFailure: "mail.no_receipt_contact" });
   });
 
   it("sends the corrective the way the invoice went when the till names none", async () => {

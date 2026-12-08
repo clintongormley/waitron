@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { customerChangeEnd, customerChangeRefusal } from "./customer-change-words.js";
 import { fill, setLocale } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
-import { es } from "../i18n/strings.js";
+import { es, type StringKey } from "../i18n/strings.js";
 import type { InvoiceDeliveryAttempt } from "../api/invoice-delivery-api.js";
 
 afterEach(() => setLocale("en"));
@@ -158,13 +158,122 @@ describe("customerChangeEnd", () => {
     );
   });
 
-  it("says a send that failed as the red line, and the box's refusal of sending it again in its place", () => {
-    const failed = corrective(attempt({ medium: "email", status: "failed" }));
-    expect(customerChangeEnd({ kind: "details", corrective: failed })).toEqual({
+  it("says a print that failed as the red line, and an email that failed with no known cause as the generic sentence", () => {
+    const printFailed = corrective(attempt({ status: "failed" }));
+    expect(customerChangeEnd({ kind: "details", corrective: printFailed })).toEqual({
       line: "",
       failure: "Corrective invoice R/1 for Acme Catering SL has been issued but could not be sent.",
     });
+    const failed = corrective(attempt({ medium: "email", status: "failed" }));
+    expect(customerChangeEnd({ kind: "details", corrective: failed })).toEqual({
+      line: "Corrective invoice R/1 for Acme Catering SL has been issued.",
+      failure: generic,
+    });
     expect(customerChangeEnd({ kind: "details", corrective: failed }, "F/7", "No.")).toEqual({
+      line: "Corrective invoice R/1 for Acme Catering SL has been issued.",
+      failure: "No.",
+    });
+  });
+
+  /** Every cause the box can give for an email that failed, with its sentence. */
+  const EMAIL_FAILURES: [string, string, StringKey][] = [
+    [
+      "mail.not_set_up",
+      "The email could not be sent: this box has no email set up.",
+      "customer_change.email_failed_not_set_up",
+    ],
+    [
+      "mail.no_receipt_contact",
+      "The email could not be sent: this bill's receipt has no contact email.",
+      "customer_change.email_failed_no_receipt_contact",
+    ],
+    [
+      "email.test_host_not_found",
+      "The email could not be sent: the mail server could not be found.",
+      "customer_change.email_failed_host_not_found",
+    ],
+    [
+      "email.test_connection_refused",
+      "The email could not be sent: the mail server refused the connection.",
+      "customer_change.email_failed_connection_refused",
+    ],
+    [
+      "email.test_starttls_refused",
+      "The email could not be sent: the mail server would not make an encrypted connection.",
+      "customer_change.email_failed_encryption",
+    ],
+    [
+      "email.test_tls_refused",
+      "The email could not be sent: the mail server would not make an encrypted connection.",
+      "customer_change.email_failed_encryption",
+    ],
+    [
+      "email.test_certificate_untrusted",
+      "The email could not be sent: the mail server's certificate is not trusted.",
+      "customer_change.email_failed_certificate",
+    ],
+    [
+      "email.test_login_refused",
+      "The email could not be sent: the mail server refused the user and password.",
+      "customer_change.email_failed_login_refused",
+    ],
+    [
+      "email.test_login_required",
+      "The email could not be sent: the mail server needs a user and password.",
+      "customer_change.email_failed_login_required",
+    ],
+    [
+      "email.test_timeout",
+      "The email could not be sent: the mail server did not answer in time.",
+      "customer_change.email_failed_timeout",
+    ],
+    [
+      "email.test_refused",
+      "The email could not be sent: the mail server refused it.",
+      "customer_change.email_failed_server_refused",
+    ],
+    [
+      "mail.relay_refused",
+      "The email could not be sent: Waitron Cloud did not accept it.",
+      "customer_change.email_failed_cloud_refused",
+    ],
+  ];
+
+  it("says why an email failed as the red line, the document as issued, in English and Spanish", () => {
+    const failedWith = (emailFailure: string) =>
+      customerChangeEnd({
+        kind: "details",
+        corrective: corrective(attempt({ medium: "email", status: "failed", emailFailure })),
+      });
+    for (const [cause, sentence, key] of EMAIL_FAILURES) {
+      setLocale("en");
+      expect(failedWith(cause), cause).toEqual({
+        line: "Corrective invoice R/1 for Acme Catering SL has been issued.",
+        failure: sentence,
+      });
+      setLocale("es");
+      expect(failedWith(cause).failure, cause).toBe(es[key]);
+      expect(es[key], cause).not.toBe(sentence);
+    }
+    for (const unknown of [
+      "mail.compose_failed",
+      "mail.claim_failed",
+      "mail.claim_abandoned",
+      "mail.relay_unknown",
+      "toString",
+    ]) {
+      setLocale("en");
+      expect(failedWith(unknown).failure, unknown).toBe(generic);
+      setLocale("es");
+      expect(failedWith(unknown).failure, unknown).toBe(codeMessage("server.internal", "es"));
+    }
+  });
+
+  it("says a refusal of sending again in place of the email's cause", () => {
+    const failed = corrective(
+      attempt({ medium: "email", status: "failed", emailFailure: "email.test_timeout" }),
+    );
+    expect(customerChangeEnd({ kind: "details", corrective: failed }, "", "No.")).toEqual({
       line: "Corrective invoice R/1 for Acme Catering SL has been issued.",
       failure: "No.",
     });
@@ -195,8 +304,8 @@ describe("customerChangeEnd", () => {
       },
     };
     expect(customerChangeEnd(moved, "F/7")).toEqual({
-      line: "Corrective invoice R/1 cancels F/7.",
-      failure: "Invoice F/8 for Other SL has been issued but could not be sent.",
+      line: "Invoice F/8 for Other SL has been issued. Corrective invoice R/1 cancels F/7.",
+      failure: generic,
     });
     expect(customerChangeEnd(moved, "F/7", "No.")).toEqual({
       line: "Invoice F/8 for Other SL has been issued. Corrective invoice R/1 cancels F/7.",
