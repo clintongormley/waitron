@@ -228,10 +228,10 @@ describe("till-changed-dish-dialog", () => {
     const rawChange = vi.fn();
     el.addEventListener("changed-dish-choose", choice);
     el.addEventListener("wt-change", rawChange);
-    await soupChoices.getByRole("radio", { name: "Keep: the €3.00 off the Soup" }).click();
-    expect(choice).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ detail: { discountId: "d-soup", choice: "keep" } }),
-    );
+    await soupChoices.getByRole("radio", { name: "Remove: the €3.00 off the Soup" }).click();
+    expect(choice.mock.calls.map(([event]) => event.detail)).toEqual([
+      { discountId: "d-soup", choice: "remove" },
+    ]);
     expect(rawChange).not.toHaveBeenCalled();
   });
 
