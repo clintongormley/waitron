@@ -101,11 +101,13 @@ describe.each(["en", "es"] as const)("stored nutrition on the table in %s", (loc
       expect(flan.querySelector('wt-icon[name="diet-kosher"]')).not.toBeNull();
       const more = await openSentDetails(panel, "l-flan", "held");
       await el.updateComplete;
-      const pills = [
-        ...panel.shadowRoot!.querySelectorAll("li[data-open] [data-sent-allergen]"),
-      ].map((pill) => pill.textContent!);
-      expect(pills.join(" ")).toMatch(locale === "en" ? /rye/i : /centeno/i);
-      expect(pills).toContain("Kosher");
+      const facts = panel.shadowRoot!.querySelector("li[data-open] wt-dish-facts")!;
+      const disclosure = page.elementLocator(facts).getByRole("button", {
+        name: locale === "en" ? /rye.*Kosher/i : /centeno.*Kosher/i,
+      });
+      expect(disclosure.query()).not.toBeNull();
+      await disclosure.click();
+      expect(actionSheetPart(more.shadowRoot!, "sheet").checkVisibility()).toBe(true);
       await expectNoA11yViolations(host);
       await userEvent.keyboard("{Escape}");
       const sheet = actionSheetPart(more.shadowRoot!, "sheet");

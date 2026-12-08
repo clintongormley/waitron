@@ -126,11 +126,11 @@ describe.each(["en", "es"] as const)("table menu with sent dishes in %s", (local
         expect(facts.textContent).toContain("Recorded extra");
         expect(facts.textContent).toContain("No salt $& $'");
         expect(facts.getAttribute("price")).toBe(formatMoney("8.00", currentLocale()));
-        const pills = [...facts.querySelectorAll("[data-sent-allergen]")].map(
-          (pill) => pill.textContent,
+        const chips = [...facts.shadowRoot!.querySelectorAll('wt-icon[role="img"]')].map((icon) =>
+          icon.getAttribute("aria-label"),
         );
-        expect(pills).toContain(allergenLabel("gluten", { kinds: ["rye"] }, currentLocale()));
-        expect(pills).toContain(allergenLabel("milk", {}, currentLocale()));
+        expect(chips).toContain(allergenLabel("gluten", { kinds: ["rye"] }, currentLocale()));
+        expect(chips).toContain(allergenLabel("milk", {}, currentLocale()));
         expect(more.querySelector("[data-cancel-line], [data-sent-extra] wt-button")).toBeNull();
         const cancel = sentAction(el, "void")!;
         expect(cancel.checkVisibility()).toBe(true);

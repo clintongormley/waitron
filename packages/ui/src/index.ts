@@ -33,7 +33,7 @@ export {
 } from "./interactive.js";
 export { WtButton } from "./components/wt-button.js";
 export type { WtButtonVariant, WtButtonSize, WtButtonAlign } from "./components/wt-button.js";
-export { NUTRITION_ICONS } from "./nutrition-icons.js";
+export { allergenIcons, NUTRITION_ICONS } from "./nutrition-icons.js";
 export { CLOSE_ICON_PATH, WtIcon, registerIcons } from "./components/wt-icon.js";
 export { WtIconButton } from "./components/wt-icon-button.js";
 export type { WtIconSize } from "./components/wt-icon.js";

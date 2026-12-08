@@ -262,7 +262,7 @@ const panel = (theme: "light" | "dark") => `
     <div style="margin-top: 16px; max-width: 390px">
       <wt-dish-facts caption="Sent 13:16 by Clinton · Kitchen" heading="2 Croquettes" price="€15.60">
         Ham · <strong>Note:</strong> one without parsley<br />Fired 12 min ago · 0 of 2 served
-        <span slot="pills">Gluten</span><span slot="pills">Milk</span><span slot="pills">Egg</span>
+        <span slot="pills">Guest allergy</span>
       </wt-dish-facts>
       <wt-count-row label="How many" value="1" min="1" max="2"></wt-count-row>
       <wt-count-row class="demo-blank-count" label="Guests" min="1" max="99" clearable></wt-count-row>
@@ -495,6 +495,13 @@ app.innerHTML = `<div class="panels">${panel("light")}${panel("dark")}</div>`;
 
 for (const el of app.querySelectorAll<HTMLElement>(".panel")) {
   applyTokens(el);
+  el.querySelector("wt-dish-facts")!.nutrition = {
+    allergens: { gluten: { kinds: ["wheat"] }, eggs: {}, milk: {} },
+    diets: ["no_fish"],
+    locale: "en",
+    contains: "Contains",
+    dietary: "Dietary",
+  };
   const drinks = [
     { id: "coffee", label: "Coffee" },
     { id: "tea", label: "Black tea", disabled: true },

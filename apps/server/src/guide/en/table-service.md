@@ -717,8 +717,8 @@ since. **Patch live menu** also prints a correction slip when the correction add
 allergen on a dish sent and not yet served, ticked for a guest with that allergy; an ordinary
 publish prints none.
 
-To check a sent dish's allergens and diet labels, tap its row, press **More** (⋮) and read the
-labels under the dish. A dish on hold shows what is published now until you release it.
+To check a sent dish's allergens and diet labels, tap its row, press **More** (⋮) and tap the
+row of icons. A dish on hold shows what is published now until you release it.
 
 Each weighed dish goes on its own line and moves to another bill whole. For a measure such as
 juice sold by the ml, tap the dish, type the amount into its field or use the till keypad,
@@ -727,9 +727,8 @@ then choose **Add**. For example, 250 ml goes on one line. Before sending, tap i
 
 At a table or at the counter you can add up to 99 portions of one dish at a time.
 
-At a table, tap a new dish on the order to open it in place, with its description, allergens and
-diet labels: − and + change how many, **Options**
-opens the dish's own screen with its choices made, and **Note** opens it at its note. At 1, − is a bin that takes the dish off.
+At a table, tap a new dish on the order to open it in place. Tap the row of icons to
+read the allergen and diet names. Use − and + to change how many. **Options** opens the dish's own screen with its choices made, and **Note** opens it at its note. At 1, − is a bin that takes the dish off.
 Tap it again to close it. A weighed dish, or one in a set menu, has no − and +: use **Options**. To
 take dishes off, hold one to choose it, tap any others, then tap the bin at the foot, or drag a dish onto the red **Remove** area
 at the foot. Tap **Undo** within 5 seconds to put the dishes back.

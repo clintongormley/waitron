@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import { cleanup, host, mount } from "../test-helpers.js";
 import { mountThemed } from "../a11y-helpers.js";
 import type { WtDishFacts } from "./wt-dish-facts.js";
@@ -13,6 +14,103 @@ const part = (el: Element, name: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(`[part="${name}"]`);
 
 describe("content", () => {
+  it("opens the named icon row to show one full name per line and closes it from the keyboard", async () => {
+    const el = (await mount(
+      '<wt-dish-facts style="inline-size: 390px"></wt-dish-facts>',
+    )) as WtDishFacts;
+    Object.assign(el, {
+      nutrition: {
+        allergens: { milk: {}, eggs: {}, gluten: { kinds: ["wheat"] } },
+        diets: ["no_fish"],
+        locale: "en-GB",
+        contains: "Contains",
+        dietary: "Dietary",
+      },
+    });
+    await el.updateComplete;
+    const names = ["Cereals containing gluten (Wheat)", "Eggs", "Milk", "No fish"];
+    const toggle = page.getByRole("button", {
+      name: /Cereals containing gluten.*Eggs.*Milk.*No fish/,
+    });
+    expect(toggle.query(), "the icon row exposes a named toggle").not.toBeNull();
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(el.shadowRoot!.querySelector('[slot="heading"]')!.textContent?.trim()).toBe("");
+    expect(page.getByRole("listitem").all()).toHaveLength(0);
+    await userEvent.hover(toggle.element());
+    expect(getComputedStyle(toggle.element()).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+
+    await toggle.click();
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
+    const rows = page
+      .getByRole("listitem")
+      .all()
+      .map((row) => row.element());
+    expect(rows.map((row) => row.textContent?.trim())).toEqual(names);
+    expect(new Set(rows.map((row) => row.getBoundingClientRect().top)).size).toBe(names.length);
+
+    await userEvent.keyboard("{Enter}");
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
+    await userEvent.keyboard(" ");
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("retains an unrecognised allergen name after the known names", async () => {
+    const el = (await mount("<wt-dish-facts></wt-dish-facts>")) as WtDishFacts;
+    el.nutrition = {
+      allergens: { "example-allergen": {}, milk: {} },
+      diets: [],
+      locale: "en",
+      contains: "Contains",
+      dietary: "Dietary",
+    };
+    await el.updateComplete;
+    const toggle = page.getByRole("button", { name: "Milk example-allergen" });
+    expect(toggle.query()).not.toBeNull();
+    await toggle.click();
+    expect(
+      page
+        .getByRole("listitem")
+        .all()
+        .map((row) => row.element().textContent?.trim()),
+    ).toEqual(["Milk", "example-allergen"]);
+  });
+
+  it("keeps the glyph and its round chip at their own sizes when the icon row wraps", async () => {
+    const el = (await mount(
+      '<wt-dish-facts style="inline-size: 390px"></wt-dish-facts>',
+    )) as WtDishFacts;
+    el.nutrition = {
+      allergens: {
+        milk: {},
+        eggs: {},
+        sesame: {},
+        fish: {},
+        molluscs: {},
+        crustaceans: {},
+        celery: {},
+        mustard: {},
+        lupin: {},
+      },
+      diets: ["no_meat"],
+      locale: "en",
+      contains: "Contains",
+      dietary: "Dietary",
+    };
+    await el.updateComplete;
+    const chips = page
+      .getByRole("img")
+      .all()
+      .map((chip) => chip.element());
+    expect(chips).toHaveLength(10);
+    const boxes = chips.map((chip) => chip.getBoundingClientRect());
+    expect(new Set(boxes.map((box) => box.top)).size).toBe(2);
+    const first = chips[0]!;
+    const edge = first.parentElement!.getBoundingClientRect();
+    const icon = first.shadowRoot!.querySelector("svg")!.getBoundingClientRect();
+    expect([edge.width, edge.height, icon.width, icon.height]).toEqual([40, 40, 22, 22]);
+    expect(el.scrollWidth).toBe(el.clientWidth);
+  });
+
   it("draws the caption, the title at the start and the price at the end, the lines and the pills in order", async () => {
     const el = (await mount(FACTS)) as WtDishFacts;
     expect(part(el, "caption")!.textContent!.trim()).toBe("Sent 13:16 by Clinton · Kitchen");

@@ -8,7 +8,7 @@ import "../widgets/product-info.js";
 import { cleanupWidgets, mountWidget, resizeTestWindow } from "../widgets/test-helpers.js";
 import { allergenLabel } from "@waitron/shared";
 import { en, es } from "../i18n/strings.js";
-import { fill, setLocale } from "../i18n/t.js";
+import { setLocale } from "../i18n/t.js";
 import { beer, flan, mount, resized } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
@@ -75,6 +75,8 @@ it("an opened dish shows its description, allergens by name and diet labels abov
   await tapRow(el, 0);
   const facts = info(el, 0)!;
   expect(text(facts.querySelector("[data-description]"))).toBe("Potato and onion omelette");
+  const rowFontSize = getComputedStyle(facts).fontSize;
+  expect(getComputedStyle(facts.querySelector("[data-description]")!).fontSize).toBe(rowFontSize);
   const muted = document.createElement("span");
   muted.style.color = "var(--wt-color-text-muted)";
   facts.append(muted);
@@ -82,19 +84,23 @@ it("an opened dish shows its description, allergens by name and diet labels abov
     getComputedStyle(muted).color,
   );
   muted.remove();
-  expect(text(facts.querySelector("h3"))).toBe("Allergens in Tortilla");
-  const allergens = [...facts.querySelectorAll("[data-allergens] li")].map(text);
-  expect(allergens).toEqual(["Eggs", "Cereals containing gluten (Wheat)"]);
+  const toggle = page.elementLocator(facts).getByRole("button", {
+    name: /Cereals containing gluten.*Eggs.*Vegetarian.*No meat.*No fish/,
+  });
+  expect(toggle.query()).not.toBeNull();
+  await toggle.click();
+  const disclosed = page.elementLocator(facts);
+  await expect.element(disclosed.getByRole("heading", { name: "Contains" })).toBeVisible();
   expect(
-    [...facts.querySelectorAll("[data-allergens] wt-icon")].map((icon) =>
-      icon.getAttribute("name"),
-    ),
-  ).toEqual(["allergen-eggs", "allergen-gluten"]);
-  expect([...facts.querySelectorAll("[data-diet] li")].map(text)).toEqual([
-    "Vegetarian",
-    "No meat",
-    "No fish",
-  ]);
+    disclosed
+      .getByRole("listitem")
+      .all()
+      .map((row) => text(row.element())),
+  ).toEqual(["Cereals containing gluten (Wheat)", "Eggs", "Vegetarian", "No meat", "No fish"]);
+  expect(getComputedStyle(disclosed.getByRole("listitem").first().element()).fontSize).toBe(
+    rowFontSize,
+  );
+  expect(info(el, 0)).toBe(facts);
   // The information reads as the dish's, before the stepper, Options and Note.
   const options = opened(el, 0)!.querySelector("[data-draft-open-options]")!;
   expect(facts.compareDocumentPosition(options) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -113,30 +119,38 @@ it("an opened dish shows its description, allergens by name and diet labels abov
 
 it("the information window, showing one dish on its own, heads its allergens Contains", async () => {
   const { el } = await mountWidget<TillProductInfo>("till-product-info", { product: tortilla });
-  expect(text(el.shadowRoot!.querySelector("h3"))).toBe("Contains");
+  const panel = page.elementLocator(el);
+  await panel.getByRole("button", { name: /Cereals containing gluten.*Eggs/ }).click();
+  await expect.element(panel.getByRole("heading", { name: "Contains" })).toBeVisible();
   setLocale("es");
   el.requestUpdate();
   await el.updateComplete;
-  expect(text(el.shadowRoot!.querySelector("h3"))).toBe(es["allergens.contains"]);
+  await expect
+    .element(panel.getByRole("heading", { name: es["allergens.contains"] }))
+    .toBeVisible();
 });
 
 it("an opened dish whose allergens are not yet reviewed says so, with no empty description", async () => {
   const el = await open([unreviewed]);
   await tapRow(el, 0);
   const facts = info(el, 0)!;
-  expect(text(facts)).toContain("Allergens not yet reviewed");
-  expect(facts.querySelector("[data-allergens]")).toBeNull();
+  await expect
+    .element(page.elementLocator(facts).getByText("Allergens not yet reviewed"))
+    .toBeVisible();
+  expect(page.elementLocator(facts).getByRole("button").query()).toBeNull();
   expect(facts.querySelector("[data-description]")).toBeNull();
-  expect(facts.querySelector("[data-diet]")).toBeNull();
 });
 
 it("an opened dish with no allergens declared says so", async () => {
   const el = await open([noneDeclared]);
   await tapRow(el, 0);
   const facts = info(el, 0)!;
-  expect(text(facts)).toContain("No declared allergens");
+  await expect.element(page.elementLocator(facts).getByText("No declared allergens")).toBeVisible();
   expect(text(facts)).not.toContain("Allergens not yet reviewed");
-  expect(facts.querySelector("[data-allergens]")).toBeNull();
+  expect(getComputedStyle(facts.querySelector('[slot="nutrition-status"]')!).fontSize).toBe(
+    getComputedStyle(facts).fontSize,
+  );
+  expect(page.elementLocator(facts).getByRole("button").query()).toBeNull();
 });
 
 it("a closed row shows none of the dish's information", async () => {
@@ -158,23 +172,35 @@ it("shows the dish's information in Spanish", async () => {
     expect(es[key]).not.toBe(en[key]);
     return es[key];
   };
-  expect(text(facts.querySelector("h3"))).toBe(
-    fill(spanish("allergens.contains_named"), { dish: "Tortilla" }),
-  );
   const allergens = [
-    allergenLabel("eggs", {}, "es"),
     allergenLabel("gluten", { kinds: ["wheat"] }, "es"),
+    allergenLabel("eggs", {}, "es"),
   ];
   expect(allergens).not.toEqual([
-    allergenLabel("eggs", {}, "en"),
     allergenLabel("gluten", { kinds: ["wheat"] }, "en"),
+    allergenLabel("eggs", {}, "en"),
   ]);
-  expect([...facts.querySelectorAll("[data-allergens] li")].map(text)).toEqual(allergens);
-  expect([...facts.querySelectorAll("[data-diet] li")].map(text)).toEqual([
+  const names = [
+    ...allergens,
     spanish("diet.vegetarian"),
     spanish("diet.filter.no_meat"),
     spanish("diet.filter.no_fish"),
-  ]);
+  ];
+  const disclosed = page.elementLocator(facts);
+  await disclosed.getByRole("button", { name: names.join(" ") }).click();
+  await expect
+    .element(
+      disclosed.getByRole("heading", {
+        name: spanish("allergens.contains"),
+      }),
+    )
+    .toBeVisible();
+  expect(
+    disclosed
+      .getByRole("listitem")
+      .all()
+      .map((row) => text(row.element())),
+  ).toEqual(names);
   await tapRow(el, 1);
   expect(text(info(el, 1))).toContain(spanish("product_info.not_reviewed"));
 });

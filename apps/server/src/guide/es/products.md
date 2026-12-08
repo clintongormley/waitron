@@ -747,10 +747,10 @@ Escribe el nombre de un plato en **Buscar en la carta**. Pulsa **✕** o la tecl
 Pulsa el icono **Filtros** junto a **Buscar en la carta** para limitar los platos por dieta o alérgeno. El número
 indica cuántos filtros están activos.
 
-Mantén pulsado el botón de un producto para abrir su ventana de información. Ves los alérgenos del
-plato, incluidos sus cereales o frutos de cáscara, y sus etiquetas dietéticas. Un plato sin revisar lo
-indica en la ventana. Elige **Añadir al pedido** para seleccionar el plato, o **Cerrar** para volver
-sin añadirlo.
+Mantén pulsado el botón de un producto para abrir su ventana de información. Toca la fila de iconos
+para leer los nombres de los alérgenos y las etiquetas dietéticas, incluidos
+los tipos de cereales o frutos de cáscara. La ventana indica si el plato está sin revisar.
+Elige **Añadir al pedido** para seleccionar el plato, o **Cerrar** para volver sin añadirlo.
 
 Las líneas del pedido muestran iconos nutricionales tras el nombre del plato. Un plato sin revisar no
 muestra iconos; consulta su ventana de información en lugar de tomar la falta de iconos como una
@@ -760,8 +760,9 @@ elegir los extras de un plato, cada extra muestra sus propios alérgenos antes d
 añadirlo. Un extra sin revisar no muestra ninguno, lo que no establece que sea apto. La caja no
 tiene una pantalla de Alérgenos aparte ni una hoja de alérgenos impresa.
 
-Toca un plato enviado, pulsa **Más** (⋮) al final de su fila y lee los alérgenos y las etiquetas dietéticas bajo el plato. Esas declaraciones
-describen el plato cuando lo enviaste, aunque después se publique una corrección. Los platos en espera
+Toca un plato enviado, pulsa **Más** (⋮) al final de su fila y toca la fila de iconos
+de alérgenos y dietas. Esas declaraciones describen el plato cuando lo enviaste, aunque después se
+publique una corrección. Los platos en espera
 muestran lo que está publicado ahora hasta que los liberas. Usa la información actual de
 la estación para preparar la comida.
 Para revisar una cuenta anterior, abre sus detalles en **Pedidos**. Las declaraciones guardadas

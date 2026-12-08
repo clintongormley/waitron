@@ -11,7 +11,7 @@ import {
 import { fill, t } from "../i18n/t.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import type { TillBasket } from "./basket.js";
-import { dishFacts } from "./dish-facts.js";
+import { dishFacts } from "./product-info.js";
 import { type DraftRowTap, draftRowSlotStyles } from "./draft-row.js";
 import { lineProductName, soldByTheUnit } from "./product-name.js";
 import { revealOpenBox } from "./row-text.js";
@@ -149,13 +149,7 @@ export class OpenDraftRow implements ReactiveController {
         ?.openLineDetails(line, { note });
     };
     return html`<div slot=${`opened-${index}`} data-draft-open=${index}>
-      <div class="draft-open-info" data-draft-open-info>
-        ${dishFacts(
-          line.product,
-          // An extra chosen on the line declares its own allergens beside it.
-          fill(t("allergens.contains_named"), { dish: name }),
-        )}
-      </div>
+      <div class="draft-open-info" data-draft-open-info>${dishFacts(line.product)}</div>
       <div class="draft-open-acts">
         ${
           stepped
@@ -225,32 +219,16 @@ const openedRowStyles = css`
     font-size: var(--wt-font-size-sm);
     overflow-wrap: anywhere;
   }
-  .draft-open-info p,
-  .draft-open-info ul {
-    margin: 0 0 var(--wt-space-1);
+  .draft-open-info wt-dish-facts {
+    --wt-menu-row-padding-start: 0px;
+    font-size: inherit;
+  }
+  .draft-open-info wt-dish-facts::part(facts) {
     padding: 0;
+    font-size: inherit;
   }
   .draft-open-info [data-description] {
-    color: var(--wt-color-text-muted);
-  }
-  .draft-open-info h3 {
-    margin: var(--wt-space-1) 0 0;
-    font-size: var(--wt-font-size-sm);
-    font-weight: var(--wt-font-weight-bold);
-  }
-  .draft-open-info ul {
-    display: flex;
-    flex-wrap: wrap;
-    column-gap: var(--wt-space-3);
-    list-style: none;
-  }
-  .draft-open-info li {
-    display: flex;
-    align-items: center;
-    gap: var(--wt-space-1);
-  }
-  .draft-open-info wt-icon {
-    flex-shrink: 0;
+    margin: 0 0 var(--wt-space-1);
   }
   .draft-open-acts {
     display: flex;

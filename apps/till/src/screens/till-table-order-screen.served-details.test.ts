@@ -99,41 +99,57 @@ it.each([
   },
 );
 
-it("shows each extra's own note beside it and its recorded allergens among the ⋮ sheet's pills", async () => {
-  setLocale("en");
-  const { el } = await mount({
-    lines: [
-      { ...dish, servedAt: "2026-09-28T20:05:00Z" },
-      {
-        ...extra,
-        note: "Extra note",
-        nutrition: { allergens: { milk: {} }, dietaryDeclarations: [] },
-      },
-    ],
-    currentOrders: current({
-      groups: [],
-      reminder: null,
-      ungrouped: [
+it.each([
+  { allergens: { eggs: {} }, status: undefined, names: ["Eggs", "Milk"] },
+  { allergens: null, status: "Allergens not yet reviewed", names: ["Milk"] },
+  {
+    allergens: undefined,
+    status: "The declaration was not recorded when this dish was sent.",
+    names: ["Milk"],
+  },
+] as const)(
+  "shows each extra's recorded allergens with dish review wording $status",
+  async ({ allergens, status, names }) => {
+    setLocale("en");
+    const { el } = await mount({
+      lines: [
+        { ...dish, servedAt: "2026-09-28T20:05:00Z" },
         {
-          ...recorded,
-          sentAt: "2026-09-28T20:00:00Z",
-          nutrition: { allergens: { eggs: {} }, dietaryDeclarations: [] },
-          servedAt: "2026-09-28T20:05:00Z",
-          servedQuantity: "2.000",
+          ...extra,
+          note: "Extra note",
+          nutrition: { allergens: { milk: {} }, dietaryDeclarations: [] },
         },
       ],
-    }),
-  });
-  await openSentDish(el, "dish", "served");
-  const panel = await sentPanelFor(el);
-  const facts = sentFacts(panel);
-  expect(facts.textContent!.replace(/\s+/g, " ")).toContain(
-    "Recorded olives ×2 (Note: Extra note)",
-  );
-  expect(
-    [...facts.querySelectorAll("[data-sent-allergen]")].map((pill) => pill.textContent),
-  ).toEqual(["Eggs", "Milk"]);
-});
+      currentOrders: current({
+        groups: [],
+        reminder: null,
+        ungrouped: [
+          {
+            ...recorded,
+            sentAt: "2026-09-28T20:00:00Z",
+            nutrition: allergens === undefined ? undefined : { allergens, dietaryDeclarations: [] },
+            servedAt: "2026-09-28T20:05:00Z",
+            servedQuantity: "2.000",
+          },
+        ],
+      }),
+    });
+    await openSentDish(el, "dish", "served");
+    const panel = await sentPanelFor(el);
+    const facts = sentFacts(panel);
+    expect(facts.textContent!.replace(/\s+/g, " ")).toContain(
+      "Recorded olives ×2 (Note: Extra note)",
+    );
+    const message = facts.querySelector('[slot="nutrition-status"]');
+    expect(message?.textContent).toBe(status);
+    if (status !== undefined) expect(message?.checkVisibility()).toBe(true);
+    expect(
+      [...facts.shadowRoot!.querySelectorAll('wt-icon[role="img"]')].map((icon) =>
+        icon.getAttribute("aria-label"),
+      ),
+    ).toEqual(names);
+  },
+);
 
 it("shows an extra's own option answers beside it, before its note, read as staff read them", async () => {
   setLocale("en");

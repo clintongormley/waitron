@@ -184,7 +184,10 @@ describe("A773 pass board widget: dishes", () => {
     const el = await inProgress([
       passItem({
         id: "milk",
-        asServed: { allergens: { milk: {}, gluten: { kinds: ["wheat"] } }, pending: false },
+        asServed: {
+          allergens: { milk: {}, eggs: {}, gluten: { kinds: ["wheat"] } },
+          pending: false,
+        },
       }),
       passItem({ id: "pending", asServed: { allergens: {}, pending: true } }),
       passItem({ id: "plain" }),
@@ -192,6 +195,7 @@ describe("A773 pass board widget: dishes", () => {
     const row = itemOf(el, "milk").querySelector('[data-item-allergens="milk"]')!;
     expect(await namedIcons(row)).toEqual([
       ["allergen-gluten", "img", allergenLabel("gluten", { kinds: ["wheat"] }, currentLocale())],
+      ["allergen-eggs", "img", allergenName("eggs", currentLocale())],
       ["allergen-milk", "img", allergenName("milk", currentLocale())],
     ]);
     expect(row.querySelector(".allergen-chip")).toBeNull();

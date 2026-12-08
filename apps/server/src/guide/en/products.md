@@ -690,9 +690,9 @@ Type a dish’s name in **Search the menu**. Select **✕** or press Escape to c
 Tap the **Filter** icon beside **Search the menu** to narrow the dishes by diet or allergen. The number
 shows how many filters are active.
 
-Hold a product button down to open its information window. You see the dish’s allergens, including
-its cereals or nuts, and its diet labels. An unreviewed dish says so in the window. Choose **Add to
-order** to select the dish, or **Close** to return without adding it.
+Hold a product button down to open its information window. Tap the row of icons to
+read the allergen and diet names, including the kinds of cereals or nuts. An unreviewed dish says
+so in the window. Choose **Add to order** to select the dish, or **Close** to return without adding it.
 
 Order lines show nutrition icons after the dish’s name. An unreviewed dish shows no icons; check its
 information window rather than treating the absence of icons as a declaration. On an order line,
@@ -701,8 +701,9 @@ allergens before you add it. An unreviewed extra shows none, which does not
 establish that it is suitable. There is no separate Allergens screen or printed allergen sheet in
 the till.
 
-Tap a sent dish, press **More** (⋮) at the end of its row and read the allergen and diet labels under the dish. These declarations describe the dish
-when you sent it, even if a correction is published later. Dishes on hold show what is published now
+Tap a sent dish, press **More** (⋮) at the end of its row and tap its row of allergen
+and diet icons. These declarations describe the dish when you sent it, even if a correction is
+published later. Dishes on hold show what is published now
 until you release them. Use the station's current information when preparing food.
 To review an earlier bill, open its details in **Orders**. The saved declarations appear beneath
 each dish and extra.
