@@ -171,18 +171,12 @@ export class TillPaidScreen extends LitElement {
           inset-block-start: 0;
         }
 
-        /* The slip sits beside Next and Back, or the foot leaves the result too little height. */
+        /* The slip sits beside the buttons, not under them, or the foot leaves the result too little height. */
         wt-foot-button-bar::part(footer) {
           grid-auto-flow: column;
           grid-template-columns: minmax(0, 1fr);
-          grid-auto-columns: auto;
+          grid-auto-columns: fit-content(calc((100% - var(--wt-space-2)) / 3));
           align-items: center;
-        }
-
-        /* The failed-slip alert wraps to the print button's width rather than widening the column. */
-        .slip [role="alert"] {
-          contain: inline-size;
-          justify-self: stretch;
         }
 
         wt-foot-button-bar wt-button {

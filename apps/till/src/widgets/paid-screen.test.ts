@@ -3,13 +3,16 @@ import type { WtAmountBlock, WtButton, WtTopBar } from "@waitron/ui";
 import {
   cleanupWidgets,
   focusThroughTurns,
+  loadPhoneFont,
   measured,
   mountWidget,
   pageAt,
+  PHONE_FONT,
+  placeGlyphsFractionally,
   resetPage,
   tokenColour,
 } from "./test-helpers.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import "./paid-screen.js";
 import type { TillPaidScreen } from "./paid-screen.js";
 import type { PaymentSlipAction } from "./pay-equipment.js";
@@ -79,6 +82,28 @@ async function scrollToEnd(el: TillPaidScreen): Promise<void> {
 }
 
 const guests = Array.from({ length: 12 }, (_, i) => `<p>Guest ${i + 1}</p>`).join("");
+
+/** Draws the screen in the phone font, so a check of what fits does not measure CI's wider font. */
+async function inPhoneFont(el: TillPaidScreen): Promise<void> {
+  const face = await loadPhoneFont();
+  onTestFinished(() => void document.fonts.delete(face));
+  el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+  placeGlyphsFractionally(root(el));
+  await measured();
+}
+
+const footer = (el: TillPaidScreen) =>
+  root(el).querySelector("wt-foot-button-bar")!.shadowRoot!.querySelector("footer")!;
+
+/** A third of the foot's row after the gap: the slip column's widest. */
+function thirdOfFoot(el: TillPaidScreen): number {
+  const style = getComputedStyle(footer(el));
+  const inner =
+    footer(el).getBoundingClientRect().width -
+    parseFloat(style.paddingLeft) -
+    parseFloat(style.paddingRight);
+  return (inner - parseFloat(style.columnGap)) / 3;
+}
 
 function deepActive(): Element | null {
   let focused = document.activeElement;
@@ -234,27 +259,54 @@ describe("till-paid-screen", () => {
       .toEqual(["data-pay-rest", "data-pay-close", "data-pay-next"]);
   });
 
+  it("in the docked Counter pane, keeps the slip link to a third of the foot in Spanish with three actions", async () => {
+    await pageAt(1000, 450);
+    onTestFinished(resetPage);
+    setLocale("es");
+    const el = await mount({
+      next: t("paid.items_next_guest"),
+      payRest: fill(t("paid.pay_the_rest"), { amount: "43,20\u00a0€" }),
+      backToTable: fill(t("paid.counter_back_order"), { place: "pedido 12" }),
+      slip: { print: () => {} },
+    });
+    el.toggleAttribute("data-counter-paid", true);
+    el.toggleAttribute("data-counter-docked", true);
+    Object.assign(el.parentElement!.style, {
+      position: "fixed",
+      insetBlock: "0",
+      insetInlineStart: "0",
+      inlineSize: "420px",
+    });
+    await inPhoneFont(el);
+    const box = (selector: string) => root(el).querySelector(selector)!.getBoundingClientRect();
+    await expect.poll(() => box(".slip").top).toBeLessThan(box("[data-pay-next]").bottom);
+    expect(box(".slip").width).toBeLessThanOrEqual(thirdOfFoot(el) + 0.5);
+  });
+
   it.each([
-    ["not yet printed", undefined],
-    ["failed", "failed"],
+    [
+      "not yet printed",
+      "only its print button's width",
+      undefined,
+      (el: TillPaidScreen) => slipButton(el)!.getBoundingClientRect().width,
+    ],
+    ["failed", "a third of the row for its alert", "failed", thirdOfFoot],
   ] as const)(
-    "on a landscape phone, gives the slip link (%s) only its print button's width and the buttons the rest",
-    async (_, state) => {
+    "on a landscape phone, gives the slip link (%s) %s and the buttons the rest",
+    async (_, __, state, width) => {
       await pageAt(844, 390);
       onTestFinished(resetPage);
       const el = await mount({ payRest: "Pay the rest", slip: { print: () => {}, state } });
       const box = (selector: string) => root(el).querySelector(selector)!.getBoundingClientRect();
       await expect.poll(() => box("[data-pay-next]").top - box("[data-pay-rest]").top).toBe(0);
-      const footer = root(el)
-        .querySelector("wt-foot-button-bar")!
-        .shadowRoot!.querySelector("footer")!;
+      const style = getComputedStyle(footer(el));
       expect(box(".slip").left - box("[data-pay-next]").right).toBeCloseTo(
-        parseFloat(getComputedStyle(footer).columnGap),
+        parseFloat(style.columnGap),
         0,
       );
-      expect(box(".slip").width).toBeCloseTo(box("[data-print-payment-slip]").width, 0);
+      expect(box(".slip").width).toBeCloseTo(width(el), 0);
       expect(box(".slip").right).toBeCloseTo(
-        footer.getBoundingClientRect().right - parseFloat(getComputedStyle(footer).paddingRight),
+        footer(el).getBoundingClientRect().right - parseFloat(style.paddingRight),
         0,
       );
     },
@@ -284,6 +336,7 @@ describe("till-paid-screen", () => {
       },
       `${guests}<p slot="message" role="alert" style="margin: 0">The box did not answer.</p>`,
     );
+    await inPhoneFont(el);
     const shown = () => [
       root(el).querySelector(".result")!,
       tick(el),
