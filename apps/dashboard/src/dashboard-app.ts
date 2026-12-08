@@ -9,6 +9,7 @@ import {
 } from "@waitron/ui";
 import { dashboardPath, movedDashboardPage, pathScreen, translationsNav } from "./navigation.js";
 import { openProfileDevices } from "./device-profile-used-by.js";
+import { mayOpenRule, type AccessRule } from "./access-rule.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
@@ -240,9 +241,6 @@ type ScreenId = CoreScreen | (string & {});
 const BOX_REPLACED_RELOAD_KEY = "waitron-box-replaced-reload";
 const BOX_REPLACED_RELOAD_WINDOW_MS = 60_000;
 
-type AccessRule = {
-  requiresPermission?: string;
-};
 type ScreenRule = AccessRule & { screen: ScreenId };
 type NavItem = ScreenRule & { labelKey: StringKey; order: number; icon?: string };
 type NavGroup = {
@@ -285,6 +283,7 @@ const NAV_GROUPS: NavGroup[] = [
         labelKey: "nav.check_card_payments",
         order: 50,
         requiresPermission: "hardware.manage",
+        orPermission: "sale.refund",
       },
       {
         screen: "vat-return",
@@ -2871,7 +2870,7 @@ export class DashboardApp extends LitElement {
   }
 
   #mayOpen(item: AccessRule): boolean {
-    return this.#sessionPermissions.includes(item.requiresPermission ?? "venue.view");
+    return mayOpenRule(this.#sessionPermissions, item);
   }
 
   /** A session holding `invoice.inspect` alone: it opens only Invoices and its own account. */
@@ -3968,6 +3967,7 @@ export class DashboardApp extends LitElement {
           .api=${this.api}
           .request=${this.request}
           .surface=${"checks"}
+          .canManageHardware=${this.#sessionPermissions.includes("hardware.manage")}
           .permissionContinuation=${this.#permissionContinuation}
         ></dashboard-payments-screen>`;
       case "payments":

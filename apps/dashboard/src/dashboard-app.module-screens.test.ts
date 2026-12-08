@@ -324,6 +324,72 @@ it.each([true, false])(
   },
 );
 
+it.each([
+  { permission: "sale.refund", hardware: false },
+  { permission: "hardware.manage", hardware: true },
+])(
+  "opens payment checks to $permission, drawing the hardware sections only for hardware.manage",
+  async ({ permission, hardware }) => {
+    history.replaceState(null, "", "/check-card-payments");
+    const api = stubApi();
+    vi.mocked(api.getMe).mockResolvedValue({
+      ...(await api.getMe()),
+      locale: "en",
+      permissions: [permission],
+      modules: [],
+    });
+    const lists = {
+      listStuckBillPayments: vi.fn().mockResolvedValue([]),
+      listStuckTenderRefunds: vi.fn().mockResolvedValue([]),
+      listStuckBillRefunds: vi.fn().mockResolvedValue([
+        {
+          refundId: "br-1",
+          billPaymentId: "bp-2",
+          workingOrderId: "wo-2",
+          orderNumber: 13,
+          label: null,
+          source: "device",
+          deviceId: "device-1",
+          deviceName: "Bar till",
+          appliedAmount: "4.00",
+          tipAmount: "0.50",
+          reason: "Guest left",
+          requestedAt: "2026-09-26T10:07:00.000Z",
+          sentAt: "2026-09-26T10:08:00.000Z",
+          sendCount: 1,
+          provider: "sumup",
+        },
+      ]),
+      listAbandonedRefunds: vi.fn().mockResolvedValue([]),
+      listHeldPayments: vi.fn().mockResolvedValue([]),
+    };
+    Object.assign(api, lists);
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", {
+      api,
+      request: async () => [] as never,
+    });
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("dashboard-payments-screen")).not.toBeNull(),
+    );
+    expect(navItem(el, "check-card-payments")?.getAttribute("aria-current")).toBe("page");
+    const checks = el.shadowRoot!.querySelector<PaymentsScreen>("dashboard-payments-screen")!;
+    await vi.waitFor(() =>
+      expect(checks.shadowRoot!.querySelector("[data-test=check-bill-refund-br-1]")).not.toBeNull(),
+    );
+    const headings = [...checks.shadowRoot!.querySelectorAll("h3")].map((h) =>
+      h.textContent?.trim(),
+    );
+    expect(headings).toContain(t("payments.bill.refunds"));
+    expect(headings.includes(t("payments.bill.payments"))).toBe(hardware);
+    expect(checks.shadowRoot!.querySelector("wt-disclosure") !== null).toBe(hardware);
+    expect(lists.listStuckBillRefunds).toHaveBeenCalled();
+    expect(lists.listStuckTenderRefunds).toHaveBeenCalled();
+    expect(lists.listAbandonedRefunds).toHaveBeenCalled();
+    expect(lists.listStuckBillPayments.mock.calls.length > 0).toBe(hardware);
+    expect(lists.listHeldPayments.mock.calls.length > 0).toBe(hardware);
+  },
+);
+
 const FROM_READERS = "/modules/view/card-providers/state/all/return-to/card-readers";
 
 async function mountForCardSetup(path: string) {

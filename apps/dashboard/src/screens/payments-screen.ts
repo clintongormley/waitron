@@ -395,6 +395,8 @@ export class PaymentsScreen extends LitElement {
   @property({ attribute: false }) canChangeProfiles = false;
 
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
+  /** Without it the checks surface reads and draws the stuck refunds alone. */
+  @property({ attribute: false }) canManageHardware = true;
 
   @property({ attribute: false }) panels: readonly CardProviderPanel[] = CARD_PROVIDER_PANELS;
 
@@ -723,12 +725,7 @@ export class PaymentsScreen extends LitElement {
       void this.#load();
       return;
     }
-    void this.#billPaymentQuery
-      .watch("listStuckBillPayments", [], (rows) => {
-        this.billPayments = rows;
-        this.billPaymentLoadError = null;
-      })
-      .catch(() => undefined);
+    if (this.canManageHardware) this.#watchHardwareChecks();
     void this.#tenderRefundQuery
       .watch("listStuckTenderRefunds", [], (rows) => {
         this.#tenderRefundRead++;
@@ -752,6 +749,15 @@ export class PaymentsScreen extends LitElement {
         },
         { passive: true },
       )
+      .catch(() => undefined);
+  }
+
+  #watchHardwareChecks(): void {
+    void this.#billPaymentQuery
+      .watch("listStuckBillPayments", [], (rows) => {
+        this.billPayments = rows;
+        this.billPaymentLoadError = null;
+      })
       .catch(() => undefined);
     void this.#heldQuery
       .watch("listHeldPayments", [], (rows) => {
@@ -1272,10 +1278,10 @@ export class PaymentsScreen extends LitElement {
     const heldRead = ++this.#heldRead;
     const client = background ? (this.api.background ?? this.api) : this.api;
     const [payments, refunds, tenders, held] = await Promise.allSettled([
-      client.listStuckBillPayments(),
+      this.canManageHardware ? client.listStuckBillPayments() : [],
       client.listStuckBillRefunds(),
       client.listStuckTenderRefunds(),
-      client.listHeldPayments(),
+      this.canManageHardware ? client.listHeldPayments() : [],
     ]);
     if (payments.status === "fulfilled") {
       this.billPayments = payments.value;
@@ -1745,13 +1751,17 @@ export class PaymentsScreen extends LitElement {
         @click=${() => void this.#loadBillRecovery(false)}
         >${t("payments.bill.refresh")}</wt-button
       >
-      <h3>${t("payments.bill.payments")}</h3>
       ${
-        this.billPayments.length
-          ? html`<ul class="stuck-list">
-              ${this.billPayments.map((row) => this.#renderBillRow({ kind: "payment", row }))}
-            </ul>`
-          : html`<p>${t("payments.bill.no_payments")}</p>`
+        this.canManageHardware
+          ? html`<h3>${t("payments.bill.payments")}</h3>
+              ${
+                this.billPayments.length
+                  ? html`<ul class="stuck-list">
+                      ${this.billPayments.map((row) => this.#renderBillRow({ kind: "payment", row }))}
+                    </ul>`
+                  : html`<p>${t("payments.bill.no_payments")}</p>`
+              }`
+          : nothing
       }
       <h3>${t("payments.bill.refunds")}</h3>
       ${
@@ -2579,10 +2589,16 @@ export class PaymentsScreen extends LitElement {
             </section>`
           : nothing
       }
-
-      <wt-disclosure heading=${t("payments.backup.title")} @wt-toggle=${this.#toggleBackupAudit}>
-        ${this.backupAudit === undefined ? nothing : keyed(this.backupAudit, html`<dashboard-backup-audit .api=${this.api}></dashboard-backup-audit>`)}
-      </wt-disclosure>
+      ${
+        this.canManageHardware
+          ? html`<wt-disclosure
+              heading=${t("payments.backup.title")}
+              @wt-toggle=${this.#toggleBackupAudit}
+            >
+              ${this.backupAudit === undefined ? nothing : keyed(this.backupAudit, html`<dashboard-backup-audit .api=${this.api}></dashboard-backup-audit>`)}
+            </wt-disclosure>`
+          : nothing
+      }
       ${this.#renderPartialDialog()} ${keyed(this.billAction, this.#renderBillDialog())}
       ${keyed(this.heldAction, this.#renderHeldDialog())}
     `;
