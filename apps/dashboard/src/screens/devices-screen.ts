@@ -45,8 +45,10 @@ import {
   devicePairingStyles,
   renderPairConfirmation,
   renderPairMatch,
+  renderPairNumbers,
   renderPairProfileChoices,
 } from "../widgets/device-pairing-fields.js";
+import { FirstListRead } from "../widgets/first-list-read.js";
 import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
 import { deviceDeleteCopy } from "../widgets/device-delete-copy.js";
 import { relativeTime } from "../widgets/relative-time.js";
@@ -83,7 +85,6 @@ type IdentityErrors = Record<PairField, string>;
 const SHARED_DISPLAY: FormFactor = "kds";
 /** A printer an equipment choice may offer. */
 type RolePrinter = Pick<Printer, "id" | "name" | "active" | "portable" | "holder">;
-import { FirstListRead } from "../widgets/first-list-read.js";
 
 /** `sentence`, when set, is what the field says in place of the code's own message. */
 type FieldRefusal = { field: EditField; code: string; sentence?: string } | null;
@@ -2094,26 +2095,14 @@ export class DevicesScreen extends LitElement {
 
   #renderNumberStep(request: JoinRequestRow): TemplateResult {
     if (this.choices === null) return this.pairError === null ? this.#numberRead.render() : html``;
-    const name = request.label;
-    return html`<p id="pair-prompt">${fill("devices.join_match_prompt", { name })}</p>
-      <div class="choices" role="group" aria-labelledby="pair-prompt">
-        ${this.choices.map(
-          // Large, so the number can be matched against a device across the room.
-          (number) =>
-            html`<wt-button
-              variant="secondary"
-              size="lg"
-              data-choice=${number}
-              ?disabled=${this.checking || sameAsk(this.denying, request)}
-              aria-label=${t("devices.join_choice_label").replace("{number}", number)}
-              @click=${() => void this.#checkNumber(number)}
-              >${number}</wt-button
-            >`,
-        )}
-      </div>`;
+    return renderPairNumbers(
+      request.label,
+      this.choices,
+      this.checking || sameAsk(this.denying, request),
+      (number) => void this.#checkNumber(number),
+    );
   }
 
-  /** Pair and Edit share Name. Pair shows profile choices; Edit uses a combobox. */
   #renderIdentityFields(
     prefix: "pair" | "edit",
     values: { name: string; profileId: string },

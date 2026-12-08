@@ -108,6 +108,30 @@ export const devicePairingStyles = [
   `,
 ];
 
+export function renderPairNumbers(
+  name: string,
+  numbers: readonly string[],
+  disabled: boolean,
+  choose: (number: string) => void,
+): TemplateResult {
+  return html`<p id="pair-prompt">${fill("devices.join_match_prompt", { name })}</p>
+    <div class="choices" role="group" aria-labelledby="pair-prompt">
+      ${numbers.map(
+        // Large, so the number can be matched against a device across the room.
+        (number) =>
+          html`<wt-button
+            variant="secondary"
+            size="lg"
+            data-choice=${number}
+            ?disabled=${disabled}
+            aria-label=${t("devices.join_choice_label").replace("{number}", number)}
+            @click=${() => choose(number)}
+            >${number}</wt-button
+          >`,
+      )}
+    </div>`;
+}
+
 export function renderPairMatch(number: string | undefined) {
   return number === undefined
     ? nothing
