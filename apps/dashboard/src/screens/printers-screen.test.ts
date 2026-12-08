@@ -5108,15 +5108,16 @@ it("shows a late reprint refusal inside the preview after stepping to another jo
   fail({ code: "print_job.not_resendable" });
   await flush(el);
   const preview = q(el, "dashboard-print-job-preview")!;
-  const alert = () => preview.shadowRoot!.querySelector("[role=alert]");
-  expect.soft(alert()?.textContent).toContain(codeMessage("print_job.not_resendable"));
-  expect.soft(timeSentence(alert()).text).toContain("({time})");
-  expect(timeWords(alert())).toBe("hace 1 día");
+  const actions = preview.shadowRoot!.querySelector<WtFormActions>("wt-form-actions[slot=footer]")!;
+  const alert = await formMessageOf(actions);
+  expect.soft(alert?.textContent).toContain(codeMessage("print_job.not_resendable"));
+  expect.soft(timeSentence(alert).text).toContain("({time})");
+  expect(timeWords(alert)).toBe("hace 1 día");
   q(el, "[data-test=preview-close]")!.click();
   await flush(el);
   q(el, "[data-test=view-job-j1]")!.click();
   await flush(el);
-  expect(alert()).toBeNull();
+  expect(await formMessageOf(actions)).toBeNull();
 });
 
 it("reports a failed job preview request", async () => {
@@ -11575,21 +11576,26 @@ describe("Bluetooth calibration transport outcomes", () => {
     return { el, api };
   }
 
+  const calibrationAlert = (el: PrintersScreen) =>
+    formMessageOf(
+      q(el, footerOf("edit-printer-modal")) as HTMLElementTagNameMap["wt-form-actions"],
+    );
+
   it("shows the transport reason for a failed calibration print", async () => {
     const { el } = await mountWith({
       testPrint: vi.fn().mockResolvedValue({ jobId: "j11" }),
       listRecentJobs: vi.fn().mockResolvedValueOnce([]).mockResolvedValue([ended]),
     });
     await openPrinter(el, "p5");
-    expect(q(el, "[data-test=calibration-job-failed]")).toBeNull();
+    expect(await calibrationAlert(el)).toBeNull();
 
     q(el, "[data-test=print-ruler-p5]")!.click();
     await flush(el);
 
-    expect(text(el, "[data-test=calibration-job-failed]")).toBe(
+    expect((await calibrationAlert(el))?.textContent?.trim()).toBe(
       t("printers.calibration_job_failed").replace("{reason}", codeMessage(TRANSPORT_FAILURE)),
     );
-    expect(q(el, "[data-test=calibration-job-failed]")!.getAttribute("role")).toBe("alert");
+    expect((await calibrationAlert(el))!.getAttribute("role")).toBe("alert");
   });
 
   it("uses safe wording for an unrecognised calibration failure", async () => {
@@ -11601,7 +11607,7 @@ describe("Bluetooth calibration transport outcomes", () => {
     q(el, "[data-test=print-ruler-p1]")!.click();
     await flush(el);
 
-    expect(text(el, "[data-test=calibration-job-failed]")).toBe(
+    expect((await calibrationAlert(el))?.textContent?.trim()).toBe(
       fill("printers.calibration_job_failed", { reason: codeMessage("print_job.delivery_failed") }),
     );
   });
@@ -11616,16 +11622,16 @@ describe("Bluetooth calibration transport outcomes", () => {
     const { el } = await mountWith({ listRecentJobs: rows });
     await openPrinter(el, "p5");
     // A failed job this dialog did not send is not its print.
-    expect(q(el, "[data-test=calibration-job-failed]")).toBeNull();
+    expect(await calibrationAlert(el)).toBeNull();
     q(el, "[data-test=print-sample-receipt-p5]")!.click();
     await flush(el);
-    expect(q(el, "[data-test=calibration-job-failed]")).toBeNull();
+    expect(await calibrationAlert(el)).toBeNull();
     q(el, "[data-test=print-sample-receipt-p5]")!.click();
     await flush(el);
-    expect(q(el, "[data-test=calibration-job-failed]")).toBeNull();
+    expect(await calibrationAlert(el)).toBeNull();
     q(el, "[data-test=print-sample-receipt-p5]")!.click();
     await flush(el);
-    expect(text(el, "[data-test=calibration-job-failed]")).toBe(
+    expect((await calibrationAlert(el))?.textContent?.trim()).toBe(
       fill("printers.calibration_job_failed", { reason: codeMessage("print_job.delivery_failed") }),
     );
   });
@@ -11657,7 +11663,7 @@ describe("Bluetooth calibration transport outcomes", () => {
     releaseFirst();
     await flush(el);
 
-    expect(q(el, "[data-test=calibration-job-failed]")).toBeNull();
+    expect(await calibrationAlert(el)).toBeNull();
   });
 
   it("shows an earlier calibration print's reply when a later print was refused", async () => {
@@ -11684,7 +11690,7 @@ describe("Bluetooth calibration transport outcomes", () => {
     await openPrinter(el, "p1");
     q(el, "[data-test=print-ruler-p1]")!.click();
     await flush(el);
-    expect(text(el, "[data-test=calibration-job-failed]")).toBe(
+    expect((await calibrationAlert(el))?.textContent?.trim()).toBe(
       fill("printers.calibration_job_failed", {
         reason: codeMessage(firstReason),
       }),
@@ -11699,10 +11705,9 @@ describe("Bluetooth calibration transport outcomes", () => {
     releaseSecond();
     await flush(el);
 
-    expect(text(el, "[data-test=calibration-job-failed]")).toBe(
-      fill("printers.calibration_job_failed", {
-        reason: codeMessage(secondReason),
-      }),
+    const failed = fill("printers.calibration_job_failed", { reason: codeMessage(secondReason) });
+    expect((await calibrationAlert(el))?.textContent?.trim()).toBe(
+      `${codeMessage("printer.not_found")} ${failed}`,
     );
   });
 
@@ -11720,7 +11725,7 @@ describe("Bluetooth calibration transport outcomes", () => {
     q(el, "[data-test=print-ruler-p1]")!.click();
     await flush(el);
 
-    expect(text(el, "[data-test=calibration-job-failed]")).toBe(
+    expect((await calibrationAlert(el))?.textContent?.trim()).toBe(
       fill("printers.calibration_job_failed", { reason: codeMessage("print_job.delivery_failed") }),
     );
   });
@@ -11741,12 +11746,12 @@ describe("Bluetooth calibration transport outcomes", () => {
     await flush(el);
     q(el, "[data-test=test-printer-drawer]")!.click();
     await flush(el);
-    expect(q(el, "[data-test=calibration-job-failed]")).not.toBeNull();
+    expect(await calibrationAlert(el)).not.toBeNull();
 
     await clickAndAwaitClose(el, "edit-printer-modal", "cancel-edit-printer");
     await flush(el);
     await openPrinter(el, "p5");
-    expect(q(el, "[data-test=calibration-job-failed]")).toBeNull();
+    expect(await calibrationAlert(el)).toBeNull();
   });
 
   it("does not say on Bluetooth printer details or during calibration that printing is unavailable", async () => {
@@ -15742,15 +15747,20 @@ describe("an A4 printer's details", () => {
     const { el } = await openA4({
       printPagePrinterTestPage: vi.fn().mockRejectedValueOnce({ code: "page_printer.not_found" }),
     });
+    const actions = inDetails(el, "wt-form-actions") as HTMLElementTagNameMap["wt-form-actions"];
+    expect(await formMessageOf(actions)).toBeNull();
     inDetails(el, "[data-test=print-page-test-pp1]")!.click();
     await flush(el);
-    expect(detailText(el, "[data-test=page-printer-test-page-error]")).toBe(
+    expect((await formMessageOf(actions))?.textContent?.trim()).toBe(
       codeMessage("page_printer.not_found"),
     );
     expect(
       (inDetails(el, "[data-test=print-page-test-pp1]") as HTMLElementTagNameMap["wt-button"])
         .disabled,
     ).toBe(false);
+    inDetails(el, "[data-test=print-page-test-pp1]")!.click();
+    await flush(el);
+    expect(await formMessageOf(actions)).toBeNull();
   });
 
   it("shows a failed test-page read in the details' test-page note", async () => {

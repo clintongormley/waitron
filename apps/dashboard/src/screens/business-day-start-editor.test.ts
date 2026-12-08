@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type { LitElement } from "lit";
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import type { WtButton, WtInput, WtFormActions } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import type {
@@ -436,16 +437,18 @@ it.each(["connection.failed", "venue.business_day_locked"])(
       },
     });
     await ready(el);
+    const actions = q<WtFormActions>(el, "wt-form-actions")!;
+    expect(await formMessageOf(actions)).toBeNull();
     await click(el, "save");
-    const refusal = q<WtFormActions>(el, "wt-form-actions")!.error;
+    const refusal = text(await formMessageOf(actions));
     expect(refusal).toBeTruthy();
     expect(text(q(el, "[role=status]")) ?? "").toBe("");
     el.model = { ...clockModel(), revision: 5 };
     await flush(el);
-    expect(q<WtFormActions>(el, "wt-form-actions")!.error).toBe(refusal);
-    expect(text(q(el, "[role=status]"))).toBe(
-      "The business-day clock changed. Close and reopen to review it.",
+    expect(text(await formMessageOf(actions))).toBe(
+      `${refusal} The business-day clock changed. Close and reopen to review it.`,
     );
+    expect(text(q(el, "[role=status]")) ?? "").toBe("");
     expect(save(el).disabled).toBe(true);
     expect(q<WtInput>(el, "[name=dayCutover]")!.value).toBe("03:00");
   },

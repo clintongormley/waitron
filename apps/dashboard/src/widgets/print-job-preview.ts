@@ -197,6 +197,13 @@ export class PrintJobPreviewDialog extends LitElement {
 
   override render() {
     const preview = this.preview;
+    const reprint = this.reprintError;
+    const reprintMessage = reprint
+      ? relativeTime(
+          fill("printers.preview_reprint_refused", { reason: codeMessage(reprint.code) }),
+          reprint.queuedAt,
+        )
+      : "";
     return html`
       <wt-modal
         size="standard"
@@ -207,18 +214,6 @@ export class PrintJobPreviewDialog extends LitElement {
       >
         ${this.job ? this.#summary(this.job) : nothing}
         <slot></slot>
-        ${
-          this.reprintError
-            ? html`<p class="error" role="alert">
-                ${relativeTime(
-                  fill("printers.preview_reprint_refused", {
-                    reason: codeMessage(this.reprintError.code),
-                  }),
-                  this.reprintError.queuedAt,
-                )}
-              </p>`
-            : nothing
-        }
         ${this.loading ? html`<p role="status">${t("printers.preview_loading")}</p>` : nothing}
         ${this.error ? html`<p class="error" role="alert" data-test="preview-error">${codeMessage(this.error)}</p>` : nothing}
         ${
@@ -268,7 +263,7 @@ export class PrintJobPreviewDialog extends LitElement {
                 `
               : nothing
         }
-        <wt-form-actions slot="footer">
+        <wt-form-actions slot="footer" .error=${reprintMessage}>
           <div slot="cancel" class="arrows">
             <wt-icon-button
               data-test="preview-previous"
