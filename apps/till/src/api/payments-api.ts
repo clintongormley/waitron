@@ -663,8 +663,8 @@ export class PaymentsApi extends KitchenApi {
       options.signal,
     );
   }
-  /** Keeps what an overpaid bill took above its total as a tip, `overpaid` and the `tip` to keep
-   * of it as staff saw them → `POST /api/working-orders/:id/overpaid/keep-as-tip`. */
+  /** Keeps `ask.tip` of what an overpaid bill took above its total, `ask.overpaid`, as a tip, both
+   * as staff saw them → `POST /api/working-orders/:id/overpaid/keep-as-tip`. */
   keepOverpaidAsTip(
     billId: string,
     submissionId: string,

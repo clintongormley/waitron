@@ -13,7 +13,8 @@ and keep the settlement sheet in 6b. See the [plan amendment](../plans/2026-12-0
 tip is never recorded on a cash payment, Keep as tip moves the extra into the tips of the bill's card
 payments only. The button offers what those card payments can hold, and is not shown when they can
 hold none; the rest stays overpaid, to be given back. With no card payment to hold any of it the box
-refuses `bill.tip_needs_card`.
+refuses `bill.tip_needs_card`. "Either one closes Bill N" shows only when Keep as tip would keep the
+whole extra.
 
 ## 0. What the owner decided, 2 December 2026
 
