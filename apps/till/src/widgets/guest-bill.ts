@@ -242,13 +242,20 @@ export class TillGuestBill extends LitElement {
     );
   }
 
-  #foot(labels: ReturnType<typeof guestBillLabelsFor>, sideways: boolean) {
-    if (this.#onCustomStep) {
-      const custom = customGuestTip(this.view.total, this.typed);
-      const tip = custom?.tip;
-      const done = custom === null ? null : tip ? () => this.#tipDone(tip) : () => this.#done();
-      return guestTipFoot(labels, done, () => this.#custom(false), true, sideways);
-    }
+  /** Step 3's Done, null while it stays off. */
+  #customDone(): (() => void) | null {
+    const custom = customGuestTip(this.view.total, this.typed);
+    const tip = custom?.tip;
+    return custom === null ? null : tip ? () => this.#tipDone(tip) : () => this.#done();
+  }
+
+  #foot(
+    labels: ReturnType<typeof guestBillLabelsFor>,
+    sideways: boolean,
+    customDone: (() => void) | null,
+  ) {
+    if (this.#onCustomStep)
+      return guestTipFoot(labels, customDone, () => this.#custom(false), true, sideways);
     if (this.#onTipStep) {
       const tip = chosenGuestTip(this.view.total, this.tip);
       const done = tip === null ? null : () => this.#tipDone(tip);
@@ -361,6 +368,7 @@ export class TillGuestBill extends LitElement {
     const { view } = this;
     const tipStep = this.#onTipStep;
     const step = this.#onCustomStep ? "custom" : tipStep ? "tip" : "bill";
+    const customDone = step === "custom" ? this.#customDone() : null;
     const language = guestLanguage(view, this.picked);
     const labels = guestBillLabelsFor(language);
     const sideways = this.#landscape.matches;
@@ -388,14 +396,15 @@ export class TillGuestBill extends LitElement {
       ${sideways ? heading : nothing}
       ${
         step === "custom"
-          ? html`${guestCustomEntry(
+          ? html`${guestCustomEntry({
               labels,
-              view.total,
-              this.typed,
+              total: view.total,
+              typed: this.typed,
               language,
-              this.#compactKeys.matches,
-              (typed) => (this.typed = typed),
-            )}`
+              compact: this.#compactKeys.matches,
+              done: customDone,
+              type: (typed) => (this.typed = typed),
+            })}`
           : step === "tip"
             ? html`${guestTipChoices(
                 labels,
@@ -408,7 +417,7 @@ export class TillGuestBill extends LitElement {
             : this.#bill(language)
       }
       <wt-foot-button-bar slot="footer" lang=${language} layout=${sideways ? "row" : nothing}
-        >${this.#foot(labels, sideways)}</wt-foot-button-bar
+        >${this.#foot(labels, sideways, customDone)}</wt-foot-button-bar
       >
     </wt-full-screen-panel>`;
   }

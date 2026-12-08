@@ -2,7 +2,7 @@ import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import type { GuestBillLabels } from "@waitron/country";
 import { formatMoney, formatPercent } from "@waitron/shared";
-import { formatDecimalInput } from "@waitron/ui";
+import { formatDecimalInput, submitOnEnter } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import { fill } from "../i18n/t.js";
@@ -124,16 +124,29 @@ export function guestCustomHeading(
     }`;
 }
 
-/** Step 3's field, Bill and Tip row and keypad. `typed` is the total typed, in the dot-decimal form
- * the field and keypad hand back, or the field's own text when that is not a number. */
-export function guestCustomEntry(
-  labels: GuestBillLabels,
-  total: string | null,
-  typed: string,
-  language: string,
-  compact: boolean,
-  type: (typed: string) => void,
-): TemplateResult {
+export interface GuestCustomEntry {
+  labels: GuestBillLabels;
+  total: string | null;
+  /** The total typed, in the dot-decimal form the field and keypad hand back, or the field's own
+   * text when that is not a number. */
+  typed: string;
+  language: string;
+  compact: boolean;
+  /** Done's action, which Enter also takes; null while Done stays off. */
+  done: (() => void) | null;
+  type: (typed: string) => void;
+}
+
+/** Step 3's field, Bill and Tip row and keypad. */
+export function guestCustomEntry({
+  labels,
+  total,
+  typed,
+  language,
+  compact,
+  done,
+  type,
+}: GuestCustomEntry): TemplateResult {
   const invalid = !cashTyped(formatDecimalInput(typed, "en"));
   const entry = amountEntry({
     name: "guest-pays",
@@ -154,6 +167,11 @@ export function guestCustomEntry(
       )
         type(value);
     },
+    keydown: (event) => {
+      const root = (event.currentTarget as HTMLElement).getRootNode() as ShadowRoot;
+      submitOnEnter(event, root.querySelector("[data-guest-tip-done]"));
+    },
+    enter: () => done?.(),
   });
   const tip = formatMoney(customGuestTip(total, typed)?.tip ?? "0.00", language);
   const [before, after = ""] = labels.customTip.split("{amount}");

@@ -1164,6 +1164,40 @@ describe("till-guest-bill's custom amount", () => {
     expect(tips).toEqual([{ amount: "6.35" }]);
   });
 
+  it("does on Enter at a keypad key what Done does, and nothing while Done is off", async () => {
+    const { el, tips, handBacks } = await custom();
+    await press(el, "[data-guest-custom]");
+    await type(el, "39");
+    const pad = root(el).querySelector("till-numeric-pad")!;
+    pad.shadowRoot!.querySelector<HTMLElement>('[data-key="5"]')!.focus();
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(field(el).value).toBe("39");
+    expect([tips, handBacks]).toEqual([[], []]);
+    await type(el, "5");
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(tips).toEqual([{ amount: "355.85" }]);
+    expect(handBacks).toEqual([]);
+  });
+
+  it("does on Enter in the field what Done does, and nothing while Done is off", async () => {
+    const { el, tips, handBacks } = await custom();
+    await press(el, "[data-guest-custom]");
+    await type(el, "39");
+    const input = field(el);
+    input.focus();
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect([tips, handBacks]).toEqual([[], []]);
+    await type(el, ".15");
+    input.focus();
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(tips).toEqual([]);
+    expect(handBacks).toEqual([true]);
+  });
+
   it("goes Back to the percentages and keeps what was typed", async () => {
     const steps: unknown[] = [];
     const { el } = await custom();
