@@ -212,15 +212,15 @@ test.each([
 );
 
 /** A 1000 × 600 window-sized layer whose order column starts at 600, with a row from 620 to 980
- * at `rowTop`, `rowHeight` tall, its ⋮ 40 px square 10 px above its bottom, a 300 px panel and a
- * floor at 560. */
-async function rowPlacement(rowTop: number, rowHeight = 100, rowLeft = 620) {
+ * at `rowTop`, `rowHeight` tall, its ⋮ 40 px square 10 px above its bottom at `openerLeft`, a
+ * 300 px panel and a floor at 560. */
+async function rowPlacement(rowTop: number, rowHeight = 100, rowLeft = 620, openerLeft = 930) {
   const layer = await mount(`<div style="position: fixed; top: 0; left: 0;
     box-sizing: border-box; width: 1000px; height: 600px; padding: 0 0 0 600px;
     --wt-space-2: 8px">
     <section style="position: fixed; top: ${rowTop}px; left: ${rowLeft}px; width: 360px;
       height: ${rowHeight}px"></section>
-    <button style="position: fixed; top: ${rowTop + rowHeight - 50}px; left: 930px;
+    <button style="position: fixed; top: ${rowTop + rowHeight - 50}px; left: ${openerLeft}px;
       width: 40px; height: 40px; padding: 0; border: 0; min-width: 0; min-height: 0"></button>
     <div style="width: 300px"></div>
   </div>`);
@@ -424,15 +424,21 @@ test("a resized panel held at the top of the room keeps its top rather than jump
 test.each([
   { rowTop: 100, rowLeft: 100, height: 344, side: "below", top: 208, bottom: 552 },
   { rowTop: 230, rowLeft: 100, height: 214, side: "above", top: 8, bottom: 222 },
-  { rowTop: 230, rowLeft: 100, height: 220, side: "above", top: 52, bottom: 272 },
   { rowTop: 100, rowLeft: 316, height: 200, side: "beside", top: 100, bottom: 300 },
 ] as const)(
-  "a $height px panel with exactly or just past the room around a row at $rowTop, $rowLeft goes $side",
+  "a $height px panel with exactly the room $side a row at $rowTop, $rowLeft goes there",
   async ({ rowTop, rowLeft, height, ...expected }) => {
-    const { panel, show } = await rowPlacement(rowTop, 100, rowLeft);
+    const { row, panel, show } = await rowPlacement(rowTop, 100, rowLeft, rowLeft + 310);
     expectPlacement(panel, show(height), expected);
+    expectClear(panel, row);
   },
 );
+
+test("a panel too tall for the room on every side of its row is placed as without the row: above its opener, over the row", async () => {
+  const { row, panel, show } = await rowPlacement(230, 100, 100, 410);
+  expectPlacement(panel, show(220), { side: "above", top: 52, bottom: 272 });
+  expect(panel.getBoundingClientRect().bottom).toBeGreaterThan(row.getBoundingClientRect().top);
+});
 
 test.each([
   {
@@ -466,7 +472,7 @@ test.each([
     expected: { side: "above", top: 92, bottom: 292 },
   },
 ] as const)("$name", async ({ from, row: [rowTop, rowHeight, rowLeft], expected }) => {
-  const { row, panel, show } = await rowPlacement(rowTop, rowHeight, rowLeft);
+  const { row, panel, show } = await rowPlacement(rowTop, rowHeight, rowLeft, rowLeft + 310);
   const place = { side: from, top: 100, bottom: 300 } as const;
   expectPlacement(panel, show(200, { place, same: true }), expected);
   expectClear(panel, row);
@@ -488,6 +494,5 @@ test("a panel against a row is offered to another panel only while it is open, u
   expect(menuPanelBeside(row, sheet, false)).toBe(place);
   rememberMenuPanel(row, sheet, place, () => true);
   forgetMenuPanel(row, sheet);
-  forgetMenuPanel(row, rowMenu);
   expect(menuPanelBeside(row, rowMenu, false)).toBeUndefined();
 });
