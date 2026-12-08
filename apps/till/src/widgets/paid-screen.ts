@@ -5,8 +5,8 @@ import "@waitron/ui/src/components/wt-amount-block.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
-import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
+import { largeSuccessMark, largeSuccessMarkStyles } from "@waitron/ui/src/success-mark.js";
 import { t } from "../i18n/t.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
 import { LANDSCAPE_PHONE, PHONE_WIDTH } from "./chooser-styles.js";
@@ -45,26 +45,14 @@ function slipLink(action: PaymentSlipAction | null) {
 export class TillPaidScreen extends LitElement {
   static override styles = [
     baseStyles,
+    largeSuccessMarkStyles,
     css`
-      .tick {
-        display: grid;
-        place-items: center;
-        inline-size: calc(var(--wt-tap-min) + var(--wt-space-3));
-        block-size: calc(var(--wt-tap-min) + var(--wt-space-3));
+      .large-success-mark {
         margin: var(--wt-space-6) auto 0;
-        border-radius: var(--wt-radius-full);
-        background: var(--wt-color-success);
-        color: var(--wt-color-on-success);
-      }
-
-      .tick wt-icon {
-        inline-size: var(--wt-space-6);
-        block-size: var(--wt-space-6);
-        color: inherit;
       }
 
       @media ${unsafeCSS(PHONE_WIDTH)} {
-        :host([data-items-paid]) .tick {
+        :host([data-items-paid]) .large-success-mark {
           margin-block-start: var(--wt-space-3);
         }
 
@@ -73,11 +61,11 @@ export class TillPaidScreen extends LitElement {
         }
       }
 
-      :host([data-counter-paid]) .tick {
+      :host([data-counter-paid]) .large-success-mark {
         margin-block-start: var(--wt-space-4);
       }
 
-      :host([data-counter-paid]) .tick wt-icon {
+      :host([data-counter-paid]) .large-success-mark wt-icon {
         inline-size: calc(var(--wt-space-6) - var(--wt-space-1) / 2);
         block-size: calc(var(--wt-space-6) - var(--wt-space-1) / 2);
         stroke: currentColor;
@@ -103,7 +91,7 @@ export class TillPaidScreen extends LitElement {
       }
 
       @media (height < 800px) {
-        :host([data-counter-docked]) .tick {
+        :host([data-counter-docked]) .large-success-mark {
           margin-block-start: var(--wt-space-2);
           inline-size: var(--wt-tap-min);
           block-size: var(--wt-tap-min);
@@ -256,9 +244,7 @@ export class TillPaidScreen extends LitElement {
                 this.resultGiven = (event.target as HTMLSlotElement).assignedElements().length > 0;
               }}
             >
-              <div class="tick" data-paid-tick aria-hidden="true">
-                <wt-icon name="check"></wt-icon>
-              </div>
+              ${largeSuccessMark}
             </slot>
             <wt-amount-block>
               <span slot="label">${this.label}</span>

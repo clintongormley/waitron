@@ -2,7 +2,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney, negateDecimal, sumDecimals } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import "@waitron/ui/src/components/wt-amount-block.js";
-import "@waitron/ui/src/components/wt-icon.js";
+import { largeSuccessMark } from "@waitron/ui/src/success-mark.js";
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage, giveBackReasonMessage } from "../i18n/codes.js";
 import { documentWent } from "../state/document-went.js";
@@ -375,10 +375,7 @@ function outcomeLines(
     }
     ${
       complete
-        ? html`<div class="refund-tick" data-refunded-tick aria-hidden="true">
-              <wt-icon name="check"></wt-icon>
-            </div>
-            <wt-amount-block>${lead}</wt-amount-block>`
+        ? html`${largeSuccessMark} <wt-amount-block>${lead}</wt-amount-block>`
         : lead === undefined
           ? nothing
           : html`<p>${lead}</p>`

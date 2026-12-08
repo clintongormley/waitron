@@ -61,6 +61,6 @@ describe.each(["light", "dark"] as const)("till-paid-screen a11y (%s theme)", (t
 
 it("hides the tick from screen readers", async () => {
   const { el } = await mountWidget<TillPaidScreen>("till-paid-screen", PAID);
-  const tick = el.shadowRoot!.querySelector("[data-paid-tick]")!;
+  const tick = el.shadowRoot!.querySelector(".large-success-mark")!;
   expect(tick.getAttribute("aria-hidden")).toBe("true");
 });
