@@ -100,7 +100,7 @@ export const phoneRowStyles = css`
   }
 
   :host([phone-rows]) :is(td, th):has([part="phone-row-toggle"]) {
-    padding-block-end: 0;
+    padding-block-end: var(--wt-space-2);
   }
 
   .tree-cell:has(> [part="phone-row"]) {
@@ -152,6 +152,8 @@ export const phoneRowStyles = css`
     align-items: baseline;
     flex-wrap: wrap;
     column-gap: var(--wt-space-1);
+    /* A wrapped detail clears the part of the button that uses the cell's padding. */
+    row-gap: var(--wt-space-2);
     font-size: var(--wt-font-size-sm);
     color: var(--wt-color-text-muted);
   }
@@ -160,7 +162,8 @@ export const phoneRowStyles = css`
     --wt-action-font-size: var(--wt-font-size-sm);
     --wt-action-native-icon-color: var(--wt-color-primary-text);
     --wt-action-gap: var(--wt-space-1);
-    --wt-action-padding: var(--wt-space-2) 0 0;
+    --wt-action-padding: var(--wt-space-3) 0 var(--wt-space-1);
+    margin-block-end: calc(-1 * var(--wt-space-2));
   }
 
   [part="phone-row-toggle"][aria-expanded="true"] > wt-icon {

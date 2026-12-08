@@ -5580,6 +5580,31 @@ test("a phone branch opens from its detail control while the row keeps its own a
   });
 });
 
+test("keeps wrapped phone disclosure details clear of the tap target and row divider", async () => {
+  await inWindow(320, 844, async () => {
+    const el = await table({
+      ...phoneList,
+      rowParent: (row) => (row.id === "a" ? "b" : null),
+      initiallyCollapsed: true,
+      phoneRow: (row) => ({
+        title: row.name,
+        disclosure:
+          row.id === "b"
+            ? { label: "24 variantes", detail: html`<span data-status>· 12 no disponibles</span>` }
+            : undefined,
+      }),
+    });
+    el.style.setProperty("--wt-font-size-sm", "1.5rem");
+    const row = el.shadowRoot!.querySelector('tr[data-row-key="b"]')!;
+    const toggle = row.querySelector('[part="phone-row-toggle"]')!;
+    const button = toggle.shadowRoot!.querySelector("button")!.getBoundingClientRect();
+    const status = row.querySelector("[data-status]")!.getBoundingClientRect();
+    expect(status.top).toBeGreaterThanOrEqual(button.bottom);
+    const padding = parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-2"));
+    expect(row.getBoundingClientRect().bottom - status.bottom).toBeGreaterThanOrEqual(padding);
+  });
+});
+
 test("keeping a single filtered result leaves compact rows at the table's width", async () => {
   await inWindow(390, 844, async () => {
     const name = {
