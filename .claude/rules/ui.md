@@ -74,6 +74,9 @@ are relative to this file.
   single-field settings use short-form feedback. Keep the action disabled until local checks pass.
   A field refusal appears beside its field. A field’s own message may say what to enter there
   (owner, 2026-12-06).
+  Use the shared form message for a request refusal above the buttons. Guard:
+  `scripts/shared-refusal-lines.test.ts`, weaker than its name: it counts simple literal
+  `.error` selectors by file, so a new use of a counted rule can pass.
   A request refusal alone never disables the action (owner, 2026-09-29). Saves stay quiet and
   disabled until the draft changes, using `draftScopeFor`,
   `saveActionState` and a save-handler early return (owner, 2026-10-07, A331). Other actions stay quiet while awaiting a choice,

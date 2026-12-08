@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type { LitElement } from "lit";
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import type { WtButton, WtInput, WtFormActions } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import type {
@@ -426,28 +427,42 @@ it.each([
   expect(q(el, "[data-test=conflict-rows]")?.textContent).toContain(label);
 });
 
-it.each(["connection.failed", "venue.business_day_locked"])(
-  "shows how to reopen a stale edit alongside a %s refusal",
-  async (code) => {
-    setLocale("en-GB");
+it.each([
+  ["connection.failed", "en-GB", "The business-day clock changed. Close and reopen to review it."],
+  [
+    "venue.business_day_locked",
+    "en-GB",
+    "The business-day clock changed. Close and reopen to review it.",
+  ],
+  [
+    "venue.business_day_locked",
+    "es-ES",
+    "El inicio del día ha cambiado. Cierra y vuelve a abrir para revisarlo.",
+  ],
+] as const)(
+  "shows how to reopen a stale edit alongside a %s refusal in %s",
+  async (code, locale, staleMessage) => {
+    setLocale(locale);
     const { el } = await rig({
       putBusinessDayStart: async () => {
         throw { code };
       },
     });
     await ready(el);
+    const actions = q<WtFormActions>(el, "wt-form-actions")!;
+    expect(await formMessageOf(actions)).toBeNull();
     await click(el, "save");
-    const refusal = q<WtFormActions>(el, "wt-form-actions")!.error;
+    const refusal = text(await formMessageOf(actions));
     expect(refusal).toBeTruthy();
-    expect(text(q(el, "[role=status]")) ?? "").toBe("");
     el.model = { ...clockModel(), revision: 5 };
     await flush(el);
-    expect(q<WtFormActions>(el, "wt-form-actions")!.error).toBe(refusal);
-    expect(text(q(el, "[role=status]"))).toBe(
-      "The business-day clock changed. Close and reopen to review it.",
-    );
+    expect(text(await formMessageOf(actions))).toBe(`${refusal} ${staleMessage}`);
+    expect(q(el, "wt-dialog [role=alert], wt-dialog [role=status]")).toBeNull();
     expect(save(el).disabled).toBe(true);
-    expect(q<WtInput>(el, "[name=dayCutover]")!.value).toBe("03:00");
+    const field = q<WtInput>(el, "[name=dayCutover]")!;
+    expect(field.value).toBe("03:00");
+    const label = field.shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
+    expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
   },
 );
 

@@ -22,7 +22,7 @@ Busca el rojo para identificar un festivo, el morado para identificar un día es
 
 Busca el tramo por el departamento, el día y las horas que se indican en el conflicto. Desde la vista previa del inicio, elige **Revisar horarios** y confirma que quieres salir de la edición. Abre la temporada o el día especial indicado y comprueba la zona o el periodo si aparecen. Ajusta el horario o elige otra hora de inicio.
 
-Si cambia el inicio del día de trabajo mientras editas la hora de inicio, cierra y vuelve a abrir el editor. Comprueba la hora actual y la vista previa antes de guardar.
+Si el editor avisa encima de los botones de un cambio en el inicio del día de trabajo, ciérralo y vuelve a abrirlo. Comprueba la hora actual y la vista previa antes de guardar.
 
 ## Cerrar un departamento en un día especial {#department-closed}
 

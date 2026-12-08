@@ -53,6 +53,8 @@ on the printer's details runs it again.
   and report what happened. If it stayed closed, check the cable socket and the lock. You can still
   choose **Save**.
 
+If a calibration test fails, its reason appears above the buttons at the bottom of the window.
+
 ## Printer details {#printer-details}
 
 Choose a printer's row in the **Printers** tab, or its name in the **Print queue**, to open its details. To open another printer in a new tab, Ctrl-click its row (Cmd-click on a Mac).
@@ -73,6 +75,7 @@ Choose **Calibrate printer** if you need to measure the paper or test the drawer
 printer's row menu, **Print test page** prints a sample receipt with the venue's header but a
 made-up business name and tax number, in the venue's receipt language, marked as a test and not
 an invoice. For an A4 printer, use **Edit** to rename it or **Print test page** to check it.
+If the request fails, its reason appears above the buttons in the printer’s details.
 To remove it, choose **Delete** in its row menu. Check where the printer will be removed and
 whether any pending A4 invoice jobs will stop. To use it again, choose **Add a printer**, then **Add** beside it and **Add** again. It keeps its saved
 name and settings. Assign its devices and device profiles again.
@@ -116,7 +119,8 @@ under its current table. Choose **View printout** to check the document, printer
 The preview shows the table printed on the kitchen ticket.
 Use the arrows at the bottom or the Left and Right keys to move through the printouts on that queue
 page. On a small screen, scroll sideways across a wide printout. Choose **Reprint** from the preview
-or the queue when it is offered.
+or the queue when it is offered. If a reprint request fails while the preview is open, look
+above the preview’s buttons for the reason.
 
 When a job is stuck or failed, choose **Print on another printer** on its row to see which
 printers can handle it. If several jobs are stuck on one printer, **Print all N on…** above the

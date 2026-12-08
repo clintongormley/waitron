@@ -15,6 +15,7 @@ import {
 } from "@waitron/dashboard-kit";
 import {
   baseStyles,
+  bottomMessage,
   draftScopeFor,
   FormFeedback,
   saveActionState,
@@ -470,11 +471,15 @@ export class BusinessDayStartEditor extends LitElement {
     const reopenMessage = stale ? t("business_day.changed") : "";
     const fieldError = this.errors.dayCutover ?? this.previewFieldError;
     const preview = this.preview;
-    const footerError =
+    const additionalClockMessage =
+      this.actionError && this.actionError !== this.#clockChangeRefusal ? reopenMessage : "";
+    const footerError = bottomMessage(
       this.#feedback.message(
         { action: this.actionError || reopenMessage, dayCutover: fieldError },
         new Set(fieldError ? ["dayCutover"] : []),
-      ) || (preview?.conflictCount ? t("business_day.conflicts_block_save") : "");
+      ) || (preview?.conflictCount ? t("business_day.conflicts_block_save") : ""),
+      additionalClockMessage,
+    );
     const generation = this.#generation;
     const active = () => this.isConnected && generation === this.#generation;
     const saveAction = saveActionState(this.#scope);
@@ -534,6 +539,7 @@ export class BusinessDayStartEditor extends LitElement {
                     name="dayCutover"
                     label=${t("venue_details.dayCutover")}
                     placeholder="HH:MM"
+                    ?wrap-label=${additionalClockMessage !== ""}
                     required
                     .value=${draft.dayCutover}
                     .error=${fieldError}
@@ -590,15 +596,6 @@ export class BusinessDayStartEditor extends LitElement {
                       : nothing
                   }
                 </form>
-                <div role="status">
-                  ${
-                    reopenMessage &&
-                    this.actionError &&
-                    this.actionError !== this.#clockChangeRefusal
-                      ? html`<p class="error">${reopenMessage}</p>`
-                      : nothing
-                  }
-                </div>
                 <wt-form-actions slot="footer" .error=${footerError}
                   ><wt-button
                     slot="cancel"

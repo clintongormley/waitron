@@ -3365,7 +3365,7 @@ export class PrintersScreen extends LitElement {
     const note = pages.noteFor(row);
     const readError = pages.readError;
     return html`<div slot="footer" class="a4-footer">
-      <wt-form-actions>
+      <wt-form-actions .error=${refused === null ? "" : codeMessage(refused)}>
         ${this.#closeDetailsButton()}
         ${
           this.canManage
@@ -3387,16 +3387,9 @@ export class PrintersScreen extends LitElement {
         }
       </wt-form-actions>
       ${
-        note === nothing && refused === null && readError === null
+        note === nothing && readError === null
           ? nothing
           : html`<div class="test-page-note">
-              ${
-                refused === null
-                  ? nothing
-                  : html`<p role="alert" data-test="page-printer-test-page-error">
-                      ${codeMessage(refused)}
-                    </p>`
-              }
               ${
                 readError === null
                   ? nothing
@@ -4342,12 +4335,11 @@ export class PrintersScreen extends LitElement {
     return errors;
   }
 
-  #renderCalibrationFailure(): TemplateResult | typeof nothing {
+  #calibrationFailure(): string {
     const job = this.jobs.find(({ id }) => id === this.calibrationJobId);
-    if (job?.status !== "failed") return nothing;
-    return html`<p class="error" role="alert" data-test="calibration-job-failed">
-      ${fill("printers.calibration_job_failed", { reason: jobReason(job.lastError ?? "") })}
-    </p>`;
+    return job?.status === "failed"
+      ? fill("printers.calibration_job_failed", { reason: jobReason(job.lastError ?? "") })
+      : "";
   }
 
   #renderEditPrinter(): TemplateResult | typeof nothing {
@@ -4359,6 +4351,7 @@ export class PrintersScreen extends LitElement {
       this.#bluetoothRefusal(this.errorKey),
       refusal(this.testError),
       ...Object.values(errors),
+      this.#calibrationFailure(),
     );
     return html`<wt-modal
       class="printer-calibration-modal"
@@ -4390,7 +4383,7 @@ export class PrintersScreen extends LitElement {
           : nothing
       }
       <div class="form-fields">
-        ${this.#renderRefreshError()} ${this.#renderCalibrationFailure()}
+        ${this.#renderRefreshError()}
         ${printerCalibrationSteps(
           this.calibrationStep,
           {

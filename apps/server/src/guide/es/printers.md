@@ -58,6 +58,8 @@ impresora** en los detalles de la impresora la repite.
   apertura del cajón** e indica el resultado. Si sigue cerrado, comprueba el conector del
   cable y la cerradura. Puedes elegir **Guardar** igualmente.
 
+Si falla una prueba de calibración, el motivo aparece encima de los botones al pie de la ventana.
+
 ## Detalles de la impresora {#printer-details}
 
 Elige la fila de una impresora en la pestaña **Impresoras**, o su nombre en la **Cola de impresión**,
@@ -80,7 +82,8 @@ En el menú de la fila de una impresora de recibos, **Imprimir página de prueba
 de muestra con la cabecera del local pero con un nombre de empresa y un NIF inventados, en el
 idioma del ticket del local, marcado como prueba y no como factura.
 En una impresora A4, usa **Editar** para cambiarle el nombre o **Imprimir página de prueba** para
-comprobarla. Para quitarla, elige **Eliminar** en su menú. Comprueba dónde se quitará la
+comprobarla. Si falla la solicitud, el motivo aparece encima de los botones de los detalles.
+Para quitarla, elige **Eliminar** en su menú. Comprueba dónde se quitará la
 impresora y si se interrumpirá algún trabajo pendiente de impresión de facturas A4. Para volver a
 usarla, elige **Añadir impresora**, después **Añadir** junto a ella y otra vez **Añadir**.
 Conserva su nombre y ajustes guardados. Vuelve a asignar sus dispositivos y perfiles de dispositivo.
@@ -126,7 +129,8 @@ busca su comanda de cocina por la mesa actual. Elige **Ver impresión** para com
 documento, la impresora, la hora y el estado. La vista previa muestra la mesa impresa en la comanda.
 Usa las flechas de abajo o las teclas de flecha izquierda y derecha para recorrer las impresiones
 de esa página de la cola. En una pantalla pequeña, desplázate de lado para ver una página ancha.
-Elige **Reimprimir** desde la vista previa o la cola cuando esté disponible.
+Elige **Reimprimir** desde la vista previa o la cola cuando esté disponible. Si falla la solicitud
+con la vista previa abierta, busca el motivo encima de sus botones.
 
 Si un trabajo está atascado o ha fallado, elige **Imprimir en otra impresora** en su fila
 para ver qué impresoras lo admiten. Si hay varios trabajos atascados en una impresora, el
