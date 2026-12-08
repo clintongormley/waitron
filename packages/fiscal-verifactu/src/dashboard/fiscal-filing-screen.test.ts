@@ -1160,6 +1160,19 @@ describe("putting a case right", () => {
     expect(remedyCalls(request)).toHaveLength(0);
   });
 
+  it("leaves the administrator's sign-in running when the page is taken off the screen", async () => {
+    const { value, signIn } = continuation(["report.export"]);
+    signIn.mockImplementationOnce(() => new Promise<"signed-in">(() => {}));
+    const { screen } = await mount(server(refusedCase(1100, NAMES_DESCRIPTION)), value);
+    action(await openDetails(screen)).click();
+    await vi.waitFor(() => expect(signIn).toHaveBeenCalledOnce());
+
+    screen.remove();
+
+    const [[{ signal }]] = signIn.mock.calls as unknown as [[{ signal: AbortSignal }]];
+    expect(signal.aborted).toBe(false);
+  });
+
   it("keeps what was typed when an administrator signs in here, and sends it", async () => {
     let permissions = ["report.export"];
     let generation = 1;

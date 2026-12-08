@@ -18,6 +18,15 @@ export interface DashboardPermissionContinuation {
   signIn(input: { permission: string; signal: AbortSignal }): Promise<"signed-in" | "stopped">;
 }
 
+/** Signs in for `permission` in place. The shell owns the sign-in: submitting it takes the asking
+ * screen off the page, so the screen passes no signal of its own that leaving would abort. */
+export function signInInPlace(
+  continuation: DashboardPermissionContinuation,
+  permission: string,
+): Promise<"signed-in" | "stopped"> {
+  return continuation.signIn({ permission, signal: new AbortController().signal });
+}
+
 /** What a contributed screen is handed at construction. */
 export interface DashboardModuleContext {
   request: DashboardRequest;

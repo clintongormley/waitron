@@ -1,6 +1,11 @@
 import { html } from "lit";
-import { expect, it } from "vitest";
-import { contributedScreens, type DashboardContribution } from "./contract.js";
+import { expect, it, vi } from "vitest";
+import {
+  contributedScreens,
+  signInInPlace,
+  type DashboardContribution,
+  type DashboardPermissionContinuation,
+} from "./contract.js";
 
 const strings = { en: {}, es: {} };
 const placement = (id: string) => ({
@@ -43,4 +48,16 @@ it("lists only the further screens for a contribution with no own screen", () =>
   const report = { screen: placement("report"), create };
   const c: DashboardContribution = { module: "certs", strings, moreScreens: [report] };
   expect(contributedScreens(c)).toEqual([report]);
+});
+
+it("signs in in place for the permission with a signal nothing aborts, answering the outcome", async () => {
+  const signIn = vi.fn<DashboardPermissionContinuation["signIn"]>(async () => "stopped");
+  const continuation = { signIn } as unknown as DashboardPermissionContinuation;
+
+  await expect(signInInPlace(continuation, "sale.refund")).resolves.toBe("stopped");
+  expect(signIn).toHaveBeenCalledExactlyOnceWith({
+    permission: "sale.refund",
+    signal: expect.any(AbortSignal),
+  });
+  expect(signIn.mock.calls[0]![0].signal.aborted).toBe(false);
 });

@@ -716,3 +716,113 @@ it("keeps the menu deletion sign-in open while its password is checked", async (
   expect(first.isConnected).toBe(false);
   expect(h.logout).not.toHaveBeenCalled();
 });
+
+it("keeps the fiscal filing administrator sign-in open while its password is checked", async () => {
+  const real = await vi.importActual<typeof import("@waitron/dashboard-modules")>(
+    "@waitron/dashboard-modules",
+  );
+  const filing = real.DASHBOARD_MODULES.flatMap((module) => module.moreScreens ?? []).find(
+    (entry) => entry.screen.id === "fiscal-filing",
+  )!;
+  const message = "Valor o tipo incorrecto del campo: DescripcionOperacion";
+  const refused = {
+    registroId: "rec-1",
+    cause: "fiscal.registro_rechazado",
+    openedAt: "2026-11-03T11:02:00.000Z",
+    evidence: { codigo: 1100, mensaje: message, csv: null },
+    record: {
+      tipoRegistro: "alta",
+      idEmisorFactura: "B12345678",
+      numSerieFactura: "T1/41",
+      fechaExpedicionFactura: "2026-11-03",
+      tipoFactura: "F2",
+      importeTotal: "12.10",
+      cuotaTotal: "2.10",
+      descripcionOperacion: "Venta en establecimiento",
+      huella: "a".repeat(64),
+      anteriorHuella: "b".repeat(64),
+      fechaHoraHusoGenRegistro: "2026-11-03T12:00:00+01:00",
+      numeroInstalacion: "BOX-01",
+    },
+    submission: {
+      estado: "rechazado",
+      codigoError: "1100",
+      mensajeError: message,
+      enviadoEn: "2026-11-03T11:01:00.000Z",
+    },
+    conflicts: [],
+    lookups: [],
+    heldBehind: 0,
+    cancelledNeverHeld: false,
+    receiptCredit: false,
+    receiptAndInvoiceHeld: false,
+    everyFilingRefused: true,
+    creditOf: null,
+    madeFromReceipt: null,
+  };
+  const filingRequest = vi.fn(async () => ({
+    readAt: "2026-11-10T09:30:00.000Z",
+    today: { day: "2026-11-10", offsetMinutes: 60 },
+    progress: {
+      counts: {
+        pendiente: 0,
+        enviando: 0,
+        aceptado: 1,
+        aceptado_con_errores: 0,
+        rechazado: 1,
+        detenido: 0,
+        retenido: 0,
+      },
+      oldestWaitingGeneratedAt: null,
+      lastConfirmedAt: "2026-11-10T09:00:00.000Z",
+    },
+    cases: [refused],
+    totalCases: 1,
+    heldWithoutCase: 0,
+    warnings: { replyMismatches: [], recordWarnings: [], total: 0 },
+    activeConflicts: [],
+    missingHistory: { notIssuedHere: [], identityChanges: [] },
+    filing: true,
+    awaitingCertificate: false,
+  }));
+  evidenceView = (ctx) =>
+    filing
+      .create({
+        request: filingRequest as unknown as DashboardModuleContext["request"],
+        permissionContinuation: ctx.permissionContinuation,
+      })
+      .render();
+  const h = await mountShell("/test-evidence");
+  const screen = () => h.app.shadowRoot!.querySelector<HTMLElement>("vf-fiscal-filing-screen");
+  const view = () => {
+    const table = screen()?.shadowRoot?.querySelector("wt-data-table[data-test=case-table]");
+    return (
+      table?.shadowRoot?.querySelector<HTMLElement>("[data-test=view-rec-1]") ??
+      table?.querySelector<HTMLElement>("[data-test=view-rec-1]") ??
+      null
+    );
+  };
+  await vi.waitFor(() => expect(view()).not.toBeNull());
+  view()!.click();
+  const putRight = () =>
+    screen()?.shadowRoot?.querySelector<HTMLElement>("[data-test=put-right]") ?? null;
+  await vi.waitFor(() => expect(putRight()?.textContent).toContain("Sign in as an administrator"));
+  const first = screen()!;
+  putRight()!.click();
+  await vi.waitFor(() => expect(dialog(h.app)?.open).toBe(true));
+
+  const submitted = held<{ personId: string; offerPasskey: boolean }>();
+  h.login.mockImplementation(() => submitted.promise);
+  const login = await fillLogin(h.app);
+  login.shadowRoot!.querySelector<HTMLElement>("[data-test=submit]")!.click();
+  await vi.waitFor(() => expect(h.login).toHaveBeenCalledOnce());
+  await h.app.updateComplete;
+  expect(dialog(h.app)?.open).toBe(true);
+
+  h.setMe(identity(["fiscal.view", "fiscal.remedy"]));
+  submitted.resolve({ personId: "reader", offerPasskey: false });
+  await vi.waitFor(() => expect(dialog(h.app)).toBeNull());
+  await vi.waitFor(() => expect(screen()).not.toBeNull());
+  expect(first.isConnected).toBe(false);
+  expect(h.logout).not.toHaveBeenCalled();
+});
