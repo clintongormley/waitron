@@ -6,6 +6,8 @@ import {
   multiplyDecimal,
   compareDecimal,
   sumDecimals,
+  baseFromGross,
+  vatSignRefused,
 } from "@waitron/shared";
 import {
   allocateCorrectionAmounts,
@@ -596,6 +598,111 @@ describe("correction amount allocation", () => {
     const before = structuredClone(history);
     allocateCorrectionAmounts(history, { gross: d("2") });
     expect(history).toEqual(before);
+  });
+});
+
+describe("what a correction leaves at a rate", () => {
+  const leaves = (history: CorrectionAmountHistory, back: string) => {
+    const [group] = allocateCorrectionAmounts(history, { gross: d(back) }).vatBreakdown;
+    const original = history.vatBreakdown[0]!;
+    const before = history.consumed;
+    return {
+      taken: [group!.base, group!.tax],
+      left: [
+        subtractDecimal(
+          subtractDecimal(original.base, sumDecimals(before.map((p) => p.base))),
+          group!.base,
+        ),
+        subtractDecimal(
+          subtractDecimal(original.tax, sumDecimals(before.map((p) => p.tax))),
+          group!.tax,
+        ),
+      ],
+    };
+  };
+
+  it("moves a cent from base to VAT when 0.05 would be left with no VAT at 10%", () => {
+    expect(leaves(smallBill("10", "37.00", "33.64", 1), "36.95")).toEqual({
+      taken: ["33.60", "3.35"],
+      left: ["0.04", "0.01"],
+    });
+  });
+
+  it("moves a cent from base to VAT when 0.05 would be left with no VAT at 21%", () => {
+    expect(leaves(smallBill("21", "10.28", "8.50", 1), "10.23")).toEqual({
+      taken: ["8.46", "1.77"],
+      left: ["0.04", "0.01"],
+    });
+  });
+
+  it("moves a cent from VAT to base when 0.01 of VAT would be left on no base", () => {
+    expect(leaves(smallBill("21", "28.50", "23.55", 1), "28.49")).toEqual({
+      taken: ["23.54", "4.95"],
+      left: ["0.01", "0.00"],
+    });
+  });
+
+  it("leaves a base whose VAT rounds to nothing with no VAT, and nothing after a full give-back", () => {
+    expect(leaves(smallBill("10", "37.00", "33.64", 1), "36.98")).toEqual({
+      taken: ["33.62", "3.36"],
+      left: ["0.02", "0.00"],
+    });
+    expect(leaves(smallBill("10", "37.00", "33.64", 1), "37.00")).toEqual({
+      taken: ["33.64", "3.36"],
+      left: ["0.00", "0.00"],
+    });
+  });
+
+  it("reads what is left after an advance taken off at the same rate", () => {
+    const history = smallBill("10", "37.00", "33.64", 1);
+    history.consumed.push(part("dish", "10", "10.00", "9.09", "0.91"));
+    expect(leaves(history, "26.95")).toEqual({
+      taken: ["24.51", "2.44"],
+      left: ["0.04", "0.01"],
+    });
+  });
+
+  it("over a grid of give-backs at 4, 10 and 21%, never leaves a pair AEAT refuses, never takes a negative amount and stays within the invoice", () => {
+    const failures: string[] = [];
+    let wouldRefuse = 0;
+    let cases = 0;
+    for (const rate of ["4", "10", "21"]) {
+      for (let sale = 10; sale <= 6000; sale += 547) {
+        const gross = d((sale / 100).toFixed(2));
+        const base = baseFromGross(gross, d(rate));
+        for (let left = 0; left <= Math.min(100, sale); left += 1) {
+          for (const first of [0, Math.floor((sale - left) / 2)]) {
+            cases += 1;
+            const history = smallBill(rate, gross, base, 1);
+            if (first > 0) {
+              history.consumed.push(
+                ...allocateCorrectionAmounts(history, { gross: d((first / 100).toFixed(2)) })
+                  .allocations,
+              );
+            }
+            const back = sale - left - first;
+            if (back === 0) continue;
+            const label = `${gross}@${rate} -${first} -${back}`;
+            const { taken, left: rest } = leaves(history, (back / 100).toFixed(2));
+            if ([...taken, ...rest].some((amount) => compareDecimal(amount, d("0")) < 0))
+              failures.push(`${label} sign ${taken} ${rest}`);
+            if (vatSignRefused(rest[0]!, rest[1]!, d(rate)))
+              failures.push(`${label} refused ${rest}`);
+            const exactBase = subtractDecimal(
+              base,
+              baseFromGross(d(((sale - left) / 100).toFixed(2)), d(rate)),
+            );
+            const leftGross = d((left / 100).toFixed(2));
+            if (vatSignRefused(exactBase, subtractDecimal(leftGross, exactBase), d(rate)))
+              wouldRefuse += 1;
+          }
+        }
+      }
+    }
+    expect(failures.slice(0, 10)).toEqual([]);
+    expect(cases).toBeGreaterThan(3000);
+    // Control: the grid reaches remainders that need the moved cent.
+    expect(wouldRefuse).toBeGreaterThan(0);
   });
 });
 
