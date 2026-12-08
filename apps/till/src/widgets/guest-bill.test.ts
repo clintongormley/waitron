@@ -536,6 +536,35 @@ describe("till-guest-bill's tip", () => {
     expect(tips).toEqual([]);
   });
 
+  it("leaves out 5% when it comes to €0.00 on a €0.09 bill, showing 10% and 15%", async () => {
+    const el = await mount(view({ total: "0.09" }), true);
+    await press(el, "[data-guest-leave-tip]");
+    expect(tiles(el)).toEqual([
+      { label: "10%", hint: "€0.01", pressed: "false" },
+      { label: "15%", hint: "€0.01", pressed: "false" },
+    ]);
+    expect(root(el).querySelector('[data-guest-tip="5"]')).toBeNull();
+  });
+
+  it("offers no percentage and keeps Done off when all three come to €0.00", async () => {
+    const el = await mount(view({ total: "0.03" }), true);
+    await press(el, "[data-guest-leave-tip]");
+    expect(tiles(el)).toEqual([]);
+    expect(foot(el)[0]!.disabled).toBe(true);
+  });
+
+  it("drops a chosen percentage once the bill makes it €0.00, so it is not chosen again", async () => {
+    const el = await mount(view(), true);
+    await press(el, "[data-guest-leave-tip]");
+    await press(el, '[data-guest-tip="5"]');
+    el.view = view({ total: "0.09" });
+    await el.updateComplete;
+    el.view = view();
+    await el.updateComplete;
+    expect(tiles(el).map(({ pressed }) => pressed)).toEqual(["false", "false", "false"]);
+    expect(foot(el)[0]!.disabled).toBe(true);
+  });
+
   it("words the tip, its percentages and its money in the guest's language", async () => {
     const el = await mount(view(), true);
     await pick(el, "ca-ES");

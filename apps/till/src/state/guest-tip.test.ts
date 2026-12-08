@@ -31,6 +31,14 @@ describe("the guest's tip choices", () => {
     expect(chosenGuestTip("0.09", 10)).toBe("0.01");
   });
 
+  it("leaves out a percentage that comes to €0.00: 5% of €0.09, and all three of €0.03", () => {
+    expect(guestTipOptions("0.09")).toEqual([
+      { percent: 10, amount: "0.01" },
+      { percent: 15, amount: "0.01" },
+    ]);
+    expect(guestTipOptions("0.03")).toEqual([]);
+  });
+
   it("shows no amounts and keeps Done off while the total is unknown", () => {
     expect(guestTipOptions(null)).toEqual([
       { percent: 5, amount: null },

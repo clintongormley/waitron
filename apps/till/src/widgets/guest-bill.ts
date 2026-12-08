@@ -155,6 +155,8 @@ export class TillGuestBill extends LitElement {
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.get("tipOffered") === true && !this.tipOffered) this.tip = null;
+    if (this.view.total !== null && chosenGuestTip(this.view.total, this.tip) === null)
+      this.tip = null;
     const shown = this.#onTipStep;
     const focused = this.shadowRoot!.activeElement;
     // Focus follows the step to its heading, unless it sits on the language choice, which stays.

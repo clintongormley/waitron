@@ -20,8 +20,11 @@ export function guestTipAmount(
   return percentOf(decimal(total), decimal(String(percent)));
 }
 
+/** Leaves out a percentage that comes to €0.00; while the total is unknown, shows all three. */
 export function guestTipOptions(total: string | null): GuestTipOption[] {
-  return GUEST_TIP_PERCENTS.map((percent) => ({ percent, amount: guestTipAmount(total, percent) }));
+  return GUEST_TIP_PERCENTS.filter(
+    (percent) => total === null || chosenGuestTip(total, percent) !== null,
+  ).map((percent) => ({ percent, amount: guestTipAmount(total, percent) }));
 }
 
 /** The tip Done hands over, null until there is one to hand over: a tip of €0.00 is none. */
