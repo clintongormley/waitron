@@ -552,7 +552,7 @@ button. `wt-amount-block` takes the formatted amount in its default slot, a `lab
 `breakdown`.
 
 Place your `wt-button` actions in `wt-foot-button-bar`. It stacks them by default; `layout="row"`
-sets them side by side, draws every button on a line as tall as its tallest one, and wraps one
+sets them side by side, makes every visible button on a line as tall as the line, and wraps one
 that does not fit unless `--wt-foot-actions-wrap` is `nowrap`.
 A ghost button in the `link` slot goes below the main actions. Set `--wt-foot-padding-bottom` when
 the surrounding screen supplies its own bottom inset. Use the `footer` part to remove the top border
@@ -560,7 +560,8 @@ when the buttons share the sheet's surface; a rule on that part that puts the li
 beside the actions assumes the foot holds only the actions and the link.
 
 On the till, a screen that puts its foot's main button last on a sideways phone reads the turn from
-`SidewaysFoot` (`apps/till/src/widgets/sideways-foot.ts`), not from its own media query. Give it the
+`SidewaysFoot` (`apps/till/src/widgets/sideways-foot.ts`), not from its own media query, and orders
+the buttons with `mainLast(sideways, main, ...others)` from the same file. Give `SidewaysFoot` the
 start of the foot buttons' `data-` attribute; it follows only a `wt-button` placed directly in a
 `wt-foot-button-bar` in the screen's own shadow tree. If such a button carrying that attribute held
 focus when an update began, and, once the new button with the same attribute name has drawn, nothing

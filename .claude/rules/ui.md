@@ -188,7 +188,8 @@ are relative to this file.
   consumer observes the change twice. App screens and app-owned components may name their own
   events plainly.
 - **A till foot that draws its buttons in another order on a sideways phone reads the turn from
-  `SidewaysFoot` and marks its buttons with the attribute prefix it gives it**
+  `SidewaysFoot`, orders its buttons with `mainLast`, and marks its buttons with the attribute prefix
+  it gives it**
   ([design-system.md](../../docs/developers/design-system.md#full-screen-panels-and-payment-controls)).
   Cost: on #5508 the guest's bill, then Pay and Paid, each redrew a focused foot button on the turn
   and dropped a keyboard or screen-reader user's focus to the page until review caught it. Guard:
