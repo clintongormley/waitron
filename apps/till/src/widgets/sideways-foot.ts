@@ -1,4 +1,10 @@
-import type { LitElement, ReactiveController, ReactiveControllerHost } from "lit";
+import {
+  html,
+  type LitElement,
+  type ReactiveController,
+  type ReactiveControllerHost,
+  type TemplateResult,
+} from "lit";
 import { MediaQueryController } from "../state/media-query-controller.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 
@@ -44,4 +50,9 @@ export class SidewaysFoot implements ReactiveController {
       if (!root.activeElement) target.focus();
     });
   }
+}
+
+/** A foot's buttons: the main one first when upright, last when sideways. */
+export function mainLast(sideways: boolean, main: unknown, ...others: unknown[]): TemplateResult {
+  return sideways ? html`${others}${main}` : html`${main}${others}`;
 }

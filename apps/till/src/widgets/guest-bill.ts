@@ -26,7 +26,7 @@ import { fill, t } from "../i18n/t.js";
 import { guestLanguage, type GuestBillDiscount, type GuestBillView } from "../state/guest-bill.js";
 import { chosenGuestTip, type GuestTipPercent } from "../state/guest-tip.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
-import { SidewaysFoot } from "./sideways-foot.js";
+import { SidewaysFoot, mainLast } from "./sideways-foot.js";
 import {
   guestTipChoices,
   guestTipFoot,
@@ -215,7 +215,7 @@ export class TillGuestBill extends LitElement {
     const other = html`<wt-button variant="secondary" data-guest-done @click=${this.#done}
       >${labels.noTip}</wt-button
     >`;
-    return sideways ? html`${other}${main}` : html`${main}${other}`;
+    return mainLast(sideways, main, other);
   }
 
   #bill(language: string) {

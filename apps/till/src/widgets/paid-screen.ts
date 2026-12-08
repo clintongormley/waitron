@@ -9,7 +9,7 @@ import "@waitron/ui/src/components/wt-top-bar.js";
 import { largeSuccessMark, largeSuccessMarkStyles } from "@waitron/ui/src/success-mark.js";
 import { t } from "../i18n/t.js";
 import { LANDSCAPE_PHONE, PHONE_WIDTH } from "./chooser-styles.js";
-import { SidewaysFoot } from "./sideways-foot.js";
+import { SidewaysFoot, mainLast } from "./sideways-foot.js";
 import type { PaymentSlipAction } from "./pay-equipment.js";
 
 /** Print payment slip as the foot's link: once queued it is plain text, so it cannot print twice. */
@@ -272,8 +272,9 @@ export class TillPaidScreen extends LitElement {
       </div>
       <wt-foot-button-bar slot="footer" layout=${sideways ? "row" : nothing}>
         <slot name="message"></slot>
-        ${sideways ? nothing : next}
-        ${
+        ${mainLast(
+          sideways,
+          next,
           this.payRest === null
             ? nothing
             : html`<wt-button
@@ -282,9 +283,7 @@ export class TillPaidScreen extends LitElement {
                 @click=${() => this.#send("paid-rest")}
               >
                 ${this.payRest}
-              </wt-button>`
-        }
-        ${
+              </wt-button>`,
           this.backToTable === null
             ? nothing
             : html`<wt-button
@@ -292,9 +291,9 @@ export class TillPaidScreen extends LitElement {
                 data-pay-close
                 @click=${() => this.#send("paid-back")}
                 >${this.backToTable}</wt-button
-              >`
-        }
-        ${sideways ? next : nothing} ${slipLink(this.slip)}
+              >`,
+        )}
+        ${slipLink(this.slip)}
       </wt-foot-button-bar>
     </wt-full-screen-panel>`;
   }

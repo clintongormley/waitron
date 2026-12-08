@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
-import { LitElement, html, nothing } from "lit";
+import { LitElement, html, nothing, render } from "lit";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./test-helpers.js";
-import { SidewaysFoot } from "./sideways-foot.js";
+import { SidewaysFoot, mainLast } from "./sideways-foot.js";
 
 class SidewaysFootHost extends LitElement {
   static override properties = { flipped: { type: Boolean }, dropped: { type: Boolean } };
@@ -105,5 +105,21 @@ describe("SidewaysFoot", () => {
     el.afterUpdate = () => outside.focus();
     await focusAndRedraw(el, "[data-test-main]", () => (el.flipped = true));
     expect(root(el).activeElement).toBe(outside);
+  });
+});
+
+describe("mainLast", () => {
+  const order = (sideways: boolean) => {
+    const box = document.createElement("div");
+    render(mainLast(sideways, html`<b>Main</b>`, html`<i>One</i>`, nothing, html`<i>Two</i>`), box);
+    return [...box.children].map((child) => child.textContent);
+  };
+
+  it("puts the main button first when upright", () => {
+    expect(order(false)).toEqual(["Main", "One", "Two"]);
+  });
+
+  it("puts the main button last when sideways, the others keeping their order", () => {
+    expect(order(true)).toEqual(["One", "Two", "Main"]);
   });
 });

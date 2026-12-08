@@ -8,6 +8,7 @@ import "@waitron/ui/src/components/wt-top-bar.js";
 import { fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { BILL_PAY_WAYS, type PayChoice } from "../state/bill-payment.js";
+import { mainLast } from "./sideways-foot.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { helpBadge } from "./help-badge.js";
 import { refusalText, type PayRefusal } from "./pay-refusal.js";
@@ -326,7 +327,7 @@ export function quietTenderActions(
           >${t("tender.cash")}</wt-button
         >`;
   return html`<wt-foot-button-bar layout=${row ? "row" : nothing}
-    >${row ? html`${cashButton}${main}` : html`${main}${cashButton}`}${
+    >${mainLast(row, main, cashButton)}${
       manual?.primary ? nothing : manualButton
     }</wt-foot-button-bar
   >`;

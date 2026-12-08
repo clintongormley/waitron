@@ -5,6 +5,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import { fill } from "../i18n/t.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
+import { mainLast } from "./sideways-foot.js";
 import { guestTipOptions, type GuestTipOption, type GuestTipPercent } from "../state/guest-tip.js";
 
 export const guestTipStyles = css`
@@ -72,5 +73,5 @@ export function guestTipFoot(
   const other = html`<wt-button variant="secondary" data-guest-tip-back @click=${back}
     >${labels.tipBack}</wt-button
   >`;
-  return sideways ? html`${other}${main}` : html`${main}${other}`;
+  return mainLast(sideways, main, other);
 }
