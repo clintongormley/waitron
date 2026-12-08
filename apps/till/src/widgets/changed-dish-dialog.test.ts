@@ -229,8 +229,10 @@ describe("till-changed-dish-dialog", () => {
     el.addEventListener("changed-dish-choose", choice);
     el.addEventListener("wt-change", rawChange);
     await soupChoices.getByRole("radio", { name: "Remove: the €3.00 off the Soup" }).click();
+    await burgerChoices.getByRole("radio", { name: "Keep: the €2.00 off the Burger" }).click();
     expect(choice.mock.calls.map(([event]) => event.detail)).toEqual([
       { discountId: "d-soup", choice: "remove" },
+      { discountId: "d-burger", choice: "keep" },
     ]);
     expect(rawChange).not.toHaveBeenCalled();
   });
