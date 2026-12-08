@@ -13,7 +13,7 @@ Search and column sorting cover everyone who matches your filters. Use **Previou
 
 ## Names and contact details {#staff-details}
 
-As a manager, select a person's row, or choose **Edit** in its menu, to change their names and telephone.
+As a manager, select a person's row, or choose **Edit…** in its menu, to change their names and telephone.
 To keep your place in the list, open the row or its **Edit…** link in a new tab with Ctrl-click
 (Cmd-click on a Mac). The tab opens **Users** with that person's editor. Close it to see the list,
 or use your browser's Back button to close an editor you opened from the list.

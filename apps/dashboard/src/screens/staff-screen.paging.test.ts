@@ -62,11 +62,17 @@ it("opens an addressed disabled person outside the current page with one read", 
   const originalState = history.state;
   onTestFinished(() => history.replaceState(originalState, "", original));
   history.replaceState(null, "", "/staff/person/Outside");
+  const liveData = new LiveData();
+  const listStaffPage = vi
+    .fn()
+    .mockResolvedValueOnce(result())
+    .mockResolvedValue(result(["Bea"]));
   const listStaff = vi.fn().mockResolvedValue([{ ...person("Outside"), status: "suspended" }]);
   const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
     api: {
       listAccessRoles: vi.fn().mockResolvedValue(accessRoleChoices),
-      listStaffPage: vi.fn().mockResolvedValue(result()),
+      listStaffPage,
+      liveData,
       listStaff,
     } as unknown as DashboardApi,
   });
@@ -76,6 +82,17 @@ it("opens an addressed disabled person outside the current page with one read", 
   expect(editor()?.person?.status).toBe("suspended");
   await expect.poll(() => drawn(el)).toEqual(["Zed", "Ada"]);
   expect(listStaff).toHaveBeenCalledTimes(1);
+  const field = editor()!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+    "[data-test=edit-first-names]",
+  )!;
+  const originalName = field.value;
+  field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "New name" } }));
+  liveData.refresh();
+  await expect.poll(() => drawn(el)).toEqual(["Bea"]);
+  expect(field.value).toBe("New name");
+  expect(editor()?.person?.personId).toBe("Outside");
+  field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: originalName } }));
+  await editor()!.updateComplete;
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => location.pathname).toBe("/staff");
   expect(editor()?.open).toBe(false);
@@ -159,8 +176,7 @@ it("retries a failed address lookup without losing its person or page", async ()
       listStaff,
     } as unknown as DashboardApi,
   });
-  const retry = () =>
-    el.shadowRoot!.querySelector<HTMLElement>('[data-test="retry-person-address"]');
+  const retry = () => el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
   await expect.poll(retry).not.toBeNull();
   expect(location.pathname).toBe("/staff/person/Outside");
   await expect.poll(() => drawn(el)).toEqual(["Zed", "Ada"]);
@@ -177,6 +193,35 @@ it("retries a failed address lookup without losing its person or page", async ()
   expect(listStaffPage).toHaveBeenCalledOnce();
   expect(listStaff).toHaveBeenCalledTimes(3);
 });
+
+it.each(["success", "forbidden"] as const)(
+  "ignores a %s reply for an address left by Back",
+  async (outcome) => {
+    const original = location.href;
+    const originalState = history.state;
+    onTestFinished(() => history.replaceState(originalState, "", original));
+    history.replaceState(null, "", "/staff");
+    history.pushState(null, "", "/staff/person/Late");
+    const read = Promise.withResolvers<PersonSummary[]>();
+    const listStaff = vi.fn(() => read.promise);
+    const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
+      api: {
+        listAccessRoles: vi.fn().mockResolvedValue(accessRoleChoices),
+        listStaffPage: vi.fn().mockResolvedValue(result()),
+        listStaff,
+      } as unknown as DashboardApi,
+    });
+    await expect.poll(() => listStaff).toHaveBeenCalledOnce();
+    history.back();
+    await expect.poll(() => location.pathname).toBe("/staff");
+    if (outcome === "success") read.resolve([person("Late")]);
+    else read.reject({ code: "authorization.not_permitted" });
+    await read.promise.catch(() => undefined);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("dashboard-person-edit")!.open).toBe(false);
+    expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+  },
+);
 
 function search(el: StaffScreen, value: string) {
   el.shadowRoot!.querySelector("[data-test=search]")!.dispatchEvent(

@@ -3794,6 +3794,7 @@ export class DashboardApp extends LitElement {
       case "staff":
         return html`<dashboard-staff-screen
           .address=${this.#staffAddress}
+          .canReadPerson=${this.#sessionPermissions.includes("person.manage")}
           .venueCountry=${this.#venueCountry}
           .viewerPermissions=${this.#sessionPermissions}
           .viewerRoleIds=${this.#sessionRoleIds}

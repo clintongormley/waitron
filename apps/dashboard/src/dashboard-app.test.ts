@@ -3983,6 +3983,28 @@ describe("dashboard-app", () => {
       },
     );
 
+    it("clears a copied Users address whose read answers after access is removed", async () => {
+      history.replaceState(null, "", "/staff/person/late");
+      const read = deferred<PersonSummary[]>();
+      const listStaff = vi.fn(() => read.promise);
+      const getMe = vi.fn().mockResolvedValue(venueViewer(["person.manage"]));
+      const api = stubApi({
+        getMe,
+        listStaff,
+        listStaffPage: vi
+          .fn()
+          .mockResolvedValue({ rows: [], total: 0, page: 0, pageSize: 50, anyPeople: true }),
+      });
+      const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
+      await expect.poll(() => listStaff).toHaveBeenCalledOnce();
+      getMe.mockResolvedValue(venueViewer([]));
+      document.dispatchEvent(new Event("visibilitychange"));
+      await expect.poll(() => staff(el)?.viewerPermissions).toEqual(["venue.view"]);
+      read.resolve([{ ...people[0]!, personId: "late" }]);
+      await expect.poll(() => location.pathname).toBe("/staff");
+      expect(staff(el)!.shadowRoot!.querySelector("dashboard-person-edit")!.open).toBe(false);
+    });
+
     it("keeps a dirty Users editor on Back until you discard its changes", async () => {
       const { el, editor } = await mountUsers();
       const field = editor().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
@@ -4020,6 +4042,24 @@ describe("dashboard-app", () => {
       expect(guard.position.index).toBe(opened - 1);
     });
 
+    it("returns from a successful Users save to its own list entry", async () => {
+      const { el, api, editor, save } = await mountUsers();
+      const guard = navigationGuardFor(window)!;
+      const opened = guard.position.index;
+      const form = editor().shadowRoot!;
+      form
+        .querySelector("[data-test=edit-first-names]")!
+        .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Adele" } }));
+      await editor().updateComplete;
+      await userEvent.click(form.querySelector<HTMLElement>("[data-test=save]")!);
+      await expect.poll(() => api.savePerson).toHaveBeenCalledOnce();
+      save.resolve();
+      await expect.poll(() => location.pathname).toBe("/staff");
+      expect(guard.position.index).toBe(opened - 1);
+      expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+      expect(editor().open).toBe(false);
+    });
+
     it("waits for a running Users save on Back and returns to the list once", async () => {
       const { el, api, editor, save } = await mountUsers();
       const form = editor().shadowRoot!;
@@ -4031,17 +4071,31 @@ describe("dashboard-app", () => {
       await expect.poll(() => api.savePerson).toHaveBeenCalledOnce();
       const guard = navigationGuardFor(window)!;
       const opened = guard.position.index;
-      history.back();
-      await expect.poll(() => guard.hasPendingNavigation).toBe(true);
-      expect(new URL(guard.href).pathname).toBe("/staff/person/pending");
-      expect(editor().open).toBe(true);
-      await flush(el);
-      expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
-      save.resolve();
-      await expect.poll(() => location.pathname).toBe("/staff");
-      await expect.poll(() => guard.hasPendingNavigation).toBe(false);
-      expect(guard.position.index).toBe(opened - 1);
-      expect(editor().open).toBe(false);
+      const back = history.back.bind(history);
+      const go = history.go.bind(history);
+      const extraBack = vi.spyOn(history, "back").mockImplementation(() => {});
+      const replay = vi.spyOn(history, "go").mockImplementation((delta) => {
+        if (delta !== -1) go(delta);
+      });
+      try {
+        back();
+        await expect.poll(() => replay).toHaveBeenCalledWith(1);
+        expect(new URL(guard.href).pathname).toBe("/staff/person/pending");
+        expect(editor().open).toBe(true);
+        await flush(el);
+        expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+        save.resolve();
+        await expect.poll(() => replay).toHaveBeenCalledWith(-1);
+        expect(extraBack).not.toHaveBeenCalled();
+        go(-1);
+        await expect.poll(() => guard.hasPendingNavigation).toBe(false);
+        expect(guard.position.index).toBe(opened - 1);
+        expect(location.pathname).toBe("/staff");
+        expect(editor().open).toBe(false);
+      } finally {
+        extraBack.mockRestore();
+        replay.mockRestore();
+      }
     });
   });
 

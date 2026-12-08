@@ -14,6 +14,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -40,6 +41,7 @@ export class StaffScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     titleRowStyles,
+    firstReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -81,6 +83,7 @@ export class StaffScreen extends LitElement {
   @property({ attribute: false }) venueCountry?: string;
   @property({ attribute: false }) currentPersonId: string | null = null;
   @property({ type: Boolean }) canAdminister = false;
+  @property({ type: Boolean }) canReadPerson = true;
   @property({ type: Boolean }) canChangeEmail = false;
   @property({ attribute: false }) viewerPermissions: string[] = [];
   @property({ attribute: false }) viewerRoleIds: string[] = [];
@@ -272,7 +275,6 @@ export class StaffScreen extends LitElement {
     if (this.#pendingSave) return this.#pendingSave;
     if (
       this.#editing ||
-      (this.rowBusy && this.rowAction?.action === "resend-invitation") ||
       this.renderRoot.querySelector("dashboard-person-edit")?.roleWriteInProgress
     )
       return true;
@@ -420,7 +422,7 @@ export class StaffScreen extends LitElement {
     try {
       const person = (await this.api.listStaff()).find((person) => person.personId === id);
       if (!current()) return;
-      if (person) {
+      if (person && this.canReadPerson) {
         this.#showEditor(person, null);
         return;
       }
@@ -428,6 +430,7 @@ export class StaffScreen extends LitElement {
       if (!current()) return;
       error = codeOf(failure);
     }
+    if (!this.canReadPerson) error = "authorization.not_permitted";
     if (error === "person.not_found" || error === "authorization.not_permitted") {
       this.addressFailure = { code: error };
       await this.address.clear(id);
@@ -438,6 +441,10 @@ export class StaffScreen extends LitElement {
   }
 
   async #openPerson(person: PersonSummary, opener: HTMLElement | null): Promise<void> {
+    if (!this.canReadPerson) {
+      this.addressFailure = { code: "authorization.not_permitted" };
+      return;
+    }
     if (!this.address.onList || this.address.person === person.personId) {
       this.#addressRead = undefined;
       this.addressFailure = null;
@@ -694,18 +701,16 @@ export class StaffScreen extends LitElement {
           : nothing
       }
       ${
-        addressFailure && !(this.#readErrorShown && this.errorKey === addressFailure.code)
-          ? html`<p class="error" role="alert">${codeMessage(addressFailure.code)}</p>`
-          : nothing
-      }
-      ${
-        retryAddressId !== undefined
-          ? html`<wt-button
-              data-test="retry-person-address"
-              @click=${() => void this.#readAddress(retryAddressId)}
-              >${readStateCopy(currentLocale()).retry}</wt-button
-            >`
-          : nothing
+        addressFailure && retryAddressId !== undefined
+          ? firstReadNotice(
+              { failed: codeMessage(addressFailure.code) },
+              readStateCopy(currentLocale()),
+              () => void this.#readAddress(retryAddressId),
+              true,
+            )
+          : addressFailure && !(this.#readErrorShown && this.errorKey === addressFailure.code)
+            ? html`<p class="error" role="alert">${codeMessage(addressFailure.code)}</p>`
+            : nothing
       }
       ${this.#renderDownloadLines()}
       ${
