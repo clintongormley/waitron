@@ -42,6 +42,23 @@ function drag(el: Field, type: string, files: File[]) {
   input(el).dispatchEvent(e);
   return e;
 }
+const fontCopy = {
+  drop: "Drop a file here or",
+  choose: "Choose file",
+  replace: "Choose another file",
+  previewAlt: "",
+};
+const font = () => new File(["wOF2"], "house-serif.woff2", { type: "font/woff2" });
+async function fontField() {
+  const el = (await mount(
+    '<wt-file-input compact name="headingFontFile" label="Upload a heading font" accept=".woff2,font/woff2"></wt-file-input>',
+  )) as Field;
+  Object.assign(el, { copy: fontCopy, hint: "WOFF2, up to 262 kB" });
+  await el.updateComplete;
+  return el;
+}
+const prompt = (el: Field) =>
+  el.shadowRoot!.querySelector(".content")!.textContent!.replace(/\s+/g, " ").trim();
 
 test("chooser emits one composed file change, consumes the native event, and permits reselection", async () => {
   const el = await setup();
@@ -282,4 +299,97 @@ test.each([
   el.files = [new File([new Uint8Array(bytes)], "photo.png", { type: "image/png" })];
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector(".size")!.textContent).toBe(wanted);
+});
+
+test("the configuration export field prompts for any file and is described only by its error", async () => {
+  const el = (await mount(
+    '<wt-file-input name="configuration-export" label="Configuration export" required></wt-file-input>',
+  )) as Field;
+  Object.assign(el, {
+    copy: {
+      drop: "Drop a file here",
+      choose: "Choose file",
+      replace: "Choose another file",
+      previewAlt: "Selected file preview",
+    },
+  });
+  await el.updateComplete;
+  expect(prompt(el)).toBe("Drop a file here Choose file");
+  expect(input(el).hasAttribute("accept")).toBe(false);
+  expect(input(el).hasAttribute("aria-describedby")).toBe(false);
+  Object.assign(el, { error: "Choose a configuration export.", invalid: true });
+  await el.updateComplete;
+  expect(
+    el.shadowRoot!.getElementById(input(el).getAttribute("aria-describedby")!)?.textContent,
+  ).toBe("Choose a configuration export.");
+});
+test("an optional font upload is described by its format, then by its format and its refusal", async () => {
+  const el = await fontField();
+  expect(input(el).required).toBe(false);
+  const described = () =>
+    input(el)
+      .getAttribute("aria-describedby")!
+      .split(" ")
+      .map((id) => el.shadowRoot!.getElementById(id)?.textContent);
+  expect(described()).toEqual(["WOFF2, up to 262 kB"]);
+  el.error = "This file must contain a single WOFF2 font. Your current font stays in use.";
+  await el.updateComplete;
+  expect(described()).toEqual([
+    "WOFF2, up to 262 kB",
+    "This file must contain a single WOFF2 font. Your current font stays in use.",
+  ]);
+});
+test("a refused font paints the field label in the danger colour until the refusal is cleared", async () => {
+  const el = await fontField();
+  host.style.setProperty("--wt-color-danger", "rgb(120, 20, 30)");
+  const label = () => getComputedStyle(el.shadowRoot!.querySelector(".field-label")!).color;
+  expect(label()).not.toBe("rgb(120, 20, 30)");
+  el.error = "This file must contain a single WOFF2 font. Your current font stays in use.";
+  await el.updateComplete;
+  expect(label()).toBe("rgb(120, 20, 30)");
+  el.error = "";
+  await el.updateComplete;
+  expect(label()).not.toBe("rgb(120, 20, 30)");
+});
+test("a font upload keeps its prompt once a font is chosen, without naming the file", async () => {
+  const el = await fontField();
+  Object.assign(el, { copy: { ...fontCopy, choose: "Choose another file" }, files: [font()] });
+  await el.updateComplete;
+  expect(prompt(el)).toBe("Drop a file here or Choose another file WOFF2, up to 262 kB");
+  expect(el.shadowRoot!.textContent).not.toContain("house-serif.woff2");
+});
+test("a font dragged over the field is taken by the field alone; dragged text is left to the page", async () => {
+  const el = await fontField();
+  const escaped = vi.fn();
+  const changes = vi.fn();
+  for (const type of ["dragenter", "dragover", "dragleave", "drop"])
+    host.addEventListener(type, escaped);
+  host.addEventListener("wt-change", changes);
+  expect(drag(el, "dragenter", [font()]).defaultPrevented).toBe(true);
+  expect(drag(el, "dragover", [font()]).defaultPrevented).toBe(true);
+  drag(el, "dragleave", [font()]);
+  expect(escaped).not.toHaveBeenCalled();
+  const text = (type: string) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "House Serif");
+    const e = new DragEvent(type, {
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+      dataTransfer: data,
+    });
+    input(el).dispatchEvent(e);
+    return e;
+  };
+  expect(text("dragenter").defaultPrevented).toBe(false);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-dragging]")).toBeNull();
+  expect(text("dragover").defaultPrevented).toBe(false);
+  expect(text("drop").defaultPrevented).toBe(false);
+  expect(escaped.mock.calls.map(([e]) => (e as Event).type)).toEqual([
+    "dragenter",
+    "dragover",
+    "drop",
+  ]);
+  expect(changes).not.toHaveBeenCalled();
 });

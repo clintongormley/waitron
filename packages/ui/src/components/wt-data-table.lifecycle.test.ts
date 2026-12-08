@@ -5,6 +5,8 @@ import { chooseOption, cleanup, host, mount } from "../test-helpers.js";
 import type { WtCombobox } from "./wt-combobox.js";
 import type { DataTableColumn, WtDataTable } from "./wt-data-table.js";
 import "./wt-data-table.js";
+import "./wt-icon-button.js";
+import "./wt-segmented-control.js";
 
 afterEach(() => {
   cleanup();
@@ -458,4 +460,38 @@ test("the toolbar's buttons and the Customise dialog's grips and eyes each draw 
     await (icon as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
     expect(icon.shadowRoot!.querySelector("svg path"), icon.getAttribute("name")!).not.toBeNull();
   }
+});
+
+test("a products list narrowed to exactly 640 px moves its own search, view switch and Customise below Filters and Select", async () => {
+  const el = await itemTable();
+  el.insertAdjacentHTML(
+    "beforeend",
+    '<wt-icon-button slot="toolbar-start" label="Select"></wt-icon-button>' +
+      '<wt-input slot="toolbar-search" name="menu-search" type="search" variant="outlined" label="Search products and categories" hide-label></wt-input>' +
+      '<wt-segmented-control slot="toolbar-search" name="products-view" label="Products view" hide-label></wt-segmented-control>',
+  );
+  Object.assign(el.querySelector("wt-segmented-control")!, {
+    value: "tree",
+    options: [
+      { value: "list", label: "List" },
+      { value: "tree", label: "Tree" },
+    ],
+  });
+  const box = (selector: string) => part(el, selector).getBoundingClientRect();
+  const search = () => el.querySelector("wt-input")!.getBoundingClientRect();
+  const views = () => el.querySelector("wt-segmented-control")!.getBoundingClientRect();
+  el.style.width = "641px";
+  await frames();
+  expect(search().top).toBeLessThan(box(".filters-trigger").bottom);
+  expect(views().top).toBeLessThan(box(".filters-trigger").bottom);
+  expect(box(".columns-trigger").top).toBeLessThan(box(".filters-trigger").bottom);
+  el.style.width = "640px";
+  await vi.waitFor(() => {
+    expect(search().top).toBeGreaterThanOrEqual(box(".filters-trigger").bottom);
+    expect(box(".columns-trigger").top).toBeGreaterThanOrEqual(box(".filters-trigger").bottom);
+    expect(views().top).toBeGreaterThanOrEqual(box(".filters-trigger").bottom);
+  });
+  expect(el.querySelector("wt-icon-button")!.getBoundingClientRect().top).toBeLessThan(
+    box(".filters-trigger").bottom,
+  );
 });
