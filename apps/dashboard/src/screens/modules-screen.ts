@@ -233,7 +233,6 @@ export class ModulesScreen extends LitElement {
     );
   }
   #openProvider(row: ModuleRow, opener: HTMLElement): void {
-    if (this.busy) return;
     this.#opener = opener;
     void this.#providerEntry.push(row.id);
     // The standalone screen writes synchronously; the dashboard restores accepted moves.
@@ -458,11 +457,11 @@ export class ModulesScreen extends LitElement {
           ? itemEditLink({
               test: `configure-${row.id}`,
               href: this.#providerHref(row),
-              disabled: this.busy,
+              disabled: false,
               icon: "menu-settings",
               content: text("modules.configure"),
               open: (link) =>
-                void this.#openProvider(
+                this.#openProvider(
                   row,
                   link.closest("wt-row-actions")?.shadowRoot?.querySelector("button") ?? link,
                 ),
