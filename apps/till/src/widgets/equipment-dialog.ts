@@ -11,10 +11,9 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "./equipment-scanner.js";
 import { trackDialog } from "./track-dialog.js";
 import {
+  equipmentOption,
   inheritEquipmentOption,
   noneFor,
-  optionLabel,
-  printerChoiceOption,
   pickedUpMessage,
 } from "./equipment-labels.js";
 import { carriedText, fill, t } from "../i18n/t.js";
@@ -485,19 +484,13 @@ export class TillEquipmentDialog extends LitElement {
     this.#change({ role: equipment.role, selection: { id: value }, via: "list", takeOver: false });
   }
 
-  #choice(equipment: RoleEquipment, item: EquipmentItem): ComboboxOption {
-    return equipment.role === "card_terminal"
-      ? { value: item.id, label: optionLabel(item) }
-      : printerChoiceOption(item);
-  }
-
   #row(row: (typeof ROWS)[number]): TemplateResult | typeof nothing {
     const equipment = this.#role(row.role);
     if (equipment === undefined) return nothing;
     const label = t(`equipment.${row.role}`);
     const options: ComboboxOption[] = [
       inheritEquipmentOption(equipment),
-      ...roleChoices(equipment).map((choice) => this.#choice(equipment, choice)),
+      ...roleChoices(equipment).map((choice) => equipmentOption(equipment.role, choice)),
     ];
     // A choice the device may not newly make (switched off, off the list) stays shown as chosen.
     const chosen = equipment.chosen;
@@ -506,7 +499,7 @@ export class TillEquipmentDialog extends LitElement {
       chosen !== null &&
       !equipment.choices.some((choice) => choice.id === chosen.id)
     )
-      options.push({ ...this.#choice(equipment, chosen), fixed: true });
+      options.push({ ...equipmentOption(equipment.role, chosen), fixed: true });
     const error = this.#refusedField() === row.field ? codeMessage(this.error!.code) : "";
     const context = this.#context(equipment);
     return html`<div class="row" data-equipment-row=${row.role}>

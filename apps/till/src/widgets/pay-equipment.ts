@@ -9,7 +9,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "./equipment-scanner.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
-import { optionLabel, printerChoiceOption } from "./equipment-labels.js";
+import { equipmentOption } from "./equipment-labels.js";
 import { carriedText, t } from "../i18n/t.js";
 import type { DeviceEquipment, EquipmentItem, EquipmentRole } from "../api/device-session-api.js";
 import type { EquipmentCode } from "../state/equipment-nfc.js";
@@ -412,7 +412,7 @@ export class TillPayEquipment extends LitElement {
     const current = ready?.id ?? "";
     const value = saving?.id ?? current;
     const options: ComboboxOption[] = choices.map((choice) => ({
-      ...(reader ? { value: choice.id, label: optionLabel(choice) } : printerChoiceOption(choice)),
+      ...equipmentOption(role, choice),
       ...(choice.busy ? { disabled: true } : {}),
     }));
     if (ready !== null && !choices.some((choice) => choice.id === ready.id))

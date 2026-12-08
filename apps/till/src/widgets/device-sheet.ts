@@ -15,7 +15,7 @@ import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "./equipment-scanner.js";
 import { equipmentTakeover, listedRole } from "./equipment-dialog.js";
-import { optionLabel, printerChoiceOption } from "./equipment-labels.js";
+import { equipmentOption } from "./equipment-labels.js";
 import { type PayNotice, payNotice, payNoticeStyles, printerWarning } from "./pay-equipment.js";
 import type { InvoicePrinterOption } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
 import { t } from "../i18n/t.js";
@@ -353,9 +353,8 @@ export class TillDeviceSheet extends LitElement {
     const shown = this.#shown(role);
     const saving = this.saving?.role === row.role ? this.saving : null;
     const value = saving?.id ?? shown?.id ?? "";
-    const reader = row.role === "card_terminal";
     const options: ComboboxOption[] = roleChoices(role).map((choice) => ({
-      ...(reader ? { value: choice.id, label: optionLabel(choice) } : printerChoiceOption(choice)),
+      ...equipmentOption(row.role, choice),
       ...(choice.busy ? { disabled: true } : {}),
     }));
     if (shown !== null && !role.choices.some((choice) => choice.id === shown.id))

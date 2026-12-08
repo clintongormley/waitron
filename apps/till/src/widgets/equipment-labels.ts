@@ -33,6 +33,13 @@ export function printerChoiceOption(item: EquipmentItem): ComboboxOption {
   return { value: item.id, label: item.name, ...(trailing ? { trailing } : {}) };
 }
 
+/** A piece of equipment's row in its role's list. */
+export function equipmentOption(role: EquipmentRole, item: EquipmentItem): ComboboxOption {
+  return role === "card_terminal"
+    ? { value: item.id, label: optionLabel(item) }
+    : printerChoiceOption(item);
+}
+
 /** "None" for a role; some languages give printers and other equipment different words. */
 export function noneFor(role: EquipmentRole): string {
   const printer = role === "receipt" || role === "payment_slip" || role === "invoice";
