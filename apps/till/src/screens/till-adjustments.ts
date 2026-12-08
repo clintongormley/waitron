@@ -259,17 +259,13 @@ export class TillAdjustments {
     };
   }
 
-  /** The table's bill, named as its ⋮ names it, whichever way the sheet was opened. */
+  /** The table's bill, named as the payment window names it, whichever way the sheet was opened. */
   #namedBill(target: AdjustTarget, orderId: string): AdjustTarget {
     const bill = this.host.partyBills.find((row) => row.workingOrderId === orderId);
-    const party =
-      this.host.root.querySelector("till-table-order-screen")?.billPanelPartyName ??
-      (this.host.orderParty === null
-        ? undefined
-        : partyTitle(this.host.orderParty, this.host.tables));
-    return bill === undefined || party === undefined
+    const party = this.host.orderParty;
+    return bill === undefined || party === null
       ? target
-      : { ...target, name: billName(party, bill) };
+      : { ...target, name: billName(partyTitle(party, this.host.tables), bill) };
   }
 
   hasLeftAdjusted(open: Pick<Adjusting, "surface" | "orderId" | "visit">): boolean {

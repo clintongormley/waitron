@@ -14,7 +14,7 @@ import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { REASON_MAX, type DialogRefusal } from "../state/bill-payment.js";
 
-/** One bill the departure leaves unpaid, named as the table screen names it. */
+/** One bill the departure leaves unpaid, named as the payment window names it. */
 export interface DepartingBill {
   workingOrderId: string;
   name: string;

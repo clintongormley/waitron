@@ -89,11 +89,7 @@ export class UnpaidDeparture {
       composition,
       bill: {
         workingOrderId,
-        name: billName(
-          this.host.renderRoot.querySelector("till-table-order-screen")?.billPanelPartyName ??
-            partyTitle(party, this.host.tables),
-          bill,
-        ),
+        name: billName(partyTitle(party, this.host.tables), bill),
         outstanding: stillOwed(bill),
       },
       id: ++this.#departings,
