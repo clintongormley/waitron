@@ -97,7 +97,10 @@ describe("the bill's foot", () => {
       "10%",
       "Discount €10.00",
     ]);
-    expect(rows.map((row) => text(row, "[data-discount-amount]"))).toEqual(["−€4.50", "−€10.00"]);
+    expect(rows.map((row) => text(row, "[data-discount-amount]"))).toEqual([
+      "−\u2060€4.50",
+      "−\u2060€10.00",
+    ]);
     expect(rows.map((row) => remove(row).getAttribute("aria-label"))).toEqual([
       "Remove 10%",
       "Remove Discount €10.00",
@@ -165,7 +168,7 @@ describe("the bill's foot", () => {
     );
 
     expect(text(row!, "[data-discount-mark]")).toBe("More than the bill");
-    expect(text(row!, "[data-discount-amount]")).toBe("−€6.50");
+    expect(text(row!, "[data-discount-amount]")).toBe("−\u2060€6.50");
     expect(getComputedStyle(inRow(row!, "[data-discount-amount]")!).color).toBe(
       tokenColour(row!.shadowRoot!, "--wt-color-text"),
     );
@@ -241,7 +244,7 @@ describe("under a dish", () => {
 
     expect(rows.map((row) => row.discount.id)).toEqual(["d-share"]);
     expect(text(rows[0]!, "[data-discount-label]")).toBe("Discount");
-    expect(text(rows[0]!, "[data-discount-amount]")).toBe("−€1.20");
+    expect(text(rows[0]!, "[data-discount-amount]")).toBe("−\u2060€1.20");
     expect(remove(rows[0]!).getAttribute("aria-label")).toBe("Remove €1.20 off the Burger");
     remove(rows[0]!).click();
     expect(heard).toHaveBeenCalledExactlyOnceWith({
@@ -271,9 +274,9 @@ describe("under a dish", () => {
         text(row, "[data-discount-amount]"),
       );
 
-    expect(await amounts(["p1"])).toEqual(["−€0.33"]);
-    expect(await amounts(["p2"])).toEqual(["−€0.34"]);
-    expect(await amounts(["p1", "p2"])).toEqual(["−€0.66"]);
+    expect(await amounts(["p1"])).toEqual(["−\u2060€0.33"]);
+    expect(await amounts(["p2"])).toEqual(["−\u2060€0.34"]);
+    expect(await amounts(["p1", "p2"])).toEqual(["−\u2060€0.66"]);
   });
 
   it("names Remove on a row holding a share of a split Free by the whole it takes off, since Remove takes it all off", async () => {
@@ -304,8 +307,8 @@ describe("under a dish", () => {
     }
 
     expect(shown).toEqual([
-      ["−€7.80", "Remove €15.60 off the Burger"],
-      ["−€7.80", "Remove €15.60 off the Burger"],
+      ["−\u2060€7.80", "Remove €15.60 off the Burger"],
+      ["−\u2060€7.80", "Remove €15.60 off the Burger"],
     ]);
     expect(heard).toEqual(["€15.60 off the Burger removed", "€15.60 off the Burger removed"]);
   });
@@ -363,10 +366,10 @@ describe("under a dish", () => {
     }
 
     expect(shown).toEqual([
-      ["Free", "−€12.00", "Remove €13.50 off the Burger"],
-      ["10%", "−€1.20", "Remove 10% off the Burger"],
-      ["Free · Cheese", "−€1.50", "Remove €13.50 off the Burger"],
-      ["10% · Cheese", "−€0.15", "Remove 10% off the Burger"],
+      ["Free", "−\u2060€12.00", "Remove €13.50 off the Burger"],
+      ["10%", "−\u2060€1.20", "Remove 10% off the Burger"],
+      ["Free · Cheese", "−\u2060€1.50", "Remove €13.50 off the Burger"],
+      ["10% · Cheese", "−\u2060€0.15", "Remove 10% off the Burger"],
     ]);
     expect(heard).toEqual([
       "€13.50 off the Burger removed",
@@ -406,8 +409,8 @@ describe("under a dish", () => {
       );
 
     expect(await amounts(both, ["p1"])).toEqual([]);
-    expect(await amounts(both, ["p2"])).toEqual(["−€0.78"]);
-    expect(await amounts(both, ["p1", "p2"])).toEqual(["−€0.78"]);
+    expect(await amounts(both, ["p2"])).toEqual(["−\u2060€0.78"]);
+    expect(await amounts(both, ["p1", "p2"])).toEqual(["−\u2060€0.78"]);
     expect(await drawn(discountsUnder(view([idle]), ["p1"], true))).toHaveLength(1);
   });
 
@@ -645,7 +648,7 @@ describe("under a set menu", () => {
     expect(rows.map((row) => row.discount.id)).toEqual(["d-menu"]);
     expect(rows[0]!.form).toBe("dish");
     expect(text(rows[0]!, "[data-discount-label]")).toBe("50%");
-    expect(text(rows[0]!, "[data-discount-amount]")).toBe("−€5.50");
+    expect(text(rows[0]!, "[data-discount-amount]")).toBe("−\u2060€5.50");
     expect(remove(rows[0]!).getAttribute("aria-label")).toBe("Remove 50% off the Lunch menu");
     remove(rows[0]!).click();
     expect(heard).toHaveBeenCalledExactlyOnceWith({

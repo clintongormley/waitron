@@ -2675,7 +2675,7 @@ describe("till-app: comping a stored counter order", () => {
       const { sheet, step } = await opened();
       expect(step.heading).toBe("Cancel Croquetas");
       expect(step.shadowRoot!.querySelector(".back")).toBeNull();
-      expect(amountOf(sheet, "cancel.started_no_charge")).toBe("−€6.00");
+      expect(amountOf(sheet, "cancel.started_no_charge")).toBe("−\u2060€6.00");
     });
 
     it("offers the full measure on the Counter's Cancel sheet", async () => {
@@ -3021,7 +3021,7 @@ describe("till-app: comping a stored counter order", () => {
           .mockResolvedValue(heldOrder(5)),
         getTabLines: vi.fn().mockResolvedValueOnce(listing(4)).mockResolvedValue(changed),
       });
-      expect(amountOf(sheet, "cancel.started_no_charge")).toBe("−€6.00");
+      expect(amountOf(sheet, "cancel.started_no_charge")).toBe("−\u2060€6.00");
       emit(sheet, "cancel-item-choice", {
         lineId: "l-1",
         quantity: "1",
@@ -3035,7 +3035,7 @@ describe("till-app: comping a stored counter order", () => {
       await cancelSheet(el)!.updateComplete;
       expect(getCancellation).toHaveBeenCalledTimes(2);
       expect(cancelSheet(el)!.consent!.billRevision).toBe(5);
-      expect(amountOf(cancelSheet(el)!, "cancel.started_no_charge")).toBe("−€5.00");
+      expect(amountOf(cancelSheet(el)!, "cancel.started_no_charge")).toBe("−\u2060€5.00");
     });
 
     it("shows no amount when the cancellation was read at a later revision than the Counter's lines and discounts", async () => {
@@ -3056,7 +3056,7 @@ describe("till-app: comping a stored counter order", () => {
           .fn()
           .mockResolvedValue({ ...counterCancellationRead(5), billRevision: 5 }),
       });
-      expect(amountOf(sheet, "cancel.started_no_charge")).toBe("−€6.00");
+      expect(amountOf(sheet, "cancel.started_no_charge")).toBe("−\u2060€6.00");
     });
 
     it("shows no amount for a dish in a set menu", async () => {

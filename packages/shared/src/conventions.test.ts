@@ -116,7 +116,7 @@ describe("stripComments", () => {
   });
 });
 
-describe("money-format.ts crosses into the number type only to hand it to the formatter", () => {
+describe("money-format.ts converts to a number only to check its sign and format it", () => {
   const code = stripComments(sourceOf("money-format.ts"));
 
   it.each([
@@ -128,9 +128,18 @@ describe("money-format.ts crosses into the number type only to hand it to the fo
     expect(code).not.toContain(token);
   });
 
-  it("converts once, straight into the formatter's string", () => {
+  it("converts once and uses the amount only for the sign check and formatting", () => {
     expect(code.match(/Number\(/g)).toEqual(["Number("]);
-    expect(code).toContain("return formatter.format(Number(value));");
+    expect(
+      code.match(
+        /const amount = Number\(value\);|\bamount < 0|\.format(?:ToParts)?\(amount\)|\bamount\b/g,
+      ),
+    ).toEqual([
+      "const amount = Number(value);",
+      "amount < 0",
+      ".formatToParts(amount)",
+      ".format(amount)",
+    ]);
   });
 
   it("does no arithmetic", () => {

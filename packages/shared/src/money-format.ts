@@ -8,6 +8,8 @@ function euroFormatter(locale: string, whole = false): Intl.NumberFormat {
     formatter = new Intl.NumberFormat(locale, {
       style: "currency",
       currency: "EUR",
+      // The ES2022 Intl declarations predate the negative sign option.
+      signDisplay: "negative" as Intl.NumberFormatOptions["signDisplay"],
       ...(whole ? { maximumFractionDigits: 0 } : {}),
     });
     cache.set(locale, formatter);
@@ -32,7 +34,16 @@ export function formatWholeEuros(value: string, locale: string): string {
 
 function formatEuros(value: string, locale: string, whole: boolean): string {
   const formatter = euroFormatter(locale, whole);
-  return formatter.format(Number(value));
+  const amount = Number(value);
+  return amount < 0
+    ? formatter
+        .formatToParts(amount)
+        .map((part, index, parts) => {
+          if (part.type !== "minusSign") return part.value;
+          return parts.slice(index).at(1)?.type === "integer" ? "−" : "−\u2060";
+        })
+        .join("")
+    : formatter.format(amount);
 }
 
 export interface CurrencySymbol {

@@ -85,7 +85,7 @@ export function findBillRow(
   const icon = iconName
     ? html`<wt-icon name=${iconName} size="lg" aria-hidden="true"></wt-icon>`
     : nothing;
-  const amount = formatMoney(row.amount, currentLocale()).replace("-", "\u2212");
+  const amount = formatMoney(row.amount, currentLocale());
   return html`<button
     type="button"
     class="sale"

@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { formatMoney } from "@waitron/shared";
+import { decimal, formatMoney, negateDecimal } from "@waitron/shared";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-answer-row.js";
 import "@waitron/ui/src/components/wt-count-row.js";
@@ -244,8 +244,11 @@ export class TillCancelSheet extends LitElement {
   }
   #answerAmount(answer: CancelAnswer): string {
     if (answer.amount === undefined || answer.choice.outcome === "refund") return "";
-    const money = formatMoney(answer.amount, currentLocale());
-    return answer.choice.outcome === "remove_charge" ? `−${money}` : money;
+    const amount =
+      answer.choice.outcome === "remove_charge"
+        ? negateDecimal(decimal(answer.amount))
+        : answer.amount;
+    return formatMoney(amount, currentLocale());
   }
   #named(key: "cancel.answer_back" | "cancel.confirm", answer: string): string {
     return fill(t(key), {

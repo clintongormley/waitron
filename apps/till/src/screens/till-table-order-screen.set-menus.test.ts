@@ -616,7 +616,7 @@ it("shows in Bill what the box's quote takes off for each discount, and whether 
       .shadowRoot!.querySelector("[data-discount-amount]")!
       .textContent!.trim();
 
-  expect(amountOf("d-menu")).toBe("−€2.00");
-  expect(amountOf("d-bill")).toBe("−€0.60");
+  expect(amountOf("d-menu")).toBe("−\u2060€2.00");
+  expect(amountOf("d-bill")).toBe("−\u2060€0.60");
   expect(rows.find((row) => row.discount.id === "d-bill")!.hasAttribute("marked")).toBe(true);
 });

@@ -371,7 +371,7 @@ describe("the box's facts", () => {
     [
       "en",
       { action: "discount_percent", percentBp: 1000, amount: "1.40" },
-      "This replaces the set menu's 10% (−€1.40).",
+      "This replaces the set menu's 10% (−\u2060€1.40).",
     ],
     [
       "en",
@@ -381,14 +381,14 @@ describe("the box's facts", () => {
     [
       "en",
       { action: "comp", percentBp: null, amount: "14.00" },
-      "This replaces the set menu being free (−€14.00).",
+      "This replaces the set menu being free (−\u2060€14.00).",
     ],
     [
       "es",
       { action: "discount_percent", percentBp: 1000, amount: "1.40" },
       es["adjust.replaces_percent"]
         .replace("{value}", "10\u00a0%")
-        .replace("{amount}", "1,40\u00a0€"),
+        .replace("{amount}", "−1,40\u00a0€"),
     ],
     [
       "es",
@@ -398,7 +398,7 @@ describe("the box's facts", () => {
     [
       "es",
       { action: "comp", percentBp: null, amount: "14.00" },
-      es["adjust.replaces_free"].replace("{amount}", "14,00\u00a0€"),
+      es["adjust.replaces_free"].replace("{amount}", "−14,00\u00a0€"),
     ],
   ] as const)("says what it replaces in %s: %j", (locale, replaces, sentence) => {
     setLocale(locale);
@@ -665,7 +665,7 @@ describe("buttonParts", () => {
   it("speaks Spanish", () => {
     setLocale("es");
     expect(buttonText(state({ reason: free, count: "2" }), preview({ reduction: "24.00" }))).toBe(
-      `Dejar 2 Burger gratis ·\u00a0−\u2060${money("24.00")}`,
+      `Dejar 2 Burger gratis ·\u00a0−24,00\u00a0€`,
     );
     expect(
       buttonText(state({ reason: complaint, target: bill("40.00"), kind: "free" }), null),

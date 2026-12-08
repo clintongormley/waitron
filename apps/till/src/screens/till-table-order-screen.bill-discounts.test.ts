@@ -116,7 +116,7 @@ it("dt-a 1: the order draws the 10% with what it takes, then Pay with the bill's
   expect(foot.querySelector("wt-course-heading")!.textContent!.trim()).toBe("Discounts");
   const [ten] = foot.querySelectorAll("till-bill-discount-row");
   expect(inRow(ten!, "[data-discount-label]")).toBe("10%");
-  expect(inRow(ten!, "[data-discount-amount]")).toBe("−€4.50");
+  expect(inRow(ten!, "[data-discount-amount]")).toBe("−\u2060€4.50");
   const pay = el.shadowRoot!.querySelector("[data-pay-sheet]")!;
   expect(foot.compareDocumentPosition(pay) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(payAmount(el)).toBe("€40.50");
@@ -130,7 +130,7 @@ it("dt-a 2: a moved dish's share sits under the Burger, the bill's own discount 
   const burger = sentOrders.shadowRoot!.querySelector('[data-fired-line="l-burger"]')!;
   const under = burger.querySelector("till-bill-discount-row")!;
   expect(inRow(under, "[data-discount-label]")).toBe("Discount");
-  expect(inRow(under, "[data-discount-amount]")).toBe("−€1.20");
+  expect(inRow(under, "[data-discount-amount]")).toBe("−\u2060€1.20");
   expect(sentOrders.shadowRoot!.querySelectorAll("till-bill-discount-row")).toHaveLength(1);
 
   const dishCents = [...sentOrders.shadowRoot!.querySelectorAll(".row-price")].map((price) =>
@@ -270,7 +270,7 @@ it("shows what the box's quote takes off for each discount beside the quote's to
   await vi.waitFor(() => expect(payAmount(el)).toBe("€43.20"), { timeout: 2000 });
   const row = el.shadowRoot!.querySelector<TillBillDiscountRow>("till-bill-discount-row")!;
   await row.updateComplete;
-  expect(inRow(row, "[data-discount-amount]")).toBe("−€4.80");
+  expect(inRow(row, "[data-discount-amount]")).toBe("−\u2060€4.80");
 });
 
 it("shows no figure in Pay, the switcher, the ⋮ heading or Still to pay while the box's quote for a discounted bill's new dish is out, then the box's", async () => {

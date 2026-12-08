@@ -6,7 +6,7 @@ export const catalanOrders = {
   "orders.detail.sent_not_recorded": "Declaració no registrada",
   "orders.detail.served_by": "Servit per {name}",
   "orders.detail.was": "abans {price}",
-  "orders.detail.pending_discount": "Descompte: {name} −{amount}",
+  "orders.detail.pending_discount": "Descompte: {name} {amount}",
   "orders.detail.invoices": "Factures",
   "orders.detail.corrective_invoice": "Factura rectificativa",
   "orders.detail.corrective_receipt": "Tiquet rectificatiu",

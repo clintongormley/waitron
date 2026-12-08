@@ -549,13 +549,13 @@ describe("a table's sent dish cancels in a step sheet", () => {
       cancelSheet(el)!
         .shadowRoot!.querySelector('[data-answer="cancel.started_no_charge"]')!
         .getAttribute("amount");
-    expect(amount()).toBe("−€30.00");
+    expect(amount()).toBe("−\u2060€30.00");
 
     await tapInSheet(el, '[data-answer="cancel.started_charge"]');
     await tapInSheet(el, "[data-no-reason]");
     await expect.poll(() => stepSheet(el).message).toBe(codeMessage("tab.cancel_context_changed"));
     await cancelSheet(el)!.updateComplete;
-    expect(amount()).toBe("−€24.00");
+    expect(amount()).toBe("−\u2060€24.00");
   });
 
   it("works the amounts out with the bill's held discounts, showing none under a whole-bill percentage", async () => {
@@ -744,7 +744,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
       cancelSheet(el)!
         .shadowRoot!.querySelector('[data-answer="cancel.started_no_charge"]')!
         .getAttribute("amount");
-    expect(amount()).toBe("−€30.00");
+    expect(amount()).toBe("−\u2060€30.00");
 
     await tapInSheet(el, '[data-answer="cancel.started_charge"]');
     await tapInSheet(el, "[data-no-reason]");

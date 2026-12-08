@@ -3,7 +3,7 @@ import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-course-heading.js";
-import { capitaliseFirst, type PendingDiscountView } from "@waitron/shared";
+import { capitaliseFirst, decimal, negateDecimal, type PendingDiscountView } from "@waitron/shared";
 import type { QuotedDiscount } from "../api/drafts-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { discountNames, discountValueText, money } from "../state/discount-check-words.js";
@@ -336,12 +336,12 @@ export class TillBillDiscountRow extends LitElement {
                 ? "bill_discount.more_than_dish"
                 : "bill_discount.more_than_bill",
           );
-    const off = money(none ? "0.00" : takes);
+    const off = money(none ? "0.00" : negateDecimal(decimal(takes)));
     return html`<span class="label"
         ><span data-discount-label>${this.label}</span
         >${mark === undefined ? nothing : html`<span class="mark" data-discount-mark>${mark}</span>`}</span
       >
-      <span class="amount" data-discount-amount ?data-none=${none}>${none ? off : `−${off}`}</span>
+      <span class="amount" data-discount-amount ?data-none=${none}>${off}</span>
       ${
         this.readOnly
           ? nothing

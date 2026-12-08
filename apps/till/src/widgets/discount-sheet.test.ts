@@ -448,7 +448,7 @@ describe("the button's amount on a 390 px phone", () => {
       await tap(el, "[data-quick='20']");
       await answer(el, preview({ reduction: "3.12" }));
       expect(getComputedStyle(dot(el)!).display).toBe("none");
-      expect(off(el)!.textContent).toBe(`−\u2060${formatMoney("3.12", currentLocale())}`);
+      expect(off(el)!.textContent).toBe(locale === "en" ? "−\u2060€3.12" : "−3,12\u00a0€");
       expect(lines(off(el)!)).toBe(1);
       expect(off(el)!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
         words(el).getBoundingClientRect().bottom - 1,

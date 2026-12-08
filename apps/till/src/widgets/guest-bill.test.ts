@@ -136,7 +136,7 @@ describe("till-guest-bill", () => {
 
   it("shows a whole-bill discount above the box's total", async () => {
     const el = await mount();
-    expect(cells(el, "[data-guest-discount]")).toBe("Discount 10% −€4.35");
+    expect(cells(el, "[data-guest-discount]")).toBe("Discount 10% −\u2060€4.35");
     expect(cells(el, "[data-guest-total]")).toBe("Total €39.15");
   });
 

@@ -1,4 +1,10 @@
-import { capitaliseFirst, decimal, formatMoney, formatPercent } from "@waitron/shared";
+import {
+  capitaliseFirst,
+  decimal,
+  formatMoney,
+  formatPercent,
+  negateDecimal,
+} from "@waitron/shared";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 
@@ -85,7 +91,11 @@ export function discountValueText(discount: DiscountValue): string {
 /** The sentence saying which of its set menu's discounts a new one replaces; `amount` is what the
  * replaced one takes off. */
 export function replacesSentence(replaced: DiscountValue & { amount: string }): string {
-  const amount = money(replaced.amount);
+  const amount = money(
+    replaced.action === "discount_amount"
+      ? replaced.amount
+      : negateDecimal(decimal(replaced.amount)),
+  );
   return replaced.action === "discount_percent"
     ? fill(t("adjust.replaces_percent"), { value: discountValueText(replaced), amount })
     : fill(t(replaced.action === "comp" ? "adjust.replaces_free" : "adjust.replaces_amount"), {

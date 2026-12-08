@@ -4,6 +4,7 @@ import {
   decimal,
   formatPercent,
   multiplyDecimal,
+  negateDecimal,
   subtractDecimal,
 } from "@waitron/shared";
 import { parseDecimalInput } from "@waitron/ui";
@@ -310,7 +311,7 @@ export function buttonParts(
     compareDecimal(decimal(typed), decimal(preview.reduction)) === 0;
   return {
     words,
-    off: preview === null || named ? null : `−\u2060${money(preview.reduction)}`,
+    off: preview === null || named ? null : money(negateDecimal(decimal(preview.reduction))),
   };
 }
 
