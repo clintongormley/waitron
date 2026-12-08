@@ -272,6 +272,7 @@ export type { ClassificationEntry, SaleLineClassification } from "./sale-line-cl
 export { compareLabels, compareNamedLabels, createLabelComparator } from "./compare-labels.js";
 export {
   beforeCurrentBusinessDay,
+  earlierBusinessDayCheck,
   businessDayAt,
   businessDayBoundaryAt,
   businessDayBounds,

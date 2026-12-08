@@ -401,6 +401,25 @@ describe("who may refund a bill payment (one refund window §2.6)", () => {
     expect(await onlyRefundOf(cash.id)).toMatchObject({ authorizedBy: venue.operatorId });
   });
 
+  it("judges a cash payment's trading day on the box's trusted clock, not the computer's", async () => {
+    const billId = await bill("Octopus", "Croquettes", "Croquettes");
+    const cash = await pay(billId, "cash", "10.00");
+    expect(cash.answer.status).toBe(200);
+    const nextDay = await withTransaction(venue.db, async (tx) => {
+      const clock = await readVenueClock(tx);
+      return businessDayBounds(clock, businessDayAt(clock, new Date())).endAt;
+    });
+    const app = venue.appAt(clockAtIso(new Date(Date.parse(nextDay) + 60_000).toISOString()));
+
+    const { answer } = await refund(billId, cash.id, { applied: "10.00", withoutPin: true, app });
+
+    expect(answer).toMatchObject({
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+    });
+    expect(await refundRowsOf(cash.id)).toEqual([]);
+  });
+
   it("refunds in cash an earlier day's cash payment on a holder's PIN, naming the holder", async () => {
     const billId = await bill("Octopus", "Croquettes", "Croquettes");
     const cash = { id: await cashReceivedAtDayStartPlus(billId, -1) };
@@ -415,7 +434,7 @@ describe("who may refund a bill payment (one refund window §2.6)", () => {
   });
 });
 
-it("requires a PIN to give cash back even when the operator can refund the excess", async () => {
+it("refuses cash back for a card payment, with no PIN, to a person without the cash permission, opening no drawer", async () => {
   const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
   const card = await pay(billId, "card", "15.00");
   expect(card.answer.status).toBe(200);

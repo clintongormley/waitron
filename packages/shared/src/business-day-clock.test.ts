@@ -3,6 +3,7 @@ import { AppError } from "./errors.js";
 import {
   addDay,
   beforeCurrentBusinessDay,
+  earlierBusinessDayCheck,
   businessDayAt,
   businessDayBoundaryAt,
   businessDayBounds,
@@ -272,5 +273,28 @@ describe("beforeCurrentBusinessDay", () => {
   it("puts 05:30 on the earlier trading day on the night the clocks go back", () => {
     const now = new Date("2026-10-25T06:00:00.000Z");
     expect(beforeCurrentBusinessDay(clock, "2026-10-25T04:30:00.000Z", now)).toBe(true);
+  });
+
+  it("places a time written with an offset by the instant it names", () => {
+    const now = new Date("2026-12-08T09:00:00.000Z");
+    // The day began at 05:00Z; 04:30 at -01:00 is 05:30Z, and 05:30 at +01:00 is 04:30Z.
+    expect(beforeCurrentBusinessDay(clock, "2026-12-08T04:30:00.000-01:00", now)).toBe(false);
+    expect(beforeCurrentBusinessDay(clock, "2026-12-08T05:30:00.000+01:00", now)).toBe(true);
+  });
+
+  it("refuses a time it cannot read", () => {
+    const now = new Date("2026-12-08T09:00:00.000Z");
+    expect(() => beforeCurrentBusinessDay(clock, "not-a-time", now)).toThrow(
+      expect.objectContaining({
+        code: "business_day.clock_invalid",
+        params: { reason: "invalid_instant" },
+      }),
+    );
+  });
+
+  it("judges many times against one trading day worked out once", () => {
+    const before = earlierBusinessDayCheck(clock, new Date("2026-12-08T09:00:00.000Z"));
+    expect(before("2026-12-08T04:59:00.000Z")).toBe(true);
+    expect(before("2026-12-08T05:00:00.000Z")).toBe(false);
   });
 });

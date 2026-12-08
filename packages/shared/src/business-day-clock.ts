@@ -124,8 +124,22 @@ export function businessDayAt(clock: BusinessDayClock, at: Date): string {
   return invalid("outside_boundaries");
 }
 
+/** Whether a time falls before the trading day running at `now`, that day's start worked out once
+ * for every time asked. */
+export function earlierBusinessDayCheck(
+  clock: BusinessDayClock,
+  now: Date,
+): (at: string) => boolean {
+  const startAt = Date.parse(businessDayBounds(clock, businessDayAt(clock, now)).startAt);
+  return (at) => {
+    const instant = Date.parse(at);
+    if (!Number.isFinite(instant)) invalid("invalid_instant");
+    return instant < startAt;
+  };
+}
+
 export function beforeCurrentBusinessDay(clock: BusinessDayClock, at: string, now: Date): boolean {
-  return at < businessDayBounds(clock, businessDayAt(clock, now)).startAt;
+  return earlierBusinessDayCheck(clock, now)(at);
 }
 
 /** The business day must come from `businessDayAt` on this same clock. */

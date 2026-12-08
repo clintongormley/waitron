@@ -32,9 +32,6 @@ export function reservedOf(balance: Pick<BillBalance, "reserved"> | null): strin
     : reserved;
 }
 
-/** Whether `asked` gives back no more than `balance` was paid over its total, which the server
- * gives back with no approver's PIN unless tips it gave back earlier used up the excess
- * (`refundPermission`, apps/server/src/bill-overpaid.ts). */
 export function givesBackOverpaid(
   balance: Pick<BillBalance, "overpaid"> | null,
   asked: Pick<RefundAsk, "appliedAmount" | "tipAmount">,

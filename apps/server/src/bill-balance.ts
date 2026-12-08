@@ -23,7 +23,7 @@ import {
   centsToDecimal,
   rawCentsToDecimal,
   AppError,
-  beforeCurrentBusinessDay,
+  earlierBusinessDayCheck,
   subtractDecimal,
   sumDecimals,
 } from "@waitron/shared";
@@ -100,8 +100,7 @@ export interface BillPaymentView extends OutsideCardDetails {
   state: "pending" | "received" | "failed" | "declined";
   createdAt: string;
   receivedAt: string | null;
-  /** What a refund of it to its card and one in cash need; absent for a payment that moves no
-   * money. */
+  /** What a refund of it to its card and one in cash need; absent for a booking advance. */
   refundNeeds?: RefundNeeds;
   refunds: BillRefundView[];
 }
@@ -265,10 +264,10 @@ async function givenBackAfterSettling(tx: Transaction, workingOrderId: string): 
 }
 /**
  * The bill's balance and its payments; `working_order.not_found` for an unknown bill. `total` is
- * the bill's total when the caller has priced its current lines in this transaction already. `now`
- * places each payment's receipt in the trading day for its `refundNeeds`; without it the wall clock
- * does, which only decides whether the till asks for a PIN up front: the refund itself judges the
- * day again on the box's trusted clock.
+ * the bill's total when the caller has priced its current lines in this transaction already. Each
+ * payment's `refundNeeds` takes the trading day running at `now`, else `waiting.now`, else the
+ * computer's clock; `refundBillPayment` decides a refund's permission again on the box's trusted
+ * clock.
  */
 export async function readBillBalance(
   tx: Transaction,
@@ -327,8 +326,7 @@ export async function readBillBalance(
           .where(eq(saleReissues.originalSaleId, issued.saleId));
   const captureWarning = await findCaptureWarning(tx, { orderIds: [workingOrderId] });
   const venueClock = await readVenueClock(tx);
-  const receivedOnEarlierDay = (receivedAt: string) =>
-    beforeCurrentBusinessDay(venueClock, receivedAt, now);
+  const receivedOnEarlierDay = earlierBusinessDayCheck(venueClock, now);
   const beingPaidOn = await itemsBeingPaidOn(tx, workingOrderId, order);
   const bookingPaymentsWaiting =
     waiting === undefined
