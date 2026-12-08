@@ -614,9 +614,9 @@ export const en = {
   "tax_office.refused.operation_range": "The operation end date is before the start date.",
   "tax_office.refused.search": "The search is longer than 100 characters.",
   "tax_office.refused.rate":
-    "The VAT rate is invalid. Examples are 10 and 21, without extra zeros at the start.",
+    "The VAT rate is invalid. Accepted rates include 10 and 21, without extra zeros at the start.",
   "tax_office.refused.amount":
-    "The amount is invalid. An example is 12.10, without extra zeros at the start.",
+    "The amount is invalid. Accepted amounts include 12.10, without extra zeros at the start.",
   "tax_office.refused.kind": "The invoice kind isn't in the list.",
   "tax_office.download_month": "Download {month}",
   "tax_office.download_no_month": "Download the month",

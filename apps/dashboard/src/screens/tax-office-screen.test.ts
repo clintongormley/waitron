@@ -1372,12 +1372,12 @@ it.each([
   [
     "rate",
     "rate",
-    "The VAT rate is invalid. Examples are 10 and 21, without extra zeros at the start.",
+    "The VAT rate is invalid. Accepted rates include 10 and 21, without extra zeros at the start.",
   ],
   [
     "amount",
     "amount",
-    "The amount is invalid. An example is 12.10, without extra zeros at the start.",
+    "The amount is invalid. Accepted amounts include 12.10, without extra zeros at the start.",
   ],
   ["q", "q", "The search is longer than 100 characters."],
   ["from", "from", "The date is invalid. The format is day, month and year."],
