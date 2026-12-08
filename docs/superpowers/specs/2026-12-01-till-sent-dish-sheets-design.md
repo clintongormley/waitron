@@ -216,6 +216,11 @@ gives as `management.request_invalid` says only "Request unsuccessful, please tr
 owner's words for a failure with no known cause. Unlike Cancel, on that refusal it does not read the
 bill again to see whether the dish changed.
 
+**2026-12-08 (A1762 PR 6a-2):** on a table, a set menu's Discount…, Discount the bill and the
+discounts check's Give a different discount open this sheet too, under the order column with no
+Back; the whole-bill full-screen panel is gone. The Counter's two ways in still open
+`till-adjustment-dialog` until PR 6b.
+
 ### 4. Change… takes the dish back to New order (owner)
 
 Phone 1 dropped "Change dish" for sent dishes. Reading the code afterwards: today's Change dish edits

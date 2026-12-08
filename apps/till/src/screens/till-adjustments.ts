@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { MONEY_SCALE, toScale } from "@waitron/shared";
+import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
@@ -148,7 +149,7 @@ export class TillAdjustments {
         giving ?? (preview?.needsApproval ? approvalText(preview.needsApproval, reason) : ""),
       showing: () => this.host.adjusting?.id === open.id,
       close: () => this.closeAdjust(),
-      refocus: () => this.#refocus(),
+      dismissed: () => this.#refocus(),
       preview: (event) => void this.#onAdjustPreview(event),
       confirm: () => void this.#onAdjustConfirm(),
       approverConfirm: (event) => void this.#onAdjustApproverConfirm(event),
@@ -208,7 +209,8 @@ export class TillAdjustments {
       visit: surface === "counter" ? session : this.host.orderVisit,
     } as const;
     if (surface === "counter" && !this.host.counterStillAdjustable(opened)) return;
-    const opener = deepActiveElement();
+    const active = deepActiveElement();
+    const opener = active instanceof HTMLElement ? active : null;
     this.host.errorKey = undefined;
     this.host.adjustOpening = true;
     let reasons: AdjustmentReason[];
@@ -538,10 +540,4 @@ export class TillAdjustments {
     this.host.adjusting = null;
     this.#closeApprovers();
   }
-}
-
-function deepActiveElement(): HTMLElement | null {
-  let active = document.activeElement;
-  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-  return active instanceof HTMLElement ? active : null;
 }

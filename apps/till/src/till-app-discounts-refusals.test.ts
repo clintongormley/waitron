@@ -494,7 +494,7 @@ const reasons = [
   },
 ];
 
-it("a blocked comp names the existing discount and closes the comp window", async () => {
+it("a blocked comp names the existing discount and closes the Discount sheet", async () => {
   const stub = api({
     listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
     previewAdjustment: vi.fn().mockRejectedValue(refused(menuGone)),

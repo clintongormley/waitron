@@ -21,8 +21,8 @@ export interface DiscountSheetView {
   /** Whether `open` is still the adjustment being shown. */
   showing: () => boolean;
   close: () => void;
-  /** Gives focus back to what opened a sheet that no sent dish's ⋮ raised. */
-  refocus: () => void;
+  /** After a sheet no sent dish's ⋮ raised is dismissed: focus back to what opened it. */
+  dismissed: () => void;
   preview: (event: Event) => void;
   confirm: () => void;
   approverConfirm: (event: Event) => void;
@@ -45,7 +45,7 @@ export function discountSheetView(view: DiscountSheetView): TemplateResult {
   const state = { showing: view.showing, close: view.close, busy };
   const step =
     open.sentLineId === undefined
-      ? orderStep(view.root, state, view.refocus)
+      ? orderStep(view.root, state, view.dismissed)
       : sentDishStep(view.root, open.sentLineId, state);
   return html`<till-discount-sheet
       style=${styleMap(step.style)}

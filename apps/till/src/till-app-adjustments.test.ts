@@ -368,7 +368,7 @@ async function press(el: TillApp, target: HTMLElement): Promise<void> {
   await flush(el);
 }
 
-/** Chooses the reason named `name`: in a table's Discount sheet that sends its preview. */
+/** Chooses the reason named `name`, in a table's Discount sheet or else the adjustment window. */
 async function chooseReason(el: TillApp, name: string): Promise<void> {
   if (sheet(el) !== null) {
     await sheet(el)!.updateComplete;

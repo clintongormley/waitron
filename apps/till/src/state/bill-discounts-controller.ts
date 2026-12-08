@@ -64,7 +64,7 @@ export interface BillDiscountsPorts {
   held(counter: boolean): readonly PendingDiscountView[];
   /** That bill's lines, as last read. */
   lines(counter: boolean): readonly TabLine[];
-  /** Opens the comp window as its own Discount… would. */
+  /** Opens the Discount sheet, or the Counter's adjustment window, as its own Discount… would. */
   openComp(detail: AdjustDetail): void;
   /** False while the comp window cannot open on that bill; absent, it can. */
   canReplace?(counter: boolean): boolean;
@@ -279,7 +279,7 @@ export class BillDiscountsController implements ReactiveController {
     this.#host.requestUpdate();
   }
 
-  /** The comp window saved a different discount in place of `discountId`. */
+  /** A discount given in place of `discountId` was saved. */
   replaced(discountId: string): void {
     this.#drop(discountId);
   }
@@ -334,7 +334,7 @@ export class BillDiscountsController implements ReactiveController {
     return asked.length === 0;
   }
 
-  /** The comp window on what the discount was given on, while the till still finds it; else on
+  /** Opens a discount on what `discountId` was given on, while the till still finds it; else on
    * the bill. */
   #giveDifferent(discountId: string): void {
     const check = this.#check;
