@@ -1,6 +1,6 @@
 import { type TemplateResult, html, nothing } from "lit";
 import type { ProfileScopeChoices } from "../api/devices-api.js";
-import { fill, t } from "../i18n/t.js";
+import { t } from "../i18n/t.js";
 import { renderGroupError, renderSwitchGroup } from "./device-profile-switch-group.js";
 
 interface WhereProps {
@@ -50,12 +50,7 @@ export function renderDeviceProfileWhere({
   onZone,
   onStartingZone,
 }: WhereProps): TemplateResult {
-  const department = departments.find((entry) => entry.id === departmentId);
-  const everyZoneHint = fill("device_profiles.every_zone_hint", {
-    department: department?.name ?? "",
-  });
   return html`
-    <h2 class="section-title">${t("device_profiles.where_heading")}</h2>
     <wt-combobox
       class="field"
       data-test="profile-department"
@@ -86,18 +81,10 @@ export function renderDeviceProfileWhere({
                 data-test="profile-every-zone"
                 name="everyZone"
                 label=${t("device_profiles.every_zone")}
-                description=${everyZone ? everyZoneHint : ""}
                 .checked=${everyZone}
                 @wt-change=${onEveryZone}
               ></wt-switch>
-              ${
-                everyZone
-                  ? html`<p class="hint" data-test="profile-zones-hint" aria-hidden="true">
-                        ${everyZoneHint}
-                      </p>
-                      ${renderGroupError("profile-zones", zonesError)}`
-                  : nothing
-              }
+              ${everyZone ? renderGroupError("profile-zones", zonesError) : nothing}
             </div>
             ${
               everyZone

@@ -27,6 +27,15 @@ it.each([
   },
 );
 
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])(
+  "names the view-only choice in kitchen help in %s",
+  (locale) => {
+    expect(t("device_profiles.kitchen_help", locale)).toContain(
+      t("device_profiles.kitchen_choice.pass_monitor", locale),
+    );
+  },
+);
+
 it("falls back to the English base when a locale lacks the key", () => {
   expect(t("action.save", "en")).toBe("Save");
 });

@@ -3626,7 +3626,6 @@ export const en = {
   "device_profiles.kind": "Kind of device",
   "device_profiles.kind.pos": "Till, phone or tablet",
   "device_profiles.kind.kds": "Kitchen screen",
-  "device_profiles.kind_fixed": "The kind is set when you add a profile.",
   "device_profiles.empty": "No device profiles yet",
   "device_profiles.duplicate": "Duplicate",
   "device_profiles.copy_suffix": " (copy)",
@@ -3724,13 +3723,11 @@ export const en = {
   "device_profiles.department": "Department",
   "device_profiles.department_hint": "Orders taken on this profile belong to this department",
   "device_profiles.every_zone": "Every zone in this department",
-  "device_profiles.every_zone_hint":
-    "Serves every zone of {department}, including zones added later.",
   "device_profiles.zones": "Zones it serves",
   "device_profiles.starting_zone": "Starting zone",
   "device_profiles.starting_zone_hint": "Where a device opens for each new person",
   "device_profiles.who_heading": "Who can sign in",
-  "device_profiles.roles": "Job roles that can sign in",
+  "device_profiles.roles": "Job roles",
   "device_profiles.admitted_nobody": "Nobody can sign in on devices with this profile.",
   "device_profiles.actions": "What it can do",
   "device_profiles.till.orders_and_payment": "Orders and payment",
@@ -3748,22 +3745,25 @@ export const en = {
   "device_profiles.till.pass_requires_ready": "Also needs Marks dishes ready.",
   "device_profiles.till.kitchen_question": "Which kitchen screen can this till open?",
   "device_profiles.till.kitchen_none": "None",
-  "device_profiles.till.kitchen_hint.none": "This till has no kitchen screen.",
   "device_profiles.till.kitchen_hint.station":
     "Shows dishes for its stations. In service, it opens on a handheld.",
-  "device_profiles.till.kitchen_hint.pass":
-    "Shows dishes from every station for its zones, to fire and send out.",
   "device_profiles.till.kitchen_hint.pass_monitor": "Shows the pass without Fire or Ready.",
   "device_profiles.till.stored_pass_actions": "Pass actions are still switched on.",
   "device_profiles.till.stored_opening": "The saved opening screen is unavailable.",
   "device_profiles.starting_screen": "Opens on",
-  "device_profiles.starting_screen_first_tab": "The layout's first tab",
+  "device_profiles.starting_screen_tables": "Tables",
+  "device_profiles.starting_screen_counter": "Counter",
+  "device_profiles.starting_screen_default": "Default screen",
+  "device_profiles.capabilities_help":
+    "This tab sets what staff can do on this till and which screen it opens first. It also sets the stations or zones for a kitchen screen on the till.",
+  "device_profiles.capabilities_help_label": "Help with What it can do",
+  "device_profiles.kitchen_help":
+    "This tab sets the board this device opens, which orders it shows and what staff can do from it. A Pass display is for watching only.",
+  "device_profiles.kitchen_help_label": "Help with Kitchen screen",
   "device_profiles.screen.show-schedule": "My schedule",
   "device_profiles.department_disabled_mark": "Deleted",
   "device_profiles.department_help_label": "Help with the department",
   "device_profiles.starting_zone_help_label": "Help with the starting zone",
-  "device_profiles.kitchen_lead":
-    "Nobody signs in on a kitchen screen. Anyone in front of it can use what it shows.",
   "device_profiles.err_department_required": "This profile has no department for taking orders.",
   "device_profiles.err_department": "This profile's department is missing or unavailable.",
   "device_profiles.err_zones_required": "This profile has no service zones selected.",
@@ -9059,7 +9059,6 @@ export const es: Record<StringKey, string> = {
   "device_profiles.kind": "Tipo de dispositivo",
   "device_profiles.kind.pos": "Caja, teléfono o tableta",
   "device_profiles.kind.kds": "Pantalla de cocina",
-  "device_profiles.kind_fixed": "El tipo se fija al añadir el perfil.",
   "device_profiles.empty": "Todavía no hay perfiles de dispositivo",
   "device_profiles.duplicate": "Duplicar",
   "device_profiles.copy_suffix": " (copia)",
@@ -9157,13 +9156,11 @@ export const es: Record<StringKey, string> = {
   "device_profiles.department": "Departamento",
   "device_profiles.department_hint": "Los pedidos tomados con este perfil son de este departamento",
   "device_profiles.every_zone": "Todas las zonas de este departamento",
-  "device_profiles.every_zone_hint":
-    "Sirve todas las zonas de {department}, también las que se añadan más adelante.",
   "device_profiles.zones": "Zonas que sirve",
   "device_profiles.starting_zone": "Zona inicial",
   "device_profiles.starting_zone_hint": "Dónde se abre un dispositivo para cada persona nueva",
   "device_profiles.who_heading": "Quién puede iniciar sesión",
-  "device_profiles.roles": "Puestos que pueden iniciar sesión",
+  "device_profiles.roles": "Puestos",
   "device_profiles.admitted_nobody":
     "Nadie puede iniciar sesión en los dispositivos con este perfil.",
   "device_profiles.actions": "Qué puede hacer",
@@ -9180,26 +9177,28 @@ export const es: Record<StringKey, string> = {
   "device_profiles.till.marks_ready": "Marca platos como listos",
   "device_profiles.till.pass_actions": "Permite dar salida y marcar pedidos como listos",
   "device_profiles.till.pass_requires_ready": "También requiere Marca platos como listos.",
-  "device_profiles.till.kitchen_question":
-    "¿Qué pantalla de cocina puede abrir este punto de venta?",
+  "device_profiles.till.kitchen_question": "¿Qué pantalla de cocina puede abrir esta caja?",
   "device_profiles.till.kitchen_none": "Ninguna",
-  "device_profiles.till.kitchen_hint.none": "Este punto de venta no tiene pantalla de cocina.",
   "device_profiles.till.kitchen_hint.station":
     "Muestra los platos de sus estaciones. Durante el servicio, se abre en un dispositivo de mano.",
-  "device_profiles.till.kitchen_hint.pass":
-    "Muestra los platos de todas las estaciones para sus zonas, para darles salida y servirlos.",
   "device_profiles.till.kitchen_hint.pass_monitor":
     "Muestra el pase sin las acciones de dar salida o marcar como listo.",
   "device_profiles.till.stored_pass_actions": "Las acciones del pase siguen activadas.",
   "device_profiles.till.stored_opening": "La pantalla de inicio guardada no está disponible.",
   "device_profiles.starting_screen": "Se abre en",
-  "device_profiles.starting_screen_first_tab": "La primera pestaña del diseño",
+  "device_profiles.starting_screen_tables": "Mesas",
+  "device_profiles.starting_screen_counter": "Mostrador",
+  "device_profiles.starting_screen_default": "Pantalla predeterminada",
+  "device_profiles.capabilities_help":
+    "Esta pestaña define qué puede hacer el personal en esta caja y qué pantalla se abre primero. También define las estaciones o zonas de su pantalla de cocina.",
+  "device_profiles.capabilities_help_label": "Ayuda sobre Qué puede hacer",
+  "device_profiles.kitchen_help":
+    "Esta pestaña define qué pantalla abre este dispositivo, qué pedidos muestra y qué puede hacer el personal desde ella. La Pantalla de pase es solo de consulta.",
+  "device_profiles.kitchen_help_label": "Ayuda sobre Pantalla de cocina",
   "device_profiles.screen.show-schedule": "Mi horario",
   "device_profiles.department_disabled_mark": "Eliminado",
   "device_profiles.department_help_label": "Ayuda sobre el departamento",
   "device_profiles.starting_zone_help_label": "Ayuda sobre la zona inicial",
-  "device_profiles.kitchen_lead":
-    "Nadie inicia sesión en una pantalla de cocina. Cualquiera que esté delante puede usar lo que muestra.",
   "device_profiles.err_department_required":
     "Este perfil no tiene un departamento para tomar pedidos.",
   "device_profiles.err_department":

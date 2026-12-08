@@ -1,5 +1,6 @@
 import type { DashboardRequest } from "@waitron/dashboard-kit";
 import type { DeleteImpact } from "@waitron/shared";
+import type { listServiceZones } from "@waitron/venue-service";
 import type { FormFactor } from "../device-profile-types.js";
 import type { DashboardApi } from "./client.js";
 import { KitchenApi } from "./kitchen-api.js";
@@ -101,7 +102,13 @@ export interface ProfileReaderList {
 /** The departments and their zones a profile can be given, switched-off ones included. */
 export interface ProfileScopeChoices {
   departments: { id: string; name: string; active: boolean }[];
-  zones: { id: string; name: string; departmentId: string; active: boolean }[];
+  zones: {
+    id: string;
+    name: string;
+    departmentId: string;
+    active: boolean;
+    serviceMode?: Awaited<ReturnType<typeof listServiceZones>>[number]["serviceMode"];
+  }[];
 }
 
 export const KITCHEN_SCREEN_KINDS = ["station", "pass", "pass_monitor"] as const;
@@ -209,11 +216,12 @@ export class DevicesApi extends KitchenApi {
     );
     return {
       departments: venue.departments.map(({ id, name, active }) => ({ id, name, active })),
-      zones: venue.zones.map(({ id, name, departmentId, active }) => ({
+      zones: venue.zones.map(({ id, name, departmentId, active, serviceMode }) => ({
         id,
         name,
         departmentId,
         active,
+        serviceMode,
       })),
     };
   }

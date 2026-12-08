@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanup, host } from "../test-helpers.js";
+import { cleanup, elementPixels, host } from "../test-helpers.js";
 import { mountThemed } from "../a11y-helpers.js";
 import { setHelpMode } from "../help-mode.js";
 import type { WtHelpTooltip } from "./wt-help-tooltip.js";
@@ -74,13 +74,30 @@ function layout(el: WtTabs) {
   };
 }
 
-test("a tab with help hangs a badge over its label's top trailing corner while help is on", async () => {
-  const el = await setup();
+test.each([
+  ["ltr", false],
+  ["ltr", true],
+  ["rtl", false],
+] as const)("the help badge fits after its label and error mark (%s, %s)", async (dir, marked) => {
+  const el = await setup(
+    items().map((item) => (item.help && marked ? { ...item, marked: "Invalid field" } : item)),
+  );
+  el.dir = dir;
   await turnHelp(true, el);
-  const label = el.shadowRoot!.querySelector(".tab-label")!.getBoundingClientRect();
-  const centre = centreOf(badgeButton(el));
-  expect(Math.abs(centre.x - label.right)).toBeLessThanOrEqual(1);
-  expect(Math.abs(centre.y - label.top)).toBeLessThanOrEqual(1);
+  const tab = tabs(el)[1]!;
+  const label = tab.querySelector(".tab-label")!;
+  const last = (marked ? tab.querySelector(".mark")! : label).getBoundingClientRect();
+  const button = badgeButton(el);
+  const badge = button.getBoundingClientRect();
+  const bounds = tab.getBoundingClientRect();
+  expect(centreOf(button).y).toBeCloseTo(centreOf(label).y, 0);
+  if (dir === "rtl") {
+    expect(badge.right).toBeLessThan(last.left);
+    expect(badge.left).toBeGreaterThanOrEqual(bounds.left);
+  } else {
+    expect(badge.left).toBeGreaterThan(last.right);
+    expect(badge.right).toBeLessThanOrEqual(bounds.right);
+  }
 });
 
 test("the badge is outside the tablist", async () => {
@@ -90,18 +107,32 @@ test("the badge is outside the tablist", async () => {
   expect(badgeOf(el).closest('[role="tablist"]')).toBeNull();
 });
 
-test("it moves nothing", async () => {
+test("turning help on or off leaves the tab strip in place", async () => {
   const plain = await setup(items(false));
   expect(plain.shadowRoot!.querySelector(".tab-label")).toBeNull();
   expect(plain.shadowRoot!.querySelector("wt-help-tooltip")).toBeNull();
-  const before = layout(plain);
   cleanup();
-
   const el = await setup();
-  for (const on of [false, true]) {
+  const before = layout(el);
+  for (const on of [true, false]) {
     await turnHelp(on, el);
     expect(layout(el)).toEqual(before);
   }
+});
+
+test("the selected underline has even padding around the label on a tab with help", async () => {
+  const el = await setup();
+  el.value = "menus";
+  await el.updateComplete;
+  const tab = tabs(el)[1]!;
+  const box = tab.getBoundingClientRect();
+  const label = tab.querySelector(".tab-label")!.getBoundingClientRect();
+  const at = await elementPixels(el);
+  const y = box.bottom - 1.5;
+  const end = label.right + (label.left - box.left);
+  const background = at(box.right - 2, box.top + 2);
+  expect(at(end - 2, y)).not.toEqual(background);
+  expect(at(end + 2, y)).toEqual(background);
 });
 
 test("it follows its tab when the strip scrolls", async () => {
@@ -122,7 +153,7 @@ test("it follows its tab when the strip scrolls", async () => {
   expect(Math.abs(before.y - after.y)).toBeLessThanOrEqual(1);
 });
 
-test("a badge whose tab is scrolled out of view is hidden and cannot be focused", async () => {
+test("a partly or fully clipped badge is hidden and cannot be focused", async () => {
   const el = await setup(
     [
       { key: "status", label: "Status" },
@@ -134,7 +165,17 @@ test("a badge whose tab is scrolled out of view is hidden and cannot be focused"
   await turnHelp(true, el);
   const badge = badgeOf(el);
   expect(getComputedStyle(badge).visibility).toBe("hidden");
-  badgeButton(el).focus();
+  const strip = stripOf(el);
+  const button = badgeButton(el);
+  const widenBy = centreOf(button).x + 6 - strip.getBoundingClientRect().right;
+  host.style.width = `${Math.ceil(host.clientWidth + widenBy)}px`;
+  await frame();
+  await frame();
+  const edge = strip.getBoundingClientRect().right;
+  expect(centreOf(button).x).toBeLessThan(edge);
+  expect(button.getBoundingClientRect().right).toBeGreaterThan(edge);
+  expect(getComputedStyle(badge).visibility).toBe("hidden");
+  button.focus();
   expect(badge.shadowRoot!.activeElement).toBeNull();
   expect(el.shadowRoot!.activeElement).toBeNull();
 });
@@ -212,17 +253,30 @@ test("tapping the badge opens its box and does not select the tab", async () => 
   expect(listener).not.toHaveBeenCalled();
   expect(el.value).toBe("");
   expect(tabs(el)[0]!.getAttribute("aria-selected")).toBe("true");
+  expect(popup.querySelector("a")).toBeNull();
 });
 
-test("in a right-to-left page it hangs over the label's top left corner", async () => {
-  const el = await setup();
-  el.setAttribute("dir", "rtl");
+test("the help badge opens the guide link without selecting the tab", async () => {
+  const href = "/guide/en/staff#device-profiles";
+  const guideHelp = { ...help, guideHref: href, guideLabel: "Read more in the guide" };
+  const el = await setup([
+    { key: "status", label: "Status" },
+    { key: "menus", label: "Menus", help: guideHelp },
+  ]);
   await turnHelp(true, el);
-  await frame();
-  const label = el.shadowRoot!.querySelector(".tab-label")!.getBoundingClientRect();
-  const centre = centreOf(badgeButton(el));
-  expect(Math.abs(centre.x - label.left)).toBeLessThanOrEqual(1);
-  expect(Math.abs(centre.y - label.top)).toBeLessThanOrEqual(1);
+  let opened: string | undefined;
+  el.addEventListener("wt-guide-open", (event) => {
+    event.preventDefault();
+    opened = (event as CustomEvent<{ href: string }>).detail.href;
+  });
+  await userEvent.click(page.elementLocator(badgeButton(el)));
+  const popup = badgeOf(el).shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  await vi.waitFor(() => expect(popup.matches(":popover-open")).toBe(true));
+  const link = popup.querySelector("a");
+  expect(link?.textContent?.trim()).toBe(guideHelp.guideLabel);
+  await userEvent.click(link!);
+  expect(opened).toBe(href);
+  expect(tabs(el)[0]!.getAttribute("aria-selected")).toBe("true");
 });
 
 test("while help is off it cannot be reached; with help on, Tab goes from the selected tab to the badges", async () => {

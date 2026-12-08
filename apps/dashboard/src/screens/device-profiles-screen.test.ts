@@ -105,8 +105,8 @@ const NO_PRINTERS = { receiptPrinterIds: [], paymentSlipPrinterIds: [] };
 const scopeChoices: ProfileScopeChoices = {
   departments: [{ id: "d1", name: "Restaurant", active: true }],
   zones: [
-    { id: "z1", name: "Dining room", departmentId: "d1", active: true },
-    { id: "z2", name: "Terrace", departmentId: "d1", active: true },
+    { id: "z1", name: "Dining room", departmentId: "d1", active: true, serviceMode: "table_tab" },
+    { id: "z2", name: "Terrace", departmentId: "d1", active: true, serviceMode: "prepay" },
     { id: "z4", name: "Old bar", departmentId: "d1", active: false },
   ],
 };
@@ -1961,9 +1961,7 @@ describe("device-profiles-screen kitchen screens", () => {
       pass.click();
       await flush(el);
       expect(pass.getAttribute("aria-checked")).toBe("true");
-      expect(bar!.shadowRoot!.querySelector(".hint")?.textContent).toBe(
-        t("device_profiles.till.kitchen_hint.pass"),
-      );
+      expect(bar!.shadowRoot!.querySelector(".hint")).toBeNull();
       expect(sw(el, "profile-station-screen-every-station")).toBeNull();
       expect(sw(el, "profile-pass-screen-every-station")!.checked).toBe(true);
       await save(el);
@@ -2641,9 +2639,11 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
           .mockResolvedValue([{ id: "job-waiter", name: "Waiter $&", holderIds: [] }]),
       }),
     );
-    expect(text(el, "profile-zones-hint")).toBe(
-      t("device_profiles.every_zone_hint").split("{department}").join("Restaurant $&"),
-    );
+    expect(
+      q(el, "profile-department")!
+        .shadowRoot!.querySelector("button[role=combobox]")
+        ?.textContent?.trim(),
+    ).toBe("Restaurant $&");
     expect(q(el, "profile-role-job-waiter")!.label).toBe("Waiter $&");
   });
 
@@ -2653,9 +2653,7 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     expect(q(el, "profile-department")!.value).toBe("d1");
     expect(q(el, "profile-department")!.required).toBe(true);
     expect(q(el, "profile-every-zone")!.checked).toBe(true);
-    expect(text(el, "profile-zones-hint")).toBe(
-      t("device_profiles.every_zone_hint").replace("{department}", "Restaurant"),
-    );
+    expect(text(el, "profile-zones-hint")).toBeNull();
     expect(q(el, "profile-starting-zone")!.value).toBe("z1");
     expect(q(el, "profile-starting-zone")!.required).toBe(true);
     expect(options(el, "profile-starting-zone")).toEqual(["z1", "z2"]);
@@ -2804,6 +2802,19 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     expect(api.createDeviceProfile).toHaveBeenCalledOnce();
   });
 
+  it("shows one tab title and calls the sign-in choices Job roles", async () => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale("en-GB");
+    const { el } = await openEdit(profiles[0]!);
+    const root = el.shadowRoot!;
+    await selectProfileTab(el, "who");
+    expect(root.querySelector("#profile-roles-heading")?.textContent?.trim()).toBe("Job roles");
+    expect(root.querySelector('section[slot="who"] h2')).toBeNull();
+    await selectProfileTab(el, "where");
+    expect(root.querySelector('section[slot="where"] h2')).toBeNull();
+  });
+
   it("ticks job roles in rota order and shows no people or access levels", async () => {
     const { api, el } = await openEdit(
       { ...profiles[0]!, admittedStaffRoleIds: ["job-waiter"] },
@@ -2897,27 +2908,36 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     expect(extras(api)).toEqual({ startingScreen: null });
   });
 
-  it("can clear a starting screen from its own field", async () => {
+  it.each([
+    ["z1", "Tables"],
+    ["z2", "Counter"],
+  ])("clears a saved opening screen to the %s profile zone", async (startingZoneId, label) => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale("en-GB");
     const { api, el } = await openEdit({
       ...profiles[0]!,
       capabilities: ["show-schedule"],
       startingScreen: "show-schedule",
+      startingZoneId,
     });
-    await chooseOption(q(el, "profile-starting-screen")!, "");
+    const field = el.shadowRoot!.querySelector<Combobox>("[data-test=profile-starting-screen]")!;
+    await chooseOption(field, "");
     await flush(el);
+    expect(field.shadowRoot!.querySelector("button[role=combobox]")?.textContent?.trim()).toBe(
+      label,
+    );
     await save(el);
     expect(extras(api)).toEqual({ startingScreen: null });
   });
 
-  it("explains that anyone at a kitchen screen can use it without signing in", async () => {
+  it("opens the Kitchen screen tab without the sign-in explanation", async () => {
     const previous = currentLocale();
     onTestFinished(() => setLocale(previous));
     setLocale("en-GB");
     const { el } = await openEdit(profiles[1]!);
     await selectProfileTab(el, "kitchen");
-    expect(text(el, "kitchen-lead")).toBe(
-      "Nobody signs in on a kitchen screen. Anyone in front of it can use what it shows.",
-    );
+    expect(el.shadowRoot!.textContent).not.toContain("Nobody signs in on a kitchen screen.");
     expect(
       el.shadowRoot!.querySelector("wt-tabs")?.items.find(({ key }) => key === "kitchen")?.label,
     ).toBe("Kitchen screen");
@@ -3154,13 +3174,6 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
       expect(box.showEmptyOption).toBe(true);
       expect(box.placeholder).toBe("");
     }
-  });
-
-  it("describes the every-zone switch by its hint", async () => {
-    const { el } = await openEdit(profiles[0]!);
-    expect((q(el, "profile-every-zone") as unknown as { description: string }).description).toBe(
-      t("device_profiles.every_zone_hint").replace("{department}", "Restaurant"),
-    );
   });
 
   it("copies a kitchen-display profile with no job roles and no wait, whatever it stored", async () => {
