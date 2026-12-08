@@ -23,6 +23,8 @@ import { venueCredentials } from "@waitron/credentials";
 import {
   authorizeManager,
   createPinThrottle,
+  holds,
+  resolveManagementSession,
   verifyThrottledCredential,
   type Permission,
   type SecretCheck,
@@ -50,16 +52,15 @@ const DASHBOARD_PIN_SLOT = "management";
 async function authorizeEither(
   tx: Transaction,
   managementSessionId: string,
-  [first, ...others]: readonly Permission[],
+  permissions: readonly Permission[],
 ): ReturnType<typeof authorizeManager> {
-  for (const permission of others) {
-    try {
-      return await authorizeManager(tx, { managementSessionId, permission });
-    } catch (error) {
-      if (!isAppError(error) || error.code !== "authorization.not_permitted") throw error;
-    }
+  const { personId, authority } = await resolveManagementSession(tx, managementSessionId, {
+    admitInspector: permissions.includes("invoice.inspect"),
+  });
+  if (!permissions.some((permission) => holds(authority, permission))) {
+    throw new AppError("authorization.not_permitted", { permission: permissions[0]! });
   }
-  return authorizeManager(tx, { managementSessionId, permission: first! });
+  return { authorizedBy: personId, authority };
 }
 
 /**

@@ -2591,7 +2591,7 @@ describe("a stuck refund's outcome is a Refund payments decision", () => {
   const holding = (permissions: string[]) =>
     sessionHolding(venue.db, permissions, { pinHash: fixturePinHash("4321") });
 
-  it("refuses a hardware manager without Refund payments, and still lists the refund for them", async () => {
+  it("refuses a person holding Manage devices and printers without Refund payments, and still lists the refund for them", async () => {
     const { paymentId, refundId } = await pendingRefund();
     const { cookie } = await holding(["hardware.manage"]);
     const before = await onlyRefundOf(paymentId);
@@ -2623,7 +2623,7 @@ describe("a stuck refund's outcome is a Refund payments decision", () => {
     );
   });
 
-  it("lets a person holding Refund payments but not Manage hardware resolve and record one", async () => {
+  it("lets a person holding Refund payments but not Manage devices and printers resolve and record one", async () => {
     const resolvedRefund = await pendingRefund();
     const attestedRefund = await pendingRefund();
     const { cookie, personId } = await holding(["sale.refund"]);
@@ -2677,7 +2677,7 @@ describe("a stuck refund's outcome is a Refund payments decision", () => {
     });
   });
 
-  it("refuses the stuck refund lists to a person holding neither, naming Manage hardware", async () => {
+  it("refuses the stuck refund lists to a person holding neither, naming Manage devices and printers", async () => {
     const { cookie } = await holding(["venue.view"]);
     for (const path of ["bill-refunds", "tender-refunds", "abandoned-refunds"]) {
       const listed = await send(managerApp(), cookie, "GET", `/management-api/payments/${path}`);
@@ -2688,4 +2688,36 @@ describe("a stuck refund's outcome is a Refund payments decision", () => {
       });
     }
   });
+
+  it.each([[["hardware.manage"]], [["sale.refund"]], [["hardware.manage", "sale.refund"]]])(
+    "stamps the session's last-seen time once per stuck refund list read by a person holding %j",
+    async (permissions) => {
+      const { cookie } = await holding(permissions);
+      venue.db.run(sql`create table session_touches (at text)`);
+      venue.db.run(
+        sql.raw(
+          "create trigger count_session_touches after update of last_seen_at on dashboard_sessions " +
+            "begin insert into session_touches values (new.last_seen_at); end",
+        ),
+      );
+      try {
+        for (const path of ["bill-refunds", "tender-refunds", "abandoned-refunds"]) {
+          const listed = await send(
+            managerApp(),
+            cookie,
+            "GET",
+            `/management-api/payments/${path}`,
+          );
+          expect(listed.status, path).toBe(200);
+        }
+        const touches = await venue.db.execute<{ n: number }>(
+          sql`select count(*) as n from session_touches`,
+        );
+        expect(touches.rows[0]!.n).toBe(3);
+      } finally {
+        venue.db.run(sql`drop trigger count_session_touches`);
+        venue.db.run(sql`drop table session_touches`);
+      }
+    },
+  );
 });

@@ -38,5 +38,4 @@ export interface PaymentsApiDeps {
   clockUnconfirmed?: () => boolean;
 }
 export const PAYMENTS_MANAGE: Permission = "hardware.manage";
-/** Stuck card refunds are listed to whoever may act on them as well as to hardware managers. */
 export const STUCK_REFUND_LIST: readonly Permission[] = [PAYMENTS_MANAGE, "sale.refund"];

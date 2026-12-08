@@ -12,7 +12,7 @@ export function mountPaymentsAbandonedRefundRoutes(
   gated: <T>(
     sessionId: string,
     fn: (tx: Transaction, personId: string) => Promise<T>,
-    permission: readonly Permission[],
+    permission?: Permission | readonly Permission[],
   ) => Promise<T>,
 ): void {
   app.get("/management-api/payments/abandoned-refunds", (c) =>
