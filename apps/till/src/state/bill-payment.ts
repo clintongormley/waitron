@@ -447,7 +447,9 @@ export function itemsPayLines(
   discounts: readonly PendingDiscountView[],
 ): PayLine[] {
   const owedOn = new Map(
-    lines.map((dish) => [dish.id, heldLinesOwed(withExtras([dish], lines), discounts)]),
+    lines
+      .filter((line) => (line.parentLineNo ?? null) === null)
+      .map((dish) => [dish.id, heldLinesOwed(withExtras([dish], lines), discounts)]),
   );
   // A portion with nothing left on it stands apart, so a part pick never sends it alone.
   const heldKey = (line: TabLine) =>
