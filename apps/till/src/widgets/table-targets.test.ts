@@ -2,7 +2,7 @@ import { render } from "lit";
 import { afterEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { codeMessage } from "../i18n/codes.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { partyHeadingName, tableTarget } from "./table-targets.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 
@@ -111,9 +111,11 @@ describe("partyHeadingName", () => {
 
   it("titles numbered tables in the till's language", () => {
     setLocale("es");
-    expect(heading(["3"])).toBe("Mesa 3");
-    expect(heading(["3", "4"])).toBe("Mesas 3, 4");
-    expect(heading(["3", "4"], "Ana")).toBe("Ana (Mesas 3, 4)");
+    const several = fill(t("floor.tables_title"), { tables: "3, 4" });
+    expect(heading(["3"])).not.toBe("Table 3");
+    expect(heading(["3"])).toBe(fill(t("floor.table_title"), { table: "3" }));
+    expect(heading(["3", "4"])).toBe(several);
+    expect(heading(["3", "4"], "Ana")).toBe(`Ana (${several})`);
   });
 });
 

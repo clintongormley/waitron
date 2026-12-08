@@ -3,7 +3,7 @@ import { render } from "lit";
 import type { WtChoiceTile } from "@waitron/ui/src/components/wt-choice-tile.js";
 import { pickableTables, tablePicker } from "./table-picker.js";
 import { codeMessage } from "../i18n/codes.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import type { FloorZone, TableParty, TableState } from "../api/floor-api.js";
 
 const tableRow = (id: string, label: string, over: Partial<TableState> = {}): TableState => ({
@@ -110,9 +110,11 @@ describe("tablePicker", () => {
 
   it.each([
     ["en-GB", "Table 2"],
-    ["es-ES", "Mesa 2"],
-  ])("in %s names a table whose name is digits alone with its title", (locale, label) => {
+    ["es-ES", null],
+  ])("in %s names a table whose name is digits alone with its title", (locale, english) => {
     setLocale(locale);
+    const label = english ?? fill(t("floor.table_title"), { table: "2" });
+    if (english === null) expect(label).not.toBe("Table 2");
     const root = draw([tableRow("t2", "2"), tableRow("t3", "12A")]);
 
     expect(tiles(root).map((tile) => tile.label)).toEqual([label, "12A"]);

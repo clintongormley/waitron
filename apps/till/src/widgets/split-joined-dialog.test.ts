@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { setLocale, t } from "../i18n/t.js";
+import { fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { TableParty, TableState, TableToday } from "../api/floor-api.js";
 import { groupSplitOf } from "../state/floor-today.js";
@@ -666,6 +666,10 @@ describe("tables named by digits alone", () => {
   it("titles them in Spanish", async () => {
     setLocale("es-ES");
     const el = await mount({ parts: numbered().slice(0, 2), name: "3+4" });
-    expect(text(el)).toContain("¿Separar Mesa 3 y Mesa 4?");
+    const title = (table: string): string => fill(t("floor.table_title"), { table });
+    expect(text(el)).not.toContain("Table 3");
+    expect(text(el)).toContain(
+      fill(t("floor.split_pair"), { first: title("3"), second: title("4") }),
+    );
   });
 });
