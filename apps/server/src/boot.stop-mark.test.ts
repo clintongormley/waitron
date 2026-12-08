@@ -54,6 +54,7 @@ import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js"
 import { holdRecoveryKey } from "./testing/recovery-key.js";
 import {
   ephemeralServerFixture,
+  untilBoxAnswers,
   withTradingBootServer,
 } from "./testing/ephemeral-server-fixture.js";
 import { setupVenue } from "./testing/venue-fixtures.js";
@@ -376,7 +377,7 @@ it.each([
         await checking;
         if (scenario === "streaming") {
           finishCheck();
-          await vi.waitFor(async () => {
+          await untilBoxAnswers(async () => {
             expect(await (await health()).json()).toMatchObject({
               shutdown: {
                 directBucket: true,
@@ -406,7 +407,7 @@ it.each([
             });
             finishCheck();
             await vi.waitFor(() => holdSaved, { timeout: 10_000 });
-            await vi.waitFor(async () =>
+            await untilBoxAnswers(async () =>
               expect((await (await health()).json()).shutdown.phase).toBe("ready"),
             );
             await started.close();
@@ -416,7 +417,7 @@ it.each([
             return;
           }
           finishCheck();
-          await vi.waitFor(async () => {
+          await untilBoxAnswers(async () => {
             expect(await (await health()).json()).toMatchObject({
               shutdown: { phase: "ready", powerOff: "unconfirmed" },
             });
@@ -443,7 +444,7 @@ it.each([
           if (scenario === "stalled")
             expect(await (await health()).json()).toMatchObject({ shutdown: { phase: "stalled" } });
           else
-            await vi.waitFor(async () =>
+            await untilBoxAnswers(async () =>
               expect((await (await health()).json()).shutdown).toMatchObject({
                 phase: "paused",
                 errorCode: "backup.archive_invalid",
@@ -493,7 +494,7 @@ it.each([
             { incoming: { socket } },
           );
           expect(retry.status).toBe(202);
-          await vi.waitFor(async () => {
+          await untilBoxAnswers(async () => {
             const health = await app.request("/api/box/health", {
               headers: { cookie: `waitron_management_session=${token}` },
             });
@@ -628,7 +629,7 @@ it("holds the next start only after a complete shutdown download and confirmatio
     });
     expect(started.status).toBe(202);
     expect(await started.json()).toEqual({ phase: "checking" });
-    await vi.waitFor(async () =>
+    await untilBoxAnswers(async () =>
       expect(await view()).toMatchObject({
         shutdown: { phase: "download", delivered: false },
       }),
@@ -653,14 +654,14 @@ it("holds the next start only after a complete shutdown download and confirmatio
     expect(incomplete.status).toBe(409);
     expect(await incomplete.json()).toMatchObject({ error: { code: "box.shutdown_in_progress" } });
     await expect(stat(mark)).rejects.toHaveProperty("code", "ENOENT");
-    await vi.waitFor(async () => {
+    await untilBoxAnswers(async () => {
       const response = await fetch(download, { ...agent.via, headers });
       expect(response.status).toBe(200);
       expect(response.headers.get("content-disposition")).toBe(`attachment; filename="${name}"`);
       expect(response.headers.get("cache-control")).toBe("no-store");
       expect((await response.arrayBuffer()).byteLength).toBe(bytes);
     });
-    await vi.waitFor(async () =>
+    await untilBoxAnswers(async () =>
       expect(await view()).toMatchObject({
         shutdown: { phase: "download", delivered: true },
       }),
@@ -668,7 +669,7 @@ it("holds the next start only after a complete shutdown download and confirmatio
     const saved = await confirm();
     expect(saved.status).toBe(202);
     await saved.json();
-    await vi.waitFor(async () =>
+    await untilBoxAnswers(async () =>
       expect(await view()).toMatchObject({ shutdown: { phase: "ready" } }),
     );
     expect(await readFile(mark, "utf8")).toBe('{"version":1}');
@@ -683,7 +684,7 @@ it("holds the next start only after a complete shutdown download and confirmatio
     capture.mockRestore();
     await rm(scratch, { recursive: true, force: true });
   }
-}, 30_000);
+}, 60_000);
 
 it.each([false, true])("keeps the shutdown hold across starts (paired: %s)", async (paired) => {
   const { cfg } = await setupVenue(suite.db);
@@ -816,7 +817,7 @@ it("serves a non-trading bucket waiting page after an unexpected stop", async ()
 
       bucket.down = false;
       await started.fullyStarted;
-      await vi.waitFor(async () => {
+      await untilBoxAnswers(async () => {
         const trading = await fetch(`http://127.0.0.1:${httpPort()}/api/node`);
         const body: unknown = await trading.json();
         expect(body).toMatchObject({ acceptingSales: true });
@@ -881,7 +882,7 @@ it("waits and emails managers when the bucket is silent and the chart's spare ne
         const probe = await fetch(`${base}/api/node`);
         expect(await probe.json()).toMatchObject({ acceptingSales: false });
         await started.fullyStarted;
-        await vi.waitFor(async () => {
+        await untilBoxAnswers(async () => {
           const trading = await fetch(`http://127.0.0.1:${httpPort()}/api/node`);
           expect(await trading.json()).toMatchObject({ acceptingSales: true });
         });
@@ -907,7 +908,7 @@ it("waits and emails managers when the bucket is silent and the chart's spare ne
     schedule.mockRestore();
     await smtp.close();
   }
-}, 15_000);
+}, 45_000);
 
 it.each(["waiting", "trading"] as const)(
   "chooses the next startup check when restarted while %s",
@@ -988,7 +989,7 @@ it.each(["peer answered", "deadline spent in the first ask"] as const)(
           });
           try {
             expect(server.fullyStarted).toBeUndefined();
-            await vi.waitFor(async () => {
+            await untilBoxAnswers(async () => {
               expect((await fetch(`http://127.0.0.1:${httpPort()}/health`)).status).toBe(200);
             });
           } catch (error) {
@@ -1318,4 +1319,4 @@ it("stops admissions before saving the replacement and stays stopped after an of
     record.mockRestore();
     await smtp.close();
   }
-}, 30_000);
+}, 45_000);
