@@ -2782,6 +2782,19 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     expect(api.createDeviceProfile).toHaveBeenCalledOnce();
   });
 
+  it("shows one tab title and calls the sign-in choices Job roles", async () => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale("en-GB");
+    const { el } = await openEdit(profiles[0]!);
+    const root = el.shadowRoot!;
+    await selectProfileTab(el, "who");
+    expect(root.querySelector("#profile-roles-heading")?.textContent?.trim()).toBe("Job roles");
+    expect(root.querySelector('section[slot="who"] h2')).toBeNull();
+    await selectProfileTab(el, "where");
+    expect(root.querySelector('section[slot="where"] h2')).toBeNull();
+  });
+
   it("ticks job roles in rota order and shows no people or access levels", async () => {
     const { api, el } = await openEdit(
       { ...profiles[0]!, admittedStaffRoleIds: ["job-waiter"] },
@@ -2876,13 +2889,20 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
   });
 
   it("can clear a starting screen from its own field", async () => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale("en-GB");
     const { api, el } = await openEdit({
       ...profiles[0]!,
       capabilities: ["show-schedule"],
       startingScreen: "show-schedule",
     });
-    await chooseOption(q(el, "profile-starting-screen")!, "");
+    const field = el.shadowRoot!.querySelector<Combobox>("[data-test=profile-starting-screen]")!;
+    await chooseOption(field, "");
     await flush(el);
+    expect(field.shadowRoot!.querySelector("button[role=combobox]")?.textContent?.trim()).toBe(
+      "Tables or Counter",
+    );
     await save(el);
     expect(extras(api)).toEqual({ startingScreen: null });
   });

@@ -3729,7 +3729,7 @@ export const en = {
   "device_profiles.starting_zone": "Starting zone",
   "device_profiles.starting_zone_hint": "Where a device opens for each new person",
   "device_profiles.who_heading": "Who can sign in",
-  "device_profiles.roles": "Job roles that can sign in",
+  "device_profiles.roles": "Job roles",
   "device_profiles.admitted_nobody": "Nobody can sign in on devices with this profile.",
   "device_profiles.actions": "What it can do",
   "device_profiles.till.orders_and_payment": "Orders and payment",
@@ -3756,7 +3756,13 @@ export const en = {
   "device_profiles.till.stored_pass_actions": "Pass actions are still switched on.",
   "device_profiles.till.stored_opening": "The saved opening screen is unavailable.",
   "device_profiles.starting_screen": "Opens on",
-  "device_profiles.starting_screen_first_tab": "The layout's first tab",
+  "device_profiles.starting_screen_tables_or_counter": "Tables or Counter",
+  "device_profiles.capabilities_help":
+    "Choose what staff can do on this till and which screen opens first. If you add a kitchen screen to the till, choose the stations or zones it shows here too.",
+  "device_profiles.capabilities_help_label": "Help with What it can do",
+  "device_profiles.kitchen_help":
+    "Choose the board this device opens, which orders it shows and what staff can do from it. A Pass display is for watching only.",
+  "device_profiles.kitchen_help_label": "Help with Kitchen screen",
   "device_profiles.screen.show-schedule": "My schedule",
   "device_profiles.department_disabled_mark": "Deleted",
   "device_profiles.department_help_label": "Help with the department",
@@ -9161,7 +9167,7 @@ export const es: Record<StringKey, string> = {
   "device_profiles.starting_zone": "Zona inicial",
   "device_profiles.starting_zone_hint": "Dónde se abre un dispositivo para cada persona nueva",
   "device_profiles.who_heading": "Quién puede iniciar sesión",
-  "device_profiles.roles": "Puestos que pueden iniciar sesión",
+  "device_profiles.roles": "Puestos",
   "device_profiles.admitted_nobody":
     "Nadie puede iniciar sesión en los dispositivos con este perfil.",
   "device_profiles.actions": "Qué puede hacer",
@@ -9191,7 +9197,13 @@ export const es: Record<StringKey, string> = {
   "device_profiles.till.stored_pass_actions": "Las acciones del pase siguen activadas.",
   "device_profiles.till.stored_opening": "La pantalla de inicio guardada no está disponible.",
   "device_profiles.starting_screen": "Se abre en",
-  "device_profiles.starting_screen_first_tab": "La primera pestaña del diseño",
+  "device_profiles.starting_screen_tables_or_counter": "Mesas o Mostrador",
+  "device_profiles.capabilities_help":
+    "Elige qué puede hacer el personal en esta caja y qué pantalla se abre primero. Si añades una pantalla de cocina a la caja, elige aquí también las estaciones o zonas que muestra.",
+  "device_profiles.capabilities_help_label": "Ayuda sobre Qué puede hacer",
+  "device_profiles.kitchen_help":
+    "Elige qué pantalla abre este dispositivo, qué pedidos muestra y qué puede hacer el personal desde ella. La Pantalla de pase es solo de consulta.",
+  "device_profiles.kitchen_help_label": "Ayuda sobre Pantalla de cocina",
   "device_profiles.screen.show-schedule": "Mi horario",
   "device_profiles.department_disabled_mark": "Eliminado",
   "device_profiles.department_help_label": "Ayuda sobre el departamento",

@@ -59,6 +59,7 @@ import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-spinner.js";
+import { guideHref } from "../help-guide.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { leftToBrowser } from "../navigation.js";
@@ -649,8 +650,15 @@ export class DeviceProfilesScreen extends LitElement {
         color: var(--wt-color-primary-text);
       }
       nav a {
+        display: inline-flex;
+        align-items: center;
+        min-block-size: var(--wt-tap-min);
+        min-inline-size: var(--wt-tap-min);
         color: var(--wt-color-primary-text);
         text-decoration: underline;
+      }
+      wt-tabs > section {
+        --wt-field-max-width: var(--wt-form-max-width);
       }
       .list-heading {
         display: flex;
@@ -696,11 +704,6 @@ export class DeviceProfilesScreen extends LitElement {
         margin-bottom: var(--wt-space-4);
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
-      }
-      .section-title {
-        margin: var(--wt-space-5) 0 var(--wt-space-3);
-        font-size: var(--wt-font-size-md);
-        color: var(--wt-color-text);
       }
       .panel-subtitle {
         display: block;
@@ -1300,6 +1303,15 @@ export class DeviceProfilesScreen extends LitElement {
     return tabs.map(({ key, label }) => ({
       key,
       label: t(label),
+      help:
+        key === "capabilities" || key === "kitchen"
+          ? {
+              text: t(`device_profiles.${key}_help`),
+              label: t(`device_profiles.${key}_help_label`),
+              guideHref: guideHref("staff.device-profiles"),
+              guideLabel: t("help.guide_link"),
+            }
+          : undefined,
       marked:
         invalidFieldsMessage(
           FIELDS.filter((field) => errors[field] && this.#fieldTab(field) === key).length,
@@ -2494,7 +2506,7 @@ export class DeviceProfilesScreen extends LitElement {
   }
 
   #renderStartingScreen(errors: FieldErrors, kind: KitchenScreenKind | undefined): TemplateResult {
-    const options = [{ value: "", label: t("device_profiles.starting_screen_first_tab") }];
+    const options = [{ value: "", label: t("device_profiles.starting_screen_tables_or_counter") }];
     if (kind !== undefined)
       options.push({
         value: KITCHEN_NAVIGATION[kind],
@@ -2534,7 +2546,7 @@ export class DeviceProfilesScreen extends LitElement {
     );
     return html`
       <div class="editor" data-test="editor-form" data-editing-id=${this.editingId ?? nothing}>
-        ${this.#profileBreadcrumb(true)}
+        ${this.#profileBreadcrumb()}
         <h1 class="title">${this.#loaded?.name ?? t("device_profiles.add_title")}</h1>
         <wt-tabs
           label=${t("device_profiles.title")}
@@ -2609,7 +2621,7 @@ export class DeviceProfilesScreen extends LitElement {
     `;
   }
 
-  #profileBreadcrumb(arrow: boolean) {
+  #profileBreadcrumb() {
     return html`<nav aria-label=${t("device_profiles.title")}>
       <a
         href="/device-profiles"
@@ -2619,7 +2631,7 @@ export class DeviceProfilesScreen extends LitElement {
           void this.#cancel("navigation");
         }}
         >${t("device_profiles.title")}</a
-      >${arrow ? html`<span aria-hidden="true">›</span>` : nothing}
+      >
     </nav>`;
   }
 
@@ -2632,7 +2644,7 @@ export class DeviceProfilesScreen extends LitElement {
         },
         () => this.#openCreate(),
         () => void this.#cancel(),
-        this.#profileBreadcrumb(false),
+        this.#profileBreadcrumb(),
       );
     if (this.targetUnavailable)
       return html`<p role="alert">${t("device_profiles.setting_unavailable")}</p>

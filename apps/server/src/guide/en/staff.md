@@ -215,13 +215,14 @@ delete dialog offers **Keep it** and **Open these devices**.
 
 When you open **Devices** from a profile, select × on its filter to see all devices again.
 
-Choose **Add profile**, pick what the devices will be used for, then choose **Next**. The choice
-fills in the usual settings, which you can adjust before saving. To change between a till and
-a kitchen screen, add a new profile.
+Choose **Add profile**, then pick **Counter till**, **Waiter's phone or tablet**, **Kitchen station
+screen** or **Pass screen**. Choose **Next** to review and adjust the settings before saving. To
+change between a till and a kitchen screen, add a new profile.
 
 For a till profile, open **What it can do**. Choose the kitchen screen and the stations or zones
-it covers, then use **Opens on** to pick the first screen. To fire and mark orders ready from a
-Pass, switch on both **Can fire and mark orders ready** and **Marks dishes ready**.
+it covers, then use **Opens on** to pick the first screen. With **Tables or Counter**, the till
+opens the screen that matches its [serving zones](table-service.md#device-zones). To fire and mark
+orders ready from a Pass, switch on both **Can fire and mark orders ready** and **Marks dishes ready**.
 
 For a kitchen profile, open **Kitchen screen**. Choose the board and the stations or zones it
 covers. Choose the actions for **Station** or **Pass** under **What it can do**.

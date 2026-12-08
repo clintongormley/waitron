@@ -19,7 +19,6 @@ export function renderDeviceProfileWho({
   onRole,
 }: WhoProps): TemplateResult {
   return html`
-    <h2 class="section-title">${t("device_profiles.who_heading")}</h2>
     ${renderSwitchGroup(
       "profile-roles",
       t("device_profiles.roles"),

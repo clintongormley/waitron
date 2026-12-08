@@ -214,6 +214,29 @@ test("tapping the badge opens its box and does not select the tab", async () => 
   expect(tabs(el)[0]!.getAttribute("aria-selected")).toBe("true");
 });
 
+test("the help badge opens the guide link without selecting the tab", async () => {
+  const href = "/guide/en/staff#device-profiles";
+  const guideHelp = { ...help, guideHref: href, guideLabel: "Read more in the guide" };
+  const el = await setup([
+    { key: "status", label: "Status" },
+    { key: "menus", label: "Menus", help: guideHelp },
+  ]);
+  await turnHelp(true, el);
+  let opened: string | undefined;
+  el.addEventListener("wt-guide-open", (event) => {
+    event.preventDefault();
+    opened = (event as CustomEvent<{ href: string }>).detail.href;
+  });
+  await userEvent.click(page.elementLocator(badgeButton(el)));
+  const popup = badgeOf(el).shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  await vi.waitFor(() => expect(popup.matches(":popover-open")).toBe(true));
+  const link = popup.querySelector("a");
+  expect(link?.textContent?.trim()).toBe(guideHelp.guideLabel);
+  await userEvent.click(link!);
+  expect(opened).toBe(href);
+  expect(tabs(el)[0]!.getAttribute("aria-selected")).toBe("true");
+});
+
 test("in a right-to-left page it hangs over the label's top left corner", async () => {
   const el = await setup();
   el.setAttribute("dir", "rtl");

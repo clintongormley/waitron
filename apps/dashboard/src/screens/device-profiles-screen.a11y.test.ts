@@ -390,6 +390,72 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
     await expectNoA11yViolations(host, { enable: ["target-size"] });
   });
 
+  it.each([
+    ["pos", "capabilities", "Help with What it can do"],
+    ["kds", "kitchen", "Help with Kitchen screen"],
+  ] as const)(
+    "links the %s editor tab help to the device profiles guide",
+    async (formFactor, key, label) => {
+      const previous = currentLocale();
+      onTestFinished(() => setLocale(previous));
+      setLocale("en-GB");
+      setHelpMode(true);
+      const profile = { ...profiles[0]!, formFactor };
+      const { el } = await mountWidget<DeviceProfilesScreen>(
+        "dashboard-device-profiles-screen",
+        { api: stubApi(venuePrinters, { getDeviceProfile: vi.fn().mockResolvedValue(profile) }) },
+        theme,
+      );
+      await flush(el);
+      await profileAction(el, "edit-p1");
+      await flush(el);
+      const tabs = el.shadowRoot!.querySelector("wt-tabs")!;
+      await tabs.updateComplete;
+      const badge = tabs.shadowRoot!.querySelector(`wt-help-tooltip[data-key=${key}]`);
+      expect(badge?.getAttribute("aria-label")).toBe(label);
+      await userEvent.click(badge!.shadowRoot!.querySelector("button")!);
+      expect(badge!.shadowRoot!.querySelector("a")?.getAttribute("href")).toBe(
+        "/help/en/staff#device-profiles",
+      );
+    },
+  );
+
+  it("keeps editor fields at the standard form width on a wide screen", async () => {
+    await page.viewport(1440, 900);
+    onTestFinished(() => page.viewport(1280, 900));
+    const { el } = await mountWidget<DeviceProfilesScreen>(
+      "dashboard-device-profiles-screen",
+      { api: stubApi() },
+      theme,
+    );
+    await flush(el);
+    await profileAction(el, "edit-p1");
+    await flush(el);
+    const root = el.shadowRoot!;
+    const name = root.querySelector("[data-test=profile-name]")!;
+    expect(name.getBoundingClientRect().width).toBeLessThanOrEqual(576);
+    expect(root.querySelector("wt-form-actions")!.getBoundingClientRect().width).toBeGreaterThan(
+      576,
+    );
+  });
+
+  it("gives the device profiles parent link a 44px target without an arrow", async () => {
+    await page.viewport(390, 844);
+    onTestFinished(() => page.viewport(1280, 900));
+    const { el } = await mountWidget<DeviceProfilesScreen>(
+      "dashboard-device-profiles-screen",
+      { api: stubApi() },
+      theme,
+    );
+    await flush(el);
+    await profileAction(el, "edit-p1");
+    await flush(el);
+    const nav = el.shadowRoot!.querySelector("nav")!;
+    const link = nav.querySelector("a")!;
+    expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    expect(nav.textContent?.trim()).toBe(link.textContent?.trim());
+  });
+
   it("renders the editor with Save quiet, and then with a change, accessibly", async () => {
     const { el, host } = await mountWidget<DeviceProfilesScreen>(
       "dashboard-device-profiles-screen",

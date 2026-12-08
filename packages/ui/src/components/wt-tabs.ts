@@ -16,7 +16,7 @@ export interface TabItem {
    * means, and the tab is named "label, text". */
   marked?: string;
   /** A help-mode badge over the tab's label; `label` is the badge's whole accessible name. */
-  help?: { text: string; label: string };
+  help?: { text: string; label: string; guideHref?: string; guideLabel?: string };
 }
 
 /** The fade spans this many `--wt-space-6`: wider than the padding and gap between two labels. */
@@ -468,6 +468,8 @@ export class WtTabs extends LitElement {
               mode="help-mode"
               data-key=${item.key}
               aria-label=${item.help!.label}
+              .guideHref=${item.help!.guideHref ?? ""}
+              .guideLabel=${item.help!.guideLabel ?? ""}
               >${item.help!.text}</wt-help-tooltip
             >`,
         )}

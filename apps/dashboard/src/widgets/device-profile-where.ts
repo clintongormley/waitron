@@ -55,7 +55,6 @@ export function renderDeviceProfileWhere({
     department: department?.name ?? "",
   });
   return html`
-    <h2 class="section-title">${t("device_profiles.where_heading")}</h2>
     <wt-combobox
       class="field"
       data-test="profile-department"

@@ -219,7 +219,7 @@ export const catalanDevices = {
   "device_profiles.starting_zone_hint":
     "Zona que s’obre a cada persona quan inicia sessió al dispositiu",
   "device_profiles.who_heading": "Qui hi pot iniciar sessió",
-  "device_profiles.roles": "Rols de feina que hi poden iniciar sessió",
+  "device_profiles.roles": "Rols de feina",
   "device_profiles.admitted_nobody":
     "Ningú no pot iniciar sessió als dispositius amb aquest perfil.",
   "device_profiles.actions": "Què pot fer",
@@ -250,7 +250,13 @@ export const catalanDevices = {
   "device_profiles.till.stored_pass_actions": "Les accions del passaplats continuen activades.",
   "device_profiles.till.stored_opening": "La pantalla inicial desada no està disponible.",
   "device_profiles.starting_screen": "Pantalla inicial",
-  "device_profiles.starting_screen_first_tab": "La primera pestanya del disseny",
+  "device_profiles.starting_screen_tables_or_counter": "Taules o Taulell",
+  "device_profiles.capabilities_help":
+    "Tria què pot fer el personal en aquesta caixa i quina pantalla s’obre primer. Si hi afegeixes una pantalla de cuina, tria també les estacions o zones que hi mostra.",
+  "device_profiles.capabilities_help_label": "Ajuda sobre Què pot fer",
+  "device_profiles.kitchen_help":
+    "Tria quina pantalla obre aquest dispositiu, quines comandes hi mostra i què hi pot fer el personal. La Pantalla del passe és només de consulta.",
+  "device_profiles.kitchen_help_label": "Ajuda sobre Pantalla de cuina",
   "device_profiles.screen.show-schedule": "El meu horari",
   "device_profiles.department_disabled_mark": "Eliminat",
   "device_profiles.department_help_label": "Ajuda sobre el departament",
@@ -370,6 +376,10 @@ export const valencianDevices = {
   "device_profiles.setting_unavailable": "Este perfil no té esta pestanya.",
   "device_profiles.search": "Busca perfils",
   "device_profiles.save": "Guarda",
+  "device_profiles.capabilities_help":
+    "Tria què pot fer el personal en esta caixa i quina pantalla s’obri primer. Si hi afiges una pantalla de cuina, tria també les estacions o zones que hi mostra.",
+  "device_profiles.kitchen_help":
+    "Tria quina pantalla obri este dispositiu, quines comandes hi mostra i què hi pot fer el personal. La Pantalla del passe és només de consulta.",
   "device_profiles.capability.close-deferred": "Tanca comptes per a cobrar-los més avant",
   "device_profiles.capability.open-cash-drawer": "Obri el calaix de caixa",
   "device_profiles.capability.print-receipt": "Imprimix tiquets i comprovants de pagament",

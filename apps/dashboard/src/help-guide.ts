@@ -6,6 +6,7 @@ export const GUIDE_LINKS = {
   "content.languages": { page: "content-and-images", section: "languages" },
   "backups.overview": { page: "backups" },
   "staff.access-roles": { page: "staff", section: "access-roles" },
+  "staff.device-profiles": { page: "staff", section: "device-profiles" },
   "servers.reconciliation": { page: "servers", section: "reconciliation" },
   "modules.set-up": { page: "modules", section: "set-up" },
   "modules.resolve-held-payment": { page: "modules", section: "resolve-held-payment" },

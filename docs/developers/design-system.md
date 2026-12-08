@@ -1371,9 +1371,9 @@ so the app can show the guide its own way, as `till-shell` does
 (`packages/ui/src/components/wt-help-tooltip.guide-event.test.ts`). For a row action, set
 `guide-href` and `guide-label` on `wt-menu-row`.
 
-**A tab.** A `wt-tabs` item's `help` (`{ text, label }`) draws the badge outside the tab strip,
-because an element with `role="tablist"` may own only tabs (inside it, axe reports
-`aria-required-children`). A tap on the badge opens its box and does not select the tab.
+**A tab.** Set `help` on a `wt-tabs` item with `text` and `label`. To link to the guide, also set
+`guideHref` and `guideLabel`. The badge stays outside the tab strip because a `tablist` owns only
+tabs. Opening the badge or following its guide link keeps the selected tab.
 
 Guards: `packages/ui/src/components/wt-help-tooltip.help-mode.test.ts`,
 `packages/ui/src/components/wt-help-tooltip.slots.test.ts`, `wt-help-switch.test.ts`,
