@@ -1995,6 +1995,20 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     expect(order.scrollTop).toBe(1156);
   });
 
+  it("leaves the order alone when its page changes a closed sheet's heading or centring", async () => {
+    const { step, order } = await phoneStep(1900, 3, { scrolled: 1156 });
+    step.open = false;
+    await step.updateComplete;
+    step.heading = "Why not?";
+    await step.updateComplete;
+    step.centered = true;
+    await step.updateComplete;
+    await frames(2);
+    expect(order.style.paddingBlockEnd).toBe("");
+    expect(order.scrollHeight).toBe(2000);
+    expect(order.scrollTop).toBe(1156);
+  });
+
   it("scrolls the page where the box a low row sits in grows with its content, though its style sheet marks its padding important", async () => {
     await page.viewport(390, 844);
     const step = (await mount(
