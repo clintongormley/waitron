@@ -174,8 +174,8 @@ export class SalesScreen extends LitElement {
         margin-bottom: var(--wt-space-4);
       }
       .print wt-combobox {
-        flex: 0 1 calc(var(--wt-space-6) * 7);
-        min-width: 0;
+        flex: 0 1 auto;
+        min-width: min(calc(var(--wt-space-6) * 7), 100%);
       }
     `,
   ];
@@ -573,6 +573,7 @@ export class SalesScreen extends LitElement {
             ? html`<wt-combobox
                 name="printerId"
                 data-test="print-printer"
+                stable-width
                 label=${t("sales.printer")}
                 search="auto"
                 searchPlaceholder=${t("categories.combobox_search")}

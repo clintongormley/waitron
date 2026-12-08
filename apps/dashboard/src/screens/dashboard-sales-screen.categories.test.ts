@@ -1036,4 +1036,15 @@ describe("dashboard-sales-screen — the report printer field", () => {
       expect.objectContaining({ printerId: "p-kitchen" }),
     );
   });
+
+  it("is wide enough for the longest printer's name and paper words, so the chosen name is not cut", async () => {
+    const el = await mount(stubApi());
+    const printer = el.shadowRoot!.querySelector<HTMLElement & { value: string }>(
+      "wt-combobox[data-test=print-printer]",
+    )!;
+    await chooseOption(printer, "p-kitchen");
+    const value = printer.shadowRoot!.querySelector<HTMLElement>(".value")!;
+    expect(value.textContent!.trim()).toBe("House kitchen printer");
+    expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth);
+  });
 });

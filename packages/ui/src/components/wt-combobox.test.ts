@@ -4815,3 +4815,103 @@ test("a refresh that keeps the active first row leaves it active", async () => {
   await el.updateComplete;
   expect(activeRowText(el, searchBox(el))).toBe("Heredar: Ninguno");
 });
+
+const PAPER_PRINTERS: ComboboxOption[] = [
+  { value: "bar", label: "Bar", trailing: "receipt paper" },
+  { value: "kitchen", label: "House kitchen printer", trailing: "receipt paper" },
+  { value: "office", label: "Office", trailing: "A4" },
+];
+
+test("in a single choice with trailing text, the chosen row's trailing text ends where every other row's does", async () => {
+  const el = await mountWith(
+    '<wt-combobox label="Printer" value="kitchen" preserve-order></wt-combobox>',
+    PAPER_PRINTERS,
+  );
+  await userEvent.click(fieldParts(el).trigger);
+  const rights = optionRows(el).map(
+    (row) => row.querySelector<HTMLElement>(".option-trailing")!.getBoundingClientRect().right,
+  );
+  expect(rights[1]).toBeCloseTo(rights[0]!, 0);
+  expect(rights[2]).toBeCloseTo(rights[0]!, 0);
+});
+
+test("an open row leaves at least 16 px between its label and its trailing text", async () => {
+  const el = await mountWith(
+    '<wt-combobox label="Printer" value="bar" preserve-order></wt-combobox>',
+    PAPER_PRINTERS,
+  );
+  await userEvent.click(fieldParts(el).trigger);
+  for (const row of optionRows(el)) {
+    const label = row.querySelector<HTMLElement>(".option-label")!.getBoundingClientRect();
+    const trailing = row.querySelector<HTMLElement>(".option-trailing")!.getBoundingClientRect();
+    expect(trailing.left - label.right).toBeGreaterThanOrEqual(16);
+  }
+});
+
+test("the closed field leaves at least 16 px before its trailing text and 8 px after it, before the chevron", async () => {
+  const el = await mountWith(
+    '<wt-combobox label="Printer" value="kitchen" style="display: inline-block"></wt-combobox>',
+    PAPER_PRINTERS,
+  );
+  const { trigger, value, chevron } = fieldParts(el);
+  const trailing = trigger.querySelector<HTMLElement>(".option-trailing")!.getBoundingClientRect();
+  expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth);
+  expect(trailing.left - value.getBoundingClientRect().right).toBeGreaterThanOrEqual(16);
+  expect(chevron.getBoundingClientRect().left - trailing.right).toBeGreaterThanOrEqual(8);
+});
+
+test("stable-width reserves each option's name with its trailing text, so a long name is not cut", async () => {
+  const el = await mountWith(
+    '<wt-combobox label="Printer" value="bar" stable-width style="display: inline-block"></wt-combobox>',
+    PAPER_PRINTERS,
+  );
+  const { trigger, value } = fieldParts(el);
+  const reserved = [...trigger.querySelectorAll(".width-option")].map((span) =>
+    [...span.children].map((part) => part.textContent),
+  );
+  expect(reserved).toEqual([
+    ["Bar", "receipt paper"],
+    ["House kitchen printer", "receipt paper"],
+    ["Office", "A4"],
+  ]);
+  const width = trigger.getBoundingClientRect().width;
+  el.value = "kitchen";
+  await el.updateComplete;
+  expect(trigger.getBoundingClientRect().width).toBe(width);
+  expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth);
+  const trailing = trigger.querySelector<HTMLElement>(".option-trailing")!;
+  expect(trailing.textContent).toBe("receipt paper");
+  expect(trailing.getBoundingClientRect().right).toBeLessThanOrEqual(
+    fieldParts(el).chevron.getBoundingClientRect().left,
+  );
+});
+
+test("stable-width with trailing text still cuts a name too long for the field's maximum width", async () => {
+  const long = "Downstairs terrace receipt printer by the back door";
+  const el = await mountWith(
+    '<wt-combobox label="Printer" value="long" stable-width style="display: inline-block"></wt-combobox>',
+    [...PAPER_PRINTERS, { value: "long", label: long, trailing: "receipt paper" }],
+  );
+  el.style.setProperty("--wt-field-max-width", "260px");
+  const { trigger, value } = fieldParts(el);
+  expect(el.getBoundingClientRect().width).toBeLessThanOrEqual(260);
+  expect(value.scrollWidth).toBeGreaterThan(value.clientWidth);
+  const trailing = trigger.querySelector<HTMLElement>(".option-trailing")!.getBoundingClientRect();
+  expect(trailing.right).toBeLessThanOrEqual(fieldParts(el).chevron.getBoundingClientRect().left);
+});
+
+test("a single choice without trailing text keeps no space for a tick on its unchosen rows", async () => {
+  const el = await mountWith(
+    '<wt-combobox label="Dietary tags" value="vegan" preserve-order></wt-combobox>',
+  );
+  await userEvent.click(fieldParts(el).trigger);
+  const rows = optionRows(el);
+  for (const row of [rows[0]!, rows[2]!]) {
+    expect([...row.children].map((child) => child.className)).toEqual(["option-label"]);
+    const label = row.querySelector<HTMLElement>(".option-label")!.getBoundingClientRect();
+    expect(row.getBoundingClientRect().right - label.right).toBeCloseTo(
+      parseFloat(getComputedStyle(row).paddingInlineEnd),
+      0,
+    );
+  }
+});

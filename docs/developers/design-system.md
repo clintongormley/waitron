@@ -1736,7 +1736,11 @@ localised suffix. Choosing any of the other buttons fixes the value and removes 
 #### Printer lines
 
 A `wt-combobox` option's `trailing` text is drawn muted and small after its text in the open list,
-and on the closed field, where it joins the field's accessible name.
+and on the closed field, where it joins the field's accessible name. At least `--wt-space-4`
+separates it from the text, and on the closed field twice `--wt-space-1` from the arrow. In a pick-one
+list where any option has `trailing` text, each unchosen row keeps an empty space the tick's width,
+so the `trailing` text ends at the same edge on every row; a list without it draws no such space.
+`stable-width` reserves each option's text together with its `trailing` text.
 A pick-several field shows it closed while exactly one option is picked, or while none is and
 `show-empty-option` shows the empty option. A search matches the `trailing` text as well as the
 option's text, listing, within its group, an option whose text alone matches before one that

@@ -12,6 +12,7 @@ import { delegatesFocusShadowRootOptions, dispatchWtChange, uniqueId } from "../
 import { CHEVRON_DOWN_PATH, CHECK_ICON_PATH } from "./wt-icon.js";
 import { PickedValues, pickedValuesStyles } from "./wt-combobox-picked-values.js";
 import { searchOptions } from "./wt-combobox-search.js";
+import { tick, trailingStyles, widthOption } from "./wt-combobox-trailing.js";
 import {
   cutThroughRow,
   dismissPickerPopup,
@@ -317,13 +318,6 @@ export class WtCombobox extends LitElement {
         font-size: var(--wt-font-size-sm);
       }
 
-      .option-trailing {
-        flex: none;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-        font-weight: var(--wt-font-weight-medium);
-      }
-
       .option[aria-selected="true"] .option-label {
         font-weight: var(--wt-font-weight-bold);
       }
@@ -460,6 +454,7 @@ export class WtCombobox extends LitElement {
         border-color: var(--wt-color-primary);
       }
     `,
+    trailingStyles,
     boxedFieldStyles,
   ];
 
@@ -1053,16 +1048,23 @@ export class WtCombobox extends LitElement {
    * the list nor stay on a list that no longer handles keys. */
   private keepingPanelFocus = false;
 
-  private reservedTexts: string[] = [];
+  private reservedTexts: { text: string; trailing?: string }[] = [];
 
-  private widthTexts(): string[] {
-    return this.options.filter((option) => !option.action).map(closedText);
+  private hasTrailing = false;
+
+  private widthTexts() {
+    return this.options
+      .filter((option) => !option.action)
+      .map((option) => ({ text: closedText(option), trailing: option.trailing }));
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
     this.keepingPanelFocus = Boolean(this.popup?.contains(this.shadowRoot!.activeElement));
     if (changed.has("stableWidth") || changed.has("options")) {
       this.reservedTexts = this.stableWidth ? this.widthTexts() : [];
+    }
+    if (changed.has("options")) {
+      this.hasTrailing = this.options.some((option) => !option.action && option.trailing);
     }
     const previousOrder = this.order?.rows;
     const nextOrder = this.orderedOptions;
@@ -1202,11 +1204,7 @@ export class WtCombobox extends LitElement {
         ${this.renderIcon(option, false)} ${this.renderOptionText(option)}
         ${option.trailing ? html`<span class="option-trailing">${option.trailing}</span>` : nothing}
         ${this.renderIcon(option, true)}
-        ${
-          selected && !this.multiple
-            ? html`<wt-icon class="tick" name="check" aria-hidden="true"></wt-icon>`
-            : nothing
-        }
+        ${this.multiple ? nothing : tick(selected, this.hasTrailing)}
       </li>
     `;
   }
@@ -1268,6 +1266,12 @@ export class WtCombobox extends LitElement {
     const namesId = `${this.valueId}-names`;
     const trailing = this.chosenOption?.trailing;
     const picked = names.length > 1 ? this.pickedValues.render(names, namesId) : undefined;
+    const value = html`<span
+      id=${this.valueId}
+      part="value"
+      class=${classMap({ value: true, placeholder: !selectedText, muted })}
+      ><slot name="value-prefix"></slot>${picked?.shown ?? shownText}</span
+    >`;
     return html`
       <div
         class="field"
@@ -1314,18 +1318,10 @@ export class WtCombobox extends LitElement {
               : nothing
           }
           ${this.renderIcon(this.chosenOption, false, `${this.valueId}-icon`)}
-          <span
-            id=${this.valueId}
-            part="value"
-            class=${classMap({ value: true, placeholder: !selectedText, muted })}
-            ><slot name="value-prefix"></slot>${picked?.shown ?? shownText}</span
-          >
-          ${trailing ? html`<span id=${`${this.valueId}-trailing`} class="option-trailing">${trailing}</span>` : nothing}
+          ${trailing ? html`<span class="value-line">${value}<span id=${`${this.valueId}-trailing`} class="option-trailing">${trailing}</span></span>` : value}
           ${picked?.widths ?? nothing}
           ${guard([this.reservedTexts], () =>
-            this.reservedTexts.map(
-              (text) => html`<span class="width-option" aria-hidden="true">${text}</span>`,
-            ),
+            this.reservedTexts.map(({ text, trailing: detail }) => widthOption(text, detail)),
           )}
           ${this.renderIcon(this.chosenOption, true, `${this.valueId}-icon`)}
           <wt-icon class="chevron" part="chevron" name="chevron-down"></wt-icon>
