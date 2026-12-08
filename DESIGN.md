@@ -454,6 +454,12 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   until lane H's A1907 moves them onto one.
 - **Owner decision:** 7 Dec 2026, "Use these (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1110-h-a1907-dates.md`).
 
+### Month in a pick list
+
+- **Rule:** a Spanish month pick list shows the month's name alone, no number: `enero`, not
+  `Enero (01)`. The VAT return's period list still writes `Enero (01)` until lane K's A1907 moves it.
+- **Owner decision:** 8 Dec 2026, "Yes to both (Recommended)" (`~/waitron-campaign-shared/desk/done/20261208-0119-k-time-ranges-month-lists.md`).
+
 ### Week and date range
 
 - **Rule:** the days, one short month and the year, both years when the range crosses New Year.
@@ -462,6 +468,13 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   (`Mon 7 – Sun 13 Dec`) and the date filter chip (`7 Dec – 13 Dec`) still differ until lane H's
   A1907 moves them.
 - **Owner decision:** 7 Dec 2026, "Use these (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1110-h-a1907-dates.md`).
+
+### Time range
+
+- **Rule:** two 24-hour times joined by an en dash with no spaces, in every language: `10:00–17:00`.
+  No one shared function yet: To approve and My hours write `10:00 – 17:00` until lane K's A1907
+  moves every time range onto one.
+- **Owner decision:** 8 Dec 2026, "Yes to both (Recommended)" (`~/waitron-campaign-shared/desk/done/20261208-0119-k-time-ranges-month-lists.md`).
 
 ### Single day (date with no time)
 
