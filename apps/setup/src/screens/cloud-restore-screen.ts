@@ -258,7 +258,7 @@ export class SetupCloudRestoreScreen extends LitElement {
             ? t("restore.check.master_key")
             : masterKeyFieldWords().wrongKey(previewKeyName)
           : this.feedback.attempted && this.masterKey === ""
-            ? t("restore.check.master_key")
+            ? t("restore.master_key_missing")
             : undefined;
     const bottom = bottomMessage(
       this.#shows(this.invalidField)

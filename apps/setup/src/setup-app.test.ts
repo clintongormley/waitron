@@ -5032,7 +5032,12 @@ describe("restoring a backup file whose old server may still be running", () => 
     ["recovery.passphrase_invalid", {}, "file", "The backup file was not accepted."],
     ["restore.drive_file_unreadable", {}, "file", "The backup file could not be read."],
     ["setup.request_invalid", { field: "file" }, "file", "The backup file was not accepted."],
-    ["setup.request_invalid", { field: "masterKey" }, "masterKey", "Check the master key."],
+    [
+      "setup.request_invalid",
+      { field: "masterKey" },
+      "masterKey",
+      "The master key was not accepted.",
+    ],
     [
       "promotion.break_glass_invalid",
       { masterKeyId: "13b5f8e1798205df", keyNumber: 2, keyName: "2026-11-02 · QZJV" },
@@ -5086,7 +5091,7 @@ describe("restoring a backup file whose old server may still be running", () => 
     await flush(el);
     const screen = (await screenHost(el, "restore")) as SetupRestoreScreen;
     expect(screen.invalidField).toBe("masterKey");
-    expect(messageUnder(screen, "master-key")).toBe("Check the master key.");
+    expect(messageUnder(screen, "master-key")).toBe("The master key was not accepted.");
   });
 
   it("sends a refusal naming the copy's current master key, with no key number, to a second key field, leaving the file's key field clear", async () => {
