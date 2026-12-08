@@ -1865,6 +1865,11 @@ it.each([
     "Todo lo de este ticket se ha devuelto, así que no hay nada que facturar.",
   ],
   [
+    "left_not_invoiceable",
+    "What is left of this receipt cannot go on a full invoice.",
+    "Lo que queda de este ticket no puede ir en una factura completa.",
+  ],
+  [
     "correction_open",
     "A refund on this receipt is under way.",
     "Hay una devolución en curso en este ticket.",
@@ -1922,6 +1927,7 @@ it("does not send staff to somebody else from a full invoice refusal", () => {
     "already_reissued",
     "is_credit",
     "nothing_left",
+    "left_not_invoiceable",
     "correction_open",
     "refund_pending",
     "advance_taken_off",

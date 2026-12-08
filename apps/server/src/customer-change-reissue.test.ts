@@ -803,3 +803,67 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
     expect(written()).toEqual(before);
   });
 });
+
+describe("Change customer on an invoice whose remainder a new invoice could not carry", () => {
+  /** A paid €37.00 full invoice given back in cash down to `left`, as filed at the sale's clock. */
+  async function leaving(left: string) {
+    const { saleId } = await fixture.fullInvoice(sold, { cash: "37.00" });
+    const back = (3700 - Math.round(Number(left) * 100)) / 100;
+    await goodwillBack(saleId, back.toFixed(2), sold.app);
+    return saleId;
+  }
+
+  it("refuses moving a €0.05 remainder filed by differences, to the same customer or another, writing nothing, and does not offer it", async () => {
+    const saleId = await leaving("0.05");
+    // Restated, the remainder would carry no VAT on a base whose VAT rounds to a cent.
+    expect(correctiveRecordsOf(venue.db, saleId)).toEqual([fixture.r1(-3695)]);
+
+    const before = written();
+    const refused = {
+      status: 409,
+      json: {
+        code: "sale.reissue_not_admitted",
+        params: { saleId, reason: "left_not_invoiceable" },
+      },
+    };
+
+    expect(
+      await change(saleId, {
+        submissionId: randomUUID(),
+        recipient: { ...HARBOUR, legalName: "Harbour Foods Ltd" },
+      }),
+    ).toEqual(refused);
+    expect(await change(saleId, toLighthouse())).toEqual(refused);
+    expect(written()).toEqual(before);
+    const shown = await send(
+      later,
+      adminCookie,
+      "GET",
+      `/api/transactions/${saleId}/customer-change`,
+    );
+    expect(shown.status, JSON.stringify(shown.json)).toBe(200);
+    expect(shown.json).toMatchObject({
+      offered: false,
+      alwaysMoves: false,
+      refusal: { code: "sale.reissue_not_admitted" },
+    });
+  });
+
+  it("still moves a €0.04 or a €0.10 remainder", async () => {
+    for (const left of ["0.04", "0.10"]) {
+      const saleId = await leaving(left);
+      const shown = await send(
+        later,
+        adminCookie,
+        "GET",
+        `/api/transactions/${saleId}/customer-change`,
+      );
+      expect(shown.json, left).toMatchObject({ offered: true });
+
+      const answer = await change(saleId, toLighthouse());
+
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      expect(answer.json).toMatchObject({ kind: "reissued" });
+    }
+  });
+});

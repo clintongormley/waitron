@@ -1548,6 +1548,44 @@ it("refuses a receipt that stands at 0.00 while a 0.00 line still stands on it",
   await expectRefused(receipt, "nothing_left");
 });
 
+/** A receipt for one steak at 10%, 37.00. */
+const STEAK: Partial<RecordSaleInput> = {
+  total: "37.00",
+  lines: [
+    {
+      lineNo: 1,
+      name: "Steak",
+      descriptions: { "es-ES": "Steak" },
+      quantity: "1",
+      unitPrice: "33.64",
+      vatRate: "10.00",
+      lineTotal: "33.64",
+      lineGross: "37.00",
+    },
+  ],
+};
+
+it("refuses a receipt given back by differences to 0.05, whose full invoice would carry no VAT on a base whose VAT rounds to a cent", async () => {
+  const receipt = await sell(STEAK);
+  await giveBack(seat, receipt, "36.95");
+  const standing = await withTransaction(suite.db, (tx) => readReceiptStanding(tx, receipt));
+  expect(standing.vatBreakdown).toEqual([{ rate: "10.00", base: "0.05", tax: "0.00" }]);
+
+  await expectRefused(receipt, "left_not_invoiceable");
+  await expect(
+    withTransaction(suite.db, (tx) => previewReissue(tx, backend, receipt)),
+  ).rejects.toMatchObject({ params: { reason: "left_not_invoiceable" } });
+});
+
+it("makes a receipt given back to 0.04, whose VAT rounds to none, a full invoice", async () => {
+  const receipt = await sell(STEAK);
+  await giveBack(seat, receipt, "36.96");
+
+  const { invoiceSaleId } = await swap(receipt);
+
+  expect((await saleRow(invoiceSaleId)).total).toBe(4);
+});
+
 it("refuses a receipt given back whole, on its total", async () => {
   const receipt = await sell();
   await giveBack(seat, receipt, "9.00");

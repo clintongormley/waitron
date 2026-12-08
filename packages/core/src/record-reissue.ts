@@ -23,6 +23,7 @@ import {
 } from "./reissue-checks.js";
 import { receiptStandingOf, type ReceiptStanding } from "./receipt-standing.js";
 import { recordSale, writeSale } from "./record-sale.js";
+import { recordCheckRefuses } from "./restatement-figures.js";
 import type { RecordSaleInput, RecordSaleLine, SaleReceiptFacts } from "./record-sale.js";
 
 export type ReissueRefusal =
@@ -31,6 +32,7 @@ export type ReissueRefusal =
   | "is_credit"
   | "is_corrective"
   | "nothing_left"
+  | "left_not_invoiceable"
   | "correction_open"
   | "refund_pending"
   | "advance_taken_off"
@@ -228,6 +230,9 @@ async function admitReissue(
 
   const standing = await receiptStandingOf(tx, standsAs);
   if (compareDecimal(standing.total, decimal("0.00")) <= 0) throw refuse("nothing_left");
+  // The full invoice files what the receipt stands at, and the record check holds its VAT to its
+  // base.
+  if (recordCheckRefuses(standing)) throw refuse("left_not_invoiceable");
 
   const facts = copiedReceiptFacts(receipt);
   return { receiptId, facts, standing };
