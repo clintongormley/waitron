@@ -116,10 +116,14 @@ export class PersonEdit extends LitElement {
   #scope?: DraftScope<PersonEditDetails>;
   #leave?: LeaveCoordinator;
   #baseline?: PersonEditDetails;
+
+  get roleWriteInProgress(): boolean {
+    return this.jobRolesBusy || this.accessRolesBusy;
+  }
+
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
     !this.busy &&
-    !this.jobRolesBusy &&
-    !this.accessRolesBusy &&
+    !this.roleWriteInProgress &&
     (await this.#leave!.request({
       scopes: [this, this.#jobScopeId, this.#accessScopeId],
       reason,
@@ -622,7 +626,7 @@ export class PersonEdit extends LitElement {
         heading=${person ? `${t("action.edit")} ${person.displayName}` : t("person.edit")}
         .open=${this.open}
         .opener=${this.opener}
-        .dismissible=${!this.busy && !this.jobRolesBusy && !this.accessRolesBusy}
+        .dismissible=${!this.busy && !this.roleWriteInProgress}
         .beforeClose=${this.#leave ? this.#beforeClose : undefined}
         @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]"))}
         @wt-close=${(event: Event) => {

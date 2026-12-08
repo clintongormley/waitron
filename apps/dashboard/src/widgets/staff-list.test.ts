@@ -63,7 +63,7 @@ describe("staff-list", () => {
     menu.shadowRoot!.querySelector("button")!.click();
     expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
     expect(
-      [...menu.querySelectorAll("wt-button")].map((button) => button.getAttribute("data-test")),
+      [...menu.querySelectorAll("a, wt-button")].map((button) => button.getAttribute("data-test")),
     ).toEqual(["edit-p1", "reset-login-p1", "reset-pin-p1", "disable-p1"]);
     const events: CustomEvent[] = [];
     el.addEventListener("person-action", (event) => events.push(event as CustomEvent));
@@ -177,7 +177,7 @@ describe("staff-list", () => {
     expect((await detail).personId).toBe("p1");
   });
 
-  it("emits edit-person once, with the row's button as opener, from a click on a later cell's blank space", async () => {
+  it("emits edit-person once, with the row's link as opener, from a click on a later cell's blank space", async () => {
     const { el } = await mountWidget<StaffList>("dashboard-staff-list", {
       accessRoles: accessRoleChoices,
       canAdminister: true,
@@ -191,12 +191,17 @@ describe("staff-list", () => {
       table.shadowRoot!.querySelector('tbody tr[data-row-key="p2"] td:nth-child(2)')!,
     );
     expect(button.getAttribute("aria-label")).toBe(`${t("action.edit")}: Bea`);
+    expect(button).toBeInstanceOf(HTMLAnchorElement);
+    expect(button.getAttribute("href")).toBe("/staff/person/p2");
     await click();
     expect(seen).toEqual([{ personId: "p2", opener: button }]);
 
     seen.length = 0;
-    (await editButton(el, "p1")).click();
-    expect(seen).toEqual([{ personId: "p1" }]);
+    const edit = await editButton(el, "p1");
+    expect(edit).toBeInstanceOf(HTMLAnchorElement);
+    expect(edit.getAttribute("href")).toBe("/staff/person/p1");
+    edit.click();
+    expect(seen).toEqual([{ personId: "p1", opener: edit.closest("wt-row-actions") }]);
   });
 
   it("emits edit-person as a bubbling, composed event", async () => {

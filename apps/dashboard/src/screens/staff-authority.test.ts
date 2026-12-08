@@ -50,7 +50,7 @@ it.each([false, true])(
     expect(el.shadowRoot!.querySelector("[data-test=add]") !== null).toBe(canAdminister);
     const menu = table.shadowRoot!.querySelector("wt-row-actions")!;
     expect(
-      [...menu.querySelectorAll("wt-button")].map((button) => button.getAttribute("data-test")),
+      [...menu.querySelectorAll("a, wt-button")].map((action) => action.getAttribute("data-test")),
     ).toEqual(
       canAdminister
         ? [
@@ -129,8 +129,8 @@ it("offers only editing in a manager's staff row menu", async () => {
   const table = el.shadowRoot!.querySelector("wt-data-table")!;
   await table.updateComplete;
   expect(
-    [...table.shadowRoot!.querySelectorAll("wt-row-actions wt-button")].map((button) =>
-      button.getAttribute("data-test"),
+    [...table.shadowRoot!.querySelector("wt-row-actions")!.querySelectorAll("a, wt-button")].map(
+      (action) => action.getAttribute("data-test"),
     ),
   ).toEqual(["edit-other"]);
 });

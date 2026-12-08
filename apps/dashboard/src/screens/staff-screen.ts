@@ -2,7 +2,14 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
-import { saveFile, baseStyles, pageTitleStyles, TableRequestController } from "@waitron/ui";
+import {
+  saveFile,
+  baseStyles,
+  pageTitleStyles,
+  TableRequestController,
+  navigationGuardFor,
+  UrlStateController,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -24,6 +31,8 @@ import type {
 } from "../api/staff-api.js";
 
 import { titleRowStyles } from "../widgets/title-row.js";
+import { dashboardPath } from "../navigation.js";
+import { StaffAddress } from "./staff-address.js";
 
 @customElement("dashboard-staff-screen")
 export class StaffScreen extends LitElement {
@@ -106,6 +115,12 @@ export class StaffScreen extends LitElement {
   @state() private editingPerson: PersonSummary | null = null;
   @state() private editOpener: HTMLElement | null = null;
   @state() private editOpen = false;
+  @state() private addressFailure: { code: string; retryId?: string } | null = null;
+  #addressId: string | null = null;
+  #addressRead?: object;
+  #opening?: { person: PersonSummary; opener: HTMLElement | null };
+  readonly #url = new UrlStateController(this, () => this.#restoreAddress(), dashboardPath);
+  @property({ attribute: false }) address = new StaffAddress(this.#url);
   // List refreshes do not advance the form’s committed locale.
   #localeBaseline: string | null = null;
   @state() private errorKey: string | null = null;
@@ -251,6 +266,17 @@ export class StaffScreen extends LitElement {
   #creating = false;
 
   #editing = false;
+  #pendingSave?: Promise<void>;
+
+  blocksNavigation(): true | Promise<void> | undefined {
+    if (this.#pendingSave) return this.#pendingSave;
+    if (
+      this.#editing ||
+      (this.rowBusy && this.rowAction?.action === "resend-invitation") ||
+      this.renderRoot.querySelector("dashboard-person-edit")?.roleWriteInProgress
+    )
+      return true;
+  }
 
   #requestPage(): void {
     if (this.#tableQuery === undefined) return;
@@ -269,6 +295,8 @@ export class StaffScreen extends LitElement {
 
   override disconnectedCallback(): void {
     this.#download++;
+    this.#addressRead = undefined;
+    this.#addressId = null;
     this.downloadingPerson = null;
     super.disconnectedCallback();
   }
@@ -329,25 +357,106 @@ export class StaffScreen extends LitElement {
     this.formOpen = true;
   }
 
-  /** Clears `editingPerson` too, so a closed dialog leaves no stale target for `#editWith`. */
-  #closeEdit(): void {
+  #clearEditor(): void {
+    if (!this.editOpen) return;
+    const opener = this.editOpener;
     this.editOpen = false;
     this.editingPerson = null;
     this.#localeBaseline = null;
+    void this.updateComplete.then(async () => {
+      const editor = this.renderRoot.querySelector("dashboard-person-edit");
+      await editor?.updateComplete;
+      await editor?.shadowRoot?.querySelector("wt-modal")?.updateComplete;
+      if (!this.isConnected || this.editOpen || this.formOpen || this.rowAction) return;
+      if (!opener?.isConnected) this.renderRoot.querySelector("h1")?.focus();
+    });
   }
 
-  #onEditPerson(event: CustomEvent<EditPersonDetail>): void {
-    event.stopPropagation();
-    const person = this.people.find((p) => p.personId === event.detail.personId);
-    if (person === undefined) return;
+  #closeEdit(): void {
+    const id = this.address.person;
+    this.#addressRead = undefined;
+    this.addressFailure = null;
+    this.#clearEditor();
+    if (id !== null && !navigationGuardFor(window)?.hasPendingNavigation)
+      void Promise.resolve(this.address.close(id)).then(() => this.#restoreAddress());
+  }
+
+  #showEditor(person: PersonSummary, opener: HTMLElement | null): void {
     this.rowAction = null;
     this.#showError(null);
     this.invitationStatus = null;
     this.formOpen = false;
     this.editingPerson = person;
-    this.editOpener = event.detail.opener ?? null;
+    this.editOpener = opener;
     this.#localeBaseline = person.locale ?? null;
     this.editOpen = true;
+  }
+
+  #restoreAddress(): void {
+    const id = this.address.person;
+    if (id === this.#addressId) return;
+    this.#addressId = id;
+    this.#addressRead = undefined;
+    if (id === null) {
+      if (this.addressFailure?.retryId !== undefined) this.addressFailure = null;
+      this.#clearEditor();
+      return;
+    }
+    this.addressFailure = null;
+    const opening = this.#opening;
+    if (opening?.person.personId === id) this.#showEditor(opening.person, opening.opener);
+    else {
+      this.#clearEditor();
+      void this.#readAddress(id);
+    }
+  }
+
+  async #readAddress(id: string): Promise<void> {
+    const read = {};
+    this.#addressRead = read;
+    this.addressFailure = null;
+    const current = () => this.#addressRead === read && this.address.person === id;
+    let error = "person.not_found";
+    try {
+      const person = (await this.api.listStaff()).find((person) => person.personId === id);
+      if (!current()) return;
+      if (person) {
+        this.#showEditor(person, null);
+        return;
+      }
+    } catch (failure) {
+      if (!current()) return;
+      error = codeOf(failure);
+    }
+    if (error === "person.not_found" || error === "authorization.not_permitted") {
+      this.addressFailure = { code: error };
+      await this.address.clear(id);
+      this.#restoreAddress();
+    } else {
+      this.addressFailure = { code: error, retryId: id };
+    }
+  }
+
+  async #openPerson(person: PersonSummary, opener: HTMLElement | null): Promise<void> {
+    if (!this.address.onList || this.address.person === person.personId) {
+      this.#addressRead = undefined;
+      this.addressFailure = null;
+      this.#showEditor(person, opener);
+      return;
+    }
+    const opening = { person, opener };
+    this.#opening = opening;
+    await this.address.open(person.personId);
+    if (this.#opening === opening) {
+      this.#restoreAddress();
+      this.#opening = undefined;
+    }
+  }
+
+  #onEditPerson(event: CustomEvent<EditPersonDetail>): void {
+    event.stopPropagation();
+    const person = this.people.find((p) => p.personId === event.detail.personId);
+    if (person) void this.#openPerson(person, event.detail.opener ?? null);
   }
 
   async #runEditAction(id: string, action: () => Promise<void>): Promise<void> {
@@ -372,7 +481,9 @@ export class StaffScreen extends LitElement {
 
   #onSavePerson(event: CustomEvent<PersonEditDetails>): void {
     event.stopPropagation();
-    this.#editWith(async (id) => {
+    const id = this.editingPerson?.personId;
+    if (id === undefined || this.#editing) return;
+    const save = this.#runEditAction(id, async () => {
       const locale = event.detail.locale === this.#localeBaseline ? undefined : event.detail.locale;
       await this.api.savePerson(id, { ...event.detail, locale });
       if (this.editingPerson?.personId === id) {
@@ -380,6 +491,10 @@ export class StaffScreen extends LitElement {
         this.editingPerson = { ...this.editingPerson, ...event.detail };
         this.shadowRoot!.querySelector("dashboard-person-edit")!.closeSaved(event.detail);
       }
+    });
+    this.#pendingSave = save;
+    void save.then(() => {
+      if (this.#pendingSave === save) this.#pendingSave = undefined;
     });
   }
 
@@ -395,19 +510,14 @@ export class StaffScreen extends LitElement {
       const result = await this.api.resendInvitation(personId);
       if (this.editingPerson?.personId !== personId) return;
       this.#showInvitation(result);
-      this.shadowRoot!.querySelector("dashboard-person-edit")!.closeIfUnchanged();
     } catch (error) {
       if (this.editingPerson?.personId === personId) this.#fail(error);
+      return;
     } finally {
       this.#editing = false;
       this.requestUpdate();
     }
-  }
-
-  #editWith(action: (id: string) => Promise<void>): void {
-    const id = this.editingPerson?.personId;
-    if (id === undefined) return;
-    void this.#runEditAction(id, () => action(id));
+    this.shadowRoot!.querySelector("dashboard-person-edit")!.closeIfUnchanged();
   }
 
   async #onCreatePerson(
@@ -458,9 +568,8 @@ export class StaffScreen extends LitElement {
           : undefined;
       if (inactive) {
         this.formOpen = false;
-        this.editingPerson = inactive;
-        this.#localeBaseline = inactive.locale ?? null;
-        this.editOpen = true;
+        await this.updateComplete;
+        await this.#openPerson(inactive, this.#addOpener);
       } else {
         this.#fail(error);
       }
@@ -494,9 +603,11 @@ export class StaffScreen extends LitElement {
     // Adding a missing email needs `person.email`, which the built-in Manager role lacks.
     const emailNeedsAdmin =
       this.rowAction !== null && this.errorKey === "person.email_missing" && !this.canChangeEmail;
+    const addressFailure = this.addressFailure;
+    const retryAddressId = addressFailure?.retryId;
     return html`
       <div class="heading">
-        <h1>${t("staff.title")}</h1>
+        <h1 tabindex="-1">${t("staff.title")}</h1>
         <div class="actions">${this.#renderAdd()}</div>
       </div>
       <dashboard-staff-list
@@ -580,6 +691,20 @@ export class StaffScreen extends LitElement {
                     >`
                   : nothing
               }`
+          : nothing
+      }
+      ${
+        addressFailure && !(this.#readErrorShown && this.errorKey === addressFailure.code)
+          ? html`<p class="error" role="alert">${codeMessage(addressFailure.code)}</p>`
+          : nothing
+      }
+      ${
+        retryAddressId !== undefined
+          ? html`<wt-button
+              data-test="retry-person-address"
+              @click=${() => void this.#readAddress(retryAddressId)}
+              >${readStateCopy(currentLocale()).retry}</wt-button
+            >`
           : nothing
       }
       ${this.#renderDownloadLines()}

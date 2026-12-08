@@ -15,6 +15,10 @@ La búsqueda y la ordenación por columnas abarcan a todas las personas que coin
 ## Nombres y datos de contacto {#staff-details}
 
 Como encargado, selecciona la fila de una persona, o elige **Editar** en su menú, para cambiar sus nombres y teléfono.
+Para conservar tu lugar en la lista, abre la fila o su enlace **Editar…** en otra pestaña con
+Ctrl-clic (Cmd-clic en Mac). La pestaña abre **Usuarios** con la ventana de esa persona. Ciérrala
+para ver la lista o usa el botón Atrás del navegador para cerrar una ventana que abriste desde la lista.
+
 Su correo es su dirección de acceso. Cambiar el de otra persona requiere un permiso adicional, que solo tiene Admin de forma predeterminada.
 
 Si el teléfono es extranjero, empieza con `+` y el prefijo del país, por ejemplo `+44 7700 900123`.
