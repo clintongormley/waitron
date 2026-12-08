@@ -25,15 +25,16 @@ function fixture() {
       }),
     window,
   );
-  const scope = coordinator.register({
+  const source = {
     id: owner,
     current: () => value,
-    snapshot: (v) => v,
-    equal: (a, b) => a === b,
-    restore: (v) => {
+    snapshot: (v: string) => v,
+    equal: (a: string, b: string) => a === b,
+    restore: (v: string) => {
       value = v;
     },
-  });
+  };
+  let scope = coordinator.register(source);
   guard = new NavigationGuard(window, {
     isDirty: () => coordinator.isDirty([owner]),
     request: (proceed, signal) =>
@@ -48,7 +49,12 @@ function fixture() {
   });
   view.textContent = "/guarded/a";
   return {
-    scope,
+    get scope() {
+      return scope;
+    },
+    register() {
+      scope = coordinator.register(source);
+    },
     answers,
     signals,
     routes,
@@ -365,10 +371,16 @@ it("Discard received during a second restoration waits before replaying the orig
   expect(f.answers).toHaveLength(1);
 });
 
-it.each(["indexed", "unindexed"] as const)(
+it.each(["indexed", "unindexed", "earlier-session"] as const)(
   "an unexpected %s report while replaying publishes only the requested destination",
   async (kind) => {
     const f = fixture();
+    const earlier = history.state;
+    if (kind === "earlier-session") {
+      coordinator.forceReset();
+      guard.reset();
+      f.register();
+    }
     const a = history.state;
     await guard.write("/guarded/b");
     const b = history.state;
@@ -380,7 +392,11 @@ it.each(["indexed", "unindexed"] as const)(
     const go = vi.spyOn(history, "go").mockImplementation(() => {});
     f.answers[0]!("discard");
     await expect.poll(() => go.mock.calls.length).toBe(1);
-    history.replaceState(kind === "indexed" ? a : { unrelated: "interruption" }, "", "/guarded/a");
+    history.replaceState(
+      kind === "indexed" ? a : kind === "unindexed" ? { unrelated: "interruption" } : earlier,
+      "",
+      "/guarded/a",
+    );
     window.dispatchEvent(new PopStateEvent("popstate"));
     if (kind === "indexed") {
       expect(f.routes).toEqual([]);
@@ -389,6 +405,13 @@ it.each(["indexed", "unindexed"] as const)(
       window.dispatchEvent(new PopStateEvent("popstate"));
     }
     await idle();
+    if (kind === "earlier-session") {
+      expect(guard.position).toEqual({ epoch: expect.any(String), index: 0 });
+      expect([earlier.__wtNavigation.epoch, a.__wtNavigation.epoch]).not.toContain(
+        guard.position.epoch,
+      );
+      expect(history.state.__wtNavigation).toEqual(guard.position);
+    }
     expect(f.routes).toEqual(["/guarded/b"]);
     expect(f.view.textContent).toBe("/guarded/b");
     expect(location.pathname).toBe("/guarded/b");
@@ -531,4 +554,130 @@ it("position names the accepted entry's place in history, kept by rewrite and a 
   await guard.write("/guarded/b3", true);
   expect(guard.position).toEqual(pushed);
   expect(history.state.__wtNavigation).toEqual(pushed);
+});
+
+it("Back to an earlier entry at the same address is undone to the person's place, so Keep leaves Back working", async () => {
+  const f = fixture();
+  await guard.write("/guarded/b");
+  await guard.write("/guarded/a?dev=1#keep");
+  f.edit();
+  history.go(-2);
+  await expect.poll(() => f.answers.length).toBe(1);
+  f.answers[0]!("keep");
+  await idle();
+  expect(guard.position.index).toBe(2);
+  expect(history.state.__wtNavigation).toEqual(guard.position);
+  f.scope.commit(f.value);
+  history.back();
+  await expect.poll(() => f.view.textContent).toBe("/guarded/b");
+});
+
+it("a replay interrupted at another indexed entry goes on by the distance from where it landed", async () => {
+  const f = fixture();
+  await guard.write("/guarded/b");
+  const b = history.state;
+  await guard.write("/guarded/c");
+  const c = history.state;
+  await guard.write("/guarded/d");
+  f.routes.length = 0;
+  f.edit();
+  history.back();
+  await expect.poll(() => f.answers.length).toBe(1);
+  const go = vi.spyOn(history, "go").mockImplementation(() => {});
+  f.answers[0]!("discard");
+  await expect.poll(() => go.mock.calls.length).toBe(1);
+  history.replaceState(b, "", "/guarded/b");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  expect(go).toHaveBeenLastCalledWith(1);
+  history.replaceState(c, "", "/guarded/c");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  await idle();
+  expect(f.routes).toEqual(["/guarded/c"]);
+});
+
+it("after a session suspension, Back to pages from before it starts a new history, asked or not", async () => {
+  const f = fixture();
+  await guard.write("/guarded/b");
+  await guard.write("/guarded/c");
+  const before = guard.position.epoch;
+  coordinator.forceReset();
+  guard.reset();
+  f.register();
+  history.back();
+  await expect.poll(() => f.view.textContent).toBe("/guarded/b");
+  expect(guard.position).toEqual({ epoch: expect.any(String), index: 0 });
+  expect(guard.position.epoch).not.toBe(before);
+  expect(history.state.__wtNavigation).toEqual(guard.position);
+  const clean = guard.position.epoch;
+  f.edit();
+  history.back();
+  await expect.poll(() => f.answers.length).toBe(1);
+  f.answers[0]!("discard");
+  await expect.poll(() => f.view.textContent).toBe("/guarded/a");
+  await idle();
+  expect(guard.position).toEqual({ epoch: expect.any(String), index: 0 });
+  expect([before, clean]).not.toContain(guard.position.epoch);
+  expect(history.state.__wtNavigation).toEqual(guard.position);
+});
+
+it("after a session suspension, Back to the same address from before it is replaced in place, so Keep leaves Back working", async () => {
+  const f = fixture();
+  await guard.write("/guarded/b");
+  await guard.write("/guarded/a?dev=1#keep");
+  coordinator.forceReset();
+  guard.reset();
+  f.register();
+  f.edit();
+  history.go(-2);
+  await expect.poll(() => f.answers.length).toBe(1);
+  f.answers[0]!("keep");
+  await idle();
+  expect(history.state.__wtNavigation).toEqual(guard.position);
+  f.scope.commit(f.value);
+  await guard.write("/guarded/c");
+  f.edit("edited again");
+  history.back();
+  await expect.poll(() => f.answers.length).toBe(2);
+  f.answers[1]!("keep");
+  await idle();
+  expect(location.pathname).toBe("/guarded/c");
+  f.scope.commit(f.value);
+  history.back();
+  await expect.poll(() => f.view.textContent).toBe("/guarded/a");
+});
+
+it("a session suspended after Discard, while Back during an edited write is still being undone, writes nothing", async () => {
+  const f = fixture();
+  await guard.write("/guarded/b");
+  f.routes.length = 0;
+  f.edit();
+  const result = guard.write("/guarded/c");
+  await expect.poll(() => f.answers.length).toBe(1);
+  const go = vi.spyOn(history, "go").mockImplementation(() => {});
+  const push = vi.spyOn(history, "pushState");
+  history.back();
+  await expect.poll(() => go.mock.calls.length).toBe(1);
+  expect(go).toHaveBeenLastCalledWith(1);
+  expect(new URL(guard.href).pathname).toBe("/guarded/b");
+  f.answers[0]!("discard");
+  await new Promise((resolve) => setTimeout(resolve));
+  coordinator.forceReset();
+  guard.reset();
+  await result;
+  expect(push).not.toHaveBeenCalled();
+  expect(f.routes).toEqual([]);
+  expect(location.pathname).toBe("/guarded/a");
+});
+
+it("after a Discarded Back is replayed, the next edited leave asks again", async () => {
+  const f = fixture();
+  await guard.write("/guarded/b");
+  f.edit();
+  history.back();
+  await expect.poll(() => f.answers.length).toBe(1);
+  f.answers[0]!("discard");
+  await expect.poll(() => f.view.textContent).toBe("/guarded/a");
+  f.edit("edited again");
+  void guard.write("/guarded/c");
+  await expect.poll(() => f.answers.length).toBe(2);
 });
