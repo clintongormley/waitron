@@ -35,6 +35,11 @@ export interface PayTaken {
 
 const money = (amount: string) => formatMoney(decimal(amount), currentLocale());
 
+/** "€30.00 by card on Garden Terrace Reader 2", with no line break at a space in the reader's name. */
+export function takenOnReaderText(amount: string, reader: string): string {
+  return fill(t("bill_pay.taken_on_reader"), { amount, reader: reader.replaceAll(" ", "\u00a0") });
+}
+
 export function nextPaymentActions(next: {
   body: TemplateResult | typeof nothing;
   label: string | TemplateResult;
@@ -84,9 +89,7 @@ export function paymentTaken(
       taken.reader === undefined || taken.charged === undefined
         ? nothing
         : html`<p data-pay-taken-reader>
-            ${t("bill_pay.taken_on_reader")
-              .replace("{amount}", () => money(taken.charged!))
-              .replace("{reader}", () => taken.reader!)}
+            ${takenOnReaderText(money(taken.charged!), taken.reader!)}
           </p>`
     }
     ${slip}

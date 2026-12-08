@@ -1,10 +1,19 @@
 import { html, nothing, render } from "lit";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, onTestFinished } from "vitest";
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import { partPaidScreen } from "./part-paid.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  loadPhoneFont,
+  measured,
+  mountWidget,
+  pageAt,
+  PHONE_FONT,
+  placeGlyphsFractionally,
+  resetPage,
+} from "./test-helpers.js";
 
 const originalLocale = currentLocale();
 afterEach(() => {
@@ -223,22 +232,19 @@ it("with a refusal and a slip that could not print, says both on the one refusal
   expect(alerts[0]!.classList.contains("form-message")).toBe(true);
 });
 
-it.each([
-  ["en", "Reader 2", "€30.00 by card on Reader\u00a02"],
-  ["es", "Lector 2", "30,00\u00a0€ con tarjeta en Lector\u00a02"],
-  ["en", "Bar", "€30.00 by card on Bar"],
-])("in %s keeps the reader %s whole on one line", async (locale, reader, sentence) => {
-  setLocale(locale as "en" | "es");
-  const card: BillPaymentView = {
-    ...received,
-    id: "card",
-    method: "card",
-    entry: "reader",
-    applied: "30.00",
-    tip: "0.00",
-    tendered: null,
-    change: null,
-  };
+const card: BillPaymentView = {
+  ...received,
+  id: "card",
+  method: "card",
+  entry: "reader",
+  applied: "30.00",
+  tip: "0.00",
+  tendered: null,
+  change: null,
+};
+
+/** The part-paid screen for a €30.00 card on `reader`. */
+async function mountCardOn(reader: string) {
   const balance: BillBalance = {
     workingOrderId: "wo-4",
     revision: 0,
@@ -268,8 +274,63 @@ it.each([
     }),
     el,
   );
-
   const paid = el.querySelector("till-paid-screen")!;
   await paid.updateComplete;
+  return paid;
+}
+
+/** The headline at 390 px in the phone font: the rects of the reader's name, one per line it is
+ * drawn on, and how wide the page is. */
+async function readerInHeadline(locale: string, reader: string) {
+  setLocale(locale as "en" | "es");
+  await pageAt(390, 844);
+  onTestFinished(resetPage);
+  const face = await loadPhoneFont();
+  onTestFinished(() => void document.fonts.delete(face));
+  const paid = await mountCardOn(reader);
+  Object.assign(paid.parentElement!.style, { position: "fixed", inset: "0" });
+  paid.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+  const block = paid.shadowRoot!.querySelector("wt-amount-block")!;
+  placeGlyphsFractionally(paid.shadowRoot!);
+  placeGlyphsFractionally(block.shadowRoot!);
+  await measured();
+  expect(getComputedStyle(block.shadowRoot!.querySelector("strong")!).fontFamily).toBe(PHONE_FONT);
+  const sentence = [...block.childNodes].find(
+    (node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim() !== "",
+  )!;
+  const words = sentence.textContent!;
+  const range = document.createRange();
+  range.setStart(sentence, words.indexOf(reader.split(" ")[0]!));
+  range.setEnd(sentence, words.trimEnd().length);
+  return {
+    lines: new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size,
+    name: range.getBoundingClientRect(),
+    pageWidth: document.documentElement.scrollWidth,
+  };
+}
+
+it.each([
+  ["en", "Bar Terrace Reader 2"],
+  ["es", "Lector de la terraza 2"],
+])("in %s at 390 px, draws the reader %s on one line in the headline", async (locale, reader) => {
+  const { lines, name, pageWidth } = await readerInHeadline(locale, reader);
+  expect(lines).toBe(1);
+  expect([name.left >= 0, name.right <= 390, pageWidth <= 390]).toEqual([true, true, true]);
+});
+
+it("at 390 px, keeps a reader name too long for one line inside the screen", async () => {
+  const { lines, name, pageWidth } = await readerInHeadline("en", "Garden Terrace Reader 2");
+  expect(lines).toBe(2);
+  expect([name.left >= 0, name.right <= 390, pageWidth <= 390]).toEqual([true, true, true]);
+});
+
+it.each([
+  ["en", "Reader 2", "€30.00 by card on Reader\u00a02"],
+  ["es", "Lector 2", "30,00\u00a0€ con tarjeta en Lector\u00a02"],
+  ["en", "Bar", "€30.00 by card on Bar"],
+  ["en", "Garden Terrace Reader 2", "€30.00 by card on Garden\u00a0Terrace\u00a0Reader\u00a02"],
+])("in %s keeps the reader %s whole on one line", async (locale, reader, sentence) => {
+  setLocale(locale as "en" | "es");
+  const paid = await mountCardOn(reader);
   expect(paid.sentence).toBe(sentence);
 });

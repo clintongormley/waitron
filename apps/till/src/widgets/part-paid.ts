@@ -8,7 +8,7 @@ import { paidPayment } from "../state/paid-payment.js";
 import type { PayPrinter } from "../state/pay-equipment.js";
 import type { PayInvoice } from "./pay-invoice-line.js";
 import { focusOnArrival, receiptLine, type PaidContinuation } from "./share-paid.js";
-import type { PayTaken } from "./payment-taken.js";
+import { takenOnReaderText, type PayTaken } from "./payment-taken.js";
 import { PAYMENT_METHODS } from "./bill-payments-list.js";
 
 interface PartPaid extends PaidContinuation {
@@ -43,19 +43,13 @@ export function partPaidScreen(paid: PartPaid): TemplateResult | null {
     .backLabel=${paid.place}
     .heading=${t("paid.title")}
     .subtitle=${fill(t("split_equally.subtitle_left"), { bill: paid.billName, amount })}
-    .sentence=${fill(
-      t(
-        payment.reader !== undefined
-          ? "bill_pay.taken_on_reader"
-          : payment.method === "card"
-            ? "paid.by_card"
-            : "paid.in_cash",
-      ),
-      {
-        amount: money(payment.amount),
-        reader: (payment.reader ?? "").replace(/ (?=\S+$)/, "\u00a0"),
-      },
-    )}
+    .sentence=${
+      payment.reader !== undefined
+        ? takenOnReaderText(money(payment.amount), payment.reader)
+        : fill(t(payment.method === "card" ? "paid.by_card" : "paid.in_cash"), {
+            amount: money(payment.amount),
+          })
+    }
     .receiptLine=${receiptLine(
       {
         ownReceipt: paid.payment.hasTicket,
