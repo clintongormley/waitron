@@ -867,7 +867,7 @@ describe("Table and bill actions", () => {
     expect(split).toEqual([{ workingOrderId: "wo-2" }]);
   });
 
-  it("a presented bill its guests left unpaid offers Nothing was served but no Reopen bill", async () => {
+  it("a presented bill its guests left unpaid offers Nothing was served and Reopen bill", async () => {
     const left = partyBill("wo-2", 2, "54.00", {
       status: "placed",
       receiptAvailable: true,
@@ -876,7 +876,7 @@ describe("Table and bill actions", () => {
     const el = await mountScreen({ bills: [left] });
 
     expect(item(el, "[data-cancel-credit]")).not.toBeNull();
-    expect(item(el, "[data-split-after-print]")).toBeNull();
+    expect(item(el, "[data-split-after-print]")).not.toBeNull();
   });
 
   it("offers a person who may not take payment no Reopen bill, and still Nothing was served", async () => {

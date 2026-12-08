@@ -112,15 +112,13 @@ export async function closeBillDeferredTx(
   const businessDay = businessDayAt(await resolveVenueClock(tx, cfg.nodeId), closedAt);
   const [order] = await tx.select().from(workingOrders).where(eq(workingOrders.id, billId));
   if (order === undefined) throw new AppError("working_order.not_open", { workingOrderId: billId });
-  const ineligible = (reason: IneligibleReason) =>
-    new AppError("deferred_close.ineligible", { workingOrderId: billId, reason });
+  const ineligible = (reason: IneligibleReason) => ineligibleBill(billId, reason);
   const finishing = request.partyFinish;
   const family =
     finishing === null || order.partyId === null ? null : await partyFamily(tx, finishing.partyId);
   if (finishing !== null && (order.partyId === null || !family!.includes(order.partyId)))
     throw invalid("partyFinish");
-  if (order.status === "settled") throw ineligible("final_without_deferral");
-  if (order.status === "abandoned") throw ineligible("void");
+  refuseFinishedOrder(order);
   if (order.revision !== request.expectedRevision)
     throw new AppError("working_order.out_of_date", {
       workingOrderId: billId,
@@ -130,32 +128,7 @@ export async function closeBillDeferredTx(
     operatorId: actorId,
     expectedEdit: request.expectedEdit,
   });
-  await assertBillHasNoUnsent(tx, billId);
-  if (
-    (await VENUE_SERVICE.findOrderContext(tx, billId))?.tablePayFirst === true &&
-    (await unsentDishLines(tx, billId, "ungrouped")).length > 0
-  )
-    throw new AppError("bill.pay_before_send", {});
-  await refusePendingPartPayment(tx, [billId], "any");
-  const sold = await chargedForASale(tx, billId);
-  if (sold !== undefined)
-    throw new AppError("deferred_close.ineligible", {
-      workingOrderId: billId,
-      reason: "sold_by_old_box",
-      ...sold,
-    });
-  if (isUnansweredCopy(order))
-    throw new AppError("copied_bill.unanswered", { workingOrderId: billId });
-  if ((await billsHoldingMoney(tx, [billId], { besidesAdvances: true })).has(billId))
-    throw ineligible("prior_payment");
-  await refuseRefundInProgress(tx, [billId]);
-  await refusePlacedPaymentInFlight(tx, [billId]);
-
-  const [issued] = await tx.select().from(sales).where(eq(sales.workingOrderId, billId));
-  if (issued !== undefined) {
-    if (issued.correctsSaleId !== null) throw ineligible("correction");
-    await refuseTouchedSale(tx, issued.id, ineligible);
-  }
+  const issued = await refuseUndeferrableBill(tx, order);
   if (canonicalJson(await deferredCloseChoice(tx, order, issued)) !== requestedChoice(request))
     throw new AppError("deferred_close.conflict", { workingOrderId: billId });
   let invoice: PricedInvoice | undefined;
@@ -248,6 +221,69 @@ export async function closeBillDeferredTx(
     result,
   });
   return result;
+}
+
+/** The close facts of an invoiced bill that passes the close's checks on the bill itself; null otherwise. */
+export async function readDeferredCloseOffer(tx: Transaction, workingOrderId: string) {
+  const [order] = await tx.select().from(workingOrders).where(eq(workingOrders.id, workingOrderId));
+  if (order === undefined) return null;
+  let issued: typeof sales.$inferSelect | undefined;
+  try {
+    refuseFinishedOrder(order);
+    issued = await refuseUndeferrableBill(tx, order);
+  } catch (error) {
+    if (error instanceof AppError) return null;
+    throw error;
+  }
+  return issued === undefined ? null : closeFacts(tx, order, issued);
+}
+
+function ineligibleBill(workingOrderId: string, reason: IneligibleReason): AppError {
+  return new AppError("deferred_close.ineligible", { workingOrderId, reason });
+}
+
+function refuseFinishedOrder(order: typeof workingOrders.$inferSelect): void {
+  if (order.status === "settled") throw ineligibleBill(order.id, "final_without_deferral");
+  if (order.status === "abandoned") throw ineligibleBill(order.id, "void");
+}
+
+/**
+ * Refuses a bill no deferred close may take, whatever the request says; returns its issued
+ * invoice, if it has one.
+ */
+async function refuseUndeferrableBill(
+  tx: Transaction,
+  order: typeof workingOrders.$inferSelect,
+): Promise<typeof sales.$inferSelect | undefined> {
+  const billId = order.id;
+  const ineligible = (reason: IneligibleReason) => ineligibleBill(billId, reason);
+  await assertBillHasNoUnsent(tx, billId);
+  if (
+    (await VENUE_SERVICE.findOrderContext(tx, billId))?.tablePayFirst === true &&
+    (await unsentDishLines(tx, billId, "ungrouped")).length > 0
+  )
+    throw new AppError("bill.pay_before_send", {});
+  await refusePendingPartPayment(tx, [billId], "any");
+  const sold = await chargedForASale(tx, billId);
+  if (sold !== undefined)
+    throw new AppError("deferred_close.ineligible", {
+      workingOrderId: billId,
+      reason: "sold_by_old_box",
+      ...sold,
+    });
+  if (isUnansweredCopy(order))
+    throw new AppError("copied_bill.unanswered", { workingOrderId: billId });
+  if ((await billsHoldingMoney(tx, [billId], { besidesAdvances: true })).has(billId))
+    throw ineligible("prior_payment");
+  await refuseRefundInProgress(tx, [billId]);
+  await refusePlacedPaymentInFlight(tx, [billId]);
+
+  const [issued] = await tx.select().from(sales).where(eq(sales.workingOrderId, billId));
+  if (issued !== undefined) {
+    if (issued.correctsSaleId !== null) throw ineligible("correction");
+    await refuseTouchedSale(tx, issued.id, ineligible);
+  }
+  return issued;
 }
 
 export async function readDeferredClosure(
@@ -519,14 +555,14 @@ async function deferredCloseChoice(
   };
 }
 
-/** What a close of this issued bill repeats, in its request's form; null while it has no invoice. */
-export async function readDeferredCloseFacts(tx: Transaction, workingOrderId: string) {
-  const [issued] = await tx.select().from(sales).where(eq(sales.workingOrderId, workingOrderId));
-  if (issued === undefined) return null;
-  const [order] = await tx.select().from(workingOrders).where(eq(workingOrders.id, workingOrderId));
-  const choice = await deferredCloseChoice(tx, order!, issued);
+async function closeFacts(
+  tx: Transaction,
+  order: typeof workingOrders.$inferSelect,
+  issued: typeof sales.$inferSelect,
+) {
+  const choice = await deferredCloseChoice(tx, order, issued);
   return {
-    revision: order!.revision,
+    revision: order.revision,
     total: centsToDecimal(issued.total),
     invoiceType: choice.invoiceType,
     recipient: choice.recipient,

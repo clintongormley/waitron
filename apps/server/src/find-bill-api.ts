@@ -4,7 +4,7 @@ import { readVenueClock, withTransaction, type Transaction } from "@waitron/db";
 import { profileAllows } from "@waitron/layouts";
 import { AppError, isUuid } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
-import { readDeferredCloseFacts } from "./deferred-close.js";
+import { readDeferredCloseOffer } from "./deferred-close.js";
 import { readFindBill, readFindBills } from "./find-bill-bills.js";
 import { findTransactionsRelation, readFindTransactions } from "./find-bill-transactions.js";
 import { parseBillsQuery, parseTransactionsQuery } from "./find-bill-query.js";
@@ -58,7 +58,7 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
           close:
             bill.collectionStatus === "left_without_paying" &&
             profileAllows(session.device, "close-deferred")
-              ? await readDeferredCloseFacts(tx, id)
+              ? await readDeferredCloseOffer(tx, id)
               : null,
         };
       });

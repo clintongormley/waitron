@@ -24,6 +24,7 @@ type RawBill = {
   party_id: string | null;
   bill_name: string | null;
   departed_tables: string | null;
+  party_state?: string | null;
   place?: string | null;
   zone_id: string | null;
   zone_name: string | null;
@@ -87,8 +88,12 @@ function findBillsRelation(
           join invoice_correction_refunds icr on icr.invoice_correction_id = ic.id
           join refunds tr on tr.id = icr.tender_refund_id
           where ic.original_sale_id = s.id and ic.state = 'filed' and +tr.state = 'completed')`;
+  // A received payment leaves a bill its guests left in collection, where Reopen bill is.
+  const outOfCollection = sql`exists(select 1 from bill_payments bp where bp.working_order_id = f.id
+          and (bp.state = 'pending'
+            or (bp.state = 'received' and f.collection_candidate = 'waiting_for_payment')))`;
   return sql`with facts as (
-    select wo.id, wo.opened_at, wo.order_number, wo.party_id,
+    select wo.id, wo.opened_at, wo.order_number, wo.party_id, p.state as party_state,
       case when ud.id is null then wo.bill_name else coalesce(wo.bill_name, wo.label) end as bill_name,
       wo.delivery_table_id,
       case when ud.id is not null then
@@ -135,7 +140,7 @@ function findBillsRelation(
   ), bills as (
     select f.*, z.name as zone_name,
       case when f.total_cents + f.corrections > 0
-        and not exists(select 1 from bill_payments bp where bp.working_order_id = f.id and bp.state in ('pending','received'))
+        and not ${outOfCollection}
         then f.collection_candidate else null end as collection_status,
       max(0, f.total_cents + f.corrections - f.paid_cents) as owing_cents,
       case when f.order_status = 'settled' then 'paid-not-handed-over'
@@ -148,7 +153,7 @@ function findBillsRelation(
 function filtered(query: BillsQuery): SQL {
   const clauses = [sql`r.search_rank is not null`];
   const kinds: SQL[] = [];
-  // Owed: the guests left with the bill unpaid. Not `collection_status`, which a part payment
+  // Owed: the guests left with the bill unpaid. Not `collection_status`, which a pending payment
   // clears. A departure always issues the invoice and places the bill; cancelling the bill abandons
   // its order.
   if (query.owed === true) kinds.push(sql`(r.departed_at is not null and r.owing_cents > 0)`);
@@ -176,6 +181,9 @@ const selection = sql`r.id, r.opened_at, r.order_number, r.party_id, r.bill_name
   exists(select 1 from sale_reissues x where x.original_sale_id = r.sale_id) as reissued,
   r.order_status, r.collection_status, r.departed_tables, r.invoice_type, r.recipient_tax_id,
   r.recipient_legal_name, r.recipient_identifier_type, r.recipient_identifier_country_code`;
+
+const reissuedToSql = sql`(select fs.counterparty_legal_name from sale_reissues x
+  join sales fs on fs.id = x.invoice_sale_id where x.original_sale_id = r.sale_id)`;
 
 function recipientOf(row: RawBill): BillRow["recipient"] {
   if (row.invoice_type !== "F1" || row.recipient_tax_id === null) return null;
@@ -277,14 +285,12 @@ export async function readFindBills(
   const replacementNumber = sql`(select rsr.code || '/' || rp.invoice_number from sale_reissues x
     join sales rp on rp.corrects_sale_id = x.invoice_sale_id and rp.replaces_original = 1
     join invoice_series rsr on rsr.id = rp.series_id where x.original_sale_id = r.sale_id)`;
-  const reissuedTo = sql`(select fs.counterparty_legal_name from sale_reissues x
-    join sales fs on fs.id = x.invoice_sale_id where x.original_sale_id = r.sale_id)`;
   const correctedTo = sql`(select group_concat(lv.counterparty_legal_name, ' ') from sale_reissues x
     join sales lv on lv.corrects_sale_id = x.invoice_sale_id where x.original_sale_id = r.sale_id)`;
   const ranked = sql`${relation}, named as materialized (select r.*, ${place} as place from bills r),
     ranked as materialized (
       select r.*, coalesce(${tableText}, r.bill_name, ${partyName}) as table_key,
-        ${query.q === "" ? sql`0` : sql`waitron_search_rank(${query.q}, r.bill_name, ${partyName}, ${searchTables}, cast(r.order_number as text), r.invoice_number, ${reissuedNumber}, ${replacementNumber}, ${reissuedTo}, ${correctedTo})`} as search_rank
+        ${query.q === "" ? sql`0` : sql`waitron_search_rank(${query.q}, r.bill_name, ${partyName}, ${searchTables}, cast(r.order_number as text), r.invoice_number, ${reissuedNumber}, ${replacementNumber}, ${reissuedToSql}, ${correctedTo})`} as search_rank
       from named r
     )`;
   const where = filtered(query);
@@ -303,14 +309,24 @@ export async function readFindBills(
   };
 }
 
+/** One bill, with `partyClosed` when its guests left it unpaid and its party has since closed: the
+ * one bill Reopen bill takes onto a table or the counter. */
 export async function readFindBill(
   tx: Transaction,
   workingOrderId: string,
   inZones?: OrderZoneCondition,
-): Promise<BillRow> {
-  const { rows } = await tx.execute<RawBill>(
-    sql`${findBillsRelation(await readPendingOff(tx, { bills: [workingOrderId] }), inZones, workingOrderId)} select ${selection} from bills r limit 1`,
+): Promise<BillRow & { partyClosed?: true; reissuedTo?: string }> {
+  const { rows } = await tx.execute<RawBill & { reissued_to: string | null }>(
+    sql`${findBillsRelation(await readPendingOff(tx, { bills: [workingOrderId] }), inZones, workingOrderId)} select ${selection}, r.party_state, ${reissuedToSql} as reissued_to from bills r limit 1`,
   );
   if (rows.length === 0) throw new AppError("working_order.not_found", { workingOrderId });
-  return (await projectBills(tx, rows))[0]!;
+  const projected = (await projectBills(tx, rows))[0]!;
+  const reissuedTo = rows[0]!.reissued_to;
+  const bill = reissuedTo === null ? projected : { ...projected, reissuedTo };
+  const partyState = rows[0]!.party_state;
+  return bill.collectionStatus === "left_without_paying" &&
+    partyState != null &&
+    partyState !== "open"
+    ? { ...bill, partyClosed: true }
+    : bill;
 }

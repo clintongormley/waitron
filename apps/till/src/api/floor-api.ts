@@ -198,7 +198,7 @@ export interface PartyBill {
   stillOwed?: string;
   /** The bill was closed as a deferred payment: the customer pays outside Waitron. */
   deferred?: true;
-  /** The customer's legal name on the full invoice the bill's receipt was made into. */
+  /** The customer's legal name on the full invoice the bill's sale was reissued as. */
   reissuedTo?: string;
   /** The printed bill this one was reopened from, by Reopen bill or by Pay for items on a printed bill; absent on any other bill. */
   reopenedFrom?: string;

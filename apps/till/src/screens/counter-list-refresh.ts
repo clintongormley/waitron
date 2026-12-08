@@ -89,6 +89,19 @@ export class CounterListRefresh {
   }
 
   /**
+   * The held list's {@link refreshAfterWrite}, read again while a newer read started meanwhile
+   * overtook it, so the rows installed when it returns come from a read made after the write,
+   * unless the last of its reads failed or `stop` says to give up.
+   */
+  async refreshHeldUntilNewest(stop: () => boolean): Promise<void> {
+    let request: number;
+    do {
+      request = this.#refreshGeneration.held + 1;
+      await this.refreshAfterWrite("held", "refresh.held");
+    } while (request !== this.#refreshGeneration.held && !stop());
+  }
+
+  /**
    * The lists a counter write changed, read in turn after its result is shown. The write's busy
    * flag is already cleared, so a read that never answers cannot hold the basket.
    */

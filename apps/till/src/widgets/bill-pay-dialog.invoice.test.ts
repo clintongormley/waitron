@@ -224,7 +224,7 @@ describe("Pay while the box's invoice choice is read again, which the till shows
     expect(take().disabled).toBe(true);
   });
 
-  it("keeps Close as deferred payment off", async () => {
+  it("keeps Defer payment off", async () => {
     const el = await mount({
       tableName: "Table 4",
       invoiceChoiceOffered: true,

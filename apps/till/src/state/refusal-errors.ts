@@ -1,3 +1,4 @@
+import { compareDecimal, decimal } from "@waitron/shared";
 import type { BillUnsent } from "../api/payments-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import { recoveryRefusalOf } from "../widgets/recovery-refusal.js";
@@ -275,4 +276,17 @@ export function billWriteError(error: unknown, cause: ExcessCause = "move"): Cou
 
 export function isPartyOutOfDate(error: unknown): boolean {
   return (error as { code?: string } | undefined)?.code === "party.out_of_date";
+}
+
+/** A Counter bill holding payments: what it still owes, or once it is overpaid, `bill.overpaid`
+ * when `reportOverpaid` and nothing otherwise. */
+export function billPaymentsNotice(
+  outstanding: string,
+  reportOverpaid: boolean,
+): CounterError | undefined {
+  return compareDecimal(decimal(outstanding), decimal("0")) < 0
+    ? reportOverpaid
+      ? { code: "bill.overpaid" }
+      : undefined
+    : { billPayments: outstanding };
 }

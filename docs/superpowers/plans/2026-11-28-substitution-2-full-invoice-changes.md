@@ -1104,6 +1104,9 @@ and any other refusal Reopen bill still makes. Risk triggers: fiscal (an R4 "I" 
 for an invoice nobody has paid yet), money (where the debt stays and what a later payment is due),
 and a cross-package contract (core's `ReissueRefusal` loses `unpaid`, which the till words). Full
 path, two Codex reviews; the owner lands it. **No schema change, no migration, no new error code.**
+_2026-12-07: as A1914 is built, `billReopenRefusal` still answers `bill.left_unpaid` for a bill
+left unpaid whose party has closed when the request names no table. See
+[2026-12-07-a1914-reopen-left-unpaid.md](2026-12-07-a1914-reopen-left-unpaid.md) §4._
 
 Every `file:line` here is branch `feat/a1643-pr7-give-back-customer` at `03a627fdd8`, read, unless
 a run is named. **The probe** (run): a throwaway worktree at `03a627fdd8` in a `mktemp -d` folder,
@@ -1282,6 +1285,8 @@ line rules, read). No new piece and no new format.
 | End line on the invoice | `customerChangeDone` (`customer-change-words.ts`) through `CustomerChangeFlow.lineFor` (`customer-change-flow.ts`) |
 | What the bill owes | the collection window's summary (`find_bill.owes`) and Pay's total, unchanged |
 | The pay-later sheet's customer (P28) | `deferredView`'s existing customer line (`state/deferred-close.ts:286-297`), with a different source |
+
+_2026-12-08: as built, Change customer sits in the found receipt's actions (`apps/till/src/widgets/ticket-actions.ts`), not the collection window; A1914 renamed Close as deferred payment to Defer payment._
 
 Pay's line is `pay-invoice-line.ts`'s own text and Change, not PR 7's `ChangeLine`; whether Pay
 moves onto that piece is outside this task (run: `rg -n "change-line" apps/till/src/widgets/pay-invoice-line.ts`

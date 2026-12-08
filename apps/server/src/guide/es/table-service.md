@@ -623,7 +623,8 @@ En el ticket de una mesa que descontó pagos con su propio ticket o factura, **D
 puede devolver lo que tienen esos pagos, después de los pagos propios del ticket. Sus tickets o
 facturas se registran entonces a cero y el ticket de la mesa se rectifica sin ellos. Una vez que la
 cuenta ha descontado un pago así, **Devolución** en el ticket o factura propios del pago solo devuelve
-su propina, salvo que la cuenta se imprimiera, no se pagara nada más en ella y ya no se pueda reabrir.
+su propina, salvo que la cuenta sea un pedido de mostrador cuyo ticket se emitió sin que se pagara
+nada más en él.
 
 Elige un motivo en **Por qué**. Si eliges uno como **Otro motivo**, escribe también una nota. Pulsa
 **Siguiente**.
@@ -1078,7 +1079,15 @@ el cliente vuelva a pagar, abre la cuenta desde la franja de cuentas, arriba en 
 mesa sigue abierta mientras quede otra cuenta por cerrar o comida pagada por servir. Sirve lo que
 queda y elige **Cerrar mesa** cuando todos hayan terminado.
 
-Una cuenta que sigue abierta al terminar el día de trabajo recibe entonces su ticket, sin
+Si los clientes vuelven para dividir la cuenta, o la salida se registró por error, reábrela. Mientras
+la mesa siga abierta, abre **⋮** y elige **Reabrir cuenta** bajo esa cuenta. Cuando la mesa ya se ha
+cerrado, abre la cuenta en **Buscar cuenta**, elige **Reabrir cuenta** y después **El mostrador** o
+una mesa libre u ocupada en **Reabrir en**: la cuenta reabierta pasa allí. En el mostrador se abre
+como pedido de mostrador y se cobra allí como cualquier otro. Los platos que se detuvieron al
+registrar la salida siguen detenidos en la cuenta reabierta y se siguen cobrando. Para quitar ese
+cobro, usa **Descuento…** en el plato.
+
+Una cuenta de mesa que sigue abierta al terminar el día de trabajo recibe entonces su ticket, sin
 imprimirlo. Cóbrala con **Cobrar** o registra una salida sin pagar. Una cuenta con platos en espera
 o sin enviar sigue abierta. Una cuenta con una devolución en curso de un pago que tiene su propio
 ticket o factura sigue abierta hasta que esa devolución se termine o se anule. Una cuenta que este servidor
@@ -1134,7 +1143,8 @@ anula el ticket y reabre la cuenta, lista para [**Mover platos**](table-service.
 Lo ya pagado cuenta para ella. Sus descuentos vuelven a la cuenta reabierta, y puedes quitarlos
 antes de volver a imprimirla. En una factura completa, una factura rectificativa la anula; la
 cuenta reabierta, y cada cuenta nueva a la que muevas sus platos, empieza como factura completa al
-mismo cliente. Necesitas **Cobrar pagos** para reabrir una cuenta.
+mismo cliente. Necesitas **Cobrar pagos** para reabrir una cuenta. También se puede reabrir una
+cuenta cuyos clientes se fueron sin pagar.
 Si **Reabrir cuenta** muestra platos sin servir, elige **Marcar enviados como servidos**, que solo
 aparece en un dispositivo cuyo perfil **Entrega pedidos**, para los que llegaron. Cuando algo de la cuenta ya se ha servido y no se ha pagado nada, **Parar estos platos y
 reabrir**, que solo aparece en un dispositivo cuyo perfil **Toma pedidos**, para cada plato que siga en la lista y lo deja fuera de la cuenta reabierta, salvo uno que
@@ -1770,19 +1780,18 @@ cobró pero el pago no se registró, elige **Comprobar pagos con tarjeta / acced
 a cobrar una tarjeta que sabes que ya se ha cobrado. Si falla la comprobación, sigue
 [Falló la comprobación de un cobro con tarjeta](table-service.md#card-check-failed).
 
-## Cerrar una cuenta como pago aplazado {#deferred-payment}
+## Aplazar el pago {#deferred-payment}
 
-Úsalo cuando el cliente vaya a pagar toda la cuenta más tarde, fuera de Waitron. Abre **Cobrar** en
-la cuenta y elige **Cerrar como pago aplazado** (donde se ofrezca **Toda la cuenta**, elígela
+Úsalo cuando el cliente vaya a pagar la cuenta más tarde, fuera de Waitron. Abre **Cobrar** en
+la cuenta y elige **Aplazar el pago** (donde se ofrezca **Toda la cuenta**, elígela
 antes). Comprueba la cuenta, la factura y el total, y confirma. Waitron emite la factura si aún no se ha emitido y cierra la cuenta
 definitivamente. No registra ningún pago de la cuenta, ni ahora ni después, y la cuenta muestra
 **Pago aplazado** desde entonces.
-Para una cuenta cuyos clientes se fueron sin pagar, ábrela en **Buscar cuenta** y elige **Cerrar
-como pago aplazado** allí.
+Para una cuenta cuyos clientes se fueron sin pagar, ábrela en **Buscar cuenta** y elige **Aplazar el
+pago** allí.
 
-El botón solo aparece en una cuenta sin nada cobrado. En la cuenta de una mesa, todos los platos
-tienen que estar servidos o cancelados antes; en el mostrador, la cuenta tiene que llevar factura
-simplificada. Un responsable lo permite en un dispositivo activando **Cierra cuentas
+En la cuenta de una mesa, todos los platos tienen que estar servidos o cancelados antes; en el
+mostrador, la cuenta tiene que llevar factura simplificada. Un responsable lo permite en un dispositivo activando **Cierra cuentas
 como pago aplazado** en el perfil del dispositivo, en **Perfiles de dispositivo** del panel.
 
 El ticket y la factura piden al cliente que pague por transferencia bancaria, con el número de

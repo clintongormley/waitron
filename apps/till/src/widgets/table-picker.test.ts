@@ -1,0 +1,187 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { render } from "lit";
+import type { WtChoiceTile } from "@waitron/ui/src/components/wt-choice-tile.js";
+import { pickableTables, tablePicker } from "./table-picker.js";
+import { codeMessage } from "../i18n/codes.js";
+import type { FloorZone, TableParty, TableState } from "../api/floor-api.js";
+
+const tableRow = (id: string, label: string, over: Partial<TableState> = {}): TableState => ({
+  id,
+  label,
+  zoneId: "z1",
+  state: "free",
+  condition: "free",
+  hasOpenTab: false,
+  pendingDeliveries: 0,
+  pendingToServe: 0,
+  readyToServe: 0,
+  timingBand: "fresh",
+  nextReservation: null,
+  today: null,
+  signals: [],
+  party: null,
+  shortName: over.label ?? label,
+  ...over,
+});
+
+const party = (id: string, name: string | null, tableId: string): TableParty => ({
+  kitchenNote: { scope: { partyId: id }, note: null, revision: 0, ownerRevision: 1 },
+  id,
+  revision: 1,
+  guestCount: 2,
+  state: "open",
+  name,
+  displayName: name ?? "Table 3",
+  openingBillId: null,
+  outstanding: "0.00",
+  billCount: 1,
+  tableIds: [tableId],
+  unsentDrafts: [],
+  reminder: null,
+});
+
+const zone = (id: string, over: Partial<FloorZone> = {}): FloorZone => ({
+  closesAt: null,
+  closed: false,
+  id,
+  name: id,
+  displayOrder: 0,
+  active: true,
+  hasPlan: true,
+  layoutSetName: null,
+  layoutDue: null,
+  serviceMode: "table_tab",
+  ...over,
+});
+
+let host: HTMLElement | undefined;
+afterEach(() => host?.remove());
+
+function draw(
+  tables: TableState[],
+  options: {
+    zones?: FloorZone[];
+    picked?: TableState[];
+    empty?: string;
+    counter?: { closed: boolean; pick: () => void };
+  } = {},
+): HTMLElement {
+  host = document.createElement("div");
+  document.body.append(host);
+  render(
+    tablePicker(tables, (table) => options.picked?.push(table), {
+      empty: options.empty ?? "Nothing here.",
+      zones: options.zones,
+      counter: options.counter,
+    }),
+    host,
+  );
+  return host;
+}
+
+const tiles = (root: HTMLElement) =>
+  [...root.querySelectorAll<WtChoiceTile>("[data-target]")].map((tile) => ({
+    tag: tile.localName,
+    id: tile.dataset.target,
+    label: tile.label,
+    hint: tile.hint,
+    disabled: tile.disabled,
+  }));
+
+describe("tablePicker", () => {
+  it("draws every table as a tile with its condition as the hint", async () => {
+    const root = draw([
+      tableRow("t2", "Table 2"),
+      tableRow("t3", "Table 3", { party: party("p3", null, "t3") }),
+      tableRow("t4", "Table 4", { party: party("p4", "Ana", "t4") }),
+    ]);
+
+    expect(tiles(root)).toEqual([
+      { tag: "wt-choice-tile", id: "t2", label: "Table 2", hint: "Free", disabled: false },
+      { tag: "wt-choice-tile", id: "t3", label: "Table 3", hint: "Seated", disabled: false },
+      { tag: "wt-choice-tile", id: "t4", label: "Table 4", hint: "Seated: Ana", disabled: false },
+    ]);
+  });
+
+  it("marks a table in a closed zone, and greys a blocked table showing only its state", () => {
+    const picked: TableState[] = [];
+    const root = draw(
+      [
+        tableRow("t8", "Terrace 1", { zoneId: "terrace" }),
+        tableRow("t5", "Table 5", { condition: "needs_clearing" }),
+      ],
+      { zones: [zone("z1"), zone("terrace", { closed: true })], picked },
+    );
+
+    expect(tiles(root)).toEqual([
+      expect.objectContaining({ id: "t8", hint: "Free · Closed", disabled: false }),
+      expect.objectContaining({ id: "t5", hint: "Needs clearing", disabled: true }),
+    ]);
+    expect(root.querySelector("[data-target-reason]")).toBeNull();
+    expect(root.textContent).not.toContain(codeMessage("table.needs_clearing"));
+    root.querySelector<HTMLElement>('[data-target="t5"]')!.click();
+    root.querySelector<HTMLElement>('[data-target="t8"]')!.click();
+    expect(picked.map((table) => table.id)).toEqual(["t8"]);
+  });
+
+  it("with no tables, shows the caller's words as one centred empty-list sentence", () => {
+    const root = draw([], { empty: "No tables to choose from." });
+
+    expect(tiles(root)).toEqual([]);
+    const empty = root.querySelectorAll(".empty-read-message");
+    expect(empty).toHaveLength(1);
+    expect(empty[0]!.textContent!.trim()).toBe("No tables to choose from.");
+  });
+});
+
+describe("tablePicker's counter row", () => {
+  it("draws The counter first, above the tables, and tapping it picks the counter", () => {
+    let counterPicks = 0;
+    const picked: TableState[] = [];
+    const root = draw([tableRow("t2", "Table 2")], {
+      picked,
+      counter: { closed: false, pick: () => counterPicks++ },
+    });
+
+    expect(tiles(root).map(({ id, label, hint }) => ({ id, label, hint }))).toEqual([
+      { id: "counter", label: "The counter", hint: "" },
+      { id: "t2", label: "Table 2", hint: "Free" },
+    ]);
+    root.querySelector<HTMLElement>('[data-target="counter"]')!.click();
+    expect(counterPicks).toBe(1);
+    expect(picked).toEqual([]);
+  });
+
+  it("marks a closed counter Closed, and keeps it above the empty-list sentence when there is no table", () => {
+    const root = draw([], {
+      empty: "No tables to choose from.",
+      counter: { closed: true, pick: () => {} },
+    });
+
+    expect(tiles(root)).toEqual([expect.objectContaining({ id: "counter", hint: "Closed" })]);
+    const empty = root.querySelectorAll(".empty-read-message");
+    expect(empty).toHaveLength(1);
+    expect(empty[0]!.textContent!.trim()).toBe("No tables to choose from.");
+    expect(
+      root.querySelector('[data-target="counter"]')!.compareDocumentPosition(empty[0]!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+});
+
+describe("pickableTables", () => {
+  it("leaves out a free table in a zone that seats no guests and sorts by shown name", () => {
+    const bar = zone("bar", { serviceMode: "prepay" });
+    const picked = pickableTables(
+      [
+        tableRow("t10", "Table 10"),
+        tableRow("b1", "Bar 1", { zoneId: "bar" }),
+        tableRow("b2", "Bar 2", { zoneId: "bar", party: party("p", "Luis", "b2") }),
+        tableRow("t2", "Table 2"),
+      ],
+      [zone("z1"), bar],
+    );
+
+    expect(picked.map((table) => table.id)).toEqual(["b2", "t2", "t10"]);
+  });
+});

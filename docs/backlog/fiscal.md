@@ -113,11 +113,12 @@ failed: the table's invoice took the advance off, or is not fully paid yet (deci
 Counter order whose ticket took a deposit off cannot be cancelled (`bill.payments_received`, the
 same test file). Category sales count an advance's own corrective
 under payments on account, not under the dishes (D2 (a),
-[the 5 Dec plan §3.6](../superpowers/plans/2026-12-05-a1885-deposit-corrective.md)). A printed
-table's bill that cannot be reopened and has nothing paid on it (its party left unpaid, or a bill
-away from a table) still gives the advance back by a plain refund that files nothing
-(`apps/server/src/reopen-with-advance.test.ts`, "a printed bill its party left unpaid cannot be
-reopened, …"). While the table's invoice is not paid in full and its bill can
+[the 5 Dec plan §3.6](../superpowers/plans/2026-12-05-a1885-deposit-corrective.md)). A Counter
+order whose ticket was issued with nothing paid on it cannot be reopened, so it still gives the
+advance back by a plain refund that files nothing (`apps/server/src/give-back-advances.test.ts`,
+"… while its Counter order's ticket was issued unpaid …"). A table's bill its party left unpaid is
+reopened like any other (`apps/server/src/reopen-with-advance.test.ts`, "a printed bill its party
+left unpaid: Refund a payment on the advance is refused `reopenBill`, …"). While the table's invoice is not paid in full and its bill can
 be reopened, the advance goes back on the reopened bill (`reopenBill`; the owner's choice (c) of
 2026-11-25, in the ADVISER-SPLIT-AFTER-PRINT note). So that a correction opened before the table's
 invoice cannot file a credit note after it, the table's invoice is held back while a correction of

@@ -130,14 +130,15 @@ describe("the till's Spanish Clear snooze label, and no aplazar for snooze in th
     expect(catalogues["es-ES"]?.["table.reminder_clear_snooze"]).toBe("Cancelar posponer");
   });
 
-  // "Pago aplazado" is the owner's word for a deferred payment (2026-11-11), not snooze.
+  // "Pago aplazado" is the owner's word for a deferred payment (2026-11-11), not snooze; its
+  // button is "Aplazar el pago" (owner, 2026-12-07: "Defer payment").
+  const DEFER_PAYMENT_KEY: StringKey = "deferred_close.title";
   const DEFERRED_PAYMENT_KEYS = new Set<StringKey>([
     "find_page.deferred",
     "find_page.joined_deferred",
     "floor.deferred",
     "table.bill_deferred",
     "waiting.deferred_not_handed_over",
-    "deferred_close.title",
     "deferred_close.ticket_unread",
     "deferred_close.already_closed",
     "deferred_close.counter_full_invoice",
@@ -145,12 +146,16 @@ describe("the till's Spanish Clear snooze label, and no aplazar for snooze in th
 
   it("has no Spanish catalogue string that says aplazar, other than a deferred payment", () => {
     const snoozeTermEntries = Object.entries(catalogues["es-ES"] ?? {}).filter(
-      ([key, text]) => /aplaz/i.test(text) && !DEFERRED_PAYMENT_KEYS.has(key as StringKey),
+      ([key, text]) =>
+        /aplaz/i.test(text) &&
+        !DEFERRED_PAYMENT_KEYS.has(key as StringKey) &&
+        key !== DEFER_PAYMENT_KEY,
     );
     expect(snoozeTermEntries).toEqual([]);
     for (const key of DEFERRED_PAYMENT_KEYS) {
       expect(catalogues["es-ES"]?.[key]).toMatch(/pago aplazado/i);
     }
+    expect(catalogues["es-ES"]?.[DEFER_PAYMENT_KEY]).toBe("Aplazar el pago");
   });
 });
 

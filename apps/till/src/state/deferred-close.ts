@@ -12,7 +12,7 @@ import type { CapabilityFlag } from "../layout.js";
 import type { DeferredCloseBill } from "../widgets/deferred-close-dialog.js";
 import { shownReceiptLanguage } from "../widgets/receipt-language.js";
 
-/** Whether Pay offers Close as deferred payment: not at all, switched off with why, or usable. */
+/** Whether Pay offers Defer payment: not at all, switched off with why, or usable. */
 export type DeferredOffer =
   { state: "hidden" } | { state: "off"; reason: StringKey } | { state: "offered" };
 

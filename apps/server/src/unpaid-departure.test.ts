@@ -266,6 +266,32 @@ it("an invoiced unpaid departure cannot become a counter waiting order", async (
   );
 });
 
+it("Move bill still refuses an invoiced unpaid departure, its party closed, a table to go to", async () => {
+  const party = await seatedWith(venue, "Steak");
+  const departed = await depart(party.partyId, {
+    expectedPartyRevision: revisionOf(party.partyId),
+    reason: "Guest left without paying",
+  });
+  expect(departed.status).toBe(200);
+  expect((await partyState(party.partyId)).state).toBe("closed");
+  const path = `/api/bills/${party.tabId}/move`;
+  const moved = await send(
+    venue.app,
+    supervisorCookie,
+    "POST",
+    path,
+    await observedMoveBillBody(venue.db, path, {
+      to: { tableId: party.tableId },
+      otherPartyId: null,
+      partyId: party.partyId,
+      expectedPartyRevision: revisionOf(party.partyId),
+    }),
+  );
+  expect(moved.status).toBe(409);
+  expect(moved.json).toMatchObject({ code: "party.not_open" });
+  expect(await tableHeldBy(party.tableId)).toBeNull();
+});
+
 describe("recording that a table left without paying", () => {
   it("issues a saved full invoice when the party leaves without paying", async () => {
     const party = await seatedWith(venue, "Red wine bottle");

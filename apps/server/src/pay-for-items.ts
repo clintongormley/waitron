@@ -440,8 +440,7 @@ async function reopenIfPrinted(
     cfg,
     sent.fromBillId,
     operator,
-    bill,
-    { stopUnserved: false, mayStop: mayStopDishes(device) },
+    { read: bill, stop: { stopUnserved: false, mayStop: mayStopDishes(device) } },
   );
   const picks = sent.picks.map((pick) => {
     const copy = lineCopies.get(pick.lineId);

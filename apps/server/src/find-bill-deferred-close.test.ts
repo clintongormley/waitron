@@ -1,26 +1,37 @@
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { deviceProfiles, withTransaction, workingOrders } from "@waitron/db";
+import {
+  billPayments,
+  deviceProfiles,
+  invoiceSeries,
+  sales,
+  withTransaction,
+  workingOrders,
+} from "@waitron/db";
+import { recordCorrection } from "@waitron/core";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { startManagementSession } from "@waitron/identity";
+import { loginWithPin, startManagementSession } from "@waitron/identity";
 import { validateCapabilities } from "@waitron/layouts";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { venueFiscalSelection } from "@waitron/provisioning";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
 import { ALL_MODULES } from "./modules.js";
 import { mountVenueSettingsApi } from "./venue-settings-api.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { inTx, partyRevisionOf, seatedWith, send } from "./testing/bill-venue.js";
 import { RECIPIENT, deferredCloseVenue } from "./testing/deferred-close-fixture.js";
+import { payPart } from "./testing/full-invoice-give-back.js";
 import { printOrderForTest } from "./testing/issue-order.js";
 import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
-import type { readDeferredCloseFacts } from "./deferred-close.js";
+import { readDeferredCloseOffer } from "./deferred-close.js";
+import type { CloseDeferredRequest } from "./deferred-close-types.js";
 import "./errors.js";
 
-type CloseFacts = NonNullable<Awaited<ReturnType<typeof readDeferredCloseFacts>>>;
+type CloseFacts = NonNullable<Awaited<ReturnType<typeof readDeferredCloseOffer>>>;
 
 const store = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 
@@ -33,6 +44,99 @@ async function allowCloseDeferred(t: Kit): Promise<void> {
         .update(deviceProfiles)
         .set({ capabilities: [...validateCapabilities(profile.capabilities), "close-deferred"] })
         .where(eq(deviceProfiles.id, profile.id));
+  });
+}
+
+type Party = Awaited<ReturnType<typeof seatedWith>>;
+
+/** The party's guests leave without paying the bill, which closes the party. */
+async function departed(t: Kit, party: Party): Promise<void> {
+  const left = await send(
+    t.venue.app,
+    t.venue.cookie,
+    "POST",
+    `/api/parties/${party.partyId}/unpaid-departure`,
+    {
+      billId: party.tabId,
+      expectedPartyRevision: await partyRevisionOf(t.venue, party.tabId),
+      reason: "Left without paying",
+      override: { personId: t.venue.adminId, pin: "1234" },
+    },
+  );
+  expect(left.status, JSON.stringify(left.json)).toBe(200);
+}
+
+/** close-deferred as Find a bill sends it from the bill's close facts and edit state. */
+/** Posts the request staff would send for the bill as it stands now, as the till sends it. */
+async function closeDeferredAsRequested(t: Kit, billId: string, total: string, edit: unknown) {
+  const body: Record<string, unknown> = {
+    ...(await t.requestFor(billId, total, null, {
+      expectedEdit: edit as CloseDeferredRequest["expectedEdit"],
+    })),
+  };
+  delete body.id;
+  return send(
+    t.venue.app,
+    t.venue.cookie,
+    "POST",
+    `/api/working-orders/${billId}/close-deferred`,
+    body,
+  );
+}
+
+async function closeDeferred(t: Kit, billId: string, facts: CloseFacts, edit: unknown) {
+  return send(t.venue.app, t.venue.cookie, "POST", `/api/working-orders/${billId}/close-deferred`, {
+    submissionId: randomUUID(),
+    expectedRevision: facts.revision,
+    expectedEdit: edit,
+    expectedTotal: facts.total,
+    invoiceType: facts.invoiceType,
+    recipient: facts.recipient,
+    receiptLanguage: facts.receiptLanguage,
+    delivery: facts.invoiceDelivery ?? null,
+    partyFinish: null,
+  });
+}
+
+/** Files a corrective invoice taking 1.10 off the bill's invoice. */
+async function correctInvoice(t: Kit, billId: string): Promise<void> {
+  await inTx(t.venue, async (tx) => {
+    const [invoice] = await tx
+      .select({ id: sales.id })
+      .from(sales)
+      .where(and(eq(sales.workingOrderId, billId), isNull(sales.correctsSaleId)));
+    const [series] = await tx
+      .select({ id: invoiceSeries.id })
+      .from(invoiceSeries)
+      .where(
+        and(eq(invoiceSeries.nodeId, t.venue.cfg.nodeId), eq(invoiceSeries.purpose, "corrective")),
+      );
+    const session = await loginWithPin(tx, {
+      deviceId: t.venue.deviceId,
+      personId: t.venue.adminId,
+      pin: "1234",
+    });
+    await recordCorrection(tx, t.venue.backend, {
+      operationDescription: "Restaurant",
+      origin: t.venue.cfg.origin,
+      nodeId: t.venue.cfg.nodeId,
+      seriesId: brandSeriesId(series!.id),
+      correctsSaleId: brandSaleId(invoice!.id),
+      total: "-1.10",
+      lines: [
+        {
+          lineNo: 1,
+          name: "Discount",
+          descriptions: { [t.venue.cfg.locale]: "Discount" },
+          quantity: "-1",
+          unitPrice: "1.00",
+          vatRate: "10.00",
+          lineTotal: "-1.00",
+        },
+      ],
+      clock: t.venue.clock,
+      authz: { sessionId: session.id },
+    });
   });
 }
 
@@ -56,20 +160,7 @@ async function leftUnpaidFullInvoice(t: Kit): Promise<string> {
       })
       .where(eq(workingOrders.id, party.tabId)),
   );
-  const partyRevision = await partyRevisionOf(t.venue, party.tabId);
-  const departed = await send(
-    t.venue.app,
-    t.venue.cookie,
-    "POST",
-    `/api/parties/${party.partyId}/unpaid-departure`,
-    {
-      billId: party.tabId,
-      expectedPartyRevision: partyRevision,
-      reason: "Se marcharon",
-      override: { personId: t.venue.adminId, pin: "1234" },
-    },
-  );
-  expect(departed.status, JSON.stringify(departed.json)).toBe(200);
+  await departed(t, party);
   return party.tabId;
 }
 
@@ -119,6 +210,171 @@ describe("GET /api/bills/:id's close facts", () => {
   });
 });
 
+describe("GET /api/bills/:id's party state", () => {
+  it("says a left-unpaid table bill's party has closed, which Reopen bill then needs a table for", async () => {
+    const t = await deferredCloseVenue(store.db);
+    const billId = await leftUnpaidFullInvoice(t);
+
+    const read = await send(t.venue.app, t.venue.cookie, "GET", `/api/bills/${billId}`);
+    expect(read.status).toBe(200);
+    expect(read.json).toMatchObject({ collectionStatus: "left_without_paying", partyClosed: true });
+  });
+
+  it("leaves it out for an issued bill whose guests have not left", async () => {
+    const t = await deferredCloseVenue(store.db);
+    const party = await seatedWith(t.venue, "House salad");
+    await printOrderForTest(
+      {
+        db: t.venue.db,
+        backend: t.venue.backend,
+        clock: t.venue.clock,
+        admission: testTradingAdmission(),
+      },
+      t.venue.cfg,
+      party.tabId,
+      t.venue.operatorId,
+    );
+
+    const read = await send(t.venue.app, t.venue.cookie, "GET", `/api/bills/${party.tabId}`);
+    expect(read.status).toBe(200);
+    expect(read.json).not.toHaveProperty("partyClosed");
+  });
+});
+
+describe("GET /api/bills/:id on a printed bill holding money whose guests left it unpaid", () => {
+  /** House salad (12.00) with `paid` on it, printed, then left unpaid, which closes its party. */
+  async function leftUnpaidHolding(t: Kit, paid: "deposit" | "part"): Promise<Party> {
+    const party = await seatedWith(t.venue, "House salad");
+    await payPart(
+      t.venue,
+      party.tabId,
+      { cash: "5.00" },
+      paid === "deposit" ? { ownReceipt: true } : {},
+    );
+    await print(t, party);
+    await departed(t, party);
+    return party;
+  }
+
+  async function print(t: Kit, party: Party): Promise<void> {
+    await printOrderForTest(
+      {
+        db: t.venue.db,
+        backend: t.venue.backend,
+        clock: t.venue.clock,
+        admission: testTradingAdmission(),
+      },
+      t.venue.cfg,
+      party.tabId,
+      t.venue.operatorId,
+    );
+  }
+
+  it("offers a bill whose deposit its receipt took off for collection, with the close Defer payment takes, once its party has closed", async () => {
+    const t = await deferredCloseVenue(store.db);
+    await allowCloseDeferred(t);
+    const party = await leftUnpaidHolding(t, "deposit");
+
+    const read = await send(t.venue.app, t.venue.cookie, "GET", `/api/bills/${party.tabId}`);
+
+    expect(read.status).toBe(200);
+    expect(read.json).toMatchObject({
+      collectionStatus: "left_without_paying",
+      partyClosed: true,
+      paid: "5.00",
+      stillOwed: "7.00",
+      close: { total: "7.00" },
+    });
+    const closed = await closeDeferred(
+      t,
+      party.tabId,
+      read.json.close as CloseFacts,
+      read.json.edit,
+    );
+    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+    expect(closed.json).toMatchObject({ classification: "deferred_payment", total: "7.00" });
+  });
+
+  it("offers no close on a bill whose deposit its receipt took off once a corrective invoice has corrected it, which Defer payment refuses", async () => {
+    const t = await deferredCloseVenue(store.db);
+    await allowCloseDeferred(t);
+    const party = await leftUnpaidHolding(t, "deposit");
+    await correctInvoice(t, party.tabId);
+
+    const read = await send(t.venue.app, t.venue.cookie, "GET", `/api/bills/${party.tabId}`);
+
+    expect(read.status).toBe(200);
+    expect(read.json).toMatchObject({
+      collectionStatus: "left_without_paying",
+      partyClosed: true,
+      stillOwed: "5.90",
+      close: null,
+    });
+    const refused = await closeDeferredAsRequested(t, party.tabId, "7.00", read.json.edit);
+    expect(refused.status, JSON.stringify(refused.json)).toBe(409);
+    expect(refused.json).toMatchObject({
+      code: "deferred_close.ineligible",
+      params: { reason: "correction" },
+    });
+  });
+
+  it("offers a part-paid bill for collection once its party has closed, with no close, which Defer payment refuses", async () => {
+    const t = await deferredCloseVenue(store.db);
+    await allowCloseDeferred(t);
+    const party = await leftUnpaidHolding(t, "part");
+
+    const read = await send(t.venue.app, t.venue.cookie, "GET", `/api/bills/${party.tabId}`);
+
+    expect(read.status).toBe(200);
+    expect(read.json).toMatchObject({
+      collectionStatus: "left_without_paying",
+      partyClosed: true,
+      paid: "5.00",
+      stillOwed: "7.00",
+      close: null,
+    });
+    const refused = await closeDeferredAsRequested(t, party.tabId, "12.00", read.json.edit);
+    expect(refused.status, JSON.stringify(refused.json)).toBe(409);
+    expect(refused.json).toMatchObject({
+      code: "deferred_close.ineligible",
+      params: { reason: "prior_payment" },
+    });
+  });
+
+  it("keeps collection from a printed part-paid bill whose guests are still seated, and from a left-unpaid bill a payment is still pending on", async () => {
+    const t = await deferredCloseVenue(store.db);
+    await allowCloseDeferred(t);
+    const seated = await seatedWith(t.venue, "House salad");
+    await payPart(t.venue, seated.tabId, { cash: "5.00" });
+    await print(t, seated);
+    const pending = await seatedWith(t.venue, "House salad");
+    await print(t, pending);
+    await departed(t, pending);
+    await inTx(t.venue, (tx) =>
+      tx.insert(billPayments).values({
+        workingOrderId: pending.tabId,
+        submissionId: randomUUID(),
+        fingerprint: "f",
+        kind: "contribution",
+        method: "cash",
+        applied: 100,
+        tip: 0,
+        tendered: 100,
+        state: "pending",
+        requestedBy: t.venue.operatorId,
+        ...t.venue.cfg.origin,
+      }),
+    );
+
+    for (const billId of [seated.tabId, pending.tabId]) {
+      const read = await send(t.venue.app, t.venue.cookie, "GET", `/api/bills/${billId}`);
+      expect(read.status).toBe(200);
+      expect(read.json).toMatchObject({ collectionStatus: null, close: null });
+      expect(read.json).not.toHaveProperty("partyClosed");
+    }
+  });
+});
+
 describe("GET /api/bills/:id, then close-deferred from what it read", () => {
   it("closes a left-unpaid full invoice from the read's values after the venue's language changed", async () => {
     const t = await deferredCloseVenue(store.db);
@@ -152,23 +408,7 @@ describe("GET /api/bills/:id, then close-deferred from what it read", () => {
     const facts = read.json.close as CloseFacts;
     expect(facts.receiptLanguage).toBe(stored!.locale);
 
-    const answer = await send(
-      t.venue.app,
-      t.venue.cookie,
-      "POST",
-      `/api/working-orders/${billId}/close-deferred`,
-      {
-        submissionId: randomUUID(),
-        expectedRevision: facts.revision,
-        expectedEdit: read.json.edit,
-        expectedTotal: facts.total,
-        invoiceType: facts.invoiceType,
-        recipient: facts.recipient,
-        receiptLanguage: facts.receiptLanguage,
-        delivery: facts.invoiceDelivery ?? null,
-        partyFinish: null,
-      },
-    );
+    const answer = await closeDeferred(t, billId, facts, read.json.edit);
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(answer.json).toMatchObject({

@@ -32,8 +32,8 @@ import type {
 import type { TillRequest, ReadOptions } from "./till-request.js";
 
 /** What a close as a deferred payment repeats of an issued bill. Find a bill's single bill read
- * sends it only for a bill whose guests left without paying, to a device whose profile may close
- * bills that way, and null otherwise. */
+ * sends it only for a bill whose guests left without paying and that passes Defer payment's checks
+ * on the bill itself, to a device whose profile may close bills that way; null otherwise. */
 export type FoundBillClose = Pick<
   PartyBill,
   "revision" | "total" | "invoiceType" | "recipient" | "invoiceDelivery"
@@ -89,6 +89,10 @@ export interface BillLookupRow {
   receiptSaleId?: string | undefined;
   /** What a close as a deferred payment repeats, set only while the bill is offered that way. */
   deferred?: FoundDeferredOffer | undefined;
+  /** Set only while Reopen bill is offered: the bill was left unpaid at a table whose party has
+   * since closed, so the reopened bill needs a table or the counter. `customer` is the legal name
+   * a full invoice names, which the question names; null on a receipt never made one. */
+  reopenElsewhere?: { customer: string | null } | undefined;
 }
 
 export class FindBillApi extends DrawerApi {
@@ -119,7 +123,15 @@ export class FindBillApi extends DrawerApi {
   getFindBill(
     workingOrderId: string,
     options: ReadOptions = {},
-  ): Promise<BillRow & { edit: BillEditState | null; close: FoundBillClose | null }> {
+  ): Promise<
+    BillRow & {
+      edit: BillEditState | null;
+      close: FoundBillClose | null;
+      partyClosed?: true;
+      /** The customer's legal name on the full invoice the bill's sale was reissued as. */
+      reissuedTo?: string;
+    }
+  > {
     return this.#request(
       `/api/bills/${encodeURIComponent(workingOrderId)}`,
       "GET",

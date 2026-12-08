@@ -898,6 +898,9 @@ export const en = {
   "find_bill.card_reference": "Terminal operation number (optional)",
   "find_bill.confirm": "Collect {amount}",
   "find_bill.back": "Back to results",
+  "find_bill.reopen_counter": "the counter",
+  "find_bill.reopen_at": "Reopen at",
+  "find_bill.reopen_no_tables": "No tables to choose from.",
   "find_bill.close": "Close",
   "find_page.staff": "Staff",
   "find_page.kind": "Kind",
@@ -2414,8 +2417,7 @@ export const en = {
   "meal_end.unserved_full_invoice":
     "Refunding a dish on a full invoice that names the customer issues a corrective invoice. Choose Back to take off any dish that may not arrive before you print.",
   // The confirmation before closing a whole bill as a deferred payment.
-  "deferred_close.title": "Close as deferred payment",
-  "deferred_close.title_hint": "pay later",
+  "deferred_close.title": "Defer payment",
   "deferred_close.bill": "Bill",
   "deferred_close.invoice": "Invoice",
   "deferred_close.simplified": "Simplified invoice",
@@ -2768,6 +2770,7 @@ export const en = {
     "These dishes were served or charged, so the invoice can't be cancelled.",
   "split.action": "Reopen bill",
   "split.title": "Reopen bill",
+  "split.title_named": "Reopen bill at {place}",
   "split.scope": "This cancels the existing receipt and reopens the bill.",
   "split.scope_full":
     "This cancels the invoice to {customer} with a corrective invoice and reopens the bill. The reopened bill, and each new bill you move its dishes to, starts as a full invoice to {customer}.",
@@ -3962,6 +3965,9 @@ export const es: Record<StringKey, string> = {
   "find_bill.card_reference": "Número de operación del datáfono (opcional)",
   "find_bill.confirm": "Cobrar {amount}",
   "find_bill.back": "Volver a los resultados",
+  "find_bill.reopen_counter": "el mostrador",
+  "find_bill.reopen_at": "Reabrir en",
+  "find_bill.reopen_no_tables": "No hay mesas para elegir.",
   "find_bill.close": "Cerrar",
   "find_page.staff": "Personal",
   "find_page.kind": "Tipo",
@@ -5467,8 +5473,7 @@ export const es: Record<StringKey, string> = {
     "El ticket de esta cuenta no se puede registrar en Hacienda tal como está, así que no se ha emitido ningún ticket y no se ha impreso nada. Se volvería a rechazar la misma solicitud.",
   "meal_end.unserved_full_invoice":
     "Devolver el importe de un plato en una factura completa a nombre de un cliente emite una factura rectificativa. Elige Atrás para quitar los platos que puedan no llegar antes de imprimir.",
-  "deferred_close.title": "Cerrar como pago aplazado",
-  "deferred_close.title_hint": "pagar más tarde",
+  "deferred_close.title": "Aplazar el pago",
   "deferred_close.bill": "Cuenta",
   "deferred_close.invoice": "Factura",
   "deferred_close.simplified": "Factura simplificada",
@@ -5823,6 +5828,7 @@ export const es: Record<StringKey, string> = {
     "Estos platos se sirvieron o se cobran, así que la factura no se puede anular.",
   "split.action": "Reabrir cuenta",
   "split.title": "Reabrir cuenta",
+  "split.title_named": "Reabrir cuenta en {place}",
   "split.scope": "Esto anula el ticket y reabre la cuenta.",
   "split.scope_full":
     "Esto anula la factura a {customer} con una factura rectificativa y reabre la cuenta. La cuenta reabierta, y cada cuenta nueva a la que muevas sus platos, empieza como factura completa a {customer}.",

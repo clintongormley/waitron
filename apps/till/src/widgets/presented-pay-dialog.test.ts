@@ -930,11 +930,11 @@ describe("till-presented-pay-dialog: the buttons stay in view at the sheet's foo
   });
 });
 
-describe("till-presented-pay-dialog: Close as deferred payment", () => {
+describe("till-presented-pay-dialog: Defer payment", () => {
   const deferred = (el: TillPresentedPayDialog) =>
     root(el).querySelector<HTMLElement & { disabled: boolean }>("[data-pay-deferred]");
 
-  it("offers Close as deferred payment and emits presented-pay-deferred", async () => {
+  it("offers Defer payment and emits presented-pay-deferred", async () => {
     const el = await mount({ deferredOffered: { state: "offered" } });
     const pressed = capture<unknown>(el, "presented-pay-deferred");
 

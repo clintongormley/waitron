@@ -1,14 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished } from "vitest";
-import {
-  incidents,
-  invoiceCorrections,
-  refunds,
-  saleLines,
-  sales,
-  workingOrders,
-} from "@waitron/db";
+import { incidents, invoiceCorrections, refunds, saleLines, sales } from "@waitron/db";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -25,7 +18,10 @@ import {
 import { inTx, send } from "./testing/bill-venue.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
 import { adminSessionOf, fileBackOut, fileCorrectiveOf } from "./testing/invoice-correction.js";
-import * as afterPrint from "./testing/split-after-print-fixture.js";
+import { issueOrderInvoice } from "./testing/issue-order.js";
+import { placeOrder } from "./testing/order-writer-fixture.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import { parkOrder } from "./working-order-open.js";
 
 // Give money back on the table's ticket that took a deposit off (A1885 Route A plan, §1's example
 // and DA7), and the correction that backs the deposits out filed (§2's filing), against a venue
@@ -617,30 +613,28 @@ describe("Filing a correction of the table's ticket that gave a deposit's money 
     });
   });
 
-  it("money Refund a payment gave back from the deposit while its printed ticket was left unpaid stays in the deposit's left after the back-out, and is given back once", async () => {
-    const billId = await seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+  it("money Refund a payment gave back from the deposit while its Counter order's ticket was issued unpaid stays in the deposit's left after the back-out, and is given back once", async () => {
+    // A Counter order cannot be reopened, so its deposit's plain refund is still admitted.
+    const billId = randomUUID();
+    const v = venue();
+    const deps = {
+      db: v.db,
+      backend: v.backend,
+      clock: v.clock,
+      admission: testTradingAdmission(),
+    };
+    await parkOrder(deps, v.cfg, {
+      id: billId,
+      lines: ["Burger", "Salad", "Bottle of wine", "Bottle of wine"].map((name) => ({
+        menuItemId: advanceVenue.offerFor(name),
+        quantity: "1",
+      })),
+      zoneId: v.zoneId,
+      operatorId: v.operatorId,
+    });
+    await placeOrder(deps, v.cfg, billId, v.operatorId);
     const advanceId = await advance(billId, "22.00");
-    const [bill] = await inTx(venue(), (tx) =>
-      tx
-        .select({ partyId: workingOrders.partyId })
-        .from(workingOrders)
-        .where(eq(workingOrders.id, billId)),
-    );
-    const partyId = bill!.partyId!;
-    await afterPrint.printed(venue(), { partyId, tabId: billId });
-    const departed = await send(
-      venue().app,
-      venue().cookie,
-      "POST",
-      `/api/parties/${partyId}/unpaid-departure`,
-      {
-        billId,
-        expectedPartyRevision: afterPrint.revisionOf(venue(), partyId),
-        reason: "Left without paying",
-        override: override(),
-      },
-    );
-    expect(departed.status, JSON.stringify(departed.json)).toBe(200);
+    await issueOrderInvoice(deps, v.cfg, billId, v.operatorId);
     const plain = await send(
       venue().app,
       venue().cookie,

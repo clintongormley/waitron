@@ -196,7 +196,7 @@ describe("Find a bill: the Cash screen", () => {
       return { el, paid };
     }
 
-    it("Cash closes, leaving Close as deferred payment", async () => {
+    it("Cash closes, leaving Defer payment", async () => {
       const { el } = await cashOnly();
       el.takesCash = false;
       await el.updateComplete;

@@ -171,7 +171,7 @@ describe("Find a bill", () => {
     expect(changes).toHaveBeenCalledTimes(1);
   });
 
-  it("offers Close as deferred payment only for a bill that can close that way, closing to it", async () => {
+  it("offers Defer payment only for a bill that can close that way, closing to it", async () => {
     const plain = await mount();
     expect(plain.shadowRoot!.querySelector("[data-close-deferred]")).toBeNull();
     cleanupWidgets();
@@ -191,7 +191,7 @@ describe("Find a bill", () => {
     await vi.waitFor(() => expect(closed).toEqual([{ deferred: true }]));
   });
 
-  it("hides Close as deferred payment while a payment of the bill is unanswered", async () => {
+  it("hides Defer payment while a payment of the bill is unanswered", async () => {
     const deferred = {
       bill: { workingOrderId: "wo-1", revision: 8, total: "30.00" },
       expectedEdit: null,
@@ -203,7 +203,7 @@ describe("Find a bill", () => {
     expect(el.shadowRoot!.querySelector("[data-close-deferred]")).toBeNull();
   });
 
-  it("draws Full invoice instead and Close as deferred payment as 52 px outlined action rows with a brand-coloured icon and a hint, lined up with Cash", async () => {
+  it("draws Full invoice instead, with a hint, and Defer payment, with none, as 52 px outlined action rows with a brand-coloured icon, lined up with Cash", async () => {
     await pageAt(1024, 768);
     try {
       const deferred = {
@@ -228,7 +228,7 @@ describe("Find a bill", () => {
       expect(rowHeight).toBeGreaterThanOrEqual(44);
       for (const [selector, icon, hint] of [
         ["[data-full-invoice-instead]", "page", t("full_invoice.make_hint")],
-        ["[data-close-deferred]", "card-clock", t("deferred_close.title_hint")],
+        ["[data-close-deferred]", "card-clock", undefined],
       ] as const) {
         const row = el.shadowRoot!.querySelector<
           HTMLElement & { updateComplete: Promise<unknown> }
@@ -293,7 +293,7 @@ describe("Find a bill", () => {
           await row.updateComplete;
           const button = row.shadowRoot!.querySelector("button")!;
           const label = row.shadowRoot!.querySelector<HTMLElement>('[part="label"]')!;
-          const hint = row.shadowRoot!.querySelector<HTMLElement>('[part="hint"]')!;
+          const hint = row.shadowRoot!.querySelector<HTMLElement>('[part="hint"]');
           expect(getComputedStyle(label).fontFamily, selector).toBe(PHONE_FONT);
           const style = getComputedStyle(button);
           const contentRight =
@@ -302,12 +302,14 @@ describe("Find a bill", () => {
             parseFloat(style.paddingRight);
           const icon = row.querySelector("wt-icon")!.getBoundingClientRect();
           const labelLines = textRects(label);
-          const hintLines = textRects(hint);
           expect(labelLines.length, selector).toBeGreaterThan(0);
           const labelLineCount = new Set(labelLines.map((line) => Math.round(line.top))).size;
           if (width === 390) {
             expect(labelLineCount, `${selector} label on one line`).toBe(1);
           }
+          // Defer payment has no hint.
+          if (hint === null) continue;
+          const hintLines = textRects(hint);
           if (labelLineCount > 1) {
             const contentWidth =
               button.getBoundingClientRect().width -
@@ -370,7 +372,7 @@ describe("Find a bill", () => {
     },
   );
 
-  it("leaves Full invoice instead and Close as deferred payment disabled and doing nothing while busy", async () => {
+  it("leaves Full invoice instead and Defer payment disabled and doing nothing while busy", async () => {
     const deferred = {
       bill: { workingOrderId: "wo-1", revision: 8, total: "30.00" },
       expectedEdit: null,

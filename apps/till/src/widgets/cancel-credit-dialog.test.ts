@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { page } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -928,5 +929,77 @@ describe("till-cancel-credit-dialog: a full invoice naming a customer", () => {
     );
     const paid = await mount({ customer: null, refusal: { code: "bill.payments_received" } });
     expect(actions(paid).error).toBe(t("cancel_credit.refused_payments"));
+  });
+});
+
+describe("Reopen bill's question at phone width and with a table named", () => {
+  const heading = (el: TillCancelCreditDialog) =>
+    root(el).querySelector<HTMLElement & { heading: string }>("wt-dialog")!.heading;
+  const stacked = (el: TillCancelCreditDialog) => actions(el).hasAttribute("stacked");
+
+  it("stacks Keep the bill above Reopen bill at phone width", async () => {
+    await page.viewport(390, 844);
+    try {
+      const el = await mount({ mode: "split" });
+      expect(stacked(el)).toBe(true);
+      const keep = root(el).querySelector("[data-cancel-credit-close]")!.getBoundingClientRect();
+      const reopen = confirm(el).getBoundingClientRect();
+      expect(keep.bottom).toBeLessThanOrEqual(reopen.top);
+      expect(keep.width).toBe(reopen.width);
+    } finally {
+      await page.viewport(1280, 720);
+    }
+  });
+
+  it("fills the phone's width whatever the language's words", async () => {
+    await page.viewport(390, 844);
+    try {
+      const windowWidth = async (placeName: string) => {
+        const el = await mount({ mode: "split", placeName });
+        const dialog = root(el).querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+        const widths = [
+          dialog.getBoundingClientRect().width,
+          parseFloat(getComputedStyle(dialog).maxWidth),
+        ];
+        cleanupWidgets();
+        return widths;
+      };
+      const [english, widest] = await windowWidth("the counter");
+      setLocale("es");
+      const [spanish] = await windowWidth("el mostrador");
+      expect(english).toBe(widest);
+      expect(spanish).toBe(widest);
+    } finally {
+      await page.viewport(1280, 720);
+    }
+  });
+
+  it("keeps its body inside a window docked beside the order at phone width", async () => {
+    await page.viewport(390, 844);
+    try {
+      const el = await mount({ mode: "split", panelInset: 120 });
+      const dialog = root(el).querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+      const body = root(el).querySelector(".body")!.getBoundingClientRect();
+      expect(body.right).toBeLessThanOrEqual(dialog.getBoundingClientRect().right);
+    } finally {
+      await page.viewport(1280, 720);
+    }
+  });
+
+  it("keeps its buttons side by side above phone width", async () => {
+    await page.viewport(1280, 720);
+    const el = await mount({ mode: "split" });
+    expect(stacked(el)).toBe(false);
+  });
+
+  it("names the table it reopens at, and keeps Reopen bill with no table named", async () => {
+    const named = await mount({ mode: "split", placeName: "Table 2" });
+    expect(heading(named)).toBe("Reopen bill at Table 2");
+    cleanupWidgets();
+    const plain = await mount({ mode: "split" });
+    expect(heading(plain)).toBe("Reopen bill");
+    setLocale("es");
+    const spanish = await mount({ mode: "split", placeName: "Mesa 2" });
+    expect(heading(spanish)).toBe("Reabrir cuenta en Mesa 2");
   });
 });

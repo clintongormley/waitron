@@ -6,6 +6,7 @@ import type { TabLine } from "../api/kitchen-api.js";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import { billLabel, billLabelInText } from "../state/bill-state.js";
 import type { PickRow, Picks } from "../state/portion-selection.js";
+import { counterTarget } from "../widgets/table-picker.js";
 import { tableTarget } from "../widgets/table-targets.js";
 import { tableActionStep } from "./table-action-panel.js";
 
@@ -86,17 +87,7 @@ export function tableTargetPicker({
     targets.length === 0 && !moveBill
       ? emptyReadMessage(t("table.no_other_tables"))
       : html`<div class="action-options">
-          ${
-            moveBill
-              ? html`<wt-choice-tile
-                  check-position="none"
-                  data-target="counter"
-                  .label=${t("table.to_counter")}
-                  .hint=${counterClosed() ? t("floor.closed") : ""}
-                  @click=${onCounter}
-                ></wt-choice-tile>`
-              : nothing
-          }
+          ${moveBill ? counterTarget(counterClosed(), onCounter) : nothing}
           ${targets.map((table) => {
             const guests = table.party?.guestCount;
             const occupiedHint =
