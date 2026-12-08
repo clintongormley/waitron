@@ -898,7 +898,8 @@ transfer is asked under. **Simplest alternative:** refuse every case here. For a
 that means adding a refusal PR 5b does not have. A meal whose bill took off an advance then never
 goes to another customer.
 
-**What the branch does today** (read; one run). The route refuses every bill not settled with
+**What the branch does today** (read; one run; 2026-12-08: Task 21, PR 8b, deleted both the route's
+`customer_change.reopen_first` and core's `unpaid` refusal). The route refuses every bill not settled with
 `customer_change.reopen_first` before core is asked (`apps/server/src/customer-change.ts:103-109`,
 `:207-208`). Core's checks are `admitCustomerReissue` (`packages/core/src/record-customer-reissue.ts:170-243`).
 They refuse `unpaid` (no settlement row, `:208-212`), which the route's earlier refusal leaves

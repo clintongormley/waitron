@@ -486,7 +486,9 @@ The reviewer's runs: `moveBill` from the closed party `party.not_open`; cash on 
 
 A1643 Task 21 (`2026-11-28-substitution-2-full-invoice-changes.md`, "Task 21") admits Change customer
 on an unpaid full invoice only where Reopen bill refuses; after A1914 a left-unpaid table bill is
-reopenable, so it answers `customer_change.reopen_first`, and Task 21 serves Counter bills only.
+reopenable, so it answers `customer_change.reopen_first`, and Task 21 serves Counter bills only. (2026-12-08:
+Task 21 was re-planned to admit every unpaid full invoice; PR 8b deleted
+`customer_change.reopen_first`.)
 
 ## 11. Size and risk
 
