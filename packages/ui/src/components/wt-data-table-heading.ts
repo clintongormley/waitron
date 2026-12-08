@@ -94,7 +94,7 @@ export const tableRefusalStyles = css`
     --wt-refusal-heading-size: 0px;
   }
 
-  .table-rows[data-refusal] {
+  .table-rows:is([data-refusal], :has(> [data-first-read-failed])) {
     display: grid;
     flex-grow: 1;
     grid-template-columns: minmax(0, 1fr);

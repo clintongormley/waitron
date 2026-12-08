@@ -93,14 +93,6 @@ export const tableMessageStyles = css`
     position: relative;
   }
 
-  .table-rows:not([data-refusal]):has(> [data-first-read-failed]) {
-    display: flex;
-    flex-direction: column;
-    flex-grow: 1;
-    min-inline-size: 0;
-    min-block-size: 0;
-  }
-
   .table-rows:has(> [data-first-read-failed]) > .scroll {
     isolation: isolate;
   }

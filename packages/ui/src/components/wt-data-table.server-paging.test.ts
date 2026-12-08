@@ -193,6 +193,19 @@ test("a failed page read offers one retry without resetting the current results 
   expect(Number(getComputedStyle(body).opacity)).toBe(normalOpacity);
 });
 
+test("a failed page read keeps an uncapped table tall enough to show its retained rows", async () => {
+  const { el } = await table();
+  const root = el.shadowRoot!;
+  const scroll = root.querySelector(".scroll")!;
+  const before = scroll.getBoundingClientRect().height;
+  expect(before).toBeGreaterThan(root.querySelector("thead")!.getBoundingClientRect().height);
+
+  el.readError = { message: "Bills could not be loaded.", retry: vi.fn() };
+  await el.updateComplete;
+
+  expect(scroll.getBoundingClientRect().height).toBeCloseTo(before);
+});
+
 test("a failed first read names the unreachable box in the empty list slot", async () => {
   const { el } = await table({ rows: [] });
   el.readError = Object.assign(
