@@ -302,7 +302,7 @@ async function keepAsTip(billId: string, amount: string): Promise<void> {
       venue.cfg,
       billId,
       randomUUID(),
-      decimal(amount),
+      { overpaid: decimal(amount), tip: decimal(amount) },
       venue.operator,
     ),
   );

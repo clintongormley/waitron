@@ -15,7 +15,7 @@ import { money } from "./bill-allocation.js";
 import { findSubmission, requireRefundableBill } from "./bill-payments.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { readBillBalance, type BillBalance } from "./bill-balance.js";
-import { readBillExcess } from "./bill-payment-rows.js";
+import { type PaymentRow, readBillExcess } from "./bill-payment-rows.js";
 import { assertStillSignedIn } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
@@ -56,12 +56,14 @@ export async function refundPermission(
  * never recorded on cash (owner, 2026-12-04), so what the card payments cannot hold stays overpaid,
  * to be given back. A payment that paid an advance or already has a tender keeps its money as it is.
  *
- * `bill.not_overpaid` when nothing is paid over the total; `bill.overpaid_changed` when that is not
- * `overpaid`, the amount the till showed staff; `bill.tip_needs_a_sale` when the bill
+ * `bill.not_overpaid` when nothing is paid over the total; `bill.tip_needs_a_sale` when the bill
  * comes to nothing, as there is no sale to tip on; `bill.tip_not_allowed_on_excess` while the venue
- * takes no tips; `bill.tip_needs_card` when no card payment can hold any of it. Nothing records `submissionId`, so a retry after a lost answer is
- * refused, as the bill is no longer overpaid or open; it may not be one of the bill's payments' or
- * refunds'.
+ * takes no tips; `bill.tip_needs_card` when no card payment can hold any of it;
+ * `bill.overpaid_changed` when the excess is not `ask.overpaid` or what the card payments can hold
+ * of it is not `ask.tip`, the amounts the till showed staff, so nothing is kept that staff did not
+ * see. Nothing records `submissionId`, so a request sent again is refused only through those
+ * checks: as the excess has changed after a keep that left some of it, or the bill is no longer open
+ * after one that issued it. It may not be one of the bill's payments' or refunds'.
  */
 export async function keepOverpaidAsTip(
   tx: Transaction,
@@ -69,7 +71,7 @@ export async function keepOverpaidAsTip(
   cfg: DeviceRequestConfig,
   workingOrderId: string,
   submissionId: string,
-  overpaid: Decimal,
+  ask: { overpaid: Decimal; tip: Decimal },
   operator: { personId: string; sessionId: string },
 ): Promise<BillBalance> {
   await requireEconomicWrite(tx, cfg, deps.admission);
@@ -89,8 +91,9 @@ export async function keepOverpaidAsTip(
     throw new AppError("submission.id_reused", { submissionId });
   const { excess, total, held, advances } = await readBillExcess(tx, workingOrderId);
   if (excess === undefined) throw new AppError("bill.not_overpaid", { workingOrderId });
-  if (compareDecimal(excess, overpaid) !== 0)
-    throw new AppError("bill.overpaid_changed", { workingOrderId, overpaid: money(excess) });
+  const changed = () =>
+    new AppError("bill.overpaid_changed", { workingOrderId, overpaid: money(excess) });
+  if (compareDecimal(excess, ask.overpaid) !== 0) throw changed();
   if (total !== undefined && isZeroDecimal(total))
     throw new AppError("bill.tip_needs_a_sale", { workingOrderId });
   if (!(await readPaymentsSettings(tx)).doc.tipsEnabled)
@@ -120,25 +123,34 @@ export async function keepOverpaidAsTip(
     .reverse()
     .sort((a, b) => b.row.receivedAt!.localeCompare(a.row.receivedAt!));
   let left = decimalToCents(excess);
-  const moved: { billPaymentId: string; amount: string }[] = [];
+  const moves: { row: PaymentRow; cents: number }[] = [];
   for (const { row, netApplied } of newestFirst) {
     if (left === 0) break;
     const cents = Math.min(left, decimalToCents(netApplied));
     if (cents <= 0) continue;
+    moves.push({ row, cents });
+    left -= cents;
+  }
+  if (moves.length === 0) throw new AppError("bill.tip_needs_card", { workingOrderId });
+  const kept = decimalToCents(excess) - left;
+  if (kept !== decimalToCents(ask.tip)) throw changed();
+  for (const { row, cents } of moves)
     await tx
       .update(billPayments)
       .set({ applied: row.applied - cents, tip: row.tip + cents })
       .where(and(eq(billPayments.id, row.id), eq(billPayments.workingOrderId, workingOrderId)));
-    moved.push({ billPaymentId: row.id, amount: centsToDecimal(cents) });
-    left -= cents;
-  }
-  if (moved.length === 0) throw new AppError("bill.tip_needs_card", { workingOrderId });
   await recordActivity(tx, {
     kind: "bill.overpaid_kept_as_tip",
     subjectId: workingOrderId,
     personId: operator.personId,
     deviceId: cfg.origin.deviceId,
-    data: { amount: centsToDecimal(decimalToCents(excess) - left), payments: moved },
+    data: {
+      amount: centsToDecimal(kept),
+      payments: moves.map(({ row, cents }) => ({
+        billPaymentId: row.id,
+        amount: centsToDecimal(cents),
+      })),
+    },
   });
   await issueIfFullyPaid(tx, deps, cfg, workingOrderId, operator.personId);
   return readBillBalance(tx, workingOrderId);

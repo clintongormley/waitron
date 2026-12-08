@@ -71,7 +71,12 @@ import { codeMessage } from "./i18n/codes.js";
 import { DraftSync, TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
 import { fill, setLocale, t } from "./i18n/t.js";
 import type { TillApi } from "./api/client.js";
-import type { BillBalance, BillPaymentResult, BillPaymentView } from "./api/payments-api.js";
+import type {
+  BillBalance,
+  BillPaymentResult,
+  BillPaymentView,
+  KeepAsTipAsk,
+} from "./api/payments-api.js";
 import type { TabLine } from "./api/kitchen-api.js";
 import type {
   ItemPaymentAsk,
@@ -2688,7 +2693,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       expect(keepOverpaidAsTip).toHaveBeenCalledExactlyOnceWith(
         "wo-1",
         expect.stringMatching(/^[0-9a-f-]{36}$/),
-        "5.00",
+        { overpaid: "5.00", tip: "5.00" },
         expect.anything(),
       );
       expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-1", { ifOwed: true });
@@ -2762,7 +2767,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       notice!.querySelector<HTMLElement>("[data-keep-as-tip]")!.click();
       await flush(el, 6);
 
-      expect(keepOverpaidAsTip.mock.calls[0]![2]).toBe("7.00");
+      expect(keepOverpaidAsTip.mock.calls[0]![2]).toEqual({ overpaid: "7.00", tip: "7.00" });
     });
 
     it("at the Counter Retry recovers an overpaid order after its balance read times out", async () => {
@@ -3677,14 +3682,14 @@ describe("till-app: a bill paid more than it comes to", () => {
     await flush(el, 6);
 
     expect(keepOverpaidAsTip).toHaveBeenCalledOnce();
-    const [billId, submissionId, overpaid] = keepOverpaidAsTip.mock.calls[0]! as unknown as [
+    const [billId, submissionId, ask] = keepOverpaidAsTip.mock.calls[0]! as unknown as [
       string,
       string,
-      string,
+      KeepAsTipAsk,
     ];
     expect(billId).toBe("wo-4");
     expect(submissionId).toMatch(/^[0-9a-f-]{36}$/);
-    expect(overpaid).toBe("5.00");
+    expect(ask).toEqual({ overpaid: "5.00", tip: "5.00" });
     expect(getPartyBills.mock.calls.length).toBeGreaterThan(reads);
     const row = order.shadowRoot!.querySelector('[data-switch-bill="wo-4"]')!;
     expect(billChoiceText(row, "value")).toBe(t("table.bill_paid"));
@@ -3760,9 +3765,41 @@ describe("till-app: a bill paid more than it comes to", () => {
     keep().click();
     await flush(el, 6);
 
-    expect(keepOverpaidAsTip.mock.calls[0]![2]).toBe("5.00");
+    expect(keepOverpaidAsTip.mock.calls[0]![2]).toEqual({ overpaid: "5.00", tip: "5.00" });
     expect(text(banner(el))).toContain(codeMessage("bill.overpaid_changed"));
     expect(text(keep())).toContain(money("15.00"));
+  });
+
+  it("Keep as tip refused because the card payments now hold less of the same excess shows the new tip to confirm", async () => {
+    let balance = tippableBalance;
+    const keepOverpaidAsTip = vi.fn<TillApi["keepOverpaidAsTip"]>(async () => {
+      balance = {
+        ...tippableBalance,
+        payments: [
+          cardPaymentOf({ id: "card-1", applied: "2.00" }),
+          paymentOf({ id: "cash-1", applied: "13.00", tendered: "13.00" }),
+        ],
+      };
+      throw { code: "bill.overpaid_changed", status: 409 };
+    });
+    const { el } = await mountApp({
+      getPartyBills: vi.fn().mockResolvedValue([overpaidRow]),
+      getBillBalance: vi.fn(async () => balance),
+      keepOverpaidAsTip,
+    });
+    const order = await openTable(el, ["payment.take"]);
+    await flush(el);
+    const keep = () => order.shadowRoot!.querySelector<HTMLElement>("[data-keep-as-tip]")!;
+
+    keep().click();
+    await flush(el, 6);
+
+    expect(keepOverpaidAsTip.mock.calls[0]![2]).toEqual({ overpaid: "5.00", tip: "5.00" });
+    expect(text(banner(el))).toContain(codeMessage("bill.overpaid_changed"));
+    expect(text(keep())).toContain(money("2.00"));
+    keep().click();
+    await flush(el, 6);
+    expect(keepOverpaidAsTip.mock.calls[1]![2]).toEqual({ overpaid: "5.00", tip: "2.00" });
   });
 
   it("Keep as tip refused on a bill that comes to nothing says why in its own words", async () => {

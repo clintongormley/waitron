@@ -35,7 +35,8 @@ interface BillOrderTotals {
   tipsEnabled: boolean;
   busy: boolean;
   onGiveBack: (excess: string | null) => void;
-  onKeepAsTip: (excess: string) => void;
+  /** `tip` is what Keep as tip showed it would keep of `excess`. */
+  onKeepAsTip: (excess: string, tip: string) => void;
 }
 
 function outstandingAt(balance: BillBalance, total: string): Decimal {
@@ -177,7 +178,7 @@ function overpaidActions(
             size="md"
             data-keep-as-tip
             ?disabled=${notice.busy}
-            @click=${() => notice.onKeepAsTip(excess)}
+            @click=${() => notice.onKeepAsTip(excess, tip)}
             >${fill(t("table.keep_as_tip"), { amount: formatMoney(tip, currentLocale()) })}</wt-button
           >`
         : nothing

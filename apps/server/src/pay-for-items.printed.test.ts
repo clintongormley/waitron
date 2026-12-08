@@ -275,7 +275,7 @@ describe("Pay for items on a printed bill", () => {
       venue.cookie,
       "POST",
       `/api/working-orders/${reopened}/overpaid/keep-as-tip`,
-      { submissionId: randomUUID(), overpaid: "4.00" },
+      { submissionId: randomUUID(), overpaid: "4.00", tip: "4.00" },
     );
 
     expect(kept.status, JSON.stringify(kept.json)).toBe(200);
@@ -730,7 +730,7 @@ describe("Pay for items on a printed bill with an advance", () => {
       venue.cookie,
       "POST",
       `/api/working-orders/${reopened}/overpaid/keep-as-tip`,
-      { submissionId: randomUUID(), overpaid: "10.00" },
+      { submissionId: randomUUID(), overpaid: "10.00", tip: "10.00" },
     );
 
     expect(kept.status, JSON.stringify(kept.json)).toBe(200);

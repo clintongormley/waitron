@@ -554,6 +554,7 @@ describe("POST /api/working-orders/:id/overpaid/keep-as-tip needs payment.take",
       {
         submissionId: randomUUID(),
         overpaid: "5.00",
+        tip: "5.00",
       },
     );
   }

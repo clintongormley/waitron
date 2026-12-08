@@ -649,7 +649,7 @@ describe("a marked bill paid off by an edit holds its invoice until it is answer
       venue.cookie,
       "POST",
       `/api/working-orders/${billId}/overpaid/keep-as-tip`,
-      { submissionId: randomUUID(), overpaid: "5.00" },
+      { submissionId: randomUUID(), overpaid: "5.00", tip: "5.00" },
     );
 
     expect(kept.status, JSON.stringify(kept.json)).toBe(200);

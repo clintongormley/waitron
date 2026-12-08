@@ -59,7 +59,7 @@ function overpaid(over: Partial<Parameters<typeof billOrderTotals>[0]> = {}) {
       tipsEnabled: true,
       busy: false,
       onGiveBack: (excess) => asked.push(`give back ${excess}`),
-      onKeepAsTip: (excess) => asked.push(`keep ${excess} as tip`),
+      onKeepAsTip: (excess, tip) => asked.push(`keep ${tip} of ${excess} as tip`),
       ...over,
     }),
     host,
@@ -89,7 +89,7 @@ describe("bill money notices", () => {
     expect(text(host.querySelector("[data-keep-as-tip]"))).toBe(`Keep ${money("5.00")} as tip`);
     host.querySelector<HTMLElement>("[data-give-back]")!.click();
     host.querySelector<HTMLElement>("[data-keep-as-tip]")!.click();
-    expect(asked).toEqual(["give back 5.00", "keep 5.00 as tip"]);
+    expect(asked).toEqual(["give back 5.00", "keep 5.00 of 5.00 as tip"]);
   });
 
   it("offers only Give back on a bill paid over its total in cash only", () => {
@@ -100,7 +100,7 @@ describe("bill money notices", () => {
     expect(host.querySelector("[data-keep-as-tip]")).toBeNull();
   });
 
-  it("offers to keep as a tip only what the card payments can hold, sending the whole extra", () => {
+  it("offers to keep as a tip only what the card payments can hold, sending it with the whole extra", () => {
     const asked = overpaid({
       balance: balance({
         payments: [paymentOf({ id: "cash-1", applied: "12.00", tendered: "12.00" }), card("3.00")],
@@ -109,7 +109,7 @@ describe("bill money notices", () => {
     expect(text(host.querySelector("[data-give-back]"))).toBe(`Refund ${money("5.00")}`);
     expect(text(host.querySelector("[data-keep-as-tip]"))).toBe(`Keep ${money("3.00")} as tip`);
     host.querySelector<HTMLElement>("[data-keep-as-tip]")!.click();
-    expect(asked).toEqual(["keep 5.00 as tip"]);
+    expect(asked).toEqual(["keep 3.00 of 5.00 as tip"]);
   });
 
   it("counts on a card only what its refunds left, and no card that is pending, paid an advance or has failed", () => {

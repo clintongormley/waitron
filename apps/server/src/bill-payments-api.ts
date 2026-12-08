@@ -689,13 +689,16 @@ export function mountBillPaymentsApi(
       await gateZones(deps, session, [{ orderId: id }]);
       const body = asObject(await readRawJsonBody<unknown>(c));
       const submissionId = submissionIdOf(body);
-      const overpaid = decimal(moneyField(body.overpaid, "overpaid"));
+      const ask = {
+        overpaid: decimal(moneyField(body.overpaid, "overpaid")),
+        tip: decimal(moneyField(body.tip, "tip")),
+      };
       const saleCfg = sendingCfg(requestCfg(deps.cfg, session), c, session.device);
       return c.json(
         await withIssuanceTransaction(
           deps.db,
           (tx) =>
-            keepOverpaidAsTip(tx, fiscal, saleCfg, id, submissionId, overpaid, {
+            keepOverpaidAsTip(tx, fiscal, saleCfg, id, submissionId, ask, {
               personId: session.personId,
               sessionId: session.sessionId,
             }),

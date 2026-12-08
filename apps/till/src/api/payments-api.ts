@@ -413,6 +413,12 @@ export interface CaptureWarning {
   reportedAmount: string;
 }
 
+/** What Keep as tip showed staff: the bill's excess, and the tip it would keep of it. */
+export interface KeepAsTipAsk {
+  overpaid: string;
+  tip: string;
+}
+
 export interface BillBalance {
   captureWarning?: CaptureWarning;
   workingOrderId: string;
@@ -657,18 +663,18 @@ export class PaymentsApi extends KitchenApi {
       options.signal,
     );
   }
-  /** Keeps what an overpaid bill took above its total, `overpaid` as staff saw it, as a tip →
-   * `POST /api/working-orders/:id/overpaid/keep-as-tip`. */
+  /** Keeps what an overpaid bill took above its total as a tip, `overpaid` and the `tip` to keep
+   * of it as staff saw them → `POST /api/working-orders/:id/overpaid/keep-as-tip`. */
   keepOverpaidAsTip(
     billId: string,
     submissionId: string,
-    overpaid: string,
+    ask: KeepAsTipAsk,
     options: ReadOptions = {},
   ): Promise<BillBalance> {
     return this.#request(
       `/api/working-orders/${billId}/overpaid/keep-as-tip`,
       "POST",
-      { submissionId, overpaid },
+      { submissionId, overpaid: ask.overpaid, tip: ask.tip },
       options.signal,
     );
   }
