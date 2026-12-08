@@ -346,6 +346,24 @@ export const draftRowStyles = css`
       css`calc(var(--draft-row-bleed) - var(--wt-space-1))`,
     )}
   }
+  /* With the edge outside the row, the row gives back .period-ended-entry's border and padding so
+     its words line up with the rows beside it. Each width is 0 whenever --draft-row-bleed is set
+     and in full when it is unset (the fallback 0px), as in forced colours, where the border is the
+     edge. The Counter keeps its own padding. */
+  :host(:not([counter-ticket]))
+    .order-lines
+    > .entry.draft-row.period-ended-entry:not([data-open], [data-cancelling]) {
+    border-inline-start-width: clamp(
+      0px,
+      var(--wt-space-1) - 100 * var(--draft-row-bleed, 0px),
+      var(--wt-space-1)
+    );
+    padding-inline-start: clamp(
+      0px,
+      var(--wt-space-2) - 100 * var(--draft-row-bleed, 0px),
+      var(--wt-space-2)
+    );
+  }
   /* Forced colours drop the inset line, so a closed row draws a real one. */
   @media (forced-colors: active) {
     :host .order-lines > .entry.draft-row {

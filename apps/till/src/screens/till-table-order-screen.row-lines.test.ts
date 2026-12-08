@@ -212,8 +212,8 @@ it.each([
 
 it.each([
   // width, handheld, where the menu-ended row's quantity starts.
-  [390, true, 80],
-  [1024, false, 665],
+  [390, true, 68],
+  [1024, false, 653],
 ])(
   "at %i px a ticked row, a menu-ended row and an unfolded dish run the order area's width",
   async (width, handheld, quantityLeft) => {
