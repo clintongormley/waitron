@@ -12,6 +12,7 @@ import { saveImage } from "./image-edits.js";
 import { DEFAULT_FRAMING } from "./framing.js";
 import { readPresentationsWithPreview } from "./presentation.js";
 import { samplePreparedImage } from "./testing/sample-image.js";
+import { unusedBookingAdvances } from "@waitron/module/src/testing/booking-advances.js";
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS],
@@ -30,6 +31,7 @@ async function fixture() {
       db: suite.db,
       cfg: {},
       core: {
+        bookingAdvances: unusedBookingAdvances(),
         floorPlanSets: {
           copyLayouts: () => Promise.reject(new Error("unused floor plan sets")),
           readLayouts: () => Promise.reject(new Error("unused floor plan sets")),

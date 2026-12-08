@@ -22,6 +22,7 @@ const booked: Booking = {
   status: "booked",
   createdBy: "person-one",
   createdAt: "2026-08-19T10:00:00.000Z",
+  payments: [],
 };
 class BookingLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);

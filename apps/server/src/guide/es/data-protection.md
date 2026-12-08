@@ -130,8 +130,11 @@ Pregunta a tu asesor si la ley pide una línea de privacidad en la propia factur
 ## Qué decir a los clientes que reservan o tienen alergias {#booking-notice}
 
 Una reserva en Waitron guarda el nombre del cliente, un teléfono opcional y notas, y ninguna
-dirección de correo, así que Waitron no puede escribir al cliente. Es el personal quien toma la
-reserva, así que el aviso breve es lo que dice al tomarla, por teléfono o en persona.
+dirección de correo, así que Waitron no escribe al cliente sobre la reserva. Es el personal quien
+toma la reserva, así que el aviso breve es lo que dice al tomarla, por teléfono o en persona. El
+pago que una empresa hace por su reserva antes del día recibe su propio ticket o factura completa,
+que Waitron envía por correo solo a la dirección que indica un encargado
+([Registrar el pago de una reserva](modules.md#booking-payment-record)).
 
 Copia y adapta el párrafo siguiente:
 

@@ -1,0 +1,388 @@
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { readVenueClock, saleLines, sales, withTransaction, workingOrders } from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { filedInvoicesOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { computeDailyClose } from "@waitron/reporting";
+import { AppError, businessDayAt } from "@waitron/shared";
+import { getBillBalance } from "./bill-balance.js";
+import { readPaymentsByBill } from "./bill-payment-rows.js";
+import { advanceBills, type AdvanceVenue } from "./testing/advance-bills.js";
+import { inTx, send, type BillVenue } from "./testing/bill-venue.js";
+import {
+  bookedParty as bookedPartyAt,
+  provisionBookingVenue,
+  type GroupDinner,
+} from "./testing/booked-party.js";
+import "./errors.js";
+
+// Worked examples E2, E3 and E5: Acme SL's €1,000.00 booking payment for 40 guests, taken off the
+// party's bill at the till. The booking is dated the venue's day, so Pay's seat lists it.
+let at: AdvanceVenue;
+let venue: BillVenue;
+
+useVenueDb({
+  resetPerTest: false,
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+  setup: async (db) => {
+    at = await provisionBookingVenue(db);
+    venue = at.venue;
+  },
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+const { giveBack, previewGiveBack, tenderOf, viewOf } = advanceBills(() => at);
+
+function bookedParty(dinner: GroupDinner, quantity = "40") {
+  return bookedPartyAt(at, dinner, { quantity });
+}
+
+function takeOff(
+  billId: string,
+  advanceSaleId: string,
+  cookie: string = venue.cookie,
+  submissionId: string = randomUUID(),
+) {
+  return send(venue.app, cookie, "POST", `/api/working-orders/${billId}/booking-payments`, {
+    submissionId,
+    advanceSaleId,
+  });
+}
+
+function pay(billId: string, method: "cash" | "card", amount: string) {
+  return send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/payments`, {
+    submissionId: randomUUID(),
+    kind: "contribution",
+    amount,
+    method,
+    ...(method === "cash" ? { tendered: amount } : { entry: "manual" }),
+    applied: amount,
+    tip: "0.00",
+  });
+}
+
+function written() {
+  return venue.db.get<Record<string, number>>(sql`select
+    (select count(*) from bill_payments) as payments,
+    (select count(*) from bill_advances) as advances,
+    (select count(*) from refunds) as refunds,
+    (select count(*) from sales) as sales,
+    (select count(*) from verifactu_records) as records`);
+}
+
+async function restOf(billId: string) {
+  const [sale] = await inTx(venue, (tx) =>
+    tx.select().from(sales).where(eq(sales.workingOrderId, billId)),
+  );
+  return sale;
+}
+
+function filedRecord(saleId: string) {
+  const records = filedInvoicesOf(venue.db, saleId, new Date());
+  expect(records).toHaveLength(1);
+  expect(records[0]!.errors).toEqual([]);
+  return records[0]!;
+}
+
+async function statusOf(billId: string) {
+  const [row] = await inTx(venue, (tx) =>
+    tx
+      .select({ status: workingOrders.status })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, billId)),
+  );
+  return row!.status;
+}
+
+describe("Take off a booking's payment", () => {
+  it("E2: the bill owes the rest, and a €400 card payment issues it taking off F/3", async () => {
+    const { billId, advanceSaleId } = await bookedParty("Set dinner");
+
+    const taken = await takeOff(billId, advanceSaleId);
+
+    expect(taken.status, JSON.stringify(taken.json)).toBe(200);
+    expect(taken.json).toMatchObject({ status: "open", total: "1400.00", outstanding: "400.00" });
+    const paid = await pay(billId, "card", "400.00");
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const rest = await restOf(billId);
+    expect(rest).toBeDefined();
+    const lines = await inTx(venue, (tx) =>
+      tx
+        .select({
+          advanceRole: saleLines.advanceRole,
+          deductsSaleId: saleLines.deductsSaleId,
+          lineGross: saleLines.lineGross,
+        })
+        .from(saleLines)
+        .where(eq(saleLines.saleId, rest!.id))
+        .orderBy(saleLines.lineNo),
+    );
+    expect(lines).toEqual([
+      { advanceRole: null, deductsSaleId: null, lineGross: 140000 },
+      { advanceRole: "deduction", deductsSaleId: advanceSaleId, lineGross: -100000 },
+    ]);
+    const record = filedRecord(rest!.id);
+    expect(record).toMatchObject({ total: "400.00", vatTotal: "36.36" });
+    expect(record.breakdown).toEqual([["10.00", "363.64", "36.36"]]);
+    expect(await statusOf(billId)).toBe("settled");
+  });
+
+  it("after Take off, readPaymentsByBill counts the payment and the bill owes 400.00", async () => {
+    const { billId, advanceSaleId } = await bookedParty("Set dinner");
+
+    expect((await takeOff(billId, advanceSaleId)).status).toBe(200);
+
+    const { received, holdingMoney } = await inTx(venue, (tx) => readPaymentsByBill(tx, [billId]));
+    expect(received.get(billId)).toBe("1000.00");
+    expect(holdingMoney.has(billId)).toBe(true);
+    expect(await getBillBalance(venue, billId)).toMatchObject({
+      total: "1400.00",
+      received: "1000.00",
+      outstanding: "400.00",
+      payments: [{ method: "booking_advance", applied: "1000.00", state: "received" }],
+    });
+  });
+
+  it("E3: a meal of exactly the payment issues the €0.00 rest at once", async () => {
+    const { billId, advanceSaleId } = await bookedParty("Group menu");
+
+    const taken = await takeOff(billId, advanceSaleId);
+
+    expect(taken.status, JSON.stringify(taken.json)).toBe(200);
+    const rest = await restOf(billId);
+    expect(rest).toBeDefined();
+    const record = filedRecord(rest!.id);
+    expect(record).toMatchObject({ total: "0.00", vatTotal: "0.00" });
+    expect(await statusOf(billId)).toBe("settled");
+  });
+
+  it("E5: after €600 cash, Take off is refused bill.overpaid and writes nothing", async () => {
+    const { billId, advanceSaleId } = await bookedParty("Set dinner");
+    expect((await pay(billId, "cash", "600.00")).status).toBe(200);
+    const before = written();
+
+    const refused = await takeOff(billId, advanceSaleId);
+
+    expect(refused).toEqual({
+      status: 409,
+      json: { code: "bill.overpaid", params: { workingOrderId: billId } },
+    });
+    expect(written()).toEqual(before);
+  });
+
+  it("a meal below the payment is refused advance.exceeds_bill and writes nothing", async () => {
+    const { billId, advanceSaleId } = await bookedParty("Group menu", "32");
+    const before = written();
+
+    const refused = await takeOff(billId, advanceSaleId);
+
+    expect(refused).toEqual({
+      status: 409,
+      json: { code: "advance.exceeds_bill", params: { mealTotal: "800.00", advances: "1000.00" } },
+    });
+    expect(written()).toEqual(before);
+  });
+
+  it("a second Take off of the same payment is refused advance.not_waiting", async () => {
+    const { billId, advanceSaleId } = await bookedParty("Set dinner");
+    const other = await bookedParty("Set dinner");
+    expect((await takeOff(billId, advanceSaleId)).status).toBe(200);
+    const before = written();
+
+    const again = await takeOff(other.billId, advanceSaleId);
+
+    expect(again).toEqual({
+      status: 409,
+      json: { code: "advance.not_waiting", params: { advanceSaleId } },
+    });
+    expect(written()).toEqual(before);
+  });
+
+  it("two tills taking off the same payment at once: one wins, the other is refused advance.not_waiting", async () => {
+    const first = await bookedParty("Set dinner");
+    const second = await bookedParty("Set dinner");
+
+    const answers = await Promise.all([
+      takeOff(first.billId, first.advanceSaleId, venue.cookie),
+      takeOff(second.billId, first.advanceSaleId, venue.cookie2),
+    ]);
+
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409]);
+    expect(answers.find((answer) => answer.status === 409)!.json).toEqual({
+      code: "advance.not_waiting",
+      params: { advanceSaleId: first.advanceSaleId },
+    });
+    const takenBy = venue.db.all<{ working_order_id: string }>(
+      sql`select working_order_id from bill_advances where advance_sale_id = ${first.advanceSaleId}`,
+    );
+    expect(takenBy).toHaveLength(1);
+  });
+
+  it("a retry of the same request answers as the first did and writes nothing more", async () => {
+    const { billId, advanceSaleId } = await bookedParty("Set dinner");
+    const submissionId = randomUUID();
+    const first = await takeOff(billId, advanceSaleId, venue.cookie, submissionId);
+    const before = written();
+
+    const again = await takeOff(billId, advanceSaleId, venue.cookie, submissionId);
+
+    expect(again).toEqual(first);
+    expect(written()).toEqual(before);
+  });
+
+  it("refuses a Keep the difference reusing a completed Take off's submission id, and writes nothing more", async () => {
+    const { billId, advanceSaleId } = await bookedParty("Set dinner");
+    const submissionId = randomUUID();
+    expect((await takeOff(billId, advanceSaleId, venue.cookie, submissionId)).status).toBe(200);
+    const before = written();
+
+    const keep = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${billId}/booking-payments`,
+      {
+        submissionId,
+        advanceSaleId,
+        keepDifference: true,
+        expectedKept: "0.00",
+        override: { personId: venue.adminId, pin: "1234" },
+      },
+    );
+
+    expect(keep).toEqual({
+      status: 409,
+      json: { code: "submission.id_reused", params: { submissionId } },
+    });
+    expect(written()).toEqual(before);
+  });
+
+  it("while the box waits for its time, Take off is refused and writes nothing", async () => {
+    const { billId, advanceSaleId } = await bookedParty("Set dinner");
+    const before = written();
+    vi.spyOn(venue.backend, "refuseUntilRecordable").mockRejectedValue(
+      new AppError("clock.unconfirmed", {}),
+    );
+
+    const refused = await takeOff(billId, advanceSaleId);
+
+    expect(refused).toMatchObject({ status: 409, json: { code: "clock.unconfirmed" } });
+    expect(written()).toEqual(before);
+  });
+
+  it("the day's cash count is the same before and after Take off", async () => {
+    const { billId, advanceSaleId } = await bookedParty("Set dinner");
+    const count = () =>
+      withTransaction(venue.db, async (tx) => {
+        const clock = await readVenueClock(tx);
+        return (
+          await computeDailyClose(tx, {
+            cutoverChanges: clock.cutoverChanges,
+            nodeIds: [venue.cfg.nodeId],
+            businessDay: businessDayAt(clock, new Date()),
+            timeZone: clock.timeZone,
+            dayCutover: clock.dayCutover,
+          })
+        ).cash;
+      });
+    const before = await count();
+
+    expect((await takeOff(billId, advanceSaleId)).status).toBe(200);
+
+    expect(await count()).toEqual(before);
+  });
+
+  it("on a till that takes cash but no card, Refund of it is refused bill.refund_of_advance and writes nothing", async () => {
+    const { billId, advanceSaleId } = await bookedParty("Set dinner");
+    const taken = await takeOff(billId, advanceSaleId);
+    const paymentId = (taken.json.payments as { id: string; method: string }[]).find(
+      (payment) => payment.method === "booking_advance",
+    )!.id;
+    const before = written();
+
+    const refused = await send(
+      venue.app,
+      venue.cookieNoCard,
+      "POST",
+      `/api/working-orders/${billId}/payments/${paymentId}/refunds`,
+      {
+        submissionId: randomUUID(),
+        appliedAmount: "100.00",
+        tipAmount: "0.00",
+        reason: "Extra",
+        override: { personId: venue.adminId, pin: "1234" },
+      },
+    );
+
+    expect(refused).toMatchObject({ status: 409, json: { code: "bill.refund_of_advance" } });
+    expect(written()).toEqual(before);
+  });
+
+  it("a payment slip of it is refused bill.payment_not_found and queues nothing", async () => {
+    const { billId, advanceSaleId } = await bookedParty("Set dinner");
+    const taken = await takeOff(billId, advanceSaleId);
+    const paymentId = (taken.json.payments as { id: string; method: string }[]).find(
+      (payment) => payment.method === "booking_advance",
+    )!.id;
+    const jobs = () => venue.db.get<{ n: number }>(sql`select count(*) as n from print_jobs`)!.n;
+    const before = jobs();
+
+    const refused = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${billId}/payment-slip`,
+      { paymentId },
+    );
+
+    expect(refused).toEqual({
+      status: 400,
+      json: { code: "bill.payment_not_found", params: { paymentId } },
+    });
+    expect(jobs()).toBe(before);
+  });
+});
+
+describe("Refund from the receipt of a bill that took off a booking's payment", () => {
+  it("gives back only the bill's own €400.00 card payment, never the booking's payment, and leaves its invoice as filed", async () => {
+    const { billId, advanceSaleId } = await bookedParty("Set dinner");
+    expect((await takeOff(billId, advanceSaleId)).status).toBe(200);
+    expect((await pay(billId, "card", "400.00")).status).toBe(200);
+    const receipt = (await restOf(billId))!.id;
+    const card = await tenderOf(receipt);
+
+    expect((await viewOf(receipt)).ways.map(({ way, moneyLeft }) => ({ way, moneyLeft }))).toEqual([
+      { way: card, moneyLeft: "400.00" },
+    ]);
+    expect(
+      await previewGiveBack(receipt, { purpose: "goodwill", amount: "400.01", way: card }),
+    ).toEqual({
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "amount" } },
+    });
+    expect(
+      await previewGiveBack(receipt, {
+        purpose: "goodwill",
+        amount: "1.00",
+        way: await tenderOf(advanceSaleId),
+      }),
+    ).toEqual({
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "way" } },
+    });
+
+    await giveBack(receipt, "400.00", card);
+
+    expect((await viewOf(receipt)).ways).toEqual([]);
+    const onAdvance = venue.db.get<{ refunds: number; correctives: number }>(sql`select
+      (select count(*) from refunds where sale_id = ${advanceSaleId}) as refunds,
+      (select count(*) from sales where corrects_sale_id = ${advanceSaleId}) as correctives`);
+    expect(onAdvance).toEqual({ refunds: 0, correctives: 0 });
+  });
+});

@@ -1061,7 +1061,7 @@ CREATE TABLE `invoice_corrections` (
 	FOREIGN KEY (`corrective_sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`device_id`) REFERENCES `devices`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`node_id`) REFERENCES `nodes`(`id`) ON UPDATE no action ON DELETE restrict,
-	CONSTRAINT "invoice_corrections_source_ck" CHECK("invoice_corrections"."source" in ('device', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')),
+	CONSTRAINT "invoice_corrections_source_ck" CHECK("invoice_corrections"."source" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')),
 	CONSTRAINT "invoice_corrections_source_device_ck" CHECK(("invoice_corrections"."source" = 'device') = ("invoice_corrections"."device_id" is not null)),
 	CONSTRAINT "invoice_corrections_state_ck" CHECK("invoice_corrections"."state" in ('open', 'filed', 'discarded', 'closed')),
 	CONSTRAINT "invoice_corrections_gross_ck" CHECK(typeof("invoice_corrections"."gross") = 'integer' and "invoice_corrections"."gross" > 0),
@@ -1435,9 +1435,9 @@ CREATE TABLE `bill_payments` (
 	FOREIGN KEY (`requested_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`attested_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "bill_payments_kind_ck" CHECK("bill_payments"."kind" in ('contribution', 'share')),
-	CONSTRAINT "bill_payments_source_ck" CHECK("bill_payments"."source" in ('device', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')),
+	CONSTRAINT "bill_payments_source_ck" CHECK("bill_payments"."source" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')),
 	CONSTRAINT "bill_payments_source_device_ck" CHECK(("bill_payments"."source" = 'device') = ("bill_payments"."device_id" is not null)),
-	CONSTRAINT "bill_payments_method_ck" CHECK("bill_payments"."method" in ('cash', 'card')),
+	CONSTRAINT "bill_payments_method_ck" CHECK("bill_payments"."method" in ('cash', 'card', 'booking_advance')),
 	CONSTRAINT "bill_payments_waiter_float_ck" CHECK("bill_payments"."waiter_float_id" is null or "bill_payments"."method" = 'cash'),
 	CONSTRAINT "bill_payments_state_ck" CHECK("bill_payments"."state" in ('pending', 'received', 'failed', 'declined')),
 	CONSTRAINT "bill_payments_share_of_ck" CHECK(("bill_payments"."kind" = 'share') = ("bill_payments"."share_of" is not null) and ("bill_payments"."share_of" is null or "bill_payments"."share_of" >= 1)),
@@ -1633,7 +1633,7 @@ CREATE TABLE `sales` (
 	CONSTRAINT "sales_receipt_header_ck" CHECK(("sales"."receipt_trading_name" is null) = ("sales"."receipt_prints_trading_name" is null)
         and ("sales"."receipt_department_id" is null or "sales"."receipt_trading_name" is not null)),
 	CONSTRAINT "sales_receipt_guest_count_recorded_ck" CHECK("sales"."receipt_guest_count" is null or "sales"."receipt_trading_name" is not null),
-	CONSTRAINT "sales_source_ck" CHECK("sales"."source" in ('device', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')),
+	CONSTRAINT "sales_source_ck" CHECK("sales"."source" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')),
 	CONSTRAINT "sales_source_device_ck" CHECK(("sales"."source" = 'device') = ("sales"."device_id" is not null))
 );
 --> statement-breakpoint
@@ -1866,7 +1866,7 @@ CREATE TABLE `refunds` (
 	FOREIGN KEY (`authorized_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`requested_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`attested_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
-	CONSTRAINT "refunds_source_ck" CHECK("refunds"."source" in ('device', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')),
+	CONSTRAINT "refunds_source_ck" CHECK("refunds"."source" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')),
 	CONSTRAINT "refunds_source_device_ck" CHECK(("refunds"."source" = 'device') = ("refunds"."device_id" is not null)),
 	CONSTRAINT "refunds_parent_ck" CHECK(("refunds"."bill_payment_id" is not null and "refunds"."sale_id" is null and "refunds"."tender_id" is null)
         or ("refunds"."bill_payment_id" is null and "refunds"."sale_id" is not null and "refunds"."tender_id" is not null)),

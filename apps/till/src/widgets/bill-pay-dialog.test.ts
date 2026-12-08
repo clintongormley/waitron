@@ -4369,6 +4369,7 @@ describe("till-bill-pay-dialog: a payment that has its own ticket", () => {
         saleId: "advance-sale",
         ticket: {
           invoiceNumber: "A/12",
+          kind: "ticket",
           issuedOn: "2026-11-19",
           total: "30.00",
           vatBreakdown: [{ rate: "10.00", base: "27.27", tax: "2.73" }],

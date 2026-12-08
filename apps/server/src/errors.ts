@@ -897,6 +897,15 @@ declare module "@waitron/shared" {
     /** The advances taken on a bill are worth more than its meal, so the rest's invoice would
      * come to less than nothing. */
     "advance.exceeds_bill": { mealTotal: string; advances: string };
+    /** Keep the difference that would keep nothing, or naming another amount staying on the
+     * booking's payment than the bill leaves now, `kept`. */
+    "advance.keep_changed": { workingOrderId: string; kept: string };
+    /** The booking's payment `advanceSaleId` is not one Pay lists today, or a bill has already
+     * taken it off, or nothing is left of it. */
+    "advance.not_waiting": { advanceSaleId: string };
+    /** Keep the difference on a booking's payment while `workingOrderId`, another bill of the
+     * same party, is still open: the payment's credit could be owed to that bill. */
+    "advance.party_bill_open": { workingOrderId: string };
     /** A refund or correction of the advance `saleId` after the invoice `finalSaleId` took it off:
      * money comes back through Correct invoice on the document `invoiceNumber` names
      * (`finalSaleId`'s own number, or that of the full invoice it was since made), whose own payments

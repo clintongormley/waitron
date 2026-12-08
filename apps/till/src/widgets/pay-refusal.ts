@@ -35,6 +35,8 @@ export interface PayRefusal {
   money?: string;
   /** A `bill.below_advances`'s: what the bill's payments on account came to. */
   advances?: string;
+  /** An `advance.exceeds_bill`'s: what the bill's meal comes to. */
+  mealTotal?: string;
   /** The dish a `set_menu.*` refusal names. */
   dishName?: string;
   /** The payment refused was a card already charged on a terminal the box does not talk to. */

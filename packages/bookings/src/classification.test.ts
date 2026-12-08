@@ -1,4 +1,5 @@
-import { seedPerson } from "@waitron/db/testing/seed.js";
+import { randomUUID } from "node:crypto";
+import { seedCashSale, seedPerson } from "@waitron/db/testing/seed.js";
 import { sql, eq } from "drizzle-orm";
 import {
   CORE_CHANGE_SOURCES,
@@ -12,6 +13,7 @@ import { seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import type { ResourceChange } from "@waitron/shared";
 import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
 import { createBooking, updateBooking, cancelBooking } from "./bookings.js";
+import { bookingAdvances } from "./schema/booking-advances.js";
 import { BOOKINGS_CHANGE_SOURCES } from "./classification.js";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -132,6 +134,45 @@ describe("booking change interests", () => {
       expect(
         suite.db.execute<{ n: number }>(sql`select count(*) as n from change_log`).rows[0]!.n,
       ).toBe(0);
+    } finally {
+      unsubscribe();
+    }
+  });
+  it("a booking payment recorded tells the Bookings screen", async () => {
+    await seedVenue(suite.db, { name: "Events", invoiceLocales: ["es"] });
+    const personId = await seedPerson(suite.db);
+    const { id: bookingId } = await withTransaction(suite.db, (tx) =>
+      createBooking(tx, {
+        bookingDate: "2026-12-14",
+        bookingTime: "21:00",
+        partySize: 40,
+        contactName: "Acme SL",
+        createdBy: personId,
+      }),
+    );
+    const { saleId } = await seedCashSale(suite.db);
+    await installChangeFeed(suite.db, [...CORE_CHANGE_SOURCES, ...BOOKINGS_CHANGE_SOURCES]);
+    const events: ResourceChange[] = [];
+    const unsubscribe = subscribeToChanges((event) => {
+      events.push(event);
+    });
+    try {
+      const [advance] = await withTransaction(suite.db, (tx) =>
+        tx
+          .insert(bookingAdvances)
+          .values({
+            bookingId,
+            advanceSaleId: saleId,
+            recordedBy: personId,
+            submissionId: randomUUID(),
+            fingerprint: "seeded",
+          })
+          .returning({ id: bookingAdvances.id }),
+      );
+      expect(events.flatMap((event) => event.resources)).toContainEqual({
+        type: "booking_advances",
+        id: advance!.id,
+      });
     } finally {
       unsubscribe();
     }

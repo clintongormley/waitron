@@ -76,6 +76,7 @@ const EDIT_BOOKING: Booking = {
   status: "booked",
   createdBy: "p1",
   createdAt: "2026-06-30T09:00:00.000Z",
+  payments: [],
 };
 
 describe("booking-form", () => {

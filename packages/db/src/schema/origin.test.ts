@@ -51,12 +51,13 @@ describe("originChecks", () => {
     expect(() => insert.run("payment_check", "d1")).toThrow(/origin_probe_source_device_ck/);
   });
 
-  it("a sale table refuses the dashboard", () => {
+  it("a sale table accepts the dashboard and refuses a job that issues no sales", () => {
     const db = new DatabaseSync(":memory:");
     db.exec(ddl(saleProbe));
     const insert = db.prepare("insert into sale_origin_probe (source, device_id) values (?, ?)");
     insert.run("demo_seed", null);
-    expect(() => insert.run("dashboard", null)).toThrow(/sale_origin_probe_source_ck/);
+    insert.run("dashboard", null);
+    expect(() => insert.run("payment_check", null)).toThrow(/sale_origin_probe_source_ck/);
   });
 
   it("only an incident table accepts the backup job", () => {

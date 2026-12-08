@@ -4,21 +4,28 @@
 // is the tab id, opened from the dashboard as boot binds it, and the party's membership of the
 // table. The order number is a counter; the verbs ignore it.
 //
+// Its booking-payment verbs (apps/server/src/booking-advance.ts) record what they are asked; an
+// issue writes a bare `sales` row in series "F" with no fiscal record, so `booking_advances` can
+// name it, and a description reads that row as left untouched.
+//
 // `table.inactive`/`tab.already_open` are apps/server's codes, declared here so the package's
 // production errors.ts does not claim them.
 import "@waitron/shared";
 import { randomUUID } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
-import { AppError } from "@waitron/shared";
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import { AppError, centsToDecimal, decimalToCents } from "@waitron/shared";
 import {
   tableInService,
   diningTables,
+  invoiceSeries,
   parties,
   partyTables,
+  sales,
+  withTransaction,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import type { CoreServices } from "@waitron/module";
+import type { CoreServices, IssueBookingAdvanceRequest } from "@waitron/module";
 
 declare module "@waitron/shared" {
   interface ErrorParams {
@@ -33,8 +40,78 @@ export interface FakeCoreConfig {
 
 let nextOrderNumber = 0;
 
-export function fakeCore(cfg: FakeCoreConfig): CoreServices {
+export interface FakeCore extends CoreServices {
+  issued: IssueBookingAdvanceRequest[];
+  emailed: { saleId: string; requestKey: string; personId: string; recipient: string }[];
+}
+
+export function fakeCore(cfg: FakeCoreConfig): FakeCore {
+  const issued: IssueBookingAdvanceRequest[] = [];
+  const emailed: FakeCore["emailed"] = [];
+  const kinds = new Map<string, "ticket" | "full">();
   return {
+    issued,
+    emailed,
+    bookingAdvances: {
+      withIssuance: (db, fn) => withTransaction(db, fn),
+      async issueBookingAdvance(tx, req) {
+        issued.push(req);
+        let [series] = await tx
+          .select({ id: invoiceSeries.id })
+          .from(invoiceSeries)
+          .where(and(eq(invoiceSeries.nodeId, cfg.nodeId), eq(invoiceSeries.code, "F")));
+        series ??= (
+          await tx
+            .insert(invoiceSeries)
+            .values({ nodeId: cfg.nodeId, code: "F", purpose: "full" })
+            .returning({ id: invoiceSeries.id })
+        )[0]!;
+        const numbered = await tx
+          .select({ id: sales.id })
+          .from(sales)
+          .where(eq(sales.seriesId, series.id));
+        const [sale] = await tx
+          .insert(sales)
+          .values({
+            source: "dashboard",
+            nodeId: cfg.nodeId,
+            seriesId: series.id,
+            invoiceNumber: numbered.length + 1,
+            issuedAt: "2026-12-07T11:00:00.000Z",
+            issuedOffsetMinutes: 60,
+            total: decimalToCents(req.amount),
+            vatBreakdown: [],
+            locale: "es-ES",
+            invoiceLocales: ["es-ES"],
+            fiscalBackend: "none",
+            fiscalState: "not_applicable",
+          })
+          .returning({ id: sales.id });
+        kinds.set(sale!.id, req.invoice.kind);
+        return { saleId: sale!.id };
+      },
+      async describeAdvances(tx, saleIds) {
+        const rows = await tx
+          .select({ id: sales.id, number: sales.invoiceNumber, total: sales.total })
+          .from(sales)
+          .where(inArray(sales.id, [...saleIds]));
+        const byId = new Map(rows.map((row) => [row.id, row]));
+        return saleIds.map((saleId) => {
+          const row = byId.get(saleId)!;
+          return {
+            saleId,
+            invoiceNumber: `F/${row.number}`,
+            issuedOn: "2026-12-07",
+            total: centsToDecimal(row.total),
+            kind: kinds.get(saleId) ?? "ticket",
+          };
+        });
+      },
+      async emailBookingAdvance(_tx, saleId, req) {
+        emailed.push({ saleId, ...req });
+        return { id: randomUUID(), status: "queued" };
+      },
+    },
     floorPlanSets: {
       copyLayouts: () => Promise.reject(new Error("unused floor plan sets")),
       readLayouts: () => Promise.reject(new Error("unused floor plan sets")),

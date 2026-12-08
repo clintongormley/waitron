@@ -12,7 +12,10 @@ export async function readSaleOperationDescription(
     operationDescriptionRequired?: boolean;
     operationDescriptionDefault?: string;
   },
-  source: { kind: "order"; orderId: string } | { kind: "sale"; saleId: string },
+  source:
+    | { kind: "order"; orderId: string }
+    | { kind: "sale"; saleId: string }
+    | { kind: "department"; departmentId: string | null },
 ): Promise<string> {
   if (cfg.operationDescriptionRequired === false) {
     if (
@@ -24,7 +27,9 @@ export async function readSaleOperationDescription(
     return "";
   }
   let departmentId: string | null;
-  if (source.kind === "sale") {
+  if (source.kind === "department") {
+    departmentId = source.departmentId;
+  } else if (source.kind === "sale") {
     departmentId = await VENUE_SERVICE.receiptDepartmentForSale(tx, source.saleId);
   } else {
     const context = await VENUE_SERVICE.findOrderContext(tx, source.orderId);

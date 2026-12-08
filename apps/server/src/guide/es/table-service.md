@@ -619,8 +619,9 @@ En un ticket anterior, elige **Devolución**. **¿Qué se devuelve?** ofrece tre
   saldo que aparece.
 - **La propina**. Devuelve una parte o todo lo que el cliente pagó de más sobre la cuenta.
 
-En el ticket de una mesa que descontó pagos con su propio ticket o factura, **Devolución** también
-puede devolver lo que tienen esos pagos, después de los pagos propios del ticket. Sus tickets o
+En el ticket de una mesa que descontó pagos con su propio ticket o factura, salvo el pago de una
+reserva, **Devolución** también puede devolver lo que tienen esos pagos, después de los pagos propios
+del ticket. Sus tickets o
 facturas se registran entonces a cero y el ticket de la mesa se rectifica sin ellos. Una vez que la
 cuenta ha descontado un pago así, **Devolución** en el ticket o factura propios del pago solo devuelve
 su propina, salvo que la cuenta sea un pedido de mostrador cuyo ticket se emitió sin que se pagara
@@ -1779,6 +1780,47 @@ cobró pero el pago no se registró, elige **Comprobar pagos con tarjeta / acced
 [Comprobar un pago con tarjeta antes de cancelar](table-service.md#cancel-pending-card). No vuelvas
 a cobrar una tarjeta que sabes que ya se ha cobrado. Si falla la comprobación, sigue
 [Falló la comprobación de un cobro con tarjeta](table-service.md#card-check-failed).
+
+## Descontar el pago de una reserva {#booking-payment}
+
+A veces una empresa paga su reserva antes del día, por transferencia. Un encargado registra ese
+pago en la reserva ([Registrar el pago de una reserva](modules.md#booking-payment-record)) y
+Waitron emite en ese momento el ticket o la factura completa a la empresa. La noche de la reserva el
+dinero ya ha llegado, así que no se vuelve a cobrar: se descuenta el pago de la cuenta de la mesa.
+
+Mientras el pago de una reserva está pendiente, **Cobrar** lo muestra arriba, en **Pagos de
+reservas**. Lista los pagos de las reservas de hoy y de ayer que están reservadas o sentadas y que
+ninguna cuenta ha descontado todavía, primero los de las mesas de esta cuenta. Cada uno muestra su
+número de factura, quién pagó, la fecha de la reserva y el número de comensales, y el importe. El
+pago de una reserva cancelada o no presentada no aparece. La pantalla de la mesa también avisa
+cuando el pago de una reserva está pendiente para una de sus mesas.
+
+Elige el pago, comprueba quién pagó y cuánto, y elige **Aplicar**, o **Parar** para dejar la
+cuenta como estaba. **Queda por pagar** baja en el importe del pago, y cobras el resto con
+**Cobrar** como siempre. Si el pago cubre toda la cuenta, Waitron emite en ese momento la factura de
+la cuenta por 0,00 € y la cuenta queda pagada. En los dos casos, la factura de la cuenta lista los
+platos y después descuenta el pago con su número de factura, su fecha y su importe.
+
+Descontarlo es definitivo. El pago se queda en esta cuenta: ninguna caja puede volver a
+descontarlo, se rechaza devolverlo y, si se reabre la cuenta impresa, sigue en la cuenta reabierta.
+Esa noche no mueve dinero, así que el arqueo del día no lo incluye.
+
+Se rechaza descontarlo cuando la cuenta ya no está abierta, cuando un pago con tarjeta de la cuenta
+no ha terminado, cuando el pago ya no está pendiente, por ejemplo porque otra caja lo ha
+descontado, cuando sigue abierta la corrección de un pago que ya está en la cuenta, y cuando el
+pago, junto con lo que la cuenta ya ha recibido, supera el total de la cuenta. Una cuenta cobrada
+entera sin descontarlo conserva su factura por toda la comida, y el pago ya no se puede descontar
+de esa cuenta.
+
+**Quedarse con la diferencia.** Cuando el pago de la reserva es mayor que lo que queda por pagar de la
+cuenta, puede que el local haya acordado con la empresa quedarse con todo el pago. Elige **Quedarse con la diferencia**.
+Necesitas **Emitir tickets y facturas rectificativos**; si no lo tienes, elige a alguien que lo
+tenga y pídele que introduzca su PIN. Waitron descuenta solo lo que la cuenta aún debe, emite en ese
+momento la factura de la cuenta por 0,00 € y cierra la cuenta, aunque la comida no haya terminado:
+lo que se pida después va en una cuenta nueva. Una cuenta que aún tiene platos sin enviar a cocina
+no se cierra en ese momento, y lo que se pida después va en ella. La diferencia queda en la factura de la empresa, y
+Waitron no la devuelve. Se rechaza mientras otra cuenta del mismo grupo está abierta o impresa, y
+cuando el dinero que la cuenta ya ha recibido cubre la comida.
 
 ## Aplazar el pago {#deferred-payment}
 

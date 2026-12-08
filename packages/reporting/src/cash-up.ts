@@ -11,6 +11,7 @@ import type {
 } from "./types.js";
 
 /** Bill-derived tenders and provider refund evidence are excluded: their payment/refund ledgers already count the movement.
+ * A booking payment taken off a bill moved no money there: it came on its own invoice's tender.
  * Zero method lines stay: a drawer that moved cash still needs counting. */
 export async function computeCashUp(tx: Transaction, input: DailyCloseInput) {
   // Unique working-order, sale and department keys keep these joins from multiplying money.
@@ -115,6 +116,7 @@ function cashMovements(input: DailyCloseInput) {
       from bill_payments bp
       join working_orders wo on wo.id = bp.working_order_id
       where bp.state = 'received'
+        and bp.method <> 'booking_advance'
         and ${window(sql`bp.received_at`)}
         ${nodeScopeClause(input.nodeIds, sql`wo.node_id`)}
       union all

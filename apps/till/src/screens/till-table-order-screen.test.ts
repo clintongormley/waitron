@@ -761,8 +761,8 @@ describe("till-table-order-screen", () => {
   });
 
   it.each([
-    { bill: "no lines", lines: [], variant: "secondary" },
-    { bill: "a line", lines: [pendingLine], variant: "secondary" },
+    { bill: "no lines", lines: [], variant: "primary" },
+    { bill: "a line", lines: [pendingLine], variant: "primary" },
   ])("draws Pay $variant on a bill with $bill", async ({ lines, variant }) => {
     const { el } = await mount({ lines });
     expect(el.shadowRoot!.querySelector("[data-pay-sheet]")!.getAttribute("variant")).toBe(variant);

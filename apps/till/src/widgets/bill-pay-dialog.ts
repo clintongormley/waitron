@@ -2,6 +2,7 @@ import { billPayDialogStyleSheets } from "./bill-pay-dialog-styles.js";
 import { amountPay, amountPayStyles } from "./amount-pay.js";
 import { otherCardPay, otherCardPayStyles } from "./other-card-pay.js";
 import { billPayConfirmation } from "./bill-pay-confirmation.js";
+import { BookingTakeOff, type KeepContext, type TakeOff } from "./booking-payments-pay.js";
 import { offersOwnReceipt } from "./pay-own-receipt.js";
 import {
   itemsField,
@@ -64,7 +65,7 @@ import type { GuestBillView } from "../state/guest-bill.js";
 import { guestBillHeading, guestBillPanel } from "./bill-pay-guest.js";
 import { deferredButton } from "./bill-pay-deferred.js";
 import { payInput, type PayAmountName } from "./bill-pay-input.js";
-import { payScope } from "./bill-pay-scope.js";
+import { payHeading, payScope } from "./bill-pay-scope.js";
 import { payEquipmentRow, payNotice, payScanView, type SheetView } from "./pay-equipment.js";
 import {
   cardWaitingView,
@@ -88,6 +89,7 @@ import {
   payCreditNotice,
   payHeldNotices,
   paymentsList,
+  paymentsOnlyView,
   unreadPayConfirmation,
 } from "./bill-payments-list.js";
 import { holdsOtherPayments, shareGivenBack, shareList, shareTitle } from "./share-pay.js";
@@ -242,6 +244,8 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) courses: readonly TillCourse[] = [];
   @property({ attribute: false }) counterZoneName = "";
   @property({ attribute: false }) zeroClose?: () => Promise<void>;
+  @property({ attribute: false }) takeOff?: TakeOff;
+  @property({ attribute: false }) keep?: KeepContext;
   @property({ type: Boolean }) quiet = false;
   @property({ type: Boolean }) printedTableBill = false;
   @property() billName = "";
@@ -281,6 +285,7 @@ export class TillBillPayDialog extends LitElement {
   @state() private externalRef = "";
   @state() private outside: OutsideCardDetails = {};
   readonly #feedback = new FormFeedback(this);
+  readonly #takeOff = new BookingTakeOff(this);
   readonly #editedAmounts = new Set<Field>();
   @state() private selectedAmount: PayAmountName | null = null;
   readonly #landscape = new MediaQueryController(this, LANDSCAPE_PHONE);
@@ -1142,7 +1147,9 @@ export class TillBillPayDialog extends LitElement {
       : this.showsRefundAcknowledgment
         ? { body: html`<slot name="refund-acknowledgment"></slot>`, actions: nothing }
         : this.paymentsOnly
-          ? this.#paymentsView()
+          ? paymentsOnlyView(this.#payments(), this.#bottomMessage(new Map()), () =>
+              this.#requestClose(),
+            )
           : this.scanning
             ? payScanView(
                 this,
@@ -1157,7 +1164,7 @@ export class TillBillPayDialog extends LitElement {
       ?data-pay-docked=${this.panelInset > 0}
       .open=${this.#active}
       .fullScreen=${opening}
-      .heading=${opening ? "" : this.#heading()}
+      .heading=${opening ? "" : payHeading(this)}
       .ariaLabel=${opening ? (guest === null ? t("action.pay") : guestBillHeading(guest, this.guestPick)) : ""}
       .dismissible=${!this.busy}
       .beforeClose=${this.#entry ? this.#beforeClose : undefined}
@@ -1184,6 +1191,13 @@ export class TillBillPayDialog extends LitElement {
   #quietPay(): TemplateResult {
     if (this.zeroClose)
       return quietZeroPay(this, this.zeroClose, this.#money("0.00"), () => this.#requestClose());
+    if (this.#takeOff.shown)
+      return this.#takeOff.step({
+        balance: this.balance,
+        billName: this.billName,
+        take: this.takeOff,
+        keep: this.keep,
+      });
     if (this.#cashScreen) return this.#cashPay();
     if (this.#beforeManual) return this.#otherCardPay();
     if (this.amountStep === "amount") return this.#amountPay();
@@ -1296,6 +1310,10 @@ export class TillBillPayDialog extends LitElement {
       equipment: payDeviceSheet(this, this.busy || this.confirmationLocked, (open) => {
         this.rowOpen = open;
       }),
+      above:
+        sharePay || reviewItems || reviewingAmount
+          ? nothing
+          : this.#takeOff.list(this.balance, this.busy),
       amount: emptyItems ? this.#money("0.00") : reviewItems ? amount || undefined : amount,
       amountMuted: emptyItems || previous !== null,
       breakdown: quietTipBreakdown({
@@ -1850,25 +1868,6 @@ export class TillBillPayDialog extends LitElement {
           refusal: this.readerStopRefusal ?? undefined,
           request: () => this.dispatchEvent(new CustomEvent("bill-pay-stop")),
         };
-  }
-
-  #paymentsView(): SheetView {
-    return {
-      body: this.#payments(),
-      actions: html`<wt-form-actions slot="footer" .error=${this.#bottomMessage(new Map())}>
-        <wt-button variant="secondary" @click=${() => this.#requestClose()}
-          >${t("bill_pay.close")}</wt-button
-        >
-      </wt-form-actions>`,
-    };
-  }
-
-  #heading(): string {
-    if (this.paymentsOnly) return t("bill_pay.payments");
-    if (!this.handheld) return t("bill_pay.title");
-    return this.tableName === ""
-      ? t("action.pay")
-      : t("bill_pay.title_table").replace("{table}", () => this.tableName);
   }
 
   #cardWaiting(): TemplateResult | null {

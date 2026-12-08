@@ -216,3 +216,53 @@ describe("BookingApi — background", () => {
     expect(background).not.toBe(foreground);
   });
 });
+
+describe("BookingApi — a booking's payments", () => {
+  const sent = (fetchImpl: ReturnType<typeof vi.fn>) => {
+    const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
+    return { url, method: init.method, body: JSON.parse(init.body as string) as unknown };
+  };
+
+  it("recordBookingPayment POSTs the payment to the booking's payments route", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ saleId: "sale-1" }, true, 201));
+    const body = {
+      amount: "1000.00",
+      receivedOn: "2026-12-05",
+      invoice: { kind: "ticket" as const },
+      submissionId: "11111111-1111-4111-8111-111111111111",
+    };
+    expect(
+      await api(fetchImpl as unknown as typeof fetch).recordBookingPayment("bk-1", body),
+    ).toEqual({ saleId: "sale-1" });
+    expect(sent(fetchImpl)).toEqual({
+      url: "/management-api/bookings/bk-1/payments",
+      method: "POST",
+      body,
+    });
+  });
+
+  it("emailBookingPayment POSTs the address and request key to that payment's delivery route", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ id: "d-1", status: "pending" }));
+    await api(fetchImpl as unknown as typeof fetch).emailBookingPayment(
+      "bk-1",
+      "sale-1",
+      "accounts@acme.example",
+      "key-1",
+    );
+    expect(sent(fetchImpl)).toEqual({
+      url: "/management-api/bookings/bk-1/payments/sale-1/invoice-deliveries",
+      method: "POST",
+      body: { recipient: "accounts@acme.example", requestKey: "key-1" },
+    });
+  });
+
+  it("addressLookup POSTs the operation to the management address route", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ available: true }));
+    await api(fetchImpl as unknown as typeof fetch).addressLookup({ kind: "available" });
+    expect(sent(fetchImpl)).toEqual({
+      url: "/management-api/address-lookup",
+      method: "POST",
+      body: { kind: "available" },
+    });
+  });
+});

@@ -42,6 +42,8 @@ import { invoiceEmailAvailableFor, isEmailDelivery } from "./invoice-choice-deli
 import { itemsInvoiceDelivery, parseItemsInvoice } from "./pay-for-items-invoice.js";
 import { refundBillPayment, refundProvidersOf, refundTender } from "./bill-refunds.js";
 import { keepOverpaidAsTip } from "./bill-overpaid.js";
+import { takeOffBookingAdvance } from "./booking-advance-take-off.js";
+import { overrideToCheck, withCheck, withPinCheckAhead } from "./pin-check-ahead.js";
 import type { BillRefundRequest } from "./bill-refunds.js";
 import { assertProfileAction, assertTakesTender } from "./device-session.js";
 import { readGuestCountChoice } from "./receipt-guests.js";
@@ -417,7 +419,12 @@ export function mountBillPaymentsApi(
       const session = await requireSession(deps, c);
       const id = requireBillParam(c.req.param("id"));
       await gateZones(deps, session, [{ orderId: id }]);
-      return c.json(await getBillBalance(deps, id));
+      return c.json(
+        await getBillBalance(deps, id, {
+          seats: deps.bookingPayments ?? [],
+          now: deps.clock.now().instant,
+        }),
+      );
     }),
   );
 
@@ -703,6 +710,59 @@ export function mountBillPaymentsApi(
               sessionId: session.sessionId,
             }),
           log,
+        ),
+      );
+    }),
+  );
+
+  app.post("/api/working-orders/:id/booking-payments", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { permission: "payment.take" });
+      await assertRequestDevice(deps, c, session);
+      const id = requireBillParam(c.req.param("id"));
+      await gateZones(deps, session, [{ orderId: id }]);
+      const body = asObject(await readRawJsonBody<unknown>(c));
+      const submissionId = submissionIdOf(body);
+      if (typeof body.advanceSaleId !== "string" || !isUuid(body.advanceSaleId))
+        throw invalid("advanceSaleId");
+      const advanceSaleId = body.advanceSaleId;
+      if (body.keepDifference !== undefined && typeof body.keepDifference !== "boolean")
+        throw invalid("keepDifference");
+      const keepDifference = body.keepDifference === true;
+      const expectedKept = keepDifference
+        ? moneyField(body.expectedKept, "expectedKept")
+        : undefined;
+      const override = parseOverrideField(body.override);
+      const saleCfg = sendingCfg(requestCfg(deps.cfg, session), c, session.device);
+      const attempts = overridePinAttempts(pinThrottle, session.deviceId);
+      const toCheck = keepDifference
+        ? await overrideToCheck(
+            deps.db,
+            { sessionId: session.sessionId, permission: "sale.rectify" },
+            override,
+          )
+        : undefined;
+      return c.json(
+        await withPinCheckAhead(deps.db, toCheck, attempts, (checked) =>
+          withIssuanceTransaction(
+            deps.db,
+            (tx) =>
+              takeOffBookingAdvance(
+                tx,
+                { ...fiscal, bookingPayments: deps.bookingPayments ?? [] },
+                saleCfg,
+                {
+                  workingOrderId: id,
+                  advanceSaleId,
+                  submissionId,
+                  keepDifference,
+                  ...(expectedKept === undefined ? {} : { expectedKept: decimal(expectedKept) }),
+                  override: withCheck(override, checked),
+                },
+                { personId: session.personId, sessionId: session.sessionId, attempts },
+              ),
+            log,
+          ),
         ),
       );
     }),

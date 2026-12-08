@@ -1,0 +1,46 @@
+import type { InvoiceRecipientFieldsLabels } from "../src/components/wt-invoice-recipient-fields.js";
+
+/** The till's English labels; the till's own test holds them equal to its catalogue. */
+export const englishRecipientLabels: InvoiceRecipientFieldsLabels = {
+  taxId: "Customer NIF, NIE or CIF",
+  documentNumber: "Document number",
+  identifierType: "Identifier type",
+  identifierCountry: "Issuing country",
+  identifierTypes: {
+    "tax-number": "Spanish tax ID",
+    "vat-number": "VAT number",
+    passport: "Passport",
+    "residence-country-id": "Residence-country ID",
+    "residence-certificate": "Residence certificate",
+    "other-document": "Other document",
+  },
+  legalName: "Customer legal name",
+  country: "Customer country",
+  addressLookupUnavailable: "Could not fill that address.",
+  addressLookupOtherCountry: "That address is not in {country}.",
+  streetAddress: "Customer street and number",
+  postalCode: "Customer postcode",
+  locality: "Customer city",
+  province: "Customer province",
+  email: "Customer email",
+  sendHeading: "Send the invoice",
+  sendPrint: "Print it",
+  sendEmail: "Email it",
+  printer: "Printer",
+  identifierRequired:
+    "A full invoice needs an identifier. Enter a Spanish tax ID, or choose a document type and issuing country and enter its number.",
+  taxIdInvalid: "Enter a valid Spanish tax ID.",
+  documentNumberInvalid: "Enter the document number as written, using at most 20 characters.",
+  documentTypeInvalid:
+    "Choose a document type accepted for the issuing country. Spain accepts a passport.",
+  documentCountryRequired: "Choose the country that issued the document.",
+  countryRequired: "Choose the address country.",
+  nameRequired: "Enter the customer's complete legal name.",
+  streetAddressRequired: "Enter the customer's street and number.",
+  postalCodeInvalid: "Enter a five-digit Spanish postcode.",
+  localityRequired: "Enter the customer's city.",
+  localityComma: "Remove the comma from the city.",
+  provinceRequired: "Enter the customer's province.",
+  provinceComma: "Remove the comma from the province.",
+  emailInvalid: "Enter an email address such as name@example.com.",
+};

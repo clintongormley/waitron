@@ -4,7 +4,7 @@ import type {
   InvoiceDeliveryOptions,
   InvoicePrinterChoice,
 } from "../api/invoice-delivery-api.js";
-import type { InvoicePrinterOption } from "../widgets/invoice-details-fields.js";
+import type { InvoicePrinterOption } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
 import { byDefaultThenName } from "./printer-order.js";
 
 /** The Printer row of the device's own A4 invoice printer. */

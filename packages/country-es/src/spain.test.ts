@@ -516,6 +516,13 @@ describe("receipt labels", () => {
     );
   });
 
+  it("words a booking's payment line by the booking's date and guests, in Spanish", () => {
+    const line = SPAIN.receiptLabels?.["es-ES"]?.paymentOnAccountForBooking;
+    expect(line?.replace("{date}", "14/12/2026").replace("{guests}", "40")).toBe(
+      "Pago a cuenta — reserva del 14/12/2026, 40 comensales",
+    );
+  });
+
   it("names the advance a rest's invoice takes off by its stored words, number and date, in Spanish", () => {
     const labels = SPAIN.receiptLabels?.["es-ES"];
     expect(

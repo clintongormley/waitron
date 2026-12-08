@@ -12,6 +12,10 @@ import { asObject, submissionIdOf } from "./bill-payments-api.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { readBillBalance } from "./bill-balance.js";
 import {
+  readWaitingBookingPayments,
+  type WaitingBookingPaymentView,
+} from "./booking-advance-waiting.js";
+import {
   customDeadEndLine,
   findDeadEnds,
   availableStations,
@@ -112,13 +116,24 @@ export function mountTillDraftRoutes(
         const family = (await readBillsOfParties(tx, [partyId], log)).get(partyId)!;
         const { locale: namesLocale } = await readReceiptLanguage(tx);
         const bills = [];
+        // Every row is this party's, so the payments read's waiting list is the same for each.
+        let bookingPaymentsWaiting: WaitingBookingPaymentView[] | undefined;
         for (const bill of family) {
           if (bill.partyId !== partyId) continue;
           if (bill.status !== "open" && bill.status !== "placed") continue;
+          bookingPaymentsWaiting ??= await readWaitingBookingPayments(
+            tx,
+            deps.bookingPayments ?? [],
+            partyId,
+            deps.clock.now().instant,
+          );
           bills.push({
             billId: bill.workingOrderId,
             lines: await readBillLines(tx, bill.workingOrderId, namesLocale),
-            balance: await readBillBalance(tx, bill.workingOrderId),
+            balance: {
+              ...(await readBillBalance(tx, bill.workingOrderId)),
+              bookingPaymentsWaiting,
+            },
           });
         }
         const [party] = await tx

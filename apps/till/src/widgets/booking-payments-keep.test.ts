@@ -1,0 +1,431 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
+import { formatMoney } from "@waitron/shared";
+import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
+import { codeMessage } from "../i18n/codes.js";
+import { es } from "../i18n/strings.js";
+import "./bill-pay-dialog.js";
+import type { TillBillPayDialog } from "./bill-pay-dialog.js";
+import type { BillBalance, WaitingBookingPayment } from "../api/payments-api.js";
+import type { TillSupervisorOverrideDialog } from "./supervisor-override-dialog.js";
+
+afterEach(cleanupWidgets);
+beforeEach(() => setLocale("en"));
+
+const acme: WaitingBookingPayment = {
+  saleId: "sale-f3",
+  invoiceNumber: "F/3",
+  kind: "full",
+  payer: "Acme SL",
+  bookingDate: "2026-12-14",
+  partySize: 40,
+  left: "1000.00",
+  atThisTable: true,
+};
+
+const balance: BillBalance = {
+  workingOrderId: "wo-4",
+  revision: 0,
+  status: "open",
+  total: "800.00",
+  received: "0.00",
+  reserved: "0.00",
+  outstanding: "800.00",
+  tips: "0.00",
+  payments: [],
+  bookingPaymentsWaiting: [acme],
+};
+
+const exceeds = {
+  code: "advance.exceeds_bill",
+  status: 409,
+  advances: "1000.00",
+  mealTotal: "800.00",
+};
+
+async function mount(over: Partial<TillBillPayDialog> = {}) {
+  const { el } = await mountWidget<TillBillPayDialog>("till-bill-pay-dialog", {
+    balance,
+    quiet: true,
+    way: "whole",
+    tableName: "Table 7",
+    billName: "Bill 1",
+    cardReader: "simulator",
+    ...over,
+  });
+  return el;
+}
+
+const root = (el: TillBillPayDialog) => el.shadowRoot!;
+const text = (node: Element | ShadowRoot | null | undefined) =>
+  (node?.textContent ?? "").replace(/\s+/g, " ").trim();
+const money = (amount: string) => formatMoney(amount, currentLocale());
+const button = (el: TillBillPayDialog, name: string) =>
+  root(el).querySelector<HTMLElement & { variant: string }>(`[data-take-off-${name}]`);
+const facts = (el: TillBillPayDialog) =>
+  [...root(el).querySelectorAll("[data-take-off-facts] > div")].map((row) => text(row));
+const refusalLine = (el: TillBillPayDialog) =>
+  text(root(el).querySelector("[data-take-off-refusal]"));
+const heading = (el: TillBillPayDialog) => root(el).querySelector("wt-top-bar")!.heading;
+
+/** Opens F/3's Take off and presses it, so it is refused as more than the bill. */
+async function refused(el: TillBillPayDialog): Promise<void> {
+  await userEvent.click(root(el).querySelector<HTMLElement>("[data-booking-payment]")!);
+  await el.updateComplete;
+  await userEvent.click(button(el, "confirm")!);
+  await vi.waitFor(() => expect(button(el, "keep")).not.toBeNull());
+}
+
+async function askKeep(el: TillBillPayDialog): Promise<void> {
+  await refused(el);
+  await userEvent.click(button(el, "keep")!);
+  await el.updateComplete;
+}
+
+describe("Keep the difference", () => {
+  it("the refusal offers Keep the difference and Stop", async () => {
+    const el = await mount({ takeOff: vi.fn().mockRejectedValue(exceeds) });
+    await refused(el);
+
+    expect(text(button(el, "keep"))).toBe("Keep the difference");
+    expect(button(el, "keep")!.variant).toBe("primary");
+    expect(text(button(el, "stop"))).toBe("Stop");
+    expect(
+      button(el, "keep")!.compareDocumentPosition(button(el, "stop")!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(button(el, "confirm")).toBeNull();
+  });
+
+  it("the confirmation names €0.00, the difference and that the bill closes now", async () => {
+    const takeOff = vi.fn().mockRejectedValueOnce(exceeds).mockResolvedValueOnce(undefined);
+    const el = await mount({ takeOff });
+    await askKeep(el);
+
+    expect(heading(el)).toBe("Keep the difference");
+    expect(text(root(el).querySelector("[data-keep-question]"))).toBe(
+      `This bill will come to ${money("0.00")} and close now; ${money("200.00")} stays on F/3. Anything ordered after this goes on a new bill.`.replace(
+        /\s+/g,
+        " ",
+      ),
+    );
+    expect(facts(el)).toEqual([
+      `This bill comes to ${money("0.00")}`,
+      `Stays on Full invoice F/3 ${money("200.00")}`,
+    ]);
+    expect(refusalLine(el)).toBe("");
+    expect(takeOff).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(button(el, "keep")!);
+    await vi.waitFor(() => expect(root(el).querySelector("[data-take-off]")).toBeNull());
+    expect(takeOff).toHaveBeenLastCalledWith("sale-f3", { expectedKept: "200.00" });
+  });
+
+  it("refused as changed after another payment, it reads the bill again and asks once more with what stays now", async () => {
+    const takeOff = vi
+      .fn()
+      .mockRejectedValueOnce(exceeds)
+      .mockRejectedValueOnce({
+        code: "advance.keep_changed",
+        status: 409,
+        workingOrderId: "wo-4",
+        kept: "500.00",
+      })
+      .mockResolvedValueOnce(undefined);
+    const reread = vi.fn(async () => {
+      el.balance = { ...balance, received: "300.00", outstanding: "500.00" };
+      await el.updateComplete;
+      return el.balance;
+    });
+    const el = await mount({ takeOff, keep: { approvers: vi.fn(), unsentRound: false, reread } });
+    await askKeep(el);
+    await userEvent.click(button(el, "keep")!);
+
+    await vi.waitFor(() =>
+      expect(refusalLine(el)).toBe("What stays on the booking's payment has changed."),
+    );
+    expect(reread).toHaveBeenCalledTimes(1);
+    expect(takeOff).toHaveBeenNthCalledWith(2, "sale-f3", { expectedKept: "200.00" });
+    expect(heading(el)).toBe("Keep the difference");
+    expect(facts(el)).toEqual([
+      `This bill comes to ${money("0.00")}`,
+      `Stays on Full invoice F/3 ${money("500.00")}`,
+    ]);
+
+    await userEvent.click(button(el, "keep")!);
+    await vi.waitFor(() => expect(root(el).querySelector("[data-take-off]")).toBeNull());
+    expect(takeOff).toHaveBeenLastCalledWith("sale-f3", { expectedKept: "500.00" });
+  });
+
+  it("refused as changed once dishes added elsewhere leave the payment no more than what is owed, it shows Take off, not Keep", async () => {
+    const more = { ...balance, total: "1200.00", outstanding: "1200.00" };
+    const takeOff = vi
+      .fn()
+      .mockRejectedValueOnce(exceeds)
+      .mockRejectedValueOnce({
+        code: "advance.keep_changed",
+        status: 409,
+        workingOrderId: "wo-4",
+        kept: "0.00",
+      })
+      .mockResolvedValueOnce(undefined);
+    const reread = vi.fn(async () => {
+      el.balance = more;
+      await el.updateComplete;
+      return more;
+    });
+    const el = await mount({ takeOff, keep: { approvers: vi.fn(), unsentRound: false, reread } });
+    await askKeep(el);
+    await userEvent.click(button(el, "keep")!);
+
+    await vi.waitFor(() => expect(heading(el)).toBe("Take off"));
+    expect(button(el, "keep")).toBeNull();
+    expect(root(el).querySelector("[data-keep-question]")).toBeNull();
+    expect(text(root(el).querySelector("[data-take-off-question]"))).toBe(
+      `Take off ${money("1000.00")} paid by Acme SL? This cannot be undone.`,
+    );
+    expect(facts(el)).toEqual([
+      `Full invoice F/3 · Acme SL ${money("1000.00")}`,
+      `Still to pay after it ${money("200.00")}`,
+    ]);
+    expect(refusalLine(el)).toBe("What stays on the booking's payment has changed.");
+
+    await userEvent.click(button(el, "confirm")!);
+    await vi.waitFor(() => expect(root(el).querySelector("[data-take-off]")).toBeNull());
+    expect(takeOff).toHaveBeenLastCalledWith("sale-f3");
+  });
+
+  it("refused when its Keep step already showed nothing staying, it shows Take off with no changed line", async () => {
+    const owed = { ...balance, total: "1000.00", outstanding: "1000.00" };
+    const takeOff = vi.fn().mockRejectedValueOnce(exceeds).mockRejectedValueOnce({
+      code: "advance.keep_changed",
+      status: 409,
+      workingOrderId: "wo-4",
+      kept: "0.00",
+    });
+    const reread = vi.fn(async () => owed);
+    const el = await mount({
+      balance: owed,
+      takeOff,
+      keep: { approvers: vi.fn(), unsentRound: false, reread },
+    });
+    await askKeep(el);
+    await userEvent.click(button(el, "keep")!);
+
+    await vi.waitFor(() => expect(heading(el)).toBe("Take off"));
+    expect(takeOff).toHaveBeenLastCalledWith("sale-f3", { expectedKept: "0.00" });
+    expect(refusalLine(el)).toBe("");
+  });
+
+  it("words the changed refusal in Spanish", async () => {
+    setLocale("es");
+    try {
+      const takeOff = vi
+        .fn()
+        .mockRejectedValueOnce(exceeds)
+        .mockRejectedValueOnce({ code: "advance.keep_changed", status: 409, kept: "500.00" });
+      const el = await mount({
+        takeOff,
+        keep: { approvers: vi.fn(), unsentRound: false, reread: vi.fn() },
+      });
+      await askKeep(el);
+      await userEvent.click(button(el, "keep")!);
+      const spanish = codeMessage("advance.keep_changed", "es");
+      expect(spanish).not.toBe(codeMessage("advance.keep_changed", "en"));
+      await vi.waitFor(() => expect(refusalLine(el)).toBe(spanish));
+    } finally {
+      setLocale("en");
+    }
+  });
+
+  it("with an unsent round the confirmation does not say it closes now", async () => {
+    const el = await mount({
+      takeOff: vi.fn().mockRejectedValue(exceeds),
+      keep: { approvers: vi.fn(), unsentRound: true, reread: vi.fn() },
+    });
+    await askKeep(el);
+
+    expect(text(root(el).querySelector("[data-keep-question]"))).toBe(
+      `This bill will come to ${money("0.00")}; ${money("200.00")} stays on F/3.`.replace(
+        /\s+/g,
+        " ",
+      ),
+    );
+  });
+
+  it("with an unsent round the Spanish confirmation says only what the bill comes to and what stays", async () => {
+    setLocale("es");
+    try {
+      const el = await mount({
+        takeOff: vi.fn().mockRejectedValue(exceeds),
+        keep: { approvers: vi.fn(), unsentRound: true, reread: vi.fn() },
+      });
+      await askKeep(el);
+      const newBill = es["bill_pay.keep_question"].split(". ").at(-1)!;
+      const shown = text(root(el).querySelector("[data-keep-question]"));
+      expect(shown).toBe(
+        es["bill_pay.keep_question_unsent"]
+          .replace("{zero}", money("0.00"))
+          .replace("{difference}", money("200.00"))
+          .replace("{number}", "F/3")
+          .replace(/\s+/g, " "),
+      );
+      expect(shown).not.toContain(newBill);
+    } finally {
+      setLocale("en");
+    }
+  });
+
+  it("words the confirmation in Spanish, under the short title", async () => {
+    setLocale("es");
+    try {
+      const el = await mount({ takeOff: vi.fn().mockRejectedValue(exceeds) });
+      await refused(el);
+      expect(text(button(el, "keep"))).toBe(es["bill_pay.keep"]);
+      await userEvent.click(button(el, "keep")!);
+      await el.updateComplete;
+
+      expect(heading(el)).toBe(es["bill_pay.keep_title"]);
+      expect(text(root(el).querySelector("[data-keep-question]"))).toBe(
+        es["bill_pay.keep_question"]
+          .replace("{zero}", money("0.00"))
+          .replace("{difference}", money("200.00"))
+          .replace("{number}", "F/3")
+          .replace(/\s+/g, " "),
+      );
+      expect(facts(el)).toEqual([
+        `${es["bill_pay.keep_comes_to"]} ${money("0.00")}`.replace(/\s+/g, " "),
+        `${es["bill_pay.keep_stays_full"].replace("{number}", "F/3")} ${money("200.00")}`.replace(
+          /\s+/g,
+          " ",
+        ),
+      ]);
+    } finally {
+      setLocale("en");
+    }
+  });
+
+  it("without sale.rectify the sign-in opens in place, and the holder's PIN goes with Keep", async () => {
+    const takeOff = vi
+      .fn()
+      .mockRejectedValueOnce(exceeds)
+      .mockRejectedValueOnce({
+        code: "authorization.not_permitted",
+        status: 403,
+        permission: "sale.rectify",
+      })
+      .mockRejectedValueOnce({ code: "pin.invalid", status: 401 })
+      .mockResolvedValueOnce(undefined);
+    const approvers = vi.fn().mockResolvedValue([{ personId: "boss", displayName: "Marta" }]);
+    const el = await mount({ takeOff, keep: { approvers, unsentRound: false, reread: vi.fn() } });
+    await askKeep(el);
+    await userEvent.click(button(el, "keep")!);
+
+    const signIn = () =>
+      root(el).querySelector<TillSupervisorOverrideDialog>("till-supervisor-override-dialog");
+    await vi.waitFor(() => expect(signIn()).not.toBeNull());
+    expect(signIn()!.authorizers).toEqual([{ personId: "boss", displayName: "Marta" }]);
+    expect(root(el).querySelector("[data-keep-question]")).not.toBeNull();
+
+    signIn()!.dispatchEvent(
+      new CustomEvent("override-confirm", { detail: { personId: "boss", pin: "1111" } }),
+    );
+    await vi.waitFor(() =>
+      expect(signIn()!.error).toEqual({ code: "pin.invalid", personId: "boss" }),
+    );
+
+    signIn()!.dispatchEvent(
+      new CustomEvent("override-confirm", { detail: { personId: "boss", pin: "1234" } }),
+    );
+    await vi.waitFor(() => expect(root(el).querySelector("[data-take-off]")).toBeNull());
+    expect(takeOff).toHaveBeenLastCalledWith("sale-f3", {
+      override: { personId: "boss", pin: "1234" },
+      expectedKept: "200.00",
+    });
+    expect(signIn()).toBeNull();
+  });
+
+  it("cancelling the sign-in leaves the question and sends nothing more", async () => {
+    const takeOff = vi
+      .fn()
+      .mockRejectedValueOnce(exceeds)
+      .mockRejectedValueOnce({ code: "authorization.not_permitted", status: 403 });
+    const approvers = vi.fn().mockResolvedValue([{ personId: "boss", displayName: "Marta" }]);
+    const el = await mount({ takeOff, keep: { approvers, unsentRound: false, reread: vi.fn() } });
+    await askKeep(el);
+    await userEvent.click(button(el, "keep")!);
+    const signIn = () => root(el).querySelector("till-supervisor-override-dialog");
+    await vi.waitFor(() => expect(signIn()).not.toBeNull());
+
+    signIn()!.dispatchEvent(new CustomEvent("override-cancel"));
+    await vi.waitFor(() => expect(signIn()).toBeNull());
+    expect(root(el).querySelector("[data-keep-question]")).not.toBeNull();
+    expect(takeOff).toHaveBeenCalledTimes(2);
+  });
+
+  it("party_bill_open shows its line", async () => {
+    const takeOff = vi.fn().mockRejectedValueOnce(exceeds).mockRejectedValueOnce({
+      code: "advance.party_bill_open",
+      status: 409,
+      workingOrderId: "wo-5",
+    });
+    const el = await mount({ takeOff });
+    await askKeep(el);
+    await userEvent.click(button(el, "keep")!);
+
+    await vi.waitFor(() =>
+      expect(refusalLine(el)).toBe("Another bill of this table is still open."),
+    );
+    expect(button(el, "stop")).not.toBeNull();
+  });
+});
+
+describe("Take off after cash, refused as more than the bill still owes", () => {
+  const afterCash: BillBalance = { ...balance, received: "300.00", outstanding: "500.00" };
+  const overpaid = { code: "bill.overpaid", status: 409, workingOrderId: "wo-4" };
+
+  it("says the payment is more than what is still to pay and offers Keep, which keeps the rest", async () => {
+    const takeOff = vi.fn().mockRejectedValueOnce(overpaid).mockResolvedValueOnce(undefined);
+    const el = await mount({ balance: afterCash, takeOff });
+    await refused(el);
+
+    expect(refusalLine(el)).toBe(
+      `The booking's payment (${money("1000.00")}) is more than this bill still owes (${money("500.00")}).`,
+    );
+    expect(facts(el)).toEqual([
+      `Full invoice F/3 · Acme SL ${money("1000.00")}`,
+      `Still to pay ${money("500.00")}`,
+    ]);
+    expect(button(el, "confirm")).toBeNull();
+
+    await userEvent.click(button(el, "keep")!);
+    await el.updateComplete;
+    expect(facts(el)).toEqual([
+      `This bill comes to ${money("0.00")}`,
+      `Stays on Full invoice F/3 ${money("500.00")}`,
+    ]);
+    await userEvent.click(button(el, "keep")!);
+    await vi.waitFor(() => expect(root(el).querySelector("[data-take-off]")).toBeNull());
+    expect(takeOff).toHaveBeenLastCalledWith("sale-f3", { expectedKept: "500.00" });
+  });
+
+  it("words it in Spanish", async () => {
+    setLocale("es");
+    try {
+      const el = await mount({ balance: afterCash, takeOff: vi.fn().mockRejectedValue(overpaid) });
+      await refused(el);
+      expect(refusalLine(el)).toBe(
+        es["bill_pay.take_off_more_than_owed"]
+          .replace("{advances}", money("1000.00"))
+          .replace("{owed}", money("500.00"))
+          .replace(/\s+/g, " "),
+      );
+      expect(facts(el)[1]).toBe(
+        `${es["bill_pay.outstanding"]} ${money("500.00")}`.replace(/\s+/g, " "),
+      );
+    } finally {
+      setLocale("en");
+    }
+  });
+});

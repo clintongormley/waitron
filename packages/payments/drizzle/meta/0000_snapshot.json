@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "311d969a-94e9-4499-98dd-d4dc515d301b",
+  "id": "873118d5-3e74-47a1-91d1-694ac4ea4e13",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "card_readers": {
@@ -727,7 +727,7 @@
         },
         "payments_source_ck": {
           "name": "payments_source_ck",
-          "value": "\"payments\".\"source\" in ('device', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')"
+          "value": "\"payments\".\"source\" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')"
         },
         "payments_source_device_ck": {
           "name": "payments_source_device_ck",

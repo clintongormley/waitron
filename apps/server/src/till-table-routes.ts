@@ -87,6 +87,7 @@ import { profileAllows } from "@waitron/layouts";
 import { readZoneScope, inScope, checkZones } from "./zone-access.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import type { Logger } from "./logger.js";
+import { bookingPaymentWaitsAtParty } from "./booking-advance-waiting.js";
 import "./errors.js";
 
 /** The other tables a seat names, absent for none; none may be the path table. */
@@ -676,7 +677,19 @@ export function mountTillTableRoutes(
         const tx = deps.db;
         await checkZones(tx, session, [{ partyId }]);
         const read = await readPartyBills(tx, partyId, log);
-        return withUnsentAmounts(tx, cfg, log, partyId, read);
+        const offered = (bill: { status: string }) =>
+          bill.status === "open" || bill.status === "placed";
+        const waits =
+          read.some(offered) &&
+          (await bookingPaymentWaitsAtParty(
+            tx,
+            deps.bookingPayments ?? [],
+            partyId,
+            deps.clock.now().instant,
+          ));
+        return (await withUnsentAmounts(tx, cfg, log, partyId, read)).map((bill) =>
+          waits && offered(bill) ? { ...bill, bookingPaymentWaiting: true as const } : bill,
+        );
       });
       return c.json(bills);
     }),

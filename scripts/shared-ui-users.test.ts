@@ -286,7 +286,7 @@ test("invoice email adapters use the shared window and field", () => {
 test("invoice entry and customer lookup use the shared identifier fields", () => {
   for (const file of [
     "apps/dashboard/src/widgets/invoice-customer-dialog.ts",
-    "apps/till/src/widgets/invoice-details-fields.ts",
+    "packages/ui/src/components/wt-invoice-recipient-fields.ts",
   ]) {
     const source = readFileSync(join(ROOT, file), "utf8");
     expect(source, file).toMatch(/\binvoiceIdentifierFields\(/);

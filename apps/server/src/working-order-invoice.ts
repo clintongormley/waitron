@@ -125,10 +125,25 @@ export async function invoiceChoiceColumns(
       cfg.origin === undefined ? [] : readInvoicePrinterChoices(tx, cfg.origin),
     deviceId: cfg.origin?.deviceId,
   });
-  const recipient = choice.recipient;
   return {
     invoiceDelivery,
     invoiceType: choice.invoiceType,
+    ...recipientColumns(choice.recipient),
+  };
+}
+
+/** A customer's details as an order's or a sale's `recipient*` columns, all null for none. */
+export function recipientColumns<
+  R extends {
+    taxId: string;
+    legalName: string;
+    address: string;
+    countryCode: string;
+    identifierType?: string;
+    identifierCountryCode?: string;
+  },
+>(recipient: R | null) {
+  return {
     recipientTaxId: recipient?.taxId ?? null,
     recipientLegalName: recipient?.legalName ?? null,
     recipientAddress: recipient?.address ?? null,

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "../client.js";
-import { refusalOn, triggerRaised } from "../constraint-target.js";
+import { checkFailed, refusalOn, triggerRaised } from "../constraint-target.js";
 import { CORE_MIGRATIONS } from "../migrations.js";
 import { CHECK_VIOLATION, FOREIGN_KEY_VIOLATION, UNIQUE_VIOLATION } from "../sql-state.js";
 import { captureError } from "../testing/errors.js";
@@ -124,6 +124,16 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
       .insert(invoiceCorrectionRefunds)
       .values({ invoiceCorrectionId, tenderRefundId, requestId: randomUUID(), ...values })
       .returning();
+
+  it("accepts origin dashboard with no device, and refuses it with one", async () => {
+    const error = await captureError(() => open({ source: "dashboard" }));
+    expect(checkFailed(error, "invoice_corrections_source_device_ck")).toBe(true);
+    const [row] = await open({ source: "dashboard", deviceId: null });
+    expect({ source: row!.source, deviceId: row!.deviceId }).toEqual({
+      source: "dashboard",
+      deviceId: null,
+    });
+  });
 
   it("keeps an open correction and its leg", async () => {
     const [correction] = await open({ lineIds: ["l1"] });

@@ -1,7 +1,7 @@
 import { codeMessage } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import { RECIPIENT_REFUSAL_FIELDS } from "../widgets/invoice-details-fields.js";
+import { RECIPIENT_REFUSAL_FIELDS } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
 import type { InvoiceDeliveryAttempt } from "../api/invoice-delivery-api.js";
 import type { CustomerChangeOutcome } from "../api/customer-change-api.js";
 import { documentWent } from "./document-went.js";

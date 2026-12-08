@@ -6,7 +6,7 @@ import { cleanupWidgets, mountWidget, panelBackButton } from "./test-helpers.js"
 import { setLocale, t } from "../i18n/t.js";
 import "./invoice-details-screen.js";
 import type { InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
-import type { RememberedAddress } from "./invoice-details-fields.js";
+import type { RememberedAddress } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
 import type { InvoiceRecipientDetail, TillInvoiceDetailsScreen } from "./invoice-details-screen.js";
 
 const passport: InvoiceRecipientDetail["recipient"] = {

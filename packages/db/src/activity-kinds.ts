@@ -215,6 +215,14 @@ export interface ActivityKindData {
     readonly amount: string;
     readonly payments: readonly { readonly billPaymentId: string; readonly amount: string }[];
   };
+  /** Keep the difference on a booking's payment: the bill payment that took off what the meal
+   * still owed, what of the payment stays on its own invoice, and who approved it (the person
+   * asking, when they held the permission). */
+  readonly "bill.booking_payment_difference_kept": {
+    readonly billPaymentId: string;
+    readonly kept: string;
+    readonly authorizedBy: string;
+  };
 }
 export type ActivityKind = keyof ActivityKindData;
 export interface ActivityKindRule {
@@ -264,6 +272,7 @@ export const ACTIVITY_KINDS = {
   "accountant_export.downloaded": { subject: "report" },
   "tax_office.month_requested": { subject: "report" },
   "bill.overpaid_kept_as_tip": { subject: "working_order" },
+  "bill.booking_payment_difference_kept": { subject: "working_order" },
   "order.custom_item_added": { subject: "working_order" },
   "discount.given": { subject: "working_order" },
   "discount.removed": { subject: "working_order" },

@@ -145,6 +145,8 @@ export interface PartyBill {
   overpaid?: string;
   /** A payment is pending or received on the bill, one given back in full included. */
   hasPayments: boolean;
+  /** A booking's payment waits at one of the party's tables (Pay can take it off). */
+  bookingPaymentWaiting?: true;
   /** The bill holds money: a pending payment, or received money not all given back. A close as a
    * deferred payment refuses such a bill. */
   holdsMoney?: true;
@@ -226,7 +228,7 @@ export function moduleCoreServices(
   cfg: TradingContext,
   removals: readonly TableRemoval[],
   now: () => Date,
-): CoreServices {
+): Omit<CoreServices, "bookingAdvances"> {
   const dashboard: OriginConfig = { ...cfg, origin: jobOrigin("dashboard") };
   return {
     seatTable: async (tx, req) => {

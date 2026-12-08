@@ -57,10 +57,12 @@ import type { StaffNoticeSource } from "./staff-notices.js";
 import type { BookingTableOffLayout, FloorAnnotator } from "./floor-annotations.js";
 import type { TableRemoval } from "./table-removal.js";
 import type { LastOrderService, MakerOutcome } from "./last-orders-types.js";
+import type { BookingAdvanceServices, BookingPayments } from "./booking-seats.js";
 import "./errors.js";
 
 export type { TableRemoval } from "./table-removal.js";
 export type * from "./last-orders-types.js";
+export type * from "./booking-seats.js";
 
 export type ActivityActor = {
   personId: string | null;
@@ -81,6 +83,7 @@ export interface CoreServices {
   bookingTableOffLayout: BookingTableOffLayout;
   floorDeletion: FloorDeletion;
   floorPlanSets: FloorPlanSets;
+  bookingAdvances: BookingAdvanceServices;
 }
 
 /** Core's floor plan sets: the layout rows a set holds, made and read for the module that names it. */
@@ -1529,6 +1532,7 @@ export interface WaitronModule {
     shiftIds: readonly string[],
   ) => Promise<Map<string, string>>;
   readonly floorAnnotations?: FloorAnnotator;
+  readonly bookingPayments?: BookingPayments;
   readonly tableRemoval?: TableRemoval;
   readonly venueService?: VenueServiceContribution;
   readonly alerts?: ModuleAlerts;

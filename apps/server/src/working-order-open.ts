@@ -56,6 +56,7 @@ import {
   type OrderAttendance,
   captureOrderEdit,
 } from "./working-order-context.js";
+import { recipientColumns } from "./working-order-invoice.js";
 import {
   type FireableLine,
   fireableLineColumns,
@@ -266,12 +267,7 @@ export async function createOpenOrder(
     // Read under the write lock, which the close-of-day job's release stamp also takes.
     trustedOpenedAt: cfg.clockUnconfirmed?.() === true ? null : openedAt,
     invoiceType: recipient === null ? "F2" : "F1",
-    recipientTaxId: recipient?.taxId ?? null,
-    recipientLegalName: recipient?.legalName ?? null,
-    recipientAddress: recipient?.address ?? null,
-    recipientCountryCode: recipient?.countryCode ?? null,
-    recipientIdentifierType: recipient?.identifierType ?? null,
-    recipientIdentifierCountryCode: recipient?.identifierCountryCode ?? null,
+    ...recipientColumns(recipient),
     // Not a fiscal field.
     deliveryTableId,
     partyId: placement.partyId ?? null,

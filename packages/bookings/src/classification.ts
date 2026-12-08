@@ -1,6 +1,7 @@
-import { classify, type ClassifiedTable } from "@waitron/sync-enrolment";
+import { appendOnly, classify, type ClassifiedTable } from "@waitron/sync-enrolment";
 
 const STATE = "manager configuration / live service; copied to a standby, never drained back";
+const LEDGER = "what happened, keyed by the writing node";
 
 /**
  * A standby must hold the bookings to keep serving the floor, but a returned box's stale reservations
@@ -8,9 +9,11 @@ const STATE = "manager configuration / live service; copied to a standby, never 
  */
 export const BOOKINGS_CLASSIFICATION: readonly ClassifiedTable[] = [
   classify("bookings", "state", STATE),
+  appendOnly("booking_advances", "ledger", LEDGER),
 ];
 import type { ChangeSource } from "@waitron/shared";
 
 export const BOOKINGS_CHANGE_SOURCES: readonly ChangeSource[] = [
   { table: "bookings", type: "bookings", related: [{ type: "dining_tables", column: "table_id" }] },
+  { table: "booking_advances", type: "booking_advances" },
 ];

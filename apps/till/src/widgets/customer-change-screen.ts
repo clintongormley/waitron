@@ -13,7 +13,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
-import "./invoice-details-fields.js";
+import "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
 import "./supervisor-override-dialog.js";
 import {
   approverRefusal,
@@ -21,9 +21,10 @@ import {
   type OverrideConfirmDetail,
 } from "./supervisor-override-dialog.js";
 import {
-  invoiceDetailsFieldsStyles,
-  type TillInvoiceDetailsFields,
-} from "./invoice-details-fields.js";
+  invoiceRecipientFieldsStyles,
+  type WtInvoiceRecipientFields,
+} from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
+import { invoiceRecipientLabels } from "@waitron/ui/src/components/invoice-recipient-labels.js";
 import { invoiceFormLayoutStyles, invoiceFormMessage } from "./invoice-form-layout.js";
 import { chosenDelivery, correctiveError, correctiveLine } from "./corrective-choice.js";
 import { APPROVER_OR_RIGHT_REFUSALS, readApprovers } from "./give-back-steps.js";
@@ -33,7 +34,7 @@ import type { CustomerChange } from "../state/customer-change.js";
 import { customerChangeRefusal } from "../state/customer-change-words.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "../state/draft-sync.js";
 import { definitelyRefused } from "../state/write-answer.js";
-import { fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import type { CustomerChangeApi, CustomerChangeOutcome } from "../api/customer-change-api.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { TillApi } from "../api/client.js";
@@ -49,7 +50,7 @@ export class TillCustomerChangeScreen extends LitElement {
   static override styles = [
     baseStyles,
     formMessageStyles,
-    invoiceDetailsFieldsStyles,
+    invoiceRecipientFieldsStyles,
     invoiceFormLayoutStyles,
     css`
       .invoice-body {
@@ -65,7 +66,7 @@ export class TillCustomerChangeScreen extends LitElement {
   @property({ attribute: false }) change!: CustomerChange;
   @property({ attribute: false }) api!: Pick<CustomerChangeApi, "changeCustomer"> &
     Pick<TillApi, "listApprovers">;
-  @property({ attribute: false }) lookupAddress?: TillInvoiceDetailsFields["lookupAddress"];
+  @property({ attribute: false }) lookupAddress?: WtInvoiceRecipientFields["lookupAddress"];
   /** Back's words: the invoice the screen returns to. */
   @property({ attribute: false }) backLabel = "";
   @state() private active = true;
@@ -96,8 +97,8 @@ export class TillCustomerChangeScreen extends LitElement {
     return this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
   }
 
-  #fields(): TillInvoiceDetailsFields | null {
-    return this.renderRoot.querySelector("till-invoice-details-fields");
+  #fields(): WtInvoiceRecipientFields | null {
+    return this.renderRoot.querySelector("wt-invoice-recipient-fields");
   }
 
   protected override async getUpdateComplete(): Promise<boolean> {
@@ -132,7 +133,7 @@ export class TillCustomerChangeScreen extends LitElement {
     return JSON.stringify(chosenDelivery(this.change.choice(this.#typed()), chosen) ?? null);
   }
 
-  #countWay(fields: TillInvoiceDetailsFields): void {
+  #countWay(fields: WtInvoiceRecipientFields): void {
     const { scope } = draftScopeFor<CorrectiveDelivery | null>(this, {
       id: this,
       parent: fields,
@@ -292,21 +293,23 @@ export class TillCustomerChangeScreen extends LitElement {
           .backLabel=${this.backLabel || t("action.back")}
         ></wt-top-bar>
         <div class="invoice-body">
-          <till-invoice-details-fields
+          <wt-invoice-recipient-fields
+            .labels=${invoiceRecipientLabels(t, t)}
+            .locale=${currentLocale()}
             .recipient=${this.change.view.customer}
             .refusal=${this.refusal}
             .refusalField=${this.refusalField}
             .lookupAddress=${this.lookupAddress}
             .submitButton=${this.#confirmButton}
-            @invoice-details-change=${(event: Event) => {
+            @wt-invoice-recipient-change=${(event: Event) => {
               event.stopPropagation();
               this.requestUpdate();
             }}
-            @invoice-details-edit=${(event: Event) => {
+            @wt-invoice-recipient-edit=${(event: Event) => {
               event.stopPropagation();
               this.refusal = this.refusalField = "";
             }}
-          ></till-invoice-details-fields>
+          ></wt-invoice-recipient-fields>
           ${
             moves && this.moveRefused
               ? nothing

@@ -710,7 +710,7 @@ describe("A803 pay scope", () => {
       });
       await resized(el);
       const pay = q(el, "[data-pay-sheet]")!;
-      expect(pay.getAttribute("variant")).toBe("secondary");
+      expect(pay.getAttribute("variant")).toBe("primary");
       const payments = capture(el, "bill-pay");
       await userEvent.click(pay);
       expect(payments).toHaveLength(1);
@@ -819,7 +819,7 @@ describe("A803 pay scope", () => {
 
     async function expectPayable(el: TillTableOrderScreen): Promise<void> {
       const pay = q(el, "[data-pay-sheet]")!;
-      expect(pay.getAttribute("variant")).toBe("secondary");
+      expect(pay.getAttribute("variant")).toBe("primary");
       const payments = capture(el, "bill-pay");
       await userEvent.click(pay);
       await el.updateComplete;
@@ -896,7 +896,7 @@ describe("A803 pay scope", () => {
       draft.clear();
       await el.updateComplete;
       expect(q(el, "[data-pay-unsent]")).toBeNull();
-      expect(q(el, "[data-pay-sheet]")!.getAttribute("variant")).toBe("secondary");
+      expect(q(el, "[data-pay-sheet]")!.getAttribute("variant")).toBe("primary");
     });
   });
 });

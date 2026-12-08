@@ -296,6 +296,7 @@ export function refusalOf(error: unknown, changes = true): PayRefusal {
     reopenBill?: unknown;
     money?: unknown;
     advances?: unknown;
+    mealTotal?: unknown;
     dishName?: unknown;
   };
   const unsent = billUnsentOf(error);
@@ -319,6 +320,7 @@ export function refusalOf(error: unknown, changes = true): PayRefusal {
     ...(refused.reopenBill === true ? { reopenBill: true as const } : {}),
     ...(typeof refused.money === "string" ? { money: refused.money } : {}),
     ...(typeof refused.advances === "string" ? { advances: refused.advances } : {}),
+    ...(typeof refused.mealTotal === "string" ? { mealTotal: refused.mealTotal } : {}),
     ...(typeof refused.dishName === "string" ? { dishName: refused.dishName } : {}),
     ...(discounts === null ? {} : { discounts }),
   };
@@ -384,6 +386,7 @@ export function refundableOf(payment: BillPaymentView): { applied: string; tip: 
  * does not say whether a sent bill's invoice is issued; the server refuses that refund. */
 export function refundOffered(payment: BillPaymentView, status: BillBalance["status"]): boolean {
   if ((status !== "open" && status !== "placed") || payment.state !== "received") return false;
+  if (payment.method === "booking_advance") return false;
   if (payment.refunds.some((refund) => refund.state === "pending")) return false;
   const left = refundableOf(payment);
   return compareDecimal(moneyPlus(left.applied, left.tip), decimal("0")) > 0;

@@ -2,6 +2,7 @@ import { readBillAdjustments } from "@waitron/adjustments";
 import type { Transaction } from "@waitron/db";
 import { invoiceSeries, saleReissues, sales, saleLines } from "@waitron/db";
 import { formatInvoiceNumber, receiptGrosses } from "@waitron/core";
+import { splitGross } from "@waitron/menu";
 import { and, eq, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
@@ -13,6 +14,7 @@ import {
   decimal,
   isZeroDecimal,
   localCalendarDate,
+  negateDecimal,
   subtractDecimal,
   sumDecimals,
   thousandthsToDecimal,
@@ -202,11 +204,15 @@ async function readFiledLines(tx: Transaction, saleId: string) {
   );
 }
 
+const ZERO_MONEY = decimal("0.00");
+
 type FiledLine = Awaited<ReturnType<typeof readFiledLines>>[number];
 
 /** A line taking an advance off, never merged with another; beneath it, when `groups` has the
  * line's rate, the advance's own figures at that rate, which can differ from the line's own base
- * where AEAT's sign rule moved what was left (`advance-deduction.ts`). */
+ * where AEAT's sign rule moved what was left (`advance-deduction.ts`). A line taking off less than
+ * the advance's gross at its rate (Keep the difference) shows the part it took, split as
+ * `keptCredit` in `bill-advances.ts` split it when the invoice was issued. */
 function advanceLine(
   row: FiledLine,
   gross: Decimal,
@@ -214,7 +220,13 @@ function advanceLine(
   groups: readonly AdvanceGroup[],
 ): TillSaleLine {
   const rate = basisPointsToDecimal(row.rate);
-  const own = groups.find((group) => compareDecimal(group.rate, rate) === 0);
+  const group = groups.find((group) => compareDecimal(group.rate, rate) === 0);
+  // A credit of the invoice gives the line back at a positive gross.
+  const taken = compareDecimal(gross, ZERO_MONEY) < 0 ? negateDecimal(gross) : gross;
+  const own =
+    group === undefined || compareDecimal(taken, addDecimal(group.base, group.tax)) >= 0
+      ? group
+      : splitGross(taken, rate);
   return {
     descriptions: row.descriptions,
     quantity: trimQuantityForDisplay(thousandthsToDecimal(row.quantity)),

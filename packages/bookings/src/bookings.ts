@@ -1,15 +1,22 @@
 // Booking operations run on the caller's transaction. Route handlers own authorization.
 import "./errors.js";
+import { createHash } from "node:crypto";
 import { and, asc, eq, getTableColumns, inArray, sql, type InferSelectModel } from "drizzle-orm";
 import { tableInService, diningTables, type Transaction } from "@waitron/db";
-import { AppError, isValidGuestCount } from "@waitron/shared";
-import type { CoreServices } from "@waitron/module";
+import { AppError, isValidGuestCount, type Decimal } from "@waitron/shared";
+import type {
+  BookingAdvanceServices,
+  CoreServices,
+  DescribedAdvance,
+  IssueBookingAdvanceRequest,
+} from "@waitron/module";
+import { bookingAdvances } from "./schema/booking-advances.js";
 import { bookings } from "./schema/bookings.js";
 
 export type Booking = InferSelectModel<typeof bookings>;
 
 /** `tableName` is the assigned table's current label, or a removed table's kept name. */
-export type ListedBooking = Booking & { tableName: string | null };
+export type ListedBooking = Booking & { tableName: string | null; payments: DescribedAdvance[] };
 
 export interface CreateBookingInput {
   bookingDate: string;
@@ -118,8 +125,123 @@ export function bookingsOnDay(tx: Transaction, date: string) {
 export async function listBookings(
   tx: Transaction,
   { date }: { date: string },
+  core: Pick<BookingAdvanceServices, "describeAdvances">,
 ): Promise<ListedBooking[]> {
-  return bookingsOnDay(tx, date);
+  const rows = await bookingsOnDay(tx, date);
+  const links =
+    rows.length === 0
+      ? []
+      : await tx
+          .select({ bookingId: bookingAdvances.bookingId, saleId: bookingAdvances.advanceSaleId })
+          .from(bookingAdvances)
+          .where(
+            inArray(
+              bookingAdvances.bookingId,
+              rows.map((row) => row.id),
+            ),
+          )
+          .orderBy(asc(bookingAdvances.createdAt), asc(bookingAdvances.id));
+  const described =
+    links.length === 0
+      ? []
+      : await core.describeAdvances(
+          tx,
+          links.map((link) => link.saleId),
+        );
+  const payments = new Map<string, DescribedAdvance[]>();
+  links.forEach((link, i) => {
+    payments.set(link.bookingId, [...(payments.get(link.bookingId) ?? []), described[i]!]);
+  });
+  return rows.map((row) => ({ ...row, payments: payments.get(row.id) ?? [] }));
+}
+
+export interface RecordBookingAdvanceInput {
+  amount: Decimal;
+  receivedOn: string;
+  invoice: IssueBookingAdvanceRequest["invoice"];
+  recordedBy: string;
+  /** One per opening of the dashboard's Record a payment, kept across its retries. */
+  submissionId: string;
+}
+
+function advanceFingerprint(id: string, input: RecordBookingAdvanceInput): string {
+  const { invoice } = input;
+  const recipient =
+    invoice.kind === "full"
+      ? [
+          invoice.recipient.taxId,
+          invoice.recipient.legalName,
+          invoice.recipient.address,
+          invoice.recipient.countryCode,
+          invoice.recipient.identifierType ?? null,
+          invoice.recipient.identifierCountryCode ?? null,
+        ]
+      : null;
+  return createHash("sha256")
+    .update(JSON.stringify([id, input.amount, input.receivedOn, invoice.kind, recipient]))
+    .digest("hex");
+}
+
+/**
+ * Issues a payment a booked booking received before its day, and links its sale to the booking.
+ * A submission id already used answers its first payment when the request is the same, before any
+ * other check, and is `submission.id_reused` otherwise.
+ */
+export async function recordBookingAdvance(
+  tx: Transaction,
+  id: string,
+  input: RecordBookingAdvanceInput,
+  core: Pick<BookingAdvanceServices, "issueBookingAdvance">,
+): Promise<{ saleId: string }> {
+  const fingerprint = advanceFingerprint(id, input);
+  const [earlier] = await tx
+    .select({ saleId: bookingAdvances.advanceSaleId, fingerprint: bookingAdvances.fingerprint })
+    .from(bookingAdvances)
+    .where(eq(bookingAdvances.submissionId, input.submissionId));
+  if (earlier !== undefined) {
+    if (earlier.fingerprint !== fingerprint) {
+      throw new AppError("submission.id_reused", { submissionId: input.submissionId });
+    }
+    return { saleId: earlier.saleId };
+  }
+  const booking = await getBooking(tx, id);
+  if (booking === undefined) {
+    throw new AppError("booking.not_found", { bookingId: id });
+  }
+  if (booking.status !== "booked") {
+    throw new AppError("booking.invalid_transition", { bookingId: id });
+  }
+  const { saleId } = await core.issueBookingAdvance(tx, {
+    bookingId: id,
+    tableId: booking.tableId,
+    amount: input.amount,
+    receivedOn: input.receivedOn,
+    bookingDate: booking.bookingDate,
+    partySize: booking.partySize,
+    invoice: input.invoice,
+    operatorId: input.recordedBy,
+  });
+  await tx.insert(bookingAdvances).values({
+    bookingId: id,
+    advanceSaleId: saleId,
+    recordedBy: input.recordedBy,
+    submissionId: input.submissionId,
+    fingerprint,
+  });
+  return { saleId };
+}
+
+/** Whether `saleId` is one of the booking's payments. */
+export async function isBookingAdvance(
+  tx: Transaction,
+  id: string,
+  saleId: string,
+): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: bookingAdvances.id })
+    .from(bookingAdvances)
+    .where(and(eq(bookingAdvances.bookingId, id), eq(bookingAdvances.advanceSaleId, saleId)));
+  return row !== undefined;
 }
 
 export async function getBooking(tx: Transaction, id: string): Promise<Booking | undefined> {

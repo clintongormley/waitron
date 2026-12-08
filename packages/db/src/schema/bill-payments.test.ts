@@ -120,6 +120,39 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
     return row!.id;
   }
 
+  it("accepts origin dashboard with no device, and refuses it with one", async () => {
+    const id = await insertPayment({ source: "dashboard", deviceId: null });
+    const [row] = await suite.db
+      .select({ source: billPayments.source, deviceId: billPayments.deviceId })
+      .from(billPayments)
+      .where(eq(billPayments.id, id));
+    expect(row).toEqual({ source: "dashboard", deviceId: null });
+    const error = await captureError(() => insertPayment({ source: "dashboard" }));
+    expect(checkFailed(error, "bill_payments_source_device_ck")).toBe(true);
+  });
+
+  it("a bill payment of method booking_advance is stored received with no tendered amount, and refused with one", async () => {
+    const received = {
+      method: "booking_advance",
+      state: "received",
+      receivedAt: AT,
+      source: "dashboard",
+      deviceId: null,
+    } as const;
+    const id = await insertPayment(received);
+    const [row] = await suite.db
+      .select({
+        method: billPayments.method,
+        state: billPayments.state,
+        tendered: billPayments.tendered,
+      })
+      .from(billPayments)
+      .where(eq(billPayments.id, id));
+    expect(row).toEqual({ method: "booking_advance", state: "received", tendered: null });
+    const error = await captureError(() => insertPayment({ ...received, tendered: 1000 }));
+    expect(checkFailed(error, "bill_payments_tendered_ck")).toBe(true);
+  });
+
   it.each(["requestedBy", "attestedBy"] as const)(
     "requires a person for bill payment %s and restricts deleting them",
     async (column) => {

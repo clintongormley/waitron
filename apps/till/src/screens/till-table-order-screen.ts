@@ -301,6 +301,7 @@ import {
 } from "./table-party-menu.js";
 import {
   beingPaidNotice,
+  bookingPaymentNotice,
   billOrderTotals,
   draftBillDue,
   retryBillBalance,
@@ -2329,7 +2330,7 @@ export class TillTableOrderScreen extends LitElement {
     const totals = this.#billTotals(draft);
     const actions = this.#selecting.active ? nothing : this.#paySection(docked, totals !== nothing);
     return html`${this.#finishRefusal()} ${this.#mealEndOutcome()}
-      ${beingPaidNotice(this.#balanceShown())}
+      ${beingPaidNotice(this.#balanceShown())} ${bookingPaymentNotice(this.#balanceShown())}
       ${this.#showingSetMenuBill ? nothing : discountFoot(this.#discounts())}
       ${this.#billAmount(draft, totals !== nothing)} ${this.#stillToPay(draft)} ${totals}
       <div data-bill-actions ?hidden=${totals !== nothing && actions === nothing}>${actions}</div>`;
@@ -2429,6 +2430,7 @@ export class TillTableOrderScreen extends LitElement {
           ? (this.#draftBillDue(store) ?? this.#payEstimate(store))
           : null,
       payAmountPending: this.#payQuoteOut(store),
+      payPrimary: !this.#billHasUnsent(),
       payDisabled:
         this.busy ||
         (payAndSend &&

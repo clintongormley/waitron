@@ -41,6 +41,25 @@ describe("a whole-row button", () => {
     expect(getComputedStyle(button(el)).borderTopWidth).toBe("2px");
   });
 
+  it("an answer that opens a step draws a chevron after its amount, on a bordered surface", async () => {
+    const { el, clicks } = await row(
+      'opens label="Full invoice F/3" description="Booking" amount="€1,000.00"',
+    );
+    expect(part(el, "chevron")?.getAttribute("name")).toBe("chevron-right");
+    expect(part(el, "chevron")?.getAttribute("aria-hidden")).toBe("true");
+    expect(part(el, "end")!.lastElementChild).toBe(part(el, "chevron"));
+    const drawn = getComputedStyle(button(el));
+    expect([drawn.borderTopStyle, drawn.borderTopWidth]).toEqual(["solid", "1px"]);
+    expect(drawn.borderTopLeftRadius).not.toBe("0px");
+    await userEvent.click(button(el));
+    expect(clicks).toHaveLength(1);
+
+    el.opens = false;
+    await el.updateComplete;
+    expect(part(el, "chevron")).toBeNull();
+    expect(getComputedStyle(button(el)).borderTopStyle).toBe("none");
+  });
+
   it("is one button named by its label, description and amount, firing the native click", async () => {
     const { el, clicks } = await row('label="Started" description="Charge it" amount="€7.80"');
     const found = page.getByRole("button", { name: "Started Charge it €7.80", exact: true });
@@ -181,6 +200,24 @@ describe("chevron", () => {
 
   describe("in a list where some answers have one", () => {
     const amountRight = (el: Element) => part(el, "amount")!.getBoundingClientRect().right;
+
+    it("counts an answer that opens a step as one with a chevron, drawn the same size", async () => {
+      const box = (await mount(
+        `<div style="width: 360px">
+          <wt-answer-row label="Not started yet" amount="−€3.20"></wt-answer-row>
+          <wt-answer-row label="Full invoice F/3" amount="€1,000.00" opens></wt-answer-row>
+          <wt-answer-row label="Started, don't charge" amount="−€3.20" chevron></wt-answer-row>
+        </div>`,
+      )) as HTMLElement;
+      const [plain, opens, chevron] = [...box.querySelectorAll("wt-answer-row")] as WtAnswerRow[];
+      await Promise.all([plain, opens, chevron].map((each) => each!.updateComplete));
+      expect(Math.abs(amountRight(opens!) - amountRight(plain!))).toBeLessThan(3);
+      expect(Math.abs(amountRight(opens!) - amountRight(chevron!))).toBeLessThan(3);
+      expect(part(opens!, "chevron")!.getAttribute("size")).toBe("lg");
+      chevron!.chevron = false;
+      await Promise.all([plain, opens, chevron].map((each) => each!.updateComplete));
+      expect(Math.abs(amountRight(opens!) - amountRight(plain!))).toBeLessThan(3);
+    });
 
     async function list() {
       const box = (await mount(

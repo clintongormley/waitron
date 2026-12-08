@@ -53,6 +53,30 @@ Si el servidor principal falla repetidamente al arrancar, su página de recupera
 Abre la dirección segura e introduce la contraseña de un administrador activo, o elige **Parar** para dejarlo sin cambios.
 Un administrador sin contraseña no puede usar esa acción de recuperación.
 
+## Registrar el pago de una reserva {#booking-payment-record}
+
+Cuando una empresa paga su reserva antes del día, por transferencia, registra el pago en la
+reserva. Waitron emite en ese momento el ticket o la factura completa a la empresa, y la noche de la
+reserva el personal descuenta el pago de la cuenta de la mesa en lugar de volver a cobrarlo
+([Descontar el pago de una reserva](table-service.md#booking-payment)). Necesitas **Gestionar
+reservas**, que los encargados tienen por defecto.
+
+En **Reservas**, busca la reserva y elige **Registrar un pago**. Solo admite un pago una reserva que sigue
+reservada, es decir, que no está sentada, cancelada ni no presentada. Introduce el **Importe** y, en **Recibido el**, el día
+en que llegó la transferencia, que no puede ser posterior a hoy. Elige **Ticket**, o **Factura completa**
+con el nombre, el NIF, la dirección y el país de la empresa, y después **Registrar pago**.
+
+El ticket o la factura lleva la fecha del día en que lo registras y una sola línea con la fecha de
+la reserva y el número de comensales, al tipo de IVA de consumo en el local del día en que llegó el
+dinero. Si el dinero llegó un día anterior, el registro que se envía a la Agencia Tributaria indica
+ese día como fecha de la operación. Si la reserva cambia de fecha después, la línea conserva la que
+tenía cuando registraste el pago. Se rechaza un ticket por encima del
+límite de factura simplificada, y no se registra nada mientras el servidor espera a que se confirme
+su hora.
+
+La reserva lista cada pago con su número de factura, su importe y su fecha. **Enviar por correo** junto a un
+pago envía su ticket o factura a la dirección que indiques.
+
 ## Activar o desactivar Pagos o Normativa laboral española {#module-state}
 
 Como administrador, elige **Desactivar** o **Activar** en el menú de la fila del módulo y confirma.

@@ -141,7 +141,7 @@ look in `workforce-decisions.json` for the record references and dates.
 
 Look in `menu-publications.json` for the menu editions you published or scheduled and the
 cancellations recorded under your name. If Bookings is on, `bookings-created.json` lists the
-bookings you created.
+bookings you created, and `booking-payments-recorded.json` the booking payments you recorded.
 
 A `README.txt` explains each file, who else receives the data, how long it is kept and your
 rights. The download never holds a secret such as your PIN or password. For anything else about
@@ -169,7 +169,8 @@ spaces and letter case. The window lists the full invoices that match your searc
 data** to get a ZIP with a PDF copy of each invoice, an `invoices.json` file with the name, tax
 number, document type and issuing country when present, address on each and every address the box emailed it to or tried to, and a
 `README.txt` in the venue's language. Managers do not see this action. A booking holds no
-tax number, so this search does not find bookings. Waitron keeps no list of these requests, so
+tax number, so this search does not find bookings; it does find the full invoice for a payment
+recorded against a booking, as it finds any other full invoice. Waitron keeps no list of these requests, so
 note the request and your answer in the venue's own records. For the one-month answer time and the
 venue's other duties, see [Data protection](data-protection.md#who-does-what).
 

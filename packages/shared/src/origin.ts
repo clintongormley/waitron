@@ -20,9 +20,10 @@ export const SOURCES = [
 ] as const;
 export type Source = (typeof SOURCES)[number];
 
-/** The sources a sale table accepts. A job source carries no device. */
+/** The sources a sale table accepts. Every source but `device` carries no device. */
 export const SALE_SOURCES = [
   "device",
+  "dashboard",
   "demo_seed",
   "readiness_test",
   "operator_script",

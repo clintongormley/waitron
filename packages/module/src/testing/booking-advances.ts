@@ -1,0 +1,12 @@
+import type { BookingAdvanceServices } from "../booking-seats.js";
+
+/** For a suite that never records a booking's payment: every verb but the description refuses. */
+export function unusedBookingAdvances(): BookingAdvanceServices {
+  const unused = () => Promise.reject(new Error("unused booking payments"));
+  return {
+    withIssuance: () => unused(),
+    issueBookingAdvance: unused,
+    describeAdvances: async () => [],
+    emailBookingAdvance: unused,
+  };
+}

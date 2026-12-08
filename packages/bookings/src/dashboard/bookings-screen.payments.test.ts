@@ -1,0 +1,237 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import { currentLocale, setLocale } from "@waitron/dashboard-kit";
+import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import type { Booking, BookingApi } from "./client.js";
+import type { BookingsScreen } from "./bookings-screen.js";
+import "./bookings-screen.js";
+import { BOOKINGS_STRINGS } from "./strings.js";
+
+const ACME: Booking = {
+  id: "bk-acme",
+  bookingDate: "2026-12-14",
+  bookingTime: "21:00:00",
+  partySize: 40,
+  contactName: "Acme SL",
+  contactPhone: null,
+  notes: null,
+  tableId: "t-7",
+  tableLabel: "7",
+  tableName: "Table 7",
+  tabId: null,
+  status: "booked",
+  createdBy: "p1",
+  createdAt: "2026-12-01T10:00:00.000Z",
+  payments: [],
+};
+
+const F3 = {
+  saleId: "sale-f3",
+  invoiceNumber: "F/3",
+  issuedOn: "2026-12-07",
+  total: "1000.00",
+  kind: "full" as const,
+};
+
+function stubApi(bookings: Booking[], overrides: Partial<BookingApi> = {}): BookingApi {
+  return {
+    listTables: vi.fn().mockResolvedValue([]),
+    listBookings: vi.fn().mockResolvedValue(bookings),
+    recordBookingPayment: vi.fn().mockResolvedValue({ saleId: "sale-new" }),
+    emailBookingPayment: vi.fn().mockResolvedValue({ id: "delivery-1", status: "pending" }),
+    ...overrides,
+  } as unknown as BookingApi;
+}
+
+let locale: string;
+beforeEach(() => {
+  locale = currentLocale();
+  setLocale("en");
+});
+afterEach(() => {
+  cleanupWidgets();
+  setLocale(locale);
+});
+
+async function mount(api: BookingApi): Promise<BookingsScreen> {
+  const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+  await flush(el);
+  return el;
+}
+
+async function flush(el: BookingsScreen): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await el.updateComplete;
+}
+
+const paymentDialog = (el: BookingsScreen) =>
+  el.shadowRoot!.querySelector("dashboard-booking-payment-dialog")!;
+
+describe("a booking's payments", () => {
+  it.each([
+    ["en", "Paid before the day: Full invoice F/3 · €1,000.00 · 7 Dec 2026"],
+    [
+      "es",
+      BOOKINGS_STRINGS.es["payment.line"]
+        .replace("{kind}", BOOKINGS_STRINGS.es["payment.full_invoice"])
+        .replace("{number}", "F/3")
+        .replace("{amount}", "1000,00 €")
+        .replace("{date}", "7 dic 2026"),
+    ],
+  ])("lists each payment on its booking (%s)", async (language, expected) => {
+    setLocale(language);
+    const el = await mount(
+      stubApi([
+        {
+          ...ACME,
+          payments: [F3, { ...F3, saleId: "sale-s118", invoiceNumber: "S/118", kind: "ticket" }],
+        },
+      ]),
+    );
+    const lines = [...el.shadowRoot!.querySelectorAll("[data-test=payment-line]")].map((line) =>
+      line.textContent!.replace(/\s+/g, " ").trim(),
+    );
+    expect(lines[0]).toBe(expected);
+    expect(lines[1]).toContain(language === "en" ? "Receipt S/118" : "Ticket S/118");
+  });
+
+  it("records a payment on a booked booking through its route and reads the list again", async () => {
+    const api = stubApi([ACME]);
+    const el = await mount(api);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=record-payment-bk-acme]")!.click();
+    await flush(el);
+    const dialog = paymentDialog(el);
+    expect(dialog.open).toBe(true);
+    expect(dialog.booking?.id).toBe("bk-acme");
+    const body = {
+      amount: "1000.00",
+      receivedOn: "2026-12-05",
+      invoice: { kind: "ticket" },
+      submissionId: "11111111-1111-4111-8111-111111111111",
+    };
+    dialog.dispatchEvent(
+      new CustomEvent("record-booking-payment", {
+        detail: { bookingId: "bk-acme", body },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await flush(el);
+    expect(api.recordBookingPayment).toHaveBeenCalledWith("bk-acme", body);
+    expect(api.listBookings).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends one submission id per opening of Record a payment, the same again on a retry after a lost reply", async () => {
+    const record = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue({ saleId: "sale-new" });
+    const api = stubApi([ACME], { recordBookingPayment: record });
+    const el = await mount(api);
+    const recordOnce = async () => {
+      el.shadowRoot!.querySelector<HTMLElement>("[data-test=record-payment-bk-acme]")!.click();
+      await flush(el);
+      const dialog = paymentDialog(el);
+      await dialog.updateComplete;
+      const input = dialog
+        .shadowRoot!.querySelector("wt-price-input")!
+        .shadowRoot!.querySelector("input")!;
+      input.value = "1000.00";
+      input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+      await dialog.updateComplete;
+      return () => dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=record-payment]")!;
+    };
+    const button = await recordOnce();
+    button().click();
+    await flush(el);
+    expect(paymentDialog(el).open).toBe(true);
+    button().click();
+    await flush(el);
+    expect(paymentDialog(el).open).toBe(false);
+    await recordOnce();
+    button().click();
+    await flush(el);
+
+    const ids = record.mock.calls.map(
+      ([, body]) => (body as { submissionId: string }).submissionId,
+    );
+    expect(ids).toHaveLength(3);
+    expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[0]);
+  });
+
+  it("offers Record a payment only on a booked booking", async () => {
+    const el = await mount(stubApi([{ ...ACME, status: "seated" }]));
+    expect(el.shadowRoot!.querySelector("[data-test=record-payment-bk-acme]")).toBeNull();
+  });
+
+  it("shows a receipt refused over the limit with the limit named, and leaves Record payment enabled", async () => {
+    const api = stubApi([ACME], {
+      recordBookingPayment: vi.fn().mockRejectedValue({
+        code: "sale.total_exceeds_simplified_limit",
+        params: { total: "3500.00", limit: "3000.00" },
+        status: 409,
+      }),
+    });
+    const el = await mount(api);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=record-payment-bk-acme]")!.click();
+    await flush(el);
+    const dialog = paymentDialog(el);
+    await dialog.updateComplete;
+    const amount = dialog.shadowRoot!.querySelector("wt-price-input")!;
+    const input = amount.shadowRoot!.querySelector("input")!;
+    input.value = "3500.00";
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await dialog.updateComplete;
+    await chooseOption(dialog.shadowRoot!.querySelector("wt-segmented-control")!, "ticket");
+    dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=record-payment]")!.click();
+    await flush(el);
+    await dialog.updateComplete;
+    const message = await formMessageOf(dialog.shadowRoot!.querySelector("wt-form-actions")!);
+    expect(message?.textContent?.trim()).toBe(
+      "This payment is over the €3,000.00 limit for a receipt.",
+    );
+    expect(
+      dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        "[data-test=record-payment]",
+      )!.disabled,
+    ).toBe(false);
+  });
+
+  it("Email sends the address to the payment's own route", async () => {
+    const api = stubApi([{ ...ACME, payments: [F3] }]);
+    const el = await mount(api);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=email-payment-sale-f3]")!.click();
+    await flush(el);
+    const email = el.shadowRoot!.querySelector("wt-invoice-email-dialog")!;
+    expect(email.open).toBe(true);
+    expect(email.labels.heading).toBe("Email Full invoice F/3");
+    email.send!("accounts@acme.example");
+    await flush(el);
+    expect(api.emailBookingPayment).toHaveBeenCalledWith(
+      "bk-acme",
+      "sale-f3",
+      "accounts@acme.example",
+      expect.stringMatching(/^[0-9a-f-]{36}$/),
+    );
+    expect(email.open).toBe(false);
+  });
+
+  it("keeps the Email dialog open with the address marked when the route refuses it", async () => {
+    const api = stubApi([{ ...ACME, payments: [F3] }], {
+      emailBookingPayment: vi.fn().mockRejectedValue({
+        code: "management.request_invalid",
+        params: { field: "recipient" },
+      }),
+    });
+    const el = await mount(api);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=email-payment-sale-f3]")!.click();
+    await flush(el);
+    const email = el.shadowRoot!.querySelector("wt-invoice-email-dialog")!;
+    email.send!("accounts@acme.example");
+    await flush(el);
+    expect(email.open).toBe(true);
+    expect(email.refusal).toEqual({ recipient: true });
+  });
+});

@@ -876,6 +876,13 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
     proof: "matching request (source)",
     actions: [],
     basis:
+      'Take off puts a booking\'s payment, whose money came on its own invoice, on the bill as a received payment of method booking_advance: it takes no money, hands none out and opens no drawer. When that leaves the bill paid it issues the bill\'s invoice through issueWhenFullyPaid, as Keep as tip does, which queues no receipt; booking-advance-take-off.test.ts "E3: a meal of exactly the payment issues the €0.00 rest at once" and "while the box waits for its time, Take off is refused and writes nothing"',
+    routes: ["POST /api/working-orders/:id/booking-payments"],
+  },
+  {
+    proof: "matching request (source)",
+    actions: [],
+    basis:
       "transaction-receipt-api.test.ts: orderless handover records completion without printing; request proof is checked before its transaction.",
     routes: ["POST /api/transactions/:saleId/receipt-print/handover"],
   },

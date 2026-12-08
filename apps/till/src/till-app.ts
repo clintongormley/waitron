@@ -22,7 +22,7 @@ import { KitchenEntryCountRead } from "./state/kitchen-entry-counts.js";
 import { errorText } from "./widgets/counter-error-message.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import "./widgets/party-allergy-dialog.js";
-import type { BillUnsent, CaptureWarning, KeepAsTipAsk } from "./api/payments-api.js";
+import type { BillUnsent, BookingKeep, CaptureWarning, KeepAsTipAsk } from "./api/payments-api.js";
 import type { BillEditExpected } from "./api/order-types.js";
 import { billHasUnsent, billUnsentText } from "./state/bill-unsent.js";
 import { afterLeaving, type LeftBill } from "./state/foot-amounts.js";
@@ -324,7 +324,7 @@ import { PayInvoicePrinter } from "./state/pay-invoice-printer.js";
 import * as parkInvoice from "./state/park-invoice-choice.js";
 import { heldInvoiceOf, isInvoiceChanged, shownInvoiceOf } from "./state/held-invoice.js";
 import { definitelyRefused, withinLimit } from "./state/write-answer.js";
-import type { RememberedAddress } from "./widgets/invoice-details-fields.js";
+import type { RememberedAddress } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
 import { payOrderPanePlacement } from "./screens/table-action-panel-placement.js";
 import {
   invoiceRefusalOf,
@@ -494,6 +494,7 @@ import {
   billToShow,
   canCloseRefundedZeroBill,
   givesBackOverpaid,
+  issuedTableBill,
   outstandingAmountsSeen,
   overpaidOf,
   owing,
@@ -7293,7 +7294,7 @@ export class TillApp extends LitElement {
     const stop = send?.dialogId === open.id ? send.readerStop : undefined;
     const reason = this.#equipmentFlow.payReaderReason();
     const choice = this.#payInvoiceChoice(open);
-    const printedTableBill = this.#issuedTableBill(open);
+    const printedTableBill = issuedTableBill(open, this.partyBills);
     return html`<till-bill-pay-dialog
         .payHistory=${quiet ? this.#navigation : undefined}
         .qrHistory=${quiet ? undefined : this.#navigation}
@@ -7332,6 +7333,12 @@ export class TillApp extends LitElement {
         @bill-pay-guest-done=${() => {
           if (this.billPaying?.id === open.id)
             this.billPaying = { ...this.billPaying, guestHandedBack: true };
+        }}
+        .keep=${{ approvers: () => this.api.listApprovers("sale.rectify"), unsentRound: this.#unsentOnScreen(open.billId), reread: () => this.#rereadBillPaying(open.id, open.billId) }}
+        .takeOff=${async (saleId: string, keep?: BookingKeep) => {
+          const key = crypto.randomUUID();
+          const taken = await this.api.takeOffBookingPayment(open.billId, key, saleId, keep);
+          await this.#showBillPayingBalance(open.id, open.billId, taken, ++this.#payTicks);
         }}
         .zeroClose=${counterZeroPay(
           open,
@@ -7541,14 +7548,6 @@ export class TillApp extends LitElement {
       };
   }
 
-  #issuedTableBill(open: BillPaying): boolean {
-    return (
-      open.surface === "table" &&
-      open.printed === true &&
-      this.partyBills.some((bill) => bill.workingOrderId === open.billId && bill.receiptAvailable)
-    );
-  }
-
   #onPayReopen(open: BillPaying, way: ReopenedPaymentWay): void {
     this.#requestLeave(() => {
       const current = this.#billPayingNow(open.id);
@@ -7559,7 +7558,7 @@ export class TillApp extends LitElement {
         this.activeTabId !== current.billId ||
         this.#unknownCardOutcome.has(current.billId) ||
         !this.capabilities.includes("take-orders") ||
-        !this.#issuedTableBill(current)
+        !issuedTableBill(current, this.partyBills)
       )
         return;
       this.#cancelCredit.openForPayment(current.billId, way);
@@ -9849,7 +9848,8 @@ export class TillApp extends LitElement {
     const bill = this.partyBills.find((row) => row.workingOrderId === billId);
     const paying = this.billPaying;
     const open = paying?.surface === "table" && paying.billId === billId;
-    if (billId === undefined || (bill?.hasPayments !== true && !open)) {
+    const reads = bill?.hasPayments === true || bill?.bookingPaymentWaiting === true;
+    if (billId === undefined || (!reads && !open)) {
       this.billBalance = null;
       return true;
     }

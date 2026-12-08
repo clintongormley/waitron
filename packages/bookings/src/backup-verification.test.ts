@@ -85,8 +85,8 @@ it("declares exactly its real table and no private inputs or restore effects", (
   const owner = validateBackupVerificationContribution(api.BOOKINGS_BACKUP_VERIFICATION);
   expect(owner.data).toEqual({
     kind: "custom",
-    tables: ["bookings"],
-    immutableTables: [],
+    tables: ["bookings", "booking_advances"],
+    immutableTables: ["booking_advances"],
     checks: ["data"],
   });
   expect([

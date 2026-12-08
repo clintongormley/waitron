@@ -1,5 +1,9 @@
 import type { LiveData } from "@waitron/dashboard-kit";
 import type { DashboardRequest } from "@waitron/dashboard-kit";
+import type {
+  InvoiceRecipient,
+  WtInvoiceRecipientFields,
+} from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
 
 // Local copies of the server's JSON shapes: importing the server barrel would pull `@waitron/db` and
 // Node builtins into the browser bundle.
@@ -21,6 +25,27 @@ export interface Booking {
   status: BookingStatus;
   createdBy: string;
   createdAt: string;
+  payments: BookingPayment[];
+}
+
+/** A payment the booking received before its day, as its current document reads. */
+export interface BookingPayment {
+  saleId: string;
+  invoiceNumber: string;
+  /** `YYYY-MM-DD`. */
+  issuedOn: string;
+  total: string;
+  kind: "ticket" | "full";
+}
+
+export interface BookingPaymentInput {
+  /** Two decimals, such as `1000.00`. */
+  amount: string;
+  /** `YYYY-MM-DD`. */
+  receivedOn: string;
+  invoice: { kind: "ticket" } | { kind: "full"; recipient: InvoiceRecipient };
+  /** One per opening of Record a payment, so a retry records the payment once. */
+  submissionId: string;
 }
 
 /** `createdBy` is absent: the server sets it from the session. */
@@ -51,6 +76,10 @@ export interface DashboardTable {
   planTableId: string | null;
   createdAt: string;
 }
+
+type LookupAddress = NonNullable<WtInvoiceRecipientFields["lookupAddress"]>;
+export type AddressLookupOperation = Parameters<LookupAddress>[0];
+export type AddressLookupReply = Awaited<ReturnType<LookupAddress>>;
 
 export class BookingApi {
   readonly #request: DashboardRequest;
@@ -95,6 +124,32 @@ export class BookingApi {
 
   completeBooking(id: string): Promise<void> {
     return this.#request<void>(`/management-api/bookings/${id}/complete`, "POST");
+  }
+
+  recordBookingPayment(id: string, input: BookingPaymentInput): Promise<{ saleId: string }> {
+    return this.#request<{ saleId: string }>(
+      `/management-api/bookings/${id}/payments`,
+      "POST",
+      input,
+    );
+  }
+
+  emailBookingPayment(
+    id: string,
+    saleId: string,
+    recipient: string,
+    requestKey: string,
+  ): Promise<{ id: string | null; status: string }> {
+    return this.#request(
+      `/management-api/bookings/${id}/payments/${saleId}/invoice-deliveries`,
+      "POST",
+      { recipient, requestKey },
+    );
+  }
+
+  /** The venue settings' route, open to `venue.configure`. */
+  addressLookup(operation: AddressLookupOperation): Promise<AddressLookupReply> {
+    return this.#request<AddressLookupReply>("/management-api/address-lookup", "POST", operation);
   }
 
   /** Core's route, not a booking one: the venue's active tables, by label. */

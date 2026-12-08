@@ -515,7 +515,7 @@ export async function seedBillPayment(
   db: Database,
   ref: { workingOrderId: string; deviceId: DeviceId },
   opts: {
-    method: "cash" | "card";
+    method: "cash" | "card" | "booking_advance";
     applied: string;
     tip?: string;
     /** Cash handed over; defaults to exactly `applied + tip`. Ignored for a card. */
@@ -565,13 +565,15 @@ export async function seedBillRefund(
     .select({ method: billPayments.method })
     .from(billPayments)
     .where(eq(billPayments.id, ref.billPaymentId));
+  const method = opts.payout ?? payment!.method;
+  if (method === "booking_advance") throw new Error("fixture: a booking advance has no refund");
   const [refund] = await db
     .insert(refunds)
     .values({
       billPaymentId: ref.billPaymentId,
       nodeId: ref.nodeId,
-      method: opts.payout ?? payment!.method,
-      manual: (opts.payout ?? payment!.method) === "card",
+      method,
+      manual: method === "card",
       submissionId: randomUUID(),
       fingerprint: "fixture",
       appliedAmount: stringToCents(opts.applied),

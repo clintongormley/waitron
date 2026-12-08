@@ -90,7 +90,7 @@ it("draws Back, saying Back, when it is not told the screen before", async () =>
 it("lists the tax number first, then the identifier type, name, country and address, and focuses the tax number", async () => {
   const el = await mount();
   const names = [
-    ...root(el).querySelectorAll("till-invoice-details-fields [name]:not([name=delivery])"),
+    ...root(el).querySelectorAll("wt-invoice-recipient-fields [name]:not([name=delivery])"),
   ].map((field) => field.getAttribute("name"));
   expect(names).toEqual([
     "taxId",
@@ -104,7 +104,7 @@ it("lists the tax number first, then the identifier type, name, country and addr
   ]);
   await vi.waitFor(() => expect(root(el).activeElement?.getAttribute("name")).toBe("taxId"));
   await choose(el, "identifierType", "passport");
-  const afterType = [...root(el).querySelectorAll("till-invoice-details-fields [name]")].map(
+  const afterType = [...root(el).querySelectorAll("wt-invoice-recipient-fields [name]")].map(
     (field) => field.getAttribute("name"),
   );
   expect(afterType.slice(0, 3)).toEqual(["taxId", "identifierType", "identifierCountryCode"]);
@@ -710,7 +710,7 @@ describe("till-invoice-details-screen layout and refusals", () => {
       const el = await mount({ deliveryOptions: officeAndEmail });
       const dialog = innerDialog(el).getBoundingClientRect();
       const topBar = root(el).querySelector("wt-top-bar")!.getBoundingClientRect();
-      const fields = root(el).querySelector("till-invoice-details-fields")!.getBoundingClientRect();
+      const fields = root(el).querySelector("wt-invoice-recipient-fields")!.getBoundingClientRect();
       const save = saveButton(el).getBoundingClientRect();
 
       expect(dialog.width).toBe(390);
@@ -731,7 +731,7 @@ describe("till-invoice-details-screen layout and refusals", () => {
       root(el).append(probe);
       const formWidth = probe.getBoundingClientRect().width;
       probe.remove();
-      const fields = root(el).querySelector("till-invoice-details-fields")!;
+      const fields = root(el).querySelector("wt-invoice-recipient-fields")!;
 
       expect(formWidth).toBeGreaterThan(0);
       expect(fields.getBoundingClientRect().width).toBeLessThanOrEqual(formWidth);

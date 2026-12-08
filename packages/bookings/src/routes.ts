@@ -1,16 +1,23 @@
 import "./errors.js";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { AppError } from "@waitron/shared";
-import { withTransaction, type Transaction } from "@waitron/db";
+import { AppError, decimal, isValidEmail, type Decimal } from "@waitron/shared";
+import { withTransaction, type Database, type Transaction } from "@waitron/db";
 import { authorizeManager } from "@waitron/identity";
-import type { ModuleRouteContext, ModuleRoutes } from "@waitron/module";
+import type {
+  InvoiceRecipientInput,
+  IssueBookingAdvanceRequest,
+  ModuleRouteContext,
+  ModuleRoutes,
+} from "@waitron/module";
 import type { Logger } from "@waitron/server-kit";
 import {
   cancelBooking,
   completeBooking,
   createBooking,
+  isBookingAdvance,
   listBookings,
   markNoShow,
+  recordBookingAdvance,
   seatBooking,
   updateBooking,
   type CreateBookingInput,
@@ -51,6 +58,14 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "table.needs_clearing": 409,
   "table.needs_moving": 409,
   "table.taken_off": 409,
+  "invoice.recipient_invalid": 400,
+  "sale.total_exceeds_simplified_limit": 409,
+  "clock.unconfirmed": 409,
+  "fiscal.taxpayer_domicile_missing": 409,
+  "venue.time_zone_not_ready": 409,
+  "invoice_delivery.email_unavailable": 409,
+  "invoice_delivery.not_found": 404,
+  "submission.id_reused": 409,
 };
 
 const run = createErrorBoundary(STATUS, "booking.failed");
@@ -70,6 +85,46 @@ function requireTime(v: unknown, field: string): string {
     throw new AppError("management.request_invalid", { field });
   }
   return v;
+}
+
+const MONEY = /^(?:0|[1-9]\d{0,11})\.\d{2}$/;
+
+function requireAmount(v: unknown): Decimal {
+  if (typeof v !== "string" || !MONEY.test(v) || !/[1-9]/.test(v)) {
+    throw new AppError("management.request_invalid", { field: "amount" });
+  }
+  return decimal(v);
+}
+
+function requireRecipient(v: unknown): InvoiceRecipientInput {
+  const field = "invoice.recipient";
+  if (typeof v !== "object" || v === null) {
+    throw new AppError("management.request_invalid", { field });
+  }
+  const r = v as Record<string, unknown>;
+  const text = (name: string): string => {
+    const value = r[name];
+    if (typeof value !== "string") throw new AppError("management.request_invalid", { field });
+    return value;
+  };
+  const optional = (name: string) => (r[name] === undefined ? {} : { [name]: text(name) });
+  return {
+    taxId: text("taxId"),
+    legalName: text("legalName"),
+    address: text("address"),
+    countryCode: text("countryCode"),
+    ...optional("identifierType"),
+    ...optional("identifierCountryCode"),
+  };
+}
+
+function requireInvoice(v: unknown): IssueBookingAdvanceRequest["invoice"] {
+  const kind = typeof v === "object" && v !== null ? (v as { kind?: unknown }).kind : undefined;
+  if (kind === "ticket") return { kind };
+  if (kind === "full") {
+    return { kind, recipient: requireRecipient((v as { recipient?: unknown }).recipient) };
+  }
+  throw new AppError("management.request_invalid", { field: "invoice" });
 }
 
 /**
@@ -118,8 +173,12 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
     const gated = <T>(
       sessionId: string,
       fn: (tx: Transaction, auth: { authorizedBy: string }) => Promise<T>,
+      inTransaction: <R>(
+        db: Database,
+        work: (tx: Transaction) => Promise<R>,
+      ) => Promise<R> = withTransaction,
     ): Promise<T> =>
-      withTransaction(db, async (tx) => {
+      inTransaction(db, async (tx) => {
         const auth = await authorizeManager(tx, {
           managementSessionId: sessionId,
           permission: BOOKING_WRITE,
@@ -146,7 +205,9 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
       run(c, log, async () => {
         const sessionId = requireManagementSession(c);
         const date = requirePeriod(c.req.query("date"), "date");
-        const rows = await gated(sessionId, (tx) => listBookings(tx, { date }));
+        const rows = await gated(sessionId, (tx) =>
+          listBookings(tx, { date }, core.bookingAdvances),
+        );
         return c.json(rows);
       }),
     );
@@ -192,6 +253,58 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
           seatBooking(tx, id, { ...req, seatedBy: authorizedBy }, core),
         );
         return c.json(seated);
+      }),
+    );
+
+    // ── A payment before the day ─────────────────────────────────────────────────────────────────────
+    app.post("/management-api/bookings/:id/payments", (c) =>
+      run(c, log, async () => {
+        const sessionId = requireManagementSession(c);
+        const id = requireUuidParam(c.req.param("id"), "BookingId");
+        const body = await readJsonBody<Record<string, unknown>>(c);
+        const input = {
+          amount: requireAmount(body.amount),
+          receivedOn: requirePeriod(body.receivedOn, "receivedOn"),
+          invoice: requireInvoice(body.invoice),
+          submissionId: requireBodyUuid(body.submissionId, "submissionId"),
+        };
+        const recorded = await gated(
+          sessionId,
+          (tx, { authorizedBy }) =>
+            recordBookingAdvance(
+              tx,
+              id,
+              { ...input, recordedBy: authorizedBy },
+              core.bookingAdvances,
+            ),
+          core.bookingAdvances.withIssuance,
+        );
+        return c.json(recorded, 201);
+      }),
+    );
+
+    app.post("/management-api/bookings/:id/payments/:saleId/invoice-deliveries", (c) =>
+      run(c, log, async () => {
+        const sessionId = requireManagementSession(c);
+        const id = requireUuidParam(c.req.param("id"), "BookingId");
+        const saleId = requireUuidParam(c.req.param("saleId"), "SaleId");
+        const body = await readJsonBody<Record<string, unknown>>(c);
+        const requestKey = requireBodyUuid(body.requestKey, "requestKey");
+        if (typeof body.recipient !== "string" || !isValidEmail(body.recipient)) {
+          throw new AppError("management.request_invalid", { field: "recipient" });
+        }
+        const recipient = body.recipient.trim();
+        const attempt = await gated(sessionId, async (tx, { authorizedBy }) => {
+          if (!(await isBookingAdvance(tx, id, saleId))) {
+            throw new AppError("management.request_invalid", { field: "saleId" });
+          }
+          return core.bookingAdvances.emailBookingAdvance(tx, saleId, {
+            requestKey,
+            personId: authorizedBy,
+            recipient,
+          });
+        });
+        return c.json(attempt);
       }),
     );
 

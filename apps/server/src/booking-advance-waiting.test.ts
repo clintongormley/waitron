@@ -1,0 +1,372 @@
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { listAdjustmentReasons } from "@waitron/adjustments";
+import { bookings } from "@waitron/bookings";
+import { saleLines, sales, tenders, workingOrders } from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { advancesTakenOff } from "./advance-taken-off.js";
+import type { GiveBackRequest } from "./give-back-plan.js";
+import { advanceBills, printed, type AdvanceVenue } from "./testing/advance-bills.js";
+import { inTx, send, statusOf } from "./testing/bill-venue.js";
+import { bookedParty, provisionBookingVenue } from "./testing/booked-party.js";
+import { adminTillCookie, makeFullInvoice } from "./testing/full-invoice-give-back.js";
+import { openCorrection } from "./testing/invoice-correction.js";
+import * as fixture from "./testing/split-after-print-fixture.js";
+import "./errors.js";
+
+// Pay's list of booking payments waiting to be taken off, as the bill balance carries it: worked
+// example E1's €1,000.00 payment for a booking of 40, read by its current document.
+let at: AdvanceVenue;
+
+useVenueDb({
+  resetPerTest: false,
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+  setup: async (db) => {
+    at = await provisionBookingVenue(db);
+  },
+});
+
+const venue = () => at.venue;
+const supervisor = () => ({ personId: venue().adminId, pin: "1234" });
+const { seated, advance, advanceFacts, caption, readTicket } = advanceBills(() => at);
+
+interface WaitingView {
+  saleId: string;
+  invoiceNumber: string;
+  payer: string;
+  bookingDate: string;
+  partySize: number;
+  left: string;
+  atThisTable: boolean;
+  kind: "ticket" | "full";
+}
+
+/** The bill balance the till reads, as Pay does. */
+async function balanceOf(billId: string) {
+  const balance = await send(
+    venue().app,
+    venue().cookie,
+    "GET",
+    `/api/working-orders/${billId}/payments`,
+  );
+  expect(balance.status, JSON.stringify(balance.json)).toBe(200);
+  return balance.json as Record<string, unknown> & { bookingPaymentsWaiting: WaitingView[] };
+}
+
+async function waitingOn(billId: string): Promise<WaitingView[]> {
+  return (await balanceOf(billId)).bookingPaymentsWaiting;
+}
+
+function takeOff(billId: string, advanceSaleId: string) {
+  return send(
+    venue().app,
+    venue().cookie,
+    "POST",
+    `/api/working-orders/${billId}/booking-payments`,
+    {
+      submissionId: randomUUID(),
+      advanceSaleId,
+    },
+  );
+}
+
+function payByCard(billId: string, amount: string) {
+  return send(venue().app, venue().cookie, "POST", `/api/working-orders/${billId}/payments`, {
+    submissionId: randomUUID(),
+    kind: "contribution",
+    amount,
+    method: "card",
+    entry: "manual",
+    applied: amount,
+    tip: "0.00",
+  });
+}
+
+async function madeFullInvoice(saleId: string) {
+  const cookie = await inTx(venue(), (tx) => adminTillCookie(tx, venue()));
+  return makeFullInvoice(venue().app, cookie, saleId);
+}
+
+async function invoiceOf(billId: string): Promise<string> {
+  const [sale] = await inTx(venue(), (tx) =>
+    tx.select({ id: sales.id }).from(sales).where(eq(sales.workingOrderId, billId)),
+  );
+  return sale!.id;
+}
+
+function written() {
+  return venue().db.get<Record<string, number>>(sql`select
+    (select count(*) from bill_payments) as payments,
+    (select count(*) from bill_advances) as advances,
+    (select count(*) from refunds) as refunds,
+    (select count(*) from invoice_corrections) as corrections,
+    (select count(*) from sales) as sales,
+    (select count(*) from verifactu_records) as records`);
+}
+
+/** The party's bills as the till's table screen reads them. */
+async function billsOf(billId: string) {
+  const [bill] = await inTx(venue(), (tx) =>
+    tx
+      .select({ partyId: workingOrders.partyId })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, billId)),
+  );
+  const read = await send(
+    venue().app,
+    venue().cookie,
+    "GET",
+    `/api/parties/${bill!.partyId}/bills`,
+  );
+  expect(read.status, JSON.stringify(read.json)).toBe(200);
+  return read.json as unknown as {
+    workingOrderId: string;
+    status: string;
+    bookingPaymentWaiting?: true;
+  }[];
+}
+
+describe("Booking payments waiting on the bill balance", () => {
+  it("a till advance made a full invoice is never listed; a booking ticket made a full invoice is listed once, by the full invoice's number, and the rest's invoice names it", async () => {
+    const tillBill = await seated("Group menu");
+    const tillAdvance = await advance(tillBill, "20.00");
+    const tillReissue = await madeFullInvoice(tillAdvance);
+    const party = await bookedParty(at, "Set dinner", {
+      invoice: "ticket",
+      contactName: "Marta Ruiz",
+    });
+    const ticketNumber = (await advanceFacts(party.advanceSaleId)).invoiceNumber;
+    expect((await waitingOn(party.billId))[0]).toMatchObject({
+      saleId: party.advanceSaleId,
+      invoiceNumber: ticketNumber,
+      payer: "Marta Ruiz",
+      kind: "ticket",
+    });
+
+    const reissue = await madeFullInvoice(party.advanceSaleId);
+
+    const listed = await waitingOn(party.billId);
+    const ids = listed.map((payment) => payment.saleId);
+    for (const id of [tillAdvance, tillReissue.creditSaleId, tillReissue.invoiceSaleId])
+      expect(ids).not.toContain(id);
+    expect(ids).not.toContain(reissue.creditSaleId);
+    expect(ids).not.toContain(reissue.invoiceSaleId);
+    expect(listed.filter((payment) => payment.saleId === party.advanceSaleId)).toEqual([
+      {
+        saleId: party.advanceSaleId,
+        invoiceNumber: (await advanceFacts(reissue.invoiceSaleId)).invoiceNumber,
+        payer: "Acme SL",
+        bookingDate: expect.any(String) as string,
+        partySize: 40,
+        left: "1000.00",
+        atThisTable: true,
+        kind: "full",
+      },
+    ]);
+    expect((await takeOff(party.billId, party.advanceSaleId)).status).toBe(200);
+    expect((await payByCard(party.billId, "400.00")).status).toBe(200);
+    const lines = printed(await readTicket(await invoiceOf(party.billId)));
+    expect(lines.some((line) => line.includes(ticketNumber))).toBe(false);
+    const words = await caption(reissue.invoiceSaleId);
+    expect(lines.filter((line) => line.includes(words))).toHaveLength(1);
+  });
+
+  it("a cancelled booking's payment is not listed", async () => {
+    const party = await bookedParty(at, "Set dinner");
+    await inTx(venue(), (tx) =>
+      tx.update(bookings).set({ status: "cancelled" }).where(eq(bookings.id, party.bookingId)),
+    );
+
+    const ids = (await waitingOn(party.billId)).map((payment) => payment.saleId);
+
+    expect(ids).not.toContain(party.advanceSaleId);
+  });
+
+  it("yesterday's booking is listed after midnight; the day before's is not", async () => {
+    const yesterday = await bookedParty(at, "Set dinner", { daysAgo: 1 });
+    const before = await bookedParty(at, "Set dinner", { daysAgo: 2 });
+
+    const ids = (await waitingOn(yesterday.billId)).map((payment) => payment.saleId);
+
+    expect(ids).toContain(yesterday.advanceSaleId);
+    expect(ids).not.toContain(before.advanceSaleId);
+  });
+
+  it("this table's payment is listed first and counted in the bill balance", async () => {
+    const other = await bookedParty(at, "Set dinner");
+    const party = await bookedParty(at, "Set dinner", { contactName: "Marta Ruiz" });
+
+    const balance = await balanceOf(party.billId);
+
+    expect(balance).toMatchObject({ total: "1400.00", received: "0.00", outstanding: "1400.00" });
+    expect(balance.bookingPaymentsWaiting[0]).toEqual({
+      saleId: party.advanceSaleId,
+      invoiceNumber: (await advanceFacts(party.advanceSaleId)).invoiceNumber,
+      payer: "Acme SL",
+      bookingDate: expect.any(String) as string,
+      partySize: 40,
+      left: "1000.00",
+      atThisTable: true,
+      kind: "full",
+    });
+    expect(
+      balance.bookingPaymentsWaiting.find((payment) => payment.saleId === other.advanceSaleId),
+    ).toMatchObject({ atThisTable: false });
+    expect(balance.bookingPaymentsWaiting.filter((payment) => payment.atThisTable)).toHaveLength(1);
+  });
+
+  it("Find a bill on F/3 before Take off: Correct invoice, Give money back and Refund a payment are refused, nothing is written and F/3 is still waiting with 1000.00 left", async () => {
+    const party = await bookedParty(at, "Set dinner");
+    const [reason] = await inTx(venue(), (tx) => listAdjustmentReasons(tx));
+    const [tender] = await inTx(venue(), (tx) =>
+      tx.select({ id: tenders.id }).from(tenders).where(eq(tenders.saleId, party.advanceSaleId)),
+    );
+    const transaction = `/api/transactions/${party.advanceSaleId}`;
+    const before = written();
+
+    const corrected = await openCorrection(
+      venue(),
+      party.advanceSaleId,
+      {
+        submissionId: randomUUID(),
+        gross: "1000.00",
+        reasonId: reason!.id,
+        note: "Booking cancelled",
+        expectedSplit: [{ rate: "10.00", base: "909.09", tax: "90.91" }],
+        override: supervisor(),
+      },
+      venue().cookie,
+    );
+    const offered = await send(venue().app, venue().cookie, "GET", `${transaction}/give-back`);
+    const request: GiveBackRequest = {
+      purpose: "goodwill",
+      amount: "1000.00",
+      extra: "0.00",
+      way: tender!.id,
+    };
+    const given = await send(venue().app, venue().cookie, "POST", `${transaction}/give-back`, {
+      ...request,
+      reasonId: reason!.id,
+      note: "Money given back",
+      expected: [{ kind: "refund", amount: "1000.00", way: tender!.id }],
+      submissionIds: {
+        refund: randomUUID(),
+        extra: randomUUID(),
+        correction: randomUUID(),
+        leg: randomUUID(),
+      },
+      override: supervisor(),
+    });
+    const refunded = await send(venue().app, venue().cookie, "POST", `${transaction}/refunds`, {
+      submissionId: randomUUID(),
+      tenderId: tender!.id,
+      appliedAmount: "1000.00",
+      tipAmount: "0.00",
+      reason: "Booking cancelled",
+      override: supervisor(),
+    });
+
+    expect(corrected.json).toMatchObject({
+      code: "invoice_correction.money_short",
+      params: { moneyLeft: "0.00", gross: "1000.00" },
+    });
+    expect(offered.status).toBe(200);
+    expect(offered.json).toMatchObject({
+      ways: [],
+      choices: {
+        dishes: { available: false, reason: null },
+        goodwill: { available: false, reason: null },
+        extra: { available: false, reason: null },
+      },
+    });
+    expect({ status: given.status, json: given.json }).toEqual({
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "amount" } },
+    });
+    expect({ status: refunded.status, code: refunded.json.code }).toEqual({
+      status: 409,
+      code: "tender.refund_unavailable",
+    });
+    expect(written()).toEqual(before);
+    expect(
+      (await waitingOn(party.billId)).find((payment) => payment.saleId === party.advanceSaleId),
+    ).toMatchObject({ left: "1000.00" });
+  });
+
+  it("reopening its printed bill carries the payment, and the reopened bill's invoice takes it off", async () => {
+    const party = await bookedParty(at, "Set dinner");
+    expect((await takeOff(party.billId, party.advanceSaleId)).status).toBe(200);
+    const [bill] = await inTx(venue(), (tx) =>
+      tx
+        .select({ partyId: workingOrders.partyId })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, party.billId)),
+    );
+    await fixture.printed(venue(), { partyId: bill!.partyId!, tabId: party.billId });
+
+    const reopened = await fixture.split(venue(), party.billId, venue().cookie);
+
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    const billId = reopened.json.billId as string;
+    expect(await balanceOf(billId)).toMatchObject({
+      status: "open",
+      total: "1400.00",
+      received: "1000.00",
+      outstanding: "400.00",
+      payments: [{ method: "booking_advance", applied: "1000.00", state: "received" }],
+    });
+    expect((await waitingOn(billId)).map((payment) => payment.saleId)).not.toContain(
+      party.advanceSaleId,
+    );
+    expect((await payByCard(billId, "400.00")).status).toBe(200);
+    expect(await statusOf(venue(), billId)).toBe("settled");
+    const final = await invoiceOf(billId);
+    const deductions = await inTx(venue(), (tx) =>
+      tx
+        .select({ deductsSaleId: saleLines.deductsSaleId, lineGross: saleLines.lineGross })
+        .from(saleLines)
+        .where(eq(saleLines.saleId, final)),
+    );
+    expect(deductions).toContainEqual({ deductsSaleId: party.advanceSaleId, lineGross: -100000 });
+    const taken = await inTx(venue(), (tx) => advancesTakenOff(tx, [party.advanceSaleId]));
+    expect(taken.get(party.advanceSaleId)?.saleId).toBe(final);
+  });
+
+  it("after Take off, the bill's payment is a booking payment whose ticket names a full invoice; a till advance's names a ticket", async () => {
+    const party = await bookedParty(at, "Set dinner");
+    const tillBill = await seated("Group menu");
+    await advance(tillBill, "20.00");
+    expect((await takeOff(party.billId, party.advanceSaleId)).status).toBe(200);
+
+    expect((await balanceOf(party.billId)).payments).toMatchObject([
+      { method: "booking_advance", ticket: { kind: "full" } },
+    ]);
+    expect((await balanceOf(tillBill)).payments).toMatchObject([{ ticket: { kind: "ticket" } }]);
+  });
+
+  it("the party's bills say a booking payment waits at its table, until it is taken off; another party's do not", async () => {
+    const party = await bookedParty(at, "Set dinner");
+    const other = await seated("Group menu");
+
+    expect(await billsOf(party.billId)).toMatchObject([
+      { workingOrderId: party.billId, bookingPaymentWaiting: true },
+    ]);
+    expect((await billsOf(other))[0]).not.toHaveProperty("bookingPaymentWaiting");
+    expect((await takeOff(party.billId, party.advanceSaleId)).status).toBe(200);
+    expect((await billsOf(party.billId))[0]).not.toHaveProperty("bookingPaymentWaiting");
+  });
+
+  it("a party whose only bill is paid is not told a booking payment waits, though it still waits at its table", async () => {
+    const party = await bookedParty(at, "Set dinner");
+    const other = await seated("Group menu");
+    expect((await payByCard(party.billId, "1400.00")).status).toBe(200);
+
+    const [bill] = await billsOf(party.billId);
+    expect(bill).toMatchObject({ workingOrderId: party.billId, status: "settled" });
+    expect(bill).not.toHaveProperty("bookingPaymentWaiting");
+    expect((await waitingOn(other)).map(({ saleId }) => saleId)).toContain(party.advanceSaleId);
+  });
+});

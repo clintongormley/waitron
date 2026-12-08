@@ -1,0 +1,137 @@
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { bookingAdvances, bookings } from "@waitron/bookings";
+import { deviceProfiles, taxpayer, type Database } from "@waitron/db";
+import { validateCapabilities } from "@waitron/layouts";
+import { createCategory, createProduct } from "@waitron/menu";
+import { addDay, decimal, localCalendarDate, timeZoneOffsetMinutes } from "@waitron/shared";
+import { bookingAdvanceServices } from "../booking-advance.js";
+import type { AdvanceVenue } from "./advance-bills.js";
+import { inTx, provisionBillVenue } from "./bill-venue.js";
+import { CUSTOMER_TAX_ID } from "./full-invoice-give-back.js";
+import { createTable } from "./live-table.js";
+import { fireAll, openPartyTab } from "./serve-line.js";
+import { testTradingAdmission } from "./trading-admission.js";
+import { offerProducts } from "./zone-offers.js";
+
+export const ACME = {
+  taxId: CUSTOMER_TAX_ID,
+  legalName: "Acme SL",
+  address: "Calle Mayor 2, 28013 Madrid, Madrid",
+  countryCode: "ES",
+};
+
+export type GroupDinner = "Set dinner" | "Group menu";
+
+/** A bill venue that prints receipts, selling the worked examples' Set dinner (€35.00) and Group
+ * menu (€25.00) at its zone's tables. */
+export async function provisionBookingVenue(db: Database): Promise<AdvanceVenue> {
+  const venue = await provisionBillVenue(db);
+  const ids = new Map<string, string>();
+  const offers = await inTx(venue, async (tx) => {
+    await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
+    for (const profile of await tx.select().from(deviceProfiles))
+      await tx
+        .update(deviceProfiles)
+        .set({ capabilities: [...validateCapabilities(profile.capabilities), "print-receipt"] })
+        .where(eq(deviceProfiles.id, profile.id));
+    const category = await createCategory(tx, { name: "Group menus" });
+    for (const [name, price] of [
+      ["Set dinner", "35.00"],
+      ["Group menu", "25.00"],
+    ] as const) {
+      const product = await createProduct(tx, {
+        categoryId: category.id,
+        name,
+        customerName: { es: `${name} (customer)` },
+        kitchenName: name.toUpperCase(),
+        pricingUnit: "each",
+        unitPrice: price,
+      });
+      ids.set(name, product.id);
+    }
+    return offerProducts(tx, { zone: { zoneId: venue.zoneId }, orderStart: "table" });
+  });
+  return { venue, offerFor: (name) => offers.offerFor(ids.get(name)!) };
+}
+
+export function venueToday(): string {
+  const now = new Date();
+  return localCalendarDate(now, timeZoneOffsetMinutes("Europe/Madrid", now));
+}
+
+export interface BookedParty {
+  billId: string;
+  tableId: string;
+  bookingId: string;
+  advanceSaleId: string;
+}
+
+/** A party of 40 at a fresh table booked for `daysAgo` days before the venue's day, `dinner` ×
+ * `quantity` sent, and the booking's €1,000.00 payment issued as a full invoice to Acme SL (or a
+ * ticket) and linked to it, as the bookings module's `recordBookingAdvance` does. */
+export async function bookedParty(
+  at: AdvanceVenue,
+  dinner: GroupDinner,
+  opts: {
+    quantity?: string;
+    daysAgo?: number;
+    invoice?: "full" | "ticket";
+    contactName?: string;
+  } = {},
+): Promise<BookedParty> {
+  const { venue } = at;
+  const day = addDay(venueToday(), -(opts.daysAgo ?? 0));
+  const { tableId, bookingId, billId } = await inTx(venue, async (tx) => {
+    const table = await createTable(tx, {
+      label: `B-${randomUUID().slice(0, 8)}`,
+      zoneId: venue.zoneId,
+    });
+    const [booking] = await tx
+      .insert(bookings)
+      .values({
+        bookingDate: day,
+        bookingTime: "21:00",
+        partySize: 40,
+        contactName: opts.contactName ?? "Acme SL",
+        tableId: table.id,
+        createdBy: venue.adminId,
+      })
+      .returning({ id: bookings.id });
+    const { tabId } = await openPartyTab(tx, venue.cfg, {
+      tableId: table.id,
+      lines: [{ menuItemId: at.offerFor(dinner), quantity: opts.quantity ?? "40" }],
+    });
+    await fireAll(tx, venue.cfg, tabId);
+    return { tableId: table.id, bookingId: booking!.id, billId: tabId };
+  });
+  const services = bookingAdvanceServices(venue.cfg, {
+    admission: testTradingAdmission(),
+    backend: venue.backend,
+    clock: venue.clock,
+  });
+  const { saleId } = await services.withIssuance(venue.db, async (tx) => {
+    const issued = await services.issueBookingAdvance(tx, {
+      bookingId,
+      tableId,
+      amount: decimal("1000.00"),
+      receivedOn: day,
+      bookingDate: day,
+      partySize: 40,
+      invoice:
+        (opts.invoice ?? "full") === "full"
+          ? { kind: "full", recipient: ACME }
+          : { kind: "ticket" },
+      operatorId: venue.adminId,
+    });
+    await tx.insert(bookingAdvances).values({
+      bookingId,
+      advanceSaleId: issued.saleId,
+      recordedBy: venue.adminId,
+      submissionId: randomUUID(),
+      fingerprint: "seeded",
+    });
+    return issued;
+  });
+  return { billId, tableId, bookingId, advanceSaleId: saleId };
+}

@@ -1,3 +1,4 @@
+import { unusedBookingAdvances } from "@waitron/module/src/testing/booking-advances.js";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { seedVenueSettings, seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { randomUUID } from "node:crypto";
@@ -511,7 +512,10 @@ describe("replacement department receipt HTTP contract", () => {
       {
         db: suite.db,
         cfg: { contentDefaultLanguage: "es" },
-        core: moduleCoreServices(f.cfg, [], () => new Date()),
+        core: {
+          ...moduleCoreServices(f.cfg, [], () => new Date()),
+          bookingAdvances: unusedBookingAdvances(),
+        },
         renderReceiptLogo: render,
       },
       () => {},

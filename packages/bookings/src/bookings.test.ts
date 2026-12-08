@@ -1,4 +1,5 @@
 import { seedPerson } from "@waitron/db/testing/seed.js";
+import { decimal } from "@waitron/shared";
 import { randomUUID } from "node:crypto";
 import { inArray, sql, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -28,9 +29,11 @@ import {
   getBooking,
   listBookings,
   markNoShow,
+  recordBookingAdvance,
   seatBooking,
   updateBooking,
 } from "./bookings.js";
+import { bookingAdvances } from "./schema/booking-advances.js";
 import "./errors.js";
 
 const suite = useVenueDb({
@@ -39,6 +42,9 @@ const suite = useVenueDb({
 });
 
 let db: Database;
+
+/** Listing reads payments through core only for a booking that has one. */
+const LISTING_CORE = fakeCore({ nodeId: "unused" }).bookingAdvances;
 
 beforeAll(() => {
   db = suite.db;
@@ -128,7 +134,7 @@ describe("createBooking + listBookings", () => {
     );
 
     // The seconds come from `storedTime` (`./bookings.ts`): the column is plain text.
-    const listed = await scoped((tx) => listBookings(tx, { date: "2026-08-20" }));
+    const listed = await scoped((tx) => listBookings(tx, { date: "2026-08-20" }, LISTING_CORE));
     expect(listed.map((b) => b.bookingTime)).toEqual(["13:30:00", "20:00:00"]);
 
     await expect(
@@ -169,7 +175,7 @@ describe("createBooking + listBookings", () => {
         createdBy,
       }),
     );
-    const listed = await scoped((tx) => listBookings(tx, { date: "2026-08-20" }));
+    const listed = await scoped((tx) => listBookings(tx, { date: "2026-08-20" }, LISTING_CORE));
     expect(listed).toHaveLength(1);
     expect(listed[0]!.contactName).toBe("Today");
   });
@@ -216,7 +222,7 @@ describe("createBooking + listBookings", () => {
         }),
       );
     }
-    const listed = await scoped((tx) => listBookings(tx, { date: "2026-08-21" }));
+    const listed = await scoped((tx) => listBookings(tx, { date: "2026-08-21" }, LISTING_CORE));
     expect(listed.map((b) => b.bookingTime)).toEqual(["18:15:00", "18:15:00"]);
   });
 
@@ -254,7 +260,7 @@ describe("the table name each listed booking carries", () => {
   }
 
   async function listedNames(): Promise<Record<string, string | null>> {
-    const listed = await scoped((tx) => listBookings(tx, { date: "2026-08-20" }));
+    const listed = await scoped((tx) => listBookings(tx, { date: "2026-08-20" }, LISTING_CORE));
     return Object.fromEntries(listed.map((b) => [b.contactName, b.tableName]));
   }
 
@@ -972,6 +978,215 @@ describe("a part of a joined table on a layout", () => {
     expect((await scoped((tx) => getBooking(tx, id)))!).toMatchObject({
       bookingDate: "2027-01-15",
       tableId: table.c5,
+    });
+  });
+});
+
+// Core's issue verb is `fakeCore`'s: the real one, with the E1 invoice it files, is pinned in
+// apps/server/src/booking-advance.test.ts.
+describe("recordBookingAdvance", () => {
+  const ACME = {
+    taxId: "B12345674",
+    legalName: "Acme SL",
+    address: "Calle Mayor 2, 28013 Madrid, Madrid",
+    countryCode: "ES",
+  };
+
+  async function setupPaymentVenue() {
+    await seedVenue(db, { name: "Front counter", invoiceLocales: ["es-ES"] });
+    return {
+      core: fakeCore({ nodeId: await seedNode(db) }),
+      createdBy: await seedPerson(db),
+      recordedBy: await seedPerson(db, { displayName: "Booking manager" }),
+    };
+  }
+
+  async function acmeBooking(createdBy: string, tableId?: string): Promise<string> {
+    const { id } = await scoped((tx) =>
+      createBooking(tx, {
+        bookingDate: "2026-12-14",
+        bookingTime: "21:00",
+        partySize: 40,
+        contactName: "Acme SL",
+        createdBy,
+        ...(tableId === undefined ? {} : { tableId }),
+      }),
+    );
+    return id;
+  }
+
+  it("issues the payment through core with the booking's table, date and size, and links its sale to the booking", async () => {
+    const { core, createdBy, recordedBy } = await setupPaymentVenue();
+    const tableId = await seedTable("7");
+    const id = await acmeBooking(createdBy, tableId);
+    const { saleId } = await scoped((tx) =>
+      recordBookingAdvance(
+        tx,
+        id,
+        {
+          amount: decimal("1000.00"),
+          receivedOn: "2026-12-05",
+          invoice: { kind: "full", recipient: ACME },
+          recordedBy,
+          submissionId: randomUUID(),
+        },
+        core.bookingAdvances,
+      ),
+    );
+    expect(core.issued).toEqual([
+      {
+        bookingId: id,
+        tableId,
+        amount: "1000.00",
+        receivedOn: "2026-12-05",
+        bookingDate: "2026-12-14",
+        partySize: 40,
+        invoice: { kind: "full", recipient: ACME },
+        operatorId: recordedBy,
+      },
+    ]);
+    expect(
+      await db
+        .select({
+          bookingId: bookingAdvances.bookingId,
+          advanceSaleId: bookingAdvances.advanceSaleId,
+          recordedBy: bookingAdvances.recordedBy,
+        })
+        .from(bookingAdvances),
+    ).toEqual([{ bookingId: id, advanceSaleId: saleId, recordedBy }]);
+  });
+
+  it("answers a retry of its submission with the first payment, even once the booking is seated, and asks core once", async () => {
+    const { core, createdBy, recordedBy } = await setupPaymentVenue();
+    const id = await acmeBooking(createdBy);
+    const input = {
+      amount: decimal("1000.00"),
+      receivedOn: "2026-12-05",
+      invoice: { kind: "ticket" } as const,
+      recordedBy,
+      submissionId: randomUUID(),
+    };
+    const first = await scoped((tx) => recordBookingAdvance(tx, id, input, core.bookingAdvances));
+    await db.update(bookings).set({ status: "seated" }).where(eq(bookings.id, id));
+    const again = await scoped((tx) => recordBookingAdvance(tx, id, input, core.bookingAdvances));
+    expect(again).toEqual(first);
+    expect(core.issued).toHaveLength(1);
+    await expect(
+      scoped((tx) =>
+        recordBookingAdvance(
+          tx,
+          id,
+          { ...input, amount: decimal("1000.01") },
+          core.bookingAdvances,
+        ),
+      ),
+    ).rejects.toMatchObject({
+      code: "submission.id_reused",
+      params: { submissionId: input.submissionId },
+    });
+    expect(core.issued).toHaveLength(1);
+  });
+
+  it("asks core for no table when the booking has none", async () => {
+    const { core, createdBy, recordedBy } = await setupPaymentVenue();
+    const id = await acmeBooking(createdBy);
+    await scoped((tx) =>
+      recordBookingAdvance(
+        tx,
+        id,
+        {
+          amount: decimal("1000.00"),
+          receivedOn: "2026-12-05",
+          invoice: { kind: "ticket" },
+          recordedBy,
+          submissionId: randomUUID(),
+        },
+        core.bookingAdvances,
+      ),
+    );
+    expect(core.issued.map((req) => req.tableId)).toEqual([null]);
+  });
+
+  it.each(["seated", "completed", "no_show", "cancelled"] as const)(
+    "refuses a %s booking and asks core for nothing",
+    async (status) => {
+      const { core, createdBy, recordedBy } = await setupPaymentVenue();
+      const id = await seedBooking(createdBy, status);
+      await expect(
+        scoped((tx) =>
+          recordBookingAdvance(
+            tx,
+            id,
+            {
+              amount: decimal("1000.00"),
+              receivedOn: "2026-12-05",
+              invoice: { kind: "ticket" },
+              recordedBy,
+              submissionId: randomUUID(),
+            },
+            core.bookingAdvances,
+          ),
+        ),
+      ).rejects.toMatchObject({ code: "booking.invalid_transition", params: { bookingId: id } });
+      expect(core.issued).toEqual([]);
+      expect(await db.select().from(bookingAdvances)).toEqual([]);
+    },
+  );
+
+  it("refuses an unknown booking", async () => {
+    const { core, recordedBy } = await setupPaymentVenue();
+    const id = randomUUID();
+    await expect(
+      scoped((tx) =>
+        recordBookingAdvance(
+          tx,
+          id,
+          {
+            amount: decimal("1000.00"),
+            receivedOn: "2026-12-05",
+            invoice: { kind: "ticket" },
+            recordedBy,
+            submissionId: randomUUID(),
+          },
+          core.bookingAdvances,
+        ),
+      ),
+    ).rejects.toMatchObject({ code: "booking.not_found", params: { bookingId: id } });
+    expect(core.issued).toEqual([]);
+  });
+
+  it("lists each booking's payments as core describes them, and none for a booking without", async () => {
+    const { core, createdBy, recordedBy } = await setupPaymentVenue();
+    const paid = await acmeBooking(createdBy);
+    const unpaid = await acmeBooking(createdBy);
+    const { saleId } = await scoped((tx) =>
+      recordBookingAdvance(
+        tx,
+        paid,
+        {
+          amount: decimal("1000.00"),
+          receivedOn: "2026-12-05",
+          invoice: { kind: "full", recipient: ACME },
+          recordedBy,
+          submissionId: randomUUID(),
+        },
+        core.bookingAdvances,
+      ),
+    );
+    const listed = await scoped((tx) =>
+      listBookings(tx, { date: "2026-12-14" }, core.bookingAdvances),
+    );
+    expect(Object.fromEntries(listed.map((b) => [b.id, b.payments]))).toEqual({
+      [paid]: [
+        {
+          saleId,
+          invoiceNumber: "F/1",
+          issuedOn: "2026-12-07",
+          total: "1000.00",
+          kind: "full",
+        },
+      ],
+      [unpaid]: [],
     });
   });
 });

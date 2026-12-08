@@ -23,6 +23,7 @@ import { recordAttendanceFact } from "../../src/attendance-capture.js";
 import { mountOrdersApi } from "../../src/orders-api.js";
 import { mountMenuApi } from "../../src/menu-api.js";
 import { moduleCoreServices } from "../../src/parties.js";
+import { bookingAdvanceServices } from "../../src/booking-advance.js";
 import { mountManagementApi } from "../../src/management-api.js";
 import { systemClock } from "../../src/till-backend.js";
 import { testTradingAdmission } from "../../src/testing/trading-admission.js";
@@ -162,7 +163,15 @@ try {
     const context = {
       db: store.venue,
       cfg: { contentDefaultLanguage: "es-ES" },
-      core: moduleCoreServices(cfg, enabledTableRemovals(ALL_MODULES), () => new Date()),
+      core: {
+        ...moduleCoreServices(cfg, enabledTableRemovals(ALL_MODULES), () => new Date()),
+        bookingAdvances: bookingAdvanceServices(cfg, {
+          admission: testTradingAdmission(),
+          backend,
+          clock: systemClock(),
+          log,
+        }),
+      },
     };
     for (const module of ALL_MODULES) module.routes?.mount(app, context, log);
     mountManagementApi(

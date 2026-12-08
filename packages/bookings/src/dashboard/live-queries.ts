@@ -1,4 +1,4 @@
 export const QUERY_DEPENDENCIES = {
-  bookings: ["bookings", "dining_tables"],
+  bookings: ["bookings", "dining_tables", "booking_advances", "sale_reissues"],
   tables: ["dining_tables", "dining_tables.today", "floor_zones"],
 } as const;

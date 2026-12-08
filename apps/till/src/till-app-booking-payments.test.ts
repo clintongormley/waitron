@@ -1,0 +1,375 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
+import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { TillApp } from "./till-app.js";
+import { setLocale } from "./i18n/t.js";
+import type { BillPaymentView, WaitingBookingPayment } from "./api/payments-api.js";
+import {
+  balanceOf,
+  billOf,
+  flush,
+  inDialog,
+  money,
+  openDialog,
+  openTable,
+  resetBillPayDrafts,
+  stubApi,
+  takeBillPaymentFromDialog,
+  tableOrder,
+  text,
+  till,
+} from "../test/bill-pay-app.js";
+
+const readerTill = {
+  ...till,
+  cardProvider: "simulator",
+  capabilities: ["print-receipt", "take-cash", "integrated-card-payment"],
+};
+
+const acme: WaitingBookingPayment = {
+  saleId: "sale-f3",
+  invoiceNumber: "F/3",
+  kind: "full",
+  payer: "Acme SL",
+  bookingDate: "2026-12-14",
+  partySize: 40,
+  left: "1000.00",
+  atThisTable: true,
+};
+
+const takenOff: BillPaymentView = {
+  id: "bp-1",
+  submissionId: "s-1",
+  kind: "contribution",
+  shareOf: null,
+  method: "booking_advance",
+  entry: null,
+  applied: "1000.00",
+  tip: "0.00",
+  tendered: null,
+  change: null,
+  state: "received",
+  createdAt: "2026-12-14T20:00:00.000Z",
+  receivedAt: "2026-12-14T20:00:00.000Z",
+  refunds: [],
+};
+
+beforeEach(() => {
+  setLocale("en");
+  resetBillPayDrafts();
+});
+afterEach(cleanupWidgets);
+afterEach(() => vi.restoreAllMocks());
+
+const notice = (el: TillApp) =>
+  tableOrder(el).shadowRoot!.querySelector("[data-booking-payment-waiting]");
+
+it("the notice shows on the table with a waiting payment and not on another", async () => {
+  const waiting = balanceOf({
+    total: "1400.00",
+    outstanding: "1400.00",
+    bookingPaymentsWaiting: [acme],
+  });
+  const getBillBalance = vi.fn().mockResolvedValue(waiting);
+  const api = stubApi({
+    getPartyBills: vi
+      .fn()
+      .mockResolvedValue([
+        billOf({ total: "1400.00", outstanding: "1400.00", bookingPaymentWaiting: true }),
+      ]),
+    getBillBalance,
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await openTable(el);
+  await vi.waitFor(() =>
+    expect(text(notice(el))).toBe(`Booking payment waiting: ${money("1000.00")}`),
+  );
+  cleanupWidgets();
+
+  const elsewhere = balanceOf({ bookingPaymentsWaiting: [{ ...acme, atThisTable: false }] });
+  const other = stubApi({
+    getPartyBills: vi.fn().mockResolvedValue([billOf()]),
+    getBillBalance: vi.fn().mockResolvedValue(elsewhere),
+  });
+  const { el: otherTable } = await mountWidget<TillApp>("till-app", { api: other });
+  await openTable(otherTable);
+  await flush(otherTable);
+  expect(
+    tableOrder(otherTable).shadowRoot!.querySelector("[data-order-summary], [data-bill-actions]"),
+  ).not.toBeNull();
+  expect(notice(otherTable)).toBeNull();
+});
+
+it("after Take off its inline card button sends 400.00", async () => {
+  const before = balanceOf({
+    total: "1400.00",
+    outstanding: "1400.00",
+    bookingPaymentsWaiting: [acme],
+  });
+  const after = balanceOf({
+    total: "1400.00",
+    received: "1000.00",
+    outstanding: "400.00",
+    payments: [takenOff],
+    bookingPaymentsWaiting: [],
+  });
+  let owed = before;
+  const takeOffBookingPayment = vi.fn(async () => (owed = after));
+  const previewBillPayment = vi.fn(async () => ({
+    kind: "allocated",
+    applied: owed.outstanding,
+    tip: "0.00",
+    charged: owed.outstanding,
+    change: null,
+  }));
+  const takeBillPayment = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+  const api = stubApi({
+    getTill: vi.fn().mockResolvedValue(readerTill),
+    getPartyBills: vi
+      .fn()
+      .mockResolvedValue([
+        billOf({ total: "1400.00", outstanding: "1400.00", bookingPaymentWaiting: true }),
+      ]),
+    getBillBalance: vi.fn(async () => owed),
+    takeOffBookingPayment,
+    previewBillPayment,
+    takeBillPayment,
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await openTable(el);
+  await openDialog(el, "rest");
+
+  await userEvent.click(inDialog(el, "[data-booking-payment]")!);
+  await flush(el);
+  await userEvent.click(inDialog(el, "[data-take-off-confirm]")!);
+  await vi.waitFor(() => expect(inDialog(el, "[data-take-off]")).toBeNull());
+
+  expect(takeOffBookingPayment).toHaveBeenCalledExactlyOnceWith(
+    "wo-4",
+    expect.any(String),
+    "sale-f3",
+    undefined,
+  );
+  expect(inDialog(el, "[data-booking-payments]")).toBeNull();
+  await vi.waitFor(() =>
+    expect(text(inDialog(el, "[data-quiet-pay-card]"))).toBe(`Charge ${money("400.00")}`),
+  );
+  await takeBillPaymentFromDialog(el);
+  await vi.waitFor(() => expect(takeBillPayment).toHaveBeenCalled());
+  expect(takeBillPayment.mock.calls[0]?.[1]).toMatchObject({ applied: "400.00" });
+});
+
+it("Keep the difference asks a sale.rectify holder in place and sends their PIN with it", async () => {
+  const takeOffBookingPayment = vi
+    .fn()
+    .mockRejectedValueOnce({
+      code: "advance.exceeds_bill",
+      status: 409,
+      advances: "1000.00",
+      mealTotal: "800.00",
+    })
+    .mockRejectedValueOnce({ code: "authorization.not_permitted", status: 403 })
+    .mockResolvedValueOnce(balanceOf({ total: "800.00", outstanding: "0.00", status: "settled" }));
+  const listApprovers = vi.fn().mockResolvedValue([{ personId: "boss", displayName: "Marta" }]);
+  const owed = balanceOf({
+    total: "800.00",
+    outstanding: "800.00",
+    bookingPaymentsWaiting: [acme],
+  });
+  const api = stubApi({
+    getTill: vi.fn().mockResolvedValue(readerTill),
+    getPartyBills: vi
+      .fn()
+      .mockResolvedValue([
+        billOf({ total: "800.00", outstanding: "800.00", bookingPaymentWaiting: true }),
+      ]),
+    getBillBalance: vi.fn(async () => owed),
+    takeOffBookingPayment,
+    listApprovers,
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await openTable(el);
+  await openDialog(el, "rest");
+
+  await userEvent.click(inDialog(el, "[data-booking-payment]")!);
+  await flush(el);
+  await userEvent.click(inDialog(el, "[data-take-off-confirm]")!);
+  await vi.waitFor(() => expect(inDialog(el, "[data-take-off-keep]")).not.toBeNull());
+  await userEvent.click(inDialog(el, "[data-take-off-keep]")!);
+  await flush(el);
+  expect(text(inDialog(el, "[data-keep-question]"))).toContain("and close now");
+  await userEvent.click(inDialog(el, "[data-take-off-keep]")!);
+  await vi.waitFor(() => expect(inDialog(el, "till-supervisor-override-dialog")).not.toBeNull());
+  expect(listApprovers).toHaveBeenCalledWith("sale.rectify");
+
+  inDialog(el, "till-supervisor-override-dialog")!.dispatchEvent(
+    new CustomEvent("override-confirm", { detail: { personId: "boss", pin: "1234" } }),
+  );
+  await vi.waitFor(() => expect(takeOffBookingPayment).toHaveBeenCalledTimes(3));
+  expect(takeOffBookingPayment.mock.calls.map((call) => call.slice(3))).toEqual([
+    [undefined],
+    [{ expectedKept: "200.00" }],
+    [{ override: { personId: "boss", pin: "1234" }, expectedKept: "200.00" }],
+  ]);
+});
+
+it("Keep refused as changed reads the bill again and asks once more with what stays now", async () => {
+  const takeOffBookingPayment = vi
+    .fn()
+    .mockRejectedValueOnce({
+      code: "advance.exceeds_bill",
+      status: 409,
+      advances: "1000.00",
+      mealTotal: "800.00",
+    })
+    .mockImplementationOnce(() => {
+      outstanding = "500.00";
+      return Promise.reject({ code: "advance.keep_changed", status: 409, kept: "500.00" });
+    })
+    .mockResolvedValueOnce(balanceOf({ total: "800.00", outstanding: "0.00", status: "settled" }));
+  // Another till takes €300 cash just before Keep reaches the box.
+  let outstanding = "800.00";
+  const getBillBalance = vi.fn(async () =>
+    balanceOf({ total: "800.00", outstanding, bookingPaymentsWaiting: [acme] }),
+  );
+  const api = stubApi({
+    getTill: vi.fn().mockResolvedValue(readerTill),
+    getPartyBills: vi
+      .fn()
+      .mockResolvedValue([
+        billOf({ total: "800.00", outstanding: "800.00", bookingPaymentWaiting: true }),
+      ]),
+    getBillBalance,
+    takeOffBookingPayment,
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await openTable(el);
+  await openDialog(el, "rest");
+
+  await userEvent.click(inDialog(el, "[data-booking-payment]")!);
+  await flush(el);
+  await userEvent.click(inDialog(el, "[data-take-off-confirm]")!);
+  await vi.waitFor(() => expect(inDialog(el, "[data-take-off-keep]")).not.toBeNull());
+  await userEvent.click(inDialog(el, "[data-take-off-keep]")!);
+  await flush(el);
+  const reads = getBillBalance.mock.calls.length;
+  await userEvent.click(inDialog(el, "[data-take-off-keep]")!);
+
+  await vi.waitFor(() =>
+    expect(text(inDialog(el, "[data-take-off-refusal]"))).toBe(
+      "What stays on the booking's payment has changed.",
+    ),
+  );
+  expect(getBillBalance.mock.calls.length).toBeGreaterThan(reads);
+  await vi.waitFor(() => expect(text(inDialog(el, "[data-keep-question]"))).toContain("500"));
+  await userEvent.click(inDialog(el, "[data-take-off-keep]")!);
+  await vi.waitFor(() => expect(takeOffBookingPayment).toHaveBeenCalledTimes(3));
+  expect(takeOffBookingPayment.mock.calls.map((call) => call.slice(3))).toEqual([
+    [undefined],
+    [{ expectedKept: "200.00" }],
+    [{ expectedKept: "500.00" }],
+  ]);
+});
+
+it("Keep refused as changed after dishes added elsewhere, the payment no longer more than owed, reads the bill again and offers Take off", async () => {
+  const takeOffBookingPayment = vi
+    .fn()
+    .mockRejectedValueOnce({
+      code: "advance.exceeds_bill",
+      status: 409,
+      advances: "1000.00",
+      mealTotal: "800.00",
+    })
+    .mockImplementationOnce(() => {
+      total = "1200.00";
+      return Promise.reject({ code: "advance.keep_changed", status: 409, kept: "0.00" });
+    })
+    .mockResolvedValueOnce(balanceOf({ total: "1200.00", outstanding: "200.00" }));
+  // Another till adds €400 of dishes just before Keep reaches the box.
+  let total = "800.00";
+  const getBillBalance = vi.fn(async () =>
+    balanceOf({ total, outstanding: total, bookingPaymentsWaiting: [acme] }),
+  );
+  const api = stubApi({
+    getTill: vi.fn().mockResolvedValue(readerTill),
+    getPartyBills: vi
+      .fn()
+      .mockResolvedValue([
+        billOf({ total: "800.00", outstanding: "800.00", bookingPaymentWaiting: true }),
+      ]),
+    getBillBalance,
+    takeOffBookingPayment,
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await openTable(el);
+  await openDialog(el, "rest");
+
+  await userEvent.click(inDialog(el, "[data-booking-payment]")!);
+  await flush(el);
+  await userEvent.click(inDialog(el, "[data-take-off-confirm]")!);
+  await vi.waitFor(() => expect(inDialog(el, "[data-take-off-keep]")).not.toBeNull());
+  await userEvent.click(inDialog(el, "[data-take-off-keep]")!);
+  await flush(el);
+  await userEvent.click(inDialog(el, "[data-take-off-keep]")!);
+
+  await vi.waitFor(() => expect(inDialog(el, "[data-take-off-confirm]")).not.toBeNull());
+  expect(inDialog(el, "[data-take-off-keep]")).toBeNull();
+  expect(inDialog(el, "[data-keep-question]")).toBeNull();
+  await userEvent.click(inDialog(el, "[data-take-off-confirm]")!);
+  await vi.waitFor(() => expect(takeOffBookingPayment).toHaveBeenCalledTimes(3));
+  expect(takeOffBookingPayment.mock.calls.map((call) => call.slice(3))).toEqual([
+    [undefined],
+    [{ expectedKept: "200.00" }],
+    [undefined],
+  ]);
+});
+
+it("after cash, Take off refused as overpaid offers Keep, which closes the bill at nothing to pay", async () => {
+  const takeOffBookingPayment = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "bill.overpaid", status: 409, workingOrderId: "wo-4" })
+    .mockImplementationOnce(async () => (owed = settled));
+  const settled = balanceOf({
+    total: "800.00",
+    received: "800.00",
+    outstanding: "0.00",
+    status: "settled",
+  });
+  let owed = balanceOf({
+    total: "800.00",
+    received: "300.00",
+    outstanding: "500.00",
+    bookingPaymentsWaiting: [acme],
+  });
+  const api = stubApi({
+    getTill: vi.fn().mockResolvedValue(readerTill),
+    getPartyBills: vi
+      .fn()
+      .mockResolvedValue([
+        billOf({ total: "800.00", outstanding: "500.00", bookingPaymentWaiting: true }),
+      ]),
+    getBillBalance: vi.fn(async () => owed),
+    takeOffBookingPayment,
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await openTable(el);
+  await openDialog(el, "rest");
+
+  await userEvent.click(inDialog(el, "[data-booking-payment]")!);
+  await flush(el);
+  await userEvent.click(inDialog(el, "[data-take-off-confirm]")!);
+  await vi.waitFor(() => expect(inDialog(el, "[data-take-off-keep]")).not.toBeNull());
+  expect(text(inDialog(el, "[data-take-off-refusal]"))).toBe(
+    `The booking's payment (${money("1000.00")}) is more than this bill still owes (${money("500.00")}).`,
+  );
+  await userEvent.click(inDialog(el, "[data-take-off-keep]")!);
+  await flush(el);
+  expect(text(inDialog(el, "[data-keep-question]"))).toContain(money("500.00"));
+  await userEvent.click(inDialog(el, "[data-take-off-keep]")!);
+
+  await vi.waitFor(() => expect(inDialog(el, "[data-take-off]")).toBeNull());
+  expect(takeOffBookingPayment.mock.calls.map((call) => call.slice(3))).toEqual([
+    [undefined],
+    [{ expectedKept: "500.00" }],
+  ]);
+});

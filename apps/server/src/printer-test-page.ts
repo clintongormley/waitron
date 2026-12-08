@@ -1,11 +1,11 @@
-import { eq } from "drizzle-orm";
-import { departments, readVenue, type Transaction } from "@waitron/db";
+import { readVenue, type Transaction } from "@waitron/db";
 import type { ReceiptQrText } from "@waitron/fiscal";
 import { readReceiptLanguage } from "@waitron/menu";
 import type { EscSetting } from "@waitron/printing";
 import { AppError, timeZoneOffsetMinutes } from "@waitron/shared";
 import "./errors.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
+import { readTradingNameHeader } from "./receipt-guests.js";
 import { readPrintedVenue, type PrintedVenue } from "./receipt-print.js";
 import { formatReceipt } from "./receipt-ticket.js";
 import { sampleDocument } from "./sample-receipt.js";
@@ -78,18 +78,4 @@ export async function layOutPrinterTestPage(
     timeZone: (await readVenue(tx)).timeZone,
     receiptLocale: locale,
   });
-}
-
-async function readTradingNameHeader(
-  tx: Transaction,
-  departmentId: string,
-): Promise<ReceiptDocumentInput["receiptHeader"]> {
-  const [department] = await tx
-    .select({
-      tradingName: departments.tradingName,
-      printTradingName: departments.printTradingName,
-    })
-    .from(departments)
-    .where(eq(departments.id, departmentId));
-  return department;
 }

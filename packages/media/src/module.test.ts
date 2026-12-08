@@ -17,6 +17,7 @@ import {
 import { readImage, uploadImage } from "./images.js";
 import { MEDIA_CONFIGURATION_TRANSFER, MEDIA_MODULE, MEDIA_TABLES } from "./module.js";
 import { samplePreparedImage } from "./testing/sample-image.js";
+import { unusedBookingAdvances } from "@waitron/module/src/testing/booking-advances.js";
 
 /** This module's share of core's classification, which holds its tables. */
 const MEDIA_CLASSIFICATION = CORE_CLASSIFICATION.filter(({ table }) =>
@@ -97,6 +98,7 @@ describe("the media module descriptor", () => {
         db: suite.db,
         cfg: {},
         core: {
+          bookingAdvances: unusedBookingAdvances(),
           floorPlanSets: {
             copyLayouts: () => Promise.reject(new Error("unused floor plan sets")),
             readLayouts: () => Promise.reject(new Error("unused floor plan sets")),

@@ -224,12 +224,14 @@ async function seedBillRefund(
   },
 ): Promise<void> {
   const [payment] = await db.select().from(billPayments).where(eq(billPayments.id, billPaymentId));
+  const method = payment!.method;
+  if (method === "booking_advance") throw new Error("fixture: a booking advance has no refund");
   await db.insert(refunds).values({
     ...row,
     billPaymentId,
     nodeId: at.nodeId,
-    method: payment!.method,
-    manual: payment!.method === "card",
+    method,
+    manual: method === "card",
     submissionId: randomUUID(),
     fingerprint: `bill refund ${row.id}`,
     reason: `bill refund reason ${row.id}`,

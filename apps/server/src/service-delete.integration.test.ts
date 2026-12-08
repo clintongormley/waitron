@@ -1,3 +1,4 @@
+import { unusedBookingAdvances } from "@waitron/module/src/testing/booking-advances.js";
 import { ensureOperator } from "./testing/cancel-line.js";
 import { seedDeviceProfiles, seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -480,8 +481,9 @@ async function mounted() {
     },
     () => {},
   );
-  VENUE_SERVICE_ROUTES.mount(app, { db: venue.db, cfg: venue.cfg, core: core() }, () => {});
-  BOOKINGS_ROUTES.mount(app, { db: venue.db, cfg: venue.cfg, core: core() }, () => {});
+  const routeCore = () => ({ ...core(), bookingAdvances: unusedBookingAdvances() });
+  VENUE_SERVICE_ROUTES.mount(app, { db: venue.db, cfg: venue.cfg, core: routeCore() }, () => {});
+  BOOKINGS_ROUTES.mount(app, { db: venue.db, cfg: venue.cfg, core: routeCore() }, () => {});
   const request = async (method: string, id: string, kind: "zone" | "department" = "department") =>
     app.request(
       `${kind === "zone" ? "/management-api/zones" : "/management-api/venue-service/departments"}/${id}${method === "GET" ? "/delete-impact" : ""}`,

@@ -2,6 +2,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { getTableConfig } from "drizzle-orm/sqlite-core";
 import { expect, it } from "vitest";
+import { bookingAdvances } from "./schema/booking-advances.js";
 import { bookings } from "./schema/bookings.js";
 
 const ACTOR_COLUMN =
@@ -21,7 +22,7 @@ it("classifies every actor column of the Bookings migration schema", () => {
       .filter((column) => ACTOR_COLUMN.test(column.name))
       .map((column) => `${name}.${column.name}`),
   );
-  expect(actors.sort()).toEqual(["bookings.created_by"]);
+  expect(actors.sort()).toEqual(["booking_advances.recorded_by", "bookings.created_by"]);
 });
 
 it("classifies every field of bookings", () => {
@@ -39,5 +40,12 @@ it("classifies every field of bookings", () => {
     "status",
   ];
   const columns = getTableConfig(bookings).columns.map(({ name }) => name);
+  expect(columns.sort()).toEqual([...included, ...excluded].sort());
+});
+
+it("classifies every field of booking_advances", () => {
+  const included = ["id", "booking_id", "created_at", "recorded_by"];
+  const excluded = ["advance_sale_id", "submission_id", "fingerprint"];
+  const columns = getTableConfig(bookingAdvances).columns.map(({ name }) => name);
   expect(columns.sort()).toEqual([...included, ...excluded].sort());
 });

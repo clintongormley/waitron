@@ -66,4 +66,36 @@ describe("BOOKINGS_DASHBOARD contribution", () => {
       expect.objectContaining({ method: "GET" }),
     );
   });
+
+  it.each([
+    [["booking.manage", "venue.configure"], true],
+    [["booking.manage"], false],
+  ])(
+    "offers the address search to the company fields only with venue.configure (%j)",
+    async (permissions, offered) => {
+      const request = vi.fn().mockResolvedValue([]);
+      const handle = BOOKINGS_DASHBOARD.create({
+        request,
+        permissionContinuation: {
+          snapshot: () => ({ accountGeneration: 1, authenticated: true, permissions }),
+          subscribe: () => () => {},
+          signIn: async () => "stopped",
+          takeHandOver: () => undefined,
+        },
+      });
+      const container = document.createElement("div");
+      document.body.appendChild(container);
+      containers.push(container);
+      render(handle.render(), container);
+      const screen = container.querySelector<BookingsScreen>("dashboard-bookings-screen")!;
+      await screen.updateComplete;
+      expect(screen.lookupAddress !== undefined).toBe(offered);
+      if (offered) {
+        await screen.lookupAddress!({ kind: "available" }, new AbortController().signal);
+        expect(request).toHaveBeenCalledWith("/management-api/address-lookup", "POST", {
+          kind: "available",
+        });
+      }
+    },
+  );
 });

@@ -44,8 +44,19 @@ async function insertRegistro(
 }
 
 describe("verifactu_records — the source and device", () => {
-  it("refuses a record filed from the dashboard", async () => {
-    const error = await captureError(() => insertRegistro("dashboard", null));
+  it("accepts origin dashboard with no device, and refuses it with one", async () => {
+    expect(await insertRegistro("dashboard", null)).toEqual([
+      { source: "dashboard", device_id: null },
+    ]);
+    const error = await captureError(() => insertRegistro("dashboard", "seeded"));
+    expect(isRefusal(error, CHECK_VIOLATION)).toBe(true);
+    expect(engineErrorMessage(error)).toBe(
+      "CHECK constraint failed: verifactu_records_source_device_ck",
+    );
+  });
+
+  it("refuses a record from a job that issues no sales", async () => {
+    const error = await captureError(() => insertRegistro("payment_check", null));
     expect(isRefusal(error, CHECK_VIOLATION)).toBe(true);
     expect(engineErrorMessage(error)).toBe("CHECK constraint failed: verifactu_records_source_ck");
   });

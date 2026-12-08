@@ -9,6 +9,7 @@ import { hashPin, dashboardSessions, persons, startManagementSession } from "@wa
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { MEDIA_ROUTES } from "./routes.js";
 import { sampleImage } from "./testing/sample-image.js";
+import { unusedBookingAdvances } from "@waitron/module/src/testing/booking-advances.js";
 
 /**
  * Every image route refuses a caller without `menu.manage`, and refusing leaves the library
@@ -56,6 +57,7 @@ function mount(db: Database): Hono {
       },
       maxUploadBytes: 1000,
       core: {
+        bookingAdvances: unusedBookingAdvances(),
         floorPlanSets: {
           copyLayouts: () => Promise.reject(new Error("unused floor plan sets")),
           readLayouts: () => Promise.reject(new Error("unused floor plan sets")),

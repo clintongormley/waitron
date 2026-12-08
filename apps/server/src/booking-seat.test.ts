@@ -1,3 +1,4 @@
+import { unusedBookingAdvances } from "@waitron/module/src/testing/booking-advances.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import type { TradingContext } from "./trading-context.js";
 import { createZone } from "./testing/service-zone.js";
@@ -87,7 +88,10 @@ async function setupVenue(): Promise<Venue> {
     db,
     cfg: {},
     // What boot wires (boot.ts): the module reaches the seat verb ONLY through this seat.
-    core: moduleCoreServices(tillCfg, enabledTableRemovals(ALL_MODULES), () => NOW),
+    core: {
+      ...moduleCoreServices(tillCfg, enabledTableRemovals(ALL_MODULES), () => NOW),
+      bookingAdvances: unusedBookingAdvances(),
+    },
   };
   return {
     tillCfg,

@@ -1,6 +1,6 @@
 import { css } from "lit";
 import { t } from "../i18n/t.js";
-import type { TillInvoiceDetailsFields } from "./invoice-details-fields.js";
+import type { WtInvoiceRecipientFields } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
 
 /** A full screen holding the invoice details fields: `.invoice-body` is the fields' column, centred
  * as the ticket's column is, and the foot's actions keep to that column's start and width cap. */
@@ -21,7 +21,7 @@ export const invoiceFormLayoutStyles = css`
 /** The one message shown above the foot's buttons; a refusal stands here when its field is not
  * drawn. */
 export function invoiceFormMessage(
-  fields: TillInvoiceDetailsFields | null,
+  fields: WtInvoiceRecipientFields | null,
   failed: boolean,
   refusal: string,
   refusalField: string,

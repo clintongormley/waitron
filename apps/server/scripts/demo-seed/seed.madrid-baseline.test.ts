@@ -485,6 +485,7 @@ const ADDED_TABLES = [
   "takeaway_vat_corrections",
   "copied_bill_answers",
   "returned_sale_bills",
+  "booking_advances",
 ];
 const REMOVED_TABLES_WITH_ROWS = ["location_catalogues", "locations", "service_steps"];
 const REMOVED_TABLES = [

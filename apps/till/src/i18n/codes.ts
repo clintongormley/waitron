@@ -787,6 +787,22 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "This payment on account was taken off the table's bill{invoiceNumber}, so dishes or goodwill cannot be refunded from this ticket or invoice.",
     es: "Este pago a cuenta se descontó en la cuenta de la mesa{invoiceNumber}, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
   },
+  "advance.not_waiting": {
+    en: "This booking's payment is no longer waiting.",
+    es: "El pago de esta reserva ya no está pendiente.",
+  },
+  "advance.exceeds_bill": {
+    en: "The booking's payment ({advances}) is more than this bill ({mealTotal}).",
+    es: "El pago de la reserva ({advances}) es mayor que esta cuenta ({mealTotal}).",
+  },
+  "advance.keep_changed": {
+    en: "What stays on the booking's payment has changed.",
+    es: "Lo que queda en el pago de la reserva ha cambiado.",
+  },
+  "advance.party_bill_open": {
+    en: "Another bill of this table is still open.",
+    es: "Otra cuenta de esta mesa sigue abierta.",
+  },
   "advance.correction_open": {
     en: "The receipt cannot be issued while a refund on the payment on account{invoiceNumber} is under way.",
     es: "El ticket no se puede emitir mientras siga en curso una devolución del pago a cuenta{invoiceNumber}.",
@@ -1428,6 +1444,7 @@ export function codeMessage(
     reopenBill?: unknown;
     money?: unknown;
     advances?: unknown;
+    mealTotal?: unknown;
     excess?: unknown;
     cashTakes?: unknown;
     issuedOn?: unknown;
@@ -1524,6 +1541,12 @@ export function codeMessage(
           .replace("{excess}", () => formatMoney(excess, locale))
       : pickLocale(SEATED_BELOW_ADVANCES_UNPRICED, locale);
   }
+  if (code === "advance.exceeds_bill")
+    return typeof params?.advances === "string" && typeof params.mealTotal === "string"
+      ? message
+          .replace("{advances}", () => formatMoney(params.advances as string, locale))
+          .replace("{mealTotal}", () => formatMoney(params.mealTotal as string, locale))
+      : pickLocale(GENERIC, locale);
   if (code === "bill.below_advances")
     return typeof params?.advances === "string"
       ? message.replace("{advances}", () => formatMoney(params.advances as string, locale))
