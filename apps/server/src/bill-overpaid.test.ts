@@ -75,12 +75,14 @@ function lineIdOf(billId: string, lineNo: number): string {
   return row!.id;
 }
 
+/** Takes `amount` on the bill by `method`, a card carrying `tip`; answers the payment's id. */
 async function take(
   billId: string,
   method: "cash" | "card" | "hand-keyed",
   amount: string,
   tip = "0.00",
 ) {
+  if (method === "cash" && tip !== "0.00") throw new Error("A cash payment never carries a tip");
   const answer = await send(
     venue.app,
     venue.cookie,
@@ -92,7 +94,7 @@ async function take(
       amount,
       method: method === "cash" ? "cash" : "card",
       ...(method === "cash"
-        ? { tendered: (Number(amount) + Number(tip)).toFixed(2) }
+        ? { tendered: amount }
         : method === "card"
           ? { entry: "reader" }
           : { entry: "manual" }),
