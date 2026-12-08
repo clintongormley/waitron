@@ -495,7 +495,14 @@ it("Escape on a part-typed cash amount does what Back does: back to Cash, nothin
     await click(form, ".pay");
     await press(form, "5");
     if (leave === "back") await backFromCash(form);
-    else await userEvent.keyboard("{Escape}");
+    else {
+      const dialog = form.shadowRoot!.querySelector("wt-dialog")!;
+      const closed = new Promise<Event>((resolve) => {
+        dialog.addEventListener("wt-close", resolve, { once: true });
+      });
+      await userEvent.keyboard("{Escape}");
+      await closed;
+    }
     await form.updateComplete;
     expect((await question(app)).open).toBe(false);
     expect(form.shadowRoot!.querySelector(".pay")).not.toBeNull();

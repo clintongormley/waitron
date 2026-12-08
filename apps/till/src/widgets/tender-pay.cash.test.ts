@@ -223,7 +223,14 @@ describe("the Counter's form, collecting an issued order: Cash", () => {
       await pressCash(form);
       await pressCashKeys(form, ["5", "0"]);
       if (route === "Back") await backFromCash(form);
-      else await userEvent.keyboard("{Escape}");
+      else {
+        const dialog = form.shadowRoot!.querySelector("wt-dialog")!;
+        const closed = new Promise<Event>((resolve) => {
+          dialog.addEventListener("wt-close", resolve, { once: true });
+        });
+        await userEvent.keyboard("{Escape}");
+        await closed;
+      }
       await form.updateComplete;
       expect(await questionOpen(app)).toBe(false);
       expect(cashScreen(form)).toBeNull();
