@@ -182,6 +182,9 @@ take its exact remaining stored base and VAT instead. This retains the original 
 rounding cents. Allocate that rate's base over its affected lines deterministically, keeping the
 filed rate total authoritative. Validate remaining gross, base and VAT budgets together; reject
 an inconsistent history instead of changing a rate or inventing a balancing taxable line.
+
+**2026-12-08 (A1643):** when what this leaves at a rate is a base and VAT AEAT refuses on a new
+invoice, one cent moves between them ([plan](../plans/2026-12-08-a1643-one-cent-remainder.md) §2).
 These arithmetic examples are design calculations, not a probe of the current writer.
 
 **A concrete build decision remains:** today's partial writer multiplies the rounded base by the
