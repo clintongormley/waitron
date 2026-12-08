@@ -1000,6 +1000,154 @@ describe("the drill-down", () => {
   });
 });
 
+describe("entry addresses", () => {
+  let originalUrl: string;
+  beforeEach(() => {
+    originalUrl = location.href;
+    history.replaceState(null, "", "/adjustment-report");
+  });
+  afterEach(() => history.replaceState(null, "", originalUrl));
+
+  it("gives each person and Guests one named link", async () => {
+    const el = await mount(fakeApi());
+    const names = [
+      [ALEX, "List Alex's adjustments"],
+      ["guests", "List the guests' adjustments"],
+    ];
+    for (const [key, name] of names) {
+      const reportRow = part(el, "people")!.shadowRoot!.querySelector(`tr[data-row-key="${key}"]`)!;
+      expect(reportRow.querySelectorAll('a:not([tabindex="-1"])')).toHaveLength(1);
+      const link = reportRow.querySelector("a.row-activate");
+      expect(link?.getAttribute("href")).toBe(`/adjustment-report/entries/${key}`);
+      expect(link?.getAttribute("aria-label")).toBe(name);
+    }
+  });
+
+  it("opens a copied entry on its past dates and keeps them when closed", async () => {
+    history.replaceState(
+      null,
+      "",
+      `/adjustment-report/entries/${ALEX}/from/2026-09-10/to/2026-09-12`,
+    );
+    const api = fakeApi();
+    const el = await mount(api);
+    expect(api.getReport.mock.calls).toEqual([[{ from: "2026-09-10", to: "2026-09-12" }]]);
+    expect(api.listEntries).toHaveBeenCalledWith("2026-09-10", "2026-09-12", { personId: ALEX });
+    expect(text(part(el, "entries-heading"))).toBe("Adjustments by Alex");
+    expect(dateRange(el).chosen).toBe("custom");
+    expect(dateRange(el).from?.value).toBe("2026-09-10");
+    expect(dateRange(el).to?.value).toBe("2026-09-12");
+    part(el, "close-entries")!.click();
+    await expect.poll(() => location.pathname).toBe("/adjustment-report");
+    await expect.poll(() => part(el, "entries")).toBeNull();
+    expect(dateRange(el).from?.value).toBe("2026-09-10");
+    expect(
+      part(el, "people")!
+        .shadowRoot!.querySelector(`tr[data-row-key="${ALEX}"] a`)
+        ?.getAttribute("href"),
+    ).toBe(`/adjustment-report/entries/${ALEX}/from/2026-09-10/to/2026-09-12`);
+  });
+
+  it("closes on browser Back and reopens on Forward", async () => {
+    const el = await mount(fakeApi());
+    await open(el, ALEX);
+    expect(location.pathname).toBe(`/adjustment-report/entries/${ALEX}`);
+    history.back();
+    await expect.poll(() => part(el, "entries")).toBeNull();
+    expect(location.pathname).toBe("/adjustment-report");
+    const table = part(el, "people")!.shadowRoot!;
+    expect(table.activeElement).toBe(table.querySelector(`tr[data-row-key="${ALEX}"] a`));
+    history.forward();
+    await expect.poll(() => text(part(el, "entries-heading"))).toBe("Adjustments by Alex");
+    expect(location.pathname).toBe(`/adjustment-report/entries/${ALEX}`);
+  });
+
+  it("closes the entries when switching people and keeps the new dates", async () => {
+    const el = await mount(fakeApi());
+    await open(el, ALEX);
+    await open(el, SAM);
+    await pick(el, "to", "2026-09-30");
+    expect(location.pathname).toBe(
+      `/adjustment-report/entries/${SAM}/from/2026-09-29/to/2026-09-30`,
+    );
+    part(el, "close-entries")!.click();
+    await expect.poll(() => location.pathname).toBe("/adjustment-report");
+    await expect.poll(() => part(el, "entries")).toBeNull();
+    expect(dateRange(el).to?.value).toBe("2026-09-30");
+    history.forward();
+    await expect.poll(() => text(part(el, "entries-heading"))).toBe("Adjustments by Sam");
+    expect(dateRange(el).to?.value).toBe("2026-09-30");
+  });
+
+  it.each(["clicked", "pasted"])(
+    "closes Show all after switching from a %s person link",
+    async (source) => {
+      if (source === "pasted") history.replaceState(null, "", `/adjustment-report/entries/${ALEX}`);
+      const el = await mount(fakeApi());
+      if (source === "clicked") await open(el, ALEX);
+      expect(text(part(el, "entries-heading"))).toBe("Adjustments by Alex");
+      part(el, "show-all")!.click();
+      await expect.poll(() => location.pathname).toBe("/adjustment-report/entries/everyone");
+      part(el, "close-entries")!.click();
+      await expect.poll(() => location.pathname).toBe("/adjustment-report");
+      await expect.poll(() => part(el, "entries")).toBeNull();
+    },
+  );
+
+  it.each(["chosen dates", "current business day"])(
+    "clears a refused person link after switching to %s",
+    async (choice) => {
+      history.replaceState(
+        null,
+        "",
+        `/adjustment-report/entries/${ALEX}/from/2026-08-03/to/2026-08-04`,
+      );
+      const api = fakeApi({
+        getReport: vi.fn((range?: Range) =>
+          Promise.resolve(answer(range?.to === "2026-08-04" ? emptyReport : fixtureReport, range)),
+        ),
+      });
+      const el = await mount(api);
+      expect(part(el, "people")).not.toBeNull();
+      expect(part(el, "entries")).toBeNull();
+      expect(api.listEntries).not.toHaveBeenCalled();
+      expect(text(part(el, "entry-address-notice"))).toBe(
+        "These dates have no entries for this person.",
+      );
+      expect(location.pathname).toBe("/adjustment-report");
+      expect(dateRange(el).from?.value).toBe("2026-08-03");
+      if (choice === "chosen dates") await pick(el, "to", "2026-08-05");
+      else {
+        dateRange(el).dispatchEvent(
+          new CustomEvent("wt-date-preset", { detail: { key: "business-day" } }),
+        );
+        await settle(el);
+        expect(dateRange(el).from?.value).toBe("2026-09-29");
+      }
+      expect(row(part(el, "people")!, ALEX).Name).toBe("Alex");
+      expect(part(el, "entry-address-notice")).toBeNull();
+    },
+  );
+
+  it("refuses invalid dates in an entry link before reading the current business day", async () => {
+    history.replaceState(
+      null,
+      "",
+      `/adjustment-report/entries/${ALEX}/from/2026-09-31/to/2026-10-01`,
+    );
+    const api = fakeApi();
+    const el = await mount(api);
+    expect(api.getReport.mock.calls).toEqual([[undefined]]);
+    expect(api.listEntries).not.toHaveBeenCalled();
+    expect(part(el, "entries")).toBeNull();
+    expect(text(part(el, "entry-address-notice"))).toBe(
+      "The link’s dates aren’t valid, so the report shows the current business day.",
+    );
+    expect(location.pathname).toBe("/adjustment-report");
+    expect(dateRange(el).from?.value).toBe("2026-09-29");
+  });
+});
+
 describe("more of a long list", () => {
   /** The first page is Alex's three rows and names a cursor; the second is Sam's row, and the last. */
   function twoPages(second: () => Promise<unknown> = () => Promise.resolve(onePage([samEntry()]))) {

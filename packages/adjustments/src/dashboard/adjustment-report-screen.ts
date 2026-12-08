@@ -20,10 +20,19 @@ import {
   baseStyles,
   ChangeObserver,
   pageTitleStyles,
+  UrlStateController,
   type ComboboxOption,
   type DataTableColumn,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-date-range-filter.js";
+import "@waitron/ui/src/components/wt-notice.js";
+import {
+  AdjustmentReportAddress,
+  adjustmentReportPath,
+  entryHref,
+  entryKey,
+  type ReportRange,
+} from "./adjustment-report-address.js";
 import { MAX_ENTRY_PAGE_SIZE } from "../entry-pages.js";
 import { isFullComp } from "../full-comp.js";
 import type {
@@ -36,12 +45,20 @@ import type {
   AdjustmentTotals,
   AdjustmentsApi,
   EntriesOf,
-  PersonRef,
 } from "./client.js";
+import {
+  count,
+  focusEntryOpener,
+  NONE,
+  peopleCell,
+  personName,
+  personRows,
+  type PersonRow,
+} from "./adjustment-report-presentation.js";
 import { firstReadThenPassive } from "./first-read.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
 import { perLocale } from "./per-locale.js";
-import { kindTotalName, stageName, t, tf } from "./strings.js";
+import { kindTotalName, stageName, t, tf, type StringKey } from "./strings.js";
 
 const COMP_ACTIONS: readonly AdjustmentAction[] = ["comp", "discount_percent", "discount_amount"];
 const KINDS: readonly { kind: "void" | "comp"; actions: readonly AdjustmentAction[] }[] = [
@@ -72,21 +89,6 @@ const NO_TOTALS: AdjustmentTotals = {
   },
   byReason: [],
 };
-/** Shown where a value does not apply: a guest's sales, a rate without sales, a missing note. */
-const NONE = "—";
-
-/** A row of the per-person table: a person, or the guests, who have no sales of their own. */
-interface PersonRow {
-  key: string;
-  of: EntriesOf;
-  name: string;
-  totals: AdjustmentTotals;
-  sales: string | null;
-  ratePercent: string | null;
-  approvers: (PersonRef & { count: number })[];
-  approvalsGiven: number | null;
-}
-
 interface BreakdownRow {
   key: string;
   label: string;
@@ -96,10 +98,8 @@ interface BreakdownRow {
 const quantityFormat = perLocale(
   (locale) => new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }),
 );
-const countFormat = perLocale((locale) => new Intl.NumberFormat(locale));
 
 const money = (value: string): string => formatMoney(value, currentLocale());
-const count = (value: number): string => countFormat(currentLocale()).format(value);
 
 /** The route writes a rate as a one-place decimal string; it is only ever displayed. */
 function rate(value: string | null): string {
@@ -141,28 +141,8 @@ function entryWords(entry: AdjustmentEntry, locale: string): string {
   return tf("adjustment_report.entries.comp", { amount });
 }
 
-function personName(ref: PersonRef): string {
-  return ref.name ?? t("adjustment_report.unknown_person");
-}
-
 function reasonLabel(name: string | null): string {
   return name ?? t("adjustment_report.no_reason");
-}
-
-/** One line per person with their count, then the guests' count when there is one. */
-function peopleCell(
-  people: (PersonRef & { count: number })[],
-  guests = 0,
-): TemplateResult[] | string {
-  const lines = people.map(
-    (person) => html`<div>${personName(person)} (${count(person.count)})</div>`,
-  );
-  if (guests > 0) lines.push(html`<div>${t("adjustment_report.guests")} (${count(guests)})</div>`);
-  return lines.length === 0 ? NONE : lines;
-}
-
-function sameEntries(a: EntriesOf, b: EntriesOf): boolean {
-  return typeof a === "string" || typeof b === "string" ? a === b : a.personId === b.personId;
 }
 
 /** The rows a read of the list brought, from the top; `met` when they reached a row shown. */
@@ -309,6 +289,14 @@ export class AdjustmentReportScreen extends LitElement {
   ];
 
   @property({ attribute: false }) api!: AdjustmentsApi;
+  readonly reportUrl = new UrlStateController(
+    this,
+    () => this.#restoreAddress(),
+    adjustmentReportPath,
+  );
+  @property({ attribute: false }) entryAddress = new AdjustmentReportAddress(this.reportUrl);
+  @state() private entryNotice?: StringKey;
+  #connected = false;
   /** Empty until the first answer names the venue's current business day. */
   @state() private from?: string;
   @state() private to?: string;
@@ -332,8 +320,7 @@ export class AdjustmentReportScreen extends LitElement {
   /** Moved on whenever the list starts again from its first page, so a further page asked for
    * before then is dropped. */
   #pagesGeneration = 0;
-  /** Set once the person picks a day; until then the report follows the venue's current business
-   * day, which the routes answer when no range is given. */
+  /** The server chooses the current business day until the viewer supplies a range. */
   #rangeChosen = false;
   @state() private customDates = false;
   readonly #reports = new QueryController(
@@ -363,8 +350,71 @@ export class AdjustmentReportScreen extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    // Synchronously: a watch started after an await could outlive a screen already closed.
+    this.#connected = true;
     this.#load();
+  }
+
+  override disconnectedCallback(): void {
+    this.#connected = false;
+    super.disconnectedCallback();
+  }
+
+  #range(): ReportRange | undefined {
+    const { from, to } = this;
+    return this.#rangeChosen && from !== undefined && to !== undefined && from <= to
+      ? { from, to }
+      : undefined;
+  }
+
+  #restoreAddress(): void {
+    if (!this.entryAddress.onReport) return;
+    const id = this.entryAddress.entry;
+    if (id === null) {
+      this.#closeEntries();
+      return;
+    }
+    const range = this.entryAddress.range;
+    if (range === null) {
+      this.entryNotice = "adjustment_report.link_dates_invalid";
+      this.entryAddress.clear();
+    }
+    if (
+      this.#rangeChosen !== Boolean(range) ||
+      (range && (range.from !== this.from || range.to !== this.to))
+    ) {
+      this.#rangeChosen = this.customDates = Boolean(range);
+      this.from = range?.from;
+      this.to = range?.to;
+      if (this.#connected) this.#load();
+    } else if (this.report) this.#openAddressedEntries(this.report);
+  }
+
+  #openAddressedEntries(report: AdjustmentReport): void {
+    const id = this.entryAddress.entry;
+    if (id === null || (this.entriesOf !== undefined && entryKey(this.entriesOf) === id)) return;
+    const row = personRows(report).find((person) => person.key === id);
+    if (row === undefined && id !== "everyone") {
+      this.entryNotice = "adjustment_report.link_person_missing";
+      this.entryAddress.clear();
+    } else {
+      this.entryNotice = undefined;
+      void this.#openEntries(row?.of ?? "everyone", row?.name);
+    }
+  }
+
+  async #openEntryLink(of: EntriesOf, name?: string): Promise<void> {
+    if (!this.entryAddress.onReport) return this.#openEntries(of, name);
+    await this.entryAddress.open(entryKey(of), this.#range());
+    if (this.isConnected) this.#restoreAddress();
+  }
+
+  async #dismissEntries(): Promise<void> {
+    const id = this.entryAddress.entry;
+    if (id === null) this.#closeEntries();
+    else {
+      await this.entryAddress.close(id);
+      this.#restoreAddress();
+    }
   }
 
   #backwards(): boolean {
@@ -409,11 +459,15 @@ export class AdjustmentReportScreen extends LitElement {
   #answered(report: AdjustmentReport): void {
     this.report = report;
     this.loadError = undefined;
-    if (this.#rangeChosen) return;
-    if (report.fromBusinessDay === this.from && report.toBusinessDay === this.to) return;
-    this.from = report.fromBusinessDay;
-    this.to = report.toBusinessDay;
-    if (this.entriesOf !== undefined) this.#loadEntries(this.entriesOf);
+    if (
+      !this.#rangeChosen &&
+      (report.fromBusinessDay !== this.from || report.toBusinessDay !== this.to)
+    ) {
+      this.from = report.fromBusinessDay;
+      this.to = report.toBusinessDay;
+      if (this.entriesOf !== undefined) this.#loadEntries(this.entriesOf);
+    }
+    this.#openAddressedEntries(report);
   }
 
   /** Only once a report is shown, so both days are known. */
@@ -559,11 +613,13 @@ export class AdjustmentReportScreen extends LitElement {
   #chooseDates(key: string): void {
     this.customDates = key === "custom";
     if (this.customDates) return;
+    this.entryNotice = undefined;
     this.#rangeChosen = false;
     this.from = undefined;
     this.to = undefined;
     this.#entryQueries.release("entries");
     this.#firstPage();
+    this.entryAddress.replaceRange(undefined);
     this.#load();
   }
 
@@ -572,28 +628,33 @@ export class AdjustmentReportScreen extends LitElement {
     const { field, value } = event.detail;
     // A date box reads "" while it is cleared or not yet a whole day, which names no day.
     if (value === "") return;
+    this.entryNotice = undefined;
     this.#rangeChosen = true;
     this[field] = value;
+    const range = this.#range();
+    if (range) this.entryAddress.replaceRange(range);
     this.#load();
   }
 
   async #openEntries(of: EntriesOf, name = ""): Promise<void> {
     this.entriesName = name;
-    if (this.entriesOf === undefined || !sameEntries(this.entriesOf, of)) {
+    if (this.entriesOf === undefined || entryKey(this.entriesOf) !== entryKey(of)) {
       this.entriesOf = of;
       this.#loadEntries(of);
     }
     await this.updateComplete;
-    this.renderRoot.querySelector<HTMLElement>('[data-test="entries-heading"]')!.focus();
+    this.renderRoot.querySelector<HTMLElement>('[data-test="entries-heading"]')?.focus();
   }
 
   #closeEntries(): void {
+    const of = this.entriesOf;
     this.#entryQueries.release("entries");
     this.#firstPage();
     this.entriesOf = undefined;
     this.entries = undefined;
     this.entriesError = undefined;
     this.reasonFilter = undefined;
+    if (of !== undefined && this.entryAddress.onReport) focusEntryOpener(this.renderRoot, of);
   }
 
   /** Every reason the range counted, by name, and the chosen one even when the range lost it. */
@@ -623,31 +684,6 @@ export class AdjustmentReportScreen extends LitElement {
             name: this.#reasonOptions(report).find((option) => option.value === value)!.label,
           };
     this.#loadEntries(this.entriesOf!);
-  }
-
-  #personRows(report: AdjustmentReport): PersonRow[] {
-    return [
-      ...report.people.map((person) => ({
-        key: person.personId,
-        of: { personId: person.personId },
-        name: personName(person),
-        totals: person,
-        sales: person.sales,
-        ratePercent: person.ratePercent,
-        approvers: person.approvers,
-        approvalsGiven: person.approvalsGiven,
-      })),
-      {
-        key: "guests",
-        of: "guests" as const,
-        name: t("adjustment_report.guests"),
-        totals: report.guests,
-        sales: null,
-        ratePercent: null,
-        approvers: [],
-        approvalsGiven: null,
-      },
-    ];
   }
 
   #personColumns(): DataTableColumn<PersonRow>[] {
@@ -968,7 +1004,7 @@ export class AdjustmentReportScreen extends LitElement {
       <wt-button
         variant="secondary"
         data-test="show-all"
-        @click=${() => void this.#openEntries("everyone")}
+        @click=${() => void this.#openEntryLink("everyone")}
         >${t("adjustment_report.show_all")}</wt-button
       >
     </section>`;
@@ -992,10 +1028,11 @@ export class AdjustmentReportScreen extends LitElement {
         alwaysShownColumnLabel=${t("adjustments.column_always_shown")}
         lastShownColumnLabel=${t("adjustments.column_last_shown")}
         columnPositionLabel=${t("adjustments.column_position")}
-        .rows=${this.#personRows(report)}
+        .rows=${personRows(report)}
         .columns=${this.#personColumns()}
         .rowKey=${(row: PersonRow) => row.key}
-        .rowClick=${(row: PersonRow) => void this.#openEntries(row.of, row.name)}
+        .rowHref=${(row: PersonRow) => entryHref(row.of, this.#range())}
+        .rowClick=${(row: PersonRow) => void this.#openEntryLink(row.of, row.name)}
         .rowClickLabel=${(row: PersonRow) =>
           row.of === "guests"
             ? t("adjustment_report.open_guests")
@@ -1101,7 +1138,7 @@ export class AdjustmentReportScreen extends LitElement {
           variant="secondary"
           size="sm"
           data-test="close-entries"
-          @click=${() => this.#closeEntries()}
+          @click=${() => void this.#dismissEntries()}
           >${t("adjustment_report.entries.close")}</wt-button
         >
       </div>
@@ -1186,6 +1223,7 @@ export class AdjustmentReportScreen extends LitElement {
         @wt-date-edit=${this.#onDateChange}
         >${!this.customDates && this.from ? html`<span class="intro">${formatAbsoluteDate(this.from, currentLocale())}</span>` : nothing}</wt-date-range-filter
       >
+      ${this.entryNotice ? html`<wt-notice duration="0" data-test="entry-address-notice">${t(this.entryNotice)}</wt-notice>` : nothing}
       ${
         this.loadError
           ? html`<p class="alert" role="alert" data-test="load-error">${this.loadError}</p>`

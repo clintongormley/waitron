@@ -6,11 +6,18 @@ import { AdjustmentsApi } from "./client.js";
 import { ADJUSTMENTS_STRINGS } from "./strings.js";
 import "./reasons-screen.js";
 import type { AdjustmentReasonsScreen } from "./reasons-screen.js";
+import { AdjustmentReportAddress } from "./adjustment-report-address.js";
 import "./adjustment-report-screen.js";
+import type { AdjustmentReportScreen } from "./adjustment-report-screen.js";
 
 const reasonsMounts = new WeakMap<
   object,
   { screen: Ref<AdjustmentReasonsScreen>; history: DialogEntryHistory }
+>();
+
+const reportMounts = new WeakMap<
+  object,
+  { screen: Ref<AdjustmentReportScreen>; address: AdjustmentReportAddress }
 >();
 
 export const ADJUSTMENTS_DASHBOARD: DashboardContribution & DashboardFurtherScreen = {
@@ -25,9 +32,21 @@ export const ADJUSTMENTS_DASHBOARD: DashboardContribution & DashboardFurtherScre
   strings: ADJUSTMENTS_STRINGS,
   create(ctx) {
     const api = new AdjustmentsApi(ctx.request, ctx.liveData);
+    const owner = ctx.permissionContinuation ?? ctx;
+    let mount = reportMounts.get(owner);
+    if (!mount) {
+      const screen = createRef<AdjustmentReportScreen>();
+      mount = { screen, address: new AdjustmentReportAddress(() => screen.value!.reportUrl) };
+      reportMounts.set(owner, mount);
+    }
+    const { screen, address } = mount;
     return {
       render: () =>
-        html`<dashboard-adjustment-report-screen .api=${api}></dashboard-adjustment-report-screen>`,
+        html`<dashboard-adjustment-report-screen
+          ${ref(screen)}
+          .api=${api}
+          .entryAddress=${address}
+        ></dashboard-adjustment-report-screen>`,
     };
   },
   moreScreens: [

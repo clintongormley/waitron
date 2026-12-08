@@ -4,6 +4,10 @@ Al consultar un día anterior, las cifras de **Ventas** pueden cambiar si se reg
 con esa fecha. En **Historial de cierres de caja**, cada cierre terminado conserva el recuento y la
 retirada que guardaste.
 
+## Abre los ajustes de una persona {#open-adjustment-entries}
+
+En **Informe de ajustes**, usa **Por persona** para abrir los ajustes de alguien. Para comparar a dos personas, abre una fila en una pestaña nueva desde el menú del enlace del navegador. Si has elegido **Desde / Hasta**, el enlace abre esas fechas. Pulsa **Cerrar la lista** para cerrar los ajustes y mantener las fechas. Si abres la fila en la misma pestaña, también puedes volver atrás en el navegador.
+
 ## Ordena las tablas de los informes {#sort-report-tables}
 
 Pulsa el encabezado de una columna para ordenar las filas de **Por departamento**,
