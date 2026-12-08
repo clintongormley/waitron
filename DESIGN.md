@@ -846,6 +846,13 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   §12 item 6. Approved 26 Nov; settle view 2 Dec; one list, 7 Dec 2026, the owner's words: "it
   should be one results table, that allows you to filter on overpaid bills should you so choose"
   (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-find-bill-rows.md`). Set aside: `6a-find-bill-*`'s Overpaid group.
+- **Find a bill's collection window (a bill left unpaid, a Counter bill issued and unpaid, Reopen
+  bill):** `mockups/2026-12-07-a1914-reopen-left-unpaid/` R1, R1-es, R6, with R2, R1b and the
+  Counter row `R2-counter-390-light` (pictures in `~/waitron-campaign-l/receipts/a1914/drawing/`).
+  Spec: plan `docs/superpowers/plans/2026-12-07-a1914-reopen-left-unpaid.md` §4, §6. Approved 7 Dec
+  19:15 (desk `done/20261207-1850-l-a1914-reopen.md`); the Counter, 21:48
+  (`done/20261207-1950-l-a1914-counter.md`). Later words win: the tiles read "Defer payment" and
+  "Reopen bill", with no hints (owner, 7 Dec 21:47, `done/20261207-1950-l-a1914-reopen-wording.md`).
 - **Overpaid bills:** `mockups/2026-12-02-overpaid-bills-simpler/` `1-bill` to `5b-handed-over`.
   Spec: `2026-12-02-overpaid-bills-simpler-design.md` §12. Approved 2 Dec. Not `7-sales`, which the
   owner asked to change.
