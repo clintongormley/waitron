@@ -207,11 +207,12 @@ const receiptPrinterId = () =>
     sql`select receipt_printer_id as id from devices where id = ${venue.deviceId}`,
   )[0]!.id;
 
-/** A receipt sold through core on a fresh bill with these lines and settlement, carrying the
- * receipt facts a till sale stores. */
+/** A receipt sold through core on a fresh bill with these lines, settlement and total, carrying
+ * the receipt facts a till sale stores. */
 async function soldThroughCore(
   lines: Parameters<typeof recordSale>[2]["lines"],
   settlement: Parameters<typeof recordSale>[2]["settlement"],
+  total = "3.00",
 ): Promise<SaleId> {
   const billId = await tabWith(venue, "Small beer");
   const facts = venue.db.all<{ departmentId: string; tradingName: string; prints: number }>(
@@ -234,7 +235,7 @@ async function soldThroughCore(
       workingOrderId: brandWorkingOrderId(billId),
       locale: venue.cfg.locale,
       invoiceLocales: [venue.cfg.locale],
-      total: "3.00",
+      total,
       lines,
       clock: venue.clock,
       settlement,
@@ -255,10 +256,30 @@ const BEER = {
   lineGross: "3.00",
 };
 const beer = () => ({ ...BEER, descriptions: { [venue.cfg.locale]: "Beer" } });
-const paidInCash = () => ({
+const paidInCash = (amount = "3.00") => ({
   kind: "immediate" as const,
-  tenders: [{ method: "cash" as const, amount: "3.00", tipAmount: "0.00", settledAt: new Date() }],
+  tenders: [{ method: "cash" as const, amount, tipAmount: "0.00", settledAt: new Date() }],
 });
+
+/** A cash receipt for one steak at 10% (37.00), `back` of it given back through core. */
+async function steakLeaving(back: string): Promise<SaleId> {
+  const saleId = await soldThroughCore(
+    [
+      {
+        ...beer(),
+        name: "Steak",
+        descriptions: { [venue.cfg.locale]: "Steak" },
+        unitPrice: "33.64",
+        lineTotal: "33.64",
+        lineGross: "37.00",
+      },
+    ],
+    paidInCash("37.00"),
+    "37.00",
+  );
+  await givenBack(saleId, back);
+  return saleId;
+}
 
 /** Gives `gross` of the receipt back through core, as Give back files it. */
 async function givenBack(saleId: SaleId, gross: string): Promise<SaleId> {
@@ -431,6 +452,21 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
       expect(written()).toEqual(before);
     },
   );
+
+  it("makes a full invoice of a receipt given back to 0.05 at 10%, carrying 0.04 and 0.01 of VAT", async () => {
+    const saleId = await steakLeaving("36.95");
+
+    const made = await write(saleId, request({ medium: "receipt" }));
+
+    expect(made.status, JSON.stringify(made.json)).toBe(200);
+    const { invoiceSaleId } = made.json as Record<string, string>;
+    expect(
+      venue.db.all(sql`select total, vat_breakdown as split from sales where id = ${invoiceSaleId}`),
+    ).toEqual([{ total: 5, split: JSON.stringify([{ rate: "10.00", base: "0.04", tax: "0.01" }]) }]);
+    expect(filedInvoicesOf(venue.db, invoiceSaleId!, venue.clock.now().instant)).toEqual([
+      expect.objectContaining({ kind: "F1", total: "0.05", errors: [] }),
+    ]);
+  });
 
   it("refuses a second press on a receipt it made a full invoice, naming that invoice and writing nothing", async () => {
     const { saleId } = await receipt();

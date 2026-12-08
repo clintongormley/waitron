@@ -781,3 +781,24 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
     expect(written()).toEqual(before);
   });
 });
+
+describe("Change customer on an invoice given back to five cents at 10%", () => {
+  it("moves the remainder, the new F1 carrying 0.04 and 0.01 of VAT", async () => {
+    const { saleId } = await fixture.fullInvoice(sold, { cash: "37.00" });
+    await goodwillBack(saleId, "36.95", sold.app);
+
+    const answer = await change(saleId, toLighthouse());
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({ kind: "reissued" });
+    const { invoiceSaleId } = await linkOf(saleId);
+    const [invoice] = await venue.db
+      .select({ total: sales.total, split: sales.vatBreakdown })
+      .from(sales)
+      .where(eq(sales.id, invoiceSaleId));
+    expect(invoice).toEqual({
+      total: 5,
+      split: [{ rate: "10.00", base: "0.04", tax: "0.01" }],
+    });
+  });
+});
