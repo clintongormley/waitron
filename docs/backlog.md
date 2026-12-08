@@ -761,10 +761,8 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
 
 - **A1879. Refusals say what failed.** Apply the [6 December form decision](developers/design-system.md#forms)
   to the remaining forms, including Till payment and table order, other Till dialogs and box pages.
-  In Setup, check the remaining first-owner refusals,
-  including blocked deletion when there are records to keep, uncertain filing, unexpected files,
-  too much data, unreadable files, or a Waitron fault. Check provisioning, recovery outside the Cloud
-  backup chooser, and Cloud emergency start.
+  In Setup, check unconfirmed Start again replies, first-owner activation and provisioning refusals,
+  recovery outside the Cloud backup chooser, and Cloud emergency start.
   Keep the fiscal module wording and shared recovery-pack master-key refusals together.
   [Plan](superpowers/plans/2026-12-05-a1879-refusal-copy.md)
 

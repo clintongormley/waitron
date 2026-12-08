@@ -38,21 +38,19 @@ export const initialOwnerStrings = {
     retireRecover: "Delete the old attempt and recover from a backup.",
     heldChanged: "The setup changed after this page read it.",
     keptFault:
-      "The setup database holds records that Waitron never deletes. An unfinished setup should hold none, so this is a fault in Waitron. Deleting this setup is not offered. Reconnect keeps everything as it is.",
+      "The setup database holds records that Waitron never deletes. An unfinished setup should hold none, so this is a fault in Waitron. Deleting this setup is not offered.",
     wipeUnavailable:
       "This box cannot confirm that deleting this setup is safe, so it is not offered.",
     wipeMayHaveFiled:
-      "This box cannot show that this setup sent nothing to AEAT, so deleting it is not offered. Reconnect keeps everything as it is.",
+      "This box cannot show that this setup sent nothing to AEAT, so deleting it is not offered.",
     wipeUnexpected:
-      "This box finds files or data it does not expect, so deleting this setup is not offered. Reconnect keeps everything as it is. If you reinstall Waitron, the box starts fresh, but everything on it is lost, sales included, unless a backup is restored afterwards.",
+      "This box finds files or data it does not expect, so deleting this setup is not offered.",
     wipeTooLarge:
-      "This setup holds more than Start again can check, so deleting it is not offered. Reconnect keeps everything as it is. If you reinstall Waitron, the box starts fresh, but everything on it is lost, sales included, unless a backup is restored afterwards.",
+      "This setup holds more than Start again can check, so deleting it is not offered.",
     wipeUnreadable:
-      "This box cannot read some of this setup's files, so deleting it is not offered. Reconnect keeps everything as it is. If you reinstall Waitron, the box starts fresh, but everything on it is lost, sales included, unless a backup is restored afterwards.",
-    wipeFault:
-      "Deleting this setup is not offered because of a fault in Waitron. Reconnect keeps everything as it is.",
-    wipeInsecure:
-      "Deleting this setup needs the box's secure connection. Set it up, then open this page over it.",
+      "This box cannot read some of this setup's files, so deleting it is not offered.",
+    wipeFault: "Deleting this setup is not offered because of a fault in Waitron.",
+    wipeInsecure: "Deleting this setup needs the box's secure connection.",
     setupDatabaseUnreadable: "The previous setup process was unsuccessful.",
     setupFinished: "This setup already finished, so deleting it is not offered.",
     abandon: "Abandon this attempt",
@@ -109,21 +107,19 @@ export const initialOwnerStrings = {
     retireRecover: "Borrar el intento anterior y recuperar desde una copia.",
     heldChanged: "La configuración cambió después de que esta página la leyera.",
     keptFault:
-      "La base de datos de configuración guarda registros que Waitron nunca borra. Una configuración sin terminar no debería tener ninguno, así que es un fallo de Waitron. No se ofrece borrar esta configuración. Reconectar lo deja todo como está.",
+      "La base de datos de configuración guarda registros que Waitron nunca borra. Una configuración sin terminar no debería tener ninguno, así que es un fallo de Waitron. No se ofrece borrar esta configuración.",
     wipeUnavailable:
       "Este servidor no puede confirmar que borrar esta configuración sea seguro, así que no se ofrece.",
     wipeMayHaveFiled:
-      "Este servidor no puede demostrar que esta configuración no haya enviado nada a la AEAT, así que no se ofrece borrarla. Reconectar lo deja todo como está.",
+      "Este servidor no puede demostrar que esta configuración no haya enviado nada a la AEAT, así que no se ofrece borrarla.",
     wipeUnexpected:
-      "Este servidor encuentra archivos o datos que no espera, así que no se ofrece borrar esta configuración. Reconectar lo deja todo como está. Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, ventas incluidas, salvo que después se restaure una copia de seguridad.",
+      "Este servidor encuentra archivos o datos que no espera, así que no se ofrece borrar esta configuración.",
     wipeTooLarge:
-      "Esta configuración guarda más de lo que Empezar de nuevo puede comprobar, así que no se ofrece borrarla. Reconectar lo deja todo como está. Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, ventas incluidas, salvo que después se restaure una copia de seguridad.",
+      "Esta configuración guarda más de lo que Empezar de nuevo puede comprobar, así que no se ofrece borrarla.",
     wipeUnreadable:
-      "Este servidor no puede leer algunos archivos de esta configuración, así que no se ofrece borrarla. Reconectar lo deja todo como está. Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, ventas incluidas, salvo que después se restaure una copia de seguridad.",
-    wipeFault:
-      "No se ofrece borrar esta configuración por un fallo de Waitron. Reconectar lo deja todo como está.",
-    wipeInsecure:
-      "Para borrar esta configuración hace falta la conexión segura del servidor. Configúrala y abre esta página con ella.",
+      "Este servidor no puede leer algunos archivos de esta configuración, así que no se ofrece borrarla.",
+    wipeFault: "No se ofrece borrar esta configuración por un fallo de Waitron.",
+    wipeInsecure: "Para borrar esta configuración hace falta la conexión segura del servidor.",
     setupDatabaseUnreadable: "El proceso de configuración anterior no tuvo éxito.",
     setupFinished: "Esta configuración ya terminó, así que no se ofrece borrarla.",
     abandon: "Abandonar este intento",
@@ -183,21 +179,19 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
   retireRecover: "Esborra l’intent anterior i recupera una còpia de seguretat.",
   heldChanged: "La configuració ha canviat des que aquesta pàgina la va llegir.",
   keptFault:
-    "La base de dades de la configuració conté registres que Waitron no esborra mai. Una configuració incompleta no n’hauria de contenir. Hi ha un error a Waitron i no pots esborrar-la. Si tries Torna a connectar, no es canvia res.",
+    "La base de dades de la configuració conté registres que Waitron no esborra mai. Una configuració incompleta no n’hauria de contenir. Hi ha un error a Waitron i no pots esborrar-la.",
   wipeUnavailable:
     "El servidor no pot confirmar que sigui segur esborrar la configuració, així que no ofereix aquesta opció.",
   wipeMayHaveFiled:
-    "El servidor no pot demostrar que la configuració no va enviar res a l’AEAT i no et deixa esborrar-la. Si tries Torna a connectar, no es canvia res.",
+    "El servidor no pot demostrar que la configuració no va enviar res a l’AEAT i no et deixa esborrar-la.",
   wipeUnexpected:
-    "El servidor ha trobat fitxers o dades que no esperava i no et deixa esborrar la configuració. Si tries Torna a connectar, no es canvia res. Si reinstal·les Waitron, el servidor torna a començar de zero i es perden totes les dades, incloses les vendes, llevat que després restauris una còpia de seguretat.",
+    "El servidor ha trobat fitxers o dades que no esperava i no et deixa esborrar la configuració.",
   wipeTooLarge:
-    "La configuració conté més dades de les que pot comprovar l’opció Torna a començar i no es pot esborrar. Si tries Torna a connectar, no es canvia res. Si reinstal·les Waitron, el servidor torna a començar de zero i es perden totes les dades, incloses les vendes, llevat que després restauris una còpia de seguretat.",
+    "La configuració conté més dades de les que pot comprovar l’opció Torna a començar i no es pot esborrar.",
   wipeUnreadable:
-    "El servidor no pot llegir alguns fitxers de la configuració i no et deixa esborrar-la. Si tries Torna a connectar, no es canvia res. Si reinstal·les Waitron, el servidor torna a començar de zero i es perden totes les dades, incloses les vendes, llevat que després restauris una còpia de seguretat.",
-  wipeFault:
-    "Un error de Waitron impedeix esborrar la configuració. Si tries Torna a connectar, no es canvia res.",
-  wipeInsecure:
-    "Per esborrar la configuració, estableix una connexió segura amb el servidor i obre-hi aquesta pàgina.",
+    "El servidor no pot llegir alguns fitxers de la configuració i no et deixa esborrar-la.",
+  wipeFault: "Un error de Waitron impedeix esborrar la configuració.",
+  wipeInsecure: "Per esborrar la configuració, cal una connexió segura amb el servidor.",
   setupDatabaseUnreadable: "La configuració anterior no es va completar correctament.",
   setupFinished: "La configuració ja s’ha completat i no es pot esborrar.",
   abandon: "Abandona aquest intent",
@@ -243,15 +237,13 @@ export const initialOwnerValencia = {
   wipeUnavailable:
     "El servidor no pot confirmar que siga segur esborrar la configuració, així que no oferix esta opció.",
   wipeUnexpected:
-    "El servidor ha trobat fitxers o dades que no esperava i no et deixa esborrar la configuració. Si tries Torna a connectar, no es canvia res. Si reinstal·les Waitron, el servidor torna a començar de zero i es perden totes les dades, incloses les vendes, llevat que després restaures una còpia de seguretat.",
+    "El servidor ha trobat fitxers o dades que no esperava i no et deixa esborrar la configuració.",
   wipeTooLarge:
-    "La configuració conté més dades de les que pot comprovar l’opció Torna a començar i no es pot esborrar. Si tries Torna a connectar, no es canvia res. Si reinstal·les Waitron, el servidor torna a començar de zero i es perden totes les dades, incloses les vendes, llevat que després restaures una còpia de seguretat.",
+    "La configuració conté més dades de les que pot comprovar l’opció Torna a començar i no es pot esborrar.",
   wipeUnreadable:
-    "El servidor no pot llegir alguns fitxers de la configuració i no et deixa esborrar-la. Si tries Torna a connectar, no es canvia res. Si reinstal·les Waitron, el servidor torna a començar de zero i es perden totes les dades, incloses les vendes, llevat que després restaures una còpia de seguretat.",
-  wipeFault:
-    "Un error de Waitron impedix esborrar la configuració. Si tries Torna a connectar, no es canvia res.",
-  wipeInsecure:
-    "Per a esborrar la configuració, establix una connexió segura amb el servidor i obri-hi esta pàgina.",
+    "El servidor no pot llegir alguns fitxers de la configuració i no et deixa esborrar-la.",
+  wipeFault: "Un error de Waitron impedix esborrar la configuració.",
+  wipeInsecure: "Per a esborrar la configuració, cal una connexió segura amb el servidor.",
   setupFinished: "La configuració ja s’ha completat i no es pot esborrar.",
   abandon: "Abandona este intent",
   replace: "Introduïx les noves dades de configuració",
