@@ -977,7 +977,7 @@ describe("Table and bill actions", () => {
         kind: "discount",
         target: {
           lineId: null,
-          name: "4 · Bill 2 · Clint",
+          name: "4 and 5 · Bill 2 · Clint",
           quantity: null,
           total: expect.anything(),
           unitTotal: null,

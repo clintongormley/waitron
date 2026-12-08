@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { TillApp } from "./till-app.js";
 import { adjustmentStubs, cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
@@ -17,6 +18,8 @@ import {
   tableOrder,
   till,
 } from "../test/bill-pay-app.js";
+import { openTableMenu } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
+import type { AdjustDetail } from "./screens/till-table-order-screen.js";
 
 const originalLocale = currentLocale();
 beforeEach(() => {
@@ -100,4 +103,31 @@ it("both windows still give a named party its name", async () => {
   expect(await adjustingName(await openJoined("Smiths"))).toBe("Smiths · Bill 1");
   cleanupWidgets();
   expect(await departingName(await openJoined("Smiths"))).toBe("Smiths · Bill 1");
+});
+
+it("the order screen's bill ⋮ names an unnamed joined party's bill by its tables", async () => {
+  const el = await openJoined();
+  const order = tableOrder(el);
+  const asked: string[] = [];
+  order.addEventListener("adjust", (event) =>
+    asked.push((event as CustomEvent<AdjustDetail>).detail.target.name),
+  );
+  await openTableMenu(order);
+  await userEvent.click(
+    order.shadowRoot!.querySelector<HTMLElement>("[data-table-menu] [data-discount-bill]")!,
+  );
+  expect(asked).toEqual(["4 and 5 · Bill 1"]);
+});
+
+it("the order screen's Name bill window names an unnamed joined party's bill by its tables", async () => {
+  const el = await openJoined();
+  const order = tableOrder(el);
+  await openTableMenu(order);
+  await userEvent.click(
+    order.shadowRoot!.querySelector<HTMLElement>('[data-table-menu] [data-action="name-bill"]')!,
+  );
+  await flush(el);
+  expect(
+    order.shadowRoot!.querySelector<HTMLElement & { bill: string }>("till-bill-name-dialog")?.bill,
+  ).toBe("4 and 5 · Bill 1");
 });

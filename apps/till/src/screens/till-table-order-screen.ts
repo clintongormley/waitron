@@ -154,6 +154,7 @@ import { focusWithSent } from "./sent-change-flow.js";
 import {
   partyHeadingName,
   partyTablesLabel,
+  partyTitle,
   seatedRead,
   tablesLabel,
   type SeatedRead,
@@ -5055,7 +5056,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   get billPanelPartyName(): string {
-    return this.party?.name ?? this.tableHeading;
+    return this.party === null ? this.tableHeading : partyTitle(this.party, this.tables);
   }
 
   get tableHeading(): string {
