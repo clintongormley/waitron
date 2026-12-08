@@ -4,10 +4,10 @@ Lane F · SPLIT-TILL-APP-REST · PR 39
 
 Till maintainers can follow Place and Hold through their shared basket saves, lost replies and
 saved-row readback in one file. The owner asked for small files after the redesign on 24 November
-([backlog](../../backlog.md#the-till-devices-and-table-service)). The current Lane F queue says
-“Choose the next split under the queue rules.” Five open PRs (#5620, #5614, #5609, #5605 and #5552)
-edit the app outside the moved bodies, checked at their merge bases with `875eadab82`. #5523 is
-already in that base. Refresh the comparison before building.
+([backlog](../../backlog.md#the-till-devices-and-table-service)). Lane F's queue (`queue.md:50`)
+asks for mechanical moves by screen. Five open PRs (#5620, #5614, #5609, #5605 and #5552) edit
+the app outside the moved bodies, checked at their merge bases with `0898f4c69e`. #5523 is
+already in that base.
 
 - [ ] Create `apps/till/src/screens/till-counter-placement.ts` with `TillCounterPlacement`.
   Move `#onPlaceOrder`, `#onParkOrder`, `#saveOverReplay`, `#syncIfDirty`, `#readBackSaved`,
