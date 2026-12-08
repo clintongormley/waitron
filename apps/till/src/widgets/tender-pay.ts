@@ -2,15 +2,14 @@ import { tenderPayStyles } from "./tender-pay-styles.js";
 import { TenderCash, tenderCashStyles } from "./tender-cash.js";
 import { focusIn } from "./focus-in.js";
 import { orderFootStyles, renderOrderFoot } from "./order-foot.js";
-import { readerStopControl, readerStopPending, type ReaderStopControl } from "./card-waiting.js";
-import { outsideCardFields, outsideCardValues, outsideCardStyles } from "./outside-card.js";
+import type { ReaderStopControl } from "./card-waiting.js";
+import { outsideCardValues, outsideCardStyles } from "./outside-card.js";
 import { renderTenderConfirmation } from "./tender-confirmation.js";
 import type { OutsideCardDetails } from "../api/payments-api.js";
 import { EMPTY_MENU_FILTERS, type MenuFilters } from "../menu-filter.js";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
-  FormFeedback,
   submitOnEnter,
   formMessage,
   formMessageStyles,
@@ -20,16 +19,7 @@ import {
   type LeaveCoordinator,
   type LeaveReason,
 } from "@waitron/ui";
-import { live } from "lit/directives/live.js";
-import {
-  addDecimal,
-  compareDecimal,
-  decimal,
-  formatMoney,
-  PARTY_NAME_MAX,
-  type Decimal,
-} from "@waitron/shared";
-import { typedAmount } from "../state/bill-payment.js";
+import { compareDecimal, decimal, formatMoney, type Decimal } from "@waitron/shared";
 import {
   amountOf,
   owedFrom,
@@ -40,11 +30,14 @@ import {
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { receiptLanguageLabel } from "./receipt-language.js";
-import { typedAmountEntryStyles } from "./till-amount-entry.js";
-import { tipEntry, tipEntryStyles } from "./tender-pay-tip.js";
+import {
+  TenderPayCard,
+  typedAmountEntryStyles,
+  type SimulationOutcome,
+} from "./tender-pay-card.js";
+import { tipEntryStyles } from "./tender-pay-tip.js";
+import { TenderPayHold } from "./tender-pay-hold.js";
 import { padInputFor, pressIfEnabled } from "../state/pad-keys.js";
-import "./reader-picker.js";
-import "@waitron/ui/src/components/wt-segmented-control.js";
 import { StoreChangeController } from "../state/store-controller.js";
 import type { OrderFlow } from "../api/orders-api.js";
 import type { PayOutcome, Tender } from "../api/payments-api.js";
@@ -60,7 +53,6 @@ import {
   type WeighedDishDraft,
   type WeighedDishOptions,
 } from "./tender-pay-weighed-dish.js";
-import { trackDialog } from "./track-dialog.js";
 import { helpAnchorStyles, helpBadge } from "./help-badge.js";
 import type { OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 
@@ -105,43 +97,6 @@ export type CardOutcome = Exclude<PayOutcome, { outcome: "captured" | "partial" 
   noPaymentTaken?: true;
 };
 
-const KEEP_CARD_REASONS = new Set(["lost_card", "stolen_card", "pickup_card"]);
-const CARD_FAILURE_MESSAGES = new Map<string, StringKey>([
-  ["insufficient_funds", "card.insufficient_funds"],
-  ["expired_card", "card.expired"],
-  ["incorrect_pin", "card.wrong_pin"],
-  ["invalid_pin", "card.wrong_pin"],
-  ["authentication_required", "card.authentication"],
-  ["authentication_not_handled", "card.authentication"],
-  ["card_velocity_exceeded", "card.limit"],
-  ["withdrawal_count_limit_exceeded", "card.limit"],
-  ["card_not_supported", "card.unsupported_purchase"],
-  ["currency_not_supported", "card.unsupported_currency"],
-  ["duplicate_transaction", "card.duplicate"],
-  ["incorrect_address", "card.wrong_address"],
-  ["incorrect_zip", "card.wrong_address"],
-  ["incorrect_cvc", "card.wrong_cvc"],
-  ["invalid_cvc", "card.wrong_cvc"],
-  ["incorrect_number", "card.wrong_number"],
-  ["invalid_number", "card.wrong_number"],
-  ["invalid_account", "card.invalid_account"],
-  ["new_account_information_available", "card.invalid_account"],
-  ["invalid_amount", "card.invalid_amount"],
-  ["invalid_expiry_month", "card.wrong_expiry"],
-  ["invalid_expiry_year", "card.wrong_expiry"],
-  ["issuer_not_available", "card.bank_no_answer"],
-  ["offline_pin_required", "card.pin_required"],
-  ["online_or_offline_pin_required", "card.pin_required"],
-  ["pin_try_exceeded", "card.pin_limit"],
-  ["processing_error", "card.processing_error"],
-  ["reenter_transaction", "card.processing_error"],
-  ["restricted_card", "card.not_permitted"],
-  ["not_permitted", "card.not_permitted"],
-  ["testmode_decline", "card.test_card"],
-  ["mobile_device_authentication_required", "card.mobile_authentication"],
-  ["customer_canceled", "card.cancelled"],
-]);
-
 type EntryDraft = {
   entry: string;
   label: string;
@@ -151,7 +106,7 @@ type EntryDraft = {
 };
 type CardDraft = {
   tip: string;
-  simulation: "captured" | "declined" | "attempting";
+  simulation: SimulationOutcome;
 };
 
 export type View =
@@ -248,7 +203,6 @@ export class TillTenderPay extends LitElement {
   @state() private view: View = "idle";
   @state() private entry = "";
   @state() private labelEntry = "";
-  readonly #labelFeedback = new FormFeedback(this);
   @state() private refEntry = "";
   @state() private outside: OutsideCardDetails = {};
   /** The dishes offered now: one being weighed shows their allergens and diets. */
@@ -257,6 +211,8 @@ export class TillTenderPay extends LitElement {
   @state() private selected?: TillProduct;
   @state() private modifierDraft?: WeighedDishDraft;
   readonly #weighing: WeighedDishOptions;
+  readonly #card: TenderPayCard;
+  readonly #hold: TenderPayHold;
   @state() private tipEntry = "";
   /** Until the tip is typed on after the card entry opens, the keypad's Enter confirms nothing. */
   #tipTyped = false;
@@ -264,9 +220,6 @@ export class TillTenderPay extends LitElement {
   @property({ type: Boolean }) sumUpConnected = false;
 
   @state() private simulationOutcome: CardDraft["simulation"] = "captured";
-  /** Replayed by `#retryCard`: the idle screen's tip field is gone by the time Retry is tapped. */
-  #lastCollectDetail: CollectCardDetail = {};
-  #cardOutcomeOrderId?: string;
   /** Stays chosen for later sales on this widget instance, until the operator picks again. */
   @state() private chosenReaderId?: string;
   @state() private pickingReader = false;
@@ -473,6 +426,96 @@ export class TillTenderPay extends LitElement {
       onFormKey: (event) => this.#onFormKey(event),
       button: (selector) => this.#button(selector),
     };
+    this.#card = new TenderPayCard({
+      host: this,
+      get view() {
+        return this.host.view;
+      },
+      set view(value) {
+        this.host.view = value;
+      },
+      get refEntry() {
+        return this.host.refEntry;
+      },
+      set refEntry(value) {
+        this.host.refEntry = value;
+      },
+      get outside() {
+        return this.host.outside;
+      },
+      set outside(value) {
+        this.host.outside = value;
+      },
+      get tipEntry() {
+        return this.host.tipEntry;
+      },
+      set tipEntry(value) {
+        this.host.tipEntry = value;
+      },
+      getTipTyped: () => this.#tipTyped,
+      setTipTyped: (value) => (this.#tipTyped = value),
+      get simulationOutcome() {
+        return this.host.simulationOutcome;
+      },
+      set simulationOutcome(value) {
+        this.host.simulationOutcome = value;
+      },
+      get chosenReaderId() {
+        return this.host.chosenReaderId;
+      },
+      set chosenReaderId(value) {
+        this.host.chosenReaderId = value;
+      },
+      getPickingReader: () => this.pickingReader,
+      setPickingReader: (value) => (this.pickingReader = value),
+      get reading() {
+        return this.host.#reading;
+      },
+      get due() {
+        return this.host.#due;
+      },
+      get dueLabel() {
+        return this.host.#dueLabel;
+      },
+      get owed() {
+        return amountOf(this.host.#owed?.owed);
+      },
+      readOwedThen: (open) => this.#readOwedThen("card", open),
+      checkBeforeTender: (onProceed) => this.#checkBeforeTender(onProceed),
+      finishEntry: () => this.#finishEntry(),
+      entryChanged: () => this.#entryScope?.changed(),
+      finishExtras: () => this.#finishExtras(),
+      extrasChanged: () => this.#extrasScope?.changed(),
+      resetTip: () => this.#resetTip(),
+      requestCancel: () => this.#requestCancel(),
+      tenderEventName: () => this.#tenderEventName(),
+      cardVariant: () => this.#tenderVariant("card"),
+      quietTap: () => this.#quietTap(),
+      renderFormMessage: () => this.#renderFormMessage(),
+    });
+    this.#hold = new TenderPayHold({
+      host: this,
+      get view() {
+        return this.host.view;
+      },
+      set view(value) {
+        this.host.view = value;
+      },
+      get labelEntry() {
+        return this.host.labelEntry;
+      },
+      set labelEntry(value) {
+        this.host.labelEntry = value;
+      },
+      get parkDisabled() {
+        return this.host.#parkDisabled;
+      },
+      beforeParkClose: this.#beforeParkClose,
+      finishEntry: () => this.#finishEntry(),
+      entryChanged: () => this.#entryScope?.changed(),
+      cancel: () => this.#cancel(),
+      requestCancel: () => this.#requestCancel(),
+    });
     new StoreChangeController(this, () => this.store);
     new StoreChangeController(
       this,
@@ -491,12 +534,7 @@ export class TillTenderPay extends LitElement {
       if (this.view === "paying" || this.view === "card") this.#cancel();
       this.owedAsk = undefined;
     }
-    if (this.view === "card_outcome" && this.#cardOutcomeOrderId !== this.store.id)
-      this.view = "idle";
-    if (changed.has("cardOutcome") && this.cardOutcome !== undefined) {
-      this.#cardOutcomeOrderId = this.store.id;
-      this.view = "card_outcome";
-    }
+    this.#card.syncOutcome(changed.has("cardOutcome"));
     if (changed.has("cardAttemptsOver") && this.view === "collecting") {
       this.view = "idle";
     }
@@ -587,181 +625,20 @@ export class TillTenderPay extends LitElement {
     return this.busy || (this.store.lineCount === 0 && !this.hasSetMenus);
   }
 
-  #startHolding(): void {
-    if (!this.isConnected || this.#parkDisabled || this.view !== "idle") return;
-    this.labelEntry = "";
-    this.#labelFeedback.reset();
-    this.view = "holding";
-    void this.updateComplete.then(async () => {
-      const dialog = this.shadowRoot!.querySelector("wt-dialog")!;
-      const field =
-        this.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(".label-input");
-      if (!field) return;
-      await Promise.all([dialog.updateComplete, field.updateComplete]);
-      if (this.isConnected && field.isConnected && !this.busy && this.view === "holding")
-        field.focus();
-    });
-  }
-
-  #startCard(): void {
-    this.#readOwedThen("card", () => {
-      this.refEntry = "";
-      this.outside = {};
-      this.#tipTyped = false;
-      this.view = "card";
-    });
-  }
-
-  #resetTip(): void {
+  #finishExtras(): void {
     this.#extrasScope?.dispose();
     this.#extrasScope = undefined;
     this.#extrasBaseline = undefined;
+  }
+
+  #resetTip(): void {
+    this.#finishExtras();
     this.tipEntry = "";
     this.#tipTyped = false;
   }
 
-  #tipInvalid(): boolean {
-    return this.tipsEnabled && this.tipEntry.trim() !== "" && typedAmount(this.tipEntry) === null;
-  }
-
-  /** Asked again after the check before payment, which can wait while the field stays open. */
-  #tipRefused(): boolean {
-    if (!this.#tipInvalid()) return false;
-    this.shadowRoot!.querySelector<HTMLElement>(".tip-input")?.focus();
-    return true;
-  }
-
-  #onCardTap(): void {
-    if (this.#tipRefused()) return;
-    this.#checkBeforeTender(() => {
-      if (this.#tipRefused()) return;
-      if (this.cardProvider === "none") {
-        this.#startCard();
-        return;
-      }
-      const tip = typedAmount(this.tipEntry);
-      this.#collectCard({
-        ...(this.tipsEnabled && tip !== null ? { tip } : {}),
-        ...(this.cardProvider === "simulator" && this.chosenReaderId === undefined
-          ? { simulationOutcome: this.simulationOutcome }
-          : {}),
-        ...(this.chosenReaderId === undefined ? {} : { readerId: this.chosenReaderId }),
-      });
-    });
-  }
-
-  #onOtherCardTap(): void {
-    if (this.#tipRefused()) return;
-    this.#checkBeforeTender(() => {
-      if (this.#tipRefused()) return;
-      this.#startCard();
-    });
-  }
-
-  #collectCard(detail: CollectCardDetail): void {
-    if (!this.isConnected) return;
-    this.#extrasScope?.dispose();
-    this.#extrasScope = undefined;
-    this.#extrasBaseline = undefined;
-    this.#lastCollectDetail = detail;
-    this.view = "collecting";
-    this.dispatchEvent(
-      new CustomEvent<CollectCardDetail>("collect-card", { detail, bubbles: true, composed: true }),
-    );
-  }
-
-  #retryCard(orderId: string): void {
-    if (orderId !== this.store.id) return;
-    if (
-      this.cardOutcome?.outcome === "declined" &&
-      KEEP_CARD_REASONS.has(this.cardOutcome.failureReason ?? "")
-    )
-      return;
-    const retry = () => this.#collectCard(this.cardRetryDetail ?? this.#lastCollectDetail);
-    // A timeout is still pending (`BillPaymentResult`, apps/server/src/bill-payment-types.ts), so its
-    // retry stays as it was; after any other outcome nothing was charged and a retry is a fresh
-    // payment.
-    if (this.cardOutcome?.outcome === "timeout") {
-      retry();
-      return;
-    }
-    this.#checkBeforeTender(() => {
-      if (this.view === "card_outcome" && orderId === this.store.id) retry();
-    });
-  }
-
-  #onTipChange(event: Event): void {
-    event.stopPropagation();
-    if (!this.isConnected || !(event.currentTarget as HTMLElement).isConnected || this.busy) return;
-    this.tipEntry = (event as CustomEvent<{ value: string }>).detail.value;
-    this.#tipTyped = true;
-    if (this.view === "card") this.#entryScope?.changed();
-    this.#extrasScope?.changed();
-  }
-
-  /** The manual path has no connected reader to pick. */
-  get #readerPickerAvailable(): boolean {
-    return this.cardProvider !== "none" && this.#pickableReaders.length > 0;
-  }
-
-  get #pickableReaders(): TillActiveReader[] {
-    return this.cardProvider === "simulator" ? [] : this.activeReaders;
-  }
-
-  get #displayedReader(): TillActiveReader | undefined {
-    const id = this.chosenReaderId ?? this.defaultReaderId;
-    return id === undefined ? undefined : this.activeReaders.find((reader) => reader.id === id);
-  }
-
-  #openReaderPicker(): void {
-    this.pickingReader = true;
-  }
-
-  #onReaderChosen(event: Event): void {
-    this.chosenReaderId = (event as CustomEvent<{ readerId: string }>).detail.readerId;
-    this.pickingReader = false;
-    this.#extrasScope?.changed();
-  }
-
-  #onReaderPickerCancel(): void {
-    this.pickingReader = false;
-  }
-
   #place(): void {
     this.dispatchEvent(new CustomEvent("place-order", { bubbles: true, composed: true }));
-  }
-
-  #onLabelChange(event: Event): void {
-    event.stopPropagation();
-    if (!this.isConnected || !(event.currentTarget as HTMLElement).isConnected || this.busy) return;
-    this.labelEntry = (event as CustomEvent<{ value: string }>).detail.value;
-    this.#entryScope?.changed();
-  }
-
-  #onRefChange(event: Event): void {
-    event.stopPropagation();
-    if (!this.isConnected || !(event.currentTarget as HTMLElement).isConnected || this.busy) return;
-    this.refEntry = (event as CustomEvent<{ value: string }>).detail.value;
-    this.#entryScope?.changed();
-  }
-
-  /** Reset BEFORE the dispatch, so even a synchronous listener that throws leaves the widget
-   * idle. */
-  #park(): void {
-    if (!this.isConnected || this.#parkDisabled || this.view !== "holding") return;
-    const label = this.labelEntry.trim();
-    this.#labelFeedback.press();
-    if (label.length > PARTY_NAME_MAX) return;
-    this.#finishEntry();
-    this.view = "idle";
-    this.labelEntry = "";
-    this.dispatchEvent(
-      new CustomEvent<ParkOrderDetail>("park-order", {
-        detail: { label: label === "" ? undefined : label },
-        bubbles: true,
-        composed: true,
-      }),
-    );
   }
 
   #cancel(): void {
@@ -772,7 +649,7 @@ export class TillTenderPay extends LitElement {
     }
     this.#finishEntry();
     // The idle screen may draw no tip field to correct it in.
-    if (this.view === "card" && this.#tipInvalid()) this.tipEntry = "";
+    if (this.view === "card" && this.#card.tipInvalid()) this.tipEntry = "";
     this.selected = undefined;
     this.entry = "";
     this.labelEntry = "";
@@ -821,33 +698,6 @@ export class TillTenderPay extends LitElement {
     this.view = "card";
   }
 
-  #confirmCard(): void {
-    if (!this.isConnected || this.busy || this.view !== "card" || this.#tipRefused()) return;
-    this.#finishEntry();
-    const ref = this.refEntry.trim();
-    const owed = amountOf(this.#owed?.owed);
-    const detail: ConfirmPaymentDetail = {
-      method: "card",
-      amount: this.#due,
-      ...(owed === undefined ? {} : { owed }),
-      ...(this.tipsEnabled && typedAmount(this.tipEntry) !== null
-        ? { addedTip: typedAmount(this.tipEntry)! }
-        : {}),
-      ...(ref === "" ? {} : { externalRef: ref }),
-      ...outsideCardValues(this.outside, this.sumUpConnected),
-    };
-    this.#resetTip();
-    this.view = "idle";
-    this.refEntry = "";
-    this.dispatchEvent(
-      new CustomEvent<ConfirmPaymentDetail>(this.#tenderEventName(), {
-        detail,
-        bubbles: true,
-        composed: true,
-      }),
-    );
-  }
-
   /** Escape presses Cancel; Enter in the weight field presses Add. */
   #onFormKey(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.repeat) return;
@@ -861,7 +711,7 @@ export class TillTenderPay extends LitElement {
   }
 
   override render() {
-    return html`${this.#renderView()}${this.#renderHolding()}${this.#renderReaderPicker()}${renderWeighedDishOptions(this.#weighing)}`;
+    return html`${this.#renderView()}${this.#hold.renderHolding()}${this.#card.renderReaderPicker()}${renderWeighedDishOptions(this.#weighing)}`;
   }
 
   #renderView() {
@@ -870,22 +720,11 @@ export class TillTenderPay extends LitElement {
     if (this.weighOnly) return nothing;
     if (this.view === "paying") return this.#renderPaying();
     if (this.view === "holding") return nothing;
-    if (this.view === "card") return this.#renderCard();
+    if (this.view === "card") return this.#card.renderCard();
     if (this.view === "collecting" || this.readerStop !== undefined)
-      return this.#renderCollecting();
-    if (this.view === "card_outcome") return this.#renderCardOutcome();
+      return this.#card.renderCollecting();
+    if (this.view === "card_outcome") return this.#card.renderCardOutcome();
     return this.#renderIdle();
-  }
-
-  /** Rendered outside `#renderIdle` so a view switch cannot tear the open dialog down. */
-  #renderReaderPicker() {
-    if (!this.pickingReader) return nothing;
-    return html`<till-reader-picker
-      .readers=${this.#pickableReaders}
-      .selectedReaderId=${this.chosenReaderId ?? this.defaultReaderId}
-      @reader-chosen=${(event: Event) => this.#onReaderChosen(event)}
-      @reader-picker-cancel=${() => this.#onReaderPickerCancel()}
-    ></till-reader-picker>`;
   }
 
   #renderIdle() {
@@ -909,38 +748,6 @@ export class TillTenderPay extends LitElement {
       new CustomEvent("pay-quiet-tap", { detail: {}, bubbles: true, composed: true }),
     );
     return true;
-  }
-
-  #renderCardButton(disabled: boolean) {
-    return html`
-      <wt-button
-        class="pay-card"
-        variant=${this.#tenderVariant("card")}
-        .loading=${(this.busy && this.sendingTender === "card") || (this.#reading === "card" && this.cardProvider === "none")}
-        size="md"
-        ?disabled=${disabled || this.#tipInvalid()}
-        @click=${() => {
-          if (!this.#quietTap()) this.#onCardTap();
-        }}
-      >
-        ${t("tender.card")}
-      </wt-button>
-      ${
-        this.takesManualCard && this.cardProvider !== "none"
-          ? html`<wt-button
-              class="pay-manual-card"
-              variant="secondary"
-              size="md"
-              .loading=${this.#reading === "card"}
-              ?disabled=${disabled || this.#tipInvalid()}
-              @click=${() => {
-                if (!this.#quietTap()) this.#onOtherCardTap();
-              }}
-              >${t("bill_pay.method_other_terminal")}</wt-button
-            >`
-          : nothing
-      }
-    `;
   }
 
   #opensPaymentWindow(): boolean {
@@ -996,7 +803,7 @@ export class TillTenderPay extends LitElement {
     if (!this.takesCash)
       return html`
         <p class="cash-at-till">${t("tender.cash_at_till")}</p>
-        <div class="tenders">${this.#renderCardButton(disabled)}</div>
+        <div class="tenders">${this.#card.renderCardButton(disabled)}</div>
       `;
     return html`
       <div class="tenders">
@@ -1012,7 +819,7 @@ export class TillTenderPay extends LitElement {
         >
           ${t("tender.cash")}
         </wt-button>
-        ${this.#renderCardButton(disabled)}
+        ${this.#card.renderCardButton(disabled)}
       </div>
     `;
   }
@@ -1042,7 +849,7 @@ export class TillTenderPay extends LitElement {
   /** No Hold: a placed order is not parked again. */
   #renderIdleCollect(disabled: boolean) {
     return html`
-      ${this.#opensPaymentWindow() ? nothing : html`${this.#renderCardExtras()}`}
+      ${this.#opensPaymentWindow() ? nothing : html`${this.#card.renderCardExtras()}`}
       ${this.#renderFormMessage()}
       <div class="actions">
         ${this.#renderTenderButtons(disabled)} ${this.#renderReceiptLanguageButton(disabled)}
@@ -1061,7 +868,7 @@ export class TillTenderPay extends LitElement {
         foot.sendCount !== null ||
         foot.openMenu !== undefined);
     return html`
-      ${this.#opensPaymentWindow() ? nothing : html`${this.#renderCardExtras()}`}
+      ${this.#opensPaymentWindow() ? nothing : html`${this.#card.renderCardExtras()}`}
       ${this.#renderFormMessage()}
       <div class="actions idle-actions">
         ${this.#renderTenderButtons(disabled)}
@@ -1092,149 +899,12 @@ export class TillTenderPay extends LitElement {
             variant="secondary"
             size="md"
             ?disabled=${this.#parkDisabled}
-            @click=${() => this.#startHolding()}
+            @click=${() => this.#hold.startHolding()}
           >
             ${t("action.hold")} </wt-button
           >${helpBadge("help.counter.park", t("action.hold"))}</span
         >`
       : nothing;
-  }
-
-  #renderReaderControl() {
-    if (!this.#readerPickerAvailable) return nothing;
-    const reader = this.#displayedReader;
-    return html`
-      <div class="reader-control">
-        ${
-          reader === undefined && this.cardProvider !== "simulator"
-            ? nothing
-            : html`<p class="reader-name">${reader?.name ?? t("card.instant_simulator")}</p>`
-        }
-        <wt-button
-          class="change-reader"
-          variant="secondary"
-          size="sm"
-          @click=${() => this.#openReaderPicker()}
-        >
-          ${t("action.use_different_reader")}
-        </wt-button>
-      </div>
-    `;
-  }
-
-  #renderCardExtras() {
-    if (this.cardProvider === "none") return nothing;
-    return html`
-      <div class="card-extras">
-        ${this.#renderReaderControl()}
-        ${
-          this.cardProvider === "simulator" && this.chosenReaderId === undefined
-            ? html`<div class="simulation-options">
-                <p>${t("card.simulation_help")}</p>
-                <wt-segmented-control
-                  name="simulationOutcome"
-                  hide-label
-                  equal-width
-                  .label=${t("card.simulation_result")}
-                  .options=${[
-                    { value: "captured", label: t("card.simulation_captured") },
-                    { value: "declined", label: t("card.simulation_declined") },
-                    { value: "attempting", label: t("card.simulation_attempting") },
-                  ]}
-                  .value=${this.simulationOutcome}
-                  @wt-change=${(event: CustomEvent<{ value: CardDraft["simulation"] }>) => {
-                    event.stopPropagation();
-                    this.simulationOutcome = event.detail.value;
-                    this.#extrasScope?.changed();
-                  }}
-                ></wt-segmented-control>
-              </div>`
-            : nothing
-        }
-        ${this.#renderTip(".pay-card", () => false)}
-      </div>
-    `;
-  }
-
-  #renderTip(action: string, padEnter: () => boolean) {
-    if (!this.tipsEnabled) return nothing;
-    return tipEntry(
-      this.shadowRoot!,
-      this.tipEntry,
-      this.#tipInvalid(),
-      action,
-      padEnter,
-      this.busy,
-      (event) => this.#onTipChange(event),
-    );
-  }
-
-  #cardTotal(amount: string, addedTip?: string): Decimal {
-    return addDecimal(decimal(amount), decimal(addedTip === undefined ? "0" : addedTip));
-  }
-
-  #renderCollecting() {
-    return html`
-      <div class="summary collecting">
-        ${readerStopPending(this.readerStop?.status) ? nothing : html`<p class="prompt">${t("card.collecting")}</p>`}
-      </div>
-      <div class="actions">
-        ${
-          this.readerStop !== undefined
-            ? readerStopControl(this.readerStop)
-            : html`<wt-button
-                class="cancel"
-                variant="secondary"
-                @click=${() => this.#requestCancel()}
-              >
-                ${t("card.cancel")}
-              </wt-button>`
-        }
-      </div>
-    `;
-  }
-
-  #renderCardOutcome() {
-    const orderId = this.store.id;
-    const reason =
-      this.cardOutcome?.outcome === "declined" ? this.cardOutcome.failureReason : undefined;
-    const keepCard = KEEP_CARD_REASONS.has(reason ?? "");
-    const message = this.cardOutcome?.noPaymentTaken
-      ? t("bill_pay.no_payment_taken")
-      : this.cardOutcome?.outcome === "timeout" ||
-          this.cardOutcome?.outcome === "network_unavailable" ||
-          reason === "reader_unavailable"
-        ? t("card.no_answer")
-        : keepCard
-          ? t("card.keep_card")
-          : t(CARD_FAILURE_MESSAGES.get(reason ?? "") ?? "card.declined");
-    return html`
-      <div class="summary card-outcome">
-        <p class="prompt" role="status">${message}</p>
-        ${
-          this.cardOutcome?.outcome === "timeout"
-            ? html`<p class="pending-check" role="status">${t("card.pending_check")}</p>`
-            : nothing
-        }
-      </div>
-      <div class="actions">
-        ${
-          keepCard
-            ? nothing
-            : html`<wt-button
-                class="retry"
-                variant="primary"
-                size="lg"
-                @click=${() => this.#retryCard(orderId)}
-              >
-                ${t("card.retry")}
-              </wt-button>`
-        }
-        <wt-button class="switch-tender" variant="secondary" @click=${() => this.#requestCancel()}>
-          ${t("card.cancel")}
-        </wt-button>
-      </div>
-    `;
   }
 
   #retryConfirmation(confirmation: RetainedTender): void {
@@ -1254,118 +924,6 @@ export class TillTenderPay extends LitElement {
       held: this.held,
       ...(this.resends ? { onConfirm: () => this.#retryConfirmation(confirmation) } : {}),
     });
-  }
-
-  #renderHolding() {
-    const invalidName =
-      this.#labelFeedback.attempted && this.labelEntry.trim().length > PARTY_NAME_MAX;
-    return html`
-      <wt-dialog
-        ${trackDialog()}
-        .open=${this.view === "holding"}
-        .heading=${t("action.hold")}
-        .dismissible=${!this.busy}
-        .beforeClose=${this.#beforeParkClose}
-        @wt-close=${(event: Event) => {
-          event.stopPropagation();
-          if (this.view === "holding") this.#cancel();
-          void this.updateComplete.then(() => {
-            if (this.view === "idle") this.shadowRoot!.querySelector<HTMLElement>(".hold")?.focus();
-          });
-        }}
-      >
-        ${
-          this.view === "holding"
-            ? html`
-                <wt-input
-                  @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector<HTMLElement>(".park"))}
-                  name="label"
-                  class="label-input"
-                  .value=${live(this.labelEntry)}
-                  .label=${t("held.label_prompt")}
-                  .error=${invalidName ? t("table.name_too_long") : ""}
-                  ?disabled=${this.busy}
-                  @wt-change=${(event: Event) => this.#onLabelChange(event)}
-                ></wt-input>
-                ${invalidName ? formMessage(t("form.fix_fields")) : nothing}
-                <div slot="footer" class="actions">
-                  <wt-button
-                    class="park"
-                    variant="primary"
-                    size="lg"
-                    ?disabled=${this.#parkDisabled || invalidName}
-                    @click=${() => this.#park()}
-                  >
-                    ${t("action.hold")}
-                  </wt-button>
-                  <wt-button
-                    class="cancel"
-                    variant="secondary"
-                    ?disabled=${this.busy}
-                    @click=${() => this.#requestCancel()}
-                  >
-                    ${t("action.cancel")}
-                  </wt-button>
-                </div>
-              `
-            : nothing
-        }
-      </wt-dialog>
-    `;
-  }
-
-  #renderCard() {
-    const tip = this.tipsEnabled ? (typedAmount(this.tipEntry) ?? undefined) : undefined;
-    const label =
-      tip !== undefined && this.#dueLabel === "bill_pay.outstanding"
-        ? "bill_pay.quiet_amount"
-        : this.#dueLabel;
-    return html`
-      <div class="summary">
-        <p class="tender-kind">${t("tender.card")}</p>
-        <div class="row">
-          <span class="label">${t(label)}</span>
-          <span class="amount total"
-            >${formatMoney(this.#cardTotal(this.#due, tip), currentLocale())}</span
-          >
-        </div>
-      </div>
-      ${this.#renderTip(".confirm", () => this.#tipTyped)}
-      <wt-input
-        @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector<HTMLElement>(".confirm"))}
-        name="externalRef"
-        class="ref-input"
-        .value=${live(this.refEntry)}
-        .label=${t("tender.card_ref")}
-        @wt-change=${(event: Event) => this.#onRefChange(event)}
-      ></wt-input>
-      ${outsideCardFields(
-        this.outside,
-        (value) => {
-          this.outside = value;
-          this.#entryScope?.changed();
-        },
-        this.sumUpConnected,
-        this.busy,
-      )}
-      ${this.#renderFormMessage()}
-      <div class="actions">
-        <wt-button
-          class="confirm"
-          variant=${this.payQuiet ? "secondary" : "primary"}
-          size="lg"
-          ?disabled=${this.busy || this.#tipInvalid()}
-          @click=${() => {
-            if (!this.#quietTap()) this.#confirmCard();
-          }}
-        >
-          ${t("action.confirm_payment")}
-        </wt-button>
-        <wt-button class="cancel" variant="secondary" @click=${() => this.#requestCancel()}>
-          ${t("action.cancel")}
-        </wt-button>
-      </div>
-    `;
   }
 
   #button(selector: string): HTMLElement | null {
