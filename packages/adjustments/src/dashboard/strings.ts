@@ -126,6 +126,9 @@ const en = {
     "Counts every discount on the bill, whatever its reason. Past this, a discount needs approval too.",
   "nav.adjustment_report": "Adjustment report",
   "adjustment_report.title": "Adjustment report",
+  "adjustment_report.link_person_missing": "These dates have no entries for this person.",
+  "adjustment_report.link_dates_invalid":
+    "The link’s dates aren’t valid, so the report shows the current business day.",
   "adjustment_report.intro":
     "Counts cancellations and discounts on bills opened on these business days. A person’s rate is what their adjustments took off, as a share of the sales credited to them before adjustments.",
   "adjustment_report.business_days": "Business days",
@@ -321,6 +324,9 @@ const es: Record<keyof typeof en, string> = {
     "Cuenta todos los descuentos de la cuenta, sea cual sea el motivo. Al superar este límite, el descuento también necesita aprobación.",
   "nav.adjustment_report": "Informe de ajustes",
   "adjustment_report.title": "Informe de ajustes",
+  "adjustment_report.link_person_missing": "No hay ajustes de esta persona en estas fechas.",
+  "adjustment_report.link_dates_invalid":
+    "Las fechas del enlace no son válidas y el informe muestra la jornada actual.",
   "adjustment_report.intro":
     "Cuenta las cancelaciones y los descuentos de las cuentas abiertas en estas jornadas. La tasa de cada persona es el importe que descontaron sus ajustes como parte de las ventas que se le atribuyen antes de los ajustes.",
   "adjustment_report.business_days": "Días de negocio",

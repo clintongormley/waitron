@@ -2658,6 +2658,63 @@ describe("dashboard-app", () => {
     },
   );
 
+  it("returns from Adjustment report entries after a session recheck and remount", async () => {
+    history.replaceState(null, "", "/adjustment-report");
+    const getMe = vi.fn().mockResolvedValue({
+      ...venueViewer(["report.view"]),
+      modules: ["adjustments"],
+    });
+    const none = { count: 0, reduction: "0.00", cancelledNominalValue: "0.00" };
+    const totals = {
+      ...none,
+      byAction: { cancel: none, comp: none, discount_percent: none, discount_amount: none },
+      byStage: { beforeFiring: none, afterFiring: none, afterServing: none, billDiscount: none },
+      byReason: [],
+    };
+    const request: DashboardRequest = async (path, method, body, options) => {
+      if (path === "/management-api/adjustments/report")
+        return {
+          fromBusinessDay: "2026-09-29",
+          toBusinessDay: "2026-09-29",
+          overall: { ...totals, sales: "0.00", ratePercent: null },
+          people: [],
+          guests: totals,
+        } as never;
+      if (path.startsWith("/management-api/adjustments/entries"))
+        return { entries: [], next: null } as never;
+      return stubRequest(path, method, body, options);
+    };
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", {
+      api: stubApi({ getMe, liveData: new LiveData() }),
+      request,
+    });
+    const report = () => el.shadowRoot!.querySelector("dashboard-adjustment-report-screen");
+    const entries = () => report()?.shadowRoot?.querySelector('[data-test="entries"]');
+    const guestsCell = () =>
+      report()
+        ?.shadowRoot?.querySelector('[data-test="people"]')
+        ?.shadowRoot?.querySelector<HTMLElement>('tr[data-row-key="guests"] td');
+    await expect.poll(guestsCell).toBeTruthy();
+    const guard = navigationGuardFor(window)!;
+    const listIndex = guard.position.index;
+    await userEvent.click(guestsCell()!);
+    await expect.poll(entries).toBeTruthy();
+    expect(location.pathname).toBe("/adjustment-report/entries/guests");
+    await guard.write("/overview");
+    await expect.poll(report).toBeNull();
+    const probes = getMe.mock.calls.length;
+    document.dispatchEvent(new Event("visibilitychange"));
+    await expect.poll(() => getMe.mock.calls.length).toBeGreaterThan(probes);
+    history.back();
+    await expect.poll(entries).toBeTruthy();
+    await userEvent.click(
+      report()!.shadowRoot!.querySelector<HTMLElement>('[data-test="close-entries"]')!,
+    );
+    await expect.poll(() => location.pathname).toBe("/adjustment-report");
+    expect(guard.position.index).toBe(listIndex);
+    await expect.poll(entries).toBeNull();
+  });
+
   it("shows Voids and comps as a page under Venue setup to a manager of adjustments", async () => {
     history.replaceState(null, "", "/adjustment-reasons");
     const api = stubApi({

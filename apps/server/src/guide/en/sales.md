@@ -3,6 +3,10 @@
 When you review a past day, its Sales figures can change if a new entry is dated to that day.
 In **Drawer close history**, each finished close keeps the count and withdrawal you saved.
 
+## Open someone’s adjustments {#open-adjustment-entries}
+
+In **Adjustment report**, use **By person** to open someone’s entries. To compare two people side by side, open a row in a new tab from the browser’s link menu. A link from **From / To** opens on those dates. **Close the list** or browser Back closes the entries and keeps the dates on screen.
+
 ## Sort the report tables {#sort-report-tables}
 
 Choose a column heading to sort **By department**, **Tender by device**, **VAT by rate**,
