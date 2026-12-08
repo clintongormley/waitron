@@ -270,3 +270,37 @@ it.each([
     await reachesSides(el, shot, ticked, area);
   },
 );
+
+it.each([
+  // width, height, handheld, the heading words' left edge as drawn before the band ran wider.
+  [390, 720, true, 68],
+  [350, 720, true, 68],
+  [700, 720, false, 76],
+  [1024, 720, false, 653],
+])(
+  "at %i × %i the new course's heading band runs the order area's width, its words unmoved",
+  async (width, height, handheld, wordsLeft) => {
+    const { el, host } = await inWideShell(width, height, { handheld, currentOrders: snoozed() });
+    el.draftStore!.addProduct(beer, "2");
+    el.draftStore!.addProduct(flan, "1");
+    await el.updateComplete;
+    await showView(el, "order", { ifShown: true });
+    const header = el.shadowRoot!.querySelector<HTMLElement>(".draft-course-header")!;
+    // The band is the page's colour on a narrow screen, so it is repainted to be told apart.
+    header.style.setProperty("--wt-color-bg", "rgb(200, 0, 0)");
+    header.scrollIntoView({ block: "center" });
+    await settled(header);
+    const words = header.querySelector("wt-course-heading")!.getBoundingClientRect().left;
+    const box = header.getBoundingClientRect();
+    const band = rgb(getComputedStyle(header).backgroundColor);
+    expect(band).toEqual([200, 0, 0]);
+    const area = orderArea(el, width === 1024);
+    const shot = shots(host);
+    const middle = Math.round((box.top + box.bottom) / 2);
+    for (const x of [area.left + 2, area.right - 3]) {
+      const painted = await shot.at(x, middle);
+      expect(distance(painted, band), `band at x ${x}: ${painted}, words ${words}`).toBeLessThan(3);
+    }
+    expect(words).toBe(wordsLeft);
+  },
+);

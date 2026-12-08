@@ -33,7 +33,8 @@ export const orderLayoutStyles = css`
   .screen:not(.columns) till-sent-orders {
     --sent-row-bleed: var(--order-end-reach);
   }
-  .screen:not(.columns) .draft-section > till-basket {
+  .screen:not(.columns) .draft-section > till-basket,
+  .screen:not(.columns) .draft-course-header {
     --draft-row-bleed: var(--order-end-reach);
   }
 
@@ -44,6 +45,11 @@ export const orderLayoutStyles = css`
 
     .screen:not(.columns) till-sent-orders {
       --sent-row-bleed: calc(var(--order-end-reach) + var(--wt-space-2));
+    }
+
+    /* The draft rows' reach below without their narrow-screen margin, which the heading does not take. */
+    .screen:not(.columns) .draft-course-header {
+      --draft-row-bleed: calc(var(--order-end-reach) + var(--wt-space-2));
     }
 
     /* Give the draft rows room for their grip without taking the gutter from the headings. */

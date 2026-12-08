@@ -176,7 +176,8 @@ export const orderColumnStyles = css`
     background: var(--wt-color-bg);
   }
 
-  .columns .draft-pane .draft-section > till-basket {
+  .columns .draft-pane .draft-section > till-basket,
+  .columns .draft-pane .draft-course-header {
     --draft-row-bleed: var(--wt-space-3);
   }
 
