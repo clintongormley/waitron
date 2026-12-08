@@ -53,6 +53,7 @@ import {
 } from "./till-table-order-screen.test-helpers.js";
 import { TillTableOrderScreen, type TableRelocationOpenDetail } from "./till-table-order-screen.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { es } from "../i18n/strings.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { OfferedModifier } from "../api/client.js";
 import type { FloorZone, PartyBill, TableParty, TableState } from "../api/floor-api.js";
@@ -3813,6 +3814,12 @@ describe("till-table-order-screen", () => {
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-full-screen-panel"]>(
         "wt-full-screen-panel[data-target-picker]",
       )?.bodyLabel ?? el.shadowRoot!.querySelector("[data-target-picker] h2")!.textContent!.trim();
+    const targetSubtitle = (el: TillTableOrderScreen) =>
+      el.shadowRoot!.querySelector<HTMLElement & { subtitle: string }>(
+        "[data-target-picker] wt-top-bar",
+      )!.subtitle;
+    const listLine = (el: TillTableOrderScreen) =>
+      el.shadowRoot!.querySelector<HTMLElement>("[data-target-picker] .table-action-list-label");
     const click = (el: TillTableOrderScreen, selector: string) =>
       el.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
 
@@ -4156,9 +4163,11 @@ describe("till-table-order-screen", () => {
       click(el, '[data-action="move"]');
       await el.updateComplete;
 
-      expect(targetHeading(el)).toBe(
-        t("table.move_guests_heading").replace("{party}", "Ana (Table 4)"),
-      );
+      const line = listLine(el);
+      expect(line?.textContent?.trim()).toBe("Move them to");
+      expect(getComputedStyle(line!).textTransform).toBe("uppercase");
+      expect(targetHeading(el)).toBe("Move them to");
+      expect(targetSubtitle(el)).toBe("Ana (Table 4)");
       expect(targetIds(el)).toEqual(["t6", "t7", "t9"]);
       const freeTile = el.shadowRoot!.querySelector('wt-choice-tile[data-target="t9"]');
       expect(freeTile).not.toBeNull();
@@ -4185,6 +4194,23 @@ describe("till-table-order-screen", () => {
       expect(billChoice(el)).toBeNull();
     });
 
+    it("Move guests heads its list with the same small-capitals line in Spanish", async () => {
+      const locale = currentLocale();
+      setLocale("es");
+      try {
+        const { el } = await mount({ lines: [pendingLine], orderId: "wo-4", ...partyTables() });
+        await toMenu(el);
+        click(el, '[data-action="move"]');
+        await el.updateComplete;
+        const words = es["table.move_guests_to"];
+        expect(words).toEqual(expect.any(String));
+        expect(words).not.toBe("Move them to");
+        expect(listLine(el)?.textContent?.trim()).toBe(words);
+      } finally {
+        setLocale(locale);
+      }
+    });
+
     it("says only Seated for a seated party with no name of its own", async () => {
       const floor = partyTables();
       const unnamed = floor.tables.map((table) =>
@@ -4208,10 +4234,7 @@ describe("till-table-order-screen", () => {
     });
 
     it("names a party's numbered tables as Table N in the Move guests and Join tables headings, after a named party's name", async () => {
-      const subtitle = (el: TillTableOrderScreen) =>
-        el.shadowRoot!.querySelector<HTMLElement & { subtitle: string }>(
-          "[data-target-picker] wt-top-bar",
-        )!.subtitle;
+      const subtitle = targetSubtitle;
       const numbered = (atTwo: boolean) => {
         const floor = partyTables(atTwo);
         const party = { ...floor.party, name: null, displayName: atTwo ? "4, 5" : "4" };
@@ -4230,7 +4253,6 @@ describe("till-table-order-screen", () => {
       await toMenu(one.el);
       click(one.el, '[data-action="move"]');
       await one.el.updateComplete;
-      expect(targetHeading(one.el)).toBe("Move Table 4 to:");
       expect(subtitle(one.el)).toBe("Table 4");
       expect(target(one.el, "t9")!.shadowRoot!.querySelector("[part=label]")!.textContent).toBe(
         "Table 9",
@@ -4252,7 +4274,7 @@ describe("till-table-order-screen", () => {
       await toMenu(words.el);
       click(words.el, '[data-action="move"]');
       await words.el.updateComplete;
-      expect(targetHeading(words.el)).toBe("Move Table 4, 5 to:");
+      expect(subtitle(words.el)).toBe("Table 4, 5");
 
       const named = await mount({ lines: [pendingLine], orderId: "wo-4", ...partyTables() });
       await toMenu(named.el);
@@ -4274,7 +4296,7 @@ describe("till-table-order-screen", () => {
       await toMenu(anas.el);
       click(anas.el, '[data-action="move"]');
       await anas.el.updateComplete;
-      expect(targetHeading(anas.el)).toBe("Move Ana (Tables 4, 5) to:");
+      expect(subtitle(anas.el)).toBe("Ana (Tables 4, 5)");
     });
 
     it("Move guests to a free table dispatches move-guests { toTableId } at once and closes", async () => {
@@ -4787,9 +4809,7 @@ describe("till-table-order-screen", () => {
       click(el, '[data-action="move"]');
       await el.updateComplete;
 
-      expect(targetHeading(el)).toBe(
-        t("table.move_guests_heading").replace("{party}", "Ana (Table 4, Terrace)"),
-      );
+      expect(targetSubtitle(el)).toBe("Ana (Table 4, Terrace)");
       expect(target(el, "t9")!.shadowRoot!.querySelector("[part=label]")!.textContent).toBe(
         "Window",
       );
@@ -4834,9 +4854,7 @@ describe("till-table-order-screen", () => {
       click(el, '[data-action="move"]');
       await el.updateComplete;
 
-      expect(targetHeading(el)).toBe(
-        t("table.move_guests_heading").replace("{party}", "García birthday"),
-      );
+      expect(targetSubtitle(el)).toBe("García birthday");
       expect(target(el, "t5")!.shadowRoot!.querySelector("[part=label]")!.textContent).toBe(
         "Table 5",
       );

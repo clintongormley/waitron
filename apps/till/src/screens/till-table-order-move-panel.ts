@@ -58,6 +58,8 @@ interface TableTargetPicker {
   busy: boolean;
   refusal: string;
   label: string;
+  /** Draws `label` as the list's small-capitals line; else it only names the list. */
+  showLabel: boolean;
   title: string;
   subtitle: string;
   closed: (zoneId: string | null) => boolean;
@@ -74,6 +76,7 @@ export function tableTargetPicker({
   busy,
   refusal,
   label,
+  showLabel,
   title,
   subtitle,
   closed,
@@ -108,7 +111,7 @@ export function tableTargetPicker({
       title,
       subtitle,
       label,
-      showLabel: moveBill || moveDishes,
+      showLabel,
     },
     body,
     busy,

@@ -5237,6 +5237,7 @@ export class TillTableOrderScreen extends LitElement {
       busy: this.busy,
       refusal: this.relocationRefusal,
       label,
+      showLabel: moveBill || moveDishes || this.actionVerb === "move",
       title: t(
         moveDishes
           ? "table.action_move_dishes"
@@ -5271,6 +5272,7 @@ export class TillTableOrderScreen extends LitElement {
 
   #tablePickerHeading(): string {
     if (this.actionStep === "move-dishes-table") return t("table.move_dishes_to");
+    if (this.actionVerb === "move") return t("table.move_guests_to");
     const party = this.party;
     if (party === null) return t("table.actions_title");
     if (this.actionVerb === "move-bill") {
@@ -5279,8 +5281,7 @@ export class TillTableOrderScreen extends LitElement {
         ? t("table.actions_title")
         : fill(t("table.move_bill_heading").replace(/:$/, ""), { bill });
     }
-    const key = this.actionVerb === "move" ? "table.move_guests_heading" : "table.join_heading";
-    return t(key).replace("{party}", () => partyHeadingName(party, this.tables));
+    return t("table.join_heading").replace("{party}", () => partyHeadingName(party, this.tables));
   }
 
   #dishSources(): DishSources {
