@@ -5,6 +5,7 @@ import { setLocale } from "@waitron/dashboard-kit";
 import { painterModel } from "../testing/season-painter-fixture.js";
 import type { SeasonDeleteDialog } from "./season-delete-dialog.js";
 import "./season-delete-dialog.js";
+import { VENUE_SERVICE_STRINGS } from "./strings.js";
 
 let el: SeasonDeleteDialog;
 const season = {
@@ -47,9 +48,9 @@ it("keeps Delete available after a failed impact read and shows any write refusa
   expect(shared).not.toBeNull();
   expect(shared!.copy?.heading).toBe("Delete Spring?");
   expect(shared!.impact?.target).toEqual({ id: "spring", name: "Spring" });
-  expect(shared!.shadowRoot!.querySelector("[data-irreversible] strong")?.textContent).toBe(
-    "This can't be undone.",
-  );
+  const irreversible = shared!.shadowRoot!.querySelector("[data-irreversible]");
+  expect(irreversible?.textContent).toBe(VENUE_SERVICE_STRINGS.en["venue.delete_irreversible"]);
+  expect(irreversible?.querySelector("strong")).toBeNull();
   expect(confirm().disabled).toBe(false);
   const sharedEvent = vi.fn();
   el.addEventListener("wt-delete-confirm", sharedEvent);

@@ -40,7 +40,7 @@ type DeleteDialogWords<Line = string> = {
 export type DeleteDialogCopy = DeleteDialogWords & {
   removes: string;
   note?: string;
-  irreversible?: DeleteDialogLine;
+  irreversible?: string;
   targetDetail?: string;
   nameInHeading?: boolean;
   item: (item: DeleteImpactItem) => string;

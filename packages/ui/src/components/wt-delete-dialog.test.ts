@@ -946,14 +946,9 @@ test.each([undefined, ""])("a note of %j draws no note paragraph", async (note) 
   expect(el.shadowRoot!.querySelector("[data-note]")).toBeNull();
 });
 
-test("a named delete question renders warning markup and omits the separate name", async () => {
+test("a named delete question omits the separate name and keeps the irreversible sentence", async () => {
   const el = await openDialog();
-  el.copy = {
-    ...copy,
-    heading: "Delete Printer P?",
-    nameInHeading: true,
-    irreversible: html`<strong>${copy.irreversible}</strong>`,
-  };
+  el.copy = { ...copy, heading: "Delete Printer P?", nameInHeading: true };
   await settle(el);
   const root = el.shadowRoot!;
   expect(modalOf(el).heading).toBe("Delete Printer P?");
@@ -961,9 +956,7 @@ test("a named delete question renders warning markup and omits the separate name
   expect(
     [...root.querySelectorAll("[data-group]")].map((g) => g.getAttribute("data-group")),
   ).toEqual(["ends", "removes"]);
-  expect(root.querySelector("[data-irreversible] strong")?.textContent?.trim()).toBe(
-    copy.irreversible,
-  );
+  expect(root.querySelector("[data-irreversible]")?.textContent?.trim()).toBe(copy.irreversible);
 });
 
 const refusedCopy: DeleteDialogCopy = {

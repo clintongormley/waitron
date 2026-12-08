@@ -68,11 +68,14 @@ it.each(
       "adjustments.delete_heading": enEs,
       "venue.delete_zone_heading": enEs,
       "venue.delete_department_heading": enEs,
+      "season.delete_heading": enEs,
+      "floor_plans.delete_heading": enEs,
+      "opening.delete_confirm": enEs,
     },
     question,
   ),
 )("%s titles its delete window with the question naming the record in %s", (key, locale, line) => {
-  expect(t(key, locale).replace("{name}", "Patio")).toBe(line);
+  expect(t(key, locale).replace(/\{(name|set)\}/, "Patio")).toBe(line);
 });
 
 it.each(
