@@ -78,6 +78,10 @@ export class NavigationGuard {
     return this.accepted.href;
   }
 
+  get hasPendingNavigation(): boolean {
+    return this.pending !== undefined;
+  }
+
   /** The accepted entry's place in history: a new epoch after `reset()` or an unknown entry. */
   get position(): Readonly<Position> {
     return { ...this.accepted.position! };

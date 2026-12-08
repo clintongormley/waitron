@@ -14,6 +14,7 @@ import {
   DialogEntryHistory,
   UrlStateController,
   itemEditLink,
+  navigationGuardFor,
   rowActionTail,
   baseStyles,
   pageTitleStyles,
@@ -322,7 +323,8 @@ export class StaffRolesScreen extends LitElement {
     else this.editing = undefined;
     if (id !== undefined && this.roleUrl.read("role") === id) {
       this.#closingRole = id;
-      void Promise.resolve(this.editHistory.close(id)).then(() => this.#restoreAddress());
+      if (!navigationGuardFor(window)?.hasPendingNavigation)
+        void Promise.resolve(this.editHistory.close(id)).then(() => this.#restoreAddress());
     }
     if (wrote) void this.#afterWrite();
   }

@@ -2903,19 +2903,28 @@ describe("dashboard-app", () => {
       await edit();
       await userEvent.click(command("save-staff-role")!);
       await expect.poll(() => update).toHaveBeenCalledOnce();
-      const restored = vi.spyOn(history, "go");
+      const go = history.go.bind(history);
+      const restored = vi.spyOn(history, "go").mockImplementation((delta) => {
+        if (delta !== -1) go(delta);
+      });
+      const back = history.back.bind(history);
+      const extraBack = vi.spyOn(history, "back").mockImplementation(() => {});
       try {
-        history.back();
+        back();
         await expect.poll(() => restored).toHaveBeenCalledWith(1);
         await flush(el);
         expect(question().open).toBe(false);
         expect(guard.position.index).toBe(listEntry + 1);
         save.resolve({ ...role, name: "Head host" });
-        await expect.poll(() => location.pathname).toBe("/staff-roles");
+        await expect.poll(() => restored).toHaveBeenCalledWith(-1);
         await expect.poll(() => dialog()?.open).toBe(false);
+        expect(extraBack).not.toHaveBeenCalled();
+        go(-1);
+        await expect.poll(() => location.pathname).toBe("/staff-roles");
         expect(guard.position.index).toBe(listEntry);
       } finally {
         restored.mockRestore();
+        extraBack.mockRestore();
       }
     });
 
