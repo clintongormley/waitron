@@ -154,6 +154,40 @@ describe("renderCaption: which name fits", () => {
     expect(caption.name).toBe("T1");
   });
 
+  it("narrows a compact cue's inset to keep a tap target's width for the name", () => {
+    // At width 60 the 12px inset would leave 36px; half of 60 - 44 keeps 44px, room for "ABCD".
+    const caption = renderCaption({
+      ...base,
+      label: "ABCD",
+      shortLabel: "T1",
+      cue,
+      metrics: fakeMetrics({ cueInset: 12 }),
+      width: 60,
+    });
+    expect(caption.name).toBe("ABCD");
+  });
+
+  it("takes the fill's inset off a merged table's name beside a cue, and marks no compact cue", () => {
+    const at = (width: number) =>
+      renderCaption({
+        ...base,
+        shortLabel: "T1",
+        cue: { icon: null, text: "Seated" },
+        metrics: fakeMetrics(),
+        width,
+        fill: "seated",
+      });
+    expect(at(108).name).toBe("ABCDEFGHIJ");
+    expect(at(107).name).toBe("T1");
+    const view = shown(at(108));
+    expect(view.querySelector('[part="caption"]')?.hasAttribute("data-compact-cue")).toBe(false);
+    expect(
+      shown(renderCaption({ ...base, cue, metrics: fakeMetrics() }))
+        .querySelector('[part="caption"]')
+        ?.hasAttribute("data-compact-cue"),
+    ).toBe(true);
+  });
+
   it("keeps a long delivery name from shrinking to unreadable type", () => {
     const view = shown(
       renderCaption({
@@ -361,6 +395,81 @@ describe("renderCaption: the job", () => {
     const two = shown(renderCaption({ ...base, cue, job, metrics: fakeMetrics() }));
     expect(two.querySelector('[part="caption"]')?.hasAttribute("data-short-inset")).toBe(false);
   });
+
+  it("gives a one-word job the width less the inset, then its short time when the full one is too wide", () => {
+    // The till's held job and cue. jobSpace is the width - 2 × 4: "fire in 12 min" is 112px.
+    const held: FloorMapJob = {
+      text: "Held",
+      time: "fire in 12 min",
+      compact: "Held",
+      compactTime: "12′",
+    };
+    const at = (width: number, height = 100, metrics = fakeMetrics()) =>
+      shown(
+        renderCaption({
+          ...base,
+          cue: { icon: "floor-held", text: "12′" },
+          job: held,
+          metrics,
+          width,
+          height,
+        }),
+      );
+    const fits = at(120);
+    expect(fits.querySelector('[part="time"]')?.textContent).toBe("fire in 12 min");
+    expect(fits.querySelector('[part="caption"]')?.hasAttribute("data-short-time")).toBe(false);
+    const tooWide = at(119);
+    expect(tooWide.querySelector('[part="job"]')?.textContent).toBe("Held");
+    expect(tooWide.querySelector('[part="time"]')?.textContent).toBe("12′");
+    expect(tooWide.querySelector('[part="caption"]')?.hasAttribute("data-short-time")).toBe(true);
+    // Under four name heights the compact job carries the short time, and is not marked.
+    const compact = at(119, 36);
+    expect(compact.querySelector('[part="cue"]')?.textContent).toBe("Held 12′");
+    expect(compact.querySelector('[part="caption"]')?.hasAttribute("data-short-time")).toBe(false);
+    // At 12px a character the 36px short time needs jobSpace 36, at width 44.
+    const wide = fakeMetrics({ jobWidthOf: (text) => text.length * 12 });
+    expect(at(44, 100, wide).querySelector('[part="time"]')?.textContent).toBe("12′");
+    expect(at(43, 100, wide).querySelector('[part="job"]')).toBeNull();
+  });
+
+  it("fits a round table's compact job in the wider band through its middle", () => {
+    // Height 50: the caption is 50 × √½ ≈ 35 high, under the full job's 40; the band at the compact
+    // height 30 is √(1 - (30/50)²) = 0.8 of the width, so "Order 4m" (64px) needs 0.8w - 8 ≥ 64.
+    const at = (width: number) =>
+      shown(
+        renderCaption({
+          ...base,
+          cue: { icon: "floor-bill", text: "Bill" },
+          job: { ...job, time: "12:30" },
+          metrics: fakeMetrics(),
+          width,
+          height: 50,
+          round: true,
+        }),
+      );
+    const fits = at(90);
+    expect(fits.querySelector('[part="job"]')).toBeNull();
+    expect(fits.querySelector('[part="cue"]')?.textContent).toBe("Order 4m");
+    expect(at(89).querySelector('[part="caption"]')).toBeNull();
+  });
+
+  it("takes the fill's inset off a merged table's compact job", () => {
+    // compactSpace is width - 2 × (4 + 4) with the fill.
+    const at = (width: number) =>
+      shown(
+        renderCaption({
+          ...base,
+          cue: { icon: "floor-bill", text: "Bill" },
+          job: { ...job, time: "12:30" },
+          metrics: fakeMetrics(),
+          width,
+          height: 36,
+          fill: "seated",
+        }),
+      );
+    expect(at(80).querySelector('[part="cue"]')?.textContent).toBe("Order 4m");
+    expect(at(79).querySelector('[part="caption"]')).toBeNull();
+  });
 });
 
 describe("renderCaption: the name alone", () => {
@@ -453,6 +562,36 @@ describe("renderCaption: the cue", () => {
     expect(view.querySelector(".cue-text")?.textContent).toBe("Seated");
     expect(view.querySelector("wt-icon")).not.toBeNull();
   });
+
+  it("shrinks a one-word name beside a compact cue only when it is wider than the cue less half an inset", () => {
+    // The 100px name fits a 102px cue (102 - 4 / 2); at 101 it shrinks to 10 × 99 / 100.
+    const nameSpan = (width: number) =>
+      cueView(cue, width).querySelector<HTMLElement>('[part="name"] span');
+    expect(nameSpan(102)).toBeNull();
+    expect(nameSpan(101)?.style.fontSize).toBe("9px");
+  });
+
+  it("wraps a name of several words beside a compact cue from 3.6 name heights", () => {
+    // 3.6 heights of a 15px name is 54px.
+    const wraps = (label: string, height: number, cueValue = cue, allergy = false) =>
+      shown(
+        renderCaption({
+          ...base,
+          label,
+          cue: cueValue,
+          metrics: fakeMetrics({ nameSize: 15 }),
+          height,
+          allergy,
+        }),
+      )
+        .querySelector('[part="name"]')
+        ?.hasAttribute("data-wrap");
+    expect(wraps("Big table", 54)).toBe(true);
+    expect(wraps("Big table", 53)).toBe(false);
+    expect(wraps("Big table", 66, cue, true)).toBe(false);
+    expect(wraps("ABCDEFGHIJ", 54)).toBe(false);
+    expect(wraps("Big table", 54, { icon: null, text: "Seated" })).toBe(false);
+  });
 });
 
 describe("captionMetrics", () => {
@@ -521,6 +660,7 @@ describe("captionMetrics", () => {
     expect(metrics.jobInset).toBe(length("--wt-space-2") + length("--wt-space-1") / 2);
     expect(metrics.badgeSpace).toBe(length("--wt-space-3"));
     expect(metrics.cueIconSpace).toBe(small + length("--wt-space-1"));
+    expect(metrics.minCueSpace).toBe(length("--wt-tap-min"));
     expect(metrics.compactHeight).toBeCloseTo(1.05 * (nameSize + jobSize), 1);
     expect(metrics.threeLineHeight).toBeCloseTo(1.2 * (nameSize + 3 * jobSize + small));
     expect(getComputedStyle(root.querySelector(".job-probe")!).fontWeight).toBe(
