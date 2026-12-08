@@ -1479,3 +1479,36 @@ test("a panel whose only control sits in a shadow root inside a shadow root give
   await userEvent.tab();
   expect(inner.shadowRoot!.activeElement).toBe(control);
 });
+
+test("a panel that gains or loses its control after the strip drew is rechecked as focus arrives and before Tab leaves", async () => {
+  const el = (await mountThemed(
+    `<wt-tabs label="Product"><section slot="a"><p>Notes</p></section></wt-tabs>`,
+  )) as WtTabs;
+  el.items = [{ key: "a", label: "A" }];
+  await el.updateComplete;
+  const panel = el.shadowRoot!.querySelector<HTMLElement>('[role="tabpanel"]')!;
+  const section = el.querySelector("section")!;
+  buttons(el)[0]!.focus();
+  const control = document.createElement("button");
+  section.append(control);
+  await userEvent.tab();
+  expect(document.activeElement).toBe(control);
+
+  control.blur();
+  control.remove();
+  expect(panel.hasAttribute("tabindex")).toBe(false);
+  buttons(el)[0]!.focus();
+  expect(panel.tabIndex).toBe(0);
+});
+
+test("Shift+Tab from after the strip reaches a panel with nothing to focus", async () => {
+  const wrapper = await mountThemed(
+    `<div><wt-tabs label="Product"><div slot="text">Only text</div></wt-tabs><button id="after">After</button></div>`,
+  );
+  const el = wrapper.querySelector<WtTabs>("wt-tabs")!;
+  el.items = [{ key: "text", label: "Text" }];
+  await el.updateComplete;
+  wrapper.querySelector<HTMLButtonElement>("#after")!.focus();
+  await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+  expect(el.shadowRoot!.activeElement!.getAttribute("role")).toBe("tabpanel");
+});

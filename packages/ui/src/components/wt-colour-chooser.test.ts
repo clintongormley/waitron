@@ -444,6 +444,16 @@ describe("marks", () => {
     expect(tile("grey").querySelector(".used-by")).toBeNull();
     expect(tile("grey").getAttribute("aria-label")).toBe("Grey");
   });
+
+  test("a used colour's users end as far from its row's end whether it is chosen or not", async () => {
+    const { el, tile } = await mountChooser();
+    await openByClick(el);
+    const gap = (value: string) =>
+      tile(value).getBoundingClientRect().right -
+      tile(value).querySelector(".used-by")!.getBoundingClientRect().right;
+    expect(tile("blue").getAttribute("aria-checked")).toBe("true");
+    expect(gap("red")).toBeCloseTo(gap("blue"), 0);
+  });
 });
 
 describe("choosing", () => {
@@ -754,6 +764,17 @@ describe("keys on the closed trigger", () => {
       expect(panel.matches(":popover-open")).toBe(true);
     });
   }
+
+  test("opening from the keyboard leaves a page that already shows the field where it is", async () => {
+    const { trigger, panel } = await mountChooser();
+    host.style.padding = "1000px 0";
+    window.scrollTo(0, 700);
+    expect(scrollY).toBe(700);
+    trigger.focus({ preventScroll: true });
+    await userEvent.keyboard("{ArrowDown}");
+    await vi.waitFor(() => expect(panel.matches(":popover-open")).toBe(true));
+    expect(scrollY).toBe(700);
+  });
 });
 
 describe("position", () => {
@@ -1154,6 +1175,51 @@ describe("columns", () => {
         trigger.getBoundingClientRect().top,
       );
       expect(body.scrollHeight).toBe(closedScrollHeight);
+    });
+  });
+
+  test("a compact dialog reserves the list and its gap below the field", async () => {
+    await atViewport(1280, 800, async () => {
+      const { el, trigger, panel, root } = await mountSixteen(sixteen("en"), "red");
+      el.style.setProperty("--wt-colour-chooser-reserve-room", "1");
+      const modal = document.createElement("wt-modal");
+      modal.size = "compact";
+      modal.heading = "Edit category";
+      el.replaceWith(modal);
+      modal.append(el);
+      modal.open = true;
+      await modal.updateComplete;
+      await openByClick(el);
+      const room = root.querySelector<HTMLElement>(".popup-room")!;
+      const box = panel.getBoundingClientRect();
+      expect(box.top).toBeCloseTo(trigger.getBoundingClientRect().bottom + 4, 0);
+      expect(room.getBoundingClientRect().height).toBeCloseTo(box.height + 4, 0);
+    });
+  });
+
+  test("a compact dialog gives back the phone list's room when the window widens past the phone width", async () => {
+    await atViewport(390, 700, async () => {
+      const { el, panel, root } = await mountSixteen(sixteen("en"), "red");
+      const modal = document.createElement("wt-modal");
+      modal.size = "compact";
+      modal.heading = "Edit staff role";
+      el.replaceWith(modal);
+      modal.append(el);
+      modal.open = true;
+      await modal.updateComplete;
+      await openByClick(el);
+      const room = root.querySelector<HTMLElement>(".popup-room")!;
+      expect(columns(el)).toBe(1);
+      expect(room.getBoundingClientRect().height).toBeCloseTo(
+        panel.getBoundingClientRect().height + 4,
+        0,
+      );
+
+      await page.viewport(1280, 800);
+      expect(window.innerWidth).toBe(1280);
+      await vi.waitFor(() => expect(room.getBoundingClientRect().height).toBe(0));
+      expect(columns(el)).toBe(2);
+      expect(panel.matches(":popover-open")).toBe(true);
     });
   });
 
