@@ -142,12 +142,12 @@ export class TillGuestBill extends LitElement {
   @property({ attribute: false }) picked: string | null = null;
   /** Whether this payment can take the guest's tip. */
   @property({ type: Boolean }) tipOffered = false;
-  /** Whether the tip's step is open, held by the host; it shows only while the tip is offered. */
+  /** Whether the tip's step is open, held by the host. */
   @property({ type: Boolean }) tipStep = false;
   @state() private tip: GuestTipPercent | null = null;
   #shownStep?: boolean;
   #headingFocus = false;
-  #focusedTile: Element | null = null;
+  #focusedPart: Element | null = null;
   readonly #landscape = new SidewaysFoot(this, "data-guest-");
 
   get #tipShown(): boolean {
@@ -169,17 +169,31 @@ export class TillGuestBill extends LitElement {
       this.#headingFocus = !focused?.closest(".top");
     // Turning the phone redraws the heading, so focus on it must follow.
     else this.#headingFocus = focused?.id === "guest-bill-heading";
-    this.#focusedTile = focused?.matches("[data-guest-tip]") ? focused : null;
+    this.#focusedPart = focused?.matches("[data-guest-tip], wt-foot-button-bar > wt-button")
+      ? focused
+      : null;
     this.#shownStep = shown;
   }
 
   override updated(): void {
-    // A focused tile the bill now leaves out is gone, so focus moves to the heading.
-    const tileLeftOut = this.#focusedTile?.isConnected === false;
-    this.#focusedTile = null;
-    if (!this.#headingFocus && !tileLeftOut) return;
+    const partLeftOut = this.#leftOut(this.#focusedPart);
+    this.#focusedPart = null;
+    if (!this.#headingFocus && !partLeftOut) return;
     this.#headingFocus = false;
     this.renderRoot.querySelector<HTMLElement>("#guest-bill-heading")!.focus();
+  }
+
+  /**
+   * Whether a focused tile or foot button is gone with no new copy of it: a phone turn or a changed
+   * foot redraws a button that `SidewaysFoot` then refocuses, so only a part left out moves focus.
+   */
+  #leftOut(part: Element | null): boolean {
+    if (part?.isConnected !== false) return false;
+    const name = part.getAttributeNames().find((each) => each.startsWith("data-guest-"))!;
+    const value = part.getAttribute(name);
+    return ![...this.renderRoot.querySelectorAll(`[${name}]`)].some(
+      (each) => each.getAttribute(name) === value,
+    );
   }
 
   #step(tip: boolean): void {

@@ -745,6 +745,36 @@ describe("till-guest-bill's tip", () => {
     expect(text(el, "h2")).toBe(english.heading);
   });
 
+  for (const [change, leaveOut] of [
+    ["the bill shrinks to €0.03", (el: TillGuestBill) => (el.view = view({ total: "0.03" }))],
+    ["the tip is withdrawn", (el: TillGuestBill) => (el.tipOffered = false)],
+  ] as const) {
+    it(`moves focus from Leave a tip? to the bill's heading when ${change}`, async () => {
+      const el = await mount(view(), true);
+      root(el).querySelector<HTMLElement>("[data-guest-leave-tip]")!.focus();
+      expect(root(el).activeElement?.hasAttribute("data-guest-leave-tip")).toBe(true);
+      leaveOut(el);
+      await el.updateComplete;
+
+      expect(root(el).querySelector("[data-guest-leave-tip]")).toBeNull();
+      await expect.poll(() => root(el).activeElement?.id).toBe("guest-bill-heading");
+      expect(text(el, "h2")).toBe(english.heading);
+    });
+
+    it(`keeps focus on No tip's button, now Hand back, when ${change}`, async () => {
+      const el = await mount(view(), true);
+      root(el).querySelector<HTMLElement>("[data-guest-done]")!.focus();
+      expect(root(el).activeElement?.hasAttribute("data-guest-done")).toBe(true);
+      leaveOut(el);
+      await el.updateComplete;
+
+      expect(foot(el)).toEqual([
+        { text: "Hand back to your waiter", variant: "primary", disabled: false },
+      ]);
+      await expect.poll(() => root(el).activeElement?.hasAttribute("data-guest-done")).toBe(true);
+    });
+  }
+
   it("keeps focus on the language choice when the step changes under it", async () => {
     const el = await mount(view(), true);
     await press(el, "[data-guest-leave-tip]");
