@@ -188,6 +188,20 @@ test("reorders in the live page language while keeping the active option", async
   expect(el.value).toBe("enye");
 });
 
+test("a list opened from the keyboard draws no ring of its own inside the panel's edge", async () => {
+  const el = await mountWith('<wt-combobox label="Printer" search="never"></wt-combobox>', [
+    { value: "bar", label: "Bar printer" },
+    { value: "office", label: "Office printer" },
+  ]);
+  el.shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!.focus();
+  await userEvent.keyboard("{ArrowDown}");
+  const list = listbox(el);
+  expect(list.matches(":focus-visible")).toBe(true);
+  expect(getComputedStyle(list).outlineStyle).toBe("none");
+  const active = el.shadowRoot!.querySelector<HTMLElement>(".option.active")!;
+  expect(getComputedStyle(active).outlineStyle).not.toBe("none");
+});
+
 test("closed typeahead and equal-ranked search use the label order", async () => {
   const el = await mountWith('<wt-combobox label="Choices" search="never"></wt-combobox>', [
     { value: "two", label: "Berry 2" },

@@ -271,8 +271,16 @@ export class WtCombobox extends LitElement {
         overflow-y: auto;
       }
 
+      /* The open field and the active row already mark focus; a ring here doubles the panel's edge. */
       .list:focus-visible {
-        outline-offset: calc(-1 * var(--wt-focus-offset));
+        outline: none;
+      }
+
+      @media (forced-colors: active) {
+        .list:focus-visible {
+          outline: var(--wt-focus-ring);
+          outline-offset: calc(-1 * var(--wt-focus-offset));
+        }
       }
 
       .group-heading {
