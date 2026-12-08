@@ -72,10 +72,10 @@ export interface ReopenedBill extends SplitAfterPrint {
 /**
  * Credit a table's printed ticket in full and put copies of its dishes on a new open bill of the
  * same party, so each guest's dishes can be moved to their own bill and printed; the copies leave
- * out the dishes `stopUnserved` stops that the kitchen had not started. A printed bill paid over its
- * total needs `sale.refund`, from the session's person or `approval`'s override, checked first.
- * Then refuses in the order the till offers the fix: the bill's state, then its money, then its
- * unserved dishes.
+ * out the dishes `stopUnserved` stops that the kitchen had not started. Refuses in the order the
+ * till offers the fix: the bill's state, then its money, then its unserved dishes, then, for a
+ * printed bill paid over its total, `sale.refund` from the session's person or `approval`'s
+ * override.
  */
 export async function splitAfterPrint(
   deps: TillSaleDeps,
@@ -87,13 +87,12 @@ export async function splitAfterPrint(
 ): Promise<SplitAfterPrint> {
   const reopen = (override: Override | undefined) =>
     withIssuanceTransaction(deps.db, async (tx) => {
-      await authorizeFreeingExcess(tx, id, operator.sessionId, override, approval?.attempts);
       const { billId, correctiveNumber } = await reopenToSplitIn(
         tx,
         deps,
         cfg,
         id,
-        operator,
+        { ...operator, override, attempts: approval?.attempts },
         undefined,
         stop,
       );
@@ -102,19 +101,6 @@ export async function splitAfterPrint(
   return approval === undefined
     ? reopen(undefined)
     : withCancelPinAhead(deps, approval, approval.override, reopen);
-}
-
-/** A printed bill paid over its total needs `sale.refund` to reopen: reopening frees the money a
- * direct refund of it would need that permission for. */
-export async function authorizeFreeingExcess(
-  tx: Transaction,
-  id: string,
-  sessionId: string,
-  override?: Override,
-  attempts?: PinAttempts,
-): Promise<void> {
-  if ((await excessOnIssuedSale(tx, id)) === undefined) return;
-  await authorize(tx, { sessionId, permission: "sale.refund", override }, attempts);
 }
 
 /** Reopen bill's refusals, which write nothing; answers the bill's party and ticket, and the
@@ -137,18 +123,26 @@ export async function refuseReopen(
 /**
  * {@link splitAfterPrint} inside the caller's issuance transaction. The new bill, open, names the
  * printed one in `reopened_from` and holds copies of its dishes, so `authorizeReopenedCredit` files
- * the whole credit for the session's person without `sale.rectify`.
+ * the whole credit for the session's person without `sale.rectify`. `operator.override`, checked
+ * under `operator.attempts`, may supply `sale.refund` for a printed bill paid over its total.
  */
 export async function reopenToSplitIn(
   tx: Transaction,
   deps: TillSaleDeps,
   cfg: DeviceRequestConfig,
   id: string,
-  operator: { personId: string; sessionId: string },
+  operator: { personId: string; sessionId: string; override?: Override; attempts?: PinAttempts },
   read?: BillRead,
   stop = KEEP_UNSERVED,
 ): Promise<ReopenedBill> {
   const { partyId, invoice, unserved } = await refuseReopen(tx, deps, cfg, id, read, stop);
+  // Reopening frees what the bill holds over its total, which a direct refund needs `sale.refund` for.
+  if ((await excessOnIssuedSale(tx, id)) !== undefined)
+    await authorize(
+      tx,
+      { sessionId: operator.sessionId, permission: "sale.refund", override: operator.override },
+      operator.attempts,
+    );
   const opened = await openSplitBill(tx, cfg, id, partyId, invoice.id);
   const started = await stopHeldDishes(tx, cfg, id, unserved);
   const correctiveId = await creditWholeInvoice(

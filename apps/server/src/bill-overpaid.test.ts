@@ -1303,6 +1303,17 @@ describe("Reopen bill on an overpaid printed bill", () => {
     expect(refused.json.params).toEqual({ permission: "sale.refund" });
   });
 
+  it("refuses the bill's unserved dishes before asking for the refund permission", async () => {
+    const { billId } = await overpaidBill();
+    await issueBillWhileOpen(billId);
+    expect(await balanceOf(billId)).toMatchObject({ status: "placed", overpaid: "5.00" });
+
+    await expectRefused(venue, billId, () => split(venue, billId, venue.cookie), {
+      status: 409,
+      code: "bill.unserved_dishes",
+    });
+  });
+
   it("refuses a wrong approver's PIN as the refund route does, writing nothing", async () => {
     const billId = await overpaidPrinted();
 

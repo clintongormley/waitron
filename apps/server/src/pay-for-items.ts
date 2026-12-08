@@ -71,7 +71,7 @@ import { sentCounterOrderWithoutReceipt, withSentOrderOpen } from "./sent-order-
 import { renamingByOrigin, setMenusHeldWhole } from "./bill-discounts-moves.js";
 import { readBillSetMenus } from "./set-menu-bill.js";
 import { refuseMovingDiscountedDishes } from "./set-menu-moves.js";
-import { authorizeFreeingExcess, reopenToSplitIn } from "./split-after-print.js";
+import { reopenToSplitIn } from "./split-after-print.js";
 import { readTabLines, type TabLine } from "./stored-order-lines.js";
 import type { TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
@@ -434,7 +434,6 @@ async function reopenIfPrinted(
   assertMayReopenPrinted(device, { stopsDishes: false });
   await guardBillParty(tx, bill, { operatorId: operator.personId, ...sent.party }, { bump: false });
   await requireBillEditors(tx, [sent.fromBillId], operator.personId, sent.expectedEdits);
-  await authorizeFreeingExcess(tx, sent.fromBillId, operator.sessionId);
   const { billId, party, lineCopies } = await reopenToSplitIn(
     tx,
     deps,
