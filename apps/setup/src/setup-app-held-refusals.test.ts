@@ -143,7 +143,7 @@ it("Start again refused at the send with a cause the page has no words for keeps
   await confirmAndSend(app, requests);
   await settled(app);
   expect(q(app, "retire-confirmed")).not.toBeNull();
-  expect(formErrors(app)).toContain(t.error);
+  expect(formErrors(app)).toContain(shellEn["shell.provision.failed"]);
   expect(text(app)).not.toContain(t.setupFinished);
   expect(q(app, "start-again-refused")).toBeNull();
 });

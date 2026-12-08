@@ -30,6 +30,10 @@ export const initialOwnerStrings = {
       "The box gave no readable reply to the stop request. It is unclear whether the setup stopped.",
     stopReadUnanswered:
       "The box gave no readable reply when this page checked the setup. No stop was sent.",
+    wipeReadUnanswered:
+      "This page could not read what would be deleted. No deletion request was sent.",
+    wipeUnanswered:
+      "The box did not confirm the deletion. It is unclear whether the setup was deleted.",
     heldLost: "Start again deletes what was entered in the setup that stopped part way.",
     noInvoiceSent: "No invoice was sent to AEAT.",
     recoverDeletes:
@@ -98,6 +102,10 @@ export const initialOwnerStrings = {
       "El servidor no dio una respuesta legible a la solicitud de detener la configuración. No se sabe si se detuvo.",
     stopReadUnanswered:
       "El servidor no dio una respuesta legible al consultar la configuración. No se envió ninguna solicitud para detenerla.",
+    wipeReadUnanswered:
+      "Esta página no ha podido leer qué se iba a borrar. No se ha enviado ninguna solicitud de borrado.",
+    wipeUnanswered:
+      "El servidor no ha confirmado el borrado. No se sabe si se ha borrado la configuración.",
     heldLost:
       "Empezar de nuevo borra lo que se introdujo en la configuración que se detuvo a medias.",
     noInvoiceSent: "No se envió ninguna factura a la AEAT.",
@@ -170,6 +178,10 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
     "El servidor no ha donat una resposta llegible a la sol·licitud d’aturar la configuració. No se sap si s’ha aturat.",
   stopReadUnanswered:
     "El servidor no ha donat una resposta llegible en consultar la configuració. No s’ha enviat cap sol·licitud per aturar-la.",
+  wipeReadUnanswered:
+    "Aquesta pàgina no ha pogut llegir què s’esborraria. No s’ha enviat cap sol·licitud d’esborrament.",
+  wipeUnanswered:
+    "El servidor no ha confirmat l’esborrament. No se sap si s’ha esborrat la configuració.",
   heldLost:
     "L’opció Torna a començar esborra les dades que vas introduir abans que s’aturés la configuració.",
   noInvoiceSent: "No es va enviar cap factura a l’AEAT.",
@@ -229,6 +241,8 @@ export const initialOwnerValencia = {
     "El servidor no ha donat una resposta llegible a la sol·licitud de parar la configuració. No se sap si s’ha parat.",
   stopReadUnanswered:
     "El servidor no ha donat una resposta llegible en consultar la configuració. No s’ha enviat cap sol·licitud per a parar-la.",
+  wipeReadUnanswered:
+    "Esta pàgina no ha pogut llegir què s’esborraria. No s’ha enviat cap sol·licitud d’esborrament.",
   heldLost:
     "L’opció Torna a començar esborra les dades que vas introduir abans que es parara la configuració.",
   recoverDeletes:

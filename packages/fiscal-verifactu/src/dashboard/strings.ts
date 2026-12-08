@@ -169,7 +169,7 @@ const en = {
   "fiscal_filing.awaiting_certificate":
     "Nothing can be sent until the tax agency's certificate is installed.",
   "fiscal_filing.conflict.stopped":
-    "This box has stopped issuing invoices because of an identity conflict. Recovering needs the master key.",
+    "This box has stopped issuing invoices because of an identity conflict.",
   "fiscal_filing.conflict.open": "Open conflict recovery",
   "fiscal_filing.conflict.reply.fiscal.huella_divergente":
     "AEAT already holds a different record for invoice {number}, so it refused this box's record.",
@@ -219,11 +219,11 @@ const en = {
     "These are the lines AEAT gave the first time while this warning is open; a later answer may differ.",
   "fiscal_filing.warnings.record": "Invoices with a warning from Waitron's own check",
   "fiscal_filing.warnings.record.totals":
-    "The totals of invoice {number} ({date}) do not match its tax lines. AEAT accepts it; check that sale's prices.",
+    "The totals of invoice {number} ({date}) do not match its tax lines.",
   "fiscal_filing.warnings.record.flagged":
     "Invoice {number} ({date}) has something AEAT accepts but may point out.",
   "fiscal_filing.warnings.record.totals_unknown":
-    "An invoice has totals that do not match its tax lines. Recorded: {time}. AEAT accepts it; check that sale's prices.",
+    "An invoice has totals that do not match its tax lines. Recorded: {time}.",
   "fiscal_filing.warnings.record.flagged_unknown":
     "An invoice has something AEAT accepts but may point out. Recorded: {time}.",
   "fiscal_filing.warnings.record.fields": "Fields and check codes",
@@ -590,7 +590,7 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.awaiting_certificate":
     "No se puede enviar nada hasta que se instale el certificado de la AEAT.",
   "fiscal_filing.conflict.stopped":
-    "Este servidor ha dejado de emitir facturas por un conflicto de identidad. Para recuperarlo hace falta la clave maestra.",
+    "Este servidor ha dejado de emitir facturas por un conflicto de identidad.",
   "fiscal_filing.conflict.open": "Abrir la recuperación del conflicto",
   "fiscal_filing.conflict.reply.fiscal.huella_divergente":
     "La AEAT ya tiene otro registro para la factura {number}, así que rechazó el de este servidor.",
@@ -640,11 +640,11 @@ const es: Record<AeatCertificateKey, string> = {
     "Son las líneas que dio la AEAT la primera vez mientras esta advertencia está abierta; una respuesta posterior puede ser distinta.",
   "fiscal_filing.warnings.record": "Facturas con una advertencia de la comprobación de Waitron",
   "fiscal_filing.warnings.record.totals":
-    "Los totales de la factura {number} ({date}) no cuadran con sus líneas de impuestos. La AEAT la acepta; revisa los precios de esa venta.",
+    "Los totales de la factura {number} ({date}) no cuadran con sus líneas de impuestos.",
   "fiscal_filing.warnings.record.flagged":
     "La factura {number} ({date}) tiene algo que la AEAT acepta pero puede señalar.",
   "fiscal_filing.warnings.record.totals_unknown":
-    "Una factura tiene totales que no cuadran con sus líneas de impuestos. Registro: {time}. La AEAT la acepta; revisa los precios de esa venta.",
+    "Una factura tiene totales que no cuadran con sus líneas de impuestos. Registro: {time}.",
   "fiscal_filing.warnings.record.flagged_unknown":
     "Una factura tiene algo que la AEAT acepta pero puede señalar. Registro: {time}.",
   "fiscal_filing.warnings.record.fields": "Campos y códigos de la comprobación",

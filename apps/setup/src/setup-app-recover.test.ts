@@ -321,7 +321,7 @@ it("after Recover, a failed summary read and Recover again, the wipe's Reconnect
         : Response.json(namedSummary),
   });
   await click(app, "recover-backup");
-  await expect.poll(() => formErrors(app)).toContain(t.error);
+  await expect.poll(() => formErrors(app)).toContain(shellEn["shell.provision.failed"]);
   await settled(app);
   await click(app, "recover-backup");
   await expect.poll(() => q(app, "retire-confirmed")).not.toBeNull();
@@ -391,7 +391,9 @@ for (const [kind, screen] of [
     const { app } = await wipeFixture(options);
     await sendWipe(app, kind);
     expect(box.wiped).toBe(true);
-    expect(formErrors(app)).toContain(t.error);
+    expect(formErrors(app)).toContain(
+      "The box did not confirm the deletion. It is unclear whether the setup was deleted.",
+    );
     await click(app, "reconnect-first");
     await expect.poll(() => q(app, "screen-first-owner")).toBeNull();
     expect(q(app, screen)).not.toBeNull();
@@ -410,7 +412,9 @@ it("a Recover send whose answer is lost while the box kept the setup: Reconnect,
   });
   await sendWipe(app, "recover");
   expect(box.wiped).toBe(false);
-  expect(formErrors(app)).toContain(t.error);
+  expect(formErrors(app)).toContain(
+    "The box did not confirm the deletion. It is unclear whether the setup was deleted.",
+  );
   await click(app, "reconnect-first");
   await expect.poll(() => q<WtButton>(app, "reconnect-first")?.disabled).toBe(false);
   await settled(app);

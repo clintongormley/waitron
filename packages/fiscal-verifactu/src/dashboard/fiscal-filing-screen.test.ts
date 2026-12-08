@@ -198,7 +198,9 @@ describe("vf-fiscal-filing-screen", () => {
     expect(parts.indexOf("conflict")).toBeLessThan(parts.indexOf("progress"));
     const link = notice.querySelector("a")!;
     expect(link.getAttribute("href")).toBe("/recovery/fiscal-conflict");
-    expect(text(screen, "[data-test=conflict]")).toContain("master key");
+    expect(flat(notice.querySelector("p"))).toBe(
+      "This box has stopped issuing invoices because of an identity conflict. Open conflict recovery",
+    );
     const line = text(screen, "[data-test=conflict] li");
     expect(line).toContain("T1/41");
     expect(line).toContain("Correcto");
@@ -505,7 +507,7 @@ describe("vf-fiscal-filing-screen", () => {
     );
     const items = [...screen.shadowRoot!.querySelectorAll("[data-test=record-warnings] > ul > li")];
     expect(items.map(unfolded)).toEqual([
-      "The totals of invoice T1/47 (2026-11-08) do not match its tax lines. AEAT accepts it; check that sale's prices. AEAT accepted it.",
+      "The totals of invoice T1/47 (2026-11-08) do not match its tax lines. AEAT accepted it.",
       "Invoice T1/44 (2026-11-07) has something AEAT accepts but may point out. AEAT accepted it.",
     ]);
     const totals = flat(items[0]!.querySelector("wt-disclosure[data-test=technical]"));
@@ -550,7 +552,7 @@ describe("vf-fiscal-filing-screen", () => {
     expect(screen.shadowRoot!.querySelector("[data-test=reply-mismatches]")).toBeNull();
     const items = [...screen.shadowRoot!.querySelectorAll("[data-test=record-warnings] > ul > li")];
     expect(items.map(unfolded)).toEqual([
-      `An invoice has totals that do not match its tax lines. Recorded: ${minute(TOTALS_WARNING.detectedAt)}. AEAT accepts it; check that sale's prices.`,
+      `An invoice has totals that do not match its tax lines. Recorded: ${minute(TOTALS_WARNING.detectedAt)}.`,
       `An invoice has something AEAT accepts but may point out. Recorded: ${minute(FLAGGED_WARNING.detectedAt)}.`,
     ]);
 

@@ -23,7 +23,7 @@ function summaryOf(value: unknown): StartAgainSummary {
     !flag(value.databaseUnreadable) ||
     (value.reached === "unknown" && Object.keys(value).length !== 1)
   )
-    throw { code: "setup.attempt_invalid" };
+    throw { code: "setup.attempt_invalid", unreadableReply: true };
   return value as unknown as StartAgainSummary;
 }
 const sameSummary = (a: StartAgainSummary, b: StartAgainSummary) =>
@@ -41,7 +41,7 @@ export async function readWipeSummary(
     (snapshot.revision === null && snapshot.ownerGeneration === null) !==
     (summary.reached === "unknown")
   )
-    throw { code: "setup.attempt_invalid" };
+    throw { code: "setup.attempt_invalid", unreadableReply: true };
   return summary;
 }
 
@@ -54,6 +54,7 @@ export async function sendWipe(
   snapshot: FirstSetupResolutionSnapshot,
   database: FirstSetupInspection["database"],
   shown: StartAgainSummary,
+  onSend?: () => void,
 ): Promise<{ restarting: true }> {
   if (!sameSummary(await readWipeSummary(api, snapshot), shown))
     throw { code: "setup.attempt_conflict" };
@@ -68,10 +69,12 @@ export async function sendWipe(
               recoveryRecordDamagedShown: true as const,
             }),
           };
+  onSend?.();
   const result = await api.startAgainFirstSetup(snapshot, confirm);
-  // Not a conflict: the box may already have deleted the setup, so the page says to reconnect.
   if (result?.restarting !== true)
-    throw new Error("Start again's answer did not confirm a restart");
+    throw Object.assign(new Error("Start again's answer did not confirm a restart"), {
+      unreadableReply: true,
+    });
   return result;
 }
 

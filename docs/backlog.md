@@ -763,7 +763,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
 
 - **A1879. Refusals say what failed.** Apply the [6 December form decision](developers/design-system.md#forms)
   to the remaining forms, including Till payment and table order, other Till dialogs and box pages.
-  In Setup, check unconfirmed Start again replies, first-owner activation and provisioning refusals,
+  In Setup, check first-owner activation and provisioning refusals,
   recovery outside the Cloud backup chooser, and Cloud emergency start's fallback when the venue's
   Cloud copy cannot be reached or a request fails for an unknown reason.
   Keep the fiscal module wording and shared recovery-pack master-key refusals together.

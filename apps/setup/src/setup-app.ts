@@ -458,6 +458,13 @@ function repairErrorKey(error: unknown): StringKey | undefined {
   return code === undefined ? undefined : FIRST_SETUP_ERROR_MESSAGES[code];
 }
 
+function unreadableSetupReply(error: unknown): boolean {
+  const reply = error as Partial<ApiError> | null | undefined;
+  return (
+    reply?.unreadableReply === true || error instanceof TypeError || error instanceof SyntaxError
+  );
+}
+
 /**
  * A finish that restarts into the full start (activation, provision, adopt, each restore) saves
  * the clock steps "This device" made first, and is refused while it cannot; pressing again retries.
@@ -1987,7 +1994,7 @@ export class SetupApp extends LitElement {
       } else {
         this.firstWipeError = stop
           ? this.#describeStopError(error, "read")
-          : this.#describeRepairError(error);
+          : this.#describeWipeError(error, false);
       }
     } finally {
       if (current()) this.firstOwnerBusy = false;
@@ -2013,11 +2020,12 @@ export class SetupApp extends LitElement {
     const current = () => this.isConnected && generation === this.#firstGeneration;
     this.firstOwnerBusy = true;
     this.firstWipeError = undefined;
-    // Forgotten below only on a refusal the page names; after any other failure the box may have
-    // deleted the setup with no answer reaching here.
     this.#afterWipe = this.firstWipeKind;
+    let sent = false;
     try {
-      await sendWipe(this.api, this.#firstResolutionSnapshot(), inspection.database, shown);
+      await sendWipe(this.api, this.#firstResolutionSnapshot(), inspection.database, shown, () => {
+        sent = true;
+      });
       if (!current()) return;
       this.#closeWipe();
       this.firstRestarting = true;
@@ -2040,10 +2048,18 @@ export class SetupApp extends LitElement {
         this.#closeWipe();
         this.firstStartAgainRefused = refusal;
         void this.#focusAfterUpdate("start-again-refused");
-      } else this.firstWipeError = this.#describeRepairError(error);
+      } else this.firstWipeError = this.#describeWipeError(error, sent);
     } finally {
       if (current()) this.firstOwnerBusy = false;
     }
+  }
+  #describeWipeError(error: unknown, sent: boolean): Message {
+    if (unreadableSetupReply(error)) {
+      const message = sent ? "wipeUnanswered" : "wipeReadUnanswered";
+      return () => initialOwnerWords(currentLocale())[message];
+    }
+    const key = repairErrorKey(error);
+    return say(typeof key === "string" ? key : "shell.provision.failed");
   }
   async #stopFirstSetup(): Promise<void> {
     if (this.firstOwnerBusy || !this.firstStopConfirm) return;
@@ -2084,7 +2100,7 @@ export class SetupApp extends LitElement {
       return () => initialOwnerWords(currentLocale()).stopNotAccepted;
     const key = repairErrorKey(error);
     if (typeof key === "string") return say(key);
-    if (reply?.unreadableReply || error instanceof TypeError || error instanceof SyntaxError) {
+    if (unreadableSetupReply(error)) {
       const message = stage === "read" ? "stopReadUnanswered" : "stopUnanswered";
       return () => initialOwnerWords(currentLocale())[message];
     }
