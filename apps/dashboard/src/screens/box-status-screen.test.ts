@@ -903,6 +903,34 @@ describe("dashboard-box-status-screen", () => {
     expect(freeButton(el)!.getAttribute("variant")).toBe("primary");
   });
 
+  it.each(["health", "network"])("one wait as %s answers first", async (first) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const healthRead = deferred<BoxHealth>();
+    const networkRead = deferred<Awaited<ReturnType<DashboardApi["getBoxNetwork"]>>>();
+    const api = stubApi({
+      getBoxHealth: () => healthRead.promise,
+      getBoxNetwork: () => networkRead.promise,
+    });
+    const { el } = await mountWidget<BoxStatusScreen>("dashboard-box-status-screen", { api });
+    const notice = '[data-stage="waiting"]';
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(qa(el, notice)).toHaveLength(1);
+    if (first === "health") healthRead.resolve(health());
+    else
+      networkRead.resolve({
+        wired: { connected: false, address: null },
+        wifi: { connectedSsidHex: null, savedSsidHex: null },
+        change: null,
+        bootCopy: { state: "absent", reason: "cable-only", failure: null },
+      });
+    await vi.advanceTimersByTimeAsync(0);
+    const pending = first === "health" ? "network" : "health";
+    expect(q(el, `[data-test=box-${pending}-loading] ${notice}`)).not.toBeNull();
+  });
+
   it("frees once per press, stays blue and disabled while sent, then reads the box and the bell again", async () => {
     const sent = deferred<FreedSpaceView>();
     const api = stubApi({ freeBoxSpace: vi.fn().mockReturnValue(sent.promise) });

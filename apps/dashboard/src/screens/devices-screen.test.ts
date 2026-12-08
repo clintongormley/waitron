@@ -4337,6 +4337,7 @@ describe("add a device", () => {
     await openPair(el);
 
     await expect.poll(() => q(el, "[data-test=pair-modal] wt-placeholder")).not.toBeNull();
+    expect(q(el, "[data-choice]")).toBeNull();
     answer({ choices: CHOICES });
     expect(q(el, "[data-test=pair-modal]")!.getAttribute("heading")).toBe(
       t("devices.pair_title").replace("{name}", "Bar 1"),

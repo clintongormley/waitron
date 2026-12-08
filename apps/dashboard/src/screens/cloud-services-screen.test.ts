@@ -49,6 +49,7 @@ it("shows Cloud loading shapes before the connection status answers", async () =
   const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
   const root = el.shadowRoot!;
   await expect.poll(() => root.querySelector("wt-placeholder")?.checkVisibility()).toBe(true);
+  expect(root.querySelector("h1")?.checkVisibility()).toBe(true);
   expect(root.querySelector("#retry")).toBeNull();
   answer(Response.json({ state: "not_connected", configured: false, isPrimary: true }));
   await expect.poll(() => root.textContent).toContain(t("cloud.not_configured"));
