@@ -274,7 +274,11 @@ describe("SetupApi", () => {
   it("keeps the status when a failed response carries no JSON body", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(textResponse("404 Not Found", 404));
     const api = new SetupApi("", fetchImpl);
-    await expect(api.getStatus()).rejects.toMatchObject({ status: 404, code: "server.internal" });
+    await expect(api.getStatus()).rejects.toMatchObject({
+      status: 404,
+      code: "server.internal",
+      unreadableReply: true,
+    });
   });
 
   it.each([
