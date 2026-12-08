@@ -201,15 +201,15 @@ describe("A803 switcher: the table screen's bill switcher", () => {
   });
 
   it("another bill's row reads €0.00, never below zero, when the box counts it as overpaid but sends no excess", async () => {
-    const overpaid = partyBill("wo-4", 4, "0.00", {
+    const overpaid = partyBill("wo-4", 4, "12.00", {
       status: "placed",
       total: "72.00",
       hasPayments: true,
       receiptAvailable: true,
       invoiceNumber: "A/2",
-      correctives: [],
-      amountDue: "22.00",
-      stillOwed: "-2.80",
+      correctives: ["R/1", "R/2"],
+      amountDue: "32.20",
+      stillOwed: "-7.80",
     });
     const el = await mountScreen([partyBill("wo-1", 1, "67.00"), overpaid], "wo-1");
 

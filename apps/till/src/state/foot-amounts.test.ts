@@ -119,7 +119,7 @@ describe("Pay's amount in the order foot", () => {
     expect(footPayAmount(shown, decimal("40.50"), [beer], "46.35")).toBe("36.35");
   });
 
-  it("takes the set-menu bill's still-owed figure as the box sends it", () => {
+  it("takes a printed bill's still-owed figure as the box sends it; the set-menu quote adds nothing with no unsent dishes", () => {
     const shown = bill({
       status: "placed",
       total: "28.00",

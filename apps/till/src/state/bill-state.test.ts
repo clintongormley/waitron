@@ -292,7 +292,7 @@ describe("printBillOffered for a full invoice saved on another device", () => {
 });
 
 describe("stillOwed", () => {
-  it("a printed €30 bill holding €5 owes 25.00", () => {
+  it("a printed €30 bill holding €5 reads the box's 25.00", () => {
     expect(
       stillOwed(
         bill({
@@ -308,7 +308,7 @@ describe("stillOwed", () => {
     ).toBe("25.00");
   });
 
-  it("a credited presented bill with nothing received owes its amount due", () => {
+  it("a credited presented bill with nothing received reads the box's figure, 15.58", () => {
     expect(
       stillOwed(
         bill({
