@@ -15,7 +15,7 @@ const deleteConfirm = /\bdata-test=["']confirm-delete["']/;
 const existing = {
   "apps/dashboard/src/screens/profile-screen.ts": 1,
   "apps/dashboard/src/widgets/image-upload.ts": 1,
-  "packages/staffing/src/dashboard/shift-edit-dialog.ts": 2,
+  "packages/staffing/src/dashboard/shift-edit-dialog.ts": 1,
 };
 
 test("screens use the shared delete confirmation", () => {

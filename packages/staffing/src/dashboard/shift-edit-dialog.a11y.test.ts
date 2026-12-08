@@ -45,6 +45,9 @@ describe.each(["light", "dark"] as const)("shift editor accessibility (%s)", (th
     if (state === "delete") {
       click("delete");
       await el.updateComplete;
+      const dialog = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+      await dialog.updateComplete;
+      expect(dialog.open).toBe(true);
     }
     await expectNoA11yViolations(host);
   });

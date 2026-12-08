@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { LitElement } from "lit";
 import { applyTokens } from "@waitron/ui";
-import { setLocale } from "@waitron/dashboard-kit";
+import { codeMessage, setLocale } from "@waitron/dashboard-kit";
 import { rotaWeek } from "../testing/rota-fixture.js";
+import { STAFFING_STRINGS } from "./strings.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
 import "./rota-view.js";
@@ -48,6 +49,20 @@ const field = (name: string) =>
   )!;
 const button = (name: string) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-test=${name}]`)!;
+const deleteDialog = () => el.shadowRoot!.querySelector("wt-delete-dialog");
+const deletePart = (name: string) =>
+  deleteDialog()!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    `[data-test=${name}]`,
+  )!;
+const deleteSummary = () =>
+  [...deleteDialog()!.shadowRoot!.querySelectorAll(".summary")].map((p) => p.textContent);
+const deleteRefusal = () =>
+  deleteDialog()?.shadowRoot!.querySelector("wt-form-actions")?.error ?? "";
+async function askDelete() {
+  button("delete").click();
+  await el.updateComplete;
+  await deleteDialog()!.updateComplete;
+}
 async function change(name: string, value: string) {
   field(name).dispatchEvent(
     new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
@@ -187,13 +202,68 @@ it("asks before deletion and before changing an open swap's person or time", asy
   expect(api.updateRotaShift).toHaveBeenCalledTimes(1);
   el.open = true;
   await el.updateComplete;
-  button("delete").click();
-  await el.updateComplete;
+  await askDelete();
   expect(api.removeRotaShift).not.toHaveBeenCalled();
-  expect(el.shadowRoot!.textContent).toContain("cancels requests offering it");
-  button("confirm").click();
+  expect(el.shadowRoot!.querySelector("wt-dialog")!.open).toBe(false);
+  expect(deleteSummary()).toEqual([
+    "Deleting this shift cancels requests offering it; requests taking it in return lose their return shift.",
+  ]);
+  deletePart("delete-confirm").click();
   await vi.waitFor(() => expect(el.open).toBe(false));
   expect(api.removeRotaShift).toHaveBeenCalledWith("filled");
+});
+
+it("asks in the shared delete dialog with the question as heading, the irreversible line, Cancel and Delete", async () => {
+  await mount();
+  await askDelete();
+  expect(deleteDialog()!.open).toBe(true);
+  expect(deleteDialog()!.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Delete this shift?");
+  expect(deleteSummary()).toEqual([]);
+  expect(deleteDialog()!.shadowRoot!.querySelector("[data-irreversible]")!.textContent).toBe(
+    "This can't be undone.",
+  );
+  expect(deletePart("delete-cancel").textContent!.trim()).toBe("Cancel");
+  expect(deletePart("delete-confirm").textContent!.trim()).toBe("Delete");
+  expect(deletePart("delete-confirm").variant).toBe("danger");
+  expect(button("save").disabled).toBe(true);
+  expect(field("endsAt").hasAttribute("disabled")).toBe(true);
+});
+
+it("asks in Spanish", async () => {
+  setLocale("es");
+  await mount();
+  await askDelete();
+  expect(deleteDialog()!.shadowRoot!.querySelector("wt-modal")!.heading).toBe(
+    STAFFING_STRINGS.es["staffing.shift.delete_question"],
+  );
+  expect(deleteDialog()!.shadowRoot!.querySelector("[data-irreversible]")!.textContent).toBe(
+    STAFFING_STRINGS.es["staffing.shift.delete_irreversible"],
+  );
+  expect(deletePart("delete-cancel").textContent!.trim()).toBe(
+    STAFFING_STRINGS.es["staffing.role.cancel"],
+  );
+  expect(deletePart("delete-confirm").textContent!.trim()).toBe(
+    STAFFING_STRINGS.es["staffing.grid.delete"],
+  );
+});
+
+it("shows the delete as running until the server answers, and sends it once", async () => {
+  const api = await mount();
+  let release!: () => void;
+  api.removeRotaShift.mockImplementationOnce(
+    () => new Promise<undefined>((r) => (release = () => r(undefined))),
+  );
+  await askDelete();
+  deletePart("delete-confirm").click();
+  await el.updateComplete;
+  await deleteDialog()!.updateComplete;
+  expect(deleteDialog()!.submitting).toBe(true);
+  expect(deletePart("delete-confirm").loading).toBe(true);
+  expect(deletePart("delete-cancel").disabled).toBe(true);
+  deletePart("delete-confirm").click();
+  release();
+  await vi.waitFor(() => expect(el.open).toBe(false));
+  expect(api.removeRotaShift).toHaveBeenCalledTimes(1);
 });
 
 it("marks a removed area rather than throwing when a live snapshot retires its selection", async () => {
@@ -206,23 +276,34 @@ it("marks a removed area rather than throwing when a live snapshot retires its s
   expect(field("area").error).toBeTruthy();
   expect(api.updateRotaShift).not.toHaveBeenCalled();
 });
-it("retains a refused delete and allows retry after confirmation", async () => {
+it("shows a refused delete inside the open delete dialog and allows retry", async () => {
   const api = await mount();
   api.removeRotaShift.mockRejectedValueOnce({ code: "connection.failed" });
-  button("delete").click();
-  await el.updateComplete;
-  button("confirm").click();
-  await vi.waitFor(() =>
-    expect(
-      (el.shadowRoot!.querySelector("wt-form-actions")! as HTMLElement & { error: string }).error,
-    ).toBeTruthy(),
-  );
+  await askDelete();
+  deletePart("delete-confirm").click();
+  await expect.poll(deleteRefusal).toBe(codeMessage("connection.failed"));
   expect(el.open).toBe(true);
-  button("delete").click();
-  await el.updateComplete;
-  button("confirm").click();
+  expect(deleteDialog()!.open).toBe(true);
+  await deleteDialog()!.updateComplete;
+  expect(deletePart("delete-confirm").disabled).toBe(false);
+  deletePart("delete-confirm").click();
   await vi.waitFor(() => expect(el.open).toBe(false));
   expect(api.removeRotaShift).toHaveBeenCalledTimes(2);
+});
+
+it("drops a refused delete's message when the delete dialog is cancelled", async () => {
+  const api = await mount();
+  api.removeRotaShift.mockRejectedValueOnce({ code: "connection.failed" });
+  await askDelete();
+  deletePart("delete-confirm").click();
+  await expect.poll(deleteRefusal).toBe(codeMessage("connection.failed"));
+  deletePart("delete-cancel").click();
+  await el.updateComplete;
+  expect(deleteDialog()).toBeNull();
+  expect(
+    (el.shadowRoot!.querySelector("wt-form-actions")! as HTMLElement & { error: string }).error,
+  ).toBe("");
+  expect(button("delete").disabled).toBe(false);
 });
 
 it.each(["personId", "staffRoleId"])("marks a removed %s selection", async (name) => {
@@ -246,12 +327,26 @@ it.each([
   expect(field(name!).error).toBeTruthy();
   expect(api.updateRotaShift).not.toHaveBeenCalled();
 });
+it("keeps a save refusal on the form, not in the delete dialog, across a cancelled delete", async () => {
+  const api = await mount();
+  await change("endsAt", "18:00");
+  api.updateRotaShift.mockRejectedValueOnce({ code: "staffing.invalid" });
+  button("save").click();
+  const footer = el.shadowRoot!.querySelector("wt-form-actions")!;
+  await expect.poll(() => footer.error).toBe("Some of the details are not valid");
+  await askDelete();
+  expect(deleteRefusal()).toBe("");
+  deletePart("delete-cancel").click();
+  await el.updateComplete;
+  expect(footer.error).toBe("Some of the details are not valid");
+});
+
 it("keeps a shift when deletion is cancelled", async () => {
   const api = await mount();
-  button("delete").click();
+  await askDelete();
+  deletePart("delete-cancel").click();
   await el.updateComplete;
-  button("keep").click();
-  await el.updateComplete;
+  expect(deleteDialog()).toBeNull();
   expect(el.open).toBe(true);
   expect(api.removeRotaShift).not.toHaveBeenCalled();
   expect(button("delete").disabled).toBe(false);

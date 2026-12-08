@@ -19,8 +19,8 @@ const en = {
   "staffing.shift.invalid_startsAt": "Choose a valid start time in 15-minute steps",
   "staffing.shift.invalid_endsAt":
     "Choose a later end time in this business day, in 15-minute steps",
-  "staffing.shift.delete_heading": "Delete shift",
   "staffing.shift.delete_question": "Delete this shift?",
+  "staffing.shift.delete_irreversible": "This can't be undone.",
   "staffing.shift.swap_heading": "Open swap request",
   "staffing.shift.swap_changed":
     "The swap request was made for the previous person and time. Save this change?",
@@ -292,8 +292,8 @@ const es: Record<keyof typeof en, string> = {
   "staffing.shift.invalid_startsAt": "Elige una hora de inicio válida en pasos de 15 minutos",
   "staffing.shift.invalid_endsAt":
     "Elige una hora de fin posterior en este día operativo, en pasos de 15 minutos",
-  "staffing.shift.delete_heading": "Eliminar turno",
   "staffing.shift.delete_question": "¿Eliminar este turno?",
+  "staffing.shift.delete_irreversible": "Esta acción no se puede deshacer.",
   "staffing.shift.swap_heading": "Solicitud de cambio abierta",
   "staffing.shift.swap_changed":
     "La solicitud de cambio se hizo para la persona y el horario anteriores. ¿Guardar este cambio?",
