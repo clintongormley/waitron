@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UNDECLARED_DIET } from "@waitron/shared";
+import type { WtStepper } from "@waitron/ui";
 import { commands, page, userEvent } from "vitest/browser";
 import { TillShell } from "../widgets/till-shell.js";
 import {
@@ -1434,4 +1435,152 @@ it("Counter gives names at 1280 at least the room they get at 1024", async () =>
   } finally {
     await resetPage();
   }
+});
+
+describe("Undo after removing an unsent dish from the Counter's basket", () => {
+  afterEach(resetPage);
+
+  async function removedFromBasket(
+    width: number,
+    height: number,
+    over: Partial<TillCounterScreen> = {},
+    store = new WorkingOrderStore(),
+  ) {
+    await pageAt(width, height);
+    store.addProduct(coffee, "1");
+    const { el, host } = await mount({ store, ...over });
+    host.style.height = "100%";
+    expect(el.wide).toBe(width >= 800);
+    const basket = el.shadowRoot!.querySelector("till-basket")!;
+    await basket.updateComplete;
+    const rows = [...basket.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-row]")];
+    const before = new Map(rows.map((row) => [row, row.getBoundingClientRect().top]));
+    await userEvent.click(rows.find((row) => row.textContent?.includes("Café"))!);
+    const stepper = basket.querySelector<WtStepper>("[data-draft-open] wt-stepper")!;
+    await stepper.updateComplete;
+    const bin = stepper.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
+    expect(bin.getAttribute("aria-label")).toBe("Remove Café");
+    await userEvent.click(bin);
+    await el.updateComplete;
+    return { el, store, basket, before, foot: el.shadowRoot!.querySelector(".payment-cell")! };
+  }
+
+  /** The bar sits in the order's foot, directly above Park and Pay, and never over the rows. */
+  function expectInFoot(el: TillCounterScreen, offer: HTMLElement) {
+    expect(offer.closest(".basket-cell")).toBeNull();
+    expect(offer.parentElement?.classList.contains("payment-cell")).toBe(true);
+    const bar = offer.getBoundingClientRect();
+    const pay = tender(el).getBoundingClientRect();
+    expect(bar.bottom).toBeLessThanOrEqual(pay.top);
+    expect(bar.bottom).toBeGreaterThan(pay.top - 24);
+    const rows = el.shadowRoot!.querySelector(".basket-cell")!.getBoundingClientRect();
+    expect(bar.top).toBeGreaterThanOrEqual(rows.bottom);
+  }
+
+  it.each([
+    [390, 844],
+    [1024, 768],
+  ])("at %i px, takes the dish off at once and puts it back with Undo", async (width, height) => {
+    const { el, store, foot } = await removedFromBasket(width, height);
+    expect(store.lineCount).toBe(0);
+    const offer = foot.querySelector<HTMLElement>("[data-undo-bar]");
+    expect(offer?.getAttribute("message")).toBe("Café removed");
+    expect(offer).toBeVisible();
+    expectInFoot(el, offer!);
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement?.id).toBe("counter-title"));
+    await userEvent.click(offer!.querySelector<HTMLButtonElement>("[data-undo]")!);
+    await el.updateComplete;
+    expect(store.lines.map(({ product, quantity }) => [product.id, quantity])).toEqual([
+      ["p1", "1"],
+    ]);
+    expect(el.shadowRoot!.querySelector("[data-undo-bar]")).toBeNull();
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement?.id).toBe("counter-title"));
+  });
+
+  it.each([
+    [390, 844],
+    [1024, 768],
+  ])(
+    "at %i px, a part-paid order's total stays under its rows while Undo shows",
+    async (width, height) => {
+      const store = new WorkingOrderStore();
+      const beer = { ...coffee, id: "beer", name: "Jarra de cerveza", unitPrice: "5.00" };
+      store.loadFrom("order-41", [{ product: beer, quantity: "1", workingOrderLineId: "beer" }]);
+      store.addProduct({ ...coffee, id: "bravas", name: "Patatas bravas", unitPrice: "6.50" }, "1");
+      const { el, basket, before } = await removedFromBasket(
+        width,
+        height,
+        {
+          roundNumber: 41,
+          nutritionLines: {
+            orderId: "order-41",
+            revision: 0,
+            lines: [tabLine({ id: "beer", name: beer.name, unitPriceGross: "5.00" })],
+          },
+        },
+        store,
+      );
+      const offer = el.shadowRoot!.querySelector<HTMLElement>("[data-undo-bar]");
+      expect(offer?.getAttribute("message")).toBe("Café removed");
+      const rows = [...basket.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-row]")];
+      expect(rows.map((row) => row.textContent?.includes("Café"))).not.toContain(true);
+      expect(rows.map((row) => row.getBoundingClientRect().top)).toEqual(
+        rows.map((row) => before.get(row)),
+      );
+      const total = el.shadowRoot!.querySelector(".basket-cell till-total")!;
+      expect(total.shadowRoot!.textContent).toContain("No. 41");
+      const gap = total.getBoundingClientRect().top - rows.at(-1)!.getBoundingClientRect().bottom;
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThan(24);
+      expectInFoot(el, offer!);
+    },
+  );
+
+  it.each([
+    [390, 844],
+    [1024, 768],
+  ])("at %i px, a custom item's × offers Undo too", async (width, height) => {
+    await pageAt(width, height);
+    const store = new WorkingOrderStore();
+    store.addCustomItem({ name: "Cake", unitPriceGross: "12.50", takeawayRateBp: null }, null);
+    const { el } = await mount({ store });
+    const basket = el.shadowRoot!.querySelector("till-basket")!;
+    await basket.updateComplete;
+    const remove = basket.shadowRoot!.querySelector<HTMLElement>("wt-button.remove");
+    expect(remove).toBeVisible();
+    await userEvent.click(remove!);
+    await el.updateComplete;
+    expect(store.lineCount).toBe(0);
+    const offer = el.shadowRoot!.querySelector(".payment-cell [data-undo-bar]");
+    expect(offer?.getAttribute("message")).toBe("Cake removed");
+    await userEvent.click(offer!.querySelector<HTMLButtonElement>("[data-undo]")!);
+    expect(store.lines.map(({ product }) => product.name)).toEqual(["Cake"]);
+  });
+
+  it("ends the offer when another dish is added, leaving the removal in place", async () => {
+    const { el, store, foot } = await removedFromBasket(390, 844);
+    expect(foot.querySelector("[data-undo-bar]")).not.toBeNull();
+    store.addProduct({ ...coffee, id: "p2", name: "Té" }, "1");
+    await el.updateComplete;
+    expect(foot.querySelector("[data-undo-bar]")).toBeNull();
+    expect(store.lines.map(({ product }) => product.id)).toEqual(["p2"]);
+  });
+
+  it.each([
+    ["the Counter moves to another zone", { selectedServiceZoneId: "deli" }],
+    ["the Counter shows its floor", { counterFloor: true }],
+  ] as const)("ends the offer when %s, leaving the removal in place", async (_, change) => {
+    const { el, store } = await removedFromBasket(1024, 768, {
+      serviceZones: deliSecond,
+      selectedServiceZoneId: "downstairs",
+    });
+    expect(el.shadowRoot!.querySelector("[data-undo-bar]")).not.toBeNull();
+    Object.assign(el, change);
+    await el.updateComplete;
+    Object.assign(el, { counterFloor: false });
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector(".basket-cell")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-undo-bar]")).toBeNull();
+    expect(store.lineCount).toBe(0);
+  });
 });

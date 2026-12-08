@@ -46,7 +46,6 @@ import { counterScreenStyles } from "./till-counter-screen-styles.js";
 import { KeyboardBand, lastAddedRow, newRows } from "./order-columns.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
 import { POS_WIDE } from "../widgets/chooser-styles.js";
-import "../widgets/last-added.js";
 import "../widgets/total.js";
 import { opensCounterPay } from "../widgets/tender-pay.js";
 import { menuSwitcher } from "../widgets/menu-switcher.js";
@@ -67,7 +66,8 @@ import { owedReader } from "../state/counter-owed.js";
 import { diningControl, diningShown } from "../widgets/dining-choice.js";
 import type { TillApi } from "../api/client.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
-import "./till-counter-floor.js";
+import { counterFloorView } from "./counter-floor-view.js";
+import { counterLastAddedView } from "./counter-last-added-view.js";
 import type { CounterWaitingOrder, HeldOrderSummary, OrderFlow } from "../api/orders-api.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import type { Station } from "../api/kitchen-api.js";
@@ -350,8 +350,10 @@ export class TillCounterScreen extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("counterFloor") || changed.has("selectedServiceZoneId"))
+    if (changed.has("counterFloor") || changed.has("selectedServiceZoneId")) {
       this.floorBasket = false;
+      this.#undo.end();
+    }
     if (changed.has("counterFloor") || changed.has("selectedServiceZoneId") || changed.has("stage"))
       this.menuOpen = false;
     if (this.#undo.store !== undefined && !this.#undoAllowed()) this.#undo.end();
@@ -586,12 +588,12 @@ export class TillCounterScreen extends LitElement {
   }
 
   readonly #undo = new DraftUndo(this);
+  #undoInMenu = false;
 
   #undoAllowed(): boolean {
     return (
       this.#undo.store === this.store &&
-      !this.wide &&
-      this.menuOpen &&
+      (this.wide ? !this.#undoInMenu : this.#undoInMenu === this.menuOpen) &&
       this.#editsDraft &&
       !this.busy &&
       !this.orderInFlight
@@ -599,26 +601,28 @@ export class TillCounterScreen extends LitElement {
   }
 
   async #removeLastAdded(line: OrderLine): Promise<void> {
+    this.#undoInMenu = !this.wide;
     this.#undo.remove(this.store, [line]);
     await this.#showMenu(true);
+  }
+
+  async #removeFromBasket(line: OrderLine): Promise<void> {
+    this.#undoInMenu = false;
+    this.#undo.remove(this.store, [line]);
+    await this.#focusAfterRemoval();
   }
 
   async #undoRemoval(): Promise<void> {
     if (!this.#undoAllowed()) return;
     this.#undo.undo();
-    await this.#showMenu(true);
+    if (this.#undoInMenu) await this.#showMenu(true);
+    else await this.#focusAfterRemoval();
   }
 
-  #lastAdded() {
-    return this.store.lastAdded === undefined
-      ? nothing
-      : html`<till-last-added
-          .store=${this.store}
-          .disabled=${this.busy || this.orderInFlight}
-          .readOnly=${!this.#editsDraft || (this.roundNumber !== undefined && this.store.lastAdded.workingOrderLineId !== undefined)}
-          @remove-last-added=${(event: CustomEvent<{ line: OrderLine }>) => void this.#removeLastAdded(event.detail.line)}
-          @open-line-details=${(event: CustomEvent<{ line: OrderLine }>) => this.shadowRoot!.querySelector("till-basket")?.openLineDetails(event.detail.line)}
-        ></till-last-added>`;
+  async #focusAfterRemoval(): Promise<void> {
+    await this.updateComplete;
+    await this.renderRoot.querySelector("till-basket")?.updateComplete;
+    this.renderRoot.querySelector<HTMLElement>("#counter-title")?.focus({ preventScroll: true });
   }
 
   readonly #foldedPortions = new WeakSet<OrderLine>();
@@ -799,8 +803,8 @@ export class TillCounterScreen extends LitElement {
         }
         ${this.#menu()}`,
         footer: narrow
-          ? html`${menuUp ? undoBar(this.#undo, () => void this.#undoRemoval()) : nothing}
-            ${this.#lastAdded()}
+          ? html`${menuUp && this.#undoInMenu ? undoBar(this.#undo, () => void this.#undoRemoval()) : nothing}
+            ${counterLastAddedView(this, this.#editsDraft, (line) => void this.#removeLastAdded(line))}
             ${menuSheetFoot(draftItems, menuAmount, () => void this.#showMenu(false))}`
           : nothing,
         footerHidden: this.weigher !== null,
@@ -852,8 +856,12 @@ export class TillCounterScreen extends LitElement {
             .orderInFlight=${this.orderInFlight}
             .discounts=${this.discounts}
             .cancellingLineId=${this.cancellingLineId}
+            @remove-draft-line=${(event: CustomEvent<{ line: OrderLine }>) => {
+              event.preventDefault();
+              void this.#removeFromBasket(event.detail.line);
+            }}
           >
-            <div slot="counter-title" class="counter-heading">
+            <div slot="counter-title" class="counter-heading" id="counter-title" tabindex="-1">
               ${
                 roundLabel === undefined
                   ? html`${t("tab.counter")}${this.zoneName === "" ? nothing : html` · <span data-service-zone>${this.zoneName}</span>`}
@@ -882,7 +890,7 @@ export class TillCounterScreen extends LitElement {
                   {
                     allowed: true,
                     binWithoutStepper: true,
-                    run: () => this.store.removeLine(this.store.lines.indexOf(line)),
+                    run: () => void this.#removeFromBasket(line),
                   },
                   portions.get(index) === "portion",
                 )}`,
@@ -898,6 +906,7 @@ export class TillCounterScreen extends LitElement {
         </div>
         ${headScrolls || roundLabel !== undefined ? nothing : totalCell}
         <div class="payment-cell" ?inert=${menuUp}>
+          ${this.wide || !this.#undoInMenu ? undoBar(this.#undo, () => void this.#undoRemoval()) : nothing}
           ${
             this.payRest !== null && !heldOverpaid && totals === nothing
               ? this.#takeRest(this.payRest)
@@ -959,23 +968,9 @@ export class TillCounterScreen extends LitElement {
       !this.store.persisted &&
       this.store.lineCount === 0
     ) {
-      return html`<till-counter-floor
-        .zoneId=${this.selectedServiceZoneId}
-        .live=${this.live}
-        .refresh=${this.refreshFloorOrders}
-        .parked=${this.heldOrders.filter((order) => order.id !== this.store.id)}
-        .tables=${this.tables}
-        .zones=${this.zones}
-        .waiting=${this.counterWaiting}
-        .incomingTransfers=${this.incomingTransfers}
-        .ordersAnswered=${this.ordersAnswered}
-        .ordersUnreachable=${this.ordersUnreachable}
-        .canEditKitchenNote=${this.canEditKitchenNote}
-        .canMoveStation=${this.canMoveStation}
-        @counter-new-order=${() => {
-          this.floorBasket = true;
-        }}
-      ></till-counter-floor>`;
+      return counterFloorView(this, () => {
+        this.floorBasket = true;
+      });
     }
     return html`<div
       class="screen"

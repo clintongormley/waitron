@@ -1214,9 +1214,7 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-2--loading-couldnt-load-nothing-here-a1799),
   [plan](superpowers/plans/2026-12-02-a1799-load-empty-error.md).
 - **A1812. One of each, round 11: delete questions, date filters and printer choosers**
-  (owner, 2026-12-02). Seasons, Floor plans and Periods use the shared delete dialog. Move the
-  other saved-item confirmations onto it. Offer Undo for unsent dishes removed from the counter basket.
-  Every printer line shows name, paper size and state. Lane item;
+  (owner, 2026-12-02). Every printer line shows name, paper size and state. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-11--delete-questions-date-filters-a-field-per-language-printer-choosers-a1812).
 - **A1817. One of each, round 13: features built twice** (owner, 2026-12-02). On the till a dish's
   allergens are icons only, with a chevron that lists them one per line. Lane item;

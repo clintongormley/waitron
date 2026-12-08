@@ -184,7 +184,6 @@ export class DraftUndo implements ReactiveController {
   }
 }
 
-/** The Undo bar, above everything else in the order's dock. */
 export function undoBar(undo: DraftUndo, onUndo: () => void): TemplateResult | typeof nothing {
   const message = undo.message;
   if (message === undefined) return nothing;
@@ -205,7 +204,8 @@ export function undoBar(undo: DraftUndo, onUndo: () => void): TemplateResult | t
 export const undoBarStyles = css`
   .order-dock .undo-bar,
   .order-dock ::slotted([slot="served-undo"][open]),
-  .menu-sheet-footer .undo-bar {
+  .menu-sheet-footer .undo-bar,
+  .payment-cell > .undo-bar {
     margin: 0 var(--wt-space-3) calc(var(--wt-space-2) + var(--wt-space-1) / 2);
   }
 `;

@@ -1,0 +1,24 @@
+import { html, type TemplateResult } from "lit";
+import "./till-counter-floor.js";
+import type { TillCounterScreen } from "./till-counter-screen.js";
+
+export function counterFloorView(
+  screen: TillCounterScreen,
+  onNewOrder: () => void,
+): TemplateResult {
+  return html`<till-counter-floor
+    .zoneId=${screen.selectedServiceZoneId}
+    .live=${screen.live}
+    .refresh=${screen.refreshFloorOrders}
+    .parked=${screen.heldOrders.filter((order) => order.id !== screen.store.id)}
+    .tables=${screen.tables}
+    .zones=${screen.zones}
+    .waiting=${screen.counterWaiting}
+    .incomingTransfers=${screen.incomingTransfers}
+    .ordersAnswered=${screen.ordersAnswered}
+    .ordersUnreachable=${screen.ordersUnreachable}
+    .canEditKitchenNote=${screen.canEditKitchenNote}
+    .canMoveStation=${screen.canMoveStation}
+    @counter-new-order=${onNewOrder}
+  ></till-counter-floor>`;
+}
