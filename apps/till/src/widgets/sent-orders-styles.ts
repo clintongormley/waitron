@@ -76,6 +76,11 @@ export const sentOrdersStyles = [
       background: var(--wt-color-surface-raised);
       overflow-wrap: anywhere;
     }
+    @media (forced-colors: active) {
+      .reminder {
+        border-image: none;
+      }
+    }
     .reminder[data-group-reminder="due"] {
       background: var(--wt-color-notice-warning-tint);
       color: var(--wt-color-notice-text);

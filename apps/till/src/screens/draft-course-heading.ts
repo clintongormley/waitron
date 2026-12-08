@@ -166,6 +166,11 @@ export const draftCourseHeadingStyles = css`
     border-image: linear-gradient(var(--wt-color-bg) 0 0) 0 1 / 0 var(--draft-row-bleed, 0px) / 0
       var(--draft-row-bleed, 0px);
   }
+  @media (forced-colors: active) {
+    .draft-course-header {
+      border-image: none;
+    }
+  }
 
   .draft-course-header wt-course-heading {
     grid-area: 1 / 2;

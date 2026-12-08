@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { page } from "vitest/browser";
+import { commands, page } from "vitest/browser";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, distance, paintedPoints, rgb } from "../widgets/test-helpers.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
@@ -293,3 +293,131 @@ it.each([
     expect(words).toBe(wordsLeft);
   },
 );
+
+declare module "vitest/browser" {
+  interface BrowserCommands {
+    emulateForcedColors: (forcedColors: "active" | "none" | null) => Promise<void>;
+  }
+}
+
+/** A screen with sent rows, two new dishes and a third whose menu has ended. `beforeDrafts` runs
+ * on the order view before the dishes are added. */
+async function withMenuEndedRow(
+  width: number,
+  handheld: boolean,
+  beforeDrafts: (shell: Awaited<ReturnType<typeof inWideShell>>) => Promise<void> = async () => {},
+) {
+  const shell = await inWideShell(width, 720, { handheld, currentOrders: snoozed() });
+  const { el } = shell;
+  await showView(el, "order", { ifShown: true });
+  await beforeDrafts(shell);
+  el.draftStore!.addProduct(beer, "2");
+  el.draftStore!.addProduct(flan, "1");
+  el.draftStore!.addProduct(ham, "1");
+  el.draftStore!.setEndedPeriods([
+    undefined,
+    undefined,
+    { menuId: "menu-table", periodName: "Lunch", station: "Kitchen" },
+  ]);
+  await el.updateComplete;
+  const ended = draftEntries(el).find((row) => row.matches(".period-ended-entry"))!;
+  return { ...shell, ended };
+}
+
+/** Scrolls `row` into the middle of the pane and returns its box once it has settled. */
+async function centred(row: HTMLElement): Promise<DOMRect> {
+  row.scrollIntoView({ block: "center" });
+  await rowSettled(row);
+  return row.getBoundingClientRect();
+}
+
+it.each([
+  [390, true],
+  [1024, false],
+])(
+  "at %i px in forced colours the menu-ended edge and the lines below rows keep the system colours",
+  async (width, handheld) => {
+    await commands.emulateForcedColors("active");
+    try {
+      expect(matchMedia("(forced-colors: active)").matches).toBe(true);
+      const { el, host, ended } = await withMenuEndedRow(width, handheld, async ({ el, host }) => {
+        const sent = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
+        await sent.updateComplete;
+        const lined = [
+          ...sent.shadowRoot!.querySelectorAll<HTMLElement>(
+            ".sent-row:not(.sent-portion), .reminder",
+          ),
+        ].filter((row) => clear(el, row));
+        expect(lined.filter((row) => row.matches(".sent-row")).length).toBeGreaterThanOrEqual(2);
+        expect(lined.some((row) => row.matches(".reminder"))).toBe(true);
+        const shot = shots(host);
+        for (const row of lined) {
+          const box = row.getBoundingClientRect();
+          const line = rgb(getComputedStyle(row).borderBottomColor);
+          const y = Math.ceil(box.bottom) - 1;
+          for (const x of [Math.ceil(box.left) + 2, Math.floor(box.right) - 3]) {
+            const painted = await shot.at(x, y);
+            const above = await shot.at(x, y - 3);
+            const where = `${row.className} line at x ${x}: ${painted}, above it ${above}, line ${line}`;
+            expect(distance(painted, line), where).toBeLessThan(3);
+            expect(distance(above, line), where).toBeGreaterThan(10);
+          }
+        }
+      });
+      const shot = shots(host);
+      const box = await centred(ended);
+      shot.changed();
+      const edge = rgb(getComputedStyle(ended).borderInlineStartColor);
+      const fill = rgb(getComputedStyle(ended).backgroundColor);
+      expect(distance(edge, fill), `edge ${edge}, fill ${fill}`).toBeGreaterThan(10);
+      const middle = Math.round((box.top + box.bottom) / 2);
+      const atStart = await shot.at(Math.floor(box.left) + 1, middle);
+      expect(distance(atStart, edge), `menu-ended edge at its start: ${atStart}`).toBeLessThan(3);
+
+      const header = el.shadowRoot!.querySelector<HTMLElement>(".draft-course-header")!;
+      const headerBox = await centred(header);
+      shot.changed();
+      const band = rgb(getComputedStyle(header).backgroundColor);
+      const area = orderArea(el, !handheld);
+      const headerMiddle = Math.round((headerBox.top + headerBox.bottom) / 2);
+      for (const x of [area.left + 2, area.right - 3]) {
+        const painted = await shot.at(x, headerMiddle);
+        expect(distance(painted, band), `beside the heading at x ${x}: ${painted}`).toBeLessThan(3);
+      }
+
+      el.shadowRoot!.querySelector<HTMLElement>('[data-split-draft-line="0"]')!.click();
+      await el.updateComplete;
+      const unfolded = el.shadowRoot!.querySelector<HTMLElement>(".draft-family-controls")!;
+      const unfoldedBox = await centred(unfolded);
+      shot.changed();
+      const unfoldedLine = rgb(getComputedStyle(unfolded).borderBottomColor);
+      const x = Math.round((unfoldedBox.left + unfoldedBox.right) / 2);
+      const painted = await shot.at(x, Math.ceil(unfoldedBox.bottom) - 1);
+      expect(distance(painted, unfoldedLine), `unfolded dish's line: ${painted}`).toBeLessThan(3);
+    } finally {
+      await commands.emulateForcedColors(null);
+    }
+  },
+);
+
+it("at 390 px right to left the menu-ended edge is at the row's start, on the right", async () => {
+  const { el, host, ended } = await withMenuEndedRow(390, true);
+  host.dir = "rtl";
+  await el.updateComplete;
+  const box = await centred(ended);
+  const probe = ended.appendChild(document.createElement("span"));
+  probe.style.color = "var(--wt-color-warning)";
+  const amber = rgb(getComputedStyle(probe).color);
+  probe.remove();
+  const area = orderArea(el, false);
+  const middle = Math.round((box.top + box.bottom) / 2);
+  const shot = shots(host);
+  const right = await shot.at(area.right - 2, middle);
+  expect(distance(right, amber), `at the right: ${right}`).toBeLessThan(3);
+  for (const x of [area.left + 1, Math.floor(box.left) + 1]) {
+    const painted = await shot.at(x, middle);
+    expect(distance(painted, amber), `at x ${x}: ${painted}`).toBeGreaterThan(10);
+  }
+  const amberWidth = parseFloat(getComputedStyle(ended).getPropertyValue("--wt-space-1"));
+  await reachesSides(el, shot, ended, { left: area.left, right: area.right - amberWidth });
+});

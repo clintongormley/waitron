@@ -319,8 +319,8 @@ export const draftRowStyles = css`
        sides. Unset, as on the Counter, the border image is dropped and the row draws without it. */
     ${rowLineBleed(css`var(--draft-row-bleed)`, css`1px`, css`var(--draft-row-fill)`)}
   }
-  /* With the screen's bleed, a menu-ended row's amber edge is the shadow at the outer side, the
-     background and line running on beside it. */
+  /* With the screen's bleed, a menu-ended row's amber edge is the shadow at the outer side of its
+     start, the background and line running on beside it. */
   :host .order-lines > .entry.draft-row.period-ended-entry:not([data-open], [data-cancelling]) {
     box-shadow:
       calc(-1 * var(--draft-row-bleed, 0px)) 0 0 0 var(--wt-color-warning),
@@ -331,6 +331,25 @@ export const draftRowStyles = css`
       css`var(--draft-row-fill)`,
       css`calc(var(--draft-row-bleed) - var(--wt-space-1))`,
     )}
+  }
+  :host
+    .order-lines
+    > .entry.draft-row.period-ended-entry:not([data-open], [data-cancelling]):dir(rtl) {
+    box-shadow:
+      var(--draft-row-bleed, 0px) 0 0 0 var(--wt-color-warning),
+      inset 0 -1px 0 var(--wt-color-border);
+    ${rowLineBleed(
+      css`var(--draft-row-bleed)`,
+      css`1px`,
+      css`var(--draft-row-fill)`,
+      css`var(--draft-row-bleed)`,
+      css`calc(var(--draft-row-bleed) - var(--wt-space-1))`,
+    )}
+  }
+  @media (forced-colors: active) {
+    :host .order-lines > .entry.draft-row {
+      --draft-row-bleed: initial;
+    }
   }
   :host .order-lines > .entry.draft-row[data-last-added] {
     --draft-row-fill: var(--wt-color-surface-lifted);
@@ -750,6 +769,11 @@ export const draftRowSlotStyles = css`
       css`var(--wt-field-line-width)`,
       css`var(--draft-row-fill)`,
     )}
+  }
+  @media (forced-colors: active) {
+    .draft-family-controls {
+      --draft-row-bleed: initial;
+    }
   }
   .draft-family-controls[data-draft-family-latest],
   .draft-family-controls[data-draft-family-latest] > .draft-family-row {

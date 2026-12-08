@@ -117,18 +117,20 @@ export const openPortionRowStyles = css`
  * closed row's place, moved by the border alone. */
 export const OPEN_LEAD = css`calc(var(--wt-tap-min) - ${OPEN_MARGIN})`;
 
-/** Paints an order row's bottom line `bleed` past each side (`left` past its left, if given), as far
- * as the screen says the order area reaches beyond the list, and `fill` above it there, without
- * moving the row's box or words. It replaces the row's border styles, and an opened row's `border`
- * shorthand resets it, so its frame stays where it is. */
+/** Paints an order row's bottom line `bleed` past each side (`left` or `right` past that side, if
+ * given), as far as the screen says the order area reaches beyond the list, and `fill` above it
+ * there, without moving the row's box or words. It replaces the row's border styles, and an opened
+ * row's `border` shorthand resets it, so its frame stays where it is. Forced colours keep a border
+ * image's own colours, so a row drops it there and draws its real borders. */
 export const rowLineBleed = (
   bleed: CSSResult,
   width: CSSResult = css`1px`,
   fill: CSSResult = css`transparent`,
   left: CSSResult = bleed,
+  right: CSSResult = bleed,
 ) => css`
   border-image: linear-gradient(to top, var(--wt-color-border) 0 ${width}, ${fill} 0) 0 1 1 1 / 0
-    ${bleed} ${width} ${left} / 0 ${bleed} 0 ${left};
+    ${right} ${width} ${left} / 0 ${right} 0 ${left};
 `;
 
 /** An opened order row's box, new or sent: the declarations for the rule that opens it. */

@@ -197,6 +197,11 @@ export const sentRowStyles = [
       ${rowLineBleed(css`var(--sent-row-bleed, 0px)`)}
       color: var(--wt-color-text-muted);
     }
+    @media (forced-colors: active) {
+      .sent-row {
+        border-image: none;
+      }
+    }
     .sent-row-open {
       grid-column: 2;
       display: grid;
