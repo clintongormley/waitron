@@ -1,6 +1,11 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { formatBusinessDate, formatClockTime, formatDayLength } from "@waitron/shared";
+import {
+  formatBusinessDate,
+  formatClockTime,
+  formatDayLength,
+  TIME_RANGE_SEPARATOR,
+} from "@waitron/shared";
 import { baseStyles, cardFrameStyles, type WtDialog } from "@waitron/ui";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
@@ -216,7 +221,7 @@ export class HoursDayDialog extends LitElement {
     const entries = effectiveClockEntries(view.record.entries.map(({ entry }) => entry)).sort(
       (a, b) => Date.parse(a.eventAt) - Date.parse(b.eventAt),
     );
-    const renderTime = (entry: (typeof entries)[number]) => {
+    const timeParts = (entry: (typeof entries)[number]) => {
       const row = rows.get(entry.entryId)!;
       const addedBy = this.staff.find(({ personId }) => personId === row.author.personId);
       const author =
@@ -227,12 +232,18 @@ export class HoursDayDialog extends LitElement {
               ? this.#t("hours.added_by_name", { name: addedBy.displayName })
               : this.#t("hours.added_by_manager")
             : "";
-      return html`${shortAttendanceTime(entry.eventAt, entry.offsetMinutes, view.date)}
-      ${author ? html`<small>${author}</small>` : nothing}
-      ${row.confirmedByWorker ? html`<small>${this.#t("attendance.confirmed_by_worker")}</small>` : nothing}
-      ${row.selfApproved ? html`<small>${this.#t("attendance.self_approved")}</small>` : nothing}
-      ${row.disputed ? html`<small>${this.#t("attendance.disputed")}</small>` : nothing}
-      ${row.corrected ? html`<small>${this.#t("attendance.corrected")}</small>` : nothing}`;
+      const notes = [
+        author,
+        row.confirmedByWorker && this.#t("attendance.confirmed_by_worker"),
+        row.selfApproved && this.#t("attendance.self_approved"),
+        row.disputed && this.#t("attendance.disputed"),
+        row.corrected && this.#t("attendance.corrected"),
+      ].filter(Boolean);
+      const time = shortAttendanceTime(entry.eventAt, entry.offsetMinutes, view.date);
+      return {
+        annotated: notes.length > 0,
+        content: html`${time}${notes.map((note) => html` <small>${note}</small>`)}`,
+      };
     };
     return html`<dl class="times">
         ${entries.map((entry, index) => {
@@ -243,10 +254,13 @@ export class HoursDayDialog extends LitElement {
           const kind = entry.entryKind;
           if (kind !== "in" && kind !== "out" && kind !== "break_start" && kind !== "break_end")
             return nothing;
+          const start = timeParts(entry);
+          const end = paired ? timeParts(next) : null;
+          const dash = start.annotated || end?.annotated ? " – " : TIME_RANGE_SEPARATOR;
           return html`<div class="time-row" data-effective=${entry.entryId}>
             <dt>${this.#t(paired ? "hours.break_label" : `hours.entry_${kind}`)}</dt>
             <dd>
-              ${renderTime(entry)}${paired ? html` – ${renderTime(next)}` : nothing}
+              ${start.content}${end ? html`${dash}${end.content}` : nothing}
               ${view.items
                 .filter(
                   (item) =>
@@ -311,7 +325,7 @@ export class HoursDayDialog extends LitElement {
                 rota?.length
                   ? html`<span slot="breakdown"
                       >${this.#t("hours.rota_day")}
-                      ${rota.map((shift, index) => html`${index ? " · " : nothing}${shortAttendanceTime(shift.startsAt, shift.startsOffsetMinutes, this.date)} – ${shortAttendanceTime(shift.endsAt, shift.endsOffsetMinutes, this.date)}`)}
+                      ${rota.map((shift, index) => html`${index ? " · " : nothing}${shortAttendanceTime(shift.startsAt, shift.startsOffsetMinutes, this.date)}${TIME_RANGE_SEPARATOR}${shortAttendanceTime(shift.endsAt, shift.endsOffsetMinutes, this.date)}`)}
                     </span>`
                   : nothing
               }

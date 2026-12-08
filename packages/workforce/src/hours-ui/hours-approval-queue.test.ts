@@ -207,7 +207,7 @@ it("keeps a same-day finished day’s times together and keeps both notes visibl
     });
     const row = root.querySelector(".day-facts")!;
     expect(row.querySelector("time")?.textContent).toBe("Tue 13 Oct");
-    for (const times of ["10:00 – 14:00", "18:00 – 23:45"]) {
+    for (const times of ["10:00–14:00", "18:00–23:45"]) {
       const range = page.getByText(times, { exact: true });
       await expect.element(range).toBeVisible();
       expect(new Set([...range.element().getClientRects()].map((rect) => rect.top)).size).toBe(1);
@@ -892,8 +892,8 @@ it.each([
       end.remove();
       expect(date!.top === time!.top).toBe(endFits);
       expect([ownRange, sameDay].map((range) => range!.textContent)).toEqual([
-        "10:00 – 17:00",
-        "10:00 – 17:00",
+        "10:00–17:00",
+        "10:00–17:00",
       ]);
       for (const range of [ownRange!, sameDay!]) {
         const whole = range.cloneNode(true) as HTMLElement;

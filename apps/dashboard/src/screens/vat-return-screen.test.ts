@@ -142,7 +142,7 @@ describe("dashboard-vat-return-screen", () => {
     expect(groups.slice(0, 4)).toEqual(Array(4).fill(t("vat_return.quarters")));
     expect(groups.slice(4)).toEqual(Array(12).fill(t("vat_return.months")));
     expect(field(el, "period").options[0]!.label).toBe("1st quarter (1T)");
-    expect(field(el, "period").options[4]!.label).toBe("January (01)");
+    expect(field(el, "period").options[4]!.label).toBe("January");
   });
 
   it("says nothing until the first press, then marks a missing type and holds the action until one is chosen", async () => {
@@ -516,6 +516,7 @@ describe("dashboard-vat-return-screen", () => {
     expect(intro).toContain(file);
     expect(intro).toContain(" fitxer).");
     expect(field(el, "period").options[0]!.label).toBe("1r trimestre (1T)");
+    expect(field(el, "period").options[4]).toMatchObject({ label: "gener", value: "01" });
     expect(field(el, "declarationType").options[3]!.label).toBe(
       catalanVatReturn["vat_return.type_I"],
     );
@@ -525,7 +526,8 @@ describe("dashboard-vat-return-screen", () => {
   it("names the months and the declaration types in Spanish", async () => {
     setLocale("es-ES");
     const el = await mount();
-    expect(field(el, "period").options[4]!.label).toBe("Enero (01)");
+    expect(field(el, "period").options[4]).toMatchObject({ label: "enero", value: "01" });
+    expect(field(el, "period").options[15]).toMatchObject({ label: "diciembre", value: "12" });
     expect(field(el, "declarationType").options[3]!.label).toBe("I — Ingreso");
   });
 });

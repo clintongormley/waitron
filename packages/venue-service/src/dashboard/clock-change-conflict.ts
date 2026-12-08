@@ -1,3 +1,4 @@
+import { formatTimeRange } from "@waitron/shared";
 import { formatChangeoverMoment, formatDayAndMonth, pickLocale } from "@waitron/dashboard-kit";
 import type { BusinessDayClockConflict } from "@waitron/module";
 import { format } from "./hours-view.js";
@@ -29,7 +30,7 @@ export function clockChangeConflictText(refusal: Refusal): string | undefined {
       first.zoneName,
       day,
       first.periodName,
-      `${first.startsAt}–${first.endsAt}`,
+      formatTimeRange(first.startsAt, first.endsAt),
     ]
       .filter(Boolean)
       .join(" · "),

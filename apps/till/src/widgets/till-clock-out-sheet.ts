@@ -1,7 +1,12 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { TickingClock, baseStyles } from "@waitron/ui";
-import { formatDayLength, localCalendarDate, timeZoneOffsetMinutes } from "@waitron/shared";
+import {
+  formatDayLength,
+  formatTimeRange,
+  localCalendarDate,
+  timeZoneOffsetMinutes,
+} from "@waitron/shared";
 import type { AttendanceDayView } from "@waitron/workforce/attendance-contract";
 import type { AttendanceApi, TillClockState } from "../api/attendance-api.js";
 import { t } from "../i18n/t.js";
@@ -167,12 +172,16 @@ export class TillClockOutSheet extends LitElement {
                         ${sessions.map(
                           (session) =>
                             html`<div>
-                              ${storedAttendanceTime(
-                                session.startedAt,
-                                session.startOffsetMinutes,
-                              ).slice(11, 16)}
-                              –
-                              ${storedAttendanceTime(session.endedAt, session.endOffsetMinutes).slice(11, 16)}
+                              ${formatTimeRange(
+                                storedAttendanceTime(
+                                  session.startedAt,
+                                  session.startOffsetMinutes,
+                                ).slice(11, 16),
+                                storedAttendanceTime(
+                                  session.endedAt,
+                                  session.endOffsetMinutes,
+                                ).slice(11, 16),
+                              )}
                             </div>`,
                         )}
                       </dd>

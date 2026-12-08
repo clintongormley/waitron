@@ -46,7 +46,7 @@ describe("menuPeriod in English", () => {
       menuPeriod(running("Bar", "13:00", { name: "Lunch", startsAt: "13:00", endsAt: "16:30" })),
     ).toEqual({
       now: { label: "Now", name: "Bar", detail: "until 13:00" },
-      next: { label: "Next", name: "Lunch", detail: "13:00 to 16:30" },
+      next: { label: "Next", name: "Lunch", detail: "13:00–16:30" },
     });
   });
 
@@ -56,7 +56,7 @@ describe("menuPeriod in English", () => {
       menuPeriod(running("Lunch", "16:30", { name: "Dinner", startsAt: "20:00", endsAt: "23:30" })),
     ).toEqual({
       now: { label: "Now", name: "Lunch", detail: "until 16:30" },
-      next: { label: "Next", name: "Dinner", detail: "20:00 to 23:30" },
+      next: { label: "Next", name: "Dinner", detail: "20:00–23:30" },
     });
   });
 
@@ -72,7 +72,7 @@ describe("menuPeriod in English", () => {
     setLocale("en-GB");
     expect(menuPeriod(between({ name: "Dinner", startsAt: "20:00", endsAt: "23:30" }))).toEqual({
       now: { label: "Now", name: "Closed", detail: "no period on" },
-      next: { label: "Next", name: "Dinner", detail: "20:00 to 23:30" },
+      next: { label: "Next", name: "Dinner", detail: "20:00–23:30" },
     });
   });
 
@@ -118,7 +118,7 @@ describe("menuPeriod in English", () => {
       ),
     ).toEqual({
       now: { label: "Now", name: "Lunch", detail: "until 16:30" },
-      next: { label: "Next", name: "Dinner", detail: "20:00 to 23:30" },
+      next: { label: "Next", name: "Dinner", detail: "20:00–23:30" },
     });
   });
 
@@ -140,15 +140,13 @@ describe("menuPeriod in Spanish", () => {
   it("uses the Spanish catalogue's words, which differ from the English", () => {
     setLocale("es-ES");
     const until = es["menu.period_until"].replace("{time}", "13:00");
-    const span = es["menu.period_span"].replace("{start}", "13:00").replace("{end}", "16:30");
     expect(
       menuPeriod(running("Bar", "13:00", { name: "Lunch", startsAt: "13:00", endsAt: "16:30" })),
     ).toEqual({
       now: { label: es["menu.period_now"], name: "Bar", detail: until },
-      next: { label: es["menu.period_next"], name: "Lunch", detail: span },
+      next: { label: es["menu.period_next"], name: "Lunch", detail: "13:00–16:30" },
     });
     expect(until).not.toBe("until 13:00");
-    expect(span).not.toBe("13:00 to 16:30");
     expect(menuPeriod(between(null))!.now).toEqual({
       label: es["menu.period_now"],
       name: es["menu.period_closed"],

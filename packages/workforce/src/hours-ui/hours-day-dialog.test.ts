@@ -243,6 +243,7 @@ it("uses the dashboard locale for recorded times, rota and Close", async () => {
     "23:00",
     "02:00 (+1)",
   ]);
+  expect(rota.textContent).toContain("09:00–13:00 · 23:00–02:00 (+1)");
   const closed = new Promise((resolve) =>
     el.addEventListener("attendance-day-close", resolve, { once: true }),
   );
@@ -264,6 +265,27 @@ it("opens Fix my hours for the selected day while a stale day is uneditable", as
   await el.updateComplete;
   expect(fixes).toHaveLength(1);
   expect(el.shadowRoot!.querySelector("[data-fix-entry]")).toBeNull();
+});
+
+it("shows a plain break as a compact range", async () => {
+  const view = hoursDay();
+  const [base] = view.record.entries;
+  view.record.entries = [
+    {
+      ...base!.entry,
+      entryId: "break-start",
+      entryKind: "break_start" as const,
+      eventAt: "2026-10-14T11:00:00Z",
+    },
+    {
+      ...base!.entry,
+      entryId: "break-end",
+      entryKind: "break_end" as const,
+      eventAt: "2026-10-14T11:15:00Z",
+    },
+  ].map((entry) => ({ ...base!, entry, author: { kind: "worker", personId: view.personId } }));
+  const { el } = await mount({ view });
+  expect(button(el, "[data-effective=break-start] dd").textContent).toContain("13:00–13:15");
 });
 
 it("groups the break and shows the reason for a correction beside the affected time", async () => {
@@ -331,6 +353,7 @@ it("groups the break and shows the reason for a correction beside the affected t
     "13:00",
     "13:15",
   ]);
+  expect(breakRow.textContent?.replace(/\s+/g, " ")).toContain("Corrected – 13:15");
   expect(breakRow.textContent).toContain("Added by Sam");
   expect(breakRow.textContent).toContain("Added by a manager");
   expect(breakRow.textContent).toContain("Corrected");

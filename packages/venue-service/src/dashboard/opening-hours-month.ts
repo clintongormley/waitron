@@ -1,5 +1,10 @@
 import { currentLocale } from "@waitron/dashboard-kit";
-import { formatCalendarCellParts, formatMonthTitle, formatWeekday } from "@waitron/shared";
+import {
+  formatCalendarCellParts,
+  formatMonthTitle,
+  formatTimeRange,
+  formatWeekday,
+} from "@waitron/shared";
 import { nowMark, nowMarkStyles, type NowMark } from "./calendar-now.js";
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -511,9 +516,7 @@ export class OpeningHoursMonthView extends LitElement {
       if (row.station && !row.ranges.length) return `${label}: ${t("month.no_orders")}`;
       if (!row.ranges.length) return format("month.department_closed", { name: row.name });
       const ranges = row.station ? row.ranges : joinPlacedRanges(row.ranges);
-      const parts = ranges.map(({ startsAt, endsAt }) =>
-        format("day.open_range", { start: startsAt, end: endsAt }),
-      );
+      const parts = ranges.map(({ startsAt, endsAt }) => formatTimeRange(startsAt, endsAt));
       return `${label}: ${parts.join(", ")}`;
     });
   }
@@ -575,7 +578,7 @@ export class OpeningHoursMonthView extends LitElement {
           return html`<span
             class="segment"
             data-colour=${period.colour ?? nothing}
-            title=${format("day.open_range", { start: range.startsAt, end: range.endsAt })}
+            title=${formatTimeRange(range.startsAt, range.endsAt)}
             style=${place(range)}
           ></span>`;
         })}

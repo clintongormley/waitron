@@ -1,3 +1,4 @@
+import { formatTimeRange } from "@waitron/shared";
 import type { WorkTimeRuleset } from "@waitron/workforce/roster-validation";
 import { candidateWarnings, breachText, rosterBaseline } from "./rota-warnings.js";
 import { LitElement, css, html, nothing } from "lit";
@@ -14,7 +15,7 @@ import "@waitron/ui/src/components/wt-button.js";
 /** "Fri 4 Dec · Sous chef · 09:00–17:00" */
 export function slotHeading(week: RotaWeek, slot: Slot): string {
   const role = week.staffRoles.find((r) => r.id === slot.staffRoleId)!;
-  return `${dateLabel(slot.businessDay)} · ${role.name} · ${slot.startsAt}–${slot.endsAt}`;
+  return `${dateLabel(slot.businessDay)} · ${role.name} · ${formatTimeRange(slot.startsAt, slot.endsAt)}`;
 }
 
 @customElement("slot-picker")

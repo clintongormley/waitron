@@ -1,5 +1,5 @@
 import { showAnchoredPopup } from "@waitron/ui/src/popup-helpers.js";
-import { compareNamedLabels } from "@waitron/shared";
+import { compareNamedLabels, formatTimeRange } from "@waitron/shared";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
@@ -596,7 +596,7 @@ export class StaffingGrid extends LitElement {
             [
               this.guideKind === "station" ? range.departmentName : "",
               range.periodName,
-              `${range.startsAt}–${range.endsAt}`,
+              formatTimeRange(range.startsAt, range.endsAt),
             ]
               .filter(Boolean)
               .join(" "),
@@ -615,7 +615,9 @@ export class StaffingGrid extends LitElement {
       style=${styleMap({ top: `${(start / DAY) * 100}%`, height: `${((end - start) / DAY) * 100}%`, "inset-inline-start": `${(lane / lanes) * 100}%`, width: `${100 / lanes}%` })}
     >
       ${this.guideKind === "station" ? html`<span class="guide-label guide-department">${range.departmentName}</span>` : nothing}
-      <span class="guide-label">${range.periodName} ${range.startsAt}–${range.endsAt}</span>
+      <span class="guide-label"
+        >${range.periodName} ${formatTimeRange(range.startsAt, range.endsAt)}</span
+      >
     </div>`;
   }
   #preview(column: StaffingColumn, cutover: string) {

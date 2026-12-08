@@ -1,3 +1,4 @@
+import { formatTimeRange } from "@waitron/shared";
 import { css, html, nothing } from "lit";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { leftToBrowser } from "@waitron/ui";
@@ -204,9 +205,7 @@ export function openHoursText(
 ): string {
   const joined = joinPlacedRanges(ranges);
   return joined.length
-    ? joined
-        .map(({ startsAt, endsAt }) => format("day.open_range", { start: startsAt, end: endsAt }))
-        .join(" · ")
+    ? joined.map(({ startsAt, endsAt }) => formatTimeRange(startsAt, endsAt)).join(" · ")
     : closed;
 }
 

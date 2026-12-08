@@ -295,6 +295,8 @@ it("shows recorded and rota totals while keeping split and overnight time ranges
     "22:00",
     "00:00 (+1)",
   ]);
+  expect(monday.textContent).toContain("10:00–18:00");
+  expect(monday.textContent).toContain("22:00–00:00 (+1)");
   expect(monday.textContent).toContain("Clocked out automatically");
   expect(root.textContent).toContain(
     "Up to 31 Dec 2025 is with the payroll and cannot change here.",

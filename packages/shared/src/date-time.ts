@@ -174,6 +174,12 @@ export function formatClockTime(
   return formatter.format(at);
 }
 
+export const TIME_RANGE_SEPARATOR = "–";
+
+export function formatTimeRange(start: string, end: string): string {
+  return `${start}${TIME_RANGE_SEPARATOR}${end}`;
+}
+
 export function browserTimeZone(): string {
   return new Intl.DateTimeFormat().resolvedOptions().timeZone;
 }

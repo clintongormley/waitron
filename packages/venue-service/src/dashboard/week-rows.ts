@@ -1,3 +1,4 @@
+import { formatTimeRange } from "@waitron/shared";
 import type { LocalDate } from "../hours-types.js";
 import { addDays } from "../hours-rules.js";
 import type { ServiceRange } from "../service-day.js";
@@ -104,7 +105,7 @@ export function weekRows(day: Day, chosen: string, names: MonthNames): WeekRow[]
           ? [
               ...ranges.map((range) => serviceRangeText(range, names)),
               ...closures.map(({ startsAt, endsAt }) =>
-                format("day.closed_range", { start: startsAt, end: endsAt }),
+                format("day.closed_range", { range: formatTimeRange(startsAt, endsAt) }),
               ),
             ].join(" · ")
           : t("hours.closed");
@@ -128,7 +129,7 @@ export function weekStationRows(day: Day, names: MonthNames): WeekRow[] {
   return day.departments.map(({ departmentId, ranges }) => {
     const blocks = placedStationRanges(day, ranges, departmentId).map((range) => ({
       ...range,
-      text: format("day.open_range", { start: range.startsAt, end: range.endsAt }),
+      text: formatTimeRange(range.startsAt, range.endsAt),
     }));
     return {
       key: departmentId,
@@ -145,7 +146,6 @@ export function weekStationRows(day: Day, names: MonthNames): WeekRow[] {
 function serviceRangeText(range: ServiceRange, names: MonthNames): string {
   return format("month.range", {
     name: names.period(range.periodId).name,
-    start: range.startsAt,
-    end: range.endsAt,
+    range: formatTimeRange(range.startsAt, range.endsAt),
   }).trim();
 }

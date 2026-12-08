@@ -5,6 +5,7 @@ import {
   businessDayBounds,
   cutoverForBusinessDay,
   formatClockTime,
+  formatTimeRange,
   splitBusinessDayChanges,
 } from "@waitron/shared";
 import {
@@ -442,7 +443,9 @@ export class BusinessDayStartEditor extends LitElement {
       // later years, and one saved on a moving public holiday on another date too.
       conflict.date === undefined ? weekday : formatDayAndMonth(conflict.date),
       conflict.periodName ?? conflict.periodId,
-      conflict.startsAt && conflict.endsAt ? `${conflict.startsAt}–${conflict.endsAt}` : undefined,
+      conflict.startsAt && conflict.endsAt
+        ? formatTimeRange(conflict.startsAt, conflict.endsAt)
+        : undefined,
       t(key),
     ]
       .filter(Boolean)

@@ -3,6 +3,7 @@ import {
   formatRecentMinute,
   subscribeLocalDay,
   formatMonthInSentence,
+  TIME_RANGE_SEPARATOR,
 } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
@@ -181,7 +182,7 @@ export class HoursRecord extends LitElement {
                     return html`<p>
                         <time datetime=${session.startedAt}
                           >${time(session.startedAt, session.startOffsetMinutes, zone)}</time
-                        >–<time datetime=${session.endedAt}
+                        >${TIME_RANGE_SEPARATOR}<time datetime=${session.endedAt}
                           >${time(session.endedAt, session.endOffsetMinutes, zone, session.workDate)}</time
                         >
                       </p>
