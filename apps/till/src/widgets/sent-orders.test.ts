@@ -940,8 +940,8 @@ it("uses only the supplied reminder to show due/snooze/fire above the affected c
     '[data-sent-section="g"] wt-course-heading',
   ) as HTMLElementTagNameMap["wt-course-heading"];
   await heading.updateComplete;
-  expect(heading.shadowRoot!.querySelector(".mark.held")!.textContent?.trim()).toBe(
-    "held · fire later",
+  expect(heading.shadowRoot!.querySelector('[part="mark"]')!.textContent?.trim()).toBe(
+    "Held · fire later",
   );
   const snoozes = collect(el, "snooze-group");
   const fires = collect(el, "fire-group");

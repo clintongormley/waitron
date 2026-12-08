@@ -325,9 +325,12 @@ describe("New order: stored placement and selection", () => {
     draft.addProduct(beer, "1");
     draft.setLinePlaces([0], { kind: "join", groupId: "held" });
     await el.updateComplete;
-    expect(
-      group(el, "join:held")!.querySelector("[data-draft-group-name]")!.textContent!.trim(),
-    ).toBe("No course · Joins Group 7 · Table 4");
+    const heading = group(el, "join:held")!.querySelector("wt-course-heading")!;
+    expect(heading.textContent!.trim()).toBe("No course · Joins Group 7 · Table 4");
+    await heading.updateComplete;
+    expect(heading.shadowRoot!.querySelector('wt-lozenge[part="mark"]')?.textContent?.trim()).toBe(
+      "Held · fire later",
+    );
   });
 
   it("moves to a held group, then to Fire now, leaving the other row's stored place intact", async () => {

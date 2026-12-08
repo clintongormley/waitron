@@ -99,7 +99,7 @@ export function draftCourseHeading(
     <wt-course-heading
       level="3"
       mark=${mark}
-      mark-label=${markLabel}
+      mark-label=${!actionable && mark === "held" ? t("table.group_held_badge") : markLabel}
       mark-hint=${t("table.group_change_timing")}
       ?mark-action=${actionable}
       ?mark-disabled=${group.invalidTarget || !canEdit()}

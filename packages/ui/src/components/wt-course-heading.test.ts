@@ -182,7 +182,7 @@ it.each([
 
 it.each([
   ["now", "--wt-color-primary", "--wt-color-on-primary"],
-  ["held", "--wt-color-surface-sunken", "--wt-color-text"],
+  ["held", "--wt-color-badge-neutral-tint", "--wt-color-text"],
 ] as const)("paints the %s mark from tokens", async (kind, fill, ink) => {
   const el = await mount(
     `<wt-course-heading mark="${kind}" mark-label="Word">Mains</wt-course-heading>`,
@@ -190,23 +190,40 @@ it.each([
   el.style.setProperty(fill, "rgb(21, 22, 23)");
   el.style.setProperty(ink, "rgb(24, 25, 26)");
   el.style.setProperty("--wt-radius-full", "77px");
-  const pill = getComputedStyle(mark(el)!);
+  const visibleMark = mark(el)!;
+  const pill = getComputedStyle(visibleMark.shadowRoot?.querySelector("span") ?? visibleMark);
   expect(pill.backgroundColor).toBe("rgb(21, 22, 23)");
   expect(pill.color).toBe("rgb(24, 25, 26)");
   expect(pill.borderTopLeftRadius).toBe("77px");
 });
 
-it("draws the held pill's edge when its fill matches the heading", async () => {
+it("draws passive Held with the shared grey badge and reads the words once in the heading", async () => {
   const el = await mount(
-    '<wt-course-heading mark="held" mark-label="Held">Mains</wt-course-heading>',
+    '<wt-course-heading mark="held" mark-label="held · fire later">Mains</wt-course-heading>',
+  );
+  const badge =
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-lozenge"]>('wt-lozenge[part="mark"]');
+  expect(badge, "Held uses the shared status badge").not.toBeNull();
+  await expect
+    .element(page.getByRole("heading", { name: /^mains held · fire later$/i }))
+    .toBeVisible();
+  await badge!.updateComplete;
+  const pill = getComputedStyle(badge!.shadowRoot!.querySelector("span")!);
+  expect(pill.borderTopStyle).toBe("none");
+  expect(pill.boxShadow).toBe("none");
+});
+
+it("draws the Held timing button's edge when its fill matches the heading", async () => {
+  const el = await mount(
+    '<wt-course-heading mark="held" mark-label="Held" mark-action>Mains</wt-course-heading>',
   );
   el.style.setProperty("--wt-color-bg", "rgb(16, 18, 22)");
   el.style.setProperty("--wt-color-surface-sunken", "rgb(16, 18, 22)");
   el.style.setProperty("--wt-color-field-line", "rgb(125, 131, 144)");
   el.style.setProperty("--wt-field-line-width", "1px");
-  const pill = getComputedStyle(mark(el)!);
-  expect(pill.backgroundColor).toBe(getComputedStyle(el).backgroundColor);
-  expect(pill.boxShadow).toBe("rgb(125, 131, 144) 0px 0px 0px 1px inset");
+  const button = getComputedStyle(mark(el)!);
+  expect(button.backgroundColor).toBe(getComputedStyle(el).backgroundColor);
+  expect(button.boxShadow).toBe("rgb(125, 131, 144) 0px 0px 0px 1px inset");
 });
 
 it("paints the timing button with the venue font and the pill’s typography", async () => {

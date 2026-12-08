@@ -73,7 +73,8 @@ async function details(el: TillTableOrderScreen, lineId: string) {
   await panel(el).updateComplete;
 }
 
-it("places this bill's sent rows before its New order on the table screen", async () => {
+it.each(["en", "es"])("shows the sent rows before New order in %s", async (locale) => {
+  setLocale(locale);
   const { el } = await sent();
   const pane = find(el, "[data-draft-pane]");
   expect(pane.contains(panel(el))).toBe(true);
@@ -86,8 +87,8 @@ it("places this bill's sent rows before its New order on the table screen", asyn
     '[data-sent-section="g3"] wt-course-heading',
   ) as HTMLElementTagNameMap["wt-course-heading"];
   await heading.updateComplete;
-  expect(heading.shadowRoot!.querySelector(".mark.held")!.textContent?.trim()).toBe(
-    "held · fire later",
+  expect(heading.shadowRoot!.querySelector('[part="mark"]')!.textContent?.trim()).toBe(
+    locale === "en" ? "Held · fire later" : es["table.group_held_badge"],
   );
   expect(panel(el).billId).toBe("wo-4");
   expect(inside(el, '[data-held-line="l-flan"]').textContent).toContain("Cream ×2");

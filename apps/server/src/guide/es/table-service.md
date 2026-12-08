@@ -815,8 +815,8 @@ nuevos · +36,50 €**: tócalo para ver el pedido y enviarlo desde allí.
 
 En **Pedido**, la parte de abajo de la pantalla mantiene **Carta**, **Cobrar** con el importe de la
 cuenta y **Enviar** con el número de platos que enviará, como **Enviar 5**. Cada título de orden del
-plato sobre tus platos nuevos lleva una etiqueta: **sale ya** va a cocina al enviar y **en espera**
-espera hasta que lo marches. En cualquier ronda, envía Pica pica y Platos principales juntos para
+plato indica cuándo salen los platos nuevos. Si un orden está en espera, queda pendiente hasta que
+lo marches. En cualquier ronda, envía Pica pica y Platos principales juntos para
 que salga primero el Pica pica. En la demostración española, las Bebidas van directamente a su
 estación y puedes servirlas en cualquier momento. Cuando marques el Pica pica como servido, pulsa
 **Marchar** para enviar los principales en espera. Los principales que añadas después pueden salir ya.

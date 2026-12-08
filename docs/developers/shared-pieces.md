@@ -96,7 +96,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-powered-by` shows the platform credit with the Waitron wordmark. See **Powered by** at the bottom.
 - `wt-amount-block` shows a formatted amount with a label and optional breakdown. [Source](../../packages/ui/src/components/wt-amount-block.ts)
 - `wt-share-list` shows the payment state and amount of each share of a bill. See **Shares** above **Photo**.
-- `wt-course-heading` shows a course name, its service state and an optional action. See **Drinks · fired 12 min ago** and **Mains · held**.
+- `wt-course-heading` shows a course name, its service state and an optional action. It uses `wt-lozenge` for the grey Held status. See **Drinks · fired 12 min ago** and **Mains · held**.
   The till’s New order and sent groups share [the heading drag visuals](../../apps/till/src/widgets/course-heading-drag-paint.ts).
 - `wt-dish-facts` groups a dish's name, price and other recorded details. See **2 Croquettes**.
 - `wt-dish-pick-row` draws a dish row that a person can select. [Source](../../packages/ui/src/components/wt-dish-pick-row.ts)
