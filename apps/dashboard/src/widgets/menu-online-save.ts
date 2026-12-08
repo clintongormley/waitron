@@ -235,8 +235,6 @@ export const menuOnlineStyles = css`
   .customer-menu-editor[data-print] wt-segmented-control[name="customer-menu-mode"] {
     inline-size: min(100%, calc(10 * var(--wt-space-6)));
   }
-  .customer-menu-editor[data-print] .customer-menu-toolbar wt-segmented-control::part(button),
-  .print-settings wt-segmented-control::part(button),
   .print-settings wt-segmented-control::part(label) {
     font-size: var(--wt-font-size-md);
   }

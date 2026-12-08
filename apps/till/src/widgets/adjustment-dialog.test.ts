@@ -1,7 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
-import { cleanupWidgets, measured, mountWidget, pageAt, resetPage } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  loadPhoneFont,
+  measured,
+  mountWidget,
+  pageAt,
+  PHONE_FONT,
+  resetPage,
+} from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -152,6 +160,31 @@ it("keeps the larger type for discount choices in the full-screen panel", async 
     "19px",
     "19px",
   ]);
+});
+
+it("keeps the Spanish percentage choice's words whole in the phone panel", async () => {
+  await pageAt(390, 800);
+  const font = await loadPhoneFont();
+  const previousLocale = currentLocale();
+  try {
+    setLocale("es-ES");
+    const el = await mount({ kind: "discount", target: wholeBill, panelInset: 0 });
+    el.style.setProperty("--wt-font-family", PHONE_FONT);
+    const control = root(el).querySelector('wt-segmented-control[name="discountKind"]')!;
+    const choice = control.shadowRoot!.querySelector('button[value="percent"]')!;
+    const label = t("comp.a_percentage");
+    const text = [...choice.childNodes].find((node) => node.textContent === label)!;
+    const word = document.createRange();
+    word.setStart(text, label.indexOf(" ") + 1);
+    word.setEnd(text, label.length);
+
+    expect(word.getClientRects()).toHaveLength(1);
+    expect(choice.scrollWidth).toBeLessThanOrEqual(choice.clientWidth);
+  } finally {
+    setLocale(previousLocale);
+    document.fonts.delete(font);
+    await resetPage();
+  }
 });
 
 describe("till-adjustment-dialog: the reasons it offers", () => {

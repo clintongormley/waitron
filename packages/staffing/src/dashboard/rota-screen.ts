@@ -40,9 +40,6 @@ export class RotaScreen extends LitElement {
       h1 {
         margin: 0;
       }
-      wt-segmented-control::part(button) {
-        font-size: var(--wt-font-size-md);
-      }
     `,
   ];
 

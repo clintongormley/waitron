@@ -90,6 +90,8 @@ test.each([false, true])("paints contrast mode, inherit=%s", async (inherits) =>
   try {
     await emulateForcedColours("active");
     const [chosen, adjacent, neutral] = buttons(el);
+    // Sample the outline at a whole pixel so its blended edge cannot change the measured colour.
+    chosen!.style.inlineSize = "96px";
     await userEvent.tab();
     const at = await elementPixels(host);
     const selected = chosen!.getBoundingClientRect();
@@ -393,6 +395,21 @@ test("fills the available width with equal segments when requested", async () =>
   expect(widths[0]).toBeCloseTo(widths[1]!, 1);
   expect(group(el).getBoundingClientRect().width).toBe(320);
   expectInsideControl(el);
+});
+
+test("balances a wrapped short choice across its two lines", async () => {
+  const label = "Take one dish now";
+  const el = await setupNarrow(236, [label, "Ready"]);
+  el.equalWidth = true;
+  await el.updateComplete;
+  const [choice] = buttons(el);
+  const text = [...choice!.childNodes].find((node) => node.textContent === label)!;
+  const range = document.createRange();
+  range.selectNodeContents(text);
+  const widths = [...range.getClientRects()].map((rect) => rect.width);
+
+  expect(widths).toHaveLength(2);
+  expect(Math.min(...widths)).toBeGreaterThan(Math.max(...widths) * 0.75);
 });
 
 test("a control too narrow for its labels on one line wraps them between words, never inside one", async () => {

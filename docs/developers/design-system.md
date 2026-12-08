@@ -545,7 +545,10 @@ file that still draws such a group to its number of them and refuses a new file.
 its name: it reads literal template and string text, so markup built at run time passes, and so does
 a group swapped for another in a file it already lists.
 
-`wt-segmented-control` draws its choices at `--wt-font-size-md`. To let the group follow a value, give it a first option with `value: ""`
+`wt-segmented-control` draws its choices at `--wt-font-size-md` and balances labels that wrap.
+On a phone, the shared control uses less side padding to leave longer words room. A row with
+`scroll-overflow` keeps its side padding and can scroll to reveal longer choices.
+To let the group follow a value, give it a first option with `value: ""`
 and `inherited: true`, the current `inheritedValue`, and a localised `inherited-suffix`. By default
 the arrows and Home/End move focus and emit `wt-change`; Enter and Space activate without reaching
 an enclosing form's save handler. Set `reselect` to send `wt-change` when the current choice is
