@@ -68,6 +68,34 @@ it("honours the direct all-provider link and separates Enabled from Needs setup"
   expect(text).toContain("Needs setup");
   expect(text).not.toContain("Disabled");
 });
+it("opens a saved provider from its address even when the list hides it, and clears the address on close", async () => {
+  history.replaceState(null, "", "/modules/provider/sumup/view/card-providers/state/enabled");
+  const el = await mount(
+    modulesClient({
+      listModules: vi.fn().mockResolvedValue([
+        { id: "sumup", category: "card-provider", enabled: false },
+        { id: "stripe", category: "card-provider", enabled: true },
+      ]),
+    }),
+  );
+  expect(rows(el).join()).not.toContain("SumUp");
+  const dialog = el.shadowRoot!.querySelector<WtDialog>("wt-dialog");
+  expect(dialog?.querySelector("sumup-connect-form")).toBeTruthy();
+  await dialog!.requestClose("cancel");
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull());
+  expect(location.pathname).toBe("/modules/view/card-providers/state/enabled");
+});
+
+it("clears an unavailable provider address with a notice over the list", async () => {
+  history.replaceState(null, "", "/modules/provider/missing/view/card-providers/state/all");
+  const el = await mount();
+  expect(location.pathname).toBe("/modules/view/card-providers/state/all");
+  expect(el.shadowRoot!.querySelector("wt-notice")?.textContent?.trim()).toBe(
+    "This card provider’s settings are unavailable.",
+  );
+  expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull();
+});
+
 it("shows a failed menu read and retries without substituting an empty list", async () => {
   const api = modulesClient({
     listModules: vi
@@ -420,10 +448,13 @@ const FAKE_SUMUP = {
     html`<button data-test="fake-connect" @click=${onConnected}>Connect</button>`,
 } as unknown as CardProviderPanel;
 
-async function connectFakeSumup(el: ModulesScreen): Promise<void> {
+function openFakeSumup(el: ModulesScreen): void {
   el.shadowRoot!.querySelector("wt-data-table")!
     .shadowRoot!.querySelector<HTMLElement>("[data-test=configure-sumup]")!
     .click();
+}
+
+async function saveFakeSumup(el: ModulesScreen): Promise<void> {
   await el.updateComplete;
   el.shadowRoot!.querySelector<HTMLElement>("wt-dialog [data-test=fake-connect]")!.click();
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull());
@@ -441,25 +472,22 @@ it("returns to Card readers after a provider connects, when Card readers sent th
   expect(location.pathname).toBe(
     "/modules/view/card-providers/state/enabled/return-to/card-readers",
   );
-  const push = vi.spyOn(history, "pushState");
-  const replace = vi.spyOn(history, "replaceState");
-  onTestFinished(() => {
-    push.mockRestore();
-    replace.mockRestore();
-  });
-  await connectFakeSumup(el);
+  openFakeSumup(el);
+  await saveFakeSumup(el);
   await vi.waitFor(() => expect(location.pathname).toBe("/payments"));
-  expect(replace).toHaveBeenCalledTimes(1);
-  expect(new URL(String(replace.mock.calls[0]![2])).pathname).toBe(
-    "/modules/view/card-providers/state/enabled",
+  history.back();
+  await vi.waitFor(() =>
+    expect(location.pathname).toBe("/modules/view/card-providers/state/enabled"),
   );
-  expect(push).toHaveBeenCalledTimes(1);
-  expect(new URL(String(push.mock.calls[0]![2])).pathname).toBe("/payments");
-  expect(replace.mock.invocationCallOrder[0]).toBeLessThan(push.mock.invocationCallOrder[0]!);
+  expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull();
 });
 
 async function connectWithUnsavedInput(outcome: "kept" | "proceeded") {
-  history.replaceState(null, "", "/modules/view/card-providers/state/all/return-to/card-readers");
+  history.replaceState(
+    null,
+    "",
+    "/modules/provider/sumup/view/card-providers/state/all/return-to/card-readers",
+  );
   const api = modulesClient();
   const { el } = await mountWidget<ModulesScreen>("dashboard-modules-screen", {
     api,
@@ -473,7 +501,7 @@ async function connectWithUnsavedInput(outcome: "kept" | "proceeded") {
   const guard = new NavigationGuard(window, { isDirty: () => true, request });
   onTestFinished(() => guard.dispose());
   const reads = vi.mocked(api.listModules).mock.calls.length;
-  await connectFakeSumup(el);
+  await saveFakeSumup(el);
   await vi.waitFor(() => expect(request).toHaveBeenCalled());
   return { api, request, reads };
 }
@@ -503,20 +531,13 @@ it("stays on Modules after a provider connects when nothing sent the person here
     panels: [FAKE_SUMUP],
   });
   await vi.waitFor(() => expect(rows(el)).toHaveLength(2));
-  const push = vi.spyOn(history, "pushState");
-  const replace = vi.spyOn(history, "replaceState");
-  onTestFinished(() => {
-    push.mockRestore();
-    replace.mockRestore();
-  });
   const reads = vi.mocked(api.listModules).mock.calls.length;
-  await connectFakeSumup(el);
-  expect(push).not.toHaveBeenCalled();
-  expect(replace).not.toHaveBeenCalled();
-  expect(location.pathname).toBe("/modules/view/card-providers/state/all");
+  openFakeSumup(el);
+  await saveFakeSumup(el);
   await vi.waitFor(() =>
     expect(vi.mocked(api.listModules).mock.calls.length).toBeGreaterThan(reads),
   );
+  expect(location.pathname).toBe("/modules/view/card-providers/state/all");
 });
 
 describe("a provider row's row click", () => {
@@ -541,16 +562,22 @@ describe("a provider row's row click", () => {
   it("opens Configure from a later cell's blank space", async () => {
     const { el, table } = await mountWithPanel();
     const { button, click } = await laterCellSpot(table);
+    expect(button).toBeInstanceOf(HTMLAnchorElement);
+    expect(button.getAttribute("href")).toBe("/modules/provider/sumup");
+    const configure = table.shadowRoot!.querySelector("[data-test=configure-sumup]");
+    expect(configure).toBeInstanceOf(HTMLAnchorElement);
+    expect(configure?.getAttribute("href")).toBe("/modules/provider/sumup");
     expect(button.getAttribute("aria-label")).toBe(
       `${text("modules.configure")}: ${text("modules.providers")}`,
     );
     await click();
     await el.updateComplete;
+    expect(location.pathname).toBe("/modules/provider/sumup");
     expect(el.shadowRoot!.querySelectorAll("wt-dialog")).toHaveLength(1);
     expect(el.shadowRoot!.querySelector("wt-dialog [data-test=fake-connect]")).not.toBeNull();
   });
 
-  it("draws no row button on a module row or a provider row without settings", async () => {
+  it("draws no row link on a module row or a provider row without settings", async () => {
     const { table } = await mountWithPanel();
     expect(rowOf(table, "module:payments").querySelector(".row-activate")).toBeNull();
     expect(rowOf(table, "card-provider:stripe").querySelector(".row-activate")).toBeNull();
@@ -572,10 +599,10 @@ describe("a provider row's row click", () => {
     expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull();
   });
 
-  it("hands focus back to the clicked row's button when Configure closes, in a browser that does not focus a clicked button", async () => {
+  it("hands focus back to the clicked row's link when Configure closes, in a browser that does not focus a clicked link", async () => {
     const { el, table } = await mountWithPanel();
     const { button, click } = await laterCellSpot(table);
-    // Stands in for a browser that does not focus a clicked button: the dialog then has nothing of its own to return to.
+    // Stands in for a browser that does not focus a clicked link: the dialog then has nothing of its own to return to.
     table.shadowRoot!.addEventListener("mousedown", (event) => event.preventDefault(), {
       capture: true,
     });
@@ -584,6 +611,7 @@ describe("a provider row's row click", () => {
     expect(table.shadowRoot!.activeElement).not.toBe(button);
     await el.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.requestClose("cancel");
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull());
+    await vi.waitFor(() => expect(location.pathname).toBe("/modules"));
     expect(table.shadowRoot!.activeElement).toBe(button);
   });
 });

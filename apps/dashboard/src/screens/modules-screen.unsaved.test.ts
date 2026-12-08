@@ -83,7 +83,7 @@ for (const reason of ["escape", "back"] as const) {
     await choose(app, "keep");
     expect(input.value).toBe("sk_test_synthetic");
     expect(dialog.open).toBe(true);
-    expect(location.pathname).toBe("/modules");
+    expect(location.pathname).toBe("/modules/provider/stripe");
     await close();
     await choose(app, "discard");
     await vi.waitFor(() =>

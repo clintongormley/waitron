@@ -711,7 +711,8 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 - **A1844. Every item the dashboard opens is a real link** (owner, 2026-12-04, "i agree"). Ctrl-,
   Cmd- or middle-click, or the right-click link menu, opens the item in a new tab: the list with
   that item's window open. Each table row becomes one link; item windows without an address get
-  one, and Back closes them. Menus, Set menus, Extras, Options, Orders, Card readers, Devices,
+  one, and Back closes them. In Modules, card provider rows and Configure open from a link.
+  Translations and Appearance are still open in Lane D. Menus, Set menus, Extras, Options, Orders, Card readers, Devices,
   Device profiles, Printers, Departments and zones, Periods, Products, placed set menus in Menu
   Structure, and Units have row links. A unit’s Edit and Products windows each have an address. Card readers links directly to Card
   providers. Edit and the swatch link to the editor for a saved section in Menu Structure.
