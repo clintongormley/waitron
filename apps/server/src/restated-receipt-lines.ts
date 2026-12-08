@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { setMenuPartsLeft } from "@waitron/core";
 import { sales, type saleLines, type Transaction } from "@waitron/db";
 import {
@@ -20,8 +20,9 @@ type Sale = typeof sales.$inferSelect;
 
 /**
  * The total, VAT split and lines `sale` prints, its lines as `linesOf` builds a sale's own: a
- * restatement prints its corrected bill's total and split, and its invoice's lines with what its
- * versions gave back taken off them; any other sale prints its own.
+ * restatement prints its corrected bill's total and split, its invoice's lines with what its
+ * versions gave back taken off them, and the lines its versions added; any other sale prints its
+ * own.
  */
 export async function readVersionLines<Lines extends { lines: TillSaleLine[] }>(
   tx: Transaction,
@@ -42,15 +43,46 @@ export async function readVersionLines<Lines extends { lines: TillSaleLine[] }>(
   }
   const [invoice] = await tx.select().from(sales).where(eq(sales.id, sale.correctsSaleId!));
   const printed = await linesOf(invoice!);
+  const lines = withRestatedDiscounts(printed.lines.lines, printed.dishes, restated);
+  const added = await addedLines(tx, invoice!.id, restated, linesOf);
   return {
     total: restated.total,
     vatBreakdown: restated.vatBreakdown,
     lines: {
       ...printed.lines,
-      lines: withRestatedDiscounts(printed.lines.lines, printed.dishes, restated),
+      // The added lines go before the advances, which follow the dishes.
+      lines: [
+        ...lines.slice(0, printed.dishes.length),
+        ...added,
+        ...lines.slice(printed.dishes.length),
+      ],
       ...(restated.reductions.length === 0 ? {} : { reductions: restated.reductions }),
     },
   };
+}
+
+/** The lines `restated`'s versions added naming no line of the invoice, as each version's own
+ * receipt builds them, with what later versions took off them. */
+async function addedLines(
+  tx: Transaction,
+  invoiceId: string,
+  restated: RestatedInvoice,
+  linesOf: (
+    sale: Sale,
+  ) => Promise<{ dishes: readonly InvoiceRow[]; lines: { lines: TillSaleLine[] } }>,
+): Promise<TillSaleLine[]> {
+  const rows = restated.rows.filter((row) => row.line.saleId !== invoiceId);
+  if (rows.length === 0) return [];
+  const versions = await tx
+    .select()
+    .from(sales)
+    .where(inArray(sales.id, [...new Set(rows.map((row) => row.line.saleId))]));
+  const printedById = new Map<string, TillSaleLine>();
+  for (const version of versions) {
+    const printed = await linesOf(version);
+    printed.dishes.forEach((dish, i) => printedById.set(dish.id, printed.lines.lines[i]!));
+  }
+  return rows.map((row) => withDiscount(printedById.get(row.line.id)!, row, ZERO));
 }
 
 /**
@@ -84,25 +116,33 @@ function withRestatedDiscounts(
     if (dish === undefined) {
       return backedOut.has(deductions[i - dishes.length]!.line.id) ? [] : [line];
     }
-    const row = rows.get(dish.id);
-    if (line.net !== undefined) return row === undefined ? line : filedAfter(line, line.net, row);
-    const off = addDecimal(row?.discount ?? ZERO, shareTaken(dish));
-    if (isZeroDecimal(off)) return line;
-    const sold = soldGross(line);
-    const left = subtractDecimal(sold, off);
-    return {
-      ...line,
-      gross: line.setMenuPart === undefined ? left : addDecimal(decimal(line.setMenuPart), left),
-      listGross: line.listGross ?? sold,
-      adjustments: [
-        ...(line.adjustments ?? []),
-        {
-          kind: line.listGross === undefined && isZeroDecimal(left) ? "comp" : "discount",
-          amount: off,
-        },
-      ],
-    };
+    return [withDiscount(line, rows.get(dish.id), shareTaken(dish))];
   });
+}
+
+/** `line` with what the versions gave back off it, `row`'s discount and `shareTaken`, beneath it. */
+function withDiscount(
+  line: TillSaleLine,
+  row: RestatedInvoice["rows"][number] | undefined,
+  shareTaken: Decimal,
+): TillSaleLine {
+  if (line.net !== undefined) return row === undefined ? line : filedAfter(line, line.net, row);
+  const off = addDecimal(row?.discount ?? ZERO, shareTaken);
+  if (isZeroDecimal(off)) return line;
+  const sold = soldGross(line);
+  const left = subtractDecimal(sold, off);
+  return {
+    ...line,
+    gross: line.setMenuPart === undefined ? left : addDecimal(decimal(line.setMenuPart), left),
+    listGross: line.listGross ?? sold,
+    adjustments: [
+      ...(line.adjustments ?? []),
+      {
+        kind: line.listGross === undefined && isZeroDecimal(left) ? "comp" : "discount",
+        amount: off,
+      },
+    ],
+  };
 }
 
 const ZERO = decimal("0.00");
