@@ -41,13 +41,13 @@ export class FirstListRead implements ReactiveController {
     this.#view = "quiet";
   }
 
-  render(testId = "loading") {
+  render(testId = "loading", showNotice = true) {
     return html`<div
       data-test=${testId}
       class=${this.#view === "quiet" ? "" : "first-content-read"}
     >
       ${this.#view === "quiet" ? nothing : readNotice.listReadShapes()}
-      ${readNotice.firstReadNotice(this.#view, readStateCopy(currentLocale()))}
+      ${readNotice.firstReadNotice(showNotice ? this.#view : "quiet", readStateCopy(currentLocale()))}
     </div>`;
   }
 }

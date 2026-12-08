@@ -1457,7 +1457,7 @@ export const en = {
   "nav.search": "Search pages",
   "nav.destination": "{label} — in {page}",
   "nav.setting_choose": "Choose where to open",
-  "nav.setting_empty": "No available window has this setting. Cancel to return to your search.",
+  "nav.setting_empty": "No available window has this setting.",
   "nav.setting_failed":
     "The available windows could not be loaded. Retry to check again, or Cancel to return to your search.",
   "nav.setting_unavailable":
@@ -6826,8 +6826,7 @@ export const es: Record<StringKey, string> = {
   "nav.search": "Buscar páginas",
   "nav.destination": "{label} — en {page}",
   "nav.setting_choose": "Elige dónde abrir",
-  "nav.setting_empty":
-    "Ninguna ventana disponible tiene este ajuste. Cancela para volver a la búsqueda.",
+  "nav.setting_empty": "Ninguna ventana disponible tiene este ajuste.",
   "nav.setting_failed":
     "No se han podido cargar las ventanas disponibles. Reintenta para comprobarlo de nuevo o cancela para volver a la búsqueda.",
   "nav.setting_unavailable":
@@ -8450,7 +8449,7 @@ export const es: Record<StringKey, string> = {
   "stream.status.last": "Última copia confirmada",
   "stream.status.never": "Ninguna todavía",
   "stream.status.bucket_check": "Comprobación de la ubicación de la copia de seguridad",
-  "stream.form.endpoint": "Endpoint (déjalo vacío para Amazon S3)",
+  "stream.form.endpoint": "Punto de enlace (déjalo vacío para Amazon S3)",
   "stream.form.region": "Región",
   "stream.form.bucket": "Nombre del bucket",
   "stream.form.prefix": "Carpeta (opcional)",

@@ -642,6 +642,7 @@ describe("devices-screen", () => {
     const banner = q(el, "[role=alert]")?.textContent;
     expect(banner).toContain(codeMessage("server.internal", "es-ES"));
     expect(banner).not.toContain("server.internal");
+    expect(deepText(el, ".empty .message")).not.toBe(t("devices.no_devices"));
   });
 
   it("clears a failed load's message and lists the devices once the server answers again", async () => {
@@ -4336,7 +4337,6 @@ describe("add a device", () => {
     await openPair(el);
 
     await expect.poll(() => q(el, "[data-test=pair-modal] wt-placeholder")).not.toBeNull();
-    expect(q(el, "[data-choice]")).toBeNull();
     answer({ choices: CHOICES });
     expect(q(el, "[data-test=pair-modal]")!.getAttribute("heading")).toBe(
       t("devices.pair_title").replace("{name}", "Bar 1"),

@@ -460,6 +460,8 @@ and a predicate that is true while the visible view waits for its first answer. 
 feedback in the pending branch. The controller stops its timer when the predicate turns false
 or the host disconnects. Read its `view` when pending cells share a table with rows that are
 already available. Use `wt-placeholder` in the cells and one shared waiting notice for that read.
+When two reads in the same view are pending, pass `false` as the second argument to `render`
+for the one whose shapes should remain while the other read shows the waiting notice.
 
 Use `firstReadNotice` for a failed read. Only the message is inside `role="alert"`; **Try again**
 stays outside the announcement and calls the screen's own read. Where the notice stays on screen

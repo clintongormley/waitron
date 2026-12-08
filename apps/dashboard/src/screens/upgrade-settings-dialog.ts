@@ -233,7 +233,7 @@ export class UpgradeSettingsDialog extends LitElement {
               ${this.#hour("start", draft, errors.start)} ${this.#hour("end", draft, errors.end)}
             </div>`
           : this.#settingsPending
-            ? this.#settingsRead.render()
+            ? html`<div class="fields">${this.#settingsRead.render()}</div>`
             : nothing
       }
       <wt-form-actions slot="footer" .error=${this.error}>

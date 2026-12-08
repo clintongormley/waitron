@@ -891,7 +891,7 @@ export class CloudServicesScreen extends LitElement {
         ${
           !s
             ? html`${error ? nothing : this.#statusRead.render()}
-              ${button("retry", t("cloud.retry"), () => this.api.getCloudStatus())}`
+              ${this.readError ? button("retry", t("cloud.retry"), () => this.api.getCloudStatus()) : nothing}`
             : !s.configured
               ? html`<p>${t("cloud.not_configured")}</p>`
               : html` ${!s.isPrimary ? html`<p>${t("cloud.not_primary")}</p>` : nothing}

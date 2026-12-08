@@ -1,4 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
+import "@waitron/ui/src/components/wt-card.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import type { DashboardSettingCandidate } from "@waitron/dashboard-kit";
 import { t } from "../i18n/t.js";
@@ -44,7 +45,7 @@ export function renderSettingSearch(
         : state.status === "loading"
           ? actions.loading
           : state.status === "empty"
-            ? emptyReadMessage(t("nav.setting_empty"))
+            ? html`<wt-card>${emptyReadMessage(t("nav.setting_empty"))}</wt-card>`
             : html`<p role="status">
                 ${t(state.status === "failed" ? "nav.setting_failed" : "nav.setting_unavailable")}
               </p>`

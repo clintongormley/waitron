@@ -119,8 +119,10 @@ it("no candidates explains, and Cancel retains query and address", async () => {
   state.resolve.mockResolvedValue([]);
   const app = await mount();
   await open(app);
-  const empty = () => settingChooser(app)?.querySelector(".empty-read-message");
-  await expect.poll(() => empty()?.textContent).toContain("No available");
+  const empty = () => settingChooser(app)?.querySelector("wt-card .empty-read-message");
+  await expect
+    .poll(() => empty()?.textContent?.trim())
+    .toBe("No available window has this setting.");
   expect(empty()?.checkVisibility()).toBe(true);
   expect(settingChooser(app)!.querySelector("wt-combobox")).toBeNull();
   await cancelSettingSearch(app);

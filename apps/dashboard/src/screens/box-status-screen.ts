@@ -1361,7 +1361,7 @@ export class BoxStatusScreen extends LitElement {
         network === null
           ? this.networkState === "failed"
             ? html`<p role="status">${t("box_status.network.failed")}</p>`
-            : this.#networkRead.render()
+            : this.#networkRead.render("box-network-loading", !this.#healthPending)
           : html`<dl>
                 <dt>${t("box_status.network.wired")}</dt>
                 <dd>

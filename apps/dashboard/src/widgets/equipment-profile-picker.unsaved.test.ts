@@ -47,7 +47,7 @@ it("retries a refused profile load and explains an empty choice list", async () 
   expect(retry.textContent?.trim()).toBe(t("equipment_profiles.retry"));
   await userEvent.click(retry);
   await expect
-    .poll(() => el.shadowRoot!.querySelector(".empty-read-message")?.textContent)
+    .poll(() => el.shadowRoot!.querySelector("wt-card .empty-read-message")?.textContent)
     .toContain(t("equipment_profiles.empty"));
   expect(actions().error).toBe("");
   expect(actions().querySelector('[data-test="save-equipment-profiles"]')).toHaveProperty(

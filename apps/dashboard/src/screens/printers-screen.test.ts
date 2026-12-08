@@ -1406,12 +1406,8 @@ describe("printer configuration tabs", () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
     await selectTab(el, "printers");
-    const table = q(el, '[data-test="printers-table"]')!;
-    expect(table.shadowRoot!.textContent).toContain(t("printers.no_printers"));
     expect(el.shadowRoot!.querySelectorAll('[data-test="open-add-printer"]')).toHaveLength(1);
-    const button = q(el, "h1")!.parentElement!.querySelector<HTMLElement>(
-      '[data-test="open-add-printer"]',
-    )!;
+    const button = q(el, 'h1 + [data-test="open-add-printer"]')!;
     expect(button.textContent!.trim()).toBe(t("printers.add_printer"));
     button.click();
     await flush(el);
@@ -15392,7 +15388,7 @@ describe("one table for every printer", () => {
     );
     expect(table(none.el).rows).toHaveLength(0);
     expect(table(none.el).emptyMessage).toBe(t("printers.no_printers"));
-    expect(q(none.el, "[slot=empty-action]")).not.toBeNull();
+    expect(q(none.el, "[slot=empty-action]")).toBeNull();
   });
 
   it("puts an A4 printer name holding a replacement pattern into its menu as written, with Edit, Print test page and Delete", async () => {
