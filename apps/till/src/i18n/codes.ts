@@ -642,6 +642,10 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "What this bill was paid over its total has changed.",
     es: "Lo pagado de más en esta cuenta ha cambiado.",
   },
+  "bill.tip_changed": {
+    en: "What this bill's card payments can keep as a tip has changed.",
+    es: "Lo que los pagos con tarjeta de esta cuenta pueden dejar de propina ha cambiado.",
+  },
   "bill.overpaid": {
     en: "This bill has been paid more than it comes to.",
     es: "Esta cuenta se ha pagado de más.",

@@ -236,6 +236,7 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "bill.all_items_chosen": 409,
   "bill.not_overpaid": 409,
   "bill.overpaid_changed": 409,
+  "bill.tip_changed": 409,
   "bill.tip_needs_a_sale": 409,
   "bill.tip_needs_card": 409,
   "bill.overpaid": 409,

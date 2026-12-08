@@ -59,11 +59,12 @@ export async function refundPermission(
  * `bill.not_overpaid` when nothing is paid over the total; `bill.tip_needs_a_sale` when the bill
  * comes to nothing, as there is no sale to tip on; `bill.tip_not_allowed_on_excess` while the venue
  * takes no tips; `bill.tip_needs_card` when no card payment can hold any of it;
- * `bill.overpaid_changed` when the excess is not `ask.overpaid` or what the card payments can hold
- * of it is not `ask.tip`, the amounts the till showed staff, so nothing is kept that staff did not
- * see. Nothing records `submissionId`, so a request sent again is refused only through those
- * checks: as the excess has changed after a keep that left some of it, or the bill is no longer open
- * after one that issued it. It may not be one of the bill's payments' or refunds'.
+ * `bill.overpaid_changed` when the excess is not `ask.overpaid`, and `bill.tip_changed` when what
+ * the card payments can hold of it is not `ask.tip`: those are the amounts the till showed staff, so
+ * nothing is kept that staff did not see. Nothing records `submissionId`, so a request sent again
+ * is refused only through those checks: as the excess has changed after a keep that left some of
+ * it, or the bill is no longer open after one that issued it. It may not be one of the bill's
+ * payments' or refunds'.
  */
 export async function keepOverpaidAsTip(
   tx: Transaction,
@@ -91,9 +92,8 @@ export async function keepOverpaidAsTip(
     throw new AppError("submission.id_reused", { submissionId });
   const { excess, total, held, advances } = await readBillExcess(tx, workingOrderId);
   if (excess === undefined) throw new AppError("bill.not_overpaid", { workingOrderId });
-  const changed = () =>
-    new AppError("bill.overpaid_changed", { workingOrderId, overpaid: money(excess) });
-  if (compareDecimal(excess, ask.overpaid) !== 0) throw changed();
+  if (compareDecimal(excess, ask.overpaid) !== 0)
+    throw new AppError("bill.overpaid_changed", { workingOrderId, overpaid: money(excess) });
   if (total !== undefined && isZeroDecimal(total))
     throw new AppError("bill.tip_needs_a_sale", { workingOrderId });
   if (!(await readPaymentsSettings(tx)).doc.tipsEnabled)
@@ -133,7 +133,8 @@ export async function keepOverpaidAsTip(
   }
   if (moves.length === 0) throw new AppError("bill.tip_needs_card", { workingOrderId });
   const kept = decimalToCents(excess) - left;
-  if (kept !== decimalToCents(ask.tip)) throw changed();
+  if (kept !== decimalToCents(ask.tip))
+    throw new AppError("bill.tip_changed", { workingOrderId, tip: centsToDecimal(kept) });
   for (const { row, cents } of moves)
     await tx
       .update(billPayments)

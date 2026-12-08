@@ -520,7 +520,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
 
     expect(stale).toEqual({
       status: 409,
-      json: { code: "bill.overpaid_changed", params: { workingOrderId: billId, overpaid: "5.00" } },
+      json: { code: "bill.tip_changed", params: { workingOrderId: billId, tip: "1.00" } },
     });
     expect(await paymentOf(card)).toEqual({ applied: "4.00", tip: "0.00" });
     expect(await paymentOf(cash)).toEqual({ applied: "14.00", tip: "0.00" });
