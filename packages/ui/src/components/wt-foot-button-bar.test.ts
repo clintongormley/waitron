@@ -65,3 +65,27 @@ test("a row gives every action the height of its tallest; a stack keeps each at 
   expect(stackedShort).toBe(52);
   expect(stackedLong).toBeGreaterThan(52);
 });
+
+test("a hidden action stays out of a row", async () => {
+  const element = await mount(`
+    <wt-foot-button-bar layout="row" style="width: 320px">
+      <wt-button>Next</wt-button>
+      <wt-button hidden>Pay the rest</wt-button>
+    </wt-foot-button-bar>`);
+  const hidden = element.querySelector("wt-button[hidden]")!;
+  expect(getComputedStyle(hidden).display).toBe("none");
+  expect(hidden.getBoundingClientRect().height).toBe(0);
+});
+
+test("an action given an empty slot name stretches with the others in a row", async () => {
+  const element = await mount(`
+    <wt-foot-button-bar layout="row" style="width: 320px">
+      <wt-button slot="" style="flex: 1 1 0">Next</wt-button>
+      <wt-button style="flex: 1 1 0">Pay the rest of this bill now</wt-button>
+    </wt-foot-button-bar>`);
+  const [short, long] = [...element.querySelectorAll("wt-button")].map(
+    (button) => button.shadowRoot!.querySelector("button")!.getBoundingClientRect().height,
+  );
+  expect(long).toBeGreaterThan(52);
+  expect(short).toBe(long);
+});

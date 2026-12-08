@@ -34,8 +34,9 @@ export class WtFootButtonBar extends LitElement {
         flex-wrap: var(--wt-foot-actions-wrap, wrap);
       }
 
-      /* A flex host stretches its inner control to the row's height, set by the tallest action. */
-      :host([layout="row"]) ::slotted(wt-button:not([slot])) {
+      /* A flex host stretches its inner control to its line's height, set by that line's tallest
+         action. This rule outranks the button's own [hidden] rule, so it must skip hidden ones. */
+      :host([layout="row"]) .actions > slot::slotted(wt-button:not([hidden])) {
         display: flex;
       }
 
