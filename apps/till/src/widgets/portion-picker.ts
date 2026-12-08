@@ -4,6 +4,7 @@ import { customElement, property } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { baseStyles, formatDecimalInput } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-lozenge.js";
 import "@waitron/ui/src/components/wt-stepper.js";
 import { MONEY_SCALE, decimal, multiplyDecimal, toScale } from "@waitron/shared";
 import type { TabLine } from "../api/kitchen-api.js";
@@ -26,7 +27,7 @@ function marked(name: string, mark: string, id: string): TemplateResult | string
   return mark === ""
     ? name
     : html`<span class="marked">${name}</span
-        ><span class="mark" data-pick-mark=${id}>${mark}</span>`;
+        ><wt-lozenge tone="current" wrap data-pick-mark=${id}>${mark}</wt-lozenge>`;
 }
 
 /** The picker's ticks: the bill header beside a row of them draws the same box. */
@@ -141,14 +142,6 @@ export class TillPortionPicker extends LitElement {
          the name. */
       .marked {
         margin-inline-end: var(--wt-space-2);
-      }
-      .mark {
-        display: inline-block;
-        padding-inline: var(--wt-space-2);
-        border-radius: var(--wt-radius-full);
-        background: var(--wt-color-surface-lifted);
-        color: var(--wt-color-primary-text);
-        font-size: var(--wt-font-size-sm);
       }
       .extra {
         display: block;

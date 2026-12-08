@@ -1151,6 +1151,7 @@ each table's guests, then confirm at the bottom. The button names the table that
 ## Move a bill or split a table with dishes on hold {#held-dishes-move}
 
 A bill with dishes on hold can go to another table with **Move this bill** or **Split the table**.
+When you pick dishes, the **Held** badge includes the course when the dish has one.
 The dishes stay on hold there. Each table then fires its own group: firing one sends none of the
 other table's dishes.
 

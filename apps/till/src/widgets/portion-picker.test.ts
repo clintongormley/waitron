@@ -545,6 +545,9 @@ describe("till-portion-picker's mark", () => {
 
     expect(mark(el, "c1")).toBe("Held · Mains");
     expect(tick(el, "c1").closest("label")!.textContent).toContain("Held · Mains");
+    expect(page.getByRole("checkbox", { name: /Caña\s+Held · Mains/ }).element()).toBe(
+      tick(el, "c1"),
+    );
   });
 
   it("draws nothing for a dish markOf has no words for, and by default", async () => {
@@ -553,21 +556,6 @@ describe("till-portion-picker's mark", () => {
     el.markOf = () => "";
     await el.updateComplete;
     expect(q(el, "[data-pick-mark]")).toBeNull();
-  });
-
-  it("paints from the brand's text token on the lifted surface", async () => {
-    const { el } = await picker(BEERS);
-    el.markOf = () => "Held · Mains";
-    await el.updateComplete;
-
-    const probe = document.createElement("div");
-    probe.style.color = "var(--wt-color-primary-text)";
-    probe.style.background = "var(--wt-color-surface-lifted)";
-    el.shadowRoot!.append(probe);
-    const wanted = getComputedStyle(probe);
-    const drawn = getComputedStyle(q(el, '[data-pick-mark="c1"]')!);
-    expect(drawn.color).toBe(wanted.color);
-    expect(drawn.backgroundColor).toBe(wanted.backgroundColor);
   });
 
   it.each(["checkbox", "quantity"] as const)(
@@ -580,7 +568,9 @@ describe("till-portion-picker's mark", () => {
       el.markOf = () => "With Soup and Hake";
       await el.updateComplete;
       const name = q(el, '[data-pick-row="c1"] .name')!;
-      const chip = q(el, '[data-pick-mark="c1"]')!;
+      const chip = q(el, 'wt-lozenge[tone="current"][data-pick-mark="c1"]')!;
+      expect(chip).not.toBeNull();
+      expect(chip.textContent?.trim()).toBe("With Soup and Hake");
       const probe = document.createElement("div");
       probe.style.inlineSize = "var(--wt-space-2)";
       el.shadowRoot!.append(probe);
@@ -594,6 +584,7 @@ describe("till-portion-picker's mark", () => {
       );
       el.style.width = "160px";
       await el.updateComplete;
+      expect(chip.hasAttribute("wrap")).toBe(true);
       expect(chip.getBoundingClientRect().top).toBeGreaterThanOrEqual(
         words.getBoundingClientRect().bottom - 1,
       );

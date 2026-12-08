@@ -1120,6 +1120,7 @@ as plain text where a tight phone row needs it: an ancestor, or a `::part` rule 
 
 `scripts/status-badge-styles.test.ts` refuses a `.pill`, `.badge` or `.tag` class, or a `pill`,
 `badge` or `tag` part, in a `css` rule outside `wt-lozenge`, bar the files it lists with a reason.
+It also checks the till portion picker's `.mark` class.
 It is weaker than its name: it reads, as text, every template tagged `css` in `.ts` files under
 `apps/` and `packages/`, other than tests and `src/testing/`; a badge drawn under another class
 name, through a `${…}` expression or `unsafeCSS`, in a `style` attribute, a `<style>` element, a
