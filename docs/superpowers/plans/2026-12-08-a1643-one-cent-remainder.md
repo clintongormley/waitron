@@ -1,0 +1,150 @@
+# A1643: a correction leaves what is left of an invoice in a shape a new invoice can carry
+
+Status: plan, 8 December 2026, lane L. Asked for by the owner on #5611 (picker, 8 December 20:30,
+lane L's `questions.md`, "WATCHER 2026-12-08 20:30"): "instead, if we get into this situation, we
+should always move 1 cent across, then we never get blocked in the next step". The watcher's brief
+is under the same heading. Fiscal: two Codex run-it reviews; the owner lands.
+
+## 1. Outcome
+
+After a give-back or a refund that leaves a few cents on an invoice, staff can still use **Change
+customer** and **Make full invoice** on it. Today both fail with a 409 record check failure
+(`S1_CUOTA_REPERCUTIDA_SIGN`). Example: €37.00 at 10% is base 33.64 plus VAT 3.36. Giving back
+€36.95 takes off 33.59 + 3.36 and leaves 0.05 + 0.00, a pair AEAT refuses on a new invoice because
+0.05 × 10% rounds to 0.01. After this change the give-back takes off 33.60 + 3.35 and leaves
+0.04 + 0.01.
+
+## 2. Should this exist, and the simplest way
+
+The need is the owner's: never be blocked at the next step. The simplest way is one change in core,
+in `correctionBaseAtRate` (`packages/core/src/correction-allocation.ts:180-197`). It decides the
+base a correction by differences takes at each VAT rate. Both the calculator that proposes a split
+(`allocateCorrectionAmounts`, `:119`) and the writer's check of a supplied split
+(`checkPartialCorrectionHistory`, `partial-correction-breakdown.ts:262`) use it. Every give-back and
+refund files through `fileCorrectionIn` (`apps/server/src/invoice-corrections.ts:612`; called from
+`invoice-correction-cash.ts:219`, `invoice-corrections.ts:722` and `invoice-correction-alerts.ts:201`),
+which takes that calculator's split (`:634`). It is the only non-test caller that passes
+`partialVatBreakdown` (`:662`, found with `rg partialVatBreakdown`).
+
+**The rule.** Apply today's rule first. If what that leaves at the rate would fail the sign check
+(`vatSignRefused`), the correction instead leaves what a fresh sale of the gross left would carry:
+`splitGross` (`packages/menu/src/pricing.ts:122-126`). A fresh sale works out the base from the
+gross, makes the VAT the rest, and moves one cent from base to VAT when the VAT would be 0.00 on a
+base whose VAT rounds to a cent (`centToMove`, `:112-116`). Nothing else changes. The rule also
+covers a second shape, found by the experiment in §4: base 0.00 with VAT 0.01. There the cent moves
+the other way, leaving 0.01 + 0.00.
+
+**Where the code lives.** Core cannot import `@waitron/menu`, because menu depends on core. Move
+`baseFromGross`, `vatSignRefused`, `centToMove` and `splitGross` (`pricing.ts:91-126`, which use
+only helpers from shared) and their tests into `@waitron/shared`. Menu re-exports them, so
+`rateLines` and the three server importers stay as they are. One copy then serves sales and
+corrections.
+
+**Restatements** need nothing of their own. A restatement files what is left: the latest version
+plus the change (`restate`, `restatement-figures.ts:22`). Today `restatementFigures`
+(`record-correction.ts:549-600`) falls back to filing by differences when what is left would fail
+the check. After this change it passes, so that give-back on a receipt files a substitution of
+0.04 + 0.01. What is filed changes only in the case this plan fixes.
+
+**Reopen (A1950, #5633).** A close sends the fresh price less the latest version, so what it
+restates is `rateLines`' fresh pricing (`pricing.ts:225-267`), which already applies the cent rule
+(`:249`). I did not test lines of opposite sign cancelling to base 0.00. Where a close only takes
+lines off at a rate, #5633 checks it against `correctionBaseAtRate`. For one €0.05 dish left, that
+check expects 0.05 + 0.00 today while the fresh pricing gives 0.04 + 0.01; after this change both give
+0.04 + 0.01. #5633 touches neither `correction-allocation.ts` nor `pricing.ts`.
+
+**Already written:** nothing changes (before go-live, CLAUDE.md §3).
+
+## 3. #5611
+
+Close #5611 and replace it with a new PR from `main`. Carry over its two server test setups for
+€37.00 / €36.95 (`customer-change-reissue.test.ts`, `full-invoice-reissue-api.test.ts`), with the
+expected result changed from refused to succeeds. Drop the rest: the till's refusal sentences and
+codes, `left_not_invoiceable`, the reissue checks and `recordCheckRefuses`. Once core leaves what
+remains in a valid shape, nothing reaches them (open point 2 is the exception).
+
+## 4. Files and tests (failing tests first)
+
+- `packages/core/src/correction-allocation.test.ts` (each case fails on `main` first):
+  - €37.00 at 10% giving back €36.95 → 33.60 + 3.35 (today 33.59 + 3.36).
+  - At 21%, €10.28 (8.50 + 1.78) giving back €10.23 → 8.46 + 1.77, leaving 0.04 + 0.01 (today it
+    leaves 0.05 + 0.00).
+  - Base 0.00 shape: €28.50 at 21% (23.55 + 4.95) giving back €28.49 → 23.54 + 4.95, leaving
+    0.01 + 0.00 (today 0.00 + 0.01).
+  - Controls that pass before and after: €36.98 off €37.00 still leaves 0.02 + 0.00, since 0.002
+    rounds to nothing; a full give-back leaves nothing.
+  - An invoice whose advance came off at the same rate: what counts as "left" is what the invoice
+    holds.
+- `partial-correction-breakdown.test.ts`: the writer accepts a supplied 33.60 / 3.35 and refuses
+  33.59 / 3.36.
+- `apps/server`: Change customer and Make full invoice succeed on €37.00 / €36.95, and the new
+  invoice is 0.04 + 0.01 (today a 409). In `give-back-restatement.e2e.test.ts`, the same give-back
+  on a receipt files a substitution of 0.04 + 0.01 (today by differences). These writes pass the
+  chain's own record check (`packages/fiscal-verifactu/src/chain.ts:182`), with the moved cent.
+
+**The experiment I ran.** A Vitest file in a `mktemp -d` folder imported the worktree's
+`correction-allocation.ts`, `pricing.ts` and the installed `@waitron/verifactu` 0.2.1 `validate`,
+with the rule as a prototype around `correctionBaseAtRate`.
+
+- On the example, today's calculator printed `[["10.00","33.59","3.36"]]` and the prototype printed
+  `33.60 3.35 left: 0.04 0.01`.
+- `validate` gave `[]` for −33.60 / −3.35 filed three ways: as an R1 by differences, as an R5 by
+  differences, and as a plain F2, which has no correction exemption.
+- It gave `[]` for 0.04 / 0.01 filed as an F1 and as an R5 substitution. Controls: 0.05 / 0.00 filed
+  both ways, and a pair of opposite signs, each gave `["S1_CUOTA_REPERCUTIDA_SIGN"]`.
+- Grid, 1,226,697 cases at 4%, 10% and 21%: sales of €0.10–€60.00 taken every 7 cents; every
+  give-back leaving up to €1.00 plus every 13th cent below that; and pairs of give-backs. Today's
+  rule leaves a refused remainder in 42,630 cases. The prototype changed exactly those 42,630.
+  After it, no remainder was refused, every changed correction passed `validate` as an R1 by
+  differences, no amount changed sign, and every changed remainder equalled `splitGross` of the
+  gross left.
+- In 8,474 of the changed cases (2,201 today), the correction's own pair would fail the sign check
+  on an ordinary invoice, for example 0.14 + 0.00 at 4%. They pass only because a correction by
+  differences is exempt (`formulaExempt`, `validate.js:950`). §6 asks AEAT.
+
+## 5. No change for any other correction
+
+The grid becomes a test, at about 150,000 cases (the 1.2 million took 8 seconds). It keeps a frozen
+copy of today's `correctionBaseAtRate` and fails if the two ever differ where today's remainder passes
+the sign check. The golden huella test (`write-path.e2e.test.ts`) and `inmutabilidad.test.ts` pass
+unedited.
+
+## 6. AEAT test service
+
+No mode of the verifactu repo's `scripts/live-aeat.mjs` files these shapes. The closest:
+- `final-cent-correction` files R5 corrections by differences of 0.00 / −0.02 and −0.02 / −0.01
+  (`:570-578`); I found no recorded result for it.
+- `advance-rest` case 4 is an F2 whose VAT is 0.04 away from base × rate (3.92 / 0.43). AEAT
+  answered `Correcto` (run 44707265624, `docs/compliance/2026-11-19-adviser-meeting.md:874-878`).
+
+Needed: a new mode, `one-cent-remainder`, landed in verifactu first and run before this PR lands.
+It files about nine records:
+- an F1 of €37.00, its R1 by differences of −33.60 / −3.35, the R1 credit of the rest −0.04 / −0.01,
+  and a new F1 of 0.04 / 0.01 to another customer;
+- an F2 of €0.31 at 4% and its R5 by differences of −0.14 / 0.00;
+- an F2 of €37.00 and an R5 substitution restating it to 0.04 / 0.01;
+- a control F2 of 0.05 / 0.00, expected `Incorrecto`.
+
+The PR is done when everything except the control comes back `Correcto`.
+
+## 7. Size, review, landing
+
+- Production code: about 15 lines in `correction-allocation.ts`, about 40 lines moved to shared,
+  and one re-export.
+- Tests: about 250 lines, about 90 of them carried from #5611, plus the moved menu tests.
+- Verifactu mode: about 150 lines.
+
+Fiscal, so the full path: per-task review, then `/finish-branch` with two Codex run-it reviews side
+by side. The owner lands both PRs, verifactu first.
+
+## 8. Open points for the owner
+
+1. Should a remainder of base 0.00 with VAT 0.01, which your example did not show, get the same
+   rule, with the cent moving the other way? **Recommended: yes.** It blocks the same two actions.
+2. The fiscal-records repair API (`record-remedy-corrective-http.ts:82`) accepts a correction as
+   lines without a split. Core works out its VAT from bases the caller chose
+   (`record-sale.ts:132-145`), so it can still leave such a remainder. No screen sends one: the
+   dashboard sends only description corrections and replacements (`fiscal-filing-client.ts:47`).
+   Leave it as it is? **Recommended: yes.**
+3. Run §6 on AEAT's test service before landing? **Recommended: yes.** The new correction pairs
+   pass only through the record check's exemption, and AEAT has not answered for them.
