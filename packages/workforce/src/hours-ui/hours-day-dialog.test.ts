@@ -267,7 +267,10 @@ it("opens Fix my hours for the selected day while a stale day is uneditable", as
   expect(el.shadowRoot!.querySelector("[data-fix-entry]")).toBeNull();
 });
 
-it("shows a plain break as a compact range", async () => {
+it.each([
+  [false, "13:00–13:15"],
+  [true, "13:00 – 13:15 Corrected"],
+])("formats a break with a corrected end (%s)", async (corrected, label) => {
   const view = hoursDay();
   const [base] = view.record.entries;
   view.record.entries = [
@@ -283,9 +286,15 @@ it("shows a plain break as a compact range", async () => {
       entryKind: "break_end" as const,
       eventAt: "2026-10-14T11:15:00Z",
     },
-  ].map((entry) => ({ ...base!, entry, author: { kind: "worker", personId: view.personId } }));
+  ].map((entry) => ({
+    ...base!,
+    entry,
+    author: { kind: "worker", personId: view.personId },
+    corrected: entry.entryKind === "break_end" && corrected,
+  }));
   const { el } = await mount({ view });
-  expect(button(el, "[data-effective=break-start] dd").textContent).toContain("13:00–13:15");
+  const text = button(el, "[data-effective=break-start] dd").textContent;
+  expect(text?.replace(/\s+/g, " ").trim()).toBe(label);
 });
 
 it("groups the break and shows the reason for a correction beside the affected time", async () => {

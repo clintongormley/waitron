@@ -30,7 +30,7 @@ export function clockChangeConflictText(refusal: Refusal): string | undefined {
       first.zoneName,
       day,
       first.periodName,
-      formatTimeRange(first.startsAt, first.endsAt),
+      first.startsAt && first.endsAt ? formatTimeRange(first.startsAt, first.endsAt) : undefined,
     ]
       .filter(Boolean)
       .join(" · "),
