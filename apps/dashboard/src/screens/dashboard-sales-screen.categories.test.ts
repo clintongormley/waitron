@@ -643,7 +643,7 @@ describe("dashboard-sales-screen — category report", () => {
     expect(q(el, "categories-empty")!.textContent!.trim()).toBe("No hay ventas en este intervalo.");
   });
 
-  it("explains a current report refused for today's categories, and leaves the rest of the screen alone", async () => {
+  it("explains a refused current report and preserves the daily close", async () => {
     setLocale("en");
     const api = stubApi({
       getCategorySales: vi.fn(async (_f: string, _t: string, mode: string) => {
@@ -657,7 +657,7 @@ describe("dashboard-sales-screen — category report", () => {
     const message = q(el, "categories-error")!;
     expect(message.getAttribute("role")).toBe("alert");
     expect(message.textContent!.trim()).toBe(
-      "Today's categories could not be read: a product's category setup is inconsistent.",
+      "Current categories could not be read: a product's category setup is inconsistent.",
     );
     expect(q(el, "category-table")).toBeNull();
     expect(q(el, "error")).toBeNull();
