@@ -318,8 +318,7 @@ export const sentOpenStyles = css`
   .sent-row[data-open] .row-name {
     font-weight: var(--wt-font-weight-medium);
   }
-  /* One line under the dish, starting under its name: the quantity column's least width, which
-     .sent-row-open sets. */
+  /* One line under the dish, starting under a counted dish's name: the quantity's least width. */
   .sent-open {
     grid-column: 2 / -1;
     display: flex;

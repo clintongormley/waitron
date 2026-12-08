@@ -31,10 +31,17 @@ export const rowTextStyles = css`
     font-size: var(--wt-font-size-lg);
     font-weight: var(--wt-font-weight-bold);
   }
-  /* Inside the column's least width for a count, so only a wider quantity ("250 ml") moves the name. */
+  /* A unit's abbreviation can be long: the quantity wraps within its share so the name keeps room. */
+  .draft-row-open,
+  .sent-row-open {
+    grid-template-columns: fit-content(40%) minmax(0, 1fr) auto;
+  }
   .draft-row-open > .row-qty,
   .sent-row-open > .row-qty {
+    box-sizing: border-box;
+    min-width: calc(var(--wt-space-5) + var(--wt-space-1));
     padding-inline-end: var(--wt-space-1);
+    overflow-wrap: anywhere;
   }
   .row-text {
     min-width: 0;

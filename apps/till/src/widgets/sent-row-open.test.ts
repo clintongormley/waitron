@@ -204,6 +204,7 @@ it("draws a measured dish's unit after its quantity, with a gap before the name,
         lineNo: 2,
       }),
       sentDish("croquettes", { quantity: "2.000", lineNo: 3 }),
+      sentDish("bravas", { quantity: "12.000", lineNo: 4 }),
     ]),
   );
   const li = (line: string) => find(el, toggle(line))!.closest("li")!;
@@ -219,15 +220,37 @@ it("draws a measured dish's unit after its quantity, with a gap before the name,
     juice.querySelector(".product-name")!.getBoundingClientRect().left -
     textRight(juice.querySelector(".row-qty")!);
   expect(gap).toBeGreaterThanOrEqual(4);
-  const croquettes = li("croquettes");
-  const nameIndent =
-    croquettes.querySelector(".product-name")!.getBoundingClientRect().left -
-    croquettes.querySelector(".sent-row-open")!.getBoundingClientRect().left;
-  expect(nameIndent).toBeCloseTo(28, 1);
+  const nameIndent = (counted: Element) =>
+    counted.querySelector(".product-name")!.getBoundingClientRect().left -
+    counted.querySelector(".sent-row-open")!.getBoundingClientRect().left;
+  expect(nameIndent(li("croquettes"))).toBeCloseTo(28, 1);
+  expect(nameIndent(li("bravas"))).toBeCloseTo(28, 1);
   await tap(el, toggle("juice"));
   expect(find(el, "li[data-open] [data-sent-more]")!.getAttribute("sheet-label")).toBe(
     "250 ml juice",
   );
+});
+
+it("at 390 wide a long unit wraps its quantity and leaves the dish's name room", async () => {
+  await page.viewport(390, 800);
+  const el = await mount(
+    sentCurrent([
+      sentDish("juice", {
+        quantity: "250.000",
+        countsWholePortions: false,
+        unitName: { en: "millilitres of a prepared drink" },
+      }),
+    ]),
+  );
+  const li = find(el, toggle("juice"))!.closest("li")!;
+  const open = li.querySelector(".sent-row-open")!.getBoundingClientRect();
+  const qty = li.querySelector(".row-qty")!;
+  const range = document.createRange();
+  range.selectNodeContents(qty);
+  const name = li.querySelector(".row-text")!.getBoundingClientRect();
+  const textArea = li.querySelector(".row-price")!.getBoundingClientRect().left - open.left;
+  expect(name.width).toBeGreaterThanOrEqual(textArea / 2);
+  expect(name.left - range.getBoundingClientRect().right).toBeGreaterThanOrEqual(4);
 });
 
 it("after Serve 1 the same row stays open and reads the new count", async () => {

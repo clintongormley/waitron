@@ -402,9 +402,6 @@ export const draftRowStyles = css`
   :host .draft-row > .draft-row-open {
     grid-column: 3;
     display: grid;
-    grid-template-columns:
-      minmax(calc(var(--wt-space-5) + var(--wt-space-1)), max-content) minmax(0, 1fr)
-      auto;
     align-items: center;
     column-gap: 0;
     min-height: var(--wt-tap-min);

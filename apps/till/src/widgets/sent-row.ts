@@ -204,9 +204,6 @@ export const sentRowStyles = [
     .sent-row-open {
       grid-column: 2;
       display: grid;
-      grid-template-columns:
-        minmax(calc(var(--wt-space-5) + var(--wt-space-1)), max-content) minmax(0, 1fr)
-        auto;
       align-items: center;
       align-content: center;
       min-height: var(--wt-tap-min);
