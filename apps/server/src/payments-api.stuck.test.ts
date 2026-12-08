@@ -915,7 +915,7 @@ describe("POST /management-api/payments/bill-payments/:id/resolve", () => {
     });
   });
 
-  it("fails a payment whose PaymentIntent was still waiting for a card, once Stripe cancels it", async () => {
+  it("fails a payment whose PaymentIntent was still waiting for a card, once Stripe cancels it, and refuses a second Resolve", async () => {
     const v = await setup();
     const orderId = await openOrder(v);
     const id = await strandBillPayment(v, orderId, {
@@ -924,11 +924,17 @@ describe("POST /management-api/payments/bill-payments/:id/resolve", () => {
     });
 
     const res = await send(v, "POST", billResolvePath(id));
+    const again = await send(v, "POST", billResolvePath(id));
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ outcome: "not_charged" });
     expect((await billPaymentOf(id)).state).toBe("failed");
     expect(saleIdsFor(orderId)).toEqual([]);
+    expect(again.status).toBe(409);
+    expect(await errorOf(again)).toEqual({
+      code: "bill.payment_not_stuck",
+      params: { paymentId: id },
+    });
   });
 
   it("refuses outcome_unconfirmed when Stripe cannot be reached, leaving the payment pending", async () => {
@@ -1195,15 +1201,21 @@ describe("POST /management-api/payments/bill-payments/:id/resolve", () => {
     expect(await orderOf(orderId)).toEqual({ status: "open" });
   });
 
-  it("fails a payment no provider was asked to charge", async () => {
+  it("fails a payment no provider was asked to charge, and refuses a second Resolve", async () => {
     const v = await setup();
     const id = await strandBillPayment(v, await openOrder(v), { kind: "none" });
 
     const res = await send(v, "POST", billResolvePath(id));
+    const again = await send(v, "POST", billResolvePath(id));
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ outcome: "not_charged" });
     expect((await billPaymentOf(id)).state).toBe("failed");
+    expect(again.status).toBe(409);
+    expect(await errorOf(again)).toEqual({
+      code: "bill.payment_not_stuck",
+      params: { paymentId: id },
+    });
   });
 
   it.each([
@@ -1313,12 +1325,13 @@ describe("POST /management-api/payments/bill-payments/:id/resolve", () => {
 describe("POST /management-api/payments/bill-payments/:id/attest", () => {
   const NOTE = "SumUp dashboard shows transaction TX-1 successful";
 
-  it("records a confirmed receipt with the manager and note, and issues the invoice it completes", async () => {
+  it("records a confirmed receipt with the manager and note, issues the invoice it completes, and refuses the same record again", async () => {
     const v = await setup();
     const orderId = await openOrder(v);
     const id = await strandBillPayment(v, orderId, { kind: "failed" });
 
     const res = await post(v, attestPath(id), { outcome: "received", note: NOTE, pin: "1234" });
+    const again = await post(v, attestPath(id), { outcome: "received", note: NOTE, pin: "1234" });
 
     expect(res.status).toBe(200);
     const body = (await res.json()) as { outcome: string; invoiceNumber?: string };
@@ -1334,6 +1347,12 @@ describe("POST /management-api/payments/bill-payments/:id/attest", () => {
       sql`select t.bill_payment_id, t.method from tenders t join sales s on s.id = t.sale_id where s.working_order_id = ${orderId}`,
     );
     expect(tender).toEqual({ bill_payment_id: id, method: "card" });
+    expect(again.status).toBe(409);
+    expect(await errorOf(again)).toEqual({
+      code: "bill.payment_not_stuck",
+      params: { paymentId: id },
+    });
+    expect(saleIdsFor(orderId)).toHaveLength(1);
   });
 
   it("does not automatically print an attested invoice", async () => {
@@ -1393,12 +1412,13 @@ describe("POST /management-api/payments/bill-payments/:id/attest", () => {
     expect(saleIdsFor(orderId)).toEqual([]);
   });
 
-  it("records a confirmed failure with the manager and note, releasing the payment", async () => {
+  it("records a confirmed failure with the manager and note, releasing the payment, and refuses the same record again", async () => {
     const v = await setup();
     const orderId = await openOrder(v);
     const id = await strandBillPayment(v, orderId, { kind: "failed" });
 
     const res = await post(v, attestPath(id), { outcome: "failed", note: NOTE, pin: "1234" });
+    const again = await post(v, attestPath(id), { outcome: "failed", note: NOTE, pin: "1234" });
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ outcome: "not_charged" });
@@ -1408,6 +1428,11 @@ describe("POST /management-api/payments/bill-payments/:id/attest", () => {
       attestationNote: NOTE,
     });
     expect(saleIdsFor(orderId)).toEqual([]);
+    expect(again.status).toBe(409);
+    expect(await errorOf(again)).toEqual({
+      code: "bill.payment_not_stuck",
+      params: { paymentId: id },
+    });
   });
 
   it.each(["failed", "received"] as const)(
