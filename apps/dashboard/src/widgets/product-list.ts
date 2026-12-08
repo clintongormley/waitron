@@ -853,10 +853,13 @@ export class ProductList extends LitElement {
     const { product, variant } = row;
     const item = variant ?? product;
     const variants = variant ? undefined : productVariantCounts(product);
+    const availability = unavailableLabel(item.available, "danger");
     const details = [
       variant ? "" : this.#categoryPath(row),
       ...(variant ? [] : productRowLabelItems(product)),
-      unavailableLabel(item.available, "danger"),
+      variant && availability !== nothing
+        ? html`<span part="phone-variant-status">${availability}</span>`
+        : availability,
     ].filter((detail) => detail && detail !== nothing);
     return {
       title: variant ? html`<span part="phone-variant-name">${variant.name}</span>` : item.name,

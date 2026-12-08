@@ -2368,6 +2368,17 @@ describe("the product list at phone width", () => {
     expect(button.getAttribute("aria-expanded")).toBe("false");
     expect(row.querySelector(".tree-toggle")).toBeNull();
     const name = row.querySelector('[part="phone-row-title"]')!.getBoundingClientRect();
+    const countText = document.createRange();
+    countText.selectNode(
+      [...toggle!.childNodes].find(
+        (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+      )!,
+    );
+    const rowBounds = row.getBoundingClientRect();
+    expect(hit.bottom).toBeLessThanOrEqual(rowBounds.bottom);
+    expect
+      .soft(rowBounds.bottom - countText.getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(name.top - rowBounds.top);
     const detail = row.querySelector('[part="phone-row-detail"]')!.getBoundingClientRect();
     expect(detail.top).toBeGreaterThanOrEqual(name.bottom);
     const teaTitle = root.querySelector('tr[data-row-key="tea"] [part="phone-row-title"]')!;
@@ -2409,6 +2420,15 @@ describe("the product list at phone width", () => {
     variantTitle.selectNodeContents(title.firstElementChild ?? title);
     expect(variantTitle.getBoundingClientRect().left).toBeGreaterThan(name.left);
     expect(variant.querySelector('[part="phone-row-detail"]')).toBeNull();
+    const unavailableVariant = root.querySelector('tr[data-row-key="ham:large"]')!;
+    variantTitle.selectNodeContents(
+      unavailableVariant.querySelector('[part="phone-variant-name"]')!,
+    );
+    const unavailableText = document.createRange();
+    unavailableText.selectNodeContents(unavailableVariant.querySelector("wt-lozenge")!);
+    expect
+      .soft(unavailableText.getBoundingClientRect().left)
+      .toBeCloseTo(variantTitle.getBoundingClientRect().left, 0);
     await userEvent.keyboard("{Enter}");
     await table.updateComplete;
     expect(button.getAttribute("aria-expanded")).toBe("false");

@@ -99,6 +99,10 @@ export const phoneRowStyles = css`
     vertical-align: top;
   }
 
+  :host([phone-rows]) :is(td, th):has([part="phone-row-toggle"]) {
+    padding-block-end: 0;
+  }
+
   .tree-cell:has(> [part="phone-row"]) {
     display: flex;
   }
@@ -145,7 +149,7 @@ export const phoneRowStyles = css`
 
   [part="phone-row-disclosure"] {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     flex-wrap: wrap;
     column-gap: var(--wt-space-1);
     font-size: var(--wt-font-size-sm);
@@ -156,6 +160,7 @@ export const phoneRowStyles = css`
     --wt-action-font-size: var(--wt-font-size-sm);
     --wt-action-native-icon-color: var(--wt-color-primary-text);
     --wt-action-gap: var(--wt-space-1);
+    --wt-action-padding: var(--wt-space-2) 0 0;
   }
 
   [part="phone-row-toggle"][aria-expanded="true"] > wt-icon {

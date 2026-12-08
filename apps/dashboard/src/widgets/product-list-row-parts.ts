@@ -94,9 +94,12 @@ export const productRowStyles = css`
     --wt-lozenge-plain: true;
     margin-block: 0;
   }
-  wt-data-table::part(phone-variant-name) {
+  wt-data-table::part(phone-variant-name),
+  wt-data-table::part(phone-variant-status) {
     display: block;
     padding-inline-start: var(--wt-space-5);
+  }
+  wt-data-table::part(phone-variant-name) {
     font-weight: var(--wt-font-weight-normal);
   }
   wt-data-table[phone-rows]::part(phone-row-end) {
