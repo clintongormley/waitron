@@ -662,16 +662,19 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
           unitTotal: null,
         },
         replacesDiscountId: "d-eur",
+        refocus: expect.any(Function),
       },
       {
         kind: "comp",
         target: expect.objectContaining({ lineId: "l-burger", name: "Burger", total: "12.00" }),
         replacesDiscountId: "d-burger",
+        refocus: expect.any(Function),
       },
       {
         kind: "comp",
         target: expect.objectContaining({ lineId: "l-menu", name: "Set lunch" }),
         replacesDiscountId: "d-50",
+        refocus: expect.any(Function),
       },
     ]);
   });
@@ -694,7 +697,29 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
       kind: "discount",
       target: expect.objectContaining({ lineId: null, total: "6.00" }),
       replacesDiscountId: "d-50",
+      refocus: expect.any(Function),
     });
+  });
+
+  it("puts focus back on the Give a different discount used once its sheet is dismissed, and on the sheet when that discount is gone", () => {
+    const { controller, host, ports } = setUp();
+    void controller.ask(refusal(menuGone, tooBig), { counter: false });
+    const press = (discountId: string) => {
+      host.dispatchEvent(new CustomEvent("discount-check-replace", { detail: { discountId } }));
+      return ports.openComp.mock.lastCall![0].refocus!;
+    };
+    expect(controller.check!.focusReplace).toBeUndefined();
+
+    press("d-50")();
+    expect(controller.check!.focusReplace).toBe("d-50");
+    press("d-eur");
+    expect(controller.check!.focusReplace, "a new sheet forgets the last one").toBeUndefined();
+
+    const dismissed = press("d-50");
+    controller.replaced("d-50");
+    dismissed();
+    expect(controller.check!.items.map(({ discountId }) => discountId)).toEqual(["d-eur"]);
+    expect(controller.check!.focusReplace).toBeUndefined();
   });
 
   it("reset closes the sheet, even with a refused Remove on it, without running `closed`", async () => {

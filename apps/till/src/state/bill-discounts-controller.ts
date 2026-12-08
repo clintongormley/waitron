@@ -93,6 +93,8 @@ interface Check {
   closed?: () => void;
   /** The bill's `DiscountRemoval.current` when the sheet opened. */
   current?: () => boolean;
+  /** The discount whose Give a different discount opened a Discount sheet that was dismissed. */
+  focusReplace?: string | null;
 }
 
 type RemoveRefusal = "adjust.unconfirmed" | { code: string };
@@ -214,10 +216,17 @@ export class BillDiscountsController implements ReactiveController {
   ): DiscountCheckView {
     const wording = check.wording ?? checkWording("check");
     const refused = this.#refused;
+    const focusReplace = check.focusReplace;
+    const refocused =
+      focusReplace != null &&
+      !withoutReplace &&
+      this.#removing === null &&
+      check.asked.some((one) => one.discountId === focusReplace);
     return {
       heading: wording.heading(check.asked.length),
       back: wording.back,
       removing: this.#removing,
+      ...(refocused ? { focusReplace } : {}),
       ...(withoutReplace ? { withoutReplace: true as const } : {}),
       ...(placed ? { removeOnly: t("discount_check.placed_remove_only") } : {}),
       ...(refused === null
@@ -343,6 +352,7 @@ export class BillDiscountsController implements ReactiveController {
     const target = this.#ports.held(check.counter).find((one) => one.id === discountId)?.target;
     const lineId = target === undefined || target.kind === "bill" ? null : target.lineId;
     const line = lines.find((one) => one.id === lineId);
+    this.#check = { ...check, focusReplace: null };
     this.#ports.openComp({
       ...(line === undefined
         ? {
@@ -358,6 +368,13 @@ export class BillDiscountsController implements ReactiveController {
         : { kind: "comp", target: lineAdjustTarget(line, lines, line.name ?? "") }),
       ...(check.counter ? { counter: true } : {}),
       replacesDiscountId: discountId,
+      // The check is drawn anew once the sheet closes, so the control that opened it is gone.
+      refocus: () => {
+        const now = this.#check;
+        if (now === null) return;
+        this.#check = { ...now, focusReplace: discountId };
+        this.#host.requestUpdate();
+      },
     });
   }
 

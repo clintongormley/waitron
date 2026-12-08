@@ -4,6 +4,7 @@ import { TillApp } from "./till-app.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { setLocale } from "./i18n/t.js";
 import { userEvent } from "vitest/browser";
+import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillDiscountSheet } from "./widgets/discount-sheet.js";
@@ -437,7 +438,9 @@ describe("answering the sheet", () => {
       await openTable(el);
       await payCash(el);
       await flush(el);
-      inSheet(el, `[data-discount-check="${discountId}"] [data-check-replace]`)[0]!.click();
+      const replace = inSheet(el, `[data-discount-check="${discountId}"] [data-check-replace]`)[0]!;
+      replace.focus();
+      replace.click();
       await flush(el);
       const comp = el.shadowRoot!.querySelector<TillDiscountSheet>("till-discount-sheet");
       expect(el.shadowRoot!.querySelector("till-adjustment-dialog")).toBeNull();
@@ -552,17 +555,42 @@ describe("answering the sheet", () => {
       expect(api.applyAdjustment).not.toHaveBeenCalled();
     });
 
-    it("closes on Escape, saving nothing, and the check opens again", async () => {
-      const { api, el, comp } = await giveDifferent(tooBig, "d-eur");
-      await comp!.updateComplete;
-      await userEvent.keyboard("{Escape}");
-      await flush(el, 6);
+    it.each([
+      [
+        "Escape",
+        async () => {
+          await userEvent.keyboard("{Escape}");
+        },
+      ],
+      [
+        "a tap beside it",
+        async (comp: TillDiscountSheet) => {
+          const step = comp.shadowRoot!.querySelector("wt-step-sheet")!;
+          const layer = step.shadowRoot!.querySelector<HTMLElement>('[part="layer"]')!;
+          await userEvent.click(layer, { position: { x: 4, y: 4 } });
+        },
+      ],
+    ])(
+      "closes on %s, saving nothing, and the check opens again with focus on the Give a different discount used",
+      async (_, dismiss) => {
+        const { api, el, comp } = await giveDifferent(tooBig, "d-eur");
+        await comp!.updateComplete;
+        await dismiss(comp!);
+        await flush(el, 6);
 
-      expect(el.shadowRoot!.querySelector("till-discount-sheet")).toBeNull();
-      expect(api.applyAdjustment).not.toHaveBeenCalled();
-      await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
-      expect(sentences(el)).toHaveLength(1);
-    });
+        expect(el.shadowRoot!.querySelector("till-discount-sheet")).toBeNull();
+        expect(api.applyAdjustment).not.toHaveBeenCalled();
+        await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
+        expect(sentences(el)).toHaveLength(1);
+        const replace = () => inSheet(el, '[data-discount-check="d-eur"] [data-check-replace]')[0]!;
+        await vi.waitFor(() =>
+          expect(
+            composedContains(replace(), deepActiveElement()),
+            "the reopened Give a different discount has focus",
+          ).toBe(true),
+        );
+      },
+    );
 
     it("on a dish", async () => {
       const { api, el, comp } = await giveDifferent(onDish, "d-dish");
