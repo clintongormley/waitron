@@ -8,6 +8,7 @@ import {
   flan,
   ham,
   inWideShell,
+  rowSettled,
   showView,
   tickToSelect,
 } from "./till-table-order-screen.test-helpers.js";
@@ -123,18 +124,6 @@ function lineColour(el: HTMLElement) {
   return rgb(getComputedStyle(row).borderBottomColor);
 }
 
-/** Waits until `row` has stayed put for a few frames, so a smooth reveal has finished. */
-async function settled(row: HTMLElement): Promise<void> {
-  let still = 0;
-  let last = row.getBoundingClientRect().top;
-  for (let frames = 0; frames < 300 && still < 5; frames++) {
-    await frame();
-    const top = row.getBoundingClientRect().top;
-    still = top === last ? still + 1 : 0;
-    last = top;
-  }
-}
-
 /** Whether `row` is drawn whole, clear of the screen's top bar, the order dock and the pane's
  * scrolled-out parts. */
 function clear(el: HTMLElement, row: HTMLElement): boolean {
@@ -162,11 +151,11 @@ async function reachesSides(
   edge = 0,
 ): Promise<void> {
   const top = row.getBoundingClientRect().top;
-  await settled(row);
+  await rowSettled(row);
   if (row.getBoundingClientRect().top !== top) shot.changed();
   if (!clear(el, row)) {
     row.scrollIntoView({ block: "center" });
-    await settled(row);
+    await rowSettled(row);
     shot.changed();
   }
   const box = row.getBoundingClientRect();
@@ -194,7 +183,7 @@ const draftEntries = (el: HTMLElement) => [
 ];
 
 it.each([
-  // width, height, handheld, the draft quantity's left edge as drawn before the rows ran wider.
+  // width, height, handheld, where the draft quantity starts.
   [390, 720, true, 68],
   [370, 720, true, 63.5],
   [350, 720, true, 60],
@@ -221,7 +210,7 @@ it.each([
 );
 
 it.each([
-  // width, handheld, the menu-ended row's quantity's left edge as drawn before the rows ran wider.
+  // width, handheld, where the menu-ended row's quantity starts.
   [390, true, 80],
   [1024, false, 665],
 ])(
@@ -240,7 +229,7 @@ it.each([
     await showView(el, "order", { ifShown: true });
     const area = orderArea(el, !handheld);
     const ended = draftEntries(el).find((row) => row.matches(".period-ended-entry"))!;
-    // The amber edge, a --wt-space-1 wide, takes the line's first pixels as it did before.
+    // The amber edge, --wt-space-1 wide, covers the line's first pixels.
     const amberWidth = parseFloat(getComputedStyle(ended).getPropertyValue("--wt-space-1"));
     const shot = shots(host);
     await reachesSides(el, shot, ended, area, amberWidth);
@@ -272,7 +261,7 @@ it.each([
 );
 
 it.each([
-  // width, height, handheld, the heading words' left edge as drawn before the band ran wider.
+  // width, height, handheld, where the heading's words start.
   [390, 720, true, 68],
   [350, 720, true, 68],
   [700, 720, false, 76],
@@ -289,7 +278,7 @@ it.each([
     // The band is the page's colour on a narrow screen, so it is repainted to be told apart.
     header.style.setProperty("--wt-color-bg", "rgb(200, 0, 0)");
     header.scrollIntoView({ block: "center" });
-    await settled(header);
+    await rowSettled(header);
     const words = header.querySelector("wt-course-heading")!.getBoundingClientRect().left;
     const box = header.getBoundingClientRect();
     const band = rgb(getComputedStyle(header).backgroundColor);

@@ -186,6 +186,19 @@ export async function scrollSettled(host: HTMLElement): Promise<void> {
   }
 }
 
+/** Waits until `row` has stayed put for five frames, so a reveal or a re-layout after a split has
+ * finished. */
+export async function rowSettled(row: HTMLElement): Promise<void> {
+  let still = 0;
+  let last = row.getBoundingClientRect().top;
+  for (let frame = 0; frame < 300 && still < 5; frame++) {
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+    const top = row.getBoundingClientRect().top;
+    still = top === last ? still + 1 : 0;
+    last = top;
+  }
+}
+
 export const shown = (element: Element | null) => element !== null && element.checkVisibility();
 
 /** Every new dish's row button under `root`, in the order the baskets draw them. */

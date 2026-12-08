@@ -2159,6 +2159,14 @@ On the till's opened held or served group, More's tap area is 44 px wide and 24 
 2.2's 2.5.8 minimum), a stated exception to `--wt-tap-min` (watcher, 2026-11-29 19:41). Pinned by
 the cases in `apps/till/src/widgets/sent-row-unfold.test.ts` that call `expectStateRowTaps`.
 
+A screen whose order area runs wider than the rows sets `--sent-row-bleed` on `till-sent-orders`,
+and `--draft-row-bleed` on the new dishes' `till-basket` and their course heading. `rowLineBleed`
+(`apps/till/src/widgets/row-text.ts`) paints each sent and new row's bottom line, and a new row's
+background, that far past the row's box without moving the row or its words. With neither set, as
+on the Counter, the rows draw within their own box. The table order sets them in
+`table-order-layout.ts` (narrow) and `order-column-styles.ts` (side by side); the pixels are read by
+`apps/till/src/screens/till-table-order-screen.row-lines.test.ts`.
+
 ### The dish picker
 
 Move dishes draws the bill's dishes through `till-portion-picker`

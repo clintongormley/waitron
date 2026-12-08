@@ -47,7 +47,8 @@ export const orderLayoutStyles = css`
       --sent-row-bleed: calc(var(--order-end-reach) + var(--wt-space-2));
     }
 
-    /* The draft rows' reach below without their narrow-screen margin, which the heading does not take. */
+    /* The pane's narrow-screen padding too, as for the sent rows: the heading has no negative margin,
+       unlike the draft rows below. */
     .screen:not(.columns) .draft-course-header {
       --draft-row-bleed: calc(var(--order-end-reach) + var(--wt-space-2));
     }
