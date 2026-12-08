@@ -46,6 +46,10 @@ export const trailingStyles = css`
     overflow-wrap: break-word;
   }
 
+  .option-line.whole-words {
+    grid-template-columns: minmax(min-content, auto) minmax(min-content, max-content);
+  }
+
   /* An open row is wider than the closed text by its bold chosen name, the panel's two 1px borders,
      the list's padding and the row's gap and tick, less the field's gap and chevron; reserving that
      difference makes the open list exactly as wide as the field. */
@@ -87,4 +91,26 @@ export function widthOption(text: string, trailing: string | undefined) {
 export function tick(selected: boolean, keepPlace: boolean) {
   if (selected) return html`<wt-icon class="tick" name="check" aria-hidden="true"></wt-icon>`;
   return keepPlace ? html`<span class="tick-space" aria-hidden="true"></span>` : nothing;
+}
+
+/** Where an open row's `trailing` text would break inside a word, gives each part at least its
+ * longest word, so the name wraps between its words first; where even the two longest words do
+ * not fit side by side, the row keeps the shared split and the word breaks. Reads and writes are
+ * batched, so a long list costs three layouts, not three a row. */
+export function keepWordsWhole(list: HTMLElement): void {
+  const lines = [...list.querySelectorAll<HTMLElement>(".option-line")];
+  for (const line of lines) line.classList.remove("whole-words");
+  const parts = lines.map((line) => ({ line, trailing: line.lastElementChild as HTMLElement }));
+  const drawn = parts.map(({ trailing }) => trailing.getBoundingClientRect().width);
+  for (const { trailing } of parts) trailing.style.width = "min-content";
+  const breaking = parts.filter(
+    ({ trailing }, index) => drawn[index]! + 0.01 < trailing.getBoundingClientRect().width,
+  );
+  for (const { trailing } of parts) trailing.style.width = "";
+  for (const { line } of breaking) line.classList.add("whole-words");
+  const overflowing = breaking.filter(
+    ({ line, trailing }) =>
+      trailing.getBoundingClientRect().right > line.getBoundingClientRect().right + 0.01,
+  );
+  for (const { line } of overflowing) line.classList.remove("whole-words");
 }

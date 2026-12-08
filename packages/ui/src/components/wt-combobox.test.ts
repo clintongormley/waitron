@@ -5114,11 +5114,116 @@ test("an open row breaks a trailing word too long for its share rather than draw
     ],
   );
   await userEvent.click(fieldParts(el).trigger);
-  const trailing = optionRows(el)[1]!.querySelector<HTMLElement>(".option-trailing")!;
+  const bar = optionRows(el)[1]!;
+  const trailing = bar.querySelector<HTMLElement>(".option-trailing")!;
   const lines = textLines(trailing);
   expect(lines.map((line) => line.text).join("")).toBe(word);
   const right = trailing.getBoundingClientRect().right;
   for (const line of lines) expect(line.right).toBeLessThanOrEqual(right + 0.01);
+  expect(right).toBeLessThanOrEqual(bar.querySelector(".tick-space")!.getBoundingClientRect().left);
+});
+
+test("an open row with a long name and long trailing text gives each half the line", async () => {
+  const el = await mountWith(
+    '<wt-combobox label="Printer" value="kitchen" preserve-order style="width: 300px"></wt-combobox>',
+    [
+      { value: "kitchen", label: "Kitchen", trailing: "58 mm" },
+      {
+        value: "long",
+        label: "Downstairs terrace receipt printer",
+        trailing: "80 mm · switched off · in the upstairs bar",
+      },
+    ],
+  );
+  await userEvent.click(fieldParts(el).trigger);
+  const row = optionRows(el)[1]!;
+  const half = (row.querySelector(".option-line")!.getBoundingClientRect().width - 16) / 2;
+  const label = row.querySelector<HTMLElement>(".option-label")!.getBoundingClientRect().width;
+  const trailing = row.querySelector<HTMLElement>(".option-trailing")!;
+  expect(label).toBeCloseTo(half, 0);
+  expect(trailing.getBoundingClientRect().width).toBeCloseTo(half, 0);
+  expect(textLines(trailing).length).toBeGreaterThan(1);
+});
+
+/** An element's width when drawn at `size` (`min-content`: its longest word; `max-content`: its
+ * whole text on one line). */
+function widthAt(el: HTMLElement, size: "min-content" | "max-content"): number {
+  el.style.width = size;
+  const width = el.getBoundingClientRect().width;
+  el.style.width = "";
+  return width;
+}
+
+/** Opens a pick-one list of `options` on a field `width` px wide (its own width where null) and
+ * returns its rows' parts, with how much of the field a row's line does not get. */
+async function openTrailingRows(options: ComboboxOption[], value: string, width: number | null) {
+  const el = await mountWith(
+    `<wt-combobox label="Printer" value="${value}" preserve-order></wt-combobox>`,
+    options,
+  );
+  if (width !== null) el.style.width = `${width}px`;
+  await userEvent.click(fieldParts(el).trigger);
+  const rows = optionRows(el).map((row) => ({
+    line: row.querySelector<HTMLElement>(".option-line")!,
+    label: row.querySelector<HTMLElement>(".option-label")!,
+    trailing: row.querySelector<HTMLElement>(".option-trailing")!,
+  }));
+  const chrome = el.getBoundingClientRect().width - rows[0]!.line.getBoundingClientRect().width;
+  return { el, rows, chrome };
+}
+
+test("a short name keeps trailing text that fits beside it on one line, and wraps it between words a pixel narrower", async () => {
+  const options = [
+    { value: "kitchen", label: "Kitchen", trailing: "receipt paper" },
+    { value: "bar", label: "Back bar", trailing: "receipt paper · switched off" },
+  ];
+  const measured = await openTrailingRows(options, "bar", null);
+  const bar = measured.rows[1]!;
+  const needs = widthAt(bar.label, "max-content") + 16 + widthAt(bar.trailing, "max-content");
+  cleanup();
+  for (const [spare, lines] of [
+    [1, 1],
+    [-1, 2],
+  ] as const) {
+    const { rows } = await openTrailingRows(options, "bar", needs + spare + measured.chrome);
+    const drawn = textLines(rows[1]!.trailing);
+    expect(drawn.length, `${spare} px spare`).toBe(lines);
+    expect(drawn.map((line) => line.text).join(" "), `${spare} px spare`).toBe(
+      options[1]!.trailing,
+    );
+    expect(textLines(rows[1]!.label).length, `${spare} px spare`).toBe(1);
+    cleanup();
+  }
+});
+
+test("a narrow open row wraps its name rather than break a Spanish trailing word, while both longest words fit", async () => {
+  const options = [
+    { value: "kitchen", label: "Kitchen", trailing: "papel de ticket" },
+    { value: "terrace", label: "Terrace", trailing: "papel de ticket · ocupada" },
+    { value: "bar", label: "Back bar", trailing: "papel de ticket · desactivada" },
+  ];
+  const measured = await openTrailingRows(options, "bar", null);
+  const bar = measured.rows[2]!;
+  // Room for "Back" and "desactivada" side by side, but not for "Back bar" beside "desactivada".
+  const words = widthAt(bar.label, "min-content") + 16 + widthAt(bar.trailing, "min-content");
+  expect(widthAt(bar.label, "max-content") - widthAt(bar.label, "min-content")).toBeGreaterThan(4);
+  cleanup();
+  const { el, rows } = await openTrailingRows(options, "bar", words + 3 + measured.chrome);
+  rows.forEach(({ trailing }, index) => {
+    const drawn = textLines(trailing).map((line) => line.text);
+    expect(drawn.join(" "), drawn.join(" / ")).toBe(options[index]!.trailing);
+  });
+  const name = rows[2]!.label;
+  expect(textLines(name).map((line) => line.text)).toEqual(["Back", "bar"]);
+  expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
+  const edge = rows[0]!.trailing.getBoundingClientRect().right;
+  for (const { label, trailing } of rows) {
+    expect(trailing.getBoundingClientRect().right).toBeCloseTo(edge, 0);
+    const gap = trailing.getBoundingClientRect().left - label.getBoundingClientRect().right;
+    expect(gap).toBeGreaterThanOrEqual(15.5);
+  }
+  const { trigger, popup } = fieldParts(el);
+  expect(popup.getBoundingClientRect().width).toBeCloseTo(trigger.getBoundingClientRect().width, 0);
 });
 
 test("beside a row whose trailing text wraps, a short row keeps its trailing text on one line at the row's end", async () => {

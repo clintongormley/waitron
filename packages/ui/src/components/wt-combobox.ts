@@ -12,7 +12,7 @@ import { delegatesFocusShadowRootOptions, dispatchWtChange, uniqueId } from "../
 import { CHEVRON_DOWN_PATH, CHECK_ICON_PATH } from "./wt-icon.js";
 import { PickedValues, pickedValuesStyles } from "./wt-combobox-picked-values.js";
 import { searchOptions } from "./wt-combobox-search.js";
-import { tick, trailingStyles, widthOption } from "./wt-combobox-trailing.js";
+import { keepWordsWhole, tick, trailingStyles, widthOption } from "./wt-combobox-trailing.js";
 import {
   cutThroughRow,
   dismissPickerPopup,
@@ -949,6 +949,7 @@ export class WtCombobox extends LitElement {
     this.popup.style.minWidth = `${anchor.width}px`;
     // Rows with trailing text share their line rather than widen the list past its field.
     this.popup.style.maxWidth = `${this.hasTrailing ? anchor.width : innerWidth - 16}px`;
+    keepWordsWhole(this.listbox);
     this.listbox.style.maxHeight = "";
     const natural = this.popup.getBoundingClientRect();
     const bounds = this.stayInBox ? this.boxBounds() : { top: 0, bottom: innerHeight };

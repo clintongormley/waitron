@@ -1817,7 +1817,9 @@ needs its `trailing`. Where a row or the closed field is too narrow for both, th
 its `trailing` text each get at least half the width beside the gap, or all they need if less. On
 the closed field each stays on one line and is cut with an ellipsis, though `trailing` text less than
 a pixel too long for its share takes that pixel from the space before the arrow and is drawn whole.
-In an open row both wrap, the `trailing` text's lines ending at the row's shared edge. An open list
+In an open row both wrap, the `trailing` text's lines ending at the row's shared edge; where its share
+would break one of its words, each part gets at least its longest word instead, so the name wraps
+between its words first, unless the two longest words do not fit side by side. An open list
 where any option has `trailing` text is exactly as wide as its field, so a row too long for the field
 shares its line that way.
 
