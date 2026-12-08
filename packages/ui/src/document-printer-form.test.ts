@@ -1309,6 +1309,7 @@ describe("A1940: what the printer form shows and sends", () => {
     await model.recover(seat());
     expect(model.state).toBe("ready");
     await otherTabRetains("invoice-save", deviceId);
+    await vi.waitFor(() => expect(model.canPrint).toBe(false));
     await model.saveInvoice(
       b,
       saveApi({
