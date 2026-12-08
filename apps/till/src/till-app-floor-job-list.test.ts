@@ -785,6 +785,41 @@ it("keeps a booked table name readable and leaves other choices available on ref
   expect(moveBooking).not.toHaveBeenCalled();
 });
 
+it("marks a booked table that becomes free while choosing a destination", async () => {
+  const source = seated({ nextReservation: { time: "13:45", due: true } });
+  const target = { ...table9, label: "T1", shortName: "T1", nextReservation: { time: "14:00" } };
+  const spare = { ...table9, id: "t8", label: "T2", shortName: "T2" };
+  const heldTarget = seated(
+    {
+      id: target.id,
+      label: target.label,
+      shortName: target.shortName,
+      nextReservation: target.nextReservation,
+    },
+    { id: "party-9", tableIds: [target.id] },
+  );
+  let tables = [source, heldTarget, spare];
+  const getMoveBooking = vi.fn(async () => ({
+    booking: { id: "booking-4", time: "13:45", name: "Garcia", partySize: 4 },
+    authorizers: [],
+    destinationBookings: [],
+  }));
+  const el = await phone({
+    getTablesState: vi.fn(async () => tables),
+    getDueBookingWarnings: vi.fn(async () => []),
+    getMoveBooking,
+  });
+  await page.getByRole("button", { name: "Move the booking · Table 4", exact: true }).click();
+  await expect.element(page.getByRole("button", { name: "T2 Free", exact: true })).toBeVisible();
+  expect(page.getByRole("button", { name: /^T1 / }).query()).toBeNull();
+  tables = [source, target, spare];
+  emit(floor(el)!, "floor-refresh", { poll: true });
+  await expect
+    .element(page.getByRole("button", { name: "T1 Booked for 14:00", exact: true }))
+    .toBeVisible();
+  expect(getMoveBooking).toHaveBeenCalledTimes(1);
+});
+
 it.each(["Escape", "a tap outside", "a swipe down from the grip"])(
   "lets %s close a booking destination check before its reply",
   async (dismissal) => {

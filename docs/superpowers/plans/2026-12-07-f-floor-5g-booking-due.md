@@ -106,3 +106,5 @@ At 11:50 on 8 December, the watcher cleared the same-time refusal at selection. 
 check for bookings made after selection. The refusal stays in the picker with the other choices
 visible, before the move reaches approval. Lane P’s 11:46 review uses the seating sheet’s booking
 time and guest-count translations for the choice.
+At 11:55, the watcher cleared a time-only hint from the live Tables snapshot when a new choice has
+a booking whose details were absent from the opening read. The picker sends no further name read.
