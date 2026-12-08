@@ -520,7 +520,9 @@ describe("Opening hours week on a phone", () => {
     await vi.waitFor(() => expect(el.shownMonth).toBe("2026-11"));
     await page.viewport(390, 800);
     expect(window.innerWidth).toBe(390);
-    await vi.waitFor(() => expect(step(el, "next")).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(step(el, "previous")?.getAttribute("aria-label")).toBe("Previous day"),
+    );
 
     let monday = "0100-02-01";
     while (weekdayOf(monday) !== 1) monday = addDays(monday, 1);
