@@ -2341,7 +2341,10 @@ describe("the product list at phone width", () => {
             staffAbbreviation: "kg",
             precision: 3,
           },
-          variants: [bunVariant, { ...bunVariant, id: "large", unitPrice: "2.00" }],
+          variants: [
+            bunVariant,
+            { ...bunVariant, id: "large", unitPrice: "2.00", available: false },
+          ],
         }),
         product({ id: "tea", name: "Tea", primaryCategoryId: "d", available: false }),
       ],
@@ -2354,6 +2357,9 @@ describe("the product list at phone width", () => {
     const toggle = row.querySelector<HTMLElement>('[part="phone-row-toggle"]');
     expect(toggle).not.toBeNull();
     expect(toggle!.textContent?.trim()).toBe(t("product.variant_count").replace("{count}", "2"));
+    expect(toggle!.parentElement?.textContent?.replace(/\s+/g, " ").trim()).toBe(
+      `${t("product.variant_count").replace("{count}", "2")} · ${t("product.unavailable_count_one").replace("{count}", "1")}`,
+    );
     const button = toggle!.shadowRoot!.querySelector("button")!;
     const hit = button.getBoundingClientRect();
     expect(hit.width).toBeGreaterThanOrEqual(44);

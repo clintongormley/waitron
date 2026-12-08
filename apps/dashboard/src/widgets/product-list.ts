@@ -855,14 +855,15 @@ export class ProductList extends LitElement {
     const variants = variant ? undefined : productVariantCounts(product);
     const details = [
       variant ? "" : this.#categoryPath(row),
-      unavailableCount(variants?.unavailable ?? 0, ""),
       ...(variant ? [] : productRowLabelItems(product)),
       unavailableLabel(item.available, "danger"),
     ].filter((detail) => detail && detail !== nothing);
     return {
       title: variant ? html`<span part="phone-variant-name">${variant.name}</span>` : item.name,
       end: this.#priceCell(row),
-      disclosureLabel: variants?.label,
+      disclosure: variants?.label
+        ? { label: variants.label, detail: unavailableCount(variants.unavailable) }
+        : undefined,
       detail: details.length
         ? html`${details.map((detail, index) => html`${index === 0 ? nothing : " · "}${detail}`)}`
         : nothing,

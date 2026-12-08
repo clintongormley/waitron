@@ -5533,6 +5533,53 @@ test("draws compact rows on the first frame and keeps their actions and sort hea
   });
 });
 
+test("a phone branch opens from its detail control while the row keeps its own action", async () => {
+  await inWindow(390, 844, async () => {
+    const rowClick = vi.fn();
+    const el = await table({
+      ...phoneList,
+      rowParent: (row) => (row.id === "a" ? "b" : null),
+      initiallyCollapsed: true,
+      rowClick,
+      phoneRow: (row) => ({
+        title: row.name,
+        disclosure: row.id === "b" ? { label: "1 member", detail: "On duty" } : undefined,
+      }),
+    });
+    const root = el.shadowRoot!;
+    const parent = root.querySelector('tr[data-row-key="b"]')!;
+    const toggle = parent.querySelector<HTMLElement>('[part="phone-row-toggle"]')!;
+    expect(toggle).not.toBeNull();
+    const button = toggle.shadowRoot!.querySelector("button")!;
+    expect(getComputedStyle(toggle.querySelector("wt-icon")!).color).toBe(
+      getComputedStyle(button).color,
+    );
+    const child = () => root.querySelector('tr[data-row-key="a"]');
+    expect(child()).toBeNull();
+    const rawClick = vi.fn();
+    el.addEventListener("click", rawClick);
+    await userEvent.click(button);
+    await el.updateComplete;
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(child()?.textContent).toContain("Ada");
+    expect(rowClick).not.toHaveBeenCalled();
+    expect(rawClick).not.toHaveBeenCalled();
+    await userEvent.keyboard("{ArrowLeft}");
+    await el.updateComplete;
+    expect(child()).toBeNull();
+
+    el.rowActivation = () => "toggle";
+    await el.updateComplete;
+    expect(parent.querySelector('[part="phone-row-toggle"]')).toBeNull();
+    expect(parent.querySelector('.row-activate[aria-expanded="false"]')).not.toBeNull();
+    el.rows = rows.filter(({ id }) => id === "b");
+    await el.updateComplete;
+    expect(parent.querySelector('[part="phone-row-toggle"]')).toBeNull();
+    expect(parent.textContent).toContain("1 member");
+    expect(parent.textContent).toContain("On duty");
+  });
+});
+
 test("keeping a single filtered result leaves compact rows at the table's width", async () => {
   await inWindow(390, 844, async () => {
     const name = {

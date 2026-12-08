@@ -9,10 +9,10 @@ export interface TablePhoneRow {
   title: Content;
   end?: Content;
   detail?: Content;
-  disclosureLabel?: string;
+  disclosure?: { label: string; detail?: Content };
 }
 
-type PhoneRowDisclosure = { expanded: boolean; toggle: () => void };
+type PhoneRowToggle = { expanded: boolean; toggle: () => void };
 
 const PHONE_WIDTH_REM = 48;
 
@@ -41,8 +41,8 @@ export function phoneRowColumns<Row>(
 }
 
 export function renderPhoneRow(
-  { title, end, detail, disclosureLabel }: TablePhoneRow,
-  disclosure?: PhoneRowDisclosure,
+  { title, end, detail, disclosure }: TablePhoneRow,
+  control?: PhoneRowToggle,
 ): TemplateResult {
   return html`<span part="phone-row">
     <span part="phone-row-top"
@@ -50,19 +50,27 @@ export function renderPhoneRow(
       >${end ? html`<span part="phone-row-end">${end}</span>` : nothing}</span
     >${detail && detail !== nothing ? html`<span part="phone-row-detail">${detail}</span>` : nothing}
     ${
-      disclosureLabel
-        ? disclosure
-          ? html`<wt-button
-              part="phone-row-toggle"
-              variant="link"
-              aria-expanded=${String(disclosure.expanded)}
-              @click=${(event: Event) => {
-                event.stopPropagation();
-                disclosure.toggle();
-              }}
-              >${disclosureLabel}<wt-icon name="chevron-down" size="sm" aria-hidden="true"></wt-icon
-            ></wt-button>`
-          : html`<span part="phone-row-detail">${disclosureLabel}</span>`
+      disclosure
+        ? html`<span part="phone-row-disclosure"
+            >${
+              control
+                ? html`<wt-button
+                    part="phone-row-toggle"
+                    variant="link"
+                    aria-expanded=${String(control.expanded)}
+                    @click=${(event: Event) => {
+                      event.stopPropagation();
+                      control.toggle();
+                    }}
+                    >${disclosure.label}<wt-icon
+                      name="chevron-down"
+                      size="sm"
+                      aria-hidden="true"
+                    ></wt-icon
+                  ></wt-button>`
+                : disclosure.label
+            }${disclosure.detail ?? nothing}</span
+          >`
         : nothing
     }
   </span>`;
@@ -106,7 +114,8 @@ export const phoneRowStyles = css`
   }
 
   [part="phone-row-top"],
-  [part="phone-row-detail"] {
+  [part="phone-row-detail"],
+  [part="phone-row-disclosure"] {
     padding-inline: var(--wt-space-4);
   }
 
@@ -134,11 +143,19 @@ export const phoneRowStyles = css`
     color: var(--wt-color-text-muted);
   }
 
+  [part="phone-row-disclosure"] {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    column-gap: var(--wt-space-1);
+    font-size: var(--wt-font-size-sm);
+    color: var(--wt-color-text-muted);
+  }
+
   [part="phone-row-toggle"] {
     --wt-action-font-size: var(--wt-font-size-sm);
-    display: block;
-    inline-size: fit-content;
-    margin-inline: var(--wt-space-4);
+    --wt-action-native-icon-color: var(--wt-color-primary-text);
+    --wt-action-gap: var(--wt-space-1);
   }
 
   [part="phone-row-toggle"][aria-expanded="true"] > wt-icon {

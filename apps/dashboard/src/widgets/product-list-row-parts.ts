@@ -191,10 +191,10 @@ export function unavailableLabel(available: boolean, tone: "neutral" | "danger" 
       >`;
 }
 
-export function unavailableCount(count: number, separator = " · ") {
+export function unavailableCount(count: number) {
   return count
     ? html`<span part="unavailable-count"
-        >${separator}<span part="unavailable-total"
+        >${" · "}<span part="unavailable-total"
           >${countOf("product.unavailable_count", count)}</span
         ></span
       >`

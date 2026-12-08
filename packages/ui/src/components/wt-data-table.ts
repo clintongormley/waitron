@@ -3357,7 +3357,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
                 const mode = this.rowActivation?.(row) ?? "click";
                 const toggles = mode === "toggle" && branch;
                 const phone = this.hasAttribute("phone-rows") ? this.phoneRow?.(row) : undefined;
-                const inlineToggle = branch && !toggles && !!phone?.disclosureLabel;
+                const inlineToggle = branch && !toggles && !!phone?.disclosure;
                 const clicks = mode === "click" && this.rowClick !== undefined;
                 const href = clicks ? this.rowHref?.(row) : null;
                 const toggleLabel = this.rowToggleLabel

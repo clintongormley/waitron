@@ -897,8 +897,9 @@ For a dashboard list, give the table a `phoneRow(row)` callback that returns `ti
 first column. At 48 rem wide or less, the table uses the summary in the first column and keeps its
 pinned end columns and row controls. Top-level rows without an expand control start at the usual
 text inset. Phone rows use the regular vertical padding even if the table sets `dense-rows`.
-Set `disclosureLabel` to a short count such as “2 variants” to move a branch’s separate expand button
-under its details. The table keeps the row’s own action and uses the same expand and collapse state.
+Set `disclosure.label` to a short count such as “2 variants” to move a branch’s separate expand button
+under its details. Optional `disclosure.detail` stays beside the count. The table uses the same expand
+and collapse state. When the whole row toggles or the row has no children to show, the count is text.
 Headings remain accessible and appear when focused. Search,
 filters, sort and saved column choices still use the table’s regular columns. The column chooser
 appears in the wide view. Use `layoutHiddenColumns` to omit particular columns from the regular
