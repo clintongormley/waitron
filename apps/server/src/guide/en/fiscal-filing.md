@@ -67,7 +67,9 @@ record.
   again, except any already on hold, which stayed on hold. **Technical details** shows each record
   sent, where it stands now, and AEAT's lines.
 - Under **Invoices with a warning from Waitron's own check**, you see issues AEAT may point out
-  and totals that do not match the tax lines. If a warning is about totals, check that sale's prices.
+  and totals that do not match the tax lines. When the filing status is known, it appears beneath
+  the warning. **Technical details** shows the fields and check codes. If a warning is about totals,
+  check that sale's prices.
 
 A warning leaves the list once its alert is marked handled in the bell or on the **Alerts** page.
 The export carries every open warning, not only those on screen.

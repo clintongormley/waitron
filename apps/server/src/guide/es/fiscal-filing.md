@@ -73,8 +73,9 @@ un registro.
   pendiente de enviar, salvo los que ya estaban detenidos, que siguieron detenidos. **Detalles
   técnicos** muestra cada registro enviado, en qué punto está ahora y las líneas de la AEAT.
 - En **Facturas con una advertencia de la comprobación de Waitron** ves incidencias que la AEAT
-  puede señalar y totales que no cuadran con las líneas de impuestos. Si la advertencia es sobre los
-  totales, revisa los precios de esa venta.
+  puede señalar y totales que no cuadran con las líneas de impuestos. Cuando se conoce el estado
+  del registro, aparece debajo de la advertencia. **Detalles técnicos** muestra los campos y códigos
+  de la comprobación. Si la advertencia es sobre los totales, revisa los precios de esa venta.
 
 Una advertencia sale de la lista cuando su aviso se marca como resuelto en la campana o en la página
 **Avisos**. La exportación incluye todas las advertencias abiertas, no solo las de la pantalla.
