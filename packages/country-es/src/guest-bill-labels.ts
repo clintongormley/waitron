@@ -19,7 +19,7 @@ const CATALAN = {
   customBill: "Compte {amount}",
   customTip: "Propina {amount}",
   customBack: "Tornar als percentatges",
-  customInvalid: "Això no és un import",
+  customInvalid: "Introdueixi un import, com ara 50 o 50,00",
   failed: "No s’ha pogut completar la sol·licitud. Torni-ho a provar.",
 } as const satisfies GuestBillLabels;
 
@@ -43,7 +43,7 @@ export const SPAIN_GUEST_BILL_LABELS = {
     customBill: "Bill {amount}",
     customTip: "Tip {amount}",
     customBack: "Back to the percentages",
-    customInvalid: "This is not an amount",
+    customInvalid: "Enter an amount, such as 50 or 50.00",
     failed: "Request unsuccessful, please try again.",
   },
   "es-ES": {
@@ -65,13 +65,14 @@ export const SPAIN_GUEST_BILL_LABELS = {
     customBill: "Cuenta {amount}",
     customTip: "Propina {amount}",
     customBack: "Volver a los porcentajes",
-    customInvalid: "Esto no es un importe",
+    customInvalid: "Introduzca un importe, como 50 o 50,00",
     failed: "No se pudo completar la solicitud. Inténtelo de nuevo.",
   },
   "ca-ES": CATALAN,
   "ca-ES-valencia": {
     ...CATALAN,
     heading: "Ací té el seu compte",
+    customInvalid: "Introduïsca un import, com ara 50 o 50,00",
     failed: "No s’ha pogut completar la sol·licitud. Torne-ho a provar.",
   },
   "gl-ES": {
@@ -93,7 +94,7 @@ export const SPAIN_GUEST_BILL_LABELS = {
     customBill: "Conta {amount}",
     customTip: "Propina {amount}",
     customBack: "Volver ás porcentaxes",
-    customInvalid: "Isto non é un importe",
+    customInvalid: "Introduza un importe, como 50 ou 50,00",
     failed: "Non se puido completar a solicitude. Ténteo de novo.",
   },
   "eu-ES": {
@@ -115,7 +116,7 @@ export const SPAIN_GUEST_BILL_LABELS = {
     customBill: "Kontua {amount}",
     customTip: "Eskupekoa {amount}",
     customBack: "Itzuli ehunekoetara",
-    customInvalid: "Hau ez da zenbateko bat",
+    customInvalid: "Idatzi zenbateko bat, adibidez 50 edo 50,00",
     failed: "Ezin izan da osatu. Saiatu berriro.",
   },
 } as const satisfies Readonly<Record<string, GuestBillLabels>>;

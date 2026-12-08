@@ -1515,9 +1515,9 @@ amount field. The field uses `inputmode="none"` to keep the device
 keyboard shut and accepts physical keys in the editable text box. A window holding it takes
 compact keys where full-size keys would make its body scroll (`DialogKeysFit` in
 `apps/till/src/widgets/compact-keys.ts`). Pass `locale` to write the amount and the keypad's decimal
-key in another language, such as the guest's; it defaults to the staff's. A screen whose keypad
-types into a field drawn `active` adds `keypadAmountEntryStyles` with the selector of the element
-holding both, as Cash and the guest's custom amount do.
+key in another language, such as the guest's; it defaults to the staff's. Cash and the guest's custom
+amount, which mark the field the keys type into rather than the keypad, add
+`keypadAmountEntryStyles` with the selector of the element holding both.
 
 A form says nothing about errors until the operator first presses its primary action (owner rule,
 2026-09-28). A dashboard number field also shows its own error when someone edits it and leaves

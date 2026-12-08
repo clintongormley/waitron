@@ -1112,6 +1112,15 @@ describe("till-guest-bill's custom amount", () => {
     expect(handBacks).toEqual([true]);
   });
 
+  it("holds keypad presses to what an amount can hold", async () => {
+    const { el } = await custom();
+    await press(el, "[data-guest-custom]");
+    await type(el, "45.123");
+    expect(field(el).value).toBe("45.12");
+    expect(root(el).querySelector("wt-price-input")!.error).toBe("");
+    expect(foot(el)[0]).toMatchObject({ variant: "primary", disabled: false });
+  });
+
   it("takes an edit typed into the field, so Done is off and hands back nothing for an entry that is not an amount", async () => {
     const { el, tips, handBacks } = await custom();
     await press(el, "[data-guest-custom]");
