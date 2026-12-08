@@ -487,6 +487,9 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     await press(el, "t1", "take-off");
 
     expect(refusal(el)).toBe(codeMessage("tab.already_open"));
+    expect(el.shadowRoot!.querySelector("[data-floor-refusal] [role=alert]")?.textContent).toBe(
+      codeMessage("tab.already_open"),
+    );
     expect(refreshes.count).toBe(1);
   });
 
