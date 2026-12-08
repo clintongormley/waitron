@@ -759,7 +759,7 @@ export class TillSentOrders extends LitElement {
   ): TemplateResult {
     const id = section.group?.id ?? "";
     const held = isHeld(section);
-    const label = held && fireInReminder ? t("table.group_held_later") : undefined;
+    const label = held && fireInReminder ? t("table.group_held_badge") : undefined;
     const released = servable(section.rows);
     const now = this.#displayNow();
     const opening = this.#opening;

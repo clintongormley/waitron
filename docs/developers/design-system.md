@@ -1121,7 +1121,8 @@ as plain text where a tight phone row needs it: an ancestor, or a `::part` rule 
 
 `wt-course-heading` uses a neutral badge for passive Held. Its `mark-label` supplies both the badge
 text and the words in the accessible heading. Use `mark-action` when staff can change the timing
-from the heading itself.
+from the heading itself. The `mark` part exposes the badge’s outer box. The text inside the badge
+uses the lozenge’s colour and font-size tokens.
 
 `scripts/status-badge-styles.test.ts` refuses a `.pill`, `.badge` or `.tag` class, or a `pill`,
 `badge` or `tag` part, in a `css` rule outside `wt-lozenge`, bar the files it lists with a reason.

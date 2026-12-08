@@ -212,6 +212,19 @@ it("draws passive Held with the shared grey badge and reads the words once in th
   expect(pill.boxShadow).toBe("none");
 });
 
+it("draws the Held timing button's edge when its fill matches the heading", async () => {
+  const el = await mount(
+    '<wt-course-heading mark="held" mark-label="Held" mark-action>Mains</wt-course-heading>',
+  );
+  el.style.setProperty("--wt-color-bg", "rgb(16, 18, 22)");
+  el.style.setProperty("--wt-color-surface-sunken", "rgb(16, 18, 22)");
+  el.style.setProperty("--wt-color-field-line", "rgb(125, 131, 144)");
+  el.style.setProperty("--wt-field-line-width", "1px");
+  const button = getComputedStyle(mark(el)!);
+  expect(button.backgroundColor).toBe(getComputedStyle(el).backgroundColor);
+  expect(button.boxShadow).toBe("rgb(125, 131, 144) 0px 0px 0px 1px inset");
+});
+
 it("paints the timing button with the venue font and the pill’s typography", async () => {
   const el = await mount(
     '<wt-course-heading mark="now" mark-label="Sends now" mark-action>Mains</wt-course-heading>',
