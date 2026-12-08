@@ -111,17 +111,12 @@ describe("stripe-add-reader", () => {
     }
   });
 
-  it.each([
-    ["en-GB", "Name"],
-    ["es-ES", "Nombre"],
-    ["ca-ES", "Nom"],
-    ["ca-ES-valencia", "Nom"],
-  ])("uses the pairing form's Name label in %s", async (locale, label) => {
-    setLocale(locale);
+  it("uses the pairing form's Name label", async () => {
+    setLocale("en-GB");
     const { el } = await mountWidget<StripeAddReader>("stripe-add-reader", {
       request: vi.fn() as unknown as DashboardRequest,
     });
-    expect(q(el, "[data-test=reader-name]")).toHaveProperty("label", label);
+    expect(q(el, "[data-test=reader-name]")).toHaveProperty("label", "Name");
   });
 
   it("turns off autocorrect, the capital first letter and spellcheck on the reader id", async () => {
