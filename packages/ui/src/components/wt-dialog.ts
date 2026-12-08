@@ -394,13 +394,6 @@ export class WtDialog extends LitElement {
 
   get openBlockStart(): number | undefined {
     if (!this.dialog?.open) return undefined;
-    const style = getComputedStyle(this.dialog);
-    // A keyboard temporarily moves the window into the visible area.
-    if (
-      parseFloat(style.getPropertyValue("--wt-keyboard-top")) > 0 ||
-      parseFloat(style.getPropertyValue("--wt-keyboard-inset")) > 0
-    )
-      return undefined;
     return this.dialog.getBoundingClientRect().top;
   }
 

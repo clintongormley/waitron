@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { cleanup, formMessageOf, host, mount } from "../test-helpers.js";
+import { cleanup, formMessageOf, frames, host, mount } from "../test-helpers.js";
 import {
   emailLabels as labels,
   fillEmail,
@@ -120,4 +120,74 @@ it("Cancel discards a refused draft and allows an empty reopen", async () => {
   form.open = true;
   await form.updateComplete;
   expect(dialog.querySelector("wt-input")!.value).toBe("");
+});
+
+it("opens with the cursor in the address field, keeping its changes inside", async () => {
+  const { field, fill } = await open();
+  const outside = vi.fn();
+  host.addEventListener("wt-change", outside);
+  await expect.poll(() => field.matches(":focus-within")).toBe(true);
+  await fill("ana@example.com");
+  expect(outside).not.toHaveBeenCalled();
+});
+
+it("closing it from outside, as after a sent email, reports no cancel", async () => {
+  const { form, dialog, fill } = await open();
+  const cancelled = vi.fn();
+  host.addEventListener("wt-invoice-email-cancel", cancelled);
+  await fill("ana@example.com");
+  const closed = new Promise((resolve) =>
+    dialog.addEventListener("wt-close", resolve, { once: true }),
+  );
+  form.open = false;
+  await closed;
+  expect(cancelled).not.toHaveBeenCalled();
+});
+
+it("a delivery refusal leaves focus on Send and stays through edits until Send is pressed", async () => {
+  const { form, field, send, sent, fill, actions } = await open();
+  await fill("ana@example.com");
+  send.focus();
+  form.refusal = { message: "Email is unavailable." };
+  await form.updateComplete;
+  await frames(1);
+  expect(send.matches(":focus-within")).toBe(true);
+  expect(field.matches(":focus-within")).toBe(false);
+  await fill("other@example.com");
+  expect(actions.error).toBe("Email is unavailable.");
+  send.click();
+  await form.updateComplete;
+  expect(sent.mock.calls).toEqual([["other@example.com"]]);
+  expect(actions.error).toBe("");
+});
+
+it("reopens without an error mark after a sent email dismissed it", async () => {
+  const { form, dialog, send, sent, fill } = await open();
+  await fill("ana@example.com");
+  send.click();
+  expect(sent).toHaveBeenCalledOnce();
+  form.dismiss();
+  await form.updateComplete;
+  form.open = true;
+  await form.updateComplete;
+  expect(dialog.querySelector("wt-input")!.error).toBe("");
+});
+
+it("Escape with a typed address asks first and stays open when the draft is kept", async () => {
+  await mount("<div></div>");
+  const asked = vi.fn(async () => "keep" as const);
+  const { form, field, coordinator } = await mountInvoiceEmailForm(host, {
+    withDrafts: true,
+    ask: asked,
+  });
+  await fillEmail(field!, "ana@example.com");
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(() => expect(asked).toHaveBeenCalledOnce());
+  await asked.mock.results[0]!.value;
+  await frames(1);
+  expect(form.open).toBe(true);
+  expect(field!.value).toBe("ana@example.com");
+  expect(coordinator!.isDirty()).toBe(true);
+  form.remove();
+  expect(coordinator!.isDirty()).toBe(false);
 });

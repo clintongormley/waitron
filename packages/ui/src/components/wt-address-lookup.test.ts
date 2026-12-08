@@ -950,3 +950,100 @@ test("search text follows the desktop field size and doubled browser text", asyn
     else document.documentElement.setAttribute("style", rootStyle);
   }
 });
+
+test("a saved street shows no list and no line, and the field is described by nothing", async () => {
+  const el = await mountLookup();
+  el.value = "Calle Mayor 1";
+  await el.updateComplete;
+  const list = el.shadowRoot!.querySelector<HTMLElement>('[role="listbox"]')!;
+  expect(list.getBoundingClientRect().height).toBe(0);
+  expect(status(el)).toBe("");
+  expect(input(el).hasAttribute("aria-describedby")).toBe(false);
+});
+
+test("the list's keys cancel their default action and mark the active suggestion", async () => {
+  const el = await mountLookup();
+  const press = (key: string) => {
+    const event = new KeyboardEvent("keydown", { key, cancelable: true });
+    input(el).dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  type(el, "Calle Mayor");
+  await settle(el);
+  expect(press("ArrowDown")).toBe(true);
+  await el.updateComplete;
+  expect(
+    options(el).map((row) => [row.getAttribute("aria-selected"), row.classList.contains("active")]),
+  ).toEqual([
+    ["true", true],
+    ["false", false],
+  ]);
+  expect(press("Enter")).toBe(true);
+  await settle(el);
+  expect(status(el)).toBe("");
+  type(el, "Calle Mayor 2");
+  await settle(el);
+  expect(options(el)).toHaveLength(2);
+  expect(press("Escape")).toBe(true);
+});
+
+test("asks for the street without leading spaces or trailing punctuation", async () => {
+  const provider = fakeProvider();
+  const el = await mountLookup(provider);
+  type(el, "  Calle Mayor,  ");
+  await settle(el);
+  expect(provider.calls.suggest.map(({ query }) => query)).toEqual(["Calle Mayor"]);
+});
+
+test("choosing a suggestion while a longer street waits for its pause drops that search", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const provider = fakeProvider();
+  const el = await mountLookup(provider, false, 300);
+  const chosen = vi.fn();
+  el.addEventListener("wt-address-chosen", chosen);
+  type(el, "Calle Mayor");
+  await vi.advanceTimersByTimeAsync(300);
+  await el.updateComplete;
+  type(el, "Calle Mayor 1");
+  options(el)[0]!.click();
+  await vi.advanceTimersByTimeAsync(300);
+  await el.updateComplete;
+  expect(chosen).toHaveBeenCalledOnce();
+  expect(provider.calls.suggest).toHaveLength(1);
+  expect(options(el)).toHaveLength(0);
+});
+
+test("a street the form replaces stops the search still on its way", async () => {
+  const signals: AbortSignal[] = [];
+  const el = await mountLookup(
+    fakeProvider([], {
+      suggest: (_query, signal) =>
+        new Promise((_resolve, reject) => {
+          signals.push(signal!);
+          signal!.addEventListener("abort", () => reject(new Error("aborted")));
+        }),
+    }),
+  );
+  type(el, "Calle Mayor");
+  await settle(el);
+  type(el, "Calle Mayor 1");
+  await settle(el);
+  expect(signals.map((signal) => signal.aborted)).toEqual([true, false]);
+  el.value = "Calle Real 2";
+  await el.updateComplete;
+  expect(signals[1]!.aborted).toBe(true);
+});
+
+test("typing before a provider arrives spends none of the automatic searches", async () => {
+  const provider = fakeProvider();
+  const el = await mountLookup(null);
+  for (const street of ["Calle A", "Calle B", "Calle C", "Calle D", "Calle E"]) {
+    type(el, street);
+    await settle(el);
+  }
+  el.provider = provider;
+  await el.updateComplete;
+  type(el, "Calle Mayor");
+  await settle(el);
+  expect(provider.calls.suggest).toHaveLength(1);
+});
