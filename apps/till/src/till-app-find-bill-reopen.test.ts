@@ -455,6 +455,7 @@ describe("Reopen bill from Find a bill opened on the floor", () => {
       expectedEdit: null,
       kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
       lines: [],
+      discounts: [],
     })),
   });
 
