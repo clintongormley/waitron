@@ -134,7 +134,14 @@ export class CancelCredit {
       this.close();
       return;
     }
-    const sending: CancelCrediting = { ...open, refusal: null, busy: true };
+    const { stopUnserved: lastStop, ...rest } = open;
+    const stops = stopUnserved ?? (override === undefined ? undefined : lastStop);
+    const sending: CancelCrediting = {
+      ...rest,
+      ...(stops ? { stopUnserved: stops } : {}),
+      refusal: null,
+      busy: true,
+    };
     this.host.cancelCrediting = sending;
     const sent = this.host.sentNow();
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
@@ -143,7 +150,8 @@ export class CancelCredit {
       if (open.mode === "split")
         answer = await this.host.api.splitAfterPrint(open.workingOrderId, {
           signal: limit.signal,
-          stopUnserved,
+          ...(stops ? { stopUnserved: stops } : {}),
+          ...(override ? { override } : {}),
         });
       else
         answer = await this.host.api.cancelOrder(open.workingOrderId, open.reason, override, {
@@ -295,7 +303,11 @@ export class CancelCredit {
   ): Promise<void> {
     if (this.#cancelCreditingNow(open.id) === null) return;
     const refusal = refusalOf(error);
-    if (unapproved && open.mode === "cancel" && refusal.code === "authorization.not_permitted") {
+    if (
+      unapproved &&
+      refusal.code === "authorization.not_permitted" &&
+      (open.mode === "cancel" || refusal.permission === "sale.refund")
+    ) {
       await this.#askCancelCreditApprover(open.id, refusal.permission);
       return;
     }

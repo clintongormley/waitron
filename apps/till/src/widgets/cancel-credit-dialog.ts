@@ -60,13 +60,16 @@ export function cancelCreditRefusalOf(error: unknown, refusal: DialogRefusal): C
 
 /** Who may approve a cancel refused for `permission`: `sale.void`'s holders, else `sale.rectify`'s. */
 export function cancelCreditApprovers(
-  api: Pick<TillApi, "listUnpaidDepartureAuthorizers" | "listCancelCreditAuthorizers">,
+  api: Pick<
+    TillApi,
+    "listUnpaidDepartureAuthorizers" | "listCancelCreditAuthorizers" | "listRefundAuthorizers"
+  >,
   permission: string | undefined,
   signal: AbortSignal,
 ): Promise<StaffMember[]> {
-  return permission === "sale.void"
-    ? api.listUnpaidDepartureAuthorizers({ signal })
-    : api.listCancelCreditAuthorizers({ signal });
+  if (permission === "sale.void") return api.listUnpaidDepartureAuthorizers({ signal });
+  if (permission === "sale.refund") return api.listRefundAuthorizers({ signal });
+  return api.listCancelCreditAuthorizers({ signal });
 }
 
 /** Whether a reopen that got no answer, finding the printed bill credited, was credited some other
