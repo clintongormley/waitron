@@ -28,32 +28,12 @@ import { optionalDocument, reportOptionalDocumentFailure } from "./optional-docu
 import { formatPaymentSlip } from "./payment-slip.js";
 import { movesMoney } from "./bill-payment-method.js";
 import { readReceiptOrder } from "./receipt-order.js";
-import {
-  deviceMayPrintReceipts,
-  resolvePaymentSlipPrinter,
-  type DevicePrinter,
-  type PrinterLookup,
-} from "./receipt-print.js";
+import { resolvePaymentSlipPrinter, type DevicePrinter } from "./receipt-print.js";
 import { storedDeviceOrigin } from "./request-config.js";
 import type { OriginConfig } from "./trading-context.js";
 import { knownZone } from "./venue-time-zone.js";
 
 type CardSlipRequest = { printerId: string; locale: string } | null | undefined;
-
-/** Whether a reader payment's slip is Waitron's to print, decided once as its row is made. */
-export async function readerSlipWanted(
-  tx: Transaction,
-  cfg: OriginConfig,
-  requested: boolean | undefined,
-  readerId: string | undefined,
-): Promise<boolean> {
-  if (requested !== true || !(await deviceMayPrintSlips(tx, cfg))) return false;
-  if (readerId !== undefined) {
-    const [reader] = await tx.select().from(cardReaders).where(eq(cardReaders.id, readerId));
-    if (reader?.printsOwnSlipAutomatically === true) return false;
-  }
-  return true;
-}
 
 export async function freezeWantedSlip(
   tx: Transaction,
@@ -185,59 +165,6 @@ async function orderSlipLocale(tx: Transaction, workingOrderId: string): Promise
     .from(workingOrders)
     .where(eq(workingOrders.id, workingOrderId));
   return order?.locale ?? (await readReceiptLanguage(tx)).locale;
-}
-
-async function deviceMayPrintSlips(tx: Transaction, cfg: OriginConfig): Promise<boolean> {
-  if (cfg.origin.source !== "device") return false;
-  return deviceMayPrintReceipts(tx, cfg.origin.deviceId);
-}
-
-/**
- * The slip a payer asked for, for cash or a card typed into another machine, queued in the
- * transaction that takes the payment. A device whose profile may not print receipts is offered no
- * slip, so asks nothing; otherwise a slip that cannot be queued is answered `slipPrintFailed` and
- * the payment stands.
- */
-export async function enqueueRequestedPaymentSlip(
-  tx: Transaction,
-  cfg: OriginConfig,
-  workingOrderId: string,
-  requested: boolean | undefined,
-  payment: {
-    id?: string;
-    method: "cash" | "card";
-    charged: number;
-    tip: number;
-    /** The cash handed over, in cents; null for a card. */
-    tendered: number | null;
-    paidAt: string;
-    reference: string | null;
-    machine: string | null;
-  },
-  printers: PrinterLookup,
-): Promise<{ slipPrintFailed?: true }> {
-  if (requested !== true || !(await deviceMayPrintSlips(tx, cfg))) return {};
-  const queued = await optionalDocument(
-    tx,
-    "enqueueRequestedPaymentSlip",
-    workingOrderId,
-    async () => {
-      const printer = await printers("payment_slip");
-      if (printer === undefined) return false;
-      const card = { scheme: null, last4: null, entryMode: null, authCode: null };
-      const locale = await orderSlipLocale(tx, workingOrderId);
-      await enqueueSlips(
-        tx,
-        printer,
-        workingOrderId,
-        [{ ...payment, ...card }],
-        locale,
-        payment.id,
-      );
-      return true;
-    },
-  );
-  return queued === true ? {} : { slipPrintFailed: true };
 }
 
 export async function printReceivedPaymentSlip(

@@ -498,11 +498,16 @@ describe("a part payment whose payer wants their own receipt", () => {
     await allowPrintReceipt();
     const third = await bill120();
     const asked = await jobCount();
-    const slipped = await readerCard(third.billId, "30.00", {
-      ownReceipt: true,
-      printCardSlip: true,
-    });
+    const slipped = await readerCard(third.billId, "30.00", { ownReceipt: true });
     expect(slipped.status).toBe(200);
+    const printed = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${third.billId}/payment-slip`,
+      { paymentId: (slipped.json as { payment: { id: string } }).payment.id },
+    );
+    expect(printed.status, JSON.stringify(printed.json)).toBe(200);
     const [askedAdvance] = await advancesOf(third.billId);
     const documents = (await jobsSince(asked)).filter((job) => job.kind === "document");
     expect(documents).toHaveLength(2);

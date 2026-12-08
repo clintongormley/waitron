@@ -12,9 +12,9 @@ type SaleDocument =
   | "refreshWaitingOriginal"
   | "deliverReissue";
 
-type PaymentSlip = "enqueueRequestedPaymentSlip" | "printSettledPaymentSlip";
+type PaymentSlip = "printSettledPaymentSlip";
 const isPaymentSlip = (operation: SaleDocument | PaymentSlip): operation is PaymentSlip =>
-  operation === "enqueueRequestedPaymentSlip" || operation === "printSettledPaymentSlip";
+  operation === "printSettledPaymentSlip";
 
 /** A payment slip can come before the sale exists, so it names the order. */
 export type OptionalDocumentDiagnostic = (

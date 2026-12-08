@@ -60,7 +60,6 @@ import { refuseDiscountsNotHolding } from "./bill-discounts-crystallise.js";
 import { assertStillSignedIn } from "./till-session.js";
 import { refuseChangedInvoice } from "./merge-invoice.js";
 import "./errors.js";
-import { enqueueRequestedPaymentSlip, readerSlipWanted } from "./payment-slip-print.js";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import type { Logger } from "./logger.js";
 import { refuseForDiskStop } from "./disk-full-state.js";
@@ -679,8 +678,6 @@ export async function beginBillPayment(
 
   await requireEconomicWrite(tx, cfg, deps.admission);
   if (state === "pending") await prepareIssueClock(tx, cfg, pinnedAt(deps.clock, reading));
-  const slipWanted =
-    state === "pending" && (await readerSlipWanted(tx, cfg, req.printCardSlip, deps.readerId));
   const float = req.method === "cash" ? await openWaiterFloat(tx, operator.personId) : undefined;
   const [payment] = await tx
     .insert(billPayments)
@@ -702,7 +699,6 @@ export async function beginBillPayment(
       source: cfg.origin.source,
       deviceId: cfg.origin.deviceId,
       receivedAt: state === "received" ? reading.instant.toISOString() : null,
-      slipWanted,
     })
     .returning();
   await captureBillPaymentAttendance(tx, payment!, attendance, {
@@ -867,22 +863,5 @@ async function takeBillPaymentWithin(
   );
   // An invoice issued or settled is answered, so with none `figures` still stand.
   if (invoice === null) await issueAdvanceIfOwed(tx, paidAt, cfg, payment, printers, figures);
-  const slip = await enqueueRequestedPaymentSlip(
-    tx,
-    cfg,
-    workingOrderId,
-    req.printCardSlip,
-    {
-      id: payment.id,
-      method: req.method,
-      charged: payment.applied + payment.tip,
-      tip: payment.tip,
-      tendered: payment.tendered,
-      paidAt: payment.receivedAt!,
-      reference: req.externalRef ?? null,
-      machine: outside.externalMachine ?? null,
-    },
-    printers,
-  );
-  return { ...(await resultOf(tx, deps, cfg, payment, invoice, figures?.meal)), ...slip };
+  return resultOf(tx, deps, cfg, payment, invoice, figures?.meal);
 }

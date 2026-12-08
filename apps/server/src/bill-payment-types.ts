@@ -57,7 +57,6 @@ export type CounterPayment = CounterPaymentBasket & {
 /** A payment request as taken: the ask, the allocation the operator saw, and its retry key. */
 export interface BillPaymentRequest extends BillPaymentAsk, OutsideCardDetails {
   submissionId: string;
-  printCardSlip?: boolean;
   /** A card only: `manual` is a card charged on a terminal the POS does not drive, `reader` one
    * the provider drives. */
   entry?: "manual" | "reader";
@@ -88,7 +87,6 @@ export interface BillPaymentRequest extends BillPaymentAsk, OutsideCardDetails {
 
 export interface BillPaymentResult {
   failureReason?: string;
-  slipPrintFailed?: true;
   /** The payment's state; a reader card's own answer is `declined`, `timeout` (still pending),
    * `network_unavailable` (failed, nothing charged). A retry whose own sign-in is open on an active
    * till (the first sign-in or a later one) answers the state it finds, except that Pay for items
