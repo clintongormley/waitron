@@ -1226,8 +1226,7 @@ Indica los comensales de cada mesa y confirma con el botón que lleva el nombre 
 ## Mover una cuenta o separar una mesa con platos en espera {#held-dishes-move}
 
 Una cuenta con platos en espera puede pasar a otra mesa con **Mover esta cuenta** o **Separar la
-mesa**. Al elegir los platos, la etiqueta **En espera** muestra el pase si el plato tiene uno.
-Allí los platos siguen en espera. Después cada mesa marcha su propio grupo: marchar uno no envía
+mesa**. Allí los platos siguen en espera. Después cada mesa marcha su propio grupo: marchar uno no envía
 ningún plato de la otra mesa.
 
 ## Traspasar una cuenta de Mostrador a otro departamento {#department-transfers}
