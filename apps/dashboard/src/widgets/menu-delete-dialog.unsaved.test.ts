@@ -139,7 +139,7 @@ it.each(["allowed", "refused"] as const)(
     if (signIn === "refused") {
       const signInAgain = vi
         .fn<NonNullable<typeof form.permissionContinuation>["signIn"]>()
-        .mockResolvedValue("signed-in");
+        .mockResolvedValue("stopped");
       form.permissionContinuation = {
         snapshot: () => ({ accountGeneration: 0, authenticated: true, permissions: [] }),
         subscribe: () => () => {},
@@ -158,6 +158,7 @@ it.each(["allowed", "refused"] as const)(
         signal: expect.any(AbortSignal),
       });
       expect(signInAgain.mock.calls[0]![0].signal.aborted).toBe(false);
+      await expect.element(resume).toBeVisible();
       expect(app.api.getMenuDeleteImpact).toHaveBeenCalledTimes(1);
       expect(submit().disabled).toBe(true);
       expect(app.deleted).toBe(false);
