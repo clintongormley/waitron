@@ -248,6 +248,7 @@ import { billHasUnsent, billUnsentText } from "../state/bill-unsent.js";
 import { apartInSetMenus } from "../state/portion-groups.js";
 import { type SentRow } from "../state/sent-sections.js";
 import {
+  freePickRows,
   pickGroups,
   pickRows,
   pickedLineIds,
@@ -977,6 +978,7 @@ export class TillTableOrderScreen extends LitElement {
   @state() private moveDishesTo: DishDestination | undefined = undefined;
   /** The rows Move dishes last drew, which a re-read's picks are tidied from. */
   #moveDishesDrawn?: DishSources & { rows: readonly PickRow[] };
+  #freePickRows = freePickRows();
   #dishGroups?: { sources: DishSources; groups: PickGroups };
   /** {@link moveDishesTo} while it is offered, as unsaved work last counted it. */
   #moveDishesCounted: DishDestination | undefined;
@@ -5398,7 +5400,6 @@ export class TillTableOrderScreen extends LitElement {
     };
     return moveDishesStep({
       rows,
-      sources,
       picks: this.moveDishesPicks,
       chosen,
       canMove,
@@ -5413,6 +5414,7 @@ export class TillTableOrderScreen extends LitElement {
       menuOf: setMenuNameOf(sources.setMenus?.dishes ?? [], sources.lines, (line) =>
         this.#nameForLine(line),
       ),
+      freeOf: this.#freePickRows(this.#dishGroupsFor(sources), sources.lines, sources.discounts),
       money: (amount) => this.#money(amount),
       hasTableTargets: () => this.#tableTargets().length > 0,
       tableName: table === undefined ? undefined : this.#targetTableName(table),

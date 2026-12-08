@@ -5,11 +5,13 @@ import {
   multiplyDecimal,
   subtractDecimal,
   sumDecimals,
+  type PendingDiscountView,
 } from "@waitron/shared";
 import type { BillBalance } from "../api/payments-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { billGross } from "./adjust-target.js";
 import { moneyPlus } from "./bill-payment.js";
+import { heldLinesFree } from "./discounted-whole.js";
 import { portionGroups } from "./portion-groups.js";
 
 /** Identical whole portions share a row with a count. Other portions get their own row. */
@@ -136,6 +138,28 @@ function rowOf(bill: PickGroups, group: PickGroup, picks: Picks, total: Decimal)
 export function pickRows(bill: PickGroups, picks: Picks): PickRow[] {
   const total = pickedTotal(bill, picks);
   return bill.groups.map((group) => rowOf(bill, group, picks, total));
+}
+
+/** Whether a row of `bill` is free by {@link heldLinesFree}, worked out once for each `bill`,
+ * `lines` and `discounts` it is given. */
+export function freePickRows(): (
+  bill: PickGroups,
+  lines: readonly TabLine[],
+  discounts: readonly PendingDiscountView[],
+) => (row: PickRow) => boolean {
+  let last: { inputs: unknown[]; freeOf: (row: PickRow) => boolean } | undefined;
+  return (bill, lines, discounts) => {
+    const inputs = [bill, lines, discounts];
+    if (last?.inputs.every((input, at) => input === inputs[at])) return last.freeOf;
+    const free = new Set(
+      bill.groups
+        .filter(({ members }) => heldLinesFree(members, lines, discounts))
+        .map(({ members }) => members[0]!.id),
+    );
+    const freeOf = (row: PickRow) => free.has(row.members[0]!.id);
+    last = { inputs, freeOf };
+    return freeOf;
+  };
 }
 
 export function pickedCount(row: PickRow, picks: Picks): number {
