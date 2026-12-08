@@ -236,7 +236,7 @@ const refusals: { name: string; summary: () => Response; words: (lang: "en" | "e
       words: (lang) =>
         lang === "en"
           ? "Deleting this setup needs the box's secure connection."
-          : "Para borrar esta configuración hace falta la conexión segura del servidor.",
+          : initialOwnerStrings.es.wipeInsecure,
     },
     {
       name: "the box answers setup.not_ready",
@@ -245,36 +245,36 @@ const refusals: { name: string; summary: () => Response; words: (lang: "en" | "e
       words: (lang) =>
         lang === "en"
           ? "Deleting this setup is not offered because of a fault in Waitron."
-          : "No se ofrece borrar esta configuración por un fallo de Waitron.",
+          : initialOwnerStrings.es.wipeFault,
     },
     ...(
       [
         [
           "may-have-filed",
+          "wipeMayHaveFiled",
           "This box cannot show that this setup sent nothing to AEAT, so deleting it is not offered.",
-          "Este servidor no puede demostrar que esta configuración no haya enviado nada a la AEAT, así que no se ofrece borrarla.",
         ],
         [
           "unexpected",
+          "wipeUnexpected",
           "This box finds files or data it does not expect, so deleting this setup is not offered.",
-          "Este servidor encuentra archivos o datos que no espera, así que no se ofrece borrar esta configuración.",
         ],
         [
           "too-large",
+          "wipeTooLarge",
           "This setup holds more than Start again can check, so deleting it is not offered.",
-          "Esta configuración guarda más de lo que Empezar de nuevo puede comprobar, así que no se ofrece borrarla.",
         ],
         [
           "unreadable",
+          "wipeUnreadable",
           "This box cannot read some of this setup's files, so deleting it is not offered.",
-          "Este servidor no puede leer algunos archivos de esta configuración, así que no se ofrece borrarla.",
         ],
       ] as const
-    ).map(([cause, en, es]) => ({
+    ).map(([cause, key, en]) => ({
       name: `the box answers setup.not_ready for ${cause}`,
       summary: () =>
         Response.json({ error: { code: "setup.not_ready", params: { cause } } }, { status: 503 }),
-      words: (lang: "en" | "es") => (lang === "en" ? en : es),
+      words: (lang: "en" | "es") => (lang === "en" ? en : initialOwnerStrings.es[key]),
     })),
   ];
 
