@@ -56,12 +56,13 @@ export function cancelBelowPaidView(
         ? t("cancel_below_paid.unknown")
         : fill(t("cancel_below_paid.paid"), { amount: money(paid) }),
     removals: standing.map((one) => {
-      const { value, what, the } = discountNames(one);
+      const takes = held.find(({ id }) => id === one.discountId)?.takes ?? null;
+      const { value, what, the } = discountNames(one, takes);
       const name = fill(t("bill_discount.remove_named"), { name: the });
       return {
         discountId: one.discountId,
         label:
-          one.action === "comp"
+          value === ""
             ? name
             : fill(
                 t(

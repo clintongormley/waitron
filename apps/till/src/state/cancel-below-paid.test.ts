@@ -111,6 +111,24 @@ describe("cancelBelowPaidView: dt-e 1's words", () => {
     expect(view.removing).toBe("d-10");
   });
 
+  it("names a comp by what the bill holds it taking off, as a discount of that amount, in English and Spanish", () => {
+    const takes = [{ id: "d-free", takes: "7.80" } as unknown as PendingDiscountView];
+    const english = cancelBelowPaidView([freeBurger], takes, "5.00", null)!.removals[0]!;
+    setLocale("es-ES");
+    const spanish = cancelBelowPaidView([freeBurger], takes, "5.00", null)!.removals[0]!;
+
+    expect([english.label, english.name, english.removed]).toEqual([
+      "Remove the €7.80 off",
+      "Remove the €7.80 off the Burger",
+      "€7.80 off the Burger removed",
+    ]);
+    expect([spanish.label, spanish.name, spanish.removed].map(plain)).toEqual([
+      "Quitar el descuento de 7,80 €",
+      "Quitar el descuento de 7,80 € en Burger",
+      "Quitado: descuento de 7,80 € en Burger",
+    ]);
+  });
+
   it("is null once no listed discount is held", () => {
     expect(cancelBelowPaidView([fiveOff], held("d-other"), "5.00", null)).toBeNull();
   });

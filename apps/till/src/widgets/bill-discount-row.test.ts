@@ -370,9 +370,9 @@ describe("under a dish", () => {
 
     expect(heard).toEqual([
       "10% off the Burger removed",
-      "Free on the Burger removed",
+      "€14.50 off the Burger removed",
       "Quitado: descuento del 10\u00a0% en Burger",
-      "Quitado: Burger gratis",
+      "Quitado: descuento de 14,50\u00a0€ en Burger",
     ]);
   });
 
@@ -397,9 +397,52 @@ describe("under a dish", () => {
 
     expect([...english, ...spanish]).toEqual([
       "Remove 10% off the Burger",
-      "Remove Free on the Burger",
+      "Remove €14.50 off the Burger",
       "Quitar descuento del 10\u00a0% en Burger",
+      "Quitar descuento de 14,50\u00a0€ en Burger",
+    ]);
+  });
+
+  it("names a dish's Free that no longer takes anything as Free, never as €0.00 off, in English and Spanish", async () => {
+    const free = (over: Partial<PendingDiscountView>): PendingDiscountView => ({
+      ...burgerShare,
+      origin: "given",
+      action: "comp",
+      percentBp: null,
+      amount: null,
+      ...over,
+    });
+    const discounts = view([
+      free({ id: "d-gone", holds: "set_menu_gone", takes: "14.50" }),
+      free({ id: "d-zero", takes: "0.00" }),
+    ]);
+    const heard: string[] = [];
+    host.addEventListener("remove-discount", (event) =>
+      heard.push((event as CustomEvent<RemoveDiscountDetail>).detail.removed),
+    );
+    const spoken: (string | null)[] = [];
+    const press = async () => {
+      for (const row of await drawn(discountsUnder(discounts, ["burger"], true))) {
+        spoken.push(remove(row).getAttribute("aria-label"));
+        remove(row).click();
+      }
+    };
+
+    await press();
+    setLocale("es");
+    await press();
+
+    expect(spoken).toEqual([
+      "Remove Free on the Burger",
+      "Remove Free on the Burger",
       "Quitar Burger gratis",
+      "Quitar Burger gratis",
+    ]);
+    expect(heard).toEqual([
+      "Free on the Burger removed",
+      "Free on the Burger removed",
+      "Quitado: Burger gratis",
+      "Quitado: Burger gratis",
     ]);
   });
 

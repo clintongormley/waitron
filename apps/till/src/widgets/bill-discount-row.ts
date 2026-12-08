@@ -290,11 +290,10 @@ export class TillBillDiscountRow extends LitElement {
   #name(): string {
     if (this.form !== "dish") return this.label;
     const kind = this.discount.target.kind === "set_menu" ? "set_menu" : "dish";
-    const { what } = discountNames({
-      ...this.discount,
-      discountId: this.discount.id,
-      on: { kind, targetName: this.dishName },
-    });
+    const { what } = discountNames(
+      { ...this.discount, discountId: this.discount.id, on: { kind, targetName: this.dishName } },
+      this.discount.holds === "set_menu_gone" ? null : this.discount.takes,
+    );
     return what;
   }
 
