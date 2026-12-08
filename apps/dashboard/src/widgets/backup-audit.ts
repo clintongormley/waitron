@@ -8,7 +8,9 @@ import "@waitron/ui/src/components/wt-data-table.js";
 import {
   decimal,
   formatMoney,
+  formatAbsoluteDate,
   formatClockTime,
+  formatZoneName,
   formatRecentMinute,
   subscribeLocalDay,
 } from "@waitron/shared";
@@ -146,6 +148,8 @@ export class BackupAudit extends LitElement {
       <wt-combobox
         name="paired-status"
         label=${t("payments.reader_col_status")}
+        searchPlaceholder=${t("categories.combobox_search")}
+        noResultsLabel=${t("categories.combobox_no_results")}
         preserve-order
         .value=${this.statusFilter}
         .options=${statusFilters.map((value) => ({ value, label: t(`payments.paired.${value}`) }))}
@@ -175,6 +179,7 @@ export class BackupAudit extends LitElement {
   }
   override render() {
     const audit = this.audit;
+    const locale = currentLocale();
     const refunds = audit?.refundAudit;
     const charge = (row: { amount: string; settledAt: string; references: string[] }) =>
       html` <p>
@@ -210,7 +215,10 @@ export class BackupAudit extends LitElement {
       ${
         audit
           ? html`
-              <p>${audit.day} · ${audit.timeZone}</p>
+              <p>
+                ${formatAbsoluteDate(audit.day, locale)} ·
+                ${formatZoneName(Date.parse(audit.day), locale, audit.timeZone, "longGeneric")}
+              </p>
               ${this.#paired(audit)}
               ${audit.complete ? nothing : html`<p role="status">${t("payments.backup.incomplete")}</p>`}
               ${

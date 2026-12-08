@@ -3,6 +3,7 @@ import { LiveData } from "@waitron/dashboard-kit";
 import type { DashboardApi } from "../api/client.js";
 import { setLocale } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
+import { catalanPaymentChecks } from "../i18n/strings/payment-checks.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import "./payments-screen.js";
 import type { PaymentsScreen } from "./payments-screen.js";
@@ -12,9 +13,22 @@ afterEach(() => {
   setLocale("en");
 });
 
-it.each(["en", "es"] as const)(
+it.each([
+  ["en", "Refund confirmed", "Check SumUp before refunding"],
+  ["es", es["payments.abandoned.confirmed"], es["payments.abandoned.unconfirmed"]],
+  [
+    "ca-ES",
+    catalanPaymentChecks["payments.abandoned.confirmed"],
+    "Comprova-ho a SumUp abans de retornar els diners",
+  ],
+  [
+    "ca-ES-valencia",
+    catalanPaymentChecks["payments.abandoned.confirmed"],
+    "Comprova-ho a SumUp abans de retornar els diners",
+  ],
+] as const)(
   "shows confirmed and unconfirmed refunds in %s and refreshes passively",
-  async (locale) => {
+  async (locale, confirmed, warning) => {
     setLocale(locale);
     const rows = ["confirmed", "unconfirmed"].map((outcome) => ({
       paymentRef: `lost-${outcome}`,
@@ -53,12 +67,8 @@ it.each(["en", "es"] as const)(
     );
     const section = el.shadowRoot!.querySelector('[data-test="abandoned-refunds"]')!;
     expect(section.textContent).toContain("lost-confirmed");
-    expect(section.textContent).toContain(
-      locale === "en" ? "Refund confirmed" : es["payments.abandoned.confirmed"],
-    );
-    expect(section.textContent).toContain(
-      locale === "en" ? "Check SumUp before refunding" : es["payments.abandoned.unconfirmed"],
-    );
+    expect(section.textContent).toContain(confirmed);
+    expect(section.textContent).toContain(warning);
     expect(section.querySelectorAll("button, wt-button")).toHaveLength(0);
     expect(section.querySelector("time")?.getAttribute("datetime")).toBe(
       "2026-07-01T12:00:00.000Z",

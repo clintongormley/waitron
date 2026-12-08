@@ -4,6 +4,7 @@ import type { LitElement } from "lit";
 import type { WtInput } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { DashboardApi } from "../api/client.js";
+import { catalanPaymentChecks } from "../i18n/strings/payment-checks.js";
 import { setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import "../screens/payments-screen.js";
@@ -102,6 +103,64 @@ const result = {
   ],
 };
 
+it.each([
+  ["ca-ES", "Cerca"],
+  ["ca-ES-valencia", "Busca"],
+] as const)(
+  "labels the SumUp comparison and filters matched rows by the translated status in %s",
+  async (locale, search) => {
+    setLocale(locale);
+    const refund = result.refundAudit.matches[0]!;
+    const refundAudit = {
+      ...result.refundAudit,
+      exceptions: [
+        {
+          ...refund,
+          reason: "missing_reference",
+          processorRef: null,
+          providerRefundRef: null,
+          paymentRef: "missing-reference",
+        },
+        { ...refund, reason: "void", paymentRef: "recorded-void" },
+      ],
+    };
+    const api = new DashboardApi("", async () => Response.json({ ...result, refundAudit }));
+    const { el } = await mountWidget<LitElement>("dashboard-backup-audit", { api } as never);
+    const status = () => el.shadowRoot!.querySelector("wt-combobox")!;
+    await expect.poll(() => status()?.label).toBe("Estat");
+    expect(el.shadowRoot!.querySelector("section")!.getAttribute("aria-label")).toBe(
+      catalanPaymentChecks["payments.backup.title"],
+    );
+    expect(status().options.find(({ value }) => value === "matched")?.label).toBe("Coincident");
+    const table = () => el.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
+    expect.soft(el.shadowRoot!.textContent).toMatch(/1 amb coincid[^·]+ · 2 per comprovar/);
+    await expect.poll(() => table().textContent).toContain("Retornat en part abans de comprovar");
+    await chooseOption(status(), "matched");
+    await expect.poll(() => table().textContent).toContain("Coincident");
+    await expect.poll(() => table().textContent).toContain("Retornat abans de comprovar");
+
+    const entry = (ref: string) =>
+      [...el.shadowRoot!.querySelectorAll("li")].find((row) => row.textContent?.includes(ref))!;
+    for (const ref of ["recorded-42", "ambiguous-8", "unknown-9"]) {
+      expect(entry(ref).lastElementChild?.textContent).toContain("comprova-ho a SumUp");
+    }
+    expect(entry("missing-reference").firstElementChild?.textContent).toContain(
+      "Comprova-ho a SumUp",
+    );
+    expect(entry("recorded-void").firstElementChild?.textContent).toContain(
+      "quin resultat consta a SumUp",
+    );
+    expect(el.shadowRoot!.textContent).toContain("Comprova els motius i les hores");
+    await userEvent.click(status().shadowRoot!.querySelector('[role="combobox"]')!);
+    const input = status().shadowRoot!.querySelector("input")!;
+    expect.soft(input.placeholder).toBe(search);
+    await userEvent.fill(input, "unmatchable");
+    await expect
+      .poll(() => status().shadowRoot!.querySelector(".empty")?.textContent)
+      .toBe("Cap resultat");
+  },
+);
+
 it("shows standalone matches and exceptions, filters paired readers and reads a changed day passively", async () => {
   const changedDay = {
     ...result,
@@ -115,6 +174,7 @@ it("shows standalone matches and exceptions, filters paired readers and reads a 
   const api = new DashboardApi("", fetch, undefined, activity);
   const { el } = await mountWidget<LitElement>("dashboard-backup-audit", { api } as never);
   await expect.poll(() => el.shadowRoot?.textContent).toContain("Backup Solo");
+  expect(el.shadowRoot!.textContent).toMatch(/1 Jul 2026 ·\s+Central European Time/);
   for (const text of [
     "operation-7",
     "manual-7",

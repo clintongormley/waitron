@@ -536,6 +536,13 @@ it("has a sentence of its own for each refusal of a stuck card payment's check",
   }
 });
 
+it.each([
+  ["ca-ES", "aquest proveïdor de targetes"],
+  ["ca-ES-valencia", "este proveïdor de targetes"],
+] as const)("names the provider that Waitron cannot query in %s", (locale, provider) => {
+  expect(codeMessage("payment.resolve_unsupported", locale)).toContain(provider);
+});
+
 it("has the sentence of its own for each refusal of recording a held payment's outcome", () => {
   expect(codeMessage("payment.hold_not_found", "en")).toBe("That payment is no longer held.");
   expect(codeMessage("payment.hold_not_found", "es")).toBe("Ese pago ya no está retenido.");
