@@ -771,8 +771,8 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
 
 - **A1879. Refusals say what failed.** Apply the [6 December form decision](developers/design-system.md#forms)
   to the remaining forms, including Till payment and table order, other Till dialogs and box pages.
-  In Setup, check provisioning and the remaining backup review and restore refusals, including
-  a browser blocking the recovery pack's Print action.
+  In Setup, check provisioning, the remaining backup review and restore refusals, and address
+  lookup when the box cannot fill a selected address.
   Check Cloud emergency start's fallback when the venue's Cloud copy cannot be reached or a request
   fails for an unknown reason.
   Keep the fiscal module wording and shared recovery-pack master-key refusals together.
