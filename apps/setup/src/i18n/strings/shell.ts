@@ -74,9 +74,9 @@ export const shellEn = {
   "shell.review.request_invalid_field": "The box rejected the details (field: {field}).",
   "shell.review.email_invalid": "The admin email address is invalid.",
 
-  "shell.fiscal_test.required": "Run an accepted fiscal test before activating production.",
-  "shell.fiscal_test.could_not_run":
-    "The fiscal test could not run. Check the connection and try again.",
+  "shell.fiscal_test.required":
+    "Production could not be activated without an accepted fiscal test.",
+  "shell.fiscal_test.could_not_run": "Request unsuccessful, please try again.",
 
   "shell.provision.usb_demo_refused": "Demo is unavailable on this box.",
   "shell.provision.throwaway_refused":
@@ -276,9 +276,9 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.review.request_invalid_field": "El servidor ha rechazado los datos (campo: {field}).",
   "shell.review.email_invalid": "El correo del administrador no es válido.",
 
-  "shell.fiscal_test.required": "Haz una prueba fiscal aceptada antes de activar la producción.",
-  "shell.fiscal_test.could_not_run":
-    "No se ha podido hacer la prueba fiscal. Comprueba la conexión e inténtalo de nuevo.",
+  "shell.fiscal_test.required":
+    "No se ha podido activar el entorno de producción sin una prueba fiscal aceptada.",
+  "shell.fiscal_test.could_not_run": "No se pudo completar la solicitud. Inténtalo de nuevo.",
 
   "shell.provision.usb_demo_refused": "Demostración no está disponible en este servidor.",
   "shell.provision.throwaway_refused":
@@ -489,9 +489,8 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.review.email_invalid": "L’adreça electrònica d’administració no és vàlida.",
 
   "shell.fiscal_test.required":
-    "Fes una prova fiscal que s’accepti abans d’activar l’entorn de producció.",
-  "shell.fiscal_test.could_not_run":
-    "No s’ha pogut fer la prova fiscal. Comprova la connexió i torna-ho a provar.",
+    "No s’ha pogut activar l’entorn de producció sense una prova fiscal acceptada.",
+  "shell.fiscal_test.could_not_run": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
 
   "shell.provision.usb_demo_refused": "La demostració no està disponible al servidor.",
   "shell.provision.throwaway_refused":
@@ -640,8 +639,6 @@ export const shellValencia = {
     "La configuració necessita una connexió segura per a mostrar-te la clau mestra.",
   "shell.operation_conflict":
     "Les dades de configuració que conserva el servidor no coincidixen amb les de la sol·licitud. El servidor no ha fet l’operació.",
-  "shell.fiscal_test.required":
-    "Fes una prova fiscal que s’accepte abans d’activar l’entorn de producció.",
   "shell.provision.usb_demo_refused": "La demostració no està disponible al servidor.",
   "shell.provision.throwaway_refused":
     "El servidor està marcat per a producció. No oferix Demostració ni Prepara el teu restaurant.",
