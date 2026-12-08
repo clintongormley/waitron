@@ -64,13 +64,13 @@ describe.each(["light", "dark"] as const)(
         "setup-restore-bucket-screen",
         {
           liveSince: "2026-09-23T11:58:00.000Z",
-          errorMessage: "Check your answer about the old box.",
+          errorMessage: "Your answer about the old box was not accepted.",
           invalidField: "oldBoxGone",
         },
         theme,
       );
       expect(el.shadowRoot!.querySelector("#old-box-gone-error")!.textContent).toBe(
-        "Check your answer about the old box.",
+        "Your answer about the old box was not accepted.",
       );
       await expectNoA11yViolations(host);
     });
@@ -80,13 +80,13 @@ describe.each(["light", "dark"] as const)(
         "setup-restore-bucket-screen",
         {
           venue: { legalName: "Waitron SL", taxId: "89890001K", venueName: "Local" },
-          errorMessage: "Check the confirmation that this is your business.",
+          errorMessage: "The confirmation that this is your business was not accepted.",
           invalidField: "venueConfirmed",
         },
         theme,
       );
       expect(el.shadowRoot!.querySelector("#venue-confirmed-error")!.textContent).toBe(
-        "Check the confirmation that this is your business.",
+        "The confirmation that this is your business was not accepted.",
       );
       await expectNoA11yViolations(host);
     });

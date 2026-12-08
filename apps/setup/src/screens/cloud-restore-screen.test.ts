@@ -578,8 +578,8 @@ describe("Cloud restore screen listing what is still unanswered", () => {
 });
 
 describe("Cloud restore screen showing the server's refusal of a detail", () => {
-  const CHECK_OLD_BOX = "Check your answer about the old box.";
-  const CHECK_POINT = "Check the approved snapshot.";
+  const CHECK_OLD_BOX = "Your answer about the old box was not accepted.";
+  const CHECK_POINT = "The approved snapshot was not accepted.";
 
   it("drops the old-server refusal once the owner changes the tick box", async () => {
     const { el } = await mountWidget<SetupCloudRestoreScreen>("setup-cloud-restore-screen", {
@@ -625,7 +625,7 @@ describe("Cloud restore screen showing the server's refusal of a detail", () => 
     expect(fieldMessages(el)).toEqual([CHECK_OLD_BOX]);
     await tick(el, "[data-test=old-box-gone]");
     expect(fieldMessages(el)).toEqual([]);
-    el.errorMessage = "Still check your answer about the old box.";
+    el.errorMessage = "The box did not accept the latest answer.";
     await el.updateComplete;
     expect(fieldMessages(el)).toEqual([]);
   });

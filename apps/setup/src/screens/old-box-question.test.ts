@@ -84,9 +84,12 @@ it.each([
 });
 
 it("shows the server's refusal under the checkbox and points the checkbox at it", () => {
-  const host = mount({ invalid: false, refusal: "Check your answer about the old box." });
+  const host = mount({
+    invalid: false,
+    refusal: "Your answer about the old box was not accepted.",
+  });
   expect(text(host.querySelector("#old-box-gone-error")!)).toBe(
-    "Check your answer about the old box.",
+    "Your answer about the old box was not accepted.",
   );
   const box = host.querySelector("[data-test=old-box-gone]")!;
   expect(box.getAttribute("aria-invalid")).toBe("true");
@@ -94,6 +97,6 @@ it("shows the server's refusal under the checkbox and points the checkbox at it"
 });
 
 it("says the question is unanswered rather than repeating the server's refusal", () => {
-  const host = mount({ invalid: true, refusal: "Check your answer about the old box." });
+  const host = mount({ invalid: true, refusal: "Your answer about the old box was not accepted." });
   expect(text(host.querySelector("#old-box-gone-error")!)).toBe(oldBoxProblem());
 });

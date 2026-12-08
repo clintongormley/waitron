@@ -372,7 +372,7 @@ describe("SetupRestoreBucketScreen", () => {
       oldBoxGone: false,
       venueConfirmed: null,
     };
-    const REFUSAL = "Check your backup location's details.";
+    const REFUSAL = "The backup location details are incomplete or invalid.";
 
     it("shows it under that field and focuses it, leaving Restore working", async () => {
       const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {
@@ -445,13 +445,13 @@ describe("SetupRestoreBucketScreen", () => {
         "oldBoxGone",
         { liveSince: "2026-09-23T11:58:00.000Z" },
         "old-box-gone",
-        "Check your answer about the old box.",
+        "Your answer about the old box was not accepted.",
       ],
       [
         "venueConfirmed",
         { venue: VENUE },
         "venue-confirmed",
-        "Check the confirmation that this is your business.",
+        "The confirmation that this is your business was not accepted.",
       ],
     ] as const;
 
