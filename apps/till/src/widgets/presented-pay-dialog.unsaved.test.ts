@@ -164,7 +164,7 @@ it("a typed operation number counts, compared trimmed", async () => {
     .dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
   expect((await question(app)).open).toBe(true);
   await answer(app, "keep");
-  click(form, "[data-presented-pay-take]");
+  click(form, "[data-pay-continue]");
   await expect.poll(() => app.paid.length).toBe(1);
   expect(app.paid).toEqual([
     { method: "manual", externalProvider: "other", externalRef: "slip-9" },
@@ -264,27 +264,5 @@ it("a removed sheet holds nothing", async () => {
   await openCash(form);
   await fill(form, "tendered", "40.00");
   form.remove();
-  expect(unload()).toBe(false);
-});
-
-it("outside-card details alone protect the draft and normalized reverts are clean", async () => {
-  const { form } = await mount();
-  form.sumUpConnected = true;
-  await form.updateComplete;
-  click(form, "[data-quiet-pay-manual]");
-  await form.updateComplete;
-  expect(unload()).toBe(false);
-  await fill(form, "externalMachine", " Spare ");
-  expect(unload()).toBe(true);
-  await fill(form, "externalMachine", "   ");
-  expect(unload()).toBe(false);
-  const providers = page
-    .elementLocator(form)
-    .getByRole("radiogroup", { name: t("tender.outside_source") });
-  await providers.getByRole("radio", { name: t("tender.outside_other") }).click();
-  await form.updateComplete;
-  expect(unload()).toBe(true);
-  await providers.getByRole("radio", { name: t("tender.outside_sumup") }).click();
-  await form.updateComplete;
   expect(unload()).toBe(false);
 });

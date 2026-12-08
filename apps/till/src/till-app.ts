@@ -7736,6 +7736,8 @@ export class TillApp extends LitElement {
     return html`<till-presented-pay-dialog
       .panelInset=${this.#payOrderPanePlacement(open).start}
       .sumUpConnected=${this.sumUpConnected}
+      .otherCardMachines=${this.otherCardMachines}
+      .otherCardMachineVenue=${this.issuer?.nif}
       .checkTimeOffered=${this.checkTimeOffered}
       .open=${true}
       .amount=${bill.outstanding}
@@ -11637,6 +11639,9 @@ export class TillApp extends LitElement {
     refuse: (id, error) => this.#showPresentedRefusal(id, this.#counterRefusal(error)),
     unanswered: (billId) => this.#unansweredWholePayments.get(billId)?.tender,
     close: (id) => this.#closePresented(id),
+    showRefusal: (id, refusal) => this.#showPresentedRefusal(id, refusal),
+    rereadSetup: () => this.#noteSetupRevision(undefined, true),
+    rememberMachine: (machine) => tillStorage.rememberOtherCardMachine(this.issuer?.nif, machine),
   });
 
   async #payPresentedOnReader(

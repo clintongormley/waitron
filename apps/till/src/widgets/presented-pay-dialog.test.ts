@@ -57,7 +57,7 @@ const actions = (el: TillPresentedPayDialog) =>
   root(el).querySelector<HTMLElement & { error: string }>("wt-form-actions")!;
 const charge = (el: TillPresentedPayDialog) =>
   root(el).querySelector<HTMLElement & { disabled: boolean; loading: boolean }>(
-    "[data-presented-pay-take], [data-quiet-pay-card]",
+    "[data-pay-continue], [data-quiet-pay-card]",
   )!;
 const row = (el: TillPresentedPayDialog) => root(el).querySelector("till-device-sheet");
 const opened = (el: TillPresentedPayDialog) =>
@@ -393,29 +393,6 @@ describe("till-presented-pay-dialog: in cash and on another machine", () => {
     expect(paid).toEqual([{ method: "cash", tendered: "62.40" }]);
   });
 
-  it.each([
-    [true, "connected_account", 2],
-    [false, "other", 0],
-  ] as const)(
-    "records the default card source with SumUp connected=%s",
-    async (sumUpConnected, source, count) => {
-      const el = await mount({ sumUpConnected });
-      const paid = capture<PresentedPayDetail>(el, "presented-pay");
-      await pick(el, "manual");
-
-      const sources = page
-        .elementLocator(el)
-        .getByRole("radiogroup", { name: t("tender.outside_source") });
-      expect(sources.getByRole("radio").elements()).toHaveLength(count);
-      if (sumUpConnected)
-        await expect
-          .element(sources.getByRole("radio", { name: t("tender.outside_sumup") }))
-          .toBeChecked();
-      await take(el);
-      expect(paid).toEqual([{ method: "manual", externalProvider: source }]);
-    },
-  );
-
   it("offers no slip choice before paying", async () => {
     const el = await mount();
     await pick(el, "cash");
@@ -426,58 +403,56 @@ describe("till-presented-pay-dialog: in cash and on another machine", () => {
     expect(paid).toEqual([{ method: "cash", tendered: "70" }]);
   });
 
-  it("Other card machine sends manual, with the operation number only when typed", async () => {
-    const el = await mount({ sumUpConnected: true });
-    const paid = capture<PresentedPayDetail>(el, "presented-pay");
-    await pick(el, "manual");
-
-    expect(field(el, "externalRef")!.required).toBe(false);
-    expect(root(el).querySelector("wt-top-bar")!.backLabel).toBe(t("action.pay"));
-    expect(row(el)).not.toBeNull();
-    await take(el);
-    await type(el, "externalRef", " 4821 ");
-    await page
-      .elementLocator(el)
-      .getByRole("radio", { name: t("tender.outside_other") })
-      .click();
-    await el.updateComplete;
-    await type(el, "externalMachine", "Bank counter");
-    await take(el);
-    expect(paid).toEqual([
-      { method: "manual", externalProvider: "connected_account" },
-      {
-        method: "manual",
-        externalRef: "4821",
-        externalProvider: "other",
-        externalMachine: "Bank counter",
-      },
-    ]);
-  });
-
   it("Other card machine needs no reader", async () => {
     const el = await mount({ equipment: null });
     await pick(el, "manual");
     expect(charge(el).disabled).toBe(false);
   });
+});
 
-  it.each([
-    ["en-GB", "80.52", "It went through · €80.52"],
-    ["es-ES", "62.40", es["presented_pay.manual_accepted"].replace("{amount}", "62,40 €")],
-  ] as const)(
-    "shows the amount being recorded on the other-machine button in %s",
-    async (locale, amount, label) => {
-      const previous = currentLocale();
-      setLocale(locale);
-      try {
-        const el = await mount({ amount });
-        await pick(el, "manual");
+describe("till-presented-pay-dialog: Other card machine is the shared screen", () => {
+  const bbva = { id: "bbva", name: "BBVA", paysInto: "other" } as const;
+  const sabadell = { id: "sabadell", name: "Sabadell", paysInto: "other" } as const;
+  const venue = "presented-pay-machines";
+  const picker = (el: TillPresentedPayDialog) =>
+    root(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      'wt-combobox[name="otherCardMachineId"]',
+    );
+  async function openOther() {
+    localStorage.setItem(`waitron.otherCardMachine.${venue}`, bbva.id);
+    onTestFinished(() => localStorage.removeItem(`waitron.otherCardMachine.${venue}`));
+    const el = await mount({ otherCardMachines: [bbva, sabadell], otherCardMachineVenue: venue });
+    await pick(el, "manual");
+    return el;
+  }
 
-        expect(text(charge(el))).toBe(label);
-      } finally {
-        setLocale(previous);
-      }
-    },
-  );
+  it("opens with the remembered machine and records it with the trimmed operation number", async () => {
+    const el = await openOther();
+    const paid = capture<PresentedPayDetail>(el, "presented-pay");
+    expect(picker(el)!.value).toBe(bbva.id);
+    await type(el, "externalRef", " 4821 ");
+    await userEvent.click(root(el).querySelector("[data-pay-continue]")!);
+    expect(paid).toEqual([{ method: "manual", externalRef: "4821", otherCardMachineId: bbva.id }]);
+  });
+
+  it("It was declined returns to Pay and sends nothing", async () => {
+    const el = await openOther();
+    const paid = capture<PresentedPayDetail>(el, "presented-pay");
+    await userEvent.click(root(el).querySelector("[data-other-card-declined]")!);
+    await el.updateComplete;
+    expect(picker(el)).toBeNull();
+    expect(methods(el)).toEqual(["card", "cash", "manual"]);
+    expect(paid).toEqual([]);
+  });
+
+  it("a refusal naming the machine clears the choice and marks the picker", async () => {
+    const el = await openOther();
+    el.refusal = { code: "management.request_invalid", field: "otherCardMachineId" };
+    await el.updateComplete;
+    expect(picker(el)!.value).toBe("");
+    expect(picker(el)!.error).toBe(t("other_card.removed"));
+    expect(root(el).querySelector<HTMLButtonElement>("[data-pay-continue]")!.disabled).toBe(true);
+  });
 });
 
 describe("till-presented-pay-dialog: refusals, busy and closing", () => {
@@ -501,18 +476,6 @@ describe("till-presented-pay-dialog: refusals, busy and closing", () => {
     await type(el, "tendered", "80");
     expect(field(el, "tendered")!.error).toBe("");
     expect(cashActions().error).toBe("");
-  });
-
-  it("a refusal naming the operation number shows under it on Other card machine", async () => {
-    const el = await mount({
-      refusal: { code: "management.request_invalid", field: "externalRef" },
-    });
-    expect(actions(el).error).toBe(codeMessage("management.request_invalid"));
-
-    await pick(el, "manual");
-    expect(field(el, "externalRef")!.error).toBe(codeMessage("management.request_invalid"));
-    await type(el, "externalRef", "4821");
-    expect(field(el, "externalRef")!.error).toBe("");
   });
 
   it("a refusal naming a field not shown goes above the action", async () => {

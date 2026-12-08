@@ -2,6 +2,7 @@ import { isNetworkFailure } from "../api/client.js";
 import type { PartyBill } from "../api/floor-api.js";
 import { outsideCardValues } from "../widgets/outside-card.js";
 import type { PresentedPayDetail } from "../widgets/presented-pay-dialog.js";
+import type { PayRefusal } from "../widgets/pay-refusal.js";
 import type { ConfirmPaymentDetail } from "../widgets/tender-pay.js";
 import type { CounterError } from "./counter-error.js";
 import { unknownAfterRefusalBeforeRoute, wholeTabErrorOf } from "./sale-refusals.js";
@@ -23,6 +24,9 @@ interface PresentedTenderHost {
   refuse(id: number, error: CounterError): void;
   unanswered(billId: string): ConfirmPaymentDetail | undefined;
   close(id: number): void;
+  showRefusal(id: number, refusal: PayRefusal): void;
+  rereadSetup(): void;
+  rememberMachine(machineId: string): void;
 }
 
 export class PresentedTender {
@@ -48,7 +52,9 @@ export class PresentedTender {
             method: "card",
             amount: bill.outstanding,
             ...(detail.externalRef === undefined ? {} : { externalRef: detail.externalRef }),
-            ...outsideCardValues(detail),
+            ...(detail.otherCardMachineId === undefined
+              ? outsideCardValues(detail)
+              : { otherCardMachineId: detail.otherCardMachineId }),
           };
     const paid = await this.host.payWhole(tender, (error, earlierUnanswered) => {
       if (this.host.current(open.id) === null) return false;
@@ -60,12 +66,22 @@ export class PresentedTender {
         this.host.close(open.id);
         return false;
       }
+      if ((error as { field?: unknown } | null)?.field === "otherCardMachineId") {
+        this.host.showRefusal(open.id, {
+          code: "management.request_invalid",
+          field: "otherCardMachineId",
+        });
+        this.host.rereadSetup();
+        return true;
+      }
       this.host.refuse(
         open.id,
         wholeTabErrorOf(error, { manualCard: tender.method === "card" }, earlierUnanswered),
       );
       return true;
     });
+    if (paid && tender.method === "card" && tender.otherCardMachineId !== undefined)
+      this.host.rememberMachine(tender.otherCardMachineId);
     if (paid) this.host.close(open.id);
   }
 

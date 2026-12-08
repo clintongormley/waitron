@@ -35,6 +35,9 @@ function hostFor(answer: Answer) {
     refuse: vi.fn(),
     unanswered: vi.fn((billId: string) => (billId === "wo-1" ? unanswered : undefined)),
     close: vi.fn(),
+    showRefusal: vi.fn(),
+    rereadSetup: vi.fn(),
+    rememberMachine: vi.fn(),
   };
   return { host, handled };
 }

@@ -69,6 +69,7 @@ export type ConfirmPaymentDetail =
       owed?: string;
       addedTip?: string;
       externalRef?: string;
+      otherCardMachineId?: string;
     } & OutsideCardDetails);
 
 export interface RetainedTender {

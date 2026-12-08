@@ -2095,7 +2095,7 @@ describe("a presented bill on a handheld", () => {
     expect(presented(el)!.busy).toBe(true);
     expect(presented(el)!.confirmation).not.toBeUndefined();
     expect(inPresented(el, "[data-presented-pay-resend]")).toBeNull();
-    expect(inPresented(el, "[data-presented-pay-take]")).toHaveProperty("loading", true);
+    expect(inPresented(el, "[data-pay-continue]")).toHaveProperty("loading", true);
   });
 
   it("cash is collected with what was handed over, then the document choice shows", async () => {
@@ -2171,11 +2171,8 @@ describe("a presented bill on a handheld", () => {
     await userEvent.click(manual!);
     await presented(el)!.updateComplete;
     emit(inPresented(el, 'wt-input[name="externalRef"]')!, "wt-change", { value: "OP-7" });
-    emit(inPresented(el, 'wt-input[name="externalMachine"]')!, "wt-change", {
-      value: "Bank counter",
-    });
     await presented(el)!.updateComplete;
-    await userEvent.click(inPresented(el, "[data-presented-pay-take]")!);
+    await userEvent.click(inPresented(el, "[data-pay-continue]")!);
     await flush(el);
 
     expect(vi.mocked(api.collectOrder).mock.calls[0]).toEqual([
@@ -2185,7 +2182,6 @@ describe("a presented bill on a handheld", () => {
         amount: "120.00",
         externalRef: "OP-7",
         externalProvider: "other",
-        externalMachine: "Bank counter",
       },
       undefined,
       editOfBill,

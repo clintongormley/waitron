@@ -132,6 +132,7 @@ export interface CardTender extends OutsideCardDetails {
   owed?: string;
   addedTip?: string;
   externalRef?: string;
+  otherCardMachineId?: string;
 }
 /** A cash or hand-keyed card tender. */
 export type Tender = CashTender | CardTender;

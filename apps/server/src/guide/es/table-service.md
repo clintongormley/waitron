@@ -149,9 +149,8 @@ ticket, vuelve a Cobrar y responde antes de registrar el cobro.
 Si el local acepta propinas, introduce la propina en **Cobrar** en la mesa o en el mostrador
 antes de elegir el datáfono para incluirla en el importe.
 
-En un pedido presentado sin ticket, un cobro directo en el mostrador o **Buscar cuenta**,
-escribe el nombre del datáfono. Si el local tiene SumUp conectado, indica en **Tarjeta cobrada en**
-en qué cuenta recibiste el pago.
+En un cobro directo en el mostrador o **Buscar cuenta**, escribe el nombre del datáfono. Si el
+local tiene SumUp conectado, indica en **Tarjeta cobrada en** en qué cuenta recibiste el pago.
 
 Puedes consultar estos datos en **Ventas y recaudación** al seleccionar un solo día. **Otros terminales**
 muestra el estado actual del pago y los reembolsos completados, aunque hayan cambiado después.
@@ -1651,8 +1650,6 @@ Comprueba **A pagar** y responde a las preguntas sobre el ticket. Pulsa **Cobrar
 pago en el lector conectado o **Efectivo** para indicar cuánto te ha entregado el cliente.
 Para cobrar en otro datáfono, abre **Tarjeta** u **Otro datáfono** y comprueba el importe
 antes de hacer el cargo. Sigue los pasos de [Usar otro datáfono](table-service.md#outside-card).
-
-En un pedido presentado sin ticket, confirma el cobro de otro datáfono con **Pago aceptado**.
 
 **Una cuenta pagada de más.** Una cuenta puede recibir más de lo que suma, por ejemplo una
 aportación seguida de platos cobrados en una cuenta propia. Entonces indica cuánto de más y
