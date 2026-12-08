@@ -6,9 +6,13 @@ const DURATION_UNITS = [
 ] as const;
 
 /** A number of milliseconds, either sign, as its two largest non-zero whole units from days to
- * seconds, or tenths of a second under one; anything that is not a finite number is a dash. The
- * units' words come from the runtime's own locale data, so no language's words live here. */
-export function formatDuration(value: unknown, l: string): string {
+ * seconds, or tenths of a second under one. At exact zero, use the caller's unit. Values other
+ * than finite numbers are a dash. The runtime supplies the words for each locale. */
+export function formatDuration(
+  value: unknown,
+  l: string,
+  zeroUnit: "second" | "minute" = "second",
+): string {
   if (typeof value !== "number" || !Number.isFinite(value)) return "—";
   let rest = Math.abs(value);
   const unit = (name: string, n: number, digits = 0) =>
@@ -18,6 +22,7 @@ export function formatDuration(value: unknown, l: string): string {
       unitDisplay: "long",
       maximumFractionDigits: digits,
     }).format(n);
+  if (rest === 0) return unit(zeroUnit, 0);
   if (rest < 1_000) return unit("second", Math.floor(rest / 100) / 10, 1);
   const parts: string[] = [];
   for (const [name, ms] of DURATION_UNITS) {

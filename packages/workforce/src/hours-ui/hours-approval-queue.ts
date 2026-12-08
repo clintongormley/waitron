@@ -556,7 +556,9 @@ export class HoursApprovalQueue extends LitElement {
           ? nothing
           : html`<strong data-worked>
               <span aria-hidden="true">${formatDayLength(minutes)}</span>
-              <span class="spoken-duration">${formatDuration(minutes * 60_000, this.locale)}</span>
+              <span class="spoken-duration"
+                >${formatDuration(minutes * 60_000, this.locale, "minute")}</span
+              >
             </strong>`
       }
     `;
