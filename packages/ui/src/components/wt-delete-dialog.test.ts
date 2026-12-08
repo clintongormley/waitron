@@ -862,17 +862,31 @@ test.each([false, true])(
   },
 );
 
-test("draws the kept-history line in the body's weight, not bold", async () => {
-  const el = await openDialog();
-  const root = el.shadowRoot!;
-  const kept = getComputedStyle(root.querySelector("[data-irreversible]")!).fontWeight;
-  expect(kept).toBe(getComputedStyle(root.querySelector('[data-group="ends"] li')!).fontWeight);
-  expect(kept).not.toBe(getComputedStyle(root.querySelector('[data-group="ends"] h3')!).fontWeight);
-});
+test.each([false, true])(
+  "draws the kept-history line in the body's weight (name in heading: %s)",
+  async (nameInHeading) => {
+    const el = await openDialog();
+    el.copy = { ...copy, nameInHeading, irreversible: "Its payment history is kept." };
+    await settle(el);
+    const root = el.shadowRoot!;
+    const warning = root.querySelector("[data-irreversible]")!;
+    expect(warning.querySelector("strong")).toBeNull();
+    const kept = getComputedStyle(warning).fontWeight;
+    expect(kept).toBe(getComputedStyle(root.querySelector('[data-group="ends"] li')!).fontWeight);
+    expect(kept).not.toBe(
+      getComputedStyle(root.querySelector('[data-group="ends"] h3')!).fontWeight,
+    );
+  },
+);
 
-test("a copy that names the target in its heading draws no separate name line", async () => {
+test("a named delete question renders warning markup and omits the separate name", async () => {
   const el = await openDialog();
-  el.copy = { ...copy, heading: "Delete Printer P?", nameInHeading: true };
+  el.copy = {
+    ...copy,
+    heading: "Delete Printer P?",
+    nameInHeading: true,
+    irreversible: html`<strong>${copy.irreversible}</strong>`,
+  };
   await settle(el);
   const root = el.shadowRoot!;
   expect(modalOf(el).heading).toBe("Delete Printer P?");
@@ -880,7 +894,9 @@ test("a copy that names the target in its heading draws no separate name line", 
   expect(
     [...root.querySelectorAll("[data-group]")].map((g) => g.getAttribute("data-group")),
   ).toEqual(["ends", "removes"]);
-  expect(root.querySelector("[data-irreversible]")!.textContent!.trim()).toBe(copy.irreversible);
+  expect(root.querySelector("[data-irreversible] strong")?.textContent?.trim()).toBe(
+    copy.irreversible,
+  );
 });
 
 const refusedCopy: DeleteDialogCopy = {

@@ -1,9 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-modal.js";
+import "@waitron/ui/src/components/wt-delete-dialog.js";
 import type { Season } from "../season-rules.js";
 import type { OpeningHoursApi, SeasonDeleteImpact } from "./opening-hours-client.js";
 import type { SeasonChip } from "./season-chips.js";
@@ -13,6 +11,7 @@ import { listOf } from "./painter-labels.js";
 import { seasonRefusalText } from "./season-refusal.js";
 import { clockChangeConflictText } from "./clock-change-conflict.js";
 import { refusalOf } from "./refusal.js";
+import { namedDeleteCopy } from "./service-delete-copy.js";
 import { t } from "./strings.js";
 
 @customElement("season-delete-dialog")
@@ -20,9 +19,6 @@ export class SeasonDeleteDialog extends LitElement {
   static override styles = [
     baseStyles,
     css`
-      wt-modal {
-        --wt-modal-inline-margin: var(--wt-space-4);
-      }
       p {
         margin: 0;
       }
@@ -30,6 +26,7 @@ export class SeasonDeleteDialog extends LitElement {
         margin-block-start: var(--wt-space-3);
       }
       .muted {
+        margin-block-end: var(--wt-space-3);
         color: var(--wt-color-text-muted);
       }
     `,
@@ -126,11 +123,18 @@ export class SeasonDeleteDialog extends LitElement {
   override render() {
     const { name, startsOn, lastDay } = this.season;
     const receivers = this.refreshedReceivers ?? this.receiversOf(this.seasons);
-    return html`<wt-modal
-      open
-      size="compact"
-      heading=${format("season.delete_heading", { name })}
-      .dismissible=${!this.busy}
+    return html`<wt-delete-dialog
+      .open=${true}
+      .impact=${{ target: { id: this.season.id, name }, refusals: [], ends: [], removes: [] }}
+      .copy=${namedDeleteCopy(format("season.delete_heading", { name }))}
+      .confirmDisabled=${this.loading}
+      .submitting=${this.busy}
+      .actionError=${this.error}
+      @wt-delete-confirm=${(event: Event) => {
+        event.stopPropagation();
+        void this.confirm();
+      }}
+      @wt-delete-retry=${(event: Event) => event.stopPropagation()}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
         this.close("season-cancel");
@@ -150,24 +154,7 @@ export class SeasonDeleteDialog extends LitElement {
       }
       <p role="status" data-test="delete-impact">${this.losses()}</p>
       <p class="muted">${format("season.delete_special", { name })}</p>
-      <wt-form-actions slot="footer" .error=${this.error}>
-        <wt-button
-          slot="cancel"
-          variant="secondary"
-          ?disabled=${this.busy}
-          @click=${() => void this.shadowRoot!.querySelector("wt-modal")!.requestClose("cancel")}
-          >${t("prep.cancel")}</wt-button
-        >
-        <wt-button
-          data-test="confirm-delete"
-          variant="danger"
-          ?disabled=${this.loading || this.busy}
-          ?loading=${this.busy}
-          @click=${() => void this.confirm()}
-          >${format("season.delete_named", { name })}</wt-button
-        >
-      </wt-form-actions>
-    </wt-modal>`;
+    </wt-delete-dialog>`;
   }
 }
 

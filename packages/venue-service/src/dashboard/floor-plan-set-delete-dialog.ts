@@ -3,14 +3,12 @@ import { customElement, property, state } from "lit/decorators.js";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { conjunctionList } from "@waitron/shared";
 import { baseStyles, focusFirstInvalid } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-modal.js";
+import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-combobox.js";
-import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-spinner.js";
 import type { FloorPlanSetDeleteImpact } from "../floor-plan-set-types.js";
 import type { Refusal } from "./refusal.js";
 import { format } from "./hours-view.js";
+import { namedDeleteCopy } from "./service-delete-copy.js";
 import { t } from "./strings.js";
 
 export type { FloorPlanSetDeleteImpact };
@@ -36,20 +34,10 @@ export class FloorPlanSetDeleteDialog extends LitElement {
       .body {
         display: grid;
         gap: var(--wt-space-3);
-        padding-block: var(--wt-space-3);
+        padding-block-end: var(--wt-space-3);
       }
       p {
         margin: 0;
-      }
-      .status {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-2);
-        margin: 0;
-        padding-block: var(--wt-space-3);
-      }
-      .status:empty {
-        padding-block: 0;
       }
     `,
   ];
@@ -87,10 +75,9 @@ export class FloorPlanSetDeleteDialog extends LitElement {
       ? t("floor_plans.replace_invalid")
       : "";
   }
-  private bottomError(): string {
+  private actionError(): string {
     const refusal = this.refusal;
-    if (!refusal) return this.readError;
-    if (this.fieldError()) return this.readError;
+    if (!refusal || this.fieldError()) return "";
     if (refusal.code === "floor_plan_set.not_found") return t("floor_plans.set_gone");
     if (refusal.code === "floor_plan_set.is_default") return t("floor_plans.is_default");
     return t("menu.save_error");
@@ -142,15 +129,26 @@ export class FloorPlanSetDeleteDialog extends LitElement {
     if (!this.open || !this.set) return nothing;
     const set = this.set;
     const impact = this.impact;
-    const status =
-      impact || this.readError
-        ? nothing
-        : html`<wt-spinner size="sm" decorative></wt-spinner>${t("period.delete_loading")}`;
-    return html`<wt-modal
-      open
-      size="compact"
-      heading=${format("floor_plans.delete_heading", { set: set.name })}
-      .dismissible=${!this.busy}
+    return html`<wt-delete-dialog
+      .open=${true}
+      .impact=${impact ? { target: set, refusals: [], ends: [], removes: [] } : null}
+      .copy=${namedDeleteCopy(format("floor_plans.delete_heading", { set: set.name }))}
+      .loading=${!impact && !this.readError}
+      .readError=${this.readError}
+      .actionError=${this.readError ? "" : this.actionError()}
+      .submitting=${this.busy}
+      @wt-delete-confirm=${(event: CustomEvent<{ id: string }>) => {
+        event.stopPropagation();
+        if (!impact || this.busy) return;
+        this.emit("floor-plan-set-delete-confirm", {
+          setId: event.detail.id,
+          replaceWith: this.replacement === "" ? null : this.replacement,
+        } satisfies FloorPlanSetDeleteConfirm);
+      }}
+      @wt-delete-retry=${(event: Event) => {
+        event.stopPropagation();
+        if (!this.busy) this.emit("floor-plan-set-delete-retry");
+      }}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
         if (this.busy) return;
@@ -158,7 +156,6 @@ export class FloorPlanSetDeleteDialog extends LitElement {
         this.emit("floor-plan-set-delete-close");
       }}
     >
-      <p class="status" role="status">${status}</p>
       ${
         impact
           ? html`<div class="body" data-test="body">
@@ -166,44 +163,7 @@ export class FloorPlanSetDeleteDialog extends LitElement {
             </div>`
           : nothing
       }
-      <wt-form-actions slot="footer" .error=${this.bottomError()}>
-        <wt-button
-          slot="cancel"
-          data-test="cancel-delete"
-          variant="secondary"
-          ?disabled=${this.busy}
-          @click=${() => {
-            if (!this.busy) void this.shadowRoot!.querySelector("wt-modal")?.requestClose("cancel");
-          }}
-          >${t("prep.cancel")}</wt-button
-        >
-        ${
-          this.readError
-            ? html`<wt-button
-                slot="secondary"
-                data-test="retry-delete"
-                variant="secondary"
-                @click=${() => this.emit("floor-plan-set-delete-retry")}
-                >${t("period.delete_retry")}</wt-button
-              >`
-            : nothing
-        }
-        <wt-button
-          data-test="confirm-delete"
-          variant=${impact ? "danger" : "secondary"}
-          ?disabled=${!impact || this.busy}
-          ?loading=${this.busy}
-          @click=${() => {
-            if (!impact || this.busy) return;
-            this.emit("floor-plan-set-delete-confirm", {
-              setId: set.id,
-              replaceWith: this.replacement === "" ? null : this.replacement,
-            } satisfies FloorPlanSetDeleteConfirm);
-          }}
-          >${format("floor_plans.delete_named", { set: set.name })}</wt-button
-        >
-      </wt-form-actions>
-    </wt-modal>`;
+    </wt-delete-dialog>`;
   }
 }
 declare global {

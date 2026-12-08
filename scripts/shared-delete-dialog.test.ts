@@ -6,8 +6,9 @@ import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 const root = join(import.meta.dirname, "..");
 const dialog = /<wt-(modal|dialog)\b[\s\S]*?<\/wt-\1>/g;
 const button =
-  /<(wt-button|button)\b(?:(?!<\/?(?:wt-)?button\b)[\s\S])*?>\s*(Delete|Remove|\$\{[^{}]*\})\s*<\/\1\s*>/g;
-const deleteLabel = /^(Delete|Remove)$|["'][\w.]+\.(?:delete|remove|confirm_delete)["']/;
+  /<(wt-button|button)\b(?:(?!<\/?(?:wt-)?button\b)[\s\S])*?>\s*(Delete|Remove|\$\{(?:[^{}]|\{[^{}]*\})*\})\s*<\/\1\s*>/g;
+const deleteLabel =
+  /^(Delete|Remove)$|["'][\w.]+\.(?:delete|remove|confirm_delete|delete_named)["']/;
 const deleteConfirm = /\bdata-test=["']confirm-delete["']/;
 
 // Keep the counts for existing confirmations and actions that only remove an attachment or draft.
@@ -17,9 +18,7 @@ const existing = {
   "apps/dashboard/src/screens/profile-screen.ts": 1,
   "apps/dashboard/src/widgets/image-upload.ts": 1,
   "packages/staffing/src/dashboard/shift-edit-dialog.ts": 2,
-  "packages/venue-service/src/dashboard/floor-plan-set-delete-dialog.ts": 1,
   "packages/venue-service/src/dashboard/period-delete-dialog.ts": 1,
-  "packages/venue-service/src/dashboard/season-delete-dialog.ts": 1,
   "packages/venue-service/src/dashboard/special-day-painter.ts": 1,
 };
 

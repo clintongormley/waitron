@@ -26,7 +26,9 @@ describe.each(["light", "dark"] as const)("Delete season (%s)", (theme) => {
     };
     container.append(el);
     await el.updateComplete;
-    const modal = el.shadowRoot!.querySelector("wt-modal")!;
+    const shared = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+    await shared.updateComplete;
+    const modal = shared.shadowRoot!.querySelector("wt-modal")!;
     await modal.updateComplete;
     expect(modal.shadowRoot!.querySelector("dialog")!.open).toBe(true);
     await expectNoA11yViolations(host);

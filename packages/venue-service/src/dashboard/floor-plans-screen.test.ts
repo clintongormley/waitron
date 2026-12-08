@@ -618,6 +618,8 @@ it.each(["gone", "already default"])(
 
 const deleteDialogOf = (screen: FloorPlansScreen) =>
   screen.shadowRoot!.querySelector("dashboard-floor-plan-set-delete-dialog");
+const deleteActions = (dialog: NonNullable<ReturnType<typeof deleteDialogOf>>) =>
+  dialog.shadowRoot!.querySelector("wt-delete-dialog")!.shadowRoot!;
 const dinnerImpact = {
   periods: [{ id: "dinner-period", name: "Dinner" }],
   zonesShowing: [{ id: "inside", name: "Inside" }],
@@ -649,8 +651,8 @@ it("Delete… reads the impact, offers the default, and deletes with the choice"
     { value: "", label: "Inherit: Standard", valueLabel: "Standard", inherited: true },
     { value: "private", label: "Private party" },
   ]);
-  const button = dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-delete]")!;
-  expect(text(button)).toBe("Delete Dinner");
+  const button = deleteActions(dialog).querySelector<HTMLElement>("[data-test=delete-confirm]")!;
+  expect(text(button)).toBe("Delete");
   button.click();
   await expect.poll(() => deleteDialogOf(screen)).toBeNull();
   expect(writes).toEqual([
@@ -677,7 +679,7 @@ it("Delete… says when the impact cannot be read, and reads it again on Try aga
   await expect.poll(() => dialog.readError).toBe("What deleting it changes could not be read.");
   fail = false;
   await dialog.updateComplete;
-  dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=retry-delete]")!.click();
+  deleteActions(dialog).querySelector<HTMLElement>("[data-test=delete-retry]")!.click();
   await expect.poll(() => dialog.impact).toEqual(dinnerImpact);
   expect(dialog.readError).toBe("");
 });
@@ -696,7 +698,7 @@ it("keeps the delete dialog open with the refusal when the delete is refused", a
   const dialog = deleteDialogOf(screen)!;
   await expect.poll(() => dialog.impact).toEqual(dinnerImpact);
   await dialog.updateComplete;
-  dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-delete]")!.click();
+  deleteActions(dialog).querySelector<HTMLElement>("[data-test=delete-confirm]")!.click();
   await expect.poll(() => dialog.refusal?.code).toBe("floor_plan_set.is_default");
   expect(deleteDialogOf(screen)).toBe(dialog);
   expect(dialog.busy).toBe(false);

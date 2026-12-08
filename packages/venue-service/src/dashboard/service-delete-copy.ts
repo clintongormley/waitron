@@ -1,3 +1,4 @@
+import { html } from "lit";
 import { deleteTargetName } from "@waitron/shared";
 import type { DeleteDialogCopy } from "@waitron/ui";
 import { codeOf } from "@waitron/dashboard-kit";
@@ -56,6 +57,23 @@ const refusalKeys = {
     "venue.delete_refusal_department_profile_in_use_unnamed",
   ],
 } as const;
+export function namedDeleteCopy(heading: string): DeleteDialogCopy {
+  return {
+    heading,
+    nameInHeading: true,
+    refusals: "",
+    ends: "",
+    removes: "",
+    irreversible: html`<strong>${t("venue.delete_irreversible")}</strong>`,
+    cancel: t("venue.cancel"),
+    confirm: t("venue.delete"),
+    retry: t("venue.delete_retry"),
+    loading: t("venue.delete_loading"),
+    item: () => "",
+    refusal: () => "",
+  };
+}
+
 export function serviceDeleteCopy(kind: "zone" | "department"): DeleteDialogCopy {
   return {
     heading: t(kind === "zone" ? "venue.delete_zone_heading" : "venue.delete_department_heading"),

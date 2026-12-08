@@ -1345,6 +1345,9 @@ Select a period's name on a set to open that period.
 When periods follow the default, **Make default…** shows which will move to the new set and which
 will keep their chosen sets. Confirm when you're ready.
 
+To delete a set, choose **Delete…** in its menu. If periods use the set, you can choose a replacement
+or let them use the default. The tables stay. Confirm **Delete**.
+
 If you see **Floor plans could not be loaded**, choose **Try again** to reload your floor plans.
 
 ## Reset a zone to today's plan {#zone-reset}

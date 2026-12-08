@@ -26,8 +26,10 @@ async function mount(api: SeasonDeleteDialog["api"]) {
   await el.updateComplete;
 }
 const impact = () => el.shadowRoot!.querySelector("[data-test=delete-impact]")!.textContent;
+const dialog = () => el.shadowRoot!.querySelector("wt-delete-dialog");
+const actions = () => dialog()!.shadowRoot!;
 const confirm = () =>
-  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=confirm-delete]")!;
+  actions().querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=delete-confirm]")!;
 
 it("keeps Delete available after a failed impact read and shows any write refusal", async () => {
   const saveSeasons = vi.fn(async () => {
@@ -41,13 +43,28 @@ it("keeps Delete available after a failed impact read and shows any write refusa
     saveSeasons,
   });
   await expect.poll(impact).toContain("Which departments lose hours could not be read.");
+  const shared = dialog();
+  expect(shared).not.toBeNull();
+  expect(shared!.copy?.heading).toBe("Delete Spring?");
+  expect(shared!.impact?.target).toEqual({ id: "spring", name: "Spring" });
+  expect(shared!.shadowRoot!.querySelector("[data-irreversible] strong")?.textContent).toBe(
+    "This can't be undone.",
+  );
   expect(confirm().disabled).toBe(false);
+  const sharedEvent = vi.fn();
+  el.addEventListener("wt-delete-confirm", sharedEvent);
+  el.addEventListener("wt-close", sharedEvent);
   await userEvent.click(confirm());
   await expect
-    .poll(() => el.shadowRoot!.querySelector("wt-form-actions")!.error)
+    .poll(() => actions().querySelector("wt-form-actions")!.error)
     .toBe("The change could not be saved.");
   expect(confirm().disabled).toBe(false);
   expect(saveSeasons).toHaveBeenCalledWith({ save: [], delete: ["spring"] }, 4);
+  const cancelled = vi.fn();
+  el.addEventListener("season-cancel", cancelled);
+  await userEvent.click(actions().querySelector<HTMLElement>("[data-test=delete-cancel]")!);
+  expect(cancelled).toHaveBeenCalledOnce();
+  expect(sharedEvent).not.toHaveBeenCalled();
 });
 
 it("reads the new impact and asks for confirmation again after the business-day start changes", async () => {
@@ -72,6 +89,10 @@ it("reads the new impact and asks for confirmation again after the business-day 
   await userEvent.click(confirm());
   await expect.poll(impact).toContain("Checking what changes");
   expect(confirm().disabled).toBe(true);
+  await expect
+    .poll(() => actions().activeElement)
+    .toBe(actions().querySelector("[data-test=delete-cancel]"));
+  confirm().click();
   expect(saveSeasons).toHaveBeenCalledTimes(1);
   resolveImpact({ departments: [] });
   await expect.poll(impact).toContain("No department has its own hours in Spring.");
