@@ -441,8 +441,9 @@ Use `pinnedRowLink` with the row address in the blank space of a sticky cell. A 
 passes the primary row link to the handler. Start a mouse drag from the primary link on rows
 that support browser link dragging. If the row has its own drag or hold action, pass
 `draggable: false` and turn off the browser's long-press link menu. Pass `disabled` when the action is busy.
-The dashboard routes a plain click on its own links through the navigation guard. It stops the
-click before it reaches the `wt-button` host.
+The dashboard routes a plain click through its navigation guard. Put `data-own-click` on a link
+or on the `wt-button` that draws it when your screen handles a plain click itself. In that handler,
+use `leftToBrowser` to leave modified clicks to the browser.
 
 ### Loading placeholders
 

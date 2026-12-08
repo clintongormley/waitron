@@ -146,10 +146,12 @@ describe.each(["light", "dark"] as const)("content-languages-screen a11y (%s the
         "wt-data-table[data-test=languages]",
       )!;
       await table.updateComplete;
-      const trigger = table.shadowRoot!.querySelector<HTMLAnchorElement>(
+      const action = table.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
         "[data-test=missing-translations-ca]",
       )!;
-      const icon = trigger.querySelector("wt-icon")!;
+      await action.updateComplete;
+      const trigger = action.shadowRoot!.querySelector("a")!;
+      const icon = action.querySelector("wt-icon")!;
       await icon.updateComplete;
       expect(icon.shadowRoot!.querySelector("svg")).not.toBeNull();
       const edge = document.documentElement.clientWidth;

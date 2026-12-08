@@ -1006,7 +1006,9 @@ describe.each([1280, 390])("a language row at %i px", (width) => {
   it("Missing translations opens only that language's missing names, not the row", async () => {
     const { client, el } = await mountAt();
     const missing = q(el, "[data-test=missing-translations-de]")!;
-    expect(missing.getAttribute("href")).toBe("/translations/language/de/view/missing");
+    expect(missing.shadowRoot!.querySelector("a")?.getAttribute("href")).toBe(
+      "/translations/language/de/view/missing",
+    );
     await userEvent.click(missing);
     await vi.waitFor(() =>
       expect(client.getContentTranslationTargets).toHaveBeenCalledExactlyOnceWith({
@@ -1062,4 +1064,28 @@ it("keeps a copied address through a failed read and reports a language that is 
     "Las traducciones de este idioma no están disponibles.",
   );
   expect(translations(el).open).toBe(false);
+});
+
+it("keeps an address until a fresh language list can resolve it", async () => {
+  const liveData = new LiveData();
+  const client = Object.assign(api(), { liveData });
+  const el = await mount(client);
+  vi.mocked(client.getContentLanguages).mockRejectedValue(new Error("offline"));
+  liveData.invalidate([{ type: "settings.venue" }]);
+  await vi.waitFor(() => expect(q(el, "[role=alert]")).not.toBeNull());
+
+  const path = "/translations/language/fr";
+  history.pushState(null, "", path);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  await el.updateComplete;
+  expect(location.pathname).toBe(path);
+  expect(q(el, "wt-notice")).toBeNull();
+
+  vi.mocked(client.getContentLanguages).mockResolvedValue({
+    ...CONFIG,
+    languages: [...CONFIG.languages, "fr"],
+  });
+  q(el, "[data-test=retry]")!.click();
+  await vi.waitFor(() => expect(translations(el).open).toBe(true));
+  expect(translations(el).language).toBe("fr");
 });

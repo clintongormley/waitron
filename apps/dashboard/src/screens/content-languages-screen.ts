@@ -105,8 +105,6 @@ export class ContentLanguagesScreen extends LitElement {
       }
       wt-data-table::part(missing-count),
       wt-data-table::part(required-count) {
-        display: inline-block;
-        text-decoration: none;
         white-space: nowrap;
       }
       @media (max-width: 600px) {
@@ -128,9 +126,6 @@ export class ContentLanguagesScreen extends LitElement {
       }
       wt-data-table::part(missing-count) {
         --wt-action-text: var(--wt-color-primary-text);
-      }
-      wt-data-table::part(missing-count):hover {
-        --wt-action-border-color: var(--wt-color-primary-text);
       }
       wt-data-table::part(required-count) {
         --wt-action-text: var(--wt-color-warning);
@@ -336,7 +331,7 @@ export class ContentLanguagesScreen extends LitElement {
 
   #closed(): void {
     this.translating = false;
-    if (this.review === null && !navigationGuardFor(window)?.hasPendingNavigation) {
+    if (this.review === null) {
       void this.#languageEntry.close(this.translationLanguage, ["view"]);
     }
   }
@@ -462,21 +457,20 @@ export class ContentLanguagesScreen extends LitElement {
   }
 
   #missing(code: string, rules: TranslationLanguageRules) {
-    return html`<a
+    return html`<wt-button
       part=${rules.required.includes(code) ? "required-count" : "missing-count"}
+      size="sm"
       data-test=${`missing-translations-${code}`}
       data-own-click
-      href=${languageHref(code, false)}
+      .href=${languageHref(code, false)}
       aria-label=${`${contentName(code)}, ${this.#completeness(code)}`}
       @click=${(event: MouseEvent) => {
         if (leftToBrowser(event)) return;
         event.preventDefault();
         this.#openAddress(code, false, event.currentTarget as HTMLElement);
       }}
-      ><wt-button inert size="sm"
-        >${this.#completeness(code)}
-        <wt-icon name="chevron-right" aria-hidden="true"></wt-icon> </wt-button
-    ></a>`;
+      >${this.#completeness(code)} <wt-icon name="chevron-right" aria-hidden="true"></wt-icon>
+    </wt-button>`;
   }
 
   #editAll(code: string) {
