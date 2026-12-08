@@ -571,6 +571,7 @@ describe("till-portion-picker's mark", () => {
       );
       expect(badge?.tone).toBe("neutral");
       expect(badge?.textContent?.trim()).toBe("Held · Mains");
+      expect(getComputedStyle(badge!).marginInlineStart).toBe("8px");
     },
   );
 
@@ -619,6 +620,43 @@ describe("till-portion-picker's details", () => {
   });
 
   const LONG_MENU = "Daily menu of three courses with bread, a glass of wine and coffee";
+
+  it.each([
+    {
+      locale: "en",
+      contents:
+        "With Sirloin with rosemary potatoes, Seasonal tomato salad, and Roasted vegetable soup",
+      count: /\w·1onthebill$/,
+    },
+    {
+      locale: "es",
+      contents:
+        "Con Solomillo con patatas al romero, Ensalada de tomates de temporada y Sopa de verduras asadas",
+      count: /\w·1enlacuenta$/,
+    },
+  ] as const)(
+    "keeps the count with the end of the set menu's details on a phone in $locale",
+    async ({ locale, contents, count }) => {
+      const font = await loadPhoneFont();
+      const previous = currentLocale();
+      try {
+        setLocale(locale);
+        const { el } = await quantity(BEERS.slice(0, 1));
+        el.contentsOf = () => contents;
+        el.style.display = "block";
+        el.style.width = "350px";
+        el.style.setProperty("--wt-font-family", PHONE_FONT);
+        await el.updateComplete;
+
+        const extra = q(el, '[data-pick-row="c1"] .extra')!;
+        expect(drawnLines(extra).at(-1)).toMatch(count);
+      } finally {
+        setLocale(previous);
+        document.fonts.delete(font);
+      }
+    },
+  );
+
   const longDish = line("long", 1, {
     sentAt: "2026-12-07T12:00:00.000Z",
     optionSnapshots: [

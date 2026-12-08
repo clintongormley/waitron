@@ -23,7 +23,7 @@ import { dotPartStyles, dotParts } from "./dot-parts.js";
 import { optionAnswers } from "./option-snapshot.js";
 
 function marked(name: string, mark: string, id: string): TemplateResult | string {
-  return mark === "" ? name : html`${name} <wt-lozenge data-pick-mark=${id}>${mark}</wt-lozenge>`;
+  return mark === "" ? name : html`${name}<wt-lozenge data-pick-mark=${id}> ${mark}</wt-lozenge>`;
 }
 
 /** The picker's ticks: the bill header beside a row of them draws the same box. */
@@ -134,10 +134,19 @@ export class TillPortionPicker extends LitElement {
         flex: 1;
         overflow-wrap: anywhere;
       }
+      .name wt-lozenge {
+        margin-inline-start: var(--wt-space-2);
+      }
       .extra {
         display: block;
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
+      }
+      .set-menu-details {
+        text-wrap: balance;
+      }
+      .set-menu-details .dot-part:first-child {
+        display: inline;
       }
       .qty,
       .amount {
@@ -335,7 +344,7 @@ export class TillPortionPicker extends LitElement {
     >
       <div class="name">
         ${marked(name, mark, line.id)}
-        <span class="extra">${dotParts(details)}</span>
+        <span class="extra ${contents === "" ? "" : "set-menu-details"}">${dotParts(details)}</span>
       </div>
       <wt-stepper
         data-pick=${line.id}
