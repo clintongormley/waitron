@@ -189,7 +189,7 @@ export class TillPaidScreen extends LitElement {
   @property() heading = "";
   @property() subtitle = "";
   @property() label = "";
-  @property() sentence = "";
+  @property({ attribute: false }) sentence: string | TemplateResult = "";
   @property() receiptLine = "";
   @property({ attribute: false }) extraLine: string | null = null;
   @property({ attribute: false }) next: string | null = null;

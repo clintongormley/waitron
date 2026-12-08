@@ -6,7 +6,7 @@ import type { WtCombobox, WtShareList, WtTopBar } from "@waitron/ui";
 import { navigationGuardFor } from "@waitron/ui";
 import { deferred } from "../test/clock-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { cleanupWidgets, drawnText, mountWidget } from "./widgets/test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
@@ -125,6 +125,12 @@ async function mountApp(
   api = stubApi(overrides);
   return mountWidget<TillApp>("till-app", { api, smallScreen });
 }
+
+/** The Paid screen's sentence as drawn, or null before the screen draws one. */
+const paidSentence = (el: TillApp) => {
+  const block = paidScreen(el)?.shadowRoot?.querySelector("wt-amount-block");
+  return block ? drawnText(block) : null;
+};
 
 const sent = (): BillPaymentRequest[] =>
   vi.mocked(api.takeBillPayment).mock.calls.map(([, request]) => request);
@@ -1319,11 +1325,13 @@ describe("till-app: paying a table from a handheld", () => {
       simulationOutcome: "captured",
     });
     expect(sent()[0]).not.toHaveProperty("readerId");
-    expect(paidScreen(el)?.sentence).toBe(
-      t("bill_pay.taken_on_reader")
-        .replace("{amount}", money("40.00"))
-        .replace("{reader}", "Instant\u00a0simulator"),
-    );
+    await expect
+      .poll(() => paidSentence(el))
+      .toBe(
+        t("bill_pay.taken_on_reader")
+          .replace("{amount}", money("40.00"))
+          .replace("{reader}", "Instant\u00a0simulator"),
+      );
   });
 
   it("a partly paid bill keeps its amount lines and bill choices beside one Pay button", async () => {
@@ -4288,7 +4296,7 @@ describe("till-app: a sticker's notice inside the sheet", () => {
     answer(takenOf(payment, { received: "40.00", outstanding: "80.00", payments: [payment] }));
 
     await vi.waitFor(() =>
-      expect(paidScreen(el)?.sentence).toBe(
+      expect(paidSentence(el)).toBe(
         t("bill_pay.taken_on_reader")
           .replace("{amount}", money("40.00"))
           .replace("{reader}", "Lector\u00a02"),

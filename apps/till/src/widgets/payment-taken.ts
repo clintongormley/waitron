@@ -35,9 +35,14 @@ export interface PayTaken {
 
 const money = (amount: string) => formatMoney(decimal(amount), currentLocale());
 
-/** "€30.00 by card on Garden Terrace Reader 2", with no line break at a space in the reader's name. */
-export function takenOnReaderText(amount: string, reader: string): string {
-  return fill(t("bill_pay.taken_on_reader"), { amount, reader: reader.replaceAll(" ", "\u00a0") });
+/** "€30.00 by card on Garden Terrace Reader 2". The reader's name is one inline box: it moves to the
+ * next line whole where it fits, and one too wide for a line wraps between its words inside the
+ * box, never between its last two. The box styles itself, as it is drawn in several hosts. */
+export function takenOnReaderText(amount: string, reader: string): TemplateResult {
+  const [before, after] = fill(t("bill_pay.taken_on_reader"), { amount }).split("{reader}");
+  return html`${before}<span style="display: inline-block; max-inline-size: 100%"
+      >${reader.replace(/ (?=\S+$)/, "\u00a0")}</span
+    >${after}`;
 }
 
 export function nextPaymentActions(next: {

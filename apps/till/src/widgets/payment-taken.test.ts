@@ -1,8 +1,18 @@
 import { render } from "lit";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, onTestFinished } from "vitest";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { paymentTaken } from "./payment-taken.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  drawnRange,
+  linesOf,
+  loadPhoneFont,
+  measured,
+  mountWidget,
+  pageAt,
+  PHONE_FONT,
+  resetPage,
+} from "./test-helpers.js";
 
 const originalLocale = currentLocale();
 afterEach(() => {
@@ -12,7 +22,7 @@ afterEach(() => {
 
 it.each([
   ["en", "€20.80"],
-  ["es", "20,80\u00a0€"],
+  ["es", "20,80 €"],
 ])(
   "on a handheld in %s, keeps a reader name of several words whole in the line under the payment taken",
   async (locale, amount) => {
@@ -30,7 +40,57 @@ it.each([
     expect(el.querySelector("[data-pay-taken-reader]")!.textContent!.trim()).toBe(
       t("bill_pay.taken_on_reader")
         .replace("{amount}", amount)
-        .replace("{reader}", "Garden\u00a0Terrace\u00a0Reader\u00a02"),
+        .replace("{reader}", "Garden Terrace Reader 2"),
     );
   },
 );
+
+/** The line under a payment taken on "Garden Terrace Reader 2", drawn in the phone font on a
+ * 390 px page in a box `room` px wider than the name on one line (narrower when negative): how
+ * many lines the name and "Reader 2" are drawn on, and whether the name stays inside the box. */
+async function readerLineIn(room: number) {
+  setLocale("en");
+  await pageAt(390, 844);
+  onTestFinished(resetPage);
+  const face = await loadPhoneFont();
+  onTestFinished(() => void document.fonts.delete(face));
+  const { el } = await mountWidget<HTMLDivElement>("div", {});
+  el.style.fontFamily = PHONE_FONT;
+  const probe = document.createElement("span");
+  Object.assign(probe.style, { whiteSpace: "nowrap", position: "absolute" });
+  probe.textContent = "Garden Terrace Reader 2";
+  el.append(probe);
+  await measured();
+  const nameWidth = probe.getBoundingClientRect().width;
+  probe.remove();
+  const box = document.createElement("div");
+  box.style.inlineSize = `${nameWidth + room}px`;
+  el.append(box);
+  render(
+    paymentTaken(
+      { change: null, reader: "Garden Terrace Reader 2", charged: "20.80" },
+      true,
+      undefined,
+      false,
+    ),
+    box,
+  );
+  await measured();
+  const line = box.querySelector("[data-pay-taken-reader]")!;
+  const name = drawnRange(line, "Garden Terrace Reader 2");
+  const drawn = name.getBoundingClientRect();
+  const edges = box.getBoundingClientRect();
+  return {
+    lines: linesOf(name),
+    lastTwoLines: linesOf(drawnRange(line, "Reader 2")),
+    inside: drawn.left >= edges.left && drawn.right <= edges.right,
+  };
+}
+
+it("at 390 px in the phone font, moves a reader name that fits on a line to the next line whole", async () => {
+  expect(await readerLineIn(8)).toEqual({ lines: 1, lastTwoLines: 1, inside: true });
+});
+
+it("at 390 px in the phone font, wraps a reader name too long for its line between its words, never leaving its number alone", async () => {
+  expect(await readerLineIn(-8)).toEqual({ lines: 2, lastTwoLines: 1, inside: true });
+});

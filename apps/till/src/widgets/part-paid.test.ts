@@ -6,6 +6,8 @@ import { es } from "../i18n/strings.js";
 import { partPaidScreen } from "./part-paid.js";
 import {
   cleanupWidgets,
+  drawnRange,
+  linesOf,
   loadPhoneFont,
   measured,
   mountWidget,
@@ -279,8 +281,8 @@ async function mountCardOn(reader: string) {
   return paid;
 }
 
-/** The headline at 390 px in the phone font: the rects of the reader's name, one per line it is
- * drawn on, and how wide the page is. */
+/** The headline at 390 px in the phone font: how many lines the reader's name and its last two
+ * words are drawn on, where the name is drawn, and how wide the page is. */
 async function readerInHeadline(locale: string, reader: string) {
   setLocale(locale as "en" | "es");
   await pageAt(390, 844);
@@ -295,16 +297,11 @@ async function readerInHeadline(locale: string, reader: string) {
   placeGlyphsFractionally(block.shadowRoot!);
   await measured();
   expect(getComputedStyle(block.shadowRoot!.querySelector("strong")!).fontFamily).toBe(PHONE_FONT);
-  const sentence = [...block.childNodes].find(
-    (node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim() !== "",
-  )!;
-  const words = sentence.textContent!;
-  const range = document.createRange();
-  range.setStart(sentence, words.indexOf(reader.split(" ")[0]!));
-  range.setEnd(sentence, words.trimEnd().length);
+  const name = drawnRange(block, reader);
   return {
-    lines: new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size,
-    name: range.getBoundingClientRect(),
+    lines: linesOf(name),
+    lastTwoLines: linesOf(drawnRange(block, reader.split(" ").slice(-2).join(" "))),
+    name: name.getBoundingClientRect(),
     pageWidth: document.documentElement.scrollWidth,
   };
 }
@@ -318,9 +315,12 @@ it.each([
   expect([name.left >= 0, name.right <= 390, pageWidth <= 390]).toEqual([true, true, true]);
 });
 
-it("at 390 px, keeps a reader name too long for one line inside the screen", async () => {
-  const { lines, name, pageWidth } = await readerInHeadline("en", "Garden Terrace Reader 2");
-  expect(lines).toBe(2);
+it("at 390 px, wraps a reader name too long for one line between its words, inside the screen, never leaving its number alone", async () => {
+  const { lines, lastTwoLines, name, pageWidth } = await readerInHeadline(
+    "en",
+    "Garden Terrace Reader 2",
+  );
+  expect([lines, lastTwoLines]).toEqual([2, 1]);
   expect([name.left >= 0, name.right <= 390, pageWidth <= 390]).toEqual([true, true, true]);
 });
 
@@ -328,9 +328,10 @@ it.each([
   ["en", "Reader 2", "€30.00 by card on Reader\u00a02"],
   ["es", "Lector 2", "30,00\u00a0€ con tarjeta en Lector\u00a02"],
   ["en", "Bar", "€30.00 by card on Bar"],
-  ["en", "Garden Terrace Reader 2", "€30.00 by card on Garden\u00a0Terrace\u00a0Reader\u00a02"],
-])("in %s keeps the reader %s whole on one line", async (locale, reader, sentence) => {
+  ["en", "Garden Terrace Reader 2", "€30.00 by card on Garden Terrace Reader\u00a02"],
+])("in %s draws the reader %s with its last two words joined", async (locale, reader, sentence) => {
   setLocale(locale as "en" | "es");
   const paid = await mountCardOn(reader);
-  expect(paid.sentence).toBe(sentence);
+  const block = paid.shadowRoot!.querySelector("wt-amount-block")!;
+  expect(drawnRange(block, sentence.replaceAll("\u00a0", " ")).toString()).toBe(sentence);
 });

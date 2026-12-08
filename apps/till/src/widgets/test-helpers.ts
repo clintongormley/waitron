@@ -355,6 +355,54 @@ export function textRects(node: Node): DOMRect[] {
   return [...range.getClientRects()].filter((rect) => rect.width > 0);
 }
 
+function ownTextNodes(root: Element): Text[] {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) =>
+      node.parentElement!.closest("[slot]") === null
+        ? NodeFilter.FILTER_ACCEPT
+        : NodeFilter.FILTER_REJECT,
+  });
+  const nodes: Text[] = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+  return nodes;
+}
+
+/** `root`'s own text as drawn, outside any slotted label or breakdown, trimmed. */
+export function drawnText(root: Element): string {
+  return ownTextNodes(root)
+    .map((node) => node.data)
+    .join("")
+    .trim();
+}
+
+/** A range over the first `text` drawn in `root`'s own text, outside any slotted label or
+ * breakdown, matching a no-break space for a space. */
+export function drawnRange(root: Element, text: string): Range {
+  const nodes = ownTextNodes(root);
+  const whole = nodes
+    .map((node) => node.data)
+    .join("")
+    .replaceAll("\u00a0", " ");
+  const at = (index: number): [Text, number] => {
+    for (const node of nodes) {
+      if (index <= node.length) return [node, index];
+      index -= node.length;
+    }
+    throw new Error(`no offset ${index}`);
+  };
+  const start = whole.indexOf(text);
+  expect(start).toBeGreaterThanOrEqual(0);
+  const range = document.createRange();
+  range.setStart(...at(start));
+  range.setEnd(...at(start + text.length));
+  return range;
+}
+
+/** How many lines `range` is drawn on. */
+export const linesOf = (range: Range) =>
+  new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)))
+    .size;
+
 /** The text of each line `el` is drawn on, top to bottom, its spaces dropped. */
 export function drawnLines(el: Element): string[] {
   const lines = new Map<number, string>();
