@@ -7,6 +7,7 @@ import {
   compareDecimal,
   sumDecimals,
   baseFromGross,
+  centToMove,
   vatSignRefused,
 } from "@waitron/shared";
 import {
@@ -88,17 +89,17 @@ describe("correction amount allocation", () => {
     ]);
   });
 
-  it("takes the stored final VAT cent after two one-cent reductions", () => {
+  it("takes the stored VAT cent on the second of three one-cent reductions, so no VAT is left on no base", () => {
     const history = smallBill("21", "0.03", "0.02", 1);
     const first = allocateCorrectionAmounts(history, { gross: d("0.01") });
     expect(first.vatBreakdown).toEqual([{ rate: "21.00", base: "0.01", tax: "0.00" }]);
     history.consumed.push(...first.allocations);
     const second = allocateCorrectionAmounts(history, { gross: d("0.01") });
-    expect(second.vatBreakdown).toEqual([{ rate: "21.00", base: "0.01", tax: "0.00" }]);
+    expect(second.vatBreakdown).toEqual([{ rate: "21.00", base: "0.00", tax: "0.01" }]);
     history.consumed.push(...second.allocations);
     const last = allocateCorrectionAmounts(history, { gross: d("0.01") });
     expect(last.allocations).toEqual([
-      { saleLineId: "dish", rate: "21.00", gross: "0.01", base: "0.00", tax: "0.01" },
+      { saleLineId: "dish", rate: "21.00", gross: "0.01", base: "0.01", tax: "0.00" },
     ]);
   });
 
@@ -390,8 +391,8 @@ describe("correction amount allocation", () => {
   });
 
   it.each([
-    ["21", "1.00", "0.83", 10, "9.90", "8.20", "1.70"],
-    ["10", "1.80", "1.64", 8, "14.30", "13.02", "1.28"],
+    ["21", "1.00", "0.83", 10, "9.90", "8.21", "1.69"],
+    ["10", "1.80", "1.64", 8, "14.30", "13.03", "1.27"],
   ] as const)(
     "keeps stored rate budgets on a near-full %s%% refund",
     (rate, gross, base, count, refund, wantBase, wantTax) => {
@@ -402,7 +403,7 @@ describe("correction amount allocation", () => {
       ]);
       history.consumed.push(...result.allocations);
       const rest = allocateCorrectionAmounts(history, { gross: d("0.10") });
-      expect(rest.vatBreakdown).toEqual([{ rate: rate + ".00", base: "0.10", tax: "0.00" }]);
+      expect(rest.vatBreakdown).toEqual([{ rate: rate + ".00", base: "0.09", tax: "0.01" }]);
     },
   );
 
@@ -704,7 +705,68 @@ describe("what a correction leaves at a rate", () => {
     // Control: the grid reaches remainders that need the moved cent.
     expect(wouldRefuse).toBeGreaterThan(0);
   });
+
+  it("over line-rounded bills of 2 to 10 lines, priced as a sale prices them, gives back the last cents one at a time without a refused remainder or a negative amount", () => {
+    const failures: string[] = [];
+    let steps = 0;
+    for (const rate of ["4", "10", "21"]) {
+      for (let count = 2; count <= 10; count++) {
+        for (const unit of [5, 37, 100, 180]) {
+          const unitGross = d((unit / 100).toFixed(2));
+          const unitBase = baseFromGross(unitGross, d(rate));
+          const sale = unit * count;
+          for (let left = 0; left <= Math.min(24, sale - 1); left++) {
+            const history = pricedAsSale(smallBill(rate, unitGross, unitBase, count));
+            const label = `${count}x${unitGross}@${rate} -${sale - left}`;
+            let back = sale - left;
+            while (back > 0) {
+              steps += 1;
+              try {
+                const { taken, left: rest } = leaves(history, (back / 100).toFixed(2));
+                if ([...taken, ...rest].some((amount) => compareDecimal(amount, d("0")) < 0))
+                  failures.push(`${label} sign ${taken} ${rest}`);
+                if (vatSignRefused(rest[0]!, rest[1]!, d(rate)))
+                  failures.push(`${label} refused ${rest}`);
+              } catch (error) {
+                failures.push(`${label} threw ${(error as { code?: string }).code}`);
+                break;
+              }
+              history.consumed = foldByLine([
+                ...history.consumed,
+                ...allocateCorrectionAmounts(history, { gross: d((back / 100).toFixed(2)) })
+                  .allocations,
+              ]);
+              back = Math.min(1, sale - sumCents(history.consumed));
+            }
+            const original = history.vatBreakdown[0]!;
+            if (
+              compareDecimal(sumDecimals(history.consumed.map((p) => p.base)), original.base) !==
+                0 ||
+              compareDecimal(sumDecimals(history.consumed.map((p) => p.tax)), original.tax) !== 0
+            )
+              failures.push(`${label} totals`);
+          }
+        }
+      }
+    }
+    expect(failures.slice(0, 10)).toEqual([]);
+    expect(steps).toBeGreaterThan(10000);
+  });
 });
+
+/** The cent a sale moves from base to VAT on a rate's total (`centToMove`), off the first line. */
+function pricedAsSale(history: CorrectionAmountHistory): CorrectionAmountHistory {
+  const group = history.vatBreakdown[0]!;
+  const cent = centToMove(group.base, addDecimal(group.base, group.tax), group.rate);
+  group.base = subtractDecimal(group.base, cent);
+  group.tax = addDecimal(group.tax, cent);
+  history.lines[0]!.base = subtractDecimal(history.lines[0]!.base, cent);
+  return history;
+}
+
+function sumCents(consumed: CorrectionAmountHistory["consumed"]): number {
+  return Math.round(Number(sumDecimals(consumed.map((p) => p.gross))) * 100);
+}
 
 function smallBill(
   rate: string,

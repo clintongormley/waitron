@@ -5,16 +5,19 @@ import {
   centsToDecimal,
   decimal,
   divideDecimal,
+  isZeroDecimal,
   shareByWeight,
   subtractDecimal,
   sumDecimals,
   toScale,
+  vatSignRefused,
   type Decimal,
 } from "@waitron/shared";
 import type { VatBreakdownLine } from "@waitron/fiscal";
 import "./errors.js";
 
 const ZERO = decimal("0.00");
+const CENT = decimal("0.01");
 const MAX_MONEY = decimal("999999999999.99");
 
 export interface CorrectionAmountLine {
@@ -193,6 +196,17 @@ export function correctionBaseAtRate(
   const minimumBase = subtractDecimal(cumulativeGross, original.tax);
   if (compareDecimal(cumulativeBase, original.base) > 0) cumulativeBase = original.base;
   if (compareDecimal(cumulativeBase, minimumBase) < 0) cumulativeBase = minimumBase;
+  // What is left must stay a pair AEAT accepts on a new invoice, so one cent moves between base
+  // and VAT when it would not be.
+  const leftBase = subtractDecimal(original.base, cumulativeBase);
+  const leftTax = subtractDecimal(
+    subtractDecimal(addDecimal(original.base, original.tax), cumulativeGross),
+    leftBase,
+  );
+  if (vatSignRefused(leftBase, leftTax, rate))
+    cumulativeBase = isZeroDecimal(leftBase)
+      ? subtractDecimal(cumulativeBase, CENT)
+      : addDecimal(cumulativeBase, CENT);
   return subtractDecimal(cumulativeBase, prior.base);
 }
 
