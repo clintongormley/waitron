@@ -1112,8 +1112,9 @@ Do not take it again: that charges them twice.
 
 ## A card-payment check failed {#card-check-failed}
 
-With **Refund payments**, **Check card payments** lists only card refunds awaiting a card provider;
-bill payments, held payments and **SumUp comparison** need **Manage devices and printers**.
+With **Refund payments** alone, **Check card payments** shows card refunds awaiting a card
+provider and **Abandoned-order refunds**; bill payments, held payments and **SumUp comparison**
+need **Manage devices and printers**.
 
 For a payment listed under **Bill payments and refunds awaiting a card provider**,
 choose **Check with provider** there. Once it is recorded, reopen the bill to see what remains

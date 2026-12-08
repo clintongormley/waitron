@@ -266,7 +266,7 @@ it("redirects the old provider setup address to all card providers", async () =>
 });
 
 it.each([true, false])(
-  "gates payment checks under Sales and tax to hardware.manage or sale.refund and leaves for a fresh readers page (hardware.manage=%s)",
+  "gates payment checks under Sales and tax to hardware.manage and leaves for a fresh readers page (hardware.manage=%s)",
   async (allowed) => {
     history.replaceState(null, "", "/check-card-payments");
     const api = stubApi();
