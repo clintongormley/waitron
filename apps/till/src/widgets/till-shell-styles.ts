@@ -93,6 +93,10 @@ export const tillShellStyles = css`
     cursor: default;
   }
 
+  .bar-table > wt-icon {
+    color: inherit;
+  }
+
   .bar-table:not([aria-disabled="true"]):hover {
     background: var(--wt-color-surface-raised);
   }
