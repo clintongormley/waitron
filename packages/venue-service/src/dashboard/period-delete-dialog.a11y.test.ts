@@ -80,7 +80,7 @@ describe.each(["light", "dark"] as const)("Period delete dialog (%s)", (theme) =
     if (state === "refused") {
       el.refusal = { code: "menu_period.invalid", params: { field: "replacementPeriodId" } };
       await el.updateComplete;
-      expect(picker!.error).toBe("The selected period cannot be used.");
+      expect(picker!.error).toBe("Choose another period.");
     }
     if (state === "loading")
       expect(sharedRoot(el).querySelector("[role=status] wt-spinner")).not.toBeNull();

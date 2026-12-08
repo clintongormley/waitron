@@ -311,7 +311,7 @@ it("a failed re-read beside a shown impact keeps a refusal's sentence at the bot
   el.refusal = { code: "menu_period.invalid", params: { field: "replacementPeriodId" } };
   await el.updateComplete;
   expect(bottom(el)).toBe("What deleting it changes could not be read.");
-  expect(picker(el)!.error).toBe("The selected period cannot be used.");
+  expect(picker(el)!.error).toBe("Choose another period.");
   expect(retry(el, "secondary")).not.toBeNull();
 });
 
@@ -341,7 +341,7 @@ it.each([false, true])(
     await el.updateComplete;
     el.refusal = { code: "menu_period.invalid", params: { field: "replacementPeriodId" } };
     await el.updateComplete;
-    expect(picker(el)!.error).toBe("The selected period cannot be used.");
+    expect(picker(el)!.error).toBe("Choose another period.");
     expect(bottom(el)).toBe("");
     if (busy) {
       expect(el.shadowRoot!.activeElement).not.toBe(picker(el));
@@ -461,14 +461,23 @@ it("a failed re-read while an earlier impact is on screen shows the error and Re
   expect(confirm(el).disabled).toBe(false);
 });
 
-it("disables the period choices while Delete is in flight", async () => {
+it("disables the period choices and Cancel while Delete is in flight", async () => {
   const el = await mount(impactOf({ seasons: ["Winter"] }));
   await choose(el, "p2");
   const transfer = el.shadowRoot!.querySelector<HTMLInputElement>("#transfer-hours")!;
   expect(confirm(el).disabled).toBe(false);
   expect(getComputedStyle(transfer).opacity).toBe("1");
+  const cancel = sharedRoot(el).querySelector<HTMLElementTagNameMap["wt-button"]>(
+    "[data-test=delete-cancel]",
+  )!;
+  await cancel.updateComplete;
+  const nativeCancel = cancel.shadowRoot!.querySelector("button")!;
+  expect(nativeCancel.disabled).toBe(false);
   el.busy = true;
   await el.updateComplete;
+  await cancel.updateComplete;
+  expect(nativeCancel.disabled).toBe(true);
+  expect(confirm(el).loading).toBe(true);
   expect(picker(el)!.disabled).toBe(true);
   expect(transfer.matches(":disabled")).toBe(true);
   expect(getComputedStyle(transfer).opacity).toBe("0.5");
