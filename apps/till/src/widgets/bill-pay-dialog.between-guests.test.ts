@@ -987,7 +987,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
     },
   );
 
-  it("puts a refusal other than the slip's above the foot's buttons", async () => {
+  it("puts a refusal above the foot's buttons", async () => {
     const { el, quotes } = await started(true);
     await firstPaid(el, quotes);
     el.refusal = { code: "take_payment.not_permitted", text: "Not allowed here." };

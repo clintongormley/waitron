@@ -438,18 +438,16 @@ export class TillApi extends FindBillApi {
       const facts = captureWarning === undefined ? {} : { captureWarning };
       if (result.outcome === "settled")
         return { ...facts, outcome: "captured", ticket: result.invoice };
-      const print = result.slipPrintFailed === true ? { slipPrintFailed: true as const } : {};
       const slipPaymentId = result.payment?.state === "received" ? result.payment.id : undefined;
       const slip = slipPaymentId === undefined ? {} : { slipPaymentId };
       if (result.invoice !== undefined)
         return {
           ...facts,
-          ...print,
           outcome: "captured",
           ticket: { ...result.invoice, ...slip, ...receivedPayment(result.payment) },
         };
       if (result.outcome === "received")
-        return { ...facts, ...print, ...slip, outcome: "partial", balance: result.balance };
+        return { ...facts, ...slip, outcome: "partial", balance: result.balance };
       if (result.outcome === "pending" || result.outcome === "timeout")
         return { ...facts, outcome: "timeout" };
       if (result.outcome === "network_unavailable")
@@ -566,7 +564,6 @@ export class TillApi extends FindBillApi {
     if (result.outcome === "settled") return result.invoice;
     return {
       ...result.invoice,
-      ...(result.slipPrintFailed === true ? { slipPrintFailed: true } : {}),
       ...receivedPayment(result.payment),
       ...(result.payment?.state === "received" ? { slipPaymentId: result.payment.id } : {}),
     };
