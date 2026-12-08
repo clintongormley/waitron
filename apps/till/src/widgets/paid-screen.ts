@@ -160,8 +160,8 @@ export class TillPaidScreen extends LitElement {
       }
 
       @media ${unsafeCSS(LANDSCAPE_PHONE)} {
-        .tick,
-        :host([data-counter-paid]) .tick {
+        .large-success-mark,
+        :host([data-counter-paid]) .large-success-mark {
           margin-block-start: var(--wt-space-2);
           inline-size: var(--wt-tap-min);
           block-size: var(--wt-tap-min);
