@@ -1821,17 +1821,10 @@ describe("the Edit dialog", () => {
         listPrinters: vi.fn().mockResolvedValue([...editPrinters, moved]),
       });
 
-    it("is offered and chosen, marked as not on the profile, in English and Spanish", async () => {
+    it("is not offered, and no field says it is off the profile, in English and Spanish", async () => {
       const before = currentLocale();
       try {
-        for (const [locale, receiptDetail, slipDetail] of [
-          ["en", "80 mm · not on this profile", "80 mm · switched off · not on this profile"],
-          [
-            "es-ES",
-            "80 mm · no está en este perfil",
-            "80 mm · desactivada · no está en este perfil",
-          ],
-        ] as const) {
+        for (const locale of ["en", "es-ES"] as const) {
           setLocale(locale);
           const el = await openEdit(holdingApi());
           const receipt = field(el, "edit-receipt-printer");
@@ -1840,26 +1833,16 @@ describe("the Edit dialog", () => {
             inheritOption(printerNone()),
             { value: "pr1", label: "Kitchen", trailing: "80 mm" },
             { value: "pr2", label: "Terrace", trailing: "80 mm" },
-            { value: "pr4", label: "Room", trailing: receiptDetail, fixed: true },
           ]);
           const slip = field(el, "edit-slip-printer");
           expect(slip.value).toBe("pr3");
           expect(slip.options).toEqual([
             inheritOption(printerNone()),
             { value: "pr2", label: "Terrace", trailing: "80 mm" },
-            { value: "pr3", label: "Back bar", trailing: slipDetail, fixed: true },
           ]);
-          for (const [id, label, detail] of [
-            ["edit-receipt-printer", "Room", receiptDetail],
-            ["edit-slip-printer", "Back bar", slipDetail],
-          ] as const) {
-            const trigger = q(el, `[data-test=${id}]`)!.shadowRoot!.querySelector(
-              "button.trigger",
-            )!;
-            expect(trigger.querySelector(".value")!.textContent!.trim()).toBe(label);
-            expect(trigger.querySelector(".value-line .option-trailing")!.textContent!.trim()).toBe(
-              detail,
-            );
+          for (const id of ["edit-receipt-printer", "edit-slip-printer"]) {
+            const text = q(el, `[data-test=${id}]`)!.shadowRoot!.textContent!;
+            expect(text).not.toMatch(/not on this profile|no está en este perfil/);
           }
           cleanupWidgets();
         }
@@ -1882,15 +1865,17 @@ describe("the Edit dialog", () => {
       });
     });
 
-    it("can be swapped for one the profile lists, and taken back while the profile is unchanged", async () => {
+    it("can be swapped for one the profile lists, and is not offered to take back", async () => {
       const api = holdingApi();
       const el = await openEdit(api);
       await chooseOption(q(el, "[data-test=edit-receipt-printer]")!, "pr1");
       await flush(el);
-      expect(field(el, "edit-receipt-printer").options.map((o) => o.value)).toContain("pr4");
-      await chooseOption(q(el, "[data-test=edit-receipt-printer]")!, "pr4");
-      await flush(el);
-      expect(field(el, "edit-receipt-printer").value).toBe("pr4");
+      expect(field(el, "edit-receipt-printer").value).toBe("pr1");
+      expect(field(el, "edit-receipt-printer").options.map((o) => o.value)).toEqual([
+        "",
+        "pr1",
+        "pr2",
+      ]);
     });
 
     it("is no longer offered once the profile changes", async () => {
@@ -3848,7 +3833,7 @@ describe("the Edit dialog", () => {
       expect(receipt.options).toEqual([]);
       const slip = field(el, "edit-slip-printer");
       expect(slip.value).toBe("pr2");
-      expect(slip.options).toEqual([expect.objectContaining({ value: "pr2", fixed: true })]);
+      expect(slip.options).toEqual([]);
       profiles.resolve([withDefaults]);
       await vi.waitFor(() => expect(receipt.options[0]).toEqual(inheritOption("Kitchen", "80 mm")));
     });

@@ -204,7 +204,7 @@ it("lists office printers by plain name with their page size, A4 or Letter", () 
   ]);
 });
 
-it("words a device's printer choice: its paper, then switched off or busy, then not on this profile", () => {
+it("words a device's printer choice: its paper, then switched off or busy", () => {
   setLocale("en");
   expect(printerChoiceDetail({ paperWidth: "80mm", active: true })).toBe("80 mm");
   expect(printerChoiceDetail({ paperWidth: "58mm", active: false })).toBe("58 mm · switched off");
@@ -214,11 +214,7 @@ it("words a device's printer choice: its paper, then switched off or busy, then 
   expect(printerChoiceDetail({ paperWidth: "80mm", active: false }, { busy: true })).toBe(
     "80 mm · switched off",
   );
-  expect(printerChoiceDetail({ paperWidth: "letter", active: true }, { offProfile: true })).toBe(
-    "Letter · not on this profile",
-  );
+  expect(printerChoiceDetail({ paperWidth: "letter", active: true })).toBe("Letter");
   setLocale("es-ES");
-  expect(printerChoiceDetail({ paperWidth: "a4", active: false }, { offProfile: true })).toBe(
-    "A4 · desactivada · no está en este perfil",
-  );
+  expect(printerChoiceDetail({ paperWidth: "a4", active: false })).toBe("A4 · desactivada");
 });

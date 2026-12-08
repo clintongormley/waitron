@@ -1488,13 +1488,12 @@ export class DevicesScreen extends LitElement {
     return role.field === "invoice" ? this.#editInvoiceId : device[role.form];
   }
 
-  #printerChoice(printer: RolePrinter, drawer: boolean, fixed?: true): ComboboxOption {
-    const busy = this.#printerBusy(printer, drawer);
-    const trailing = printerChoiceDetail(printer, { busy, offProfile: fixed });
-    return { value: printer.id, label: printer.name, trailing, ...(fixed && { fixed }) };
+  #printerChoice(printer: RolePrinter, drawer: boolean): ComboboxOption {
+    const trailing = printerChoiceDetail(printer, { busy: this.#printerBusy(printer, drawer) });
+    return { value: printer.id, label: printer.name, trailing };
   }
 
-  /** Keep a stored printer visible on its profile so a switched-off or unlisted choice can be seen. */
+  /** Keep a stored printer visible on its profile so a switched-off choice can be seen. */
   #printerOptions(
     role: (typeof PRINTER_ROLES)[number],
     profile: DeviceProfile | undefined,
@@ -1508,8 +1507,6 @@ export class DevicesScreen extends LitElement {
       const printer = pool.find((p) => p.id === id);
       return printer !== undefined && (printer.active || printer.id === keep) ? [printer] : [];
     });
-    const unlisted =
-      keep === null || ids.includes(keep) ? undefined : pool.find((p) => p.id === keep);
     const fallback = pool.find((p) => p.id === profile?.[role.defaultKey]);
     const followed =
       fallback === undefined || this.#printerBusy(fallback, drawer) ? undefined : fallback;
@@ -1522,11 +1519,7 @@ export class DevicesScreen extends LitElement {
             ),
           ]
         : [];
-    return [
-      ...inheritance,
-      ...listed.map((p) => this.#printerChoice(p, drawer)),
-      ...(unlisted === undefined ? [] : [this.#printerChoice(unlisted, drawer, true)]),
-    ];
+    return [...inheritance, ...listed.map((p) => this.#printerChoice(p, drawer))];
   }
 
   #madeHereToSend(stations: readonly Station[]): string[] {

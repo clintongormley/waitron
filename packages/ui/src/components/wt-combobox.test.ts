@@ -4931,7 +4931,7 @@ test("stable-width with trailing text still cuts a name too long for the field's
   expect(trailing.right).toBeLessThanOrEqual(fieldParts(el).chevron.getBoundingClientRect().left);
 });
 
-const LONG_STATUS = "80 mm · desactivada · no está en este perfil";
+const LONG_STATUS = "80 mm · desactivada · en la barra del sótano";
 
 /** The lines an element's text is laid out on, read from where each character falls; a line's
  * `right` is where its last visible character ends. */
@@ -4994,7 +4994,7 @@ test("a narrow closed field still shows short trailing text whole beside the cho
 });
 
 test("a closed field draws trailing text less than a pixel too long for its share whole, and cuts it a pixel more", async () => {
-  const status = "80 mm · switched off · not on this profile";
+  const status = "80 mm · switched off · in the upstairs bar";
   for (const [short, whole] of [
     [0.5, true],
     [2, false],
@@ -5181,7 +5181,7 @@ test("on a phone, a field its container keeps narrower than a long trailing row 
   await page.viewport(390, 700);
   onTestFinished(() => page.viewport(width, height));
   const cases = [
-    { status: "80 mm · switched off · not on this profile", stable: "" },
+    { status: "80 mm · switched off · in the upstairs bar", stable: "" },
     { status: LONG_STATUS, stable: "" },
     { status: LONG_STATUS, stable: "stable-width" },
   ];

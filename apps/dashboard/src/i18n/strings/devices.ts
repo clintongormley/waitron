@@ -23,7 +23,6 @@ export const catalanDevices = {
   "devices.receipt_printer_now": "Impressora de tiquets",
   "devices.slip_printer_now": "Impressora de comprovants de pagament",
   "devices.invoice_printer_now": "Impressora de factures",
-  "devices.printer_not_on_profile_mark": "fora d’aquest perfil",
   "devices.default_reader": "Lector de targetes",
   "devices.approved_profiles": "Perfils que el personal pot triar",
   "devices.approved_profiles_hint":
@@ -311,7 +310,6 @@ export const valencianDevices = {
   "action.add": "Afig",
   "search.clear": "Esborra la busca",
   "form.name_required": "Introduïx un nom",
-  "devices.printer_not_on_profile_mark": "fora d’este perfil",
   "devices.approved_profiles_hint":
     "Qui haja iniciat la sessió en este dispositiu pot canviar a un perfil marcat que li permeta iniciar sessió. El perfil de dispositiu de dalt sempre està permés.",
   "devices.made_here": "On és este dispositiu",
