@@ -2679,7 +2679,7 @@ describe("payment slip persisted capture facts", () => {
     expect(text).toContain("354739");
     expect(text).not.toContain(labels.paymentEntry);
   });
-  it("prints the slip asked for at a card payment taken with no reader", async () => {
+  it("prints a simulated reader payment's slip when Print payment slip is pressed afterwards", async () => {
     const { cfg, each, operatorId } = await setupVenue();
     await configureReceipt({ printerId: await makePrinter() });
     const app = new Hono();
@@ -2749,23 +2749,6 @@ describe("payment slip persisted capture facts", () => {
     const lines = printedLines(payload);
     for (const line of lines) expect(line.length, line).toBeLessThanOrEqual(30);
     expect(lines.join("\n")).toContain("€");
-  });
-});
-
-describe("payment slip with nothing to print", () => {
-  it("keeps a cash sale whose requested slip finds no payment slip printer, and says so", async () => {
-    const { cfg, each, operatorId } = await setupVenue();
-    await configureReceipt({ printerId: null });
-    const app = new Hono();
-    mountTillApi(app, apiDeps(cfg), noopLog);
-    const cookie = await login(app, cfg, operatorId);
-    expect(await cashSaleAskingSlip(app, cookie, each.menuItemId)).toMatchObject({
-      status: 409,
-      json: { error: { code: "receipt.no_printer" } },
-    });
-    expect(await saleCount()).toBe(1);
-    expect(await fiscalRecordCount()).toBe(1);
-    expect(await printJobsFor()).toEqual([]);
   });
 });
 

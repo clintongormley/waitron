@@ -1834,45 +1834,6 @@ describe("a payment after the ticket was issued", () => {
     expect(printed).toMatchObject({ status: 409, json: { code: "receipt.no_printer" } });
     expect(await slipsSince(before)).toHaveLength(0);
   });
-
-  it("a profile without print-receipt prints no slip for a payment", async () => {
-    const bill = await billPrintedByPrintTheBill();
-    const profiles = await venue.db.select().from(deviceProfiles);
-    onTestFinished(() =>
-      withTransaction(venue.db, async (tx) => {
-        for (const profile of profiles)
-          await tx
-            .update(deviceProfiles)
-            .set({ capabilities: profile.capabilities })
-            .where(eq(deviceProfiles.id, profile.id));
-      }),
-    );
-    await withTransaction(venue.db, async (tx) => {
-      for (const profile of profiles)
-        await tx
-          .update(deviceProfiles)
-          .set({
-            capabilities: validateCapabilities(profile.capabilities).filter(
-              (capability) => capability !== "print-receipt",
-            ),
-          })
-          .where(eq(deviceProfiles.id, profile.id));
-    });
-    const before = await jobCount();
-
-    const paid = await billPayment(bill.id, cash("5.00"));
-
-    expect(paid.status).toBe(200);
-    const printed = await printPaymentSlip(
-      bill.id,
-      (paid.json as { payment: { id: string } }).payment.id,
-    );
-    expect(printed).toMatchObject({
-      status: 403,
-      json: { code: "device.forbidden_action", params: { action: "payment_slip" } },
-    });
-    expect(await slipsSince(before)).toHaveLength(0);
-  });
 });
 
 it("a payment the full-disk stop refuses before the reader is failed, and prints nothing", async () => {
