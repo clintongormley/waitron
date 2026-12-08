@@ -1,7 +1,4 @@
-// Pay for items on a full disk: what its preview answers and notes, and that its payment is
-// refused and noted. No payment slip is printed here; the file name is the one CI's tmpfs mount and
-// `scripts/ci-workflow.test.mjs` pin.
-// Needs its own filesystem of 64 MiB or less: the folder WAITRON_FULL_DISK_ROOT/payment-slip names, or
+// Needs its own filesystem of 64 MiB or less: the folder WAITRON_FULL_DISK_ROOT/pay-for-items names, or
 // on macOS a disk image the harness makes with hdiutil (`./testing/full-disk.ts`). Without one each
 // case is reported SKIPPED; with CI=true or WAITRON_REQUIRE_TEST_TOOLS=1 it FAILS instead
 // (testing-guide.md, "The full-disk start tests run on a small filesystem").
@@ -33,13 +30,13 @@ const tmpBefore = process.env.TMPDIR;
 
 // Registered before `useVenueDb`, so its database is made in the folder this points at.
 beforeAll(() => {
-  opened = openSmallDisk("payment-slip", 32);
+  opened = openSmallDisk("pay-for-items", 32);
   if (opened.ok) {
     disk = opened.disk;
     tmp = disk.folder("tmp");
     process.env.TMPDIR = tmp;
   } else if (!REQUIRE_FULL_DISK)
-    console.warn(`payment-slip full-disk tests SKIPPED: ${opened.reason}`);
+    console.warn(`Pay for items full-disk tests SKIPPED: ${opened.reason}`);
 });
 
 let venue: BillVenue;
