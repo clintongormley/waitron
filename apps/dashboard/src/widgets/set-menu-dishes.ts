@@ -67,8 +67,6 @@ export class SetMenuDishes extends LitElement {
       }
       wt-data-table::part(dish-surcharge) {
         inline-size: calc(var(--wt-space-6) * 4);
-        position: relative;
-        z-index: 1;
       }
     `,
   ];

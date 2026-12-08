@@ -431,7 +431,7 @@ export class SetMenuDishChoices extends LitElement {
               variant="secondary"
               .disabled=${this.saving}
               @click=${() => void this.#copy()}
-              >${t("menus.set_menu_copy_dishes")}…</wt-button
+              >${t("menus.set_menu_copy_dishes_open")}</wt-button
             >`
           : nothing
       }

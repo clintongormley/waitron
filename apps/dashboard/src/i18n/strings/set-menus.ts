@@ -35,6 +35,7 @@ export const catalanSetMenus = {
   "menus.set_menu_edit_variants": "Edita les variants de {name}",
   "menus.set_menu_include_variant": "Inclou {name}",
   "menus.set_menu_copy_dishes": "Copia plats d’un altre menú tancat",
+  "menus.set_menu_copy_dishes_open": "Copia plats d’un altre menú tancat…",
   "menus.set_menu_copy_confirm": "Copia els plats",
   "menus.set_menu_no_copy_source":
     "No hi ha cap altre menú tancat del qual es puguin copiar plats.",
