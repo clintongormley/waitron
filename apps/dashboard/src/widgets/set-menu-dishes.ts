@@ -372,6 +372,23 @@ export class SetMenuDishes extends LitElement {
     ];
   }
 
+  #dishTable(name: string, viewKey: string, rows: Dish[], columns: DataTableColumn<Dish>[]) {
+    return html`<wt-data-table
+      wrap-to-fit
+      aria-label=${name}
+      viewKey=${viewKey}
+      customiseColumnsLabel=${t("table.customise_columns")}
+      .emptyMessage=${t("menus.set_menu_no_dishes")}
+      .rows=${rows}
+      .columns=${columns}
+      .rowKey=${rowKey}
+      .rowHref=${(dish: Dish) => productAddress(dish.productId)}
+      .rowClick=${(dish: Dish) => this.#openProduct(dish)}
+      .rowLinkDraggable=${false}
+      .rowClickLabel=${(dish: Dish) => dish.name}
+    ></wt-data-table>`;
+  }
+
   #dialog() {
     if (!this.dialog) return nothing;
     const close = () => {
@@ -428,7 +445,12 @@ export class SetMenuDishes extends LitElement {
       ${this.#dialog()}
       ${
         this.details.dishes.length === 0
-          ? html`<wt-data-table .emptyMessage=${t("menus.set_menu_no_dishes")}></wt-data-table>`
+          ? this.#dishTable(
+              t("menus.set_menu_dishes"),
+              "waitron.menus.set-menu.dishes",
+              [],
+              columns,
+            )
           : nothing
       }
       ${repeat(
@@ -436,19 +458,12 @@ export class SetMenuDishes extends LitElement {
         ({ id }) => id,
         ({ id, name }) => html`
           <h3>${name}</h3>
-          <wt-data-table
-            wrap-to-fit
-            aria-label=${name}
-            viewKey=${`waitron.menus.set-menu.dishes.${id ?? "no-course"}`}
-            customiseColumnsLabel=${t("table.customise_columns")}
-            .rows=${groups.get(id)!}
-            .columns=${columns}
-            .rowKey=${rowKey}
-            .rowHref=${(dish: Dish) => productAddress(dish.productId)}
-            .rowClick=${(dish: Dish) => this.#openProduct(dish)}
-            .rowLinkDraggable=${false}
-            .rowClickLabel=${(dish: Dish) => dish.name}
-          ></wt-data-table>
+          ${this.#dishTable(
+            name,
+            `waitron.menus.set-menu.dishes.${id ?? "no-course"}`,
+            groups.get(id)!,
+            columns,
+          )}
         `,
       )}
       ${this.actionError ? html`<p role="alert">${this.actionError}</p>` : nothing}
