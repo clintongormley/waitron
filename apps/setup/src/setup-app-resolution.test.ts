@@ -443,7 +443,7 @@ it.each(["claimed", "committed"] as const)(
 
 it.each([
   ["storage.disk_full", 507, shellEn["shell.first_setup.disk_full_restart_unknown"]],
-  ["setup.not_ready", 409, initialOwnerStrings.en.error],
+  ["setup.not_ready", 409, "Request unsuccessful, please try again."],
 ] as const)(
   "a tab holding a past-activation state whose inspection read is refused %s says why",
   async (code, status, words) => {
@@ -1397,7 +1397,7 @@ it("a refused Start again draws its message once: the box says the setup finishe
 // owner), so the saved key is forced into that shape to reach the held error's guard.
 it("a tab past activation whose Reconnect fails draws its message once, with a pending claim forced into its saved key", async () => {
   saveHeldKey(true);
-  const t = initialOwnerStrings.en;
+  const words = "Request unsuccessful, please try again.";
   let bad = false;
   const { app } = await mount({
     inspection: { pair: "valid" },
@@ -1413,13 +1413,13 @@ it("a tab past activation whose Reconnect fails draws its message once, with a p
   });
   bad = true;
   await reconnect(app);
-  await expect.poll(() => timesDrawn(app, t.error)).toBeGreaterThan(0);
-  expect(timesDrawn(app, t.error)).toBe(1);
+  await expect.poll(() => timesDrawn(app, words)).toBeGreaterThan(0);
+  expect(timesDrawn(app, words)).toBe(1);
 });
 
 it("a held tab's refused Reconnect draws its message once", async () => {
   saveHeldKey();
-  const t = initialOwnerStrings.en;
+  const words = "Request unsuccessful, please try again.";
   let bad = false;
   const { app } = await mount({
     intercept(path, _body, headers) {
@@ -1430,8 +1430,8 @@ it("a held tab's refused Reconnect draws its message once", async () => {
   await expect.poll(() => q(app, "abandon-attempt")).not.toBeNull();
   bad = true;
   await reconnect(app);
-  await expect.poll(() => timesDrawn(app, t.error)).toBeGreaterThan(0);
-  expect(timesDrawn(app, t.error)).toBe(1);
+  await expect.poll(() => timesDrawn(app, words)).toBeGreaterThan(0);
+  expect(timesDrawn(app, words)).toBe(1);
 });
 
 const touchOrOverlap = (a: DOMRect, b: DOMRect) =>

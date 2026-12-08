@@ -465,6 +465,18 @@ function unreadableSetupReply(error: unknown): boolean {
   );
 }
 
+type FirstSetupNoReply = "carryOnFailed" | "statusUnreadable" | "requestUnconfirmed";
+
+function firstSetupReplyWords(
+  error: unknown,
+  key: StringKey | undefined,
+  noReply: FirstSetupNoReply,
+): Message {
+  if (key !== undefined) return say(key);
+  if (unreadableSetupReply(error)) return () => initialOwnerWords(currentLocale())[noReply];
+  return say("shell.provision.failed");
+}
+
 /**
  * A finish that restarts into the full start (activation, provision, adopt, each restore) saves
  * the clock steps "This device" made first, and is refused while it cannot; pressing again retries.
@@ -1400,7 +1412,7 @@ export class SetupApp extends LitElement {
         } catch (error) {
           if (this.isConnected && generation === this.#connectionGeneration) {
             this.screen = "first-owner";
-            this.firstOwnerError = this.#describeRepairError(error);
+            this.firstOwnerError = this.#describeRepairError(error, "statusUnreadable");
           }
           throw error;
         }
@@ -1423,7 +1435,7 @@ export class SetupApp extends LitElement {
     if (!this.isConnected || generation !== this.#connectionGeneration) return;
     const code = (error as { code?: string } | null)?.code;
     if (code !== undefined && FIRST_SETUP_ERROR_MESSAGES[code] !== undefined) {
-      this.firstOwnerError = this.#describeFirstError(error);
+      this.firstOwnerError = this.#describeFirstError(error, "statusUnreadable");
       this.screen = "first-owner";
     } else this.connectionFailure = describeConnectionFailure(error);
   }
@@ -1452,7 +1464,7 @@ export class SetupApp extends LitElement {
         } catch (error) {
           if (this.isConnected && generation === this.#connectionGeneration) {
             this.screen = "first-owner";
-            this.firstOwnerError = this.#describeRepairError(error);
+            this.firstOwnerError = this.#describeRepairError(error, "statusUnreadable");
           }
           throw error;
         }
@@ -1823,11 +1835,8 @@ export class SetupApp extends LitElement {
       offerings = await this.api.firstSetupOfferings(state.venue.fiscalTerritory);
     } catch (error) {
       if (!current()) return;
-      const key = repairErrorKey(error);
       this.screen = "first-owner";
-      this.firstOwnerError = key
-        ? say(key)
-        : () => initialOwnerWords(currentLocale()).carryOnFailed;
+      this.firstOwnerError = this.#describeRepairError(error, "carryOnFailed");
       return;
     }
     if (!current()) return;
@@ -1866,6 +1875,7 @@ export class SetupApp extends LitElement {
     this.firstOwnerBusy = true;
     this.firstOwnerError = undefined;
     this.screen = "first-owner";
+    let noReply: FirstSetupNoReply = "carryOnFailed";
     try {
       const result = await this.api.firstSetupOfferings(submitted.venue!.fiscalTerritory!);
       if (!current()) return;
@@ -1887,6 +1897,7 @@ export class SetupApp extends LitElement {
         this.#afterFirstOwner();
         return;
       }
+      noReply = "statusUnreadable";
       const session = await this.#openFirstSession();
       if (!current()) return;
       const venue = assembleBody(submitted).venue;
@@ -1894,6 +1905,7 @@ export class SetupApp extends LitElement {
         submitted.configurationImport === true
           ? { configurationImport: true, newTaxpayer: submitted.newTaxpayer === true }
           : undefined;
+      noReply = "requestUnconfirmed";
       if (this.#firstReplacing) await session.replaceAbandoned(venue, currentLocale(), intent);
       else if (!session.state && !session.recoveryRequired)
         await session.claim(venue, currentLocale(), intent, this.#cloudAdminTab);
@@ -1927,19 +1939,18 @@ export class SetupApp extends LitElement {
           return;
         }
       }
-      this.firstOwnerError = this.#describeRepairError(error);
+      this.firstOwnerError = this.#describeRepairError(error, noReply);
     } finally {
       if (current()) this.firstOwnerBusy = false;
     }
   }
-  #describeFirstError(error: unknown): Message {
+  #describeFirstError(error: unknown, noReply: FirstSetupNoReply): Message {
     const key =
       finishRefusalKey(error, "shell.first_setup.clock_step_unsaved") ?? firstSetupErrorKey(error);
-    return key ? say(key) : () => initialOwnerWords(currentLocale()).error;
+    return firstSetupReplyWords(error, key, noReply);
   }
-  #describeRepairError(error: unknown): Message {
-    const key = repairErrorKey(error);
-    return key ? say(key) : () => initialOwnerWords(currentLocale()).error;
+  #describeRepairError(error: unknown, noReply: FirstSetupNoReply): Message {
+    return firstSetupReplyWords(error, repairErrorKey(error), noReply);
   }
   #firstResolutionSnapshot(): FirstSetupResolutionSnapshot {
     const inspection = this.firstInspection;
@@ -2162,7 +2173,7 @@ export class SetupApp extends LitElement {
       }
     } catch (error) {
       if (this.isConnected && generation === this.#firstGeneration)
-        this.firstOwnerError = this.#describeRepairError(error);
+        this.firstOwnerError = this.#describeRepairError(error, "statusUnreadable");
     } finally {
       if (this.isConnected && generation === this.#firstGeneration) this.firstOwnerBusy = false;
     }
@@ -2175,7 +2186,7 @@ export class SetupApp extends LitElement {
       await this.#firstSession.abandon();
     } catch (error) {
       if (this.isConnected && generation === this.#firstGeneration)
-        this.firstOwnerError = this.#describeFirstError(error);
+        this.firstOwnerError = this.#describeFirstError(error, "requestUnconfirmed");
     } finally {
       if (this.isConnected && generation === this.#firstGeneration) {
         this.firstOwnerBusy = false;
@@ -2270,7 +2281,7 @@ export class SetupApp extends LitElement {
       if (this.#mapCertificateError(error)) return;
       if (this.#firstSession) {
         this.firstReady = false;
-        this.firstOwnerError = this.#describeFirstError(error);
+        this.firstOwnerError = this.#describeFirstError(error, "requestUnconfirmed");
         this.screen = "first-owner";
       } else this.#mapProvisionError(error as ApiError, awaitingReply);
     }
@@ -3246,7 +3257,9 @@ export class SetupApp extends LitElement {
       ${!missing && state?.status === "complete" ? html`<p>${t.complete}</p>` : nothing}
       ${
         !heldError && !inspection && (!state || pastActivation(state)) && !this.firstOwnerBusy
-          ? html`<wt-form-actions .error=${this.firstOwnerError?.() ?? t.error}></wt-form-actions>`
+          ? html`<wt-form-actions
+              .error=${this.firstOwnerError?.() ?? t.statusUnreadable}
+            ></wt-form-actions>`
           : nothing
       }
       ${!missing && state?.status === "abandoned" && !state.consumptionIntent ? html`<wt-button data-test="replace-attempt" @click=${() => this.#replaceFirstSetup()}>${t.replace}</wt-button>` : nothing}

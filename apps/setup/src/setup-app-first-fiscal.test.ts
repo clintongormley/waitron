@@ -158,12 +158,9 @@ const claims = <T extends { path: string }>(requests: T[]) =>
   requests.filter((r) => r.path.endsWith("/claim"));
 
 it.each([
-  ["ca-ES", "Torna a connectar per comprovar el resultat desat. No repeteixis l’activació."],
-  [
-    "ca-ES-valencia",
-    "Torna a connectar per a comprovar el resultat guardat. No repetisques l’activació.",
-  ],
-])("asks the first owner to reconnect after a refused claim in %s", async (locale, words) => {
+  ["ca-ES", "No s’ha pogut completar la sol·licitud. Torna-ho a provar."],
+  ["ca-ES-valencia", "No s’ha pogut completar la sol·licitud. Torna-ho a provar."],
+])("keeps Reconnect after an unknown claim refusal in %s", async (locale, words) => {
   let claimed = false;
   const { app } = await mount({
     intercept(path) {
@@ -259,7 +256,7 @@ it.each([
   ["says a setup is claimed", () => Response.json({ claimed: true })],
   ["cannot be read", () => Promise.reject(new TypeError("network unavailable"))],
 ])(
-  "keeps a refused claim on the owner step, asking to reconnect, when the box's status %s",
+  "keeps a refused claim on the owner step when the box's status %s",
   async (_, status: () => Response | Promise<Response>) => {
     let claimed = false;
     const { app, requests } = await mount({
@@ -273,15 +270,12 @@ it.each([
     });
     await importAsNewTaxpayer(app);
     const owner = await screen(app, "first-owner");
-    await expect.poll(() => ownerWords(owner)).toBe(initialOwnerStrings.en.error);
-    expect(ownerWords(owner)).toBe(
-      "Reconnect to check the saved result. Do not repeat activation.",
-    );
+    await expect.poll(() => ownerWords(owner)).toBe("Request unsuccessful, please try again.");
     expect(app.shadowRoot!.querySelector("[data-test=screen-venue]")).toBeNull();
     expect(claims(requests)).toHaveLength(1);
   },
 );
-it("keeps a refused replacement for an abandoned setup on the owner step, asking to reconnect", async () => {
+it("keeps a refused replacement for an abandoned setup on the owner step", async () => {
   let abandoned = false;
   const { app, requests } = await mount({
     intercept(path) {
@@ -312,7 +306,7 @@ it("keeps a refused replacement for an abandoned setup on the owner step, asking
   emit(app, "setup-advance");
   await expect.poll(() => claims(requests)).toHaveLength(2);
   const refused = await screen(app, "first-owner");
-  await expect.poll(() => ownerWords(refused)).toBe(initialOwnerStrings.en.error);
+  await expect.poll(() => ownerWords(refused)).toBe("Request unsuccessful, please try again.");
   expect(app.shadowRoot!.querySelector("[data-test=screen-venue]")).toBeNull();
 });
 it.each(["demo", "prepare"])("keeps %s free of custody claims", async (mode) => {
@@ -772,6 +766,9 @@ it("reads back a completed activation after a lost response and offers no second
   const review = await screen(app, "review");
   await click(review, "provision");
   const owner = await screen(app, "first-owner");
+  await expect
+    .poll(() => ownerWords(owner))
+    .toBe("The box did not confirm the result of the setup request.");
   expect(requests.filter((r) => r.path.endsWith("/provision"))).toHaveLength(1);
   expect(requests.find((r) => r.path.endsWith("/provision"))!.body).toEqual({
     mode: "live",
@@ -851,7 +848,7 @@ for (const [locale, expected, ownerStrings] of [
       setLocale(locale);
       await app.updateComplete;
       expect(ownerWords(owner)).toBe(expected);
-      expect(ownerWords(owner)).not.toBe(ownerStrings.error);
+      expect(ownerWords(owner)).not.toBe(ownerStrings.requestUnconfirmed);
     } finally {
       setLocale("en-GB");
     }
@@ -890,7 +887,7 @@ for (const [locale, ownerStrings] of [
       setLocale(locale);
       await app.updateComplete;
       expect(ownerWords(owner)).toBe(UNREADABLE_EXPORT[locale]);
-      expect(ownerWords(owner)).not.toBe(ownerStrings.error);
+      expect(ownerWords(owner)).not.toBe(ownerStrings.requestUnconfirmed);
       expect(ownerControls(owner)).toEqual(["reconnect-first"]);
     } finally {
       setLocale("en-GB");
@@ -1102,7 +1099,7 @@ it("returns to editable details only after reconnect confirms an offering failur
       () =>
         (owner.querySelector("wt-form-actions") as (HTMLElement & { error: string }) | null)?.error,
     )
-    .toContain("Reconnect to check");
+    .toBe("This page could not read the next step of this setup.");
   expect(requests.filter((r) => r.path.endsWith("/claim"))).toEqual([]);
   owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
   await screen(app, "venue");
