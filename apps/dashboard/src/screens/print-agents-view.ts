@@ -1,7 +1,14 @@
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
-import type { DataTableColumn } from "@waitron/ui";
+import {
+  encodePathSegment,
+  submitOnEnter,
+  type DataTableColumn,
+  type LeaveReason,
+  type saveActionState,
+} from "@waitron/ui";
+import { itemEditLink } from "@waitron/ui/src/item-edit-link.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import type {
   DiscoveredPrinter,
@@ -222,6 +229,7 @@ export function printAgentsTable(
     .rows=${rows}
     .columns=${columns}
     .rowKey=${(a: PrintAgentRow) => a.id}
+    .rowHref=${(agent: PrintAgentRow) => printAgentHref(agent.id)}
     .rowClick=${openAgent}
     .rowClickLabel=${(a: PrintAgentRow) => `${t("action.edit")}: ${a.name}`}
     .loading=${loading}
@@ -230,4 +238,84 @@ export function printAgentsTable(
     .errorMessage=${errorMessage}
     >${add}</wt-data-table
   >`;
+}
+
+export const printAgentHref = (id: string) =>
+  `/printers/view/agents/agent/${encodePathSegment(id)}`;
+
+export function printAgentEditLink(agent: PrintAgentRow, open: (link: HTMLAnchorElement) => void) {
+  return itemEditLink({
+    test: `edit-agent-${agent.id}`,
+    href: printAgentHref(agent.id),
+    disabled: false,
+    content: t("action.edit_dialog"),
+    open,
+  });
+}
+
+export function printAgentForm(
+  agent: PrintAgentRow,
+  options: {
+    submitting: boolean;
+    beforeClose?: (reason: LeaveReason) => Promise<boolean>;
+    close(): void;
+    refreshError: TemplateResult | typeof nothing;
+    nameError: string;
+    changeName(name: string): void;
+    error: string;
+    cancel(): void;
+    saveState: ReturnType<typeof saveActionState>;
+    save(): void;
+  },
+): TemplateResult {
+  return html`<wt-modal
+    size="compact"
+    heading=${t("printers.edit_agent")}
+    data-test="edit-agent-modal"
+    .open=${true}
+    .dismissible=${!options.submitting}
+    .beforeClose=${options.beforeClose}
+    @wt-close=${(event: Event) => {
+      event.stopPropagation();
+      options.close();
+    }}
+    @keydown=${(e: KeyboardEvent) => submitOnEnter(e, (e.currentTarget as HTMLElement).querySelector("[data-test=save-agent]"))}
+  >
+    ${options.refreshError}
+    <wt-input
+      name="agent-name"
+      required
+      label=${t("printers.name")}
+      .value=${agent.name}
+      .invalid=${options.nameError !== ""}
+      .error=${options.nameError}
+      .disabled=${options.submitting}
+      data-test="edit-agent-name"
+      @wt-change=${(e: CustomEvent<{ value: string }>) => {
+        e.stopPropagation();
+        options.changeName(e.detail.value);
+      }}
+    ></wt-input>
+    <p>${t("printers.agent_host")}: ${agent.host ?? t("printers.not_reported")}</p>
+    <p>
+      ${t("printers.agent_last_heard_from")}: ${printerTime(agent.lastSeenAt, { dayOnly: true })}
+    </p>
+    <wt-form-actions slot="footer" .error=${options.error}>
+      <wt-button
+        slot="cancel"
+        .disabled=${options.submitting}
+        data-test="cancel-edit-agent"
+        @click=${options.cancel}
+        >${t("action.cancel")}</wt-button
+      >
+      <wt-button
+        variant=${options.saveState.variant}
+        data-test="save-agent"
+        ?loading=${options.submitting}
+        ?disabled=${options.saveState.unchanged || options.submitting || options.nameError !== ""}
+        @click=${options.save}
+        >${t("action.save")}</wt-button
+      >
+    </wt-form-actions>
+  </wt-modal>`;
 }

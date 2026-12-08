@@ -155,6 +155,7 @@ function noComplaint(el: PrintersScreen) {
 }
 
 async function openAgent(api: DashboardApi = stubApi()) {
+  history.replaceState(null, "", "/printers/view/agents");
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
   await vi.waitFor(() => expect(q(el, "[data-test=edit-agent-a1]")).not.toBeNull());
   q(el, "[data-test=edit-agent-a1]")!.click();
@@ -1039,6 +1040,7 @@ describe("under the dashboard's leave coordinator", () => {
   }
 
   it("the agent editor opens quiet and wakes on an edit", async () => {
+    history.replaceState(null, "", "/printers/view/agents");
     const el = await mountShared();
     await vi.waitFor(() => expect(q(el, "[data-test=edit-agent-a1]")).not.toBeNull());
     q(el, "[data-test=edit-agent-a1]")!.click();

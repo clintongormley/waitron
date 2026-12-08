@@ -1,5 +1,18 @@
-import type { PagePrinterRow, Printer } from "../api/printing-api.js";
+import type { PagePrinterRow, PrintAgentRow, Printer } from "../api/printing-api.js";
 import { deep, mountReceiptApp } from "./department-receipt-app-fixture.js";
+export const kitchenAgent: PrintAgentRow = {
+  id: "a1",
+  name: "Kitchen box",
+  active: true,
+  host: "kitchen.local",
+  nodeId: null,
+  onThisBox: false,
+  spare: null,
+  bluetooth: null,
+  lastSeenAt: null,
+  setupUrl: null,
+  enrolledAt: "2026-08-20T09:00:00.000Z",
+};
 export const receiptPrinter: Printer = {
   id: "p1",
   name: "Kitchen",

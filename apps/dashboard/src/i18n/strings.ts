@@ -1235,6 +1235,7 @@ export const en = {
   "printers.bluetooth_unavailable.dbus_unreachable":
     "The agent could not reach the system service that Bluetooth uses.",
   "printers.edit_agent": "Edit print agent",
+  "printers.agent_unavailable": "This print agent is no longer available.",
   "printers.edit_printer": "Edit printer",
   "printers.open": "Open",
   "printers.agent_host": "Host",
@@ -6605,6 +6606,7 @@ export const es: Record<StringKey, string> = {
   "printers.bluetooth_unavailable.dbus_unreachable":
     "El agente no pudo acceder al servicio del sistema que usa el Bluetooth.",
   "printers.edit_agent": "Editar agente de impresión",
+  "printers.agent_unavailable": "Este agente de impresión ya no está disponible.",
   "printers.edit_printer": "Editar impresora",
   "printers.open": "Abrir",
   "printers.agent_host": "Nombre de red",

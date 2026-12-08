@@ -2204,7 +2204,7 @@ describe("printers-screen", () => {
       cell.textContent?.trim(),
     );
     expect(headings).toContain("Last heard from");
-    await userEvent.click(q(el, 'button[aria-label="Edit: Kitchen agent"]')!);
+    await userEvent.click(q(el, 'a[aria-label="Edit: Kitchen agent"]')!);
     await flush(el);
     const editor = q(el, "[data-test=edit-agent-modal]")!;
     expect(editor.textContent).toContain("Last heard from:");
@@ -12997,10 +12997,9 @@ describe("Deleting a printer", () => {
     const menus = [...table.shadowRoot!.querySelectorAll("dashboard-row-actions")];
     expect(menus.length).toBeGreaterThan(0);
     for (const menu of menus) {
-      expect([...menu.querySelectorAll("wt-button")].map((b) => b.textContent?.trim())).toEqual([
-        t("action.edit_dialog"),
-        t("action.delete_dialog"),
-      ]);
+      expect(
+        [...menu.querySelectorAll("a[href], wt-button")].map((b) => b.textContent?.trim()),
+      ).toEqual([t("action.edit_dialog"), t("action.delete_dialog")]);
     }
   });
 
@@ -17574,7 +17573,7 @@ describe("the printers and print agents tables' row click", () => {
     return rowBlankSpot(cell, (box) => ({ x: box.width - 6, y: 2 }));
   }
   function keepFocusOnClick(table: HTMLElement) {
-    // Stands in for a browser that does not focus a clicked button: the dialog then has nothing of its own to return to.
+    // Pointer activation can leave focus away from the row, so native dialog focus return can miss it.
     table.shadowRoot!.addEventListener("mousedown", (event) => event.preventDefault(), {
       capture: true,
     });
@@ -17642,17 +17641,17 @@ describe("the printers and print agents tables' row click", () => {
     expect(q(el, "[data-test=edit-agent-modal]")).toBeNull();
   });
 
-  it("hands focus back to the clicked agent row's button when Edit closes, in a browser that does not focus a clicked button", async () => {
+  it("returns focus to the clicked agent row link when Edit closes, even when the click did not focus it", async () => {
     const { el, table } = await mountOn("agents");
-    const { button, click } = await rowParts(table, "a1");
+    const { button: link, click } = await rowParts(table, "a1");
     keepFocusOnClick(table);
     await click();
     await flush(el);
     expect(q(el, "[data-test=edit-agent-modal]")).not.toBeNull();
-    expect(table.shadowRoot!.activeElement).not.toBe(button);
+    expect(table.shadowRoot!.activeElement).not.toBe(link);
     await clickAndAwaitClose(el, "edit-agent-modal", "cancel-edit-agent");
     await vi.waitFor(() => expect(q(el, "[data-test=edit-agent-modal]")).toBeNull());
     await flush(el);
-    expect(table.shadowRoot!.activeElement).toBe(button);
+    expect(table.shadowRoot!.activeElement).toBe(link);
   });
 });

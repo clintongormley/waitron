@@ -126,7 +126,7 @@ export const dashboardPath: UrlPathConfig = {
       kind: "kind",
     },
     modules: { provider: "provider", view: "view", state: "state", returnTo: "return-to" },
-    printers: { view: "view", printer: "printer", editor: "editor", step: "step" },
+    printers: { view: "view", agent: "agent", printer: "printer", editor: "editor", step: "step" },
     devices: { "devices-profile": "profile", device: "device" },
     payments: { view: "view", reader: "reader" },
     "device-profiles": { profile: "profile", editor: "editor", view: "view" },

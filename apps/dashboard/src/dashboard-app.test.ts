@@ -1,4 +1,5 @@
 import { WAITRON_CHOICES } from "@waitron/ui-core/theme";
+import { kitchenAgent } from "./testing/printer-settings-fixture.js";
 import { deferred } from "./testing/backup-settings-evidence-fixture.js";
 import { withStaffPages } from "./testing/staff-page-fixture.js";
 import { openNewProfile, profileAction, profileListRoot } from "./testing/profile-table.js";
@@ -3180,6 +3181,89 @@ describe("dashboard-app", () => {
       expect(printers.canManage).toBe(canManage);
     },
   );
+
+  describe("Print agent addresses", () => {
+    const listPath = "/printers/view/agents";
+    const agentPath = listPath + "/agent/a1";
+    const name = (app: DashboardApp) =>
+      screenPrinters(app)?.shadowRoot?.querySelector<WtInput>("[data-test=edit-agent-name]");
+    async function mountAgent(
+      path: string,
+      reads = Promise.resolve([kitchenAgent]),
+      save = async () => {},
+    ) {
+      history.replaceState(null, "", path);
+      const { el } = await mountWidget<DashboardApp>("dashboard-app", {
+        api: stubApi({
+          listAgents: () => reads,
+          updateAgent: save,
+        }),
+      });
+      await flush(el);
+      return el;
+    }
+
+    it.each([agentPath, "/printers/agent/a1"])(
+      "opens a pasted agent address %s after its list arrives",
+      async (path) => {
+        const read = deferred<(typeof kitchenAgent)[]>();
+        const el = await mountAgent(path, read.promise);
+        expect(name(el)).toBeNull();
+        read.resolve([kitchenAgent]);
+        await expect.poll(() => name(el)?.value).toBe("Kitchen box");
+        expect(location.pathname).toBe(agentPath);
+        expect(screenPrinters(el)!.shadowRoot!.querySelector("wt-tabs")!.value).toBe("agents");
+      },
+    );
+
+    it.each(["succeeds", "is refused"] as const)(
+      "waits for the agent Save when Back is pressed and the write %s",
+      async (outcome) => {
+        const written = deferred<void>();
+        const save = vi.fn(() => written.promise);
+        const el = await mountAgent("/printers/view/printers", undefined, save);
+        const guard = navigationGuardFor(window)!;
+        await guard.write(listPath);
+        const row = () =>
+          screenPrinters(el)
+            ?.shadowRoot?.querySelector("#agents-table")
+            ?.shadowRoot?.querySelector<HTMLElement>('[data-row-key="a1"] .row-activate');
+        await expect.poll(row).toBeTruthy();
+        await userEvent.click(row()!);
+        await expect.poll(() => name(el)?.value).toBe("Kitchen box");
+        expect(location.pathname).toBe(agentPath);
+        name(el)!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "New box" } }));
+        await flush(el);
+        await userEvent.click(
+          screenPrinters(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=save-agent]")!,
+        );
+        await expect.poll(() => save.mock.calls.length).toBe(1);
+
+        const back = history.back.bind(history);
+        const extraBack = vi.spyOn(history, "back").mockImplementation(() => {});
+        onTestFinished(() => {
+          extraBack.mockRestore();
+          written.resolve();
+        });
+        back();
+        const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+        await expect.poll(() => guard.hasPendingNavigation).toBe(true);
+        await expect.poll(() => location.pathname).toBe(agentPath);
+        await flush(el);
+        expect(question.open).toBe(false);
+        if (outcome === "succeeds") written.resolve();
+        else {
+          written.reject(new Error("Agent write failed"));
+          await expect.poll(() => question.open).toBe(true);
+          expect(name(el)?.value).toBe("New box");
+          question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+        }
+        await expect.poll(() => location.pathname).toBe(listPath);
+        await expect.poll(() => name(el)).toBeNull();
+        expect(extraBack).not.toHaveBeenCalled();
+      },
+    );
+  });
 
   it.each([
     { permissions: ["booking.manage"], canManageStationPrinters: false },

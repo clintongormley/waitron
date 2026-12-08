@@ -63,6 +63,8 @@ import {
 import {
   agentLocation,
   printAgentColumns,
+  printAgentEditLink,
+  printAgentForm,
   printAgentRows,
   printAgentsIntro,
   printAgentsStyles,
@@ -106,6 +108,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { guideHref } from "../help-guide.js";
 import type { StringKey } from "../i18n/strings.js";
 import { dashboardPath } from "../navigation.js";
+import { PrintAgentAddress } from "./print-agent-address.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { a4Choices, jobStatusName } from "../i18n/domain.js";
 import {
@@ -509,8 +512,8 @@ export class PrintersScreen extends LitElement {
   readonly #url = new UrlStateController(
     this,
     () => {
-      if (this.#url.read("dashboard") !== "printers") return;
-      const printerId = this.#url.read("printer");
+      if (!this.#agentAddress.inPrinters) return;
+      const printerId = this.#agentAddress.agent === null ? this.#url.read("printer") : null;
       if (printerId !== this.selectedPrinterId) {
         const editing = this.editingPrinter;
         if (editing && editing.id !== printerId) {
@@ -521,15 +524,10 @@ export class PrintersScreen extends LitElement {
         this.#resetPrinterSections();
       }
       this.selectedPrinterId = printerId;
-      const view = this.#url.read("view");
-      this.view =
-        view !== null && ["queue", "printers", "agents"].includes(view)
-          ? view
-          : this.loading
-            ? ""
-            : this.#defaultView();
-      if (this.view) this.#url.write({ view: this.view }, true);
+      this.view = this.#agentAddress.view(this.loading ? "" : this.#defaultView());
+      this.#agentAddress.normalize(this.view);
       this.#restorePrinterTarget();
+      this.#restoreAgentTarget();
     },
     dashboardPath,
   );
@@ -844,6 +842,44 @@ export class PrintersScreen extends LitElement {
   #agentScope?: DraftScope<string>;
   #agentLeave?: LeaveCoordinator;
   #agentOpening = 0;
+  readonly #agentAddress = new PrintAgentAddress(this.#url);
+  #agentsReady = false;
+  #agentTarget: string | null = null;
+  #agentWrite?: Promise<void>;
+  @state() private agentUnavailable = false;
+
+  blocksNavigation(): Promise<void> | undefined {
+    return this.#agentWrite;
+  }
+
+  #restoreAgentTarget(picked?: PrintAgentRow): void {
+    const id = this.#agentAddress.agent;
+    if (this.view !== "agents") this.agentUnavailable = false;
+    if (id === this.#agentTarget) return;
+    if (this.editingAgent && this.#agentTarget !== null) {
+      const opening = this.#agentOpening;
+      const modal = this.renderRoot.querySelector<WtModal>("[data-test=edit-agent-modal]");
+      if (modal) modal.open = false;
+      void Promise.resolve(modal?.updateComplete).then(() => {
+        this.#finishAgentEdit(opening);
+        this.#restoreAgentTarget();
+      });
+      return;
+    }
+    this.#agentTarget = null;
+    if (id === null || (!picked && (!this.#agentsReady || this.#queries.failing("listAgents"))))
+      return;
+    const agent = picked ?? this.agents.find((row) => row.id === id && row.active);
+    if (!agent) {
+      this.agentUnavailable = true;
+      this.#agentAddress.clear();
+      return;
+    }
+    this.#agentTarget = id;
+    this.agentUnavailable = this.formAttempted = false;
+    this.errorKey = null;
+    this.#editAgent(agent);
+  }
   readonly #beforeAgentClose = async (reason: LeaveReason): Promise<boolean> =>
     !this.submitting &&
     (await this.#agentLeave!.request({ scopes: [this.#agentScope!.id], reason, proceed() {} })) ===
@@ -869,9 +905,12 @@ export class PrintersScreen extends LitElement {
 
   #finishAgentEdit(opening: number): void {
     if (opening !== this.#agentOpening) return;
+    const id = this.editingAgent?.id;
     this.#disposeAgentDraft();
     this.editingAgent = null;
     this.#restoreEditFocus();
+    if (id !== undefined && this.#agentTarget === id) this.#agentAddress.close(id);
+    if (this.#agentAddress.agent === null) this.#agentTarget = null;
   }
 
   #disposeAgentDraft(): void {
@@ -1158,7 +1197,8 @@ export class PrintersScreen extends LitElement {
     this.#disposePrinterNameDraft();
     this.#disposeAddressDraft();
     this.#disposePairAgainDraft();
-    this.editingAgent = null;
+    this.editingAgent = this.#agentTarget = null;
+    this.#agentsReady = false;
     this.#endScan();
     this.#renewClock.stop();
     this.#stopAgentModal();
@@ -1187,6 +1227,8 @@ export class PrintersScreen extends LitElement {
       await Promise.all([
         this.#queries.watch("listAgents", [], (agents) => {
           this.agents = agents;
+          this.#agentsReady = true;
+          this.#restoreAgentTarget();
         }),
         this.#queries.watch("listPrinters", [], (printers) => {
           const listed = new Set(printers.map(({ id }) => id));
@@ -2430,13 +2472,7 @@ export class PrintersScreen extends LitElement {
 
   #agentActions(agent: PrintAgentRow): TemplateResult {
     return html`<dashboard-row-actions .label=${fill("printers.row_actions", { name: agent.name })}>
-      <wt-button
-        icon="menu-edit"
-        data-test=${`edit-agent-${agent.id}`}
-        @click=${(event: Event) =>
-          this.#openAgentEditor(agent, this.#openRowMenuButton(event.currentTarget as HTMLElement))}
-        >${t("action.edit_dialog")}</wt-button
-      >
+      ${printAgentEditLink(agent, (link) => void this.#openAgentEditor(agent, this.#openRowMenuButton(link)))}
       ${rowActionTail(true, [
         html`<wt-button
           icon="menu-delete"
@@ -2685,58 +2721,21 @@ export class PrintersScreen extends LitElement {
     if (!agent) return nothing;
     const opening = this.#agentOpening;
     const nameError = this.formAttempted && !agent.name.trim() ? t("form.name_required") : "";
-    const s = saveActionState(this.#agentScope);
-    return html`<wt-modal
-      size="compact"
-      heading=${t("printers.edit_agent")}
-      data-test="edit-agent-modal"
-      .open=${true}
-      .dismissible=${!this.submitting}
-      .beforeClose=${this.#agentLeave ? this.#beforeAgentClose : undefined}
-      @wt-close=${(event: Event) => {
-        event.stopPropagation();
-        this.#finishAgentEdit(opening);
-      }}
-      @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.renderRoot.querySelector("[data-test=save-agent]"))}
-    >
-      ${this.#renderRefreshError()}
-      <wt-input
-        name="agent-name"
-        required
-        label=${t("printers.name")}
-        .value=${agent.name}
-        .invalid=${nameError !== ""}
-        .error=${nameError}
-        .disabled=${this.submitting}
-        data-test="edit-agent-name"
-        @wt-change=${(e: CustomEvent<{ value: string }>) => {
-          e.stopPropagation();
-          this.editingAgent = { ...agent, name: e.detail.value };
-          this.#agentScope?.changed();
-        }}
-      ></wt-input>
-      <p>${t("printers.agent_host")}: ${agent.host ?? t("printers.not_reported")}</p>
-      <p>
-        ${t("printers.agent_last_heard_from")}: ${printerTime(agent.lastSeenAt, { dayOnly: true })}
-      </p>
-      <wt-form-actions slot="footer" .error=${bottomMessage(this.#bluetoothRefusal(this.errorKey))}>
-        <wt-button
-          slot="cancel"
-          .disabled=${this.submitting}
-          data-test="cancel-edit-agent"
-          @click=${() => void this.#closeModal("edit-agent-modal")}
-          >${t("action.cancel")}</wt-button
-        >
-        <wt-button
-          variant=${s.variant}
-          data-test="save-agent"
-          ?loading=${this.submitting}
-          ?disabled=${s.unchanged || this.submitting || nameError !== ""}
-          @click=${() => void this.#saveAgent()}
-          >${t("action.save")}</wt-button
-        >
-      </wt-form-actions>
-    </wt-modal>`;
+    return printAgentForm(agent, {
+      submitting: this.submitting,
+      beforeClose: this.#agentLeave ? this.#beforeAgentClose : undefined,
+      close: () => this.#finishAgentEdit(opening),
+      refreshError: this.#renderRefreshError(),
+      nameError,
+      changeName: (name) => {
+        this.editingAgent = { ...agent, name };
+        this.#agentScope?.changed();
+      },
+      error: bottomMessage(this.#bluetoothRefusal(this.errorKey)),
+      cancel: () => void this.#closeModal("edit-agent-modal"),
+      saveState: saveActionState(this.#agentScope),
+      save: () => void this.#saveAgent(),
+    });
   }
 
   async #saveAgent(): Promise<void> {
@@ -2755,9 +2754,12 @@ export class PrintersScreen extends LitElement {
     this.submitting = true;
     this.errorKey = null;
     try {
-      await this.api.updateAgent(agent.id, { name: submitted });
+      const write = this.api.updateAgent(agent.id, { name: submitted }).then(() => {
+        if (active()) scope?.commit(submitted);
+      });
+      if (this.#agentTarget === agent.id) this.#agentWrite = write.catch(() => {});
+      await write.finally(() => (this.#agentWrite = undefined));
       if (active()) {
-        scope?.commit(submitted);
         if (!scope?.isDirty()) {
           const modal = this.renderRoot.querySelector<WtModal>("[data-test=edit-agent-modal]");
           if (modal?.open) {
@@ -4223,11 +4225,17 @@ export class PrintersScreen extends LitElement {
     );
   }
 
-  #openAgentEditor(agent: PrintAgentRow, opener: HTMLElement | undefined): void {
-    this.#editTrigger = opener;
-    this.formAttempted = false;
-    this.errorKey = null;
-    this.#editAgent(agent);
+  async #openAgentEditor(agent: PrintAgentRow, opener: HTMLElement | undefined): Promise<void> {
+    if (this.#agentAddress.inPrinters) {
+      await this.#agentAddress.open(agent.id);
+      if (this.#agentAddress.agent !== agent.id) return;
+      this.#restoreAgentTarget(agent);
+    } else {
+      this.formAttempted = false;
+      this.errorKey = null;
+      this.#editAgent(agent);
+    }
+    if (this.editingAgent?.id === agent.id) this.#editTrigger = opener;
   }
 
   /** The row menu's button, while the menu that `action` sits in is open. */
@@ -5208,7 +5216,7 @@ export class PrintersScreen extends LitElement {
         ]}
         @wt-tab-change=${(event: CustomEvent<{ value: string }>) => {
           this.view = event.detail.value;
-          this.#url.write({ dashboard: "printers", view: this.view });
+          this.#url.write({ dashboard: "printers", view: this.view, agent: null });
         }}
       >
         <div slot="queue">${this.#renderJobsSection()}</div>
@@ -5218,7 +5226,7 @@ export class PrintersScreen extends LitElement {
       ${
         dialogOpen
           ? nothing
-          : html`${this.#renderTestPageSent()}${this.#renderEveryStationNotice()}${this.#preview.job ? nothing : reprinted}${this.#renderPairedAgain()}${this.errorKey ? html`<p class="error" role="alert">${this.#bluetoothRefusal(this.errorKey)}</p>` : nothing}
+          : html`${this.#renderTestPageSent()}${this.#renderEveryStationNotice()}${this.#preview.job ? nothing : reprinted}${this.#renderPairedAgain()}${this.errorKey || this.agentUnavailable ? html`<p class="error" role="alert">${this.errorKey ? this.#bluetoothRefusal(this.errorKey) : t("printers.agent_unavailable")}</p>` : nothing}
             ${this.#renderRefreshError()}`
       }
       ${this.#renderPrinterDetails(rows)}${this.#renderAgentModal()}${this.#renderDeleteAgent()}${this.#renderEditAgent()}${this.#renderNewPrinter()}${this.#renderPrinterName()}${this.#renderPagePrinterAdd()}${this.#renderPairAgain()}${this.#renderPairDialog()}${this.#renderEditPrinter()}${this.#renderAcceptDialog()}${this.#renderEquipmentLabel()}${this.#deleteDialog.render("delete-printer-dialog", printerDeleteCopy(this.#deleteDialog.targetName ?? this.#deletePrinter.name, this.#deletePrinter.bluetooth))}${this.#renderEveryStationDialog()}

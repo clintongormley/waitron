@@ -3,7 +3,7 @@ import { userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController, registerIcons, type WtModal } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
-import type { PrintAgentRow } from "../api/printing-api.js";
+import { kitchenAgent as agent } from "../testing/printer-settings-fixture.js";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { codeMessage } from "../i18n/codes.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -11,19 +11,6 @@ import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { PrintersScreen } from "./printers-screen.js";
 
 registerIcons(DASHBOARD_ICONS);
-const agent: PrintAgentRow = {
-  id: "a1",
-  name: "Kitchen box",
-  active: true,
-  host: "kitchen.local",
-  nodeId: null,
-  onThisBox: false,
-  spare: null,
-  bluetooth: null,
-  lastSeenAt: null,
-  setupUrl: null,
-  enrolledAt: "2026-08-20T09:00:00.000Z",
-};
 const other = { ...agent, id: "a2", name: "Bar box" };
 class AgentLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
@@ -39,8 +26,10 @@ class AgentLeaveApp extends LitElement {
   }
 }
 customElements.define("printer-agent-leave-test-app", AgentLeaveApp);
+const initialUrl = location.href;
 afterEach(() => {
   cleanupWidgets();
+  history.replaceState(null, "", initialUrl);
   setLocale("en-GB");
 });
 function q(screen: PrintersScreen, selector: string): HTMLElement | null {
@@ -57,7 +46,7 @@ function q(screen: PrintersScreen, selector: string): HTMLElement | null {
   }
   return find(screen.shadowRoot!);
 }
-async function mount(overrides: Partial<DashboardApi> = {}) {
+async function mount(overrides: Partial<DashboardApi> = {}, openInitially = true) {
   setLocale("en-GB");
   const { el: app } = await mountWidget<AgentLeaveApp>("printer-agent-leave-test-app", {
     api: {
@@ -81,7 +70,7 @@ async function mount(overrides: Partial<DashboardApi> = {}) {
   });
   const screen = app.shadowRoot!.querySelector("dashboard-printers-screen")!;
   await expect.poll(() => q(screen, "[data-test=edit-agent-a1]")).not.toBeNull();
-  await open(screen, "a1");
+  if (openInitially) await open(screen, "a1");
   return { app, screen };
 }
 async function open(screen: PrintersScreen, id: string) {
@@ -110,6 +99,31 @@ async function choose(app: AgentLeaveApp, decision: "keep" | "discard") {
   question.shadowRoot!.querySelector<HTMLElement>(`[data-choice=${decision}]`)!.click();
   await expect.poll(() => question.open).toBe(false);
 }
+
+it("agent row and Edit link share a destination and Cancel returns to the opener", async () => {
+  history.replaceState(null, "", "/printers/view/agents?keep=yes");
+  const { screen } = await mount({}, false);
+  const row = screen
+    .shadowRoot!.querySelector("#agents-table")!
+    .shadowRoot!.querySelector<HTMLAnchorElement>('[data-row-key="a1"] .row-activate');
+  const edit = q(screen, "[data-test=edit-agent-a1]")!;
+  const target = "/printers/view/agents/agent/a1";
+  expect(row?.getAttribute("href")).toBe(target);
+  expect(edit.getAttribute("href")).toBe(target);
+
+  await userEvent.click(row!);
+  await expect.poll(() => location.pathname).toBe(target);
+  await expect.poll(() => input(screen)?.value).toBe("Kitchen box");
+  await userEvent.click(q(screen, "[data-test=cancel-edit-agent]")!);
+  await expect.poll(() => modal(screen)).toBeNull();
+  await expect.poll(() => location.pathname).toBe("/printers/view/agents");
+  expect(location.search).toBe("?keep=yes");
+  expect(row!.getRootNode()).toHaveProperty("activeElement", row);
+
+  edit.click();
+  await expect.poll(() => location.pathname).toBe(target);
+  await expect.poll(() => input(screen)?.value).toBe("Kitchen box");
+});
 
 for (const route of ["escape"] as const) {
   it(`agent ${route} keeps the name until Discard closes once`, async () => {
