@@ -61,10 +61,10 @@ export async function refundPermission(
  * takes no tips; `bill.tip_needs_card` when no card payment can hold any of it;
  * `bill.overpaid_changed` when the excess is not `ask.overpaid`, and `bill.tip_changed` when what
  * the card payments can hold of it is not `ask.tip`: those are the amounts the till showed staff, so
- * nothing is kept that staff did not see. Nothing records `submissionId`, so a request sent again
- * is refused only through those checks: as the excess has changed after a keep that left some of
- * it, or the bill is no longer open after one that issued it. It may not be one of the bill's
- * payments' or refunds'.
+ * nothing is kept that staff did not see. Nothing records `submissionId`; a request sent again is
+ * refused by what the first one changed: `working_order.not_open` once it issued the bill,
+ * `bill.not_overpaid` once it kept the whole excess without issuing, `bill.overpaid_changed` once
+ * it kept only part. It may not be one of the bill's payments' or refunds'.
  */
 export async function keepOverpaidAsTip(
   tx: Transaction,

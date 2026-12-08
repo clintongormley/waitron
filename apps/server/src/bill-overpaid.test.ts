@@ -561,6 +561,25 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(await balanceOf(billId)).toMatchObject({ status: "open", overpaid: "2.00" });
   });
 
+  it("a keep as tip sent again after it kept the whole excess without issuing the bill is refused, as nothing is paid over its total", async () => {
+    const { billId, partyId, paymentId } = await overpaidBill("card");
+    await saveDish(partyId, billId, coffee);
+    const submissionId = randomUUID();
+    const kept = await keepAsTip(billId, "5.00", "5.00", submissionId);
+    expect(kept.status, JSON.stringify(kept.json)).toBe(200);
+    expect(kept.json).toMatchObject({ status: "open", overpaid: "0.00" });
+
+    const again = await keepAsTip(billId, "5.00", "5.00", submissionId);
+
+    expect(again).toEqual({
+      status: 409,
+      json: { code: "bill.not_overpaid", params: { workingOrderId: billId } },
+    });
+    expect(await paymentOf(paymentId)).toEqual({ applied: "10.00", tip: "5.00" });
+    expect(await statusOf(venue, billId)).toBe("open");
+    expect(await invoicesOf(billId)).toEqual([]);
+  });
+
   it("keeps the tip on the later of two card payments received at the same instant", async () => {
     const party = await seatedWith(venue, "Croquettes", "Croquettes");
     const billId = party.tabId;
