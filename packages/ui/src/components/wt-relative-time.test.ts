@@ -932,8 +932,11 @@ describe("once a press elsewhere or a new reading comes", () => {
     host.append(outside);
     await userEvent.click(button);
     await vi.waitFor(() => expect(tip.matches(":popover-open")).toBe(true));
+    const closed = new Promise<ToggleEvent>((resolve) =>
+      tip.addEventListener("toggle", (event) => resolve(event as ToggleEvent), { once: true }),
+    );
     await userEvent.click(outside);
-    await vi.waitFor(() => expect(tip.matches(":popover-open")).toBe(false));
+    expect((await closed).newState).toBe("closed");
     const seen: boolean[] = [];
     const record = (event: KeyboardEvent) => seen.push(event.defaultPrevented);
     document.addEventListener("keydown", record);
