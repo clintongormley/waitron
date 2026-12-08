@@ -9,14 +9,15 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
-import "./invoice-details-fields.js";
+import "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
 import {
-  invoiceDetailsFieldsStyles,
+  invoiceRecipientFieldsStyles,
   type InvoiceRecipient,
   type InvoiceSend,
   type RememberedAddress,
-  type TillInvoiceDetailsFields,
-} from "./invoice-details-fields.js";
+  type WtInvoiceRecipientFields,
+} from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
+import { invoiceRecipientLabels } from "@waitron/ui/src/components/invoice-recipient-labels.js";
 import { invoiceFormLayoutStyles, invoiceFormMessage } from "./invoice-form-layout.js";
 import { trackDialog } from "./track-dialog.js";
 import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
@@ -30,7 +31,7 @@ import {
   receiptPrinters,
   rowDelivery,
 } from "../state/invoice-printer-options.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import type {
   InvoiceDeliveryChoice,
   InvoiceDeliveryOptions,
@@ -60,7 +61,7 @@ export class TillInvoiceDetailsScreen extends LitElement {
     baseStyles,
     dockedPayPanelStyles,
     formMessageStyles,
-    invoiceDetailsFieldsStyles,
+    invoiceRecipientFieldsStyles,
     invoiceFormLayoutStyles,
   ];
 
@@ -115,8 +116,8 @@ export class TillInvoiceDetailsScreen extends LitElement {
     return this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
   }
 
-  #fields(): TillInvoiceDetailsFields | null {
-    return this.renderRoot.querySelector("till-invoice-details-fields");
+  #fields(): WtInvoiceRecipientFields | null {
+    return this.renderRoot.querySelector("wt-invoice-recipient-fields");
   }
 
   #receiptPrinter(medium: DeliveryMedium): InvoicePrinterChoice | undefined {
@@ -337,7 +338,9 @@ export class TillInvoiceDetailsScreen extends LitElement {
   #fieldsTemplate() {
     const sendOffered = this.#sendOffered();
     this.#choiceShown ||= sendOffered;
-    return html`<till-invoice-details-fields
+    return html`<wt-invoice-recipient-fields
+      .labels=${invoiceRecipientLabels(t, t)}
+      .locale=${currentLocale()}
       .refusal=${this.refusal}
       .refusalField=${this.refusalField}
       .printers=${invoicePrinterOptions(this.deliveryOptions)}
@@ -354,9 +357,9 @@ export class TillInvoiceDetailsScreen extends LitElement {
       .addressProvider=${this.addressProvider}
       .lookupAddress=${this.lookupAddress}
       .submitButton=${this.#saveButton}
-      @invoice-details-change=${(event: Event) => this.#fieldsChanged(event)}
-      @invoice-details-edit=${(event: CustomEvent<{ field: string }>) => this.#edited(event)}
-    ></till-invoice-details-fields>`;
+      @wt-invoice-recipient-change=${(event: Event) => this.#fieldsChanged(event)}
+      @wt-invoice-recipient-edit=${(event: CustomEvent<{ field: string }>) => this.#edited(event)}
+    ></wt-invoice-recipient-fields>`;
   }
 
   override render() {

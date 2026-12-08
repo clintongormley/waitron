@@ -1,0 +1,115 @@
+import { afterEach, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
+import { LitElement, html } from "lit";
+import { LeaveController, applyTokens } from "@waitron/ui";
+import { setLocale } from "@waitron/dashboard-kit";
+import { BookingApi, type Booking } from "./client.js";
+import "./bookings-screen.js";
+
+const acme: Booking = {
+  id: "bk-acme",
+  bookingDate: "2026-12-14",
+  bookingTime: "21:00:00",
+  partySize: 40,
+  contactName: "Acme SL",
+  contactPhone: null,
+  notes: null,
+  tableId: null,
+  tableLabel: null,
+  tableName: null,
+  tabId: null,
+  status: "booked",
+  createdBy: "p1",
+  createdAt: "2026-12-01T10:00:00.000Z",
+  payments: [],
+};
+
+class PaymentLeaveApp extends LitElement {
+  readonly leave = new LeaveController(this);
+  api!: BookingApi;
+  override render() {
+    return html`<dashboard-bookings-screen .api=${this.api}></dashboard-bookings-screen>
+      ${this.leave.render({ heading: "Unsaved changes", message: "Discard unsaved changes?", keepLabel: "Keep editing", discardLabel: "Discard changes" })}`;
+  }
+}
+customElements.define("booking-payment-leave-test-app", PaymentLeaveApp);
+let app: PaymentLeaveApp;
+afterEach(() => app?.remove());
+
+async function openDialog() {
+  const writes: string[] = [];
+  const api = new BookingApi(async <T>(path: string, method = "GET"): Promise<T> => {
+    if (method !== "GET") {
+      writes.push(path);
+      return { saleId: "sale-1" } as T;
+    }
+    return (path.includes("bookings") ? [acme] : []) as T;
+  });
+  setLocale("en");
+  app = document.createElement("booking-payment-leave-test-app") as PaymentLeaveApp;
+  app.api = api;
+  applyTokens(app);
+  document.body.append(app);
+  await app.updateComplete;
+  const screen = app.shadowRoot!.querySelector("dashboard-bookings-screen")!;
+  await expect.poll(() => screen.shadowRoot?.querySelector("[data-test=row]")).not.toBeNull();
+  screen.shadowRoot!.querySelector<HTMLElement>("[data-test=record-payment-bk-acme]")!.click();
+  await screen.updateComplete;
+  const dialog = screen.shadowRoot!.querySelector("dashboard-booking-payment-dialog")!;
+  await dialog.updateComplete;
+  return { dialog, writes };
+}
+
+async function question() {
+  await app.updateComplete;
+  const q = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
+  await q.updateComplete;
+  return q;
+}
+
+async function cancel(dialog: HTMLElementTagNameMap["dashboard-booking-payment-dialog"]) {
+  const button = dialog.shadowRoot!.querySelector<HTMLElement>("wt-button[slot=cancel]")!;
+  button.click();
+  await dialog.updateComplete;
+}
+
+it("closes at once when nothing was entered", async () => {
+  const { dialog } = await openDialog();
+  await cancel(dialog);
+  await expect.poll(() => dialog.open).toBe(false);
+  expect((await question()).open).not.toBe(true);
+});
+
+it("asks before Escape discards an amount, keeps it on Keep editing, and Cancel discards it", async () => {
+  const { dialog, writes } = await openDialog();
+  dialog
+    .shadowRoot!.querySelector("wt-price-input")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "1000.00" } }));
+  await dialog.updateComplete;
+  await userEvent.keyboard("{Escape}");
+  const q = await question();
+  await expect.poll(() => q.open).toBe(true);
+  q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
+  await expect.poll(() => q.open).toBe(false);
+  expect(dialog.open).toBe(true);
+  expect(dialog.shadowRoot!.querySelector("wt-price-input")!.value).toBe("1000.00");
+
+  await cancel(dialog);
+  await expect.poll(() => dialog.open).toBe(false);
+  expect(q.open).toBe(false);
+  expect(writes).toEqual([]);
+});
+
+it("forgets the draft once the payment is recorded", async () => {
+  const { dialog, writes } = await openDialog();
+  dialog
+    .shadowRoot!.querySelector("wt-price-input")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "1000.00" } }));
+  await dialog.updateComplete;
+  dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=record-payment]")!.click();
+  await expect.poll(() => dialog.open).toBe(false);
+  expect(writes).toEqual(["/management-api/bookings/bk-acme/payments"]);
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(false);
+});

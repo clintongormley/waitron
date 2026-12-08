@@ -10,6 +10,7 @@ import type { PayPrinter } from "../state/pay-equipment.js";
 import type { PayInvoice } from "./pay-invoice-line.js";
 import { focusOnArrival, receiptLine, type PaidContinuation } from "./share-paid.js";
 import type { PayTaken } from "./payment-taken.js";
+import { PAYMENT_METHODS } from "./bill-payments-list.js";
 
 interface PartPaid extends PaidContinuation {
   readonly payment: BillPaymentView;
@@ -108,9 +109,7 @@ function deduction(payment: BillPaymentView): TemplateResult | typeof nothing {
   const applied = pending ? payment.applied : refundableOf(payment).applied;
   if (compareDecimal(decimal(applied), decimal("0")) <= 0) return nothing;
   const way = t(payment.kind === "share" ? "bill_pay.way_share" : "bill_pay.way_contribution");
-  const method = t(payment.method === "cash" ? "tender.cash" : "tender.card").toLocaleLowerCase(
-    currentLocale(),
-  );
+  const method = t(PAYMENT_METHODS[payment.method]).toLocaleLowerCase(currentLocale());
   const label = fill(t(pending ? "paid.deduction_pending" : "paid.deduction"), { way, method });
   return html`<div class="part-paid-deduction">
     <dt>${label}</dt>

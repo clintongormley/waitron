@@ -58,3 +58,16 @@ export function payScope(scope: PayScope): string {
     }
   }
 }
+
+/** The Pay sheet's heading: Payments when it shows only them; on a handheld, Pay and its table. */
+export function payHeading(view: {
+  paymentsOnly: boolean;
+  handheld: boolean;
+  tableName: string;
+}): string {
+  if (view.paymentsOnly) return t("bill_pay.payments");
+  if (!view.handheld) return t("bill_pay.title");
+  return view.tableName === ""
+    ? t("action.pay")
+    : t("bill_pay.title_table").replace("{table}", () => view.tableName);
+}

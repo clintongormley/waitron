@@ -311,7 +311,7 @@ export function refundNoticeOf(
       ? { refusalReason: refund.refusalReason }
       : {}),
     amount: moneyPlus(refund.appliedAmount, refund.tipAmount),
-    method: refund.method ?? open.payment.method,
+    method: refund.method ?? (open.payment.method === "cash" ? "cash" : "card"),
     terminal: open.asked!.manualConfirmed === true,
   };
 }

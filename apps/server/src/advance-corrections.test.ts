@@ -345,7 +345,7 @@ describe("a plain refund of an advance's own ticket", () => {
       await inTx(venue(), (tx) => tx.select().from(refunds).where(eq(refunds.saleId, advanceId))),
     ).toEqual([]);
     expect(
-      await inTx(venue(), (tx) => readBillBalance(tx, billId, decimal("120.00"))),
+      await inTx(venue(), (tx) => readBillBalance(tx, billId, { total: decimal("120.00") })),
     ).toMatchObject({ received: "30.00", outstanding: "90.00" });
   });
 });

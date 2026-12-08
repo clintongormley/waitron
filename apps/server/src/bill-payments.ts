@@ -219,7 +219,7 @@ export async function resultOf(
   invoice: TillSaleResult | null,
   total?: Decimal,
 ): Promise<BillPaymentResult> {
-  const balance = await readBillBalance(tx, payment.workingOrderId, total);
+  const balance = await readBillBalance(tx, payment.workingOrderId, { total });
   const view = balance.payments.find((candidate) => candidate.id === payment.id)!;
   const ticket =
     invoice ??
@@ -620,7 +620,9 @@ export async function beginBillPayment(
         { figures, guestCount: req.guestCount },
       );
       if (invoice !== null) {
-        return { settled: settledBill(await readBillBalance(tx, workingOrderId, total), invoice) };
+        return {
+          settled: settledBill(await readBillBalance(tx, workingOrderId, { total }), invoice),
+        };
       }
     }
     throw new AppError("bill.payments_received", { workingOrderId });
@@ -636,7 +638,7 @@ export async function beginBillPayment(
         workingOrderId,
         req,
         operator,
-        await readBillBalance(tx, workingOrderId, total),
+        await readBillBalance(tx, workingOrderId, { total }),
         refusals.diskFull(),
       ),
     };

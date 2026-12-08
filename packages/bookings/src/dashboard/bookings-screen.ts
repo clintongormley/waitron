@@ -2,21 +2,66 @@ import { QUERY_DEPENDENCIES } from "./live-queries.js";
 import { subscribeLocale, QueryController } from "@waitron/dashboard-kit";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { live } from "lit/directives/live.js";
 import { ChangeObserver, baseStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-invoice-email-dialog.js";
+import type { EmailDialogRefusal } from "@waitron/ui/src/components/wt-invoice-email-dialog.js";
+import type { WtInvoiceRecipientFields } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
+import { formatAbsoluteDate, formatMoney } from "@waitron/shared";
 import { t, bookingStatusName } from "./strings.js";
-import { codeMessage, codeOf } from "@waitron/dashboard-kit";
+import { codeMessage, codeOf, currentLocale } from "@waitron/dashboard-kit";
 import { today } from "./date-utils.js";
 import "./booking-form.js";
+import "./booking-payment-dialog.js";
+import type { PaymentRefusal, RecordBookingPaymentDetail } from "./booking-payment-dialog.js";
 import {
   tablesInNumberOrder,
   type TableRefusal,
   type UpdateBookingDetail,
 } from "./booking-form.js";
-import type { Booking, BookingInput, BookingApi, DashboardTable } from "./client.js";
+import type {
+  Booking,
+  BookingInput,
+  BookingApi,
+  BookingPayment,
+  DashboardTable,
+} from "./client.js";
+
+function refusalOf(error: unknown): PaymentRefusal {
+  const params = (error as { params?: unknown } | null)?.params;
+  return typeof params === "object" && params !== null
+    ? { code: codeOf(error), params: params as Record<string, unknown> }
+    : { code: codeOf(error) };
+}
+
+const kindName = (payment: BookingPayment) =>
+  t(payment.kind === "full" ? "payment.full_invoice" : "payment.receipt");
+
+function emailHeading(payment: BookingPayment): string {
+  const key =
+    payment.kind === "full" ? "payment.email_heading_full" : "payment.email_heading_ticket";
+  return t(key).replace("{number}", () => payment.invoiceNumber);
+}
+
+/** Each number, amount and date is kept whole, so the line breaks only between them. */
+function paymentLine(payment: BookingPayment): TemplateResult {
+  const locale = currentLocale();
+  const parts: Record<string, string> = {
+    kind: kindName(payment),
+    number: payment.invoiceNumber,
+    amount: formatMoney(payment.total, locale),
+    date: formatAbsoluteDate(payment.issuedOn, locale),
+  };
+  const pieces = t("payment.line").split(/(\{\w+\})/);
+  return html`${pieces.map((piece) => {
+    const name = /^\{(\w+)\}$/.exec(piece)?.[1];
+    return name === undefined ? piece : html`<span class="whole">${parts[name]}</span>`;
+  })}`;
+}
 
 @customElement("dashboard-bookings-screen")
 export class BookingsScreen extends LitElement {
@@ -94,6 +139,29 @@ export class BookingsScreen extends LitElement {
         color: var(--wt-color-danger);
         margin-top: var(--wt-space-3);
       }
+      .payments {
+        margin-top: var(--wt-space-3);
+        padding-top: var(--wt-space-3);
+        border-top: 1px solid var(--wt-color-border);
+        display: flex;
+        flex-direction: column;
+        gap: var(--wt-space-2);
+      }
+      .payment {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--wt-space-3);
+        flex-wrap: wrap;
+      }
+      .payment-line {
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+        min-width: 0;
+      }
+      .whole {
+        white-space: nowrap;
+      }
     `,
   ];
 
@@ -105,6 +173,8 @@ export class BookingsScreen extends LitElement {
   }
 
   @property({ attribute: false }) api!: BookingApi;
+  /** Offered to the company fields when the person may use the venue's address search. */
+  @property({ attribute: false }) lookupAddress?: WtInvoiceRecipientFields["lookupAddress"];
   readonly #queries = new QueryController(
     this,
     () => this.api.liveData,
@@ -126,6 +196,13 @@ export class BookingsScreen extends LitElement {
   /** A save's refusal naming the table, which the form shows under its Table field. */
   @state() private tableRefusal: TableRefusal | null = null;
   @state() private formRefusal: string | null = null;
+  @state() private paymentBooking: Booking | null = null;
+  @state() private paymentOpen = false;
+  @state() private paymentRefusal: PaymentRefusal | null = null;
+  @state() private emailing: { bookingId: string; payment: BookingPayment } | null = null;
+  @state() private emailBusy = false;
+  @state() private emailRefusal?: EmailDialogRefusal;
+  #emailOpening = 0;
   /** Whether `errorKey` is a read's failure, the only message the reads' recovery may clear. */
   #readErrorShown = false;
   // Single-flight, so a double-fired event makes at most one call.
@@ -376,6 +453,79 @@ export class BookingsScreen extends LitElement {
     }
   }
 
+  #openPayment(b: Booking): void {
+    this.#showError(null);
+    this.paymentRefusal = null;
+    this.paymentBooking = b;
+    this.paymentOpen = true;
+  }
+
+  async #onRecordPayment(event: CustomEvent<RecordBookingPaymentDetail>): Promise<void> {
+    event.stopPropagation();
+    if (this.busy) return;
+    const write = this.shadowRoot!.querySelector(
+      "dashboard-booking-payment-dialog",
+    )!.writeCompletion();
+    this.busy = true;
+    this.#showError(null);
+    this.paymentRefusal = null;
+    let written = false;
+    try {
+      await this.api.recordBookingPayment(event.detail.bookingId, event.detail.body);
+      written = true;
+      if (write.succeeded()) this.paymentOpen = false;
+      await this.#reload();
+    } catch (error) {
+      if (written) this.#showReadError(error);
+      else {
+        if (write.isCurrent()) this.paymentRefusal = refusalOf(error);
+        this.#rereadIfStatusChanged(error);
+      }
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  #openEmail(bookingId: string, payment: BookingPayment): void {
+    if (this.emailing !== null) return;
+    this.#emailOpening += 1;
+    this.emailRefusal = undefined;
+    this.emailing = { bookingId, payment };
+  }
+
+  #closeEmail(): void {
+    if (this.emailing === null) return;
+    this.#emailOpening += 1;
+    this.emailing = null;
+    this.emailBusy = false;
+    this.shadowRoot!.querySelector("wt-invoice-email-dialog")?.dismiss();
+  }
+
+  readonly #sendEmail = async (recipient: string): Promise<void> => {
+    const target = this.emailing;
+    if (target === null || this.emailBusy) return;
+    const opening = this.#emailOpening;
+    this.emailBusy = true;
+    this.emailRefusal = undefined;
+    try {
+      await this.api.emailBookingPayment(
+        target.bookingId,
+        target.payment.saleId,
+        recipient,
+        crypto.randomUUID(),
+      );
+      if (opening === this.#emailOpening) this.#closeEmail();
+    } catch (error) {
+      if (opening !== this.#emailOpening) return;
+      this.emailBusy = false;
+      const refused = refusalOf(error);
+      this.emailRefusal =
+        refused.code === "management.request_invalid" && refused.params?.field === "recipient"
+          ? { recipient: true }
+          : { message: codeMessage(refused.code), clearOnEdit: true };
+    }
+  };
+
   #ordered(): Booking[] {
     return [...this.bookings].sort((a, b) => a.bookingTime.localeCompare(b.bookingTime));
   }
@@ -390,6 +540,13 @@ export class BookingsScreen extends LitElement {
           data-test=${`seat-${b.id}`}
           @click=${() => this.#onSeatClick(b)}
           >${t("booking.seat")}</wt-button
+        >
+        <wt-button
+          size="sm"
+          variant="secondary"
+          data-test=${`record-payment-${b.id}`}
+          @click=${() => this.#openPayment(b)}
+          >${t("payment.record")}</wt-button
         >
         <wt-button
           size="sm"
@@ -476,7 +633,27 @@ export class BookingsScreen extends LitElement {
             </div>`
           : nothing
       }
+      ${this.#renderPayments(b)}
     </wt-card>`;
+  }
+
+  #renderPayments(b: Booking): TemplateResult | typeof nothing {
+    if (b.payments.length === 0) return nothing;
+    return html`<div class="payments">
+      ${b.payments.map(
+        (payment) =>
+          html`<div class="payment">
+            <span class="payment-line" data-test="payment-line">${paymentLine(payment)}</span>
+            <wt-button
+              size="sm"
+              variant="secondary"
+              data-test=${`email-payment-${payment.saleId}`}
+              @click=${() => this.#openEmail(b.id, payment)}
+              >${t("payment.email")}</wt-button
+            >
+          </div>`,
+      )}
+    </div>`;
   }
 
   override render(): TemplateResult {
@@ -517,6 +694,36 @@ export class BookingsScreen extends LitElement {
         @update-booking=${(e: CustomEvent<UpdateBookingDetail>) => void this.#onUpdate(e)}
         @wt-close=${() => (this.formOpen = false)}
       ></dashboard-booking-form>
+
+      <dashboard-booking-payment-dialog
+        .open=${this.paymentOpen}
+        .booking=${this.paymentBooking}
+        .busy=${this.busy}
+        .refusal=${this.paymentRefusal}
+        .lookupAddress=${this.lookupAddress}
+        @record-booking-payment=${(e: CustomEvent<RecordBookingPaymentDetail>) =>
+          void this.#onRecordPayment(e)}
+        @wt-close=${() => (this.paymentOpen = false)}
+      ></dashboard-booking-payment-dialog>
+
+      <wt-invoice-email-dialog
+        .open=${live(this.emailing !== null)}
+        .busy=${this.emailBusy}
+        .labels=${{
+          heading: this.emailing === null ? "" : emailHeading(this.emailing.payment),
+          address: t("payment.email_address"),
+          invalid: t("payment.email_invalid"),
+          fixFields: "",
+          send: t("payment.email_send"),
+          cancel: t("action.cancel"),
+        }}
+        .refusal=${this.emailRefusal}
+        .send=${this.#sendEmail}
+        @wt-invoice-email-cancel=${(event: Event) => {
+          event.stopPropagation();
+          this.#closeEmail();
+        }}
+      ></wt-invoice-email-dialog>
     `;
   }
 }

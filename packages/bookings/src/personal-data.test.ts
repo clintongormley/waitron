@@ -1,11 +1,12 @@
 import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
-import { seedPerson } from "@waitron/db/testing/seed.js";
+import { seedCashSale, seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { jsonFile } from "@waitron/module";
 import { expect, it } from "vitest";
 import { cancelBooking } from "./bookings.js";
 import { BOOKINGS_MIGRATIONS } from "./migrations.js";
 import { BOOKINGS_PERSONAL_DATA } from "./personal-data.js";
+import { bookingAdvances } from "./schema/booking-advances.js";
 import { bookings } from "./schema/bookings.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS, BOOKINGS_MIGRATIONS] });
@@ -75,4 +76,40 @@ it("lists only the subject’s booking IDs and creation times, including cancell
     jsonFile(file, { entries: [{ bookingId: "other", at: firstAt }] }),
   ]);
   expect(await download(colleague)).toEqual([]);
+});
+
+it("lists the booking payments the subject recorded, with the booking and when", async () => {
+  const db = suite.db;
+  const recorder = await seedPerson(db, { displayName: "Recorder" });
+  const colleague = await seedPerson(db, { displayName: "Colleague" });
+  const { saleId } = await seedCashSale(db);
+  await withTransaction(db, async (tx) => {
+    await tx.insert(bookings).values({
+      id: "acme",
+      bookingDate: "2026-12-14",
+      bookingTime: "21:00",
+      partySize: 40,
+      contactName: "Acme SL",
+      createdBy: colleague,
+      createdAt: firstAt,
+    });
+    await tx.insert(bookingAdvances).values({
+      id: "advance",
+      bookingId: "acme",
+      advanceSaleId: saleId,
+      recordedBy: recorder,
+      submissionId: "11111111-1111-4111-8111-111111111111",
+      fingerprint: "seeded",
+      createdAt: laterAt,
+    });
+  });
+
+  expect(await download(recorder)).toEqual([
+    jsonFile("booking-payments-recorded.json", {
+      entries: [{ bookingPaymentId: "advance", bookingId: "acme", at: laterAt }],
+    }),
+  ]);
+  expect(await download(colleague)).toEqual([
+    jsonFile("bookings-created.json", { entries: [{ bookingId: "acme", at: firstAt }] }),
+  ]);
 });

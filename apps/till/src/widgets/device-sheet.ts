@@ -17,7 +17,7 @@ import "./equipment-scanner.js";
 import { equipmentTakeover, listedRole } from "./equipment-dialog.js";
 import { optionLabel } from "./equipment-labels.js";
 import { type PayNotice, payNotice, payNoticeStyles, printerWarning } from "./pay-equipment.js";
-import type { InvoicePrinterOption } from "./invoice-details-fields.js";
+import type { InvoicePrinterOption } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
 import { t } from "../i18n/t.js";
 import type {
   DeviceEquipment,

@@ -248,6 +248,13 @@ describe("the order foot's Pay", () => {
     return seen;
   };
 
+  it("draws Pay primary on a table with nothing unsent, and secondary with something unsent", async () => {
+    const { el } = await mountFooter();
+    expect(foot(el, "pay")!.getAttribute("variant")).toBe("primary");
+    const { el: withDishes } = await mountFooter({ draftStore: unsent() });
+    expect(foot(withDishes, "pay")!.getAttribute("variant")).toBe("secondary");
+  });
+
   it("counts the unsent dishes, and with them says to send first above the foot and opens nothing", async () => {
     const draftStore = unsent();
     const { el } = await mountFooter({ draftStore });

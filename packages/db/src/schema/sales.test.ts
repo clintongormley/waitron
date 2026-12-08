@@ -426,11 +426,29 @@ describe("sales — the commercial record", () => {
     expect(columnsOf(suite.db, "sales").map((c) => c.name)).not.toContain("till_id");
   });
 
-  it("refuses a sale from the dashboard", async () => {
+  it("accepts origin dashboard with no device, and refuses it with one", async () => {
+    const dashboardId = await recordCompleteSale(suite.db, {
+      invoiceNumber: 2,
+      source: "dashboard",
+      deviceId: null,
+    });
+    const [row] = await suite.db
+      .select({ source: sales.source, deviceId: sales.deviceId })
+      .from(sales)
+      .where(eq(sales.id, dashboardId));
+    expect(row).toEqual({ source: "dashboard", deviceId: null });
+    const error = await captureError(() =>
+      suite.db.insert(sales).values(saleValues({ invoiceNumber: 3, source: "dashboard" })),
+    );
+    expect(isRefusal(error, CHECK_VIOLATION)).toBe(true);
+    expect(engineErrorMessage(error)).toBe("CHECK constraint failed: sales_source_device_ck");
+  });
+
+  it("refuses a sale from a job that issues no sales", async () => {
     const error = await captureError(() =>
       suite.db
         .insert(sales)
-        .values(saleValues({ invoiceNumber: 2, source: "dashboard", deviceId: null })),
+        .values(saleValues({ invoiceNumber: 2, source: "payment_check", deviceId: null })),
     );
     expect(isRefusal(error, CHECK_VIOLATION)).toBe(true);
     expect(engineErrorMessage(error)).toBe("CHECK constraint failed: sales_source_ck");

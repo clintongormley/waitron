@@ -583,8 +583,8 @@ On a past receipt, choose **Refund**. **What is the refund for?** offers three c
 - **An amount**. Type the amount in **Refund** on the keypad, up to the balance shown.
 - **The tip**. Refund some or all of the money the guest paid on top of the bill.
 
-On a table's receipt that took off payments with their own receipt or invoice, **Refund** can also
-give back what those payments hold, after the receipt's own payments. Their receipts or invoices are
+On a table's receipt that took off payments with their own receipt or invoice, other than a booking's
+payment, **Refund** can also give back what those payments hold, after the receipt's own payments. Their receipts or invoices are
 then filed at zero, and the table's receipt is restated without them. Once the bill has taken such a
 payment off, **Refund** on the payment's own receipt or invoice gives back only its tip, unless the
 bill is a Counter order whose receipt was issued with nothing else paid on it.
@@ -1671,6 +1671,45 @@ charged but the payment was not recorded, choose **Check card payments / sign in
 [Check a card before cancelling](table-service.md#cancel-pending-card). Do not charge a card you
 know has already been charged. If the check fails, follow
 [A card-payment check failed](table-service.md#card-check-failed).
+
+## Take off a booking's payment {#booking-payment}
+
+A company sometimes pays for its booking before the day, by bank transfer. A manager records that
+payment against the booking ([Record a booking's payment](modules.md#booking-payment-record)), and
+Waitron issues the company its receipt or full invoice there and then. On the night the money is
+already in, so instead of charging it again you take the payment off the table's bill.
+
+While a booking's payment is waiting, **Pay** shows **Booking payments** at the top. It lists the
+payments of today's and yesterday's bookings that are booked or seated and that no bill has taken
+off yet, those for this bill's tables first. Each shows its invoice number, who paid, the booking's
+date and number of guests, and the amount. A cancelled booking's payment, or a no-show's, is not
+listed. The table's screen also says when a booking's payment is waiting for one of its tables.
+
+Choose the payment and check who paid and how much, then choose **Take off**, or **Stop** to leave
+the bill as it was. **Still to pay** drops by the payment, and you take the rest with **Pay** as
+usual. When the payment covers the whole bill, Waitron issues the bill's invoice at once, for
+€0.00, and the bill is paid. Either way, the bill's invoice lists the dishes, then the payment
+taken off by its invoice number, date and amount.
+
+Take off is final. The payment stays on this bill: no till can take it off again, a refund of it
+is refused, and reopening the printed bill keeps it on the reopened bill. It moves no money on the
+night, so the day's cash-up leaves it out.
+
+Take off is refused when the bill is no longer open, when a card payment on it has not finished,
+when the payment is no longer waiting, for example because another till has taken it off, when a correction of a payment already on the
+bill is still open, and when the payment, with what the bill has already received, comes to more
+than the bill. A bill paid in full without it keeps its invoice for the whole meal, and the
+payment can no longer be taken off that bill.
+
+**Keep the difference.** When the booking's payment is more than the bill still owes, the venue may
+have agreed with the company to keep the whole payment. Choose **Keep the difference**. You need
+**Issue corrective receipts and invoices**; if you do not have it, choose someone who does and ask
+them to enter their PIN. Waitron takes off only what the bill still owes, issues the bill's invoice
+at once for €0.00 and closes the bill, even in the middle of the meal: anything ordered afterwards
+goes on a new bill. A bill that still holds dishes not yet sent to the kitchen stays open, and what
+is ordered afterwards goes on it. The difference stays on the company's own invoice, and Waitron does not give it
+back. Keep the difference is refused while another bill of the same party is open or printed, and
+when the money the bill has already received covers the meal.
 
 ## Defer payment {#deferred-payment}
 

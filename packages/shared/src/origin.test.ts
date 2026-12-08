@@ -38,6 +38,7 @@ describe("the source vocabulary", () => {
   it("allows only named sale sources", () => {
     expect(SALE_SOURCES).toEqual([
       "device",
+      "dashboard",
       "demo_seed",
       "readiness_test",
       "operator_script",
@@ -90,13 +91,14 @@ describe("origins", () => {
     expect(isSaleOrigin(deviceOrigin(DEVICE))).toBe(true);
     expect(isSaleOrigin(jobOrigin("demo_seed"))).toBe(true);
     expect(isSaleOrigin(jobOrigin("readiness_test"))).toBe(true);
-    expect(isSaleOrigin(jobOrigin("dashboard"))).toBe(false);
+    expect(isSaleOrigin(jobOrigin("dashboard"))).toBe(true);
     expect(isSaleOrigin(jobOrigin("payment_check"))).toBe(false);
   });
 
   it("reads a stored sale pair back", () => {
     expect(readSaleOrigin("device", DEVICE)).toEqual({ source: "device", deviceId: DEVICE });
     expect(readSaleOrigin("readiness_test", null)).toEqual(jobOrigin("readiness_test"));
+    expect(readSaleOrigin("dashboard", null)).toEqual({ source: "dashboard", deviceId: null });
     expect(readSaleOrigin("operator_script", null)).toEqual({
       source: "operator_script",
       deviceId: null,
@@ -104,7 +106,8 @@ describe("origins", () => {
   });
 
   it.each([
-    ["dashboard", null],
+    ["payment_check", null],
+    ["dashboard", DEVICE],
     ["device", null],
   ])("refuses (%s, %s) as a sale's stored pair", (source, device) => {
     expect(() => readSaleOrigin(source, device)).toThrow(

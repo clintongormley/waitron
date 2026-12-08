@@ -43,7 +43,13 @@ import {
 import { type OutsideCardDetails, outsideCardDetails } from "./outside-card.js";
 import { sentCounterOrderWithoutReceipt } from "./sent-order-open.js";
 import type { TillSaleDeps } from "./working-order-context.js";
+import type { BookingPayments } from "@waitron/module";
 import "./errors.js";
+import type { BillPaymentMethod } from "./bill-payment-method.js";
+import {
+  readWaitingBookingPayments,
+  type WaitingBookingPaymentView,
+} from "./booking-advance-waiting.js";
 
 /** Money given back from one bill payment before the invoice. */
 export interface BillRefundView {
@@ -80,8 +86,8 @@ export interface BillPaymentView extends OutsideCardDetails {
   submissionId: string;
   kind: PaymentRow["kind"];
   shareOf: number | null;
-  method: "cash" | "card";
-  /** A card's: keyed on a separate terminal (`manual`), or taken at a reader; `null` for cash. */
+  method: BillPaymentMethod;
+  /** A card's: keyed on a separate terminal (`manual`), or taken at a reader; `null` otherwise. */
   entry: "manual" | "reader" | null;
   applied: Decimal;
   tip: Decimal;
@@ -124,9 +130,20 @@ export interface BillBalance {
   /** On an open bill, or a sent Counter order with no receipt: the open bill its chosen items moved
    * to (Pay for items) while a card payment of theirs is pending. */
   beingPaidOn?: { billId: string; billNumber: number | null };
+  /** Booking payments a bill could take off, when the caller gives the seats. */
+  bookingPaymentsWaiting?: WaitingBookingPaymentView[];
 }
 
-export function toRefundView(refund: RefundRow, originalMethod?: "cash" | "card"): BillRefundView {
+/** The seats a balance reads booking payments waiting from, at `now`. */
+export interface WaitingSeats {
+  seats: readonly BookingPayments[];
+  now: Date;
+}
+
+export function toRefundView(
+  refund: RefundRow,
+  originalMethod?: BillPaymentMethod,
+): BillRefundView {
   return {
     ...(originalMethod === "card" && refund.method === "cash" ? { method: "cash" } : {}),
     id: refund.id,
@@ -182,7 +199,7 @@ function toView(
     kind: payment.kind,
     shareOf: payment.shareOf,
     method: payment.method,
-    entry: payment.method === "cash" ? null : manual ? "manual" : "reader",
+    entry: payment.method !== "card" ? null : manual ? "manual" : "reader",
     applied: centsToDecimal(payment.applied),
     tip: centsToDecimal(payment.tip),
     tendered: payment.tendered === null ? null : centsToDecimal(payment.tendered),
@@ -237,7 +254,7 @@ async function givenBackAfterSettling(tx: Transaction, workingOrderId: string): 
 export async function readBillBalance(
   tx: Transaction,
   workingOrderId: string,
-  total?: Decimal,
+  { total, waiting }: { total?: Decimal; waiting?: WaitingSeats } = {},
 ): Promise<BillBalance> {
   const [order] = await tx
     .select({
@@ -287,6 +304,10 @@ export async function readBillBalance(
           .where(eq(saleReissues.originalSaleId, issued.saleId));
   const captureWarning = await findCaptureWarning(tx, { orderIds: [workingOrderId] });
   const beingPaidOn = await itemsBeingPaidOn(tx, workingOrderId, order);
+  const bookingPaymentsWaiting =
+    waiting === undefined
+      ? undefined
+      : await readWaitingBookingPayments(tx, waiting.seats, order.partyId, waiting.now);
   return {
     ...(captureWarning === undefined ? {} : { captureWarning }),
     ...(beingPaidOn === undefined ? {} : { beingPaidOn }),
@@ -315,6 +336,7 @@ export async function readBillBalance(
     payments: held.map((payment) =>
       toView(payment.row, refunds, cards.get(payment.row.id), advanceOf(payment)),
     ),
+    ...(bookingPaymentsWaiting === undefined ? {} : { bookingPaymentsWaiting }),
   };
 }
 
@@ -344,6 +366,7 @@ async function itemsBeingPaidOn(
 export async function getBillBalance(
   deps: Pick<TillSaleDeps, "db">,
   workingOrderId: string,
+  waiting?: WaitingSeats,
 ): Promise<BillBalance> {
-  return withTransaction(deps.db, (tx) => readBillBalance(tx, workingOrderId));
+  return withTransaction(deps.db, (tx) => readBillBalance(tx, workingOrderId, { waiting }));
 }

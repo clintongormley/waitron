@@ -40,6 +40,7 @@ import { enqueueRefundDrawer } from "./receipt-print.js";
 import type { TenderKind } from "./device-session.js";
 import type { DeviceRequestConfig, TradingContext } from "./trading-context.js";
 import { fingerprint } from "./parties.js";
+import { movesMoney } from "./bill-payment-method.js";
 import { OVERPAID_REFUND_REASON } from "./i18n/bill-refund.js";
 import {
   refusePaymentInFlight,
@@ -143,8 +144,9 @@ async function resultOf(
 /**
  * How the payment was taken, for the profile check a refund makes before its transaction: cash, a
  * card keyed on a separate terminal (a `manual` provider row), or a card on a connected reader.
- * `undefined` when the bill has no such payment, which the refund itself then refuses. No update in
- * the tree sets a payment's `method` or its provider row's `provider`.
+ * `undefined` when the bill has no such payment, or for a booking payment, which moves no money: the
+ * refund itself then refuses both. No update in the tree sets a payment's `method` or its provider
+ * row's `provider`.
  */
 export async function refundTender(
   db: Database,
@@ -157,6 +159,7 @@ export async function refundTender(
     .where(and(eq(billPayments.id, paymentId), eq(billPayments.workingOrderId, workingOrderId)));
   if (payment === undefined) return undefined;
   if (payment.method === "cash") return "cash";
+  if (!movesMoney(payment.method)) return undefined;
   return (await findPaymentByBillPayment(db, paymentId))?.provider === MANUAL_PROVIDER
     ? "hand-keyed-card"
     : "reader-card";
@@ -247,6 +250,8 @@ export async function refundBillPayment(
                 );
           if (found === undefined) throw new AppError("bill.payment_not_found", { paymentId });
           const { payment, advanceSaleId } = found;
+          if (!movesMoney(payment.method))
+            return refuseAdvanceRefund(tx, advanceSaleId!, "bill.refund_of_advance", { paymentId });
           if (advanceSaleId !== null)
             await refuseAdvanceRefund(tx, advanceSaleId, "bill.refund_of_advance", { paymentId });
 

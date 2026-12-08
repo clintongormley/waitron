@@ -2350,6 +2350,12 @@ importers:
       '@simplewebauthn/browser':
         specifier: ^14.0.0
         version: 14.0.0
+      '@waitron/country':
+        specifier: workspace:*
+        version: link:../country
+      '@waitron/country-packs':
+        specifier: workspace:*
+        version: link:../country-packs
       '@waitron/diagnostics':
         specifier: workspace:*
         version: link:../diagnostics

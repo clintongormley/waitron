@@ -1,31 +1,34 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
-import { es } from "../i18n/strings.js";
-import "./invoice-details-fields.js";
-import type { TillInvoiceDetailsFields } from "./invoice-details-fields.js";
+import { afterEach, expect, it, vi } from "vitest";
+import { cleanup, mount as mountHost } from "../test-helpers.js";
+import { englishRecipientLabels as labels } from "../../test/invoice-recipient-labels.js";
+import "./wt-invoice-recipient-fields.js";
+import type { WtInvoiceRecipientFields } from "./wt-invoice-recipient-fields.js";
 
-afterEach(cleanupWidgets);
-beforeEach(() => setLocale("en"));
+afterEach(cleanup);
 
 /** The opener passes receipt paper's row with the printers. */
 const printers = () => [
   { value: "office", label: "Office HP (A4)" },
-  { value: "receipt", label: t("invoice.delivery_receipt") },
+  { value: "receipt", label: "Receipt printer" },
 ];
 
-async function mount(props: Partial<TillInvoiceDetailsFields> = {}) {
-  return (
-    await mountWidget<TillInvoiceDetailsFields>("till-invoice-details-fields", {
-      printers: printers(),
-      emailOffered: true,
-      offerSend: true,
-      ...props,
-    })
-  ).el;
+async function mount(props: Partial<WtInvoiceRecipientFields> = {}) {
+  const host = await mountHost("<div></div>");
+  const el = document.createElement("wt-invoice-recipient-fields");
+  Object.assign(el, {
+    labels,
+    locale: "en",
+    printers: printers(),
+    emailOffered: true,
+    offerSend: true,
+    ...props,
+  });
+  host.appendChild(el);
+  await el.updateComplete;
+  return el;
 }
 
-async function edit(el: TillInvoiceDetailsFields, name: string, value: string) {
+async function edit(el: WtInvoiceRecipientFields, name: string, value: string) {
   const control = el.querySelector(`[name=${name}]`);
   expect(control, `rendered ${name}`).not.toBeNull();
   control!.dispatchEvent(
@@ -34,7 +37,7 @@ async function edit(el: TillInvoiceDetailsFields, name: string, value: string) {
   await el.updateComplete;
 }
 
-async function fill(el: TillInvoiceDetailsFields) {
+async function fill(el: WtInvoiceRecipientFields) {
   for (const [name, value] of [
     ["taxId", "b12345674"],
     ["legalName", "Customer"],
@@ -46,7 +49,7 @@ async function fill(el: TillInvoiceDetailsFields) {
     await edit(el, name, value);
 }
 
-function shownErrors(el: TillInvoiceDetailsFields) {
+function shownErrors(el: WtInvoiceRecipientFields) {
   return [...el.querySelectorAll<HTMLElement & { error: string }>("[name]")]
     .map((field) => field.error)
     .filter(Boolean);
@@ -57,7 +60,7 @@ it("marks no error until check() is called, then marks them, focuses the first a
   expect(shownErrors(el)).toEqual([]);
   expect(el.check()).toBeUndefined();
   await el.updateComplete;
-  expect(shownErrors(el)).toContain(t("invoice.identifier_required"));
+  expect(shownErrors(el)).toContain(labels.identifierRequired);
   await vi.waitFor(() =>
     expect(el.querySelector(":focus-within")?.getAttribute("name")).toBe("taxId"),
   );
@@ -131,7 +134,7 @@ it("keeps the chosen send when given an equal but new printer list", async () =>
   await edit(el, "delivery", "email");
   await edit(el, "email", "ana@example.com");
   const changes = vi.fn();
-  el.addEventListener("invoice-details-change", changes);
+  el.addEventListener("wt-invoice-recipient-change", changes);
   el.printers = printers();
   await el.updateComplete;
   expect(changes).not.toHaveBeenCalled();
@@ -142,7 +145,7 @@ it("keeps the chosen send when given an equal but new printer list", async () =>
 it("stays quiet when given a new empty printer list with nothing offered", async () => {
   const el = await mount({ printers: [], emailOffered: false, offerSend: false });
   const changes = vi.fn();
-  el.addEventListener("invoice-details-change", changes);
+  el.addEventListener("wt-invoice-recipient-change", changes);
   el.printers = [];
   await el.updateComplete;
   expect(changes).not.toHaveBeenCalled();
@@ -156,11 +159,17 @@ it("does not draw again for an equal but new send", async () => {
 
 it("sends its events across shadow roots", async () => {
   const el = await mount({ refusal: "Refused", refusalField: "legalName" });
-  const composed: Record<string, boolean> = {};
-  for (const name of ["invoice-details-change", "invoice-details-edit"])
-    el.addEventListener(name, (event) => (composed[name] = event.composed));
+  const sent: Record<string, { composed: boolean; bubbles: boolean; detail: unknown }> = {};
+  for (const name of ["wt-invoice-recipient-change", "wt-invoice-recipient-edit"])
+    el.addEventListener(name, (event) => {
+      const { composed, bubbles, detail } = event as CustomEvent;
+      sent[name] = { composed, bubbles, detail };
+    });
   await edit(el, "legalName", "Customer");
-  expect(composed).toEqual({ "invoice-details-change": true, "invoice-details-edit": true });
+  expect(sent).toEqual({
+    "wt-invoice-recipient-change": { composed: true, bubbles: true, detail: {} },
+    "wt-invoice-recipient-edit": { composed: true, bubbles: true, detail: { field: "legalName" } },
+  });
 });
 
 it("focuses the tax number on request", async () => {
@@ -169,10 +178,31 @@ it("focuses the tax number on request", async () => {
   expect(el.querySelector(":focus-within")?.getAttribute("name")).toBe("taxId");
 });
 
+it("puts the caret after the tax number it focuses, so a key pressed adds to the number", async () => {
+  const el = await mount();
+  await edit(el, "taxId", "B1234");
+  el.focusTaxId();
+  const input = el.querySelector("wt-input[name=taxId]")!.shadowRoot!.querySelector("input")!;
+  expect([input.selectionStart, input.selectionEnd]).toEqual([5, 5]);
+});
+
+it("reads the identifier as typed, with the document's type and issuer only for a document", async () => {
+  const el = await mount();
+  await edit(el, "taxId", "b1234");
+  expect(el.identifier).toEqual({ taxId: "b1234" });
+  await edit(el, "identifierType", "passport");
+  await edit(el, "identifierCountryCode", "FR");
+  expect(el.identifier).toEqual({
+    taxId: "b1234",
+    identifierType: "passport",
+    identifierCountryCode: "FR",
+  });
+});
+
 it("tells the opener when the refused field is edited, and only that field", async () => {
   const el = await mount({ refusal: "Refused", refusalField: "legalName" });
   const edits: string[] = [];
-  el.addEventListener("invoice-details-edit", (event) =>
+  el.addEventListener("wt-invoice-recipient-edit", (event) =>
     edits.push((event as CustomEvent<{ field: string }>).detail.field),
   );
   await edit(el, "taxId", "B12345674");
@@ -188,26 +218,10 @@ it("counts a change until commit() takes the checked values as the starting poin
   el.check();
   const complete = el.commit();
   const changes = vi.fn(() => el.changed);
-  el.addEventListener("invoice-details-change", changes);
+  el.addEventListener("wt-invoice-recipient-change", changes);
   expect(complete()).toBe(true);
   expect(el.changed).toBe(false);
   expect(changes).toHaveReturnedWith(false);
-});
-
-it.each([
-  ["en", "Customer city"],
-  ["es-ES", es["invoice.locality"]],
-] as const)("labels the town field as the city in %s", async (locale, label) => {
-  const previousLocale = currentLocale();
-  try {
-    setLocale(locale);
-    const el = await mount();
-    expect(
-      el.querySelector<HTMLElement & { label: string }>("wt-input[name=locality]")!.label,
-    ).toBe(label);
-  } finally {
-    setLocale(previousLocale);
-  }
 });
 
 it("shows Spain in the selected language", async () => {

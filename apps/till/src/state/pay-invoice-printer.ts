@@ -8,7 +8,7 @@ import { t } from "../i18n/t.js";
 import { invoiceRefusalOf } from "../screens/invoice-details-view.js";
 import type { TillBillPayDialog } from "../widgets/bill-pay-dialog.js";
 import type { SheetInvoicePrinter } from "../widgets/device-sheet.js";
-import type { InvoiceRecipient } from "../widgets/invoice-details-fields.js";
+import type { InvoiceRecipient } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
 import type { PayInvoice } from "../widgets/pay-invoice-line.js";
 import type { EquipmentCode } from "./equipment-nfc.js";
 import {

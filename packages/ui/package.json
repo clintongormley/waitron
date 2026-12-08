@@ -16,6 +16,8 @@
   "dependencies": {
     "@oddbird/popover-polyfill": "0.7.3",
     "@simplewebauthn/browser": "^14.0.0",
+    "@waitron/country": "workspace:*",
+    "@waitron/country-packs": "workspace:*",
     "@waitron/diagnostics": "workspace:*",
     "@waitron/shared": "workspace:*",
     "@waitron/ui-core": "workspace:*",

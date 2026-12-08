@@ -14,6 +14,7 @@ const STATES = {
   disabled: 'label="Kitchen" description="Making it now" disabled',
   danger: 'label="Cancel" description="Nothing was made" tone="danger"',
   chevron: 'label="Complaint" description="Free or a percentage" chevron',
+  opens: 'label="Full invoice F/3" description="Booking for 14 Dec 2026" amount="€1,000.00" opens',
 };
 
 describe.each(["light", "dark"] as const)("wt-answer-row a11y (%s theme)", (theme) => {

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "07bb90f5-fa01-43e5-9d07-681fc3dbffc8",
+  "id": "6d9dc8b3-4304-4ec2-bb2f-b8435b059aa8",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -6938,7 +6938,7 @@
       "checkConstraints": {
         "invoice_corrections_source_ck": {
           "name": "invoice_corrections_source_ck",
-          "value": "\"invoice_corrections\".\"source\" in ('device', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')"
+          "value": "\"invoice_corrections\".\"source\" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')"
         },
         "invoice_corrections_source_device_ck": {
           "name": "invoice_corrections_source_device_ck",
@@ -9446,7 +9446,7 @@
         },
         "bill_payments_source_ck": {
           "name": "bill_payments_source_ck",
-          "value": "\"bill_payments\".\"source\" in ('device', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')"
+          "value": "\"bill_payments\".\"source\" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')"
         },
         "bill_payments_source_device_ck": {
           "name": "bill_payments_source_device_ck",
@@ -9454,7 +9454,7 @@
         },
         "bill_payments_method_ck": {
           "name": "bill_payments_method_ck",
-          "value": "\"bill_payments\".\"method\" in ('cash', 'card')"
+          "value": "\"bill_payments\".\"method\" in ('cash', 'card', 'booking_advance')"
         },
         "bill_payments_waiter_float_ck": {
           "name": "bill_payments_waiter_float_ck",
@@ -10820,7 +10820,7 @@
         },
         "sales_source_ck": {
           "name": "sales_source_ck",
-          "value": "\"sales\".\"source\" in ('device', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')"
+          "value": "\"sales\".\"source\" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')"
         },
         "sales_source_device_ck": {
           "name": "sales_source_device_ck",
@@ -12480,7 +12480,7 @@
       "checkConstraints": {
         "refunds_source_ck": {
           "name": "refunds_source_ck",
-          "value": "\"refunds\".\"source\" in ('device', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')"
+          "value": "\"refunds\".\"source\" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')"
         },
         "refunds_source_device_ck": {
           "name": "refunds_source_device_ck",

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { Hono } from "hono";
@@ -10,7 +11,7 @@ import { hashPin, registerModulePermissions, startManagementSession } from "@wai
 import { MANAGEMENT_COOKIE, type Logger } from "@waitron/server-kit";
 import type { ModuleRouteContext } from "@waitron/module";
 import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
-import { fakeCore } from "./testing/fake-core.js";
+import { fakeCore, type FakeCore } from "./testing/fake-core.js";
 import { BOOKINGS_PERMISSIONS } from "./permissions.js";
 import { BOOKINGS_ROUTES } from "./routes.js";
 
@@ -25,6 +26,8 @@ const noopLog: Logger = () => {};
 interface Venue {
   /** The route context `BOOKINGS_ROUTES.mount` receives — `core.seatTable` bound to this venue. */
   ctx: ModuleRouteContext;
+  core: FakeCore;
+  managerId: string;
   /** A live MANAGEMENT session cookie for a `manager` (holds `booking.manage`). */
   managerCookie: string;
   /** A live MANAGEMENT session cookie for a `staff` person (no `booking.manage`, so the gate refuses it). */
@@ -41,7 +44,7 @@ async function setupVenue(): Promise<Venue> {
   });
   const nodeId = await seedNode(db);
 
-  const { managerSid, staffSid } = await withTransaction(db, async (tx: Transaction) => {
+  const { managerId, managerSid, staffSid } = await withTransaction(db, async (tx: Transaction) => {
     const [mgr] = await seedPersons(tx, {
       displayName: `The Manager ${crypto.randomUUID()}`,
       pinHash: hashPin("1234"),
@@ -60,11 +63,18 @@ async function setupVenue(): Promise<Venue> {
       method: "password",
       personId: stf!.id,
     });
-    return { managerSid: managerSession.token, staffSid: staffSession.token };
+    return {
+      managerId: mgr!.id,
+      managerSid: managerSession.token,
+      staffSid: staffSession.token,
+    };
   });
 
+  const core = fakeCore({ nodeId });
   return {
-    ctx: { db, cfg: {}, core: fakeCore({ nodeId }) },
+    ctx: { db, cfg: {}, core },
+    core,
+    managerId,
     managerCookie: `${MANAGEMENT_COOKIE}=${managerSid}`,
     staffCookie: `${MANAGEMENT_COOKIE}=${staffSid}`,
   };
@@ -572,5 +582,177 @@ describe("routes seat inversion — deletion proof", () => {
         "application/json",
       );
     }
+  });
+});
+
+describe("Bookings API: a booking's payments", () => {
+  const ACME = {
+    taxId: "B12345674",
+    legalName: "Acme SL",
+    address: "Calle Mayor 2, 28013 Madrid, Madrid",
+    countryCode: "ES",
+  };
+  const E1 = {
+    amount: "1000.00",
+    receivedOn: "2026-12-05",
+    invoice: { kind: "full", recipient: ACME },
+  };
+  const e1 = () => ({ ...E1, submissionId: randomUUID() });
+
+  async function acmeBooking(app: Hono, cookie: string): Promise<string> {
+    return createBooking(app, cookie, {
+      bookingDate: "2026-12-14",
+      bookingTime: "21:00",
+      partySize: 40,
+      contactName: "Acme SL",
+    });
+  }
+
+  it("records a payment as the signed-in manager and lists it on its booking", async () => {
+    const { ctx, core, managerId, managerCookie } = await setupVenue();
+    const app = mountApp(ctx);
+    const id = await acmeBooking(app, managerCookie);
+    const res = await send(app, "POST", `/management-api/bookings/${id}/payments`, managerCookie, {
+      ...e1(),
+      recordedBy: "00000000-0000-4000-8000-000000000000",
+    });
+    expect(res.status).toBe(201);
+    const { saleId } = (await res.json()) as { saleId: string };
+    expect(core.issued).toEqual([
+      expect.objectContaining({
+        bookingId: id,
+        amount: "1000.00",
+        receivedOn: "2026-12-05",
+        invoice: { kind: "full", recipient: ACME },
+        operatorId: managerId,
+      }),
+    ]);
+    const listed = await send(
+      app,
+      "GET",
+      "/management-api/bookings?date=2026-12-14",
+      managerCookie,
+    );
+    expect(((await listed.json()) as { payments: unknown[] }[])[0]!.payments).toEqual([
+      {
+        saleId,
+        invoiceNumber: "F/1",
+        issuedOn: "2026-12-07",
+        total: "1000.00",
+        kind: "full",
+      },
+    ]);
+  });
+
+  it("refuses a person without booking.manage and issues nothing", async () => {
+    const { ctx, core, managerCookie, staffCookie } = await setupVenue();
+    const app = mountApp(ctx);
+    const id = await acmeBooking(app, managerCookie);
+    const res = await send(
+      app,
+      "POST",
+      `/management-api/bookings/${id}/payments`,
+      staffCookie,
+      e1(),
+    );
+    expect(res.status).toBe(403);
+    expect(core.issued).toEqual([]);
+  });
+
+  it.each([
+    ["amount", { amount: "0.00" }],
+    ["amount", { amount: "-5.00" }],
+    ["amount", { amount: "10.5" }],
+    ["amount", { amount: 1000 }],
+    ["receivedOn", { receivedOn: "5/12/2026" }],
+    ["invoice", { invoice: { kind: "receipt" } }],
+    ["invoice.recipient", { invoice: { kind: "full" } }],
+    ["submissionId", { submissionId: "1" }],
+  ] as const)("refuses a bad %s and issues nothing", async (field, change) => {
+    const { ctx, core, managerCookie } = await setupVenue();
+    const app = mountApp(ctx);
+    const id = await acmeBooking(app, managerCookie);
+    const res = await send(app, "POST", `/management-api/bookings/${id}/payments`, managerCookie, {
+      ...e1(),
+      ...change,
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: { code: "management.request_invalid", params: { field } },
+    });
+    expect(core.issued).toEqual([]);
+  });
+
+  it("emails a booking's own payment as the signed-in manager, and refuses another booking's sale", async () => {
+    const { ctx, core, managerId, managerCookie } = await setupVenue();
+    const app = mountApp(ctx);
+    const id = await acmeBooking(app, managerCookie);
+    const other = await acmeBooking(app, managerCookie);
+    const pay = async (bookingId: string) => {
+      const res = await send(
+        app,
+        "POST",
+        `/management-api/bookings/${bookingId}/payments`,
+        managerCookie,
+        e1(),
+      );
+      return ((await res.json()) as { saleId: string }).saleId;
+    };
+    const saleId = await pay(id);
+    const otherSale = await pay(other);
+    const requestKey = "11111111-1111-4111-8111-111111111111";
+    const body = { requestKey, recipient: "accounts@acme.example" };
+
+    const sent = await send(
+      app,
+      "POST",
+      `/management-api/bookings/${id}/payments/${saleId}/invoice-deliveries`,
+      managerCookie,
+      body,
+    );
+    expect(sent.status).toBe(200);
+    expect(await sent.json()).toEqual({ id: expect.any(String), status: "queued" });
+    expect(core.emailed).toEqual([
+      { saleId, requestKey, personId: managerId, recipient: "accounts@acme.example" },
+    ]);
+
+    const refused = await send(
+      app,
+      "POST",
+      `/management-api/bookings/${id}/payments/${otherSale}/invoice-deliveries`,
+      managerCookie,
+      body,
+    );
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toEqual({
+      error: { code: "management.request_invalid", params: { field: "saleId" } },
+    });
+    expect(core.emailed).toHaveLength(1);
+  });
+
+  it("refuses an email request with no valid address and sends nothing", async () => {
+    const { ctx, core, managerCookie } = await setupVenue();
+    const app = mountApp(ctx);
+    const id = await acmeBooking(app, managerCookie);
+    const res = await send(
+      app,
+      "POST",
+      `/management-api/bookings/${id}/payments`,
+      managerCookie,
+      e1(),
+    );
+    const { saleId } = (await res.json()) as { saleId: string };
+    const refused = await send(
+      app,
+      "POST",
+      `/management-api/bookings/${id}/payments/${saleId}/invoice-deliveries`,
+      managerCookie,
+      { requestKey: "11111111-1111-4111-8111-111111111111", recipient: "not an address" },
+    );
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toEqual({
+      error: { code: "management.request_invalid", params: { field: "recipient" } },
+    });
+    expect(core.emailed).toEqual([]);
   });
 });

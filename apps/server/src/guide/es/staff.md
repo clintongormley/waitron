@@ -149,7 +149,8 @@ personas, o publicaste un cuadrante, busca las referencias y las fechas en `work
 
 Consulta `menu-publications.json` para ver las ediciones de carta que publicaste o programaste
 y las cancelaciones que constan a tu nombre. Si Reservas está activado, `bookings-created.json`
-recoge las reservas que creaste.
+recoge las reservas que creaste, y `booking-payments-recorded.json`, los pagos de reservas que
+registraste.
 
 Un `README.txt` explica cada archivo, quién más recibe los datos, cuánto tiempo se guardan y tus
 derechos. La copia nunca contiene secretos como tu PIN o tu contraseña. Para cualquier otra cosa
@@ -180,7 +181,8 @@ completas que coinciden con la búsqueda. Pulsa **Descargar sus datos** para obt
 copia en PDF de cada factura, un archivo
 `invoices.json` con el nombre, el identificador, su tipo y país emisor cuando existen y la dirección de cada una y todas las direcciones de correo
 a las que el servidor la envió o intentó enviarla, y un `README.txt` en el idioma del local. Los
-encargados no ven esta acción. Una reserva no lleva NIF, así que esta búsqueda no encuentra reservas.
+encargados no ven esta acción. Una reserva no lleva NIF, así que esta búsqueda no encuentra reservas; sí encuentra la factura
+completa del pago registrado en una reserva, como cualquier otra factura completa.
 Waitron no guarda una lista de estas solicitudes, así que anota la solicitud y tu respuesta en los
 registros del local. El plazo de un mes para responder y las demás obligaciones del local están en
 [Protección de datos](data-protection.md#who-does-what).

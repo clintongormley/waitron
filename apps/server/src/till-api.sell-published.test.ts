@@ -1,3 +1,4 @@
+import { unusedBookingAdvances } from "@waitron/module/src/testing/booking-advances.js";
 import * as media from "@waitron/media";
 import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
@@ -395,7 +396,10 @@ it("files a till sale and serves its photo while public photo requests wait for 
     {
       db: suite.db,
       cfg: { contentDefaultLanguage: "es" },
-      core: moduleCoreServices(v.cfg, [], () => new Date()),
+      core: {
+        ...moduleCoreServices(v.cfg, [], () => new Date()),
+        bookingAdvances: unusedBookingAdvances(),
+      },
     },
     () => {},
   );

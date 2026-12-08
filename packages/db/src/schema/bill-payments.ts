@@ -22,7 +22,7 @@ import { originChecks, saleSourceColumn } from "./origin.js";
 import { waiterFloats } from "./waiter-floats.js";
 
 export const billPaymentKind = enumType(["contribution", "share"]);
-export const billPaymentMethod = enumType(["cash", "card"]);
+export const billPaymentMethod = enumType(["cash", "card", "booking_advance"]);
 export const billPaymentState = enumType(["pending", "received", "failed", "declined"]);
 
 /**

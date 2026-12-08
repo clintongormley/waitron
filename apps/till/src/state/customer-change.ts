@@ -9,7 +9,7 @@ import type {
 } from "../api/customer-change-api.js";
 import type { ReadOptions } from "../api/till-request.js";
 import { definitelyRefused } from "./write-answer.js";
-import type { InvoiceRecipient } from "../widgets/invoice-details-fields.js";
+import type { InvoiceRecipient } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
 
 /** One opening of Change customer: what the read answered, the way staff chose for the document
  * the press sends (the corrective invoice, or a move's new invoice), and the submission id every

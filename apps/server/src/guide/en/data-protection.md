@@ -121,8 +121,10 @@ Whether the law asks for a privacy line on the invoice itself is a question for 
 ## What to tell guests who book or have allergies {#booking-notice}
 
 A booking in Waitron holds the guest's name, an optional telephone number and notes, and no email
-address, so Waitron cannot write to the guest. Staff take the booking, so the short notice is what
-they say when they take it, by phone or in person.
+address, so Waitron does not write to the guest about the booking. Staff take the booking, so the
+short notice is what they say when they take it, by phone or in person. A payment a company makes
+for its booking before the day gets its own receipt or full invoice, which Waitron emails only to
+an address a manager enters ([Record a booking's payment](modules.md#booking-payment-record)).
 
 Copy and adapt the next paragraph:
 

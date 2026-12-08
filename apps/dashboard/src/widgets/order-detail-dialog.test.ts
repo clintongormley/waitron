@@ -559,6 +559,38 @@ it.each([
 });
 
 it.each([
+  ["en-GB", "Payments", /^Booking payment\s€500\.00 · /],
+  ["es-ES", "Pagos", /^Pago de la reserva\s500,00\s€ · /],
+])(
+  "names a booking payment taken off the bill as one, not as a card, in %s",
+  async (locale, heading, label) => {
+    setLocale(locale);
+    const booked = {
+      ...detail,
+      payments: [
+        { ...detail.payments[0]!, method: "booking_advance", applied: "500.00", refunds: [] },
+      ],
+    };
+    const api = {
+      getOrder: vi.fn().mockResolvedValue(booked),
+      liveData: new LiveData(),
+    } as unknown as DashboardApi;
+    const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+      api,
+      orderId: "bill-1",
+    });
+    await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Soup"));
+    const payments = [...el.shadowRoot!.querySelectorAll("section")].find(
+      (section) => section.querySelector("h3")?.textContent === heading,
+    )!;
+    const lines = [...payments.querySelectorAll("li")].map((item) =>
+      item.textContent!.replace(/\s+/g, " ").trim(),
+    );
+    expect(lines.at(-1)).toMatch(label);
+  },
+);
+
+it.each([
   [
     "en-GB",
     "Payments",

@@ -7,7 +7,7 @@ import type {
   InvoiceRecipientDetail,
   TillInvoiceDetailsScreen,
 } from "../widgets/invoice-details-screen.js";
-import { RECIPIENT_REFUSAL_FIELDS } from "../widgets/invoice-details-fields.js";
+import { RECIPIENT_REFUSAL_FIELDS } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
 import { invoiceDeliveryRefusalOf } from "./ticket-delivery.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";

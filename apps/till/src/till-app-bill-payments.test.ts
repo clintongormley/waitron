@@ -3396,7 +3396,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     await flush(el);
 
     expect(order.party!.unsentDrafts).toHaveLength(1);
-    expect((await payButton(order)).getAttribute("variant")).toBe("secondary");
+    expect((await payButton(order)).getAttribute("variant")).toBe("primary");
     await openDialog(el, "items");
     expect(dialog(el)).not.toBeNull();
     expect(order.shadowRoot!.querySelector("[data-pay-unsent]")).toBeNull();
@@ -3499,7 +3499,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     await flush(el);
 
     expect(tableOrder(el).shadowRoot!.querySelector("[data-take-over]")).toBeNull();
-    expect((await payButton(tableOrder(el))).getAttribute("variant")).toBe("secondary");
+    expect((await payButton(tableOrder(el))).getAttribute("variant")).toBe("primary");
     expect(vi.mocked(api.getTablesState).mock.calls.length).toBe(floorReads);
     await userEvent.click(await payButton(tableOrder(el)));
     await flush(el);
@@ -11366,6 +11366,7 @@ describe("till-app: Refund on a payment that has its own ticket", () => {
             fullInvoiceSaleId: "full-invoice-sale",
             ticket: {
               invoiceNumber: "F/13",
+              kind: "full",
               issuedOn: "2026-11-25",
               total: "30.00",
               vatBreakdown: [{ rate: "10.00", base: "27.27", tax: "2.73" }],

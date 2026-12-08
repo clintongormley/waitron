@@ -1,7 +1,12 @@
 import type { Database, Transaction } from "@waitron/db";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import type { PinThrottle } from "@waitron/identity";
-import type { ModuleTimeRecordExport, FloorAnnotator, TableRemoval } from "@waitron/module";
+import type {
+  BookingPayments,
+  FloorAnnotator,
+  ModuleTimeRecordExport,
+  TableRemoval,
+} from "@waitron/module";
 import type { PaymentProvider, CardProviderContribution } from "@waitron/payments";
 import type { AddressLookupAccess } from "./address-lookup-api.js";
 import type { AttendanceRecorder } from "./attendance-capture.js";
@@ -26,6 +31,7 @@ export interface TillApiDeps {
   clock: TrustedClock;
   cfg: TradingContext;
   floorAnnotators?: readonly FloorAnnotator[];
+  bookingPayments?: readonly BookingPayments[];
   tableRemovals?: readonly TableRemoval[];
   secureCookies: boolean;
   /**

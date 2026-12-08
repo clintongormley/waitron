@@ -9,6 +9,7 @@ import { uncertainPayment } from "./payment-taken.js";
 import type { PayRefusal } from "./pay-refusal.js";
 import { outsideCardSummary } from "./outside-card.js";
 import { billTotalPair } from "./bill-total-pair.js";
+import type { SheetView } from "./pay-equipment.js";
 
 export interface PaymentsListHost {
   readonly balance: BillBalance | null;
@@ -20,6 +21,25 @@ export interface PaymentsListHost {
 }
 
 const money = (amount: string): string => formatMoney(amount, currentLocale());
+export const PAYMENT_METHODS: Record<BillPaymentView["method"], StringKey> = {
+  cash: "tender.cash",
+  card: "tender.card",
+  booking_advance: "bill_pay.method_booking",
+};
+
+/** The sheet when it shows only the bill's payments: them, and Close under any refusal. */
+export function paymentsOnlyView(
+  payments: TemplateResult | typeof nothing,
+  error: string,
+  close: () => void,
+): SheetView {
+  return {
+    body: payments,
+    actions: html`<wt-form-actions slot="footer" .error=${error}>
+      <wt-button variant="secondary" @click=${close}>${t("bill_pay.close")}</wt-button>
+    </wt-form-actions>`,
+  };
+}
 
 /** A locked confirmation's title; its message is the step's own, under the form. */
 export function unreadPayConfirmation(
@@ -95,6 +115,7 @@ function advanceTicket(ticket: AdvanceTicket): string {
   const date = formatAbsoluteDate(ticket.issuedOn, currentLocale(), "UTC");
   return [
     fill(t("bill_pay.payment_ticket"), {
+      kind: t(ticket.kind === "full" ? "bill_pay.kind_full" : "bill_pay.kind_ticket"),
       number: ticket.invoiceNumber,
       date,
       total: money(ticket.total),
@@ -137,7 +158,7 @@ function paymentRow(
     pending: "bill_pay.refund_waiting",
     failed: "bill_pay.refund_failed_row",
   };
-  const method = t(payment.method === "cash" ? "tender.cash" : "tender.card");
+  const method = t(PAYMENT_METHODS[payment.method]);
   const left = refundableOf(payment);
   const leftTotal = moneyPlus(left.applied, left.tip);
   const canRefund = refundOffered(payment, status);

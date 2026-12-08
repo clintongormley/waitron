@@ -39,6 +39,7 @@ describe.each(["light", "dark"] as const)("booking Save accessibility (%s)", (th
           status: "booked",
           createdBy: "manager",
           createdAt: "2026-10-08T10:00:00Z",
+          payments: [],
         };
       await el.updateComplete;
       await el.shadowRoot!.querySelector("wt-modal")!.updateComplete;

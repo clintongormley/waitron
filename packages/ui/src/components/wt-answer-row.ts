@@ -120,6 +120,11 @@ export class WtAnswerRow extends LitElement {
       [part~="chevron-room"] {
         visibility: hidden;
       }
+      :host([opens]) button {
+        border: var(--wt-field-line-width) solid var(--wt-color-border);
+        border-radius: var(--wt-radius-md);
+        background: var(--wt-color-surface);
+      }
       :host([current]) button.payment {
         border: var(--wt-field-line-width-active) solid var(--wt-color-primary);
         border-radius: var(--wt-radius-md);
@@ -151,6 +156,8 @@ export class WtAnswerRow extends LitElement {
   @property({ type: Boolean, reflect: true }) current = false;
   /** A chevron at the end, for an answer that opens a further step. */
   @property({ type: Boolean }) chevron = false;
+  /** Opens a step of its own: the chevron, on a bordered surface. */
+  @property({ type: Boolean, reflect: true }) opens = false;
   @property({ type: Boolean, reflect: true }) busy = false;
   @property({ type: Boolean, reflect: true }) disabled = false;
   @property({ reflect: true }) tone: "danger" | "" = "";
@@ -164,8 +171,12 @@ export class WtAnswerRow extends LitElement {
   private static lineUpChevrons(list: ParentNode | null): void {
     if (list === null) return;
     const rows = [...list.children].filter((each) => each instanceof WtAnswerRow);
-    const any = rows.some((each) => each.chevron && !each.hidden);
+    const any = rows.some((each) => each.#arrow && !each.hidden);
     for (const each of rows) each.chevronRoom = any;
+  }
+
+  get #arrow(): boolean {
+    return this.chevron || this.opens;
   }
 
   constructor() {
@@ -196,7 +207,8 @@ export class WtAnswerRow extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("chevron") || changed.has("hidden")) WtAnswerRow.lineUpChevrons(this.#list);
+    if (changed.has("chevron") || changed.has("opens") || changed.has("hidden"))
+      WtAnswerRow.lineUpChevrons(this.#list);
   }
 
   override render() {
@@ -207,7 +219,7 @@ export class WtAnswerRow extends LitElement {
       this.current ||
       this.busy ||
       this.paymentIcon ||
-      this.chevron ||
+      this.#arrow ||
       room;
     return html`<button
       type="button"
@@ -233,7 +245,7 @@ export class WtAnswerRow extends LitElement {
                 this.busy
                   ? html`<wt-spinner
                       part="spinner"
-                      class=${this.chevron || room ? "wide" : nothing}
+                      class=${this.#arrow || room ? "wide" : nothing}
                       decorative
                     ></wt-spinner>`
                   : this.current
@@ -249,9 +261,9 @@ export class WtAnswerRow extends LitElement {
                           name="chevron-right"
                           aria-hidden="true"
                         ></wt-icon>`
-                      : this.chevron || room
+                      : this.#arrow || room
                         ? html`<wt-icon
-                            part=${this.chevron ? "chevron" : "chevron-room"}
+                            part=${this.#arrow ? "chevron" : "chevron-room"}
                             name="chevron-right"
                             size="lg"
                             aria-hidden="true"

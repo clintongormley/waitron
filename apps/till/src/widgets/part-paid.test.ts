@@ -2,6 +2,7 @@ import { html, nothing, render } from "lit";
 import { afterEach, expect, it } from "vitest";
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
+import { es } from "../i18n/strings.js";
 import { partPaidScreen } from "./part-paid.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 
@@ -118,4 +119,63 @@ it("shows the original payment and change above the bill’s net payments, pendi
     "Still to pay",
     "€35.50",
   ]);
+});
+
+it("names a taken-off booking payment by its own method, not as a card", async () => {
+  const booking: BillPaymentView = {
+    ...received,
+    id: "booking",
+    submissionId: "sub-booking",
+    method: "booking_advance",
+    applied: "500.00",
+    tip: "0.00",
+    tendered: null,
+    change: null,
+  };
+  const cash: BillPaymentView = { ...received, applied: "100.00", tip: "0.00", change: "0.00" };
+  const balance: BillBalance = {
+    workingOrderId: "wo-4",
+    revision: 0,
+    status: "open",
+    total: "800.00",
+    received: "600.00",
+    reserved: "0.00",
+    outstanding: "200.00",
+    tips: "0.00",
+    payments: [booking, cash],
+  };
+  const rows = async (locale: "en" | "es") => {
+    setLocale(locale);
+    const { el } = await mountWidget<HTMLDivElement>("div", {});
+    render(
+      partPaidScreen({
+        balance,
+        payment: cash,
+        billName: "Bill 1",
+        place: "Table 4",
+        slip: null,
+        fullInvoice: false,
+        notices: html``,
+        refusal: nothing,
+        next() {},
+        another() {},
+        close() {},
+      }),
+      el,
+    );
+    const paid = el.querySelector("till-paid-screen")!;
+    await paid.updateComplete;
+    return Array.from(paid.querySelectorAll("dt"), (cell) => cell.textContent?.trim());
+  };
+
+  expect(await rows("en")).toEqual([
+    "Bill 1",
+    "An amount, booking payment",
+    "An amount, cash",
+    "Still to pay",
+  ]);
+  cleanupWidgets();
+  expect((await rows("es"))[1]).toBe(
+    `${es["bill_pay.way_contribution"]}, ${es["bill_pay.method_booking"].toLocaleLowerCase("es")}`,
+  );
 });

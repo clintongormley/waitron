@@ -714,6 +714,11 @@ What each element sends, and what its code does not show at a glance:
   `{ value }` or `{ values }`; `wt-combobox-add` — `{ text }`.
 - `wt-address-lookup`: pass a `provider` in the `@waitron/country` shape. Each mounted street field
   can ask five times. Typing sends `wt-change` before asking. `wt-address-chosen` — `{ address }`.
+- `wt-invoice-recipient-fields`: it draws in light DOM, so the host includes
+  `invoiceRecipientFieldsStyles`. Pass `labels` and `locale` from the app's own strings. `check()`
+  marks the fields and returns nothing, or returns the recipient and the send choice; `commit()`
+  takes them as the starting point. `wt-invoice-recipient-change` — `{}`;
+  `wt-invoice-recipient-edit` — `{ field }`, only for the refused field.
 - `wt-colour-chooser`: `value` is controlled: the host sets it from `wt-change`.
 - `wt-language-chooser` and `wt-theme-chooser`: the parent sets `active`, and the component never
   changes it (nor any `data-theme`). Swap the language chooser's `name` part for `code` at phone
@@ -734,7 +739,7 @@ What each element sends, and what its code does not show at a glance:
 - `wt-dish-facts`: the dish goes in `heading`, not `title`, the global attribute that draws a browser
   tooltip. Only elements slotted directly are styled. There is no pill primitive: the `pills` slot
   takes plain elements.
-- `wt-answer-row`: `current` sets `aria-current`, not `aria-pressed`. Native `click`.
+- `wt-answer-row`: `current` sets `aria-current`, not `aria-pressed`. Native `click`. `opens` is reflected as an attribute and draws the `chevron` on a bordered surface.
 - `wt-count-row`: it shows only the `value` its page sets. `error` marks the host `aria-invalid`, so
   `focusFirstInvalid` finds it. `wt-count-change` — `{ value }`; the stepper's own `wt-change` is
   stopped.

@@ -15,6 +15,7 @@ import { DEFAULT_FRAMING } from "./framing.js";
 import { readImage, readImageBytes, updateImage, uploadImage } from "./images.js";
 import { sampleImage, samplePreparedImage } from "./testing/sample-image.js";
 import * as renditionRendering from "./renditions.js";
+import { unusedBookingAdvances } from "@waitron/module/src/testing/booking-advances.js";
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS],
@@ -51,6 +52,7 @@ async function fixture(
     maxUploadBytes: 1000,
     renderReceiptLogo,
     core: {
+      bookingAdvances: unusedBookingAdvances(),
       floorPlanSets: {
         copyLayouts: () => Promise.reject(new Error("unused floor plan sets")),
         readLayouts: () => Promise.reject(new Error("unused floor plan sets")),

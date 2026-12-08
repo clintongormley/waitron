@@ -87,7 +87,7 @@ describe("Change customer screen", () => {
         .shadowRoot!.querySelector("dialog")!
         .getBoundingClientRect();
       const fields = screen
-        .shadowRoot!.querySelector("till-invoice-details-fields")!
+        .shadowRoot!.querySelector("wt-invoice-recipient-fields")!
         .getBoundingClientRect();
       const button = confirmButton(screen).getBoundingClientRect();
       expect(dialog.width).toBe(1280);

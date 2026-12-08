@@ -28,6 +28,7 @@ export const catalanOrders = {
   "orders.detail.cash": "Efectiu",
   "orders.detail.card": "Targeta",
   "orders.detail.deferred_payment": "Pagament ajornat",
+  "orders.detail.booking_payment": "Pagament de la reserva",
   "orders.detail.tip": "Propina de {amount}",
   "orders.detail.tip_returned": "Propina retornada: {amount}",
   "orders.detail.before_invoice": "Pagat abans de la factura",

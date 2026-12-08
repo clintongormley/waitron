@@ -10,6 +10,7 @@ import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { MEDIA_ROUTES } from "./routes.js";
 import { prepareImage } from "./prepare.js";
 import { sampleImage } from "./testing/sample-image.js";
+import { unusedBookingAdvances } from "@waitron/module/src/testing/booking-advances.js";
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS],
@@ -47,6 +48,7 @@ async function fixture(
       },
       ...(maxUploadBytes === null ? {} : { maxUploadBytes }),
       core: {
+        bookingAdvances: unusedBookingAdvances(),
         floorPlanSets: {
           copyLayouts: () => Promise.reject(new Error("unused floor plan sets")),
           readLayouts: () => Promise.reject(new Error("unused floor plan sets")),

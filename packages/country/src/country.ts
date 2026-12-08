@@ -166,6 +166,7 @@ export const RECEIPT_LABEL_KEYS = [
   "paymentOnAccount",
   "paymentOnAccountAtTable",
   "paymentOnAccountForOrder",
+  "paymentOnAccountForBooking",
   "advanceTakenOff",
   "advanceOwnFigures",
   "sampleIssuerName",

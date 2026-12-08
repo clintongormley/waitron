@@ -17,7 +17,7 @@ import {
 } from "@waitron/db";
 import { formatInvoiceNumber, recordSale, settleSale } from "@waitron/core";
 import { prepareIssueClock, readIssueZone } from "@waitron/fiscal";
-import { rateLines, readVenueVatRates } from "@waitron/menu";
+import { rateLines, readVenueVatRates, splitGross, type PricedLines } from "@waitron/menu";
 import { findPaymentByBillPayment, associatePaymentWithSale } from "@waitron/payments";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import {
@@ -32,7 +32,7 @@ import {
   timeZoneOffsetMinutes,
   type Decimal,
 } from "@waitron/shared";
-import type { AdvanceCredit } from "./advance-deduction.js";
+import type { AdvanceCredit, AdvanceGroup } from "./advance-deduction.js";
 import { advanceOwnGroups } from "./advance-own-groups.js";
 import { money } from "./bill-allocation.js";
 import { pinnedAt, type IssueAdvances } from "./issue-moment.js";
@@ -82,6 +82,49 @@ function advanceOperationDescription(
   return Array.from(words).length <= OPERATION_DESCRIPTION_MAX && !CONTROL_CHARACTER.test(words)
     ? words
     : advanceLineText("es-ES", null, orderNumber);
+}
+
+/**
+ * One "payment on account" line of `amount` at the venue's dine-in rate on `on`, named by
+ * `lineText` in English and described in each of `invoiceLocales`.
+ */
+export async function paymentOnAccountLines(
+  tx: Transaction,
+  lineText: (locale: string) => string,
+  invoiceLocales: readonly string[],
+  amount: Decimal,
+  on: string,
+): Promise<PricedLines> {
+  const { dineIn } = await readVenueVatRates(tx);
+  return rateLines(
+    {
+      lines: [
+        {
+          lineNo: 1,
+          name: lineText("en-GB"),
+          descriptions: Object.fromEntries(
+            invoiceLocales.map((locale) => [locale, lineText(locale)]),
+          ),
+          optionSnapshots: [],
+          quantity: "1",
+          category: null,
+          unitName: null,
+          unitPrecision: null,
+          parentLineNo: null,
+          variantName: null,
+          variantDescriptions: null,
+          variantKitchenName: null,
+          kitchenName: null,
+          advanceRole: "payment_on_account",
+          vatRates: dineIn,
+          grossUnitPrice: amount,
+          lineGross: amount,
+        },
+      ],
+      total: amount,
+    },
+    on,
+  );
 }
 
 /**
@@ -137,34 +180,11 @@ export async function issueAdvance(
       ])
     ).get(workingOrderId) ?? null;
   const lineText = (locale: string) => advanceLineText(locale, table, order!.orderNumber);
-  const { dineIn } = await readVenueVatRates(tx);
-  const priced = rateLines(
-    {
-      lines: [
-        {
-          lineNo: 1,
-          name: lineText("en-GB"),
-          descriptions: Object.fromEntries(
-            language.invoiceLocales.map((locale) => [locale, lineText(locale)]),
-          ),
-          optionSnapshots: [],
-          quantity: "1",
-          category: null,
-          unitName: null,
-          unitPrecision: null,
-          parentLineNo: null,
-          variantName: null,
-          variantDescriptions: null,
-          variantKitchenName: null,
-          kitchenName: null,
-          advanceRole: "payment_on_account",
-          vatRates: dineIn,
-          grossUnitPrice: applied,
-          lineGross: applied,
-        },
-      ],
-      total: applied,
-    },
+  const priced = await paymentOnAccountLines(
+    tx,
+    lineText,
+    language.invoiceLocales,
+    applied,
     paidOn,
   );
 
@@ -241,9 +261,20 @@ export async function issueAdvance(
  */
 export const paidNoAdvance = sql`not exists (select 1 from ${billAdvances} where ${billAdvances.billPaymentId} = ${billPayments}.id)`;
 
+/** Links a booking's payment, `advanceSaleId`, to the bill payment that takes it off its bill. Its
+ * invoice was issued before the bill, which then had no receipt heading. */
+export async function linkBookingAdvance(
+  tx: Transaction,
+  payment: { workingOrderId: string; billPaymentId: string },
+  advanceSaleId: string,
+): Promise<void> {
+  await tx.insert(billAdvances).values({ ...payment, advanceSaleId, orderLabel: null });
+}
+
 /** An advance's own ticket or invoice, as printed: its number, local issue day, total and VAT breakdown. */
 export interface AdvanceTicket {
   invoiceNumber: string;
+  kind: "ticket" | "full";
   issuedOn: string;
   total: Decimal;
   vatBreakdown: (typeof sales.$inferSelect)["vatBreakdown"];
@@ -291,6 +322,7 @@ export async function readBillAdvances(
       workingOrderId: billPayments.workingOrderId,
       billPaymentId: billAdvances.billPaymentId,
       applied: billPayments.applied,
+      method: billPayments.method,
       saleId: sales.id,
       code: invoiceSeries.code,
       number: sales.invoiceNumber,
@@ -298,6 +330,7 @@ export async function readBillAdvances(
       issuedOffsetMinutes: sales.issuedOffsetMinutes,
       total: sales.total,
       vatBreakdown: sales.vatBreakdown,
+      taxId: sales.counterpartyTaxId,
       fullInvoice: {
         saleId: fullInvoiceSales.id,
         number: fullInvoiceSales.invoiceNumber,
@@ -355,7 +388,7 @@ export async function readBillAdvances(
     .groupBy(tenders.billPaymentId);
 
   for (const advance of advances) {
-    const { groups, gross } = own.get(advance.saleId)!;
+    const { groups, gross } = keptCredit(advance, own.get(advance.saleId)!);
     // Once the advance's receipt is made a full invoice, the payer holds that invoice: it names
     // the ticket, while the money stays keyed on the receipt.
     const paper =
@@ -378,6 +411,7 @@ export async function readBillAdvances(
       ...(advance.fullInvoice === null ? {} : { fullInvoiceSaleId: advance.fullInvoice.saleId }),
       ticket: {
         invoiceNumber,
+        kind: advance.fullInvoice === null && advance.taxId === null ? "ticket" : "full",
         issuedOn: localCalendarDate(new Date(paper.issuedAt), paper.issuedOffsetMinutes),
         total: centsToDecimal(paper.total),
         vatBreakdown: paper.vatBreakdown,
@@ -393,6 +427,18 @@ export async function readBillAdvances(
     });
   }
   return { credits, payments };
+}
+
+/** A booking payment taken off under Keep the difference credits only its payment's `applied`, at
+ * its one rate; every other advance credits its own figures. */
+function keptCredit(
+  advance: { method: string; applied: number },
+  own: { groups: AdvanceGroup[]; gross: Decimal },
+): { groups: AdvanceGroup[]; gross: Decimal } {
+  const applied = centsToDecimal(advance.applied);
+  if (advance.method !== "booking_advance" || compareDecimal(applied, own.gross) >= 0) return own;
+  const rate = own.groups[0]!.rate;
+  return { groups: [{ rate, ...splitGross(applied, rate) }], gross: applied };
 }
 
 /** Refuse (D4) a bill whose `left` total is less than its advances credit; with none, `left` is not

@@ -29,7 +29,7 @@ interface SaleFacts {
 }
 
 interface BillPaymentFacts {
-  method: "cash" | "card";
+  method: (typeof billPayments.$inferSelect)["method"];
   sale: string | null;
 }
 

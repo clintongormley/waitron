@@ -26,6 +26,7 @@ import { cashChange } from "./bill-allocation.js";
 import { cardDetailsOf } from "./card-details.js";
 import { optionalDocument, reportOptionalDocumentFailure } from "./optional-document.js";
 import { formatPaymentSlip } from "./payment-slip.js";
+import { movesMoney } from "./bill-payment-method.js";
 import { readReceiptOrder } from "./receipt-order.js";
 import {
   deviceMayPrintReceipts,
@@ -255,7 +256,9 @@ export async function printReceivedPaymentSlip(
         eq(billPayments.state, "received"),
       ),
     );
-  if (payment?.receivedAt == null) throw new AppError("bill.payment_not_found", { paymentId });
+  // A booking payment taken off the bill moved no money, so no slip prints for it.
+  if (payment?.receivedAt == null || !movesMoney(payment.method))
+    throw new AppError("bill.payment_not_found", { paymentId });
   if (payment.slipWanted) return;
   const [existing] = await tx
     .select({ id: printJobs.id })

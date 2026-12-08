@@ -199,6 +199,7 @@ export interface TakenOffBy {
 /** A part payment's own ticket, as printed: its local issue day is `YYYY-MM-DD`. */
 export interface AdvanceTicket {
   invoiceNumber: string;
+  kind: "ticket" | "full";
   issuedOn: string;
   total: string;
   vatBreakdown: VatBreakdownEntry[];
@@ -390,8 +391,8 @@ export interface BillPaymentView extends OutsideCardDetails {
   submissionId: string;
   kind: "contribution" | "share";
   shareOf: number | null;
-  method: "cash" | "card";
-  /** A card's: keyed on a separate terminal (`manual`), or taken at a reader; null for cash. */
+  method: "cash" | "card" | "booking_advance";
+  /** A card's: keyed on a separate terminal (`manual`), or taken at a reader; `null` otherwise. */
   entry: "manual" | "reader" | null;
   applied: string;
   tip: string;
@@ -449,6 +450,28 @@ export interface BillBalance {
   /** On an open bill, or a sent Counter order with no receipt: the bill its chosen items moved to
    * while a card payment of theirs is pending. */
   beingPaidOn?: { billId: string; billNumber: number | null };
+  /** Booking payments this bill could take off, the ones at its party's tables first. */
+  bookingPaymentsWaiting?: WaitingBookingPayment[];
+}
+
+/** Keep the difference on a booking's payment: `expectedKept` is what the till showed staying on
+ * the payment's document, and `override` a `sale.rectify` holder's PIN. */
+export interface BookingKeep {
+  override?: { personId: string; pin: string };
+  expectedKept: string;
+}
+
+/** A booking's payment Pay lists while no bill has taken it off. */
+export interface WaitingBookingPayment {
+  saleId: string;
+  invoiceNumber: string;
+  kind: "ticket" | "full";
+  payer: string;
+  /** `YYYY-MM-DD`. */
+  bookingDate: string;
+  partySize: number;
+  left: string;
+  atThisTable: boolean;
 }
 
 export type BillReaderStopOutcome = "requested" | "unavailable" | "refused" | "unknown";
@@ -675,6 +698,23 @@ export class PaymentsApi extends KitchenApi {
       `/api/working-orders/${billId}/overpaid/keep-as-tip`,
       "POST",
       { submissionId, overpaid: ask.overpaid, tip: ask.tip },
+      options.signal,
+    );
+  }
+  /** Takes a booking's payment off the bill → `POST /api/working-orders/:id/booking-payments`. */
+  takeOffBookingPayment(
+    billId: string,
+    submissionId: string,
+    advanceSaleId: string,
+    keep?: BookingKeep,
+    options: ReadOptions = {},
+  ): Promise<BillBalance> {
+    return this.#request(
+      `/api/working-orders/${billId}/booking-payments`,
+      "POST",
+      keep === undefined
+        ? { submissionId, advanceSaleId }
+        : { submissionId, advanceSaleId, keepDifference: true, ...keep },
       options.signal,
     );
   }

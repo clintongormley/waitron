@@ -1,7 +1,7 @@
 import { FullInvoiceReissueApi } from "./full-invoice-reissue-api.js";
 import type { CorrectiveChoice, PressedCorrectiveDelivery } from "./give-back-types.js";
 import type { InvoiceDeliveryAttempt } from "./invoice-delivery-api.js";
-import type { InvoiceRecipient } from "../widgets/invoice-details-fields.js";
+import type { InvoiceRecipient } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
 import type { ReadOptions, TillRequest } from "./till-request.js";
 
 /** `CustomerChangeView`, `apps/server/src/customer-change.ts`. */

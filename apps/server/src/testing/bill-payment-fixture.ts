@@ -276,11 +276,13 @@ export function billRefundFields(
     .where(eq(billPayments.id, billPaymentId))
     .get();
   if (payment === undefined) throw new Error(`Missing bill payment ${billPaymentId}`);
+  const { method } = payment;
+  if (method === "booking_advance") throw new Error("fixture: a booking advance has no refund");
   const connected =
-    payment.method === "card" && payment.provider !== null && payment.provider !== MANUAL_PROVIDER;
+    method === "card" && payment.provider !== null && payment.provider !== MANUAL_PROVIDER;
   return {
     nodeId,
-    method: payment.method,
+    method,
     manual: payment.method === "card" && !connected,
     provider: connected ? payment.provider : null,
     providerPaymentRef: connected ? payment.paymentRef : null,

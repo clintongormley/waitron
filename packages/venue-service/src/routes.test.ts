@@ -50,6 +50,7 @@ import { setRoutingCell } from "./routing-store.js";
 import { offerMenuThroughZone } from "./testing/zone-menus.js";
 import { VENUE_SERVICE_PERMISSIONS } from "./permissions.js";
 import { VENUE_SERVICE_ROUTES } from "./routes.js";
+import { unusedBookingAdvances } from "@waitron/module/src/testing/booking-advances.js";
 
 registerModulePermissions(VENUE_SERVICE_PERMISSIONS);
 
@@ -146,6 +147,7 @@ async function fixture(
         operationDescriptionDefault === undefined ? {} : { operationDescriptionDefault },
       ),
       core: {
+        bookingAdvances: unusedBookingAdvances(),
         bookingTableOffLayout: async () => undefined,
         seatTable: () => Promise.reject(new Error("route fixture: seating needs the server seat")),
         floorPlanSets: {

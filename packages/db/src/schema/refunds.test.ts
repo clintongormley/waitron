@@ -306,6 +306,15 @@ describe("settled-tender refund ledger", () => {
     expect(checkFailed(error, `refunds_${constraint}_ck`)).toBe(true);
   });
 
+  it("accepts origin dashboard with no device, and refuses it with one", async () => {
+    await insert({ source: "dashboard", device_id: null });
+    expect(suite.db.all(sql`select source, device_id from refunds`)).toEqual([
+      { source: "dashboard", device_id: null },
+    ]);
+    const error = await captureError(() => insert({ source: "dashboard" }));
+    expect(checkFailed(error, "refunds_source_device_ck")).toBe(true);
+  });
+
   it.each([
     { method: "cash", manual: 0, provider: null, provider_payment_ref: null },
     { method: "card", manual: 1, provider: null, provider_payment_ref: null },

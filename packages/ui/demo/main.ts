@@ -278,6 +278,12 @@ const panel = (theme: "light" | "dark") => `
       <wt-answer-row label="Kitchen" description="Making it now" current></wt-answer-row>
       <wt-answer-row label="Manager special" description="Anything" mark="Manager"></wt-answer-row>
       <wt-answer-row label="Complaint" description="Free or a percentage" chevron></wt-answer-row>
+      <wt-answer-row
+        label="Full invoice F/3"
+        description="Booking for 14 Dec 2026"
+        amount="€1,000.00"
+        opens
+      ></wt-answer-row>
       <wt-answer-row label="Bar" description="Sending…" busy></wt-answer-row>
       <wt-answer-row label="Terrace" disabled></wt-answer-row>
       <wt-answer-row label="Not made" description="Don't charge" tone="danger"></wt-answer-row>

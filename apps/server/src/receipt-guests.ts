@@ -1,6 +1,6 @@
 import { and, eq, inArray, ne } from "drizzle-orm";
 import type { RecordSaleInput } from "@waitron/core";
-import { parties, readTaxpayer, sales, workingOrders } from "@waitron/db";
+import { departments, parties, readTaxpayer, sales, workingOrders } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { defaultGuestCount, isValidGuestCount } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
@@ -130,4 +130,16 @@ async function countedParty(
     .where(and(inArray(workingOrders.partyId, family), ne(workingOrders.status, "abandoned")))
     .limit(2);
   return { guestCount: row.guestCount, billCount: bills.length };
+}
+
+/** A department's trading name and whether its receipts print it; undefined for no such department. */
+export async function readTradingNameHeader(tx: Transaction, departmentId: string) {
+  const [department] = await tx
+    .select({
+      tradingName: departments.tradingName,
+      printTradingName: departments.printTradingName,
+    })
+    .from(departments)
+    .where(eq(departments.id, departmentId));
+  return department;
 }

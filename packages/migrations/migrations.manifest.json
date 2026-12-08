@@ -88,6 +88,6 @@
     "name": "bookings",
     "table": "__drizzle_migrations_bookings",
     "from": "../bookings/drizzle",
-    "appendOnlyTables": []
+    "appendOnlyTables": ["booking_advances"]
   }
 ]

@@ -163,6 +163,11 @@ export const PERSONAL_DATA_README_WORDS: Record<"en" | "es", ReadmeWords> = {
         holds: "the ID of each booking you created and when you created it.",
         use: "Used to track who took each booking.",
       },
+      "booking-payments-recorded.json": {
+        holds:
+          "the ID of each payment before a booking's day that you recorded, the booking's ID and when you recorded it.",
+        use: "Used to track who recorded each booking payment.",
+      },
       "adjustments.json": {
         holds:
           "the item cancellations and discounts you made or approved for someone else: how many of each kind (cancel for a cancellation, comp for an item given free, discount_percent and discount_amount); for each one, when it happened, the order number, the item and how much of it (none for a discount on the whole bill), the percentage of a percentage discount, the amount it took off the bill, the list value of what it applied to (the item, or the whole bill), the reason chosen (none when no reason was given), how far the item had got (unsent, held, fired or served), whether the charge was kept, whether preparation had started, and your part in it.",
@@ -328,6 +333,11 @@ export const PERSONAL_DATA_README_WORDS: Record<"en" | "es", ReadmeWords> = {
       "bookings-created.json": {
         holds: "el identificador de cada reserva que creaste y cuándo la creaste.",
         use: "Se usa para saber quién tomó cada reserva.",
+      },
+      "booking-payments-recorded.json": {
+        holds:
+          "el identificador de cada pago anterior al día de una reserva que registraste, el identificador de la reserva y cuándo lo registraste.",
+        use: "Se usa para saber quién registró cada pago de una reserva.",
       },
       "adjustments.json": {
         holds:

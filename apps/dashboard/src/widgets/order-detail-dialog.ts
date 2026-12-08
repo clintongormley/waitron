@@ -62,6 +62,12 @@ const REFUND_STATES: Record<string, StringKey> = {
 const stateLabel = (state: string, names: Record<string, StringKey>) =>
   names[state] === undefined ? state : t(names[state]);
 
+const PAYMENT_METHODS: Record<string, StringKey> = {
+  cash: "orders.detail.cash",
+  card: "orders.detail.card",
+  booking_advance: "orders.detail.booking_payment",
+};
+
 function refundLine(paymentMethod: string, refund: OrderRefundDto) {
   const label =
     paymentMethod === "card" && refund.method === "cash"
@@ -522,7 +528,7 @@ export class OrderDetailDialog extends LitElement {
                 <section>
                   <h3>${t("orders.detail.payments")}</h3>
                   <ul>
-                    ${detail.tenders.map((tender) => (tender.method === "deferred" ? html`<li>${t("orders.detail.deferred_payment")} ${money(tender.amount)}</li>` : html`<li>${tender.method === "cash" ? t("orders.detail.cash") : t("orders.detail.card")} ${money(tender.amount)} · ${fill("orders.detail.tip", { amount: money(tender.tip) })}${tender.refunds?.map((refund) => refundLine(tender.method, refund))}</li>`))}${detail.payments.map((payment) => html`<li>${payment.method === "cash" ? t("orders.detail.cash") : t("orders.detail.card")} ${money(payment.applied)} · ${fill("orders.detail.tip", { amount: money(payment.tip) })} · ${stateLabel(payment.state, PAYMENT_STATES)} · ${t("orders.detail.before_invoice")} · ${date(payment.createdAt)}${payment.refunds.map((refund) => refundLine(payment.method, refund))}</li>`)}
+                    ${detail.tenders.map((tender) => (tender.method === "deferred" ? html`<li>${t("orders.detail.deferred_payment")} ${money(tender.amount)}</li>` : html`<li>${tender.method === "cash" ? t("orders.detail.cash") : t("orders.detail.card")} ${money(tender.amount)} · ${fill("orders.detail.tip", { amount: money(tender.tip) })}${tender.refunds?.map((refund) => refundLine(tender.method, refund))}</li>`))}${detail.payments.map((payment) => html`<li>${t(PAYMENT_METHODS[payment.method] ?? "orders.detail.card")} ${money(payment.applied)} · ${fill("orders.detail.tip", { amount: money(payment.tip) })} · ${stateLabel(payment.state, PAYMENT_STATES)} · ${t("orders.detail.before_invoice")} · ${date(payment.createdAt)}${payment.refunds.map((refund) => refundLine(payment.method, refund))}</li>`)}
                   </ul>
                 </section>
                 ${

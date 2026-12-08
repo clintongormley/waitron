@@ -1,6 +1,6 @@
 # A913 — non-English text in general code: the audit
 
-_2026-11-29, O5a: the till's full-invoice window, `apps/till/src/widgets/invoice-recipient-dialog.ts`, is gone; the till asks for a full invoice's details on `invoice-details-screen.ts`, whose fields are in `invoice-details-fields.ts`, and the address line is composed by `composeRecipientAddress` (`packages/country-packs/src/recipient-address.ts`), which writes no `España`. The Bucket C row naming the window records the audited tree._
+_2026-11-29, O5a: the till's full-invoice window, `apps/till/src/widgets/invoice-recipient-dialog.ts`, is gone; the till asks for a full invoice's details on `invoice-details-screen.ts`, whose fields are in `invoice-details-fields.ts` (since advances piece 4, `packages/ui/src/components/wt-invoice-recipient-fields.ts`), and the address line is composed by `composeRecipientAddress` (`packages/country-packs/src/recipient-address.ts`), which writes no `España`. The Bucket C row naming the window records the audited tree._
 
 _2026-11-25, ACCOUNTANT-XLSX: the working-time spreadsheet now downloads as Excel. The Bucket C row below records its formats at the time of the audit._
 

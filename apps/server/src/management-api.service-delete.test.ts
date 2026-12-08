@@ -1,3 +1,4 @@
+import { unusedBookingAdvances } from "@waitron/module/src/testing/booking-advances.js";
 import { ensureOperator } from "./testing/cancel-line.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
@@ -104,7 +105,14 @@ beforeEach(async () => {
   );
   VENUE_SERVICE_ROUTES.mount(
     app,
-    { db: v.db, cfg: v.cfg, core: moduleCoreServices(v.cfg, removals, () => new Date()) },
+    {
+      db: v.db,
+      cfg: v.cfg,
+      core: {
+        ...moduleCoreServices(v.cfg, removals, () => new Date()),
+        bookingAdvances: unusedBookingAdvances(),
+      },
+    },
     () => {},
   );
 });

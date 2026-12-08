@@ -164,6 +164,17 @@ export function paidInPart(bill: { status?: PartyBill["status"]; hasPayments: bo
   return bill.hasPayments && (bill.status === undefined || bill.status === "open");
 }
 
+export function issuedTableBill(
+  open: Pick<BillPaying, "surface" | "printed" | "billId">,
+  bills: readonly Pick<PartyBill, "workingOrderId" | "receiptAvailable">[],
+): boolean {
+  return (
+    open.surface === "table" &&
+    open.printed === true &&
+    bills.some((bill) => bill.workingOrderId === open.billId && bill.receiptAvailable)
+  );
+}
+
 /** An open bill with nothing on it: a zero total, no dish sent or waiting to send, and nothing paid. */
 export function emptyOpenBill(bill: PartyBill, sentLines: number, draftLines: number): boolean {
   return (

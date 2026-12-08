@@ -183,7 +183,7 @@ CREATE TABLE `verifactu_records` (
 	FOREIGN KEY (`node_id`) REFERENCES `nodes`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`sif_id`) REFERENCES `verifactu_identities`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE no action,
-	CONSTRAINT "verifactu_records_source_ck" CHECK("verifactu_records"."source" in ('device', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')),
+	CONSTRAINT "verifactu_records_source_ck" CHECK("verifactu_records"."source" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')),
 	CONSTRAINT "verifactu_records_source_device_ck" CHECK(("verifactu_records"."source" = 'device') = ("verifactu_records"."device_id" is not null)),
 	CONSTRAINT "verifactu_records_tipo_registro_ck" CHECK("verifactu_records"."tipo_registro" in ('alta', 'anulacion')),
 	CONSTRAINT "verifactu_records_tipo_huella_ck" CHECK("verifactu_records"."tipo_huella" = '01'),

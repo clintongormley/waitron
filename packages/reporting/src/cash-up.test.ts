@@ -586,6 +586,24 @@ describe("computeCashUp — bill payments and their refunds", () => {
     ]);
   });
 
+  it("counts no booking payment taken off a bill: its money came on its own invoice's tender", async () => {
+    const bill = await openBill();
+    await seedBillPayment(
+      suite.db,
+      { workingOrderId: bill, deviceId: venue.deviceId },
+      { method: "cash", applied: "600.00", state: "received", at: day1Noon },
+    );
+    const before = await run();
+    await seedBillPayment(
+      suite.db,
+      { workingOrderId: bill, deviceId: venue.deviceId },
+      { method: "booking_advance", applied: "1000.00", state: "received", at: day1Noon },
+    );
+
+    expect(await run()).toEqual(before);
+    expect(before.tenderTotal).toBe("600.00");
+  });
+
   it("scopes a payment and its refund to a node through their bill", async () => {
     const other = await seedVenueWithSeries(suite.db);
     const bill = await openBill(other);

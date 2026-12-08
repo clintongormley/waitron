@@ -1,0 +1,308 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { page } from "vitest/browser";
+import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import { currentLocale, setLocale } from "@waitron/dashboard-kit";
+import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import type { Booking } from "./client.js";
+import type { BookingPaymentDialog, RecordBookingPaymentDetail } from "./booking-payment-dialog.js";
+import "./booking-payment-dialog.js";
+import { BOOKINGS_CODE_MESSAGES, BOOKINGS_STRINGS } from "./strings.js";
+
+const ACME: Booking = {
+  id: "bk-acme",
+  bookingDate: "2026-12-14",
+  bookingTime: "21:00:00",
+  partySize: 40,
+  contactName: "Acme SL",
+  contactPhone: null,
+  notes: null,
+  tableId: "t-7",
+  tableLabel: "7",
+  tableName: "Table 7",
+  tabId: null,
+  status: "booked",
+  createdBy: "p1",
+  createdAt: "2026-12-01T10:00:00.000Z",
+  payments: [],
+};
+
+let locale: string;
+beforeEach(() => {
+  locale = currentLocale();
+  setLocale("en");
+});
+afterEach(() => {
+  cleanupWidgets();
+  setLocale(locale);
+});
+
+async function open(): Promise<{ el: BookingPaymentDialog; sent: RecordBookingPaymentDetail[] }> {
+  const { el } = await mountWidget<BookingPaymentDialog>("dashboard-booking-payment-dialog", {
+    booking: ACME,
+    open: true,
+  });
+  const sent: RecordBookingPaymentDetail[] = [];
+  el.addEventListener("record-booking-payment", (e) =>
+    sent.push((e as CustomEvent<RecordBookingPaymentDetail>).detail),
+  );
+  await settle(el);
+  return { el, sent };
+}
+
+async function settle(el: BookingPaymentDialog): Promise<void> {
+  await el.updateComplete;
+  await el.shadowRoot!.querySelector("wt-modal")!.updateComplete;
+}
+
+const q = <T extends Element = HTMLElement>(el: BookingPaymentDialog, selector: string): T | null =>
+  el.shadowRoot!.querySelector<T>(selector) as T | null;
+
+async function typeAmount(el: BookingPaymentDialog, text: string): Promise<void> {
+  const field = q<HTMLElementTagNameMap["wt-price-input"]>(el, "wt-price-input[name=amount]")!;
+  const input = field.shadowRoot!.querySelector("input")!;
+  input.value = text;
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await settle(el);
+}
+
+async function choose(el: BookingPaymentDialog, kind: "ticket" | "full"): Promise<void> {
+  await chooseOption(q(el, "wt-segmented-control[name=invoice-kind]")!, kind);
+  await settle(el);
+}
+
+async function confirm(el: BookingPaymentDialog): Promise<void> {
+  q(el, "[data-test=record-payment]")!.click();
+  await settle(el);
+}
+
+async function bottomMessage(el: BookingPaymentDialog): Promise<string | null> {
+  const message = await formMessageOf(q(el, "wt-form-actions")!);
+  // A locale's amount keeps its sign with a no-break space.
+  return message?.textContent?.replace(/\s+/g, " ").trim() ?? null;
+}
+
+describe("Record a payment", () => {
+  it("names the booking under its heading and opens on today's date, as a receipt, with Record payment greyed", async () => {
+    const { el } = await open();
+    const modal = q<HTMLElementTagNameMap["wt-modal"]>(el, "wt-modal")!;
+    expect(modal.heading).toBe("Record a payment");
+    expect(modal.description).toBe("Acme SL · 14 Dec 2026 · 40 guests");
+    const received = q<HTMLElementTagNameMap["wt-input"]>(el, "wt-input[name=received-on]")!;
+    expect(received.type).toBe("date");
+    expect(received.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(
+      q<HTMLElementTagNameMap["wt-segmented-control"]>(el, "wt-segmented-control")!.value,
+    ).toBe("ticket");
+    expect(q<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=record-payment]")!.disabled).toBe(
+      true,
+    );
+  });
+
+  it("fits its content, and with the company fields stays inside the window and scrolls", async () => {
+    await page.viewport(1280, 800);
+    const { el } = await open();
+    const dialog = () =>
+      q(el, "wt-modal")!.shadowRoot!.querySelector<HTMLElement>("[part=dialog]")!;
+    const actions = q(el, "wt-form-actions")!;
+    const segmented = q(el, "wt-segmented-control")!;
+    // Receipt: the foot follows the segmented control, with no empty band between them.
+    const gap = actions.getBoundingClientRect().top - segmented.getBoundingClientRect().bottom;
+    expect(gap).toBeLessThan(120);
+    expect(dialog().getBoundingClientRect().height).toBeLessThan(500);
+
+    await choose(el, "full");
+    await q<HTMLElementTagNameMap["wt-invoice-recipient-fields"]>(
+      el,
+      "wt-invoice-recipient-fields",
+    )!.updateComplete;
+    const box = dialog().getBoundingClientRect();
+    expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+    expect(box.height).toBeGreaterThan(500);
+    const body = q(el, "wt-modal")!.shadowRoot!.querySelector<HTMLElement>("[part=body]")!;
+    expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+  });
+
+  it("shows the company fields only for a full invoice, and requires them there", async () => {
+    const { el, sent } = await open();
+    await typeAmount(el, "1000.00");
+    expect(q(el, "wt-invoice-recipient-fields")).toBeNull();
+
+    await choose(el, "full");
+    expect(q(el, "wt-invoice-recipient-fields")).not.toBeNull();
+    await confirm(el);
+    expect(sent).toEqual([]);
+    const taxId = q<HTMLElementTagNameMap["wt-input"]>(el, "wt-input[name=taxId]")!;
+    expect(taxId.error).not.toBe("");
+    expect(await bottomMessage(el)).toMatch(/fields are not valid\.$/);
+
+    await choose(el, "ticket");
+    expect(q(el, "wt-invoice-recipient-fields")).toBeNull();
+    await confirm(el);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.body.invoice).toEqual({ kind: "ticket" });
+  });
+
+  it("sends a full invoice with the company the person entered", async () => {
+    const { el, sent } = await open();
+    await typeAmount(el, "1000.00");
+    await choose(el, "full");
+    const fill = async (name: string, value: string) => {
+      const field = el.shadowRoot!.querySelector(`[name=${name}]`)!;
+      field.dispatchEvent(
+        new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
+      );
+      await settle(el);
+    };
+    await fill("taxId", "B12345674");
+    await fill("legalName", "Acme SL");
+    await fill("address", "Calle Mayor 12");
+    await fill("postalCode", "46001");
+    await fill("locality", "Valencia");
+    await fill("province", "Valencia");
+    await confirm(el);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.bookingId).toBe("bk-acme");
+    expect(sent[0]!.body.amount).toBe("1000.00");
+    expect(sent[0]!.body.invoice).toMatchObject({
+      kind: "full",
+      recipient: { taxId: "B12345674", legalName: "Acme SL", countryCode: "ES" },
+    });
+  });
+
+  it("sends an amount typed 1000,00 in Spanish as 1000.00", async () => {
+    setLocale("es");
+    const { el, sent } = await open();
+    await typeAmount(el, "1000,00");
+    await confirm(el);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.body.amount).toBe("1000.00");
+  });
+
+  it("refuses an amount it cannot send beside the Amount field", async () => {
+    const { el, sent } = await open();
+    await typeAmount(el, "0");
+    q(el, "wt-price-input[name=amount]")!.dispatchEvent(new FocusEvent("focusout"));
+    await settle(el);
+    const amount = q<HTMLElementTagNameMap["wt-price-input"]>(el, "wt-price-input[name=amount]")!;
+    expect(amount.error).toBe("Enter an amount over zero, such as 1000.00.");
+    expect(q<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=record-payment]")!.disabled).toBe(
+      true,
+    );
+    expect(sent).toEqual([]);
+  });
+
+  it("shows a refusal as one bottom message and leaves Record payment enabled", async () => {
+    const { el } = await open();
+    await typeAmount(el, "1000.00");
+    await confirm(el);
+    el.refusal = { code: "server.internal" };
+    await settle(el);
+    expect(await bottomMessage(el)).toBe("Request unsuccessful, please try again.");
+    expect(el.shadowRoot!.querySelectorAll("[role=alert], .error").length).toBe(0);
+    expect(q<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=record-payment]")!.disabled).toBe(
+      false,
+    );
+  });
+
+  it.each([
+    ["en", "This payment is over the €3,000.00 limit for a receipt."],
+    ["es", BOOKINGS_STRINGS.es["payment.over_limit"].replace("{limit}", "3000,00 €")],
+  ])("names the limit when a receipt is over it (%s)", async (language, expected) => {
+    setLocale(language);
+    const { el } = await open();
+    await typeAmount(el, "3500.00");
+    await confirm(el);
+    el.refusal = {
+      code: "sale.total_exceeds_simplified_limit",
+      params: { total: "3500.00", limit: "3000.00" },
+    };
+    await settle(el);
+    expect(await bottomMessage(el)).toBe(expected);
+  });
+
+  it.each([
+    ["en", "This payment was already recorded with other details."],
+    ["es", BOOKINGS_STRINGS.es["payment.already_recorded"]],
+  ])(
+    "says the payment exists when a retry is refused as already recorded (%s)",
+    async (language, expected) => {
+      setLocale(language);
+      const { el } = await open();
+      await typeAmount(el, "1000.00");
+      await confirm(el);
+      el.refusal = { code: "submission.id_reused", params: { submissionId: "s-1" } };
+      await settle(el);
+      expect(await bottomMessage(el)).toBe(expected);
+    },
+  );
+
+  it("drops the limit refusal once the person chooses a full invoice", async () => {
+    const { el } = await open();
+    await typeAmount(el, "3500.00");
+    await confirm(el);
+    el.refusal = {
+      code: "sale.total_exceeds_simplified_limit",
+      params: { total: "3500.00", limit: "3000.00" },
+    };
+    await settle(el);
+    await choose(el, "full");
+    expect(await bottomMessage(el)).toBeNull();
+  });
+
+  it.each([
+    ["en", "The customer's invoice details are invalid."],
+    ["es", BOOKINGS_CODE_MESSAGES["invoice.recipient_invalid"]?.es],
+  ])(
+    "puts a refused company name beside its field, gone once it is edited (%s)",
+    async (language, words) => {
+      expect(words).toBeTruthy();
+      setLocale(language);
+      const { el } = await open();
+      await typeAmount(el, "1000.00");
+      await choose(el, "full");
+      el.refusal = { code: "invoice.recipient_invalid", params: { field: "legalName" } };
+      await settle(el);
+      const name = () => q<HTMLElementTagNameMap["wt-input"]>(el, "wt-input[name=legalName]")!;
+      expect(name().error).toBe(words);
+      expect(await bottomMessage(el)).toBeNull();
+
+      name().dispatchEvent(
+        new CustomEvent("wt-change", {
+          detail: { value: "Acme SL" },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+      await settle(el);
+      expect(name().error).toBe("");
+    },
+  );
+
+  it.each([
+    [
+      "en",
+      "The business's registered address is missing, so a full invoice cannot be issued or corrected.",
+    ],
+    ["es", BOOKINGS_CODE_MESSAGES["fiscal.taxpayer_domicile_missing"]?.es],
+  ])("says when the business's registered address is missing (%s)", async (language, words) => {
+    expect(words).toBeTruthy();
+    setLocale(language);
+    const { el } = await open();
+    await typeAmount(el, "1000.00");
+    await choose(el, "full");
+    el.refusal = { code: "fiscal.taxpayer_domicile_missing" };
+    await settle(el);
+    expect(await bottomMessage(el)).toBe(words);
+  });
+
+  it("puts a refused date beside Received on", async () => {
+    const { el } = await open();
+    await typeAmount(el, "1000.00");
+    await confirm(el);
+    el.refusal = { code: "management.request_invalid", params: { field: "receivedOn" } };
+    await settle(el);
+    const received = q<HTMLElementTagNameMap["wt-input"]>(el, "wt-input[name=received-on]")!;
+    expect(received.error).toBe("The date is after today.");
+    expect(await bottomMessage(el)).toBeNull();
+  });
+});

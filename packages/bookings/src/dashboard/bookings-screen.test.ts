@@ -30,6 +30,7 @@ function booking(overrides: Partial<Booking> = {}): Booking {
     status: "booked",
     createdBy: "p1",
     createdAt: "2026-08-19T10:00:00.000Z",
+    payments: [],
     ...overrides,
   };
 }
@@ -904,6 +905,20 @@ it("refreshes the selected day's bookings after an external change", async () =>
   liveData.invalidate([{ type: "bookings", id: "booking" }]);
   await vi.waitFor(() => expect((el as unknown as { bookings: Booking[] }).bookings).toEqual([]));
 });
+
+it.each(["booking_advances", "sale_reissues"])(
+  "re-reads the day's bookings when a booking payment's %s change, so its payments follow",
+  async (type) => {
+    const liveData = new LiveData();
+    const api = Object.assign(stubApi(), { liveData });
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    expect((el as unknown as { bookings: Booking[] }).bookings).toHaveLength(2);
+    vi.mocked(api.listBookings).mockResolvedValue([]);
+    liveData.invalidate([{ type, id: "row" }]);
+    await vi.waitFor(() => expect((el as unknown as { bookings: Booking[] }).bookings).toEqual([]));
+  },
+);
 
 it("re-reads the day's bookings when a table changes, so a renamed table's row follows", async () => {
   const liveData = new LiveData();

@@ -3,10 +3,13 @@ import type { BackupVerificationContribution } from "@waitron/module";
 import { BOOKINGS_CLASSIFICATION } from "./classification.js";
 
 const tables = BOOKINGS_CLASSIFICATION.map((entry) => entry.table);
+const immutableTables = BOOKINGS_CLASSIFICATION.filter((entry) => entry.appendOnly === true).map(
+  (entry) => entry.table,
+);
 export const BOOKINGS_BACKUP_VERIFICATION: BackupVerificationContribution = {
   version: 1,
   publicEvidenceDigest: null,
-  data: { kind: "custom", tables, immutableTables: [], checks: ["data"] },
+  data: { kind: "custom", tables, immutableTables, checks: ["data"] },
   secrets: [],
   entries: [],
   effects: [],
@@ -28,7 +31,11 @@ export const BOOKINGS_BACKUP_VERIFICATION: BackupVerificationContribution = {
     const same = await compareBackupTables({
       before: context.before,
       after: context.after,
-      policies: tables.map((table) => ({ table, immutable: false, addedColumns: {} })),
+      policies: tables.map((table) => ({
+        table,
+        immutable: immutableTables.includes(table),
+        addedColumns: {},
+      })),
     });
     const status = same ? "passed" : "invalid";
     return { status, checks: [{ code: "data", status }] };

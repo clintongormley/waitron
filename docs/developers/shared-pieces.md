@@ -22,7 +22,7 @@ see [Primitives](design-system.md#primitives).
 - `choiceGroupStyles` lays out a menu row that names a joined bar: the label muted and small at the start, the bar at the end. `themeChoices()` with `layout: "group"` and `wt-language-chooser`'s `group` layout use it; the host of `themeChoices` adopts it. See **Theme** and **Language** in a handheld's More menu. [Source](../../packages/ui/src/components/choice-group-styles.ts)
 - `choiceChip()` draws a rounded trigger for one selected choice. See **Any staff** and **Any kind** in Find a bill, and the guest's language on the guest's bill. [Source](../../packages/ui/src/components/choice-chip.ts)
 - `wt-menu-row` lays out a menu action, its value and its trailing indicator. Open **Table 4** and look for **Allergies**. When the sheet already supplies side padding, as in Finish table, set the row's start and end padding to zero.
-- `wt-answer-row` offers an answer with optional detail and amount. See **Started**, **Kitchen** and **Not made** below **2 Croquettes**.
+- `wt-answer-row` offers an answer with optional detail and amount. Set `chevron` for an answer that opens a further step; every answer in the same list then keeps the chevron's room, so amounts line up. Set `opens` for the chevron on a bordered surface. See **Started**, **Kitchen**, **Complaint**, **Full invoice F/3** and **Not made** below **2 Croquettes**.
 - `wt-help-switch` toggles help mode for the screen. See the Help switch in **Team**.
 - `wt-help-tooltip` adds a short explanation and guide link. Turn on Help in **Team** and open the bubble beside **Selling unit**.
 - `wt-language-chooser` offers the available interface languages. See the language selector beside the theme selector near the bottom.
@@ -55,6 +55,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-form-actions` aligns the form's Save and Cancel controls. Select **Open form modal**. Set `stacked` to give each action a full-width row of its own, as Find a bill does on a phone.
 - `wt-invoice-email-dialog` collects the customer's email for the till and dashboard. Pass the screen's labels and send callback. Select **Open invoice email**.
 - `invoiceIdentifierFields` draws the customer number, identifier type and issuing country. Pass the screen's labels, errors and change handler. See **Invoice identifier**.
+- `wt-invoice-recipient-fields` draws a full invoice's company form: the identifier, legal name, country and address, and how the invoice is sent. Pass the screen's labels and locale. [Source](../../packages/ui/src/components/wt-invoice-recipient-fields.ts)
 - `wt-form-error-summary` draws a summary of a form’s validation errors. In **Team actions**, choose **Add team member** and select **Save** with the name blank. Use inline errors. Pass the count to `wt-form-actions` on a long form and show a factual request refusal there on either form. [Forms](design-system.md#forms)
 
 ## Layout and navigation

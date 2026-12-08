@@ -20,6 +20,7 @@ const booking: Booking = {
   status: "booked",
   createdBy: "manager",
   createdAt: "2026-10-08T10:00:00Z",
+  payments: [],
 };
 
 async function change(el: BookingForm, value: string) {

@@ -89,7 +89,6 @@ import {
   saveCloudVenueId,
   forgetCloudVenueId,
   type Database,
-  type NodeDatabase,
   type Transaction,
 } from "@waitron/db";
 import {
@@ -97,7 +96,6 @@ import {
   readMirrorLink,
   readPinnedPrimaryKey,
   readNodeMode,
-  readNodeModeRow,
   readPairLink,
   setSingletonRole,
 } from "@waitron/node-db";
@@ -125,13 +123,7 @@ import {
   runStartPeerCheck,
   type StartPeerCheckOutcome,
 } from "./start-peer-check.js";
-import {
-  credentialProvisioned,
-  loadKeyRing,
-  readNodeSigningKey,
-  readPairSecret,
-  type KeyRing,
-} from "@waitron/credentials";
+import { credentialProvisioned, loadKeyRing, readPairSecret } from "@waitron/credentials";
 import { registerModulePermissions, withPassiveManagementRead } from "@waitron/identity";
 import { mountDeviceLiveApi } from "./device-live-api.js";
 import { LiveEvents, changeSubscriber, mountLiveApi } from "./live-api.js";
@@ -171,6 +163,7 @@ import { AppError, builtRelease, type BuiltRelease, readVariable } from "@waitro
 import {
   ALL_MODULES,
   ALL_MODULE_PERMISSIONS,
+  enabledBookingPayments,
   enabledFloorAnnotators,
   enabledStaffNoticeSources,
   enabledTableRemovals,
@@ -393,6 +386,8 @@ import {
 } from "./configuration-transfer.js";
 import { createFiscalReadinessStore } from "./fiscal-readiness.js";
 import { fiscalReadinessInput, submitFiscalReadiness } from "./fiscal-readiness-runner.js";
+import { bookingAdvanceServices } from "./booking-advance.js";
+import { refuseLostNodeState } from "./node-state-missing.js";
 import { moduleCoreServices } from "./parties.js";
 import { mountMenuApi } from "./menu-api.js";
 import { translationContextFor } from "./menu-api-deps.js";
@@ -554,7 +549,7 @@ import {
   type MainSilenceWatch,
 } from "./main-silence-watch.js";
 import { readSelectedCopy, readStagedCopy } from "./handover-copy-selection.js";
-import { servingPrimaryNodeId, standingOf } from "@waitron/membership";
+import { servingPrimaryNodeId } from "@waitron/membership";
 import { readFilingModule } from "./node-config.js";
 import { offeredOperationDescriptionDefault } from "./operation-description-default.js";
 import type { TradingContext } from "./trading-context.js";
@@ -896,27 +891,6 @@ function closingAlso(
   beforeClose: Array<() => Promise<void>>,
 ): StartedServer {
   return { ...server, close: () => closeAll([...beforeClose, () => server.close()]) };
-}
-
-/**
- * Throws `node.state_missing` when node.db holds neither a role group nor a signing key for this box,
- * and the held chart lists it in any standing but `serving-primary`, or with another box as
- * `serving-primary`. A key row this box's ring cannot open throws as `readNodeSigningKey` does.
- */
-async function refuseLostNodeState(
-  db: Database,
-  node: NodeDatabase,
-  ring: KeyRing,
-  nodeId: string,
-): Promise<void> {
-  if ((await readNodeModeRow(node, nodeId)) !== null) return;
-  const held = await readNodeMembership(db);
-  if (held === null) return;
-  const standing = standingOf(held, nodeId);
-  if (standing === undefined) return;
-  if (standing === "serving-primary" && servingPrimaryNodeId(held) === nodeId) return;
-  if ((await readNodeSigningKey(node, ring, nodeId)) !== null) return;
-  throw new AppError("node.state_missing", {});
 }
 
 /**
@@ -2796,6 +2770,7 @@ async function bootServer(
       clock: tillClock,
       cfg: tradingContext,
       floorAnnotators: enabledFloorAnnotators(enabledAtStart),
+      bookingPayments: enabledBookingPayments(enabledAtStart),
       tableRemovals,
       secureCookies,
       get cardProvider() {
@@ -3413,7 +3388,16 @@ async function bootServer(
     },
     maxUploadBytes: MAX_UPLOAD_BYTES,
     renderReceiptLogo: drawLogoRasters,
-    core: moduleCoreServices(tradingContext, tableRemovals, () => tillClock.now().instant),
+    core: {
+      ...moduleCoreServices(tradingContext, tableRemovals, () => tillClock.now().instant),
+      bookingAdvances: bookingAdvanceServices(tradingContext, {
+        admission: tradingAdmission,
+        backend: nodeBackend,
+        clock: tillClock,
+        log,
+        invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
+      }),
+    },
     fiscalDrain: {
       filing: filesRecords,
       awaitingCertificate: () => awaitingFiscalCert.current,

@@ -318,6 +318,33 @@ email (`docs/developers/shared-pieces.md:52-53`, RUN `rg -n -i 'invoice|recipien
   `till-supervisor-override-dialog` (`apps/till/src/widgets/supervisor-override-dialog.ts:56`), as
   Give money back asks (`give-back-dialog.ts`, RUN `rg -l`); amounts by `formatMoney`.
 
+**The owner's drawing answers.** Owner approved the drawing 2026-12-07 18:06 (questions.md, lane L):
+the date of the transfer is entered with the browser's date box; the till's Take off button reads
+«Aplicar» in Spanish; no "Invoice" label above the Receipt / Full invoice choice; Pay is solid teal
+on a table's order screen when nothing is unsent; the B2b example names €3,000.00.
+
+The build's known differences from the drawing:
+
+- The red refusal line sits above the foot band.
+- The Take off step has no back step of its own; the phone's back closes Pay.
+- Bookings has no phone-width rows on main, so the drawing's ⋮ menu entries ("Record a payment…",
+  "Email Full invoice F/3…") go with lane D's item A1920.
+
+Changed by the pre-merge review (2026-12-07); the tasks below keep their wording as planned:
+
+- `booking_advances` also holds `submission_id` (unique) and `fingerprint`: Record a payment sends a
+  `submissionId` made once per opening of the dialog, an exact retry answers the first payment, and
+  the same key with other details is refused `submission.id_reused`.
+- Email sends the payment's current document (the full invoice a receipt was made into).
+- Keep the difference also follows a take-off refused `bill.overpaid` (money already received); the
+  till sends `expectedKept`, and a change since the till showed it is refused `advance.keep_changed`, as is a Keep that would keep nothing.
+  With a round saved but not sent, the confirmation drops "Anything ordered after this goes on a new
+  bill.": the bill stays open and that round goes on it.
+- The four booking verbs sit under `CoreServices.bookingAdvances`; `isWaitingBookingAdvance` and
+  `DescribedAdvance.left` were removed, as nothing called or read them.
+- `advanceTicket`'s date moved to `formatAbsoluteDate` on main first (A1907 PR 1, #5522); this
+  branch adds only the ticket's kind there.
+
 ---
 
 ## Tasks
@@ -350,7 +377,7 @@ scripts/errors-reachable.test.ts`. From the worktree root.
 | null; amount: Decimal; receivedOn: string; bookingDate: string; partySize: number; invoice: { kind:
 "ticket" } | { kind: "full"; recipient: InvoiceRecipientInput }; operatorId }) : Promise<{ saleId }>`,
 `describeAdvances(tx, saleIds): Promise<{ saleId; invoiceNumber; issuedOn; total; kind: "ticket" |
-"full"; left }[]>` (the current document, following `sale_reissues`) and `emailBookingAdvance(tx,
+"full" }[]>` (the current document, following `sale_reissues`) and `emailBookingAdvance(tx,
 saleId, { requestKey; personId; recipient })`.
 
 - The line: dine-in rate from `readVenueVatRates` on `receivedOn`, `rateLines` with

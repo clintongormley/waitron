@@ -50,6 +50,29 @@ If the main box repeatedly fails to start, its recovery page offers **Switch Boo
 Open the secure address and enter an active administrator's password, or choose **Stop** to leave it unchanged.
 An administrator without a password cannot use that recovery action.
 
+## Record a booking's payment {#booking-payment-record}
+
+When a company pays for its booking before the day, by bank transfer, record the payment against
+the booking. Waitron issues the company its receipt or full invoice straight away, and on the night
+staff take the payment off the table's bill instead of charging it again
+([Take off a booking's payment](table-service.md#booking-payment)). You need **Manage bookings**,
+which managers have by default.
+
+In **Bookings**, find the booking and choose **Record a payment**. Only a booking that is still
+booked, not yet seated, cancelled or a no-show, takes one. Enter the **Amount** and, in **Received
+on**, the day the transfer arrived, which cannot be after today. Choose **Receipt**, or **Full
+invoice** and the company's name, tax number, address and country, then **Record payment**.
+
+The receipt or invoice is dated the day you record it and has one line naming the booking's date
+and number of guests, at the dine-in VAT rate of the day the money arrived. When the money arrived
+on an earlier day, the record sent to the Tax Agency gives that day as the date of the operation.
+If the booking later moves, the line keeps the date it had when you recorded the payment. A receipt
+above the simplified-invoice limit is refused, and nothing is recorded
+while the box waits for its time to be confirmed.
+
+The booking lists each payment with its invoice number, amount and date. **Email** beside a payment
+sends its receipt or invoice to the address you enter.
+
 ## Turn Payments or Spanish workforce rules on or off {#module-state}
 
 As an administrator, choose **Turn off** or **Turn on** in the module's row menu and confirm.

@@ -1,10 +1,11 @@
 // The factory's limits are described in `@waitron/db/testing/schema-conformance.js`. Both checks in
 // `drizzle/0000_baseline.sql` are named, so `checksInDdl`'s blindness to an anonymous check reaches
-// nothing here; and nothing in this package declares a `unique()`.
+// nothing here.
 import { CORE_MIGRATIONS } from "@waitron/db";
 import { describeSchemaConformance } from "@waitron/db/testing/schema-conformance.js";
 import { BOOKINGS_MIGRATIONS } from "../migrations.js";
-import * as declarations from "./bookings.js";
+import * as advances from "./booking-advances.js";
+import * as bookings from "./bookings.js";
 
 describeSchemaConformance({
   subjectName: "bookings",
@@ -12,7 +13,7 @@ describeSchemaConformance({
   // Core supplies the tables referenced by booking foreign keys.
   prerequisites: [CORE_MIGRATIONS],
   subject: BOOKINGS_MIGRATIONS,
-  declarations,
+  declarations: { ...bookings, ...advances },
   // True: `bookings.status` carries the `enumText`/`enumCheck` pair, through `enumType`.
   declaresClosedVocabularies: true,
 });

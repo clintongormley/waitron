@@ -1,16 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
-import { FormFeedback, submitOnEnter, draftScopeFor } from "@waitron/ui";
-import type {
-  AddressChosenDetail,
-  AddressLookupProvider,
-  ComboboxOption,
-  WtAddressLookup,
-  DraftScope,
-  LeaveCoordinator,
-  LeaveReason,
-} from "@waitron/ui";
+import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui-core/unsaved-changes";
 import type { AdministrativeArea } from "@waitron/country";
 import {
   areaOfChosenAddress,
@@ -31,11 +22,19 @@ import {
   type RecipientIdentifierType,
 } from "@waitron/country-packs";
 import { isValidEmail } from "@waitron/shared";
-import { invoiceIdentifierFields } from "@waitron/ui/src/invoice-identifier-fields.js";
-import "@waitron/ui/src/components/wt-combobox.js";
-import "@waitron/ui/src/components/wt-address-lookup.js";
-import "@waitron/ui/src/components/wt-segmented-control.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { FormFeedback } from "../form-feedback.js";
+import { draftScopeFor } from "../leave-controller.js";
+import { submitOnEnter } from "../submit-on-enter.js";
+import { invoiceIdentifierFields } from "../invoice-identifier-fields.js";
+import type { ComboboxOption } from "./wt-combobox.js";
+import type {
+  AddressChosenDetail,
+  AddressLookupProvider,
+  WtAddressLookup,
+} from "./wt-address-lookup.js";
+import "./wt-combobox.js";
+import "./wt-address-lookup.js";
+import "./wt-segmented-control.js";
 
 export type InvoiceRecipient = RecipientIdentifier & {
   legalName: string;
@@ -59,6 +58,43 @@ export type InvoicePrinterOption = Pick<
 export interface RememberedAddress {
   address: string;
   fields: Omit<RecipientAddressDraft, "countryCode">;
+}
+
+/** The words the fields show, in the host's language. `addressLookupOtherCountry` holds a
+ * `{country}` slot. */
+export interface InvoiceRecipientFieldsLabels {
+  taxId: string;
+  documentNumber: string;
+  identifierType: string;
+  identifierCountry: string;
+  identifierTypes: Record<RecipientIdentifierType, string>;
+  legalName: string;
+  country: string;
+  addressLookupUnavailable: string;
+  addressLookupOtherCountry: string;
+  streetAddress: string;
+  postalCode: string;
+  locality: string;
+  province: string;
+  email: string;
+  sendHeading: string;
+  sendPrint: string;
+  sendEmail: string;
+  printer: string;
+  identifierRequired: string;
+  taxIdInvalid: string;
+  documentNumberInvalid: string;
+  documentTypeInvalid: string;
+  documentCountryRequired: string;
+  countryRequired: string;
+  nameRequired: string;
+  streetAddressRequired: string;
+  postalCodeInvalid: string;
+  localityRequired: string;
+  localityComma: string;
+  provinceRequired: string;
+  provinceComma: string;
+  emailInvalid: string;
 }
 
 export interface InvoiceDetails {
@@ -148,26 +184,26 @@ function mediumOf(send: InvoiceSend | undefined): string {
 }
 
 /** Rendered in light DOM so the host's form, focus and field queries reach the fields; the host
- * includes {@link invoiceDetailsFieldsStyles}. */
-export const invoiceDetailsFieldsStyles = css`
-  till-invoice-details-fields {
+ * includes {@link invoiceRecipientFieldsStyles}. */
+export const invoiceRecipientFieldsStyles = css`
+  wt-invoice-recipient-fields {
     display: flex;
     flex-direction: column;
     gap: var(--wt-space-2);
   }
 
-  till-invoice-details-fields .pair {
+  wt-invoice-recipient-fields .pair {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--wt-tap-min) * 3.75)), 1fr));
     gap: var(--wt-space-2) var(--wt-space-5);
   }
 
   /* The Spanish postcode label does not fit half a phone's width. */
-  till-invoice-details-fields .pair:lang(es) {
+  wt-invoice-recipient-fields .pair:lang(es) {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--wt-tap-min) * 5)), 1fr));
   }
 
-  till-invoice-details-fields .send-heading {
+  wt-invoice-recipient-fields .send-heading {
     margin: var(--wt-space-2) 0 0;
     padding-inline: calc(var(--wt-space-4) - var(--wt-space-3));
     color: var(--wt-color-text-muted);
@@ -177,7 +213,7 @@ export const invoiceDetailsFieldsStyles = css`
     text-transform: uppercase;
   }
 
-  till-invoice-details-fields .note {
+  wt-invoice-recipient-fields .note {
     margin: 0;
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
@@ -187,11 +223,14 @@ export const invoiceDetailsFieldsStyles = css`
 /**
  * The full invoice's recipient and send fields. It never saves and draws no frame or foot: the
  * opener reads {@link check}, {@link changed} and {@link failed}, and calls {@link commit} after a
- * save. It fires `invoice-details-change` whenever what those report may have changed, and
- * `invoice-details-edit` when the refused field is edited.
+ * save. It fires `wt-invoice-recipient-change` whenever what those report may have changed, and
+ * `wt-invoice-recipient-edit` when the refused field is edited.
  */
-@customElement("till-invoice-details-fields")
-export class TillInvoiceDetailsFields extends LitElement {
+@customElement("wt-invoice-recipient-fields")
+export class WtInvoiceRecipientFields extends LitElement {
+  @property({ attribute: false }) labels!: InvoiceRecipientFieldsLabels;
+  /** The host's locale, which names the countries. */
+  @property({ attribute: false }) locale = "en";
   @property({ attribute: false }) refusal = "";
   @property({ attribute: false }) refusalField = "";
   @property({
@@ -349,7 +388,7 @@ export class TillInvoiceDetailsFields extends LitElement {
 
   #notify(): void {
     this.dispatchEvent(
-      new CustomEvent("invoice-details-change", { bubbles: true, composed: true }),
+      new CustomEvent("wt-invoice-recipient-change", { detail: {}, bubbles: true, composed: true }),
     );
   }
 
@@ -538,7 +577,7 @@ export class TillInvoiceDetailsFields extends LitElement {
           signal ? AbortSignal.any([request.signal, signal]) : request.signal,
         );
       },
-      () => (currentLocale() === "es-ES" ? "es" : "en"),
+      () => (this.locale === "es-ES" ? "es" : "en"),
     )
       .then((provider) => {
         if (this.#active && !availability.signal.aborted) this.cloudProvider = provider;
@@ -588,42 +627,40 @@ export class TillInvoiceDetailsFields extends LitElement {
     return {
       taxId:
         !identity.valid && identity.field === "taxId"
-          ? t(
-              this.taxId.trim() === ""
-                ? "invoice.identifier_required"
-                : this.identifierType === "tax-number"
-                  ? "invoice.tax_id_invalid"
-                  : "invoice.document_number_invalid",
-            )
+          ? this.taxId.trim() === ""
+            ? this.labels.identifierRequired
+            : this.identifierType === "tax-number"
+              ? this.labels.taxIdInvalid
+              : this.labels.documentNumberInvalid
           : "",
       identifierType:
         !identity.valid && identity.field === "identifierType"
-          ? t("invoice.document_type_invalid")
+          ? this.labels.documentTypeInvalid
           : "",
       identifierCountryCode:
         !identity.valid && identity.field === "identifierCountryCode"
-          ? t("invoice.document_country_required")
+          ? this.labels.documentCountryRequired
           : "",
-      countryCode: address.countryCode ? t("invoice.country_required") : "",
-      legalName: this.legalName.trim() === "" ? t("invoice.name_required") : "",
-      streetAddress: address.streetAddress ? t("invoice.street_address_required") : "",
-      postalCode: address.postalCode ? t("invoice.postal_code_invalid") : "",
+      countryCode: address.countryCode ? this.labels.countryRequired : "",
+      legalName: this.legalName.trim() === "" ? this.labels.nameRequired : "",
+      streetAddress: address.streetAddress ? this.labels.streetAddressRequired : "",
+      postalCode: address.postalCode ? this.labels.postalCodeInvalid : "",
       locality:
         address.locality === "invalid"
-          ? t("invoice.locality_comma")
+          ? this.labels.localityComma
           : address.locality
-            ? t("invoice.locality_required")
+            ? this.labels.localityRequired
             : "",
       province:
         address.province === "invalid"
-          ? t("invoice.province_comma")
+          ? this.labels.provinceComma
           : address.province
-            ? t("invoice.province_required")
+            ? this.labels.provinceRequired
             : "",
       email:
         !this.offerSend || this.medium !== "email" || isValidEmail(this.email)
           ? ""
-          : t("invoice.email_invalid"),
+          : this.labels.emailInvalid,
     };
   }
 
@@ -712,7 +749,7 @@ export class TillInvoiceDetailsFields extends LitElement {
   #edited(field: string): void {
     if (field === this.refusalField) {
       this.dispatchEvent(
-        new CustomEvent("invoice-details-edit", {
+        new CustomEvent("wt-invoice-recipient-edit", {
           detail: { field },
           bubbles: true,
           composed: true,
@@ -737,7 +774,7 @@ export class TillInvoiceDetailsFields extends LitElement {
       type="email"
       required
       autocomplete="off"
-      .label=${t("invoice.email")}
+      .label=${this.labels.email}
       .value=${live(this.email)}
       .error=${this.#fieldError("email", error)}
       @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("email", event)}
@@ -749,17 +786,17 @@ export class TillInvoiceDetailsFields extends LitElement {
   #renderSendSection(emailError: string) {
     if (this.#offered().length === 0) return nothing;
     const byEmail = this.medium === "email";
-    return html`<h2 class="send-heading" data-send-heading>${t("invoice.send_heading")}</h2>
+    return html`<h2 class="send-heading" data-send-heading>${this.labels.sendHeading}</h2>
       ${
         this.emailOffered
           ? html`<wt-segmented-control
               name="delivery"
               equal-width
               hide-label
-              .label=${t("invoice.send_heading")}
+              .label=${this.labels.sendHeading}
               .options=${[
-                { value: "print", label: t("invoice.send_print") },
-                { value: "email", label: t("invoice.send_email") },
+                { value: "print", label: this.labels.sendPrint },
+                { value: "email", label: this.labels.sendEmail },
               ]}
               .value=${byEmail ? "email" : "print"}
               @wt-change=${(event: CustomEvent<{ value: string }>) => this.#chooseBy(event)}
@@ -774,7 +811,7 @@ export class TillInvoiceDetailsFields extends LitElement {
               search="never"
               open-below
               ?preserve-order=${true /* The opener's order: its own printers first, then the others by name. */}
-              .label=${t("invoice.printer")}
+              .label=${this.labels.printer}
               .options=${this.#printerChoices()}
               .value=${this.medium}
               .error=${this.#fieldError("printer", "")}
@@ -787,17 +824,15 @@ export class TillInvoiceDetailsFields extends LitElement {
     const errors = this.#errors();
     return html`${invoiceIdentifierFields({
         values: this.#value(),
-        numberLabel: t(
-          this.identifierType === "tax-number" ? "invoice.tax_id" : "invoice.document_number",
-        ),
-        typeLabel: t("invoice.identifier_type"),
-        countryLabel: t("invoice.identifier_country"),
-        // This parameter rejects a shared choice that the country package retires.
-        documentLabel: (type: RecipientIdentifierType) => t(`invoice.identifier.${type}`),
+        numberLabel:
+          this.identifierType === "tax-number" ? this.labels.taxId : this.labels.documentNumber,
+        typeLabel: this.labels.identifierType,
+        countryLabel: this.labels.identifierCountry,
+        documentLabel: (type: RecipientIdentifierType) => this.labels.identifierTypes[type],
         countryOptions: () =>
           RECIPIENT_IDENTIFIER_POLICY.documentCountryCodes.map((value) => ({
             value,
-            label: documentCountryNameFor(value, currentLocale()),
+            label: documentCountryNameFor(value, this.locale),
           })),
         error: (field) => this.#fieldError(field, errors[field]),
         change: (field, event) => this.#change(field, event),
@@ -807,7 +842,7 @@ export class TillInvoiceDetailsFields extends LitElement {
         name="legalName"
         required
         autocomplete="off"
-        .label=${t("invoice.legal_name")}
+        .label=${this.labels.legalName}
         .value=${live(this.legalName)}
         .error=${this.#fieldError("legalName", errors.legalName)}
         @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("legalName", event)}
@@ -816,9 +851,9 @@ export class TillInvoiceDetailsFields extends LitElement {
       <wt-combobox
         name="countryCode"
         required
-        .label=${t("invoice.country")}
+        .label=${this.labels.country}
         .value=${this.countryCode}
-        .options=${RECIPIENT_COUNTRY_CODES.map((value) => ({ value, label: countryNameFor(value, currentLocale()) }))}
+        .options=${RECIPIENT_COUNTRY_CODES.map((value) => ({ value, label: countryNameFor(value, this.locale) }))}
         .error=${this.#fieldError("countryCode", errors.countryCode)}
         @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("countryCode", event)}
       ></wt-combobox>
@@ -828,18 +863,18 @@ export class TillInvoiceDetailsFields extends LitElement {
         .provider=${this.countryCode === "" ? undefined : (this.addressProvider ?? this.cloudProvider)}
         country-code=${this.countryCode}
         .ignoredSearchWords=${getCountryPack(this.countryCode)?.addressSearchIgnoredWords}
-        unavailable-label=${t("invoice.address_lookup.unavailable")}
+        unavailable-label=${this.labels.addressLookupUnavailable}
         .message=${
           this.foreignAddressCountry === undefined
             ? ""
-            : t("invoice.address_lookup.other_country").replace("{country}", () =>
-                countryNameFor(this.foreignAddressCountry!, currentLocale()),
+            : this.labels.addressLookupOtherCountry.replace("{country}", () =>
+                countryNameFor(this.foreignAddressCountry!, this.locale),
               )
         }
         @wt-address-chosen=${(event: CustomEvent<AddressChosenDetail>) => this.#onAddressChosen(event)}
         required
         autocomplete="off"
-        .label=${t("invoice.street_address")}
+        .label=${this.labels.streetAddress}
         .value=${live(this.streetAddress)}
         .error=${this.#fieldError("address", errors.streetAddress)}
         @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("streetAddress", event)}
@@ -850,7 +885,7 @@ export class TillInvoiceDetailsFields extends LitElement {
           name="postalCode"
           ?required=${this.countryCode === "ES"}
           autocomplete="off"
-          .label=${t("invoice.postal_code")}
+          .label=${this.labels.postalCode}
           .value=${live(this.postalCode)}
           .error=${this.#feedback.attempted ? errors.postalCode : ""}
           @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("postalCode", event)}
@@ -860,7 +895,7 @@ export class TillInvoiceDetailsFields extends LitElement {
           name="locality"
           required
           autocomplete="off"
-          .label=${t("invoice.locality")}
+          .label=${this.labels.locality}
           .value=${live(this.locality)}
           .error=${this.#feedback.attempted ? errors.locality : ""}
           @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("locality", event)}
@@ -871,7 +906,7 @@ export class TillInvoiceDetailsFields extends LitElement {
         name="province"
         ?required=${this.countryCode === "ES"}
         autocomplete="off"
-        .label=${t("invoice.province")}
+        .label=${this.labels.province}
         .value=${live(this.province)}
         .error=${this.#feedback.attempted ? errors.province : ""}
         @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("province", event)}
@@ -884,6 +919,6 @@ export class TillInvoiceDetailsFields extends LitElement {
 
 declare global {
   interface HTMLElementTagNameMap {
-    "till-invoice-details-fields": TillInvoiceDetailsFields;
+    "wt-invoice-recipient-fields": WtInvoiceRecipientFields;
   }
 }

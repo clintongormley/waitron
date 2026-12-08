@@ -5,6 +5,7 @@ import type { OwnedStaffNoticeSource } from "./staff-notices.js";
 import type {
   AlertEventClaim,
   AlertSource,
+  BookingPayments,
   FloorAnnotator,
   ModulePermission,
   TableRemoval,
@@ -22,6 +23,12 @@ export function enabledFloorAnnotators(
   modules: readonly WaitronModule[],
 ): readonly FloorAnnotator[] {
   return modules.flatMap((m) => (m.floorAnnotations ? [m.floorAnnotations] : []));
+}
+
+export function enabledBookingPayments(
+  modules: readonly WaitronModule[],
+): readonly BookingPayments[] {
+  return modules.flatMap((m) => (m.bookingPayments ? [m.bookingPayments] : []));
 }
 
 export function enabledTableRemovals(modules: readonly WaitronModule[]): readonly TableRemoval[] {
