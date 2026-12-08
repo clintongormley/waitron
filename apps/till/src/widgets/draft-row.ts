@@ -28,6 +28,7 @@ import {
   openPortionRowStyles,
   openRowBox,
   portionRowStyles,
+  rowLineBleed,
   rowMore,
   rowNote,
   rowTextStyles,
@@ -310,19 +311,77 @@ export const draftRowStyles = css`
     column-gap: 0;
     align-items: center;
     min-height: calc(var(--wt-tap-min) + var(--wt-space-2));
-    background: var(--wt-color-surface);
+    --draft-row-fill: var(--wt-color-surface);
+    background: var(--draft-row-fill);
     /* Drawn inside the row, so the selection and split targets reach its full height. */
     box-shadow: inset 0 -1px 0 var(--wt-color-border);
+    /* The screen's --draft-row-bleed carries the row's background and line to the order area's
+       sides. Unset, as on the Counter, the border image is dropped and the row draws without it. */
+    ${rowLineBleed(css`var(--draft-row-bleed)`, css`1px`, css`var(--draft-row-fill)`)}
+  }
+  /* With the screen's bleed, a menu-ended row's amber edge is the shadow at the outer side of its
+     start, the background and line running on beside it. */
+  :host .order-lines > .entry.draft-row.period-ended-entry:not([data-open], [data-cancelling]) {
+    box-shadow:
+      calc(-1 * var(--draft-row-bleed, 0px)) 0 0 0 var(--wt-color-warning),
+      inset 0 -1px 0 var(--wt-color-border);
+    ${rowLineBleed(
+      css`var(--draft-row-bleed)`,
+      css`1px`,
+      css`var(--draft-row-fill)`,
+      css`calc(var(--draft-row-bleed) - var(--wt-space-1))`,
+    )}
+  }
+  :host
+    .order-lines
+    > .entry.draft-row.period-ended-entry:not([data-open], [data-cancelling]):dir(rtl) {
+    box-shadow:
+      var(--draft-row-bleed, 0px) 0 0 0 var(--wt-color-warning),
+      inset 0 -1px 0 var(--wt-color-border);
+    ${rowLineBleed(
+      css`var(--draft-row-bleed)`,
+      css`1px`,
+      css`var(--draft-row-fill)`,
+      css`var(--draft-row-bleed)`,
+      css`calc(var(--draft-row-bleed) - var(--wt-space-1))`,
+    )}
+  }
+  /* With the edge outside the row, the row gives back .period-ended-entry's border and padding so
+     its words line up with the rows beside it. Each width is 0 whenever --draft-row-bleed is set
+     and in full when it is unset (the fallback 0px), as in forced colours, where the border is the
+     edge. The Counter keeps its own padding. */
+  :host(:not([counter-ticket]))
+    .order-lines
+    > .entry.draft-row.period-ended-entry:not([data-open], [data-cancelling]) {
+    border-inline-start-width: clamp(
+      0px,
+      var(--wt-space-1) - 100 * var(--draft-row-bleed, 0px),
+      var(--wt-space-1)
+    );
+    padding-inline-start: clamp(
+      0px,
+      var(--wt-space-2) - 100 * var(--draft-row-bleed, 0px),
+      var(--wt-space-2)
+    );
+  }
+  /* Forced colours drop the inset line, so a closed row draws a real one. */
+  @media (forced-colors: active) {
+    :host .order-lines > .entry.draft-row {
+      --draft-row-bleed: initial;
+    }
+    :host .order-lines > .entry.draft-row:not([data-open]) {
+      border-block-end: 1px solid var(--wt-color-border);
+    }
   }
   :host .order-lines > .entry.draft-row[data-last-added] {
-    background: var(--wt-color-surface-lifted);
+    --draft-row-fill: var(--wt-color-surface-lifted);
   }
   /* The box in the grip's column, no lead column. */
   :host .order-lines > .entry.draft-row[data-grip-box] {
     grid-template-columns: ${GRIP_WIDTH} minmax(0, 1fr) var(--wt-tap-min);
   }
   :host .order-lines > .entry.draft-row[data-ticked] {
-    background: var(--wt-color-surface-lifted);
+    --draft-row-fill: var(--wt-color-surface-lifted);
   }
   :host .draft-row[data-grip-box] > .draft-row-grip {
     display: grid;
@@ -360,9 +419,11 @@ export const draftRowStyles = css`
   }
   :host .order-lines > .entry.draft-row[data-draft-portion]:not([data-open]) {
     ${portionRowStyles}
+    --draft-row-fill: var(--wt-color-bg);
   }
   :host .order-lines > .entry.draft-row[data-draft-portion][data-last-added]:not([data-open]) {
-    background: var(--wt-color-surface-lifted);
+    --draft-row-fill: var(--wt-color-surface-lifted);
+    background: var(--draft-row-fill);
   }
   :host .order-lines > .entry.draft-row[data-draft-portion][data-open] {
     ${openPortionRowStyles}
@@ -480,7 +541,7 @@ export const draftRowStyles = css`
     grid-template-columns: minmax(0, 1fr) var(--wt-space-4);
   }
   :host([counter-round]) .order-lines > .draft-row.sent-row {
-    background: var(--wt-color-bg);
+    --draft-row-fill: var(--wt-color-bg);
   }
   :host([counter-round]) .draft-row[data-plain] > .draft-row-open {
     grid-template-columns: fit-content(40%) minmax(0, 1fr) auto;
@@ -722,12 +783,24 @@ export const draftRowSlotStyles = css`
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns: ${GRIP_WIDTH} minmax(0, 1fr);
-    background: var(--wt-color-surface);
+    --draft-row-fill: var(--wt-color-surface);
+    background: var(--draft-row-fill);
     border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
+    ${rowLineBleed(
+      css`var(--draft-row-bleed)`,
+      css`var(--wt-field-line-width)`,
+      css`var(--draft-row-fill)`,
+    )}
+  }
+  @media (forced-colors: active) {
+    .draft-family-controls {
+      --draft-row-bleed: initial;
+    }
   }
   .draft-family-controls[data-draft-family-latest],
   .draft-family-controls[data-draft-family-latest] > .draft-family-row {
-    background: var(--wt-color-surface-lifted);
+    --draft-row-fill: var(--wt-color-surface-lifted);
+    background: var(--draft-row-fill);
   }
   .draft-family-controls[data-draft-family-latest] .diet-badge {
     color: var(--wt-color-text);

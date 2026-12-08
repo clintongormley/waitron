@@ -983,8 +983,11 @@ export async function toggleFloorView(
 export const rgb = (colour: string) => colour.match(/\d+/g)!.slice(0, 3).map(Number);
 export const distance = (a: number[], b: number[]) => Math.hypot(...a.map((v, i) => v - b[i]!));
 
-/** The colour painted at page point (x, y), read from a real screenshot of `within`. */
-export async function paintedAt(within: HTMLElement, x: number, y: number): Promise<number[]> {
+/** One real screenshot of `within`, and a reader of the colour painted at page point (x, y) in it.
+ * Take a new one once the page has changed. */
+export async function paintedPoints(
+  within: HTMLElement,
+): Promise<(x: number, y: number) => number[]> {
   // With `save: false` the screenshot comes back as the base64 string itself.
   const shot: unknown = await page.screenshot({ element: within, base64: true, save: false });
   const image = new Image();
@@ -997,11 +1000,16 @@ export async function paintedAt(within: HTMLElement, x: number, y: number): Prom
   context.drawImage(image, 0, 0);
   const box = within.getBoundingClientRect();
   const k = image.width / box.width;
-  return [
+  return (x, y) => [
     ...context
       .getImageData(Math.round((x - box.left) * k), Math.round((y - box.top) * k), 1, 1)
       .data.slice(0, 3),
   ];
+}
+
+/** The colour painted at page point (x, y), read from a real screenshot of `within`. */
+export async function paintedAt(within: HTMLElement, x: number, y: number): Promise<number[]> {
+  return (await paintedPoints(within))(x, y);
 }
 
 /** `calc(var(--wt-tap-min) + 2 * var(--wt-space-3))` in px, read from the tokens in force. */

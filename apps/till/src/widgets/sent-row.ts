@@ -7,7 +7,7 @@ import type { StringKey } from "../i18n/strings.js";
 import type { SentRow, SentRowState, SentSectionTitle } from "../state/sent-sections.js";
 import { type BillDiscountsView, discountsUnder } from "./bill-discount-row.js";
 import { countedExtraText, sentQuantityText, servedOfText } from "./dish-format.js";
-import { GRIP_WIDTH, rowMore, rowNote, rowTextStyles } from "./row-text.js";
+import { GRIP_WIDTH, rowLineBleed, rowMore, rowNote, rowTextStyles } from "./row-text.js";
 import "./fired-ago.js";
 
 export interface SentRowView {
@@ -194,7 +194,13 @@ export const sentRowStyles = [
       align-items: center;
       min-height: calc(var(--wt-tap-min) + var(--wt-space-2));
       border-bottom: 1px solid var(--wt-color-border);
+      ${rowLineBleed(css`var(--sent-row-bleed, 0px)`)}
       color: var(--wt-color-text-muted);
+    }
+    @media (forced-colors: active) {
+      .sent-row {
+        border-image: none;
+      }
     }
     .sent-row-open {
       grid-column: 2;

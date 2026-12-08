@@ -172,7 +172,13 @@ export const orderColumnStyles = css`
   .columns .draft-pane till-sent-orders {
     margin-inline: calc(-1 * var(--wt-space-3));
     padding-inline: var(--wt-space-3);
+    --sent-row-bleed: var(--wt-space-3);
     background: var(--wt-color-bg);
+  }
+
+  .columns .draft-pane .draft-section > till-basket,
+  .columns .draft-pane .draft-course-header {
+    --draft-row-bleed: var(--wt-space-3);
   }
 
   .columns .draft-pane till-sent-orders::part(held-reminder) {

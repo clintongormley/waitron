@@ -5,6 +5,7 @@ import { allergyMarkStyles } from "./party-allergy-mark.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
 import { setMenuTagStyles } from "./set-menu-presentation.js";
 import { sentRowStyles } from "./sent-row.js";
+import { rowLineBleed } from "./row-text.js";
 import { sentOpenStyles } from "./sent-row-open.js";
 import { sentUnfoldStyles } from "./sent-row-unfold.js";
 
@@ -69,8 +70,16 @@ export const sentOrdersStyles = [
       padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2) var(--wt-space-3);
       padding-inline-start: calc(var(--wt-space-3) + var(--wt-space-1) / 2);
       border-bottom: 1px solid var(--wt-color-border);
+      /* A screen that widens the reminder's box by --sent-reminder-bleed has already taken it that
+         far. */
+      ${rowLineBleed(css`max(0px, var(--sent-row-bleed, 0px) - var(--sent-reminder-bleed, 0px))`)}
       background: var(--wt-color-surface-raised);
       overflow-wrap: anywhere;
+    }
+    @media (forced-colors: active) {
+      .reminder {
+        border-image: none;
+      }
     }
     .reminder[data-group-reminder="due"] {
       background: var(--wt-color-notice-warning-tint);

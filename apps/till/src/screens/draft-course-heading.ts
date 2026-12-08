@@ -162,6 +162,14 @@ export const draftCourseHeadingStyles = css`
     grid-template-columns: ${GRIP_WIDTH} minmax(0, 1fr);
     align-items: center;
     background: var(--wt-color-bg);
+    /* Out to the order area's sides with the draft rows below it. */
+    border-image: linear-gradient(var(--wt-color-bg) 0 0) 0 1 / 0 var(--draft-row-bleed, 0px) / 0
+      var(--draft-row-bleed, 0px);
+  }
+  @media (forced-colors: active) {
+    .draft-course-header {
+      border-image: none;
+    }
   }
 
   .draft-course-header wt-course-heading {
@@ -171,6 +179,7 @@ export const draftCourseHeadingStyles = css`
   .draft-course-header[data-course-drag-source] {
     visibility: visible;
     background: transparent;
+    border-image: none;
   }
 
   .draft-course-header[data-course-drag-source] > * {

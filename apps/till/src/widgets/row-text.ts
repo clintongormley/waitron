@@ -1,4 +1,4 @@
-import { type TemplateResult, css, html, nothing } from "lit";
+import { type CSSResult, type TemplateResult, css, html, nothing } from "lit";
 import { visuallyHiddenStyles } from "@waitron/ui";
 import { scrollAncestors } from "@waitron/ui/src/reorder-table.js";
 import { t } from "../i18n/t.js";
@@ -116,6 +116,23 @@ export const openPortionRowStyles = css`
 /** An opened row's lead column, narrowed by the box's margin so its quantity and name keep a
  * closed row's place, moved by the border alone. */
 export const OPEN_LEAD = css`calc(var(--wt-tap-min) - ${OPEN_MARGIN})`;
+
+/** Paints an order row's bottom line `bleed` past each side (`left` or `right` past that side, if
+ * given), as far as the screen says the order area reaches beyond the list, and `fill` above it
+ * there, without moving the row's box or words. It replaces the row's border styles, and an opened
+ * row's `border` shorthand resets it, so its frame stays where it is. Forced colours keep a border
+ * image's own colours, so each rule that uses it turns it off under `@media (forced-colors: active)`
+ * (`border-image: none`, or `--draft-row-bleed: initial`), and the row draws only its own borders. */
+export const rowLineBleed = (
+  bleed: CSSResult,
+  width: CSSResult = css`1px`,
+  fill: CSSResult = css`transparent`,
+  left: CSSResult = bleed,
+  right: CSSResult = bleed,
+) => css`
+  border-image: linear-gradient(to top, var(--wt-color-border) 0 ${width}, ${fill} 0) 0 1 1 1 / 0
+    ${right} ${width} ${left} / 0 ${right} 0 ${left};
+`;
 
 /** An opened order row's box, new or sent: the declarations for the rule that opens it. */
 export const openRowBox = css`
