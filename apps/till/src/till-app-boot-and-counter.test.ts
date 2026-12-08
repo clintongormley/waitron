@@ -459,8 +459,8 @@ describe("the POS presentation", () => {
 
 describe("till-app session activity", () => {
   it.each([
-    [["act-as-kds", "run-the-pass"], true],
-    [["act-as-kds"], false],
+    [["prepare-orders", "run-the-pass"], true],
+    [["prepare-orders"], false],
   ] as const)(
     "opens an enrolled pass screen without asking for a station (%j)",
     async (capabilities, runsPass) => {
@@ -811,7 +811,7 @@ describe("till-app session activity", () => {
           ...till,
           locale,
           formFactor: "kds",
-          capabilities: ["act-as-kds", "run-the-pass"],
+          capabilities: ["prepare-orders", "run-the-pass"],
         }),
         getDeviceIdentity,
         getDevicePassBoard: vi.fn().mockResolvedValue(board),
