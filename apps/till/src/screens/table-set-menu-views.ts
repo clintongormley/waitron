@@ -1,4 +1,5 @@
 import { css, html, nothing } from "lit";
+import "@waitron/ui/src/components/wt-segmented-control.js";
 import { t } from "../i18n/t.js";
 import type { TableSetMenuBill } from "../state/table-set-menu-bill.js";
 import type { BillDiscountsView } from "../widgets/bill-discount-row.js";
@@ -10,49 +11,26 @@ export const tableSetMenuViewStyles = css`
   }
 
   .set-menu-views {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin: var(--wt-space-2) var(--wt-space-3) var(--wt-space-1);
-    border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
-    background: var(--wt-color-surface);
-  }
-  .set-menu-views button {
-    min-height: var(--wt-tap-min);
-    padding: 0 var(--wt-space-1);
-    border: 0;
-    background: var(--wt-color-surface);
-    color: var(--wt-color-text);
-    font: inherit;
-    font-weight: var(--wt-font-weight-bold);
-    cursor: pointer;
-  }
-  .set-menu-views button:first-child {
-    border-start-start-radius: inherit;
-    border-end-start-radius: inherit;
-  }
-  .set-menu-views button:last-child {
-    border-start-end-radius: inherit;
-    border-end-end-radius: inherit;
-  }
-  .set-menu-views button:focus-visible {
-    outline-offset: calc(-1 * var(--wt-focus-offset));
-  }
-  .set-menu-views button[aria-pressed="true"] {
-    color: var(--wt-color-surface);
-    background: var(--wt-color-text);
+    margin: var(--wt-space-2) 0 0;
   }
 `;
 
 export function tableSetMenuSwitch(onBill: boolean, choose: (bill: boolean) => void) {
-  return html`<div class="set-menu-views" role="group" aria-label=${t("set_menu.view_switch")}>
-    <button type="button" aria-pressed=${String(!onBill)} @click=${() => choose(false)}>
-      ${t("set_menu.view_courses")}
-    </button>
-    <button type="button" aria-pressed=${String(onBill)} @click=${() => choose(true)}>
-      ${t("set_menu.view_bill")}
-    </button>
-  </div>`;
+  return html`<wt-segmented-control
+    class="set-menu-views"
+    label=${t("set_menu.view_switch")}
+    hide-label
+    equal-width
+    .value=${onBill ? "bill" : "courses"}
+    .options=${[
+      { value: "courses", label: t("set_menu.view_courses") },
+      { value: "bill", label: t("set_menu.view_bill") },
+    ]}
+    @wt-change=${(event: CustomEvent<{ value: string }>) => {
+      event.stopPropagation();
+      choose(event.detail.value === "bill");
+    }}
+  ></wt-segmented-control>`;
 }
 
 export function tableSetMenuRows(

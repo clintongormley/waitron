@@ -90,6 +90,8 @@ test.each([false, true])("paints contrast mode, inherit=%s", async (inherits) =>
   try {
     await emulateForcedColours("active");
     const [chosen, adjacent, neutral] = buttons(el);
+    // Sample the outline at a whole pixel so its blended edge cannot change the measured colour.
+    chosen!.style.inlineSize = "96px";
     await userEvent.tab();
     const at = await elementPixels(host);
     const selected = chosen!.getBoundingClientRect();
@@ -303,9 +305,9 @@ test("inherits a selected colour pair across a shadow root", async () => {
   ]);
 });
 
-test("draws every choice in bold with at least the tap height", async () => {
+test("draws every choice in bold medium text with at least the tap height", async () => {
   const el = await setup();
-  host.style.setProperty("--wt-font-size-sm", "11px");
+  host.style.setProperty("--wt-font-size-md", "11px");
   host.style.setProperty("--wt-tap-min", "40px");
   const sizes = buttons(el).map((button) => [
     getComputedStyle(button).fontSize,
@@ -393,6 +395,21 @@ test("fills the available width with equal segments when requested", async () =>
   expect(widths[0]).toBeCloseTo(widths[1]!, 1);
   expect(group(el).getBoundingClientRect().width).toBe(320);
   expectInsideControl(el);
+});
+
+test("balances a wrapped short choice across its two lines", async () => {
+  const label = "Take one dish now";
+  const el = await setupNarrow(236, [label, "Ready"]);
+  el.equalWidth = true;
+  await el.updateComplete;
+  const [choice] = buttons(el);
+  const text = [...choice!.childNodes].find((node) => node.textContent === label)!;
+  const range = document.createRange();
+  range.selectNodeContents(text);
+  const widths = [...range.getClientRects()].map((rect) => rect.width);
+
+  expect(widths).toHaveLength(2);
+  expect(Math.min(...widths)).toBeGreaterThan(Math.max(...widths) * 0.75);
 });
 
 test("a control too narrow for its labels on one line wraps them between words, never inside one", async () => {
@@ -506,7 +523,8 @@ test("a scrolling choice row fades the trailing edge only while it hides choices
   await expect.poll(edge).toBe("none");
   row.scrollLeft = 0;
   await expect.poll(edge).toContain("linear-gradient");
-  host.style.width = "300px";
+  // Leave room for the longest words in the shared font size while the first label still wraps.
+  host.style.width = "320px";
   await expect.poll(edge).toBe("none");
   expect(row.scrollWidth).toBe(row.clientWidth);
   expect(lineCount(buttons(el)[0]!)).toBeGreaterThan(1);
@@ -584,10 +602,10 @@ test("new labels are measured again", async () => {
 test("a larger text size is measured again", async () => {
   const el = await setupNarrow(300, PASS_ES);
   expect(givenWay(el)).toBe(false);
-  host.style.setProperty("--wt-font-size-sm", "24px");
+  host.style.setProperty("--wt-font-size-md", "24px");
   await expect.poll(() => givenWay(el)).toBe(true);
   expectInsideControl(el);
-  host.style.removeProperty("--wt-font-size-sm");
+  host.style.removeProperty("--wt-font-size-md");
   await expect.poll(() => givenWay(el)).toBe(false);
 });
 
@@ -604,7 +622,7 @@ test("a larger text size that leaves the control's height alone is measured agai
     false,
   ]);
   const height = el.getBoundingClientRect().height;
-  host.style.setProperty("--wt-font-size-sm", "14px");
+  host.style.setProperty("--wt-font-size-md", "16px");
   expect(el.getBoundingClientRect().height, "only the choices could report the change").toBe(
     height,
   );

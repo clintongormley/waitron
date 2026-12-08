@@ -25,8 +25,9 @@ export const stationQueueStyles = css`
 
   /* The control measures fit with wrapping allowed, so a row that fits only by wrapping a name
      would wrap it rather than scroll. */
+  /* The five Spanish choices fit the phone row with one pixel less padding on each side. */
   .column-tabs::part(button) {
-    padding-inline: var(--wt-space-2);
+    padding-inline: calc(var(--wt-space-2) - 1px);
     text-wrap: nowrap;
   }
 

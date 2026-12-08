@@ -21,7 +21,6 @@ vi.mock("typescript", async (importOriginal) => {
 
 const LISTED: Readonly<Record<string, number>> = {
   "apps/server/src/guide-pages.ts": 1,
-  "apps/till/src/screens/table-set-menu-views.ts": 1,
   "apps/till/src/widgets/settlement-document-dialog.ts": 1,
   "packages/staffing/src/dashboard/rota-view.ts": 1,
 };

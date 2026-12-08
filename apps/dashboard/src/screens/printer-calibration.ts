@@ -142,7 +142,6 @@ export const printerCalibrationStyles = css`
   }
   .calibration wt-segmented-control::part(button) {
     min-block-size: max(44px, var(--wt-tap-min));
-    font-size: var(--wt-font-size-md);
   }
   .calibration-checks {
     border-block-start: 1px solid var(--wt-color-track);

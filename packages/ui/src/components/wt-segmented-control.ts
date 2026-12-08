@@ -92,17 +92,22 @@ export class WtSegmentedControl extends LitElement {
          cannot fit side by side, data-squeezed sets one and breaks inside words, so the row can
          shrink to its space. */
       button {
+        --wt-segmented-inline-padding: var(--wt-space-3);
         flex: 1 1 auto;
         min-height: var(--wt-tap-min);
-        padding: var(--wt-space-2) var(--wt-space-3);
+        padding: var(--wt-space-2) var(--wt-segmented-inline-padding);
         border: 1px solid var(--wt-color-border);
         margin: 0;
         background: var(--wt-color-surface);
         color: var(--wt-color-text);
         font: inherit;
-        font-size: var(--wt-font-size-sm);
+        font-size: var(--wt-font-size-md);
         font-weight: var(--wt-font-weight-bold);
         cursor: pointer;
+      }
+      :host(:not([scroll-overflow])) button {
+        --wt-segmented-inline-padding: clamp(var(--wt-space-2), 1.6vw, var(--wt-space-3));
+        text-wrap: balance;
       }
       [data-squeezed] button {
         min-width: var(--wt-tap-min);
@@ -111,7 +116,7 @@ export class WtSegmentedControl extends LitElement {
       button::before {
         content: "";
         display: block;
-        inline-size: calc(var(--wt-tap-min) - 2 * var(--wt-space-3));
+        inline-size: calc(var(--wt-tap-min) - 2 * var(--wt-segmented-inline-padding));
       }
       button + button {
         border-inline-start-width: 0;

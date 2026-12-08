@@ -36,10 +36,6 @@ export const adjustmentDialogStyles = css`
     max-inline-size: none;
   }
 
-  wt-segmented-control::part(button) {
-    font-size: var(--wt-font-size-md);
-  }
-
   .reason-tiles {
     display: grid;
     gap: var(--wt-space-2);
