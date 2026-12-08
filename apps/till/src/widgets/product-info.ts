@@ -2,13 +2,42 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, ContentLanguageController } from "@waitron/ui";
 import type { TillProduct } from "../api/menu-api.js";
-import { t } from "../i18n/t.js";
+import { nutritionDietLabels } from "../diet-labels.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { trackDialog } from "./track-dialog.js";
-import { dishFacts } from "./dish-facts.js";
+import { descriptionFor } from "./dish-format.js";
 import { lastOrdersNote, lastOrdersNoteStyles } from "./last-orders-line.js";
 import { productName } from "./product-name.js";
 import { hasSomethingToSell } from "./product-pick.js";
+import { type DishNutrition } from "@waitron/ui/src/components/wt-dish-facts.js";
+import "@waitron/ui/src/components/wt-dish-facts.js";
+
+export function dishFacts(product: TillProduct, contains = t("allergens.contains")) {
+  const { allergens } = product;
+  const description = descriptionFor(product.description ?? {}, "").trim();
+  const status =
+    allergens === null
+      ? t("product_info.not_reviewed")
+      : Object.keys(allergens).length === 0
+        ? t("allergens.as_served_none")
+        : undefined;
+  return html`<wt-dish-facts
+    .nutrition=${
+      {
+        allergens: allergens ?? {},
+        diets: nutritionDietLabels(product.diet, product.dietaryDeclarations),
+        locale: currentLocale(),
+        contains,
+        dietary: t("product_info.dietary"),
+      } satisfies DishNutrition
+    }
+    >${description ? html`<p data-description>${description}</p>` : nothing}${
+      status === undefined ? nothing : html`<p slot="nutrition-status">${status}</p>`
+    }</wt-dish-facts
+  >`;
+}
+
 @customElement("till-product-info")
 export class TillProductInfo extends LitElement {
   constructor() {
@@ -20,27 +49,14 @@ export class TillProductInfo extends LitElement {
     baseStyles,
     lastOrdersNoteStyles,
     css`
-      h3 {
-        margin: 0 0 var(--wt-space-2);
-        font-size: var(--wt-font-size-md);
+      wt-dish-facts {
+        --wt-menu-row-padding-start: 0px;
       }
-      ul {
-        list-style: none;
+      wt-dish-facts::part(facts) {
         padding: 0;
-        margin: 0 0 var(--wt-space-4);
       }
-      li {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-2);
-        margin-block: var(--wt-space-2);
-        overflow-wrap: anywhere;
-      }
-      wt-icon {
-        flex-shrink: 0;
-      }
-      .pending {
-        color: var(--wt-color-text);
+      [data-description] {
+        margin: 0 0 var(--wt-space-3);
       }
     `,
   ];

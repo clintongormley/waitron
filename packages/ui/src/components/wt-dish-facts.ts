@@ -1,15 +1,57 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import {
+  ALLERGEN_CODES,
+  allergenLabel,
+  dietName,
+  type DietaryLabel,
+  type ProductAllergens,
+} from "@waitron/shared";
 import { baseStyles } from "../base-styles.js";
+import { NUTRITION_ICONS } from "../nutrition-icons.js";
+import { registerIcons } from "./wt-icon.js";
+import "./wt-disclosure.js";
 import {
   menuSheetHeadingStyles,
   sheetPillForcedEdgeStyles,
   sheetPillStyles,
 } from "./menu-sheet-styles.js";
 
-/** A dish's facts at the top of a sheet: a caps caption, the dish and its price, the lines in the
- * default slot (text, `<strong>` and `<br>` placed directly in it) and pills in the `pills` slot.
- * Read-only. */
+registerIcons(NUTRITION_ICONS);
+
+export interface DishNutrition {
+  allergens: ProductAllergens;
+  diets: readonly DietaryLabel[];
+  locale: string;
+  contains: string;
+  dietary: string;
+}
+
+interface NutritionItem {
+  icon: string;
+  name: string;
+}
+
+function chips(items: readonly NutritionItem[]) {
+  return items.map(
+    ({ icon, name }) =>
+      html`<span class="chip"
+        ><wt-icon name=${icon} role="img" aria-label=${name}></wt-icon
+      ></span>`,
+  );
+}
+
+function names(heading: string, items: readonly NutritionItem[]) {
+  return items.length === 0
+    ? nothing
+    : html`
+        <h3>${heading}</h3>
+        <ul role="list">
+          ${items.map(({ icon, name }) => html`<li><wt-icon name=${icon}></wt-icon><span>${name}</span></li>`)}
+        </ul>
+      `;
+}
+
 @customElement("wt-dish-facts")
 export class WtDishFacts extends LitElement {
   static override styles = [
@@ -67,7 +109,68 @@ export class WtDishFacts extends LitElement {
         padding: calc(var(--wt-space-1) * 0.75) calc(var(--wt-space-1) * 2.5);
         font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
       }
+      ::slotted([slot="nutrition-status"]) {
+        margin: 0 var(--wt-menu-row-padding-start) var(--wt-space-2);
+        font-size: var(--wt-font-size-md);
+      }
+      wt-disclosure {
+        margin: 0 var(--wt-menu-row-padding-start) var(--wt-space-3);
+      }
+      wt-disclosure::part(section),
+      wt-disclosure::part(header),
+      wt-disclosure::part(body) {
+        padding: 0;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--wt-space-2);
+      }
+      .chip {
+        box-sizing: border-box;
+        display: inline-grid;
+        place-items: center;
+        inline-size: 40px;
+        block-size: 40px;
+        border: 1px solid var(--wt-color-border);
+        border-radius: var(--wt-radius-full);
+        background: var(--wt-color-surface);
+      }
+      .chip wt-icon,
+      li wt-icon {
+        width: 22px;
+        height: 22px;
+      }
+      .separator {
+        height: var(--wt-space-5);
+        border-inline-start: 1px solid var(--wt-color-border);
+      }
+      h3 {
+        margin: var(--wt-space-4) 0 var(--wt-space-2);
+        font-size: var(--wt-font-size-sm);
+        font-weight: var(--wt-font-weight-bold);
+      }
+      ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      li {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--wt-space-3);
+        padding-block: var(--wt-space-1);
+        overflow-wrap: anywhere;
+      }
+      li wt-icon {
+        flex: none;
+      }
       @media (forced-colors: active) {
+        .chip,
+        .separator {
+          border-color: CanvasText;
+        }
         .pills ::slotted(*) {
           ${sheetPillForcedEdgeStyles}
           padding: calc(var(--wt-space-1) * 0.75 - var(--wt-field-line-width))
@@ -82,11 +185,33 @@ export class WtDishFacts extends LitElement {
    * a browser tooltip. */
   @property() heading = "";
   @property() price = "";
+  @property({ attribute: false }) nutrition?: DishNutrition;
 
   @state() private hasPills = false;
 
   private onPillsChange(event: Event): void {
     this.hasPills = (event.target as HTMLSlotElement).assignedElements().length > 0;
+  }
+
+  private renderNutrition({ allergens, diets, locale, contains, dietary }: DishNutrition) {
+    const allergenItems = ALLERGEN_CODES.flatMap((code) => {
+      const declaration = allergens[code];
+      return declaration === undefined
+        ? []
+        : [{ icon: `allergen-${code}`, name: allergenLabel(code, declaration, locale) }];
+    });
+    const dietItems = diets.map((label) => ({
+      icon: `diet-${label}`,
+      name: dietName(label, locale),
+    }));
+    return allergenItems.length || dietItems.length
+      ? html` <wt-disclosure>
+          <span class="chips" slot="heading"
+            >${chips(allergenItems)}${allergenItems.length && dietItems.length ? html`<span class="separator" aria-hidden="true"></span>` : nothing}${chips(dietItems)}</span
+          >
+          ${names(contains, allergenItems)}${names(dietary, dietItems)}
+        </wt-disclosure>`
+      : nothing;
   }
 
   override render() {
@@ -101,6 +226,8 @@ export class WtDishFacts extends LitElement {
           : nothing
       }
       <div class="facts" part="facts"><slot></slot></div>
+      <slot name="nutrition-status"></slot>
+      ${this.nutrition ? this.renderNutrition(this.nutrition) : nothing}
       <div class="pills" part="pills" ?hidden=${!this.hasPills}>
         <slot name="pills" @slotchange=${this.onPillsChange}></slot>
       </div>

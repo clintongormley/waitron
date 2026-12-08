@@ -157,7 +157,10 @@ describe("product nutrition on the menu", () => {
       (info(el)!.shadowRoot!.querySelector("wt-dialog") as HTMLElement & { heading: string })
         .heading,
     ).toBe("Staff soup");
-    expect(info(el)!.shadowRoot!.textContent).toContain("Wheat, Barley");
+    const names = page.elementLocator(info(el)!).getByRole("button", { name: /Wheat, Barley/ });
+    await names.click();
+    expect(store.lines).toHaveLength(0);
+    expect(info(el)).not.toBeNull();
     expect(info(el)!.shadowRoot!.textContent).not.toContain("Customer soup");
   });
 
@@ -508,12 +511,15 @@ it("updates the open information window from its offer's new declarations", asyn
   await el.updateComplete;
   const opened = info(el)!;
   await (opened as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-  expect(opened.shadowRoot!.textContent).toContain("Milk");
+  const toggle = page.elementLocator(opened).getByRole("button", { name: /Milk/ });
+  await expect.element(toggle).toBeVisible();
   el.products = [{ ...dish, allergens: { sesame: {} }, dietaryDeclarations: ["halal"] }];
   await el.updateComplete;
   await (opened as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
   expect(info(el)).toBe(opened);
-  expect(opened.shadowRoot!.textContent).toContain("Sesame");
-  expect(opened.shadowRoot!.textContent).not.toContain("Milk");
+  await expect
+    .element(page.elementLocator(opened).getByRole("button", { name: /Sesame.*Halal/ }))
+    .toBeVisible();
+  expect(toggle.query()).toBeNull();
   expect(store.lines).toHaveLength(0);
 });

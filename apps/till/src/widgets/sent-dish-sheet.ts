@@ -1,7 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import type { CurrentOrderGroup, CurrentOrderRow, TabLine } from "../api/kitchen-api.js";
-import { allergenLabel, dietName } from "@waitron/shared";
 import type { StringKey } from "../i18n/strings.js";
 import { clockTime, currentLocale, named, t } from "../i18n/t.js";
 import { nutritionDietLabels } from "../diet-labels.js";
@@ -19,6 +18,7 @@ import {
 } from "./sent-change-step.js";
 import { mergeAllergenMaps } from "@waitron/menu/src/derivation.js";
 import "@waitron/ui/src/components/wt-answer-row.js";
+import { type DishNutrition } from "@waitron/ui/src/components/wt-dish-facts.js";
 import "@waitron/ui/src/components/wt-dish-facts.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
@@ -122,31 +122,30 @@ function facts(view: SentDishSheetView): TemplateResult {
   const declared =
     nutrition == null
       ? row.sentAt === undefined
-        ? nothing
-        : html`<br />${t("allergens.sent_not_recorded")}`
+        ? undefined
+        : t("allergens.sent_not_recorded")
       : nutrition.allergens === null
-        ? html`<br />${t("product_info.not_reviewed")}`
+        ? t("product_info.not_reviewed")
         : Object.keys(allergens).length === 0
-          ? html`<br />${t("allergens.as_served_none")}`
-          : nothing;
-  const pills = [
-    ...Object.entries(allergens).map(([code, value]) =>
-      allergenLabel(code, value, currentLocale()),
-    ),
-    ...nutritionDietLabels(undefined, nutrition?.dietaryDeclarations).map((label) =>
-      dietName(label, currentLocale()),
-    ),
-  ];
+          ? t("allergens.as_served_none")
+          : undefined;
   return html`<wt-dish-facts
     data-sent-facts
     caption=${caption}
     heading=${`${sentQuantityText(row, view.quantity)} ${row.name}`}
     price=${view.price}
+    .nutrition=${
+      {
+        allergens,
+        diets: nutritionDietLabels(undefined, nutrition?.dietaryDeclarations),
+        locale: currentLocale(),
+        contains: t("allergens.contains"),
+        dietary: t("product_info.dietary"),
+      } satisfies DishNutrition
+    }
     >${picks.map((pick, at) => html`${at > 0 ? " · " : ""}${pick}`)}${note}${picks.length > 0 || row.note !== null ? html`<br />` : nothing}${view.state}${
       view.state !== nothing && view.served !== undefined ? " · " : ""
-    }${view.served ?? nothing}${declared}${pills.map(
-      (pill) => html`<span slot="pills" data-sent-allergen>${pill}</span>`,
-    )}${
+    }${view.served ?? nothing}${declared === undefined ? nothing : html`<p slot="nutrition-status">${declared}</p>`}${
       view.allergy === undefined
         ? nothing
         : html`<span slot="pills" data-allergy-tag>${view.allergy}</span>`

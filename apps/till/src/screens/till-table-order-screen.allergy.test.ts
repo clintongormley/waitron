@@ -14,6 +14,7 @@ import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { mount, resized } from "./till-table-order-screen.test-helpers.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { current, row } from "./till-table-order-screen.current-orders.test-helpers.js";
+import { openSentDetails, sentFacts } from "../../test/open-sent-row.js";
 import { storedDish } from "./till-table-order-screen.sent-fallback.test-helpers.js";
 
 const originalLocale = currentLocale();
@@ -206,7 +207,12 @@ it("marks the saved draft and sent dish without borrowing a same-id working assi
     currentOrders: current({
       groups: [],
       reminder: null,
-      ungrouped: [row("sent", "Soup", "1"), row("same-id", "Bread", "1")],
+      ungrouped: [
+        row("sent", "Soup", "1", {
+          nutrition: { allergens: { milk: {} }, dietaryDeclarations: [] },
+        }),
+        row("same-id", "Bread", "1"),
+      ],
     }),
   });
   el.style.width = "1280px";
@@ -222,6 +228,12 @@ it("marks the saved draft and sent dish without borrowing a same-id working assi
   expect(
     sent.shadowRoot!.querySelector('[data-fired-line="same-id"] [data-allergy-tag]'),
   ).toBeNull();
+  await openSentDetails(sent, "sent");
+  const facts = sentFacts(sent);
+  const tag = page.elementLocator(facts.querySelector("[data-allergy-tag]")!);
+  await expect.element(tag).toBeVisible();
+  await page.elementLocator(facts).getByRole("button", { name: "Milk" }).click();
+  await expect.element(tag).toBeVisible();
 });
 
 for (const width of [390, 1280])

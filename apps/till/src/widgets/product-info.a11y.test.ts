@@ -59,7 +59,8 @@ describe.each(["light", "dark"] as Theme[])("product information in %s", (theme)
       if (state.state === "declared kinds") {
         expect(
           el
-            .shadowRoot!.querySelector('wt-icon[name="diet-vegan"]')
+            .shadowRoot!.querySelector("wt-dish-facts")
+            ?.shadowRoot?.querySelector('wt-icon[name="diet-vegan"]')
             ?.shadowRoot?.querySelector("svg path"),
         ).toBeTruthy();
       }
@@ -85,6 +86,18 @@ describe.each(["light", "dark"] as Theme[])("product information in %s", (theme)
       const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
       await vi.waitFor(() => expect(dialog.shadowRoot!.querySelector("dialog")!.open).toBe(true));
       expect(window.innerWidth).toBe(390);
+      await page
+        .elementLocator(el)
+        .getByRole("button", { name: /Kamut|Khorasan|khorasan/i })
+        .click();
+      const names = page.elementLocator(el).getByRole("listitem").all();
+      expect(names.length).toBeGreaterThan(0);
+      for (const name of names) {
+        const bounds = name.element().getBoundingClientRect();
+        expect(bounds.width).toBeGreaterThan(0);
+        expect(bounds.left).toBeGreaterThanOrEqual(0);
+        expect(bounds.right).toBeLessThanOrEqual(390);
+      }
       for (const selector of ["[data-add]", "[data-close]"]) {
         const control = el.shadowRoot!.querySelector(selector)!;
         const bounds = control.getBoundingClientRect();

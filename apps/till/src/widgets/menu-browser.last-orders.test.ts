@@ -373,12 +373,11 @@ describe("the product window of a stopped dish", () => {
     });
     await el.updateComplete;
     const root = el.shadowRoot!;
-    const [contains, dietary] = root.querySelectorAll("h3");
-    const gap = (above: Element, below: Element) =>
-      below.getBoundingClientRect().top - above.getBoundingClientRect().bottom;
-    expect(gap(root.querySelector("[data-last-orders-note]")!, contains!)).toBe(
-      gap(root.querySelector("[data-allergens]")!, dietary!),
-    );
+    const note = root.querySelector("[data-last-orders-note]")!.getBoundingClientRect();
+    const facts = root.querySelector("wt-dish-facts")!;
+    const toggle = page.elementLocator(facts).getByRole("button", { name: /Milk.*Vegan/ });
+    expect(toggle.query()).not.toBeNull();
+    expect(toggle.element().getBoundingClientRect().top).toBeGreaterThan(note.bottom);
   });
 
   it("keeps the closed words bold", async () => {
