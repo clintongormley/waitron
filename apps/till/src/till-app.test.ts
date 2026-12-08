@@ -378,9 +378,7 @@ async function openFiledReceipt(el: TillApp): Promise<void> {
 async function showTicketDocument(el: TillApp, document: "receipt" | "invoice") {
   const view = ticket(el)!;
   if (view.localName === "till-settlement-document-dialog") {
-    await userEvent.click(
-      view.shadowRoot!.querySelector<HTMLElement>(`[data-settlement-choice=${document}]`)!,
-    );
+    await userEvent.click(segmentedButton(view.shadowRoot!, "[data-settlement-choice]", document)!);
     await flush(el);
     return;
   }

@@ -1,6 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  expectNoA11yViolations,
+  mountWidget,
+  segmentedButton,
+} from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { invoiceOf } from "../../test/bill-pay-app.js";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
@@ -67,8 +72,14 @@ for (const language of ["en-GB", "es-ES"])
             path: `../../__screenshots__/a739-documents/${language}-${theme}-${width}.png`,
           });
 
-          el.shadowRoot!.querySelector<HTMLElement>("[data-settlement-choice=invoice]")!.click();
-          await el.updateComplete;
+          const receipt = segmentedButton(el.shadowRoot!, "[data-settlement-choice]", "receipt")!;
+          const invoice = segmentedButton(el.shadowRoot!, "[data-settlement-choice]", "invoice")!;
+          receipt.focus();
+          await userEvent.keyboard("{ArrowRight}");
+          expect(invoice.getRootNode()).toHaveProperty("activeElement", invoice);
+          expect(receipt.getAttribute("aria-checked")).toBe("true");
+          await userEvent.keyboard(" ");
+          expect(invoice.getAttribute("aria-checked")).toBe("true");
           await expectNoA11yViolations(host);
           await page.screenshot({
             path: `../../__screenshots__/a739-documents/${language}-${theme}-${width}-f2.png`,
@@ -102,9 +113,9 @@ for (const language of ["en-GB", "es-ES"])
             },
           };
           await el.updateComplete;
-          el.shadowRoot!.querySelector<HTMLElement>("[data-settlement-choice=receipt]")!.click();
+          receipt.click();
           await el.updateComplete;
-          el.shadowRoot!.querySelector<HTMLElement>("[data-settlement-choice=invoice]")!.click();
+          invoice.click();
           await el.updateComplete;
           expect(
             el.shadowRoot!.querySelector("[data-test=invoice-printer-toggle]")!.textContent,

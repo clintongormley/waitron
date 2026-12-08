@@ -7,7 +7,7 @@ import type { WtCombobox } from "@waitron/ui";
 import { TillApp } from "./till-app.js";
 import { TillTicketView } from "./screens/till-ticket-view.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, segmentedButton } from "./widgets/test-helpers.js";
 import { codeMessage } from "./i18n/codes.js";
 import { setLocale } from "./i18n/t.js";
 import {
@@ -142,7 +142,7 @@ async function sold(invoiceType = "F1", overrides: Record<string, unknown> = {})
   expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).not.toBeNull();
   if (invoiceType === "F1") {
     await userEvent.click(
-      ticket(el).shadowRoot!.querySelector<HTMLElement>("[data-settlement-choice=receipt]")!,
+      segmentedButton(ticket(el).shadowRoot!, "[data-settlement-choice]", "receipt")!,
     );
     await flush(el);
   }
@@ -370,7 +370,7 @@ it("Back from a refused Receipt choice lets staff use the saved Invoice printer"
   await flush(el);
   expect(part(el, "print-receipt").hasAttribute("disabled")).toBe(true);
   await userEvent.click(
-    ticket(el).shadowRoot!.querySelector<HTMLElement>("[data-settlement-choice=invoice]")!,
+    segmentedButton(ticket(el).shadowRoot!, "[data-settlement-choice]", "invoice")!,
   );
   await flush(el);
   expect(ticket(el).shadowRoot!.querySelector("wt-combobox")!.value).toBe("office");
