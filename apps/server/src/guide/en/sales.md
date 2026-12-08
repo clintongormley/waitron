@@ -5,7 +5,7 @@ In **Drawer close history**, each finished close keeps the count and withdrawal 
 
 ## Open someone’s adjustments {#open-adjustment-entries}
 
-In **Adjustment report**, use **By person** to open someone’s entries. To compare two people side by side, open a row in a new tab from the browser’s link menu. A link from **From / To** opens on those dates. **Close the list** or browser Back closes the entries and keeps the dates on screen.
+In **Adjustment report**, use **By person** to open someone’s entries. To compare two people side by side, open a row in a new tab from the browser’s link menu. A link from **From / To** opens on those dates. Choose **Close the list** to close the entries and keep the dates. When you open a row in place, browser Back closes the entries too.
 
 ## Sort the report tables {#sort-report-tables}
 

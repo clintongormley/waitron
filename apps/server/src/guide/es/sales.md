@@ -6,7 +6,7 @@ retirada que guardaste.
 
 ## Abre los ajustes de una persona {#open-adjustment-entries}
 
-En **Informe de ajustes**, usa **Por persona** para abrir los ajustes de alguien. Para comparar a dos personas, abre una fila en una pestaña nueva desde el menú del enlace del navegador. Si has elegido **Desde / Hasta**, el enlace abre esas fechas. Pulsa **Cerrar la lista** o vuelve atrás en el navegador para cerrar la lista y mantener las fechas en pantalla.
+En **Informe de ajustes**, usa **Por persona** para abrir los ajustes de alguien. Para comparar a dos personas, abre una fila en una pestaña nueva desde el menú del enlace del navegador. Si has elegido **Desde / Hasta**, el enlace abre esas fechas. Pulsa **Cerrar la lista** para cerrar los ajustes y mantener las fechas. Si abres la fila en la misma pestaña, también puedes volver atrás en el navegador.
 
 ## Ordena las tablas de los informes {#sort-report-tables}
 

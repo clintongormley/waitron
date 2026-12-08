@@ -2680,7 +2680,7 @@ describe("dashboard-app", () => {
           people: [],
           guests: totals,
         } as never;
-      if (path.startsWith("/management-api/adjustments/entries"))
+      if (path.startsWith("/management-api/adjustments/report/entries?"))
         return { entries: [], next: null } as never;
       return stubRequest(path, method, body, options);
     };
@@ -2698,7 +2698,9 @@ describe("dashboard-app", () => {
     const guard = navigationGuardFor(window)!;
     const listIndex = guard.position.index;
     await userEvent.click(guestsCell()!);
-    await expect.poll(entries).toBeTruthy();
+    await expect
+      .poll(() => entries()?.shadowRoot?.querySelector(".message")?.textContent?.trim())
+      .toBe("No hay ajustes en estas jornadas.");
     expect(location.pathname).toBe("/adjustment-report/entries/guests");
     await guard.write("/overview");
     await expect.poll(report).toBeNull();

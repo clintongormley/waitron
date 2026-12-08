@@ -320,8 +320,6 @@ export class AdjustmentReportScreen extends LitElement {
   /** Moved on whenever the list starts again from its first page, so a further page asked for
    * before then is dropped. */
   #pagesGeneration = 0;
-  /** Set once the person picks a day; until then the report follows the venue's current business
-   * day, which the routes answer when no range is given. */
   #rangeChosen = false;
   @state() private customDates = false;
   readonly #reports = new QueryController(
@@ -453,8 +451,7 @@ export class AdjustmentReportScreen extends LitElement {
       .catch(() => {
         // The query's error callback has already said why.
       });
-    if (range !== undefined && this.entriesOf !== undefined && this.#isCurrentEntries())
-      this.#loadEntries(this.entriesOf);
+    if (range !== undefined && this.entriesOf !== undefined) this.#loadEntries(this.entriesOf);
   }
 
   /** Until a day is chosen, the answer's days are the range, and a new business day moves it. */
@@ -467,15 +464,9 @@ export class AdjustmentReportScreen extends LitElement {
     ) {
       this.from = report.fromBusinessDay;
       this.to = report.toBusinessDay;
-      if (this.entriesOf !== undefined && this.#isCurrentEntries())
-        this.#loadEntries(this.entriesOf);
+      if (this.entriesOf !== undefined) this.#loadEntries(this.entriesOf);
     }
     this.#openAddressedEntries(report);
-  }
-
-  #isCurrentEntries(): boolean {
-    const entry = this.entryAddress.entry;
-    return entry === null || entry === entryKey(this.entriesOf!);
   }
 
   /** Only once a report is shown, so both days are known. */
@@ -621,6 +612,7 @@ export class AdjustmentReportScreen extends LitElement {
   #chooseDates(key: string): void {
     this.customDates = key === "custom";
     if (this.customDates) return;
+    this.entryNotice = undefined;
     this.#rangeChosen = false;
     this.from = undefined;
     this.to = undefined;
@@ -635,6 +627,7 @@ export class AdjustmentReportScreen extends LitElement {
     const { field, value } = event.detail;
     // A date box reads "" while it is cleared or not yet a whole day, which names no day.
     if (value === "") return;
+    this.entryNotice = undefined;
     this.#rangeChosen = true;
     this[field] = value;
     const range = this.#range();

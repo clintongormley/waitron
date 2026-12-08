@@ -1101,7 +1101,9 @@ describe("entry addresses", () => {
       `/adjustment-report/entries/${ALEX}/from/2026-08-03/to/2026-08-04`,
     );
     const api = fakeApi({
-      getReport: vi.fn((range?: Range) => Promise.resolve(answer(emptyReport, range))),
+      getReport: vi.fn((range?: Range) =>
+        Promise.resolve(answer(range?.to === "2026-08-04" ? emptyReport : fixtureReport, range)),
+      ),
     });
     const el = await mount(api);
     expect(part(el, "people")).not.toBeNull();
@@ -1112,6 +1114,9 @@ describe("entry addresses", () => {
     );
     expect(location.pathname).toBe("/adjustment-report");
     expect(dateRange(el).from?.value).toBe("2026-08-03");
+    await pick(el, "to", "2026-08-05");
+    expect(row(part(el, "people")!, ALEX).Name).toBe("Alex");
+    expect(part(el, "entry-address-notice")).toBeNull();
   });
 
   it("refuses invalid dates in an entry link before reading the current business day", async () => {
