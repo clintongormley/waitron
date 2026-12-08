@@ -347,7 +347,7 @@ export class CloudServicesScreen extends LitElement {
   @state() private readError: string | undefined;
   readonly #statusRead = new FirstListRead(
     this,
-    () => !this.status && !this.readError && !this.error,
+    () => !this.status && !this.readError && !this.error && !this.busy,
   );
   /** Counts applied action results, so a read that started before one cannot replace it. */
   #actionResults = 0;
@@ -890,8 +890,9 @@ export class CloudServicesScreen extends LitElement {
         }
         ${
           !s
-            ? html`${error ? nothing : this.#statusRead.render()}
-              ${this.readError ? button("retry", t("cloud.retry"), () => this.api.getCloudStatus()) : nothing}`
+            ? error || this.busy
+              ? button("retry", t("cloud.retry"), () => this.api.getCloudStatus())
+              : this.#statusRead.render()
             : !s.configured
               ? html`<p>${t("cloud.not_configured")}</p>`
               : html` ${!s.isPrimary ? html`<p>${t("cloud.not_primary")}</p>` : nothing}

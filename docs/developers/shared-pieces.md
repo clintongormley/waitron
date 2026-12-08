@@ -177,7 +177,7 @@ see [Primitives](design-system.md#primitives).
 
 - `FirstListRead` wires the Dashboard’s list placeholder and waiting notice to the host’s pending read. Tables use their own `loading` property. For cells waiting in an otherwise usable table, use `FirstListRead.view` with `wt-placeholder`. [Source](../../apps/dashboard/src/widgets/first-list-read.ts)
 
-- Use `emptyReadMessage` and `emptyReadMessageStyles` for the muted empty sentence in an existing list frame. A `wt-data-table` takes the sentence through `emptyMessage`. [Source](../../packages/ui/src/empty-read-message.ts)
+- Use `emptyReadMessage` and `emptyReadMessageStyles` for the muted empty sentence in an existing list frame. A `wt-data-table` takes the sentence through `emptyMessage`. In a picker window whose choices have their own borderless layout, place an empty answer in a `wt-card`. [Source](../../packages/ui/src/empty-read-message.ts)
 
 The till and dashboard use `workforce-hours-view` for My hours. It renders the period selector,
 worked and rota totals, day rows and payroll note from the hours snapshot. Each app supplies
