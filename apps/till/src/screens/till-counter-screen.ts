@@ -46,7 +46,6 @@ import { counterScreenStyles } from "./till-counter-screen-styles.js";
 import { KeyboardBand, lastAddedRow, newRows } from "./order-columns.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
 import { POS_WIDE } from "../widgets/chooser-styles.js";
-import "../widgets/last-added.js";
 import "../widgets/total.js";
 import { opensCounterPay } from "../widgets/tender-pay.js";
 import { menuSwitcher } from "../widgets/menu-switcher.js";
@@ -68,6 +67,7 @@ import { diningControl, diningShown } from "../widgets/dining-choice.js";
 import type { TillApi } from "../api/client.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
 import { counterFloorView } from "./counter-floor-view.js";
+import { counterLastAddedView } from "./counter-last-added-view.js";
 import type { CounterWaitingOrder, HeldOrderSummary, OrderFlow } from "../api/orders-api.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import type { Station } from "../api/kitchen-api.js";
@@ -625,18 +625,6 @@ export class TillCounterScreen extends LitElement {
     this.renderRoot.querySelector<HTMLElement>("#counter-title")?.focus({ preventScroll: true });
   }
 
-  #lastAdded() {
-    return this.store.lastAdded === undefined
-      ? nothing
-      : html`<till-last-added
-          .store=${this.store}
-          .disabled=${this.busy || this.orderInFlight}
-          .readOnly=${!this.#editsDraft || (this.roundNumber !== undefined && this.store.lastAdded.workingOrderLineId !== undefined)}
-          @remove-last-added=${(event: CustomEvent<{ line: OrderLine }>) => void this.#removeLastAdded(event.detail.line)}
-          @open-line-details=${(event: CustomEvent<{ line: OrderLine }>) => this.shadowRoot!.querySelector("till-basket")?.openLineDetails(event.detail.line)}
-        ></till-last-added>`;
-  }
-
   readonly #foldedPortions = new WeakSet<OrderLine>();
 
   #portionControls(
@@ -816,7 +804,7 @@ export class TillCounterScreen extends LitElement {
         ${this.#menu()}`,
         footer: narrow
           ? html`${menuUp && this.#undoInMenu ? undoBar(this.#undo, () => void this.#undoRemoval()) : nothing}
-            ${this.#lastAdded()}
+            ${counterLastAddedView(this, this.#editsDraft, (line) => void this.#removeLastAdded(line))}
             ${menuSheetFoot(draftItems, menuAmount, () => void this.#showMenu(false))}`
           : nothing,
         footerHidden: this.weigher !== null,
