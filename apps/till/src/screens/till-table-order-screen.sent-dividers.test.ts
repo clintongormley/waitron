@@ -3,7 +3,14 @@ import { page } from "vitest/browser";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, distance, paintedAt, rgb } from "../widgets/test-helpers.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
-import { beer, flan, inWideShell, showView } from "./till-table-order-screen.test-helpers.js";
+import {
+  beer,
+  flan,
+  ham,
+  inWideShell,
+  showView,
+  tickToSelect,
+} from "./till-table-order-screen.test-helpers.js";
 import { snoozed } from "./till-table-order-screen.current-orders.test-helpers.js";
 
 beforeEach(() => setLocale("en"));
@@ -86,74 +93,119 @@ it("an opened sent row keeps its frame inside the list, its line not drawn to th
   }
 });
 
+/** The order area's grey line colour, read from a closed sent row's bottom border. */
+function lineColour(el: HTMLElement) {
+  const sent = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
+  const row = sent.shadowRoot!.querySelector<HTMLElement>(".sent-row:not([data-open])")!;
+  return rgb(getComputedStyle(row).borderBottomColor);
+}
+
+/** Scrolls `row` into view and checks its line and its own background reach the order area's
+ * sides: the line at its last pixel row, from `edge` px in, the background at its middle 2 px
+ * inside each side. */
+async function reachesSides(
+  el: HTMLElement,
+  host: HTMLElement,
+  row: HTMLElement,
+  area: { left: number; right: number },
+  edge = 0,
+): Promise<void> {
+  row.scrollIntoView({ block: "center" });
+  await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+  const box = row.getBoundingClientRect();
+  const line = lineColour(el);
+  const fill = rgb(getComputedStyle(row).backgroundColor);
+  const y = Math.ceil(box.bottom) - 1;
+  const middle = Math.round((box.top + box.bottom) / 2);
+  for (const x of [area.left + edge, area.right - 1]) {
+    const painted = await paintedAt(host, x, y);
+    const above = await paintedAt(host, x, y - 3);
+    const where = `${row.className} line at x ${x}: ${painted}, above it ${above}`;
+    expect(distance(painted, line), where).toBeLessThan(3);
+    expect(distance(above, line), where).toBeGreaterThan(10);
+  }
+  for (const x of [area.left + edge + 2, area.right - 3]) {
+    const painted = await paintedAt(host, x, middle);
+    expect(distance(painted, fill), `${row.className} fill at x ${x}: ${painted}`).toBeLessThan(3);
+  }
+}
+
+const draftEntries = (el: HTMLElement) => [
+  ...el
+    .shadowRoot!.querySelector<HTMLElement>(".draft-section > till-basket")!
+    .shadowRoot!.querySelectorAll<HTMLElement>(".order-lines > .entry.draft-row"),
+];
+
 it.each([
-  // width, height, handheld, the draft quantity's left edge as drawn before the lines ran wider.
+  // width, height, handheld, the draft quantity's left edge as drawn before the rows ran wider.
   [390, 720, true, 68],
   [370, 720, true, 63.5],
   [350, 720, true, 60],
   [700, 720, false, 76],
   [1024, 720, false, 653],
 ])(
-  "at %i × %i the lines between draft rows run the order area's width, the words unmoved",
+  "at %i × %i the draft rows' backgrounds and lines run the order area's width, the words unmoved",
   async (width, height, handheld, quantityLeft) => {
     const { el, host } = await inWideShell(width, height, { handheld, currentOrders: snoozed() });
     el.draftStore!.addProduct(beer, "2");
     el.draftStore!.addProduct(flan, "1");
     await el.updateComplete;
     await showView(el, "order", { ifShown: true });
-    const basket = el.shadowRoot!.querySelector<HTMLElement>(".draft-section > till-basket")!;
-    const drafts = [
-      ...basket.shadowRoot!.querySelectorAll<HTMLElement>(".order-lines > .entry.draft-row"),
-    ];
+    const drafts = draftEntries(el);
     expect(drafts.length).toBeGreaterThanOrEqual(2);
+    expect(drafts.some((row) => row.hasAttribute("data-last-added"))).toBe(true);
     const area = orderArea(el, width === 1024);
     for (const row of drafts) {
-      row.scrollIntoView({ block: "center" });
-      await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
-      const quantity = row.querySelector(".row-qty")!;
-      expect(quantity.getBoundingClientRect().left).toBe(quantityLeft);
-      const box = row.getBoundingClientRect();
-      const y = Math.ceil(box.bottom) - 1;
-      const line = rgb(getComputedStyle(sentLineColour(el)).borderBottomColor);
-      for (const x of [area.left, area.right - 1]) {
-        const painted = await paintedAt(host, x, y);
-        const above = await paintedAt(host, x, y - 3);
-        const where = `draft row at x ${x}: ${painted}, above it ${above}`;
-        expect(distance(painted, line), where).toBeLessThan(3);
-        expect(distance(above, line), where).toBeGreaterThan(10);
-      }
+      await reachesSides(el, host, row, area);
+      expect(row.querySelector(".row-qty")!.getBoundingClientRect().left).toBe(quantityLeft);
     }
   },
 );
 
-/** A closed sent row, whose bottom border is the line colour the draft rows' lines share. */
-function sentLineColour(el: HTMLElement): HTMLElement {
-  const sent = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
-  return sent.shadowRoot!.querySelector<HTMLElement>(".sent-row:not([data-open])")!;
-}
-
 it.each([
-  [390, true],
-  [1024, false],
-])("at %i px an unfolded dish's line runs the order area's width", async (width, handheld) => {
-  const { el, host } = await inWideShell(width, 720, { handheld, currentOrders: snoozed() });
-  el.draftStore!.addProduct(beer, "2");
-  el.draftStore!.addProduct(flan, "1");
-  await el.updateComplete;
-  await showView(el, "order", { ifShown: true });
-  el.shadowRoot!.querySelector<HTMLElement>('[data-split-draft-line="0"]')!.click();
-  await el.updateComplete;
-  const family = el.shadowRoot!.querySelector<HTMLElement>(".draft-family-controls")!;
-  family.scrollIntoView({ block: "center" });
-  await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
-  const line = rgb(getComputedStyle(family).borderBottomColor);
-  const y = Math.ceil(family.getBoundingClientRect().bottom) - 1;
-  const area = orderArea(el, !handheld);
-  for (const x of [area.left, area.right - 1]) {
-    const painted = await paintedAt(host, x, y);
-    const above = await paintedAt(host, x, y - 3);
-    const where = `x ${x}: ${painted}, above it ${above}`;
-    expect(distance(painted, line), where).toBeLessThan(3);
-    expect(distance(above, line), where).toBeGreaterThan(10);
-  }
-});
+  // width, handheld, the menu-ended row's quantity's left edge as drawn before the rows ran wider.
+  [390, true, 80],
+  [1024, false, 665],
+])(
+  "at %i px a ticked row, a menu-ended row and an unfolded dish run the order area's width",
+  async (width, handheld, quantityLeft) => {
+    const { el, host } = await inWideShell(width, 720, { handheld, currentOrders: snoozed() });
+    el.draftStore!.addProduct(beer, "2");
+    el.draftStore!.addProduct(flan, "1");
+    el.draftStore!.addProduct(ham, "1");
+    el.draftStore!.setEndedPeriods([
+      undefined,
+      undefined,
+      { menuId: "menu-table", periodName: "Lunch", station: "Kitchen" },
+    ]);
+    await el.updateComplete;
+    await showView(el, "order", { ifShown: true });
+    const area = orderArea(el, !handheld);
+    const ended = draftEntries(el).find((row) => row.matches(".period-ended-entry"))!;
+    // The amber edge, a --wt-space-1 wide, takes the line's first pixels as it did before.
+    const amberWidth = parseFloat(getComputedStyle(ended).getPropertyValue("--wt-space-1"));
+    await reachesSides(el, host, ended, area, amberWidth);
+    expect(ended.querySelector(".row-qty")!.getBoundingClientRect().left).toBe(quantityLeft);
+    const probe = ended.appendChild(document.createElement("span"));
+    probe.style.color = "var(--wt-color-warning)";
+    const amber = rgb(getComputedStyle(probe).color);
+    probe.remove();
+    const middle = Math.round(
+      (ended.getBoundingClientRect().top + ended.getBoundingClientRect().bottom) / 2,
+    );
+    expect(distance(await paintedAt(host, area.left + 1, middle), amber)).toBeLessThan(3);
+
+    el.shadowRoot!.querySelector<HTMLElement>('[data-split-draft-line="0"]')!.click();
+    await el.updateComplete;
+    await reachesSides(
+      el,
+      host,
+      el.shadowRoot!.querySelector<HTMLElement>(".draft-family-controls")!,
+      area,
+    );
+
+    await tickToSelect(el, 1);
+    const ticked = draftEntries(el).find((row) => row.hasAttribute("data-ticked"))!;
+    await reachesSides(el, host, ticked, area);
+  },
+);
