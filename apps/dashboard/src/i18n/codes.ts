@@ -1420,8 +1420,8 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Este dispositiu no té este lector de targetes.",
   },
   "device.binding_invalid": {
-    en: "This profile cannot use that printer or card reader, or it has been disabled.",
-    es: "Este perfil no puede usar esa impresora o lector de tarjetas, o se ha deshabilitado.",
+    en: "This profile cannot use that printer or card reader, or it has been switched off.",
+    es: "Este perfil no puede usar esa impresora o lector de tarjetas, o se ha desactivado.",
     "ca-ES":
       "Aquest perfil no pot fer servir la impressora o el lector de targetes triat, o bé s’ha desactivat.",
     "ca-ES-valencia":
