@@ -19051,8 +19051,13 @@ describe("the main-server strip", () => {
     cloudPress(shellStrip(el)!);
     await settle(el);
     expect(dialog(el)).not.toBeNull();
+    const closed = new Promise<Event>((resolve) =>
+      el.addEventListener("close-cloud-emergency", resolve, { once: true }),
+    );
     dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-close]")!.click();
-    await vi.waitFor(() => expect(dialog(el)).toBeNull());
+    await closed;
+    await el.updateComplete;
+    expect(dialog(el)).toBeNull();
   });
 
   it("a press while the main server answers shows the refusal, does not navigate, and clears when it answers again", async () => {

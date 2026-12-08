@@ -762,7 +762,7 @@ it("a key typed into the € field asks nothing, and Enter routed to its keypad 
   ]);
 });
 
-it("on a sent dish, Back and Escape leave nothing while a one-tap preview is out, and work once it answers", async () => {
+it("on a sent dish, Back and Escape do nothing while a one-tap preview is out, and work once it answers", async () => {
   const { el, events } = await mount({ backLabel: "Croquettes" });
   await tap(el, '[data-reason="Staff meal"]');
   el.busy = true;

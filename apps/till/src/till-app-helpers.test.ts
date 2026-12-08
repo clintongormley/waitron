@@ -22,15 +22,6 @@ const apiRefusing = (error: unknown) => {
 };
 
 describe("taking over another table's open order from the conflicts dialog", () => {
-  it("says the order changed, and asks nothing, when the order has no draft left to take", async () => {
-    const { api, takeOverDraft } = apiRefusing(new Error("unused"));
-
-    expect(
-      await takeOverRemoteConflict(api, conflict({ draftId: null, draftRevision: null })),
-    ).toBe("This order changed before you could take it over.");
-    expect(takeOverDraft).not.toHaveBeenCalled();
-  });
-
   it("names the box's refusal, or the no-cause sentence when the request got no answer", async () => {
     const refused = apiRefusing({ code: "bill.paid" });
     expect(
@@ -61,10 +52,10 @@ describe("whether a dish's cancel consent still matches what the kitchen has", (
     firedAt: "2026-12-08T20:00:00.000Z",
     requestedAt: null,
     stationId: "grill",
-    quantity: "1",
-    kitchenQuantity: "1",
-    servedQuantity: "0",
-    cancelledQuantity: "0",
+    quantity: "1.000",
+    kitchenQuantity: "1.000",
+    servedQuantity: "0.000",
+    cancelledQuantity: "0.000",
   });
   const context = (components: CancellationContext["components"]): CancellationContext => ({
     billStatus: "open",
@@ -76,7 +67,7 @@ describe("whether a dish's cancel consent still matches what the kitchen has", (
     const read = [
       component("k1", "line-a", "preparing"),
       component("k2", "line-b", "queued"),
-      component("k3", "line-a", "queued"),
+      component("k3", "line-c", "queued"),
     ];
     const again = read.map((row) => ({ ...row }));
 

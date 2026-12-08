@@ -55,8 +55,10 @@ describe("sending the presented bill's unanswered payment again", () => {
     expect(host.close).not.toHaveBeenCalled();
   });
 
-  it("shows the refusal on the sheet, in the no-cause words for a code it does not name", async () => {
-    const { host } = hostFor({ error: { code: "bill.not_open" } });
+  it("shows the refusal on the sheet, in the no-cause words for a refusal it does not word", async () => {
+    const { host } = hostFor({
+      error: { workingOrderId: "wo-1", code: "working_order.not_open", status: 409 },
+    });
     await new PresentedTender(host).resend();
     expect(host.refuse).toHaveBeenCalledExactlyOnceWith(1, "sale.error");
     expect(host.close).not.toHaveBeenCalled();
