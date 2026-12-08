@@ -1,9 +1,10 @@
-import type { Decimal } from "@waitron/shared";
+import type { Decimal, PendingDiscountView } from "@waitron/shared";
 import { html, nothing } from "lit";
 import type { TabLine } from "../api/kitchen-api.js";
 import { fill, t } from "../i18n/t.js";
 import type { AdjustDetail } from "../screens/till-table-order-screen.js";
 import { lineAdjustTarget, rowAdjustTarget } from "../state/adjust-target.js";
+import { discountsTakeTarget, discountsTakeWhole } from "../state/discounted-whole.js";
 import type { OrderLine, SelectedExtra } from "../state/working-order.js";
 import type { AdjustKind, AdjustTarget } from "./adjustment-dialog.js";
 import { dishesTarget, lineIdsOf, listedDishes } from "./basket-listed-lines.js";
@@ -20,15 +21,22 @@ export function basketLineActions(
   listed: TabLine,
   sent: boolean,
   listing: StoredLines,
+  discounts: readonly PendingDiscountView[],
 ) {
   const dishes = listedDishes(line, byId);
   if (dishes === null) return nothing;
+  const target = () => dishesTarget(dishes, listing, name);
+  const lineNos = new Set(dishes.map((dish) => dish.lineNo));
+  const lineIds = listing.lines
+    .filter((row) => lineNos.has(row.lineNo) || lineNos.has(row.parentLineNo ?? NaN))
+    .map((row) => row.id);
   return adjustActions(
     basket,
     "line",
     String(index),
     name,
-    () => dishesTarget(dishes, listing, name),
+    target,
+    !discountsTakeWhole(discounts, lineIds, target().total),
     sent,
     dishes.map((dish) => dish.id),
     !lineDetails && sent && dishes.every((dish) => dish.movable)
@@ -56,6 +64,7 @@ export function basketExtraActions(
   listedExtra: TabLine,
   sent: boolean,
   listing: StoredLines,
+  discounts: readonly PendingDiscountView[],
 ) {
   const name = fill(t("table.extra_of"), { extra: extra.name, dish: dishName });
   const dishes = listedDishes(line, byId);
@@ -67,9 +76,16 @@ export function basketExtraActions(
     )!;
     return { ...across, name };
   };
-  return adjustActions(basket, "extra", place, name, target, sent && dishes.length === 1, [
-    listedExtra.id,
-  ]);
+  return adjustActions(
+    basket,
+    "extra",
+    place,
+    name,
+    target,
+    !discountsTakeTarget(discounts, target()),
+    sent && dishes.length === 1,
+    [listedExtra.id],
+  );
 }
 
 function adjustActions(
@@ -78,6 +94,7 @@ function adjustActions(
   place: string,
   name: string,
   target: () => AdjustTarget,
+  discountable: boolean,
   sent: boolean,
   cancelIds: readonly string[],
   move: {
@@ -117,17 +134,21 @@ function adjustActions(
           </wt-button>`
         : nothing
     }
-    <wt-button
-      class="line-adjust"
-      size="sm"
-      variant="secondary"
-      data-comp-line=${row === "line" ? place : nothing}
-      data-comp-extra=${row === "extra" ? place : nothing}
-      aria-label=${`${t("comp.title")} · ${name}`}
-      @click=${() => emitBasketAdjustment(basket, "comp", target())}
-    >
-      ${t("comp.title")}
-    </wt-button>
+    ${
+      discountable
+        ? html`<wt-button
+            class="line-adjust"
+            size="sm"
+            variant="secondary"
+            data-comp-line=${row === "line" ? place : nothing}
+            data-comp-extra=${row === "extra" ? place : nothing}
+            aria-label=${`${t("comp.title")} · ${name}`}
+            @click=${() => emitBasketAdjustment(basket, "comp", target())}
+          >
+            ${t("comp.title")}
+          </wt-button>`
+        : nothing
+    }
   </div>`;
 }
 

@@ -286,3 +286,23 @@ it.each([
     );
   },
 );
+
+it("offers no Discount… on a Counter row its own discounts make free, and still offers it on a row only part free", async () => {
+  const props = { counterTicket: true, compactRows: true };
+  const comp = (id: string, lineId: string, takes: string) =>
+    onLine(id, lineId, { action: "comp", amount: null, lines: [{ lineId, takes }], takes });
+  const offered = async (discounts: PendingDiscountView[]) => {
+    const { el } = await basketWith(discounts, { extras: [baconPick] }, { props, lines: unsent });
+    expect(el.shadowRoot!.querySelectorAll(".order-lines > .draft-row")).toHaveLength(1);
+    return el.shadowRoot!.querySelectorAll("[data-comp-line]").length;
+  };
+
+  const whole = [
+    comp("d-1", "burger-1", "9.50"),
+    comp("d-2", "burger-2", "9.50"),
+    comp("d-3", "bacon-1", "1.50"),
+    comp("d-4", "bacon-2", "1.50"),
+  ];
+  expect(await offered(whole)).toBe(0);
+  expect(await offered(whole.slice(0, 3))).toBe(1);
+});

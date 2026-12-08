@@ -66,6 +66,7 @@ import {
   sentRowPortionKey,
 } from "../state/portion-groups.js";
 import { type SentRow, formsOneSentRow } from "../state/sent-sections.js";
+import { discountsTakeTarget } from "../state/discounted-whole.js";
 
 export function stationAllowsChange(row: TabLine): boolean {
   return (
@@ -658,6 +659,7 @@ export class TableOrderSentDishes {
       ownName: this.options.nameForLine(this.#host.lines.find((row) => row.id === extra.lineId)!),
     }));
     if (members[0]!.kind === "cancelled_charged" && members.length > 1) target.unitTotal = null;
+    if (discountsTakeTarget(this.options.shownBill()?.discounts ?? [], target)) return;
     return target;
   }
 

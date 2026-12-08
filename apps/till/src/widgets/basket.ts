@@ -899,6 +899,7 @@ export class TillBasket extends LitElement {
       listed,
       sent,
       listing,
+      this.discounts?.discounts ?? [],
     );
   }
 
@@ -920,6 +921,7 @@ export class TillBasket extends LitElement {
       listedExtra,
       sent,
       listing,
+      this.discounts?.discounts ?? [],
     );
   }
 

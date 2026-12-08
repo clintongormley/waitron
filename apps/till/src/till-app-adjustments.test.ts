@@ -6189,6 +6189,20 @@ describe("A1762 two sent Croquettes, one made free", () => {
     await flush(el);
   }
 
+  it("offers no Discount… on the free row, which has nothing left to take off, and offers it on the other", async () => {
+    const offers = async (lineId: string) => {
+      const { el, order } = await openPair();
+      await openSentDetails(sentPanel(el), lineId);
+      await order.updateComplete;
+      const offered = [sentAction(order, "void") !== null, sentAction(order, "comp") !== null];
+      cleanupWidgets();
+      return offered;
+    };
+
+    expect(await offers("line-1")).toEqual([true, false]);
+    expect(await offers("line-2")).toEqual([true, true]);
+  });
+
   it("draws two rows, and Discount… on the other sends its one line, which the box applies", async () => {
     const { el, order } = await openPair({
       previewAdjustment: vi.fn().mockResolvedValue(
