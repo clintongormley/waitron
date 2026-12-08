@@ -705,15 +705,14 @@ it("at 390px period cards keep their swatches and menus inside the available wid
   }
 });
 
-it("opens a period link when the pointer moves slightly during a click", async () => {
+it("opens a period from its draggable link", async () => {
   const el = await mount(answering());
   const grid = await loaded(el);
-  const link = grid.shadowRoot!.querySelector('tr[data-row-key="period:p1"] a.row-activate');
-  expect(link).not.toBeNull();
-  await userEvent.dragAndDrop(link!, link!, {
-    sourcePosition: { x: 8, y: 12 },
-    targetPosition: { x: 20, y: 12 },
-  });
+  const link = grid.shadowRoot!.querySelector<HTMLAnchorElement>(
+    'tr[data-row-key="period:p1"] a.row-activate',
+  )!;
+  expect(link.draggable).toBe(true);
+  await userEvent.click(link);
   await expect.poll(() => dialogOf(el)?.period?.id).toBe("p1");
 });
 

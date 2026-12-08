@@ -1055,7 +1055,7 @@ describe("the device table", () => {
     });
   });
 
-  it("opens the device row link after slight pointer movement while printers have failed", async () => {
+  it("opens the draggable device row link while printers have failed", async () => {
     history.replaceState(null, "", "/devices");
     const { el: host } = await mountWidget<DevicesLeaveHost>("devices-screen-leave-test-host", {
       api: stubApi({
@@ -1078,10 +1078,8 @@ describe("the device table", () => {
     ]);
     const link = links[0]!;
     const push = vi.spyOn(history, "pushState");
-    await userEvent.dragAndDrop(link, link, {
-      sourcePosition: { x: 8, y: 12 },
-      targetPosition: { x: 20, y: 12 },
-    });
+    expect(link.draggable).toBe(true);
+    await userEvent.click(link, { position: { x: 8, y: 12 } });
     await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).not.toBeNull());
     const modal = q(el, "[data-test=edit-device-modal]")!;
     expect(modal.getAttribute("heading")).toBe(heading);

@@ -617,7 +617,6 @@ export class PeriodsList extends LitElement {
                           : "department-cell"}
                     .rowHref=${(row: PeriodRow) =>
                       !this.readOnly && row.kind === "period" ? periodPath(row.id) : null}
-                    .rowLinkDraggable=${false}
                     .rowClick=${this.readOnly ? undefined : (row: PeriodRow, opener: HTMLElement) => this.edit(row, opener)}
                     .rowClickLabel=${(row: PeriodRow) => format("painter.edit_period", { name: row.name })}
                     .rowActivation=${(row: PeriodRow) => (row.kind === "period" ? "click" : "none")}

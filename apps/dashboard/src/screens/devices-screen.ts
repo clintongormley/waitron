@@ -1868,7 +1868,6 @@ export class DevicesScreen extends LitElement {
       .columns=${columns}
       .rowKey=${(d: DeviceRow) => d.id}
       .rowHref=${(d: DeviceRow) => devicesAddress(this.profileFilterId, d.id)}
-      .rowLinkDraggable=${false}
       .rowClick=${(d: DeviceRow, opener: HTMLElement) => void this.#editFromList(d, opener)}
       .rowClickLabel=${(d: DeviceRow) => fill("devices.edit_title", { name: d.label })}
       .emptyMessage=${t("devices.no_devices")}

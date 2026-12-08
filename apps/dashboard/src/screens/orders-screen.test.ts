@@ -719,7 +719,7 @@ describe("dashboard Orders", () => {
     expect(el.shadowRoot!.querySelector("dashboard-order-detail-dialog")?.orderId).toBe(ROW.id);
   });
 
-  it("A1844 opens one named link per row and keeps Back and Forward after slight pointer movement", async () => {
+  it("A1844 drags a named order link and opens it on click with Back and Forward", async () => {
     const list = "/orders/status/paid/q/gin%20";
     const address = `/orders/order/${ROW.id}/status/paid/q/gin%20`;
     history.replaceState(null, "", list);
@@ -743,13 +743,23 @@ describe("dashboard Orders", () => {
       [address, "View details: A/12"],
     ]);
     const link = links[0]!;
-    await userEvent.dragAndDrop(link, link, {
-      sourcePosition: { x: 8, y: 12 },
-      targetPosition: { x: 20, y: 12 },
-    });
     const detail = el.shadowRoot!.querySelector("dashboard-order-detail-dialog")!;
     const modal = () =>
       detail.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+    let draggedUrl: string | undefined;
+    link.addEventListener("dragstart", (event) => {
+      draggedUrl = event.dataTransfer?.getData("text/uri-list");
+    });
+    await userEvent.dragAndDrop(link, link, {
+      sourcePosition: { x: 8, y: 12 },
+      targetPosition: { x: 32, y: 12 },
+    });
+    await el.updateComplete;
+    expect(draggedUrl).toBe(new URL(address, location.origin).href);
+    expect(location.pathname).toBe(list);
+    expect(modal().open).toBe(false);
+
+    await userEvent.click(link, { position: { x: 8, y: 12 } });
     await expect.poll(() => modal().open).toBe(true);
     expect(location.pathname).toBe(address);
     expect(guard.position.index).toBe(1);

@@ -3817,7 +3817,6 @@ export class PrintersScreen extends LitElement {
             .rowKey=${(r: PrinterTableRow) => `${r.kind}:${printerRowId(r)}`}
             .rowHref=${(r: PrinterTableRow) =>
               `/printers/view/printers/printer/${encodePathSegment(printerRowId(r))}`}
-            .rowLinkDraggable=${false}
             .rowCellParts=${() => "printer-list-cell"}
             .rowClick=${(r: PrinterTableRow, opener: HTMLElement) =>
               this.#showPrinterStatus(printerRowId(r), opener)}
