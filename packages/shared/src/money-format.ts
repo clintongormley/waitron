@@ -8,7 +8,8 @@ function euroFormatter(locale: string, whole = false): Intl.NumberFormat {
     formatter = new Intl.NumberFormat(locale, {
       style: "currency",
       currency: "EUR",
-      signDisplay: "negative",
+      // The ES2022 Intl declarations predate the negative sign option.
+      signDisplay: "negative" as Intl.NumberFormatOptions["signDisplay"],
       ...(whole ? { maximumFractionDigits: 0 } : {}),
     });
     cache.set(locale, formatter);
