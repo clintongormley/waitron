@@ -71,7 +71,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-full-screen-panel` keeps the header and footer in view while the body scrolls. [Source](../../packages/ui/src/components/wt-full-screen-panel.ts)
 - `wt-top-bar` gives a screen its title, back or close action and a trailing action. [Source](../../packages/ui/src/components/wt-top-bar.ts)
 - `wt-foot-button-bar` lays out the primary actions and secondary link at the foot of a panel. [Source](../../packages/ui/src/components/wt-foot-button-bar.ts)
-- `SidewaysFoot` tells a till screen whether the phone is on its side, where the screen draws its foot as a row with the main button last, and puts focus back on a foot button that the turn draws afresh. [Source](../../apps/till/src/widgets/sideways-foot.ts)
+- `SidewaysFoot` tells a till screen whether the phone is on its side, where the screen draws its foot as a row with the main button last, and focuses the new copy of a marked foot button that held focus when an update leaves nothing in the screen focused ([the exact rule](design-system.md#full-screen-panels-and-payment-controls)). [Source](../../apps/till/src/widgets/sideways-foot.ts)
 - `wt-selecting-header` shows the selected count and Cancel. Its dashboard layout keeps the actions above the table while you scroll and moves secondary actions under More actions on a narrow table. See **3 selected** below the course headings.
 - `wt-dialog` opens a modal with a heading, body and footer. Use `form-width` for a short form, as in **Card readers** → **Add reader**. Select **Open dialog** to see **Void sale**.
 - `wt-modal` sizes a dialog for a form. Select **Open form modal** to see **Add printer**.

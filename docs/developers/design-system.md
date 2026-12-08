@@ -560,8 +560,11 @@ beside the actions assumes the foot holds only the actions and the link.
 
 On the till, a screen that puts its foot's main button last on a sideways phone reads the turn from
 `SidewaysFoot` (`apps/till/src/widgets/sideways-foot.ts`), not from its own media query. Give it the
-start of the foot buttons' `data-` attribute: when an update draws the focused foot button afresh,
-it focuses the new copy, unless something else in the screen took focus meanwhile.
+start of the foot buttons' `data-` attribute; it follows only a `wt-button` placed directly in a
+`wt-foot-button-bar` in the screen's own shadow tree. If such a button carrying that attribute held
+focus when an update began, and, once the new button with the same attribute name has drawn, nothing
+in the screen's own shadow tree holds focus, it focuses that new button. Focus on the screen's
+slotted content, or elsewhere on the page, counts as nothing held.
 
 `wt-choice-tile` exposes its own pressed state and native click, so a group can allow one choice or
 several without changing the tile. `check-position="none"` is for an immediate action and, on a tile
