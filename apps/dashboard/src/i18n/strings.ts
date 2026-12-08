@@ -1,5 +1,6 @@
 import { catalanOrders, valencianOrders } from "./strings/orders.js";
 import { catalanOverview, valencianOverview } from "./strings/overview.js";
+import { catalanSales, valencianSales } from "./strings/sales.js";
 import { catalanCataloguePages, valencianCataloguePages } from "./strings/catalogue-pages.js";
 import { catalanProductDialogs, valencianProductDialogs } from "./strings/product-dialogs.js";
 import { catalanProducts, valencianProducts } from "./strings/products.js";
@@ -3513,12 +3514,10 @@ export const en = {
   "sales.amount": "Amount",
   "sales.tip": "Tips",
   "sales.deferred_payments": "Deferred payment",
-  "sales.tip_total": "Tips total",
   "sales.vat_title": "VAT by rate",
   "sales.rate": "Rate",
   "sales.base": "Base",
   "sales.tax": "VAT",
-  "sales.tax_total": "VAT total",
   "sales.gross_total": "Gross total",
   "sales.counts_title": "Records",
   "sales.bills_closed": "Bills closed",
@@ -8945,12 +8944,10 @@ export const es: Record<StringKey, string> = {
   "sales.amount": "Importe",
   "sales.tip": "Propinas",
   "sales.deferred_payments": "Pago aplazado",
-  "sales.tip_total": "Total propinas",
   "sales.vat_title": "IVA por tipo",
   "sales.rate": "Tipo",
   "sales.base": "Base",
   "sales.tax": "IVA",
-  "sales.tax_total": "Total IVA",
   "sales.gross_total": "Total bruto",
   "sales.counts_title": "Registros",
   "sales.bills_closed": "Cuentas cerradas",
@@ -10871,6 +10868,7 @@ export const regionalDashboardCatalogues = {
     ...catalanSetMenus,
     ...catalanOrders,
     ...catalanOverview,
+    ...catalanSales,
   },
   "ca-ES-valencia": {
     ...valencianSignInAndShell,
@@ -10892,6 +10890,7 @@ export const regionalDashboardCatalogues = {
     ...valencianSetMenus,
     ...valencianOrders,
     ...valencianOverview,
+    ...valencianSales,
   },
 };
 

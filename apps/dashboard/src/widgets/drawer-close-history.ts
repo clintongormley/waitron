@@ -147,6 +147,8 @@ export class DrawerCloseHistory extends LitElement {
                 name="drawerId"
                 show-empty-option
                 search="auto"
+                searchPlaceholder=${t("categories.combobox_search")}
+                noResultsLabel=${t("categories.combobox_no_results")}
                 .options=${[{ value: "", label: t("sales.drawer_all") }, ...drawers.map(([value, label]) => ({ value, label }))]}
                 .value=${this.drawerId}
                 @wt-change=${(event: CustomEvent<{ value: string }>) => {

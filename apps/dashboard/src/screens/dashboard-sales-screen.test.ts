@@ -12,6 +12,7 @@ import type { DashboardApi } from "../api/client.js";
 import type { DailyCloseDto, SalesOverview, SalesPeriodDto } from "../api/reporting-api.js";
 import { setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
+import { catalanSales } from "../i18n/strings/sales.js";
 import { codeMessage } from "../i18n/codes.js";
 import { today } from "../date-utils.js";
 import { SalesScreen } from "./dashboard-sales-screen.js";
@@ -149,6 +150,24 @@ afterEach(() => {
 });
 
 describe("dashboard-sales-screen", () => {
+  it("shows Catalan headings for one trading day and a custom period", async () => {
+    setLocale("ca-ES");
+    const api = stubApi();
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+    await flush(el);
+    const root = el.shadowRoot!;
+    expect(root.querySelector("h1")?.textContent?.trim()).toBe("Vendes i cobraments");
+    expect(root.querySelector("[data-test=tender-table]")?.getAttribute("aria-label")).toBe(
+      "Cobraments per dispositiu",
+    );
+
+    await setDate(el, "to", "2030-06-15");
+    await flush(el);
+    expect(
+      root.querySelector("[data-test=period] [data-test=vat-table]")?.getAttribute("aria-label"),
+    ).toBe(catalanSales["sales.vat_title"]);
+  });
+
   it("sorts outside payments by bill, actual payment time, terminal, reference and refunded amount", async () => {
     const payment = {
       id: "earlier",
@@ -446,6 +465,7 @@ describe("dashboard-sales-screen", () => {
   });
 
   it("renders the per-device tender table, VAT-by-rate table, counts and top sellers on a single day", async () => {
+    setLocale("es-ES");
     const api = stubApi();
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
     await flush(el);
@@ -466,7 +486,7 @@ describe("dashboard-sales-screen", () => {
     // VAT-by-rate table with per-rate rows and the base/tax/gross totals.
     expect(root.querySelector("[data-test=vat-table]")).not.toBeNull();
     expect(reportRoot(root, "vat").querySelector('[data-row-key="21.00"]')!.textContent).toContain(
-      "21%",
+      "21\u00a0%",
     );
     expect(reportRoot(root, "vat").querySelector("tfoot td:first-of-type")!.textContent).toContain(
       "150,00\u00a0€",
@@ -564,8 +584,13 @@ describe("dashboard-sales-screen", () => {
     );
   });
 
-  it("shows percent labels and sorts VAT by rate, with every column visible", async () => {
-    setLocale("en-GB");
+  it.each([
+    ["en-GB", "%"],
+    ["es-ES", "\u00a0%"],
+    ["ca-ES", "\u00a0%"],
+    ["ca-ES-valencia", "\u00a0%"],
+  ])("localizes VAT rates and sorts them by percentage (%s)", async (locale, suffix) => {
+    setLocale(locale);
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api: stubApi() });
     await flush(el);
     const vat = el.shadowRoot!.querySelector("wt-data-table[data-test=vat-table]");
@@ -575,7 +600,7 @@ describe("dashboard-sales-screen", () => {
     await userEvent.click(page.elementLocator(root.querySelector('[data-sort="rate"]')!));
     expect(
       [...root.querySelectorAll("tbody th[scope=row]")].map((cell) => cell.textContent!.trim()),
-    ).toEqual(["10%", "21%"]);
+    ).toEqual([`10${suffix}`, `21${suffix}`]);
     expect(root.querySelector('[aria-sort="ascending"]')?.getAttribute("part")).toBe("column-rate");
   });
 

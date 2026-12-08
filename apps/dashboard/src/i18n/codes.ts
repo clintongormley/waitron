@@ -484,8 +484,10 @@ export const CODE_MESSAGES: Readonly<
     es: "No se puede leer la zona horaria o el corte del día del local.",
   },
   "sale_classification.invalid": {
-    en: "Today's categories could not be read: a product's category setup is inconsistent. The report at time of sale still works.",
-    es: "No se pudieron leer las categorías actuales: la configuración de categorías de un producto no es coherente. El informe en el momento de la venta sigue funcionando.",
+    en: "Current categories could not be read: a product's category setup is inconsistent.",
+    es: "No se pudieron leer las categorías actuales: la configuración de categorías de un producto no es coherente.",
+    "ca-ES":
+      "No s’han pogut llegir les categories actuals: la configuració de categories d’un producte no és coherent.",
   },
 
   "printer.probe_busy": {
@@ -1433,6 +1435,8 @@ export const CODE_MESSAGES: Readonly<
   "drawer.close_not_found": {
     en: "This drawer close is unavailable.",
     es: "Este cierre de caja no está disponible.",
+    "ca-ES": "Aquest tancament del calaix no està disponible.",
+    "ca-ES-valencia": "Este tancament del calaix no està disponible.",
   },
   "working_order.not_found": {
     en: "That bill was not found",

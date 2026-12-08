@@ -7,7 +7,7 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { saveFile, baseStyles, pageTitleStyles, type DataTableColumn } from "@waitron/ui";
-import { formatAbsoluteDate, formatMoney, subscribeLocalDay } from "@waitron/shared";
+import { formatAbsoluteDate, formatMoney, formatPercent, subscribeLocalDay } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-data-table.js";
@@ -744,13 +744,12 @@ export class SalesScreen extends LitElement {
   }
 
   #renderVat(vat: VatSummaryDto): TemplateResult {
-    const rate = new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 2 });
     const columns: DataTableColumn<VatRateRow>[] = [
       {
         key: "rate",
         label: t("sales.rate"),
         rowHeader: true,
-        cell: (row) => `${rate.format(Number(row.rate))}%`,
+        cell: (row) => formatPercent(Number(row.rate), currentLocale()),
         sortValue: (row) => Number(row.rate),
       },
       {

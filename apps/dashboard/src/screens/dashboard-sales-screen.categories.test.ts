@@ -643,7 +643,7 @@ describe("dashboard-sales-screen — category report", () => {
     expect(q(el, "categories-empty")!.textContent!.trim()).toBe("No hay ventas en este intervalo.");
   });
 
-  it("explains a current report refused for today's categories, and leaves the rest of the screen alone", async () => {
+  it("explains a refused current report and preserves the daily close", async () => {
     setLocale("en");
     const api = stubApi({
       getCategorySales: vi.fn(async (_f: string, _t: string, mode: string) => {
@@ -656,9 +656,9 @@ describe("dashboard-sales-screen — category report", () => {
     await flush(el);
     const message = q(el, "categories-error")!;
     expect(message.getAttribute("role")).toBe("alert");
-    expect(message.textContent!.trim()).toBe(codeMessage("sale_classification.invalid", "en"));
-    expect(message.textContent).toContain("categories");
-    expect(message.textContent).toContain("at time of sale");
+    expect(message.textContent!.trim()).toBe(
+      "Current categories could not be read: a product's category setup is inconsistent.",
+    );
     expect(q(el, "category-table")).toBeNull();
     expect(q(el, "error")).toBeNull();
     expect(q(el, "daily-close")).not.toBeNull();
@@ -672,10 +672,10 @@ describe("dashboard-sales-screen — category report", () => {
   it("has an English and a Spanish sentence for a refused current report", () => {
     const generic = codeMessage("test.unmapped_code", "en");
     expect(codeMessage("sale_classification.invalid", "en")).not.toBe(generic);
-    expect(codeMessage("sale_classification.invalid", "es")).not.toBe(
-      codeMessage("test.unmapped_code", "es"),
-    );
-    expect(codeMessage("sale_classification.invalid", "es")).toContain("momento de la venta");
+    const spanishRefusal = codeMessage("sale_classification.invalid", "es");
+    expect(spanishRefusal).not.toBe(codeMessage("test.unmapped_code", "es"));
+    expect(spanishRefusal).not.toContain("momento de la venta");
+    expect(spanishRefusal).toMatch(/^[^.]+\.$/);
   });
 
   it("drops the refusal when a refresh after the menu is fixed succeeds", async () => {
