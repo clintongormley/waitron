@@ -33,7 +33,7 @@ export interface BillPaymentAsk {
   method: "cash" | "card";
   /** Cash only: the money handed over. */
   tendered?: string;
-  /** What the payer adds as a tip on top of what the allocation's own rule makes one. */
+  /** Card only: what the payer adds as a tip on top of what the allocation's own rule makes one. */
   addedTip?: string;
 }
 

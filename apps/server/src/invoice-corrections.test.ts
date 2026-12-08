@@ -31,9 +31,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
   businessDayAt,
   workingOrderId as brandOrderId,
-  centsToDecimal,
   decimal,
-  decimalToCents,
   deviceOrigin,
   saleId as brandSaleId,
 } from "@waitron/shared";
@@ -45,7 +43,7 @@ import { resolveTransactionScope } from "./find-bill-transactions.js";
 import { parkOrder } from "./working-order-open.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
-import { refundSettledTender } from "./tender-refunds.js";
+import { captureFor, refundSettledTender } from "./tender-refunds.js";
 import { carryNewTenderRefund } from "./tender-refund-completion.js";
 import { reserveTenderRefund } from "./tender-refund-reservation.js";
 import {
@@ -136,7 +134,7 @@ useVenueDb({
 });
 
 /** A counter order of `dish`, paid through the till in `parts` (cash, or a hand-keyed card), each
- * part with `tip` on top; its invoice, issued unpaid when `parts` is empty. */
+ * card part with `tip` on top; its invoice, issued unpaid when `parts` is empty. */
 async function soldForCash(
   dish: string | readonly string[],
   parts: readonly (string | { card: string })[],
@@ -170,22 +168,23 @@ async function soldForCash(
   return brandSaleId(sale!.id);
 }
 
+/** Pays the bill in `parts` (cash, or a hand-keyed card), each card part with `tip` on top. */
 async function payFor(id: string, parts: readonly (string | { card: string })[], tip = "0.00") {
+  if (tip !== "0.00" && parts.every((part) => typeof part === "string"))
+    throw new Error("Only a card part can carry a tip");
   for (const part of parts) {
     const applied = typeof part === "string" ? part : part.card;
-    const tendered = centsToDecimal(
-      decimalToCents(decimal(applied)) + decimalToCents(decimal(tip)),
-    );
+    const partTip = typeof part === "string" ? "0.00" : tip;
     const paid = await send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/payments`, {
       submissionId: randomUUID(),
       kind: "contribution",
       amount: applied,
       ...(typeof part === "string"
-        ? { method: "cash", tendered }
+        ? { method: "cash", tendered: applied }
         : { method: "card", entry: "manual" }),
       applied,
-      tip,
-      ...(tip === "0.00" ? {} : { addedTip: tip }),
+      tip: partTip,
+      ...(partTip === "0.00" ? {} : { addedTip: partTip }),
       expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, id)),
     });
     expect(paid.status).toBe(200);
@@ -292,7 +291,7 @@ async function giveBack(
   }: { submissionId?: string; tipAmount?: string } = {},
 ) {
   return inTx(venue, async (tx) => {
-    const [cash] = await readRefundableTenders(tx, saleId);
+    const [tender] = await readRefundableTenders(tx, saleId);
     const reading = venue.clock.now();
     const begun = await reserveTenderRefund(
       tx,
@@ -300,10 +299,11 @@ async function giveBack(
       saleId,
       {
         submissionId,
-        tenderId: cash!.tenderId,
+        tenderId: tender!.tenderId,
         appliedAmount: amount,
         tipAmount,
         reason: "Goodwill",
+        ...(tender!.manual ? { manualConfirmed: true } : {}),
         ...(correctionId === undefined
           ? {}
           : {
@@ -315,7 +315,9 @@ async function giveBack(
       { backend: venue.backend, reading },
     );
     if (!begun.replayed)
-      await carryNewTenderRefund(tx, deps(), venue.cfg.nodeId, reading, begun.refund);
+      await carryNewTenderRefund(tx, deps(), venue.cfg.nodeId, reading, begun.refund, {
+        manualPaymentRef: async (refund) => (await captureFor(tx, refund))!.paymentRef,
+      });
     return { id: begun.refund.id, replayed: begun.replayed };
   });
 }
@@ -827,7 +829,7 @@ describe("readCorrectableNow", () => {
 
 describe("a correction's legs", () => {
   it("refuses an ordinary refund on a ticket with an unfinished correction, and allows it once the correction ends", async () => {
-    const saleId = await soldForCash("Rib steak", ["12.10"], "3.00");
+    const saleId = await soldForCash("Rib steak", [{ card: "12.10" }], "3.00");
     const earlier = { submissionId: randomUUID(), amount: "1.00" };
     // A tip alone: the ordinary refund Correct invoice never takes.
     const ordinary = (submissionId: string, amount: string) =>
@@ -921,7 +923,7 @@ describe("a correction's leg refuses", () => {
   it("a tip", async () => {
     const saleId = await soldForCash("Rib steak", []);
     const [sale] = await venue.db.select().from(sales).where(eq(sales.id, saleId));
-    await payFor(sale!.workingOrderId!, ["12.10"], "1.00");
+    await payFor(sale!.workingOrderId!, [{ card: "12.10" }], "1.00");
     const { correction } = await open(saleId, { submissionId: randomUUID(), gross: "12.10" });
     await refusedWithNothingWritten(
       () => giveBack(saleId, "12.10", correction.id, { tipAmount: "1.00" }),
@@ -1371,8 +1373,8 @@ describe("a correction's cash", () => {
     });
   });
 
-  it("gives the next €10 from the second payment once the first holds only its €1 tip, counting no tip as cash left", async () => {
-    const saleId = await soldForCash("Set menu", ["20.00", "20.00"], "1.00");
+  it("gives the next €10 from the second payment once the first is emptied", async () => {
+    const saleId = await soldForCash("Set menu", ["20.00", "20.00"]);
     const paidInOrder = await inTx(venue, (tx) => readRefundableTenders(tx, saleId));
     const { correction } = await open(saleId, { submissionId: randomUUID(), gross: "30.00" });
     await refusedWithNothingWritten(() => cash(correction.id, "40.01"), {
@@ -1397,10 +1399,10 @@ describe("a correction's cash", () => {
     expect(given.correction).toMatchObject({ state: "filed", moneyBack: "30.00" });
   });
 
-  it("gives €1.05 from the later payment of a €12.10 steak once €5 has emptied the first, leaving its tip", async () => {
+  it("gives €1.05 from the later payment of a €12.10 steak once €5 has emptied the first", async () => {
     const saleId = await soldForCash("Rib steak", []);
     const [sale] = await venue.db.select().from(sales).where(eq(sales.id, saleId));
-    await payFor(sale!.workingOrderId!, ["5.00"], "1.00");
+    await payFor(sale!.workingOrderId!, ["5.00"]);
     await payFor(sale!.workingOrderId!, ["7.10"]);
     const { correction } = await open(saleId, { submissionId: randomUUID(), gross: "6.05" });
     await cash(correction.id, "5.00");

@@ -3454,7 +3454,7 @@ export class TillTableOrderScreen extends LitElement {
       tipsEnabled: this.tipsEnabled && this.takesPayment,
       busy: this.overpaidBusy,
       onGiveBack: (excess) => this.#dispatch("table-give-back", { excess }),
-      onKeepAsTip: (overpaid) => this.#dispatch("keep-as-tip", { overpaid }),
+      onKeepAsTip: (overpaid, tip) => this.#dispatch("keep-as-tip", { overpaid, tip }),
     });
   }
 

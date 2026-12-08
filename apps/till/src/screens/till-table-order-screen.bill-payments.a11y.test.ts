@@ -9,6 +9,7 @@ import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { openTableMenu } from "./till-table-order-screen.bill-switcher.test-helpers.js";
+import { cardPaymentOf } from "../../test/bill-pay-app.js";
 
 beforeEach(() => setLocale("es-ES"));
 afterEach(cleanupWidgets);
@@ -222,6 +223,7 @@ describe.each(["light", "dark"] as const)(
             received: "15.00",
             outstanding: "-5.00",
             overpaid: "5.00",
+            payments: [cardPaymentOf({ applied: "15.00" })],
           },
           tipsEnabled: true,
         },

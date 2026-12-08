@@ -19,14 +19,7 @@ import { loginWithPin } from "@waitron/identity";
 import { recordReplacement } from "@waitron/core";
 import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import {
-  centsToDecimal,
-  decimal,
-  decimalToCents,
-  saleId as brandSaleId,
-  seriesId as brandSeriesId,
-  type SaleId,
-} from "@waitron/shared";
+import { saleId as brandSaleId, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
 import {
   createDepartment,
   createServiceZone,
@@ -115,8 +108,8 @@ async function serveOnly(zoneId: string) {
   });
 }
 
-/** A €10.00 croquettes order paid through the till in `parts`, each with `tip`; issued unpaid when
- * `parts` is empty. `where` names another zone and its croquettes offer. */
+/** A €10.00 croquettes order paid through the till in `parts`, each card with `tip`; issued unpaid
+ * when `parts` is empty. `where` names another zone and its croquettes offer. */
 async function sold(
   parts: readonly (string | { card: string } | { reader: string })[],
   where?: { zoneId: string; croquettes: string },
@@ -138,17 +131,17 @@ async function sold(
   if (parts.length === 0) await issueOrderInvoice(deps, venue.cfg, id, venue.operatorId);
   for (const part of parts) {
     const amount = typeof part === "string" ? part : "card" in part ? part.card : part.reader;
-    const withTip = centsToDecimal(decimalToCents(decimal(amount)) + decimalToCents(decimal(tip)));
+    const partTip = typeof part === "string" ? "0.00" : tip;
     const paid = await send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/payments`, {
       submissionId: randomUUID(),
       kind: "contribution",
       amount,
       ...(typeof part === "string"
-        ? { method: "cash", tendered: withTip }
+        ? { method: "cash", tendered: amount }
         : { method: "card", entry: "card" in part ? "manual" : "reader" }),
       applied: amount,
-      tip,
-      ...(tip === "0.00" ? {} : { addedTip: tip }),
+      tip: partTip,
+      ...(partTip === "0.00" ? {} : { addedTip: partTip }),
       expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, id)),
     });
     expect(paid.status).toBe(200);
@@ -1294,6 +1287,11 @@ function plainRefund(
   });
 }
 
+async function tenderOf(saleId: string) {
+  const [tender] = await inTx(venue, (tx) => readRefundableTenders(tx, saleId));
+  return tender!.tenderId;
+}
+
 async function cashOf(saleId: string) {
   return (await inTx(venue, (tx) => readRefundableTenders(tx, saleId))).find(
     (row) => row.method === "cash",
@@ -1420,8 +1418,8 @@ describe("Refund a payment gives back only what Correct invoice would not take n
   });
 
   it("gives back a tip alone while payment money is left, and refuses all the money with its tip", async () => {
-    const saleId = await sold(["10.00"], undefined, { tip: "2.00" });
-    const tenderId = await cashOf(saleId);
+    const saleId = await sold([{ reader: "10.00" }], undefined, { tip: "2.00" });
+    const tenderId = await tenderOf(saleId);
     await refusedWithNothingWritten(
       saleId,
       tenderId,

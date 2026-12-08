@@ -605,7 +605,8 @@ describe("a cancelled dish's money on a full invoice goes on its corrective (D5)
   it("on a full invoice held from sending, offers every choice, files the cancel's money as one R1, and Refund a payment sends the cancel's money to Correct invoice", async () => {
     const tipped = await tabWith(venue, "Steak", "House salad");
     await fixture.chooseFullInvoice(venue, tipped);
-    await payPart(tipped, { cash: "37.00" }, { tendered: "39.00", addedTip: "2.00", tip: "2.00" });
+    await payPart(tipped, { cash: "36.00" });
+    await payPart(tipped, { reader: "1.00" }, { addedTip: "2.00", tip: "2.00" });
     const tippedSale = await fixture.saleOf(venue, tipped);
     const cancelId = await cancelSteak(tipped);
     await inTx(venue, (tx) => heldFromSending(tx, tippedSale));
@@ -614,10 +615,11 @@ describe("a cancelled dish's money on a full invoice goes on its corrective (D5)
     const { view, steak } = await steakOf(tippedSale);
     expect(steak).toMatchObject(open);
     expect(view.choices).toEqual({ dishes: open, goodwill: open, extra: open });
-    const extra = await routePreview(tippedSale, ask("extra", "2.00"));
+    const card = await tenderOf(tippedSale, "card");
+    const extra = await routePreview(tippedSale, ask("extra", "2.00", { way: card }));
     expect(extra.status, JSON.stringify(extra.json)).toBe(200);
     expect((extra.json as unknown as GiveBackPlan).parts).toEqual([
-      { kind: "extra", amount: "2.00", way: "cash" },
+      { kind: "extra", amount: "2.00", way: card },
     ]);
 
     const cash = await tenderOf(tippedSale, "cash");
@@ -643,7 +645,8 @@ describe("a cancelled dish's money on a full invoice goes on its corrective (D5)
   it("on a full invoice another box filed that AEAT has not answered, offers every choice, files the cancel's money as one R1 at once, and Refund a payment sends the cancel's money to Correct invoice", async () => {
     const tipped = await tabWith(venue, "Steak", "House salad");
     await fixture.chooseFullInvoice(venue, tipped);
-    await payPart(tipped, { cash: "37.00" }, { tendered: "39.00", addedTip: "2.00", tip: "2.00" });
+    await payPart(tipped, { cash: "36.00" });
+    await payPart(tipped, { reader: "1.00" }, { addedTip: "2.00", tip: "2.00" });
     const tippedSale = await fixture.saleOf(venue, tipped);
     const cancelId = await cancelSteak(tipped);
     await takeOver(venue);
@@ -658,10 +661,11 @@ describe("a cancelled dish's money on a full invoice goes on its corrective (D5)
     expect(view.choices).toEqual({ dishes: open, goodwill: open, extra: open });
     const preview = (request: GiveBackRequest) =>
       send(app, adminCookie, "POST", `/api/transactions/${tippedSale}/give-back/preview`, request);
-    const extra = await preview(ask("extra", "2.00"));
+    const card = await tenderOf(tippedSale, "card");
+    const extra = await preview(ask("extra", "2.00", { way: card }));
     expect(extra.status, JSON.stringify(extra.json)).toBe(200);
     expect((extra.json as unknown as GiveBackPlan).parts).toEqual([
-      { kind: "extra", amount: "2.00", way: "cash" },
+      { kind: "extra", amount: "2.00", way: card },
     ]);
 
     const cash = await tenderOf(tippedSale, "cash");
@@ -693,7 +697,8 @@ describe("a cancelled dish's money on a full invoice goes on its corrective (D5)
   it("while the box's records need checking, refuses the cancel's money and goodwill on every route alike, and the extra still goes back", async () => {
     const tipped = await tabWith(venue, "Steak", "House salad");
     await fixture.chooseFullInvoice(venue, tipped);
-    await payPart(tipped, { cash: "37.00" }, { tendered: "39.00", addedTip: "2.00", tip: "2.00" });
+    await payPart(tipped, { cash: "36.00" });
+    await payPart(tipped, { reader: "1.00" }, { addedTip: "2.00", tip: "2.00" });
     const saleId = await fixture.saleOf(venue, tipped);
     const cancelId = await cancelSteak(tipped);
     const { steak } = await steakOf(saleId);
@@ -745,10 +750,11 @@ describe("a cancelled dish's money on a full invoice goes on its corrective (D5)
     expect(correctivesOf(saleId)).toEqual([]);
     expect(drawerCents()).toBe(drawer);
 
-    const extra = await give(saleId, await giveBody(saleId, ask("extra", "2.00")));
+    const card = await tenderOf(saleId, "card");
+    const extra = await give(saleId, await giveBody(saleId, ask("extra", "2.00", { way: card })));
     expect(extra.status, JSON.stringify(extra.json)).toBe(200);
     expect(moneyOf(saleId)).toEqual([
-      { applied: 0, method: "cash", state: "completed", leg: 0, cancel: null },
+      { applied: 0, method: "card", state: "completed", leg: 0, cancel: null },
     ]);
     expect(correctivesOf(saleId)).toEqual([]);
   });

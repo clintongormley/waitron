@@ -170,6 +170,8 @@ function preview(billId: string, body: unknown): Promise<Answer> {
 
 const payInCash = (billId: string, amount: string, ownReceipt = false) =>
   fixture.payInCash(venue, billId, amount, ownReceipt);
+const payByCard = (billId: string, amount: string, ownReceipt = false) =>
+  fixture.payByCard(venue, billId, amount, ownReceipt);
 
 /** The bills reopened from `printedId`. */
 async function reopenedFrom(printedId: string): Promise<string[]> {
@@ -250,7 +252,7 @@ describe("Pay for items on a printed bill", () => {
   it("on a part-paid printed bill the paid money stays with the table's bill", async () => {
     const party = await printed(await seated("soup", "hake"));
     const original = await fixture.invoiceOf(venue, party.tabId);
-    await payInCash(party.tabId, "10.00");
+    await payByCard(party.tabId, "10.00");
 
     const paid = await payItems(
       party.tabId,
@@ -273,7 +275,7 @@ describe("Pay for items on a printed bill", () => {
       venue.cookie,
       "POST",
       `/api/working-orders/${reopened}/overpaid/keep-as-tip`,
-      { submissionId: randomUUID(), overpaid: "4.00" },
+      { submissionId: randomUUID(), overpaid: "4.00", tip: "4.00" },
     );
 
     expect(kept.status, JSON.stringify(kept.json)).toBe(200);
@@ -700,8 +702,8 @@ describe("Pay for items on a printed bill with an advance", () => {
 
   it("a part payment and then an advance, the bill printed: the reopened bill is overpaid, 130.00 of 120.00, and Keep as tip takes none from the advance, the newest payment", async () => {
     const party = await seated("tasting", "salad");
-    const partPayment = await payInCash(party.tabId, "100.00");
-    const advancePayment = await payInCash(party.tabId, "30.00", true);
+    const partPayment = await payByCard(party.tabId, "100.00");
+    const advancePayment = await payByCard(party.tabId, "30.00", true);
     await printed(party);
     expect((await fixture.invoiceOf(venue, party.tabId)).total).toBe(11000);
     // Keep as tip takes from the newest received payment first: the advance's has to be it.
@@ -728,7 +730,7 @@ describe("Pay for items on a printed bill with an advance", () => {
       venue.cookie,
       "POST",
       `/api/working-orders/${reopened}/overpaid/keep-as-tip`,
-      { submissionId: randomUUID(), overpaid: "10.00" },
+      { submissionId: randomUUID(), overpaid: "10.00", tip: "10.00" },
     );
 
     expect(kept.status, JSON.stringify(kept.json)).toBe(200);

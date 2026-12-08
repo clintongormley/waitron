@@ -94,11 +94,10 @@ function settledBill(balance: BillBalance, invoice: TillSaleResult): SettledBill
 }
 
 function allocationRequestFor(ask: BillPaymentAsk): AllocationRequest {
-  const addedTip = decimal(ask.addedTip ?? "0.00");
   const payment =
     ask.method === "cash"
-      ? { method: "cash" as const, tendered: decimal(ask.tendered!), addedTip }
-      : { method: "card" as const, addedTip };
+      ? { method: "cash" as const, tendered: decimal(ask.tendered!) }
+      : { method: "card" as const, addedTip: decimal(ask.addedTip ?? "0.00") };
   return ask.kind === "contribution"
     ? { kind: "contribution", amount: decimal(ask.amount!), payment }
     : { kind: "share", shareOf: ask.shareOf!, payment };

@@ -391,26 +391,48 @@ describe("money and cards around an advance", () => {
     const bill = await seated("Tasting menu");
     const advanceId = await advanceOf(
       bill.billId,
-      await pay(bill.billId, {
-        amount: "30.00",
-        method: "cash",
-        tendered: "32.00",
-        addedTip: "2.00",
-        applied: "30.00",
-        tip: "2.00",
-        ownReceipt: true,
-      }),
+      await readerCard(bill.billId, "30.00", { addedTip: "2.00", tip: "2.00", ownReceipt: true }),
     );
-    await correctAdvance(advanceId, "30.00", { base: "27.27", tax: "2.73" });
+    const [tender] = await inTx(venue, (tx) =>
+      tx.select({ id: tenders.id }).from(tenders).where(eq(tenders.saleId, advanceId)),
+    );
+    const ask = { purpose: "goodwill", amount: "30.00", extra: "0.00", way: tender!.id };
+    const previewed = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/transactions/${advanceId}/give-back/preview`,
+      ask,
+    );
+    expect(previewed.status, JSON.stringify(previewed.json)).toBe(200);
+    const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
+    const corrected = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/transactions/${advanceId}/give-back`,
+      {
+        ...ask,
+        reasonId: reason!.id,
+        note: "Paid too much",
+        expected: previewed.json.parts,
+        submissionIds: {
+          refund: randomUUID(),
+          extra: randomUUID(),
+          correction: randomUUID(),
+          leg: randomUUID(),
+        },
+        override: supervisor(),
+      },
+    );
+    expect(corrected.status, JSON.stringify(corrected.json)).toBe(200);
+    expect(corrected.json).toMatchObject({ underWay: null });
     const removed = await removeDish(bill, "Tasting menu");
     expect(removed.status, JSON.stringify(removed.json)).toBe(200);
 
     await expect(closeTable(bill)).rejects.toMatchObject({ code: "bill.payments_received" });
     expect(await statusOf(bill.billId)).toBe("open");
 
-    const [tender] = await inTx(venue, (tx) =>
-      tx.select({ id: tenders.id }).from(tenders).where(eq(tenders.saleId, advanceId)),
-    );
     const refunded = await send(
       venue.app,
       venue.cookie,

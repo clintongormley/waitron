@@ -109,7 +109,7 @@ describe("keeping an overpayment as tip on a table's bill, refused because a dis
   async function keep(over: Record<string, unknown>) {
     const { el } = await mountApp({ getPartyBills: billHolding(), ...over });
     await openTable(el);
-    emit(tableOrder(el)!, "keep-as-tip", { overpaid: "2.00" });
+    emit(tableOrder(el)!, "keep-as-tip", { overpaid: "2.00", tip: "2.00" });
     await flush(el, 6);
     return el;
   }
@@ -149,7 +149,7 @@ describe("keeping an overpayment as tip on a table's bill, refused because a dis
     await removeOnSheet(el);
     expect(api.removeDiscount).toHaveBeenCalledOnce();
     expect(sheet(el)).toBeNull();
-    emit(tableOrder(el)!, "keep-as-tip", { overpaid: "2.00" });
+    emit(tableOrder(el)!, "keep-as-tip", { overpaid: "2.00", tip: "2.00" });
     await flush(el, 6);
 
     expect(keepOverpaidAsTip).toHaveBeenCalledTimes(2);

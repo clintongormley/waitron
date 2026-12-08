@@ -134,6 +134,7 @@ function parseAsk(body: Record<string, unknown>): BillPaymentAsk {
   } else if (body.shareOf !== undefined) throw invalid("shareOf");
   if (method === "cash") ask.tendered = moneyField(body.tendered, "tendered");
   else if (body.tendered !== undefined) throw invalid("tendered");
+  if (method === "cash" && body.addedTip !== undefined) throw invalid("addedTip");
   const addedTip = optionalMoney(body.addedTip, "addedTip");
   if (addedTip !== undefined) ask.addedTip = addedTip;
   return ask;
@@ -255,6 +256,7 @@ function parseItemsAsk(body: Record<string, unknown>): PayForItemsAsk {
   const ask: PayForItemsAsk = { picks: parsePicks(body.picks), method };
   if (method === "cash") ask.tendered = moneyField(body.tendered, "tendered");
   else if (body.tendered !== undefined) throw invalid("tendered");
+  if (method === "cash" && body.addedTip !== undefined) throw invalid("addedTip");
   const addedTip = optionalMoney(body.addedTip, "addedTip");
   if (addedTip !== undefined) ask.addedTip = addedTip;
   if (body.entry !== undefined) {
@@ -687,13 +689,16 @@ export function mountBillPaymentsApi(
       await gateZones(deps, session, [{ orderId: id }]);
       const body = asObject(await readRawJsonBody<unknown>(c));
       const submissionId = submissionIdOf(body);
-      const overpaid = decimal(moneyField(body.overpaid, "overpaid"));
+      const ask = {
+        overpaid: decimal(moneyField(body.overpaid, "overpaid")),
+        tip: decimal(moneyField(body.tip, "tip")),
+      };
       const saleCfg = sendingCfg(requestCfg(deps.cfg, session), c, session.device);
       return c.json(
         await withIssuanceTransaction(
           deps.db,
           (tx) =>
-            keepOverpaidAsTip(tx, fiscal, saleCfg, id, submissionId, overpaid, {
+            keepOverpaidAsTip(tx, fiscal, saleCfg, id, submissionId, ask, {
               personId: session.personId,
               sessionId: session.sessionId,
             }),

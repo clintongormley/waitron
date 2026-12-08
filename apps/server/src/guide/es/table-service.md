@@ -1622,7 +1622,9 @@ Usa el botón o el gesto Atrás del navegador para volver de **Devolver** a **Co
 Si un cambio rechazado en la cuenta abre **Devolver** sobre **Cobrar**, Atrás, **Cancelar** o Esc
 te devuelve a **Cobrar**. Vuelve atrás otra vez para regresar a la cuenta.
 Mientras **Cobrar** muestra **Comprobar de nuevo**, cierra la devolución con **Cancelar** o Esc.
-Si el local acepta propinas, **Dejar 5,00 € de propina** guarda el exceso como propina.
+Si el local acepta propinas, **Dejar 5,00 € de propina** guarda el exceso como propina en los pagos
+con tarjeta de la cuenta. Ofrece solo lo que esos pagos pueden llevar y no aparece en una cuenta
+pagada solo en efectivo: devuelve el resto.
 
 Cuando veas la confirmación de la devolución en una cuenta de 0,00 €, elige **Efectivo** o
 **Tarjeta** y pulsa **Confirmar cobro** por 0,00 € para cerrarla.

@@ -159,8 +159,10 @@ const ACTIONABLE_REFUSALS = new Set([
   "order.dining_locked",
   "bill.not_overpaid",
   "bill.overpaid_changed",
+  "bill.tip_changed",
   "bill.tip_not_allowed_on_excess",
   "bill.tip_needs_a_sale",
+  "bill.tip_needs_card",
 ]);
 
 /** A refusal for passing the simplified-invoice limit that names the limit, as the server sends it. */

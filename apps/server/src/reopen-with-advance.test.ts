@@ -562,7 +562,9 @@ describe("Reopen bill on a printed bill with an advance", () => {
   it("a tip on the advance: the reopened bill counts the advance's applied money, and the tip stays on the advance's tender", async () => {
     const x = await seated("Grill for two");
     const paid = await cash(x, "20.00", {
-      tendered: "22.00",
+      method: "card",
+      entry: "reader",
+      tendered: undefined,
       addedTip: "2.00",
       applied: "20.00",
       tip: "2.00",

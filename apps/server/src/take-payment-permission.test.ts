@@ -528,7 +528,7 @@ describe("POST /api/working-orders/:id/split-after-print needs payment.take", ()
 });
 
 describe("POST /api/working-orders/:id/overpaid/keep-as-tip needs payment.take", () => {
-  /** A 20.00 bill paid 15.00, whose first Croquettes (10.00) is then paid for on its own bill. */
+  /** A 20.00 bill paid 15.00 by card, whose first Croquettes (10.00) is then paid for on its own bill. */
   async function overpaid() {
     const party = await seatedWith(venue, "Croquettes", "Croquettes");
     expect(
@@ -536,8 +536,8 @@ describe("POST /api/working-orders/:id/overpaid/keep-as-tip needs payment.take",
         await billPayment(party.tabId, {
           amount: "15.00",
           applied: "15.00",
-          method: "cash",
-          tendered: "15.00",
+          method: "card",
+          entry: "reader",
         })
       ).status,
     ).toBe(200);
@@ -554,6 +554,7 @@ describe("POST /api/working-orders/:id/overpaid/keep-as-tip needs payment.take",
       {
         submissionId: randomUUID(),
         overpaid: "5.00",
+        tip: "5.00",
       },
     );
   }

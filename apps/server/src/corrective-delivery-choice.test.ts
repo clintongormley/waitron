@@ -1807,18 +1807,14 @@ describe("a give-back refuses a corrective way that is no longer there, before a
   it("refuses a way on a resend of a press that gives back only an extra, writing nothing more", async () => {
     const billId = await tabWith(venue, "Steak", "House salad");
     await fixture.chooseFullInvoice(venue, billId);
-    await fixture.payPart(
-      venue,
-      billId,
-      { cash: "37.00" },
-      { tendered: "39.00", addedTip: "2.00", tip: "2.00" },
-    );
+    await fixture.payPart(venue, billId, { cash: "36.00" });
+    await fixture.payPart(venue, billId, { reader: "1.00" }, { addedTip: "2.00", tip: "2.00" });
     const saleId = await fixture.saleOf(venue, billId);
     const body = await fixture.giveBackBody(
       venue,
       adminCookie,
       saleId,
-      ask("extra", "2.00"),
+      ask("extra", "2.00", { way: fixture.tenderOf(venue, saleId, "card") }),
       reasonId,
       mailApp,
     );

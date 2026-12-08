@@ -641,7 +641,7 @@ describe("the Counter's Keep as tip, refused because a discount no longer applie
   const kept = () => balanceOf({ workingOrderId: "wo-42", total: "10.80", outstanding: "0.00" });
   async function keep(over: Record<string, unknown>) {
     const placed = await placedCounter(over);
-    emit(placed.counter, "counter-keep-as-tip", { overpaid: "1.20" });
+    emit(placed.counter, "counter-keep-as-tip", { overpaid: "1.20", tip: "1.20" });
     await flush(placed.el, 6);
     return placed;
   }
@@ -672,13 +672,13 @@ describe("the Counter's Keep as tip, refused because a discount no longer applie
     await vi.waitFor(() => expect(sheet(el)).toBeNull());
     expect(stub.removeDiscount).not.toHaveBeenCalled();
 
-    emit(counter, "counter-keep-as-tip", { overpaid: "1.20" });
+    emit(counter, "counter-keep-as-tip", { overpaid: "1.20", tip: "1.20" });
     await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
     inSheet(el, "[data-check-remove]")[0]!.click();
     await flush(el, 6);
     expect(vi.mocked(stub.removeDiscount).mock.calls[0]!.slice(0, 2)).toEqual(["wo-42", "d-10"]);
     expect(sheet(el)).toBeNull();
-    emit(counter, "counter-keep-as-tip", { overpaid: "1.20" });
+    emit(counter, "counter-keep-as-tip", { overpaid: "1.20", tip: "1.20" });
     await flush(el, 6);
 
     expect(keepOverpaidAsTip).toHaveBeenCalledTimes(3);

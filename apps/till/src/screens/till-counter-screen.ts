@@ -717,7 +717,7 @@ export class TillCounterScreen extends LitElement {
       tipsEnabled: this.keepsTips,
       busy: this.overpaidBusy,
       onGiveBack: (excess) => this.#emit("counter-give-back", { excess }),
-      onKeepAsTip: (overpaid) => this.#emit("counter-keep-as-tip", { overpaid }),
+      onKeepAsTip: (overpaid, tip) => this.#emit("counter-keep-as-tip", { overpaid, tip }),
     });
     const paymentWindow = this.stage === "order" || this.paymentWindow;
     const offerInvoice =

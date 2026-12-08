@@ -793,7 +793,6 @@ async function previewIn(
       },
     );
     const funds = fundsOf(fromBillId, total, held);
-    const addedTip = decimal(ask.addedTip ?? "0.00");
     const allocated = previewAllocation(
       funds,
       {
@@ -801,12 +800,8 @@ async function previewIn(
         shareOf: 1,
         payment:
           ask.method === "cash"
-            ? {
-                method: "cash",
-                tendered: decimal(ask.tendered!),
-                addedTip,
-              }
-            : { method: "card", addedTip },
+            ? { method: "cash", tendered: decimal(ask.tendered!) }
+            : { method: "card", addedTip: decimal(ask.addedTip ?? "0.00") },
       },
       { tipsEnabled: doc.tipsEnabled },
     );

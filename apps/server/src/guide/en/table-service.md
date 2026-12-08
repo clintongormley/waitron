@@ -1521,7 +1521,9 @@ Use your browser’s Back button or gesture to return from **Refund** to **Pay**
 If a refused change to the bill opens **Refund** over **Pay**, Back, **Cancel** or Esc takes you
 back to **Pay**. Go Back again to return to the bill.
 While Pay shows **Check again**, close Refund with **Cancel** or Esc.
-If the venue takes tips, **Keep €5.00 as tip** keeps the excess as a tip.
+If the venue takes tips, **Keep €5.00 as tip** keeps the excess as a tip on the bill's card
+payments. It offers only what they can hold, and is not shown on a bill paid in cash only: refund
+the rest.
 
 When you see the refund confirmation on a bill that comes to €0.00, choose **Cash** or **Card**
 and **Confirm payment** for €0.00 to close it.

@@ -576,7 +576,11 @@ describe("a marked bill's dishes stay on it until it is answered", () => {
 });
 
 describe("a marked bill paid off by an edit holds its invoice until it is answered", () => {
-  async function take(billId: string, amount: string): Promise<string> {
+  async function take(
+    billId: string,
+    amount: string,
+    method: "cash" | "card" = "cash",
+  ): Promise<string> {
     const paid = await send(
       venue.app,
       venue.cookie,
@@ -586,8 +590,8 @@ describe("a marked bill paid off by an edit holds its invoice until it is answer
         submissionId: randomUUID(),
         kind: "contribution",
         amount,
-        method: "cash",
-        tendered: amount,
+        method,
+        ...(method === "cash" ? { tendered: amount } : { entry: "reader" }),
         applied: amount,
         tip: "0.00",
       },
@@ -598,9 +602,9 @@ describe("a marked bill paid off by an edit holds its invoice until it is answer
 
   /** The 53.00 bill paid 40.00, then its Tarta paid for on a bill of its own: 35.00 owed, 40.00
    * paid; then marked. */
-  async function overpaidMarked() {
+  async function overpaidMarked(method: "cash" | "card" = "cash") {
     const billId = await tab(false);
-    const paymentId = await take(billId, "40.00");
+    const paymentId = await take(billId, "40.00", method);
     const items = await payForItems(billId);
     expect(items.status, JSON.stringify(items.json)).toBe(200);
     await mark(billId);
@@ -638,14 +642,14 @@ describe("a marked bill paid off by an edit holds its invoice until it is answer
     });
 
   it("Keep overpaid as tip", async () => {
-    const { billId } = await overpaidMarked();
+    const { billId } = await overpaidMarked("card");
 
     const kept = await send(
       venue.app,
       venue.cookie,
       "POST",
       `/api/working-orders/${billId}/overpaid/keep-as-tip`,
-      { submissionId: randomUUID(), overpaid: "5.00" },
+      { submissionId: randomUUID(), overpaid: "5.00", tip: "5.00" },
     );
 
     expect(kept.status, JSON.stringify(kept.json)).toBe(200);

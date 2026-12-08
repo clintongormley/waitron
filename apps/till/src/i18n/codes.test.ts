@@ -45,12 +45,30 @@ it("names the changed overpayment in the Keep as tip refusal", () => {
   );
 });
 
+it("names the changed tip in the Keep as tip refusal", () => {
+  expect(codeMessage("bill.tip_changed", "en")).toBe(
+    "What this bill's card payments can keep as a tip has changed.",
+  );
+  expect(codeMessage("bill.tip_changed", "es")).toBe(
+    "Lo que los pagos con tarjeta de esta cuenta pueden dejar de propina ha cambiado.",
+  );
+});
+
 it("explains why Keep as tip is refused on a bill that comes to nothing", () => {
   expect(codeMessage("bill.tip_needs_a_sale", "en")).toBe(
     "This bill comes to nothing, so there is no sale to tip on.",
   );
   expect(codeMessage("bill.tip_needs_a_sale", "es")).toBe(
     "Esta cuenta no suma nada, así que no hay venta en la que dejar propina.",
+  );
+});
+
+it("explains why Keep as tip is refused on a bill with no card payment that can take a tip", () => {
+  expect(codeMessage("bill.tip_needs_card", "en")).toBe(
+    "This bill has no card payment that can take a tip.",
+  );
+  expect(codeMessage("bill.tip_needs_card", "es")).toBe(
+    "Esta cuenta no tiene ningún pago con tarjeta que pueda llevar propina.",
   );
 });
 

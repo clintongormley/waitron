@@ -22,7 +22,7 @@ import { KitchenEntryCountRead } from "./state/kitchen-entry-counts.js";
 import { errorText } from "./widgets/counter-error-message.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import "./widgets/party-allergy-dialog.js";
-import type { BillUnsent } from "./api/payments-api.js";
+import type { BillUnsent, KeepAsTipAsk } from "./api/payments-api.js";
 import type { BillEditExpected } from "./api/order-types.js";
 import { billHasUnsent, billUnsentText } from "./state/bill-unsent.js";
 import { afterLeaving, type LeftBill } from "./state/foot-amounts.js";
@@ -12283,8 +12283,9 @@ export class TillApp extends LitElement {
   }
 
   /** The server records no submission, so each tap sends a new id and a lost answer is never sent
-   * again; the bill is read again whatever the answer, so a changed `overpaid` shows its new amount. */
-  async #onKeepAsTip(overpaid: string): Promise<void> {
+   * again; the bill is read again whatever the answer, so a changed excess or tip shows its new
+   * amount. */
+  async #onKeepAsTip(ask: KeepAsTipAsk): Promise<void> {
     const billId = this.activeTabId;
     if (billId === undefined) return;
     const visit = this.#orderVisit;
@@ -12293,7 +12294,7 @@ export class TillApp extends LitElement {
     this.errorKey = undefined;
     let kept: BillBalance | undefined;
     try {
-      kept = await this.api.keepOverpaidAsTip(billId, crypto.randomUUID(), overpaid, {
+      kept = await this.api.keepOverpaidAsTip(billId, crypto.randomUUID(), ask, {
         signal: limit.signal,
       });
     } catch (error) {
@@ -12311,7 +12312,7 @@ export class TillApp extends LitElement {
     if (!this.#hasLeftOrder(billId, visit)) await this.#rereadAmounts(billId, visit, kept);
   }
 
-  async #onCounterKeepAsTip(overpaid: string): Promise<void> {
+  async #onCounterKeepAsTip(ask: KeepAsTipAsk): Promise<void> {
     const id = this.#store.id;
     const session = this.#operatorSession;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
@@ -12319,7 +12320,7 @@ export class TillApp extends LitElement {
     this.errorKey = undefined;
     let kept: BillBalance | undefined;
     try {
-      kept = await this.api.keepOverpaidAsTip(id, crypto.randomUUID(), overpaid, {
+      kept = await this.api.keepOverpaidAsTip(id, crypto.randomUUID(), ask, {
         signal: limit.signal,
       });
     } catch (error) {
@@ -15313,8 +15314,7 @@ export class TillApp extends LitElement {
         @choose-bill-invoice=${(event: Event) => this.#onChooseBillInvoice(event)}
         @refund-excess=${(event: Event) => void this.#onRefundExcess(event)}
         @table-give-back=${(event: CustomEvent<{ excess: string | null }>) => (this.activeTabId === undefined ? undefined : void this.#openRefund(event.detail.excess, { surface: "table", billId: this.activeTabId, visit: this.#orderVisit }))}
-        @keep-as-tip=${(event: CustomEvent<{ overpaid: string }>) =>
-          void this.#onKeepAsTip(event.detail.overpaid)}
+        @keep-as-tip=${(event: CustomEvent<KeepAsTipAsk>) => void this.#onKeepAsTip(event.detail)}
         @dining-change=${(event: CustomEvent<{ dining: Dining }>) => void this.#onDiningChange(event)}
         @counter-bill-pay=${(event: Event) => void this.#onCounterBillPay(event)}
         @counter-balance-retry=${() => this.#counterBillBalance.retry()}
@@ -15324,8 +15324,8 @@ export class TillApp extends LitElement {
             billId: this.#store.id,
             visit: this.#operatorSession,
           })}
-        @counter-keep-as-tip=${(event: CustomEvent<{ overpaid: string }>) =>
-          void this.#onCounterKeepAsTip(event.detail.overpaid)}
+        @counter-keep-as-tip=${(event: CustomEvent<KeepAsTipAsk>) =>
+          void this.#onCounterKeepAsTip(event.detail)}
         @back-to-floor=${() => this.#requestLeave(() => this.#returnToFloor(true))}
         @back-to-counter=${() => this.#requestLeave(() => this.#onBackToCounter(true))}
         @open-equipment=${() => void this.#equipmentFlow.open()}
