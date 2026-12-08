@@ -193,6 +193,32 @@ function besideAdded(d: Draft): void {
   d.total = "-0.90";
 }
 
+/** Replaces the draft with a 10% and a 21% dish of 1.00 added, naming no invoice line. */
+function twoAdded(tenPercentTax: string, twentyOnePercentTax: string) {
+  return (d: Draft): void =>
+    void (
+      (d.total = "2.31"),
+      (d.lines = [
+        added("10.00", "1.00", "1.10"),
+        { ...added("21.00", "1.00", "1.21"), lineNo: 4 },
+      ]),
+      (d.split = [
+        ["10.00", "1.00", tenPercentTax],
+        ["21.00", "1.00", twentyOnePercentTax],
+      ])
+    );
+}
+
+/** Replaces the draft with a 10% dish of 3.05 added at `gross`, split as 3.05 and 0.30. */
+function breadAt(gross: string) {
+  return (d: Draft): void =>
+    void (
+      (d.total = "3.35"),
+      (d.lines = [added("10.00", "3.05", gross)]),
+      (d.split = [["10.00", "3.05", "0.30"]])
+    );
+}
+
 /** Slice 1's mixed-rate split: €2 off line 1 (10%) and line 2 (21%). */
 function passing(): Draft {
   return {
@@ -342,6 +368,8 @@ const REFUSED: Case[] = [
     "beside an added line, a total that is not the split's sum",
     (d) => void (besideAdded(d), (d.total = "-0.89")),
   ],
+  ["VAT moved between two rates of added lines, the total unchanged", twoAdded("0.20", "0.11")],
+  ["an added line's gross a cent past its split's", breadAt("3.36")],
   ["the same invoice line twice, at another rate", (d) => void (at(d, 1).corrects = 0)],
   ["the same invoice line twice, at its rate", twoAt21(1)],
   ["a duplicate line number", (d) => void (at(d, 1).lineNo = 1)],
@@ -404,6 +432,12 @@ it.each([
   ["two lines at one rate, each naming its own invoice line", twoAt21(2), undefined],
   ["a line naming no invoice line", (d: Draft): void => void delete at(d, 0).corrects, undefined],
   ["beside an added line naming no invoice line", besideAdded, undefined],
+  [
+    "added lines at two rates, each rate's VAT its gross less its base",
+    twoAdded("0.10", "0.21"),
+    undefined,
+  ],
+  ["an added line whose split is its gross less its base", breadAt("3.35"), undefined],
   [
     "beside a negative line naming no invoice line",
     (d: Draft): void =>
@@ -565,6 +599,46 @@ it("refuses a rate's running gross past the invoice's after an earlier exact cor
     { to: rounded },
   );
 });
+
+// The invoice charged nothing at 21%; an earlier correction added 1.21 there.
+it.each([
+  [
+    "files a line naming no invoice line that takes all 1.21 off",
+    "-1.00",
+    "-0.21",
+    "-1.21",
+    undefined,
+  ],
+  [
+    "refuses a line naming no invoice line that takes 2.42 off",
+    "-2.00",
+    "-0.42",
+    "-2.42",
+    "sale.correction_breakdown_invalid",
+  ],
+] as const)(
+  "at a rate an earlier correction added to, %s",
+  async (_name, base, tax, gross, code) => {
+    const tenOnly = await sell("11.00", [["10.00", "1", "10.00", "11.00"]]);
+    await file(
+      {
+        total: "1.21",
+        lines: [added("21.00", "1.00", "1.21")],
+        split: [["21.00", "1.00", "0.21"]],
+      },
+      { to: tenOnly },
+    );
+    const draft: Draft = {
+      total: gross,
+      lines: [line(1, undefined, "21.00", base, gross)],
+      split: [["21.00", base, tax]],
+    };
+    if (code !== undefined) return expectRefused(code, draft, { to: tenOnly });
+    const spy = vi.spyOn(backend, "recordCorrection");
+    await file(draft, { to: tenOnly });
+    expect(spy.mock.calls[0]![1].vatBreakdown).toEqual([{ rate: "21.00", base, tax }]);
+  },
+);
 
 it("answers a session that may not correct with the permission refusal, not the history's", async () => {
   const draft = passing();

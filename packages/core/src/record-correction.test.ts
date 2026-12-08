@@ -3236,6 +3236,30 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
       return rows.map((line) => line.id);
     }
 
+    /** The receipt of one Paella at 10%: 10.05 and 1.01. */
+    async function paellaAlone(backend: FiscalBackend): Promise<SaleId> {
+      const { saleId } = await sell(
+        backend,
+        nineEuroReceipt({
+          total: "11.06",
+          lines: [row("Paella", "1", "10.00", "10.05", "11.06")],
+          settlement: {
+            kind: "immediate",
+            tenders: [{ method: "card", amount: "11.06", tipAmount: "0.00", settledAt: BASE }],
+          },
+        }),
+      );
+      return saleId;
+    }
+
+    function split(...groups: [rate: string, base: string, tax: string][]) {
+      return groups.map(([rate, base, tax]) => ({
+        rate: decimal(rate),
+        base: decimal(base),
+        tax: decimal(tax),
+      }));
+    }
+
     it("restates the receipt with a rate it was not sold at, then restates that version", async () => {
       const backend = new KeepsRequestsBackend(suite.db);
       const { saleId: receiptId } = await sell(backend, paellaAndWine());
@@ -3244,16 +3268,44 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
       const { saleId: firstId } = await correct(backend, receiptId, {
         total: "2.42",
         lines: [row("Coffee", "1", "21.00", "2.00", "2.42")],
-        partialVatBreakdown: [
-          { rate: decimal("21.00"), base: decimal("2.00"), tax: decimal("0.42") },
-        ],
       });
       const { saleId: secondId } = await correct(backend, receiptId, {
         total: "-5.50",
         lines: [row("Wine", "-1", "10.00", "-5.00", "-5.50", wineId)],
-        partialVatBreakdown: [
-          { rate: decimal("10.00"), base: decimal("-5.00"), tax: decimal("-0.50") },
+      });
+
+      expect(await stored(firstId)).toMatchObject({
+        restatesSaleId: receiptId,
+        restatedTotal: 1892,
+        restatedVatBreakdown: [
+          { rate: "10.00", base: "15.00", tax: "1.50" },
+          { rate: "21.00", base: "2.00", tax: "0.42" },
         ],
+      });
+      expect(await stored(secondId)).toMatchObject({
+        restatesSaleId: firstId,
+        restatedTotal: 1342,
+        restatedVatBreakdown: [
+          { rate: "10.00", base: "10.00", tax: "1.00" },
+          { rate: "21.00", base: "2.00", tax: "0.42" },
+        ],
+      });
+    });
+
+    it("restates the receipt with a rate it was not sold at, then restates that version, with the split the close sends", async () => {
+      const backend = new KeepsRequestsBackend(suite.db);
+      const { saleId: receiptId } = await sell(backend, paellaAndWine());
+      const [, wineId] = await lineIds(receiptId);
+
+      const { saleId: firstId } = await correct(backend, receiptId, {
+        total: "2.42",
+        lines: [row("Coffee", "1", "21.00", "2.00", "2.42")],
+        partialVatBreakdown: split(["21.00", "2.00", "0.42"]),
+      });
+      const { saleId: secondId } = await correct(backend, receiptId, {
+        total: "-5.50",
+        lines: [row("Wine", "-1", "10.00", "-5.00", "-5.50", wineId)],
+        partialVatBreakdown: split(["10.00", "-5.00", "-0.50"]),
       });
 
       expect(await stored(firstId)).toMatchObject({
@@ -3276,18 +3328,7 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
 
     it("restates to the cent a split sent as the fresh pricing less the last version", async () => {
       const backend = new KeepsRequestsBackend(suite.db);
-      // 10.05 at 10%: 1.005 rounds to 1.01.
-      const { saleId: receiptId } = await sell(
-        backend,
-        nineEuroReceipt({
-          total: "11.06",
-          lines: [row("Paella", "1", "10.00", "10.05", "11.06")],
-          settlement: {
-            kind: "immediate",
-            tenders: [{ method: "card", amount: "11.06", tipAmount: "0.00", settledAt: BASE }],
-          },
-        }),
-      );
+      const receiptId = await paellaAlone(backend);
 
       // Priced fresh, 14.41 is 13.10 and 1.31, 0.30 more than 1.01; 10% of 3.05 alone rounds to 0.31.
       const { saleId } = await correct(backend, receiptId, {
@@ -3330,30 +3371,6 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
         restatesSaleId: firstId,
       });
     });
-
-    /** The receipt of one Paella at 10%: 10.05 and 1.01. */
-    async function paellaAlone(backend: FiscalBackend): Promise<SaleId> {
-      const { saleId } = await sell(
-        backend,
-        nineEuroReceipt({
-          total: "11.06",
-          lines: [row("Paella", "1", "10.00", "10.05", "11.06")],
-          settlement: {
-            kind: "immediate",
-            tenders: [{ method: "card", amount: "11.06", tipAmount: "0.00", settledAt: BASE }],
-          },
-        }),
-      );
-      return saleId;
-    }
-
-    function split(...groups: [rate: string, base: string, tax: string][]) {
-      return groups.map(([rate, base, tax]) => ({
-        rate: decimal(rate),
-        base: decimal(base),
-        tax: decimal(tax),
-      }));
-    }
 
     it("takes a receipt row off at a rate an earlier correction added a dish at, as fresh pricing gives it", async () => {
       const backend = new KeepsRequestsBackend(suite.db);
