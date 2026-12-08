@@ -333,6 +333,12 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     overrides: dashboardOrders(regionalDashboardCatalogues["ca-ES-valencia"]),
   },
   {
+    name: "Catalan and Valencian Dashboard Overview",
+    english: dashboardOverview(dashboardEnglish),
+    base: dashboardOverview(regionalDashboardCatalogues["ca-ES"]),
+    overrides: dashboardOverview(regionalDashboardCatalogues["ca-ES-valencia"]),
+  },
+  {
     name: "Catalan and Valencian Dashboard Orders and invoice customer refusals",
     english: dashboardOrderCodeText("en"),
     base: dashboardOrderCodeText("ca-ES"),
@@ -662,6 +668,24 @@ function dashboardOrders(strings: Strings): Strings {
   ]);
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) => sections.test(key) || sharedKeys.has(key)),
+  );
+}
+
+function dashboardOverview(strings: Strings): Strings {
+  const sharedKeys = new Set([
+    "reports.by_department",
+    "reports.department",
+    "reports.cash",
+    "reports.card",
+    "reports.unallocated",
+    "reports.inactive",
+    "reports.departments_empty",
+    "reports.department_note",
+    "sales.deferred_payments",
+    "sales.bills_closed",
+  ]);
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) => key.startsWith("overview.") || sharedKeys.has(key)),
   );
 }
 

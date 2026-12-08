@@ -150,6 +150,9 @@ export class OverviewScreen extends LitElement {
   }
 
   override render(): TemplateResult {
+    const hasReadError = this.overviewErrorKey !== null || this.overdueErrorKey !== null;
+    const overdueOrders =
+      hasReadError && this.overdueOrders?.length === 0 ? null : this.overdueOrders;
     return html`
       <h1>${t("overview.title")}</h1>
       ${
@@ -161,8 +164,8 @@ export class OverviewScreen extends LitElement {
       }
       ${this.overview ? this.#renderOverview(this.overview) : nothing}
       ${
-        this.overdueOrders !== null || this.overdueErrorKey !== null
-          ? this.#renderOverdue(this.overdueOrders, this.overdueErrorKey)
+        overdueOrders !== null || this.overdueErrorKey !== null
+          ? this.#renderOverdue(overdueOrders, this.overdueErrorKey)
           : nothing
       }
     `;
