@@ -259,6 +259,7 @@ it("shows the source contact and reason after retrying an unavailable status rea
     );
   });
   expect(el.shadowRoot!.textContent).toContain("Nora");
+  expect(el.shadowRoot!.querySelector("a")?.href).toBe(context.accountUrl);
 });
 
 it("shows an unknown source contact and a known closure in Spanish", async () => {
