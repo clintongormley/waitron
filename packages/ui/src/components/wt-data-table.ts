@@ -2863,7 +2863,11 @@ export class WtDataTable<Row = unknown> extends LitElement {
                 .value=${this.searchText}
                 @wt-change=${(event: CustomEvent<{ value: string }>) => {
                   event.stopPropagation();
+                  if (this.searchText === event.detail.value) return;
                   this.searchText = event.detail.value;
+                  this.dispatchEvent(
+                    new CustomEvent("wt-search-change", { bubbles: true, composed: true }),
+                  );
                 }}
               ></wt-input>`
             : nothing

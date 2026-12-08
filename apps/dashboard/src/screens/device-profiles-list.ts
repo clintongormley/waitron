@@ -89,6 +89,7 @@ interface DeviceProfilesList {
   tillCapabilityOrder: readonly CapabilityFlag[];
   loading: boolean;
   search: string;
+  refusal: TemplateResult | typeof nothing;
   onSearch: (value: string) => void;
   onEdit: (id: string, fromMenu?: boolean) => void;
   onCopy: (profile: DeviceProfile) => void;
@@ -377,6 +378,7 @@ function profileList(context: DeviceProfilesList) {
 export function renderDeviceProfilesTable(context: DeviceProfilesList): TemplateResult {
   const { columns, phoneRow } = profileList(context);
   return html`<wt-data-table
+    data-profile-list
     aria-label=${t("device_profiles.title")}
     noMatchesMessage=${tableNoMatches()}
     emptyMessage=${t("device_profiles.empty")}
@@ -421,5 +423,6 @@ export function renderDeviceProfilesTable(context: DeviceProfilesList): Template
       .value=${context.search}
       @wt-change=${(event: CustomEvent<{ value: string }>) => context.onSearch(event.detail.value)}
     ></wt-input>
+    ${context.refusal}
   </wt-data-table>`;
 }

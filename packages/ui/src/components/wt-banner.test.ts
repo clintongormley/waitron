@@ -188,6 +188,11 @@ test("the floating refusal covers the top of the list without moving its rows", 
   expect(icon(el)?.querySelector("path")?.getAttribute("d")).toContain("M12 3 2 21h20L12 3Z");
   expect(el.getBoundingClientRect().top).toBe(host.getBoundingClientRect().top);
   expect(el.getBoundingClientRect().bottom).toBeGreaterThan(row.getBoundingClientRect().top);
+  const close = el.shadowRoot!.querySelector("wt-icon-button")!.getBoundingClientRect();
+  const panelBox = bar(el).getBoundingClientRect();
+  const words = el.shadowRoot!.querySelector(".message")!.getBoundingClientRect();
+  expect(panelBox.right - close.right).toBeLessThan(24);
+  expect(words.width).toBeGreaterThan(240);
   el.remove();
   expect(row.getBoundingClientRect().top).toBe(rowTop);
 });

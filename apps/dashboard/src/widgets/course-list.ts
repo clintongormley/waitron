@@ -2,6 +2,7 @@ import { guideHref } from "../help-guide.js";
 import {
   rowActionTail,
   ReorderController,
+  ListRefusalActions,
   baseStyles,
   belongsToComposition,
   reorder,
@@ -112,6 +113,7 @@ function timingOptions(savedMinutes: number | null) {
 @customElement("dashboard-course-list")
 export class CourseList extends LitElement {
   static override styles = [
+    ListRefusalActions.styles,
     baseStyles,
     ReorderController.styles,
     ReorderController.tableStyles,
@@ -198,6 +200,13 @@ export class CourseList extends LitElement {
   #deletingWaiters: (() => void)[] = [];
   /** Whether `errorKey` is a read's failure, the only message the reads' recovery may clear. */
   #readErrorShown = false;
+  readonly #listRefusals = new ListRefusalActions(this, ".table-wrap", () => {
+    if (this.#listRefusal) this.#showError(null);
+  });
+
+  get #listRefusal(): string | null {
+    return this.#readErrorShown ? null : this.errorKey;
+  }
   readonly #writes = new ListWriteQueue();
   /** Moves shown on screen but not yet answered: a list read meanwhile would put their rows back. */
   #movesOut = 0;
@@ -401,6 +410,7 @@ export class CourseList extends LitElement {
   // ── Names ──────────────────────────────────────────────────────────────────────────────────────
 
   async #open(id: string, name: string): Promise<void> {
+    this.#listRefusals.clear();
     this.edit = { id, name, error: "", saving: false, done: false };
     await this.#focus('wt-input[name="course-name"]');
   }
@@ -912,13 +922,14 @@ export class CourseList extends LitElement {
     const adding = this.edit?.id === NEW ? this.edit : null;
     const names = this.editingNames;
     return html`${this.readOnly ? nothing : this.#reorder.liveRegion()}
+    ${this.#listRefusals.render(this.#listRefusal ? codeMessage(this.#listRefusal) : "", t("action.close"))}
     ${
       this.courses.length === 0 && adding === null
         ? html`<p class="empty" data-test="empty">${t("kitchen.no_courses")}</p>`
         : this.#table(adding)
     }
     ${
-      this.errorKey
+      this.errorKey && this.#readErrorShown
         ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>`
         : nothing
     }

@@ -11,6 +11,7 @@ import {
   leaveCoordinatorFor,
   FormFeedback,
   formMessage,
+  ListRefusalActions,
   formMessageStyles,
 } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
@@ -54,7 +55,6 @@ import { refusalText } from "./delete-refusal.js";
 import {
   clearProductSearch,
   hiddenProductSave,
-  productListActionFeedback,
   productRoutingFeedback,
   productAvailabilityFeedback,
   productAvailabilityFeedbackStyles,
@@ -98,6 +98,7 @@ export class ProductBrowser extends LitElement {
     observeProductsWidth(this, (phone) => (this.phone = phone));
   }
   static override styles = [
+    ListRefusalActions.styles,
     baseStyles,
     deleteExtraListWarningStyles,
     routingPreviewStyles,
@@ -312,6 +313,12 @@ export class ProductBrowser extends LitElement {
       this.#folderMadeAt = this.routing ? folderMadeAt(this.routing, this.categories) : new Map();
   }
 
+  readonly #listRefusals = new ListRefusalActions(this, "dashboard-product-list", () => {
+    if (!this.#actionNotice) return;
+    this.actionError = "";
+    this.nameError = "";
+  });
+
   get #actionNotice(): string {
     if (this.view === "list") return this.actionError || this.nameError;
     return (this.nameDraft?.kind === "rename" && this.nameError) || this.actionError;
@@ -345,16 +352,6 @@ export class ProductBrowser extends LitElement {
         this.#revealed = id;
         void this.#list()?.revealCategory(id);
       }
-    }
-    if (
-      this.#actionNotice &&
-      !this.operation &&
-      !this.colorTarget &&
-      ["actionError", "nameError", "operation", "colorTarget"].some((key) => changed.has(key))
-    ) {
-      this.renderRoot
-        .querySelector('[data-test="list-action-error"]')
-        ?.scrollIntoView({ block: "nearest" });
     }
   }
 
@@ -404,6 +401,7 @@ export class ProductBrowser extends LitElement {
     if (created && id !== null && name === undefined) await list?.revealProduct(id);
   }
   readonly #clearProductSearch = (): void => {
+    this.#listRefusals.clear();
     const saved = this.hiddenSave;
     this.search = "";
     this.hiddenSave = null;
@@ -525,7 +523,7 @@ export class ProductBrowser extends LitElement {
 
   #openMove(keys = this.selected, droppedDestination?: string): void {
     if (this.operationBusy || this.summaryLoading) return;
-    this.actionError = "";
+    this.#listRefusals.clear();
     this.#operationFeedback.reset();
     this.summaryFailed = false;
     this.operationSelection = this.#outermost(productSelectionOf(keys));
@@ -537,7 +535,7 @@ export class ProductBrowser extends LitElement {
   }
   async #openDelete(keys = this.selected): Promise<void> {
     if (this.operationBusy || this.summaryLoading) return;
-    this.actionError = "";
+    this.#listRefusals.clear();
     this.#operationFeedback.reset();
     const selection = productSelectionOf(keys);
     this.operationSelection = selection;
@@ -1010,7 +1008,7 @@ export class ProductBrowser extends LitElement {
   }
 
   async #leaveSelection(): Promise<void> {
-    this.actionError = "";
+    this.#listRefusals.clear();
     this.#resetSelection();
     this.selecting = false;
     await this.updateComplete;
@@ -1153,6 +1151,7 @@ export class ProductBrowser extends LitElement {
         ${productSearchAndSelect(
           this.search,
           (search) => {
+            if (search !== this.search) this.#listRefusals.clear();
             this.search = search;
             if (search === "" && !this.#hasRowsToActOn) {
               this.renderRoot.querySelector("wt-segmented-control")?.focus();
@@ -1181,12 +1180,22 @@ export class ProductBrowser extends LitElement {
           availabilityWaiting: availability.some((id) => this.#availability.pending.has(id)),
           availabilityWriting: this.#availability.batch,
           showAvailabilityProgress: this.#availability.selectionVersion === this.#selectionVersion,
-          markAvailability: (available) => void this.#availability.markSelected(available),
+          markAvailability: (available) => {
+            this.#listRefusals.clear();
+            void this.#availability.markSelected(available);
+          },
           takeawayVat: this.takeawayVat,
-          changeTakeawayVat: () => this.#takeawayVatActions.open(),
+          changeTakeawayVat: () => {
+            this.#listRefusals.clear();
+            this.#takeawayVatActions.open();
+          },
           move: () => this.#openMove(),
           remove: () => void this.#openDelete(),
           done: () => void this.#leaveSelection(),
+          refusal: this.#listRefusals.render(
+            this.operation || this.colorTarget ? "" : this.#actionNotice,
+            t("action.close"),
+          ),
         })}
         ${this.routingFailed && this.categories.length ? productRoutingFeedback() : nothing}
         ${
@@ -1194,7 +1203,6 @@ export class ProductBrowser extends LitElement {
             ? clearProductSearch(this.#clearProductSearch, "no-matches-action")
             : hiddenProductSave(this.hiddenSave.name, this.#clearProductSearch)
         }
-        ${productListActionFeedback(this.#actionNotice, !this.operation && !this.colorTarget)}
       </dashboard-product-list>
       ${this.#operationDialog()}${this.#takeawayVatActions.render({ vatRates: this.vatRates, today: this.takeawayVatToday })}<dashboard-category-color-form
         .open=${this.colorTarget !== null}

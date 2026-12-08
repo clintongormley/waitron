@@ -486,6 +486,8 @@ async function clickAndAwaitClose(
 
 type Dropdown = HTMLElement & { value: string };
 const text = (el: PrintersScreen, sel: string) => q(el, sel)?.textContent?.trim();
+const listRefusal = (el: PrintersScreen) =>
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>("#printers-table wt-banner");
 /** How many times `sentence` is drawn anywhere in the screen, nested shadow trees included. */
 function timesShown(el: PrintersScreen, sentence: string): number {
   const texts: string[] = [];
@@ -12000,9 +12002,8 @@ describe("Print test page in a printer's row menu", () => {
     });
     q(el, sel("print-test-page-p1"))!.click();
     await flush(el);
-    expect(q(el, "[role=alert]")!.textContent).toContain(
-      codeMessage("printer.not_found", currentLocale()),
-    );
+    expect(listRefusal(el)?.getAttribute("role")).toBe("alert");
+    expect(listRefusal(el)?.message).toBe(codeMessage("printer.not_found", currentLocale()));
     expect(q(el, sel("print-test-page-notice"))).toBeNull();
     expect(isDisabled(el, "print-test-page-p1")).toBe(false);
   });
@@ -12339,8 +12340,16 @@ describe("Deleting a printer", () => {
     dialogOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-confirm]")!;
   const linesOf = (el: PrintersScreen) =>
     [...dialogOf(el)!.shadowRoot!.querySelectorAll("li")].map((li) => li.textContent!.trim());
-  const refusalShown = (el: PrintersScreen) =>
-    [...el.shadowRoot!.querySelectorAll("p.error[role=alert]")].map((p) => p.textContent!.trim());
+  const refusalShown = (el: PrintersScreen) => [
+    ...[...el.shadowRoot!.querySelectorAll("p.error[role=alert]")].map((p) =>
+      p.textContent!.trim(),
+    ),
+    ...[
+      ...el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-banner"]>(
+        "#printers-table wt-banner",
+      ),
+    ].map((banner) => banner.message),
+  ];
 
   beforeEach(() => {
     history.replaceState(null, "", "/printers");
@@ -12690,7 +12699,19 @@ describe("Deleting a printer", () => {
     confirmOf(el).click();
     await flush(el);
     expect(dialogOf(el)?.open ?? false).toBe(false);
-    expect(refusalShown(el)).toContain(codeMessage("printer.not_found"));
+    const table =
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-data-table"]>("#printers-table")!;
+    const panel = () =>
+      table.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        "wt-banner[variant=floating-dismissible]",
+      );
+    expect(panel()?.message).toBe(codeMessage("printer.not_found"));
+    const search =
+      table.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input.table-search")!;
+    await search.updateComplete;
+    await userEvent.fill(search.shadowRoot!.querySelector("input")!, "Other printer");
+    await flush(el);
+    expect(panel()).toBeNull();
   });
 
   it("an impact read answered not-found closes the dialog with the same refusal", async () => {
@@ -15476,6 +15497,15 @@ describe("one table for every printer", () => {
     expect(rowOf(el, "pp2").contains(q(el, "[data-test=page-printer-test-page-pp2]"))).toBe(true);
   });
 
+  it("shows a refused A4 test page in the list panel when sent from its row", async () => {
+    const { el } = await mountTable({
+      printPagePrinterTestPage: vi.fn().mockRejectedValue({ code: "page_printer.not_found" }),
+    });
+    q(el, "[data-test=print-test-page-pp2]")!.click();
+    await flush(el);
+    expect(listRefusal(el)?.message).toBe(codeMessage("page_printer.not_found"));
+  });
+
   const refreshError = (el: PrintersScreen) =>
     textOf(el, "[data-test=printer-refresh-error] p.error");
   const listFailed = `${t("printers.refresh_failed", "es-ES")} ${codeMessage("connection.failed", "es-ES")}`;
@@ -17332,8 +17362,13 @@ describe("Putting a printer on every station", () => {
     expect(q(el, sel("every-station-p1"))).not.toBeNull();
 
     answerList([bar]);
-    await vi.waitFor(() => expect(q(el, "p.error")).not.toBeNull());
-    expect(text(el, "p.error")).toBe(codeMessage("printer.not_found"));
+    await vi.waitFor(() =>
+      expect(
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+          "#printers-table wt-banner",
+        )?.message,
+      ).toBe(codeMessage("printer.not_found")),
+    );
     expect(q(el, sel("every-station-p1"))).toBeNull();
     expect(noticeOf(el)).toBeNull();
   });
@@ -17371,7 +17406,9 @@ describe("Putting a printer on every station", () => {
     await openFor(el);
     vi.mocked(api.listPrinters).mockResolvedValue([bar]);
     await confirm(el);
-    await vi.waitFor(() => expect(q(el, "p.error")).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("#printers-table wt-banner")).not.toBeNull(),
+    );
     await flush(el);
 
     await openFor(el, "p5");
@@ -17476,7 +17513,7 @@ describe("Putting a printer on every station", () => {
     await listChanges(api, liveData, el, [bar]);
     expect(api.putPrinterOnEveryStation).not.toHaveBeenCalled();
     expect(noticeOf(el)).toBeNull();
-    expect(text(el, "p.error")).toBe(codeMessage("printer.not_found"));
+    expect(listRefusal(el)?.message).toBe(codeMessage("printer.not_found"));
     expect(q(el, sel("every-station-p1"))).toBeNull();
   });
 

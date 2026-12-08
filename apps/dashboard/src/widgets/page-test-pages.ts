@@ -42,6 +42,7 @@ export class PageTestPages implements ReactiveController {
   actionError: string | null = null;
   /** The printer whose test page `actionError` refused; null when another action set it. */
   actionErrorFrom: string | null = null;
+  actionErrorOnList = false;
   readError: string | null = null;
 
   /** The printer whose failed test-page read last set `readError`; another printer's successful read leaves it. */
@@ -83,6 +84,7 @@ export class PageTestPages implements ReactiveController {
   setActionError(code: string | null): void {
     this.actionError = code;
     this.actionErrorFrom = null;
+    this.actionErrorOnList = false;
     this.#changed();
   }
 
@@ -93,10 +95,11 @@ export class PageTestPages implements ReactiveController {
     this.testPages = pages;
   }
 
-  async print(row: PagePrinterRow): Promise<void> {
+  async print(row: PagePrinterRow, fromList = false): Promise<void> {
     if (this.unavailable(row)) return;
     this.actionError = null;
     this.actionErrorFrom = null;
+    this.actionErrorOnList = false;
     this.sending = new Set([...this.sending, row.id]);
     this.#changed();
     let page: PageTestPage;
@@ -105,6 +108,7 @@ export class PageTestPages implements ReactiveController {
     } catch (error) {
       this.actionError = codeOf(error);
       this.actionErrorFrom = row.id;
+      this.actionErrorOnList = fromList;
       return;
     } finally {
       this.sending = new Set([...this.sending].filter((id) => id !== row.id));

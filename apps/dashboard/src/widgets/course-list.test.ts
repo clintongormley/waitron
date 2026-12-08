@@ -180,6 +180,8 @@ const courseName = (el: CourseList, id: string) => q(el, `[data-test="name-${id}
 const rowButton = (el: CourseList, id: string) => q(el, `[data-test="open-${id}"]`);
 const field = (el: CourseList) => q<WtInput>(el, 'wt-input[name="course-name"]');
 const alertLine = (el: CourseList) => q(el, "[role=alert]");
+const alertText = (el: CourseList) =>
+  el.shadowRoot!.querySelector("wt-banner")?.message || alertLine(el)?.textContent?.trim();
 
 async function mount(
   api: DashboardApi,
@@ -306,9 +308,7 @@ describe("loading", () => {
       { liveData },
     );
     const { el } = await mount(api, false);
-    await vi.waitFor(() =>
-      expect(alertLine(el)?.textContent?.trim()).toBe(codeMessage("connection.failed")),
-    );
+    await vi.waitFor(() => expect(alertText(el)).toBe(codeMessage("connection.failed")));
     liveData.refresh();
     await vi.waitFor(() => expect(alertLine(el)).toBeNull());
     expect(rowIds(el)).toEqual(["c1", "c2", "c3"]);
@@ -323,19 +323,15 @@ describe("loading", () => {
     const { el } = await mount(api);
     vi.mocked(api.listCourses).mockRejectedValueOnce({ code: "connection.failed" });
     liveData.refresh();
-    await vi.waitFor(() =>
-      expect(alertLine(el)?.textContent?.trim()).toBe(codeMessage("connection.failed")),
-    );
+    await vi.waitFor(() => expect(alertText(el)).toBe(codeMessage("connection.failed")));
     await openRename(el, "c2");
     await typeName(el, "Main dishes");
     await press(el, "Enter");
-    await vi.waitFor(() =>
-      expect(alertLine(el)?.textContent?.trim()).toBe(codeMessage("course.not_found")),
-    );
+    await vi.waitFor(() => expect(alertText(el)).toBe(codeMessage("course.not_found")));
     liveData.refresh();
     await settle(el);
     expect(api.listCourses).toHaveBeenCalledTimes(3);
-    expect(alertLine(el)!.textContent!.trim()).toBe(codeMessage("course.not_found"));
+    expect(alertText(el)).toBe(codeMessage("course.not_found"));
   });
 
   it("keeps a rename's connection failure through a failed re-read and the reads' recovery", async () => {
@@ -347,9 +343,7 @@ describe("loading", () => {
     const { el } = await mount(api);
     vi.mocked(api.listCourses).mockRejectedValue({ code: "connection.failed" });
     liveData.refresh();
-    await vi.waitFor(() =>
-      expect(alertLine(el)?.textContent?.trim()).toBe(codeMessage("connection.failed")),
-    );
+    await vi.waitFor(() => expect(alertText(el)).toBe(codeMessage("connection.failed")));
     await openRename(el, "c2");
     await typeName(el, "Main dishes");
     await press(el, "Enter");
@@ -365,7 +359,7 @@ describe("loading", () => {
     liveData.refresh();
     await vi.waitFor(() => expect(rowIds(el)).toEqual(["c1", "c3"]));
     await settle(el);
-    expect(alertLine(el)?.textContent?.trim()).toBe(codeMessage("connection.failed"));
+    expect(alertText(el)).toBe(codeMessage("connection.failed"));
   });
 });
 
@@ -564,7 +558,7 @@ describe("renaming", () => {
     await typeName(el, "Main courses");
     await press(el, "Enter");
     await settle(el);
-    expect(alertLine(el)!.textContent!.trim()).toBe(codeMessage("connection.failed"));
+    expect(alertText(el)).toBe(codeMessage("connection.failed"));
     expect(field(el)!.value).toBe("Main courses");
     expect(field(el)!.error).toBe("");
   });
@@ -629,7 +623,7 @@ describe("renaming", () => {
     await openRename(el, "c2");
     reject({ code: "course.name_taken" });
     await settle(el);
-    expect(alertLine(el)!.textContent!.trim()).toBe(codeMessage("course.name_taken"));
+    expect(alertText(el)).toBe(codeMessage("course.name_taken"));
     expect(field(el)!.closest("tr")!.getAttribute("data-course")).toBe("c2");
     expect(field(el)!.error).toBe("");
   });
@@ -896,7 +890,7 @@ describe("adding", () => {
     expect(createCourse).toHaveBeenCalledTimes(1);
     reject({ code: "connection.failed" });
     await settle(el);
-    expect(alertLine(el)!.textContent!.trim()).toBe(codeMessage("connection.failed"));
+    expect(alertText(el)).toBe(codeMessage("connection.failed"));
     await press(el, "Enter");
     await settle(el);
     expect(createCourse).toHaveBeenCalledTimes(2);
@@ -918,7 +912,7 @@ describe("adding", () => {
     await settle(el);
     expect(api.createCourse).toHaveBeenCalledTimes(1);
     expect(field(el)).toBeNull();
-    expect(alertLine(el)!.textContent!.trim()).toBe(codeMessage("connection.failed"));
+    expect(alertText(el)).toBe(codeMessage("connection.failed"));
   });
 });
 
@@ -1375,7 +1369,7 @@ describe("reordering", () => {
     document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 7 }));
     await vi.waitFor(() => expect(rowIds(el)).toEqual(["c2", "c3"]));
     expect(api.moveCourse).toHaveBeenCalledExactlyOnceWith("c1", 2);
-    expect(alertLine(el)!.textContent!.trim()).toBe(codeMessage("course.not_found"));
+    expect(alertText(el)).toBe(codeMessage("course.not_found"));
   });
 
   it("puts a refused move back in the server's order and shows the refusal", async () => {
@@ -1389,7 +1383,16 @@ describe("reordering", () => {
     await settle(el);
     expect(api.listCourses).toHaveBeenCalledTimes(2);
     expect(rowIds(el)).toEqual(["c1", "c2", "c3"]);
-    expect(alertLine(el)!.textContent!.trim()).toBe(codeMessage("course.not_found"));
+    const panel = () =>
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        "wt-banner[variant=floating-dismissible]",
+      );
+    expect(panel()?.message).toBe(codeMessage("course.not_found"));
+
+    const menu = q(el, 'tr[data-course="c2"] wt-row-actions')!;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await el.updateComplete;
+    expect(panel()).toBeNull();
   });
 });
 
@@ -1805,7 +1808,7 @@ describe("permanent delete lifecycle", () => {
     await settle(el);
     expect(deleteDialog(el)).toBeNull();
     expect(rowIds(el)).toEqual(["c2", "c3"]);
-    expect(alertLine(el)!.textContent!.trim()).toBe(codeMessage("connection.failed"));
+    expect(alertText(el)).toBe(codeMessage("connection.failed"));
     expect(el.shadowRoot!.activeElement).toBe(rowButton(el, "c2"));
     expect(api.deleteCourse).toHaveBeenCalledExactlyOnceWith("c1");
   });
@@ -1930,7 +1933,7 @@ describe("permanent delete lifecycle", () => {
     await settle(el);
     expect(deleteDialog(el)).toBeNull();
     expect(rowIds(el)).toEqual(["c1", "c3"]);
-    expect(alertLine(el)!.textContent!.trim()).toBe(codeMessage("course.not_found"));
+    expect(alertText(el)).toBe(codeMessage("course.not_found"));
   });
 
   it("does not treat own in-flight deletion's not-found impact as a failed action", async () => {

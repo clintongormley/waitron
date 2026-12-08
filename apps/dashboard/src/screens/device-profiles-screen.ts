@@ -11,6 +11,7 @@ import {
   baseStyles,
   pageTitleStyles,
   FormFeedback,
+  ListRefusalActions,
   draftScopeFor,
   saveActionState,
   type DraftScope,
@@ -631,6 +632,7 @@ export class DeviceProfilesScreen extends LitElement {
     baseStyles,
     profileEquipmentStyles,
     deviceProfilesListStyles,
+    ListRefusalActions.styles,
     pageTitleStyles,
     css`
       :host {
@@ -778,7 +780,7 @@ export class DeviceProfilesScreen extends LitElement {
     },
     () => {
       this.#standingReadError = null;
-      if (this.#readErrorOwner === "main") this.#showError(null);
+      if (this.#listErrorOwner === "main") this.#showError(null);
     },
   );
 
@@ -824,7 +826,7 @@ export class DeviceProfilesScreen extends LitElement {
       void this.#openEditor(id, this.#address.view);
     else {
       this.#address.close();
-      this.#showError("device_profile.not_found");
+      this.#showError("device_profile.not_found", "address");
     }
   }
 
@@ -890,7 +892,14 @@ export class DeviceProfilesScreen extends LitElement {
   @state() private jobRolesRead = false;
 
   @state() private errorKey: string | null = null;
-  #readErrorOwner: "main" | "scope" | "profiles" | null = null;
+  #listErrorOwner: "main" | "scope" | "profiles" | "address" | null = null;
+  readonly #listRefusals = new ListRefusalActions(this, "[data-profile-list]", () => {
+    if (this.#listRefusal) this.#clearErrorOnOpen();
+  });
+
+  get #listRefusal(): string | null {
+    return this.#listErrorOwner === null ? this.errorKey : null;
+  }
   /** The live reads' latest failure until they recover. Opening the editor clears the screen's
    * message, and this is put back so the form still says why its lists may be stale or empty. */
   #standingReadError: { error: unknown } | null = null;
@@ -1074,7 +1083,7 @@ export class DeviceProfilesScreen extends LitElement {
         this.#jobRolesReady,
         this.#queries.watch("listDeviceProfiles", [], (value) => {
           this.profiles = value;
-          if (this.#readErrorOwner === "profiles") this.#showError(null);
+          if (this.#listErrorOwner === "profiles") this.#showError(null);
           this.#profilesRead = true;
           this.#openLinkedProfile();
         }),
@@ -1130,14 +1139,20 @@ export class DeviceProfilesScreen extends LitElement {
     if (this.#standingReadError !== null) this.#showReadError(this.#standingReadError.error);
   }
 
-  #showError(code: string | null, owner: "main" | "scope" | "profiles" | null = null): void {
+  #showError(
+    code: string | null,
+    owner: "main" | "scope" | "profiles" | "address" | null = null,
+  ): void {
     this.errorKey = code;
-    this.#readErrorOwner = owner;
+    this.#listErrorOwner = owner;
   }
 
   /** A read's failure never replaces an action's message. */
   #showReadError(error: unknown, owner: "main" | "scope" | "profiles" = "main"): void {
-    if (this.errorKey === null || this.#readErrorOwner !== null)
+    if (
+      this.errorKey === null ||
+      (this.#listErrorOwner !== null && this.#listErrorOwner !== "address")
+    )
       this.#showError(codeOf(error), owner);
   }
 
@@ -1468,7 +1483,7 @@ export class DeviceProfilesScreen extends LitElement {
     () => this.api.liveData,
     (error) => this.#showReadError(error, "scope"),
     () => {
-      if (this.#readErrorOwner === "scope") this.#showError(null);
+      if (this.#listErrorOwner === "scope") this.#showError(null);
     },
   );
 
@@ -2279,7 +2294,7 @@ export class DeviceProfilesScreen extends LitElement {
   }
 
   #renderList(): TemplateResult {
-    const error = this.errorKey ?? this.listScopeError;
+    const error = this.#listRefusal ? null : (this.errorKey ?? this.listScopeError);
     return html`
       <div class="list-heading">
         <h1 class="title">${t("device_profiles.title")}</h1>
@@ -2303,7 +2318,15 @@ export class DeviceProfilesScreen extends LitElement {
         tillCapabilityOrder: TILL_CAPABILITY_ORDER,
         loading: !this.#profilesRead,
         search: this.listSearch,
-        onSearch: (value) => (this.listSearch = value),
+        refusal: this.#listRefusals.render(
+          this.#listRefusal ? codeMessage(this.#listRefusal) : "",
+          t("action.close"),
+          "toolbar-bottom",
+        ),
+        onSearch: (value) => {
+          if (value !== this.listSearch) this.#listRefusals.clear();
+          this.listSearch = value;
+        },
         onEdit: (id, fromMenu) => this.#editFromList(id, fromMenu),
         onCopy: (profile) => void this.#duplicate(profile),
         onDelete: (profile, event) => this.#openDelete(profile, event),

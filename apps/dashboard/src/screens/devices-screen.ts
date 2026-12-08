@@ -16,6 +16,7 @@ import {
   leaveCoordinatorFor,
   saveActionState,
   FormFeedback,
+  ListRefusalActions,
   submitOnEnter,
   tickListRows,
   tickListStyles,
@@ -320,6 +321,7 @@ export class DevicesScreen extends LitElement {
   }
 
   static override styles = [
+    ListRefusalActions.styles,
     baseStyles,
     tickListStyles,
     pageTitleStyles,
@@ -562,6 +564,13 @@ export class DevicesScreen extends LitElement {
   @state() private errorKey: string | null = null;
   /** Whether `errorKey` is a read's failure, the only message the reads' recovery may clear. */
   #readErrorShown = false;
+  readonly #listRefusals = new ListRefusalActions(this, '[data-test="devices-table"]', () => {
+    if (this.#listRefusal) this.#showError(null);
+  });
+
+  get #listRefusal(): string | null {
+    return this.#readErrorShown || this.errorKey !== "device.not_found" ? null : this.errorKey;
+  }
 
   @state() private editing: DeviceRow | null = null;
   @state() private profileFilterId: string | null = null;
@@ -1873,21 +1882,32 @@ export class DevicesScreen extends LitElement {
       .columns=${columns}
       .rowKey=${(d: DeviceRow) => d.id}
       .rowHref=${(d: DeviceRow) => devicesAddress(this.profileFilterId, d.id)}
-      .rowClick=${(d: DeviceRow, opener: HTMLElement) => void this.#editFromList(d, opener)}
+      .rowClick=${(d: DeviceRow, opener: HTMLElement) => {
+        this.#listRefusals.clear();
+        void this.#editFromList(d, opener);
+      }}
       .rowClickLabel=${(d: DeviceRow) => fill("devices.edit_title", { name: d.label })}
       .emptyMessage=${t("devices.no_devices")}
       @wt-filter-change=${(event: CustomEvent<{ filters: Record<string, unknown> }>) => {
         if (this.profileFilterId !== null && event.detail.filters.profile !== this.profileFilterId)
           void this.#url.write({ "devices-profile": null }, true);
       }}
-    ></wt-data-table>`;
+      >${this.#listRefusals.render(
+        this.#listRefusal ? codeMessage(this.#listRefusal) : "",
+        t("action.close"),
+        "toolbar-bottom",
+      )}</wt-data-table
+    >`;
   }
 
   #renderAddButton(): TemplateResult {
     return html`<wt-button
       variant="primary"
       data-test="open-add-device"
-      @click=${() => void this.#openAddDevice()}
+      @click=${() => {
+        this.#listRefusals.clear();
+        void this.#openAddDevice();
+      }}
       >${t("devices.add")}</wt-button
     >`;
   }
@@ -2459,7 +2479,7 @@ export class DevicesScreen extends LitElement {
       <section data-test="devices-panel">${this.#renderDevicesTable()}</section>
 
       ${
-        this.errorKey
+        this.errorKey && !this.#listRefusal
           ? html`<p class="error" role="alert" data-test="page-error">
               ${this.errorKey === "devices.linked_device_missing" ? t("devices.linked_device_missing") : codeMessage(this.errorKey)}
             </p>`

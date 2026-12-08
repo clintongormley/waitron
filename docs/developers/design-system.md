@@ -600,6 +600,11 @@ What each element sends, and what its code does not show at a glance:
   (the click is stopped). For `variant="floating-dismissible"`, put the banner in a positioned
   container below the list toolbar and give it a localized `close-label`. The banner floats over
   the rows and defaults to `role="alert"`. Handle `wt-close` — `{}` — to clear the message.
+- `ListRefusalActions`: give it the list's selector and a callback that clears the action
+  message. Add its styles to the host and render the message at the list boundary,
+  using `toolbar-bottom` for `wt-data-table`. It handles Close and list menu, search,
+  filter, sort and selection changes. Call `clear()` from separate toolbar controls.
+  A list read owns its own feedback.
 - `wt-master-key-box`: nothing is drawn until `copy` and `masterKey` are set; the screen owns the
   button that carries on. `wt-master-key-used` — `{ action }`, for Download, a Print whose window
   opened and a Copy the browser accepted.
