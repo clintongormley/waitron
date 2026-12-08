@@ -1,5 +1,6 @@
 import { and, eq, isNull, or } from "drizzle-orm";
 import {
+  billPayments,
   devices,
   deviceProfiles,
   tenders,
@@ -8,7 +9,6 @@ import {
   type Transaction,
 } from "@waitron/db";
 import {
-  authorize,
   authorizeByPin,
   canUseDeviceProfile,
   holds,
@@ -31,24 +31,47 @@ import {
 } from "./device-session.js";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
 import { overrideToCheck, withCheck, withPinCheckAhead } from "./pin-check-ahead.js";
+import { authorizeRefund, refundPermission } from "./refund-permission.js";
 import { matchTenderRefundCapture } from "./tender-refund-capture.js";
 import { assertStillSignedIn, canonicaliseUuid } from "./till-session.js";
+import { receivedOnEarlierDay } from "./trading-day.js";
 import { assertSubjectZones } from "./zone-access.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import type { TenderRefundRequest } from "./tender-refund-types.js";
 import "./errors.js";
 
-async function refundTenderKind(
+/** The tender's kind and when its money was received: its bill payment's `received_at`, or for a
+ * tender with no bill payment its own `settled_at`. */
+async function refundTender(
   tx: Transaction,
   saleId: string,
   tenderId: string,
-): Promise<TenderKind | undefined> {
+): Promise<{ kind: TenderKind; receivedAt: string } | undefined> {
   const id = canonicaliseUuid(tenderId);
   if (id === null) return undefined;
   const originals = await tx.select().from(tenders).where(eq(tenders.saleId, saleId));
   const tender = originals.find((row) => row.id === id);
-  if (tender?.method === "cash") return "cash";
-  if (tender?.method !== "card") return undefined;
+  if (tender === undefined) return undefined;
+  const kind = await refundTenderKind(tx, saleId, tender, originals);
+  if (kind === undefined) return undefined;
+  const [payment] =
+    tender.billPaymentId === null
+      ? []
+      : await tx
+          .select({ receivedAt: billPayments.receivedAt })
+          .from(billPayments)
+          .where(eq(billPayments.id, tender.billPaymentId));
+  return { kind, receivedAt: payment?.receivedAt ?? tender.settledAt };
+}
+
+async function refundTenderKind(
+  tx: Transaction,
+  saleId: string,
+  tender: typeof tenders.$inferSelect,
+  originals: (typeof tenders.$inferSelect)[],
+): Promise<TenderKind | undefined> {
+  if (tender.method === "cash") return "cash";
+  if (tender.method !== "card") return undefined;
   const captures = await tx
     .select()
     .from(payments)
@@ -150,25 +173,22 @@ export async function authorizeCashForCard(
   return authorizeByPin(tx, { permission, override }, operator.attempts);
 }
 
-// The body must call authorizeRefund before writing. PIN derivation runs ahead of the write lock;
+// The body must call `authorize` before writing. PIN derivation runs ahead of the write lock;
 // the session, device, zones and permission decision belong to the command's transaction.
 export async function withTenderRefundAuthorization<T>(
   db: Database,
+  clock: { now(): { instant: Date } },
   cfg: DeviceRequestConfig,
   saleId: string,
   request: TenderRefundRequest,
   operator: { personId: string; sessionId: string; attempts: PinAttempts },
   body: (
     tx: Transaction,
-    authorizeRefund: (cancelledBy?: string) => Promise<Authorization>,
+    authorize: (cancelledBy?: string) => Promise<Authorization>,
     checked: SecretCheck | undefined,
   ) => Promise<T>,
 ): Promise<T> {
-  const confirmsManual =
-    request.override !== undefined &&
-    request.manualConfirmed === true &&
-    (await refundTenderKind(db, saleId, request.tenderId)) === "hand-keyed-card";
-  return withRefundPinCheck(db, operator, request.override, confirmsManual, (checked) =>
+  return withRefundPinCheck(db, operator, request.override, false, (checked) =>
     withTransaction(db, async (tx) => {
       const device = await checkAccess(
         tx,
@@ -179,21 +199,28 @@ export async function withTenderRefundAuthorization<T>(
         },
         saleId,
       );
-      const kind = await refundTenderKind(tx, saleId, request.tenderId);
-      if (kind === undefined)
+      const tender = await refundTender(tx, saleId, request.tenderId);
+      if (tender === undefined)
         throw new AppError("tender.refund_unavailable", { tenderId: request.tenderId });
+      const { kind } = tender;
       assertTakesTender(device, kind);
       const override = withCheck(request.override, checked);
       return body(
         tx,
         async (cancelledBy) => {
+          const of = {
+            payout: kind === "cash" ? "cash" : "card",
+            paidBy: kind === "cash" ? "cash" : "card",
+            manual: kind === "hand-keyed-card",
+            receivedOnEarlierDay: await receivedOnEarlierDay(
+              tx,
+              tender.receivedAt,
+              clock.now().instant,
+            ),
+          } as const;
           let authorization: Authorization;
           try {
-            authorization = await authorize(
-              tx,
-              { sessionId: operator.sessionId, permission: "sale.refund", override },
-              operator.attempts,
-            );
+            authorization = await authorizeRefund(tx, operator, override, of);
           } catch (error) {
             if (
               error instanceof AppError &&
@@ -204,22 +231,13 @@ export async function withTenderRefundAuthorization<T>(
             )
               return {
                 authorizedBy: cancelledBy,
-                permission: "sale.refund",
+                permission: refundPermission(of),
                 viaOverride: cancelledBy !== operator.personId,
               };
             throw error;
           }
-          if (kind === "hand-keyed-card") {
-            if (request.manualConfirmed !== true) throw invalid("manualConfirmed");
-            return confirmManualRefundAuthority(
-              tx,
-              authorization,
-              override,
-              operator.attempts,
-              () =>
-                new AppError("tender.manual_refund_pin_required", { tenderId: request.tenderId }),
-            );
-          }
+          if (kind === "hand-keyed-card" && request.manualConfirmed !== true)
+            throw invalid("manualConfirmed");
           return authorization;
         },
         checked,

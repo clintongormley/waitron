@@ -3857,7 +3857,7 @@ describe("POST …/give-back on a card reader: fix round 2", () => {
     ]);
   });
 
-  it("leaves a goodwill refund that pays an unnamed cancel needing sale.refund on its retry (P6)", async () => {
+  it("leaves a goodwill refund that pays an unnamed cancel needing payment.take on its retry (P6)", async () => {
     const b = await tab(FIVE);
     const saleId = await pay(b, [{ reader: "34.00" }]);
     await cancel(b, "Paella", "1", true);
@@ -3881,7 +3881,7 @@ describe("POST …/give-back on a card reader: fix round 2", () => {
     );
     expect(retried).toEqual({
       status: 403,
-      json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+      json: { code: "authorization.not_permitted", params: { permission: "payment.take" } },
     });
   });
 });

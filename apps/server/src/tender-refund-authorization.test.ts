@@ -54,6 +54,11 @@ vi.mock("node:crypto", async (importOriginal) =>
 );
 
 const AT = "2026-10-16T09:00:00.000Z";
+// The box's trusted clock reads the next trading day, so a tender settled at AT was received on an
+// earlier day unless a case moves the clock.
+const NEXT_DAY = new Date(Date.parse(AT) + 24 * 60 * 60_000);
+let now: Date;
+const clock = { now: () => ({ instant: now }) };
 const PIN = "4567";
 const PIN_HASH = hashPin(PIN);
 const CAPS = ["take-cash", "hand-keyed-card-payment", "integrated-card-payment"];
@@ -120,6 +125,7 @@ beforeEach(async () => {
       .returning()
   ).map((row) => row.id);
   counter = 0;
+  now = NEXT_DAY;
 });
 afterEach(async () => {
   await watchedOrder();
@@ -208,6 +214,7 @@ async function reserve(
 ) {
   return withTenderRefundAuthorization(
     store.db,
+    clock,
     config,
     t.saleId,
     req,
@@ -327,19 +334,6 @@ describe("settled-tender refund authorization before reservation", () => {
       .where(eq(deviceProfileAdmissionRoles.deviceProfileId, profileId));
     await refused(t, "device_profile.not_admitted");
   });
-  it("requires sale.refund even when the device takes cash", async () => {
-    const t = await target();
-    await role("staff");
-    await refused(t, "authorization.not_permitted");
-  });
-  it("uses an authorized PIN when the operator lacks sale.refund", async () => {
-    const t = await target();
-    await role("staff");
-    expect(await reserve(t, request(t.tenderId, { override: override() }))).toMatchObject({
-      refund: { requestedBy: personId, authorizedBy: managerId },
-      authorization: { viaOverride: true },
-    });
-  });
   it("ignores an unused wrong PIN for an operator with sale.refund", async () => {
     const t = await target();
     for (let n = 0; n < 4; n++) attempts.throttle.recordFailure(attempts.slot, managerId);
@@ -413,13 +407,12 @@ describe("settled-tender refund authorization before reservation", () => {
       .where(eq(devices.id, cfg.origin.deviceId));
     await refused(t, "device.forbidden_action");
   });
-  it("a standalone terminal needs an authorized PIN even for an authorized operator", async () => {
+  it("a standalone terminal's refund needs no PIN from an operator with sale.refund", async () => {
     const t = await target("card", "manual");
-    await refused(
-      t,
-      "tender.manual_refund_pin_required",
-      request(t.tenderId, { manualConfirmed: true }),
-    );
+    expect(await reserve(t, request(t.tenderId, { manualConfirmed: true }))).toMatchObject({
+      refund: { authorizedBy: personId, manual: true },
+      authorization: { viaOverride: false },
+    });
   });
   it("a standalone terminal cannot use saved cancellation authority instead of a fresh PIN", async () => {
     const t = await target("card", "manual");
@@ -451,6 +444,7 @@ describe("settled-tender refund authorization before reservation", () => {
     "a standalone-terminal confirmer with %s credentials cannot approve",
     async (kind) => {
       const t = await target("card", "manual");
+      await role("staff");
       if (kind === "suspended")
         await store.db
           .update(persons)
@@ -467,24 +461,6 @@ describe("settled-tender refund authorization before reservation", () => {
       );
     },
   );
-  it("one standalone-terminal approving PIN is checked once outside the write lock", async () => {
-    const t = await target("card", "manual");
-    watchDerivationsAndLock(store.db, PIN, () =>
-      withTransaction(store.db, async (tx) => {
-        await tx
-          .update(persons)
-          .set(withFoldedPersonChanges({ locale: "es" }))
-          .where(eq(persons.id, managerId));
-      }),
-    );
-    expect(
-      await reserve(t, request(t.tenderId, { manualConfirmed: true, override: override() })),
-    ).toMatchObject({
-      refund: { authorizedBy: managerId, manual: true },
-      authorization: { viaOverride: true },
-    });
-    expect(await watchedOrder()).toEqual(["writer", "derived"]);
-  });
   it("a fallback standalone-terminal PIN is not checked a second time", async () => {
     const t = await target("card", "manual");
     await role("staff");
@@ -548,6 +524,7 @@ describe("settled-tender refund authorization before reservation", () => {
     await expect(
       withTenderRefundAuthorization(
         store.db,
+        clock,
         cfg,
         t.saleId,
         request(t.tenderId),
@@ -684,6 +661,42 @@ describe("settled-tender refund authorization before reservation", () => {
       id: original.refund.id,
       state: "completed",
       appliedAmount: 1000,
+    });
+  });
+});
+
+describe("who may refund a settled tender", () => {
+  it("lets a person who takes payments refund yesterday's card payment to the card, with no PIN", async () => {
+    const t = await target("card");
+    await role("staff");
+    expect(await reserve(t)).toMatchObject({
+      authorization: { authorizedBy: personId, viaOverride: false },
+      refund: { method: "card", requestedBy: personId, authorizedBy: personId },
+    });
+  });
+  it("refuses to refund in cash an earlier day's cash payment, with no PIN, to a person without the cash permission", async () => {
+    const t = await target();
+    await role("staff");
+    await expect(reserve(t)).rejects.toMatchObject({
+      code: "authorization.not_permitted",
+      params: { permission: "sale.refund" },
+    });
+    expect(await rows()).toEqual([]);
+  });
+  it("refunds in cash an earlier day's cash payment on a holder's PIN, naming the holder", async () => {
+    const t = await target();
+    await role("staff");
+    expect(await reserve(t, request(t.tenderId, { override: override() }))).toMatchObject({
+      authorization: { authorizedBy: managerId, viaOverride: true },
+      refund: { method: "cash", requestedBy: personId, authorizedBy: managerId },
+    });
+  });
+  it("judges a cash payment's trading day on the box's trusted clock, not the computer's", async () => {
+    now = new Date(Date.parse(AT) + 60 * 60_000);
+    const t = await target();
+    await role("staff");
+    expect(await reserve(t)).toMatchObject({
+      refund: { method: "cash", authorizedBy: personId },
     });
   });
 });

@@ -24,10 +24,12 @@ import { previewCorrectionAmounts } from "@waitron/core";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal, saleId as brandSaleId } from "@waitron/shared";
 import { setRoutingCell } from "@waitron/venue-service";
+import { Hono } from "hono";
 import { applyAdjustment } from "./adjustments-apply.js";
 import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import { recordAttendanceFact } from "./attendance-capture.js";
 import { readBillEditState } from "./bill-editing.js";
+import { mountTillApi } from "./till-api.js";
 import { createStation } from "./kitchen.js";
 import { cancelItem, type CancelItemCommand } from "./line-cancel.js";
 import { readCancellationContext } from "./line-cancel-context.js";
@@ -49,6 +51,7 @@ import {
   type RoundLine,
 } from "./testing/adjustment-venue.js";
 import { cashPayment, send } from "./testing/bill-venue.js";
+import { clockAtIso } from "./testing/later-sale-date-fixture.js";
 import { confineTo, personHolding } from "./testing/session-holding.js";
 
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
@@ -522,9 +525,29 @@ describe("a refund names the cancels it pays back", () => {
 
 const managerPin = () => ({ personId: venue.managerId, pin: PINS.manager });
 
+/** The till's routes on a box whose clock reads two days on, so a cash refund of a payment taken
+ * now needs sale.refund, which a cancel's saved approval can stand in for. */
+function laterDayApp(): Hono {
+  const app = new Hono();
+  mountTillApi(
+    app,
+    {
+      admission: testTradingAdmission(),
+      db: venue.db,
+      backend: venue.backend,
+      clock: clockAtIso(new Date(Date.now() + 2 * 24 * 60 * 60_000).toISOString()),
+      cfg: venue.cfg,
+      secureCookies: false,
+      venueLocale: venue.venueLocale,
+    },
+    () => {},
+  );
+  return app;
+}
+
 function staffRefund(paid: { saleId: string }, body: object) {
   return send(
-    venue.app,
+    laterDayApp(),
     venue.cookie.staff,
     "POST",
     `/api/transactions/${paid.saleId}/refunds`,
@@ -771,7 +794,7 @@ describe("server-held cancellation approval bounds a linked refund", () => {
     const replay = await staffRefund(paid, ask);
     expect(replay.json).toMatchObject({ code: "authorization.not_permitted" });
     const retry = await send(
-      venue.app,
+      laterDayApp(),
       venue.cookie.staff,
       "POST",
       `/api/tender-refunds/${id}/retry`,
@@ -798,7 +821,7 @@ describe("server-held cancellation approval bounds a linked refund", () => {
       code: "authorization.not_permitted",
     });
     expect(
-      (await send(venue.app, venue.cookie.staff, "POST", `/api/tender-refunds/${id}/retry`, {}))
+      (await send(laterDayApp(), venue.cookie.staff, "POST", `/api/tender-refunds/${id}/retry`, {}))
         .json,
     ).toMatchObject({ code: "authorization.not_permitted" });
     expect(await ledgers()).toEqual(before);
@@ -830,7 +853,7 @@ describe("server-held cancellation approval bounds a linked refund", () => {
         code: "authorization.not_permitted",
       });
       const retry = await send(
-        venue.app,
+        laterDayApp(),
         venue.cookie.staff,
         "POST",
         `/api/tender-refunds/${id}/retry`,
@@ -1119,7 +1142,7 @@ describe("Refund a payment naming no cancels", () => {
       code: "authorization.not_permitted",
     });
     expect(
-      (await send(venue.app, venue.cookie.staff, "POST", `/api/tender-refunds/${id}/retry`, {}))
+      (await send(laterDayApp(), venue.cookie.staff, "POST", `/api/tender-refunds/${id}/retry`, {}))
         .json,
     ).toMatchObject({ code: "authorization.not_permitted" });
     expect(await written()).toEqual(before);
