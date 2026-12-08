@@ -50,7 +50,7 @@ export class AlertsScreen extends LitElement {
         container-type: inline-size;
         --alerts-side-columns-width: calc(
           4 * var(--wt-tap-min) +
-            max(3 * var(--wt-space-6) + var(--wt-space-4), 10ch + 2 * var(--wt-space-3))
+            max(3 * var(--wt-space-6) + var(--wt-space-4), 12ch + 3 * var(--wt-space-3))
         );
       }
       .title {
@@ -68,13 +68,15 @@ export class AlertsScreen extends LitElement {
       }
       wt-data-table::part(alert-area) {
         display: block;
+        min-inline-size: min-content;
         max-inline-size: max(8ch, calc(100cqi - 60ch - var(--alerts-side-columns-width)));
-        overflow-wrap: anywhere;
+        overflow-wrap: normal;
       }
       wt-data-table::part(alert-since) {
         display: block;
+        min-inline-size: min-content;
         max-inline-size: max(5ch, calc(100cqi - 60ch - var(--alerts-side-columns-width)));
-        overflow-wrap: anywhere;
+        overflow-wrap: normal;
       }
     `,
   ];

@@ -78,6 +78,33 @@ afterEach(() => {
 });
 
 describe("dashboard-alerts-screen", () => {
+  it.each([
+    ["ca-ES", "Cerca avisos oberts"],
+    ["ca-ES-valencia", "Busca avisos oberts"],
+  ])("localises the open Alerts list in %s", async (locale, search) => {
+    setLocale(locale);
+    const alert: AlertView = { ...open, source: "payment_check" };
+    const listAlerts = vi.fn().mockResolvedValue({ visible: true, alerts: [alert] });
+    const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {
+      api: stubApi({ listAlerts }),
+    });
+    await flush(el);
+
+    const tabs = el.shadowRoot!.querySelector("wt-tabs")!.shadowRoot!;
+    expect
+      .soft(
+        [...tabs.querySelectorAll<HTMLButtonElement>('[role="tab"]')].map((tab) => tab.innerText),
+      )
+      .toEqual(["Oberts", "Resolts"]);
+    const table = el.shadowRoot!.querySelector("[data-test=open-alerts-table]")!.shadowRoot!;
+    expect.soft(tableSearchInput(table).placeholder).toBe(search);
+    const row = rows(el, "open-alerts-table")[0]!;
+    expect
+      .soft(row.querySelector('[part="alert-message"]')!.textContent)
+      .toContain("Problema · Comprovació de pagaments");
+    expect(row.querySelector('[part="alert-area"]')!.textContent).toBe("Pagaments amb targeta");
+  });
+
   it("shows open alerts on the Open tab, with wording, and records the tab in the URL", async () => {
     const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api: stubApi() });
     await flush(el);
@@ -607,17 +634,91 @@ describe("the open alerts at phone width", () => {
     },
   );
 
+  it("keeps Yesterday whole in the phone Since column", async () => {
+    const { innerWidth: width, innerHeight: height } = window;
+    vi.setSystemTime(new Date("2026-09-15T12:00:00Z"));
+    try {
+      await page.viewport(390, 844);
+      const alert: AlertView = {
+        ...open,
+        area: "invoice_delivery",
+        code: "example.alert",
+        params: {},
+      };
+      const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {
+        api: stubApi({ listAlerts: vi.fn().mockResolvedValue({ visible: true, alerts: [alert] }) }),
+      });
+      await flush(el);
+      await document.fonts.ready;
+      const row = rows(el, "open-alerts-table")[0]!;
+      const since = row.querySelector("time")!;
+      expect(since.textContent).toBe("Yesterday 12:00");
+      const range = document.createRange();
+      range.setStart(since.lastChild!, 0);
+      range.setEnd(since.lastChild!, "Yesterday".length);
+      expect(range.getClientRects(), "Yesterday").toHaveLength(1);
+      expect(range.getBoundingClientRect().right).toBeLessThanOrEqual(
+        Math.min(
+          since.getBoundingClientRect().right + 1,
+          row.lastElementChild!.getBoundingClientRect().left,
+        ),
+      );
+    } finally {
+      vi.useRealTimers();
+      await page.viewport(width, height);
+    }
+  });
+
+  it.each([
+    ["es-ES", "fiscal", 2],
+    ["ca-ES", "invoice_delivery", 3],
+  ] as const)(
+    "keeps whole words in the phone Area column (%s)",
+    async (locale, area, wordCount) => {
+      const { innerWidth: width, innerHeight: height } = window;
+      try {
+        setLocale(locale);
+        await page.viewport(390, 844);
+        const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {
+          api: stubApi({
+            listAlerts: vi
+              .fn()
+              .mockResolvedValue({ visible: true, alerts: [{ ...ongoing, area }] }),
+          }),
+        });
+        await flush(el);
+        await document.fonts.ready;
+        const label = rows(el, "open-alerts-table")[0]!.querySelector('[part="alert-area"]')!;
+        const text = label.lastChild!;
+        const words = [...text.textContent!.matchAll(/\S+/g)];
+        expect(words).toHaveLength(wordCount);
+        const range = document.createRange();
+        for (const word of words) {
+          range.setStart(text, word.index);
+          range.setEnd(text, word.index + word[0].length);
+          expect(range.getClientRects(), word[0]).toHaveLength(1);
+          expect(range.getBoundingClientRect().right, word[0]).toBeLessThanOrEqual(
+            label.getBoundingClientRect().right + 1,
+          );
+        }
+      } finally {
+        await page.viewport(width, height);
+      }
+    },
+  );
+
   // This table's actions column holds a plain button rather than a row menu.
   it.each(["en-GB", "es-ES"])(
-    "keeps every open alert's action button on screen and uncovered while the other columns scroll sideways (390 px, %s)",
+    "keeps every open alert's action button on screen and uncovered while the other columns scroll sideways (320 px, %s)",
     async (locale) => {
       const width = window.innerWidth,
         height = window.innerHeight;
       const before = currentLocale();
+      vi.setSystemTime(new Date("2026-09-15T12:00:00Z"));
       try {
         setLocale(locale);
-        await page.viewport(390, 844);
-        expect(window.innerWidth).toBe(390);
+        await page.viewport(320, 844);
+        expect(window.innerWidth).toBe(320);
         const api = stubApi({
           listAlerts: vi.fn().mockResolvedValue({ visible: true, alerts: [long, open, ongoing] }),
         });
@@ -662,6 +763,7 @@ describe("the open alerts at phone width", () => {
           expect(hit, `row ${index} is covered`).toBe(action);
         }
       } finally {
+        vi.useRealTimers();
         window.scrollTo(0, 0);
         setLocale(before);
         await page.viewport(width, height);
@@ -694,6 +796,7 @@ describe("the open alerts at phone width", () => {
         );
         const box = scroll.getBoundingClientRect();
         const heldRow = rows(el, "open-alerts-table")[1]!;
+        window.scrollBy(0, heldRow.getBoundingClientRect().top - 100);
         const actions = [
           ...heldRow.querySelectorAll("[data-test=alert-handle], [data-test=alert-go-to]"),
         ];
@@ -709,6 +812,7 @@ describe("the open alerts at phone width", () => {
           expect(hit, `${name} is covered`).toBe(action);
         }
       } finally {
+        window.scrollTo(0, 0);
         setLocale(before);
         await page.viewport(width, height);
       }

@@ -2,6 +2,7 @@ import { t } from "../i18n/t.js";
 
 export function countOf(
   key:
+    | "alerts.bell_count"
     | "folders.count"
     | "folders.product_count"
     | "folders.contents_category_count"

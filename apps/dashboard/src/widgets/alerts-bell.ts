@@ -26,6 +26,7 @@ import {
   wholeTimes,
   wholeTimesStyles,
 } from "./alert-format.js";
+import { countOf } from "./count-text.js";
 
 export const PANEL_LIMIT = 5;
 
@@ -243,8 +244,7 @@ export class AlertsBell extends LitElement {
   override render(): TemplateResult {
     const count = this.alerts.length;
     const readError = this.readError;
-    const label =
-      count === 0 ? t("alerts.bell") : t("alerts.bell_count").replace("{count}", String(count));
+    const label = count === 0 ? t("alerts.bell") : countOf("alerts.bell_count", count);
     return html`<wt-row-actions
       panel
       icon="bell"
