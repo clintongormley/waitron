@@ -61,9 +61,14 @@ it("explains F2 replacement is unavailable and prints its receipt only on the na
     },
   );
   const printed = vi.fn();
+  const requestedPrinters = vi.fn();
   el.addEventListener("print-receipt", printed);
+  el.addEventListener("invoice-printer-open", requestedPrinters);
   segmentedButton(el.shadowRoot!, "[data-settlement-choice]", "invoice")!.click();
   await el.updateComplete;
+  expect(requestedPrinters).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ detail: { role: "receipt" } }),
+  );
   expect(el.shadowRoot!.textContent).toContain("Full invoice replacement is not available yet");
   expect(el.shadowRoot!.querySelector(`${INVOICE_SCREEN}, wt-input`)).toBeNull();
   expect(printed).not.toHaveBeenCalled();

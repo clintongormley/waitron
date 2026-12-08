@@ -177,8 +177,7 @@ Tap the delivery link to check it, try again, choose another printer or email it
 For a copy of a printed receipt, open it in **Find a bill** and choose **Print again**.
 If another bill still needs payment, press **Pay** with that bill’s name, or go back to the table.
 Choose **Full invoice instead** before paying. For a full invoice after payment, open the receipt in
-**Find a bill**. If an edit settles a bill, its **Customer document** window opens. Choose **Receipt**
-or **Full invoice** in the bar to see its delivery options.
+**Find a bill**. If an edit settles a bill, its **Customer document** window opens.
 
 If an A4 invoice may not have printed, check the printer named in the window. If you still need
 it, press **Print it again**. To send it somewhere else, choose **Invoice printer**.

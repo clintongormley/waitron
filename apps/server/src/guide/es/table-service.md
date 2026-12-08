@@ -190,7 +190,7 @@ o enviarlo por correo si está disponible. Para obtener una copia de un ticket i
 **Buscar cuenta** y elige **Imprimir otra vez**. Si queda otra cuenta pendiente, pulsa **Pagar** con su
 nombre o vuelve a la mesa. Elige **Factura completa** antes de cobrar. Si te la piden después,
 abre el ticket en **Buscar cuenta**. Si un cambio deja la cuenta pagada, se abre **Documento
-para el cliente**. Elige **Ticket** o **Factura completa** en la barra para ver sus opciones de entrega.
+para el cliente**.
 
 Si no está claro si se imprimió una factura en A4, comprueba la impresora que aparece en la
 ventana. Si aún la necesitas, pulsa **Volver a imprimir**. Para enviarla a otra impresora, elige
