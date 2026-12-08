@@ -224,7 +224,7 @@ export const catalanPrinters = {
   "printers.delete_refusals": "Per què no es pot eliminar",
   "printers.delete_ends": "Què s’acaba",
   "printers.delete_removes": "Configuració que es treu",
-  "printers.delete_irreversible": "Això no es pot desfer.",
+  "printers.delete_irreversible": "Aquesta acció no es pot desfer.",
   "printers.drawer_delete_retained": "Aquest calaix té saldo o un recompte pendent.",
   "printers.drawer_delete_close_first": "Tanca’l abans",
   "printers.drawer_delete_use_till":
@@ -247,7 +247,7 @@ export const catalanPrinters = {
   "printers.saved_agents": "Agents d’impressió afegits anteriorment",
   "printers.add_agent_retained_hint":
     "Afegeix només un agent en què encara confiïs. Si el tornes a afegir, es poden imprimir els treballs que tenia a la cua.",
-  "printers.delete_agent_heading": "Vols eliminar l’agent d’impressió?",
+  "printers.delete_agent_heading": "Vols eliminar {name}?",
   "printers.delete_agent_hint":
     "Les impressores que només es connecten a través d’aquest agent no podran imprimir fins que el tornis a afegir. Continuaran a la llista. Si tornes a afegir el mateix agent, es poden imprimir els treballs que tenia a la cua.",
   "printers.agent_setup_hint":
@@ -530,6 +530,7 @@ export const catalanPrinters = {
 
 export const valencianPrinters = {
   "printers.agent_unavailable": "Este agent d’impressió ja no està disponible.",
+  "printers.delete_irreversible": "Esta acció no es pot desfer.",
   "printers.purpose_add": "Afig la impressora",
   "printers.purpose_still_looking": "Encara buscant…",
   "printers.purpose_profiles_hint": "A les caixes que tries.",

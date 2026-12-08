@@ -77,7 +77,7 @@ export function readerDeleteCopy(
     refusals: t("payments.delete_refusals"),
     ends: fill("payments.delete_ends", { provider: providerName(reader.provider) }),
     removes: t("payments.delete_removes"),
-    irreversible: t("payments.delete_irreversible"),
+    note: t("payments.delete_kept"),
     cancel: t("action.cancel"),
     confirm: t("action.remove"),
     retry: t("payments.delete_retry"),

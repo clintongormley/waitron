@@ -62,12 +62,13 @@ function deleteDialogWords() {
   };
 }
 
-export function deleteAgentCopy(): DeleteDialogCopy {
+export function deleteAgentCopy(name: string): DeleteDialogCopy {
   return {
     ...deleteDialogWords(),
-    heading: t("printers.delete_agent_heading"),
+    heading: fill("printers.delete_agent_heading", { name }),
+    nameInHeading: true,
     removes: t("printers.delete_removes"),
-    irreversible: t("printers.delete_agent_hint"),
+    note: t("printers.delete_agent_hint"),
     item: () => "",
   };
 }

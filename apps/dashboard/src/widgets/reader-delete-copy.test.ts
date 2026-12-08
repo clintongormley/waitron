@@ -143,7 +143,7 @@ describe.each(languages)("a card reader's delete dialog copy ($locale)", (langua
       copy.refusals,
       copy.ends,
       copy.removes,
-      copy.irreversible,
+      copy.note,
       copy.confirm,
       copy.cancel,
       copy.retry,

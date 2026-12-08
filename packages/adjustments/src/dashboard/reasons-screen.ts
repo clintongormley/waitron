@@ -273,17 +273,6 @@ export class AdjustmentReasonsScreen extends LitElement {
           grid-template-columns: 1fr;
         }
       }
-      wt-delete-dialog[data-blocked] {
-        --wt-modal-compact-width: var(--wt-modal-standard-width);
-      }
-      .blocked-reason {
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        padding: var(--wt-space-3);
-      }
-      .blocked-reason p {
-        margin: var(--wt-space-2) 0 0;
-      }
     `,
   ];
 
@@ -954,19 +943,33 @@ export class AdjustmentReasonsScreen extends LitElement {
     const withNote = deletion.refusedWithNote ?? (refusal && Boolean(refusal.params.withNote));
     const blocked = withNote !== undefined;
     const name = deletion.impact?.target.name ?? deletion.reasonName;
+    // A refused DELETE carries no impact read, so its one refusal is drawn as if the read had sent it.
+    const impact: DeleteImpact | null =
+      deletion.refusedWithNote === undefined
+        ? deletion.impact
+        : {
+            target: { id: deletion.reasonId, name },
+            refusals: [
+              {
+                code: "adjustment_reason.void_required",
+                params: { withNote: Number(deletion.refusedWithNote) },
+                targets: [],
+              },
+            ],
+            ends: [],
+            removes: [],
+          };
     return keyed(
       current,
       html`<wt-delete-dialog
         data-test="delete-reason"
         .open=${true}
-        .impact=${blocked ? null : deletion.impact}
-        ?data-blocked=${blocked}
+        .impact=${impact}
         .loading=${deletion.loading}
         .submitting=${deletion.busy}
         .readError=${deletion.readError}
         .actionError=${deletion.actionError}
-        .closeOnly=${blocked}
-        .copy=${reasonDeleteCopy(blocked ? name : undefined)}
+        .copy=${reasonDeleteCopy(name, blocked)}
         .opener=${deletion.opener}
         @wt-delete-confirm=${(event: CustomEvent<{ id: string }>) => {
           event.stopPropagation();
@@ -991,17 +994,7 @@ export class AdjustmentReasonsScreen extends LitElement {
           this.#closeDelete();
           this.#restoreAddress();
         }}
-        >${
-          blocked
-            ? html`<div slot="blocked-detail" class="blocked-reason">
-                <strong>${t("adjustments.delete_blocked.heading")}</strong>
-                <p>
-                  ${t(withNote ? "adjustments.delete_blocked.note" : "adjustments.delete_blocked.last")}
-                </p>
-              </div>`
-            : nothing
-        }</wt-delete-dialog
-      >`,
+      ></wt-delete-dialog>`,
     );
   }
 

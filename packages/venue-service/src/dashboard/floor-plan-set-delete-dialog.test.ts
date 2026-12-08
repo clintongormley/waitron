@@ -64,9 +64,9 @@ it("asks to delete the set, lists its periods, says the tables stay and offers t
   expect(shared!.impact?.target).toEqual({ id: "dinner", name: "Dinner" });
   const body = el.shadowRoot!.querySelector("[data-test=body]")!;
   expect(getComputedStyle(body).paddingBlockStart).toBe("0px");
-  expect(shared!.shadowRoot!.querySelector("[data-irreversible] strong")?.textContent).toBe(
-    "This can't be undone.",
-  );
+  const irreversible = shared!.shadowRoot!.querySelector("[data-irreversible]");
+  expect(irreversible?.textContent).toBe(VENUE_SERVICE_STRINGS.en["venue.delete_irreversible"]);
+  expect(irreversible?.querySelector("strong")).toBeNull();
   expect(heading(el)).toBe("Delete Dinner?");
   expect(lines(el)).toEqual([
     "Periods that use it: Dinner.",

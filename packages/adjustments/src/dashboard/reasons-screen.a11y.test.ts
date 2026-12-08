@@ -324,7 +324,7 @@ describe.each(["light", "dark"] as const)("adjustment reasons accessibility (%s)
       "refused",
       async () =>
         impact([{ code: "adjustment_reason.void_required", params: { withNote: 1 }, targets: [] }]),
-      'slot[name="blocked-detail"]',
+      '[data-group="refusals"] li',
     ],
     [
       "after a failed read",

@@ -770,7 +770,7 @@ export class CourseList extends LitElement {
         .submitting=${target.busy}
         .readError=${target.readError}
         .actionError=${target.actionError}
-        .copy=${courseDeleteCopy()}
+        .copy=${courseDeleteCopy(impact?.target.name ?? target.course.name)}
         .opener=${target.opener}
         @wt-delete-confirm=${(event: CustomEvent<{ id: string }>) => {
           event.stopPropagation();

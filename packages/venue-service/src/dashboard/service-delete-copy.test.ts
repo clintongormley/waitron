@@ -4,8 +4,8 @@ import type { DeleteDialogCopy } from "@waitron/ui";
 import { VENUE_SERVICE_STRINGS } from "./strings.js";
 afterEach(() => setLocale("en"));
 import { serviceDeleteCopy, serviceDeleteError } from "./service-delete-copy.js";
-async function copy(kind: "zone" | "department") {
-  return serviceDeleteCopy(kind) as DeleteDialogCopy;
+async function copy(kind: "zone" | "department", name = "Patio") {
+  return serviceDeleteCopy(kind, name) as DeleteDialogCopy;
 }
 it.each([
   ["tables", "Deletes {count} tables. {names}", "Elimina {count} mesas. {names}"],
@@ -144,14 +144,14 @@ it.each([
 it.each([
   [
     "en",
-    "Delete zone",
-    "Delete department",
+    "Delete Patio?",
+    "Delete Kitchen?",
     "The Counter default is cleared; no surviving zone replaces it.",
   ],
   [
     "es",
-    VENUE_SERVICE_STRINGS.es["venue.delete_zone_heading"],
-    VENUE_SERVICE_STRINGS.es["venue.delete_department_heading"],
+    VENUE_SERVICE_STRINGS.es["venue.delete_zone_heading"].replace("{name}", "Patio"),
+    VENUE_SERVICE_STRINGS.es["venue.delete_department_heading"].replace("{name}", "Kitchen"),
     "Se borra la zona predeterminada de Mostrador; ninguna zona restante la sustituye.",
   ],
 ] as const)(
@@ -159,8 +159,10 @@ it.each([
   async (locale, zone, department, counter) => {
     setLocale(locale);
     expect((await copy("zone")).heading).toBe(zone);
-    const c = await copy("department");
+    const c = await copy("department", "Kitchen");
     expect(c.heading).toBe(department);
+    expect(c.nameInHeading).toBe(true);
+    expect((await copy("zone")).nameInHeading).toBe(true);
     expect(c.item({ key: "counter_default", count: 1, targets: [] })).toBe(counter);
   },
 );
@@ -181,9 +183,9 @@ it.each(["zone", "department"] as const)(
   "%s uses the approved irreversible sentence in both languages",
   (kind) => {
     setLocale("en");
-    expect(serviceDeleteCopy(kind).irreversible).toBe("This can't be undone.");
+    expect(serviceDeleteCopy(kind, "Patio").irreversible).toBe("This can't be undone.");
     setLocale("es");
-    expect(serviceDeleteCopy(kind).irreversible).toBe("Esta acción no se puede deshacer.");
+    expect(serviceDeleteCopy(kind, "Patio").irreversible).toBe("Esta acción no se puede deshacer.");
   },
 );
 
@@ -204,7 +206,7 @@ it.each([
   "explains absent replacements and safe error fallbacks in %s",
   (locale, empty, fallback, last) => {
     setLocale(locale);
-    const c = serviceDeleteCopy("department");
+    const c = serviceDeleteCopy("department", "Kitchen");
     expect(c.item({ key: "default_department", count: 1, targets: [] })).toBe(empty);
     expect(
       c.item({
@@ -328,7 +330,7 @@ it.each([
     ["es", es],
   ] as const) {
     setLocale(locale);
-    const c = serviceDeleteCopy("department");
+    const c = serviceDeleteCopy("department", "Kitchen");
     const line = (count: number) =>
       c.item({ key, count, targets: [{ id: "private", name: "Patio" }] });
     const fill = (text: string, count: number) =>
@@ -367,7 +369,7 @@ it.each([
     ["es", es],
   ] as const) {
     setLocale(locale);
-    const c = serviceDeleteCopy("department");
+    const c = serviceDeleteCopy("department", "Kitchen");
     const patio = { id: "private", name: "Patio" };
     expect(c.item({ key, count: 2, targets: [patio] })).toBe(one);
     expect(c.item({ key, count: 1, targets: [patio, { id: "other", name: "Bar" }] })).toBe(many);
@@ -447,7 +449,7 @@ it.each([
       ["es", es],
     ] as const) {
       setLocale(locale);
-      const c = serviceDeleteCopy("zone");
+      const c = serviceDeleteCopy("zone", "Patio");
       const params = { tableName: "4" };
       const anna = { id: "private", name: "Anna" };
       expect(c.refusal({ code, params, targets: [anna] })).toBe(one);
@@ -464,7 +466,7 @@ it.each([
   ["es", "eliminado"],
 ])("marks the deleted settings owner in %s", (locale, mark) => {
   setLocale(locale);
-  const line = serviceDeleteCopy("zone").item({
+  const line = serviceDeleteCopy("zone", "Patio").item({
     key: "screen_zones",
     count: 1,
     targets: [{ id: "gone", name: "Terrace", deleted: true }],

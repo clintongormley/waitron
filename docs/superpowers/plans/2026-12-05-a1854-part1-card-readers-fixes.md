@@ -65,6 +65,7 @@ its 2,750-line cap (`scripts/product-file-size-limits.json:12`); the cap is neve
    (a) The kept-history line (`.irreversible`) in normal weight for every caller (spec Part 1; the
    same change A1851 Part 4 asks for Devices, lane D; whoever lands second keeps it). About 30
    callers; only `wt-delete-dialog.test.ts:746` checks a weight (a refusal line's).
+   _2026-12-07 (A1930): reversed; `.irreversible` is bold again and the kept line is the plain `note`._
    (b) A full-copy option that names the target in the heading only, with no separate bold name
    line. (The summary form already names it in the heading but has one group, not the two r6 draws.)
    (c) An optional `refused(impact)` copy hook: when it returns `{ heading, lines }`, the dialog

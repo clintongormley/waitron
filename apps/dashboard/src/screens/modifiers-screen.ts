@@ -689,7 +689,8 @@ export class ModifiersScreen extends LitElement {
           }
         : null;
     const copy: DeleteDialogCopy = {
-      heading: t("modifiers.delete_list"),
+      heading: fill("modifiers.delete_list", { name: target?.name ?? "" }),
+      nameInHeading: true,
       refusals: "",
       ends: "",
       removes: t("modifiers.affected_products"),

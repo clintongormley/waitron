@@ -76,9 +76,9 @@ it("shows the named shared confirmation and keeps Delete inactive until the hour
   const modal = shared!.shadowRoot!.querySelector("wt-modal")!;
   expect(modal.heading).toBe("Delete Lunch?");
   expect(body(el)).toContain("Lunch is open in Winter.");
-  expect(shared!.shadowRoot!.querySelector("[data-irreversible] strong")?.textContent).toBe(
-    "This can't be undone.",
-  );
+  const irreversible = shared!.shadowRoot!.querySelector("[data-irreversible]");
+  expect(irreversible?.textContent).toBe(VENUE_SERVICE_STRINGS.en["venue.delete_irreversible"]);
+  expect(irreversible?.querySelector("strong")).toBeNull();
   const action = shared!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
     "[data-test=delete-confirm]",
   )!;

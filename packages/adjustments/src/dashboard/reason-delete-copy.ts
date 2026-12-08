@@ -15,27 +15,24 @@ function refused(refusal: DeleteImpactRefusal): string {
   if (refusal.code === "adjustment_reason.void_required")
     return t(
       refusal.params.withNote
-        ? "adjustments.error.void_required_note"
-        : "adjustments.error.void_required",
+        ? "adjustments.delete_only_void_note"
+        : "adjustments.delete_only_void",
     );
   return codeMessage(refusal.code);
 }
 
 /** The words of the reason delete question. */
-export function reasonDeleteCopy(blockedName?: string): DeleteDialogCopy {
+export function reasonDeleteCopy(name: string, blocked = false): DeleteDialogCopy {
   return {
-    heading:
-      blockedName === undefined
-        ? t("adjustments.delete_heading")
-        : tf("adjustments.delete_blocked.title", { name: blockedName }),
+    heading: tf("adjustments.delete_heading", { name }),
+    nameInHeading: true,
     refusals: t("adjustments.delete_refusals"),
     ends: t("adjustments.delete_ends"),
     removes: t("adjustments.delete_removes"),
-    irreversible: t("adjustments.delete_irreversible"),
-    cancel: t(
-      blockedName === undefined ? "adjustments.cancel" : "adjustments.delete_blocked.close",
-    ),
-    blockedSecondary: blockedName === undefined ? undefined : t("adjustments.add.void"),
+    cancel: t("adjustments.cancel"),
+    ...(blocked
+      ? { secondary: t("adjustments.add.void") }
+      : { note: t("adjustments.delete_kept"), irreversible: t("adjustments.delete_irreversible") }),
     confirm: t("adjustments.delete"),
     retry: t("adjustments.delete_retry"),
     loading: t("adjustments.delete_loading"),

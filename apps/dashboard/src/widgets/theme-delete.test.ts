@@ -31,8 +31,9 @@ describe("a theme's delete impact", () => {
 describe("a theme's delete dialog copy", () => {
   it("words the dialog and the theme in use, in English", () => {
     setLocale("en-GB");
-    const copy = themeDeleteCopy();
-    expect(copy.heading).toBe("Delete theme?");
+    const copy = themeDeleteCopy("River Bar");
+    expect(copy.heading).toBe("Delete River Bar?");
+    expect(copy.nameInHeading).toBe(true);
     expect(copy.ends).toBe("What changes");
     expect(copy.confirm).toBe("Delete");
     expect(copy.cancel).toBe("Cancel");
@@ -45,22 +46,22 @@ describe("a theme's delete dialog copy", () => {
 
   it("still words the impact when given no targets, which no caller does", () => {
     setLocale("en-GB");
-    expect(themeDeleteCopy().item({ key: "theme_in_use", count: 1, targets: [] })).toBe(
+    expect(themeDeleteCopy("River Bar").item({ key: "theme_in_use", count: 1, targets: [] })).toBe(
       " is in use on every screen. Deleting it puts Waitron's theme on every screen.",
     );
   });
 
   it("words a refusal by its code", () => {
     setLocale("en-GB");
-    expect(themeDeleteCopy().refusal({ code: "theme.not_found", params: {}, targets: [] })).toBe(
-      "This theme no longer exists.",
-    );
+    expect(
+      themeDeleteCopy("River Bar").refusal({ code: "theme.not_found", params: {}, targets: [] }),
+    ).toBe("This theme no longer exists.");
   });
 
   it("words the dialog and the theme in use, in Spanish", () => {
     setLocale("es-ES");
-    const copy = themeDeleteCopy();
-    expect(copy.heading).toBe(es["appearance.delete_heading"]);
+    const copy = themeDeleteCopy("River Bar");
+    expect(copy.heading).toBe(es["appearance.delete_heading"].replace("{name}", "River Bar"));
     expect(copy.ends).toBe(es["appearance.delete_changes"]);
     expect(copy.confirm).toBe(es["action.delete"]);
     const [item] = themeDeleteImpact(row, true).ends;

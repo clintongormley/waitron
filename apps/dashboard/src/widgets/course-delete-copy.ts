@@ -1,11 +1,12 @@
 import type { DeleteDialogCopy } from "@waitron/ui";
 import { codeMessage } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 import { countOf } from "./count-text.js";
 
-export function courseDeleteCopy(): DeleteDialogCopy {
+export function courseDeleteCopy(name: string): DeleteDialogCopy {
   return {
-    heading: t("kitchen.delete_course"),
+    heading: fill("kitchen.delete_course", { name }),
+    nameInHeading: true,
     refusals: t("kitchen.delete_course_refusals"),
     ends: t("kitchen.delete_course_ends"),
     removes: t("kitchen.delete_course_removes"),

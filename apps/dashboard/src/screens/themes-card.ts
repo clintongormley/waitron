@@ -442,7 +442,7 @@ export class ThemesCard extends LitElement {
         .impact=${deleting === null ? null : themeDeleteImpact(deleting, list.inUse === deleting.id)}
         .submitting=${this.submitting}
         .actionError=${this.deleteError}
-        .copy=${themeDeleteCopy()}
+        .copy=${themeDeleteCopy(deleting?.name ?? "")}
         .opener=${this.#opener}
         @wt-delete-confirm=${(event: CustomEvent<{ id: string }>) => {
           event.stopPropagation();

@@ -3,7 +3,7 @@ import type { WtButton, WtInput, WtTextarea } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import type { PartyAllergyRead, AllergyPatch } from "@waitron/module";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { TillPartyAllergyDialog } from "./party-allergy-dialog.js";
 
 const original = currentLocale();
@@ -224,6 +224,17 @@ describe("A669 refreshed editor recovery", () => {
     expect(el.shadowRoot!.querySelector('[data-guest="0"]')).not.toBeNull();
     await click(el, "[data-primary]");
     expect(el.shadowRoot!.querySelector<HTMLInputElement>('[data-tick="0:0"]')!.checked).toBe(true);
+  });
+
+  it("closes a guest's deletion with the on-save line as a plain note", async () => {
+    const el = await mount("allergies", "edit");
+    await click(el, '[data-delete="0"]');
+    const confirm = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+    await confirm.updateComplete;
+    expect(confirm.shadowRoot!.querySelector("[data-note]")?.textContent).toBe(
+      t("allergy.delete_on_save"),
+    );
+    expect(confirm.shadowRoot!.querySelector("[data-irreversible]")).toBeNull();
   });
 
   it("Escape dismisses only deletion confirmation and retains the guest and their dish", async () => {

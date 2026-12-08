@@ -129,10 +129,6 @@ test("announces why Delete is disabled until the choice is complete", async () =
 test("can promote the blocked action while keeping initial focus on the safe choice", async () => {
   const el = await openDialog({ impact: refusedImpact() });
   el.closeOnly = true;
-  el.copy = { ...copy, cancel: "Keep it", blockedSecondary: "Open these devices" };
-  await settle(el);
-  expect(button(el, "secondary").variant).toBe("secondary");
-
   el.copy = { ...copy, cancel: "Keep it", blockedPrimary: "Open these devices" };
   await settle(el);
   expect(button(el, "secondary").variant).toBe("primary");
@@ -229,7 +225,7 @@ test("a delete summary can introduce linked refusals and end with the irreversib
       sentence: "First setting.",
       paragraphs: ["Second setting."],
       ends: [],
-      irreversible: "This cannot be undone.",
+      irreversible: "This can't be undone.",
     }),
   };
   await settle(el);
@@ -241,7 +237,7 @@ test("a delete summary can introduce linked refusals and end with the irreversib
     "Why it can't be deleted Choose another station in Settings.",
     "First setting.",
     "Second setting.",
-    "This cannot be undone.",
+    "This can't be undone.",
   ]);
 });
 
@@ -432,9 +428,9 @@ test("the optional secondary action emits once across the shadow boundary and le
   expect(el.open).toBe(true);
 });
 
-test("a blocked delete can offer a secondary action alongside Close", async () => {
+test("a blocked delete can offer an action alongside Close", async () => {
   const el = await openDialog({ impact: refusedImpact() });
-  el.copy = { ...copy, cancel: "Close", blockedSecondary: "Add a replacement" };
+  el.copy = { ...copy, cancel: "Close", blockedPrimary: "Add a replacement" };
   el.closeOnly = true;
   await settle(el);
 
@@ -809,6 +805,15 @@ test("paints its groups, status and refusals from tokens", async () => {
   expect(refusal.fontWeight).toBe(standard.fontWeight);
 });
 
+test("leaves the second spacing step between a group's heading and its list", async () => {
+  const el = await openDialog();
+  el.style.setProperty("--wt-space-1", "3px");
+  el.style.setProperty("--wt-space-2", "11px");
+  await settle(el);
+  const heading = el.shadowRoot!.querySelector('[data-group="ends"] h3')!;
+  expect(getComputedStyle(heading).marginBottom).toBe("11px");
+});
+
 test("places media beside a wrapping target name without leaving a gap when empty", async () => {
   const impact = { ...readyImpact(), target: { id: "photo", name: LONG_NAME } };
   const el = await openDialog({ impact });
@@ -895,31 +900,55 @@ test.each([false, true])(
   },
 );
 
-test.each([false, true])(
-  "draws the kept-history line in the body's weight (name in heading: %s)",
-  async (nameInHeading) => {
-    const el = await openDialog();
-    el.copy = { ...copy, nameInHeading, irreversible: "Its payment history is kept." };
-    await settle(el);
-    const root = el.shadowRoot!;
-    const warning = root.querySelector("[data-irreversible]")!;
-    expect(warning.querySelector("strong")).toBeNull();
-    const kept = getComputedStyle(warning).fontWeight;
-    expect(kept).toBe(getComputedStyle(root.querySelector('[data-group="ends"] li')!).fontWeight);
-    expect(kept).not.toBe(
-      getComputedStyle(root.querySelector('[data-group="ends"] h3')!).fontWeight,
-    );
-  },
-);
+function expectPlainNoteThenBoldIrreversible(el: WtDeleteDialog, note: string, last: string) {
+  const root = el.shadowRoot!;
+  const noteLine = root.querySelector<HTMLElement>("[data-note]")!;
+  const irreversible = root.querySelector<HTMLElement>("[data-irreversible]")!;
+  expect(noteLine.textContent!.trim()).toBe(note);
+  expect(irreversible.textContent!.trim()).toBe(last);
+  expect(noteLine.compareDocumentPosition(irreversible) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  expect(Number(getComputedStyle(irreversible).fontWeight)).toBeGreaterThanOrEqual(600);
+  expect(Number(getComputedStyle(noteLine).fontWeight)).toBe(400);
+  expect(parseFloat(getComputedStyle(noteLine).marginBottom)).toBeGreaterThan(0);
+}
 
-test("a named delete question renders warning markup and omits the separate name", async () => {
+test("draws the irreversible sentence bold and a plain note before it", async () => {
+  const el = await openDialog();
+  el.copy = { ...copy, note: "Its payment history is kept." };
+  await settle(el);
+  expectPlainNoteThenBoldIrreversible(el, "Its payment history is kept.", copy.irreversible!);
+});
+
+test("a summary copy draws its plain note before its bold irreversible sentence", async () => {
   const el = await openDialog();
   el.copy = {
     ...copy,
-    heading: "Delete Printer P?",
-    nameInHeading: true,
-    irreversible: html`<strong>${copy.irreversible}</strong>`,
+    summary: () => ({
+      sentence: "First setting.",
+      ends: [],
+      note: "Removed when you save.",
+      irreversible: "This can't be undone.",
+    }),
   };
+  await settle(el);
+  expectPlainNoteThenBoldIrreversible(el, "Removed when you save.", "This can't be undone.");
+});
+
+test.each([undefined, ""])("a note of %j draws no note paragraph", async (note) => {
+  const el = await openDialog();
+  el.copy = { ...copy, note };
+  await settle(el);
+  expect(el.shadowRoot!.querySelector("[data-note]")).toBeNull();
+  el.copy = { ...copy, summary: () => ({ sentence: "First.", ends: [], note }) };
+  await settle(el);
+  expect(el.shadowRoot!.querySelector("[data-note]")).toBeNull();
+});
+
+test("a named delete question omits the separate name and keeps the irreversible sentence", async () => {
+  const el = await openDialog();
+  el.copy = { ...copy, heading: "Delete Printer P?", nameInHeading: true };
   await settle(el);
   const root = el.shadowRoot!;
   expect(modalOf(el).heading).toBe("Delete Printer P?");
@@ -927,9 +956,7 @@ test("a named delete question renders warning markup and omits the separate name
   expect(
     [...root.querySelectorAll("[data-group]")].map((g) => g.getAttribute("data-group")),
   ).toEqual(["ends", "removes"]);
-  expect(root.querySelector("[data-irreversible] strong")?.textContent?.trim()).toBe(
-    copy.irreversible,
-  );
+  expect(root.querySelector("[data-irreversible]")?.textContent?.trim()).toBe(copy.irreversible);
 });
 
 const refusedCopy: DeleteDialogCopy = {
@@ -1024,4 +1051,32 @@ test("focus on Delete moves to Cancel when the impact becomes refused", async ()
   await settle(el);
   expect(button(el, "confirm")).toBeNull();
   await vi.waitFor(() => expect(deepActiveElement()).toBe(inner(el, "cancel")));
+});
+
+test("focus on Delete moves to Cancel when a refusal arrives as the request ends", async () => {
+  const el = await openDialog({ impact: readyImpact() });
+  inner(el, "confirm").focus();
+  expect(deepActiveElement()).toBe(inner(el, "confirm"));
+  el.submitting = true;
+  await settle(el);
+
+  el.impact = refusedImpact();
+  el.submitting = false;
+  await settle(el);
+  expect(inner(el, "confirm").disabled).toBe(true);
+  await vi.waitFor(() => expect(deepActiveElement()).toBe(inner(el, "cancel")));
+});
+
+test("a failed request that leaves Delete ready does not move focus to Cancel", async () => {
+  const el = await openDialog({ impact: readyImpact() });
+  inner(el, "confirm").focus();
+  el.submitting = true;
+  await settle(el);
+
+  el.actionError = "The printer could not be deleted.";
+  el.submitting = false;
+  await settle(el);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(inner(el, "confirm").disabled).toBe(false);
+  expect(deepActiveElement()).toBe(inner(el, "confirm"));
 });

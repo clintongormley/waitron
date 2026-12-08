@@ -425,9 +425,14 @@ export class DepartmentDialogs extends LitElement {
         return format("venue.move_to_department", { zone: dialog.row.name });
       case "delete-department":
       case "delete-zone":
-        return serviceDeleteCopy(dialog.kind === "delete-department" ? "department" : "zone")
-          .heading;
+        return this.deleteCopy(dialog).heading;
     }
+  }
+  private deleteCopy(dialog: DepartmentDialog) {
+    return serviceDeleteCopy(
+      dialog.kind === "delete-department" ? "department" : "zone",
+      this.impact?.target.name ?? ("row" in dialog ? dialog.row.name : ""),
+    );
   }
   override render(): unknown {
     const dialog = this.dialog;
@@ -444,7 +449,7 @@ export class DepartmentDialogs extends LitElement {
           .submitting=${this.busy}
           .readError=${this.impactFailure}
           .actionError=${this.failure}
-          .copy=${serviceDeleteCopy(dialog.kind === "delete-department" ? "department" : "zone")}
+          .copy=${this.deleteCopy(dialog)}
           .opener=${this.opener}
           @wt-delete-confirm=${(event: CustomEvent<{ id: string }>) => {
             event.stopPropagation();

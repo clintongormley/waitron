@@ -35,7 +35,7 @@ import {
   type UnitWindow,
 } from "./units-address.js";
 import { guideHref } from "../help-guide.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { REASSIGN_EACH, unitMovePicker } from "../widgets/unit-move-picker.js";
 import {
   unitDecimalExample,
@@ -99,9 +99,6 @@ export class UnitsScreen extends LitElement {
       }
       .error {
         color: var(--wt-color-danger);
-      }
-      wt-delete-dialog {
-        --wt-modal-compact-width: var(--wt-modal-standard-width);
       }
       .in-use-summary {
         margin: 0 0 var(--wt-space-3);
@@ -750,7 +747,10 @@ export class UnitsScreen extends LitElement {
     const target = this.deleting;
     if (!target) return nothing;
     const copy: DeleteDialogCopy = {
-      heading: t("units.delete_unit"),
+      heading: fill("units.delete_unit", {
+        name: target.impact?.target.name ?? target.unit.staffName,
+      }),
+      nameInHeading: true,
       refusals: t("units.delete_refused"),
       ends: "",
       removes: "",
@@ -768,7 +768,7 @@ export class UnitsScreen extends LitElement {
       item: (item) => item.key,
       ...(target.impact?.refusals.length
         ? { secondary: t("units.show_products") }
-        : { irreversible: t("units.delete_irreversible") }),
+        : { note: t("units.delete_unused"), irreversible: t("units.delete_irreversible") }),
     };
     return html`<wt-delete-dialog
       open

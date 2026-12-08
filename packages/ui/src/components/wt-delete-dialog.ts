@@ -20,7 +20,6 @@ type DeleteDialogWords<Line = string> = {
   confirm: string;
   retry: string;
   secondary?: string;
-  blockedSecondary?: string;
   blockedPrimary?: string;
   loading: string;
   refusal: (item: DeleteImpactRefusal) => Line;
@@ -40,7 +39,8 @@ type DeleteDialogWords<Line = string> = {
 
 export type DeleteDialogCopy = DeleteDialogWords & {
   removes: string;
-  irreversible?: DeleteDialogLine;
+  note?: string;
+  irreversible?: string;
   targetDetail?: string;
   nameInHeading?: boolean;
   item: (item: DeleteImpactItem) => string;
@@ -52,6 +52,7 @@ export type DeleteDialogSummaryCopy = DeleteDialogWords<DeleteDialogLine> & {
     sentence: DeleteDialogLine;
     paragraphs?: DeleteDialogLine[];
     ends: string[];
+    note?: string;
     irreversible?: string;
   };
 };
@@ -99,7 +100,7 @@ export class WtDeleteDialog extends LitElement {
       }
 
       h3 {
-        margin: 0 0 var(--wt-space-1);
+        margin: 0 0 var(--wt-space-2);
         font-size: var(--wt-font-size-md);
         font-weight: var(--wt-font-weight-bold);
       }
@@ -135,8 +136,18 @@ export class WtDeleteDialog extends LitElement {
         color: var(--wt-color-primary-text);
       }
 
+      .note {
+        margin: 0 0 var(--wt-space-3);
+        overflow-wrap: anywhere;
+      }
+
+      .note:last-child {
+        margin: 0;
+      }
+
       .irreversible {
         margin: 0;
+        font-weight: var(--wt-font-weight-bold);
       }
     `,
   ];
@@ -190,7 +201,7 @@ export class WtDeleteDialog extends LitElement {
       this.dismissible &&
       (changed.has("dismissible") ||
         (this.closeOnly && changed.has("closeOnly")) ||
-        ((this.closeOnly || this.confirmDisabled) &&
+        ((this.closeOnly || !this.ready) &&
           (changed.has("submitting") || changed.has("submittingSecondary"))));
     if (shown && this.dismissible && (!this.shown || closeBecameAvailable || focusRemoved)) {
       void this.focusCancel();
@@ -291,10 +302,11 @@ export class WtDeleteDialog extends LitElement {
     if (!copy) return nothing;
     const ready = this.ready;
     const blockedPrimary = closeOnly ? copy.blockedPrimary : undefined;
-    const secondary = closeOnly ? (blockedPrimary ?? copy.blockedSecondary) : copy.secondary;
+    const secondary = closeOnly ? blockedPrimary : copy.secondary;
     const compact = "summary" in copy;
     const summary = compact && impact && !closeOnly ? copy.summary(impact) : undefined;
     const irreversible = compact ? summary?.irreversible : copy.irreversible;
+    const note = compact ? summary?.note : copy.note;
     const beforeRefusals = compact && impact?.refusals.length ? copy.beforeRefusals?.(impact) : "";
     const refused = !closeOnly && impact?.refusals.length ? copy.refused?.(impact) : undefined;
     const alternative = !closeOnly && impact && !refused ? copy.alternative?.(impact) : undefined;
@@ -344,6 +356,7 @@ export class WtDeleteDialog extends LitElement {
                 )}
                 ${this.impactDetails(copy, impact, summary)}
                 <slot></slot>
+                ${note ? html`<p class="note" data-note>${note}</p>` : nothing}
                 ${
                   irreversible
                     ? html`<p class="irreversible" data-irreversible>${irreversible}</p>`

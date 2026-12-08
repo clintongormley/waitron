@@ -1,4 +1,3 @@
-import { html } from "lit";
 import { deleteTargetName } from "@waitron/shared";
 import type { DeleteDialogCopy } from "@waitron/ui";
 import { codeOf } from "@waitron/dashboard-kit";
@@ -64,7 +63,7 @@ export function namedDeleteCopy(heading: string): DeleteDialogCopy {
     refusals: "",
     ends: "",
     removes: "",
-    irreversible: html`<strong>${t("venue.delete_irreversible")}</strong>`,
+    irreversible: t("venue.delete_irreversible"),
     cancel: t("venue.cancel"),
     confirm: t("venue.delete"),
     retry: t("venue.delete_retry"),
@@ -74,9 +73,15 @@ export function namedDeleteCopy(heading: string): DeleteDialogCopy {
   };
 }
 
-export function serviceDeleteCopy(kind: "zone" | "department"): DeleteDialogCopy {
+export function serviceDeleteCopy(kind: "zone" | "department", name: string): DeleteDialogCopy {
   return {
-    heading: t(kind === "zone" ? "venue.delete_zone_heading" : "venue.delete_department_heading"),
+    heading: format(
+      kind === "zone" ? "venue.delete_zone_heading" : "venue.delete_department_heading",
+      {
+        name,
+      },
+    ),
+    nameInHeading: true,
     refusals: t("venue.delete_refusals"),
     ends: t("venue.delete_ends"),
     removes: t("venue.delete_removes"),
@@ -117,7 +122,7 @@ export function serviceDeleteCopy(kind: "zone" | "department"): DeleteDialogCopy
 export function serviceDeleteError(kind: "zone" | "department", error: unknown): string {
   const code = codeOf(error);
   if (!(code in refusalKeys)) return t("venue.delete_action_error");
-  return serviceDeleteCopy(kind).refusal({
+  return serviceDeleteCopy(kind, "").refusal({
     code,
     params: (error as { params?: Record<string, string | number> }).params ?? {},
     targets: [],

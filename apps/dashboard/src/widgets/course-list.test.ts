@@ -242,6 +242,15 @@ async function openNew(el: CourseList): Promise<void> {
 const deleteDialog = (el: CourseList) => q(el, "wt-delete-dialog");
 const inDelete = (el: CourseList, selector: string) =>
   deleteDialog(el)?.shadowRoot?.querySelector<HTMLElement>(selector) ?? null;
+const deleteHeading = (el: CourseList) =>
+  (inDelete(el, "wt-modal") as (HTMLElement & { heading: string }) | null)?.heading;
+/** Asserts the open Delete dialog shows the loaded impact of `id`, titled by its name. */
+const expectDeleteOf = (el: CourseList, id: string, name: string) => {
+  expect(deleteHeading(el)).toBe(`Delete ${name}?`);
+  expect(
+    (deleteDialog(el) as HTMLElementTagNameMap["wt-delete-dialog"] | null)?.impact?.target,
+  ).toEqual({ id, name });
+};
 const deleteControl = (el: CourseList, name: string) =>
   inDelete(el, `wt-button[data-test="delete-${name}"]`)?.shadowRoot?.querySelector("button") ??
   null;
@@ -1565,13 +1574,7 @@ describe("permanent delete", () => {
         const remove = q(el, '[data-test="remove-c2"]')!;
         expect(remove.textContent!.trim()).toBe("Delete…");
         remove.click();
-        await vi.waitFor(() =>
-          expect(
-            el
-              .shadowRoot!.querySelector("wt-delete-dialog")
-              ?.shadowRoot?.querySelector("[data-target]")?.textContent,
-          ).toBe("Current Mains"),
-        );
+        await vi.waitFor(() => expect(deleteHeading(el)).toBe("Delete Current Mains?"));
         const root = el.shadowRoot!.querySelector("wt-delete-dialog")!.shadowRoot!;
         expect(root.querySelector("li")?.textContent).toBe(
           heldUntilFired
@@ -1862,7 +1865,7 @@ describe("permanent delete lifecycle", () => {
     );
     answer(impactFor("c1"));
     await settle(el);
-    expect(inDelete(el, "[data-target]")!.textContent).toBe("Mains");
+    expectDeleteOf(el, "c2", "Mains");
     expect(api.deleteCourse).not.toHaveBeenCalled();
     expect(api.getCourseDeleteImpact).toHaveBeenCalledTimes(3);
   });
@@ -1895,7 +1898,7 @@ describe("permanent delete lifecycle", () => {
     expect(deleteDialog(el)).toBe(next);
     expect(next.open).toBe(true);
     expect(next.impact).toEqual(impactFor("c2"));
-    expect(inDelete(el, "[data-target]")!.textContent).toBe("Mains");
+    expectDeleteOf(el, "c2", "Mains");
     expect(api.deleteCourse).not.toHaveBeenCalled();
     expect(api.getCourseDeleteImpact).toHaveBeenCalledTimes(2);
     expect(vi.mocked(api.getCourseDeleteImpact).mock.calls).toEqual([["c1"], ["c2"]]);
@@ -1920,7 +1923,7 @@ describe("permanent delete lifecycle", () => {
     await settle(el);
     fail({ code: "course.not_found" });
     await settle(el);
-    expect(inDelete(el, "[data-target]")!.textContent).toBe("Mains");
+    expectDeleteOf(el, "c2", "Mains");
     expect(alertLine(el)).toBeNull();
     vi.mocked(api.getCourseDeleteImpact).mockRejectedValue({ code: "course.not_found" });
     deleteDialog(el)!.dispatchEvent(new CustomEvent("wt-delete-retry", { detail: {} }));
@@ -1987,7 +1990,7 @@ it("permanent delete replaces its controls even when a replacement opens before 
   stale.click();
   await settle(el);
   expect(api.deleteCourse).not.toHaveBeenCalled();
-  expect(inDelete(el, "[data-target]")!.textContent).toBe("Mains");
+  expectDeleteOf(el, "c2", "Mains");
 });
 
 it("reorders only active courses when a fixture includes deleted rows", async () => {
@@ -2069,6 +2072,18 @@ it("opens the course's confirmation from Delete in its row menu and returns focu
   await userEvent.click(deleteControl(el, "cancel")!);
   await vi.waitFor(() => expect(deleteDialog(el)).toBeNull());
   expect(actions.shadowRoot!.activeElement).toBe(trigger);
+});
+
+it("asks to delete the course by name, with no separate name line", async () => {
+  const { el } = await mount(stubApi());
+  const actions = q(el, '[data-course="c1"] wt-row-actions')!;
+  const trigger = actions.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
+  await vi.waitFor(() => expect(trigger.getAttribute("aria-label")).toContain("Starters"));
+  await userEvent.click(trigger);
+  await userEvent.click(actions.querySelector<HTMLElement>('[data-action="delete"]')!);
+  await vi.waitFor(() => expect(deleteControl(el, "confirm")?.disabled).toBe(false));
+  expect(deleteHeading(el)).toBe("Delete Starters?");
+  expect(inDelete(el, "[data-target]")).toBeNull();
 });
 
 it.each([

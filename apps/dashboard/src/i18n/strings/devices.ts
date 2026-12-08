@@ -69,11 +69,11 @@ export const catalanDevices = {
   "devices.join_profile_question": "Per a què es farà servir?",
   "devices.join_profile_required": "No s’ha triat cap perfil.",
   "devices.join_choice_label": "Número {number}",
-  "devices.delete_heading": "Vols eliminar el dispositiu?",
+  "devices.delete_heading": "Vols eliminar {name}?",
   "devices.delete_refusals": "Per què no es pot eliminar",
   "devices.delete_ends": "Què s’acaba",
   "devices.delete_removes": "Configuració que es treu",
-  "devices.delete_irreversible":
+  "devices.delete_kept":
     "Es conserven l’historial i la configuració. Per tornar a fer servir aquest dispositiu, tria «Afegeix un dispositiu». Les sessions tancades continuen tancades.",
   "devices.delete_retry": "Torna-ho a provar",
   "devices.delete_loading": "Comprovant què canvia…",
@@ -337,7 +337,7 @@ export const valencianDevices = {
     "Dispositiu eliminat. El seu perfil també s’ha eliminat. Tria’n un per a tornar-lo a afegir.",
   "devices.delete_join_request": "La sol·licitud per a tornar-hi",
   "devices.delete_removes": "Configuració que es trau",
-  "devices.delete_irreversible":
+  "devices.delete_kept":
     "Es conserven l’historial i la configuració. Per a tornar a usar este dispositiu, tria «Afig un dispositiu». Les sessions tancades continuen tancades.",
   "devices.section.station": "Es prepara ací",
   "devices.err_equipment_held": "{device} l’està usant.",

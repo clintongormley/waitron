@@ -2868,8 +2868,8 @@ describe("printers-screen", () => {
   });
 
   it.each([
-    { locale: "en", del: "Delete", title: "Delete print agent?", add: "Add" },
-    { locale: "es-ES", del: "Eliminar", title: "¿Eliminar agente de impresión?", add: "Añadir" },
+    { locale: "en", del: "Delete", title: "Delete Kitchen agent?", add: "Add" },
+    { locale: "es-ES", del: "Eliminar", title: "¿Eliminar Kitchen agent?", add: "Añadir" },
   ])("words agent Delete and Add in $locale", async ({ locale, del, title, add }) => {
     const before = currentLocale();
     setLocale(locale);
@@ -2884,6 +2884,9 @@ describe("printers-screen", () => {
       expect(
         deepQuery(q(el, "[data-test=delete-agent-modal]")!.shadowRoot!, "h2")!.textContent,
       ).toBe(title);
+      expect(
+        q(el, "[data-test=delete-agent-modal]")!.shadowRoot!.querySelector("[data-target]"),
+      ).toBeNull();
       await clickAndAwaitClose(el, "delete-agent-modal", "delete-cancel");
       q(el, "[data-test=open-add-agent]")!.click();
       await flush(el);

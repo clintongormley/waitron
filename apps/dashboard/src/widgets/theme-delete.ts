@@ -14,9 +14,10 @@ export function themeDeleteImpact(row: { id: string; name: string }, inUse: bool
   };
 }
 
-export function themeDeleteCopy(): DeleteDialogCopy {
+export function themeDeleteCopy(name: string): DeleteDialogCopy {
   return {
-    heading: t("appearance.delete_heading"),
+    heading: fill("appearance.delete_heading", { name }),
+    nameInHeading: true,
     refusals: t("printers.delete_refusals"),
     ends: t("appearance.delete_changes"),
     removes: t("printers.delete_removes"),

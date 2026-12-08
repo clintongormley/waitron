@@ -2056,10 +2056,11 @@ it("keeps a list name holding a replacement pattern as written in both windows",
   expect(detailModal(el).heading).toBe("Where Breads $& is used");
   await clickInTable(el, "extra-lists", "delete-extra-e1");
   await vi.waitFor(() =>
-    expect(deleteDialog(el).shadowRoot!.querySelector("[data-target]")?.textContent).toBe(
-      "Breads $&",
+    expect(deleteDialog(el).shadowRoot!.querySelector("wt-modal")?.heading).toBe(
+      "Delete Breads $&?",
     ),
   );
+  expect(deleteDialog(el).shadowRoot!.querySelector("[data-target]")).toBeNull();
 });
 
 it.each([
@@ -2069,10 +2070,10 @@ it.each([
     "extra-lists",
     "delete-extra-e1",
     "Breads",
-    "Delete list",
+    "Delete Breads?",
     "Disable",
     "Products that lose this list",
-    "This cannot be undone.",
+    "This can't be undone.",
   ],
   [
     "es-ES",
@@ -2080,7 +2081,7 @@ it.each([
     "option-lists",
     "delete-option-o1",
     "Doneness",
-    "Eliminar lista",
+    "¿Eliminar Doneness?",
     "Deshabilitar",
     "Productos que pierden esta lista",
     "Esta acción no se puede deshacer.",
@@ -2104,7 +2105,8 @@ it.each([
     const root = dialog.shadowRoot!;
     await vi.waitFor(() => expect(confirmDelete(el).disabled).toBe(false));
     expect(root.querySelector("wt-modal")?.heading).toBe(heading);
-    expect(root.querySelector("[data-target]")?.textContent).toBe(name);
+    expect(heading).toContain(name);
+    expect(root.querySelector("[data-target]")).toBeNull();
     expect(root.querySelector("[data-group=removes] h3")?.textContent).toBe(affected);
     expect([...root.querySelectorAll("li")].map((item) => item.textContent)).toEqual([
       "Coffee",
@@ -2143,7 +2145,7 @@ it("can still delete an unused, already-disabled list after the warning", async 
   const { shadowRoot } = deleteDialog(el);
   await vi.waitFor(() => expect(confirmDelete(el).disabled).toBe(false));
   expect(shadowRoot!.querySelector("[data-irreversible]")?.textContent).toBe(
-    "This cannot be undone.",
+    "This can't be undone.",
   );
   expect(shadowRoot!.querySelector("[data-group]")).toBeNull();
   expect(shadowRoot!.querySelector("wt-spinner")).toBeNull();

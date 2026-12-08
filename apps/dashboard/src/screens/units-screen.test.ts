@@ -1270,7 +1270,42 @@ describe("units-screen", () => {
     },
   );
 
-  it("gives the Units delete copy room to read at desktop width", async () => {
+  it.each([
+    ["en-GB", "Delete Kilogram?", "No products are sold in this unit.", "This can't be undone."],
+    [
+      "es-ES",
+      "¿Eliminar Kilogram?",
+      "No se vende ningún producto en esta unidad.",
+      "Esta acción no se puede deshacer.",
+    ],
+    [
+      "ca-ES",
+      "Vols eliminar Kilogram?",
+      "No es ven cap producte en aquesta unitat.",
+      "Aquesta acció no es pot desfer.",
+    ],
+    [
+      "ca-ES-valencia",
+      "Vols eliminar Kilogram?",
+      "No es ven cap producte en esta unitat.",
+      "Esta acció no es pot desfer.",
+    ],
+  ])(
+    "in %s, asks by name and closes an unused unit's delete with a plain note, then the undone sentence",
+    async (locale, heading, note, irreversible) => {
+      setLocale(locale);
+      const el = await mount();
+      unitsTable(el).shadowRoot!.querySelector<HTMLElement>("[data-test=delete-u2]")!.click();
+      await flush(el);
+      const root = el.shadowRoot!.querySelector("wt-delete-dialog")!.shadowRoot!;
+      await vi.waitFor(() => expect(root.querySelector("[data-note]")?.textContent).toBe(note));
+      expect(root.querySelector("wt-modal")!.heading).toBe(heading);
+      expect(root.querySelector("[data-target]")).toBeNull();
+      expect(root.querySelector("[data-irreversible]")!.textContent).toBe(irreversible);
+    },
+  );
+
+  it("draws the Units delete window at the compact width every delete window uses", async () => {
     const before = [window.innerWidth, window.innerHeight] as const;
     try {
       await page.viewport(1440, 844);
@@ -1280,9 +1315,7 @@ describe("units-screen", () => {
       const modal = el
         .shadowRoot!.querySelector("wt-delete-dialog")!
         .shadowRoot!.querySelector("wt-modal")!;
-      expect(
-        modal.shadowRoot!.querySelector("dialog")!.getBoundingClientRect().width,
-      ).toBeGreaterThan(600);
+      expect(modal.shadowRoot!.querySelector("dialog")!.getBoundingClientRect().width).toBe(448);
     } finally {
       await page.viewport(...before);
     }

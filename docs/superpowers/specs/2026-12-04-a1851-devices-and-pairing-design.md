@@ -219,6 +219,8 @@ profile prints.
 - **Delete (F21, F20):** the kept-history line, `devices.delete_irreversible`, reads "Its history
   and settings are kept. To use it again, add it with Add a device; anyone logged in on it is
   logged out." in normal weight, not as a warning; a toast confirms the delete.
+  _2026-12-07 (A1930): the key is now `devices.delete_kept`, drawn through the dialog's plain
+  `note`._
 
 ## Part 5 — help (F4)
 

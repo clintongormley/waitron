@@ -133,12 +133,14 @@ here in words, so the build does not depend on the pictures.
 
 **c6, the refused delete** (Other, the only cancel reason that asks for a note).
 - **Title:** "Delete “Other”".
+  _2026-12-07 (A1930): the refused window keeps the ready question, "Delete Other?"; the key `adjustments.delete_blocked.title` is gone._
 - **The refusal:** in a bordered box, the bold line "This reason cannot be deleted yet", then "The
   venue keeps at least one cancel reason that asks for a note, and this is the only one. Turn on
   Note required for another cancel reason first, then delete this one."
 - **No "cannot be undone" line** while the delete is refused.
 - **Buttons:** Close, and outlined "Add cancel reason", which opens Add with Kind Cancel and Note
   required already on.
+  _2026-12-07 (A1930): the refused window is drawn like Units' in-use refusal, under Round 11 of `2026-12-02-one-of-each-ui-design.md` ("A refused delete keeps the shared look") and the rule that a refusal never says what to do instead: no bordered box; the shared list headed "Can't be deleted yet" with one line, "This is the venue's only cancel reason." or "This is the venue's only cancel reason that asks for a note."; buttons Cancel, Add cancel reason and a greyed-out Delete. The `adjustments.delete_blocked.*` keys are gone._
 
 ## 4. What changes
 

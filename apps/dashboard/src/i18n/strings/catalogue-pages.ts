@@ -36,7 +36,7 @@ export const catalanCataloguePages = {
   "modifiers.affected_products": "Productes que perden aquesta llista",
   "modifiers.count_products": "{count} productes",
   "modifiers.count_products_one": "1 producte",
-  "modifiers.delete_list": "Elimina la llista",
+  "modifiers.delete_list": "Vols eliminar {name}?",
   "modifiers.delete_loading": "S’està comprovant quins productes fan servir la llista…",
   "modifiers.delete_preview_error": "No s’ha pogut carregar la vista prèvia de l’eliminació.",
   "modifiers.delete_retry": "Torna-ho a provar",
@@ -72,12 +72,12 @@ export const catalanCataloguePages = {
   "units.change_unit_placeholder": "Trieu una destinació",
   "units.delete_in_use": "Es venen {count} productes en aquesta unitat.",
   "units.delete_in_use_one": "Es ven 1 producte en aquesta unitat.",
-  "units.delete_irreversible":
-    "No es ven cap producte en aquesta unitat. No es pot desfer l’eliminació.",
+  "units.delete_unused": "No es ven cap producte en aquesta unitat.",
+  "units.delete_irreversible": "Aquesta acció no es pot desfer.",
   "units.delete_loading": "S’està comprovant quins productes fan servir la unitat…",
   "units.delete_refused": "Encara no es pot eliminar",
   "units.delete_retry": "Torna-ho a provar",
-  "units.delete_unit": "Elimina la unitat",
+  "units.delete_unit": "Vols eliminar {name}?",
   "units.description":
     "Les unitats amb què veneu per pes, volum o racions. Si un producte no té unitat, es ven d’un en un.",
   "units.edit_named": "Edita «{name}»",
@@ -130,8 +130,8 @@ export const valencianCataloguePages = {
   "units.add": "Afig una unitat",
   "units.delete_in_use": "Es venen {count} productes en esta unitat.",
   "units.delete_in_use_one": "Es ven 1 producte en esta unitat.",
-  "units.delete_irreversible":
-    "No es ven cap producte en esta unitat. No es pot desfer l’eliminació.",
+  "units.delete_unused": "No es ven cap producte en esta unitat.",
+  "units.delete_irreversible": "Esta acció no es pot desfer.",
   "units.help":
     "Obriu una fila per a editar la unitat. Obriu «Productes» per a moure els productes que la fan servir abans d’eliminar-la.",
   "units.in_use_empty": "No es ven cap producte en esta unitat.",

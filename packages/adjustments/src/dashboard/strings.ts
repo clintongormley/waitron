@@ -55,12 +55,15 @@ const en = {
   "adjustments.cancel": "Cancel",
   "adjustments.delete": "Delete",
   "adjustments.delete_dialog": "Delete…",
-  "adjustments.delete_heading": "Delete reason",
-  "adjustments.delete_refusals": "Why this cannot be deleted",
+  "adjustments.delete_heading": "Delete {name}?",
+  "adjustments.delete_refusals": "Can't be deleted yet",
+  "adjustments.delete_only_void": "This is the venue's only cancel reason.",
+  "adjustments.delete_only_void_note":
+    "This is the venue's only cancel reason that asks for a note.",
   "adjustments.delete_ends": "Work that ends",
   "adjustments.delete_removes": "Settings that are removed",
-  "adjustments.delete_irreversible":
-    "Past cancellations and discounts keep its name. This cannot be undone.",
+  "adjustments.delete_kept": "Past cancellations and discounts keep its name.",
+  "adjustments.delete_irreversible": "This can't be undone.",
   "adjustments.delete_retry": "Try again",
   "adjustments.delete_loading": "Checking what changes…",
   "adjustments.delete_load_error": "Could not check whether it can be deleted: {reason}",
@@ -114,13 +117,6 @@ const en = {
   "adjustments.approval.always_summary": "Always needs approval",
   "adjustments.discount_rule":
     "Past a reason's limits, staff who can't approve discounts need an approver's PIN.",
-  "adjustments.delete_blocked.title": "Delete “{name}”",
-  "adjustments.delete_blocked.heading": "This reason cannot be deleted yet",
-  "adjustments.delete_blocked.note":
-    "The venue keeps at least one cancel reason that asks for a note, and this is the only one. Turn on Note required for another cancel reason first, then delete this one.",
-  "adjustments.delete_blocked.last":
-    "The venue keeps at least one cancel reason. Add another cancel reason first, then delete this one.",
-  "adjustments.delete_blocked.close": "Close",
   "adjustments.error.zero_limit": "Enter more than 0, or choose Always.",
   "adjustments.limit.intro":
     "Counts every discount on the bill, whatever its reason. Past this, a discount needs approval too.",
@@ -253,12 +249,15 @@ const es: Record<keyof typeof en, string> = {
   "adjustments.cancel": "Cancelar",
   "adjustments.delete": "Eliminar",
   "adjustments.delete_dialog": "Eliminar…",
-  "adjustments.delete_heading": "Eliminar motivo",
-  "adjustments.delete_refusals": "Por qué no se puede eliminar",
+  "adjustments.delete_heading": "¿Eliminar {name}?",
+  "adjustments.delete_refusals": "Aún no se puede eliminar",
+  "adjustments.delete_only_void": "Es el único motivo de cancelación del local.",
+  "adjustments.delete_only_void_note":
+    "Es el único motivo de cancelación del local que pide una nota.",
   "adjustments.delete_ends": "Trabajo que finaliza",
   "adjustments.delete_removes": "Configuración que se elimina",
-  "adjustments.delete_irreversible":
-    "Las cancelaciones y descuentos ya hechos conservan su nombre. Esta acción no se puede deshacer.",
+  "adjustments.delete_kept": "Las cancelaciones y descuentos ya hechos conservan su nombre.",
+  "adjustments.delete_irreversible": "Esta acción no se puede deshacer.",
   "adjustments.delete_retry": "Reintentar",
   "adjustments.delete_loading": "Comprobando qué cambia…",
   "adjustments.delete_load_error": "No se pudo comprobar si se puede eliminar: {reason}",
@@ -312,13 +311,6 @@ const es: Record<keyof typeof en, string> = {
   "adjustments.approval.always_summary": "Siempre necesita aprobación",
   "adjustments.discount_rule":
     "Al superar los límites de un motivo, el personal que no puede aprobar descuentos necesita el PIN de una persona autorizada.",
-  "adjustments.delete_blocked.title": "Eliminar «{name}»",
-  "adjustments.delete_blocked.heading": "Este motivo aún no se puede eliminar",
-  "adjustments.delete_blocked.note":
-    "El local necesita al menos un motivo de cancelación que pida una nota y este es el único. Activa Pide una nota en otro motivo de cancelación antes de eliminar este.",
-  "adjustments.delete_blocked.last":
-    "El local necesita al menos un motivo de cancelación. Añade otro motivo de cancelación antes de eliminar este.",
-  "adjustments.delete_blocked.close": "Cerrar",
   "adjustments.error.zero_limit": "Escribe un valor mayor que 0, o elige Siempre.",
   "adjustments.limit.intro":
     "Cuenta todos los descuentos de la cuenta, sea cual sea el motivo. Al superar este límite, el descuento también necesita aprobación.",

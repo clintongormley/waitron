@@ -591,7 +591,8 @@ describe("dashboard-themes-card actions", () => {
     const { el, changes, deleteTheme, getVenueTheme } = await mount(four);
     await choose(el, "t-lucia", "delete");
     let dialog = await deleteDialog(el);
-    expect(dialog.shadowRoot!.querySelector("[data-target]")!.textContent).toBe("River Bar");
+    expect(dialog.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Delete River Bar?");
+    expect(dialog.shadowRoot!.querySelector("[data-target]")).toBeNull();
     expect(endsOf(dialog)).toEqual([
       "River Bar is in use on every screen. Deleting it puts Waitron's theme on every screen.",
     ]);
@@ -605,7 +606,8 @@ describe("dashboard-themes-card actions", () => {
     deleteTheme.mockResolvedValueOnce({ inUse: "t-lucia" });
     await choose(el, "t-xmas", "delete");
     dialog = await deleteDialog(el);
-    expect(dialog.shadowRoot!.querySelector("[data-target]")!.textContent).toBe("Christmas");
+    expect(dialog.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Delete Christmas?");
+    expect(dialog.shadowRoot!.querySelector("[data-target]")).toBeNull();
     expect(endsOf(dialog)).toEqual([]);
     await userEvent.click(confirmDelete(dialog));
     await expect.poll(() => dialog.open).toBe(false);

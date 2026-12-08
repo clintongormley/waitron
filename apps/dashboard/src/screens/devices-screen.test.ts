@@ -6041,11 +6041,9 @@ describe("Delete", () => {
     [...dialogOf(el)!.shadowRoot!.querySelectorAll("li")].map((li) => li.textContent!.trim());
   /** The dialog's groups and closing sentence, in the order they are drawn. */
   const orderOf = (el: DevicesScreen) =>
-    [
-      ...dialogOf(el)!.shadowRoot!.querySelectorAll<HTMLElement>(
-        "[data-group], [data-irreversible]",
-      ),
-    ].map((node) => node.dataset.group ?? "irreversible");
+    [...dialogOf(el)!.shadowRoot!.querySelectorAll<HTMLElement>("[data-group], [data-note]")].map(
+      (node) => node.dataset.group ?? "note",
+    );
   const pageError = (el: DevicesScreen) => q(el, "[data-test=page-error]")?.textContent?.trim();
   const rowOf = (el: DevicesScreen, id: string) =>
     devicesTable(el).shadowRoot!.querySelector(`tr[data-row-key="${id}"]`);
@@ -6091,15 +6089,18 @@ describe("Delete", () => {
     expect(dialogOf(el)!.loading).toBe(true);
     expect(confirmState(el)).toEqual(quiet);
     expect(api.deleteDevice).not.toHaveBeenCalled();
+    const heading = () =>
+      (dialogOf(el)!.shadowRoot!.querySelector("wt-modal") as unknown as { heading: string })
+        .heading;
+    expect(heading()).toBe("¿Eliminar Grill display?");
 
     read.resolve(kitchenImpact);
     await flush(el);
     expect(dialogOf(el)!.loading).toBe(false);
     expect(confirmState(el)).toEqual(red);
-    expect(dialogOf(el)!.shadowRoot!.querySelector("[data-target]")!.textContent!.trim()).toBe(
-      "Grill display",
-    );
-    expect(orderOf(el)).toEqual(["ends", "irreversible"]);
+    expect(heading()).toBe("¿Eliminar Grill display?");
+    expect(dialogOf(el)!.shadowRoot!.querySelector("[data-target]")).toBeNull();
+    expect(orderOf(el)).toEqual(["ends", "note"]);
     expect(linesOf(el)).toEqual(["Cierra la sesión de 2 personas", "Deja de llevar Handheld"]);
   });
 
@@ -6108,7 +6109,7 @@ describe("Delete", () => {
       getDeviceDeleteImpact: vi.fn().mockResolvedValue(refusedImpact),
     });
     await openDelete(el, "d1");
-    expect(orderOf(el)).toEqual(["refusals", "ends", "irreversible"]);
+    expect(orderOf(el)).toEqual(["refusals", "ends", "note"]);
     expect(linesOf(el)[0]).toBe("Pago en curso: Table 4, Table 7");
     expect(confirmState(el)).toEqual(quiet);
     confirmOf(el).click();
@@ -6401,11 +6402,11 @@ describe("Delete", () => {
   it("words the menu and the dialog in English and Spanish", async () => {
     const before = currentLocale();
     try {
-      for (const [locale, del, heading, ends, irreversible, cancel] of [
+      for (const [locale, del, heading, ends, kept, cancel] of [
         [
           "en",
           "Delete",
-          "Delete device?",
+          "Delete Grill display?",
           "Work that ends",
           "History and device settings are kept. To use this device again, add it through Add a device. Ended sign-ins stay ended.",
           "Cancel",
@@ -6413,7 +6414,7 @@ describe("Delete", () => {
         [
           "es-ES",
           "Eliminar",
-          "¿Eliminar el dispositivo?",
+          "¿Eliminar Grill display?",
           "Trabajo que finaliza",
           "Se conservan el historial y los ajustes del dispositivo. Para volver a usarlo, añádelo desde Añadir un dispositivo. Las sesiones cerradas no se recuperan.",
           "Cancelar",
@@ -6429,7 +6430,7 @@ describe("Delete", () => {
           heading,
         );
         expect(root.querySelector('[data-group="ends"] h3')!.textContent!.trim()).toBe(ends);
-        expect(root.querySelector("[data-irreversible]")!.textContent!.trim()).toBe(irreversible);
+        expect(root.querySelector("[data-note]")!.textContent!.trim()).toBe(kept);
         expect(root.querySelector("[data-test=delete-cancel]")!.textContent!.trim()).toBe(cancel);
         expect(confirmOf(el).textContent!.trim()).toBe(del);
         cleanupWidgets();

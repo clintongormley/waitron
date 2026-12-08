@@ -994,7 +994,7 @@ describe("servers screen clearing", () => {
       expect(t("servers.clear")).not.toBe(t("servers.remove"));
       const warning = clearDialog(el).shadowRoot!.querySelector("[data-irreversible]");
       expect(warning?.textContent).toBe(
-        locale === "en" ? "This can't be undone." : "No se puede deshacer.",
+        locale === "en" ? "This can't be undone." : "Esta acción no se puede deshacer.",
       );
     },
   );
