@@ -4900,6 +4900,22 @@ test("stable-width with trailing text still cuts a name too long for the field's
   expect(trailing.right).toBeLessThanOrEqual(fieldParts(el).chevron.getBoundingClientRect().left);
 });
 
+test("stable-width with trailing text opens a list exactly as wide as the closed field", async () => {
+  for (const value of ["kitchen", "bar"]) {
+    const el = await mountWith(
+      `<wt-combobox label="Printer" value="${value}" stable-width style="display: inline-block"></wt-combobox>`,
+      PAPER_PRINTERS,
+    );
+    await userEvent.click(fieldParts(el).trigger);
+    const { trigger, popup } = fieldParts(el);
+    expect(popup.getBoundingClientRect().width).toBeCloseTo(
+      trigger.getBoundingClientRect().width,
+      0,
+    );
+    cleanup();
+  }
+});
+
 test("a single choice without trailing text keeps no space for a tick on its unchosen rows", async () => {
   const el = await mountWith(
     '<wt-combobox label="Dietary tags" value="vegan" preserve-order></wt-combobox>',
