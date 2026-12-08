@@ -1659,13 +1659,18 @@ it("a stop refused because the setup changed sends the setup as read again on th
   ]);
 });
 
-it.each(["setup.owner_required", "setup.connection_insecure"])(
+it.each([
+  ["setup.owner_required", initialOwnerStrings.en.wipeUnavailable],
+  ["setup.connection_insecure", initialOwnerStrings.en.wipeInsecure],
+])(
   "a stop the box answers %s says nothing changed and leaves secure connection help available",
-  async (code) => {
+  async (code, preStopRefusal) => {
+    let refuseRead = false;
     const t = initialOwnerStrings.en;
-    const { app } = await mount({
+    const { app, requests } = await mount({
       resolution: false,
       intercept(path) {
+        if (refuseRead && path.endsWith("/first-setup/resolution")) return refusal(code, 403);
         if (path.endsWith("/resolution/stop"))
           return Response.json({ error: { code, params: {} } }, { status: 403 });
       },
@@ -1679,6 +1684,12 @@ it.each(["setup.owner_required", "setup.connection_insecure"])(
     expect(app.shadowRoot!.textContent).not.toContain(t.wipeUnavailable);
     expect(app.shadowRoot!.textContent).not.toContain(t.wipeInsecure);
     expect(app.shadowRoot!.textContent).not.toContain(t.stopped);
+
+    refuseRead = true;
+    await click(app, "start-again");
+    await expect.poll(() => q(app, "start-again-refused")?.textContent).toBe(preStopRefusal);
+    expect(q(app, "confirm-stop")).toBeNull();
+    expect(stopRequests(requests)).toHaveLength(1);
   },
 );
 
