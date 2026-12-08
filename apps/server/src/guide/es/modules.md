@@ -5,7 +5,8 @@
 Abre **Módulos** en Sistema para configurar un proveedor de tarjetas.
 
 Selecciona la fila del proveedor, o elige **Configurar** en su menú. Introduce sus credenciales y pulsa **Guardar**.
-Usa **Cancelar** para descartar los cambios.
+Usa **Cancelar** para descartar los cambios. Para conservar tu sitio en la lista, abre el enlace del
+proveedor en otra pestaña. También puedes copiarlo desde la fila o desde la opción **Configurar**.
 El estado de cada lector está en [Lectores de tarjetas](card-readers.md#offline-unknown). Para revisar pagos pendientes, abre
 **Comprobar pagos con tarjeta** en **Ventas e impuestos**.
 

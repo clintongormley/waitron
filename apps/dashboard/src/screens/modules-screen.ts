@@ -4,7 +4,10 @@ import {
   rowActionTail,
   baseStyles,
   pageTitleStyles,
+  DialogEntryHistory,
   draftScopeFor,
+  encodePathSegment,
+  itemEditLink,
   navigationGuardFor,
   UrlStateController,
   type DataTableColumn,
@@ -19,6 +22,7 @@ import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
+import "@waitron/ui/src/components/wt-notice.js";
 import "@waitron/ui/src/components/wt-toast.js";
 import { CARD_PROVIDER_PANELS, MODULE_LABEL_KEYS } from "@waitron/dashboard-modules";
 import {
@@ -103,22 +107,16 @@ export class ModulesScreen extends LitElement {
   @state() private filter = "enabled";
   @state() private busy = false;
   @state() private editor?: ModuleRow;
+  @state() private providerLinkUnavailable = false;
   @state() private switching?: ModuleRow;
   @state() private switchError = "";
   @state() private readerNames: string[] = [];
   #scope?: DraftScope<null>;
   #leave?: LeaveCoordinator;
   #opener?: HTMLElement;
-  readonly #url = new UrlStateController(
-    this,
-    () => {
-      if (this.#url.read("dashboard") !== "modules") return;
-      this.category = this.#url.read("view") === "card-providers" ? "card-providers" : "all";
-      const state = this.#url.read("state");
-      this.filter = state === "disabled" || state === "all" ? state : "enabled";
-    },
-    dashboardPath,
-  );
+  #closing?: { id: string; saved: boolean };
+  readonly #url = new UrlStateController(this, () => this.#restoreAddress(), dashboardPath);
+  readonly #providerEntry = new DialogEntryHistory(this.#url, "provider");
   readonly #menuQuery = new DashboardQueries(
     this,
     () => this.api,
@@ -155,6 +153,7 @@ export class ModulesScreen extends LitElement {
       this.#menuQuery.watch("listModules", [], (rows) => {
         this.menu = rows;
         this.menuError = "";
+        this.#restoreAddress();
       }),
       this.#providerQuery.watch(
         "listPaymentProviders",
@@ -224,8 +223,45 @@ export class ModulesScreen extends LitElement {
         : MODULE_LABEL_KEYS[row.id];
     return key ? text(key) : row.id;
   }
-  #configure(row: ModuleRow, opener: HTMLElement): void {
+  #providerHref(row: ModuleRow): string {
+    const view = this.#url.read("view");
+    const state = this.#url.read("state");
+    return (
+      `/modules/provider/${encodePathSegment(row.id)}` +
+      (view === null ? "" : `/view/${encodePathSegment(view)}`) +
+      (state === null ? "" : `/state/${encodePathSegment(state)}`)
+    );
+  }
+  #openProvider(row: ModuleRow, opener: HTMLElement): void {
     this.#opener = opener;
+    void this.#providerEntry.push(row.id);
+    // The standalone screen writes synchronously; the dashboard restores accepted moves.
+    if (!navigationGuardFor(window)) this.#restoreAddress();
+  }
+  #restoreAddress(): void {
+    if (this.#url.read("dashboard") !== "modules") return;
+    this.category = this.#url.read("view") === "card-providers" ? "card-providers" : "all";
+    const state = this.#url.read("state");
+    this.filter = state === "disabled" || state === "all" ? state : "enabled";
+    const id = this.#url.read("provider");
+    if (this.#closing) {
+      if (id === this.#closing.id) return;
+      const { saved } = this.#closing;
+      this.#closing = undefined;
+      if (saved && id === null) this.#afterSave();
+    }
+    if (this.editor && this.editor.id !== id) this.#clearEditor();
+    if (id === null || this.editor || !this.menu || this.menuError) return;
+    const provider = this.menu.find((row) => row.id === id && this.#hasPanel(row));
+    if (provider) {
+      this.providerLinkUnavailable = false;
+      this.#configure(provider);
+    } else {
+      this.providerLinkUnavailable = true;
+      void this.#url.write({ provider: null }, true);
+    }
+  }
+  #configure(row: ModuleRow): void {
     const { coordinator, scope } = draftScopeFor(this, {
       id: this,
       current: () => null,
@@ -240,28 +276,47 @@ export class ModulesScreen extends LitElement {
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
     !this.#leave ||
     (await this.#leave.request({ scopes: [this], reason, proceed() {} })) === "proceeded";
-  #closed(): void {
+  #clearEditor(): void {
     this.editor = undefined;
     this.#scope?.dispose();
     this.#scope = undefined;
-    this.#opener?.focus();
+    const opener = this.#opener;
+    this.#opener = undefined;
+    void this.updateComplete.then(() => {
+      if (!this.editor) opener?.focus();
+    });
   }
   #saved(): void {
     this.renderRoot.querySelector<WtDialog>("wt-dialog")?.closeAfter("saved");
-    this.#closed();
+    this.#closed(true);
+  }
+  #closed(saved = false): void {
+    const id = this.editor?.id;
+    if (!id) return;
+    this.#clearEditor();
+    if (navigationGuardFor(window)?.hasPendingNavigation) return;
+    if (this.#providerEntry.owns(id)) {
+      this.#closing = { id, saved };
+      this.#providerEntry.close(id);
+    } else if (saved && this.#url.read("returnTo") === "card-readers") {
+      void this.#returnToCardReaders();
+    } else {
+      void this.#providerEntry.close(id);
+      if (saved) void this.#load();
+    }
+  }
+  #afterSave(): void {
     if (this.#url.read("returnTo") === "card-readers") void this.#returnToCardReaders();
     else void this.#load();
   }
-  /** Clears the return from this entry first, so Back lands on Modules without sending a later
-   *  save to Card readers again; a guarded write would ask the leave question though nothing is
-   *  left. */
   async #returnToCardReaders(): Promise<void> {
     const guard = navigationGuardFor(window);
     if (guard) {
+      // Leave the list behind so Back cannot reopen Configure or send someone to Card readers again.
       const url = new URL(guard.href);
-      url.pathname = url.pathname.replace(/\/return-to\/[^/]+/, "");
+      url.pathname = url.pathname.replace(/\/(?:provider|return-to)\/[^/]+/g, "");
       guard.rewrite(url);
-    } else this.#url.write({ returnTo: null }, true);
+    } else this.#url.write({ provider: null, returnTo: null }, true);
     const left = await this.#url.write({ dashboard: "payments", view: null, state: null });
     if (left !== undefined && left !== "proceeded") await this.#load();
   }
@@ -397,7 +452,22 @@ export class ModulesScreen extends LitElement {
           this.armedDisconnectId = null;
       }}
     >
-      ${panel ? html`<wt-button icon="menu-settings" data-test=${`configure-${row.id}`} @click=${(event: Event) => this.#configure(row, event.currentTarget as HTMLElement)}>${text("modules.configure")}</wt-button>` : nothing}
+      ${
+        panel
+          ? itemEditLink({
+              test: `configure-${row.id}`,
+              href: this.#providerHref(row),
+              disabled: false,
+              icon: "menu-settings",
+              content: text("modules.configure"),
+              open: (link) =>
+                this.#openProvider(
+                  row,
+                  link.closest("wt-row-actions")?.shadowRoot?.querySelector("button") ?? link,
+                ),
+            })
+          : nothing
+      }
       ${row.enabled ? nothing : switchModule}
       ${rowActionTail(panel, [
         row.enabled ? switchModule : nothing,
@@ -467,6 +537,7 @@ export class ModulesScreen extends LitElement {
           @wt-change=${(event: CustomEvent<{ value: string }>) => this.#filters(this.category, event.detail.value)}
         ></wt-combobox>
       </div>
+      ${this.providerLinkUnavailable ? html`<wt-notice duration="0">${text("modules.provider_link_unavailable")}</wt-notice>` : nothing}
       ${this.disconnectError ? html`<p class="error" role="alert">${codeMessage(this.disconnectError)}</p>` : nothing}
       ${readError ? html`<p class="error" role="alert">${codeMessage(readError)} <wt-button data-test="retry-modules" variant="secondary" @click=${() => void this.#load()}>${text("modules.retry")}</wt-button></p>` : nothing}
       ${
@@ -491,7 +562,8 @@ export class ModulesScreen extends LitElement {
               .rows=${rows}
               .columns=${this.#columns()}
               .rowKey=${(row: ModuleRow) => `${row.category}:${row.id}`}
-              .rowClick=${(row: ModuleRow, opener: HTMLElement) => this.#configure(row, opener)}
+              .rowClick=${(row: ModuleRow, opener: HTMLElement) => this.#openProvider(row, opener)}
+              .rowHref=${(row: ModuleRow) => (this.#hasPanel(row) ? this.#providerHref(row) : null)}
               .rowActivation=${(row: ModuleRow) => (this.#hasPanel(row) ? "click" : "none")}
               .rowClickLabel=${(row: ModuleRow) => `${text("modules.configure")}: ${this.#name(row)}`}
               .wrapToFit=${true}

@@ -432,6 +432,11 @@ it("opens Card readers once a provider connects on Modules, when Card readers se
 
 it("returns to Card readers only once: Back reaches Modules without the return, and a later save stays there", async () => {
   const { el, providers, listModules } = await mountForCardSetup(FROM_READERS);
+  await vi.waitFor(() =>
+    expect(configureSumup(el)?.getAttribute("href")).toBe(
+      "/modules/provider/sumup/view/card-providers/state/all",
+    ),
+  );
   await connectSumup(el, providers);
   await vi.waitFor(() => expect(location.pathname).toBe("/payments"));
   providers.mockResolvedValue([{ providerId: "sumup", state: "not_connected" }]);
@@ -440,6 +445,11 @@ it("returns to Card readers only once: Back reaches Modules without the return, 
     expect(el.shadowRoot!.querySelector("dashboard-modules-screen")).not.toBeNull(),
   );
   expect(location.pathname).toBe("/modules/view/card-providers/state/all");
+  expect(
+    el
+      .shadowRoot!.querySelector("dashboard-modules-screen")
+      ?.shadowRoot?.querySelector("wt-dialog"),
+  ).toBeNull();
   await vi.waitFor(() => expect(configureSumup(el)).toBeTruthy());
   const reads = listModules.mock.calls.length;
   await connectSumup(el, providers);
