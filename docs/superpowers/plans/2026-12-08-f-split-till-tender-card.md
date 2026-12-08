@@ -2,46 +2,48 @@
 
 **Lane F · SPLIT-TILL-APP-REST · PR 37 · Plan for approval**
 
-The owner asked for smaller till files after the redesign. Lane F’s 8 December `questions.md` notes
-set the selection rules at 06:19 and 08:00, keep Card and Retry in Pay for PR 36 at 08:14, and put
-the next split after #5520’s Floor fixes at 11:50. Claude reviews the plan before watcher clearance.
-[Backlog](../../backlog.md#the-till-devices-and-table-service) · [Till detail](../../backlog/till.md#small-files-in-the-till-after-the-device-screens-redesign-split-till-app-rest-lane-f)
+The owner asked for smaller Till files after the redesign. Lane F’s 8 December `questions.md` notes
+set the selection rules at 06:19 and 08:00 and put this split after #5520’s Floor fixes at 11:50.
+The 08:14 decision kept Card and Retry with Pay for PR 36’s weighing move. This cut awaits watcher
+clearance. [Backlog](../../backlog.md#the-till-devices-and-table-service) · [Till detail](../../backlog/till.md#small-files-in-the-till-after-the-device-screens-redesign-split-till-app-rest-lane-f)
 
-- [ ] In `apps/till/src/widgets/`, mechanically move the connected and separate-machine card flow
-  from `tender-pay.ts` to `tender-pay-card.ts` as `TenderPayCard`. Move card buttons, shared tip and
-  keypad logic, manual restore and confirmation, reader picker and simulator choice, collecting and
-  Stop, outcome and Retry, with their actions and attempt state. Reuse `tipEntry`, `outsideCardFields`,
-  `outsideCardValues`, `till-reader-picker` and `readerStopControl`. Keep markup, strings, CSS, tax and
-  charges as they are. Cash, Hold, weighing, the payment window and retained confirmation stay in Pay.
-  [Current Payment drawings](../../../DESIGN.md#till), frames `ba`–`bd` and till redesign §7.9–7.11,
-  were approved on 26 November. The moved templates keep their existing `wt-button`, `wt-input`,
-  `wt-segmented-control`, amount formatting and status announcements. [Shared pieces](../../developers/shared-pieces.md)
-- [ ] Pass one stable `TenderPayCardOptions` object directly to `TenderPayCard`. Keep Lit properties
-  and reactive fields on Pay, with live access to view, reference, machine details, tip, simulator
-  choice, chosen reader and picker visibility. Pay owns store/resize hooks, the leave coordinator,
-  shared entry scope, Cancel, owed reads and `check-before-tender`. Pass callbacks to those shared
-  actions, draft changes and tender-event selection. Preserve the card extras scope’s host, restore,
-  reset and disconnect behavior. In `willUpdate`, delegate card outcome/attempt and per-order tip
-  updates after owed invalidation and before weighing/draft/Cash sync. Render the picker after Hold
-  and before dish options. Compare moved bodies and bindings, including Retry’s live view/order
-  checks and `cardRetryDetail ?? lastCollectDetail`. Preserve host events and `restoreManualCard`.
-- [ ] Keep every assertion. Before and after the move, run from `apps/till`:
-  `pnpm exec vitest run src/widgets/tender-pay src/widgets/reader-picker.test.ts src/screens/till-counter-screen.test.ts src/till-app-counter-payment-window.test.ts --reporter=default --maxWorkers=2`.
-  Retain the exact manual `confirm-payment` body (amount, trimmed reference, provider and machine),
-  `collect-order`’s amount and `owed`, manual `addedTip`, picker and Retry `readerId: "r2"`, and
-  `collect-card`’s tip of `"0.30"`. In a disposable candidate worktree with a frozen install, drop
-  Retry’s second order-ID check inside the question’s answer callback. Run `tender-pay.test.ts` with
-  `-t 'Retry collects nothing when the answer comes after the pay card moved to another declined order'`.
-  Expect one unexpected `collect-card` call. Restore the check and rerun for zero. Keep the
-  Cancel-during-question and timeout Retry cases.
-- [ ] Aim for about 1,000 diff lines in three hours. The supplied inventory (19 open PRs, 134 unmerged
-  refs, translations excluded) leaves only Tender Pay available above 1,000 lines. Till app, Table
-  Order, Floor and Bill Pay are active. If smaller, cite that inventory and stop at the flow boundary.
-  Report measured before/after counts for every file. Estimate Pay 1,419 → ~980, card module 0 → ~540,
-  `scripts/product-file-size-limits.json` 62 → 61, `docs/backlog.md` 1,596 → ~1,597,
-  `docs/backlog/till.md` 2,213 → ~2,215, and this plan 0 → final. Test and support churn is zero.
-  Limit net product growth to half Pay’s measured reduction. Remove Pay’s 1,477 cap at 1,000 lines
-  or below, otherwise subtract the reduction to preserve 58 lines of headroom. Record completion in
-  both backlog entries and the measured size and cap in Till detail. Stage the new module and run
+- [ ] Move the connected and separate-machine card views and actions from `tender-pay.ts` to
+  `tender-pay-card.ts` in `apps/till/src/widgets/`. Include card buttons, tip and keypad, reader
+  picker, simulator, manual confirmation, collecting and Stop, outcomes, and Retry. Cash, Hold,
+  weighing, the payment window and retained confirmation stay in Pay. Keep the existing markup,
+  wording, styles, and event bodies. Current Payment drawings are `ba`–`bd` and till redesign
+  §7.9–7.11, approved 26 November. Reuse the same buttons, fields, amount formatting and live
+  status, `tipEntry`, `outsideCardFields`, `till-reader-picker` and `readerStopControl`.
+  [Current drawings](../../../DESIGN.md#till) · [Shared pieces](../../developers/shared-pieces.md)
+- [ ] Give the plain `TenderPayCard` class one stable options object with `host: TillTenderPay` for
+  live public reads and event dispatch, getters/setters only for private state used from both files,
+  and callbacks for shared Pay actions. It renders in Pay’s existing shadow root. Move the last
+  connected collection detail and outcome’s order identity together with their actions. Pay keeps
+  its reactive fields, `#tipTyped`, `#resetTip`, `restoreManualCard` and the exported event/reader
+  types (type-only imports in the new module). Both draft scopes stay registered and disposed in
+  their current Pay hooks, including extras after entry in `#syncScopes`. Card collection uses
+  Pay’s extras cleanup, preserving its current order and scope id. Pay keeps `willUpdate` ordering,
+  owed reads, `check-before-tender`, Cancel, event selection, and the collecting and picker render
+  positions. Keep the original shadow-root focus calls and lifecycle hooks.
+- [ ] Compare the moved bodies with `git diff --color-moved=zebra --color-moved-ws=ignore-all-space`.
+  Check that `onCardTap`, `retryCard`, `startCard` and `confirmCard` differ only in accessing the host
+  and its callbacks. Inside the callbacks, keep the current order and view checks and fresh reads
+  of provider, tip, reader, simulator and retry detail where they run today. Capture the outcome’s
+  order id at render time. Read the refusal and timeout before asking. Build the manual event body
+  before resetting tip.
+- [ ] Keep all assertions. Before and after, run `pnpm --filter @waitron/till exec vitest run
+  src/widgets/tender-pay src/widgets/reader-picker.test.ts src/screens/till-counter-screen.test.ts
+  src/till-app-counter-payment-window.test.ts --reporter=default --maxWorkers=2`. Also run
+  `src/till-app-fingerprint-refusal.test.ts` and `src/till-app-menu-refresh.test.ts` with
+  `-t 'manual tip details after'`. These checks cover separate-machine fields, owed, tip, reader
+  identity, timeout and Retry. In a disposable candidate under `mktemp -d` with a frozen install,
+  drop the second order-id check in Retry’s answer callback. The existing “Retry collects nothing
+  when the answer comes after the pay card moved to another declined order” case must see one
+  unexpected collection. Restore the check and rerun for zero.
+- [ ] Target about 1,000 diff lines within three hours. Tender Pay is the only untouched product file
+  above 1,000 in the PR and branch inventory. Expect Pay 1,419 → ~1,015 and Card 0 → ~540, zero test
+  and support changes, plus this plan and short updates to both backlog entries. Measure every file.
+  Limit total product growth to half Pay’s reduction. Reduce its 1,477 cap by the measured shrink
+  or remove the entry at 1,000 lines or below. Stage the new file and run
   `pnpm exec vitest run scripts/product-file-size.test.ts` and `pnpm --filter @waitron/till typecheck`.
-  Use two Claude run-it reads for the delayed payment callbacks, then the normal push hook and current-head CI.
+  Run both Claude run-it reads for the delayed payment callbacks, the normal push hook and current-head CI.
