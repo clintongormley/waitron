@@ -87,13 +87,7 @@ export async function splitAfterPrint(
 ): Promise<SplitAfterPrint> {
   const reopen = (override: Override | undefined) =>
     withIssuanceTransaction(deps.db, async (tx) => {
-      // Reopening frees the money a direct refund would need `sale.refund` for.
-      if ((await excessOnIssuedSale(tx, id)) !== undefined)
-        await authorize(
-          tx,
-          { sessionId: operator.sessionId, permission: "sale.refund", override },
-          approval?.attempts,
-        );
+      await authorizeFreeingExcess(tx, id, operator.sessionId, override, approval?.attempts);
       const { billId, correctiveNumber } = await reopenToSplitIn(
         tx,
         deps,
@@ -108,6 +102,19 @@ export async function splitAfterPrint(
   return approval === undefined
     ? reopen(undefined)
     : withCancelPinAhead(deps, approval, approval.override, reopen);
+}
+
+/** A printed bill paid over its total needs `sale.refund` to reopen: reopening frees the money a
+ * direct refund of it would need that permission for. */
+export async function authorizeFreeingExcess(
+  tx: Transaction,
+  id: string,
+  sessionId: string,
+  override?: Override,
+  attempts?: PinAttempts,
+): Promise<void> {
+  if ((await excessOnIssuedSale(tx, id)) === undefined) return;
+  await authorize(tx, { sessionId, permission: "sale.refund", override }, attempts);
 }
 
 /** Reopen bill's refusals, which write nothing; answers the bill's party and ticket, and the

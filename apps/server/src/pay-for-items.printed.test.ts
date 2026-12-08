@@ -10,7 +10,11 @@ import {
   heldFromSending,
   refusedByAeat,
 } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
+import { loginWithPin } from "@waitron/identity";
 import { readBillEditState } from "./bill-editing.js";
+import { SESSION_COOKIE } from "./till-session.js";
+import { printOrderForTest } from "./testing/issue-order.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
 import {
   inTx,
   paymentRows,
@@ -634,6 +638,85 @@ describe("Pay for items on a printed bill", () => {
     expect(await dishes(reopened!)).toEqual([["Beer", "2.000", "5.00"]]);
     expect(await dishes(paid.json.billId as string)).toEqual([["Beer", "1.000", "2.50"]]);
     expect(await ticketsOf(paid.json.billId as string)).toEqual([250]);
+  });
+});
+
+describe("Pay for items on a printed bill paid over its total", () => {
+  /** Soup, hake and beer, 18.00 paid and the hake then paid for on a bill of its own, served and
+   * printed: 8.50 owed and 18.00 held. */
+  async function overpaidPrinted(): Promise<Party> {
+    const party = await seated("soup", "hake", "beer");
+    await payInCash(party.tabId, "18.00");
+    const hake = await payItems(
+      party.tabId,
+      await itemsBody(party, [{ lineId: await lineOf(party.tabId, "hake") }], cashFor("15.00")),
+    );
+    expect(hake.status, JSON.stringify(hake.json)).toBe(200);
+    expect((await fixture.serve(venue, party, party.tabId)).status).toBe(200);
+    await printOrderForTest(
+      {
+        db: venue.db,
+        backend: venue.backend,
+        clock: venue.clock,
+        admission: testTradingAdmission(),
+      },
+      venue.cfg,
+      party.tabId,
+      venue.operatorId,
+    );
+    expect((await balanceOf(party.tabId)).json).toMatchObject({
+      status: "placed",
+      overpaid: "9.50",
+    });
+    return party;
+  }
+
+  it("refuses a waiter who may not give refunds, writing nothing", async () => {
+    const party = await overpaidPrinted();
+    const original = await fixture.invoiceOf(venue, party.tabId);
+    const body = await itemsBody(
+      party,
+      [{ lineId: await lineOf(party.tabId, "beer") }],
+      cashFor("2.50"),
+    );
+
+    const refused = await fixture.expectRefused(
+      venue,
+      party.tabId,
+      () => payItems(party.tabId, body),
+      { status: 403, code: "authorization.not_permitted" },
+    );
+
+    expect(refused.json.params).toEqual({ permission: "sale.refund" });
+    expect(await fixture.creditsOf(venue, original.id)).toEqual([]);
+    expect(await reopenedFrom(party.tabId)).toEqual([]);
+  });
+
+  it("lets a person who may give refunds pay for items there", async () => {
+    const party = await overpaidPrinted();
+    const session = await inTx(venue, (tx) =>
+      loginWithPin(tx, { deviceId: venue.deviceId, personId: venue.adminId, pin: "1234" }),
+    );
+    const [, ...device] = venue.cookie.split("; ");
+    const cookie = [`${SESSION_COOKIE}=${session.token}`, ...device].join("; ");
+
+    const paid = await send(
+      venue.app,
+      cookie,
+      "POST",
+      `/api/working-orders/${party.tabId}/item-payments`,
+      await itemsBody(party, [{ lineId: await lineOf(party.tabId, "beer") }], cashFor("2.50")),
+    );
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(await statusOf(venue, party.tabId)).toBe("abandoned");
+    const [reopened] = await reopenedFrom(party.tabId);
+    expect((await balanceOf(reopened!)).json).toMatchObject({
+      status: "open",
+      total: "6.00",
+      received: "18.00",
+      overpaid: "12.00",
+    });
   });
 });
 
