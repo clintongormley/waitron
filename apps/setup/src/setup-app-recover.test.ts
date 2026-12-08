@@ -518,6 +518,8 @@ it("taking the page off the screen forgets the choice: put back, Reconnect opens
   app.remove();
   host.append(app);
   await expect.poll(() => q(app, "reconnect-first")).not.toBeNull();
+  await settled(app);
+  expect(formErrors(app).filter(Boolean)).toEqual([]);
   await click(app, "reconnect-first");
   await expect.poll(() => q(app, "screen-first-owner")).toBeNull();
   expect(q(app, "screen-venue")).not.toBeNull();

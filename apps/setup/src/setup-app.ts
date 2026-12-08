@@ -1435,7 +1435,7 @@ export class SetupApp extends LitElement {
     if (!this.isConnected || generation !== this.#connectionGeneration) return;
     const code = (error as { code?: string } | null)?.code;
     if (code !== undefined && FIRST_SETUP_ERROR_MESSAGES[code] !== undefined) {
-      this.firstOwnerError = this.#describeFirstError(error, "statusUnreadable");
+      this.firstOwnerError = this.#describeFirstError(error, "read");
       this.screen = "first-owner";
     } else this.connectionFailure = describeConnectionFailure(error);
   }
@@ -1944,10 +1944,16 @@ export class SetupApp extends LitElement {
       if (current()) this.firstOwnerBusy = false;
     }
   }
-  #describeFirstError(error: unknown, noReply: FirstSetupNoReply): Message {
+  #describeFirstError(error: unknown, stage: "read" | "abandon" | "activate"): Message {
     const key =
       finishRefusalKey(error, "shell.first_setup.clock_step_unsaved") ?? firstSetupErrorKey(error);
-    return firstSetupReplyWords(error, key, noReply);
+    if (stage === "activate")
+      return key ? say(key) : () => initialOwnerWords(currentLocale()).requestUnconfirmed;
+    return firstSetupReplyWords(
+      error,
+      key,
+      stage === "read" ? "statusUnreadable" : "requestUnconfirmed",
+    );
   }
   #describeRepairError(error: unknown, noReply: FirstSetupNoReply): Message {
     return firstSetupReplyWords(error, repairErrorKey(error), noReply);
@@ -2186,7 +2192,7 @@ export class SetupApp extends LitElement {
       await this.#firstSession.abandon();
     } catch (error) {
       if (this.isConnected && generation === this.#firstGeneration)
-        this.firstOwnerError = this.#describeFirstError(error, "requestUnconfirmed");
+        this.firstOwnerError = this.#describeFirstError(error, "abandon");
     } finally {
       if (this.isConnected && generation === this.#firstGeneration) {
         this.firstOwnerBusy = false;
@@ -2281,7 +2287,7 @@ export class SetupApp extends LitElement {
       if (this.#mapCertificateError(error)) return;
       if (this.#firstSession) {
         this.firstReady = false;
-        this.firstOwnerError = this.#describeFirstError(error, "requestUnconfirmed");
+        this.firstOwnerError = this.#describeFirstError(error, "activate");
         this.screen = "first-owner";
       } else this.#mapProvisionError(error as ApiError, awaitingReply);
     }
@@ -3257,9 +3263,7 @@ export class SetupApp extends LitElement {
       ${!missing && state?.status === "complete" ? html`<p>${t.complete}</p>` : nothing}
       ${
         !heldError && !inspection && (!state || pastActivation(state)) && !this.firstOwnerBusy
-          ? html`<wt-form-actions
-              .error=${this.firstOwnerError?.() ?? t.statusUnreadable}
-            ></wt-form-actions>`
+          ? html`<wt-form-actions .error=${this.firstOwnerError?.() ?? ""}></wt-form-actions>`
           : nothing
       }
       ${!missing && state?.status === "abandoned" && !state.consumptionIntent ? html`<wt-button data-test="replace-attempt" @click=${() => this.#replaceFirstSetup()}>${t.replace}</wt-button>` : nothing}

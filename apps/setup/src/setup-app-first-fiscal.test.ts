@@ -617,7 +617,26 @@ it("shows the duplicate-tab refusal without discarding the original owner's proo
   expect(second.requests.filter((request) => request.path.endsWith("/claim"))).toEqual([]);
 });
 
-it("reads back a completed activation after a lost response and offers no second activation", async () => {
+const activationReplies = [
+  {
+    name: "reads back a completed activation after a lost response and offers no second activation",
+    status: "complete",
+    reply: () => Promise.reject(new TypeError("lost response")),
+    resultWords: "Setup is complete.",
+  },
+  {
+    name: "reads back publication after a 500 and offers no second activation",
+    status: "publication",
+    reply: () => Response.json({ error: { code: "server.internal" } }, { status: 500 }),
+    resultWords: "First setup was interrupted",
+  },
+] as const;
+
+async function checkActivationReply({
+  status,
+  reply,
+  resultWords,
+}: (typeof activationReplies)[number]) {
   let retained = { ...initial };
   const publicRequest = {
     kind: "waitron-hour-setup",
@@ -689,8 +708,8 @@ it("reads back a completed activation after a lost response and offers no second
       if (path.endsWith("/enrol") || path.endsWith("/current-master"))
         return Response.json({ state: retained });
       if (path.endsWith("/provision")) {
-        retained = { ...retained, status: "complete", revision: 7 };
-        return Promise.reject(new TypeError("lost response"));
+        retained = { ...retained, status, revision: 7 };
+        return reply();
       }
       if (path.endsWith("/first-setup/status") && headers.has("X-Waitron-Setup-Owner"))
         return Response.json({ claimed: true, state: retained });
@@ -779,10 +798,14 @@ it("reads back a completed activation after a lost response and offers no second
     },
   });
   owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
-  await expect.poll(() => owner.textContent).toContain("Setup is complete.");
+  await expect.poll(() => owner.textContent).toContain(resultWords);
   expect(owner.textContent).not.toContain("resolve the incident");
+  expect(app.shadowRoot!.querySelector("[data-test=screen-review]")).toBeNull();
+  emit(app, "provision-requested");
+  await app.updateComplete;
   expect(requests.filter((r) => r.path.endsWith("/provision"))).toHaveLength(1);
-}, 60_000);
+}
+it.each(activationReplies)("$name", checkActivationReply, 60_000);
 
 /** Claims, readies the allocation screen and sends activation, which `refusal` answers. */
 async function activationRefused(refusal: { code: string; params: Record<string, unknown> }) {
