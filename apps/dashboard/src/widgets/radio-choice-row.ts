@@ -5,7 +5,6 @@ interface RadioChoice {
   label: string;
   hint: string;
   test?: string;
-  details?: TemplateResult;
 }
 
 export const radioChoiceStyles = css`
@@ -67,7 +66,6 @@ export function renderRadioChoices({
   disabled = false,
   required = false,
   onChoice,
-  onReselect,
 }: {
   name: string;
   selected: string;
@@ -77,28 +75,26 @@ export function renderRadioChoices({
   disabled?: boolean;
   required?: boolean;
   onChoice: (value: string) => void;
-  onReselect?: (value: string) => void;
 }): TemplateResult[] {
   const selectedIndex = choices.findIndex(({ value }) => value === selected);
-  return choices.map(({ value, label, hint, test, details }, index) => {
+  return choices.map(({ value, label, hint, test }, index) => {
     const checked = index === selectedIndex;
     const invalid = errorId !== undefined && index === Math.max(0, selectedIndex);
     const hintId = `${name}-${index}-hint`;
     return html`<label class=${boxed ? "radio-choice boxed" : "radio-choice"}>
-        <input
-          type="radio"
-          name=${name}
-          data-test=${test ?? nothing}
-          value=${value}
-          .checked=${checked}
-          ?disabled=${disabled}
-          ?required=${required}
-          aria-invalid=${invalid ? "true" : nothing}
-          aria-describedby=${invalid ? `${hintId} ${errorId}` : hintId}
-          @click=${checked && onReselect ? () => onReselect(value) : nothing}
-          @change=${checked ? nothing : () => onChoice(value)}
-        />
-        <span>${label} <span class="hint" id=${hintId}>${hint}</span></span> </label
-      >${details ?? nothing}`;
+      <input
+        type="radio"
+        name=${name}
+        data-test=${test ?? nothing}
+        value=${value}
+        .checked=${checked}
+        ?disabled=${disabled}
+        ?required=${required}
+        aria-invalid=${invalid ? "true" : nothing}
+        aria-describedby=${invalid ? `${hintId} ${errorId}` : hintId}
+        @change=${checked ? nothing : () => onChoice(value)}
+      />
+      <span>${label} <span class="hint" id=${hintId}>${hint}</span></span>
+    </label>`;
   });
 }

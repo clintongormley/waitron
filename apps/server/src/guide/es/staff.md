@@ -238,8 +238,8 @@ marcar pedidos como listos desde el pase, activa **Permite dar salida y marcar p
 listos** y **Marca platos como listos**.
 
 En un perfil de cocina, abre **Pantalla de cocina**. Elige la pantalla y las estaciones o zonas
-que abarca. En **Qué puede hacer**, elige las acciones disponibles para la pantalla de estación
-o el pase. Elige **Pantalla de pase (solo lectura)** para una pantalla de consulta. Pulsa **Guardar**.
+que abarca. En **Qué puede hacer**, elige las acciones para **Estación** o **Pase**.
+Elige **Pantalla de pase** para una pantalla de consulta. Pulsa **Guardar**.
 
 En **Impresoras y lectores de tarjetas**, marca las tareas que puede hacer cada impresora para
 este perfil. La primera impresora disponible que marques para una tarea será la predeterminada.

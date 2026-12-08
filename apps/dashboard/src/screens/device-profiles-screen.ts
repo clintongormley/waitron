@@ -34,7 +34,6 @@ import {
   kitchenScreenKind,
   renderTillKitchenChoice,
   tillKitchenKind,
-  tillKitchenChoiceStyles,
   type KitchenListsProps,
 } from "../widgets/device-profile-kitchen.js";
 import {
@@ -565,7 +564,7 @@ const FIELD_TARGET: Record<EditorField, string> = {
   roles: "[data-test=profile-roles] wt-switch",
   actions: "[data-test=profile-actions] wt-switch",
   startingScreen: "[data-test=profile-starting-screen]",
-  kitchenScreens: "[data-test=profile-kitchen-choice] input[aria-invalid=true]",
+  kitchenScreens: "wt-segmented-control[data-test=profile-kitchen-choice]",
   stationScreenStations: "[data-test=profile-station-screen-stations] wt-switch",
   passScreenStations: "[data-test=profile-pass-screen-stations] wt-switch",
   passScreenZones: "[data-test=profile-pass-screen-zones] wt-switch",
@@ -628,7 +627,6 @@ const FIELD_BY_REASON: Record<string, EditorField> = {
 @customElement("dashboard-device-profiles-screen")
 export class DeviceProfilesScreen extends LitElement {
   static override styles = [
-    tillKitchenChoiceStyles,
     profilePurposeStyles,
     baseStyles,
     profileEquipmentStyles,
@@ -735,16 +733,13 @@ export class DeviceProfilesScreen extends LitElement {
         color: var(--wt-color-danger);
         margin: var(--wt-space-2) 0 0;
       }
-      .nested {
+      .kitchen-screen-settings {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-2);
         align-self: stretch;
-        margin-inline-start: var(--wt-space-5);
-        padding-inline-start: var(--wt-space-3);
-        border-inline-start: 1px solid var(--wt-color-border);
       }
-      .nested .field {
+      .kitchen-screen-settings .field {
         margin-bottom: 0;
       }
       .status {

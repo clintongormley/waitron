@@ -23,6 +23,18 @@ export function profilePrinterControl<T extends HTMLElement = HTMLElement>(
   return profilePrinterTable(screen)?.shadowRoot?.querySelector<T>(`[data-test="${id}"]`) ?? null;
 }
 
+export function profileKitchenBar(screen: DeviceProfilesScreen) {
+  return screen.shadowRoot!.querySelector("wt-segmented-control[data-test=profile-kitchen-choice]");
+}
+
+export function profileKitchenChoice(screen: DeviceProfilesScreen, kind: string) {
+  return (
+    profileKitchenBar(screen)?.shadowRoot?.querySelector<HTMLButtonElement>(
+      `button[value="${kind}"]`,
+    ) ?? null
+  );
+}
+
 export async function profileAction(screen: DeviceProfilesScreen, id: string) {
   const item = profileListRoot(screen).querySelector<HTMLElement>(`[data-test="${id}"]`)!;
   const menu = item.closest("wt-row-actions")!;

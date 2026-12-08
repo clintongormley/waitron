@@ -177,6 +177,8 @@ export const catalanDevices = {
     "Mostra els plats de les seves estacions perquè el personal de cuina els marqui com a preparats.",
   "device_profiles.kitchen_action.move": "Mou plats a una altra estació",
   "device_profiles.scope_no_kitchen_screen": "Cap pantalla",
+  "device_profiles.kitchen_choice.station": "Estació",
+  "device_profiles.kitchen_choice.pass_monitor": "Pantalla del passaplats",
   "device_profiles.kitchen_screen.station": "Pantalla d’estació",
   "device_profiles.kitchen_screen.pass": "Passaplats",
   "device_profiles.kitchen_screen.pass_monitor": "Pantalla del passaplats (només consulta)",

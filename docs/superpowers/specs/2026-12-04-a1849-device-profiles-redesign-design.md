@@ -89,6 +89,8 @@ button" / "Pass button" / "Runs the pass" switches, and the single "Screen" choi
 pass entry the till's screens read (`till-station-screen.ts` `#readStationChoice`,
 `till-pass-screen.ts` `#loadChoice`), so a till can show a Pass button with no pass to open.
 
+> **8 December 2026:** The owner chose the [shared kitchen selector](../plans/2026-12-08-d-a1849-kitchen-pick-one.md) for both profile editors, superseding the radio rows and indented settings described here and in §5.
+
 How it looks, at 1440 wide: the tab opens with **Opens on** (moved here from General; at most the
 standard form width), then two columns, each at most 420 px with 48 px between:
 

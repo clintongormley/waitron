@@ -4,6 +4,8 @@ import {
   counterProfileFlags,
   profileAction,
   profileListRoot,
+  profileKitchenBar,
+  profileKitchenChoice,
   profilePrinterControl,
   profilePrinterTable,
   withProfileListRead,
@@ -1775,9 +1777,6 @@ describe("device-profiles-screen kitchen screens", () => {
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
       "[data-test=profile-starting-screen]",
     )!;
-  const kitchenChoice = (el: DeviceProfilesScreen, kind: string) =>
-    el.shadowRoot!.querySelector<HTMLInputElement>(`input[name=kitchenScreens][value="${kind}"]`);
-
   it.each([
     ["station", "show-station"],
     ["pass", "show-expo"],
@@ -1786,7 +1785,7 @@ describe("device-profiles-screen kitchen screens", () => {
     "sets the %s scope, navigation flag and opening choice together",
     async (kind, flag) => {
       const { api, el } = await edit({ ...till, capabilities: ["show-schedule"] }, {});
-      kitchenChoice(el, kind)!.click();
+      profileKitchenChoice(el, kind)!.click();
       await flush(el);
       expect(openings(el).options.map((option) => option.value)).toEqual([
         "",
@@ -1828,12 +1827,12 @@ describe("device-profiles-screen kitchen screens", () => {
       expect(sw(el, "cap-run-the-pass")?.checked).toBe(enabled);
       expect([text(el, "stored-pass-actions"), openings(el).hint]).toEqual([null, ""]);
       if (edited) toggle(el, "cap-run-the-pass", !enabled);
-      kitchenChoice(el, "station")!.click();
+      profileKitchenChoice(el, "station")!.click();
       await flush(el);
-      kitchenChoice(el, "pass")!.click();
+      profileKitchenChoice(el, "pass")!.click();
       await flush(el);
       expect(sw(el, "cap-run-the-pass")?.checked).toBe(edited ? !enabled : enabled);
-      kitchenChoice(el, "")!.click();
+      profileKitchenChoice(el, "")!.click();
       await flush(el);
       expect(openings(el).options.map((option) => option.value)).toEqual([""]);
       await save(el);
@@ -1857,10 +1856,10 @@ describe("device-profiles-screen kitchen screens", () => {
         {},
       );
       expect(openings(el).options.map((option) => option.value)).toEqual([""]);
-      expect(kitchenChoice(el, "")?.checked).toBe(true);
+      expect(profileKitchenChoice(el, "")?.getAttribute("aria-checked")).toBe("true");
       expect.soft(text(el, "stored-pass-actions") ?? "").toMatch(/pase|Pass/);
       expect.soft(openings(el).hint).toMatch(/no está disponible|unavailable/);
-      if (activateNone) kitchenChoice(el, "")!.click();
+      if (activateNone) profileKitchenChoice(el, "")!.click();
       else rename(el);
       await flush(el);
       if (activateNone)
@@ -1881,10 +1880,24 @@ describe("device-profiles-screen kitchen screens", () => {
       const { api, el } = await edit(profile, {
         station: { stationIds: ["s1"], zoneIds: null },
       });
-      const pass = kitchenChoice(el, "pass");
-      expect(pass?.type).toBe("radio");
-      pass!.click();
+      const bar = profileKitchenBar(el);
+      expect(bar).not.toBeNull();
+      const stationHint = t(
+        profile.formFactor === "kds"
+          ? "device_profiles.kitchen_hint.station"
+          : "device_profiles.till.kitchen_hint.station",
+      );
+      expect(bar!.shadowRoot!.querySelector(".hint")?.textContent).toBe(stationHint);
+      expect(sw(el, "profile-station-screen-every-station")?.checked).toBe(false);
+      expect(sw(el, "profile-pass-screen-every-station")).toBeNull();
+      const pass = bar!.shadowRoot!.querySelector<HTMLButtonElement>('button[value="pass"]')!;
+      expect(pass.getAttribute("aria-checked")).toBe("false");
+      pass.click();
       await flush(el);
+      expect(pass.getAttribute("aria-checked")).toBe("true");
+      expect(bar!.shadowRoot!.querySelector(".hint")?.textContent).toBe(
+        t("device_profiles.till.kitchen_hint.pass"),
+      );
       expect(sw(el, "profile-station-screen-every-station")).toBeNull();
       expect(sw(el, "profile-pass-screen-every-station")!.checked).toBe(true);
       await save(el);
@@ -1902,10 +1915,12 @@ describe("device-profiles-screen kitchen screens", () => {
       },
       {},
     );
-    expect(kitchenChoice(el, "")).toBeNull();
-    expect(kitchenChoice(el, "station")?.checked).toBe(false);
-    expect(kitchenChoice(el, "pass")?.checked).toBe(false);
-    expect(kitchenChoice(el, "pass_monitor")?.checked).toBe(false);
+    expect(profileKitchenChoice(el, "")).toBeNull();
+    expect(profileKitchenChoice(el, "station")?.getAttribute("aria-checked")).toBe("false");
+    expect(profileKitchenChoice(el, "pass")?.getAttribute("aria-checked")).toBe("false");
+    expect(profileKitchenChoice(el, "pass_monitor")?.getAttribute("aria-checked")).toBe("false");
+    expect(profileKitchenBar(el)!.shadowRoot!.querySelector(".hint")).toBeNull();
+    expect(sw(el, "profile-station-screen-every-station")).toBeNull();
     rename(el);
     await save(el);
     const call = vi.mocked(api.updateDeviceProfile).mock.calls[0]!;
@@ -1939,14 +1954,14 @@ describe("device-profiles-screen kitchen screens", () => {
       ["pass", "pass-screen"],
       ["pass_monitor", "pass-monitor"],
     ]) {
-      kitchenChoice(el, kind!)!.click();
+      profileKitchenChoice(el, kind!)!.click();
       await flush(el);
       const control = sw(el, `profile-${slug}-other-stations`)!;
       expect(control.label).toBe(t("device_profiles.show_other_stations"));
       expect(control.checked).toBe(true);
       expect(control.getAttribute("name")).toBe("showNonPassStations");
     }
-    kitchenChoice(el, "station")!.click();
+    profileKitchenChoice(el, "station")!.click();
     await flush(el);
     expect(sw(el, "profile-pass-screen-other-stations")).toBeNull();
     expect(sw(el, "profile-pass-monitor-other-stations")).toBeNull();
@@ -1990,12 +2005,12 @@ describe("device-profiles-screen kitchen screens", () => {
       monitorStored,
     );
     expect(shown(el, "profile-actions")).toEqual([]);
-    kitchenChoice(el, "station")!.click();
+    profileKitchenChoice(el, "station")!.click();
     await flush(el);
     expect(sw(el, "cap-prepare-orders")?.checked).toBe(true);
     toggle(el, "cap-prepare-orders", false);
     await flush(el);
-    kitchenChoice(el, "pass")!.click();
+    profileKitchenChoice(el, "pass")!.click();
     await flush(el);
     expect(sw(el, "cap-run-the-pass")?.checked).toBe(false);
     toggle(el, "cap-run-the-pass", true);
@@ -2047,7 +2062,7 @@ describe("device-profiles-screen kitchen screens", () => {
     toggle(el, "profile-pass-monitor-other-stations", false);
     await flush(el);
     await save(el);
-    expect(el.shadowRoot!.querySelector("[data-test=profile-kitchen-choice-error]")).toBeNull();
+    expect(profileKitchenBar(el)!.shadowRoot!.querySelector("[data-error]")).toBeNull();
     expect(el.shadowRoot!.querySelector(".field-error")).toBeNull();
     expect(inScreenOrRow(el, ".form-message")?.textContent?.trim()).toBe(
       codeMessage("management.request_invalid"),
@@ -2074,12 +2089,12 @@ describe("device-profiles-screen kitchen screens", () => {
     await flush(el);
     expect(sw(el, "profile-station-screen-every-station")).toBeNull();
     expect(sw(el, "profile-pass-screen-every-station")).toBeNull();
-    expect(kitchenChoice(el, "")?.checked).toBe(true);
+    expect(profileKitchenChoice(el, "")?.getAttribute("aria-checked")).toBe("true");
   });
 
   it("saves a till's pass monitor on one zone", async () => {
     const { api, el } = await edit(till, {});
-    kitchenChoice(el, "pass_monitor")!.click();
+    profileKitchenChoice(el, "pass_monitor")!.click();
     await flush(el);
     expect(shown(el, "profile-pass-monitor-zones")).toEqual([
       [t("device_profiles.every_zone_venue"), true],
@@ -2187,12 +2202,13 @@ describe("device-profiles-screen kitchen screens", () => {
       await save(el);
       const tab = formFactor === "pos" ? "capabilities" : "kitchen";
       await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-tabs")!.value).toBe(tab));
-      const control = kitchenChoice(el, "station");
-      expect(el.shadowRoot!.activeElement).toBe(control);
-      expect(control?.getAttribute("aria-describedby")).toContain("profile-kitchen-choice-error");
-      expect(text(el, "profile-kitchen-choice-error")).toBe(
-        codeMessage("device_profile.access_invalid"),
-      );
+      const bar = profileKitchenBar(el)!;
+      expect(el.shadowRoot!.activeElement).toBe(bar);
+      expect(bar.shadowRoot!.activeElement).toBe(profileKitchenChoice(el, "station"));
+      const group = bar.shadowRoot!.querySelector('[role="radiogroup"]')!;
+      const error = bar.shadowRoot!.querySelector<HTMLElement>("[data-error]")!;
+      expect(group.getAttribute("aria-describedby")?.split(" ")).toContain(error.id);
+      expect(error.textContent).toBe(codeMessage("device_profile.access_invalid"));
     },
   );
 
@@ -2225,7 +2241,11 @@ describe("device-profiles-screen kitchen screens", () => {
         el.shadowRoot!.querySelector("wt-tabs")!.items.find((item) => item.key === "kitchen")!
           .marked,
       ).toBe("1 campo no es válido.");
-      expect(text(el, `${group}-error`)).toBe(
+      const refusal =
+        field === "kitchenScreens"
+          ? profileKitchenBar(el)?.shadowRoot?.querySelector("[data-error]")?.textContent
+          : text(el, `${group}-error`);
+      expect(refusal).toBe(
         sentence === null ? codeMessage("device_profile.access_invalid") : t(sentence),
       );
       expect(inScreenOrRow(el, ".form-message")?.textContent?.trim()).toBe("1 campo no es válido.");

@@ -38,7 +38,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-stepper` adjusts a quantity in place. See **Burger** and **Guests** below the number fields.
 - `wt-count-row` lays out an inline count with step buttons. See **How many** below **2 Croquettes**.
 - `renderRadioChoices` draws labelled Dashboard radio choices with a hint and an error linked to the selected or first radio. See **What will it be used for?** when pairing a device. [Source](../../apps/dashboard/src/widgets/radio-choice-row.ts)
-- `renderTillKitchenChoice` draws a board choice and the selected board’s scope in a Device profile. See **Kitchen screen** on a kitchen profile and **What it can do** on a till profile. [Source](../../apps/dashboard/src/widgets/device-profile-kitchen.ts)
+- `renderTillKitchenChoice` draws a kitchen board selector with `wt-segmented-control`. It shows the selected board’s description and scope below the bar. See **Kitchen screen** on a kitchen profile and **What it can do** on a till profile. [Source](../../apps/dashboard/src/widgets/device-profile-kitchen.ts)
 - `wt-combobox` lets someone choose one or more options, with search where needed. See **Favourite tag** and **Dietary tags**.
 - `wt-switch` changes a setting between on and off. See **Training mode** and **Enabled** in **Ticket**.
 - `switchWithHint` draws a Dashboard switch's hint under its label, smaller and muted, and hides it from screen readers, which hear the switch's own `description`. See **Prints its own slip** on a card reader and **Offer tips at the till** in Venue settings. [Source](../../apps/dashboard/src/widgets/switch-hint.ts)

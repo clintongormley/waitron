@@ -1,4 +1,4 @@
-import { type TemplateResult, css, html, nothing } from "lit";
+import { type TemplateResult, html, nothing } from "lit";
 import type {
   KitchenScreenKind,
   ProfileKitchenScreen,
@@ -7,8 +7,7 @@ import type {
 import { KITCHEN_SCREEN_KINDS } from "../api/devices-api.js";
 import type { CapabilityFlag } from "../device-profile-types.js";
 import { t } from "../i18n/t.js";
-import { radioChoiceStyles, renderRadioChoices } from "./radio-choice-row.js";
-import { renderGroupError, renderSwitchGroup } from "./device-profile-switch-group.js";
+import { renderSwitchGroup } from "./device-profile-switch-group.js";
 
 export const KITCHEN_NAVIGATION = {
   station: "show-station",
@@ -155,7 +154,7 @@ function renderKindLists(
       ],
     );
   };
-  return html`<div class="nested" data-test="profile-${slug}-lists">
+  return html`<div class="kitchen-screen-settings" data-test="profile-${slug}-lists">
     ${list(
       "stationIds",
       stationsField,
@@ -201,21 +200,6 @@ function renderKindLists(
   </div>`;
 }
 
-export const tillKitchenChoiceStyles = [
-  radioChoiceStyles,
-  css`
-    .till-kitchen-choices {
-      min-inline-size: 0;
-      margin: 0;
-      padding: 0;
-      border: 0;
-    }
-    .till-kitchen-choices .nested:has(+ .radio-choice) {
-      margin-block-end: var(--wt-space-5);
-    }
-  `,
-];
-
 export function renderTillKitchenChoice({
   selected,
   error,
@@ -224,37 +208,36 @@ export function renderTillKitchenChoice({
   passActions,
   kitchenDisplay = false,
 }: KitchenScreensProps): TemplateResult {
-  return html`<fieldset
-    class="till-kitchen-choices"
-    data-test="profile-kitchen-choice"
-    aria-labelledby=${kitchenDisplay ? "profile-kitchen-heading" : nothing}
-  >
-    ${kitchenDisplay ? nothing : html`<legend class="hint">${t("device_profiles.till.kitchen_question")}</legend>`}
-    ${renderRadioChoices({
-      name: "kitchenScreens",
-      selected: selected ?? "",
-      choices: (kitchenDisplay ? KITCHEN_SCREEN_KINDS : [undefined, ...KITCHEN_SCREEN_KINDS]).map(
-        (kind) => ({
-          value: kind ?? "",
-          label:
-            kind === undefined
-              ? t("device_profiles.till.kitchen_none")
-              : t(`device_profiles.kitchen_screen.${kind}`),
-          hint:
-            kitchenDisplay && kind === "station"
-              ? t("device_profiles.kitchen_hint.station")
-              : t(`device_profiles.till.kitchen_hint.${kind ?? "none"}`),
-          test: `profile-kitchen-choice-${kind ?? "none"}`,
-          details:
-            kind === selected && lists !== undefined
-              ? renderKindLists(lists, kind === "pass" ? passActions : undefined)
-              : undefined,
-        }),
-      ),
-      errorId: error ? "profile-kitchen-choice-error" : undefined,
-      onChoice: (value) => onKind(KITCHEN_SCREEN_KINDS.find((kind) => kind === value)),
-      onReselect: kitchenDisplay ? undefined : () => onKind(selected),
-    })}
-    ${renderGroupError("profile-kitchen-choice", error)}
-  </fieldset>`;
+  const options = KITCHEN_SCREEN_KINDS.map((kind) => ({
+    value: kind,
+    label: t(
+      kind === "pass"
+        ? "device_profiles.kitchen_screen.pass"
+        : `device_profiles.kitchen_choice.${kind}`,
+    ),
+  }));
+  const hint =
+    kitchenDisplay && selected === undefined
+      ? ""
+      : t(
+          kitchenDisplay && selected === "station"
+            ? "device_profiles.kitchen_hint.station"
+            : `device_profiles.till.kitchen_hint.${selected ?? "none"}`,
+        );
+  return html`<wt-segmented-control
+      data-test="profile-kitchen-choice"
+      name="kitchenScreens"
+      label=${t(kitchenDisplay ? "device_profiles.kitchen_question" : "device_profiles.till.kitchen_question")}
+      ?hide-label=${kitchenDisplay}
+      ?reselect=${!kitchenDisplay}
+      .value=${selected ?? ""}
+      .options=${kitchenDisplay ? options : [{ value: "", label: t("device_profiles.till.kitchen_none") }, ...options]}
+      .hint=${hint}
+      .error=${error}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => {
+        event.stopPropagation();
+        onKind(KITCHEN_SCREEN_KINDS.find((kind) => kind === event.detail.value));
+      }}
+    ></wt-segmented-control>
+    ${lists === undefined ? nothing : renderKindLists(lists, selected === "pass" ? passActions : undefined)}`;
 }

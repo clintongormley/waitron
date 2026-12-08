@@ -1207,8 +1207,8 @@ In a Device profile, use `renderTillKitchenChoice` from
 `apps/dashboard/src/widgets/device-profile-kitchen.ts`. Pass the current board kind, its scope
 controls, any refusal, and the callback that updates the draft. A till can choose **None**.
 Inside the **Which screen it shows** group on a kitchen profile, pass `kitchenDisplay: true`
-to offer the three board kinds and use the group heading as the accessible name. The selected
-board’s scope sits below its radio, with a gap before the next choice.
+to offer the three board kinds and use the group heading as the accessible name. The pick-one
+bar shows the selected board's description. Its scope starts directly below, at the same left edge.
 
 ### Accessible, clickable labels (`wt-input`, `wt-textarea`, `wt-price-input`, `wt-number-stepper`, `wt-switch`, `wt-slider`, `wt-combobox`)
 

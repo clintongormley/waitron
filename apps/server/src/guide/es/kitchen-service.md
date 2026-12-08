@@ -348,8 +348,8 @@ como están. **Marchar** y **Listo** requieren **Lleva el pase** en el perfil de
 En una caja, una tarjeta que no está en espera ofrece además **Reimprimir** por cada una de sus cuentas.
 
 Una pantalla de pase (solo lectura) muestra el mismo tablero para mirarlo, sin **Marchar**, botones de
-listo ni **Reimprimir**. En el perfil del dispositivo, elige **Pase** o **Pantalla de pase (solo
-lectura)**. En **Mesas**, en una pantalla estrecha, toca el nombre de la zona abajo y elige **Pase** o **Pantalla de
+listo ni **Reimprimir**. En el perfil del dispositivo, elige **Pase** o **Pantalla de pase**.
+En **Mesas**, en una pantalla estrecha, toca el nombre de la zona abajo y elige **Pase** o **Pantalla de
 pase** en **Pantallas de cocina**.
 
 Toca la cabecera de una columna para plegarla en una franja estrecha que conserva su nombre y su

@@ -2,6 +2,7 @@ import {
   counterProfileFlags,
   openNewProfile,
   profileAction,
+  profileKitchenChoice,
   profilePrinterControl,
   withProfileListRead,
 } from "../testing/profile-table.js";
@@ -253,10 +254,10 @@ it("W69 kitchen profile lists are protected with clean reverts", async () => {
   expect(unload()).toBe(true);
   change(screen, "profile-station-screen-station-s1", true);
   expect(unload()).toBe(false);
-  q(screen, "profile-kitchen-choice-pass_monitor")!.click();
+  profileKitchenChoice(screen, "pass_monitor")!.click();
   expect(unload()).toBe(true);
   await screen.updateComplete;
-  q(screen, "profile-kitchen-choice-station")!.click();
+  profileKitchenChoice(screen, "station")!.click();
   expect(unload()).toBe(false);
 });
 
@@ -265,12 +266,12 @@ it("A366 a till's pass monitor is protected, and leaving with it asks", async ()
     {},
     { ...profile, capabilities: ["show-station"], startingScreen: null },
   );
-  q(screen, "profile-kitchen-choice-pass_monitor")!.click();
+  profileKitchenChoice(screen, "pass_monitor")!.click();
   expect(unload()).toBe(true);
   void app.leave.coordinator.request({ scopes: "all", reason: "navigation", proceed() {} });
   await choose(app, "keep");
   expect(q(screen, "editor-form")).not.toBeNull();
-  q(screen, "profile-kitchen-choice-station")!.click();
+  profileKitchenChoice(screen, "station")!.click();
   expect(unload()).toBe(false);
 });
 
@@ -331,15 +332,11 @@ it("A366 reconnect: a departed save does not replace a later screen edit, which 
   await profileAction(screen, "edit-p1");
   await expect.poll(() => q(screen, "profile-name")).not.toBeNull();
   await screen.updateComplete;
-  q(screen, "profile-kitchen-choice-pass_monitor")!.click();
+  profileKitchenChoice(screen, "pass_monitor")!.click();
   finish();
   await new Promise((resolve) => setTimeout(resolve, 0));
   await screen.updateComplete;
-  expect(
-    screen.shadowRoot!.querySelector<HTMLInputElement>(
-      "[data-test=profile-kitchen-choice-pass_monitor]",
-    )?.checked,
-  ).toBe(true);
+  expect(profileKitchenChoice(screen, "pass_monitor")?.getAttribute("aria-checked")).toBe("true");
   expect(unload()).toBe(true);
   q(screen, "profile-cancel")!.click();
   expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);

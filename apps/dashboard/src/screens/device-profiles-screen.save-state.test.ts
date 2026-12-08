@@ -4,6 +4,7 @@ import {
   openNewProfile,
   selectProfileTab,
   profileAction,
+  profileKitchenChoice,
   profilePrinterControl,
 } from "../testing/profile-table.js";
 import { LitElement, html } from "lit";
@@ -371,7 +372,7 @@ describe("the device profile editor's Save", () => {
     expect(value(el, "profile-starting-zone")).toBe("z2");
     expect(checked(el, "profile-role-job-waiter")).toBe(true);
     expect(checked(el, "profile-role-job-chef")).toBe(false);
-    expect(checked(el, "profile-kitchen-choice-station")).toBe(true);
+    expect(profileKitchenChoice(el, "station")?.getAttribute("aria-checked")).toBe("true");
     expect(value(el, "profile-starting-screen")).toBe("show-station");
     expect(checked(el, "payment-slip-printers-pr-old")).toBe(true);
     expect(q(el, "receipt-printers-current-pr1")).not.toBeNull();
@@ -486,7 +487,7 @@ describe("the device profile editor's Save", () => {
     expect(q(el, "profile-station-screen-station-s-off")).toBeNull();
     expect(checked(el, "profile-station-screen-station-s1")).toBe(true);
     expect(checked(el, "profile-station-screen-every-station")).toBe(false);
-    expect(checked(el, "profile-kitchen-choice-station")).toBe(true);
+    expect(profileKitchenChoice(el, "station")?.getAttribute("aria-checked")).toBe("true");
     expect(await state(el)).toEqual(quiet);
     await press(el);
     expect(api.updateDeviceProfile).not.toHaveBeenCalled();
@@ -647,9 +648,9 @@ describe("the device profile editor's Save", () => {
 
   it("on a kitchen profile, wakes when the board changes and goes quiet when it is restored", async () => {
     const { el } = await openEdit("p2");
-    q(el, "profile-kitchen-choice-pass")!.click();
+    profileKitchenChoice(el, "pass")!.click();
     expect(await state(el)).toEqual(ready);
-    q(el, "profile-kitchen-choice-station")!.click();
+    profileKitchenChoice(el, "station")!.click();
     expect(await state(el)).toEqual(quiet);
   });
 
@@ -680,9 +681,9 @@ describe("the device profile editor's Save", () => {
         listProfileKitchenScreens: vi.fn().mockResolvedValue([]),
       }),
     );
-    await click(el, "profile-kitchen-choice-pass_monitor");
+    profileKitchenChoice(el, "pass_monitor")!.click();
     expect(await state(el)).toEqual(ready);
-    await click(el, "profile-kitchen-choice-none");
+    profileKitchenChoice(el, "")!.click();
     expect(await state(el)).toEqual(quiet);
   });
 

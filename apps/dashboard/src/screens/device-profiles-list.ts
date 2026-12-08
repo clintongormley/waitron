@@ -311,7 +311,7 @@ function profileList(context: DeviceProfilesList) {
   const phoneRow = (profile: DeviceProfile): TablePhoneRow => {
     const { kind, scope, caps } = summary(profile);
     const kitchen = isSharedDisplay(profile.formFactor);
-    let details = kitchen ? scope : caps.phone;
+    let details = caps.phone ?? scope;
     if (!matches([profile.name, kind, details])) {
       if (kitchen) details = `${scope}${SEPARATOR}${caps.full}`;
       else if (matches([profile.name, kind, caps.full])) details = caps.full;
