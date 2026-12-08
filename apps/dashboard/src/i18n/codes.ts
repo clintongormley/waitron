@@ -3011,6 +3011,14 @@ export function fieldOf(error: unknown): string {
 export const paramsOf = (error: unknown) =>
   (error as { params?: Parameters<typeof codeMessage>[2] } | null)?.params;
 
+/** The permission an `authorization.not_permitted` refusal names, if it names one. */
+export function refusedPermission(error: unknown): string | undefined {
+  const named = (error as { params?: { permission?: unknown } } | null)?.params?.permission;
+  return codeOf(error) === "authorization.not_permitted" && typeof named === "string"
+    ? named
+    : undefined;
+}
+
 export function codeMessage(
   code: string,
   locale: string = currentLocale(),

@@ -28,8 +28,18 @@ const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null)
 const INVALID = { error: { code: "pin.invalid", params: {} } };
 const THROTTLED = { error: { code: "pin.throttled", params: { retryAfterSeconds: 2 } } };
 const targets = [
-  { route: "bill-payments", code: "bill.payment_not_found", param: "paymentId" },
-  { route: "bill-refunds", code: "bill.refund_not_found", param: "refundId" },
+  {
+    route: "bill-payments",
+    code: "bill.payment_not_found",
+    param: "paymentId",
+    permission: "hardware.manage",
+  },
+  {
+    route: "bill-refunds",
+    code: "bill.refund_not_found",
+    param: "refundId",
+    permission: "sale.refund",
+  },
 ] as const;
 
 async function setup(role: "manager" | "staff" = "manager") {
@@ -146,19 +156,19 @@ describe("dashboard payment PIN attempts take turns", () => {
 
   it.each(targets)(
     "$route refuses a staff session before counting a malformed PIN",
-    async ({ route }) => {
+    async ({ route, permission }) => {
       const v = await setup("staff");
       const refused = await v.send(route, { pin: null });
       expect(refused.status).toBe(403);
       expect(await refused.json()).toEqual({
-        error: { code: "authorization.not_permitted", params: { permission: "hardware.manage" } },
+        error: { code: "authorization.not_permitted", params: { permission } },
       });
     },
   );
 
   it.each(targets)(
     "$route requires a new request after an early permission refusal and grant",
-    async ({ route, code, param }) => {
+    async ({ route, code, param, permission }) => {
       const v = await setup("staff");
       watchDerivations("4321");
       const control = await v.send(route, { pin: "4321" });
@@ -178,7 +188,7 @@ describe("dashboard payment PIN attempts take turns", () => {
         order: [],
       });
       expect(await response.json()).toEqual({
-        error: { code: "authorization.not_permitted", params: { permission: "hardware.manage" } },
+        error: { code: "authorization.not_permitted", params: { permission } },
       });
       const retry = await v.send(route, { pin: "4321" });
       expect(retry.status).toBe(404);

@@ -27,10 +27,12 @@ import {
   PREVIOUS,
   REPLY_MISMATCH,
   THEIRS,
+  NAMES_DESCRIPTION,
   TOTALS_WARNING,
   conflictCase,
   deviceToday,
   overview,
+  refusedCase,
 } from "../../test/fiscal-filing-browser-fixture.js";
 
 const hosts: HTMLElement[] = [];
@@ -886,22 +888,9 @@ describe("vf-fiscal-filing-screen", () => {
 });
 
 const REMEDY = "/management-api/fiscal-records/remedy";
-const NAMES_DESCRIPTION = "Valor o tipo incorrecto del campo: DescripcionOperacion";
-
-function refusedCase(code: number, message: string, tipoFactura = "F2"): FilingCaseView {
-  const base = conflictCase("rec-1", "2026-11-03T11:02:00.000Z");
-  return {
-    ...base,
-    cause: "fiscal.registro_rechazado",
-    evidence: { codigo: code, mensaje: message, csv: null },
-    record: { ...base.record, tipoFactura },
-    submission: { ...base.submission!, codigoError: String(code), mensajeError: message },
-    conflicts: [],
-  };
-}
 
 function continuation(permissions: string[]) {
-  const signIn = vi.fn(async () => "signed-in" as const);
+  const signIn = vi.fn<DashboardPermissionContinuation["signIn"]>(async () => "signed-in");
   const value: DashboardPermissionContinuation = {
     snapshot: () => ({ accountGeneration: 1, authenticated: true, permissions }),
     subscribe: () => () => {},
@@ -1160,36 +1149,16 @@ describe("putting a case right", () => {
     expect(remedyCalls(request)).toHaveLength(0);
   });
 
-  it("keeps what was typed when an administrator signs in here, and sends it", async () => {
-    let permissions = ["report.export"];
-    let generation = 1;
-    type Snapshot = ReturnType<DashboardPermissionContinuation["snapshot"]>;
-    const listeners = new Set<(snapshot: Snapshot) => void>();
-    const auth: DashboardPermissionContinuation = {
-      snapshot: () => ({ accountGeneration: generation, authenticated: true, permissions }),
-      subscribe: (listener) => {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
-      },
-      signIn: async () => {
-        permissions = ["report.export", "fiscal.remedy"];
-        generation += 1;
-        for (const listener of listeners) listener(auth.snapshot());
-        return "signed-in";
-      },
-    };
-    const request = server(refusedCase(1100, NAMES_DESCRIPTION));
-    const { screen } = await mount(request, auth);
-    const details = await openDetails(screen);
-    await type(screen, details, "Servicio de restauración");
-    action(details).click();
-    await vi.waitFor(() => expect(flat(action(details))).toBe("Send the correction"));
-    expect(field(details).value).toBe("Servicio de restauración");
-    action(details).click();
-    await vi.waitFor(() => expect(remedyCalls(request)).toHaveLength(1));
-    expect(remedyCalls(request)[0]![2]).toMatchObject({
-      facts: { description: "Servicio de restauración" },
-    });
+  it("leaves the administrator's sign-in running when the page is taken off the screen", async () => {
+    const { value, signIn } = continuation(["report.export"]);
+    signIn.mockImplementationOnce(() => new Promise(() => {}));
+    const { screen } = await mount(server(refusedCase(1100, NAMES_DESCRIPTION)), value);
+    action(await openDetails(screen)).click();
+    await vi.waitFor(() => expect(signIn).toHaveBeenCalledOnce());
+
+    screen.remove();
+
+    expect(signIn.mock.calls[0]![0].signal.aborted).toBe(false);
   });
 
   it("shows a refusal under the actions, keeps Send, and sends the same request again", async () => {
@@ -1362,18 +1331,16 @@ describe("putting a case right", () => {
     expect(screen.shadowRoot!.querySelector("[data-test=case-changed]")).toBeNull();
   });
 
-  it("keeps the administrator sign-in available after the sign-in throws", async () => {
+  it("keeps the administrator sign-in available after a stopped sign-in", async () => {
     const auth = continuation(["report.export"]);
-    auth.signIn.mockImplementation(() => {
-      throw new Error("offline");
-    });
+    auth.signIn.mockResolvedValue("stopped");
     const { screen } = await mount(server(refusedCase(1100, NAMES_DESCRIPTION)), auth.value);
     const details = await openDetails(screen);
     action(details).click();
-    await screen.updateComplete;
-    expect(auth.signIn).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(auth.signIn).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(action(details)).toHaveProperty("loading", false));
     expect(action(details).disabled).toBe(false);
-    expect(action(details)).toHaveProperty("loading", false);
+    expect(flat(action(details))).toBe("Sign in as an administrator to fix this");
   });
 
   it("counts the description in characters, as the library does, not in UTF-16 units", async () => {

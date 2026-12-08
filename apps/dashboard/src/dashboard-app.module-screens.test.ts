@@ -266,7 +266,7 @@ it("redirects the old provider setup address to all card providers", async () =>
 });
 
 it.each([true, false])(
-  "gates payment checks under Sales and tax and leaves for a fresh readers page (hardware.manage=%s)",
+  "gates payment checks under Sales and tax to hardware.manage and leaves for a fresh readers page (hardware.manage=%s)",
   async (allowed) => {
     history.replaceState(null, "", "/check-card-payments");
     const api = stubApi();
@@ -309,6 +309,7 @@ it.each([true, false])(
     );
     const checks = el.shadowRoot!.querySelector<PaymentsScreen>("dashboard-payments-screen")!;
     expect(checks.surface).toBe("checks");
+    expect(checks.permissionContinuation?.signIn).toBeTypeOf("function");
     expect(checks.shadowRoot!.querySelector("h1")?.textContent?.trim()).toBe(
       t("payments.checks_title"),
     );
@@ -320,6 +321,124 @@ it.each([true, false])(
     expect(el.shadowRoot!.querySelector<PaymentsScreen>("dashboard-payments-screen")!.surface).toBe(
       "readers",
     );
+  },
+);
+
+it.each([
+  { permission: "sale.refund", hardware: false },
+  { permission: "hardware.manage", hardware: true },
+])(
+  "opens payment checks to $permission, drawing the hardware sections only for hardware.manage",
+  async ({ permission, hardware }) => {
+    history.replaceState(null, "", "/check-card-payments");
+    const api = stubApi();
+    vi.mocked(api.getMe).mockResolvedValue({
+      ...(await api.getMe()),
+      locale: "en",
+      permissions: [permission],
+      modules: [],
+    });
+    const lists = {
+      listStuckBillPayments: vi.fn().mockResolvedValue([]),
+      listStuckTenderRefunds: vi.fn().mockResolvedValue([]),
+      listStuckBillRefunds: vi.fn().mockResolvedValue([
+        {
+          refundId: "br-1",
+          billPaymentId: "bp-2",
+          workingOrderId: "wo-2",
+          orderNumber: 13,
+          label: null,
+          source: "device",
+          deviceId: "device-1",
+          deviceName: "Bar till",
+          appliedAmount: "4.00",
+          tipAmount: "0.50",
+          reason: "Guest left",
+          requestedAt: "2026-09-26T10:07:00.000Z",
+          sentAt: "2026-09-26T10:08:00.000Z",
+          sendCount: 1,
+          provider: "sumup",
+        },
+      ]),
+      listAbandonedRefunds: vi.fn().mockResolvedValue([]),
+      listHeldPayments: vi.fn().mockResolvedValue([]),
+    };
+    Object.assign(api, lists);
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", {
+      api,
+      request: async () => [] as never,
+    });
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("dashboard-payments-screen")).not.toBeNull(),
+    );
+    expect(navItem(el, "check-card-payments")?.getAttribute("aria-current")).toBe("page");
+    const checks = el.shadowRoot!.querySelector<PaymentsScreen>("dashboard-payments-screen")!;
+    await vi.waitFor(() =>
+      expect(checks.shadowRoot!.querySelector("[data-test=check-bill-refund-br-1]")).not.toBeNull(),
+    );
+    const headings = [...checks.shadowRoot!.querySelectorAll("h3")].map((h) =>
+      h.textContent?.trim(),
+    );
+    expect(headings).toContain(t("payments.bill.refunds"));
+    expect(headings.includes(t("payments.bill.payments"))).toBe(hardware);
+    expect(checks.shadowRoot!.querySelector("wt-disclosure") !== null).toBe(hardware);
+    expect(lists.listStuckBillRefunds).toHaveBeenCalled();
+    expect(lists.listStuckTenderRefunds).toHaveBeenCalled();
+    expect(lists.listAbandonedRefunds).toHaveBeenCalled();
+    expect(lists.listStuckBillPayments.mock.calls.length > 0).toBe(hardware);
+    expect(lists.listHeldPayments.mock.calls.length > 0).toBe(hardware);
+  },
+);
+
+it.each([
+  { change: "revoked", before: true },
+  { change: "granted", before: false },
+])(
+  "redraws an open payment checks page when hardware.manage is $change for the same account",
+  async ({ before }) => {
+    history.replaceState(null, "", "/check-card-payments");
+    const api = stubApi();
+    const me = { ...(await api.getMe()), locale: "en", modules: [] };
+    const withHardware = (held: boolean) => ({
+      ...me,
+      permissions: held ? ["sale.refund", "hardware.manage"] : ["sale.refund"],
+    });
+    vi.mocked(api.getMe).mockResolvedValue(withHardware(before));
+    Object.assign(api, {
+      listStuckBillPayments: vi.fn().mockResolvedValue([]),
+      listStuckTenderRefunds: vi.fn().mockResolvedValue([]),
+      listStuckBillRefunds: vi.fn().mockResolvedValue([]),
+      listAbandonedRefunds: vi.fn().mockResolvedValue([]),
+      listHeldPayments: vi.fn().mockResolvedValue([
+        {
+          paymentId: "h-1",
+          paymentRef: "pi_57",
+          provider: "sumup",
+          orderNumber: 57,
+          settledAt: "2026-07-01T19:40:00.000Z",
+          amount: "10.00",
+          providerAmount: "12.50",
+        },
+      ]),
+    });
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", {
+      api,
+      request: async () => [] as never,
+    });
+    const held = () =>
+      el
+        .shadowRoot!.querySelector<PaymentsScreen>("dashboard-payments-screen")
+        ?.shadowRoot!.querySelector("[data-test=held-payment-h-1]") ?? null;
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("dashboard-payments-screen")).not.toBeNull(),
+    );
+    await vi.waitFor(() => expect(held() !== null).toBe(before));
+    const calls = vi.mocked(api.getMe).mock.calls.length;
+    vi.mocked(api.getMe).mockResolvedValue(withHardware(!before));
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.waitFor(() => expect(vi.mocked(api.getMe).mock.calls.length).toBeGreaterThan(calls));
+    await vi.waitFor(() => expect(held() !== null).toBe(!before));
+    expect(navItem(el, "check-card-payments")?.getAttribute("aria-current")).toBe("page");
   },
 );
 

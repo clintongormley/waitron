@@ -8,6 +8,7 @@ import {
   sales,
   invoiceSeries,
 } from "@waitron/db";
+import type { Permission } from "@waitron/identity";
 import { payments } from "@waitron/payments";
 import {
   type Logger,
@@ -21,7 +22,7 @@ import type { Hono } from "hono";
 import { refundProvidersOf } from "./bill-refunds.js";
 import { paymentOrderLabelFields, withPaymentOrderLabels } from "./current-order-label.js";
 import type { SettledSlipPrinter } from "./payment-slip-print.js";
-import type { PaymentsApiDeps } from "./payments-api-deps.js";
+import { STUCK_REFUND_LIST, type PaymentsApiDeps } from "./payments-api-deps.js";
 import { run } from "./payments-api-errors.js";
 import { parseAttestation } from "./payments-request-fields.js";
 import {
@@ -35,6 +36,8 @@ import {
 } from "./tender-refund-sends.js";
 import { toTenderRefundView } from "./tender-refunds.js";
 
+const REFUND_DECIDE: Permission = "sale.refund";
+
 export function mountPaymentsRefundRoutes(
   app: Hono,
   deps: PaymentsApiDeps,
@@ -42,11 +45,13 @@ export function mountPaymentsRefundRoutes(
   gated: <T>(
     sessionId: string,
     fn: (tx: Transaction, personId: string) => Promise<T>,
+    permission?: Permission | readonly Permission[],
   ) => Promise<T>,
   pinGated: <T>(
     sessionId: string,
     pin: unknown,
     fn: (tx: Transaction, personId: string, print: SettledSlipPrinter) => Promise<T>,
+    permission?: Permission,
   ) => Promise<T>,
   refuseUntilRecordable: (tx: Transaction) => Promise<void>,
 ): void {
@@ -65,34 +70,38 @@ export function mountPaymentsRefundRoutes(
   app.get("/management-api/payments/bill-refunds", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      const rows = await gated(sessionId, async (tx) => {
-        const rows = await tx
-          .select({
-            refundId: refundRows.id,
-            billPaymentId: billPayments.id,
-            workingOrderId: billPayments.workingOrderId,
-            orderNumber: workingOrders.orderNumber,
-            ...paymentOrderLabelFields,
-            source: refundRows.source,
-            deviceId: refundRows.deviceId,
-            deviceName: devices.label,
-            appliedAmount: refundRows.appliedAmount,
-            tipAmount: refundRows.tipAmount,
-            reason: refundRows.reason,
-            requestedAt: refundRows.createdAt,
-            sentAt: refundRows.sentAt,
-            sendCount: refundRows.sendCount,
-            provider: payments.provider,
-          })
-          .from(refundRows)
-          .innerJoin(billPayments, eq(billPayments.id, refundRows.billPaymentId))
-          .innerJoin(workingOrders, eq(workingOrders.id, billPayments.workingOrderId))
-          .leftJoin(devices, eq(devices.id, refundRows.deviceId))
-          .leftJoin(payments, eq(payments.billPaymentId, billPayments.id))
-          .where(eq(refundRows.state, "pending"))
-          .orderBy(refundRows.createdAt, sql`${refundRows}.rowid`);
-        return withPaymentOrderLabels(tx, rows);
-      });
+      const rows = await gated(
+        sessionId,
+        async (tx) => {
+          const rows = await tx
+            .select({
+              refundId: refundRows.id,
+              billPaymentId: billPayments.id,
+              workingOrderId: billPayments.workingOrderId,
+              orderNumber: workingOrders.orderNumber,
+              ...paymentOrderLabelFields,
+              source: refundRows.source,
+              deviceId: refundRows.deviceId,
+              deviceName: devices.label,
+              appliedAmount: refundRows.appliedAmount,
+              tipAmount: refundRows.tipAmount,
+              reason: refundRows.reason,
+              requestedAt: refundRows.createdAt,
+              sentAt: refundRows.sentAt,
+              sendCount: refundRows.sendCount,
+              provider: payments.provider,
+            })
+            .from(refundRows)
+            .innerJoin(billPayments, eq(billPayments.id, refundRows.billPaymentId))
+            .innerJoin(workingOrders, eq(workingOrders.id, billPayments.workingOrderId))
+            .leftJoin(devices, eq(devices.id, refundRows.deviceId))
+            .leftJoin(payments, eq(payments.billPaymentId, billPayments.id))
+            .where(eq(refundRows.state, "pending"))
+            .orderBy(refundRows.createdAt, sql`${refundRows}.rowid`);
+          return withPaymentOrderLabels(tx, rows);
+        },
+        STUCK_REFUND_LIST,
+      );
       return c.json(
         rows
           .filter((row) => !tenderRefundIsLive(deps.db, row.refundId))
@@ -112,7 +121,7 @@ export function mountPaymentsRefundRoutes(
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const id = requireUuidParam(c.req.param("id"), "BillRefundId");
-      await gated(sessionId, refuseUntilRecordable);
+      await gated(sessionId, refuseUntilRecordable, REFUND_DECIDE);
       const resumed = await resumeBillCardRefund(refundDeps, id, "manager");
       if (!resumed.claimed) throw new AppError("bill.refund_not_stuck", { refundId: id });
       if (resumed.refund.state !== "pending") return c.json({ outcome: resumed.refund.state });
@@ -139,34 +148,45 @@ export function mountPaymentsRefundRoutes(
         await readJsonBody<Record<string, unknown>>(c),
         ["completed", "failed"] as const,
       );
-      const refund = await pinGated(sessionId, pin, async (tx, personId) => {
-        await refuseUntilRecordable(tx);
-        return attestBillCardRefundIn(tx, refundDeps, id, outcome, { attestedBy: personId, note });
-      });
+      const refund = await pinGated(
+        sessionId,
+        pin,
+        async (tx, personId) => {
+          await refuseUntilRecordable(tx);
+          return attestBillCardRefundIn(tx, refundDeps, id, outcome, {
+            attestedBy: personId,
+            note,
+          });
+        },
+        REFUND_DECIDE,
+      );
       return c.json({ outcome: refund.state });
     }),
   );
   app.get("/management-api/payments/tender-refunds", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      const rows = await gated(sessionId, (tx) =>
-        tx
-          .select({
-            refund: refundRows,
-            invoiceNumber: sales.invoiceNumber,
-            seriesCode: invoiceSeries.code,
-          })
-          .from(refundRows)
-          .innerJoin(sales, eq(sales.id, refundRows.saleId))
-          .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
-          .where(
-            and(
-              eq(refundRows.state, "pending"),
-              eq(refundRows.method, "card"),
-              eq(refundRows.manual, false),
-            ),
-          )
-          .orderBy(refundRows.createdAt, sql`${refundRows}.rowid`),
+      const rows = await gated(
+        sessionId,
+        (tx) =>
+          tx
+            .select({
+              refund: refundRows,
+              invoiceNumber: sales.invoiceNumber,
+              seriesCode: invoiceSeries.code,
+            })
+            .from(refundRows)
+            .innerJoin(sales, eq(sales.id, refundRows.saleId))
+            .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+            .where(
+              and(
+                eq(refundRows.state, "pending"),
+                eq(refundRows.method, "card"),
+                eq(refundRows.manual, false),
+              ),
+            )
+            .orderBy(refundRows.createdAt, sql`${refundRows}.rowid`),
+        STUCK_REFUND_LIST,
       );
       return c.json(
         rows
@@ -187,11 +207,15 @@ export function mountPaymentsRefundRoutes(
       const id = requireUuidParam(c.req.param("id"), "TenderRefundId").toLowerCase();
       let release: (() => void) | undefined;
       try {
-        await gated(sessionId, async (tx) => {
-          await refuseUntilRecordable(tx);
-          await readStuckTenderRefund(tx, deps.db, id);
-          release = claimTenderRefund(deps.db, id);
-        });
+        await gated(
+          sessionId,
+          async (tx) => {
+            await refuseUntilRecordable(tx);
+            await readStuckTenderRefund(tx, deps.db, id);
+            release = claimTenderRefund(deps.db, id);
+          },
+          REFUND_DECIDE,
+        );
         const held = release!;
         release = undefined;
         const refund = await resolveClaimedTenderRefund(refundDeps, id, "manager", held);
@@ -212,11 +236,16 @@ export function mountPaymentsRefundRoutes(
         await readJsonBody<Record<string, unknown>>(c),
         ["completed", "failed"] as const,
       );
-      const refund = await pinGated(sessionId, pin, async (tx, personId) => {
-        await refuseUntilRecordable(tx);
-        await readStuckTenderRefund(tx, deps.db, id);
-        return attestTenderRefundIn(tx, refundDeps, id, outcome, { attestedBy: personId, note });
-      });
+      const refund = await pinGated(
+        sessionId,
+        pin,
+        async (tx, personId) => {
+          await refuseUntilRecordable(tx);
+          await readStuckTenderRefund(tx, deps.db, id);
+          return attestTenderRefundIn(tx, refundDeps, id, outcome, { attestedBy: personId, note });
+        },
+        REFUND_DECIDE,
+      );
       return c.json({ outcome: refund.state });
     }),
   );

@@ -23,6 +23,8 @@ import { payments, type RefundLookup } from "@waitron/payments";
 import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import { inTx, send } from "./testing/bill-venue.js";
+import { sessionHolding } from "./testing/session-holding.js";
+import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { mountPaymentsApi } from "./payments-api.js";
 import {
   claimTenderRefund,
@@ -627,4 +629,51 @@ it("gives a manager the original invoice and provider reference to identify the 
       providerPaymentRef: saved.providerPaymentRef,
     }),
   ]);
+});
+
+it("refuses resolving or recording a stuck refund to a person holding Manage devices and printers without Refund payments, who can still list it", async () => {
+  const t = await pending();
+  const { cookie } = await sessionHolding(store.db, ["hardware.manage"], {
+    pinHash: fixturePinHash("4321"),
+  });
+  const before = await snapshot();
+  const refused = {
+    status: 403,
+    json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+  };
+  expect(await resolve(t.id, cookie)).toMatchObject(refused);
+  expect(await attest(t.id, { outcome: "completed", note, pin: "4321" }, cookie)).toMatchObject(
+    refused,
+  );
+  expect(await snapshot()).toEqual(before);
+  expect(venue.card.lookupCalls).toHaveLength(0);
+  const listed = await list(cookie);
+  expect(listed.status).toBe(200);
+  expect((listed.json as unknown as { id: string }[]).map((r) => r.id)).toContain(t.id);
+});
+
+it("lets a person holding Refund payments but not Manage devices and printers resolve and record a stuck refund", async () => {
+  const checked = await pending(),
+    recorded = await pending();
+  const { cookie, personId } = await sessionHolding(store.db, ["sale.refund"], {
+    pinHash: fixturePinHash("4321"),
+  });
+  venue.card.scriptLookups({
+    kind: "match",
+    providerRefundRef: "returned-43",
+    outcome: "completed",
+    providerStatus: "succeeded",
+  });
+  expect(await resolve(checked.id, cookie)).toMatchObject({
+    status: 200,
+    json: { outcome: "completed" },
+  });
+  expect(await row(checked.id)).toMatchObject({
+    state: "completed",
+    providerRefundRef: "returned-43",
+  });
+  expect(
+    await attest(recorded.id, { outcome: "completed", note, pin: "4321" }, cookie),
+  ).toMatchObject({ status: 200, json: { outcome: "completed" } });
+  expect(await row(recorded.id)).toMatchObject({ state: "completed", attestedBy: personId });
 });

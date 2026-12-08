@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import type { DashboardPermissionContinuation } from "@waitron/dashboard-kit";
+import { signInInPlace, type DashboardPermissionContinuation } from "@waitron/dashboard-kit";
 import type { MenuDeleteImpact } from "@waitron/shared";
 import {
   baseStyles,
@@ -11,7 +11,7 @@ import {
 } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import type { MenuSummary } from "../api/menu-api.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
+import { codeMessage, codeOf, refusedPermission } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
@@ -44,12 +44,10 @@ export class MenuDeleteDialog extends LitElement {
   @state() private busy = false;
   @state() private problem = "";
   @state() private permission = "";
-  private lifetime?: AbortController;
   private scope?: DraftScope<Record<string, string>>;
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.lifetime = new AbortController();
     const { scope } = draftScopeFor(this, {
       id: this,
       current: () => this.draft,
@@ -67,16 +65,13 @@ export class MenuDeleteDialog extends LitElement {
   }
 
   override disconnectedCallback(): void {
-    this.lifetime?.abort();
     this.scope?.dispose();
     super.disconnectedCallback();
   }
 
   private refuse(error: unknown): void {
-    const code = codeOf(error);
-    const permission = (error as { params?: { permission?: string } })?.params?.permission;
-    this.permission = code === "authorization.not_permitted" ? (permission ?? "") : "";
-    this.problem = this.permission ? t("menus.delete_permission") : codeMessage(code);
+    this.permission = refusedPermission(error) ?? "";
+    this.problem = this.permission ? t("menus.delete_permission") : codeMessage(codeOf(error));
   }
 
   private async load(): Promise<void> {
@@ -122,13 +117,9 @@ export class MenuDeleteDialog extends LitElement {
     );
   };
 
-  private async signIn(): Promise<void> {
-    const signal = this.lifetime!.signal;
-    const result = await this.permissionContinuation?.signIn({
-      permission: this.permission,
-      signal,
-    });
-    if (result === "signed-in" && !signal.aborted) void this.load();
+  private signIn(): void {
+    if (this.permissionContinuation)
+      void signInInPlace(this.permissionContinuation, this.permission);
   }
 
   private async deleteMenu(): Promise<void> {

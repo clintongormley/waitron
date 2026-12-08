@@ -38,3 +38,4 @@ export interface PaymentsApiDeps {
   clockUnconfirmed?: () => boolean;
 }
 export const PAYMENTS_MANAGE: Permission = "hardware.manage";
+export const STUCK_REFUND_LIST: readonly Permission[] = [PAYMENTS_MANAGE, "sale.refund"];

@@ -8,5 +8,19 @@ export const PAYMENTS_ALERTS = {
       permission: "hardware.manage",
       screen: "check-card-payments",
     },
+    { prefix: "payment.refund_", area: "payments", permission: "sale.refund" },
+    { prefix: "payment.tender_refund_", area: "payments", permission: "sale.refund" },
+    {
+      prefix: "payment.refund_unresolved",
+      area: "payments",
+      permission: "sale.refund",
+      screen: "check-card-payments",
+    },
+    {
+      prefix: "payment.tender_refund_unresolved",
+      area: "payments",
+      permission: "sale.refund",
+      screen: "check-card-payments",
+    },
   ],
 } as const;

@@ -9,6 +9,7 @@ import {
 } from "@waitron/ui";
 import { dashboardPath, movedDashboardPage, pathScreen, translationsNav } from "./navigation.js";
 import { openProfileDevices } from "./device-profile-used-by.js";
+import { mayOpenRule, type AccessRule } from "./access-rule.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
@@ -81,6 +82,7 @@ import {
   CALENDAR_OWN_VIEW_IDS,
   contributedScreens,
   registerCatalogue,
+  signInInPlace,
   t as tKit,
   type CalendarViewEntry,
   type DashboardCalendarView,
@@ -239,9 +241,6 @@ type ScreenId = CoreScreen | (string & {});
 const BOX_REPLACED_RELOAD_KEY = "waitron-box-replaced-reload";
 const BOX_REPLACED_RELOAD_WINDOW_MS = 60_000;
 
-type AccessRule = {
-  requiresPermission?: string;
-};
 type ScreenRule = AccessRule & { screen: ScreenId };
 type NavItem = ScreenRule & { labelKey: StringKey; order: number; icon?: string };
 type NavGroup = {
@@ -284,6 +283,7 @@ const NAV_GROUPS: NavGroup[] = [
         labelKey: "nav.check_card_payments",
         order: 50,
         requiresPermission: "hardware.manage",
+        orPermission: "sale.refund",
       },
       {
         screen: "vat-return",
@@ -2133,12 +2133,9 @@ export class DashboardApp extends LitElement {
       }));
   }
 
-  /** A module's screen, panel or Calendar view opens to its write permission or its read one. */
   #mayRead(item: { requiresPermission: string; readPermission?: string }): boolean {
-    return (
-      this.#sessionPermissions.includes(item.requiresPermission) ||
-      (item.readPermission !== undefined && this.#sessionPermissions.includes(item.readPermission))
-    );
+    const { requiresPermission, readPermission: orPermission } = item;
+    return mayOpenRule(this.#sessionPermissions, { requiresPermission, orPermission });
   }
 
   /**
@@ -2575,10 +2572,7 @@ export class DashboardApp extends LitElement {
 
   async #signInForDiskStop(): Promise<void> {
     this.diskStopSignIn = true;
-    const result = await this.#permissionContinuation.signIn({
-      permission: "system.manage",
-      signal: new AbortController().signal,
-    });
+    const result = await signInInPlace(this.#permissionContinuation, "system.manage");
     this.diskStopSignIn = false;
     if (result === "signed-in" && this.#canOpenScreen("box-status")) {
       this.#selectScreen("box-status", () => void this.#focusMain());
@@ -2873,7 +2867,7 @@ export class DashboardApp extends LitElement {
   }
 
   #mayOpen(item: AccessRule): boolean {
-    return this.#sessionPermissions.includes(item.requiresPermission ?? "venue.view");
+    return mayOpenRule(this.#sessionPermissions, item);
   }
 
   /** A session holding `invoice.inspect` alone: it opens only Invoices and its own account. */
@@ -3966,11 +3960,16 @@ export class DashboardApp extends LitElement {
           .request=${this.request}
         ></dashboard-modules-screen>`;
       case "check-card-payments":
-        return html`<dashboard-payments-screen
-          .api=${this.api}
-          .request=${this.request}
-          .surface=${"checks"}
-        ></dashboard-payments-screen>`;
+        return html`${keyed(
+          this.#sessionPermissions.includes("hardware.manage"),
+          html`<dashboard-payments-screen
+            .api=${this.api}
+            .request=${this.request}
+            .surface=${"checks"}
+            .canManageHardware=${this.#sessionPermissions.includes("hardware.manage")}
+            .permissionContinuation=${this.#permissionContinuation}
+          ></dashboard-payments-screen>`,
+        )}`;
       case "payments":
         return html`<dashboard-payments-screen
           .surface=${"readers"}

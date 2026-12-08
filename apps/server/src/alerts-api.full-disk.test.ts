@@ -36,7 +36,7 @@ interface Person {
 }
 
 let manager: Person;
-let supervisor: Person;
+let staff: Person;
 
 async function seedPerson(role: BuiltInRoleKey, name: string): Promise<Person> {
   return withTransaction(suite.db, async (tx) => {
@@ -48,7 +48,7 @@ async function seedPerson(role: BuiltInRoleKey, name: string): Promise<Person> {
 
 beforeEach(async () => {
   manager = await seedPerson("manager", "Martha");
-  supervisor = await seedPerson("supervisor", "Simon");
+  staff = await seedPerson("staff", "Sofia");
   await withTransaction(suite.db, (tx) =>
     recordIncident(tx, {
       origin: jobOrigin("fiscal_filing"),
@@ -263,7 +263,7 @@ describe.each([
   });
 
   it("shows nothing to a person holding no alert permission", async () => {
-    for (const request of requests(supervisor.cookie)) {
+    for (const request of requests(staff.cookie)) {
       const response = await request();
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ visible: false, alerts: [] });

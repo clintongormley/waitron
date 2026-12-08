@@ -1185,6 +1185,10 @@ pagaron en el servidor anterior. No lo cobres otra vez: pagarían dos veces.
 
 ## Falló la comprobación de un cobro con tarjeta {#card-check-failed}
 
+Con solo **Devolver pagos**, **Comprobar pagos con tarjeta** muestra las devoluciones con tarjeta
+pendientes del proveedor y las **Devoluciones de pedidos abandonados**; los pagos de cuentas, los
+pagos retenidos y la **Comparación de SumUp** necesitan **Gestionar dispositivos e impresoras**.
+
 Para un pago que aparezca en **Pagos de cuentas y devoluciones pendientes del proveedor
 de tarjetas**, elige **Consultar al proveedor** allí. Una vez registrado, vuelve a abrir la cuenta
 para ver cuánto queda por pagar. Waitron también reintenta estos pagos automáticamente. Si el

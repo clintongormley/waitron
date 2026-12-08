@@ -35,8 +35,9 @@ export async function personHolding(
 export async function sessionHolding(
   db: Database,
   permissions: string[],
+  seed: Partial<PersonSeed> = {},
 ): Promise<{ cookie: string; personId: string }> {
-  const personId = await personHolding(db, permissions);
+  const personId = await personHolding(db, permissions, seed);
   const session = await withTransaction(db, (tx) =>
     startManagementSession(tx, { method: "password", personId }),
   );

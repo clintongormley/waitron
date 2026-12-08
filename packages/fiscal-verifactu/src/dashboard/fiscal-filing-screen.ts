@@ -27,6 +27,7 @@ import {
   codeMessage,
   codeOf,
   currentLocale,
+  signInInPlace,
   subscribeLocale,
   t as tableText,
   type DashboardPermissionContinuation,
@@ -708,7 +709,7 @@ export class FiscalFilingScreen extends LitElement {
   #fix: PutRight | null = null;
   #scope?: DraftScope<string>;
   #leave?: LeaveCoordinator;
-  #login?: AbortController;
+  #signingIn = false;
 
   constructor() {
     super();
@@ -718,8 +719,6 @@ export class FiscalFilingScreen extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     this.#unsubscribeLocale = subscribeLocale(() => this.requestUpdate());
-    // Unlike the certificate dialog's secrets, the description and its action key stay across a
-    // change of person, so an administrator who signs in here can send what was already typed.
     this.#unsubscribeAccount = this.permissionContinuation?.subscribe(() => this.requestUpdate());
     void this.#read();
   }
@@ -767,7 +766,6 @@ export class FiscalFilingScreen extends LitElement {
     this.#scope?.dispose();
     this.#scope = undefined;
     this.#leave = undefined;
-    this.#login?.abort();
     this.attempted = false;
     this.sending = false;
     this.refusal = "";
@@ -880,21 +878,12 @@ export class FiscalFilingScreen extends LitElement {
   }
 
   async #signIn(): Promise<void> {
-    if (!this.permissionContinuation || this.#login) return;
-    const login = (this.#login = new AbortController());
+    if (!this.permissionContinuation || this.#signingIn) return;
+    this.#signingIn = true;
     this.requestUpdate();
-    try {
-      const outcome = await this.permissionContinuation.signIn({
-        permission: "fiscal.remedy",
-        signal: login.signal,
-      });
-      if (outcome === "signed-in" && !login.signal.aborted) this.refusal = "";
-    } catch {
-      // Stopped or failed: the button stays for another try.
-    } finally {
-      if (this.#login === login) this.#login = undefined;
-      this.requestUpdate();
-    }
+    await signInInPlace(this.permissionContinuation, "fiscal.remedy");
+    this.#signingIn = false;
+    this.requestUpdate();
   }
 
   async #send(found: FilingCaseView): Promise<void> {
@@ -1086,7 +1075,7 @@ export class FiscalFilingScreen extends LitElement {
           ? html`<wt-button
               data-test="put-right"
               variant="primary"
-              ?loading=${this.#login !== undefined}
+              ?loading=${this.#signingIn}
               @click=${() => void this.#signIn()}
               >${t("fiscal_filing.put_right.sign_in")}</wt-button
             >`

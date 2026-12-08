@@ -36,6 +36,8 @@ import {
   QueryController,
   tableNoMatches,
   type CardProviderPanel,
+  signInInPlace,
+  type DashboardPermissionContinuation,
   type DashboardRequest,
   t as tRaw,
   wordsLocale,
@@ -62,7 +64,7 @@ import {
   connectProviderButton,
 } from "./card-provider-needed.js";
 import { DashboardQueries } from "../api/query-controller.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
+import { codeMessage, codeOf, refusedPermission } from "../i18n/codes.js";
 import { passwordVisibility, currentLocale, fill, t } from "../i18n/t.js";
 import { formatAlertTime, sourceLabel } from "../widgets/alert-format.js";
 import {
@@ -392,6 +394,10 @@ export class PaymentsScreen extends LitElement {
   /** This session may open Device profiles and change a profile's readers there. */
   @property({ attribute: false }) canChangeProfiles = false;
 
+  @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
+  /** Without it the checks surface reads and draws the stuck refunds alone. */
+  @property({ attribute: false }) canManageHardware = true;
+
   @property({ attribute: false }) panels: readonly CardProviderPanel[] = CARD_PROVIDER_PANELS;
 
   @state() private providers?: PaymentProviderRow[];
@@ -521,7 +527,8 @@ export class PaymentsScreen extends LitElement {
   @state() private heldPayments: HeldPaymentRow[] = [];
   @state() private heldLoadError: string | null = null;
   #heldRead = 0;
-  @state() private billResult: { text: string; refused: boolean } | null = null;
+  @state() private billResult: { text: string; refused: boolean; permission?: string } | null =
+    null;
   @state() private billAction: { target: BillTarget; mode: "check" | "attest" } | null = null;
   @state() private billBusy = false;
   @state() private billOutcome = "";
@@ -718,12 +725,7 @@ export class PaymentsScreen extends LitElement {
       void this.#load();
       return;
     }
-    void this.#billPaymentQuery
-      .watch("listStuckBillPayments", [], (rows) => {
-        this.billPayments = rows;
-        this.billPaymentLoadError = null;
-      })
-      .catch(() => undefined);
+    if (this.canManageHardware) this.#watchHardwareChecks();
     void this.#tenderRefundQuery
       .watch("listStuckTenderRefunds", [], (rows) => {
         this.#tenderRefundRead++;
@@ -747,6 +749,15 @@ export class PaymentsScreen extends LitElement {
         },
         { passive: true },
       )
+      .catch(() => undefined);
+  }
+
+  #watchHardwareChecks(): void {
+    void this.#billPaymentQuery
+      .watch("listStuckBillPayments", [], (rows) => {
+        this.billPayments = rows;
+        this.billPaymentLoadError = null;
+      })
       .catch(() => undefined);
     void this.#heldQuery
       .watch("listHeldPayments", [], (rows) => {
@@ -1267,10 +1278,10 @@ export class PaymentsScreen extends LitElement {
     const heldRead = ++this.#heldRead;
     const client = background ? (this.api.background ?? this.api) : this.api;
     const [payments, refunds, tenders, held] = await Promise.allSettled([
-      client.listStuckBillPayments(),
+      this.canManageHardware ? client.listStuckBillPayments() : [],
       client.listStuckBillRefunds(),
       client.listStuckTenderRefunds(),
-      client.listHeldPayments(),
+      this.canManageHardware ? client.listHeldPayments() : [],
     ]);
     if (payments.status === "fulfilled") {
       this.billPayments = payments.value;
@@ -1366,6 +1377,7 @@ export class PaymentsScreen extends LitElement {
       this.billResult = {
         text: `${this.#billOrder(target.row)}: ${billRefusalText(error)}`,
         refused: true,
+        permission: refusedPermission(error),
       };
     }
     try {
@@ -1439,7 +1451,8 @@ export class PaymentsScreen extends LitElement {
         code === "bill.payment_not_stuck" ||
         code === "bill.refund_not_stuck" ||
         code === "bill.payment_not_found" ||
-        code === "bill.refund_not_found"
+        code === "bill.refund_not_found" ||
+        code === "authorization.not_permitted"
       ) {
         this.renderRoot
           .querySelector<WtDialog>("[data-test=bill-attest-dialog]")
@@ -1448,6 +1461,7 @@ export class PaymentsScreen extends LitElement {
         this.billResult = {
           text: `${this.#billOrder(action.target.row)}: ${billRefusalText(error)}`,
           refused: true,
+          permission: refusedPermission(error),
         };
         await this.#loadBillRecovery(true);
       } else {
@@ -1715,7 +1729,7 @@ export class PaymentsScreen extends LitElement {
       this.billRefunds.length ||
       this.refunds.length ||
       this.heldPayments.length;
-    if (!pending && !this.billResult && !errors.length) return nothing;
+    if (!pending && !this.billResult && !errors.length && this.canManageHardware) return nothing;
     return html`<section
       class="stuck-section ${pending ? "pending" : ""}"
       data-test="bill-recovery"
@@ -1728,6 +1742,7 @@ export class PaymentsScreen extends LitElement {
           : nothing
       }
       ${this.billResult ? html`<p data-test="bill-action-result" role=${this.billResult.refused ? "alert" : "status"} class=${this.billResult.refused ? "error" : ""}>${this.billResult.text}</p>` : nothing}
+      ${this.billResult?.permission && this.permissionContinuation ? html`<wt-button variant="secondary" data-test="bill-permission-sign-in" @click=${() => void signInInPlace(this.permissionContinuation!, this.billResult!.permission!)}>${t("permission_sign_in.heading")}</wt-button>` : nothing}
       ${errors.length ? html`<p data-test="bill-load-error" role="alert" class="error">${errors.join(" ")}</p>` : nothing}
       <wt-button
         variant="secondary"
@@ -1736,13 +1751,17 @@ export class PaymentsScreen extends LitElement {
         @click=${() => void this.#loadBillRecovery(false)}
         >${t("payments.bill.refresh")}</wt-button
       >
-      <h3>${t("payments.bill.payments")}</h3>
       ${
-        this.billPayments.length
-          ? html`<ul class="stuck-list">
-              ${this.billPayments.map((row) => this.#renderBillRow({ kind: "payment", row }))}
-            </ul>`
-          : html`<p>${t("payments.bill.no_payments")}</p>`
+        this.canManageHardware
+          ? html`<h3>${t("payments.bill.payments")}</h3>
+              ${
+                this.billPayments.length
+                  ? html`<ul class="stuck-list">
+                      ${this.billPayments.map((row) => this.#renderBillRow({ kind: "payment", row }))}
+                    </ul>`
+                  : html`<p>${t("payments.bill.no_payments")}</p>`
+              }`
+          : nothing
       }
       <h3>${t("payments.bill.refunds")}</h3>
       ${
@@ -2570,10 +2589,16 @@ export class PaymentsScreen extends LitElement {
             </section>`
           : nothing
       }
-
-      <wt-disclosure heading=${t("payments.backup.title")} @wt-toggle=${this.#toggleBackupAudit}>
-        ${this.backupAudit === undefined ? nothing : keyed(this.backupAudit, html`<dashboard-backup-audit .api=${this.api}></dashboard-backup-audit>`)}
-      </wt-disclosure>
+      ${
+        this.canManageHardware
+          ? html`<wt-disclosure
+              heading=${t("payments.backup.title")}
+              @wt-toggle=${this.#toggleBackupAudit}
+            >
+              ${this.backupAudit === undefined ? nothing : keyed(this.backupAudit, html`<dashboard-backup-audit .api=${this.api}></dashboard-backup-audit>`)}
+            </wt-disclosure>`
+          : nothing
+      }
       ${this.#renderPartialDialog()} ${keyed(this.billAction, this.#renderBillDialog())}
       ${keyed(this.heldAction, this.#renderHeldDialog())}
     `;

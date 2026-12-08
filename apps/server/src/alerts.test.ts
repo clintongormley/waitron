@@ -134,7 +134,7 @@ describe("claims", () => {
 describe("readOpenAlerts", () => {
   it("shows a session only the areas it holds", async () => {
     const v = await seedVenueWithTill();
-    await raise(v, "payment.refund_unresolved", "error", NOW);
+    await raise(v, "payment.bill_settle_failed", "error", NOW);
     await raise(v, "fiscal.registro_rechazado", "error", NOW);
     await raise(v, "chain.verification_failed", "error", NOW);
     await raise(v, "printing.mystery", "warning", NOW);
@@ -142,19 +142,19 @@ describe("readOpenAlerts", () => {
     const paymentsOnly = await asApp((tx) =>
       readOpenAlerts(tx, deps, new Set(["hardware.manage"])),
     );
-    expect(paymentsOnly.map((a) => a.code)).toEqual(["payment.refund_unresolved"]);
+    expect(paymentsOnly.map((a) => a.code)).toEqual(["payment.bill_settle_failed"]);
     const all = await asApp((tx) => readOpenAlerts(tx, deps, EVERYTHING));
     expect(all.map((a) => [a.code, a.area]).sort()).toEqual([
       ["chain.verification_failed", "fiscal"],
       ["fiscal.registro_rechazado", "fiscal"],
-      ["payment.refund_unresolved", "payments"],
+      ["payment.bill_settle_failed", "payments"],
       ["printing.mystery", "diagnostics"],
     ]);
   });
 
   it("builds an event alert from the incident", async () => {
     const v = await seedVenueWithTill();
-    await raise(v, "payment.refund_unresolved", "error", NOW);
+    await raise(v, "payment.bill_settle_failed", "error", NOW);
     const [incident] = await asApp((tx) => listOpenIncidents(tx));
     const [alert] = await asApp((tx) =>
       readOpenAlerts(tx, { registry, now: NOW, log: noopLog }, EVERYTHING),
@@ -162,7 +162,7 @@ describe("readOpenAlerts", () => {
     expect(alert).toEqual({
       key: `incident:${incident!.id}`,
       kind: "event",
-      code: "payment.refund_unresolved",
+      code: "payment.bill_settle_failed",
       params: {},
       severity: "error",
       since: NOW.toISOString(),
@@ -187,6 +187,32 @@ describe("readOpenAlerts", () => {
     });
     expect(byCode.get("payment.reconcile_orphan")!.area).toBe("payments");
     expect("screen" in byCode.get("payment.reconcile_orphan")!).toBe(false);
+  });
+
+  it("shows stuck card refund alerts to Refund payments holders, the unresolved ones linked to Check card payments, and not to hardware.manage alone", async () => {
+    const v = await seedVenueWithTill();
+    const stuck = [
+      "payment.refund_outcome_conflict",
+      "payment.refund_unresolved",
+      "payment.tender_refund_outcome_conflict",
+      "payment.tender_refund_unresolved",
+    ];
+    for (const code of stuck) await raise(v, code, "error", NOW);
+    await raise(v, "payment.bill_settle_failed", "error", NOW);
+    const read = (held: string[]) =>
+      asApp((tx) => readOpenAlerts(tx, { registry, now: NOW, log: noopLog }, new Set(held)));
+
+    const refunds = await read(["sale.refund"]);
+    expect(refunds.map((a) => [a.code, a.area, a.screen]).sort()).toEqual(
+      stuck.map((code) => [
+        code,
+        "payments",
+        code.endsWith("_unresolved") ? "check-card-payments" : undefined,
+      ]),
+    );
+    expect((await read(["hardware.manage"])).map((a) => a.code)).toEqual([
+      "payment.bill_settle_failed",
+    ]);
   });
 
   it("shows an old-backups-deleted alert in Backups to system.manage holders only", async () => {
@@ -226,7 +252,7 @@ describe("readOpenAlerts", () => {
 
   it("puts errors first, then the newest", async () => {
     const v = await seedVenueWithTill();
-    await raise(v, "payment.refund_unresolved", "warning", new Date(NOW.getTime() - 1_000));
+    await raise(v, "payment.bill_settle_failed", "warning", new Date(NOW.getTime() - 1_000));
     await raise(v, "fiscal.registro_rechazado", "error", new Date(NOW.getTime() - 5_000));
     await raise(v, "chain.verification_failed", "error", new Date(NOW.getTime() - 2_000));
     const alerts = await asApp((tx) =>
@@ -235,7 +261,7 @@ describe("readOpenAlerts", () => {
     expect(alerts.map((a) => a.code)).toEqual([
       "chain.verification_failed",
       "fiscal.registro_rechazado",
-      "payment.refund_unresolved",
+      "payment.bill_settle_failed",
     ]);
   });
 
@@ -389,14 +415,14 @@ describe("readOpenAlerts", () => {
       },
     };
     const r = createAlertRegistry({ claims: [], sources: [failing, healthy] });
-    await raise(v, "payment.refund_unresolved", "warning", NOW);
+    await raise(v, "payment.bill_settle_failed", "warning", NOW);
     const alerts = await asApp((tx) =>
       readOpenAlerts(tx, { registry: r, now: NOW, log }, new Set(["system.manage"])),
     );
     // This registry claims nothing, so the payment incident shows under diagnostics.
     expect(alerts.map((a) => a.code).sort()).toEqual([
       "alert.source_unavailable",
-      "payment.refund_unresolved",
+      "payment.bill_settle_failed",
       "printing.jobs_waiting",
     ]);
     expect(alerts.find((a) => a.code === "alert.source_unavailable")).toEqual({
@@ -559,7 +585,7 @@ describe("readHandledAlerts", () => {
         role: "manager",
       }),
     );
-    await raise(v, "payment.refund_unresolved", "error", NOW);
+    await raise(v, "payment.bill_settle_failed", "error", NOW);
     await raise(v, "fiscal.registro_rechazado", "error", NOW);
     await raise(v, "chain.verification_failed", "error", NOW);
     const open = await asApp((tx) => listOpenIncidents(tx));
@@ -573,7 +599,7 @@ describe("readHandledAlerts", () => {
         }),
       );
     const DAY = 24 * 60 * 60 * 1000;
-    await mark("payment.refund_unresolved", person, 29 * DAY);
+    await mark("payment.bill_settle_failed", person, 29 * DAY);
     await mark("fiscal.registro_rechazado", secondPerson!.id, DAY);
     await mark("chain.verification_failed", person, HANDLED_WINDOW_MS + DAY);
     const handled = await asApp((tx) =>
@@ -581,28 +607,28 @@ describe("readHandledAlerts", () => {
     );
     expect(handled.map((a) => [a.code, a.handledBy])).toEqual([
       ["fiscal.registro_rechazado", "Ben"],
-      ["payment.refund_unresolved", "Ada"],
+      ["payment.bill_settle_failed", "Ada"],
     ]);
     expect(handled[1]!.handledAt).toBe(new Date(NOW.getTime() - 29 * DAY).toISOString());
     const paymentsOnly = await asApp((tx) =>
       readHandledAlerts(tx, { registry, now: NOW, log: noopLog }, new Set(["hardware.manage"])),
     );
-    expect(paymentsOnly.map((a) => a.code)).toEqual(["payment.refund_unresolved"]);
+    expect(paymentsOnly.map((a) => a.code)).toEqual(["payment.bill_settle_failed"]);
   });
 
   it("shows a handled event with no recorded handler as handled by nobody", async () => {
     const v = await seedVenueWithTill();
-    await raise(v, "payment.refund_unresolved", "error", NOW);
+    await raise(v, "payment.bill_settle_failed", "error", NOW);
     const handledAt = new Date(NOW.getTime() - 60_000).toISOString();
     await db
       .update(incidents)
       .set({ acknowledgedAt: handledAt, acknowledgedBy: null })
-      .where(eq(incidents.code, "payment.refund_unresolved"));
+      .where(eq(incidents.code, "payment.bill_settle_failed"));
     const handled = await asApp((tx) =>
       readHandledAlerts(tx, { registry, now: NOW, log: noopLog }, EVERYTHING),
     );
     expect(handled.map((a) => [a.code, a.handledAt, a.handledBy])).toEqual([
-      ["payment.refund_unresolved", handledAt, null],
+      ["payment.bill_settle_failed", handledAt, null],
     ]);
   });
 });
