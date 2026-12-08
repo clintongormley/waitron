@@ -1061,7 +1061,8 @@ cancels the existing receipt and reopens the bill, ready for [**Move dishes**](t
 Money already paid counts towards it. Its discounts come back on the reopened bill, and you can
 remove them before you print it again. On a full invoice, a corrective invoice cancels it; the
 reopened bill, and each new bill you move its dishes to, starts as a full invoice to the same
-customer. You need **Take payments** to reopen a bill.
+customer. You need **Take payments** to reopen a bill. On a bill paid over its total you also need
+**Refund payments**; if you do not have it, choose someone who does and ask them to enter their PIN.
 If **Reopen bill** lists dishes not yet served, choose **Mark sent dishes served**, offered only on a
 device whose profile **Hands orders over**, for any that came. Once
 something on the bill has been served and nothing has been paid, **Stop these dishes and reopen**,
@@ -1508,7 +1509,8 @@ took it shows **Being paid on** and the number of their bill; do not charge thos
 On a printed bill, choose **Whole bill** to collect the amount as printed. For **Split equally**
 or **An amount**, confirm **Reopen bill** first. When you pay with **Items**, the bill reopens as you
 collect for the selected dishes. Reopening cancels the existing receipt or issues a corrective
-for the full invoice. To make the printed receipt a full invoice, choose **Full invoice instead**.
+for the full invoice. On a printed bill paid over its total, paying with **Items** needs **Refund
+payments**. To make the printed receipt a full invoice, choose **Full invoice instead**.
 
 On a Counter order
 already sent to the kitchen with no receipt yet, **Items** puts the chosen dishes on a bill of their

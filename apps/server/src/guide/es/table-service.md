@@ -1132,7 +1132,9 @@ anula el ticket y reabre la cuenta, lista para [**Mover platos**](table-service.
 Lo ya pagado cuenta para ella. Sus descuentos vuelven a la cuenta reabierta, y puedes quitarlos
 antes de volver a imprimirla. En una factura completa, una factura rectificativa la anula; la
 cuenta reabierta, y cada cuenta nueva a la que muevas sus platos, empieza como factura completa al
-mismo cliente. Necesitas **Cobrar pagos** para reabrir una cuenta.
+mismo cliente. Necesitas **Cobrar pagos** para reabrir una cuenta. En una cuenta pagada de más
+necesitas también **Devolver pagos**; si no lo tienes, elige a alguien que lo tenga y pídele que
+introduzca su PIN.
 Si **Reabrir cuenta** muestra platos sin servir, elige **Marcar enviados como servidos**, que solo
 aparece en un dispositivo cuyo perfil **Entrega pedidos**, para los que llegaron. Cuando algo de la cuenta ya se ha servido y no se ha pagado nada, **Parar estos platos y
 reabrir**, que solo aparece en un dispositivo cuyo perfil **Toma pedidos**, para cada plato que siga en la lista y lo deja fuera de la cuenta reabierta, salvo uno que
@@ -1609,7 +1611,8 @@ y el número de su cuenta; no vuelvas a cobrar esos platos.
 En una cuenta impresa, elige **Toda la cuenta** para cobrar el importe tal como se imprimió. Para
 **Dividir a partes iguales** o **Una cantidad**, confirma primero **Reabrir cuenta**. Con **Artículos**,
 la cuenta se reabre al cobrar los platos elegidos. Al reabrirla, se anula el ticket o se emite una
-factura rectificativa para la factura completa. Para convertir el ticket impreso en una factura
+factura rectificativa para la factura completa. En una cuenta impresa pagada de más, para cobrar
+con **Artículos** necesitas **Devolver pagos**. Para convertir el ticket impreso en una factura
 completa, elige **Factura completa en su lugar**.
 
 En un pedido de mostrador ya enviado a cocina y aún sin
