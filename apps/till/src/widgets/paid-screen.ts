@@ -1,7 +1,8 @@
-import { LitElement, css, html, nothing, unsafeCSS } from "lit";
+import { LitElement, css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
+  bottomMessage,
   formMessage,
   formMessageStyles,
   type WtButton,
@@ -38,8 +39,10 @@ function slipLink(action: PaymentSlipAction | null) {
 }
 
 /** What one payment took, with what the host places under it (`slot`) and the next step; the
- * `result` slot takes the tick and sentence's place, as a card still at the reader does, and
- * `message` is a refusal above the foot's buttons. The result and what was paid are one status
+ * `result` slot takes the tick and sentence's place, as a card still at the reader does.
+ * `refusal` goes on the foot's one refusal line, with a slip that could not print said after it,
+ * so a host never slots a refusal of its own; `message` holds anything else above the buttons,
+ * under that line. The result and what was paid are one status
  * from the start, so a card going through changes a status already on the page; what the host
  * gives as the result must not carry a role of its own. */
 @customElement("till-paid-screen")
@@ -206,6 +209,7 @@ export class TillPaidScreen extends LitElement {
   /** Null where the next step already leaves for the table. */
   @property({ attribute: false }) backToTable: string | null = null;
   @property({ attribute: false }) slip: PaymentSlipAction | null = null;
+  @property({ attribute: false }) refusal: string | TemplateResult | typeof nothing = nothing;
   @state() private resultGiven = false;
   readonly #landscape = new SidewaysFoot(this, "data-pay-");
 
@@ -273,8 +277,13 @@ export class TillPaidScreen extends LitElement {
         <slot></slot>
       </div>
       <wt-foot-button-bar slot="footer" layout=${sideways ? "row" : nothing}>
+        ${formMessage(
+          bottomMessage(
+            this.refusal === nothing ? null : this.refusal,
+            this.slip?.state === "failed" ? t("payment_slip.print_failed") : null,
+          ),
+        )}
         <slot name="message"></slot>
-        ${this.slip?.state === "failed" ? formMessage(t("payment_slip.print_failed")) : nothing}
         ${mainLast(
           sideways,
           next,

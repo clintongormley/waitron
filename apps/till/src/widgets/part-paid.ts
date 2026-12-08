@@ -1,7 +1,6 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { ref } from "lit/directives/ref.js";
 import { compareDecimal, decimal, formatMoney, negateDecimal } from "@waitron/shared";
-import { formMessage } from "@waitron/ui";
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { refundableOf } from "../state/bill-payment.js";
@@ -72,6 +71,7 @@ export function partPaidScreen(paid: PartPaid): TemplateResult | null {
     .payRest=${t("paid.another_amount")}
     .backToTable=${fill(t("paid.back_to"), { place: paid.place })}
     .slip=${paid.slip}
+    .refusal=${paid.refusal}
     @paid-next=${(event: Event) => {
       event.stopPropagation();
       paid.next();
@@ -99,7 +99,6 @@ export function partPaidScreen(paid: PartPaid): TemplateResult | null {
         </div>
       </dl>
     </div>
-    ${paid.refusal === nothing ? nothing : html`<div slot="message">${formMessage(paid.refusal)}</div>`}
   </till-paid-screen>`;
 }
 

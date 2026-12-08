@@ -288,11 +288,26 @@ describe("sharePaidScreen", () => {
     const screen = shown({}, { refusal: html`Not allowed here.` });
     await screen.updateComplete;
 
-    const message = screen.querySelector('[slot="message"]')!;
-    expect(message.assignedSlot?.closest("wt-foot-button-bar")).not.toBeNull();
-    expect(message.querySelector('.form-message[role="alert"]')?.textContent).toBe(
-      "Not allowed here.",
+    const message = screen.shadowRoot!.querySelector('.form-message[role="alert"]')!;
+    expect(message.closest("wt-foot-button-bar")).not.toBeNull();
+    expect(message.textContent).toBe("Not allowed here.");
+  });
+
+  it("with a refusal and a slip that could not print, says both on the one refusal line, the slip last", async () => {
+    const screen = shown(
+      {},
+      { refusal: html`Not allowed here.`, slip: { print: () => {}, state: "failed" } },
     );
+    await screen.updateComplete;
+
+    const alerts = [
+      ...screen.shadowRoot!.querySelectorAll('[role="alert"]'),
+      ...screen.querySelectorAll('[role="alert"]'),
+    ];
+    expect(alerts.map((alert) => alert.textContent!.replace(/\s+/g, " ").trim())).toEqual([
+      "Not allowed here. The payment slip could not print.",
+    ]);
+    expect(alerts[0]!.classList.contains("form-message")).toBe(true);
   });
 
   it("keeps Paid's next and back to itself, and acts on each once", async () => {

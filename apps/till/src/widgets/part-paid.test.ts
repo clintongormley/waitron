@@ -179,3 +179,46 @@ it("names a taken-off booking payment by its own method, not as a card", async (
     `${es["bill_pay.way_contribution"]}, ${es["bill_pay.method_booking"].toLocaleLowerCase("es")}`,
   );
 });
+
+it("with a refusal and a slip that could not print, says both on the one refusal line, the slip last", async () => {
+  setLocale("en");
+  const balance: BillBalance = {
+    workingOrderId: "wo-4",
+    revision: 0,
+    status: "open",
+    total: "65.50",
+    received: "20.00",
+    reserved: "0.00",
+    outstanding: "45.50",
+    tips: "2.00",
+    payments: [received],
+  };
+  const { el } = await mountWidget<HTMLDivElement>("div", {});
+  render(
+    partPaidScreen({
+      balance,
+      payment: received,
+      billName: "Bill 1",
+      place: "Table 4",
+      slip: { print() {}, state: "failed" },
+      fullInvoice: false,
+      notices: html``,
+      refusal: html`Not allowed here.`,
+      next() {},
+      another() {},
+      close() {},
+    }),
+    el,
+  );
+
+  const paid = el.querySelector("till-paid-screen")!;
+  await paid.updateComplete;
+  const alerts = [
+    ...paid.shadowRoot!.querySelectorAll('[role="alert"]'),
+    ...paid.querySelectorAll('[role="alert"]'),
+  ];
+  expect(alerts.map((alert) => alert.textContent!.replace(/\s+/g, " ").trim())).toEqual([
+    "Not allowed here. The payment slip could not print.",
+  ]);
+  expect(alerts[0]!.classList.contains("form-message")).toBe(true);
+});

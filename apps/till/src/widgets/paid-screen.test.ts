@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { html } from "lit";
 import type { WtAmountBlock, WtButton, WtTopBar } from "@waitron/ui";
 import {
   cleanupWidgets,
@@ -382,8 +383,6 @@ describe("till-paid-screen", () => {
       onTestFinished(resetPage);
       setLocale(locale);
       const receipt = fill(t("paid.own_receipt_sent"), { printer });
-      // The refusal line share-paid and part-paid draw: formMessage's spacing under it.
-      const refusalLine = `<p slot="message" role="alert" style="margin: 0 0 var(--wt-space-2)">${t("deferred_close.unanswered")}</p>`;
       const el = await mountFull(
         {
           sentence: fill(t("paid.in_cash"), { amount: "€30.00" }),
@@ -396,8 +395,9 @@ describe("till-paid-screen", () => {
             place: fill(t("floor.table_title"), { table: "4" }),
           }),
           slip: { print: () => {}, state: "failed" },
+          refusal: t("deferred_close.unanswered"),
         },
-        `${guests}${refusalLine}`,
+        guests,
       );
       await inPhoneFont(el);
       const shown = () => [
@@ -419,7 +419,7 @@ describe("till-paid-screen", () => {
       const [next, back, slip] = ["[data-pay-next]", "[data-pay-close]", ".slip"].map((selector) =>
         root(el).querySelector(selector)!.getBoundingClientRect(),
       );
-      const refusal = el.querySelector('[slot="message"]')!.getBoundingClientRect();
+      const refusal = root(el).querySelector(".form-message")!.getBoundingClientRect();
       expect([slip!.left >= back!.right, refusal.bottom <= next!.top]).toEqual([true, true]);
       await scrollToEnd(el);
       expectWhole();
@@ -481,6 +481,41 @@ describe("till-paid-screen", () => {
       expect(printed).toEqual(["slip"]);
     },
   );
+
+  /** Every alert the foot shows: the screen's own and any the host slots above the buttons. */
+  const footAlerts = (el: TillPaidScreen) => [
+    ...root(el).querySelectorAll('[role="alert"]'),
+    ...el.querySelectorAll('[slot="message"][role="alert"], [slot="message"] [role="alert"]'),
+  ];
+
+  it.each(["en", "es"] as const)(
+    "in %s, says the host's refusal and its link, then that the slip could not print, on one refusal line",
+    async (locale) => {
+      setLocale(locale);
+      const words = t("deferred_close.unanswered");
+      const el = await mount({
+        refusal: html`${words} <a href="/check-card-payments">Check card payments</a>`,
+        slip: { print: () => {}, state: "failed" },
+      });
+      const alerts = footAlerts(el);
+      expect(alerts.map(text)).toEqual([
+        `${words} Check card payments ${t("payment_slip.print_failed")}`,
+      ]);
+      expect(alerts[0]!.classList.contains("form-message")).toBe(true);
+      expect(alerts[0]!.parentElement!.localName).toBe("wt-foot-button-bar");
+      expect(text(root(el).querySelector('[slot="link"]'))).toBe(t("payment_slip.request"));
+    },
+  );
+
+  it("says the host's refusal alone on the refusal line while the slip has not failed", async () => {
+    for (const state of [undefined, "sending", "queued"] as const) {
+      const el = await mount({ refusal: "Not allowed here.", slip: { print: () => {}, state } });
+      expect(footAlerts(el).map(text)).toEqual(["Not allowed here."]);
+      cleanupWidgets();
+    }
+    const el = await mount({ refusal: "Not allowed here." });
+    expect(footAlerts(el).map(text)).toEqual(["Not allowed here."]);
+  });
 
   it("offers no slip when the host gives none", async () => {
     const el = await mount();

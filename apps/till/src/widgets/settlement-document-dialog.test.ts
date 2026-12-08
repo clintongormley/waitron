@@ -1396,3 +1396,42 @@ it("on a phone on its side, lets the window's last line scroll clear of the Done
     await resetPage();
   }
 });
+
+it.each(["en", "es"] as const)(
+  "in %s, on Paid with the bills' check failed and a slip that could not print, says both on one refusal line and keeps Retry",
+  async (locale) => {
+    setLocale(locale);
+    const retried: string[] = [];
+    const { el } = await mountWidget<TillSettlementDocumentDialog>(
+      "till-settlement-document-dialog",
+      {
+        result: { ...invoiceOf("30.00"), invoiceType: "F2" },
+        paid: { amount: "30.00", method: "cash", change: "10.00", tip: "0.00" },
+        paidTable: {
+          table: "Table 4",
+          bill: "Bill 1",
+          checking: false,
+          retry: () => retried.push("bills"),
+        },
+        paymentSlip: { print: () => {}, state: "failed" },
+      },
+    );
+    const paid = el.shadowRoot!.querySelector("till-paid-screen")!;
+    await paid.updateComplete;
+    const alerts = [
+      ...paid.shadowRoot!.querySelectorAll('[role="alert"]'),
+      ...paid.querySelectorAll('[slot="message"][role="alert"], [slot="message"] [role="alert"]'),
+    ];
+    const words = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
+    expect(alerts.map(words)).toEqual([
+      `${t("paid.bills_read_failed").replace("{table}", "Table 4")} ${t("payment_slip.print_failed")}`,
+    ]);
+    expect(alerts[0]!.classList.contains("form-message")).toBe(true);
+    const retry = paid.querySelector<HTMLElement>("[data-items-paid-retry]")!;
+    expect(alerts[0]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      retry.getBoundingClientRect().top,
+    );
+    retry.click();
+    expect(retried).toEqual(["bills"]);
+  },
+);

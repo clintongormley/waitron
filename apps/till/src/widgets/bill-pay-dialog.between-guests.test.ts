@@ -993,11 +993,11 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
     el.refusal = { code: "take_payment.not_permitted", text: "Not allowed here." };
     await settle(el);
 
-    const message = root(el).querySelector('till-paid-screen [slot="message"]')!;
+    const message = inPaid(el, '.form-message[role="alert"]')!;
+    expect(message).not.toBeNull();
     expect(text(message)).toContain("Not allowed here.");
-    expect(message.querySelector('.form-message[role="alert"]')).not.toBeNull();
     const next = inPaid(el, "[data-pay-next]")!;
-    expect(message.assignedSlot?.closest("wt-foot-button-bar")).not.toBeNull();
+    expect(message.closest("wt-foot-button-bar")).not.toBeNull();
     expect(message.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       next.getBoundingClientRect().top,
     );

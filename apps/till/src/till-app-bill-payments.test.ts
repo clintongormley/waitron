@@ -4527,9 +4527,13 @@ describe("till-app: a bill that already holds money", () => {
       }
       if (state === "read failed") {
         expect(page.getByRole("button", { name: "Pay Bill 2 · Ana" }).query()).toBeNull();
-        expect(text(settlement.shadowRoot!.querySelector('[slot="message"] p'))).toBe(
-          "Could not check what is still owed on 4.",
-        );
+        expect(
+          text(
+            settlement
+              .shadowRoot!.querySelector("till-paid-screen")!
+              .shadowRoot!.querySelector(".form-message"),
+          ),
+        ).toBe("Could not check what is still owed on 4.");
         expect(
           settlement
             .shadowRoot!.querySelector('[slot="message"] wt-button')
