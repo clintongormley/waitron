@@ -9,7 +9,11 @@ replaces the version cleared at 18:19 (changes 1–4) and capped at 19:02 (about
 its box test and client change stay, the window's own reader is dropped, and the reader send is
 reshaped (see "Dropped from the earlier plan").
 
-Status: plan, not built; the re-plan needs the watcher's clearance. Lane L. Owner's "yes" to the
+Watcher cleared 22:47 with changes (a)–(f), folded here (lane L `questions.md`, "WATCHER 2026-12-08
+22:47").
+
+Status: plan, cleared by the watcher on 8 Dec 22:47; not built. Tasks 1, 2, 3 and 4a may be
+built now; Tasks 4b and 5 wait for the owner's answer on the drawings (§1). Lane L. Owner's "yes" to the
 feature, 8 Dec 11:43 (`~/waitron-campaign-shared/desk/done/20261208-1112-l-collection-window-reader.md`).
 
 **Outcome:** a guest comes back to pay the €52.00 a Left-unpaid bill still owes. Staff open it in
@@ -24,11 +28,16 @@ nothing was run but searches.
 
 | Screen | Frames | Approved | Set aside |
 | --- | --- | --- | --- |
-| The window, paying the bill | `~/waitron-campaign-shared/mockups/2026-12-08-collection-reader/proposed/` `P0-window`, `P0-counter` | 8 Dec 21:12 and 21:14 (desk `done/20261208-2108-b-a1957-1-reader-where.md`, `…-2-three-buttons.md`); named in DESIGN.md's Current drawings by `32e487f641` (#5635, 8 Dec 22:16) | The window's Cash / Card on the terminal row and its terminal fields in A1914's R1, R1-es and R6 |
-| Pay opened from the window; no reader ready; declined; Cash; Other card machine | the same folder: `P1-pay`, `P2-no-reader`, `P5-declined`, `P6-pay-cash`, `P7-pay-other-card` (P7 drawn to the Payment entry's `till/bd`) | as above | — |
-| At the reader; Paid | the same folder: `C3-at-reader`, `C4-paid` | as above (the entry names them) | — |
+| The window, paying the bill | `~/waitron-campaign-shared/mockups/2026-12-08-collection-reader/proposed/` `P0-window`, `P0-counter` | **Not yet approved by the owner**: drawn to the owner's 21:12 and 21:14 answers (desk `done/20261208-2108-b-a1957-1-reader-where.md`, `…-2-three-buttons.md`) and named in DESIGN.md's Current drawings by `32e487f641` (#5635, 8 Dec 22:16); the pictures themselves wait at desk `open/20261208-2210-b-a1957-one-pay-look.md` | The window's Cash / Card on the terminal row and its terminal fields in A1914's R1, R1-es and R6 |
+| Pay opened from the window; no reader ready; declined; Cash; Other card machine | the same folder: `P1-pay`, `P2-no-reader`, `P5-declined`, `P6-pay-cash`, `P7-pay-other-card` (P7 drawn to the Payment entry's `till/bd`) | as above: not yet approved | — |
+| At the reader; Paid | the same folder: `C3-at-reader`, `C4-paid` | as above: not yet approved (the entry names them) | — |
 | The rest of the window (three tiles, Back to results) | A1914's R1, R1-es, R6 (`mockups/2026-12-07-a1914-reopen-left-unpaid/`) | 7 Dec 19:15 and 21:48; tile words 21:47 (DESIGN.md Current drawings, #5621, `e6ca241e7a`) | R1's tile hints |
 | Pay's screens in general | DESIGN.md "Payment": `till/` `q` 1, `r`, `k` 2–4, `bd` | 26 Nov | `k` 1 |
+
+**What waits for the owner (watcher, 22:47, change a).** Tasks 1, 2, 3 and 4a are built now:
+they draw nothing that the #5635 pictures decide, beyond Pay's shared Other card machine screen,
+which the redesign spec already set (D2). Tasks 4b (the window's one button) and 5 (guide, backlog,
+pictures as built) wait for the owner's answer at desk `b-a1957-one-pay-look`.
 
 Also set aside: every option A frame (`A1`–`A6`), option C's `C0`, `C1`, `C2`, `C5`, `C6` (back
 label "Find a bill", `wrapBack`), and the earlier plan's Task 0 (three states of a reader inside
@@ -72,8 +81,10 @@ No new shared piece, string or format. One shared piece gains a user: `otherCard
   opens from Find a bill would draw one screen two ways, which lane rule 5 forbids. This finishes
   two of the three places named on the last line of the backlog's TILL-REDESIGN-1 entry
   (`docs/backlog.md:480-481`). That line then keeps only "ordinary Counter payments".
-  **For the watcher:** narrowing this to Find a bill alone is possible, but Pay would then look
-  different depending on where it was opened.
+  The owner already decided this: the redesign spec, approved 26 Nov,
+  `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md` §7.9 (line 415), says "The
+  list replaces today's typed machine name and the "Card taken on" question a venue with SumUp
+  sees."
 - **D3. Pay opens over the window on the window's own browser step**, as the window's Cash
   screen does today (it opens in place, `find-bill-dialog.ts:337-345`, with no navigation call).
   Pay's Back closes Pay and shows the window again.
@@ -142,7 +153,10 @@ Traced both ways, by reading.
 - **Pay's Other card machine today** (the older typed form, `presented-pay-dialog.ts:386-401`,
   `:488-506`) sends exactly the window's three fields (`presented-tender.ts:44-52`). Without Task 3,
   nothing at all would be lost. Both changes below come from the shared screen, the choice A1861
-  already made for Table and Counter Pay (frame `bd`).
+  already made for Table and Counter Pay (frame `bd`). Both were decided by the owner in the
+  redesign spec, `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md` §7.9
+  (line 415): "The list replaces today's typed machine name and the "Card taken on" question a
+  venue with SumUp sees."
 
 | What is recorded | The window today | Pay's Other card machine (shared screen) | Same or lost |
 | --- | --- | --- | --- |
@@ -184,6 +198,10 @@ Traced both ways, by reading.
 
 ## 7. Tasks (failing test first in each; watch it fail; then the code)
 
+Two PRs (watcher, 22:47, change e): **PR 1** is Task 3 with Task 2's machine-id field, so the order
+screen's Pay gets the venue's machine list; **PR 2** is Tasks 1, 4a, 4b and 5, with the rest of
+Task 2 (`dining` optional). §10 gives the order and sizes.
+
 1. **Box test, reader payment on a Left-unpaid bill** (kept from the cleared plan):
    `apps/server/src/find-bill-reader-collect.test.ts`, through the route, using the simulator's
    outcome (parsed at `bill-payments-api.ts:221-227`, simulator only, `:469-475`). Bill left unpaid
@@ -197,10 +215,10 @@ Traced both ways, by reading.
      shows the drawer check can see a job.
    - Part paid: €20.00 cash taken before Left unpaid, the remaining €32.00 by reader, `captured` →
      bill `settled`, `verifactu_records` count unchanged since before the reader payment.
-2. **Client:** `pay`'s `dining` becomes optional (`client.ts:372`); a found bill sends none, as
-   `collectOrder` sends none. `CardTender` gains `otherCardMachineId?`
-   (`api/payments-api.ts:129-135`). `#payWholeBill`'s retry key gains it (`client.ts:592-608`), as
-   it already holds every other tender field. Typecheck is the check here; Tasks 3 and 4a test the
+2. **Client.** In PR 2: `pay`'s `dining` becomes optional (`client.ts:372`); a found bill sends
+   none, as `collectOrder` sends none. In PR 1, with Task 3: `CardTender` gains
+   `otherCardMachineId?` (`api/payments-api.ts:129-135`), and `#payWholeBill`'s retry key gains it
+   (`client.ts:592-608`), as it already holds every other tender field. Typecheck is the check here; Tasks 3 and 4a test the
    request body.
 3. **Pay's Other card machine is the shared screen** (`presented-pay-dialog.ts`). The manual form
    (`:488-506`) and its button (`:530-540`) are replaced by `otherCardPay`, built as
@@ -272,6 +290,11 @@ Traced both ways, by reading.
      - **Timeout** → close Pay, reopen the bill from Find a bill → "sale.unconfirmed"; the next
        Charge resends the same `submissionId`.
      - **An answer after Pay closed** opens no Paid screen and shows nothing.
+     - **An unanswered cash payment** (watcher, 22:47, change d): a found bill whose cash payment
+       got no answer opens Pay in its locked view, headed "Confirm payment", with no Charge. Pay
+       draws that view from `.confirmation` (`presented-pay-dialog.ts:181`, `:587-638`), which the
+       app fills from `#unansweredWholePayments` by bill id (`till-app.ts:7759`), the same key
+       `#onFindBillPay` stores the window's payment under (`till-app.ts:6031-6032`).
    - **4b, the window.** `find-bill-dialog.ts` loses the method row, the cash screen, the card
      fields and their draft: `:61-65`, `:153-155`, `:159-163`, `:205-229`, `:239-263`,
      `:337-401`, `:565-637`, and the `sumUpConnected` / `confirmationTender` properties. Its main
@@ -294,14 +317,79 @@ Traced both ways, by reading.
        and the collection cases in `find-bill-dialog.unsaved.test.ts` and
        `find-bill-dialog.test.ts`. Pay's own suites already test that behaviour
        (`presented-pay-dialog.test.ts`, `.unsaved.test.ts`).
-     - The app tests that sent `find-bill-pay` (`till-app.test.ts`, 30 places; about 20 more across
-       `till-app-bill-payments`, `-handheld-pay`, `-copied-bill`, `-drafts`, `-pay-invoice`,
-       `-find-bill-reopen`, `-boot-and-counter`, `-parties-closing` and
-       `widgets/payment-leading-zeros.test.ts`) are moved to Pay with one shared helper: open the
-       window's Pay, then send Pay's event for that payment. What they assert about the request,
-       a resend and the outcome stays the same. Assertions that read the window's red line read
-       Pay's instead. Assertions about the typed machine name change to the machine id, because
-       that behaviour changes (Task 3).
+     - The app tests that send `find-bill-pay` are **not** moved onto Pay as a whole (watcher,
+       22:47, change c). Kept: only the cases for `#onFindBillPay`'s own work (`till-app.ts:6019-6126`),
+       now driven through one shared helper (open the window's Pay, then send Pay's event for that
+       payment); what they assert about the request, a resend and the outcome stays the same:
+       - hold check: `till-app-bill-payments.test.ts` "A773 an unknown partial payment blocks a
+         second whole payment through %s", "a whole payment through %s is refused while a part
+         payment is out" and "a whole payment through %s, refused for a part payment that got no
+         answer after its dialog closed, says to reopen that payment" (their `find-bill-pay` rows);
+         `till-app-handheld-pay.test.ts` "a whole payment from find-bill refused for a share that
+         got no answer names the handheld's Pay, which reopens the share on Check again";
+       - edit and invoice details: `till-app.test.ts` "A773 Find a bill refuses missing table edit
+         metadata before collection", "A773 Find a bill shows %s and permits a fresh collection
+         after a confirmed refusal", "A773 Find a bill does not collect a different bill through an
+         old confirmation", "A773 Find a bill never replays an unanswered payment through a
+         different selected bill"; `till-app-drafts.test.ts` "flushes local dishes before Find a
+         bill collects, without sending them"; `till-app-pay-invoice.test.ts` "Find bill says so,
+         reads the bill again, and then pays a receipt";
+       - resending an unanswered payment: `till-app.test.ts` "Find a bill still reopens a
+         collection sent with no answer while payments wait for the time", "A773 Find a bill
+         retains the original collection tender and edit after a lost answer", "Find a bill resends
+         the same collection after no answer", "A773 Find a bill ignores a collection answer from a
+         replaced API", "A773 Find a bill keeps the original request through a retry authentication
+         refusal", "A773 reopening a collection keeps its original amount and tender after a fresh
+         changed read", "A773 Find a bill retries its original unanswered request through a
+         replacement API", "Pay on a waiting order whose collection from Find a bill got no answer
+         still loads it while payments wait for the time"; `till-app-bill-payments.test.ts` "A773
+         reopens the original %s whole payment in Find a bill after a settled=%s read" and "A773
+         table Pay replays Find collection after partial=%s refresh";
+       - Paid screen: `till-app.test.ts` "Find a bill collects an existing debt and offers a
+         duplicate receipt" and "a Find a bill payment shows its ticket and the next sale can be
+         paid"; `till-app-handheld-pay.test.ts` "collecting a bill through Find a bill on a
+         handheld opens the document choice";
+       - list refresh: `till-app-boot-and-counter.test.ts` "does not reload the waiting list for a
+         found bill payment answered after sign-out".
+     - Deleted: the cases for typing a payment into the window, each with the Pay test that covers
+       it (Pay's refusals come from `#counterRefusal`, `till-app.ts:11602-11616`):
+       - `till-app.test.ts` "keeps Find a bill open with a refusal when collection fails"
+         (`fiscal.foreign_recipient_unsupported`) → `till-app-handheld-pay.test.ts` "a cash send
+         refused as %o says %s, as the pay card does", which covers other codes; no Pay test found
+         for this code.
+       - `till-app.test.ts` "keeps Find a bill open saying a card payment is in progress when
+         refused order.payment_in_flight" → the same `till-app-handheld-pay.test.ts` case, its
+         `order.payment_in_flight` row.
+       - `till-app.test.ts` "tells the operator when Find a bill collection is refused for payment
+         permission" → the same case, its `authorization.not_permitted` row.
+       - `till-app.test.ts` "Find a bill names a box handing over on a hand-keyed card collection
+         only when no earlier send went unanswered" → no Pay test found for a first hand-keyed
+         send; `till-app-handheld-pay.test.ts` "a card on the reader refused by a box handing over
+         names the handover only when no earlier tap went unanswered" (reader) and "a hand-keyed
+         card resend refused by a box handing over stays locked as unconfirmed without reporting a
+         terminal charge" (resend) cover its neighbours.
+       - `till-app.test.ts` "Find a bill says no box is taking sales on a $method collection the
+         till refuses itself, only when no earlier send went unanswered" →
+         `till-app-handheld-pay.test.ts` "a sheet send of $method the till refuses itself while no
+         box answers says no box is taking sales" and "a %s resend the till refuses itself while no
+         box answers stays locked as unconfirmed, and goes out with the same id once one answers".
+       - `till-app.test.ts` "Find a bill sends no guests, so the server keeps its own" → no Pay
+         test found.
+       - `till-app.test.ts` "a selected invoice's double Pay starts only one collection" →
+         `widgets/presented-pay-dialog.test.ts` "while busy, Take payment is loading and nothing
+         more is asked".
+       - `till-app.test.ts` "A773 Find a bill retains the debt and approved refusal when unsent
+         dishes block collection" → no Pay test found (`till-app-bill-payments.test.ts` "keeps the
+         shown bill and approved simple refusal after %s refuses" covers Table Pay, not this Pay).
+       - `till-app-copied-bill.test.ts` "asks when Find bill's Pay is refused for an unanswered
+         copied bill, reading the bill first" → `till-app-copied-bill.test.ts` "asks when the
+         placed bill's %s payment is refused for an unanswered copied bill, and closes its
+         payment".
+       - `till-app-boot-and-counter.test.ts` "does not show a found-bill refusal to the next
+         operator" → no Pay test found.
+       - `widgets/payment-leading-zeros.test.ts` "sends %s as canonical cash when collecting a
+         found bill" → no Pay test found (`widgets/cash-pay.test.ts` "checks %j handed over against
+         %j due" accepts "05,50" but does not check what is sent).
 5. **Guide, backlog, pictures.**
    - English guide `apps/server/src/guide/en/table-service.md:142-144`: "For a presented order
      without a receipt, an ordinary Counter payment or Find a bill, enter the machine name by
@@ -329,46 +417,61 @@ Traced both ways, by reading.
 - **New:** Pay's shared Other card machine screen (Task 3), the window's one button (4b), and the
   guide and backlog changes.
 
-## 9. Not settled by reading
+## 9. Settled by the watcher (22:47)
 
-1. **The watcher's 18:19 change 2, adapted.** After a reader timeout, reopening the bill shows it
-   pending and the next Charge resends the same submission (both tested in 4a). **A reload is not
-   blocked**, just as it is not on Pay's table path: `#busyForReload` (`till-app.ts:783-795`)
+1. **No reload block after a reader timeout: accepted as recommended** (change f). Reopening the
+   bill shows the payment pending and the next Charge resends the same submission (both tested in
+   4a). A reload is not blocked, as on Pay's table path: `#busyForReload` (`till-app.ts:783-795`)
    reads `#unansweredWholePayments`, not `#unknownCardOutcome`. After a reload the box still holds
-   the pending payment, and the client refuses a new one (`client.ts:647-648`). Watcher: accept
-   this, or ask for `#unknownCardOutcome` in `#busyForReload`? That would change Pay's table path
-   too.
-2. **A collection bill that owes €0.00.** Today Collect takes it at once with no cash screen
-   (`find-bill-dialog.ts:351`, `:358`; tested at `find-bill-dialog.cash.test.ts:225`). What Pay
-   does at €0.00 I have not traced to the box (the client treats a zero-total bill as a zero
-   contribution, `client.ts:660-663`). Default: at €0.00 the window's Pay sends what Collect sends
-   today without opening Pay. That keeps `takesCash` and `takesManualCard` on the window and the
-   €0.00 test (moved into `find-bill-dialog.test.ts`). If the watcher prefers Pay at €0.00 too, a
-   4a case settles it first.
-3. **Where Pay sits on a wide till over the window.** The window's cash screen docks into the order
-   column (`find-bill-dialog.ts:76-79`, `:415`). Pay passes `panelInset` from
-   `#payOrderPanePlacement` (`till-app.ts:7736`). The 1280 px picture in Task 5 settles which one
-   it should use.
-4. **Rule 4:** no new refusal sentence. Pay's reader timeout words end with a next-step sentence
-   (`strings.ts:1147`). That sentence is left for A1958, as the watcher ruled at 18:19.
+   the pending payment, and the client refuses a new one (`client.ts:647-648`).
+2. **A collection bill that owes €0.00: accepted as recommended** (change f). The window's Pay
+   sends what Collect sends today, at once, without opening Pay (today: `find-bill-dialog.ts:351`,
+   `:358`; tested at `find-bill-dialog.cash.test.ts:225`). So the window keeps `takesCash` and
+   `takesManualCard`, and the €0.00 test moves into `find-bill-dialog.test.ts`.
+3. **Where Pay sits over the window on a wide till: accepted as recommended** (change f). The
+   1280 px picture in Task 5 settles whether Pay uses the window's docking into the order column
+   (`find-bill-dialog.ts:76-79`, `:415`) or the `panelInset` Pay takes from
+   `#payOrderPanePlacement` (`till-app.ts:7736`).
+4. **Pay's Other card machine everywhere, not Find a bill only: dropped as a question** (change b).
+   The redesign spec §7.9 already decides it (D2).
+
+Rule 4: no new refusal sentence. Pay's reader timeout words end with a next-step sentence
+(`strings.ts:1147`). That sentence is left for A1958, as the watcher ruled at 18:19.
 
 ## 10. Tests, size, risk, landing
 
-- **Tests:** about 350 new lines. Task 1 about 120, Task 3 about 50, Task 4a about 130, Task 4b
-  about 30 plus a helper of about 25. Moving the existing app tests to Pay changes about 50 call
-  sites, with roughly the same number of lines. Deleted with the code: about 315 lines of
-  `find-bill-dialog.cash.test.ts`, plus the collection cases in the window's other suites. These
-  are estimates from the file list, not measured.
-- **Production:** about 165 lines added (`found-bill-pay.ts` about 60, `till-app.ts` at most 25,
-  `presented-pay-dialog.ts` about 45, the window about 15, client and types about 3, guide about 8)
-  and about 230 removed (the window about 200, its strings 8, Pay's typed-name form about 20). That
-  is about 65 lines fewer overall. Estimate.
-- **Order:** 1 and 2 (independent), then 3, then 4a, then 4b, then 5. Each is one implementer's
-  dispatch.
+Sizes are estimates from the file list, not measured.
+
+- **PR 1, `feat/a1945-1-other-card-machine`: Task 3 and Task 2's machine-id field.** Built now.
+  - Tests: about 50 new lines (Task 3).
+  - Production: about 50 added (`presented-pay-dialog.ts` about 45, `CardTender` and the retry key
+    about 2, and the few `till-app.ts` lines Task 3 lists: the machine list into both renders, the
+    reread after a removed-machine refusal, the remembered machine) and about 20 removed (Pay's
+    typed-name form). The `till-app.ts` lines come out of the same 29 left under its cap (§4), so
+    PR 2 has fewer.
+  - Docs: the `otherCardPay` entries in `docs/developers/shared-pieces.md` and `design-system.md`.
+    **Open for the watcher:** the English guide's sentence (`table-service.md:142-144`) and the
+    backlog line (`docs/backlog.md:480-481`) also name "a presented order without a receipt",
+    which PR 1 changes; as split, Task 5 updates them only in PR 2.
+- **PR 2, `feat/a1945-2-find-bill-pay`: Tasks 1, 4a, 4b and 5, and Task 2's `dining`.** Tasks 1, 2
+  and 4a are built now; 4b and 5 wait for the owner's answer on the drawings (§1), and the PR opens
+  after them.
+  - Tests: about 320 new lines (Task 1 about 120, Task 4a about 145 with change d's case, Task 4b
+    about 30 plus a helper of about 25). The kept app cases in Task 4b change their open step to the
+    helper, with roughly the same number of lines. Deleted: the 11 app cases Task 4b lists, about
+    315 lines of `find-bill-dialog.cash.test.ts`, and the collection cases in the window's other
+    suites.
+  - Production: about 110 added (`found-bill-pay.ts` about 60, `till-app.ts` at most 25 less what
+    PR 1 used, the window about 15, `dining` about 1, guide about 8) and about 210 removed (the
+    window about 200, its strings 8).
+- **Both:** about 370 new test lines, about 20 over the 19:02 cap of about 350, from change d's case.
+  Production about 160 added and 230 removed, about 70 fewer overall.
+- **Order:** PR 1 (Task 3 with the machine-id field). PR 2: Tasks 1 and 2's `dining`
+  (independent), then 4a, then 4b, then 5. Each task is one implementer's dispatch.
 - **Risk triggers:** payments (a card is charged) and fiscal (it settles an issued invoice). Full
   review path, with two Codex run-it seats.
 - **Migration:** none. **Box code:** none expected (Task 1 tests existing code).
-- **Lands:** the owner (lane L, payments).
+- **Lands:** the owner, both PRs (lane L, payments).
 - **Overlap:** the one refund window plan moves only where Reopen bill sends a bill ("It is not
-  A1914's Find a bill screen", `docs/superpowers/plans/2026-12-08-one-refund-window.md:1287`). Both
-  PRs edit `find-bill-dialog.ts`; the second to land rebases.
+  A1914's Find a bill screen", `docs/superpowers/plans/2026-12-08-one-refund-window.md:1287`). This
+  plan's PR 2 and that plan's PR both edit `find-bill-dialog.ts`; the second to land rebases.
