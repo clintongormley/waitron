@@ -5,8 +5,9 @@ import {
   cleanupWidgets,
   expectNoA11yViolations,
   mountWidget,
+  segmentedButton,
 } from "./test-helpers.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import type { UnservedDish } from "../api/finish-table-types.js";
 import "./finish-table-dialog.js";
 import type { TillFinishTableDialog } from "./finish-table-dialog.js";
@@ -93,9 +94,15 @@ for (const locale of ["en-GB", "es-ES"]) {
         await el.updateComplete;
         expect(root.querySelector("wt-form-actions")!.error).not.toBe("");
         await expectNoA11yViolations(host);
+        const preparation = root.querySelector("wt-segmented-control")!;
+        const question = page.getByRole("radiogroup", { name: t("cancel_item.preparation") });
+        await expect.element(question).toHaveAttribute("aria-invalid", "true");
+        const yes = segmentedButton(root, "wt-segmented-control", "yes")!;
+        await expect.poll(() => preparation.shadowRoot!.activeElement).toBe(yes);
         await userEvent.click(
-          page.elementLocator(root.querySelector<HTMLElement>('input[value="no"]')!),
+          page.elementLocator(segmentedButton(root, "wt-segmented-control", "no")!),
         );
+        await expect.element(question).not.toHaveAttribute("aria-invalid");
         root.querySelector("wt-combobox")!.dispatchEvent(
           new CustomEvent("wt-change", {
             detail: { value: "other" },

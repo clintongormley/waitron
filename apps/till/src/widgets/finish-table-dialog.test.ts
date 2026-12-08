@@ -5,7 +5,13 @@ import type { AdjustmentReason } from "../api/payments-api.js";
 import type { UnservedDish } from "../api/finish-table-types.js";
 import { es } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
-import { panelBackButton, cleanupWidgets, mountWidget } from "./test-helpers.js";
+import {
+  panelBackButton,
+  cleanupWidgets,
+  mountWidget,
+  segmentedButton,
+  segmentedButtons,
+} from "./test-helpers.js";
 import "./finish-table-dialog.js";
 import { dialogOpenUnder } from "./track-dialog.js";
 
@@ -77,6 +83,17 @@ async function mount(props: Partial<Dialog> = {}) {
 const root = (el: Dialog) => el.shadowRoot!;
 const button = (el: Dialog) =>
   root(el).querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button[data-confirm]")!;
+const preparation = (lineId: string) => `[data-dish="${lineId}"] wt-segmented-control`;
+const preparationAnswers = (el: Dialog, lineId: string) =>
+  segmentedButtons(root(el), preparation(lineId)).map((option) =>
+    option.getAttribute("aria-checked"),
+  );
+async function answerPreparation(el: Dialog, lineId: string, value: "yes" | "no") {
+  await userEvent.click(
+    page.elementLocator(segmentedButton(root(el), preparation(lineId), value)!),
+  );
+  await el.updateComplete;
+}
 async function click(el: Dialog, selector: string) {
   await userEvent.click(
     page.elementLocator(panelBackButton(root(el).querySelector<HTMLElement>(selector)!)),
@@ -190,12 +207,22 @@ it.each([true, false])(
     const el = await mount({ dishes: [dish("flan", "fired")] });
     await reason(el);
     const calls = collect(el);
+    expect(preparationAnswers(el, "flan")).toEqual(["false", "false"]);
     expect(button(el).disabled).toBe(true);
     expect(root(el).querySelector('input[name="refund"]')).toBeNull();
-    await click(el, `input[value="${started ? "yes" : "no"}"]`);
-    expect(root(el).querySelector<HTMLInputElement>('input[name="refund"]')!.checked).toBe(
-      !started,
-    );
+    const refundTick = () =>
+      root(el).querySelector<HTMLInputElement>('input[name="refund"]')!.checked;
+    await answerPreparation(el, "flan", started ? "yes" : "no");
+    expect(refundTick()).toBe(!started);
+    if (!started) {
+      expect(button(el).textContent).toContain("Cancel and refund €5.50");
+      await answerPreparation(el, "flan", "yes");
+      expect(refundTick()).toBe(false);
+      expect(button(el).textContent?.trim()).toBe("Cancel");
+      await answerPreparation(el, "flan", "no");
+      expect(refundTick()).toBe(true);
+      expect(button(el).textContent).toContain("Cancel and refund €5.50");
+    }
     await click(el, "[data-confirm]");
     expect(calls).toEqual([
       {
@@ -214,6 +241,20 @@ it.each([true, false])(
     ]);
   },
 );
+it("keeps each dish's preparation answer and waits for every answer before cancelling", async () => {
+  const el = await mount({ dishes: [dish("flan", "fired"), dish("croquetas", "fired")] });
+  await reason(el);
+  expect(preparationAnswers(el, "flan")).toEqual(["false", "false"]);
+  expect(preparationAnswers(el, "croquetas")).toEqual(["false", "false"]);
+  await answerPreparation(el, "flan", "yes");
+  expect(preparationAnswers(el, "flan")).toEqual(["true", "false"]);
+  expect(preparationAnswers(el, "croquetas")).toEqual(["false", "false"]);
+  expect(button(el).disabled).toBe(true);
+  await answerPreparation(el, "croquetas", "no");
+  expect(preparationAnswers(el, "flan")).toEqual(["true", "false"]);
+  expect(preparationAnswers(el, "croquetas")).toEqual(["false", "true"]);
+  expect(button(el).disabled).toBe(false);
+});
 it("lets staff change each refund tick and sums the selected dish amounts exactly", async () => {
   const el = await mount();
   await reason(el);
@@ -490,7 +531,7 @@ it("locks the unanswered fields while keeping the same confirmation available fo
 
 it("emits a collection with no reason chosen and no answer given", async () => {
   const el = await mount({ dishes: [dish("flan", "fired")], reasons: [house] });
-  expect(root(el).querySelector<HTMLInputElement>('input[value="no"]')!.checked).toBe(false);
+  expect(preparationAnswers(el, "flan")).toEqual(["false", "false"]);
   expect(root(el).querySelector("wt-combobox")!.value).toBe("");
   const choices = collect(el);
   const collected = collections(el);

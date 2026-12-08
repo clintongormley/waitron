@@ -16,6 +16,7 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
+import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
@@ -71,15 +72,10 @@ export class TillFinishTableDialog extends LitElement {
         gap: var(--wt-space-2);
         min-height: var(--wt-tap-min);
       }
-      input[type="radio"] {
-        accent-color: var(--wt-color-primary);
-        flex: none;
-      }
       .finish-footer wt-form-actions {
         padding-inline: var(--wt-space-4);
       }
-      .required,
-      .error {
+      .required {
         color: var(--wt-color-danger);
       }
     `,
@@ -392,21 +388,31 @@ export class TillFinishTableDialog extends LitElement {
                       ${t("cancel_item.preparation")}
                       <span class="required" aria-hidden="true">*</span>
                     </legend>
-                    ${[true, false].map(
-                      (started) =>
-                        html`<label
-                          ><input
-                            type="radio"
-                            required
-                            name=${`preparation-${dish.lineId}`}
-                            value=${started ? "yes" : "no"}
-                            .checked=${choice?.preparationStarted === started}
-                            ?disabled=${this.#busy() || this.confirmationLocked}
-                            @change=${() => this.#preparation(dish, started)}
-                          />${t(started ? "cancel_item.yes" : "cancel_item.no")}</label
-                        >`,
-                    )}
-                    ${this.attempted && choice?.preparationStarted === null ? html`<p class="error" role="alert">${t("cancel_item.preparation")}</p>` : nothing}
+                    <wt-segmented-control
+                      hide-label
+                      .label=${t("cancel_item.preparation")}
+                      .options=${[
+                        { value: "yes", label: t("cancel_item.yes") },
+                        { value: "no", label: t("cancel_item.no") },
+                      ]}
+                      .value=${live(
+                        choice?.preparationStarted == null
+                          ? ""
+                          : choice.preparationStarted
+                            ? "yes"
+                            : "no",
+                      )}
+                      .error=${
+                        this.attempted && choice?.preparationStarted === null
+                          ? t("cancel_item.preparation")
+                          : ""
+                      }
+                      .disabled=${this.#busy() || this.confirmationLocked}
+                      @wt-change=${(event: CustomEvent<{ value: "yes" | "no" }>) => {
+                        event.stopPropagation();
+                        this.#preparation(dish, event.detail.value === "yes");
+                      }}
+                    ></wt-segmented-control>
                   </fieldset>`
                 : html`<p data-preparation>
                     ${t("finish_table.preparation_known").replace("{answer}", () =>

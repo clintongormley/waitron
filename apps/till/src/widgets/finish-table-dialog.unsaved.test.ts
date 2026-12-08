@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController } from "@waitron/ui";
-import { panelBackButton, cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { panelBackButton, cleanupWidgets, mountWidget, segmentedButton } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import type { UnservedDish } from "../api/finish-table-types.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
@@ -90,11 +90,11 @@ async function question(app: FinishLeaveApp) {
   return q;
 }
 async function answer(form: TillFinishTableDialog) {
-  await userEvent.click(
-    page.elementLocator(form.shadowRoot!.querySelector<HTMLElement>('input[value="no"]')!),
-  );
+  await userEvent.click(page.elementLocator(noAnswer(form)));
   await form.updateComplete;
 }
+const noAnswer = (form: TillFinishTableDialog) =>
+  segmentedButton(form.shadowRoot!, "wt-segmented-control", "no")!;
 it.each(["Back", "Escape"])(
   "%s protects the preparation answer and refund choice; Keep retains and Discard closes",
   async (action) => {
@@ -109,9 +109,7 @@ it.each(["Back", "Escape"])(
     expect(app.closes).toBe(0);
     q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
     await expect.poll(() => q.open).toBe(false);
-    expect(form.shadowRoot!.querySelector<HTMLInputElement>('input[value="no"]')!.checked).toBe(
-      true,
-    );
+    expect(noAnswer(form).getAttribute("aria-checked")).toBe("true");
     expect(form.shadowRoot!.querySelector<HTMLInputElement>('input[name="refund"]')!.checked).toBe(
       true,
     );
@@ -136,7 +134,7 @@ it("disconnect cancels a pending leave answer and reconnect keeps the original b
   expect(unload()).toBe(false);
   app.shadowRoot!.appendChild(form);
   await form.updateComplete;
-  expect(form.shadowRoot!.querySelector<HTMLInputElement>('input[value="no"]')!.checked).toBe(true);
+  expect(noAnswer(form).getAttribute("aria-checked")).toBe("true");
   expect(unload()).toBe(true);
 });
 it("new observed food retires an old leave choice and resets its answers", async () => {
@@ -152,9 +150,7 @@ it("new observed food retires an old leave choice and resets its answers", async
   await expect.poll(() => q.open).toBe(false);
   discard.click();
   expect(app.closes).toBe(0);
-  expect(form.shadowRoot!.querySelector<HTMLInputElement>('input[value="no"]')!.checked).toBe(
-    false,
-  );
+  expect(noAnswer(form).getAttribute("aria-checked")).toBe("false");
   expect(unload()).toBe(false);
 });
 it("required reason notes are staged and returning to the opened note clears the warning", async () => {
