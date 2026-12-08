@@ -1166,3 +1166,32 @@ test("a card section looks like a raised wt-card", async () => {
   expect(look(section).background).toBe("rgb(2, 3, 4)");
   expect(look(section).padding).toEqual(["19px", "19px", "19px", "19px"]);
 });
+
+test("a closing section keeps shrinking towards nothing rather than growing back", async () => {
+  const el = (await mount(
+    '<wt-disclosure heading="Kitchen" open><div style="height: 200px">body</div></wt-disclosure>',
+  )) as import("./wt-disclosure.js").WtDisclosure;
+  const body = el.shadowRoot!.querySelector<HTMLElement>(".body")!;
+  el.open = false;
+  await el.updateComplete;
+  const closing = await pauseHeightTransition(body);
+  closing.currentTime = Number(closing.effect!.getTiming().duration) / 2;
+  const midway = body.getBoundingClientRect().height;
+  await frames(2);
+  expect(body.style.height).toBe("0px");
+  expect(body.getBoundingClientRect().height).toBeLessThanOrEqual(midway);
+  await finishHeightTransition(body, closing);
+  expect(body.hidden).toBe(true);
+});
+
+test("a section moved before its close starts to move ends closed, with its summary showing", async () => {
+  const { wrapper, el, body } = await mountClosingInWrapper();
+  el.remove();
+  wrapper.append(el);
+  await frames(2);
+  await el.updateComplete;
+  expect(body.hidden).toBe(true);
+  expect(body.classList.contains("animating")).toBe(false);
+  expect(body.style.height).toBe("");
+  expect(el.shadowRoot!.querySelector("[part=summary]")).not.toBeNull();
+});
