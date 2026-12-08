@@ -6,7 +6,7 @@ import { elapsedAgo, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { SentRow, SentRowState, SentSectionTitle } from "../state/sent-sections.js";
 import { type BillDiscountsView, discountsUnder } from "./bill-discount-row.js";
-import { countedExtraText, quantityText, sentQuantityText } from "./dish-format.js";
+import { countedExtraText, sentQuantityText } from "./dish-format.js";
 import { GRIP_WIDTH, rowMore, rowNote, rowTextStyles } from "./row-text.js";
 import "./fired-ago.js";
 
@@ -121,8 +121,8 @@ export function sentRow(view: SentRowView): TemplateResult {
   const served =
     row.left.length > 0 && row.served !== "0"
       ? t("table.row_served_of")
-          .replace("{served}", quantityText(row.served))
-          .replace("{quantity}", quantityText(row.quantity))
+          .replace("{served}", sentQuantityText(dish, row.served))
+          .replace("{quantity}", sentQuantityText(dish, row.quantity))
       : undefined;
   const contents = html`${cells(dish, row.quantity, view.marks, [
       ...view.options,

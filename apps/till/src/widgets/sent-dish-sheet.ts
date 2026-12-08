@@ -291,10 +291,13 @@ export function sentSliceState(
 }
 
 /** "{served} of {quantity} served". */
-export function servedOfText({ served, quantity }: SentWindowCount): string {
+export function servedOfText(
+  { served, quantity }: SentWindowCount,
+  dish: Parameters<typeof sentQuantityText>[0],
+): string {
   return t("table.row_served_of")
-    .replace("{served}", quantityText(served))
-    .replace("{quantity}", quantityText(quantity));
+    .replace("{served}", sentQuantityText(dish, served))
+    .replace("{quantity}", sentQuantityText(dish, quantity));
 }
 
 /** The which-part step for `action`: `unserved` and `served` are the row's two parts. */

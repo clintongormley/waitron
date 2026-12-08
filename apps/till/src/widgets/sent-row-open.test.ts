@@ -155,6 +155,27 @@ it("reads 1 of 3 served on one line of 3 and on three identical lines of 1", asy
   expect(serves).toEqual([{ items: [{ lineId: "burger-2", quantity: "1" }] }]);
 });
 
+it.each(["en", "es"] as const)(
+  "reads a part-served measured dish's count with its unit (%s)",
+  async (locale) => {
+    setLocale(locale);
+    const el = await mount(
+      sentCurrent([
+        sentDish("juice", {
+          quantity: "250.000",
+          servedQuantity: "100.000",
+          countsWholePortions: false,
+          unitName: { en: "ml", es: "ml" },
+        }),
+      ]),
+    );
+    const li = find(el, toggle("juice"))!.closest("li")!;
+    expect(text(li.querySelector(".row-more")!)).toBe(
+      t("table.row_served_of").replace("{served}", "100 ml").replace("{quantity}", "250 ml"),
+    );
+  },
+);
+
 it("Serve 1 on one line showing 3 sends 1, and Serve 3 sends all of it", async () => {
   const el = await mount(sentCurrent([sentDish("bravas", { quantity: "3.000" })]));
   const serves = collect(el, "serve-lines");

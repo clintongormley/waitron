@@ -3948,7 +3948,7 @@ export class TillTableOrderScreen extends LitElement {
               </p>
               ${
                 partlyServed(pending.shown)
-                  ? html`<p class="serve-so-far">${servedOfText(pending.shown)}</p>`
+                  ? html`<p class="serve-so-far">${servedOfText(pending.shown, pending.row)}</p>`
                   : nothing
               }
               <div class="split-stepper">
