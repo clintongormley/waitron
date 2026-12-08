@@ -1112,7 +1112,7 @@ describe("till-app: reopening a printed bill", () => {
     await expect.poll(() => tableOrder(el)!.orderId).toBe("wo-split");
   });
 
-  it("a split with its unserved dishes stopped, refused for the refund permission, still stops them when sent with the approver's PIN", async () => {
+  it("a split refused for its unserved dishes, then for the refund permission once they are stopped, sends the approver's PIN with the stop", async () => {
     let sends = 0;
     const server = billServer(async () => {
       sends++;
@@ -1132,20 +1132,27 @@ describe("till-app: reopening a printed bill", () => {
       .mockResolvedValue([{ personId: "ref-1", displayName: "Marta" }]);
     const { el } = await openSplit({ ...server, listRefundAuthorizers });
     await confirmSplit(el);
+    expect(approval(el)).toBeNull();
     dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-split-stop-unserved]")!.click();
     await flush(el, 8);
 
+    expect(listRefundAuthorizers).toHaveBeenCalledOnce();
     emit(approval(el)!, "override-confirm", { personId: "ref-1", pin: "4321" });
     await flush(el, 8);
 
-    expect(server.splitAfterPrint.mock.calls[2]).toEqual([
-      "wo-check",
-      {
-        signal: expect.any(AbortSignal),
-        stopUnserved: true,
-        override: { personId: "ref-1", pin: "4321" },
-      },
+    expect(server.splitAfterPrint.mock.calls).toEqual([
+      ["wo-check", { signal: expect.any(AbortSignal) }],
+      ["wo-check", { signal: expect.any(AbortSignal), stopUnserved: true }],
+      [
+        "wo-check",
+        {
+          signal: expect.any(AbortSignal),
+          stopUnserved: true,
+          override: { personId: "ref-1", pin: "4321" },
+        },
+      ],
     ]);
+    expect(listRefundAuthorizers).toHaveBeenCalledOnce();
     expect(doneText(el)).toBe(SPLIT_DONE);
   });
 
