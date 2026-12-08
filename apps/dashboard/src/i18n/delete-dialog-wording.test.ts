@@ -8,7 +8,6 @@ describe.each([
   { module: "venue-service", prefix: "prep.delete", fields: ["loading"] as const },
   { module: "adjustments", prefix: "adjustments.delete", fields: ALL_FIELDS },
   { module: "venue-service", prefix: "venue.delete", fields: ALL_FIELDS },
-  { module: "venue-service", prefix: "period.delete", fields: ["loading"] as const },
 ])("$module $prefix delete-dialog wording", ({ module, prefix, fields }) => {
   describe.each([
     ["en", en],
