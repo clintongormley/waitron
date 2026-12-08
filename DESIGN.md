@@ -806,7 +806,8 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   `2026-11-27-discounts-as-bill-lines-design.md`. Approved 29 Nov (desk
   `done/20261129-0715-B-a1621-6b-frames.md`).
 - **Counter after part of an order is paid:** `mockups/2026-12-04-counter-part-payment/png/` `B-*`,
-  `s4a-*`. No spec. Approved 4 Dec (its `NOTES.md`).
+  `s4a-*`. No spec. Approved 4 Dec (its `NOTES.md`); on 5 Dec `s4a`'s muted "… was paid as No. 42."
+  line went: the order shows only its rows and total (desk `done/20261205-0506-h-o10d-till-rounds.md`).
 - **After payment (Find a bill, receipt, refund, change how paid):** `till/` `be`, `bf`, `bg`,
   `bh`; overpaid bills' settle view `mockups/2026-12-02-overpaid-bills-simpler/6b-settle-*`. Find
   a bill is one results list, `be`'s rows; there is no separate Overpaid section, and overpaid bills
