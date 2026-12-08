@@ -1224,18 +1224,34 @@ describe("refusals that name a way out the product already has", () => {
   it.each([
     ["en", "en-GB", /install|support|manager/i, "Do not charge the card again."],
     ["es", "es-ES", /instal|soporte|encargad|gerente/i, "No vuelvas a cobrar la tarjeta."],
+    ["ca-ES", "ca-ES", undefined, "No tornis a cobrar la targeta."],
+    ["ca-ES-valencia", "ca-ES-valencia", undefined, "No tornes a cobrar la targeta."],
   ] as const)(
-    "sends %s readers of a bill payment that could not be recorded to Check with provider, never elsewhere or to a second charge",
+    "uses the payment check labels and warns against a second charge in %s",
     (lang, locale, elsewhere, noSecondCharge) => {
       const text = alertMessage("payment.bill_settle_failed", { amount: "12.00" }, lang);
       for (const label of [
         "nav.check_card_payments",
         "payments.bill.heading",
         "payments.bill.check",
+        "nav.group.reports",
       ] as const) {
         expect(text, label).toContain(t(label, locale));
       }
       expect(text).toContain(noSecondCharge);
+      if (lang === "ca-ES" || lang === "ca-ES-valencia") {
+        const messages = [
+          alertMessage("payment.pending_outcome_unactionable", { paymentRef: "payment-1" }, lang),
+          alertMessage("payment.reconcile_held", { count: 1 }, lang),
+          alertMessage("payment.reconcile_held", { count: 2 }, lang),
+        ];
+        for (const message of messages) {
+          for (const label of ["payments.checks_title", "nav.group.reports"] as const) {
+            expect(message, label).toContain(t(label, locale));
+          }
+        }
+        return;
+      }
       expect(text).toContain(
         lang === "en"
           ? "If recording keeps failing, this is a fault"
@@ -1249,6 +1265,29 @@ describe("refusals that name a way out the product already has", () => {
       expect(text).not.toMatch(elsewhere);
     },
   );
+
+  it("uses the Valencian verb form for a card amount mismatch", () => {
+    expect(alertMessage("payment.capture_mismatch", {}, "ca-ES")).toBe(
+      "L’import de la targeta no coincideix.",
+    );
+    expect(alertMessage("payment.capture_mismatch", {}, "ca-ES-valencia")).toBe(
+      "L’import de la targeta no coincidix.",
+    );
+  });
+
+  it("uses Valencian wording for a payment without a recorded match", () => {
+    expect(
+      alertMessage("payment.reconcile_missing_local", { count: 2 }, "ca-ES-valencia"),
+    ).toContain("sense cap pagament completat que hi corresponga ací");
+  });
+
+  it("inherits Catalan for the Valencian SumUp partner key alert", () => {
+    expect(
+      alertMessage("payment.affiliate_rejected", { paymentRef: "ref-key" }, "ca-ES-valencia"),
+    ).toBe(
+      "SumUp ha rebutjat la clau de soci de Waitron per al pagament ref-key. Waitron ho ha tornat a intentar sense la clau.",
+    );
+  });
 
   it.each([
     [
