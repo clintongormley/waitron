@@ -1,10 +1,10 @@
 import { css } from "lit";
-import { firstReadNoticeBaseStyles } from "@waitron/ui/src/first-read-notice.js";
+import { FirstListRead } from "../widgets/first-list-read.js";
 
 export type ListLayout = "narrow" | "wide";
 
 export const menuListStyles = css`
-  ${firstReadNoticeBaseStyles}
+  ${FirstListRead.styles}
   h1 {
     margin: 0 0 var(--wt-space-4);
   }

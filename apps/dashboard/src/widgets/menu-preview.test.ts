@@ -918,6 +918,7 @@ it("says while the changes are being worked out, and when they could not be, off
   el.active = false;
   await el.updateComplete;
   expect(q(el, "wt-placeholder")).toBeNull();
+  el.active = true;
   el.failed = true;
   await el.updateComplete;
   expect(q(el, '[data-test="preview-loading"]')).toBeNull();
