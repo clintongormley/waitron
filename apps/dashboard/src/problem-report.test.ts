@@ -9,6 +9,7 @@ import type { DashboardProblemReport } from "./problem-report.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { diag } from "./diagnostics.js";
 import { setLocale } from "./i18n/t.js";
+import { catalanDiagnostics } from "./i18n/strings/diagnostics.js";
 import "./dashboard-app.js";
 
 const initialUrl = location.href;
@@ -21,9 +22,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
   setLocale("en-GB");
 });
-async function fixture(api?: DashboardApi) {
+async function fixture(api?: DashboardApi, locale = "en-GB") {
   vi.stubGlobal("isSecureContext", true);
-  setLocale("en-GB");
+  setLocale(locale);
   const { el } = await mountWidget<DashboardProblemReport>("dashboard-problem-report", { api });
   const trigger = el.shadowRoot?.querySelector<WtButton>("[data-report-problem]");
   expect(trigger).toBeDefined();
@@ -271,6 +272,18 @@ it("downloads exactly the visible file, releases its URL and makes no network or
   expect(storage).not.toHaveBeenCalled();
 });
 
+it("offers a description field and local download in Catalan", async () => {
+  const { dialog } = await fixture(undefined, "ca-ES");
+  const field = dialog.shadowRoot!.querySelector("wt-textarea")!;
+  const download = dialog.shadowRoot!.querySelector<WtButton>("[data-download]")!;
+  await Promise.all([field.updateComplete, download.updateComplete]);
+  expect(field.shadowRoot!.querySelector("textarea")!.labels?.[0]?.textContent?.trim()).toBe(
+    catalanDiagnostics["problem_report.description"],
+  );
+  expect(download.textContent?.trim()).toBe(catalanDiagnostics["problem_report.download"]);
+  expect(download.disabled).toBe(false);
+});
+
 it.each([
   ["", undefined, undefined, "Sent to Waitron Cloud."],
   [
@@ -317,18 +330,17 @@ it.each([
   },
 );
 
-const canDownload = "Could not send the report. Download it to keep a copy.";
 it.each([
-  ["", "cloud.busy", canDownload],
-  ["Printer jammed", "cloud.not_configured", canDownload],
-  ["Printer jammed", "cloud.busy", "Could not send the report with the description."],
-] as const)("recovery for %s and %s", async (description, code, message) => {
+  ["", "cloud.busy", "en-GB", "Could not send the report."],
+  ["Printer jammed", "cloud.not_configured", "es-ES", "No se ha podido enviar el informe."],
+  ["Printer jammed", "cloud.busy", "en-GB", "Could not send the report with the description."],
+] as const)("recovery for %s and %s in %s", async (description, code, locale, message) => {
   const api = new DashboardApi("", async (_, init) =>
     init.method === "GET"
       ? Response.json({ available: true, id: "preview", attachment: '{"version":"1.2.3"}' })
       : Response.json({ error: { code, params: {} } }, { status: 409 }),
   );
-  const { dialog } = await fixture(api);
+  const { dialog } = await fixture(api, locale);
   await expect.poll(() => dialog.shadowRoot!.querySelector("[data-send]")).not.toBeNull();
   if (description) await describeProblem(dialog, description);
   await userEvent.click(dialog.shadowRoot!.querySelector<WtButton>("[data-send]")!);

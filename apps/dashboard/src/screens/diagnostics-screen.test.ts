@@ -5,6 +5,7 @@ import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
+import { catalanDiagnostics } from "../i18n/strings/diagnostics.js";
 import type { DashboardApi } from "../api/client.js";
 import type { DiagnosticsLine, DiagnosticsLog } from "../api/servers-api.js";
 import { DiagnosticsScreen } from "./diagnostics-screen.js";
@@ -54,6 +55,18 @@ const errorKey = (el: DiagnosticsScreen): string | null =>
   (el as unknown as { errorKey: string | null }).errorKey;
 
 describe("diagnostics-screen", () => {
+  it.each([
+    ["ca-ES", "Cerca al registre"],
+    ["ca-ES-valencia", "Busca en el registre"],
+  ])("localises the log search in %s", async (locale, search) => {
+    setLocale(locale);
+    const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
+      api: stubApi(),
+    });
+    await flush(el);
+    expect(q(el, "wt-input[name=log-search]")?.getAttribute("placeholder")).toBe(search);
+  });
+
   it.each([
     [350, "en-GB"],
     [390, "en-GB"],
@@ -564,8 +577,15 @@ it("sends one decision when the button is pressed twice before the screen redraw
   expect(decideProblemDescription).toHaveBeenCalledOnce();
 });
 
-it("keeps the draft and says the decision failed when the server refuses it", async () => {
-  setLocale("en-GB");
+it.each([
+  ["en-GB", "Discard description", "Request unsuccessful, please try again."],
+  [
+    "ca-ES",
+    catalanDiagnostics["problem_report.review_discard"],
+    codeMessage("server.internal", "ca-ES"),
+  ],
+])("keeps the draft and explains a refused decision in %s", async (locale, discard, refusal) => {
+  setLocale(locale);
   const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
     api: stubApi({
       getProblemDescriptions: async () => [DRAFT],
@@ -574,10 +594,11 @@ it("keeps the draft and says the decision failed when the server refuses it", as
     canReviewDescriptions: true,
   });
   await expect.poll(() => q(el, "[data-problem-description]")).not.toBeNull();
-  await userEvent.click(q(el, '[data-description-decision="discard"]')!);
-  await expect
-    .poll(() => q(el, ".error[role=alert]")?.textContent)
-    .toBe("Request unsuccessful, please try again.");
+  const action = q(el, '[data-description-decision="discard"]')!;
+  const actionLabel = action.textContent?.trim();
+  await userEvent.click(action);
+  await expect.poll(() => q(el, ".error[role=alert]")?.textContent).toBe(refusal);
+  expect(actionLabel).toBe(discard);
   expect(q(el, "[data-problem-description]")?.textContent).toContain("Printer jammed");
 });
 

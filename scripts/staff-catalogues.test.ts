@@ -359,6 +359,12 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     overrides: dashboardCardReaders(regionalDashboardCatalogues["ca-ES-valencia"]),
   },
   {
+    name: "Catalan and Valencian Dashboard Diagnostics and problem reports",
+    english: dashboardDiagnostics(dashboardEnglish),
+    base: dashboardDiagnostics(regionalDashboardCatalogues["ca-ES"]),
+    overrides: dashboardDiagnostics(regionalDashboardCatalogues["ca-ES-valencia"]),
+  },
+  {
     name: "Catalan and Valencian Dashboard Card reader refusals",
     english: dashboardCardReaderCodeText("en"),
     base: dashboardCardReaderCodeText("ca-ES"),
@@ -772,6 +778,12 @@ function dashboardCardReaders(strings: Strings): Strings {
     /^(nav\.payments|help\.(badge_label|guide_link)|action\.(add|cancel|close|edit|edit_dialog|remove|remove_dialog|save)|categories\.combobox_(search|no_results))$/;
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) => section.test(key) || sharedKeys.test(key)),
+  );
+}
+
+function dashboardDiagnostics(strings: Strings): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) => /^(diagnostics|problem_report)\./.test(key)),
   );
 }
 
