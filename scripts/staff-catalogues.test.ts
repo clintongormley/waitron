@@ -1,3 +1,4 @@
+import { ALERT_MESSAGES, ALERT_WORDS } from "../apps/dashboard/src/i18n/alert-messages.js";
 import { expect, it } from "vitest";
 import {
   CODE_MESSAGES as dashboardCodes,
@@ -93,7 +94,13 @@ it.each([
   },
 );
 
-const topics: { name: string; english: Strings; base: Strings; overrides?: Strings }[] = [
+const topics: {
+  name: string;
+  english: Strings;
+  base: Strings;
+  overrides?: Strings;
+  slots?: RegExp;
+}[] = [
   { name: "Spanish setup", english: setupEnglish, base: setupSpanish },
   {
     name: "Catalan and Valencian setup",
@@ -369,6 +376,13 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     english: dashboardAlerts(dashboardEnglish),
     base: dashboardAlerts(regionalDashboardCatalogues["ca-ES"]),
     overrides: dashboardAlerts(regionalDashboardCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian Dashboard payment alerts",
+    english: dashboardPaymentAlertText("en"),
+    base: dashboardPaymentAlertText("ca-ES"),
+    overrides: dashboardPaymentAlertText("ca-ES-valencia"),
+    slots: /\{\w+(?::\w+)?\}/g,
   },
   {
     name: "Catalan and Valencian Dashboard Card reader refusals",
@@ -799,6 +813,24 @@ function dashboardDiagnostics(strings: Strings): Strings {
   );
 }
 
+function dashboardPaymentAlertText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+  const localized: Record<string, string> = {};
+  for (const [key, entry] of Object.entries(ALERT_MESSAGES)) {
+    if (!key.startsWith("payment.")) continue;
+    for (const [suffix, words] of [
+      ["", entry],
+      [".one", entry.one],
+      [".items", entry.items],
+    ] as const) {
+      const text = words?.[locale];
+      if (text !== undefined) localized[key + suffix] = text;
+    }
+  }
+  const providerFallback = ALERT_WORDS["card_provider"]!.otherwise[locale];
+  if (providerFallback !== undefined) localized["card_provider.otherwise"] = providerFallback;
+  return localized;
+}
+
 function dashboardCardReaderCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
   return localizedCodeText(
     Object.fromEntries(
@@ -1216,8 +1248,8 @@ function orderCounts(strings: Strings): Strings {
   );
 }
 
-function placeholders(text: string): string[] {
-  return (text.match(/\{\w+\}/g) ?? []).toSorted();
+function placeholders(text: string, slots = /\{\w+\}/g): string[] {
+  return (text.match(slots) ?? []).toSorted();
 }
 
 function links(text: string): string[] {
@@ -1231,12 +1263,12 @@ function inlineTags(text: string): string[] {
   return text.match(/<\/?[a-z][\w-]*(?:\s+[\w:-]+=(?:"[^"]*"|'[^']*'))*\s*\/?>/gi) ?? [];
 }
 
-function checkWords(english: Strings, localized: Strings): void {
+function checkWords(english: Strings, localized: Strings, slots?: RegExp): void {
   for (const [key, text] of Object.entries(localized)) {
     expect(Object.hasOwn(english, key), `${key} is missing from English`).toBe(true);
     const source = english[key];
     expect(text.trim(), `${key} is blank`).not.toBe("");
-    expect(placeholders(text), `${key} placeholders`).toEqual(placeholders(source));
+    expect(placeholders(text, slots), `${key} placeholders`).toEqual(placeholders(source, slots));
     expect(inlineTags(text), `${key} markup`).toEqual(inlineTags(source));
     expect(links(text), `${key} links`).toEqual(links(source));
   }
@@ -1244,10 +1276,10 @@ function checkWords(english: Strings, localized: Strings): void {
 
 it.each(topics)(
   "covers the $name topic with complete, usable text",
-  ({ english, base, overrides }) => {
+  ({ english, base, overrides, slots }) => {
     // Complete topics include both keys in each singular/plural pair.
     expect(Object.keys(base).toSorted(), "catalogue keys").toEqual(Object.keys(english).toSorted());
-    checkWords(english, base);
-    if (overrides) checkWords(english, overrides);
+    checkWords(english, base, slots);
+    if (overrides) checkWords(english, overrides, slots);
   },
 );

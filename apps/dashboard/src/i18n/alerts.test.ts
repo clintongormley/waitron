@@ -1224,16 +1224,32 @@ describe("refusals that name a way out the product already has", () => {
   it.each([
     ["en", "en-GB", /install|support|manager/i, "Do not charge the card again."],
     ["es", "es-ES", /instal|soporte|encargad|gerente/i, "No vuelvas a cobrar la tarjeta."],
+    ["ca-ES", "ca-ES"],
+    ["ca-ES-valencia", "ca-ES-valencia"],
   ] as const)(
-    "sends %s readers of a bill payment that could not be recorded to Check with provider, never elsewhere or to a second charge",
+    "uses the payment check controls' labels in %s",
     (lang, locale, elsewhere, noSecondCharge) => {
       const text = alertMessage("payment.bill_settle_failed", { amount: "12.00" }, lang);
       for (const label of [
         "nav.check_card_payments",
         "payments.bill.heading",
         "payments.bill.check",
+        "nav.group.reports",
       ] as const) {
         expect(text, label).toContain(t(label, locale));
+      }
+      if (lang === "ca-ES" || lang === "ca-ES-valencia") {
+        const pending = alertMessage(
+          "payment.pending_outcome_unactionable",
+          { paymentRef: "payment-1" },
+          lang,
+        );
+        const held = alertMessage("payment.reconcile_held", { count: 2 }, lang);
+        for (const label of ["payments.checks_title", "nav.group.reports"] as const) {
+          expect(pending, label).toContain(t(label, locale));
+          expect(held, label).toContain(t(label, locale));
+        }
+        return;
       }
       expect(text).toContain(noSecondCharge);
       expect(text).toContain(
@@ -1249,6 +1265,22 @@ describe("refusals that name a way out the product already has", () => {
       expect(text).not.toMatch(elsewhere);
     },
   );
+
+  it("uses Valencian wording in the payment without a local record alert", () => {
+    const params = { count: 2 };
+    expect(alertMessage("payment.reconcile_missing_local", params, "ca-ES")).toContain(
+      "sense cap pagament completat que hi correspongui aquí",
+    );
+    expect(alertMessage("payment.reconcile_missing_local", params, "ca-ES-valencia")).toContain(
+      "sense cap pagament completat que hi corresponga ací",
+    );
+  });
+
+  it("inherits Catalan for the Valencian card amount mismatch alert", () => {
+    expect(alertMessage("payment.capture_mismatch", {}, "ca-ES-valencia")).toBe(
+      "L’import de la targeta no coincideix.",
+    );
+  });
 
   it.each([
     [

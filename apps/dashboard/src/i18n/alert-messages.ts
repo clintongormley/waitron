@@ -1,4 +1,4 @@
-// English and Spanish sentences for every alert code. `{name}` slots are filled from the alert's
+// The alert catalogue has English and Spanish for every code. `{name}` slots are filled from the alert's
 // params; `AlertMessageTable` in `@waitron/dashboard-kit` lists the slot kinds. Kept free of imports
 // so the root guard (`scripts/alert-codes.test.ts`) can load it.
 
@@ -7,13 +7,17 @@
 const MORE_EN = " Later checks do not add to this alert while it is open, so there may be more.";
 const MORE_ES =
   " Mientras esta alerta esté abierta, las comprobaciones posteriores no la amplían, así que puede haber más.";
+const MORE_CA =
+  " Les comprovacions posteriors no amplien l’avís mentre està obert. Pot haver-n’hi més.";
 const NOT_FIXED_EN = " Marking it handled does not fix it.";
 const NOT_FIXED_ES = " Marcarla como resuelta no lo soluciona.";
+const NOT_FIXED_CA = " Marcar l’avís com a resolt no resol la incidència.";
 
 type Words = {
   readonly en: string;
   readonly es: string;
   readonly "ca-ES"?: string;
+  readonly "ca-ES-valencia"?: string;
 };
 
 const COPY_NEWER_CLAIM: Words = {
@@ -446,72 +450,98 @@ export const ALERT_MESSAGES: Readonly<
   "payment.capture_mismatch": {
     en: "The card amount differs.",
     es: "El importe de la tarjeta no coincide.",
+    "ca-ES": "L’import de la targeta no coincideix.",
     items: {
       param: "payments",
       en: "Order {orderNumber}, {provider:card_provider} {externalRef} (Waitron {paymentRef}): Waitron requested {requestedAmount:money}; the card provider reported {reportedAmount:money}.",
       es: "Pedido {orderNumber}, {provider:card_provider} {externalRef} (Waitron {paymentRef}): Waitron solicitó {requestedAmount:money}; el proveedor de pagos indicó {reportedAmount:money}.",
+      "ca-ES":
+        "Comanda {orderNumber}, {provider:card_provider} {externalRef} (Waitron {paymentRef}): Waitron va sol·licitar {requestedAmount:money} i el proveïdor va indicar {reportedAmount:money}.",
     },
   },
   "payment.affiliate_rejected": {
     en: "SumUp rejected Waitron's partner key for payment {paymentRef}. Waitron retried without it.",
     es: "SumUp rechazó la clave de socio de Waitron para el pago {paymentRef}. Waitron volvió a intentarlo sin ella.",
+    "ca-ES":
+      "SumUp ha rebutjat la clau de soci de Waitron per al pagament {paymentRef}. Waitron ho ha tornat a intentar sense la clau.",
   },
   "payment.pending_outcome_unactionable": {
     en: `Check card payment {paymentRef} and any refunds in the provider's own dashboard before charging again. If it is listed on Check card payments in Sales and tax, review it there.${MORE_EN}`,
     es: `Comprueba el pago con tarjeta {paymentRef} y sus devoluciones en el panel del proveedor antes de volver a cobrar. Si aparece en Comprobar pagos con tarjeta, en Ventas e impuestos, revísalo allí.${MORE_ES}`,
+    "ca-ES": `Comprova el pagament amb targeta {paymentRef} i les possibles devolucions al tauler del proveïdor abans de tornar a cobrar. Si apareix a «Comprova els pagaments amb targeta», dins de «Vendes i impostos», revisa’l allà.${MORE_CA}`,
   },
   "payment.bill_settle_failed": {
     en: `A card payment of {amount:money} towards a bill was charged, but Waitron could not record it or issue the bill's invoice. Until it is recorded, the bill cannot be invoiced and what it charges cannot be changed. Waitron tries again by itself; to try now, open Check card payments in Sales and tax and, under Bill payments and refunds awaiting a card provider, press Check with provider. If recording keeps failing, this is a fault in Waitron or this box. Keep the order and payment details. Do not charge the card again.${MORE_EN}`,
     es: `Se cobró con tarjeta un pago de {amount:money} a cuenta de una cuenta, pero Waitron no ha podido registrarlo ni emitir la factura de la cuenta. Hasta que se registre, la cuenta no se puede facturar y no se puede cambiar su importe. Waitron lo vuelve a intentar por sí solo; para intentarlo ya, abre Comprobar pagos con tarjeta en Ventas e impuestos y, en Pagos de cuentas y devoluciones pendientes del proveedor de tarjetas, pulsa Consultar al proveedor. Si el registro sigue fallando, es un fallo de Waitron o de este servidor. Conserva los datos del pedido y del cobro. No vuelvas a cobrar la tarjeta.${MORE_ES}`,
+    "ca-ES": `S’ha fet un cobrament amb targeta de {amount:money} per pagar un compte, però Waitron no ha pogut registrar el pagament ni emetre la factura del compte. Fins que es registri, no es pot facturar el compte ni canviar-ne l’import. Waitron ho torna a intentar automàticament. Per comprovar-ho ara, obre «Comprova els pagaments amb targeta» dins de «Vendes i impostos» i prem «Comprova amb el proveïdor» a «Pagaments i devolucions de comptes pendents del proveïdor». Si el registre continua fallant, hi ha un problema amb Waitron o amb el servidor. Conserva les dades de la comanda i del pagament. No tornis a cobrar la targeta.${MORE_CA}`,
+    "ca-ES-valencia": `S’ha fet un cobrament amb targeta de {amount:money} per pagar un compte, però Waitron no ha pogut registrar el pagament ni emetre la factura del compte. Fins que es registre, no es pot facturar el compte ni canviar-ne l’import. Waitron ho torna a intentar automàticament. Per comprovar-ho ara, obri «Comprova els pagaments amb targeta» dins de «Vendes i impostos» i prem «Comprova amb el proveïdor» a «Pagaments i devolucions de comptes pendents del proveïdor». Si el registre continua fallant, hi ha un problema amb Waitron o amb el servidor. Conserva les dades de la comanda i del pagament. No tornes a cobrar la targeta.${MORE_CA}`,
   },
   "payment.tender_refund_unresolved": {
     en: `A card refund of {amount:money} has been waiting for over an hour for the card provider to show what happened. Check the refund in the provider's own dashboard, and record the outcome it confirms. The original invoice is unchanged.${MORE_EN}`,
     es: `Una devolución de {amount:money} lleva más de una hora esperando a que el proveedor de pagos muestre qué pasó. Comprueba la devolución en el panel del proveedor y registra el resultado que confirme. La factura original no cambia.${MORE_ES}`,
+    "ca-ES": `Fa més d’una hora que una devolució amb targeta de {amount:money} espera que el proveïdor n’indiqui el resultat. Comprova la devolució al tauler del proveïdor i registra el resultat que et confirmi. La factura original es manté.${MORE_CA}`,
+    "ca-ES-valencia": `Fa més d’una hora que una devolució amb targeta de {amount:money} espera que el proveïdor n’indique el resultat. Comprova la devolució al tauler del proveïdor i registra el resultat que et confirme. La factura original es manté.${MORE_CA}`,
   },
   "payment.tender_refund_outcome_conflict": {
     en: `The card provider's evidence for a refund of {amount:money} conflicts with a refund already recorded here. Check the payment and refund in the provider's own dashboard before resolving it.${MORE_EN}`,
     es: `La información del proveedor sobre una devolución de {amount:money} contradice una devolución ya registrada aquí. Comprueba el pago y la devolución en el panel del proveedor antes de resolverla.${MORE_ES}`,
+    "ca-ES": `Les dades del proveïdor sobre una devolució de {amount:money} contradiuen una devolució que Waitron ja té registrada. Comprova el pagament i la devolució al tauler del proveïdor abans de resoldre el cas.${MORE_CA}`,
   },
   "payment.refund_outcome_conflict": {
     en: `The card provider shows a refund of {amount:money} as made, which Waitron had already recorded as not made. Waitron has changed nothing: the money went back to the payer, so check the bill's payments against the provider's own dashboard.${MORE_EN}`,
     es: `El proveedor de pagos muestra como hecha una devolución de {amount:money} que Waitron ya había registrado como no hecha. Waitron no ha cambiado nada: el dinero se devolvió al cliente, así que revisa los pagos de la cuenta en el panel del proveedor.${MORE_ES}`,
+    "ca-ES": `El proveïdor indica que s’ha fet una devolució de {amount:money} que Waitron havia registrat com a no feta. Waitron no ha canviat el registre. Els diners s’han retornat a qui va pagar. Compara els pagaments del compte amb els del tauler del proveïdor.${MORE_CA}`,
   },
   "payment.refund_unresolved": {
     en: `A card refund of {amount:money} has been waiting for over an hour for the card provider to show what happened. Until then its bill cannot take payments or be invoiced, and what it charges cannot be changed.${MORE_EN}`,
     es: `Una devolución con tarjeta de {amount:money} lleva más de una hora esperando a que el proveedor de pagos muestre qué pasó. Hasta entonces, su cuenta no admite cobros ni se puede facturar, y no se puede cambiar su importe.${MORE_ES}`,
+    "ca-ES": `Fa més d’una hora que una devolució amb targeta de {amount:money} espera que el proveïdor n’indiqui el resultat. Fins aleshores, el compte no admet cobraments, no es pot facturar i no se’n pot canviar l’import.${MORE_CA}`,
+    "ca-ES-valencia": `Fa més d’una hora que una devolució amb targeta de {amount:money} espera que el proveïdor n’indique el resultat. Fins aleshores, el compte no admet cobraments, no es pot facturar i no se’n pot canviar l’import.${MORE_CA}`,
   },
   "payment.reconcile_unsettled": {
     en: `A check found {count} card payments not confirmed in the card provider's records.${MORE_EN}${NOT_FIXED_EN}`,
     es: `Una comprobación encontró {count} pagos con tarjeta que no constan en los registros del proveedor.${MORE_ES}${NOT_FIXED_ES}`,
+    "ca-ES": `Una comprovació ha trobat {count} pagaments amb targeta que el proveïdor no té confirmats als seus registres.${MORE_CA}${NOT_FIXED_CA}`,
   },
   "payment.reconcile_lost_settlement": {
     en: `A check found {count} payments the card provider says were paid, but that never finished here. Check those orders.${MORE_EN}${NOT_FIXED_EN}`,
     es: `Una comprobación encontró {count} pagos que el proveedor de pagos indica como cobrados, pero que aquí no se completaron. Revisa esos pedidos.${MORE_ES}${NOT_FIXED_ES}`,
+    "ca-ES": `Una comprovació ha trobat {count} pagaments que el proveïdor dona per cobrats però que no s’han completat a Waitron. Revisa les comandes corresponents.${MORE_CA}${NOT_FIXED_CA}`,
   },
   "payment.reconcile_orphan": {
     en: `A check found {count} card payments taken for orders that were already closed or abandoned. Some may not be refunded automatically; check each payment.${MORE_EN}${NOT_FIXED_EN}`,
     es: `Una comprobación encontró {count} pagos con tarjeta de pedidos ya cerrados o abandonados. Algunos pueden no devolverse automáticamente; revisa cada pago.${MORE_ES}${NOT_FIXED_ES}`,
+    "ca-ES": `Una comprovació ha trobat {count} pagaments amb targeta de comandes que ja estaven tancades o abandonades quan es van cobrar. Pot ser que alguns no es retornin automàticament. Revisa cada pagament.${MORE_CA}${NOT_FIXED_CA}`,
+    "ca-ES-valencia": `Una comprovació ha trobat {count} pagaments amb targeta de comandes que ja estaven tancades o abandonades quan es van cobrar. Pot ser que alguns no es retornen automàticament. Revisa cada pagament.${MORE_CA}${NOT_FIXED_CA}`,
   },
   "payment.reconcile_missing_local": {
     en: `A check found {count} payments reported by the card provider with no matching completed payment here.${MORE_EN}${NOT_FIXED_EN}`,
     es: `Una comprobación encontró {count} pagos indicados por el proveedor sin un pago completado correspondiente aquí.${MORE_ES}${NOT_FIXED_ES}`,
+    "ca-ES": `Una comprovació ha trobat {count} pagaments indicats pel proveïdor sense cap pagament completat que hi correspongui aquí.${MORE_CA}${NOT_FIXED_CA}`,
+    "ca-ES-valencia": `Una comprovació ha trobat {count} pagaments indicats pel proveïdor sense cap pagament completat que hi corresponga ací.${MORE_CA}${NOT_FIXED_CA}`,
   },
   "payment.reconcile_drift": {
     en: `A check found {count} card payments with a different amount in the card provider's records than recorded here.${MORE_EN}${NOT_FIXED_EN}`,
     es: `Una comprobación encontró {count} pagos con tarjeta con un importe distinto en los registros del proveedor y aquí.${MORE_ES}${NOT_FIXED_ES}`,
+    "ca-ES": `Una comprovació ha trobat {count} pagaments amb targeta amb un import diferent als registres del proveïdor i als de Waitron.${MORE_CA}${NOT_FIXED_CA}`,
   },
   "payment.reconcile_held": {
     one: {
       param: "count",
       en: "1 card payment for a closed order has a different amount in the card provider's records than recorded here. Waitron will not refund it. Record what was done on Check card payments in Sales and tax.",
       es: "1 pago con tarjeta de un pedido cerrado tiene un importe distinto en los registros del proveedor y aquí. Waitron no lo devolverá. Registra qué se hizo en Comprobar pagos con tarjeta, en Ventas e impuestos.",
+      "ca-ES":
+        "1 pagament amb targeta d’una comanda tancada té un import diferent als registres del proveïdor i als de Waitron. Waitron no el retornarà. Registra què s’ha fet a «Comprova els pagaments amb targeta», dins de «Vendes i impostos».",
     },
     en: "{count} card payments for closed orders have a different amount in the card provider's records than recorded here. Waitron will not refund them. Record what was done with each on Check card payments in Sales and tax.",
     es: "{count} pagos con tarjeta de pedidos cerrados tienen un importe distinto en los registros del proveedor y aquí. Waitron no los devolverá. Registra qué se hizo con cada uno en Comprobar pagos con tarjeta, en Ventas e impuestos.",
+    "ca-ES":
+      "{count} pagaments amb targeta de comandes tancades tenen un import diferent als registres del proveïdor i als de Waitron. Waitron no els retornarà. Registra què s’ha fet amb cadascun a «Comprova els pagaments amb targeta», dins de «Vendes i impostos».",
   },
   "payment.reconcile_remediation_failed": {
     en: `Automatic refunds failed for {count} card payments. Waitron will not try them again; refund them in the card provider's own dashboard.${MORE_EN}`,
     es: `Las devoluciones automáticas han fallado en {count} pagos con tarjeta. Waitron no las volverá a intentar; devuélvelos desde el panel del proveedor.${MORE_ES}`,
+    "ca-ES": `Han fallat les devolucions automàtiques de {count} pagaments amb targeta. Waitron no les tornarà a intentar. Fes les devolucions al tauler del proveïdor.${MORE_CA}`,
   },
   "invoice_correction.unfinished": {
     en: `{moneyBack:money} was refunded to a customer over an hour ago, but that refund is not finished, so its corrective receipt has not been issued. On a till, open Find a bill, tap the refunds strip at the top and choose it: refund the rest, or press Stop here or Finish. If none of these can be pressed, follow what it says, then press Check again there.${MORE_EN}`,
@@ -681,8 +711,8 @@ export const ALERT_WORDS: Readonly<
   Record<
     string,
     {
-      readonly words: Readonly<Record<string, { readonly en: string; readonly es: string }>>;
-      readonly otherwise: { readonly en: string; readonly es: string };
+      readonly words: Readonly<Record<string, Words>>;
+      readonly otherwise: Words;
     }
   >
 > = {
@@ -864,7 +894,7 @@ export const ALERT_WORDS: Readonly<
   },
   card_provider: {
     words: { stripe: { en: "Stripe", es: "Stripe" }, sumup: { en: "SumUp", es: "SumUp" } },
-    otherwise: { en: "Card provider", es: "Proveedor de pagos" },
+    otherwise: { en: "Card provider", es: "Proveedor de pagos", "ca-ES": "Proveïdor de pagaments" },
   },
   // What an office printer holding a job needs, by the hold code an alert's `hold` param carries
   // (`a4HoldCodes`, `@waitron/db`). The server shows these alerts with `report.view`, which a
