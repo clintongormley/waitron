@@ -715,7 +715,7 @@ describe("receiptLines", () => {
       return { result, goods: printed.slice(start, rule) };
     }
 
-    it("prints an amount that took the Burger's whole price as Descuento 100%", async () => {
+    it("prints an amount that took the Burger's whole price as Descuento 100 %", async () => {
       const billId = await bill([{ name: "Burger" }]);
       await adjust(billId, {
         ...(await todayLine(venue, billId, 1)),
@@ -743,7 +743,7 @@ describe("receiptLines", () => {
         { action: "discount_amount", amount: "6.00" },
         { kind: "comp", amount: "6.00" },
       ],
-    ])("prints %s after a 50% as Descuento 100% of what was left", async (_, second, entry) => {
+    ])("prints %s after a 50% as Descuento 100 % of what was left", async (_, second, entry) => {
       const billId = await bill([{ name: "Burger" }]);
       await adjust(billId, {
         ...(await todayLine(venue, billId, 1)),
@@ -861,7 +861,7 @@ describe("receiptLines", () => {
       ]);
     });
 
-    it("prints an amount on the whole bill as Descuento 100% only when it left the bill at zero", async () => {
+    it("prints an amount on the whole bill as Descuento 100 % only when it left the bill at zero", async () => {
       const whole = await bill([{ name: "Burger" }]);
       await adjust(whole, { action: "discount_amount", amount: "12.00" });
       const part = await bill([{ name: "Burger" }]);

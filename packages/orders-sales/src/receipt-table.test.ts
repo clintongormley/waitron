@@ -39,7 +39,7 @@ describe("tableLines", () => {
       withRate: false,
       rows: [
         { units: "1", item: "Bloody Mary", price: "13,64", amount: "13,64" },
-        { units: "", item: "Descuento 10%", itemIndent: 2, price: "", amount: "-1,36" },
+        { units: "", item: "Descuento 10\u00a0%", itemIndent: 2, price: "", amount: "-1,36" },
       ],
     };
     expect(
@@ -48,7 +48,7 @@ describe("tableLines", () => {
         .slice(1),
     ).toEqual([
       "  1 Bloody Mary              13,64   13,64",
-      "      Descuento 10%                  -1,36",
+      "      Descuento 10\u00a0%                 -1,36",
     ]);
   });
 

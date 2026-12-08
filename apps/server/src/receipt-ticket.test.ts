@@ -1091,11 +1091,11 @@ describe("formatReceipt — the faithful, legally-complete customer receipt", ()
 
       expect(s).toContain("12,10"); // line 1 gross
       expect(s).toContain("8,80"); // line 2 gross
-      expect(s).toContain("10,00"); // base 21%
+      expect(s).toContain("10,00");
       // Rate and amount on one line: a bare "2,10" would match inside line 1's "12,10".
-      expect(s).toMatch(/21 % +10,00 +2,10 /u); // IVA 21% cuota
-      expect(s).toContain("8,00"); // base 10%
-      expect(s).toContain("0,80"); // IVA 10%
+      expect(s).toMatch(/21 % +10,00 +2,10 /u);
+      expect(s).toContain("8,00");
+      expect(s).toContain("0,80");
       expect(s).toContain("20,90"); // TOTAL
       expect(s).toContain("30,00"); // Efectivo = total + change
       expect(s).toContain("9,10"); // Cambio
@@ -2613,7 +2613,7 @@ describe("a comped or discounted dish (owner decision 2026-09-30)", () => {
   });
 
   it.each([PRINTER_80, { paperWidth: "80mm", resolution: "203dpi" } as const])(
-    "prints a full comp as Descuento 100% ($resolution)",
+    "prints a full comp as Descuento 100 % ($resolution)",
     (printer) => {
       const lines = printedLines(
         formatReceipt({
@@ -2738,7 +2738,7 @@ describe("a comped or discounted dish (owner decision 2026-09-30)", () => {
     expect(lines.filter((line) => line.endsWith("-1000,00"))).toHaveLength(1);
   });
 
-  it("prints a full comp on the whole bill as Descuento 100% at the foot", () => {
+  it("prints a full comp on the whole bill as Descuento 100 % at the foot", () => {
     const lines = printed80({
       ...BILL_DISCOUNT,
       total: "0.00",

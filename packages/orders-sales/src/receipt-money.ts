@@ -31,6 +31,10 @@ export function formatMoney(value: string, locale: string): string {
     .replace(/\u{2212}/gu, "-");
 }
 
+/**
+ * Unlike formatMoney, keeps the no-break space between the number and "%": the roll and A4
+ * wrappers do not break at it.
+ */
 export function formatVatRate(rate: string, locale: string): string {
   return formatPercent(Number(rate), locale);
 }

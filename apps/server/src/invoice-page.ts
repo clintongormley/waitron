@@ -76,7 +76,7 @@ function wrap(
   const lines: string[] = [];
   let line = "";
   // A no-break space (U+00A0) holds "21 %" together, so only other whitespace breaks a line.
-  for (const word of text.split(/[^\S\u00a0]+/u).filter((part) => part !== "")) {
+  for (const word of text.trim().split(/[^\S\u00a0]+/u)) {
     const combined = line === "" ? word : `${line} ${word}`;
     if (width(combined, size, weight) <= available) {
       line = combined;

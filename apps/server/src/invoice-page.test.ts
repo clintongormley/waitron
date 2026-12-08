@@ -19,4 +19,12 @@ describe("wrapInvoiceText", () => {
 
     expect(wrapInvoiceText("IVA 21 %", room, SIZE)).toEqual(["IVA", "21", "%"]);
   });
+
+  it("drops no-break and ordinary spaces at either end of the text", () => {
+    const room = invoiceTextWidth("IVA 21 % and more room", SIZE);
+
+    expect(wrapInvoiceText("\u00a0 IVA 21\u00a0% \u00a0", room, SIZE)).toEqual(["IVA 21\u00a0%"]);
+    expect(wrapInvoiceText("\u00a0 \u00a0", room, SIZE)).toEqual([]);
+    expect(wrapInvoiceText("", room, SIZE)).toEqual([]);
+  });
 });

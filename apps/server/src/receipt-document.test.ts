@@ -1002,7 +1002,7 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
     ]);
   });
 
-  it("prints a comped jamón's value and Descuento 100%", () => {
+  it("prints a comped jamón's value and Descuento 100 %", () => {
     expect(hamRows(true)).toMatchObject([
       { units: "0,123 kg", item: "Jamón ibérico", price: "21,82", amount: "2,68" },
       { item: "Descuento 100\u00a0%", amount: "-2,68" },

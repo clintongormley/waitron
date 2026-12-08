@@ -746,7 +746,7 @@ describe("the receipt (ruling R13)", () => {
     ["Country bread", "2.50", undefined, undefined],
   ];
 
-  it("prints the Burger at €12.00 with a Descuento 100% line beneath it, when the bill is paid and when it is printed again", async () => {
+  it("prints the Burger at €12.00 with a Descuento 100 % line beneath it, when the bill is paid and when it is printed again", async () => {
     const billId = await compBurgerAndDiscountBottle();
 
     const ticket = await payAdjustedBill(billId, "29.50");

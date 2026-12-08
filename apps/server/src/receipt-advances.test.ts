@@ -257,7 +257,7 @@ describe("the rest's ticket prints each advance it takes off", () => {
 });
 
 describe("the rest's full invoice prints each advance it takes off", () => {
-  it("example 1 on A4: the advance's base −27.27 in the base column, and Base imponible 10% 81.82", async () => {
+  it("example 1 on A4: the advance's base −27.27 in the base column, and Base imponible 10 % 81.82", async () => {
     const billId = await seated("Tasting menu");
     const advanceId = await advance(billId, "30.00");
     await setFullInvoice(billId);
@@ -321,7 +321,7 @@ describe("the rest's full invoice prints each advance it takes off", () => {
     },
   );
 
-  it("example 8 on A4: the advance's base −2.73, and Base imponible 10% 3.92", async () => {
+  it("example 8 on A4: the advance's base −2.73, and Base imponible 10 % 3.92", async () => {
     const billId = await seated(...Array<string>(7).fill("Bread roll"));
     const advanceId = await advance(billId, "3.00");
     await setFullInvoice(billId);
