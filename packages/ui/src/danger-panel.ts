@@ -133,6 +133,27 @@ export function dangerPanelStyles(panel: string): CSSResult {
       }
     }
 
+    ${at}[data-floating-refusal] {
+      flex-wrap: nowrap;
+      border: 1px solid var(--wt-color-danger-pulse-dim);
+      border-radius: var(--wt-radius-lg);
+    }
+
+    ${at}[data-floating-refusal] > [data-danger-title] {
+      flex-basis: 0;
+      font: inherit;
+    }
+
+    ${at}[data-floating-refusal] > wt-icon-button {
+      flex: none;
+      margin: 0;
+    }
+
+    ${at}[data-floating-refusal] > wt-icon-button::part(button) {
+      border-color: transparent;
+      background: transparent;
+    }
+
     @media (forced-colors: active) {
       ${at} {
         outline: 1px solid CanvasText;

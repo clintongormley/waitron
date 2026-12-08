@@ -596,8 +596,10 @@ What each element sends, and what its code does not show at a glance:
 - `wt-disclosure`: `summaryFields` is drawn in place of `summary`, and `summaryRows` in place of
   both; `has-error` forces the section open and makes the header inert. `wt-toggle` — `{ open }`.
 - `wt-count-badge`: it has no accessible name, so the control it decorates must say the count.
-- `wt-banner`: the host takes `role="status"` unless given a role; placement belongs to the consumer.
-  `wt-banner-action` — `{}` (the click is stopped).
+- `wt-banner`: the host takes `role="status"` unless given a role. `wt-banner-action` — `{}`
+  (the click is stopped). For `variant="floating-dismissible"`, put the banner in a positioned
+  container below the list toolbar and give it a localized `close-label`. The banner floats over
+  the rows and defaults to `role="alert"`. Handle `wt-close` — `{}` — to clear the message.
 - `wt-master-key-box`: nothing is drawn until `copy` and `masterKey` are set; the screen owns the
   button that carries on. `wt-master-key-used` — `{ action }`, for Download, a Print whose window
   opened and a Copy the browser accepted.

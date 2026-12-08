@@ -84,7 +84,7 @@ see [Primitives](design-system.md#primitives).
 
 ## Status, identity and order details
 
-- `wt-banner` shows a message across a page with space for an action. See **Waitron was updated.** with **Reload**, and the Printers attention line with **Show only these**. With `variant="panel"` it is the till's danger panel instead; see **Can't reach the box.** with **Try again**.
+- `wt-banner` shows a message across a page with space for an action. See **Waitron was updated.** with **Reload**, and the Printers attention line with **Show only these**. With `variant="panel"` it draws the till's danger panel, such as **Can't reach the box.** with **Try again**. Use `variant="floating-dismissible"` for a Dashboard list refusal, with a warning icon, a factual sentence and Close. [Source](../../packages/ui/src/components/wt-banner.ts)
 - `dangerPanelStyles(selector)` and `dangerPanelIcon()` draw the till's danger panel on a screen's own markup: the pink lifted panel with an icon, a bold title and its button at the end of the title's line, or under the words when the line is too narrow. See the till's Counter "could not refresh" notice. [Source](../../packages/ui/src/danger-panel.ts)
 - `wt-demo-bar` shows the current mode and navigation in the dashboard's practice environment. [Source](../../packages/ui/src/components/wt-demo-bar.ts)
 - `wt-notice` displays a short message near the affected content. See **Unpaired**.
