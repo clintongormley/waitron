@@ -306,3 +306,25 @@ it("offers no Discount… on a Counter row its own discounts make free, and stil
   expect(await offered(whole)).toBe(0);
   expect(await offered(whole.slice(0, 3))).toBe(1);
 });
+
+it("offers no Discount… on a Counter row's extra its own discounts make free on every portion", async () => {
+  const props = { counterTicket: true, compactRows: true };
+  const comp = (id: string, lineId: string) =>
+    onLine(id, lineId, {
+      action: "comp",
+      amount: null,
+      lines: [{ lineId, takes: "1.50" }],
+      takes: "1.50",
+    });
+  const offered = async (discounts: PendingDiscountView[]) => {
+    const { el } = await basketWith(discounts, { extras: [baconPick] }, { props, lines: unsent });
+    const root = el.shadowRoot!;
+    return [
+      root.querySelectorAll("[data-comp-line]").length,
+      root.querySelectorAll("[data-comp-extra]").length,
+    ];
+  };
+
+  expect(await offered([comp("d-1", "bacon-1"), comp("d-2", "bacon-2")])).toEqual([1, 0]);
+  expect(await offered([comp("d-1", "bacon-1")])).toEqual([1, 1]);
+});

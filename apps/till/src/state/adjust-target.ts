@@ -187,11 +187,7 @@ export function rowAdjustTarget(
   const each = dishes.map((dish) => lineAdjustTarget(dish, lines, name));
   const total = toScale(sumDecimals(each.map((one) => decimal(one.total))), MONEY_SCALE);
   const count = String(dishes.length);
-  const extrasOf = dishes.map((dish) =>
-    lines
-      .filter((row) => row.parentLineNo === dish.lineNo)
-      .sort((a, b) => extraOrder(a).localeCompare(extraOrder(b))),
-  );
+  const extrasOf = pairedExtras(dishes, lines);
   const extras = extrasOf[0]!.map((first, i) => {
     const standing = extrasOf.map((list) => list[i]!);
     const one = standing.map((extra) => lineAdjustTarget(extra, lines, extraName(first)));
@@ -212,6 +208,28 @@ export function rowAdjustTarget(
     started: each.some((one) => one.started === true),
     extras,
   };
+}
+
+/** Each of `dishes`' extras among `lines`, in the order identical portions' extras pair in. */
+function pairedExtras(dishes: readonly TabLine[], lines: readonly TabLine[]): TabLine[][] {
+  return dishes.map((dish) =>
+    lines
+      .filter((row) => row.parentLineNo === dish.lineNo)
+      .sort((a, b) => extraOrder(a).localeCompare(extraOrder(b))),
+  );
+}
+
+/** `extra`, on one of the identical portions `dishes`, with the extra it pairs with on each other
+ * portion, as {@link rowAdjustTarget} pairs them. */
+export function extraAcross(
+  dishes: readonly TabLine[],
+  lines: readonly TabLine[],
+  extra: TabLine,
+): TabLine[] {
+  if (dishes.length === 1) return [extra];
+  const each = pairedExtras(dishes, lines);
+  const at = each.map((list) => list.findIndex(({ id }) => id === extra.id)).find((i) => i >= 0);
+  return at === undefined ? [extra] : each.map((list) => list[at]!);
 }
 
 /** The order identical portions' extras are paired in: every fact their grouping compares, so the

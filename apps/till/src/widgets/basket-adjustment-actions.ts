@@ -3,8 +3,13 @@ import { html, nothing } from "lit";
 import type { TabLine } from "../api/kitchen-api.js";
 import { fill, t } from "../i18n/t.js";
 import type { AdjustDetail } from "../screens/till-table-order-screen.js";
-import { lineAdjustTarget, rowAdjustTarget, withExtras } from "../state/adjust-target.js";
-import { discountsTakeTarget, discountsTakeWhole } from "../state/discounted-whole.js";
+import {
+  billGross,
+  extraAcross,
+  lineAdjustTarget,
+  rowAdjustTarget,
+} from "../state/adjust-target.js";
+import { discountsTakeWhole, heldLinesFree } from "../state/discounted-whole.js";
 import type { OrderLine, SelectedExtra } from "../state/working-order.js";
 import type { AdjustKind, AdjustTarget } from "./adjustment-dialog.js";
 import { dishesTarget, lineIdsOf, listedDishes } from "./basket-listed-lines.js";
@@ -25,15 +30,13 @@ export function basketLineActions(
 ) {
   const dishes = listedDishes(line, byId);
   if (dishes === null) return nothing;
-  const target = () => dishesTarget(dishes, listing, name);
-  const lineIds = withExtras(dishes, listing.lines).map((row) => row.id);
   return adjustActions(
     basket,
     "line",
     String(index),
     name,
-    target,
-    !discountsTakeWhole(discounts, lineIds, target().total),
+    () => dishesTarget(dishes, listing, name),
+    !heldLinesFree(dishes, listing.lines, discounts),
     sent,
     dishes.map((dish) => dish.id),
     !lineDetails && sent && dishes.every((dish) => dish.movable)
@@ -73,13 +76,18 @@ export function basketExtraActions(
     )!;
     return { ...across, name };
   };
+  const standing = extraAcross(dishes, listing.lines, listedExtra);
   return adjustActions(
     basket,
     "extra",
     place,
     name,
     target,
-    !discountsTakeTarget(discounts, target()),
+    !discountsTakeWhole(
+      discounts,
+      standing.map(({ id }) => id),
+      billGross(standing),
+    ),
     sent && dishes.length === 1,
     [listedExtra.id],
   );
