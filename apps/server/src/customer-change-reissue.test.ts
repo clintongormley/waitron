@@ -560,14 +560,21 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
     return { saleId, answer, ...(await linkOf(saleId)) };
   }
 
-  it("records the new F1 as not sent when its email cannot go once it is filed", async () => {
+  it("records the new F1 as not sent when its email cannot go once it is filed, saying why", async () => {
     const { answer, invoiceSaleId } = await movedEmailFailed();
 
     expect(await sentTo(invoiceSaleId)).toEqual([
       { medium: "email", recipient: "accounts@lighthouse.test", status: "failed" },
     ]);
     expect(answer.json).toMatchObject({
-      invoice: { sent: { medium: "email", status: "failed", failureCode: "transport_failed" } },
+      invoice: {
+        sent: {
+          medium: "email",
+          status: "failed",
+          failureCode: "transport_failed",
+          emailFailure: "mail.not_set_up",
+        },
+      },
     });
   });
 

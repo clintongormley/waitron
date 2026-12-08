@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import {
   deviceProfiles,
@@ -29,7 +29,11 @@ import type { Hono } from "hono";
 import { readBillEditState } from "./bill-editing.js";
 import { DEVICE_COOKIE } from "./device-session.js";
 import { settleInvoiceEmail, startInvoiceEmail } from "./invoice-delivery.js";
+import { invoiceMail } from "./invoice-mail.js";
 import type { InvoiceDeliveryAttempt } from "./invoice-delivery-status.js";
+import { runMailPass, type MailTransport } from "./mail-sender.js";
+import { VENUE_SERVICE } from "./modules.js";
+import type { ReceiptDocumentInput } from "./receipt-document.js";
 import { withEmailFailure } from "./unsent-email-cause.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 import { correctCustomer, replaceRefused } from "./testing/customer-fix.js";
@@ -151,6 +155,38 @@ const deliveriesOf = (saleId: string) =>
     })
     .from(invoiceDeliveries)
     .where(eq(invoiceDeliveries.saleId, saleId));
+
+/** Mail job passes, `send` answering for the box's SMTP server (the real sender, to a closed local
+ * port, when absent), until `deliveryId` leaves `queued`; the status it ends with. */
+async function mailUntilEnded(deliveryId: string, send?: MailTransport) {
+  for (let pass = 0; pass < 20; pass++) {
+    const [row] = await venue.db
+      .select({ status: invoiceDeliveries.status })
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.id, deliveryId));
+    if (row!.status !== "queued") return row!.status;
+    await runMailPass({
+      db: venue.db,
+      owners: [
+        invoiceMail({
+          db: venue.db,
+          readDocument: async () => ({}) as ReceiptDocumentInput,
+          render: async () => ({ subject: "Invoice", text: "Invoice attached" }),
+        }),
+      ],
+      now: () => new Date(),
+      isPrimary: () => true,
+      signal: new AbortController().signal,
+      resolveDelivery: async () => ({
+        mode: "smtp",
+        smtp: { url: "smtp://127.0.0.1:1", from: "sender@example.test" },
+      }),
+      log: () => {},
+      ...(send && { send }),
+    });
+  }
+  throw new Error(`delivery ${deliveryId} stayed queued`);
+}
 
 /** The one corrective `saleId` holds. */
 async function onlyCorrectiveOf(saleId: string): Promise<string> {
@@ -487,30 +523,65 @@ describe("POST /api/transactions/:saleId/customer-change", () => {
     ).toEqual([{ printer: receiptPrinterId() }]);
   });
 
-  it("says in a resent press's answer why the corrective's email failed, by the mail queue's code", async () => {
+  /** A change emailing the corrective, its mail job run with `send` answering for the box's SMTP
+   * server (the real sender, to a closed local port, when absent); the press's answer sent again. */
+  async function correctiveMailed(send?: MailTransport) {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     const body = {
       ...renamed("Harbour Foods Ltd"),
       correctiveDelivery: { medium: "email", recipient: "accounts@harbour.test" },
     };
     const first = await change(saleId, body, { app: mailApp });
-    const { corrective } = first.json as { corrective: { sent: { id: string } } };
-    await inTx(venue, async (tx) => {
-      await tx
-        .update(outgoingMail)
-        .set({ failureCode: "email.test_timeout" })
-        .where(eq(outgoingMail.dedupeKey, `invoice:${corrective.sent.id}`));
-      const started = await startInvoiceEmail(tx, corrective.sent.id);
-      const failed = { status: "failed", failureCode: "transport_failed" } as const;
-      await settleInvoiceEmail(tx, started!, 5, failed, new Date());
-    });
-
+    const { id } = (first.json as { corrective: { sent: { id: string } } }).corrective.sent;
+    // The invoice owner queues automatic retries until its fifth attempt; this one is the fifth.
+    await venue.db
+      .update(outgoingMail)
+      .set({ params: { attempt: 5 } })
+      .where(eq(outgoingMail.dedupeKey, `invoice:${id}`));
+    const recorded = await mailUntilEnded(id, send);
     const again = await change(saleId, body, { app: mailApp });
-
     expect(again.status, JSON.stringify(again.json)).toBe(200);
-    expect(again.json).toMatchObject({
-      corrective: { sent: { status: "failed", emailFailure: "email.test_timeout" } },
+    return {
+      id,
+      recorded,
+      sent: (again.json as { corrective: { sent: unknown } }).corrective.sent,
+    };
+  }
+
+  it("says why the corrective's email failed when the mail server refused it", async () => {
+    // What `sendSmtpMessage` answers for a 535 reply to the login.
+    const { id, recorded, sent } = await correctiveMailed(() =>
+      Promise.resolve({
+        status: "rejected",
+        reason: "email.test_login_refused",
+        serverRefused: true,
+      }),
+    );
+
+    expect(recorded).toBe("failed");
+    expect(sent).toMatchObject({ id, status: "failed", emailFailure: "email.test_login_refused" });
+  });
+
+  it("answers an email that never left the box as failed with its cause, though its delivery records it unknown", async () => {
+    const { id, recorded, sent } = await correctiveMailed();
+
+    expect(recorded).toBe("unknown");
+    expect(sent).toMatchObject({
+      id,
+      status: "failed",
+      emailFailure: "email.test_connection_refused",
     });
+  });
+
+  it("keeps an email the server may have taken unknown, with no cause", async () => {
+    // What `sendSmtpMessage` answers for a deadline passed once the message was handed over.
+    const { id, recorded, sent } = await correctiveMailed(() =>
+      Promise.resolve({ status: "unknown", reason: "email.test_timeout" }),
+    );
+
+    expect(recorded).toBe("unknown");
+    expect(sent).toMatchObject({ id, status: "unknown" });
+    expect(sent).not.toHaveProperty("emailFailure");
   });
 
   it("names an email recorded unsent at filing by what the box lacks: email, or a receipt contact", async () => {
@@ -532,6 +603,10 @@ describe("POST /api/transactions/:saleId/customer-change", () => {
     expect(await cause(() => Promise.reject(new Error("mail settings unreadable")))).toEqual(
       unsent,
     );
+    expect(await cause(yes)).toEqual(unsent);
+    const lookup = vi.spyOn(VENUE_SERVICE, "readRetainedDepartmentReceipt");
+    onTestFinished(() => lookup.mockRestore());
+    lookup.mockRejectedValueOnce(new Error("receipt contact unreadable"));
     expect(await cause(yes)).toEqual(unsent);
     const noCode = { ...unsent, failureCode: null };
     expect(await cause(() => Promise.resolve(false), noCode)).toEqual(noCode);
