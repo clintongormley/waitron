@@ -1045,7 +1045,8 @@ Use `tickList` and `tickListStyles` from `@waitron/ui` for a searchable tick lis
 `baseStyles` in the component for the shared keyboard focus ring and row sizing. **Select all
 listed** changes only visible choices that can be ticked. Keep the selection in the caller's draft. Set `--tick-list-footer-height` on the host to leave room for a sticky footer when a row
 receives focus. Use `tickListRows` with `tickListStyles` in shorter groups; give the group a
-fieldset and legend.
+fieldset and legend. Add `tick-list-full-size` beside `tick-list` for 20 px checkboxes on rows
+that are at least `--wt-tap-min` tall, with room for a reason under the label and no dividers.
 
 **A reused `wt-modal` and a late close.** The native `<dialog>`'s `close` event lands asynchronously
 relative to the `open` change that triggers it. `wt-dialog` drops a close report that arrives while

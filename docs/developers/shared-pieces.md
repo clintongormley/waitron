@@ -111,7 +111,7 @@ see [Primitives](design-system.md#primitives).
 
 ## Helpers
 
-- Use `tickList` and `tickListStyles` to show a searchable checkbox list with bulk selection and a selected count. See **Add products** in a menu section. [Source](../../packages/ui/src/tick-list.ts)
+- Use `tickList` and `tickListStyles` to show a searchable checkbox list with bulk selection and a selected count. See **Add products** in a menu section. For a short group with full-size checkboxes and no row dividers, use `tickListRows` inside `class="tick-list tick-list-full-size"`. See the paired reader’s profile step. [Source](../../packages/ui/src/tick-list.ts)
 
 - Use `requestPasskeyAssertion` for the browser's passkey prompt or email-field autofill. Call `supportsPasskeyAutofill` before offering autofill and `cancelPasskeyAuthentication` when leaving an active browser request owned by the screen. The screen owns server requests and how it handles the browser's answer. Use `wrongAddressOr` to turn the browser's refusal of a passkey at this address into `passkey.wrong_address` carrying the address the server names, and `linkAddress` to draw that address in a message as a link. The shared UI guard checks named imports of the assertion, autofill and cancellation APIs from `@simplewebauthn/browser` and its subpaths. It can miss namespace and default imports, dynamic imports, re-exports and direct browser calls. It skips tests and the UI demo. [Source](../../packages/ui/src/passkey-sign-in.ts)
 
