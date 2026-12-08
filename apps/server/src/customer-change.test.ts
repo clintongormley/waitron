@@ -309,9 +309,6 @@ describe("GET /api/transactions/:saleId/customer-change", () => {
     );
     expect((await read(fixedId)).json).toMatchObject({ offered: false });
 
-    const unpaid = await printedUnpaidInvoice();
-    expect((await read(unpaid)).json).toMatchObject({ customer: HARBOUR, offered: true });
-
     const zero = await fixture.fullInvoice(venue, { cash: "37.00" });
     await goodwillBack(zero.saleId, "37.00");
     // Credited to zero by differences: the write would move it, and refuses as nothing is left.

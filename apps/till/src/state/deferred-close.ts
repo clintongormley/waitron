@@ -131,7 +131,7 @@ export function deferredGoneReason(
   return undefined;
 }
 
-/** What a close repeats of the bill it closes. */
+/** The bill a close closes. */
 export type DeferredBill = Pick<
   PartyBill,
   | "workingOrderId"

@@ -31,7 +31,7 @@ import type {
 } from "./tender-refund-types.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
 
-/** What a close as a deferred payment repeats of an issued bill. Find a bill's single bill read
+/** What a close as a deferred payment reads of an issued bill. Find a bill's single bill read
  * sends it only for a bill whose guests left without paying and that passes Defer payment's checks
  * on the bill itself, to a device whose profile may close bills that way; null otherwise. */
 export type FoundBillClose = Pick<
@@ -134,7 +134,7 @@ export class FindBillApi extends DrawerApi {
       edit: BillEditState | null;
       close: FoundBillClose | null;
       partyClosed?: true;
-      /** The customer's legal name on the full invoice the bill's sale was reissued as. */
+      /** As {@link PartyBill.reissuedTo}. */
       reissuedTo?: string;
     }
   > {
