@@ -346,9 +346,13 @@ export const draftRowStyles = css`
       css`calc(var(--draft-row-bleed) - var(--wt-space-1))`,
     )}
   }
+  /* Forced colours drop the inset line, so a closed row draws a real one. */
   @media (forced-colors: active) {
     :host .order-lines > .entry.draft-row {
       --draft-row-bleed: initial;
+    }
+    :host .order-lines > .entry.draft-row:not([data-open]) {
+      border-block-end: 1px solid var(--wt-color-border);
     }
   }
   :host .order-lines > .entry.draft-row[data-last-added] {

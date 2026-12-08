@@ -2165,7 +2165,11 @@ and `--draft-row-bleed` on the new dishes' `till-basket` and their course headin
 background, that far past the row's box without moving the row or its words. With neither set, as
 on the Counter, the rows draw within their own box. The table order sets them in
 `table-order-layout.ts` (narrow) and `order-column-styles.ts` (side by side); the pixels are read by
-`apps/till/src/screens/till-table-order-screen.row-lines.test.ts`.
+`apps/till/src/screens/till-table-order-screen.row-lines.test.ts`. `rowLineBleed`'s `left` or
+`right` sets that side's reach alone; a menu-ended new row uses it to keep its amber edge at its
+start. In forced colours a border image keeps its own colours, so every stylesheet that uses
+`rowLineBleed`, and the course heading's band, turns it off in a `@media (forced-colors: active)`
+block, and the row draws within its own box.
 
 ### The dish picker
 

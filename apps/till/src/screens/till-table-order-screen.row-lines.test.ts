@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { commands, page } from "vitest/browser";
+import { page } from "vitest/browser";
+import { emulateForcedColours } from "@waitron/ui/src/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, distance, paintedPoints, rgb } from "../widgets/test-helpers.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
@@ -294,12 +295,6 @@ it.each([
   },
 );
 
-declare module "vitest/browser" {
-  interface BrowserCommands {
-    emulateForcedColors: (forcedColors: "active" | "none" | null) => Promise<void>;
-  }
-}
-
 /** A screen with sent rows, two new dishes and a third whose menu has ended. `beforeDrafts` runs
  * on the order view before the dishes are added. */
 async function withMenuEndedRow(
@@ -337,9 +332,8 @@ it.each([
 ])(
   "at %i px in forced colours the menu-ended edge and the lines below rows keep the system colours",
   async (width, handheld) => {
-    await commands.emulateForcedColors("active");
+    await emulateForcedColours("active");
     try {
-      expect(matchMedia("(forced-colors: active)").matches).toBe(true);
       const { el, host, ended } = await withMenuEndedRow(width, handheld, async ({ el, host }) => {
         const sent = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
         await sent.updateComplete;
@@ -374,7 +368,26 @@ it.each([
       const atStart = await shot.at(Math.floor(box.left) + 1, middle);
       expect(distance(atStart, edge), `menu-ended edge at its start: ${atStart}`).toBeLessThan(3);
 
+      const plain = draftEntries(el).filter(
+        (row) => !row.matches(".period-ended-entry, [data-last-added], [data-ticked]"),
+      );
+      expect(plain.length).toBeGreaterThanOrEqual(1);
+      for (const row of plain) {
+        const rowBox = await centred(row);
+        shot.changed();
+        const line = rgb(getComputedStyle(row).borderBottomColor);
+        const x = Math.round((rowBox.left + rowBox.right) / 2);
+        const y = Math.ceil(rowBox.bottom) - 1;
+        const painted = await shot.at(x, y);
+        const above = await shot.at(x, y - 3);
+        const where = `new dish's line: ${painted}, above it ${above}, line ${line}`;
+        expect(distance(painted, line), where).toBeLessThan(3);
+        expect(distance(above, line), where).toBeGreaterThan(10);
+      }
+
       const header = el.shadowRoot!.querySelector<HTMLElement>(".draft-course-header")!;
+      // Unforced, the band's reach would paint this red beside it.
+      header.style.setProperty("--wt-color-bg", "rgb(200, 0, 0)");
       const headerBox = await centred(header);
       shot.changed();
       const band = rgb(getComputedStyle(header).backgroundColor);
@@ -395,7 +408,7 @@ it.each([
       const painted = await shot.at(x, Math.ceil(unfoldedBox.bottom) - 1);
       expect(distance(painted, unfoldedLine), `unfolded dish's line: ${painted}`).toBeLessThan(3);
     } finally {
-      await commands.emulateForcedColors(null);
+      await emulateForcedColours(null);
     }
   },
 );

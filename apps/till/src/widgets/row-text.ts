@@ -121,7 +121,8 @@ export const OPEN_LEAD = css`calc(var(--wt-tap-min) - ${OPEN_MARGIN})`;
  * given), as far as the screen says the order area reaches beyond the list, and `fill` above it
  * there, without moving the row's box or words. It replaces the row's border styles, and an opened
  * row's `border` shorthand resets it, so its frame stays where it is. Forced colours keep a border
- * image's own colours, so a row drops it there and draws its real borders. */
+ * image's own colours, so each rule that uses it turns it off under `@media (forced-colors: active)`
+ * (`border-image: none`, or `--draft-row-bleed: initial`), and the row draws only its own borders. */
 export const rowLineBleed = (
   bleed: CSSResult,
   width: CSSResult = css`1px`,
