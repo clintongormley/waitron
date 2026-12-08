@@ -261,21 +261,26 @@ const paidInCash = (amount = "3.00") => ({
   tenders: [{ method: "cash" as const, amount, tipAmount: "0.00", settledAt: new Date() }],
 });
 
-/** A cash receipt for one steak at 10% (37.00), `back` of it given back through core. */
-async function steakLeaving(back: string): Promise<SaleId> {
+/** A cash receipt for one steak, at 10% (37.00) unless given, `back` of it given back through
+ * core. */
+async function steakLeaving(
+  back: string,
+  steak = { vatRate: "10.00", base: "33.64", gross: "37.00" },
+): Promise<SaleId> {
   const saleId = await soldThroughCore(
     [
       {
         ...beer(),
         name: "Steak",
         descriptions: { [venue.cfg.locale]: "Steak" },
-        unitPrice: "33.64",
-        lineTotal: "33.64",
-        lineGross: "37.00",
+        vatRate: steak.vatRate,
+        unitPrice: steak.base,
+        lineTotal: steak.base,
+        lineGross: steak.gross,
       },
     ],
-    paidInCash("37.00"),
-    "37.00",
+    paidInCash(steak.gross),
+    steak.gross,
   );
   await givenBack(saleId, back);
   return saleId;
@@ -469,6 +474,25 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     ]);
     expect(filedInvoicesOf(venue.db, invoiceSaleId!, venue.clock.now().instant)).toEqual([
       expect.objectContaining({ kind: "F1", total: "0.05", errors: [] }),
+    ]);
+  });
+
+  it("makes a full invoice of a receipt given back to 0.01 at 21%, carrying 0.01 and no VAT", async () => {
+    const saleId = await steakLeaving("28.49", { vatRate: "21.00", base: "23.55", gross: "28.50" });
+
+    const made = await write(saleId, request({ medium: "receipt" }));
+
+    expect(made.status, JSON.stringify(made.json)).toBe(200);
+    const { invoiceSaleId } = made.json as Record<string, string>;
+    expect(
+      venue.db.all(
+        sql`select total, vat_breakdown as split from sales where id = ${invoiceSaleId}`,
+      ),
+    ).toEqual([
+      { total: 1, split: JSON.stringify([{ rate: "21.00", base: "0.01", tax: "0.00" }]) },
+    ]);
+    expect(filedInvoicesOf(venue.db, invoiceSaleId!, venue.clock.now().instant)).toEqual([
+      expect.objectContaining({ kind: "F1", total: "0.01", errors: [] }),
     ]);
   });
 
