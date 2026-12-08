@@ -110,11 +110,11 @@ describe("cancelRowPortions, the count the dish's ⋮ sheet heads its row with",
     ).toBe("2");
   });
 
-  it("names no count for a weighed dish", () => {
+  it("names no count for a dish sold by weight or measure", () => {
     const weighed = read();
     weighed.context.components[0]!.quantity = "0.500";
-    expect(cancelRowPortions(facts({ unitPrecision: 3, consent: weighed }))).toBeNull();
-    expect(cancelRowPortions(facts({ unitPrecision: 3 }))).toBeNull();
+    expect(cancelRowPortions(facts({ wholeLine: true, consent: weighed }))).toBeNull();
+    expect(cancelRowPortions(facts({ wholeLine: true }))).toBeNull();
   });
 });
 

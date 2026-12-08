@@ -102,8 +102,8 @@ export function count(state: Pick<DiscountState, "count">): string {
 }
 
 /** How many of the dish its words name: the count chosen, or all of a dish of whole portions, even
- * one, so two identical rows are told apart; null for the bill, an extra or a weighed dish, named
- * bare. */
+ * one, so two identical rows are told apart; null for the bill, an extra or a dish sold by weight
+ * or measure, named bare. */
 export function namedCount(
   state: Pick<DiscountState, "target" | "extraId" | "count">,
 ): string | null {

@@ -33,11 +33,11 @@ export interface CancelSheetView {
   dismissed: () => void;
 }
 
-/** The dish's ⋮ sheet's heading, which Back returns to, for a dish of whole portions; a weighed dish
- * is named bare. */
+/** The dish's ⋮ sheet's heading, which Back returns to, for a dish of whole portions; a dish sold by
+ * weight or measure is named bare. */
 function dishSheetHeading(open: CancellingItem): string {
-  const { lineId, lineIds, consent, unitPrecision } = open;
-  const n = cancelRowPortions({ lineId, lineIds, consent, unitPrecision });
+  const { lineId, lineIds, consent, wholeLine } = open;
+  const n = cancelRowPortions({ lineId, lineIds, consent, wholeLine });
   return countedNameText(n, open.name);
 }
 

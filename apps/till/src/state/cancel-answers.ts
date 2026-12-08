@@ -124,11 +124,12 @@ export function cancelRemaining(facts: CancelSubject): string {
   return remainingIn(rows, facts.consent!.context.billStatus === "settled");
 }
 
-/** How many whole portions of the row are not yet cancelled; null for a weighed dish or when none are left. */
+/** How many whole portions of the row are not yet cancelled; null for a dish sold by weight or
+ * measure, or when none are left. */
 export function cancelRowPortions(
-  facts: CancelSubject & Pick<CancelFacts, "unitPrecision">,
+  facts: CancelSubject & Pick<CancelFacts, "wholeLine">,
 ): string | null {
-  if (facts.unitPrecision !== 0) return null;
+  if (facts.wholeLine) return null;
   return wholePortions(trimQuantity(remainingIn(cancelDishes(facts), false)));
 }
 

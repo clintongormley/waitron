@@ -577,13 +577,15 @@ describe("buttonParts", () => {
     expect(buttonText(state({ reason: percent, value: "10" }), null)).toBe("Take 10% off 3 Burger");
   });
 
-  it("names how many of a dish of whole portions it acts on, even one, as the sent-dish frame does; a weighed dish and an extra bare", () => {
+  it("names how many of a dish of whole portions it acts on, even one, as the sent-dish frame does; a dish sold by weight or measure and an extra bare", () => {
     expect(buttonText(state({ reason: free, target: burger }), null)).toBe("Make 1 Burger free");
     expect(buttonText(state({ reason: percent, target: burger, value: "10" }), null)).toBe(
       "Take 10% off 1 Burger",
     );
     const weighed = { ...burger, quantity: "0.35", weighed: true };
     expect(buttonText(state({ reason: free, target: weighed }), null)).toBe("Make Burger free");
+    const measured = { ...burger, quantity: "250", weighed: true };
+    expect(buttonText(state({ reason: free, target: measured }), null)).toBe("Make Burger free");
     expect(buttonText(state({ reason: free, target: extra }), null)).toBe("Make Cheese free");
   });
 

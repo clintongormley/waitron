@@ -27,8 +27,8 @@ export interface DiscountSheetView {
   approverCancel: (event: Event) => void;
 }
 
-/** The dish's ⋮ sheet's heading, which Back returns to, for a dish of whole portions; a weighed dish
- * or an extra is named bare. */
+/** The dish's ⋮ sheet's heading, which Back returns to, for a dish of whole portions; a dish sold by
+ * weight or measure, or an extra, is named bare. */
 function dishSheetHeading({ target }: Adjusting): string {
   const n =
     target.extra === true || target.weighed === true ? null : wholePortions(target.quantity);
