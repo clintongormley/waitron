@@ -35,7 +35,9 @@ import {
 import {
   columnGroups,
   headingLabel,
+  placeRowRefusal,
   tableHeadingStyles,
+  tableRefusalStyles,
   withHeadingHelp,
 } from "./wt-data-table-heading.js";
 import {
@@ -200,6 +202,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
   static override styles = [
     baseStyles,
     tableHeadingStyles,
+    tableRefusalStyles,
     tableReportStyles,
     tableFilterStyles,
     rowActivateButtonStyles,
@@ -444,11 +447,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
         flex: 1 1 auto;
         min-block-size: 0;
         gap: var(--wt-space-3);
-      }
-
-      .table-body > :is(.scroll, .empty, .table-loading) {
-        flex: 1 1 0;
-        min-width: 0;
       }
 
       .filters-panel[data-side] {
@@ -1063,7 +1061,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
       } else this.#cancelNarrowFrame();
     }
     if (scroll?.hasAttribute("data-scroll-cue"))
-      this.#scrollObserver.observe(scroll.querySelector("table")!);
+      this.#scrollObserver.observe(scroll.firstElementChild!);
   }
 
   /** Measure a newly shown table before its first visible frame. */
@@ -1090,10 +1088,14 @@ export class WtDataTable<Row = unknown> extends LitElement {
   #padScroll(): void {
     const scroll = this.renderRoot.querySelector<HTMLElement>(".scroll");
     const head = this.renderRoot.querySelector("thead");
-    if (!scroll) return;
-    const headingSize = head ? `${head.getBoundingClientRect().height}px` : "";
-    scroll.style.scrollPaddingBlockStart = headingSize;
-    scroll.style.setProperty("--wt-floating-refusal-offset", headingSize);
+    const headingHeight = head?.getBoundingClientRect().height ?? 0;
+    if (scroll) scroll.style.scrollPaddingBlockStart = head ? `${headingHeight}px` : "";
+    this.renderRoot
+      .querySelector<HTMLElement>(".table-rows")
+      ?.style.setProperty(
+        "--wt-refusal-heading-size",
+        `${headingHeight + (scroll?.clientTop ?? 0)}px`,
+      );
   }
 
   #observeHead(): void {
@@ -3034,19 +3036,23 @@ export class WtDataTable<Row = unknown> extends LitElement {
   }
 
   /** Keep the same toolbar and filter panel mounted when a choice empties or restores the rows. */
-  #withToolbar(content: unknown, hasRows = false) {
+  #withToolbar(content: unknown) {
     const notice =
       this.readError && !this.loading && !this.errorMessage
         ? this.#readState.error(this.readError)
         : nothing;
     const tags = this.#filterTags.active();
+    const rows = html`<div class="table-rows">
+      <slot name="row-refusal" @slotchange=${placeRowRefusal}></slot>
+      ${content}
+    </div>`;
     return html`${this.#renderToolbar(tags.length)}${this.#filterTags.render(tags, (event) => this.#clearAllFilters(event), !this.filtersOpen)}<slot
         name="toolbar-bottom"
       ></slot
-      >${hasRows ? nothing : html`<slot name="row-refusal"></slot>`}${notice}${
+      >${notice}${
         this.#hasFilters()
-          ? html`<div class="table-body">${this.#renderFiltersPanel()}${content}</div>`
-          : content
+          ? html`<div class="table-body">${this.#renderFiltersPanel()}${rows}</div>`
+          : rows
       }${this.#renderPaging()}`;
   }
 
@@ -3263,7 +3269,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
           ?data-scroll-cue=${showScrollCue}
           @scroll=${showScrollCue ? this.#showScrollCue : nothing}
         >
-          <slot name="row-refusal"></slot>
           <table
             aria-label=${this.report ? (label ?? nothing) : nothing}
             ?data-selectable=${this.selectable}
@@ -3319,7 +3324,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
             ${showTotals && shown.length > 0 ? renderTableTotals(this.totalsRows, shown) : nothing}
           </table>
         </div>`,
-        true,
       );
     }
 
@@ -3335,7 +3339,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
       .map(({ row, key }) => this.#selectionKey(row, key));
     return this.#withToolbar(
       html`<div class="scroll" tabindex="0" role="region" aria-label=${label ?? nothing}>
-        <slot name="row-refusal"></slot>
         <table
           role="treegrid"
           aria-label=${this.report ? (label ?? nothing) : nothing}
@@ -3497,7 +3500,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
           ${showTotals && shown.length > 0 ? renderTableTotals(this.totalsRows, shown, true) : nothing}
         </table>
       </div>`,
-      true,
     );
   }
 }

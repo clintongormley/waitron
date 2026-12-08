@@ -6,7 +6,9 @@ The watcher cleared two review corrections on 8 December at 15:23. Keep the tabl
 selection controls clear by placing the panel over the first rows. For the Products category
 hierarchy refusal, align English and Spanish with the existing Catalan wording about which
 category the parent cannot be. Recapture Devices, Products and Printers for Lane P before the
-owner reviews the pictures.
+owner reviews the pictures. At 15:44 the watcher confirmed the panel still floats over the
+rows. While a table is scrolled, the panel can cover part of the next row. Short lists leave
+room for Close, and the panel stays visible when the pane around a long table scrolls.
 
 ## Current design
 

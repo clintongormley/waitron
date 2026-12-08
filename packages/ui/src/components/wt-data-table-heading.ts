@@ -82,6 +82,45 @@ export const tableHeadingStyles = css`
   }
 `;
 
+export const tableRefusalStyles = css`
+  .table-body > .table-rows,
+  .table-body > .table-rows > :is(.scroll, .empty, .table-loading) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .table-rows {
+    display: contents;
+  }
+
+  .table-rows[data-refusal] {
+    display: grid;
+    flex-grow: 1;
+    grid-template-columns: minmax(0, 1fr);
+    min-block-size: 0;
+  }
+
+  .table-rows[data-refusal] > slot::slotted(*) {
+    align-self: start;
+    padding-block-start: var(--wt-refusal-heading-size, 0px);
+    --wt-floating-refusal-position: relative;
+  }
+
+  /* The panel shares the rows' grid cell without sitting inside their clipping box. */
+  .table-rows[data-refusal] > .scroll,
+  .table-rows[data-refusal]:has(> .scroll) > slot::slotted(*) {
+    grid-area: 1 / 1;
+  }
+`;
+
+export function placeRowRefusal(event: Event): void {
+  const slot = event.currentTarget as HTMLSlotElement;
+  slot.parentElement!.toggleAttribute(
+    "data-refusal",
+    slot.assignedElements({ flatten: true }).length > 0,
+  );
+}
+
 export function columnGroups(columns: readonly { group?: string }[], leadingCell: boolean) {
   const groups: { label: string; span: number }[] = [];
   for (const column of columns) {
