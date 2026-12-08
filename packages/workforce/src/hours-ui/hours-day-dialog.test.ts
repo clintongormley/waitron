@@ -396,31 +396,35 @@ it("shows both times when the worker asked to add a missing shift", async () => 
 it.each([
   {
     dashboard: true,
-    message: "Can't reach the box.",
+    locale: "es-MX",
+    message: "No se puede conectar con el servidor.",
   },
-  { dashboard: false, message: "Still waiting for the box…" },
-])("describes a first read that did not answer ($dashboard)", async ({ dashboard, message }) => {
-  const { el } = await mount({ dashboard });
-  vi.useFakeTimers();
-  el.reading = true;
-  await el.updateComplete;
-  await vi.advanceTimersByTimeAsync(15_000);
-  const role = dashboard ? "alert" : "status";
-  if (dashboard) {
-    const panel = el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-failed]")!;
-    expect(getComputedStyle(panel).position).toBe("relative");
-    expect(el.shadowRoot!.querySelector(".first-content-read wt-placeholder")).toBeNull();
-  }
-  expect(
-    el
-      .shadowRoot!.querySelector(`[role=${role}][data-first-read-status]`)
-      ?.textContent?.replace(/\s+/g, " ")
-      .trim(),
-  ).toBe(message);
-  el.reading = false;
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-first-read-status]")).toBeNull();
-});
+  { dashboard: false, locale: "en-GB", message: "Still waiting for the box…" },
+])(
+  "describes a first read that did not answer ($dashboard)",
+  async ({ dashboard, locale, message }) => {
+    const { el } = await mount({ dashboard, locale });
+    vi.useFakeTimers();
+    el.reading = true;
+    await el.updateComplete;
+    await vi.advanceTimersByTimeAsync(15_000);
+    const role = dashboard ? "alert" : "status";
+    if (dashboard) {
+      const panel = el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-failed]")!;
+      expect(getComputedStyle(panel).position).toBe("relative");
+      expect(el.shadowRoot!.querySelector(".first-content-read wt-placeholder")).toBeNull();
+    }
+    expect(
+      el
+        .shadowRoot!.querySelector(`[role=${role}][data-first-read-status]`)
+        ?.textContent?.replace(/\s+/g, " ")
+        .trim(),
+    ).toBe(message);
+    el.reading = false;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-first-read-status]")).toBeNull();
+  },
+);
 
 it("contains the dashboard's recorded times in a rounded card", async () => {
   const { el } = await mount({ dashboard: true });

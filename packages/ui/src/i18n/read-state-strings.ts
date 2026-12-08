@@ -10,5 +10,5 @@ const readStateSpanish = {
 };
 
 export function readStateCopy(locale: string) {
-  return locale === "es" || locale === "es-ES" ? readStateSpanish : readStateEnglish;
+  return locale.toLowerCase().split("-")[0] === "es" ? readStateSpanish : readStateEnglish;
 }
