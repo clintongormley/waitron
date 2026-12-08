@@ -2894,8 +2894,11 @@ describe("dashboard-app", () => {
     });
 
     it("waits for a running role save on Back and then returns to the list once", async () => {
-      const { el, dialog, edit, command, save, update, role, question } = await mountRoles();
+      const { el, dialog, edit, command, save, update, role, question, table } =
+        await mountRoles("/overview");
       const guard = navigationGuardFor(window)!;
+      await guard.write("/staff-roles");
+      await expect.poll(() => table()?.querySelector('[data-row-key="host"]')).toBeTruthy();
       const listEntry = guard.position.index;
       await edit();
       await userEvent.click(command("save-staff-role")!);

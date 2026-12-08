@@ -102,7 +102,7 @@ export class StaffRoleDialog extends LitElement {
   @state() private draft: Draft = draftOf(undefined, NO_COLOUR_USERS);
   readonly #feedback = new FormFeedback(this);
   @state() private busy = false;
-  #pendingSave?: Promise<true | undefined>;
+  #pendingSave?: Promise<void>;
   @state() private refusal?: Refusal;
   /** Set when a write of the details succeeded and the holders' write after it did not. */
   @state() private holdersRefusal?: Refusal;
@@ -330,7 +330,7 @@ export class StaffRoleDialog extends LitElement {
   private emit(name: string, detail?: unknown) {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
-  get pendingSave(): Promise<true | undefined> | undefined {
+  get pendingSave(): Promise<void> | undefined {
     return this.busy ? this.#pendingSave : undefined;
   }
 
@@ -419,7 +419,6 @@ export class StaffRoleDialog extends LitElement {
     this.scope?.commit(submitted);
     this.emit("staff-role-saved", saved);
     this.shadowRoot!.querySelector("wt-modal")!.closeAfter("saved");
-    return true as const;
   }
   private readonly beforeClose = async (reason: LeaveReason): Promise<boolean> => {
     if (!this.isConnected || this.busy) return false;

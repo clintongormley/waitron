@@ -89,7 +89,7 @@ export const STAFFING_DASHBOARD: DashboardContribution & DashboardFurtherScreen 
     }
     const { screen, history } = mount;
     return {
-      blocksNavigation: (signal) => screen.value?.blocksNavigation(signal) ?? false,
+      blocksNavigation: () => screen.value?.blocksNavigation() ?? false,
       render: (readOnly = false) =>
         html`<dashboard-staff-roles-screen
           ${ref(screen)}

@@ -2964,7 +2964,7 @@ export class DashboardApp extends LitElement {
         const menus = this.renderRoot.querySelector("dashboard-menus-screen");
         const pendingSave = menus?.pendingMenuSave;
         if (pendingSave) await pendingSave;
-        const screenWrite = this.#activeScreens.get(this.screen)?.handle.blocksNavigation?.(signal);
+        const screenWrite = this.#activeScreens.get(this.screen)?.handle.blocksNavigation?.();
         if (screenWrite === true) return "busy";
         if (screenWrite) await screenWrite;
         const next = new URL(destination);

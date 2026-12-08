@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
+import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import {
@@ -138,18 +138,9 @@ export class StaffRolesScreen extends LitElement {
   #editorOpener?: HTMLElement;
   // The list can refresh before Back removes the address of the editor that closed.
   #closingRole?: string;
-  #navigationWaitingForSave?: AbortSignal;
-
-  blocksNavigation(signal?: AbortSignal): boolean | Promise<void> {
+  blocksNavigation(): boolean | Promise<void> {
     if (this.deleting?.busy) return true;
-    const pending = this.renderRoot.querySelector("staff-role-dialog")?.pendingSave;
-    if (!pending) return false;
-    if (!signal) return true;
-    this.#navigationWaitingForSave = signal;
-    return pending.then((saved) => {
-      if (!saved && this.#navigationWaitingForSave === signal)
-        this.#navigationWaitingForSave = undefined;
-    });
+    return this.renderRoot.querySelector("staff-role-dialog")?.pendingSave ?? false;
   }
 
   readonly #queries = new QueryController(
@@ -171,13 +162,8 @@ export class StaffRolesScreen extends LitElement {
     this.editing = undefined;
     this.#editorOpener = undefined;
     this.#closingRole = undefined;
-    this.#navigationWaitingForSave = undefined;
     this.#closeDelete();
     super.disconnectedCallback();
-  }
-
-  protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("readOnly") && this.readOnly) this.#restoreAddress();
   }
 
   async #load(): Promise<void> {
@@ -289,7 +275,6 @@ export class StaffRolesScreen extends LitElement {
     if (!this.readOnly && this.editing?.id === id) return;
     this.editing = undefined;
     this.#editorOpener = undefined;
-    this.#navigationWaitingForSave = undefined;
     this.#closeDelete();
     if (!this.list) return;
 
@@ -333,21 +318,13 @@ export class StaffRolesScreen extends LitElement {
 
   #closeEditor(wrote: boolean): void {
     const id = this.editing?.id;
-    const navigation = this.#navigationWaitingForSave;
-    this.#navigationWaitingForSave = undefined;
     if (id !== undefined) this.#clearEditor();
     else this.editing = undefined;
     if (id !== undefined && this.roleUrl.read("role") === id) {
       this.#closingRole = id;
-      if (!navigation || navigation.aborted)
-        void Promise.resolve(this.editHistory.close(id)).then(() => this.#restoreAddress());
+      void Promise.resolve(this.editHistory.close(id)).then(() => this.#restoreAddress());
     }
     if (wrote) void this.#afterWrite();
-  }
-
-  #addRole(): void {
-    this.actionError = undefined;
-    this.editing = null;
   }
 
   #rowMenu(staffRole: StaffRole) {
@@ -463,7 +440,12 @@ export class StaffRolesScreen extends LitElement {
         ${
           this.readOnly
             ? nothing
-            : html`<wt-button data-test="new-staff-role" @click=${this.#addRole}
+            : html`<wt-button
+                data-test="new-staff-role"
+                @click=${() => {
+                  this.actionError = undefined;
+                  this.editing = null;
+                }}
                 >${t("staffing.role.new")}</wt-button
               >`
         }

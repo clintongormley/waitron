@@ -355,6 +355,59 @@ describe("saved staff role links", () => {
     liveData.clear();
   });
 
+  it("keeps an unknown address while the visible list is stale after a failed refresh", async () => {
+    history.replaceState(null, "", "/staff-roles");
+    const liveData = new LiveData();
+    let failed = false;
+    await mount(
+      fakeRequest(() => [], {
+        [`GET ${BASE}`]: () => {
+          if (failed) throw { code: "connection.failed" };
+          return { staffRoles: [listed(waiter)], areas: [] };
+        },
+      }),
+      { liveData },
+    );
+    failed = true;
+    liveData.invalidate([{ type: "staff_roles" }]);
+    await expect.poll(() => alertText("load-alert")).not.toBe("");
+    history.replaceState(null, "", "/staff-roles/role/missing");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await el.updateComplete;
+    expect(location.pathname).toBe("/staff-roles/role/missing");
+    expect(alertText("action-alert")).toBe("");
+    liveData.clear();
+  });
+
+  it("does not reopen a closing editor when a fresh list arrives before Back", async () => {
+    history.replaceState(null, "", "/staff-roles");
+    const liveData = new LiveData();
+    let roles = [waiter];
+    await mount(
+      fakeRequest(() => roles),
+      { liveData },
+    );
+    await userEvent.click(row(waiter.id).querySelector("td")!);
+    await expect.poll(() => roleName()?.value).toBe("Waiter");
+    const goBack = history.back.bind(history);
+    const back = vi.spyOn(history, "back").mockImplementation(() => {});
+    try {
+      await userEvent.click(
+        dialog().shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-staff-role]")!,
+      );
+      await expect.poll(() => back).toHaveBeenCalledOnce();
+      roles = [{ ...waiter, name: "Head waiter" }];
+      liveData.invalidate([{ type: "staff_roles" }]);
+      await expect.poll(() => cells(waiter.id)[0]).toBe("Head waiter");
+      expect(dialog().open).toBe(false);
+    } finally {
+      back.mockRestore();
+      goBack();
+      await expect.poll(() => location.pathname).toBe("/staff-roles");
+      liveData.clear();
+    }
+  });
+
   it("clears a read-only address and names the role the viewer can see", async () => {
     history.replaceState(null, "", "/staff-roles/role/role-w");
     await mount(
