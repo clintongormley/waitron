@@ -584,8 +584,8 @@ it("refuses a rate's running gross past the invoice's after an earlier exact cor
   await file(
     {
       total: "-0.04",
-      lines: [line(1, 0, "21.00", "-0.03", "-0.04")],
-      split: [["21.00", "-0.03", "-0.01"]],
+      lines: [line(1, 0, "21.00", "-0.04", "-0.04")],
+      split: [["21.00", "-0.04", "0.00"]],
     },
     { to: rounded },
   );
@@ -593,8 +593,8 @@ it("refuses a rate's running gross past the invoice's after an earlier exact cor
     "sale.correction_breakdown_invalid",
     {
       total: "-0.04",
-      lines: [line(1, 1, "21.00", "-0.04", "-0.04")],
-      split: [["21.00", "-0.04", "0.00"]],
+      lines: [line(1, 1, "21.00", "-0.03", "-0.04")],
+      split: [["21.00", "-0.03", "-0.01"]],
     },
     { to: rounded },
   );
