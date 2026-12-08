@@ -664,6 +664,8 @@ not verify that every provider, device or process eventually recovers.
 | Generic read/write, SMTP, invoice delivery and printer retry messages | Examples: `apps/setup/src/i18n/strings/venue.ts:29`; `apps/till/src/i18n/strings.ts:1674`; `apps/dashboard/src/i18n/strings.ts:707`. | Included in the broad scan. An unsuccessful request alone does not prove waiting is futile; no universal bug-only or successful-retry claim is made. |
 | Unknown code fallback, dashboard and till | `packages/dashboard-kit/src/codes.ts:23`; `packages/dashboard-kit/src/strings.ts:1`; `apps/till/src/i18n/codes.ts:1144`. | “Request unsuccessful, please try again.” can conceal an unmapped persistent code. Treat each demonstrated mapping as its own fix; this inventory does not establish every possible throw reaching every screen. |
 
+_2026-12-08, A1879. Setup's `fiscal_test.uncertain` message now reads “The result is uncertain.” The Run fiscal test button still retries the operation._
+
 ## Server pages and guides
 
 `apps/server/src/recovery-surface.ts` has no literal “contact support”. Its database-ahead/schema
