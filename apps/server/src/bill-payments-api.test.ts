@@ -1735,6 +1735,45 @@ describe("a contribution (design §8 test 2)", () => {
     expect(await paymentRows(billId)).toMatchObject([{ method: "card", tip: 100 }]);
   });
 
+  it("refuses a tip on a cash payment of the whole bill, issuing no invoice, though card takes it", async () => {
+    await setTipsForTest(suite.db, true);
+    onTestFinished(() => setTipsForTest(suite.db, false));
+    const billId = await bill120();
+    const jobsBefore = drawerJobCount();
+    const whole = { kind: "contribution", amount: "120.00", applied: "120.00" } as const;
+
+    for (const tip of ["0.00", "5.00"]) {
+      const refused = await pay(billId, {
+        ...whole,
+        method: "cash",
+        tendered: "150.00",
+        addedTip: "5.00",
+        tip,
+      });
+
+      expect(refused).toEqual({
+        status: 400,
+        json: { code: "management.request_invalid", params: { field: "addedTip" } },
+      });
+    }
+    expect(await paymentRows(billId)).toEqual([]);
+    expect(drawerJobCount()).toBe(jobsBefore);
+    expect(await saleOf(billId)).toEqual([]);
+    expect(fiscalRecordCount(billId)).toBe(0);
+
+    const card = await pay(billId, {
+      ...whole,
+      method: "card",
+      entry: "manual",
+      addedTip: "5.00",
+      tip: "5.00",
+    });
+
+    expect(card).toMatchObject({ status: 200, json: { invoice: { total: "120.00" } } });
+    expect(await paymentRows(billId)).toMatchObject([{ method: "card", tip: 500 }]);
+    expect(fiscalRecordCount(billId)).toBe(1);
+  });
+
   it("refuses a tip in the preview with the venue's tips off, showing what can be charged", async () => {
     const billId = await bill120();
 
