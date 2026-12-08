@@ -211,6 +211,9 @@ it("words a device's printer choice: its paper, then switched off or busy, then 
   expect(printerChoiceDetail({ paperWidth: "80mm", active: true }, { busy: true })).toBe(
     "80 mm · busy",
   );
+  expect(printerChoiceDetail({ paperWidth: "80mm", active: false }, { busy: true })).toBe(
+    "80 mm · switched off",
+  );
   expect(printerChoiceDetail({ paperWidth: "letter", active: true }, { offProfile: true })).toBe(
     "Letter · not on this profile",
   );

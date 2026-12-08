@@ -1781,7 +1781,10 @@ so the `trailing` text ends at the same edge on every row; a list without it dra
 A pick-several field shows it closed while exactly one option is picked, or while none is and
 `show-empty-option` shows the empty option. A search matches the `trailing` text as well as the
 option's text, listing, within its group, an option whose text alone matches before one that
-needs its `trailing`.
+needs its `trailing`. Where a row or the closed field is too narrow for both, the option's text and
+its `trailing` text each get at least half the width beside the gap, or all they need if less. The
+`trailing` text stays on one line and is cut with an ellipsis; on the closed field the option's text
+is cut the same way, and in an open row it wraps.
 
 A printer row puts the printer's name in `label` and `printerDetail(locale, { paper, state })`
 from `@waitron/ui` in `trailing`. `paper` is `58mm`, `80mm`, `a4`, `letter`, or `receipt` where
@@ -2193,7 +2196,8 @@ takes a row out of a list or a link off a record. "Restore", "Add again", "Deact
 "Reactivate" and "Inactive" are not used for a record that is kept. In Spanish the action is
 **Deshabilitar** and **Habilitar**, and the status agrees with the noun the screen uses: **Activo**
 or **Deshabilitado** for a usuario; **Activa** or **Deshabilitada** for a lista or impresora. A
-setting turned off (backups, a toggle) is not a record and keeps its own words.
+setting turned off (backups, a toggle) is not a record and keeps its own words. A printer line's
+muted state (`printerDetail`) reads **switched off** / **desactivada**.
 
 **A confirmed Delete asks with `wt-delete-dialog`.** The screen supplies the record's
 `DeleteImpact` and its wording, and owns the requests: it sets `submitting` inside its

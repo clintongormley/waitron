@@ -3609,7 +3609,7 @@ describe("the Edit dialog", () => {
       await vi.waitFor(() => expect(api.setDeviceReader).toHaveBeenCalledWith("t1", null));
     });
 
-    it("a held printer is labelled with its holder, and a refusal shows under its field naming the holder device", async () => {
+    it("a held printer is marked busy, and a refusal shows under its field naming the holder device", async () => {
       const api = equipmentApi({
         updateDevice: vi.fn().mockRejectedValue({
           code: "device.equipment_held",
@@ -3667,17 +3667,16 @@ describe("the Edit dialog", () => {
       );
     });
 
-    it("puts a default printer, a printer's holder and a reader's holder holding a replacement pattern into the choices as written", async () => {
+    it("puts a default printer and a reader's holder holding a replacement pattern into the choices as written", async () => {
       const el = await openEdit(
         equipmentApi({
-          listPrinters: vi.fn().mockResolvedValue([
-            { ...editPrinters[0]!, name: "Kitchen $&" },
-            {
-              ...portableTerraza,
-              holder: { ...portableTerraza.holder!, deviceName: "Mobile $&" },
-            },
-            editPrinters[2],
-          ]),
+          listPrinters: vi
+            .fn()
+            .mockResolvedValue([
+              { ...editPrinters[0]!, name: "Kitchen $&" },
+              portableTerraza,
+              editPrinters[2],
+            ]),
           listReaderHolders: vi.fn().mockResolvedValue([
             {
               readerId: "r2",
@@ -3689,11 +3688,6 @@ describe("the Edit dialog", () => {
       );
       const receipt = field(el, "edit-receipt-printer");
       expect(receipt.options[0]).toEqual(inheritOption("Kitchen $&", "80 mm"));
-      expect(receipt.options.find((option) => option.value === "pr2")).toEqual({
-        value: "pr2",
-        label: "Terrace",
-        trailing: "80 mm · ocupada",
-      });
       expect(field(el, "edit-reader").options.find((option) => option.value === "r2")).toEqual({
         value: "r2",
         label: `Bar (Zeta Pay) (${t("equipment.carried_by").split("{device}").join("Reader $&")})`,

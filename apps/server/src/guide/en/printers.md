@@ -89,8 +89,7 @@ device. Where a device uses that kind of equipment, a blank cell in **Devices** 
 Waitron alerts you when a device's battery is low; if its battery reading in **Devices** is grey or says **Not reported**, check its charge on the device itself.
 
 In **Devices**, check **Invoice printer** to see the choice set on a device. **· A4** after
-the printer's name identifies an office printer. When you edit a device, each printer in its lists
-shows its paper in grey after its name: **A4**, **Letter**, **58 mm** or **80 mm**.
+the printer's name identifies an office printer.
 
 If a Bluetooth printer still appears in Waitron but lost its pairing, put it in pairing mode.
 Open **Add a printer** and choose **Pair** beside it, or use **Pair again** if its details offer it.
