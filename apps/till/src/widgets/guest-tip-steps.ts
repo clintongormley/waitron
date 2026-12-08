@@ -15,7 +15,11 @@ import {
   type GuestTipOption,
   type GuestTipPercent,
 } from "../state/guest-tip.js";
-import { amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
+import {
+  amountEntry,
+  keypadAmountEntryStyles,
+  typedAmountEntryStyles,
+} from "./till-amount-entry.js";
 
 export const guestTipStyles = css`
   .tips {
@@ -24,12 +28,9 @@ export const guestTipStyles = css`
     padding: var(--wt-space-2) var(--wt-space-4);
   }
   ${typedAmountEntryStyles}
+  ${keypadAmountEntryStyles(".custom")}
   .custom wt-price-input {
     margin: calc(var(--wt-space-2) - var(--wt-space-1) / 2) var(--wt-space-4) 0;
-  }
-  .custom wt-price-input[active]::part(field) {
-    outline: var(--wt-focus-ring);
-    outline-offset: 0;
   }
   .custom-row {
     display: flex;
@@ -44,11 +45,7 @@ export const guestTipStyles = css`
     color: var(--wt-color-text);
   }
   .custom till-numeric-pad {
-    --wt-till-keypad-gap: calc(var(--wt-space-2) - var(--wt-space-1) / 2);
     padding: calc(var(--wt-space-2) - var(--wt-space-1) / 2) var(--wt-space-3);
-  }
-  .custom till-numeric-pad::part(pad):focus-visible {
-    outline: none;
   }
   /* Custom amount sits under the percentages, a row of its own when they go across. */
   .tips + .tips {

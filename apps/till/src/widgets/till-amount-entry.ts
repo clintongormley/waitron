@@ -1,4 +1,4 @@
-import { css, html, nothing } from "lit";
+import { css, html, nothing, unsafeCSS } from "lit";
 import { live } from "lit/directives/live.js";
 import { createRef, ref } from "lit/directives/ref.js";
 import { formatDecimalInput, type WtPriceInput } from "@waitron/ui";
@@ -98,6 +98,27 @@ export const typedAmountEntryStyles = css`
     margin-inline: auto;
   }
 `;
+
+/** For a screen whose keypad types into an {@link amountEntry} drawn `active`, both inside
+ * `container`: the focus ring marks the field the keys type into, not the keypad, and the full-size
+ * keys keep the compact keypad's gap. */
+export function keypadAmountEntryStyles(container: string) {
+  const scope = unsafeCSS(container);
+  return css`
+    ${scope} wt-price-input[active]::part(field) {
+      outline: var(--wt-focus-ring);
+      outline-offset: 0;
+    }
+
+    ${scope} till-numeric-pad::part(pad):focus-visible {
+      outline: none;
+    }
+
+    ${scope} till-numeric-pad {
+      --wt-till-keypad-gap: calc(var(--wt-space-2) - var(--wt-space-1) / 2);
+    }
+  `;
+}
 
 /** Keep the field and the keypad paired when quick amounts or other controls sit between them. */
 export function amountEntry(options: AmountEntryOptions) {

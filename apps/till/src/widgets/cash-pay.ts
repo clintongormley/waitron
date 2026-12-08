@@ -26,7 +26,11 @@ import { typedAmount } from "../state/bill-payment.js";
 import { cashTyped, roundCashAmounts } from "../state/cash-amounts.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { compactPadWidth } from "./numeric-pad.js";
-import { amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
+import {
+  amountEntry,
+  keypadAmountEntryStyles,
+  typedAmountEntryStyles,
+} from "./till-amount-entry.js";
 import { CashFit, compactKeys } from "./compact-keys.js";
 import { focusIn } from "./focus-in.js";
 
@@ -198,19 +202,9 @@ export const cashPayStyles = css`
     --wt-foot-action-font-size: var(--wt-text-control-font-size);
   }
 
-  /* Frame D marks the field the keys type into, not the keypad. */
-  .cash-entry wt-price-input[active]::part(field) {
-    outline: var(--wt-focus-ring);
-    outline-offset: 0;
-  }
+  ${keypadAmountEntryStyles(".cash-entry")}
 
-  .cash-pay till-numeric-pad::part(pad):focus-visible {
-    outline: none;
-  }
-
-  /* Full-size keys keep frame ah 3's 118 px width: the compact pad's gap. */
   .cash-pay till-numeric-pad {
-    --wt-till-keypad-gap: calc(var(--wt-space-2) - var(--wt-space-1) / 2);
     inline-size: calc(100% - 2 * var(--wt-space-3));
     margin-inline: auto;
     padding-block: calc(var(--wt-space-2) - var(--wt-space-1) / 2);
