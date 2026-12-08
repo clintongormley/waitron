@@ -427,10 +427,22 @@ it.each([
   expect(q(el, "[data-test=conflict-rows]")?.textContent).toContain(label);
 });
 
-it.each(["connection.failed", "venue.business_day_locked"])(
-  "shows how to reopen a stale edit alongside a %s refusal",
-  async (code) => {
-    setLocale("en-GB");
+it.each([
+  ["connection.failed", "en-GB", "The business-day clock changed. Close and reopen to review it."],
+  [
+    "venue.business_day_locked",
+    "en-GB",
+    "The business-day clock changed. Close and reopen to review it.",
+  ],
+  [
+    "venue.business_day_locked",
+    "es-ES",
+    "El inicio del día ha cambiado. Cierra y vuelve a abrir para revisarlo.",
+  ],
+] as const)(
+  "shows how to reopen a stale edit alongside a %s refusal in %s",
+  async (code, locale, staleMessage) => {
+    setLocale(locale);
     const { el } = await rig({
       putBusinessDayStart: async () => {
         throw { code };
@@ -445,12 +457,13 @@ it.each(["connection.failed", "venue.business_day_locked"])(
     expect(text(q(el, "[role=status]")) ?? "").toBe("");
     el.model = { ...clockModel(), revision: 5 };
     await flush(el);
-    expect(text(await formMessageOf(actions))).toBe(
-      `${refusal} The business-day clock changed. Close and reopen to review it.`,
-    );
+    expect(text(await formMessageOf(actions))).toBe(`${refusal} ${staleMessage}`);
     expect(text(q(el, "[role=status]")) ?? "").toBe("");
     expect(save(el).disabled).toBe(true);
-    expect(q<WtInput>(el, "[name=dayCutover]")!.value).toBe("03:00");
+    const field = q<WtInput>(el, "[name=dayCutover]")!;
+    expect(field.value).toBe("03:00");
+    const label = field.shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
+    expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
   },
 );
 

@@ -471,12 +471,14 @@ export class BusinessDayStartEditor extends LitElement {
     const reopenMessage = stale ? t("business_day.changed") : "";
     const fieldError = this.errors.dayCutover ?? this.previewFieldError;
     const preview = this.preview;
+    const additionalClockMessage =
+      this.actionError && this.actionError !== this.#clockChangeRefusal ? reopenMessage : "";
     const footerError = bottomMessage(
       this.#feedback.message(
         { action: this.actionError || reopenMessage, dayCutover: fieldError },
         new Set(fieldError ? ["dayCutover"] : []),
       ) || (preview?.conflictCount ? t("business_day.conflicts_block_save") : ""),
-      this.actionError && this.actionError !== this.#clockChangeRefusal ? reopenMessage : "",
+      additionalClockMessage,
     );
     const generation = this.#generation;
     const active = () => this.isConnected && generation === this.#generation;
@@ -537,6 +539,7 @@ export class BusinessDayStartEditor extends LitElement {
                     name="dayCutover"
                     label=${t("venue_details.dayCutover")}
                     placeholder="HH:MM"
+                    ?wrap-label=${additionalClockMessage !== ""}
                     required
                     .value=${draft.dayCutover}
                     .error=${fieldError}
