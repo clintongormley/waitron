@@ -110,9 +110,12 @@ export function namedCount(
   const covered = covers(state);
   return isBill(state.target) || covered.extra === true || covered.weighed === true
     ? null
-    : /^[1-9]\d*$/.test(covered.quantity ?? "")
-      ? covered.quantity
-      : null;
+    : wholePortions(covered.quantity);
+}
+
+/** `quantity` when it is a count of whole portions, such as "2"; null otherwise. */
+export function wholePortions(quantity: string | null | undefined): string | null {
+  return /^[1-9]\d*$/.test(quantity ?? "") ? quantity! : null;
 }
 
 function action(state: DiscountState): Exclude<AdjustmentAction, "cancel"> {

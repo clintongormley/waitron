@@ -12,6 +12,8 @@ import {
 } from "@waitron/shared";
 import type { CancellationRead } from "../api/line-cancel-types.js";
 import { discountedLineIds, inSetMenu } from "./recall-offer.js";
+import { wholePortions } from "./discount-answers.js";
+import { trimQuantity } from "../widgets/dish-format.js";
 
 export type CancelOutcome = "keep_charge" | "remove_charge" | "refund";
 
@@ -115,6 +117,15 @@ export function cancelRemaining(facts: CancelSubject): string {
   if (rows.length === 0) return decimal("0");
   const settled = facts.consent!.context.billStatus === "settled";
   return sumDecimals(rows.map((row) => remainingOf(row, settled)));
+}
+
+/** How many whole portions of the row are not yet cancelled; null for a weighed dish. */
+export function cancelRowPortions(
+  facts: CancelSubject & Pick<CancelFacts, "unitPrecision">,
+): string | null {
+  if (facts.unitPrecision !== 0) return null;
+  const left = sumDecimals(cancelDishes(facts).map((row) => remainingOf(row, false)));
+  return wholePortions(trimQuantity(left));
 }
 
 /** Whether anything of the dish is left to cancel on a bill that can still change. */

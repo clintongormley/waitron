@@ -14,6 +14,7 @@ import {
   cancelQuantityValue,
   cancelRemaining,
   cancelRefundTotal,
+  cancelRowPortions,
   cancelStarted,
   cancelTakesAll,
   type CancelAnswerFacts,
@@ -96,6 +97,25 @@ const withWater = (): CancellationRead => ({
   ...read("settled"),
   saleId: "sale",
   withFree: [{ lineId: "water-1", name: "Water", quantity: "1.000", refundAmount: "1.67" }],
+});
+
+describe("cancelRowPortions, the count the dish's ⋮ sheet heads its row with", () => {
+  it("counts a row's portions not yet cancelled, served ones included on a settled bill", () => {
+    expect(cancelRowPortions(facts())).toBe("3");
+    const served = read("settled");
+    served.context.components[0]!.servedQuantity = "3.000";
+    expect(cancelRowPortions(facts({ consent: served }))).toBe("3");
+    expect(
+      cancelRowPortions(facts({ lineIds: rowIds, consent: paidRow({ "dish-2": "1.000" }) })),
+    ).toBe("2");
+  });
+
+  it("names no count for a weighed dish", () => {
+    const weighed = read();
+    weighed.context.components[0]!.quantity = "0.500";
+    expect(cancelRowPortions(facts({ unitPrecision: 3, consent: weighed }))).toBeNull();
+    expect(cancelRowPortions(facts({ unitPrecision: 3 }))).toBeNull();
+  });
 });
 
 describe("the window's options, moved unchanged", () => {
