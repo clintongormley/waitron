@@ -6,7 +6,13 @@ import { ChangeObserver, ContentLanguageController } from "@waitron/ui";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { saveFile, baseStyles, pageTitleStyles, type DataTableColumn } from "@waitron/ui";
+import {
+  saveFile,
+  baseStyles,
+  pageTitleStyles,
+  printerDetail,
+  type DataTableColumn,
+} from "@waitron/ui";
 import { formatAbsoluteDate, formatMoney, formatPercent, subscribeLocalDay } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -168,8 +174,8 @@ export class SalesScreen extends LitElement {
         margin-bottom: var(--wt-space-4);
       }
       .print wt-combobox {
-        flex: 0 1 calc(var(--wt-space-6) * 7);
-        min-width: 0;
+        flex: 0 1 auto;
+        min-width: min(calc(var(--wt-space-6) * 7), 100%);
       }
     `,
   ];
@@ -567,11 +573,16 @@ export class SalesScreen extends LitElement {
             ? html`<wt-combobox
                 name="printerId"
                 data-test="print-printer"
+                stable-width
                 label=${t("sales.printer")}
                 search="auto"
                 searchPlaceholder=${t("categories.combobox_search")}
                 noResultsLabel=${t("categories.combobox_no_results")}
-                .options=${printers.map((printer) => ({ value: printer.id, label: printer.name }))}
+                .options=${printers.map((printer) => ({
+                  value: printer.id,
+                  label: printer.name,
+                  trailing: printerDetail(currentLocale(), { paper: "receipt" }),
+                }))}
                 .value=${this.printerId ?? ""}
                 @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onPrinterChange(e)}
               ></wt-combobox>`

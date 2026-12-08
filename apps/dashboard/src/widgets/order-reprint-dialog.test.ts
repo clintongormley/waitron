@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { cleanupWidgets, mountWidget, expectMessageAboveButtons } from "./test-helpers.js";
@@ -281,7 +282,7 @@ it("keeps Print quiet with no printers and lets staff refresh without printing",
   refresh!.click();
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("wt-combobox")?.options).toEqual([
-      { value: "new", label: "New printer" },
+      { value: "new", label: "New printer", trailing: "receipt paper" },
     ]),
   );
   expect(el.shadowRoot!.querySelector("wt-combobox")?.value).toBe("new");
@@ -780,7 +781,9 @@ describe("printing a full invoice", () => {
       new CustomEvent("wt-change", { detail: { value: "receipt" }, bubbles: true, composed: true }),
     );
     await vi.waitFor(() =>
-      expect(chooser(el)?.options).toEqual([{ value: BAR_PRINTER.id, label: BAR_PRINTER.name }]),
+      expect(chooser(el)?.options).toEqual([
+        { value: BAR_PRINTER.id, label: BAR_PRINTER.name, trailing: "receipt paper" },
+      ]),
     );
     expect(el.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Print the receipt");
     expect(api.getOrder).toHaveBeenCalledWith(fullRow.id);
@@ -923,7 +926,7 @@ describe("printing a full invoice", () => {
     await vi.waitFor(() => expect(chooser(reopened)?.value).toBe(OFFICE_PRINTER.id));
   });
 
-  it("marks A4 printers and accepts an explicit printer choice", async () => {
+  it("shows each printer's paper after its name and accepts an explicit printer choice", async () => {
     setLocale("en-GB");
     const api = invoiceApi(
       invoiceDetail([BAR_PRINTER, OFFICE_PRINTER, KITCHEN_PRINTER], OFFICE_PRINTER.id),
@@ -931,15 +934,33 @@ describe("printing a full invoice", () => {
     const el = await openInvoice(api);
     await vi.waitFor(() => expect(chooser(el)?.options).toHaveLength(3));
     expect(chooser(el)!.options).toEqual([
-      { value: "printer-1", label: "Bar printer" },
-      { value: "page-1", label: "Office printer · A4" },
-      { value: "printer-2", label: "Kitchen printer" },
+      { value: "printer-1", label: "Bar printer", trailing: "receipt paper" },
+      { value: "page-1", label: "Office printer", trailing: "A4" },
+      { value: "printer-2", label: "Kitchen printer", trailing: "receipt paper" },
     ]);
     choose(el, OFFICE_PRINTER.id);
     await el.updateComplete;
     expect(chooser(el)!.value).toBe("page-1");
     expect(api.getOrder).toHaveBeenCalledWith("bill-1");
     expect(api.getOrderPrinters).not.toHaveBeenCalled();
+  });
+
+  it("finds an office printer by typing its paper in the search box of a long list", async () => {
+    setLocale("en-GB");
+    const tills = Array.from({ length: 7 }, (_, index) => ({
+      id: `till-${index}`,
+      name: `Till ${index} printer`,
+      kind: "receipt" as const,
+    }));
+    const el = await openInvoice(invoiceApi(invoiceDetail([...tills, OFFICE_PRINTER], null)));
+    await vi.waitFor(() => expect(chooser(el)?.options).toHaveLength(8));
+    await userEvent.click(chooser(el)!.shadowRoot!.querySelector<HTMLElement>(".trigger")!);
+    const search = chooser(el)!.shadowRoot!.querySelector<HTMLInputElement>(".search")!;
+    await userEvent.type(search, "A4");
+    const rows = [...chooser(el)!.shadowRoot!.querySelectorAll('[role="option"]')];
+    expect(
+      rows.map((option) => option.querySelector(".option-label")?.textContent?.trim()),
+    ).toEqual(["Office printer"]);
   });
 
   it("keeps the person's choice when the list is read again, while it is still listed", async () => {
@@ -1177,7 +1198,18 @@ describe("printing a full invoice", () => {
     await chooseListed(el, OFFICE_PRINTER.id);
     expect(el.shadowRoot!.querySelector("wt-dialog")!.getAttribute("heading")).toBe(title);
     expect(printButton(el).textContent?.trim()).toBe(action);
-    if (locale === "es-ES") expect(chooser(el)!.options[1]!.label).toBe("Office printer · A4");
+    if (locale === "es-ES") {
+      expect(chooser(el)!.options[0]).toEqual({
+        value: BAR_PRINTER.id,
+        label: "Bar printer",
+        trailing: "papel de ticket",
+      });
+      expect(chooser(el)!.options[1]).toEqual({
+        value: OFFICE_PRINTER.id,
+        label: "Office printer",
+        trailing: "A4",
+      });
+    }
   });
 
   it("shows a failed read as a load failure with a retry that reads the bill again", async () => {

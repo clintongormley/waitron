@@ -972,10 +972,12 @@ owns it and emits `wt-sort-change`.
 
 **One search rule.** The table, `wt-combobox`, the screens with their own search and the server's
 searches all use the matcher in `@waitron/shared` (`textSearch`, `packages/shared/src/text-search.ts`;
-the venue store registers it with SQLite as `waitron_search_rank`). A row matches when its
+the venue store registers it with SQLite as `waitron_search_rank`). A table row matches when its
 `searchValue` columns hold every word typed, in any order, ignoring accents, capitals and
-punctuation. Matches are listed closest first (`compareSearchRanks`), ahead of the
-table's own sort, which then orders rows that tie; `rowGroup` still comes before both.
+punctuation; a `wt-combobox` option, when its text and its `trailing` text together do. Matches
+are listed closest first (`compareSearchRanks`), ahead of the table's own sort, which then orders
+rows that tie; `rowGroup` still comes before both. In a `wt-combobox`, within each group, the
+options its own text matches come first.
 
 Give the table a `viewKey` and it remembers its sort and filter choices in the tab's session storage
 — never the search text. A chosen option the column's current non-empty option
@@ -1263,7 +1265,7 @@ one:
   `wt-dialog.test.ts` and the a11y suite to a dialog with no name. Do not remove it.
 - `wt-input`: `invalid` sets `aria-invalid` on the inner `<input>`.
 - `wt-combobox`: the closed trigger is named by its label and then its own text — the chosen
-  value, all picked names for a multiple choice, or the placeholder. Its `aria-labelledby` lists the label's id and then the ids of the trigger's named icon and its text,
+  value, all picked names for a multiple choice, or the placeholder. Its `aria-labelledby` lists the label's id and then the ids of the trigger's named icon, its text and the chosen option's `trailing` text,
   never the trigger's own id: with its own id in that list, axe-core 4.14 reported the link-style
   trigger as having no name (`button-name`). Where no label is drawn — `hide-label` with a `label`,
   or no `label` and a forwarded host `aria-label` — a `hidden` span inside the trigger holds that
@@ -1741,6 +1743,26 @@ In a `wt-segmented-control`, give the empty-string Inherit button a localised la
 followed choice's name. It shows the arrow. While Inherit is selected, the followed button
 stays unchecked and gets a ring. The group description says the followed value and the
 localised suffix. Choosing any of the other buttons fixes the value and removes the ring.
+
+#### Printer lines
+
+A `wt-combobox` option's `trailing` text is drawn muted and small after its text in the open list,
+and on the closed field, where it joins the field's accessible name. At least `--wt-space-4`
+separates it from the text, and on the closed field twice `--wt-space-1` from the arrow. In a pick-one
+list where any option has `trailing` text, each unchosen row keeps an empty space the tick's width,
+so the `trailing` text ends at the same edge on every row; a list without it draws no such space.
+`stable-width` reserves each option's text together with its `trailing` text.
+A pick-several field shows it closed while exactly one option is picked, or while none is and
+`show-empty-option` shows the empty option. A search matches the `trailing` text as well as the
+option's text, listing, within its group, an option whose text alone matches before one that
+needs its `trailing`.
+
+A printer row puts the printer's name in `label` and `printerDetail(locale, { paper, state })`
+from `@waitron/ui` in `trailing`. `paper` is `58mm`, `80mm`, `a4`, `letter`, or `receipt` where
+the screen knows only that it is a receipt printer; `state` is `busy` or `switched_off`. It
+returns the paper, then ` · `, then the state, either alone, or "" when neither is given. Its
+words are English, Spanish and Catalan (Valencian uses the Catalan words): "58 mm", "80 mm" and
+"A4" in every language; "Letter", "receipt paper", "busy" and "switched off" in English.
 
 #### Hints
 

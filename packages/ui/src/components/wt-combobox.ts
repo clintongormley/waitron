@@ -11,6 +11,8 @@ import { subscribePageLanguage } from "../page-language.js";
 import { delegatesFocusShadowRootOptions, dispatchWtChange, uniqueId } from "../interactive.js";
 import { CHEVRON_DOWN_PATH, CHECK_ICON_PATH } from "./wt-icon.js";
 import { PickedValues, pickedValuesStyles } from "./wt-combobox-picked-values.js";
+import { searchOptions } from "./wt-combobox-search.js";
+import { tick, trailingStyles, widthOption } from "./wt-combobox-trailing.js";
 import {
   cutThroughRow,
   dismissPickerPopup,
@@ -47,7 +49,8 @@ export interface ComboboxOption {
   /** A second, muted line under the label in the open list; the row's name holds both lines.
    * Never shown on the closed trigger. */
   description?: string;
-  /** Short text at the end of the option and its closed trigger. */
+  /** Short text at the end of the option and its closed trigger. A search matches it too, listing
+   * an option after every option in its group whose own text matches. */
   trailing?: string;
   /** Shown, matched by the search and reachable by the arrows, but never chosen or run. */
   disabled?: boolean;
@@ -62,7 +65,7 @@ export interface ComboboxOption {
 
 export type WtComboboxVariant = "filled" | "boxed";
 
-/** What the closed trigger shows for an option, and what a search matches. */
+/** What the closed trigger shows for an option, and the text a search matches first. */
 function closedText(option: ComboboxOption): string {
   return option.valueLabel ?? option.label;
 }
@@ -225,8 +228,9 @@ export class WtCombobox extends LitElement {
         box-shadow: var(--wt-shadow-1);
       }
 
-      /* Outside contrast themes, the primary border takes the place of an outer ring. */
-      .search:focus-visible {
+      /* Outside contrast themes, the search's primary border and the list's active row mark focus. */
+      .search:focus-visible,
+      .list:focus-visible {
         outline: none;
       }
 
@@ -239,6 +243,11 @@ export class WtCombobox extends LitElement {
         .search:focus-visible {
           outline: var(--wt-field-line-width-active) solid Highlight;
           outline-offset: var(--wt-focus-offset);
+        }
+
+        .list:focus-visible {
+          outline: var(--wt-focus-ring);
+          outline-offset: calc(-1 * var(--wt-focus-offset));
         }
       }
 
@@ -266,10 +275,6 @@ export class WtCombobox extends LitElement {
         scroll-padding-block: var(--wt-space-1);
         max-height: min(60vh, calc(var(--wt-dropdown-row-height) * 6));
         overflow-y: auto;
-      }
-
-      .list:focus-visible {
-        outline-offset: calc(-1 * var(--wt-focus-offset));
       }
 
       .group-heading {
@@ -313,13 +318,6 @@ export class WtCombobox extends LitElement {
         contain: inline-size;
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
-      }
-
-      .option-trailing {
-        flex: none;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-        font-weight: var(--wt-font-weight-medium);
       }
 
       .option[aria-selected="true"] .option-label {
@@ -458,6 +456,7 @@ export class WtCombobox extends LitElement {
         border-color: var(--wt-color-primary);
       }
     `,
+    trailingStyles,
     boxedFieldStyles,
   ];
 
@@ -623,7 +622,7 @@ export class WtCombobox extends LitElement {
       else runs.push([option]);
     }
     const matches = runs.flatMap((run) =>
-      search(run.map((option) => [option, this.foldedText(option)] as const)),
+      searchOptions(search, run, (option) => this.foldedText(option)),
     );
     return [...actions, ...(inherited ? [inherited] : []), ...matches];
   }
@@ -1051,16 +1050,23 @@ export class WtCombobox extends LitElement {
    * the list nor stay on a list that no longer handles keys. */
   private keepingPanelFocus = false;
 
-  private reservedTexts: string[] = [];
+  private reservedTexts: { text: string; trailing?: string }[] = [];
 
-  private widthTexts(): string[] {
-    return this.options.filter((option) => !option.action).map(closedText);
+  private hasTrailing = false;
+
+  private widthTexts() {
+    return this.options
+      .filter((option) => !option.action)
+      .map((option) => ({ text: closedText(option), trailing: option.trailing }));
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
     this.keepingPanelFocus = Boolean(this.popup?.contains(this.shadowRoot!.activeElement));
     if (changed.has("stableWidth") || changed.has("options")) {
       this.reservedTexts = this.stableWidth ? this.widthTexts() : [];
+    }
+    if (changed.has("options")) {
+      this.hasTrailing = this.options.some((option) => !option.action && option.trailing);
     }
     const previousOrder = this.order?.rows;
     const nextOrder = this.orderedOptions;
@@ -1200,11 +1206,7 @@ export class WtCombobox extends LitElement {
         ${this.renderIcon(option, false)} ${this.renderOptionText(option)}
         ${option.trailing ? html`<span class="option-trailing">${option.trailing}</span>` : nothing}
         ${this.renderIcon(option, true)}
-        ${
-          selected && !this.multiple
-            ? html`<wt-icon class="tick" name="check" aria-hidden="true"></wt-icon>`
-            : nothing
-        }
+        ${this.multiple ? nothing : tick(selected, this.hasTrailing)}
       </li>
     `;
   }
@@ -1266,6 +1268,12 @@ export class WtCombobox extends LitElement {
     const namesId = `${this.valueId}-names`;
     const trailing = this.chosenOption?.trailing;
     const picked = names.length > 1 ? this.pickedValues.render(names, namesId) : undefined;
+    const value = html`<span
+      id=${this.valueId}
+      part="value"
+      class=${classMap({ value: true, placeholder: !selectedText, muted })}
+      ><slot name="value-prefix"></slot>${picked?.shown ?? shownText}</span
+    >`;
     return html`
       <div
         class="field"
@@ -1312,18 +1320,10 @@ export class WtCombobox extends LitElement {
               : nothing
           }
           ${this.renderIcon(this.chosenOption, false, `${this.valueId}-icon`)}
-          <span
-            id=${this.valueId}
-            part="value"
-            class=${classMap({ value: true, placeholder: !selectedText, muted })}
-            ><slot name="value-prefix"></slot>${picked?.shown ?? shownText}</span
-          >
-          ${trailing ? html`<span id=${`${this.valueId}-trailing`} class="option-trailing">${trailing}</span>` : nothing}
+          ${trailing ? html`<span class="value-line">${value}<span id=${`${this.valueId}-trailing`} class="option-trailing">${trailing}</span></span>` : value}
           ${picked?.widths ?? nothing}
           ${guard([this.reservedTexts], () =>
-            this.reservedTexts.map(
-              (text) => html`<span class="width-option" aria-hidden="true">${text}</span>`,
-            ),
+            this.reservedTexts.map(({ text, trailing: detail }) => widthOption(text, detail)),
           )}
           ${this.renderIcon(this.chosenOption, true, `${this.valueId}-icon`)}
           <wt-icon class="chevron" part="chevron" name="chevron-down"></wt-icon>
