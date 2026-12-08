@@ -4927,6 +4927,13 @@ describe("add a device", () => {
     const confirmation = page.getByRole("dialog", { name: "Bar 2 is paired", exact: true });
     await expect.element(confirmation).toBeVisible();
     await expect.element(page.getByText("Staff can log in on it now.")).not.toBeInTheDocument();
+    const modal = q(el, "[data-test=joined-modal]")!;
+    const dialog = modal.shadowRoot!.querySelector("dialog")!;
+    const title = dialog.querySelector("h2")!.getBoundingClientRect();
+    const footer = dialog.querySelector(".footer")!.getBoundingClientRect();
+    const above = title.top - dialog.getBoundingClientRect().top;
+    expect(Math.abs(above - (footer.top - title.bottom))).toBeLessThanOrEqual(2);
+    expect(modal.querySelector('[role="status"]')).toBeNull();
     expect(api.listDevices).toHaveBeenCalledTimes(1);
     expect(api.denyJoinRequest).not.toHaveBeenCalled();
     expect(q(el, "[data-test=add-device-modal]")).toBeNull();

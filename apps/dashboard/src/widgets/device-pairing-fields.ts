@@ -79,6 +79,9 @@ export const devicePairingStyles = [
       margin: 0;
       font-weight: var(--wt-font-weight-bold);
     }
+    .paired-heading-only::part(body) {
+      display: none;
+    }
     .paired-printers {
       color: var(--wt-color-text-muted);
       overflow-wrap: anywhere;
@@ -180,11 +183,15 @@ export function renderPairConfirmation({
   onClose: () => void;
   onAddAnother: () => void;
 }): TemplateResult {
+  const sharedDisplay = isSharedDisplay(added.formFactor);
+  const headingOnly = sharedDisplay && printers === undefined;
   return html`<wt-modal
     size="compact"
     data-test="joined-modal"
+    class=${headingOnly ? "paired-heading-only" : nothing}
+    ?fixed-heading=${headingOnly}
     heading=${fill("devices.added", { name: added.name })}
-    description=${isSharedDisplay(added.formFactor) ? "" : t("devices.paired_sign_in")}
+    description=${sharedDisplay ? "" : t("devices.paired_sign_in")}
     .open=${true}
     .opener=${opener}
     @wt-close=${(event: Event) => {
@@ -193,23 +200,27 @@ export function renderPairConfirmation({
     }}
   >
     ${pairedHeadingTick}
-    <div class="paired-printers">
-      <span role="status">${printers ? pairedPrinterSummary(printers) : nothing}</span>${
-        printers
-          ? html` <a
-              href=${printers.href}
-              data-own-click
-              @click=${async (event: MouseEvent) => {
-                if (leftToBrowser(event)) return;
-                event.preventDefault();
-                const modal = (event.currentTarget as HTMLAnchorElement).closest("wt-modal");
-                if (await modal?.requestClose("navigation")) printers.open();
-              }}
-              >${t("devices.change_paired_printers")}</a
-            >`
-          : nothing
-      }
-    </div>
+    ${
+      headingOnly
+        ? nothing
+        : html`<div class="paired-printers">
+            <span role="status">${printers ? pairedPrinterSummary(printers) : nothing}</span>${
+              printers
+                ? html` <a
+                    href=${printers.href}
+                    data-own-click
+                    @click=${async (event: MouseEvent) => {
+                      if (leftToBrowser(event)) return;
+                      event.preventDefault();
+                      const modal = (event.currentTarget as HTMLAnchorElement).closest("wt-modal");
+                      if (await modal?.requestClose("navigation")) printers.open();
+                    }}
+                    >${t("devices.change_paired_printers")}</a
+                  >`
+                : nothing
+            }
+          </div>`
+    }
     <wt-form-actions slot="footer">
       <wt-button
         slot="cancel"
