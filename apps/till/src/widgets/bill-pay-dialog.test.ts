@@ -4874,7 +4874,33 @@ describe("till-bill-pay-dialog: Pay on a phone", () => {
         expect(turns).toEqual([true, true, true]);
       });
     }
+
+    it(`keeps focus on the other card machine's charge when the phone turns ${turned} and back`, async () => {
+      await pageAt(from[0], from[1]);
+      onTestFinished(resetPage);
+      const el = await phonePay({ takesReaderCard: false });
+      await showCardQuote(el, "120.00");
+      await click(el, "[data-quiet-pay-manual]");
+      expect(button(el, "[data-pay-continue]").disabled).toBe(false);
+      const turns = await focusThroughTurns(el, "data-pay-continue", [to, from]);
+      expect(turns).toEqual([true, true, true]);
+    });
   }
+
+  it("puts the other card machine's charge last on its side", async () => {
+    const order = (el: TillBillPayDialog) =>
+      [...root(el).querySelectorAll(".other-card-actions > wt-button")].map((action) =>
+        action.hasAttribute("data-pay-continue") ? "charge" : "declined",
+      );
+    await pageAt(390, 844);
+    onTestFinished(resetPage);
+    const el = await phonePay({ takesReaderCard: false });
+    await showCardQuote(el, "120.00");
+    await click(el, "[data-quiet-pay-manual]");
+    expect(order(el)).toEqual(["charge", "declined"]);
+    await pageAt(844, 390);
+    await expect.poll(() => order(el)).toEqual(["declined", "charge"]);
+  });
 
   it.each([
     [1024, 768, 69],

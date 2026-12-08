@@ -4,6 +4,7 @@ import "@waitron/ui/src/components/wt-input.js";
 import type { TillOtherCardMachine } from "../api/device-session-api.js";
 import { fill, t } from "../i18n/t.js";
 import { quietPay } from "./quiet-pay.js";
+import { mainLast } from "./sideways-foot.js";
 
 export const otherCardPayStyles = css`
   .other-card-steps,
@@ -177,22 +178,27 @@ export function otherCardPay(view: {
     actions: html`<wt-form-actions
         .error=${machines.length === 0 && fieldError ? fieldError : view.feedback}
       ></wt-form-actions>
-      <wt-foot-button-bar class="other-card-actions" layout=${view.row ? "row" : nothing}>
-        <wt-button
-          data-pay-continue
-          variant=${ready || busy ? "primary" : "secondary"}
-          .disabled=${busy || !ready}
-          .loading=${busy}
-          @click=${view.record}
-          >${amount === "" ? t("bill_pay.method_other_terminal") : fill(t("other_card.record"), { amount })}</wt-button
-        >
-        <wt-button
-          data-other-card-declined
-          variant="secondary"
-          .disabled=${busy}
-          @click=${view.decline}
-          >${t("other_card.declined")}</wt-button
-        >
-      </wt-foot-button-bar>`,
+      <wt-foot-button-bar class="other-card-actions" layout=${view.row ? "row" : nothing}
+        >${mainLast(
+          view.row,
+          html`<wt-button
+            data-pay-continue
+            data-quiet-pay-record
+            variant=${ready || busy ? "primary" : "secondary"}
+            .disabled=${busy || !ready}
+            .loading=${busy}
+            @click=${view.record}
+            >${amount === "" ? t("bill_pay.method_other_terminal") : fill(t("other_card.record"), { amount })}</wt-button
+          >`,
+          html`<wt-button
+            data-other-card-declined
+            data-quiet-pay-declined
+            variant="secondary"
+            .disabled=${busy}
+            @click=${view.decline}
+            >${t("other_card.declined")}</wt-button
+          >`,
+        )}</wt-foot-button-bar
+      >`,
   });
 }
