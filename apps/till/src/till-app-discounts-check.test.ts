@@ -480,21 +480,24 @@ describe("answering the sheet", () => {
     it.each([
       ["the bill", tooBig, "d-eur", null],
       ["a set menu", menuGone, "d-50", "line-1"],
-    ])("previews the discount on %s as replacing the one asked about", async (_, asked, id, lineId) => {
-      const { api, el, comp } = await giveDifferent(asked, id);
-      emit(comp!, "adjust-preview", {
-        action: "discount_percent",
-        percentBp: 1500,
-        reasonId: "r-1",
-        note: null,
-      });
-      await flush(el);
+    ])(
+      "previews the discount on %s as replacing the one asked about",
+      async (_, asked, id, lineId) => {
+        const { api, el, comp } = await giveDifferent(asked, id);
+        emit(comp!, "adjust-preview", {
+          action: "discount_percent",
+          percentBp: 1500,
+          reasonId: "r-1",
+          note: null,
+        });
+        await flush(el);
 
-      expect(api.previewAdjustment).toHaveBeenCalledExactlyOnceWith(
-        "wo-4",
-        expect.objectContaining({ lineId, replacesDiscountId: id }),
-      );
-    });
+        expect(api.previewAdjustment).toHaveBeenCalledExactlyOnceWith(
+          "wo-4",
+          expect.objectContaining({ lineId, replacesDiscountId: id }),
+        );
+      },
+    );
 
     it("says at the PIN step which held discount it takes past its limit and by how much", async () => {
       const { api, el, comp } = await giveDifferent(tooBig, "d-eur");
