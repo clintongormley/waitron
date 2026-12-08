@@ -5,6 +5,15 @@ lane L's `questions.md`, "WATCHER 2026-12-08 20:30"): "instead, if we get into t
 should always move 1 cent across, then we never get blocked in the next step". The watcher's brief
 is under the same heading. Fiscal: two Codex run-it reviews; the owner lands.
 
+**Deviation, 8 December 2026.** This plan first had the correction re-split what is left like a
+fresh sale, with `splitGross`. That rule is replaced by the one-cent move in §2, which the watcher
+accepted at 22:36, because `splitGross` flips a correction's sign on line-rounded bills of several
+lines. Ten €1.00 lines at 21% are stored as 8.30 + 1.70. Giving back €9.76 takes 8.07 + 1.69 and
+leaves 0.23 + 0.01. A further one-cent give-back leaves €0.23, which `splitGross` splits as
+0.19 + 0.04, so that give-back of 0.01 would take 0.04 of base and −0.03 of VAT (filed as −0.04 and
++0.03). The one-cent move takes 0.01 + 0.00 and leaves 0.22 + 0.01. Measured with a scratch Vitest
+file calling the branch's `correctionBaseAtRate` and `splitGross`.
+
 ## 1. Outcome
 
 After a give-back or a refund that leaves a few cents on an invoice, staff can still use **Change
@@ -17,38 +26,48 @@ customer** and **Make full invoice** on it. Today both fail with a 409 record ch
 ## 2. Should this exist, and the simplest way
 
 The need is the owner's: never be blocked at the next step. The simplest way is one change in core,
-in `correctionBaseAtRate` (`packages/core/src/correction-allocation.ts:180-197`). It decides the
+in `correctionBaseAtRate` (`packages/core/src/correction-allocation.ts:183-215`). It decides the
 base a correction by differences takes at each VAT rate. Both the calculator that proposes a split
-(`allocateCorrectionAmounts`, `:119`) and the writer's check of a supplied split
+(`allocateCorrectionAmounts`, `:122`) and the writer's check of a supplied split
 (`checkPartialCorrectionHistory`, `partial-correction-breakdown.ts:262`) use it. Every give-back and
 refund files through `fileCorrectionIn` (`apps/server/src/invoice-corrections.ts:612`; called from
 `invoice-correction-cash.ts:219`, `invoice-corrections.ts:722` and `invoice-correction-alerts.ts:201`),
 which takes that calculator's split (`:634`). It is the only non-test caller that passes
 `partialVatBreakdown` (`:662`, found with `rg partialVatBreakdown`).
 
-**The rule.** Apply today's rule first. If what that leaves at the rate would fail the sign check
-(`vatSignRefused`), the correction instead leaves what a fresh sale of the gross left would carry:
-`splitGross` (`packages/menu/src/pricing.ts:122-126`). A fresh sale works out the base from the
-gross, makes the VAT the rest, and moves one cent from base to VAT when the VAT would be 0.00 on a
-base whose VAT rounds to a cent (`centToMove`, `:112-116`). Nothing else changes. The rule also
-covers a second shape, found by the experiment in §4: base 0.00 with VAT 0.01. There the cent moves
-the other way, leaving 0.01 + 0.00.
+**The rule, as built** (`correctionBaseAtRate`, `correction-allocation.ts:183-215`). Today's split
+runs first (`:189-198`). The code then works out the base and VAT that would be left at the rate
+(`:201-205`). If `vatSignRefused` refuses that pair (`:206`), exactly one cent moves: from VAT to
+base when the base left is 0.00, so the correction takes one cent less base (`:207-208`); otherwise
+from base to VAT, so it takes one cent more (`:209`). The move stands only while the correction's
+own base stays between 0.00 and its gross (`:211-212`, commit 92a18ef99c). Otherwise the usual split
+stands and the refused pair is left as it was. Commit 92a18ef99c added this for a stored pair with
+no cent to move, such as 0.15 + 0.00 at 4% or 0.00 + 0.02 at 21%, which a sale does not store but a
+writer could: there, moving the cent would give the correction a negative base or VAT and refuse the
+give-back (`correction-allocation.test.ts:657`, `:664`). Nothing else changes. Examples: €37.00 at
+10% less €36.95 leaves 0.04 + 0.01 (`:625`); €28.50 at 21% (23.55 + 4.95) less €28.49 leaves 0.01 +
+0.00 instead of 0.00 + 0.01 (`:639`).
 
-**Where the code lives.** Core cannot import `@waitron/menu`, because menu depends on core. Move
-`baseFromGross`, `vatSignRefused`, `centToMove` and `splitGross` (`pricing.ts:91-126`, which use
-only helpers from shared) and their tests into `@waitron/shared`. Menu re-exports them, so
-`rateLines` and the three server importers stay as they are. One copy then serves sales and
-corrections.
+**Where the code lives.** Core cannot import `@waitron/menu`, because menu depends on core.
+`baseFromGross`, `vatSignRefused`, `centToMove` and `splitGross` moved from menu to
+`packages/shared/src/vat-split.ts` (commit 790fe68737), exported from shared's `index.ts:154`. Menu
+re-exports `baseFromGross`, `splitGross` and `vatSignRefused` (`pricing.ts:26`), so `rateLines` and
+the server importers stay as they are. The one-cent move uses only `vatSignRefused`
+(`correction-allocation.ts:13`, `:206`). The helpers' tests are in
+`packages/shared/src/vat-split.test.ts`.
 
 **Restatements** need nothing of their own. A restatement files what is left: the latest version
 plus the change (`restate`, `restatement-figures.ts:22`). Today `restatementFigures`
 (`record-correction.ts:549-600`) falls back to filing by differences when what is left would fail
 the check. After this change it passes, so that give-back on a receipt files a substitution of
-0.04 + 0.01. What is filed changes only in the case this plan fixes.
+0.04 + 0.01 (`apps/server/src/give-back-restatement.e2e.test.ts:242`), and €35.99 given back of a
+€36.00 receipt (32.72 + 3.28 at 10%) files a substitution of 0.01 + 0.00 (`:257`, commit
+20bb97ebd0). The fallback still serves a correction sent as lines without a split, whose VAT is
+worked out from the line bases (`packages/core/src/record-correction.test.ts:3328`).
 
 **Reopen (A1950, #5633).** A close sends the fresh price less the latest version, so what it
-restates is `rateLines`' fresh pricing (`pricing.ts:225-267`), which already applies the cent rule
-(`:249`). I did not test lines of opposite sign cancelling to base 0.00. Where a close only takes
+restates is `rateLines`' fresh pricing (`pricing.ts:193-236`), which already applies the cent rule
+(`:217`). I did not test lines of opposite sign cancelling to base 0.00. Where a close only takes
 lines off at a rate, #5633 checks it against `correctionBaseAtRate`. For one €0.05 dish left, that
 check expects 0.05 + 0.00 today while the fresh pricing gives 0.04 + 0.01; after this change both give
 0.04 + 0.01. #5633 touches neither `correction-allocation.ts` nor `pricing.ts`.
@@ -82,7 +101,8 @@ remains in a valid shape, nothing reaches them (open point 2 is the exception).
   on a receipt files a substitution of 0.04 + 0.01 (today by differences). These writes pass the
   chain's own record check (`packages/fiscal-verifactu/src/chain.ts:182`), with the moved cent.
 
-**The experiment I ran.** A Vitest file in a `mktemp -d` folder imported the worktree's
+**The experiment I ran**, on the `splitGross` prototype this plan first proposed (see the deviation
+note at the top). A Vitest file in a `mktemp -d` folder imported the worktree's
 `correction-allocation.ts`, `pricing.ts` and the installed `@waitron/verifactu` 0.2.1 `validate`,
 with the rule as a prototype around `correctionBaseAtRate`.
 
@@ -104,10 +124,17 @@ with the rule as a prototype around `correctionBaseAtRate`.
 
 ## 5. No change for any other correction
 
-The grid becomes a test, at about 150,000 cases (the 1.2 million took 8 seconds). It keeps a frozen
-copy of today's `correctionBaseAtRate` and fails if the two ever differ where today's remainder passes
-the sign check. The golden huella test (`write-path.e2e.test.ts`) and `inmutabilidad.test.ts` pass
-unedited.
+No permanent test keeps a frozen copy of the old `correctionBaseAtRate`. The comparison of the old
+function with the one-cent move over a grid ran once, outside the repository; its counts go in the
+PR body. Two grids stay as tests in `packages/core/src/correction-allocation.test.ts`:
+
+- one-line bills at 4, 10 and 21%, given back in one or two steps, checking that no remainder is a
+  pair `vatSignRefused` refuses and no amount taken or left is negative (`:680`);
+- line-rounded bills of 2 to 10 lines, priced as a sale prices them, given back down to their last
+  cents one cent at a time, checking the same and that the give-backs add up to the invoice's base
+  and VAT (`:723`).
+
+The golden huella test (`write-path.e2e.test.ts`) and `inmutabilidad.test.ts` pass unedited.
 
 ## 6. AEAT test service
 
