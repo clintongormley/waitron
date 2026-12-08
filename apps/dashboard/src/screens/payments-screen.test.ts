@@ -3364,7 +3364,11 @@ describe("the card readers on a phone", () => {
         expect(row(el, "bar").querySelector("wt-relative-time")).not.toBeNull(),
       );
       const yesterday = new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-1, "day");
-      const seen = regionalDashboardCatalogues["ca-ES"]["payments.reader_seen"]!;
+      const catalogue: Readonly<Record<string, string>> = {
+        ...regionalDashboardCatalogues["ca-ES"],
+        ...regionalDashboardCatalogues[locale],
+      };
+      const seen = catalogue["payments.reader_seen"]!;
       expect(words(part(el, "bar", "detail"))).toBe(
         `${seen.replace("{time}", yesterday)} · Waiter 2, Deli till`,
       );
