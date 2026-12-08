@@ -124,16 +124,7 @@ describe("bill money notices", () => {
           payment.id === "refunded"
             ? {
                 ...payment,
-                refunds: [
-                  { ...refundOf(payment.id), appliedAmount: "2.00" },
-                  {
-                    ...refundOf(payment.id),
-                    id: "refund-waiting",
-                    appliedAmount: "1.00",
-                    state: "pending" as const,
-                    completedAt: null,
-                  },
-                ],
+                refunds: [{ ...refundOf(payment.id), appliedAmount: "2.00" }],
               }
             : payment.id === "pending"
               ? { ...payment, state: "pending" as const, receivedAt: null }
@@ -162,13 +153,58 @@ describe("bill money notices", () => {
   });
 
   it("says when either action closes the bill, and drops the promise with an unsent dish", () => {
-    const paid = balance({ payments: [paymentOf({ applied: "15.00" })] });
+    const paid = balance({ payments: [card("15.00")] });
     overpaid({ balance: paid, closeLabel: "Bill 1" });
     expect(text(host.querySelector("[data-closes-bill]"))).toBe(
       `Either one closes Bill 1 at ${money("10.00")}.`,
     );
     overpaid({ balance: paid });
     expect(host.querySelector("[data-closes-bill]")).toBeNull();
+  });
+
+  it("promises no close on a bill paid over its total in cash only, where only Give back shows", () => {
+    overpaid({
+      balance: balance({ payments: [paymentOf({ applied: "15.00", tendered: "15.00" })] }),
+      closeLabel: "Bill 1",
+    });
+    expect(host.querySelector("[data-give-back]")).not.toBeNull();
+    expect(host.querySelector("[data-keep-as-tip]")).toBeNull();
+    expect(host.querySelector("[data-closes-bill]")).toBeNull();
+  });
+
+  it("promises no close when the card payments can keep only part of the extra as a tip", () => {
+    overpaid({
+      balance: balance({
+        payments: [card("3.00"), paymentOf({ id: "cash-1", applied: "12.00", tendered: "12.00" })],
+      }),
+      closeLabel: "Bill 1",
+    });
+    expect(text(host.querySelector("[data-give-back]"))).toBe(`Refund ${money("5.00")}`);
+    expect(text(host.querySelector("[data-keep-as-tip]"))).toBe(`Keep ${money("3.00")} as tip`);
+    expect(host.querySelector("[data-closes-bill]")).toBeNull();
+  });
+
+  it("offers no Keep as tip while a refund on the bill is waiting for its answer", () => {
+    const waiting = card("15.00");
+    overpaid({
+      balance: balance({
+        payments: [
+          {
+            ...waiting,
+            refunds: [
+              {
+                ...refundOf(waiting.id),
+                appliedAmount: "1.00",
+                state: "pending",
+                completedAt: null,
+              },
+            ],
+          },
+        ],
+      }),
+    });
+    expect(host.querySelector("[data-give-back]")).not.toBeNull();
+    expect(host.querySelector("[data-keep-as-tip]")).toBeNull();
   });
 
   it("offers only Give back on a bill that comes to nothing, as there is no sale to tip on", () => {
