@@ -181,7 +181,7 @@ describe("opening and closing", () => {
     expect(deepActive()).toBe(el.querySelectorAll("button")[2]);
   });
 
-  it("raises no error when its page puts it back and takes it off again before it reopens, and opens once put back", async () => {
+  it("leaves no rejected promise when its page puts it back and takes it off again before it reopens, and opens once put back", async () => {
     const el = await openSheet();
     const failures: unknown[] = [];
     const failed = (event: PromiseRejectionEvent) => failures.push(event.reason);
