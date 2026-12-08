@@ -12,7 +12,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-icon` draws a registered icon. See the cart beside **Basket**.
 - `wt-choice-row` offers a choice with a heading and explanation. See **Demo**, **Prepare your restaurant** and **Live**.
 - `wt-choice-tile` marks a selected option in a group of large buttons or pills. Its button sits in its own shadow root, with no field name or error link, and its pill draws no check. With `size="row"` and `check-position="none"` it is an action row: a leading icon, the label and a hint at the end, or under the label when the line has no room for it, as in Find a bill's Full invoice instead and Close as deferred payment, and the found receipt's Print again, Make it a full invoice and Refund. [Source](../../packages/ui/src/components/wt-choice-tile.ts)
-- `wt-segmented-control` offers a short, visible list of mutually exclusive choices in the shared medium text size. It balances labels that wrap. See **Anyone**, **Staff only** and **Nobody**.
+- `wt-segmented-control` offers a short, visible list of mutually exclusive choices in the shared medium text size. It balances wrapping labels on rows that stay in view. See **Anyone**, **Staff only** and **Nobody**.
 - `togglePill()` and `togglePillStyles` draw a wrapping group of pills where several can be on at once. Each button sits in the screen's own root with its field name, error id and focus, and an on pill shows a check. See the allergens and diets in a product's details. [Source](../../packages/ui/src/toggle-pill.ts)
 - `wt-row-actions` opens actions attached to a row or a trigger. See **Table 4** and **Team actions**.
 - `popupSurfaceStyles` supplies the border, background, corners and shadow for anchored panels. [Source](../../packages/ui/src/base-styles.ts)

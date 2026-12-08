@@ -103,13 +103,11 @@ export class WtSegmentedControl extends LitElement {
         font: inherit;
         font-size: var(--wt-font-size-md);
         font-weight: var(--wt-font-weight-bold);
-        text-wrap: balance;
         cursor: pointer;
       }
-      @media (width <= 480px) {
-        :host(:not([scroll-overflow])) button {
-          --wt-segmented-inline-padding: var(--wt-space-2);
-        }
+      :host(:not([scroll-overflow])) button {
+        --wt-segmented-inline-padding: clamp(var(--wt-space-2), 1.6vw, var(--wt-space-3));
+        text-wrap: balance;
       }
       [data-squeezed] button {
         min-width: var(--wt-tap-min);
