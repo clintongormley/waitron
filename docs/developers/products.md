@@ -816,7 +816,7 @@ decimals or a unit mapped to a scale, enter the amount in the product's field wi
 unit, directly or with the till keypad. To change an unsent line's amount, tap the amount at the
 counter; at a table, open the line's row and choose **Options**.
 **Add** opens the same picker
-(`#addWeight`, `apps/till/src/widgets/tender-pay.ts`). The picker lists the variants in the one variant order,
+(`addWeight`, `apps/till/src/widgets/tender-pay-weighed-dish.ts`). The picker lists the variants in the one variant order,
 `products.variant_order`, set by the product editor (`writeProductVariants` writes the order the
 variants were sent in). The first available one is chosen to start with, except on a reopened line
 not yet stored on an order, which starts on its own variant even when that is no longer available and

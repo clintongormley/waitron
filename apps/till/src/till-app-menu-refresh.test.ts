@@ -3138,6 +3138,9 @@ it.each([
 it.each(["counter", "table"] as const)(
   "takes a new version's allergens while a weighed dish is weighed and its choices are open (%s)",
   async (kind) => {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(1280, 720);
     const weighed = (version: string, allergens: TillMenuOffer["allergens"]) => {
       const [, cooked] = burgerOffer().offeredModifiers;
       const kilos = { ...unit, id: "unit-kg", precision: 3, hardwareUnit: "kg" as const };

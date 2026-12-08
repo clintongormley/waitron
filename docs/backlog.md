@@ -495,7 +495,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   redesign we should reach a happy state with small files, so anything left that is big should be
   refactored". The Floor map, today’s layout edits and the Table Order split, move and draft
   templates now have their own files. The Sent dish actions and Change dish window share a file of
-  their own, and the dish options picker’s selection calculations have their own file.
+  their own. The dish options picker’s selection calculations and Tender Pay’s weighing screen and
+  actions have their own files.
   Size each subsequent move to open within three hours. [Detail](backlog/till.md#small-files-in-the-till-after-the-device-screens-redesign-split-till-app-rest-lane-f)
 
 - **Check the till above a tablet's own keyboard again (left open by A1563, typing on the till
