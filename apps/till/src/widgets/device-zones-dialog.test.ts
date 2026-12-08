@@ -48,6 +48,17 @@ async function mount() {
   );
   return { el, saved };
 }
+it("names the zones when an initial read fails", async () => {
+  setLocale("en-GB");
+  const { el } = await mountWidget<DeviceZonesDialog>("till-device-zones-dialog", {
+    open: true,
+    readError: { failed: "device_zones.read_failed" },
+  });
+  expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+    "The zones could not be loaded.",
+  );
+});
+
 const input = (el: HTMLElement, name: string, value: string) =>
   el.shadowRoot?.querySelector<HTMLInputElement>(`input[name="${name}"][value="${value}"]`);
 const save = (el: HTMLElement) =>

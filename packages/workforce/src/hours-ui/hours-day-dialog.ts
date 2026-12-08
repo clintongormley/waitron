@@ -340,14 +340,13 @@ export class HoursDayDialog extends LitElement {
           ? this.#times(view, waiting)
           : this.reading && this.firstRead !== "quiet"
             ? html`<div class="first-content-read">
-                <wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder
-                ><wt-placeholder></wt-placeholder>
-                ${firstReadNotice(stage, {
-                  ...readStateCopy(this.locale),
-                  ...(this.dashboard && {
-                    unreachable: this.#t("first_read.unreachable"),
-                  }),
-                })}
+                ${
+                  stage === "unreachable"
+                    ? nothing
+                    : html`<wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder
+                        ><wt-placeholder></wt-placeholder>`
+                }
+                ${firstReadNotice(stage, readStateCopy(this.locale), undefined, stage === "unreachable")}
               </div>`
             : nothing
       }

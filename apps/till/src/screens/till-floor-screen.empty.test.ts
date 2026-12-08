@@ -151,7 +151,7 @@ describe("till-floor-screen: an empty floor says why", () => {
 
   it("with no zone to show, a failed read is said even though tables were answered", async () => {
     const el = await mount({ zones: [], tables: [], tablesAnswered: true, floorReadFailed: true });
-    expect(text(el, "[data-floor-read-failed]")).toBe(en["floor.read_failed"]);
+    expect(text(el, "[data-floor-read-failed]")).toBe("The tables could not be loaded.");
     expect(find(el, "[data-floor-no-tables]")).toBeNull();
   });
 

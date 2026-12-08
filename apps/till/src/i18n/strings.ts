@@ -120,7 +120,7 @@ export const en = {
   "device_zones.adjusted": "Some saved zones are unavailable.",
   "device_zones.save": "Save",
   "device_zones.settings": "Settings",
-  "device_zones.read_failed": "The zones could not be read.",
+  "device_zones.read_failed": "The zones could not be loaded.",
   "device_zones.write_failed": "The zones could not be saved.",
   "device_zones.order_in_zone": "Park, send or cancel this order before hiding its zone.",
   "device_zones.table_order_in_zone": "Send or remove the unsent dishes before hiding their zone.",
@@ -1486,7 +1486,7 @@ export const en = {
   "floor.no_spares": "No spare tables",
   "floor.no_tables": "This zone has no tables",
   "floor.no_tables_today": "No table in this zone is in today's plan",
-  "floor.read_failed": "The tables could not be read.",
+  "floor.read_failed": "The tables could not be loaded.",
   "floor.last_read": "Showing the tables as they were at {time}.",
   "floor.taken_off_service": "Taken off",
   "floor.taken_off_at": "taken off at {time}",
@@ -2898,9 +2898,6 @@ export const en = {
   // Server status
   "server.waiting_sales": "No box is taking sales right now.",
   "server.checking_backup": "The box is checking its backup before taking sales.",
-  "server.cover.unreachable.heading": "Can't reach the box",
-  "server.cover.unreachable.description":
-    "It may be restarting, or this device may be off the venue's WiFi.",
   "server.cover.waiting.heading": "No box is taking sales",
   "server.cover.bucket.heading": "The box is starting up",
   "server.cover.bucket.description": "The till carries on as soon as it is ready.",
@@ -5931,9 +5928,6 @@ export const es: Record<StringKey, string> = {
   "server.waiting_sales": "Ningún servidor acepta ventas ahora mismo.",
   "server.checking_backup":
     "El servidor está comprobando su copia de seguridad antes de aceptar ventas.",
-  "server.cover.unreachable.heading": "No se puede conectar con el\u00a0servidor",
-  "server.cover.unreachable.description":
-    "Puede que se esté reiniciando o que este dispositivo no esté conectado a la red WiFi del local.",
   "server.cover.waiting.heading": "Ningún servidor acepta ventas",
   "server.cover.bucket.heading": "El servidor se está iniciando",
   "server.cover.bucket.description": "La caja continúa en cuanto esté listo.",

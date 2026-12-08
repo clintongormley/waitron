@@ -88,6 +88,15 @@ it("paints a failed read as a danger notice with a separate retry control", asyn
   expect(getComputedStyle(notice).backgroundColor).toBe(getComputedStyle(swatch).backgroundColor);
   expect(getComputedStyle(notice).boxShadow).toBe(getComputedStyle(swatch).boxShadow);
   expect(getComputedStyle(notice).borderTopWidth).toBe("0px");
+
+  render(
+    firstReadNotice({ failed: "Could not load tables." }, copy, () => {}, true),
+    view,
+  );
+  swatch.style.borderColor = "var(--wt-color-danger-pulse-dim)";
+  expect(getComputedStyle(notice).borderTopColor).toBe(getComputedStyle(swatch).borderTopColor);
+  expect(getComputedStyle(notice).borderTopWidth).toBe("1px");
+  expect(getComputedStyle(notice).boxShadow).toBe("none");
 });
 
 it("draws the no-WiFi icon for an unreachable box and the warning icon for any other failure", async () => {

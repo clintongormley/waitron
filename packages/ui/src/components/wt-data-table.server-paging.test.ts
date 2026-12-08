@@ -168,6 +168,10 @@ test("a failed page read offers one retry without resetting the current results 
   );
   const notice = root.querySelector<HTMLElement>("[data-first-read-failed]")!;
   expect(getComputedStyle(notice).position).toBe("absolute");
+  const headings = root.querySelector("thead")!;
+  expect(notice.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    headings.getBoundingClientRect().bottom,
+  );
   expect(firstRow.getBoundingClientRect().top).toBe(rowTop);
   expect(shown(el)).toEqual(["z", "a"]);
   expect(tableSearchInput(root)).toBe(search);

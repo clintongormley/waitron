@@ -4236,7 +4236,9 @@ describe("till-app: service cancellation consent", () => {
       await cancelAndRefundOne(el);
       await expect.poll(() => listAdjustmentReasons.mock.calls.length).toBe(1);
       await expect.poll(() => inForm(el, "[data-reasons-retry]")).not.toBeNull();
-      await userEvent.click(page.elementLocator(inForm(el, "[data-reasons-retry]")!));
+      await userEvent.click(
+        page.elementLocator(inForm(el, "[data-reasons-retry] [data-first-read-retry]")!),
+      );
       await flush(el);
       expect(listAdjustmentReasons).toHaveBeenCalledTimes(2);
       await expect.poll(() => inForm(el, "[data-reasons-retry]")).toBeNull();

@@ -501,7 +501,8 @@ describe("till-schedule-screen", () => {
     const panel = root(el).querySelector<HTMLElement>("[data-first-read-failed]")!;
     expect(panel).not.toBeNull();
     expect(panel?.querySelector("[data-danger-icon]")).not.toBeNull();
-    expect(getComputedStyle(panel).position).toBe("absolute");
+    const shift = root(el).querySelector(".shift")!;
+    expect(shift.getBoundingClientRect().top).toBeGreaterThan(panel.getBoundingClientRect().bottom);
     expect(root(el).querySelectorAll(".shift")).toHaveLength(1);
     expect(root(el).querySelectorAll(".swap")).toHaveLength(1);
     expect(root(el).querySelectorAll(".absence")).toHaveLength(1);

@@ -1536,6 +1536,20 @@ it.each([
     expect(words(el.shadowRoot!.querySelector('[data-list-error] [role="alert"]'))).toBe(
       "Can't reach the box.",
     );
+    if (retained.length > 0) {
+      const rows = el.shadowRoot!.querySelector<HTMLElement>("[data-transactions]")!;
+      const panel = el.shadowRoot!.querySelector<HTMLElement>(
+        "[data-list-error] [data-first-read-failed]",
+      )!;
+      const bounds = rows.getBoundingClientRect();
+      const overlay = panel.getBoundingClientRect();
+      expect([overlay.top, overlay.left, overlay.right]).toEqual([
+        bounds.top,
+        bounds.left,
+        bounds.right,
+      ]);
+      expect(Number(getComputedStyle(rows).opacity)).toBeLessThan(1);
+    }
 
     failRead = false;
     const before = requests(fetcher).length;
@@ -1562,6 +1576,42 @@ const scrollerOf = (el: Screen) =>
   el
     .shadowRoot!.querySelector("wt-full-screen-panel")!
     .shadowRoot!.querySelector<HTMLElement>(".body")!;
+it("keeps Try again in view when Show more fails at the end of a long list", async () => {
+  try {
+    await pageAt(390, 844);
+    let fail = true;
+    const source = fiftyOneSource(async () => {
+      if (fail) throw new TypeError("Failed to fetch");
+      return json({ ...listPage(fiftyOne.slice(50), 51, 1), dates: resolvedDates });
+    });
+    const { el, host } = await mount(source);
+    host.style.blockSize = "600px";
+    await ready(el);
+    const scroller = scrollerOf(el);
+    const more = el.shadowRoot!.querySelector<HTMLElement>("[data-list-more]")!;
+    more.scrollIntoView({ block: "end" });
+    expect(scroller.scrollTop).toBeGreaterThan(1000);
+    await userEvent.click(more);
+    const retry = await vi.waitFor(() => {
+      const button = el.shadowRoot!.querySelector<HTMLElement>(
+        "[data-list-error] [data-first-read-retry]",
+      );
+      expect(button).not.toBeNull();
+      return button!;
+    });
+    const area = scroller.getBoundingClientRect();
+    const button = retry.getBoundingClientRect();
+    expect(button.top).toBeGreaterThanOrEqual(area.top);
+    expect(button.bottom).toBeLessThanOrEqual(area.bottom);
+    expect(shown(el)).toHaveLength(50);
+    fail = false;
+    await userEvent.click(retry);
+    await vi.waitFor(() => expect(shown(el)).toHaveLength(51));
+  } finally {
+    await resetPage();
+  }
+});
+
 /** Where row `id` sits in the scroll area, and whether all of it is in view. */
 function placed(el: Screen, id: string) {
   const scroller = scrollerOf(el);

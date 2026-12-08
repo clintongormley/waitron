@@ -396,7 +396,7 @@ it("shows both times when the worker asked to add a missing shift", async () => 
 it.each([
   {
     dashboard: true,
-    message: "Can't reach the box",
+    message: "Can't reach the box.",
   },
   { dashboard: false, message: "Still waiting for the box…" },
 ])("describes a first read that did not answer ($dashboard)", async ({ dashboard, message }) => {
@@ -406,6 +406,11 @@ it.each([
   await el.updateComplete;
   await vi.advanceTimersByTimeAsync(15_000);
   const role = dashboard ? "alert" : "status";
+  if (dashboard) {
+    const panel = el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-failed]")!;
+    expect(getComputedStyle(panel).position).toBe("relative");
+    expect(el.shadowRoot!.querySelector(".first-content-read wt-placeholder")).toBeNull();
+  }
   expect(
     el
       .shadowRoot!.querySelector(`[role=${role}][data-first-read-status]`)

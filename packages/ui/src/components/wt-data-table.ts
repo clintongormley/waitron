@@ -467,6 +467,10 @@ export class WtDataTable<Row = unknown> extends LitElement {
         isolation: isolate;
       }
 
+      .table-content > [data-first-read-failed]:not(.inline) {
+        inset-block-start: calc(var(--wt-table-heading-height, 0px) + 1px);
+      }
+
       .filters-panel[data-side] {
         position: static;
         flex: none;

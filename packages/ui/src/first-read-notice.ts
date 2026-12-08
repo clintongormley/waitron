@@ -94,6 +94,11 @@ export const firstReadNoticeBaseStyles = css`
 export const firstReadNoticeStyles = css`
   ${firstReadNoticeBaseStyles}
   ${dangerPanelStyles(".first-read-notice[data-first-read-failed]")}
+
+  .first-read-notice.inline[data-first-read-failed] {
+    border: 1px solid var(--wt-color-danger-pulse-dim);
+    box-shadow: none;
+  }
 `;
 
 export function firstReadNotice(

@@ -116,10 +116,6 @@ export class TillScheduleScreen extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
 
-      .schedule-read {
-        position: relative;
-      }
-
       .schedule-read > .first-read-notice.inline {
         margin-block-end: var(--wt-space-3);
       }
@@ -551,12 +547,10 @@ export class TillScheduleScreen extends LitElement {
     ) {
       return html`<p class="status" role="status">${t("schedule.loading")}</p>`;
     }
-    const retained =
-      this.shifts !== undefined || this.swaps !== undefined || this.absences !== undefined;
     const failure =
       [...this.failed.values()].find((view) => view !== "box-unreachable") ?? "box-unreachable";
     return html`<div class="schedule-read">
-      ${this.failed.size > 0 ? firstReadNotice(failure, () => this.#retry(), !retained, this.reloading) : nothing}
+      ${this.failed.size > 0 ? firstReadNotice(failure, () => this.#retry(), true, this.reloading) : nothing}
       ${this.#shiftsSection()} ${this.#swapsSection()} ${this.#coverSection()}
       ${this.#absencesSection()} ${this.#absenceForm()}
     </div>`;

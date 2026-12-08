@@ -9494,7 +9494,7 @@ describe("till-app: giving back a bill payment", () => {
     await expect.poll(() => refundDialog(el)!.reasons).toBeNull();
     await expect.poll(() => refundDialog(el)!.reasonsLoading).toBe(false);
 
-    inRefund(el, "[data-reasons-retry]")!.click();
+    inRefund(el, "[data-reasons-retry] [data-first-read-retry]")!.click();
     await flush(el);
     await expect.poll(() => refundDialog(el)!.reasons).toEqual([charged]);
     expect(listAdjustmentReasons).toHaveBeenCalledTimes(2);

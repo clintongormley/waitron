@@ -135,14 +135,17 @@ export class TillFindBillScreen extends LitElement {
       .read-error {
         margin: var(--wt-space-3) calc(var(--wt-space-4) + var(--find-bill-edge));
       }
-      .retained-transactions {
-        position: relative;
-      }
       .retained-transactions > .read-error {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 1;
         margin: 0;
       }
       .retained-transactions .first-read-notice {
-        inset-inline: calc(var(--wt-space-4) + var(--find-bill-edge));
+        inset: 0 0 auto;
+      }
+      .retained-transactions:has(> [data-list-error]) > [data-transactions] {
+        opacity: var(--wt-opacity-disabled);
       }
       .more {
         padding-block-end: var(--wt-space-4);

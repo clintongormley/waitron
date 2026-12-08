@@ -18377,9 +18377,9 @@ describe("till-app follows a server move", () => {
     await round();
     expect(disk()).not.toBeNull();
     await round();
-    expect(root.querySelector("wt-stop-screen")?.heading).toBe(
-      t("server.cover.unreachable.heading"),
-    );
+    const cover = root.querySelector("wt-stop-screen")!;
+    expect(cover.ariaLabel).toBe(t("server.none_answering"));
+    expect(cover.querySelector("wt-banner")?.message).toBe(t("server.none_answering"));
     expect(disk()).toBeNull();
 
     answers[BOX] = { acceptingSales: true, term: 1 };
