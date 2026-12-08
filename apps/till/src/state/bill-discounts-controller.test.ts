@@ -619,7 +619,7 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
     expect(ports.openComp).not.toHaveBeenCalled();
   });
 
-  it("Give a different discount opens the comp window on the bill, a dish or a set menu, naming what it replaces", () => {
+  it("Give a different discount opens a discount on the bill, a dish or a set menu, naming what it replaces", () => {
     const burger = line({ id: "l-burger", lineNo: 1, name: "Burger", unitPriceGross: "12.00" });
     const menu = line({ id: "l-menu", lineNo: 2, name: "Set lunch", unitPriceGross: "14.00" });
     const onBurger: PendingDiscountView = {
