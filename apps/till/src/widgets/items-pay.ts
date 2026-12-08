@@ -14,7 +14,7 @@ import "@waitron/ui/src/components/wt-stepper.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { payPortionGroups } from "../state/items-paid.js";
 import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
-import { owesNothing, paysOnNewBill } from "../state/pay-for-items.js";
+import { itemsChoiceOf, owesNothing, paysOnNewBill } from "../state/pay-for-items.js";
 import { tableSetMenuBill } from "../state/table-set-menu-bill.js";
 import { billDiscountsViews } from "./bill-discount-row.js";
 import { countedExtraText, quantityText } from "./dish-format.js";
@@ -84,6 +84,17 @@ export function itemsTitle(count: number): string {
 
 export function pickedDishCount(picks: ReadonlyMap<number, number>): number {
   return [...picks.values()].reduce((count, units) => count + units, 0);
+}
+
+/** What the review step lists: `picks`, and every free dish too when they pay the whole bill,
+ * since the whole bill holds those as well. */
+export function reviewedPicks(
+  lines: readonly PayLine[],
+  picks: ReadonlyMap<number, number>,
+): ReadonlyMap<number, number> {
+  if (itemsChoiceOf(lines, picks).kind !== "whole") return picks;
+  const free = lines.filter(owesNothing).map((line) => [line.lineNo, pickableUnits(line)] as const);
+  return new Map([...picks, ...free]);
 }
 
 export function reconcileItemPicks(
@@ -193,6 +204,7 @@ export function itemsField(field: ItemsField): TemplateResult {
   if (lines.length === 0)
     return html`<p class="muted" data-items-none>${t("bill_pay.items_none")}</p>`;
   const bill = review ? quote?.itemsBill : undefined;
+  const rows = review ? { ...field, picks: reviewedPicks(lines, field.picks) } : field;
   const groups = payPortionGroups(lines);
   const menuDishes = new Map<string, PayLine[][]>();
   if (!review) {
@@ -222,7 +234,7 @@ export function itemsField(field: ItemsField): TemplateResult {
       bill === undefined || quote?.total === undefined
         ? groups.map((group) => {
             const menu = group[0]!.setMenu;
-            if (review || menu === undefined) return lineRow(group, field);
+            if (review || menu === undefined) return lineRow(group, rows);
             const dishes = menuDishes.get(menu.lineId);
             if (dishes === undefined) return nothing;
             menuDishes.delete(menu.lineId);
@@ -284,7 +296,8 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
         : decimal(line.owed);
   const stepping = !review && units > 0 && remaining > 1;
   const covered = line.setMenu !== undefined && Number(total) === 0;
-  const free = !review && !covered && line.owed !== undefined && Number(total) === 0;
+  const free =
+    !covered && (review ? owesNothing(line) : line.owed !== undefined && Number(total) === 0);
   const discounted = group.some((member) => member.owed !== undefined);
   // The box can charge a part of a discounted row other than its share of what is left on it, so
   // such a part shows no amount.

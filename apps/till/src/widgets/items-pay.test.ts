@@ -5,7 +5,7 @@ import { formatMoney } from "@waitron/shared";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { itemsChoiceOf } from "../state/pay-for-items.js";
 import type { PayLine } from "./bill-pay-dialog.js";
-import { itemsField, reconcileItemPicks } from "./items-pay.js";
+import { itemsField, pickedDishCount, reconcileItemPicks, reviewedPicks } from "./items-pay.js";
 import { quantityButton } from "./test-helpers.js";
 
 function picker(lines: PayLine[], review = false, picked = new Map<number, number>()) {
@@ -232,4 +232,29 @@ it("A1762: ticking every row still to pay beside a free one pays the whole bill"
   expect(twoPaying.choice()).toEqual({ kind: "items", picks: [{ lineNo: 4, lineId: "line-4" }] });
 
   expect(itemsChoiceOf([croquette(5, "0.00")], new Map())).toEqual({ kind: "items", picks: [] });
+});
+
+function review(lines: PayLine[], picks: Map<number, number>) {
+  const host = document.createElement("div");
+  document.body.append(host);
+  onTestFinished(() => host.remove());
+  render(
+    itemsField({ lines, picks, busy: false, wholeFirst: true, review: true, change: () => {} }),
+    host,
+  );
+  return [...host.querySelectorAll("wt-dish-pick-row")].map((row) => [row.label, row.amount]);
+}
+
+it("A1762: the review of the whole bill lists and counts a free dish as Free; a review of items does not", () => {
+  const whole = [croquette(1, "0.00"), croquette(2)];
+  const picks = new Map([[2, 1]]);
+  expect(review(whole, picks)).toEqual([
+    ["Croquettes", t("comp.free")],
+    ["Croquettes", money("3.33")],
+  ]);
+  expect(pickedDishCount(reviewedPicks(whole, picks))).toBe(2);
+
+  const items = [...whole, croquette(3)];
+  expect(review(items, picks)).toEqual([["Croquettes", money("3.33")]]);
+  expect(pickedDishCount(reviewedPicks(items, picks))).toBe(1);
 });
