@@ -5036,7 +5036,7 @@ describe("restoring a backup file whose old server may still be running", () => 
       "setup.request_invalid",
       { field: "masterKey" },
       "masterKey",
-      "The master key was not accepted.",
+      "No valid master key was provided.",
     ],
     [
       "promotion.break_glass_invalid",
@@ -5091,7 +5091,7 @@ describe("restoring a backup file whose old server may still be running", () => 
     await flush(el);
     const screen = (await screenHost(el, "restore")) as SetupRestoreScreen;
     expect(screen.invalidField).toBe("masterKey");
-    expect(messageUnder(screen, "master-key")).toBe("The master key was not accepted.");
+    expect(messageUnder(screen, "master-key")).toBe("No valid master key was provided.");
   });
 
   it("sends a refusal naming the copy's current master key, with no key number, to a second key field, leaving the file's key field clear", async () => {

@@ -63,7 +63,7 @@ export const restoreEn = {
   "restore.acknowledge_missing": "Confirm that no other running box has newer data.",
   "restore.review_first": "The backup review is incomplete.",
   "restore.check.backup_file": "The backup file was not accepted.",
-  "restore.check.master_key": "The master key was not accepted.",
+  "restore.check.master_key": "No valid master key was provided.",
   "restore.back": "Back",
   "restore.submit": "Restore backup",
 
@@ -247,7 +247,7 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
     "Confirma que ningún otro servidor en funcionamiento tiene datos más recientes.",
   "restore.review_first": "La revisión de la copia de seguridad está incompleta.",
   "restore.check.backup_file": "No se ha aceptado el archivo de copia de seguridad.",
-  "restore.check.master_key": "No se ha aceptado la clave maestra.",
+  "restore.check.master_key": "No se ha proporcionado una clave maestra válida.",
   "restore.back": "Volver",
   "restore.submit": "Restaurar la copia",
 
@@ -436,7 +436,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
     "Confirma que no hi ha cap altre servidor en funcionament amb dades més recents.",
   "restore.review_first": "La revisió de la còpia de seguretat està incompleta.",
   "restore.check.backup_file": "No s’ha acceptat el fitxer de còpia de seguretat.",
-  "restore.check.master_key": "No s’ha acceptat la clau mestra.",
+  "restore.check.master_key": "No s’ha proporcionat cap clau mestra vàlida.",
   "restore.back": "Enrere",
   "restore.submit": "Restaura la còpia",
 
@@ -581,7 +581,6 @@ export const restoreValencia = {
     "Confirme que no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.",
   "restore.acknowledge_help":
     "Comprova tots els altres servidors del restaurant abans de restaurar la còpia. Un servidor encara en funcionament pot tindre dades més recents que la còpia.",
-  "restore.review_first": "La revisió de la còpia de seguretat està incompleta.",
   "restore_bucket.intro":
     "Introduïx les dades de la ubicació de la còpia de seguretat i les claus d’accés que t’ha donat el proveïdor d’emmagatzematge. Després introduïx la clau mestra.",
   "restore_bucket.choose_folder": "Esta carpeta conté diverses còpies.",
