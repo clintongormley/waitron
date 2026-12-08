@@ -733,6 +733,39 @@ test("the larger boxed text fits without cutting the last visible name", async (
   expect(value.scrollWidth).toBe(value.clientWidth);
 });
 
+test("picked names refit as soon as they change, counting what is picked now", async () => {
+  const { el } = await mountCombobox('<wt-combobox multiple style="width: 200px"></wt-combobox>');
+  el.options = [
+    { value: "ale", label: "Ale" },
+    { value: "bun", label: "Bun" },
+    { value: "cod", label: "Cod fillet" },
+    { value: "zebra", label: "Zebra crossing garden" },
+  ];
+  el.values = ["ale", "bun", "zebra"];
+  await el.updateComplete;
+  const { value } = fieldParts(el);
+  expect(value.textContent?.trim()).toBe("Ale, Bun +1");
+  // The same number of names, the first unchanged.
+  el.values = ["ale", "cod", "zebra"];
+  await el.updateComplete;
+  expect(value.textContent?.trim()).toBe("Ale, Cod fillet +1");
+  // Narrow the field until only the first name fits, then keep just the first two of the earlier
+  // picks: the count drops at once.
+  el.style.width = "110px";
+  await expect.poll(() => value.textContent?.trim()).toBe("Ale +2");
+  el.values = ["ale", "cod"];
+  await el.updateComplete;
+  expect(value.textContent?.trim()).toBe("Ale +1");
+});
+
+test("a field too narrow for even the first picked name shows only the count", async () => {
+  const { el } = await mountCombobox('<wt-combobox multiple style="width: 100px"></wt-combobox>');
+  el.options = TAGS;
+  el.values = ["vegetarian", "vegan", "gluten-free"];
+  await el.updateComplete;
+  expect(fieldParts(el).value.textContent?.trim()).toBe("+3");
+});
+
 test("searching the open list leaves unchanged picked names alone", async () => {
   const { el, trigger } = await mountCombobox(
     '<wt-combobox multiple style="width: 150px"></wt-combobox>',
