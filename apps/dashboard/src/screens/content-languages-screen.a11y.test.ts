@@ -3,7 +3,7 @@ import type {
   TranslationItemPage,
   TranslationCell,
 } from "@waitron/menu/src/content-translation-types.js";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DashboardApi, LanguageTranslationGaps } from "../api/client.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import { page, userEvent } from "vitest/browser";
@@ -107,7 +107,12 @@ async function flush(el: ContentLanguagesScreen): Promise<void> {
   await el.updateComplete;
 }
 
-afterEach(cleanupWidgets);
+const initialUrl = location.href;
+beforeEach(() => history.replaceState(null, "", "/translations"));
+afterEach(() => {
+  cleanupWidgets();
+  history.replaceState(null, "", initialUrl);
+});
 
 describe.each(["light", "dark"] as const)("content-languages-screen a11y (%s theme)", (theme) => {
   it.each([
@@ -141,12 +146,10 @@ describe.each(["light", "dark"] as const)("content-languages-screen a11y (%s the
         "wt-data-table[data-test=languages]",
       )!;
       await table.updateComplete;
-      const action = table.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      const trigger = table.shadowRoot!.querySelector<HTMLAnchorElement>(
         "[data-test=missing-translations-ca]",
       )!;
-      await action.updateComplete;
-      const trigger = action.shadowRoot!.querySelector("button")!;
-      const icon = action.querySelector("wt-icon")!;
+      const icon = trigger.querySelector("wt-icon")!;
       await icon.updateComplete;
       expect(icon.shadowRoot!.querySelector("svg")).not.toBeNull();
       const edge = document.documentElement.clientWidth;

@@ -11080,7 +11080,7 @@ describe("inline translation application leave paths", () => {
       await vi.waitFor(() => expect(warning.open).toBe(false));
       expect(form.open).toBe(true);
       expect(field.value).toBe("New customer soup");
-      expect(location.pathname).toBe("/translations");
+      expect(location.pathname).toBe("/translations/language/es/view/missing");
       expect(api.logout).not.toHaveBeenCalled();
       expect(api.putLocale).not.toHaveBeenCalled();
       await new Promise((resolve) => requestAnimationFrame(resolve));

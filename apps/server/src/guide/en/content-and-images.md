@@ -44,7 +44,8 @@ notice.
 
 Open **Translations** under **Products and menus**, or follow the link on the Languages card.
 Choose a missing count to work on names that need a translation. Choose **Edit all** to include
-names that already have text, or to edit a regional version. You can edit regional names for
+names that already have text, or to edit a regional version. Open the language row or its missing
+count in a new tab to keep the list open in the first tab. You can edit regional names for
 products, variants, options, extras, menus, set menus, sections, included folders, units, courses,
 photos and cancellation and discount reasons. Missing counts and **Translate all** leave
 regional versions out.

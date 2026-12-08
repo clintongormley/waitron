@@ -10,6 +10,9 @@ import {
 } from "@waitron/shared";
 import {
   baseStyles,
+  DialogEntryHistory,
+  encodePathSegment,
+  navigationGuardFor,
   pageTitleStyles,
   setContentLanguages,
   UrlStateController,
@@ -19,6 +22,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-icon.js";
+import "@waitron/ui/src/components/wt-notice.js";
 import type { TranslationLanguageRules } from "../api/translations-api.js";
 import type {
   ContentSuggestionRead,
@@ -43,6 +47,9 @@ const contentName = (code: string) =>
   contentLanguageDisplayName(code, currentLocale(), installedContentLanguagePresentation());
 const baseName = (code: string) =>
   languageDisplayName(code, currentLocale(), false, installedContentLanguagePresentation());
+
+const languageHref = (code: string, allNames: boolean) =>
+  `/translations/language/${encodePathSegment(code)}${allNames ? "" : "/view/missing"}`;
 
 @customElement("dashboard-content-languages-screen")
 export class ContentLanguagesScreen extends LitElement {
@@ -98,6 +105,8 @@ export class ContentLanguagesScreen extends LitElement {
       }
       wt-data-table::part(missing-count),
       wt-data-table::part(required-count) {
+        display: inline-block;
+        text-decoration: none;
         white-space: nowrap;
       }
       @media (max-width: 600px) {
@@ -119,6 +128,9 @@ export class ContentLanguagesScreen extends LitElement {
       }
       wt-data-table::part(missing-count) {
         --wt-action-text: var(--wt-color-primary-text);
+      }
+      wt-data-table::part(missing-count):hover {
+        --wt-action-border-color: var(--wt-color-primary-text);
       }
       wt-data-table::part(required-count) {
         --wt-action-text: var(--wt-color-warning);
@@ -155,7 +167,8 @@ export class ContentLanguagesScreen extends LitElement {
       this.suggestionReadError = codeMessage(codeOf(error));
     },
   );
-  readonly #url = new UrlStateController(this, () => {}, dashboardPath);
+  readonly #url = new UrlStateController(this, () => this.#restoreAddress(), dashboardPath);
+  readonly #languageEntry = new DialogEntryHistory(this.#url, "language");
   readonly #phone = matchMedia("(max-width: 600px)");
   readonly #resize = () => {
     this.narrow = this.#phone.matches;
@@ -164,6 +177,7 @@ export class ContentLanguagesScreen extends LitElement {
   @state() private rules: TranslationLanguageRules | null = null;
   @state() private loadFailed = false;
   @state() private translating = false;
+  @state() private languageLinkUnavailable = false;
   @state() private translationLanguage = "";
   @state() private opener: HTMLElement | null = null;
   @state() private gaps: LanguageTranslationGapCount[] | null = null;
@@ -275,10 +289,55 @@ export class ContentLanguagesScreen extends LitElement {
         this.config = value;
         this.loadFailed = false;
         setContentLanguages(value);
+        this.#restoreAddress();
       });
     } catch {
       this.#loadStopped = true;
       this.loadFailed = true;
+    }
+  }
+
+  #openAddress(code: string, allNames: boolean, opener: HTMLElement): void {
+    this.opener = opener;
+    void this.#languageEntry.writeStep(
+      code,
+      { dashboard: "translations", view: allNames ? null : "missing" },
+      { start: true },
+    );
+    if (!navigationGuardFor(window)) this.#restoreAddress();
+  }
+
+  #restoreAddress(): void {
+    if (this.#url.read("dashboard") !== "translations") return;
+    const code = this.#url.read("language");
+    if (code === null) {
+      if (this.review === null) this.translating = false;
+      return;
+    }
+    if (!this.config || !this.rules) return;
+    const allNames = this.#url.read("view") !== "missing";
+    if (
+      this.translating &&
+      this.review === null &&
+      this.translationLanguage === code &&
+      this.allNames === allNames
+    )
+      return;
+    if (!this.config.languages.includes(code)) {
+      if (this.loadFailed) return;
+      this.translating = false;
+      this.languageLinkUnavailable = true;
+      void this.#url.write({ language: null, view: null }, true);
+      return;
+    }
+    this.languageLinkUnavailable = false;
+    this.#open(code, allNames, null, this.opener);
+  }
+
+  #closed(): void {
+    this.translating = false;
+    if (this.review === null && !navigationGuardFor(window)?.hasPendingNavigation) {
+      void this.#languageEntry.close(this.translationLanguage, ["view"]);
     }
   }
 
@@ -346,7 +405,8 @@ export class ContentLanguagesScreen extends LitElement {
         .rows=${[config.defaultLanguage, ...others.map(({ code }) => code)]}
         .columns=${this.#languageColumns(config, rules)}
         .rowKey=${(code: string) => code}
-        .rowClick=${(code: string, opener: HTMLElement) => this.#open(code, true, null, opener)}
+        .rowHref=${(code: string) => languageHref(code, true)}
+        .rowClick=${(code: string, opener: HTMLElement) => this.#openAddress(code, true, opener)}
         .rowClickLabel=${(code: string) => `${t("content_languages.edit_all")}: ${contentName(code)}`}
         .rowCellParts=${() => "language-cell"}
       ></wt-data-table>
@@ -402,22 +462,25 @@ export class ContentLanguagesScreen extends LitElement {
   }
 
   #missing(code: string, rules: TranslationLanguageRules) {
-    return html`<wt-button
+    return html`<a
       part=${rules.required.includes(code) ? "required-count" : "missing-count"}
-      size="sm"
       data-test=${`missing-translations-${code}`}
+      data-own-click
+      href=${languageHref(code, false)}
       aria-label=${`${contentName(code)}, ${this.#completeness(code)}`}
-      @click=${() => this.#open(code, false)}
-      >${this.#completeness(code)} <wt-icon name="chevron-right" aria-hidden="true"></wt-icon
-    ></wt-button>`;
+      @click=${(event: MouseEvent) => {
+        if (leftToBrowser(event)) return;
+        event.preventDefault();
+        this.#openAddress(code, false, event.currentTarget as HTMLElement);
+      }}
+      ><wt-button inert size="sm"
+        >${this.#completeness(code)}
+        <wt-icon name="chevron-right" aria-hidden="true"></wt-icon> </wt-button
+    ></a>`;
   }
 
   #editAll(code: string) {
-    return html`<wt-button
-      variant="link"
-      data-test=${`edit-translations-${code}`}
-      aria-label=${`${t("content_languages.edit_all")}: ${contentName(code)}`}
-      @click=${() => this.#open(code, true)}
+    return html`<wt-button variant="link" inert data-test=${`edit-translations-${code}`}
       >${t("content_languages.edit_all")}</wt-button
     >`;
   }
@@ -520,6 +583,11 @@ export class ContentLanguagesScreen extends LitElement {
         </p>
       </dashboard-content-suggestions-bar>
       ${
+        this.languageLinkUnavailable
+          ? html`<wt-notice duration="0">${t("content_languages.link_unavailable")}</wt-notice>`
+          : nothing
+      }
+      ${
         this.loadFailed
           ? html`<p role="alert">${t("content_languages.load_error")}</p>
               <wt-button data-test="retry" variant="secondary" @click=${() => void this.#load()}
@@ -541,11 +609,11 @@ export class ContentLanguagesScreen extends LitElement {
                 .reviewFixesOnOpen=${this.review === "fixes"}
                 @translations-closed=${(event: Event) => {
                   event.stopPropagation();
-                  this.translating = false;
+                  this.#closed();
                 }}
                 @translations-saved=${(event: Event) => {
                   event.stopPropagation();
-                  this.translating = false;
+                  this.#closed();
                   void this.#loadGaps();
                 }}
               ></dashboard-content-translations-dialog>`

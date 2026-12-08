@@ -65,6 +65,8 @@ const rows = (el: ContentLanguagesScreen) => [
     .shadowRoot!.querySelector("[data-test=languages]")!
     .shadowRoot!.querySelectorAll<HTMLElement>("tbody tr"),
 ];
+const rowLink = (el: ContentLanguagesScreen, code: string) =>
+  q(el, `tr[data-row-key="${code}"] .row-activate`)!;
 const shown = (el: ContentLanguagesScreen) =>
   rows(el).map((row) => row.querySelector('[part="language-name"]')!.textContent!.trim());
 async function flush(el: ContentLanguagesScreen): Promise<void> {
@@ -84,9 +86,14 @@ async function mount(client: DashboardApi): Promise<ContentLanguagesScreen> {
 }
 
 const initialViewport = { width: window.innerWidth, height: window.innerHeight };
-beforeEach(() => page.viewport(1280, 900));
+const initialUrl = location.href;
+beforeEach(() => {
+  history.replaceState(null, "", "/translations");
+  return page.viewport(1280, 900);
+});
 afterEach(async () => {
   cleanupWidgets();
+  history.replaceState(null, "", initialUrl);
   setLocale("es-ES");
   await page.viewport(initialViewport.width, initialViewport.height);
 });
@@ -328,7 +335,8 @@ describe("content languages screen", () => {
     expect(shown(el)).toEqual(["Catalán", "Alemán", "Inglés"]);
   });
 
-  it("reports a failed refresh while keeping the languages it last read", async () => {
+  it("keeps opening a listed language when a refresh fails", async () => {
+    setLocale("es-ES");
     const liveData = new LiveData();
     const client = Object.assign(api(), { liveData });
     const el = await mount(client);
@@ -338,6 +346,9 @@ describe("content languages screen", () => {
       expect(q(el, "[role=alert]")?.textContent?.trim()).toBe(t("content_languages.load_error")),
     );
     expect(shown(el)).toEqual(["Catalán", "Alemán", "Inglés"]);
+    rowLink(el, "en").click();
+    await vi.waitFor(() => expect(translations(el).open).toBe(true));
+    expect(translations(el).language).toBe("en");
   });
 });
 
@@ -593,7 +604,7 @@ it("opens All names when Edit all is pressed on a complete language", async () =
     getContentTranslationGaps: vi.fn().mockResolvedValue([{ language: "en", count: 0 }]),
   });
   const el = await mount(client);
-  q(el, "[data-test=edit-translations-en]")!.click();
+  rowLink(el, "en").click();
   await vi.waitFor(() =>
     expect(client.getContentTranslationTargets).toHaveBeenCalledWith(
       expect.objectContaining({ missing: { mode: "all" } }),
@@ -631,15 +642,16 @@ it("reopens for another language without keeping the preceding language's fields
   setLocale("es-ES");
   const client = api();
   const el = await mount(client);
-  q(el, "[data-test=edit-translations-en]")!.click();
+  rowLink(el, "en").click();
   await flush(el);
   const closed = new Promise((resolve) =>
     translationModal(el).addEventListener("wt-close", resolve, { once: true }),
   );
   translations(el).shadowRoot!.querySelector<HTMLElement>("[data-test=close]")!.click();
   await closed;
-  await vi.waitFor(() => expect(translations(el).open).toBe(false));
-  q(el, "[data-test=edit-translations-de]")!.click();
+  await vi.waitFor(() => expect(location.pathname).toBe("/translations"));
+  expect(translations(el).open).toBe(false);
+  rowLink(el, "de").click();
   await flush(el);
   expect(translations(el).language).toBe("de");
   expect(translationModal(el).heading).toBe("Traducciones en alemán");
@@ -658,7 +670,7 @@ it("reopens for another language without keeping the preceding language's fields
 it("opens the chosen language's target read while completeness is still loading", async () => {
   setLocale("es-ES");
   const el = await mount(api({ getContentTranslationGaps: vi.fn(() => new Promise(() => {})) }));
-  q(el, "[data-test=edit-translations-de]")!.click();
+  rowLink(el, "de").click();
   await flush(el);
   expect(translations(el).open).toBe(true);
   expect(translations(el).language).toBe("de");
@@ -730,7 +742,7 @@ it("reports the initial completeness failure without blocking languages or selec
   const el = await mount(client);
   expect(q(el, "[data-test=gaps-error]")).not.toBeNull();
   expect(shown(el)).toEqual(["Catalán", "Alemán", "Inglés"]);
-  q(el, "[data-test=edit-translations-ca]")!.click();
+  rowLink(el, "ca").click();
   await flush(el);
   expect(translations(el).open).toBe(true);
   q(el, "[data-test=gaps-retry]")!.click();
@@ -741,7 +753,7 @@ it("reports the initial completeness failure without blocking languages or selec
 it("closes a saved editor before the report refresh fails, keeping the failure on the screen", async () => {
   const client = api();
   const el = await mount(client);
-  q(el, "[data-test=edit-translations-ca]")!.click();
+  rowLink(el, "ca").click();
   await flush(el);
   vi.mocked(client.getContentTranslationGaps).mockRejectedValue(new Error("offline"));
   translations(el).open = false;
@@ -803,7 +815,7 @@ it("a real translation PUT closes once before a failing report refresh", async (
     }),
   });
   const el = await mount(client);
-  q(el, "[data-test=edit-translations-ca]")!.click();
+  rowLink(el, "ca").click();
   await flush(el);
   const form = translations(el);
   const table = form.shadowRoot!.querySelector("dashboard-content-translation-window")!;
@@ -819,6 +831,7 @@ it("a real translation PUT closes once before a failing report refresh", async (
   form.addEventListener("translations-saved", () => outcomes.push(form.open));
   form.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
   await vi.waitFor(() => expect(q(el, "[data-test=gaps-error]")).not.toBeNull());
+  await vi.waitFor(() => expect(location.pathname).toBe("/translations"));
   expect(outcomes).toEqual([false]);
   expect(form.open).toBe(false);
   expect(translationModal(el).open).toBe(false);
@@ -918,7 +931,7 @@ it("opens All names for the exact regional version from its Edit all action", as
   expect(regional.textContent).toContain("Blank names use English");
   const edit = q(el, "[data-test=edit-translations-en-GB]");
   expect(edit?.textContent?.trim()).toBe("Edit all");
-  edit!.click();
+  rowLink(el, "en-GB").click();
   await vi.waitFor(() =>
     expect(client.getContentTranslationTargets).toHaveBeenCalledWith({
       languages: ["ca", "en-GB"],
@@ -946,7 +959,7 @@ describe.each([1280, 390])("a language row at %i px", (width) => {
     return { client, el, table };
   }
 
-  it("opens All names once from a later cell's blank space, and hands focus back to that row's button on close", async () => {
+  it("opens All names from the row's single link and returns focus on close", async () => {
     const { client, el, table } = await mountAt();
     // Stands in for a browser that does not focus a clicked button: the dialog then has nothing of its own to return to.
     table.shadowRoot!.addEventListener("mousedown", (event) => event.preventDefault(), {
@@ -955,9 +968,11 @@ describe.each([1280, 390])("a language row at %i px", (width) => {
     const { button: opener, click } = await rowBlankSpot(
       rowOf(el, "en").querySelector("td:nth-child(2)")!,
     );
+    expect(opener.getAttribute("href")).toBe("/translations/language/en");
     expect(opener.getAttribute("aria-label")).toBe(
-      q(el, "[data-test=edit-translations-en]")!.getAttribute("aria-label"),
+      `${t("content_languages.edit_all")}: ${name("en")}`,
     );
+    expect(q(el, "[data-test=edit-translations-en]")!.inert).toBe(true);
     const target = table as unknown as { rowClick: (...args: unknown[]) => void };
     const opens = vi.fn(target.rowClick);
     target.rowClick = opens;
@@ -971,6 +986,7 @@ describe.each([1280, 390])("a language row at %i px", (width) => {
     );
     expect(translations(el).open).toBe(true);
     expect(translations(el).language).toBe("en");
+    expect(location.pathname).toBe("/translations/language/en");
     expect(table.shadowRoot!.activeElement).not.toBe(opener);
 
     const modal = translationModal(el);
@@ -982,7 +998,7 @@ describe.each([1280, 390])("a language row at %i px", (width) => {
     );
     await closed;
     await new Promise((resolve) => requestAnimationFrame(resolve));
-    await flush(el);
+    await vi.waitFor(() => expect(location.pathname).toBe("/translations"));
     expect(translations(el).open).toBe(false);
     expect(table.shadowRoot!.activeElement).toBe(opener);
   });
@@ -990,6 +1006,7 @@ describe.each([1280, 390])("a language row at %i px", (width) => {
   it("Missing translations opens only that language's missing names, not the row", async () => {
     const { client, el } = await mountAt();
     const missing = q(el, "[data-test=missing-translations-de]")!;
+    expect(missing.getAttribute("href")).toBe("/translations/language/de/view/missing");
     await userEvent.click(missing);
     await vi.waitFor(() =>
       expect(client.getContentTranslationTargets).toHaveBeenCalledExactlyOnceWith({
@@ -998,5 +1015,51 @@ describe.each([1280, 390])("a language row at %i px", (width) => {
       }),
     );
     expect(translations(el).allNames).toBe(false);
+    expect(location.pathname).toBe("/translations/language/de/view/missing");
   });
+});
+
+it.each([
+  ["/translations/language/en", { mode: "all" }],
+  ["/translations/language/en/view/missing", { mode: "language", language: "en" }],
+])("opens a copied address %s and clears it on close", async (path, missing) => {
+  history.replaceState(null, "", path);
+  const client = api();
+  const el = await mount(client);
+  await vi.waitFor(() =>
+    expect(client.getContentTranslationTargets).toHaveBeenCalledExactlyOnceWith({
+      languages: ["ca", "en"],
+      missing,
+    }),
+  );
+  const modal = translationModal(el);
+  const closed = new Promise((resolve) =>
+    modal.addEventListener("wt-close", resolve, { once: true }),
+  );
+  await modal.requestClose("cancel");
+  await closed;
+  expect(location.pathname).toBe("/translations");
+  expect(translations(el).open).toBe(false);
+});
+
+it("keeps a copied address through a failed read and reports a language that is no longer enabled", async () => {
+  setLocale("es-ES");
+  const path = "/translations/language/fr/view/missing";
+  history.replaceState(null, "", path);
+  const el = await mount(
+    api({
+      getContentLanguages: vi
+        .fn()
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockResolvedValue(CONFIG),
+    }),
+  );
+  expect(q(el, "[role=alert]")?.textContent?.trim()).toBe(t("content_languages.load_error"));
+  expect(location.pathname).toBe(path);
+  q(el, "[data-test=retry]")!.click();
+  await vi.waitFor(() => expect(location.pathname).toBe("/translations"));
+  expect(q(el, "wt-notice")?.textContent?.trim()).toBe(
+    "Las traducciones de este idioma no están disponibles.",
+  );
+  expect(translations(el).open).toBe(false);
 });
