@@ -445,8 +445,21 @@ export function itemsPayLines(
   setMenus: BillSetMenuState | undefined,
   discounts: readonly PendingDiscountView[],
 ): PayLine[] {
+  const owedOn = new Map(
+    lines.map((dish) => [
+      dish.id,
+      heldLinesOwed(
+        lines.filter((line) => line.id === dish.id || line.parentLineNo === dish.lineNo),
+        discounts,
+      ),
+    ]),
+  );
+  // A portion with nothing left on it stands apart, so a part pick never sends it alone.
   const heldKey = (line: TabLine) =>
-    tabLinePortionKey(line, lines, tabLineHeldDiscountIds(line, lines, discounts));
+    tabLinePortionKey(line, lines, [
+      tabLineHeldDiscountIds(line, lines, discounts),
+      compareDecimal(owedOn.get(line.id)!, decimal("0")) === 0,
+    ]);
   if (setMenus === undefined) return withOwed(payLines(lines, name, undefined, heldKey));
   const menus = new Set(setMenus.setMenus.map(({ lineId }) => lineId));
   const menuByDish = new Map<string, NonNullable<PayLine["setMenu"]>>();
@@ -470,10 +483,7 @@ export function itemsPayLines(
 
   function withOwed(rows: PayLine[]): PayLine[] {
     return rows.map((row) => {
-      const rowLines = lines.filter(
-        (line) => line.id === row.lineId || line.parentLineNo === row.lineNo,
-      );
-      const owed = heldLinesOwed(rowLines, discounts);
+      const owed = owedOn.get(row.lineId)!;
       return compareDecimal(owed, decimal(row.total)) === 0 ? row : { ...row, owed };
     });
   }

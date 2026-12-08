@@ -843,6 +843,28 @@ describe("A1762 Pay for items: two Croquettes, one made free", () => {
       ["3.33", undefined],
     ]);
   });
+
+  it("keeps a portion a shared fixed discount takes whole apart from one it leaves owing", () => {
+    const burgers = [1, 2].map((lineNo) => ({
+      ...croquette(lineNo),
+      name: "Burger",
+      unitPriceGross: "12.00",
+    }));
+    const fixed: PendingDiscountView = {
+      ...free(["line-1", "line-2"]),
+      action: "discount_amount",
+      amount: "23.99",
+      takes: "23.99",
+      lines: [
+        { lineId: "line-1", takes: "12.00" },
+        { lineId: "line-2", takes: "11.99" },
+      ],
+    };
+    const shown = itemsPayLines(burgers, (line) => line.name!, undefined, [fixed]);
+    expect(
+      payPortionGroups(shown).map((group) => group.map(({ lineId, owed }) => [lineId, owed])),
+    ).toEqual([[["line-1", "0.00"]], [["line-2", "0.01"]]]);
+  });
 });
 
 describe("a payment's refunds", () => {
