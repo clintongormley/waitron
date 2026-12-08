@@ -547,6 +547,20 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
+const focused = () => {
+  let at = document.activeElement;
+  while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+  return at;
+};
+const holds = (host: Node, node: Node | null) => {
+  for (let at = node; at; at = at.parentNode ?? (at instanceof ShadowRoot ? at.host : null))
+    if (at === host) return true;
+  return false;
+};
+const frames = async () => {
+  for (let i = 0; i < 2; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+};
+
 const offered = (el: TillApp) =>
   basket(el).shadowRoot!.querySelectorAll(
     "[data-cancel-line], [data-comp-line], [data-discount-bill]",
@@ -1549,6 +1563,7 @@ describe("till-app: comping a stored counter order", () => {
       expect(api.listAdjustmentReasons).not.toHaveBeenCalled();
       expect(el.shadowRoot!.querySelector("till-cancel-sheet")).toBeNull();
       expect(dialog(el)).toBeNull();
+      expect(sheet(el)).toBeNull();
     },
   );
 
@@ -2756,9 +2771,6 @@ describe("till-app: comping a stored counter order", () => {
       expect(cancelItem).not.toHaveBeenCalled();
     });
 
-    const frames = async () => {
-      for (let i = 0; i < 2; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
-    };
     const croquetasRow = (el: TillApp) =>
       inBasket(el, '[data-cancel-line="0"]')!.closest(".entry")!;
 
@@ -3389,16 +3401,6 @@ describe("till-app: comping a stored counter order", () => {
       await expect.poll(() => cancelSheet(el)).not.toBeNull();
       return { el, opener };
     }
-    const focused = () => {
-      let at = document.activeElement;
-      while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
-      return at;
-    };
-    const holds = (host: Node, node: Node | null) => {
-      for (let at = node; at; at = at.parentNode ?? (at instanceof ShadowRoot ? at.host : null))
-        if (at === host) return true;
-      return false;
-    };
     const send = (el: TillApp) =>
       emit(cancelSheet(el)!, "cancel-item-choice", {
         lineId: "l-1",
@@ -4962,16 +4964,6 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
     actions: ["comp"],
   };
   const houseAsk = { ...ask, reasonId: "r-house" };
-  const focused = () => {
-    let at = document.activeElement;
-    while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
-    return at;
-  };
-  const holds = (host: Node, node: Node | null) => {
-    for (let at = node; at; at = at.parentNode ?? (at instanceof ShadowRoot ? at.host : null))
-      if (at === host) return true;
-    return false;
-  };
 
   /** Retrieves wo-9, with the held list read, and taps the basket's Discount… at `selector`. */
   async function opened(selector: string, overrides: Record<string, unknown> = {}) {
@@ -4986,16 +4978,6 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
     await sheet(el)!.updateComplete;
     return { el, opener };
   }
-  async function tap(el: TillApp, selector: string) {
-    await sheet(el)!.updateComplete;
-    const control = inSheet(el, selector);
-    expect(control, selector).not.toBeNull();
-    await userEvent.click(control!);
-    await flush(el);
-  }
-  const frames = async () => {
-    for (let i = 0; i < 2; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
-  };
 
   it("opens a dish's Discount… as a panel beside its basket row at 1280 × 800, with no Back, and Escape gives focus back", async () => {
     await page.viewport(1280, 800);
@@ -5006,8 +4988,18 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
       expect(sheet(el)!.clear).toBe(opener.closest(".entry"));
       expect(sheet(el)!.backLabel).toBe("");
       const step = sheet(el)!.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!;
+      await expect
+        .poll(() => sheet(el)!.shadowRoot!.querySelectorAll("[data-reason]").length)
+        .toBe(2);
       await frames();
       expect(step.hasAttribute("data-sheet-panel")).toBe(true);
+      const box = step.shadowRoot!.querySelector(".sheet")!.getBoundingClientRect();
+      const row = opener.closest(".entry")!.getBoundingClientRect();
+      const pay = counter(el).shadowRoot!.querySelector(".payment-cell")!.getBoundingClientRect();
+      const where = JSON.stringify({ box, row, pay });
+      expect(box.right, where).toBeLessThanOrEqual(row.left);
+      expect(box.bottom, where).toBeLessThanOrEqual(pay.top);
+      expect(box.width, where).toBe(412);
       await userEvent.keyboard("{Escape}");
       await flush(el, 4);
       expect(sheet(el)).toBeNull();
@@ -5053,7 +5045,7 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
         .mockResolvedValue(preview({ billTotal: { before: "8.50", after: "6.00" } })),
     });
     expect(counter(el).heldOrders.map((row) => row.id)).toEqual(["wo-9"]);
-    await tap(el, '[data-reason="r-house"]');
+    await tapSheet(el, '[data-reason="r-house"]');
     await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
     expect(getBillBalance).toHaveBeenCalledWith("wo-9", expect.anything());
     expect(applied()).toEqual([
@@ -5075,7 +5067,7 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
       ),
     });
     expect(counter(el).heldOrders[0]!.outstanding).toBe("8.50");
-    await tap(el, '[data-reason="r-house"]');
+    await tapSheet(el, '[data-reason="r-house"]');
     await flush(el, 6);
     expect(api.applyAdjustment).not.toHaveBeenCalled();
     expect(getBillBalance).toHaveBeenCalledWith("wo-9", expect.anything());
@@ -5100,7 +5092,7 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
         .fn()
         .mockResolvedValue(preview({ billTotal: { before: "8.50", after: "6.00" } })),
     });
-    await tap(el, '[data-reason="r-house"]');
+    await tapSheet(el, '[data-reason="r-house"]');
     await flush(el, 6);
     expect(api.applyAdjustment).not.toHaveBeenCalled();
     expect(getBillBalance).toHaveBeenCalledOnce();
@@ -5114,10 +5106,10 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
         .fn()
         .mockResolvedValue(preview({ billTotal: { before: "8.50", after: "6.00" } })),
     });
-    await tap(el, '[data-reason="r-house"]');
+    await tapSheet(el, '[data-reason="r-house"]');
     await expect.poll(() => inSheet(el, "[data-discount-confirm]")).not.toBeNull();
     expect(api.applyAdjustment).not.toHaveBeenCalled();
-    await tap(el, "[data-discount-confirm]");
+    await tapSheet(el, "[data-discount-confirm]");
     expect(applied()).toEqual([
       { orderId: "wo-9", command: { ...houseAsk, submissionId: expect.any(String) } },
     ]);
@@ -5144,7 +5136,7 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
           preview({ reduction: "4.50", billTotal: { before: "8.50", after: "4.00" } }),
         ),
     });
-    await tap(el, '[data-reason="r-house"]');
+    await tapSheet(el, '[data-reason="r-house"]');
     await expect.poll(() => inSheet(el, "[data-discount-confirm]")).not.toBeNull();
     expect(api.applyAdjustment).not.toHaveBeenCalled();
     expect(inSheet(el, "[data-discount-fact]")!.textContent).toContain(
@@ -5185,7 +5177,7 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
         }),
       ),
     });
-    await tap(el, '[data-reason="r-house"]');
+    await tapSheet(el, '[data-reason="r-house"]');
     await expect.poll(() => approval(el)).not.toBeNull();
     expect(sheet(el)).not.toBeNull();
     expect(approval(el)!.reason).toBe(
@@ -5205,13 +5197,59 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
         }),
       ),
     });
-    await tap(el, '[data-reason="r-house"]');
+    await tapSheet(el, '[data-reason="r-house"]');
     await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
     await flush(el, 8);
     expect(sheet(el)).toBeNull();
     expect(counter(el).store.revision).toBe(5);
     const drawnAgain = inBasket(el, '[data-comp-line="0"]')!;
     expect(drawnAgain.getAttribute("aria-label")).toBe(opener.getAttribute("aria-label"));
+    await expect.poll(() => basket(el).shadowRoot!.activeElement).toBe(drawnAgain);
+  });
+
+  it("puts focus on the same dish's Discount… when a row above it is gone after the discount", async () => {
+    const bread = {
+      workingOrderLineId: "l-0",
+      productId: "pan",
+      quantity: "1.000",
+      product: product("pan", "Pan", "1.50"),
+    };
+    const sentBread = tabLine({
+      id: "l-0",
+      lineNo: 0,
+      name: "Pan",
+      productId: "pan",
+      unitPriceGross: "1.50",
+      sentAt: "2026-09-30T09:00:00.000Z",
+      firedAt: "2026-09-30T09:00:00.000Z",
+      state: "queued",
+    });
+    const { el, opener } = await opened('[data-comp-line="1"]', {
+      listWorkingOrders: vi.fn().mockResolvedValue([parkedCounterRow]),
+      getBillBalance: vi.fn().mockResolvedValue(taken("0.00", "8.50")),
+      previewAdjustment: vi.fn().mockResolvedValue(
+        preview({
+          reduction: "6.00",
+          nominalValue: "6.00",
+          billTotal: { before: "8.50", after: "2.50" },
+        }),
+      ),
+      retrieveWorkingOrder: vi
+        .fn()
+        .mockResolvedValueOnce({ ...heldOrder(4), lines: [bread, ...heldOrder(4).lines] })
+        .mockResolvedValue(heldOrder(5)),
+      getTabLines: vi
+        .fn()
+        .mockResolvedValueOnce({ ...listing(4), lines: [sentBread, ...listing(4).lines] })
+        .mockResolvedValue(listing(5)),
+    });
+    expect(opener.getAttribute("aria-label")).toContain("Croquetas");
+    await tapSheet(el, '[data-reason="r-house"]');
+    await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
+    await flush(el, 8);
+    expect(sheet(el)).toBeNull();
+    const drawnAgain = inBasket(el, '[data-comp-line="0"]')!;
+    expect(drawnAgain.getAttribute("aria-label")).toContain("Croquetas");
     await expect.poll(() => basket(el).shadowRoot!.activeElement).toBe(drawnAgain);
   });
 
@@ -5226,7 +5264,7 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
         .fn()
         .mockResolvedValue(preview({ billTotal: { before: "8.50", after: "6.00" } })),
     });
-    await tap(el, '[data-reason="r-complaint"]');
+    await tapSheet(el, '[data-reason="r-complaint"]');
     await userEvent.click(await confirmSheet(el));
     await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
     await expect.poll(() => sheet(el)).toBeNull();
@@ -5270,7 +5308,7 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
         }),
       getTabLines: vi.fn().mockResolvedValueOnce(listing(4)).mockResolvedValue(gone),
     });
-    await tap(el, '[data-reason="r-house"]');
+    await tapSheet(el, '[data-reason="r-house"]');
     await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
     await flush(el, 8);
     expect(sheet(el)).toBeNull();
