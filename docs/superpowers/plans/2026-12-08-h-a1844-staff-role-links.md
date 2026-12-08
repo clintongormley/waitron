@@ -1,0 +1,17 @@
+# A1844 · Open saved Staff roles from links
+
+A person who manages staffing can open a saved role in another tab or from a copied address. An ordinary click opens Edit over Staff roles. Back closes it and returns to the list.
+
+## Current design and shared pieces
+
+- **Current design** · DESIGN.md names `mockups/2026-12-01-staff-roles-works-in/` `list-desktop`, `list-390` and `dialog-no-places`, and the [Staff roles spec](../specs/2026-12-01-staff-roles-works-in.md) §1 (owner, 1 Dec). Use those frames and the 6 Dec short-form note in §1.5. The pre-change `before-desktop` frame is superseded. Apply the [item-links spec](../specs/2026-12-04-items-open-as-links-design.md) §§2, 4 and 5 (owner, 4 Dec). Keep the existing table, dialog and field formats. Follow the watcher's 5 Dec 01:12 drag ruling for later links.
+- **Pieces used** · Keep `wt-data-table` for columns, filters, loading and empty states, its `rowHref` for the named row link, `itemEditLink` in `wt-row-actions` for Edit, and `wt-button` and `wt-delete-dialog` for the commands in `staff-roles-screen.ts`. Use its existing list alert for address refusals. Keep the existing `wt-modal`, `wt-input`, `wt-colour-chooser`, `wt-segmented-control`, `wt-combobox` and `wt-form-actions` in `staff-role-dialog.ts`. No new drawing or formatter is needed.
+
+## Build and checks
+
+- [ ] Give saved roles `/staff-roles/role/<id>` in `staffing/src/dashboard/staff-role-address.ts` using `encodePathSegment` and `UrlStateController`, following Adjustment reasons. In `staffing/src/dashboard/index.ts`, keep one `DialogEntryHistory` per screen handle across remounts. In `staff-roles-screen.ts`, resolve the address from the full list after a successful read or accepted navigation. A failed read keeps the address. A missing role clears the address in place and uses `staff_role.not_found`. A read-only viewer stays on the list with a localized alert that editing is unavailable. The dashboard's existing landing rules still apply if it refuses the entire page.
+- [ ] Wire row and Edit links to the same address with native drag off. Reuse the guarded navigation and the dialog's own draft and save handling. Give focus back to the opening link on close. Open from an accepted address, so Back or Forward uses the same draft prompt as other navigation. Close an owned entry with Back and a copied entry in place. A refresh during close must not reopen that address. A late save or delete answer must not close a different editor. Add and Delete keep their existing controls and have no addresses.
+- [ ] Start with failing Chromium checks in `staff-roles-screen.test.ts` for matching row and Edit destinations, slight pointer movement, copied open and close, missing versus unread role, and read-only entry. In `apps/dashboard/src/dashboard-app.test.ts`, cover Back on a dirty role with Keep and Discard, and closing an owned entry after leaving Staff roles and returning. Keep the existing Add, save, delete and access checks. Run those files, the Staff roles accessibility, dialog draft and module contribution suites, plus focused types and the queue's unchanged Server Review Focus, Till menu and fiscal gates. Open the list and saved editor in English and Spanish, light and dark, phone and desktop. Exercise a real new tab and keep the pictures outside the repository.
+- [ ] Update A1844 in `docs/backlog.md`. Users, Access roles, Invoices and other A1844 links keep their own slices.
+
+Estimate +115–175/−10–25 product lines and +140–230/−5–20 test lines. Existing test support and primitives cover this slice.
