@@ -406,7 +406,7 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
 
     const dialog = el.shadowRoot!.querySelector("till-seat-dialog")!;
     expect(dialog).not.toBeNull();
-    expect(dialog.tableLabel).toBe("Bar 1+2");
+    expect(dialog.tableLabel).toBe("Bar 1 and Bar 2");
     expect(api.joinTables).not.toHaveBeenCalled();
     expect(api.mergeToday).not.toHaveBeenCalled();
     expect(drawnAt(el, "F1")).toBe(2);
@@ -491,7 +491,7 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     const map = mapOf(el);
     send(map, "wt-table-tap", { tableId: "t5" });
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("till-seat-dialog")!.tableLabel).toBe("4+5");
+    expect(el.shadowRoot!.querySelector("till-seat-dialog")!.tableLabel).toBe("4 and 5");
 
     send(el.shadowRoot!.querySelector("till-seat-dialog")!, "seat-cancel");
     await el.updateComplete;

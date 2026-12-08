@@ -238,7 +238,7 @@ describe("till-floor-screen: Rename", () => {
 
     const opened = await pressRename(el, "c3");
     expect(shown(opened)).toEqual({
-      heading: "Rename Bar+Counter 3",
+      heading: "Rename Bar and Counter 3",
       value: "",
       inherited: "Bar+Counter 3",
       hint: "",
@@ -258,7 +258,7 @@ describe("till-floor-screen: Rename", () => {
       stubApi(),
     );
     expect(shown(await pressRename(el, "bar"))).toEqual({
-      heading: "Rename Bar+Window",
+      heading: "Rename Bar and Window",
       value: "",
       inherited: "Bar+Window",
       hint: "",
@@ -760,7 +760,7 @@ describe("till-floor-screen: Rename", () => {
     expect(windowOf(el)).toBe(opened);
     expect(opened.busy).toBe(true);
     expect(shown(opened)).toMatchObject({
-      heading: "Rename Bar+Counter 3+Counter 4+Counter 5",
+      heading: "Rename Bar, Counter 3, Counter 4, and Counter 5",
       inherited: inheritedAtSave,
       hint: "",
     });
@@ -785,7 +785,7 @@ describe("till-floor-screen: Rename", () => {
     expect(opened.busy).toBe(false);
     expect(opened.refusal).toEqual({ code: "table.label_taken", field: "name" });
     expect(shown(opened)).toMatchObject({
-      heading: "Rename Bar+Corner+Counter 4+Counter 5",
+      heading: "Rename Bar, Corner, Counter 4, and Counter 5",
       inherited: "Bar+Corner+Counter 4+Counter 5",
       hint: "",
     });

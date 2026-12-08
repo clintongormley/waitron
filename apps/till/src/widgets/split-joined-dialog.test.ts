@@ -320,7 +320,7 @@ it("says Long table is reserved today", async () => {
 it("says the guests move to the part left", async () => {
   const el = await mount({ joined: longTable({ party, condition: "held", state: "open-tab" }) });
   await choose(el, ["c5"]);
-  expect(text(el)).toContain("Guests move to Counter 3 + Counter 4.");
+  expect(text(el)).toContain("Guests move to Counter 3 and Counter 4.");
   await choose(el, ["c3", "c5"]);
   expect(text(el)).toContain("Guests move to Counter 4.");
   const empty = await mount();
@@ -449,7 +449,7 @@ describe("on a group", () => {
 
   it("lists the group's tables with their seats, under the group's name", async () => {
     const el = await mountGroup();
-    expect(heading(el)).toBe("Split Bar+Counter 3+Counter 4+Counter 5");
+    expect(heading(el)).toBe("Split Bar, Counter 3, Counter 4 and Counter 5");
     expect(choiceLabels(el)).toEqual([
       "Bar · 4 seats",
       "Counter 3 · 2 seats",

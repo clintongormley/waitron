@@ -153,7 +153,7 @@ describe("dropAction", () => {
       tableId: "b",
       targetId: "a",
       side: "right",
-      heading: "4+5",
+      heading: "4 and 5",
     });
     expect(dropAction([a, b], { tableId: "b", x: 0, y: 3, targetId: "a" })).toMatchObject({
       side: "bottom",
@@ -171,7 +171,7 @@ describe("dropAction", () => {
       tableId: "l",
       targetId: "m2",
       side: "right",
-      heading: "1+2+3",
+      heading: "1, 2 and 3",
     });
   });
 
@@ -184,7 +184,7 @@ describe("dropAction", () => {
       tableId: "a",
       other: null,
       merge: { moving: "b", target: "a", side: "left" },
-      heading: "4+5",
+      heading: "4 and 5",
     });
   });
 
@@ -197,7 +197,7 @@ describe("dropAction", () => {
       tableId: "b",
       other: null,
       merge: { moving: "b", target: "a", side: "right" },
-      heading: "4+5",
+      heading: "4 and 5",
     });
   });
 
@@ -212,7 +212,7 @@ describe("dropAction", () => {
       tableId: "b",
       other: p,
       merge: { moving: "b", target: "a", side: "right" },
-      heading: "4+5",
+      heading: "4 and 5",
     });
   });
 
@@ -275,7 +275,7 @@ describe("dropAction", () => {
       kind: "seat",
       tableId: "m1",
       withTableIds: ["m2", "l"],
-      heading: "1+2+3",
+      heading: "1, 2 and 3",
     });
   });
 
@@ -299,7 +299,7 @@ describe("dropAction", () => {
       kind: "seat",
       tableId: "f1",
       withTableIds: ["f2"],
-      heading: "Bar 1+2",
+      heading: "Bar 1 and Bar 2",
     });
     const f3 = table("f1", "Bar 1", { today: today({ fixed: true }) });
     expect(dropAction([f3, f2], { tableId: "f1", x: 4, y: 0, targetId: "f2" })).toMatchObject({
@@ -322,7 +322,7 @@ describe("dropAction", () => {
       tableId: "f1",
       other: null,
       merge: null,
-      heading: "Bar 1+2",
+      heading: "Bar 1 and Bar 2",
     });
   });
 
@@ -630,7 +630,7 @@ describe("Split tables… on a group", () => {
       "Counter 4",
       "Counter 5",
     ]);
-    expect(split.name).toBe("Bar+Counter 3+Counter 4+Counter 5");
+    expect(split.name).toBe("Bar, Counter 3, Counter 4 and Counter 5");
     expect(groupSplitOf(table("t", "1"), zone)).toBeNull();
   });
 
@@ -645,8 +645,8 @@ describe("Split tables… on a group", () => {
     it("names the tables a party keeps when a table it holds is ticked", () => {
       const seated = seatedAt("bar", "c3", "c4");
       const moves = groupSplitOf(bar, seated)!.guestsMoveTo;
-      expect(moves(["bar"])).toEqual(["Counter 3 + Counter 4"]);
-      expect(moves(["c3", "c5"])).toEqual(["Bar + Counter 4"]);
+      expect(moves(["bar"])).toEqual(["Counter 3 and Counter 4"]);
+      expect(moves(["c3", "c5"])).toEqual(["Bar and Counter 4"]);
     });
 
     it("names nothing when no ticked table holds a party, or the party would keep none", () => {
@@ -732,12 +732,28 @@ describe("today's names", () => {
 
   it("names a group by its own name, else its tables' shown names in number order", () => {
     expect(groupName([named(bar), named(window4)])).toBe("García birthday");
-    expect(groupName([window4, bar])).toBe("Bar+Window");
-    expect(groupName([c4, bar])).toBe("Bar+Counter 4");
+    expect(groupName([window4, bar])).toBe("Bar and Window");
+    expect(groupName([c4, bar])).toBe("Bar and Counter 4");
     expect(groupName([{ ...bar, today: { ...bar.today!, joinName: null } }, c4])).toBe(
-      "Bar+Counter 4",
+      "Bar and Counter 4",
     );
     expect(groupName([])).toBe("");
+  });
+
+  it("names a joined group with no name of its own as the list of its tables, never with a plus", () => {
+    const joined = (id: string, label: string, over: Partial<TableToday> = {}) =>
+      table(id, label, { today: today({ joinId: "j", ...over }) });
+    const t1 = joined("t1", "1");
+    const t3 = joined("t3", "3");
+    const t5 = joined("t5", "5");
+    expect(groupName([t3, t1])).toBe("1 and 3");
+    expect(groupName([t5, t1, t3])).toBe("1, 3 and 5");
+    const saved = { joinName: "Window+Bar 2" };
+    expect(groupName([joined("t3", "3", saved), joined("t1", "1", saved)])).toBe("Window+Bar 2");
+    setLocale("es");
+    expect(groupName([t3, t1])).toBe(tablesTitle(["1", "3"]));
+    expect(groupName([t3, t1])).not.toBe("1 and 3");
+    expect(groupName([t5, t1, t3])).toBe(tablesTitle(["1", "3", "5"]));
   });
 
   it("names a group's normal name from its tables' shown names, never its own name", () => {
@@ -796,7 +812,7 @@ describe("today's names on a drop and a group split", () => {
       kind: "seat",
       tableId: "bar",
       withTableIds: ["c4"],
-      heading: "Bar+Window",
+      heading: "Bar and Window",
     });
   });
 

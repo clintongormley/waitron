@@ -164,13 +164,20 @@ export function savedNameUnder(table: TableState, heading: string): string | nul
   return shown !== table.label && shown === heading ? table.label : null;
 }
 
-/** What the group is called with no name of its own: its tables' shown names in number order. */
+/** What the map draws a group with no name of its own as: its tables' shown names in number
+ * order, joined by the map's plus. */
 export function normalGroupName(members: readonly TableState[]): string {
   return mergeLabel(members.map(shownName));
 }
 
+/** Its tables' shown names in number order, as one list: "1 and 3". */
+function namesInOrder(tables: readonly TableState[]): string {
+  return tablesTitle(tables.map(shownName).sort(inNumberOrder));
+}
+
+/** The group's own name for today, else its tables as one list. */
 export function groupName(members: readonly TableState[]): string {
-  return members[0]?.today?.joinName ?? normalGroupName(members);
+  return members[0]?.today?.joinName ?? namesInOrder(members);
 }
 
 /** `table` and every other member of its merge, in `tables`' order; `table` alone in none. */
@@ -242,7 +249,7 @@ export function dropAction(zoneTables: readonly TableState[], drop: FloorMapDrop
 
   const both = [...draggedGroup.members, ...targetGroup.members];
   const surviving = targetGroup.members.length > 1 ? targetGroup : draggedGroup;
-  const heading = surviving.members[0]!.today?.joinName ?? mergeLabel(both.map(shownName));
+  const heading = surviving.members[0]!.today?.joinName ?? namesInOrder(both);
   const dx = drop.x - from.x;
   const dy = drop.y - from.y;
   const {
@@ -529,7 +536,7 @@ export function groupSplitOf(
       const names = tables.map((each) =>
         groupStays || !members.includes(each) ? shownUnder(each) : shownName(each),
       );
-      return [[...new Set(names)].sort(inNumberOrder).join(" + ")];
+      return [tablesTitle([...new Set(names)].sort(inNumberOrder))];
     });
   };
   return {

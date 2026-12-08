@@ -313,7 +313,7 @@ it("opens another room’s joined table from an All zones job", async () => {
   const root = el.shadowRoot!;
   await userEvent.click(root.querySelector('[data-job-table="t7"] button')!);
   const seat = root.querySelector("till-seat-dialog")!;
-  expect(seat.tableLabel).toBe("7+8");
+  expect(seat.tableLabel).toBe("7 and 8");
   expect(seat.room).toBe("Terrace");
 });
 

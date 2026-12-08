@@ -290,7 +290,7 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     expect(targetIds(el)).toEqual(["t3"]);
   });
 
-  it("Join with… names a merge as the map does, once", async () => {
+  it("Join with… names a merge once, as the list of its tables", async () => {
     const el = await mount(
       [
         planned("t1", 2),
@@ -302,11 +302,11 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     );
     await press(el, "t1", "join-with");
     expect(joinDialog(el)!.targets.map((table) => [table.id, table.label])).toEqual([
-      ["t4", "4+5"],
+      ["t4", "4 and 5"],
     ]);
   });
 
-  it("Join with… lists a party at several tables once, named as the map links them", async () => {
+  it("Join with… lists a party at several tables once, named as the list of its tables", async () => {
     const P = party("P", 3, ["t22", "t21"]);
     const el = await mount(
       [
@@ -320,7 +320,7 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     await press(el, "t1", "join-with");
     expect(joinDialog(el)!.targets.map((table) => [table.id, table.label])).toEqual([
       ["t3", "3"],
-      ["t21", "21+22"],
+      ["t21", "21 and 22"],
     ]);
   });
 
@@ -637,6 +637,6 @@ describe("till-floor-screen: Join with… in a zone that seats no one", () => {
     await settle(el);
     const dialog = el.shadowRoot!.querySelector("till-seat-dialog")!;
     expect(dialog).not.toBeNull();
-    expect(dialog.tableLabel).toBe("1+2");
+    expect(dialog.tableLabel).toBe("1 and 2");
   });
 });

@@ -993,7 +993,7 @@ describe("till-floor-screen: today's names", () => {
   it("names an unnamed group from its tables' shown names, with no saved name", async () => {
     const el = await mount([counter4({}, inGroup(null)), bar(inGroup(null))], stubApi());
     const sheet = await details(el, "t4");
-    expect(sheet.heading).toBe("Bar+Window");
+    expect(sheet.heading).toBe("Bar and Window");
     expect(savedLine(sheet)).toBeNull();
   });
 
@@ -1125,7 +1125,9 @@ describe("till-floor-screen: today's names", () => {
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["till-join-with-dialog"]>(
         "till-join-with-dialog",
       )!;
-    expect(dialog.targets.map((table) => [table.id, table.label])).toEqual([["tb", "Bar+Window"]]);
+    expect(dialog.targets.map((table) => [table.id, table.label])).toEqual([
+      ["tb", "Bar and Window"],
+    ]);
   });
 
   it("Join with… lists a renamed group and a renamed table by their names and is headed with the joining table's name for today", async () => {
@@ -1203,7 +1205,7 @@ describe("till-floor-screen: today's names", () => {
       stubApi(),
     );
     await press(el, "tb", "join-with");
-    expect(await drawnTargets(el)).toEqual([["t4", "Counter 5+Window"]]);
+    expect(await drawnTargets(el)).toEqual([["t4", "Counter 5 and Window"]]);
   });
 
   it("Join with… keeps a group under its first table by saved name, whatever its tables are called today", async () => {
@@ -1216,7 +1218,7 @@ describe("till-floor-screen: today's names", () => {
       stubApi(),
     );
     await press(el, "t5", "join-with");
-    expect(await drawnTargets(el)).toEqual([["tb", "Alpha+Zed"]]);
+    expect(await drawnTargets(el)).toEqual([["tb", "Alpha and Zed"]]);
   });
 
   const splitWindow = (el: TillFloorScreen) =>
@@ -1311,14 +1313,14 @@ describe("till-floor-screen: today's names", () => {
     const el = await mount([counter4({}, { fixed: true }), bar({ fixed: true })], stubApi());
     el.canChangeToday = true;
     await drop(el, { tableId: "tb", x: 3, y: 3, targetId: "t4" });
-    expect(await seatTitle(el)).toBe("Seat at Bar+Window");
+    expect(await seatTitle(el)).toBe("Seat at Bar and Window");
   });
 
   it("the seat window names two fixed tables with no names for today by their group name alone", async () => {
     const el = await mount([counter5({ fixed: true }), bar({ fixed: true })], stubApi());
     el.canChangeToday = true;
     await drop(el, { tableId: "tb", x: 5, y: 3, targetId: "t5" });
-    expect(await seatTitle(el)).toBe("Seat at Bar+Counter 5");
+    expect(await seatTitle(el)).toBe("Seat at Bar and Counter 5");
   });
 
   it("the seat window for a renamed table on its own is headed with today's name", async () => {

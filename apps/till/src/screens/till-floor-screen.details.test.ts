@@ -502,7 +502,7 @@ describe("till-floor-screen's details sheet", () => {
     ).toEqual(["join-with"]);
   });
 
-  it("opens the sheet on the map's request, headed as the map draws the table", async () => {
+  it("opens the sheet on the map's request, headed with its tables as a list", async () => {
     const el = await mount([
       table("t4", { today: today({ joinId: "j1", joinSeats: 6 }) }),
       table("t5", { today: today({ joinId: "j1", joinSeats: 6 }) }),
@@ -510,10 +510,10 @@ describe("till-floor-screen's details sheet", () => {
     expect(sheetOf(el)).toBeNull();
     const sheet = await askDetails(el, "t4");
     expect(sheet.table?.id).toBe("t4");
-    expect(sheet.heading).toBe("Terrace 4+5");
+    expect(sheet.heading).toBe("Terrace 4 and Terrace 5");
   });
 
-  it("names a merge in number order on the sheet, as the map does", async () => {
+  it("names a merge in number order on the sheet as a list, while the map draws it with a plus", async () => {
     const el = await mount([
       table("t10", { today: today({ joinId: "j1", joinSeats: 8 }) }),
       table("t4", { today: today({ joinId: "j1", joinSeats: 8 }) }),
@@ -524,7 +524,7 @@ describe("till-floor-screen's details sheet", () => {
       .toMatch(/^Terrace 4 \+ 10, /);
 
     const sheet = await askDetails(el, "t10");
-    expect(sheet.heading).toBe("Terrace 4+10");
+    expect(sheet.heading).toBe("Terrace 4 and Terrace 10");
   });
 
   it("the open sheet shows Time to fire when the floor redraws at the due time", async () => {
@@ -602,7 +602,7 @@ describe("till-floor-screen's details sheet", () => {
     ];
     await el.updateComplete;
     await sheet.updateComplete;
-    expect(sheet.heading).toBe("Terrace 4+5");
+    expect(sheet.heading).toBe("Terrace 4 and Terrace 5");
   });
 
   it("a merged table the map no longer draws keeps its own name on the open sheet", async () => {
@@ -611,7 +611,7 @@ describe("till-floor-screen's details sheet", () => {
       table("t5", { today: today({ joinId: "j1", joinSeats: 6 }) }),
     ]);
     const sheet = await askDetails(el, "t4");
-    expect(sheet.heading).toBe("Terrace 4+5");
+    expect(sheet.heading).toBe("Terrace 4 and Terrace 5");
 
     el.tables = [
       table("t4", { today: today({ joinId: "j1", joinSeats: 6, placement: null }) }),
