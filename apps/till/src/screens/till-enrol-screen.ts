@@ -120,7 +120,7 @@ export class TillEnrolScreen extends LitElement {
       #paired-venue {
         margin: 0;
         color: var(--wt-color-text);
-        font-size: 1rem;
+        font-size: var(--wt-space-4);
         text-wrap: balance;
       }
 
@@ -380,7 +380,7 @@ export class TillEnrolScreen extends LitElement {
         ${before}<strong>${t("device.join_approval_link")}</strong>${between}<strong>${t("device.join_dashboard_add")}</strong>${after}
       </p>
       <p class="hint dashboard-status" role="status">
-        <wt-spinner size="lg" decorative></wt-spinner>${t("device.join_dashboard_status")}
+        <wt-spinner decorative></wt-spinner>${t("device.join_dashboard_status")}
       </p>
       <wt-button
         data-start-over

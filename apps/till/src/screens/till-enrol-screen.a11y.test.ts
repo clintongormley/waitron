@@ -79,17 +79,20 @@ describe.each(["light", "dark"] as const)("till-enrol-screen a11y (%s theme)", (
     await expectNoA11yViolations(host);
   });
 
-  it("focuses an accessible confirmation when the details read runs out of time", async () => {
+  it.each(["saved", "timed-out"])("focuses the confirmation with %s details", async (details) => {
+    const identity = { deviceId: "jr-1", name: "Patio", formFactor: "pos", kitchenScreens: [] };
     const { el, host } = await mountWidget<TillEnrolScreen>(
       "till-enrol-screen",
       {
         venueDisplayName: "Harbour Cafe",
         api: stubApi({
           joinStatus: async () => ({ status: "approved" }),
-          getDeviceIdentity: ({ signal }: ReadOptions) =>
-            new Promise((_, reject) => {
+          getDeviceIdentity: ({ signal }: ReadOptions) => {
+            if (details === "saved") return Promise.resolve(identity);
+            return new Promise((_, reject) => {
               signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
-            }),
+            });
+          },
         }),
       },
       theme,
@@ -97,9 +100,12 @@ describe.each(["light", "dark"] as const)("till-enrol-screen a11y (%s theme)", (
     await knock(el);
     await expect
       .poll(() => el.shadowRoot!.querySelector("h1")?.textContent?.trim(), { timeout: 4_000 })
-      .toBe("Front counter is paired");
+      .toBe(details === "saved" ? "Patio is paired" : "Front counter is paired");
     expect(el.shadowRoot!.activeElement?.id).toBe("paired-heading");
-    expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()).toBe("Opening…");
+    expect(getComputedStyle(el.shadowRoot!.querySelector("#paired-venue")!).fontSize).toBe("16px");
+    expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      details === "saved" ? "Opening log in…" : "Opening…",
+    );
     await expectNoA11yViolations(host);
   });
 
