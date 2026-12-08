@@ -159,6 +159,8 @@ be reprinted from that job once its saved data is removed.
 
 In **Printers**, open **Print agents** to see where each agent runs and which printers it reaches. **Runs on** tells you whether the agent runs on this box, the spare box or another device. Check **Bluetooth** before pairing a printer with that agent.
 
+To rename an agent, select its row or choose **Edit** from its menu. To open the editor in another tab, Ctrl-click the row or **Edit** (Cmd-click on a Mac).
+
 The main and spare boxes each have a built-in agent. If you connect a USB or Bluetooth printer to a different device, choose **Add an agent** to pair that device's agent with Waitron. Follow the setup steps and match its number. If you closed the dialog before approving the agent, open it again and wait for a new number. After pairing, find and add its A4 printers again.
 
 To remove an agent, choose **Delete** in its menu. Printers reached only through that agent stay listed and cannot print until you add the agent again.

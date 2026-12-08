@@ -17,6 +17,7 @@ export const catalanPrinters = {
   "printers.bluetooth_unavailable.dbus_unreachable":
     "L’agent no ha pogut accedir al servei del sistema que fa servir el Bluetooth.",
   "printers.edit_agent": "Edita l’agent d’impressió",
+  "printers.agent_unavailable": "Aquest agent d’impressió ja no està disponible.",
   "printers.edit_printer": "Edita la impressora",
   "printers.open": "Obre",
   "printers.agent_host": "Ordinador",
@@ -528,6 +529,7 @@ export const catalanPrinters = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianPrinters = {
+  "printers.agent_unavailable": "Este agent d’impressió ja no està disponible.",
   "printers.purpose_add": "Afig la impressora",
   "printers.purpose_still_looking": "Encara buscant…",
   "printers.purpose_profiles_hint": "A les caixes que tries.",

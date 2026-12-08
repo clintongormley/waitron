@@ -5,6 +5,7 @@ import { fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
 import {
+  kitchenAgent,
   mountPrinterApp,
   officePrinter,
   printerScreen,
@@ -186,6 +187,77 @@ it.each([
     screen.shadowRoot!.querySelector<HTMLElement>("[data-test=printer-details-close]")!,
   );
   await expect.poll(() => location.pathname).toBe("/printers/view/printers");
+});
+it.each([[[]], [[{ ...kitchenAgent, active: false }]]])(
+  "returns an unavailable agent address to the Agents list (%j)",
+  async (agents) => {
+    const { app } = await mountPrinterApp({
+      path: "/printers/view/agents/agent/a1?keep=yes",
+      respond: (url) =>
+        url === "/management-api/print-agents" ? Promise.resolve(Response.json(agents)) : undefined,
+    });
+    const root = printerScreen(app).shadowRoot!;
+    await expect
+      .poll(() => root.querySelector(".error[role=alert]")?.textContent)
+      .toContain("This print agent is no longer available.");
+    expect(location.pathname).toBe("/printers/view/agents");
+    expect(location.search).toBe("?keep=yes");
+    expect(root.querySelector("[data-test=edit-agent-modal]")).toBeNull();
+  },
+);
+
+it("keeps the agent address for Retry when its list read fails", async () => {
+  let unavailable = true;
+  const target = "/printers/view/agents/agent/a1";
+  const { app } = await mountPrinterApp({
+    path: target,
+    respond: (url) =>
+      url === "/management-api/print-agents"
+        ? Promise.resolve(
+            unavailable
+              ? Response.json({ code: "connection.failed" }, { status: 500 })
+              : Response.json([kitchenAgent]),
+          )
+        : undefined,
+  });
+  const root = printerScreen(app).shadowRoot!;
+  const readError = () => root.querySelector<HTMLElement>("[data-test=printer-refresh-error]");
+  await expect.poll(readError).toBeTruthy();
+  expect(root.querySelector(".error[role=alert]")).toBeNull();
+  expect(location.pathname).toBe(target);
+  expect(root.querySelector("[data-test=edit-agent-modal]")).toBeNull();
+
+  unavailable = false;
+  await userEvent.click(readError()!.querySelector<HTMLElement>("wt-button")!);
+  await expect
+    .poll(() => root.querySelector<WtInput>("[data-test=edit-agent-name]")?.value)
+    .toBe("Kitchen box");
+});
+
+it("retains unsaved agent typing when the saved row is refreshed", async () => {
+  let deliveredName = "Kitchen box";
+  const { app, api } = await mountPrinterApp({
+    path: "/printers/view/agents/agent/a1",
+    respond: (url) =>
+      url === "/management-api/print-agents"
+        ? Promise.resolve(Response.json([{ ...kitchenAgent, name: deliveredName }]))
+        : undefined,
+  });
+  const root = printerScreen(app).shadowRoot!;
+  const name = () => root.querySelector<WtInput>("[data-test=edit-agent-name]");
+  await expect.poll(() => name()?.value).toBe("Kitchen box");
+  name()!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "My draft" } }));
+  deliveredName = "Another manager's name";
+  api.liveData.invalidate([{ type: "print_agents", id: "a1" }]);
+  await api.liveData.refresh();
+  await expect
+    .poll(
+      () =>
+        root.querySelector("#agents-table")?.shadowRoot?.querySelector("[data-test=agent-name-a1]")
+          ?.textContent,
+    )
+    .toBe(deliveredName);
+  expect(name()?.value).toBe("My draft");
 });
 it("step changes and live reads retain calibration edits; a guarded target change asks Keep/Discard", async () => {
   const { app, api } = await mountPrinterApp({ path: path("p1", "calibrate", "1") });

@@ -2954,6 +2954,7 @@ export class DashboardApp extends LitElement {
     return (
       this.renderRoot.querySelector("dashboard-staff-screen")?.blocksNavigation() ??
       this.renderRoot.querySelector("dashboard-access-roles-screen")?.blocksNavigation() ??
+      this.renderRoot.querySelector("dashboard-printers-screen")?.blocksNavigation() ??
       this.#activeScreens.get(this.screen)?.handle.blocksNavigation?.()
     );
   }
