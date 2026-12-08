@@ -1,4 +1,6 @@
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
+import { sessionHolding } from "./testing/session-holding.js";
+import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { readBillBalance } from "./bill-balance.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { captureAlerts } from "@waitron/payments/test/capture-alerts.js";
@@ -2583,3 +2585,69 @@ describe("the refund attestation checks the manager's PIN before the write lock 
 });
 
 const send = observedOrderSender(() => venue.db, rawSend);
+
+describe("a stuck refund's outcome is a Refund payments decision", () => {
+  const NOTE = "El panel de SumUp muestra la devolución como REFUNDED";
+  const holding = (permissions: string[]) =>
+    sessionHolding(venue.db, permissions, { pinHash: fixturePinHash("4321") });
+
+  it("refuses a hardware manager without Refund payments, and still lists the refund for them", async () => {
+    const { paymentId, refundId } = await pendingRefund();
+    const { cookie } = await holding(["hardware.manage"]);
+    const before = await onlyRefundOf(paymentId);
+
+    const resolved = await send(
+      managerApp(clockPlus(HOUR)),
+      cookie,
+      "POST",
+      `/management-api/payments/bill-refunds/${refundId}/resolve`,
+    );
+    const attested = await send(
+      managerApp(),
+      cookie,
+      "POST",
+      `/management-api/payments/bill-refunds/${refundId}/attest`,
+      { outcome: "completed", note: NOTE, pin: "4321" },
+    );
+    const listed = await send(managerApp(), cookie, "GET", "/management-api/payments/bill-refunds");
+
+    const refused = { code: "authorization.not_permitted", params: { permission: "sale.refund" } };
+    expect(resolved.status).toBe(403);
+    expect(resolved.json).toEqual(refused);
+    expect(attested.status).toBe(403);
+    expect(attested.json).toEqual(refused);
+    expect(await onlyRefundOf(paymentId)).toEqual(before);
+    expect(listed.status).toBe(200);
+    expect((listed.json as unknown as { refundId: string }[]).map((r) => r.refundId)).toContain(
+      refundId,
+    );
+  });
+
+  it("lets a person holding Refund payments but not Manage hardware resolve and record one", async () => {
+    const resolvedRefund = await pendingRefund();
+    const attestedRefund = await pendingRefund();
+    const { cookie, personId } = await holding(["sale.refund"]);
+
+    const resolved = await send(
+      managerApp(clockPlus(HOUR)),
+      cookie,
+      "POST",
+      `/management-api/payments/bill-refunds/${resolvedRefund.refundId}/resolve`,
+    );
+    const attested = await send(
+      managerApp(),
+      cookie,
+      "POST",
+      `/management-api/payments/bill-refunds/${attestedRefund.refundId}/attest`,
+      { outcome: "completed", note: NOTE, pin: "4321" },
+    );
+
+    expect(resolved.json).toEqual({ outcome: "completed" });
+    expect(attested.json).toEqual({ outcome: "completed" });
+    expect(await onlyRefundOf(attestedRefund.paymentId)).toMatchObject({
+      state: "completed",
+      attestedBy: personId,
+      attestationNote: NOTE,
+    });
+  });
+});

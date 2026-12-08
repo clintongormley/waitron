@@ -8,6 +8,7 @@ import {
   sales,
   invoiceSeries,
 } from "@waitron/db";
+import type { Permission } from "@waitron/identity";
 import { payments } from "@waitron/payments";
 import {
   type Logger,
@@ -35,6 +36,8 @@ import {
 } from "./tender-refund-sends.js";
 import { toTenderRefundView } from "./tender-refunds.js";
 
+const REFUND_DECIDE: Permission = "sale.refund";
+
 export function mountPaymentsRefundRoutes(
   app: Hono,
   deps: PaymentsApiDeps,
@@ -42,11 +45,13 @@ export function mountPaymentsRefundRoutes(
   gated: <T>(
     sessionId: string,
     fn: (tx: Transaction, personId: string) => Promise<T>,
+    permission?: Permission,
   ) => Promise<T>,
   pinGated: <T>(
     sessionId: string,
     pin: unknown,
     fn: (tx: Transaction, personId: string, print: SettledSlipPrinter) => Promise<T>,
+    permission?: Permission,
   ) => Promise<T>,
   refuseUntilRecordable: (tx: Transaction) => Promise<void>,
 ): void {
@@ -112,7 +117,7 @@ export function mountPaymentsRefundRoutes(
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const id = requireUuidParam(c.req.param("id"), "BillRefundId");
-      await gated(sessionId, refuseUntilRecordable);
+      await gated(sessionId, refuseUntilRecordable, REFUND_DECIDE);
       const resumed = await resumeBillCardRefund(refundDeps, id, "manager");
       if (!resumed.claimed) throw new AppError("bill.refund_not_stuck", { refundId: id });
       if (resumed.refund.state !== "pending") return c.json({ outcome: resumed.refund.state });
@@ -139,10 +144,18 @@ export function mountPaymentsRefundRoutes(
         await readJsonBody<Record<string, unknown>>(c),
         ["completed", "failed"] as const,
       );
-      const refund = await pinGated(sessionId, pin, async (tx, personId) => {
-        await refuseUntilRecordable(tx);
-        return attestBillCardRefundIn(tx, refundDeps, id, outcome, { attestedBy: personId, note });
-      });
+      const refund = await pinGated(
+        sessionId,
+        pin,
+        async (tx, personId) => {
+          await refuseUntilRecordable(tx);
+          return attestBillCardRefundIn(tx, refundDeps, id, outcome, {
+            attestedBy: personId,
+            note,
+          });
+        },
+        REFUND_DECIDE,
+      );
       return c.json({ outcome: refund.state });
     }),
   );
@@ -187,11 +200,15 @@ export function mountPaymentsRefundRoutes(
       const id = requireUuidParam(c.req.param("id"), "TenderRefundId").toLowerCase();
       let release: (() => void) | undefined;
       try {
-        await gated(sessionId, async (tx) => {
-          await refuseUntilRecordable(tx);
-          await readStuckTenderRefund(tx, deps.db, id);
-          release = claimTenderRefund(deps.db, id);
-        });
+        await gated(
+          sessionId,
+          async (tx) => {
+            await refuseUntilRecordable(tx);
+            await readStuckTenderRefund(tx, deps.db, id);
+            release = claimTenderRefund(deps.db, id);
+          },
+          REFUND_DECIDE,
+        );
         const held = release!;
         release = undefined;
         const refund = await resolveClaimedTenderRefund(refundDeps, id, "manager", held);
@@ -212,11 +229,16 @@ export function mountPaymentsRefundRoutes(
         await readJsonBody<Record<string, unknown>>(c),
         ["completed", "failed"] as const,
       );
-      const refund = await pinGated(sessionId, pin, async (tx, personId) => {
-        await refuseUntilRecordable(tx);
-        await readStuckTenderRefund(tx, deps.db, id);
-        return attestTenderRefundIn(tx, refundDeps, id, outcome, { attestedBy: personId, note });
-      });
+      const refund = await pinGated(
+        sessionId,
+        pin,
+        async (tx, personId) => {
+          await refuseUntilRecordable(tx);
+          await readStuckTenderRefund(tx, deps.db, id);
+          return attestTenderRefundIn(tx, refundDeps, id, outcome, { attestedBy: personId, note });
+        },
+        REFUND_DECIDE,
+      );
       return c.json({ outcome: refund.state });
     }),
   );
