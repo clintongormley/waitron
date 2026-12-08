@@ -103,7 +103,7 @@ describe("SetupRestoreBucketScreen", () => {
     );
   });
 
-  it("sends nothing and asks for Review backup first", async () => {
+  it("sends nothing and reports an incomplete backup review", async () => {
     const { el, host } = await mountWidget<SetupRestoreBucketScreen>(
       "setup-restore-bucket-screen",
       {},
@@ -116,9 +116,7 @@ describe("SetupRestoreBucketScreen", () => {
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
     expect(listener).not.toHaveBeenCalled();
-    expect(await bottomOf(el)).toBe(
-      "Press Review backup and enter the recovery details it asks for before you restore.",
-    );
+    expect(await bottomOf(el)).toBe("The backup review is incomplete.");
   });
 
   it("drops the Review backup line, and gives Restore back, when the bucket it was for is discarded", async () => {
@@ -132,9 +130,7 @@ describe("SetupRestoreBucketScreen", () => {
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
     const restore = q<HTMLElement & { disabled: boolean }>(el, "[data-test=restore]")!;
-    expect(await bottomOf(el)).toBe(
-      "Press Review backup and enter the recovery details it asks for before you restore.",
-    );
+    expect(await bottomOf(el)).toBe("The backup review is incomplete.");
     expect(restore.disabled).toBe(true);
     await discard();
     await vi.waitFor(async () => expect(await bottomOf(el)).toBe(""));

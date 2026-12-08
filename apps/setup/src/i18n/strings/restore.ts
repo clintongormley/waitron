@@ -33,7 +33,7 @@ export const restoreEn = {
   "restore.preview_no_master_key": "This backup holds no master key, so it cannot be restored.",
   "restore.preview_older_key": "An older backup brings back its older master key.",
   "restore.preview_keep_keys": "Keep older master keys until no older backup remains.",
-  "restore.preview_file_error": "Check the backup file.",
+  "restore.preview_file_error": "The backup file was not accepted.",
   "restore.preview_failed": "Couldn't review this backup.",
   "restore.heading": "Restore from backup",
   "restore.replace_warning": "Restoring replaces the database already on this box.",
@@ -61,10 +61,9 @@ export const restoreEn = {
   "restore.acknowledge_help":
     "Check every other box this restaurant still has before restoring. A backup may be older than a box that is still running.",
   "restore.acknowledge_missing": "Confirm that no other running box has newer data.",
-  "restore.review_first":
-    "Press Review backup and enter the recovery details it asks for before you restore.",
-  "restore.check.backup_file": "Check the backup file.",
-  "restore.check.master_key": "Check the master key.",
+  "restore.review_first": "The backup review is incomplete.",
+  "restore.check.backup_file": "The backup file was not accepted.",
+  "restore.check.master_key": "The master key was not accepted.",
   "restore.back": "Back",
   "restore.submit": "Restore backup",
 
@@ -215,7 +214,7 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.preview_older_key": "Una copia antigua recupera la clave maestra de entonces.",
   "restore.preview_keep_keys":
     "Conserva las claves maestras antiguas mientras queden copias que las necesiten.",
-  "restore.preview_file_error": "Revisa el archivo de copia.",
+  "restore.preview_file_error": "No se ha aceptado el archivo de copia de seguridad.",
   "restore.preview_failed": "No se ha podido revisar esta copia.",
   "restore.heading": "Restaurar desde una copia de seguridad",
   "restore.replace_warning":
@@ -246,10 +245,9 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
     "Antes de restaurar, revisa todos los demás servidores que siga teniendo este restaurante. Una copia puede ser más antigua que un servidor que sigue funcionando.",
   "restore.acknowledge_missing":
     "Confirma que ningún otro servidor en funcionamiento tiene datos más recientes.",
-  "restore.review_first":
-    "Pulsa Revisar copia e introduce los datos de recuperación que pide antes de restaurar.",
-  "restore.check.backup_file": "Revisa el archivo de copia de seguridad.",
-  "restore.check.master_key": "Revisa la clave maestra.",
+  "restore.review_first": "La revisión de la copia de seguridad está incompleta.",
+  "restore.check.backup_file": "No se ha aceptado el archivo de copia de seguridad.",
+  "restore.check.master_key": "No se ha aceptado la clave maestra.",
   "restore.back": "Volver",
   "restore.submit": "Restaurar la copia",
 
@@ -405,7 +403,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
     "Si restaures una còpia més antiga, en recuperaràs la clau mestra antiga.",
   "restore.preview_keep_keys":
     "Conserva les claus mestres antigues mentre quedi alguna còpia que les faci servir.",
-  "restore.preview_file_error": "Comprova el fitxer de còpia de seguretat.",
+  "restore.preview_file_error": "No s’ha acceptat el fitxer de còpia de seguretat.",
   "restore.preview_failed": "No s’ha pogut revisar aquesta còpia.",
   "restore.heading": "Restaura des d’una còpia de seguretat",
   "restore.replace_warning":
@@ -436,10 +434,9 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
     "Comprova tots els altres servidors del restaurant abans de restaurar la còpia. Un servidor encara en funcionament pot tenir dades més recents que la còpia.",
   "restore.acknowledge_missing":
     "Confirma que no hi ha cap altre servidor en funcionament amb dades més recents.",
-  "restore.review_first":
-    "Prem Revisa la còpia i introdueix les dades de recuperació que et demani abans de restaurar-la.",
-  "restore.check.backup_file": "Comprova el fitxer de còpia de seguretat.",
-  "restore.check.master_key": "Comprova la clau mestra.",
+  "restore.review_first": "La revisió de la còpia de seguretat està incompleta.",
+  "restore.check.backup_file": "No s’ha acceptat el fitxer de còpia de seguretat.",
+  "restore.check.master_key": "No s’ha acceptat la clau mestra.",
   "restore.back": "Enrere",
   "restore.submit": "Restaura la còpia",
 
@@ -584,8 +581,7 @@ export const restoreValencia = {
     "Confirme que no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.",
   "restore.acknowledge_help":
     "Comprova tots els altres servidors del restaurant abans de restaurar la còpia. Un servidor encara en funcionament pot tindre dades més recents que la còpia.",
-  "restore.review_first":
-    "Prem Revisa la còpia i introduïx les dades de recuperació que et demane abans de restaurar-la.",
+  "restore.review_first": "La revisió de la còpia de seguretat està incompleta.",
   "restore_bucket.intro":
     "Introduïx les dades de la ubicació de la còpia de seguretat i les claus d’accés que t’ha donat el proveïdor d’emmagatzematge. Després introduïx la clau mestra.",
   "restore_bucket.choose_folder": "Esta carpeta conté diverses còpies.",
