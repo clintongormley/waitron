@@ -167,6 +167,17 @@ describe("opening and closing", () => {
       opener.remove();
     }
   });
+
+  it("stays closed when its page closes it while it is off the page and then puts it back", async () => {
+    const el = await openSheet();
+    el.remove();
+    el.open = false;
+    host.append(el);
+    await el.updateComplete;
+    expect(el.hasAttribute("open")).toBe(false);
+    expect(layer(el).matches(":popover-open")).toBe(false);
+    expect(page.getByRole("dialog").query()).toBeNull();
+  });
 });
 
 function dragFromHeading(el: WtStepSheet, travelX: number, travelY: number): void {
@@ -301,7 +312,9 @@ describe("modal sheets", () => {
     try {
       await page.viewport(1280, 800);
       const el = await openSheet("modal");
-      const dialog = el.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+      const dialog = el
+        .shadowRoot!.querySelector("wt-dialog")!
+        .shadowRoot!.querySelector("dialog")!;
       const box = dialog.getBoundingClientRect();
       expect(box.width).toBeLessThan(1280);
     } finally {
@@ -426,6 +439,53 @@ describe("modal sheets", () => {
     } finally {
       await page.viewport(...original);
     }
+  });
+
+  it("centres an open modal when its page sets centered, and docks it again when unset", async () => {
+    const original = [window.innerWidth, window.innerHeight] as const;
+    try {
+      await page.viewport(1280, 800);
+      const el = await openSheet('modal style="--wt-step-sheet-centered-width: 400px"');
+      const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+      const box = () => dialog.shadowRoot!.querySelector("dialog")!.getBoundingClientRect();
+      await expect.poll(() => box().bottom).toBeCloseTo(800, 0);
+      el.centered = true;
+      await el.updateComplete;
+      await expect.poll(() => box().width).toBeCloseTo(400, 0);
+      await expect.poll(() => box().y + box().height / 2).toBeCloseTo(400, 0);
+      el.centered = false;
+      await el.updateComplete;
+      await expect.poll(() => box().bottom).toBeCloseTo(800, 0);
+    } finally {
+      await page.viewport(...original);
+    }
+  });
+
+  it("leaves focus where a person put it when its page changes the message or busy", async () => {
+    const el = await openSheet("modal");
+    const last = el.querySelectorAll("button")[3]!;
+    last.focus();
+    el.message = "Refund refused";
+    await el.updateComplete;
+    await frames(2);
+    expect(deepActive()).toBe(last);
+    el.busy = true;
+    await el.updateComplete;
+    await frames(2);
+    expect(deepActive()).toBe(last);
+  });
+
+  it("tells its page nothing, and stays open, when its window is asked to close for another reason", async () => {
+    const el = await openSheet("modal");
+    const reasons: string[] = [];
+    el.addEventListener("wt-step-sheet-dismiss", (event) => {
+      reasons.push((event as CustomEvent<{ reason: string }>).detail.reason);
+    });
+    const dialog = el.shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
+    for (const reason of ["cancel", "navigation", "signout"] as const)
+      expect(await dialog.requestClose(reason)).toBe(false);
+    expect(reasons).toEqual([]);
+    await expect.element(page.getByRole("dialog", { name: "Why?" })).toBeVisible();
   });
 });
 
@@ -1859,6 +1919,64 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     expect(rows(step).scrollHeight).toBeLessThanOrEqual(rows(step).clientHeight);
     expect(Math.round(box(sheet(step)).bottom)).toBe(844);
   });
+
+  it("leaves the order alone when its page asks a closed sheet to place itself again", async () => {
+    const { step, order } = await phoneStep(1900, 3, { scrolled: 1156 });
+    step.open = false;
+    await step.updateComplete;
+    step.reposition();
+    await frames(2);
+    expect(order.style.paddingBlockEnd).toBe("");
+    expect(order.scrollHeight).toBe(2000);
+    expect(order.scrollTop).toBe(1156);
+  });
+
+  it("scrolls a row in a list under a header only to 8 px under the list's top", async () => {
+    await page.viewport(390, 844);
+    const step = (await mount(
+      `<wt-step-sheet heading="Why?" back-label="Hake">${reasons(14)}</wt-step-sheet>`,
+    )) as WtStepSheet;
+    const screen = document.createElement("div");
+    screen.style.cssText = "position: fixed; inset: 0; display: flex; flex-direction: column";
+    const header = document.createElement("div");
+    header.style.cssText = "flex: none; height: 60px";
+    const list = document.createElement("div");
+    list.style.cssText = "flex: 1; min-height: 0; overflow: auto";
+    const content = document.createElement("div");
+    content.style.cssText = "position: relative; height: 2000px";
+    const row = document.createElement("div");
+    row.style.cssText = "position: absolute; left: 0; right: 0; top: 640px; height: 100px";
+    content.append(row);
+    list.append(content);
+    screen.append(header, list);
+    host.append(screen);
+    step.clear = row;
+    await opened(step);
+    expect(list.scrollTop).toBeGreaterThan(0);
+    expect(box(row).top).toBeCloseTo(68, 0);
+    expect(box(sheet(step)).top).toBeCloseTo(176, 0);
+  });
+
+  it("leaves a row whose top is already under the header where it is, ending the sheet 8 px below it", async () => {
+    const { step, row, order } = await phoneStep(530, 20, { scrolled: 500 });
+    expect(order.scrollTop).toBe(500);
+    expect(box(row).bottom).toBeCloseTo(130, 0);
+    expect(box(sheet(step)).top).toBeCloseTo(138, 0);
+  });
+
+  it("keeps every row up to the marked one whole when it is placed again with its rows scrolled", async () => {
+    const { step } = await phoneStep(700, 3, { scrolls: false, after: go + reasons(30) });
+    const cap = sheet(step).style.maxHeight;
+    expect(cap).not.toBe("");
+    rows(step).scrollTop = 120;
+    expect(rows(step).scrollTop).toBe(120);
+    const last = step.querySelector<HTMLElement>("wt-answer-row:last-of-type")!;
+    const before = rows(step).scrollHeight;
+    last.style.minHeight = `${box(last).height + 35}px`;
+    await expect.poll(() => rows(step).scrollHeight).toBeGreaterThan(before);
+    await frames(5);
+    expect(sheet(step).style.maxHeight).toBe(cap);
+  });
 });
 
 describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (theme) => {
@@ -2200,6 +2318,28 @@ describe("keeping focus in the sheet", () => {
       el.querySelector<SlowRow>("test-slow-row")!.release();
       await el.updateComplete;
       expect(document.activeElement).toBe(opener);
+    } finally {
+      opener.remove();
+    }
+  });
+
+  it("waits for a row still drawing inside a plain box before focusing the first control", async () => {
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    try {
+      opener.focus();
+      const el = (await mount(
+        '<wt-step-sheet heading="Why?"><div><test-slow-row></test-slow-row></div><button>Entry error</button></wt-step-sheet>',
+      )) as WtStepSheet;
+      el.open = true;
+      await nextTask();
+      expect(layer(el).matches(":popover-open")).toBe(true);
+      expect(document.activeElement).toBe(opener);
+      const slow = el.querySelector<SlowRow>("test-slow-row")!;
+      slow.innerHTML = "<button>Fewer</button>";
+      slow.release();
+      await el.updateComplete;
+      expect(deepActive()?.textContent).toBe("Fewer");
     } finally {
       opener.remove();
     }
