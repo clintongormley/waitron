@@ -365,39 +365,6 @@ it("refuses an ended session", async () => {
   );
 });
 
-it("records the approver the caller names as the credit's authorizer", async () => {
-  const reopenedBillId = await reopen(printedBillId);
-  const result = await apply(await wholeCredit(), {
-    reopenedBillId,
-    tillSessionId: staffSessionId,
-    approvedBy: managerId,
-  });
-  const [row] = await suite.db.select().from(sales).where(eq(sales.id, result.saleId));
-  expect(row).toMatchObject({ authorizedBy: managerId, correctsSaleId: ticketId });
-});
-
-it("refuses a named approver who does not hold sale.refund", async () => {
-  const reopenedBillId = await reopen(printedBillId);
-  await expectRefused(
-    await wholeCredit(),
-    { reopenedBillId, tillSessionId: managerSessionId, approvedBy: staffId },
-    { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
-  );
-});
-
-it("refuses an ended session even with an approver named", async () => {
-  const reopenedBillId = await reopen(printedBillId);
-  await suite.db
-    .update(tillSessions)
-    .set({ endedAt: "2026-03-01T12:30:00.000Z" })
-    .where(eq(tillSessions.id, staffSessionId));
-  await expectRefused(
-    await wholeCredit(),
-    { reopenedBillId, tillSessionId: staffSessionId, approvedBy: managerId },
-    { code: "session.not_open", params: { sessionId: staffSessionId } },
-  );
-});
-
 it("the other kinds still need sale.rectify", async () => {
   await reopen(printedBillId);
   await expectRefused(

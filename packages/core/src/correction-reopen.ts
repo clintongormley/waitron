@@ -2,7 +2,7 @@ import "./errors.js";
 import { and, eq, sql } from "drizzle-orm";
 import { sales, workingOrderLines, workingOrders } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
-import { authorizeApproval, signedInPerson } from "@waitron/identity";
+import { signedInPerson } from "@waitron/identity";
 import { AppError, saleId as brandSaleId } from "@waitron/shared";
 import type { SaleId } from "@waitron/shared";
 import { correctionTargetFor } from "./correction-target.js";
@@ -13,20 +13,12 @@ import { correctionTargetFor } from "./correction-target.js";
  * every line of that `reopened_from` bill has a line on `reopenedBillId` with the same name,
  * product, quantity and list price, the price before any comp or discount was written into it
  * (`dishes_missing`); then refuses `session.not_open` unless
- * `sessionId` is open. Its person authorizes, with no permission, unless the caller names
- * `approvedBy`, the approver it checked for the reopen, who must hold `sale.refund`
- * (`authorizeApproval`). Only `openSplitBill`
+ * `sessionId` is open. Its person authorizes, with no permission. Only `openSplitBill`
  * (apps/server/src/split-after-print.ts) sets the link; nothing guards that. */
 export async function authorizeReopenedCredit(
   tx: Transaction,
   /** `saleId` is already a correction target (`correctionTargetFor`). */
-  args: {
-    saleId: SaleId;
-    reopenedBillId: string;
-    sessionId: string;
-    approvedBy?: string;
-    wholeInvoice: boolean;
-  },
+  args: { saleId: SaleId; reopenedBillId: string; sessionId: string; wholeInvoice: boolean },
 ): Promise<{ authorizedBy: string }> {
   const { saleId, reopenedBillId } = args;
   const refuse = (reason: "not_whole" | "no_reopened_bill" | "dishes_missing") =>
@@ -47,9 +39,7 @@ export async function authorizeReopenedCredit(
     if (left === 0) throw refuse("dishes_missing");
     copies.set(key, left - 1);
   }
-  const operatorId = await signedInPerson(tx, args.sessionId);
-  if (args.approvedBy === undefined) return { authorizedBy: operatorId };
-  return authorizeApproval(tx, { personId: args.approvedBy, permission: "sale.refund" });
+  return { authorizedBy: await signedInPerson(tx, args.sessionId) };
 }
 
 async function dishKeys(tx: Transaction, billId: string): Promise<string[]> {

@@ -144,7 +144,6 @@ export class CancelCredit {
         answer = await this.host.api.splitAfterPrint(open.workingOrderId, {
           signal: limit.signal,
           stopUnserved,
-          ...(override ? { override } : {}),
         });
       else
         answer = await this.host.api.cancelOrder(open.workingOrderId, open.reason, override, {
@@ -296,11 +295,7 @@ export class CancelCredit {
   ): Promise<void> {
     if (this.#cancelCreditingNow(open.id) === null) return;
     const refusal = refusalOf(error);
-    if (
-      unapproved &&
-      refusal.code === "authorization.not_permitted" &&
-      (open.mode === "cancel" || refusal.permission === "sale.refund")
-    ) {
+    if (unapproved && open.mode === "cancel" && refusal.code === "authorization.not_permitted") {
       await this.#askCancelCreditApprover(open.id, refusal.permission);
       return;
     }

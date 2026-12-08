@@ -696,11 +696,7 @@ every built-in role holds by default. Guard:
 `apps/server/src/take-payment-permission.test.ts`, weaker than its name — it covers only the
 routes it names, so another payment route that does not ask for the permission is seen by nothing;
 and since the test venue's roles all hold the permission, it makes the refusal by wrapping
-`authorize`, so it tests no role lacking it. Reopen bill, and Pay for items when it reopens a
-printed bill, on a printed bill paid over its total also need `sale.refund`, from the operator or
-an approver's PIN (Reopen bill only), because a direct refund of that extra needs it (A1946).
-Guards: the overpaid cases in `apps/server/src/bill-overpaid.test.ts` and
-`apps/server/src/pay-for-items.printed.test.ts`, named cases only.
+`authorize`, so it tests no role lacking it.
 
 Since A238 (owner, 2026-10-03; [2026-10-03-till-is-a-device-design.md](https://github.com/clintongormley/waitron/blob/f2e5e9fb5976f4c5f63cf1143b9befa22fe2cd12/docs/superpowers/specs/2026-10-03-till-is-a-device-design.md) §2
 and §4), whether a device may take cash and open the drawer is set on its device profile, never on the

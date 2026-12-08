@@ -250,24 +250,6 @@ describe("itemsRefusal", () => {
     expect(itemsRefusal(refusal, { kind: "whole" })).toEqual(refusal);
   });
 
-  it("says the person may not give refunds when paying for items on an overpaid printed bill is refused", () => {
-    const items = { kind: "items" as const, picks: [{ lineNo: 1, lineId: "line-1" }] };
-    const refusal = refusalOf({
-      code: "authorization.not_permitted",
-      status: 403,
-      permission: "sale.refund",
-    });
-
-    expect(refusalText(itemsRefusal(refusal, items))).toBe(
-      "This bill is overpaid, and you do not have permission to give refunds.",
-    );
-    setLocale("es");
-    expect(refusalText(itemsRefusal(refusal, items))).toBe(
-      t("bill_pay.items_refund_not_permitted"),
-    );
-    expect(itemsRefusal(refusal, { kind: "whole" })).toEqual(refusal);
-  });
-
   it("the advances refusal names its amount in the Pay window", () => {
     const refusal = refusalOf({ code: "bill.below_advances", advances: "15.00" });
 

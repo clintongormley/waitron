@@ -826,10 +826,6 @@ describe("till-app: reopening a printed bill", () => {
   ];
   const dialog = (el: TillApp) =>
     el.shadowRoot!.querySelector<TillCancelCreditDialog>("till-cancel-credit-dialog");
-  const approval = (el: TillApp) =>
-    el.shadowRoot!.querySelector<TillSupervisorOverrideDialog>(
-      "till-supervisor-override-dialog[data-cancel-credit-approval]",
-    );
   const bottom = (el: TillApp) =>
     dialog(el)!.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!
       .error;
@@ -1079,96 +1075,6 @@ describe("till-app: reopening a printed bill", () => {
     expect(el.shadowRoot!.querySelector("till-supervisor-override-dialog")).toBeNull();
     expect(listCancelCreditAuthorizers).not.toHaveBeenCalled();
     expect(server.splitAfterPrint).toHaveBeenCalledOnce();
-  });
-
-  it("a split refused for the refund permission asks a refund approver's PIN and reopens with it", async () => {
-    let refuse = true;
-    const server = billServer(async () => {
-      if (refuse) {
-        refuse = false;
-        throw { code: "authorization.not_permitted", status: 403, permission: "sale.refund" };
-      }
-    });
-    const listRefundAuthorizers = vi
-      .fn()
-      .mockResolvedValue([{ personId: "ref-1", displayName: "Marta" }]);
-    const { el } = await openSplit({ ...server, listRefundAuthorizers });
-    await confirmSplit(el);
-
-    expect(listRefundAuthorizers).toHaveBeenCalledOnce();
-    expect(approval(el)!.authorizers).toEqual([{ personId: "ref-1", displayName: "Marta" }]);
-    emit(approval(el)!, "override-confirm", { personId: "ref-1", pin: "4321" });
-    await flush(el, 8);
-
-    expect(server.splitAfterPrint.mock.calls).toEqual([
-      ["wo-check", { signal: expect.any(AbortSignal) }],
-      [
-        "wo-check",
-        { signal: expect.any(AbortSignal), override: { personId: "ref-1", pin: "4321" } },
-      ],
-    ]);
-    expect(approval(el)).toBeNull();
-    expect(doneText(el)).toBe(SPLIT_DONE);
-    await expect.poll(() => tableOrder(el)!.orderId).toBe("wo-split");
-  });
-
-  it("an approved split refused for the refund permission says the approver may not do it", async () => {
-    const server = billServer(async () => {
-      throw { code: "authorization.not_permitted", status: 403, permission: "sale.refund" };
-    });
-    const listRefundAuthorizers = vi
-      .fn()
-      .mockResolvedValue([{ personId: "ref-1", displayName: "Marta" }]);
-    const { el } = await openSplit({ ...server, listRefundAuthorizers });
-    await confirmSplit(el);
-    emit(approval(el)!, "override-confirm", { personId: "ref-1", pin: "4321" });
-    await flush(el, 8);
-
-    expect(server.splitAfterPrint).toHaveBeenCalledTimes(2);
-    expect(approval(el)).toBeNull();
-    expect(bottom(el)).toBe("The person who approved this cannot do it.");
-    expect(listRefundAuthorizers).toHaveBeenCalledOnce();
-  });
-
-  it("a split refused for its unserved dishes, marked served, then refused for the refund permission, sends the approver's PIN", async () => {
-    let sends = 0;
-    const server = billServer(async () => {
-      sends++;
-      if (sends === 1)
-        throw {
-          code: "bill.unserved_dishes",
-          status: 409,
-          workingOrderId: "wo-check",
-          dishes: unserved,
-          canStop: false,
-        };
-      if (sends === 2)
-        throw { code: "authorization.not_permitted", status: 403, permission: "sale.refund" };
-    });
-    const listRefundAuthorizers = vi
-      .fn()
-      .mockResolvedValue([{ personId: "ref-1", displayName: "Marta" }]);
-    const { el } = await openSplit({ ...server, listRefundAuthorizers });
-    await confirmSplit(el);
-    expect(approval(el)).toBeNull();
-    emit(dialog(el)!, "split-mark-served", { items: [{ lineId: "l-1", quantity: "1" }] });
-    await flush(el, 8);
-
-    expect(api.markServed).toHaveBeenCalledOnce();
-    expect(approval(el)!.authorizers).toEqual([{ personId: "ref-1", displayName: "Marta" }]);
-    emit(approval(el)!, "override-confirm", { personId: "ref-1", pin: "4321" });
-    await flush(el, 8);
-
-    expect(server.splitAfterPrint.mock.calls).toEqual([
-      ["wo-check", { signal: expect.any(AbortSignal) }],
-      ["wo-check", { signal: expect.any(AbortSignal) }],
-      [
-        "wo-check",
-        { signal: expect.any(AbortSignal), override: { personId: "ref-1", pin: "4321" } },
-      ],
-    ]);
-    expect(listRefundAuthorizers).toHaveBeenCalledOnce();
-    expect(doneText(el)).toBe(SPLIT_DONE);
   });
 
   it("lists the dishes not marked served, and Mark served serves them and splits again", async () => {

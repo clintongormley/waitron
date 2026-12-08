@@ -11,13 +11,6 @@ import { payments, type RefundAnswer } from "@waitron/payments";
 import { liftPaymentGuard } from "@waitron/payments/src/testing/lift-payment-guard.js";
 import { clockAtIso, closeBillOnNextDay, filedFor } from "./testing/later-sale-date-fixture.js";
 import { printOrderForTest } from "./testing/issue-order.js";
-import {
-  creditsOf,
-  expectRefused,
-  invoiceOf,
-  serve as serveDishes,
-  split,
-} from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { readBillEditState, readPartyBillIds } from "./bill-editing.js";
@@ -1285,84 +1278,5 @@ describe("A1515 a bill left owing less than it was paid", () => {
     const { supplyDay, record } = await filedFor(venue, billId);
     expect(supplyDay).toBe("2026-11-25");
     expect(record).toEqual({ operationDate: "2026-11-25", issueDate: "2026-11-26" });
-  });
-});
-
-describe("Reopen bill on an overpaid printed bill", () => {
-  /** An issued bill paid 5.00 over its total, its dishes served. */
-  async function overpaidPrinted() {
-    const { billId, partyId } = await overpaidBill();
-    expect((await serveDishes(venue, { partyId }, billId)).status).toBe(200);
-    await issueBillWhileOpen(billId);
-    expect(await balanceOf(billId)).toMatchObject({ status: "placed", overpaid: "5.00" });
-    return billId;
-  }
-
-  it("refuses a waiter who may not give refunds, writing nothing", async () => {
-    const billId = await overpaidPrinted();
-
-    const refused = await expectRefused(venue, billId, () => split(venue, billId, venue.cookie), {
-      status: 403,
-      code: "authorization.not_permitted",
-    });
-
-    expect(refused.json.params).toEqual({ permission: "sale.refund" });
-  });
-
-  it("refuses the bill's unserved dishes before asking for the refund permission", async () => {
-    const { billId } = await overpaidBill();
-    await issueBillWhileOpen(billId);
-    expect(await balanceOf(billId)).toMatchObject({ status: "placed", overpaid: "5.00" });
-
-    await expectRefused(venue, billId, () => split(venue, billId, venue.cookie), {
-      status: 409,
-      code: "bill.unserved_dishes",
-    });
-  });
-
-  it("refuses to stop the unserved dishes of an overpaid printed bill, which holds payments", async () => {
-    const { billId, partyId } = await overpaidBill("cash", true);
-    expect((await serveDishes(venue, { partyId }, billId, "Croquettes")).status).toBe(200);
-    await issueBillWhileOpen(billId);
-    expect(await balanceOf(billId)).toMatchObject({ status: "placed", overpaid: "5.00" });
-
-    const refused = await expectRefused(
-      venue,
-      billId,
-      () => split(venue, billId, venue.cookie, venue.app, { stopUnserved: true }),
-      { status: 409, code: "bill.unserved_dishes" },
-    );
-
-    expect(refused.json.params).toMatchObject({ canStop: false });
-  });
-
-  it("refuses a wrong approver's PIN as the refund route does, writing nothing", async () => {
-    const billId = await overpaidPrinted();
-
-    await expectRefused(
-      venue,
-      billId,
-      () =>
-        split(venue, billId, venue.cookie, venue.app, {
-          override: { personId: venue.adminId, pin: "9999" },
-        }),
-      { status: 401, code: "pin.invalid" },
-    );
-  });
-
-  it("reopens for a waiter once a manager approves, the manager authorizing the credit", async () => {
-    const billId = await overpaidPrinted();
-
-    const reopened = await split(venue, billId, venue.cookie, venue.app, {
-      override: { personId: venue.adminId, pin: "1234" },
-    });
-
-    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
-    expect(await statusOf(venue, billId)).toBe("abandoned");
-    const newBill = reopened.json.billId as string;
-    expect(await balanceOf(newBill)).toMatchObject({ status: "open", overpaid: "5.00" });
-    const [corrective] = await creditsOf(venue, (await invoiceOf(venue, billId)).id);
-    expect(venue.operatorId).not.toBe(venue.adminId);
-    expect(corrective!.authorizedBy).toBe(venue.adminId);
   });
 });

@@ -1411,24 +1411,6 @@ describe("till-app: Pay for items on a bill of their own", () => {
     );
     expect(inDialog(el, "[data-pay-own-receipt]")).toBeNull();
   });
-
-  it("an overpaid printed bill refused for the refund permission says the person may not give refunds", async () => {
-    const payForItems = vi.fn().mockRejectedValue({
-      code: "authorization.not_permitted",
-      status: 403,
-      permission: "sale.refund",
-    });
-    const { el } = await mountApp({
-      previewItemPayment: vi.fn().mockResolvedValue(itemsPreview()),
-      payForItems,
-    });
-    await chooseItems(el, [4, 5]);
-    await takeCash(el, { tendered: "50" });
-    expect(payForItems).toHaveBeenCalledOnce();
-    await expect
-      .poll(() => inDialog(el, "[data-cash-pay] wt-form-actions")?.error)
-      .toBe("This bill is overpaid, and you do not have permission to give refunds.");
-  });
 });
 
 describe("till-app: Pay for items by card reader, after no answer, and at the Counter", () => {

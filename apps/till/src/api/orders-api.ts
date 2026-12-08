@@ -519,24 +519,17 @@ export class OrdersApi extends FloorApi {
   }
   /**
    * Credit a printed table bill's ticket in full and put its dishes on a new open bill →
-   * `POST /api/working-orders/:id/split-after-print`, with `override`, an approver's PIN, when a
-   * bill paid over its total was refused for `sale.refund`. Rejects as `cancelOrder` does, and
-   * `bill.not_at_table`, `bill.left_unpaid`, `bill.not_issued` and `bill.unserved_dishes`
-   * (`dishes`, as `meal_end.unserved_dishes` lists them, and `canStop`: whether `stopUnserved` may
-   * be sent to stop them and leave them off the new bill, except a dish the kitchen started or
-   * finished, which stays on it, charged).
+   * `POST /api/working-orders/:id/split-after-print`, which asks no approver. Rejects as
+   * `cancelOrder` does, and `bill.not_at_table`, `bill.left_unpaid`, `bill.not_issued`
+   * and `bill.unserved_dishes` (`dishes`, as `meal_end.unserved_dishes` lists them,
+   * and `canStop`: whether `stopUnserved` may be sent to stop them and leave them off the new bill,
+   * except a dish the kitchen started or finished, which stays on it, charged).
    */
   splitAfterPrint(
     id: string,
-    options: ReadOptions & {
-      stopUnserved?: true;
-      override?: { personId: string; pin: string };
-    } = {},
+    options: ReadOptions & { stopUnserved?: true } = {},
   ): Promise<{ billId: string; correctiveNumber: string }> {
-    const body = {
-      ...(options.stopUnserved ? { stopUnserved: true } : {}),
-      ...(options.override ? { override: options.override } : {}),
-    };
+    const body = options.stopUnserved ? { stopUnserved: true } : {};
     return this.#request(
       `/api/working-orders/${id}/split-after-print`,
       "POST",

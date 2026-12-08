@@ -58,19 +58,15 @@ export function cancelCreditRefusalOf(error: unknown, refusal: DialogRefusal): C
   return { ...refusal, dishes: dishes as MealEndUnservedDish[], canStop: canStop === true };
 }
 
-/** Who may approve a cancel or a Reopen bill refused for `permission`: `sale.void`'s holders,
- * `sale.refund`'s for Reopen bill on a printed bill paid over its total, else `sale.rectify`'s. */
+/** Who may approve a cancel refused for `permission`: `sale.void`'s holders, else `sale.rectify`'s. */
 export function cancelCreditApprovers(
-  api: Pick<
-    TillApi,
-    "listUnpaidDepartureAuthorizers" | "listCancelCreditAuthorizers" | "listRefundAuthorizers"
-  >,
+  api: Pick<TillApi, "listUnpaidDepartureAuthorizers" | "listCancelCreditAuthorizers">,
   permission: string | undefined,
   signal: AbortSignal,
 ): Promise<StaffMember[]> {
-  if (permission === "sale.void") return api.listUnpaidDepartureAuthorizers({ signal });
-  if (permission === "sale.refund") return api.listRefundAuthorizers({ signal });
-  return api.listCancelCreditAuthorizers({ signal });
+  return permission === "sale.void"
+    ? api.listUnpaidDepartureAuthorizers({ signal })
+    : api.listCancelCreditAuthorizers({ signal });
 }
 
 /** Whether a reopen that got no answer, finding the printed bill credited, was credited some other
@@ -251,17 +247,14 @@ export class TillCancelCreditDialog extends LitElement {
     return this.#refusalOnReason() ? t("cancel_credit.reason_invalid") : null;
   }
 
-  #refusalText(refusal: CancelCreditRefusal): string {
+  #refusalText(refusal: DialogRefusal): string {
     const recovery = recoveryRefusalText(refusal);
     if (recovery !== null) return recovery;
-    // Reopen bill asks an approver only for Refund payments, so a refusal naming it here refused
-    // the approver.
+    // Reopen bill asks no approver, so only Take payments has words of its own.
     if (this.mode === "split" && refusal.code === "authorization.not_permitted")
       return isTakePaymentRefusal(refusal)
         ? t("take_payment.not_permitted")
-        : refusal.permission === "sale.refund"
-          ? t("cancel_credit.refused_not_permitted")
-          : codeMessage("server.internal");
+        : codeMessage("server.internal");
     const refusals: Record<string, StringKey> = TEXT[this.mode].refusals;
     if (!Object.hasOwn(refusals, refusal.code)) return codeMessage(refusal.code);
     const key = refusals[refusal.code]!;

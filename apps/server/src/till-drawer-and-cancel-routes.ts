@@ -153,7 +153,7 @@ export function mountTillDrawerAndCancelRoutes(
       const body = await readJsonBody<unknown>(c);
       if (typeof body !== "object" || body === null || Array.isArray(body))
         throw new AppError("management.request_invalid", { field: "body" });
-      const { stopUnserved, override } = body as { stopUnserved?: unknown; override?: unknown };
+      const { stopUnserved } = body as { stopUnserved?: unknown };
       if (stopUnserved !== undefined && typeof stopUnserved !== "boolean")
         throw new AppError("management.request_invalid", { field: "stopUnserved" });
       if (stopUnserved === true) assertMayReopenPrinted(session.device, { stopsDishes: true });
@@ -172,10 +172,6 @@ export function mountTillDrawerAndCancelRoutes(
           id,
           { personId, sessionId },
           { stopUnserved: stopUnserved === true, mayStop: mayStopDishes(session.device) },
-          {
-            override: parseOverrideField(override),
-            attempts: overridePinAttempts(pinThrottle, session.deviceId),
-          },
         ),
       );
     }),
