@@ -39,16 +39,6 @@ const allowed = new Map<string, readonly Exception[]>([
     [
       ["venue.label.registered_same", "en", copiesAddress],
       ["venue.label.registered_same", "es", copiesAddressInSpanish],
-      [
-        "venue.error.registered_same_refused",
-        "en",
-        "The venue's address was not accepted as the registered business address. Check the venue's address below, or turn off “Same as the venue's address” and enter the registered address.",
-      ],
-      [
-        "venue.error.registered_same_refused",
-        "es",
-        "La dirección del local no se aceptó como domicilio fiscal del negocio. Revisa la dirección del local más abajo o desactiva «Igual que la dirección del local» e introduce el domicilio fiscal.",
-      ],
     ],
   ],
   [

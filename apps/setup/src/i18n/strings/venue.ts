@@ -75,7 +75,7 @@ export const venueEn = {
   "venue.hint.registered_province": "Province or region",
   "venue.error.registered_postal_code": "Enter a valid postal code.",
   "venue.error.registered_same_refused":
-    "The venue's address was not accepted as the registered business address. Check the venue's address below, or turn off “Same as the venue's address” and enter the registered address.",
+    "The venue's address was not accepted as the registered business address.",
   "venue.error.city_comma": "Write the city without a comma.",
   "venue.label.venue_name": "Venue name",
   "venue.label.invoice_locales": "Receipt language",
@@ -141,8 +141,7 @@ export const venueEn = {
   "venue.hint.address_line1": "Street and building number",
   "venue.hint.address_line2": "Floor, unit or other detail",
   "venue.address_lookup.unavailable": "Could not fill that address. Enter it by hand.",
-  "venue.address_lookup.other_country":
-    "That address is not in {country}. Choose another or edit the street address.",
+  "venue.address_lookup.other_country": "That address is not in {country}.",
   "venue.hint.postal_code": "Used to suggest the province",
   "venue.hint.city": "Town or city",
   "venue.help.province":
@@ -361,7 +360,7 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "venue.hint.registered_province": "Provincia o región",
   "venue.error.registered_postal_code": "Introduce un código postal válido.",
   "venue.error.registered_same_refused":
-    "La dirección del local no se aceptó como domicilio fiscal del negocio. Revisa la dirección del local más abajo o desactiva «Igual que la dirección del local» e introduce el domicilio fiscal.",
+    "La dirección del local no se aceptó como domicilio fiscal del negocio.",
   "venue.error.city_comma": "Escribe la ciudad sin comas.",
   "venue.label.venue_name": "Nombre del local",
   "venue.label.invoice_locales": "Idioma del recibo",
@@ -425,8 +424,7 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "venue.hint.address_line1": "Calle y número",
   "venue.hint.address_line2": "Piso, puerta u otro detalle",
   "venue.address_lookup.unavailable": "No se pudo rellenar esa dirección. Escríbela a mano.",
-  "venue.address_lookup.other_country":
-    "Esa dirección no está en {country}. Elige otra o edita la calle.",
+  "venue.address_lookup.other_country": "Esa dirección no está en {country}.",
   "venue.hint.postal_code": "Sirve para proponer la provincia",
   "venue.hint.city": "Pueblo o ciudad",
   "venue.help.province":
@@ -654,7 +652,7 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "venue.hint.registered_province": "Província o regió",
   "venue.error.registered_postal_code": "Indica un codi postal vàlid.",
   "venue.error.registered_same_refused":
-    "L’adreça del local no s’ha acceptat com a domicili fiscal del negoci. Revisa l’adreça més avall o desmarca «Fes servir l’adreça del local» i indica el domicili fiscal.",
+    "L’adreça del local no s’ha acceptat com a domicili fiscal del negoci.",
   "venue.error.city_comma": "Escriu el municipi sense comes.",
   "venue.label.venue_name": "Nom del local",
   "venue.label.invoice_locales": "Llengua dels tiquets",
@@ -718,8 +716,7 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "venue.hint.address_line1": "Carrer i número",
   "venue.hint.address_line2": "Pis, porta o altres detalls",
   "venue.address_lookup.unavailable": "No s’ha pogut emplenar l’adreça. Escriu-la a mà.",
-  "venue.address_lookup.other_country":
-    "L’adreça no és a {country}. Tria’n una altra o edita el carrer i el número.",
+  "venue.address_lookup.other_country": "L’adreça no és a {country}.",
   "venue.hint.postal_code": "Waitron proposa la província a partir del codi postal",
   "venue.hint.city": "Poble o ciutat",
   "venue.help.province":

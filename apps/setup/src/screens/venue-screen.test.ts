@@ -818,14 +818,8 @@ describe("setup-venue-screen", () => {
 
   it("says in the bottom message why the registered address was refused while it is the venue's", async () => {
     for (const [locale, said] of [
-      [
-        "en-GB",
-        "The venue's address was not accepted as the registered business address. Check the venue's address below, or turn off “Same as the venue's address” and enter the registered address.",
-      ],
-      [
-        "es-ES",
-        "La dirección del local no se aceptó como domicilio fiscal del negocio. Revisa la dirección del local más abajo o desactiva «Igual que la dirección del local» e introduce el domicilio fiscal.",
-      ],
+      ["en-GB", "The venue's address was not accepted as the registered business address."],
+      ["es-ES", "La dirección del local no se aceptó como domicilio fiscal del negocio."],
     ] as const) {
       setLocale(locale);
       try {
