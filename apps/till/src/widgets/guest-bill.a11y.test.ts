@@ -219,3 +219,64 @@ it("gives every control on the tip's step at least 44 px tall", async () => {
     await page.viewport(1280, 900);
   }
 });
+
+describe.each(["light", "dark"] as const)(
+  "till-guest-bill's custom amount a11y (%s theme)",
+  (theme) => {
+    it("has no violations on step 3, empty and with a total above the bill typed", async () => {
+      const { el, host } = await mountWidget<TillGuestBill>(
+        "till-guest-bill",
+        { view: guestBillView({ ...source, total: "73.20" }), tipOffered: true },
+        theme,
+      );
+      el.tipStep = true;
+      el.customStep = true;
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector("till-numeric-pad")).not.toBeNull();
+      await expectNoA11yViolations(host);
+      for (const key of "80") {
+        const pad = el.shadowRoot!.querySelector("till-numeric-pad")!;
+        pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+        await el.updateComplete;
+      }
+      expect(inner(el, "[data-guest-tip-done]").disabled).toBe(false);
+      await expectNoA11yViolations(host);
+    });
+  },
+);
+
+it("gives every control on the custom amount's step at least 44 px tall", async () => {
+  await page.viewport(390, 844);
+  try {
+    const { el } = await mountWidget<TillGuestBill>("till-guest-bill", {
+      view: guestBillView({ ...source, total: "73.20" }),
+      tipOffered: true,
+    });
+    el.tipStep = true;
+    await el.updateComplete;
+    expect(inner(el, "[data-guest-custom]").getBoundingClientRect().height).toBeGreaterThanOrEqual(
+      44,
+    );
+    el.customStep = true;
+    await el.updateComplete;
+    const pad = el.shadowRoot!.querySelector("till-numeric-pad")!;
+    await pad.updateComplete;
+    const keys = [...pad.shadowRoot!.querySelectorAll<HTMLElement>("[data-key]")].map((key) =>
+      key.shadowRoot!.querySelector("button")!,
+    );
+    const field = el
+      .shadowRoot!.querySelector("wt-price-input")!
+      .shadowRoot!.querySelector("input")!;
+    const controls = [
+      field,
+      ...keys,
+      inner(el, "[data-guest-tip-done]"),
+      inner(el, "[data-guest-custom-back]"),
+    ];
+    expect(controls).toHaveLength(15);
+    for (const control of controls)
+      expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  } finally {
+    await page.viewport(1280, 900);
+  }
+});

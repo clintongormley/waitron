@@ -1025,3 +1025,165 @@ describe("till-guest-bill on a sideways phone", () => {
     });
   }
 });
+
+describe("till-guest-bill's custom amount", () => {
+  type Button = HTMLElement & { variant: string; disabled: boolean };
+  const foot = (el: TillGuestBill) =>
+    [...root(el).querySelectorAll<Button>("wt-foot-button-bar wt-button")].map((button) => ({
+      text: button.textContent!.trim(),
+      variant: button.variant,
+      disabled: button.disabled,
+    }));
+  async function press(el: TillGuestBill, selector: string) {
+    root(el).querySelector(selector)!.shadowRoot!.querySelector<HTMLElement>("button")!.click();
+    await el.updateComplete;
+  }
+  async function type(el: TillGuestBill, keys: string) {
+    for (const key of keys) {
+      const pad = root(el).querySelector("till-numeric-pad")!;
+      pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+      await el.updateComplete;
+    }
+  }
+  const field = (el: TillGuestBill) =>
+    root(el).querySelector("wt-price-input")!.shadowRoot!.querySelector("input")!;
+  const english = guestBillLabelsFor("en-GB");
+
+  /** The host also holds step 3, as Pay does. */
+  async function custom(guestBill = view()) {
+    const el = await mount(guestBill, true);
+    el.addEventListener("guest-bill-custom-step", (event) => {
+      el.customStep = (event as CustomEvent<{ custom: boolean }>).detail.custom;
+    });
+    const tips: unknown[] = [];
+    const handBacks: unknown[] = [];
+    el.addEventListener("guest-bill-tip-done", (event) =>
+      tips.push((event as CustomEvent<unknown>).detail),
+    );
+    el.addEventListener("guest-bill-done", () => handBacks.push(true));
+    await press(el, "[data-guest-leave-tip]");
+    return { el, tips, handBacks };
+  }
+
+  it("offers Custom amount after the percentages, with nothing at its right", async () => {
+    const { el } = await custom();
+    const tile = root(el).querySelector<HTMLElement & { hint: string; checkPosition: string }>(
+      "[data-guest-custom]",
+    )!;
+    const fifteen = root(el).querySelector('[data-guest-tip="15"]')!;
+    expect(fifteen.compareDocumentPosition(tile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(tile.shadowRoot!.querySelector('[part="label"]')!.textContent!.trim()).toBe(
+      "Custom amount",
+    );
+    expect(tile.shadowRoot!.querySelector('[part="hint"]')).toBeNull();
+    expect(tile.getAttribute("check-position")).toBe("none");
+  });
+
+  it("opens step 3 with the bill, the field, Bill and Tip, the keypad and Done off", async () => {
+    const { el } = await custom();
+    await press(el, "[data-guest-custom]");
+    expect(text(el, "h2")).toBe("How much would you like to pay?");
+    expect(text(el, "[data-guest-custom-bill]")).toBe(
+      "Your bill is €39.15. Anything above it is a tip.",
+    );
+    expect(root(el).querySelector("wt-price-input")!.label).toBe("You pay");
+    expect(text(el, "[data-guest-custom-row]")).toBe("Bill €39.15 Tip €0.00");
+    expect(root(el).querySelector("till-numeric-pad")).not.toBeNull();
+    expect(root(el).querySelector("[data-guest-tip]")).toBeNull();
+    expect(root(el).querySelector("[data-guest-skip]")).toBeNull();
+    expect(foot(el)).toEqual([
+      { text: "Done · hand back to your waiter", variant: "secondary", disabled: true },
+      { text: "Back to the percentages", variant: "secondary", disabled: false },
+    ]);
+  });
+
+  it("makes the tip what the typed total is above the bill, and Done hands it back once", async () => {
+    const { el, tips, handBacks } = await custom();
+    await press(el, "[data-guest-custom]");
+    await type(el, "45");
+    expect(field(el).value).toBe("45");
+    expect(text(el, "[data-guest-custom-row]")).toBe("Bill €39.15 Tip €5.85");
+    expect(root(el).querySelector("[data-guest-custom-row] b")!.textContent!.trim()).toBe("€5.85");
+    expect(foot(el)[0]).toMatchObject({ variant: "primary", disabled: false });
+    await press(el, "[data-guest-tip-done]");
+    expect(tips).toEqual([{ amount: "5.85" }]);
+    expect(handBacks).toEqual([]);
+  });
+
+  it("keeps one Done, off, below the bill, and hands back with no tip at the bill", async () => {
+    const { el, tips, handBacks } = await custom();
+    await press(el, "[data-guest-custom]");
+    await type(el, "39.1");
+    expect(foot(el).filter(({ text }) => text === english.tipDone)).toEqual([
+      { text: english.tipDone, variant: "secondary", disabled: true },
+    ]);
+    await type(el, "5");
+    expect(text(el, "[data-guest-custom-row]")).toBe("Bill €39.15 Tip €0.00");
+    expect(foot(el)[0]).toMatchObject({ variant: "primary", disabled: false });
+    await press(el, "[data-guest-tip-done]");
+    expect(tips).toEqual([]);
+    expect(handBacks).toEqual([true]);
+  });
+
+  it("goes Back to the percentages and keeps what was typed", async () => {
+    const steps: unknown[] = [];
+    const { el } = await custom();
+    el.addEventListener("guest-bill-custom-step", (event) =>
+      steps.push((event as CustomEvent<unknown>).detail),
+    );
+    await press(el, "[data-guest-custom]");
+    await type(el, "50");
+    await press(el, "[data-guest-custom-back]");
+    expect(text(el, "h2")).toBe(english.tipHeading);
+    expect(root(el).querySelectorAll("[data-guest-tip]")).toHaveLength(3);
+    await press(el, "[data-guest-custom]");
+    expect(field(el).value).toBe("50.00");
+    expect(steps).toEqual([{ custom: true }, { custom: false }, { custom: true }]);
+  });
+
+  it("keeps the typed total when the bill grows above it, turning Done off", async () => {
+    const { el } = await custom();
+    await press(el, "[data-guest-custom]");
+    await type(el, "40");
+    expect(foot(el)[0]).toMatchObject({ disabled: false });
+    el.view = view({ total: "41.00" });
+    await el.updateComplete;
+    expect(field(el).value).toBe("40");
+    expect(foot(el)[0]).toMatchObject({ disabled: true });
+  });
+
+  it("words step 3 and its money in the guest's language, typing with its decimal mark", async () => {
+    const { el } = await custom();
+    await pick(el, "ca-ES");
+    const labels = guestBillLabelsFor("ca-ES");
+    expect(
+      root(el)
+        .querySelector("[data-guest-custom]")!
+        .shadowRoot!.querySelector('[part="label"]')!
+        .textContent!.trim(),
+    ).toBe(labels.customAmount);
+    await press(el, "[data-guest-custom]");
+    const money = (amount: string) => formatMoney(amount, "ca-ES");
+    const squeeze = (words: string) => words.replace(/\s+/g, " ");
+    expect(text(el, "h2")).toBe(labels.customHeading);
+    expect(text(el, "[data-guest-custom-bill]")).toBe(
+      squeeze(labels.customOnBill.replace("{amount}", money("39.15"))),
+    );
+    expect(root(el).querySelector("wt-price-input")!.label).toBe(labels.customPays);
+    await type(el, "45.5");
+    expect(field(el).value).toBe("45,5");
+    const pad = root(el).querySelector("till-numeric-pad")!;
+    expect(pad.shadowRoot!.querySelector('[data-key="."] [aria-hidden="true"]')!.textContent).toBe(
+      ",",
+    );
+    expect(text(el, "[data-guest-custom-row]")).toBe(
+      squeeze(
+        `${labels.customBill.replace("{amount}", money("39.15"))} ${labels.customTip.replace("{amount}", money("6.35"))}`,
+      ),
+    );
+    expect(foot(el).map(({ text }) => text)).toEqual([labels.tipDone, labels.customBack]);
+    expect(
+      root(el).querySelector("[data-guest-custom-row]")!.closest("[lang]")!.getAttribute("lang"),
+    ).toBe("ca-ES");
+  });
+});

@@ -24,10 +24,18 @@ import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
 import { fill, t } from "../i18n/t.js";
 import { guestLanguage, type GuestBillDiscount, type GuestBillView } from "../state/guest-bill.js";
-import { chosenGuestTip, guestTipShown, type GuestTipPercent } from "../state/guest-tip.js";
+import {
+  chosenGuestTip,
+  customGuestTip,
+  guestTipShown,
+  type GuestTipPercent,
+} from "../state/guest-tip.js";
+import { compactKeys } from "./compact-keys.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { SidewaysFoot, mainLast } from "./sideways-foot.js";
 import {
+  guestCustomEntry,
+  guestCustomHeading,
   guestTipChoices,
   guestTipFoot,
   guestTipHeading,
@@ -144,11 +152,16 @@ export class TillGuestBill extends LitElement {
   @property({ type: Boolean }) tipOffered = false;
   /** Whether the tip's step is open, held by the host. */
   @property({ type: Boolean }) tipStep = false;
+  /** Whether the custom amount's step is open over the tip's, held by the host. */
+  @property({ type: Boolean }) customStep = false;
   @state() private tip: GuestTipPercent | null = null;
-  #shownStep?: boolean;
+  /** The total the guest typed on the custom amount's step, kept while they step back. */
+  @state() private typed = "";
+  #shownStep?: "bill" | "tip" | "custom";
   #headingFocus = false;
   #focusedPart: Element | null = null;
   readonly #landscape = new SidewaysFoot(this, "data-guest-");
+  readonly #compactKeys = compactKeys(this);
 
   get #tipShown(): boolean {
     return guestTipShown(this.view, this.tipOffered);
@@ -158,18 +171,27 @@ export class TillGuestBill extends LitElement {
     return this.tipStep && this.#tipShown;
   }
 
+  get #onCustomStep(): boolean {
+    return this.#onTipStep && this.customStep;
+  }
+
   override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.get("tipOffered") === true && !this.tipOffered) this.tip = null;
+    if (changed.get("tipOffered") === true && !this.tipOffered) {
+      this.tip = null;
+      this.typed = "";
+    }
     if (this.view.total !== null && chosenGuestTip(this.view.total, this.tip) === null)
       this.tip = null;
-    const shown = this.#onTipStep;
+    const shown = this.#onCustomStep ? "custom" : this.#onTipStep ? "tip" : "bill";
     const focused = this.shadowRoot!.activeElement;
     // Focus follows the step to its heading, unless it sits on the language choice, which stays.
     if (this.#shownStep !== undefined && shown !== this.#shownStep)
       this.#headingFocus = !focused?.closest(".top");
     // Turning the phone redraws the heading, so focus on it must follow.
     else this.#headingFocus = focused?.id === "guest-bill-heading";
-    this.#focusedPart = focused?.matches("[data-guest-tip], wt-foot-button-bar > wt-button")
+    this.#focusedPart = focused?.matches(
+      "[data-guest-tip], [data-guest-custom], wt-foot-button-bar > wt-button",
+    )
       ? focused
       : null;
     this.#shownStep = shown;
@@ -200,12 +222,17 @@ export class TillGuestBill extends LitElement {
     this.dispatchEvent(new CustomEvent("guest-bill-tip-step", { detail: { tip } }));
   }
 
+  #custom(custom: boolean): void {
+    this.dispatchEvent(new CustomEvent("guest-bill-custom-step", { detail: { custom } }));
+  }
+
   #pick(code: string): void {
     this.dispatchEvent(new CustomEvent("guest-bill-language", { detail: { code } }));
   }
 
   #done(): void {
     this.tip = null;
+    this.typed = "";
     this.dispatchEvent(new CustomEvent("guest-bill-done", { bubbles: true, composed: true }));
   }
 
@@ -216,14 +243,17 @@ export class TillGuestBill extends LitElement {
   }
 
   #foot(labels: ReturnType<typeof guestBillLabelsFor>, sideways: boolean) {
-    if (this.#onTipStep)
-      return guestTipFoot(
-        labels,
-        chosenGuestTip(this.view.total, this.tip),
-        (amount) => this.#tipDone(amount),
-        () => this.#step(false),
-        sideways,
-      );
+    if (this.#onCustomStep) {
+      const custom = customGuestTip(this.view.total, this.typed);
+      const tip = custom?.tip;
+      const done = custom === null ? null : tip ? () => this.#tipDone(tip) : () => this.#done();
+      return guestTipFoot(labels, done, () => this.#custom(false), true, sideways);
+    }
+    if (this.#onTipStep) {
+      const tip = chosenGuestTip(this.view.total, this.tip);
+      const done = tip === null ? null : () => this.#tipDone(tip);
+      return guestTipFoot(labels, done, () => this.#step(false), false, sideways);
+    }
     if (!this.#tipShown)
       return html`<wt-button variant="primary" data-guest-done @click=${this.#done}
         >${labels.handBack}</wt-button
@@ -305,18 +335,24 @@ export class TillGuestBill extends LitElement {
     </div>`;
   }
 
-  #heading(tipStep: boolean, language: string, labels: ReturnType<typeof guestBillLabelsFor>) {
+  #heading(
+    step: "bill" | "tip" | "custom",
+    language: string,
+    labels: ReturnType<typeof guestBillLabelsFor>,
+  ) {
     const { view } = this;
     const opened = `${formatAbsoluteDate(view.shownAt, language)}, ${formatClockTime(view.shownAt, undefined, language)}`;
     return html`<div class="heading" lang=${language} data-guest-part>
       ${
-        tipStep
-          ? guestTipHeading(labels, view.total, language)
-          : html`<p class="venue" data-guest-venue>${view.venueName}</p>
-              <h2 id="guest-bill-heading" tabindex="-1">${labels.heading}</h2>
-              <p class="when" data-guest-when>
-                ${fill(labels.table, { table: view.table })} · ${opened}
-              </p>`
+        step === "custom"
+          ? guestCustomHeading(labels, view.total, language)
+          : step === "tip"
+            ? guestTipHeading(labels, view.total, language)
+            : html`<p class="venue" data-guest-venue>${view.venueName}</p>
+                <h2 id="guest-bill-heading" tabindex="-1">${labels.heading}</h2>
+                <p class="when" data-guest-when>
+                  ${fill(labels.table, { table: view.table })} · ${opened}
+                </p>`
       }
     </div>`;
   }
@@ -324,12 +360,18 @@ export class TillGuestBill extends LitElement {
   override render() {
     const { view } = this;
     const tipStep = this.#onTipStep;
+    const step = this.#onCustomStep ? "custom" : tipStep ? "tip" : "bill";
     const language = guestLanguage(view, this.picked);
     const labels = guestBillLabelsFor(language);
     const sideways = this.#landscape.matches;
     // Sideways, the heading scrolls away with the bill so the Total and the tiles keep the height.
-    const heading = this.#heading(tipStep, language, labels);
-    return html`<wt-full-screen-panel .bodyLabel=${tipStep ? labels.tipHeading : labels.heading}>
+    const heading = this.#heading(step, language, labels);
+    const bodyLabel = {
+      bill: labels.heading,
+      tip: labels.tipHeading,
+      custom: labels.customHeading,
+    };
+    return html`<wt-full-screen-panel .bodyLabel=${bodyLabel[step]}>
       <header slot="header">
         <div class="top">
           ${view.languages.length > 1 ? this.#languageChip(language, labels.language) : nothing}
@@ -345,9 +387,25 @@ export class TillGuestBill extends LitElement {
       </header>
       ${sideways ? heading : nothing}
       ${
-        tipStep
-          ? html`${guestTipChoices(view.total, this.tip, language, (percent) => (this.tip = percent))}`
-          : this.#bill(language)
+        step === "custom"
+          ? html`${guestCustomEntry(
+              labels,
+              view.total,
+              this.typed,
+              language,
+              this.#compactKeys.matches,
+              (typed) => (this.typed = typed),
+            )}`
+          : step === "tip"
+            ? html`${guestTipChoices(
+                labels,
+                view.total,
+                this.tip,
+                language,
+                (percent) => (this.tip = percent),
+                () => this.#custom(true),
+              )}`
+            : this.#bill(language)
       }
       <wt-foot-button-bar slot="footer" lang=${language} layout=${sideways ? "row" : nothing}
         >${this.#foot(labels, sideways)}</wt-foot-button-bar

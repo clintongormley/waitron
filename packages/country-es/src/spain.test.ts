@@ -496,6 +496,15 @@ describe("receipt labels", () => {
   );
 
   it.each([...SPAIN.invoiceLocales, "en-GB"])(
+    "gives %s the guest's custom amount words, each figure in its place",
+    (locale) => {
+      const labels = SPAIN.guestBillLabels?.[locale];
+      for (const key of ["customOnBill", "customBill", "customTip"] as const)
+        expect(labels?.[key], key).toContain("{amount}");
+    },
+  );
+
+  it.each([...SPAIN.invoiceLocales, "en-GB"])(
     "keeps the never-translated Veri*Factu legend and QR caption out of %s",
     (locale) => {
       const values = Object.values(SPAIN.receiptLabels?.[locale] ?? {});
