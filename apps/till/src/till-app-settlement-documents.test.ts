@@ -1,7 +1,7 @@
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OWED_RECEIPT_WAIT_MS, SIGN_OUT_ANSWER_WAIT_MS, TillApp } from "./till-app.js";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, segmentedButton } from "./widgets/test-helpers.js";
 import { page, userEvent } from "vitest/browser";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import {
@@ -998,7 +998,7 @@ async function documentsAfter(sale: ReturnType<typeof invoiceOf>) {
 it("opens a full-invoice counter sale's documents window on Full invoice with the invoice printer", async () => {
   const { shown } = await documentsAfter(fullSale);
   expect(
-    shown.querySelector("[data-settlement-choice=invoice]")!.getAttribute("aria-pressed"),
+    segmentedButton(shown, "[data-settlement-choice]", "invoice")!.getAttribute("aria-checked"),
   ).toBe("true");
   expect(shown.textContent).toContain("Harbour Ltd");
   const printer = shown.querySelector("[data-test=invoice-printer-toggle]")!.textContent!;

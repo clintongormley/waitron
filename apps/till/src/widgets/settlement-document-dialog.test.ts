@@ -1,7 +1,7 @@
 import { INVOICE_SCREEN } from "../../test/invoice-screen.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
-import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, pageAt, resetPage, segmentedButton } from "./test-helpers.js";
 import type { TillSettlementDocumentDialog } from "./settlement-document-dialog.js";
 import { invoiceOf } from "../../test/bill-pay-app.js";
 import "./settlement-document-dialog.js";
@@ -32,10 +32,11 @@ it("selects Receipt without sending a print command, and Done closes the choice"
   const closed = vi.fn();
   el.addEventListener("print-receipt", printed);
   el.addEventListener("settlement-close", closed);
-  const receipt = el.shadowRoot?.querySelector<HTMLElement>("[data-settlement-choice=receipt]");
-  expect(receipt).toBeTruthy();
-  expect(receipt?.getAttribute("aria-pressed")).toBe("true");
-  expect((receipt as HTMLElementTagNameMap["wt-button"]).variant).toBe("primary");
+  const choice = page.getByRole("radiogroup", { name: "Customer document" });
+  await expect.element(choice).toBeVisible();
+  await expect
+    .element(choice.getByRole("radio", { name: "Receipt" }))
+    .toHaveAttribute("aria-checked", "true");
   expect(printed).not.toHaveBeenCalled();
   expect(el.shadowRoot!.querySelector("[data-test=original-delivery]")).toBeNull();
   expect(el.shadowRoot!.querySelector("[data-settlement-none]")).toBeNull();
@@ -61,7 +62,7 @@ it("explains F2 replacement is unavailable and prints its receipt only on the na
   );
   const printed = vi.fn();
   el.addEventListener("print-receipt", printed);
-  el.shadowRoot!.querySelector<HTMLElement>("[data-settlement-choice=invoice]")!.click();
+  segmentedButton(el.shadowRoot!, "[data-settlement-choice]", "invoice")!.click();
   await el.updateComplete;
   expect(el.shadowRoot!.textContent).toContain("Full invoice replacement is not available yet");
   expect(el.shadowRoot!.querySelector(`${INVOICE_SCREEN}, wt-input`)).toBeNull();
@@ -106,7 +107,7 @@ it("keeps the recorded F1 recipient and offers Email as a separate explicit acti
   const print = vi.fn();
   el.addEventListener("email-invoice", email);
   el.addEventListener("print-receipt", print);
-  el.shadowRoot!.querySelector<HTMLElement>("[data-settlement-choice=invoice]")!.click();
+  segmentedButton(el.shadowRoot!, "[data-settlement-choice]", "invoice")!.click();
   await el.updateComplete;
   expect(el.shadowRoot!.textContent).toContain("Harbour Ltd");
   expect(el.shadowRoot!.querySelector(INVOICE_SCREEN)).toBeNull();
@@ -144,7 +145,7 @@ it("shows the recipient's address without a province that names the city", async
       },
     },
   );
-  el.shadowRoot!.querySelector<HTMLElement>("[data-settlement-choice=invoice]")!.click();
+  segmentedButton(el.shadowRoot!, "[data-settlement-choice]", "invoice")!.click();
   await el.updateComplete;
   expect(el.shadowRoot!.textContent).toContain("Calle Mayor 1, 28013 Madrid");
   expect(el.shadowRoot!.textContent).not.toContain("28013 Madrid, Madrid");
@@ -1129,15 +1130,15 @@ describe("the choice a sale's document window starts on", () => {
     el.addEventListener("invoice-printer-open", heard);
     return { el, asked };
   }
-  const pressed = (el: TillSettlementDocumentDialog, choice: string) =>
-    el
-      .shadowRoot!.querySelector(`[data-settlement-choice=${choice}]`)!
-      .getAttribute("aria-pressed");
+  const checked = (el: TillSettlementDocumentDialog, choice: string) =>
+    segmentedButton(el.shadowRoot!, "[data-settlement-choice]", choice)!.getAttribute(
+      "aria-checked",
+    );
 
   it("starts a full-invoice sale on Full invoice with its recipient and the invoice's own copy", async () => {
     const { el, asked } = await mount(full);
-    expect(pressed(el, "invoice")).toBe("true");
-    expect(pressed(el, "receipt")).toBe("false");
+    expect(checked(el, "invoice")).toBe("true");
+    expect(checked(el, "receipt")).toBe("false");
     expect(el.shadowRoot!.textContent).toContain("Harbour Ltd");
     expect(el.shadowRoot!.querySelector("[data-test=print-invoice]")).not.toBeNull();
     expect(
@@ -1148,7 +1149,7 @@ describe("the choice a sale's document window starts on", () => {
 
   it("starts a simplified sale on Receipt", async () => {
     const { el, asked } = await mount({ ...invoiceOf("30.00"), invoiceType: "F2" });
-    expect(pressed(el, "receipt")).toBe("true");
+    expect(checked(el, "receipt")).toBe("true");
     expect(el.shadowRoot!.querySelector("[data-test=print-invoice]")).toBeNull();
     expect(asked).toEqual([]);
   });
@@ -1157,28 +1158,38 @@ describe("the choice a sale's document window starts on", () => {
     const { el, asked } = await mount({ ...invoiceOf("30.00"), invoiceType: "F2" });
     el.result = full;
     await el.updateComplete;
-    expect(pressed(el, "invoice")).toBe("true");
+    expect(checked(el, "invoice")).toBe("true");
     expect(el.shadowRoot!.querySelector("[data-test=print-invoice]")).not.toBeNull();
     expect(asked).toEqual(["invoice"]);
+  });
+
+  it("keeps a deliberately selected Receipt when a full invoice result arrives", async () => {
+    const { el, asked } = await mount({ ...invoiceOf("30.00"), invoiceType: "F2" });
+    const receipt = page.getByRole("radio", { name: "Receipt" });
+    await receipt.click();
+    el.result = full;
+    await el.updateComplete;
+    await expect.element(receipt).toHaveAttribute("aria-checked", "true");
+    expect(asked).toEqual(["receipt"]);
   });
 
   it("asks for the invoice printers once when a later result is a full invoice too", async () => {
     const { el, asked } = await mount(full);
     el.result = { ...full };
     await el.updateComplete;
-    expect(pressed(el, "invoice")).toBe("true");
+    expect(checked(el, "invoice")).toBe("true");
     expect(asked).toEqual(["invoice"]);
   });
 
   it("switches a full-invoice sale to Receipt on a tap, and a later result does not switch it back", async () => {
     const { el, asked } = await mount(full);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-settlement-choice=receipt]")!.click();
+    segmentedButton(el.shadowRoot!, "[data-settlement-choice]", "receipt")!.click();
     await el.updateComplete;
-    expect(pressed(el, "receipt")).toBe("true");
+    expect(checked(el, "receipt")).toBe("true");
     expect(asked).toEqual(["invoice", "receipt"]);
     el.result = { ...full, total: "31.00" };
     await el.updateComplete;
-    expect(pressed(el, "receipt")).toBe("true");
+    expect(checked(el, "receipt")).toBe("true");
     expect(el.shadowRoot!.querySelector("[data-test=print-invoice]")).toBeNull();
     expect(asked).toEqual(["invoice", "receipt"]);
   });

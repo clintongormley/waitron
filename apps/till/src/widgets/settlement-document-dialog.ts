@@ -19,6 +19,7 @@ import { trackDialog } from "./track-dialog.js";
 import "./paid-screen.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-segmented-control.js";
 
 export type SettlementDocumentClose = SettlementNext | { done: true } | { counter: true };
 
@@ -550,30 +551,27 @@ export class TillSettlementDocumentDialog extends TillTicketView {
             </p>`
           : nothing
       }
-      <wt-button
-        data-settlement-choice="receipt"
-        aria-pressed=${this.choice === "receipt"}
-        variant=${this.choice === "receipt" ? "primary" : "secondary"}
-        @click=${() => {
+      <wt-segmented-control
+        data-settlement-choice
+        equal-width
+        hide-label
+        manual-activation
+        reselect
+        .label=${t("settlement.document")}
+        .value=${this.choice}
+        .options=${[
+          { value: "receipt", label: t("document.receipt") },
+          { value: "invoice", label: t("settlement.full_invoice") },
+        ]}
+        @wt-change=${(event: CustomEvent<{ value: "receipt" | "invoice" }>) => {
+          event.stopPropagation();
           this.#tapped = true;
-          this.choice = "receipt";
-          this.printDocument = "receipt";
+          this.choice = event.detail.value;
+          this.printDocument =
+            this.choice === "invoice" && this.result.invoiceType === "F1" ? "invoice" : "receipt";
           this.readInvoicePrinters();
         }}
-        >${t("document.receipt")}</wt-button
-      >
-      <wt-button
-        data-settlement-choice="invoice"
-        aria-pressed=${this.choice === "invoice"}
-        variant=${this.choice === "invoice" ? "primary" : "secondary"}
-        @click=${() => {
-          this.#tapped = true;
-          this.choice = "invoice";
-          this.printDocument = this.result.invoiceType === "F1" ? "invoice" : "receipt";
-          this.readInvoicePrinters();
-        }}
-        >${t("settlement.full_invoice")}</wt-button
-      >
+      ></wt-segmented-control>
       ${
         this.choice === "invoice" && this.result.invoiceType !== "F1"
           ? html`<p>${t("settlement.replacement_unavailable")}</p>`

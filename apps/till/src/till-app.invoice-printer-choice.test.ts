@@ -11,7 +11,7 @@ import type { TillProduct } from "./api/menu-api.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillTicketView } from "./screens/till-ticket-view.js";
 import { TillApp } from "./till-app.js";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, segmentedButton } from "./widgets/test-helpers.js";
 import { setLocale } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { billOptions, billRow, listPage, transactionRow } from "../test/find-bill-fixtures.js";
@@ -123,10 +123,8 @@ async function sold(overrides: Record<string, unknown> = {}, live = true) {
 async function openInvoice(el: TillApp) {
   const chooser = el.shadowRoot!.querySelector("till-settlement-document-dialog");
   if (chooser !== null) {
-    const invoice = chooser.shadowRoot!.querySelector<HTMLElement>(
-      "[data-settlement-choice=invoice]",
-    )!;
-    if (invoice.getAttribute("aria-pressed") !== "true") {
+    const invoice = segmentedButton(chooser.shadowRoot!, "[data-settlement-choice]", "invoice")!;
+    if (invoice.getAttribute("aria-checked") !== "true") {
       await userEvent.click(invoice);
       await flush(el);
     }
