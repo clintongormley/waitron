@@ -857,7 +857,6 @@ export class UnitsScreen extends LitElement {
         .columns=${this.#columns()}
         .rowKey=${(unit: Unit) => unit.id}
         .rowHref=${(unit: Unit) => unitAddress("unit", unit.id)}
-        .rowLinkDraggable=${false}
         .rowClick=${(unit: Unit, opener: HTMLElement) => void this.#openLinkedUnit(unit, "unit", opener)}
         .rowClickLabel=${(unit: Unit) => t("units.edit_named").replace("{name}", () => unit.staffName)}
         .loading=${this.loading}
@@ -941,7 +940,6 @@ export class UnitsScreen extends LitElement {
                   .columns=${this.#productColumns()}
                   .rowKey=${productKey}
                   .rowHref=${(product: ProductUsingUnit) => productAddress(product.id)}
-                  .rowLinkDraggable=${false}
                   .rowClick=${(product: ProductUsingUnit) => this.#editProduct(product.id)}
                   .rowClickLabel=${(product: ProductUsingUnit) =>
                     `${t("action.edit")}: ${product.name}`}

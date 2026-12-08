@@ -116,9 +116,9 @@ describe("course editor links", () => {
     const link = root.querySelector<HTMLAnchorElement>('a[data-test="open-c1"]')!;
     expect(link?.getAttribute("href")).toBe("/courses/course/c1");
     expect(link.tabIndex).toBe(0);
-    expect(root.querySelector('[data-test="rename-c1"]')?.getAttribute("href")).toBe(
-      "/courses/course/c1",
-    );
+    const renameLink = root.querySelector<HTMLAnchorElement>('[data-test="rename-c1"]')!;
+    expect(renameLink.getAttribute("href")).toBe("/courses/course/c1");
+    expect([link.draggable, renameLink.draggable]).toEqual([false, false]);
     const push = vi.spyOn(history, "pushState");
     onTestFinished(() => {
       push.mockRestore();

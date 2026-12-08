@@ -438,8 +438,8 @@ destination. Links passed to `wt-row-actions` keep their address because the cal
 Use `itemEditLink` from `@waitron/ui` for Edit links in the menu. Pass `href` for the item’s address
 and `open` for the in-place action. The handler receives the anchor on a plain click.
 For the blank space in a sticky cell, use `pinnedRowLink` with the row address. A plain click
-passes the primary row link to the handler. Pass `draggable: false` when the row itself has no drag
-action, and `disabled` when the action is busy.
+passes the primary row link to the handler. Pass `draggable: false` when the row has its own drag or
+hold action, and `disabled` when the action is busy.
 The dashboard routes a plain click on its own links through the navigation guard. It stops the
 click before it reaches the `wt-button` host.
 
@@ -754,7 +754,7 @@ guard `scripts/row-opt-out.test.ts` reads source text for `activatesRow` and all
 table with an Edit item opens on a row click. The controls listed by `rowActivateButtonStyles` in
 `packages/ui/src/row-activate.ts` sit above the row's activator and keep their own clicks. `rowHref`
 makes the activator one named link; Enter and a plain click call `rowClick` with that link as the
-opener. Set `rowLinkDraggable` off so a slight pointer movement still opens the row.
+opener. Set `rowLinkDraggable` to `false` only when the row has its own drag or hold action.
 
 In a plain table, put `rowActivate({ label, onClick })` from `packages/ui/src/row-activate.ts` (with
 `rowActivateStyles`) in any cell: `onClick` receives the opener to give focus back to; pass `href`

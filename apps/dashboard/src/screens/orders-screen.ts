@@ -632,7 +632,6 @@ export class OrdersScreen extends LitElement {
         .columns=${this.#columns()}
         .rowKey=${(row: OrderRowDto) => row.id}
         .rowHref=${(row: OrderRowDto) => this.#orderPath(row.id)}
-        .rowLinkDraggable=${false}
         .rowClick=${(row: OrderRowDto, opener: HTMLElement) => void this.#openDetails(row.id, opener)}
         .rowClickLabel=${(row: OrderRowDto) => {
           const label =

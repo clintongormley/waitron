@@ -4627,7 +4627,7 @@ describe("a device profile's address", () => {
     await vi.waitFor(() => expect(location.pathname).toBe("/device-profiles"));
   });
 
-  it("opens a profile row link after slight pointer movement and Back restores row focus", async () => {
+  it("opens a draggable profile row link and Back restores row focus", async () => {
     history.replaceState(null, "", "/device-profiles");
     const el = await mount();
     const row = profileListRoot(el).querySelector('[data-row-key="p1"]')!;
@@ -4637,10 +4637,8 @@ describe("a device profile's address", () => {
     ]);
     const link = links[0]!;
     const push = vi.spyOn(history, "pushState");
-    await userEvent.dragAndDrop(link, link, {
-      sourcePosition: { x: 8, y: 12 },
-      targetPosition: { x: 20, y: 12 },
-    });
+    expect(link.draggable).toBe(true);
+    await userEvent.click(link, { position: { x: 8, y: 12 } });
     await expect.poll(() => editingId(el)).toBe("p1");
     expect(location.pathname).toBe(link.pathname);
     expect(push).toHaveBeenCalledTimes(1);

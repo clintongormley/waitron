@@ -769,7 +769,6 @@ export class ModifiersScreen extends LitElement {
       .columns=${this.#columns(kind)}
       .rowKey=${(list: ModifierList) => list.id}
       .rowHref=${(list: ModifierList) => modifierListPath(kind, list.id)}
-      .rowLinkDraggable=${false}
       .rowClick=${(list: ModifierList) => this.#openList(list.id)}
       .rowClickLabel=${(list: ModifierList) => `${t("action.edit")}: ${list.name}`}
       .emptyMessage=${t(`${kind}.empty`)}

@@ -2696,7 +2696,6 @@ export class PaymentsScreen extends LitElement {
           const list = view === null ? "/payments" : `/payments/view/${encodePathSegment(view)}`;
           return `${list}/reader/${encodePathSegment(reader.id)}`;
         }}
-        .rowLinkDraggable=${false}
         .rowClick=${(reader: ReaderRow, opener: HTMLElement) => {
           if (!this.busy) void this.#editFromList(reader, opener);
         }}

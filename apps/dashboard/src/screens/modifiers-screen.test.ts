@@ -1050,17 +1050,15 @@ describe.each([
     };
   }
 
-  it("offers one named link and opens its own editor after slight pointer movement", async () => {
+  it("opens its own editor from a named draggable link", async () => {
     const el = await mount(api(), tab);
     const { row: tr } = await rowOf(el);
     const links = [...tr.querySelectorAll<HTMLAnchorElement>('a[href]:not([aria-hidden="true"])')];
     expect(links.map((link) => [link.pathname, link.getAttribute("aria-label")])).toEqual([
       [`/${tab}/list/${id}`, `${t("action.edit")}: ${list.name}`],
     ]);
-    await userEvent.dragAndDrop(links[0]!, links[0]!, {
-      sourcePosition: { x: 8, y: 12 },
-      targetPosition: { x: 20, y: 12 },
-    });
+    expect(links[0]!.draggable).toBe(true);
+    await userEvent.click(links[0]!, { position: { x: 8, y: 12 } });
     await el.updateComplete;
     expect(formOf(el).open).toBe(true);
     expect(formOf(el).value).toEqual(list);

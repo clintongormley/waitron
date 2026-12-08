@@ -39,7 +39,7 @@ it.each(["en-GB", "es-ES"])(
     expect(location.pathname).toBe("/payments/reader/r1");
   },
 );
-it("opens the reader row link after slight pointer movement and returns focus on Back", async () => {
+it("opens the draggable reader row link and returns focus on Back", async () => {
   const { app } = await mountReaderApp();
   const screen = readerScreen(app);
   const table = () => screen.shadowRoot!.querySelector("wt-data-table")?.shadowRoot;
@@ -52,10 +52,8 @@ it("opens the reader row link after slight pointer movement and returns focus on
     .toEqual([["/payments/reader/r1", `${t("action.edit")}: Counter`]]);
   const link = links()[0]!;
   const push = vi.spyOn(history, "pushState");
-  await userEvent.dragAndDrop(link, link, {
-    sourcePosition: { x: 8, y: 12 },
-    targetPosition: { x: 20, y: 12 },
-  });
+  expect(link.draggable).toBe(true);
+  await userEvent.click(link, { position: { x: 8, y: 12 } });
   const modal = await readyReaderEditor(app);
   expect(location.pathname).toBe("/payments/reader/r1");
   expect(push).toHaveBeenCalledTimes(1);

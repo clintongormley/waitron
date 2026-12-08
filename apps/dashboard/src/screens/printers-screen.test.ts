@@ -5412,7 +5412,7 @@ function selectedTab(el: PrintersScreen): string {
   return (q(el, "wt-tabs") as HTMLElement & { value: string }).value;
 }
 
-it("opens a printer row link after slight pointer movement and Close returns to its tab", async () => {
+it("opens a draggable printer row link and Close returns to its tab", async () => {
   history.replaceState(null, "", "/devices");
   history.pushState(null, "", "/printers/view/printers");
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
@@ -5426,10 +5426,8 @@ it("opens a printer row link after slight pointer movement and Close returns to 
   ]);
   const link = links[0]!;
   const push = vi.spyOn(history, "pushState");
-  await userEvent.dragAndDrop(link, link, {
-    sourcePosition: { x: 8, y: 12 },
-    targetPosition: { x: 20, y: 12 },
-  });
+  expect(link.draggable).toBe(true);
+  await userEvent.click(link, { position: { x: 8, y: 12 } });
   await expect.poll(() => detailsOpen(el)).toBe(true);
   expect(selectedTab(el)).toBe("printers");
   expect(location.pathname).toBe(link.pathname);

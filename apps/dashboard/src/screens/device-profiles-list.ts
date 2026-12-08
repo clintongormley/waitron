@@ -401,7 +401,6 @@ export function renderDeviceProfilesTable(context: DeviceProfilesList): Template
     wrap-to-fit
     .rowKey=${(profile: DeviceProfile) => profile.id}
     .rowHref=${(profile: DeviceProfile) => `/device-profiles/profile/${encodePathSegment(profile.id)}`}
-    .rowLinkDraggable=${false}
     .rowClick=${(profile: DeviceProfile) => context.onEdit(profile.id)}
     .rowClickLabel=${(profile: DeviceProfile) => `${t("action.edit")}: ${profile.name}`}
     .loading=${context.loading}

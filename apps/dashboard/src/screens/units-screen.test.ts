@@ -819,7 +819,7 @@ describe("units-screen", () => {
     );
   });
 
-  it("opens a product from the single named link in its row", async () => {
+  it("opens a product from the single draggable link in its row", async () => {
     const el = await mount(inUseApi());
     const dialog = await openInUseModal(el);
     const edits = recordEdits(el);
@@ -831,12 +831,8 @@ describe("units-screen", () => {
     expect([...row.querySelectorAll("button, wt-button, a:not([tabindex='-1'])")]).toEqual([
       link.element(),
     ]);
-    const anchor = link.element();
-    const y = anchor.getBoundingClientRect().height / 2;
-    await userEvent.dragAndDrop(anchor, anchor, {
-      sourcePosition: { x: 8, y },
-      targetPosition: { x: 20, y },
-    });
+    expect(link.element()).toHaveProperty("draggable", true);
+    await link.click();
     expect(edits.map((event) => event.detail)).toEqual([{ productId: "p1" }]);
   });
 
@@ -1106,7 +1102,7 @@ describe("units-screen", () => {
     expect(form.value?.id).toBe("u2");
   });
 
-  it("opens one named row link after slight pointer movement and restores it with Forward", async () => {
+  it("opens one named draggable row link and restores it with Forward", async () => {
     history.replaceState(null, "", "/units");
     const el = await mount();
     const table = unitsTable(el);
@@ -1115,10 +1111,8 @@ describe("units-screen", () => {
     const links = [...row.querySelectorAll<HTMLAnchorElement>("a.row-activate[href]")];
     expect(links.map((link) => [link.pathname, link.tabIndex])).toEqual([["/units/unit/u1", 0]]);
     const link = links[0]!;
-    await userEvent.dragAndDrop(link, link, {
-      sourcePosition: { x: 8, y: 12 },
-      targetPosition: { x: 20, y: 12 },
-    });
+    expect(link.draggable).toBe(true);
+    await userEvent.click(link, { position: { x: 8, y: 12 } });
     const form = el.shadowRoot!.querySelector("dashboard-unit-form")!;
     await expect.poll(() => form.value?.id).toBe("u1");
     expect(location.pathname).toBe("/units/unit/u1");
@@ -1179,29 +1173,23 @@ describe("units-screen", () => {
     expect(inUseDialog(el).querySelector("[data-test=delete-unit]")).toBeNull();
   });
 
-  it.each(["edit", "products"])(
-    "opens the %s menu link after slight pointer movement",
-    async (action) => {
-      history.replaceState(null, "", "/units");
-      const el = await mount(inUseApi());
-      const menu = unitsTable(el).shadowRoot!.querySelector<
-        HTMLElementTagNameMap["wt-row-actions"]
-      >('tr[data-row-key="u1"] wt-row-actions')!;
-      menu.show();
-      await menu.updateComplete;
-      const link = menu.querySelector<HTMLAnchorElement>(`[data-test=${action}-u1]`)!;
-      const y = link.getBoundingClientRect().height / 2;
-      await userEvent.dragAndDrop(link, link, {
-        sourcePosition: { x: 8, y },
-        targetPosition: { x: 20, y },
-      });
-      const address = action === "edit" ? "/units/unit/u1" : "/units/view/u1";
-      await expect.poll(() => location.pathname).toBe(address);
-      const window =
-        action === "edit" ? el.shadowRoot!.querySelector("dashboard-unit-form")! : inUseDialog(el);
-      await expect.poll(() => window.open).toBe(true);
-    },
-  );
+  it.each(["edit", "products"])("opens the draggable %s menu link", async (action) => {
+    history.replaceState(null, "", "/units");
+    const el = await mount(inUseApi());
+    const menu = unitsTable(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+      'tr[data-row-key="u1"] wt-row-actions',
+    )!;
+    menu.show();
+    await menu.updateComplete;
+    const link = menu.querySelector<HTMLAnchorElement>(`[data-test=${action}-u1]`)!;
+    expect(link.draggable).toBe(true);
+    await userEvent.click(link);
+    const address = action === "edit" ? "/units/unit/u1" : "/units/view/u1";
+    await expect.poll(() => location.pathname).toBe(address);
+    const window =
+      action === "edit" ? el.shadowRoot!.querySelector("dashboard-unit-form")! : inUseDialog(el);
+    await expect.poll(() => window.open).toBe(true);
+  });
 
   it("keeps Add unit in front when the Units list loads after returning from a product", async () => {
     history.replaceState(null, "", "/units/view/u1");
