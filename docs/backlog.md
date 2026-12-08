@@ -486,7 +486,10 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   Handed over, or the next day from Find a bill after the day close closes the bill. Find a bill
   keeps one results list with an Overpaid filter (owner, 7 December 2026).
   Remove the last-dish and below-advance refusals. PR 4c
-  (#4998) is set aside.
+  (#4998) is set aside. The party bills read measures a bill's `overpaid` against its total, even
+  on a printed bill a correction has changed since: the till's bill heading and switcher then show
+  the wrong "Overpaid" figure, and the cancel prompt's "paid €X" (`paidOn`) leaves the overpayment
+  out (A1938 review).
   [Design](superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md);
   [earlier design](superpowers/specs/2026-11-24-overpaid-open-bills-design.md).
 

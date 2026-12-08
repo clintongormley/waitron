@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
-import { workingOrders } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { FISCAL_PERMISSIONS } from "@waitron/fiscal-verifactu/src/permissions.js";
@@ -9,7 +7,7 @@ import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testin
 import { inTx } from "./testing/bill-venue.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
-import { readPartyBills } from "./parties.js";
+import { partyOfOrder, readPartyBills } from "./parties.js";
 import "./errors.js";
 
 let advanceVenue: AdvanceVenue;
@@ -34,14 +32,11 @@ async function printBill(billId: string): Promise<void> {
 }
 
 async function partyBill(billId: string) {
-  return inTx(venue(), async (tx) => {
-    const [row] = await tx
-      .select({ partyId: workingOrders.partyId })
-      .from(workingOrders)
-      .where(eq(workingOrders.id, billId));
-    const bills = await readPartyBills(tx, row!.partyId!);
-    return bills.find((bill) => bill.workingOrderId === billId)!;
-  });
+  return inTx(venue(), async (tx) =>
+    (await readPartyBills(tx, (await partyOfOrder(tx, billId))!)).find(
+      (bill) => bill.workingOrderId === billId,
+    )!,
+  );
 }
 
 describe("the party bills read of a €72.00 printed bill", () => {
@@ -58,7 +53,7 @@ describe("the party bills read of a €72.00 printed bill", () => {
     });
   });
 
-  it("with €20.00 paid on its own receipt, names no deposit", async () => {
+  it("with €20.00 paid on its printed receipt, names no deposit", async () => {
     const billId = await seated("Grill for two");
     await printBill(billId);
     await payRest(billId, "20.00");

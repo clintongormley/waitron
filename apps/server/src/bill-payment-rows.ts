@@ -8,6 +8,8 @@ import {
   AppError,
   subtractDecimal,
   addDecimal,
+  MONEY_SCALE,
+  toScale,
 } from "@waitron/shared";
 import { eq, inArray, sql, and } from "drizzle-orm";
 import {
@@ -265,10 +267,10 @@ export async function holdsPayment(tx: Transaction, workingOrderId: string): Pro
   return held !== undefined;
 }
 /**
- * For these bills: the net applied money each has received, for those that have received any, of
- * it what the payments that paid an advance received (`advancesPaid`, for those that have any), the
- * bills holding a payment as {@link holdsPayment} reads it, and those holding money as
- * {@link billsHoldingMoney} reads it.
+ * For these bills: the net applied money each has received (`received`, for those that have
+ * received any), what of it the payments that paid an advance hold (`advancesPaid`, for those
+ * that have any), the bills holding a payment as {@link holdsPayment} reads it, and those holding
+ * money as {@link billsHoldingMoney} reads it.
  */
 export async function readPaymentsByBill(
   tx: Transaction,
@@ -293,6 +295,7 @@ export async function readPaymentsByBill(
     if (advances.payments.has(payment.row.id))
       advancesPaid.set(bill, addDecimal(advancesPaid.get(bill) ?? ZERO, payment.netApplied));
   }
+  for (const [bill, paid] of advancesPaid) advancesPaid.set(bill, toScale(paid, MONEY_SCALE));
   return { received, advancesPaid, holding, holdingMoney };
 }
 /**

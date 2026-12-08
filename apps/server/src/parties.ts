@@ -27,10 +27,8 @@ import type { CoreServices, TableRemoval } from "@waitron/module";
 import {
   AppError,
   jobOrigin,
-  MONEY_SCALE,
   normalisePartyName,
   rawCentsToDecimal,
-  toScale,
   type BillSetMenuState,
   type Dining,
   type ServedSetMenuCopy,
@@ -764,6 +762,7 @@ export type FamilyBill = Omit<
   | "invoiceNumber"
   | "correctives"
   | "amountDue"
+  | "advancesPaid"
   | "revision"
   | "invoiceType"
   | "invoiceDelivery"
@@ -777,6 +776,9 @@ export type FamilyBill = Omit<
   | "unsentAmount"
 > & {
   lines: number;
+  /** What the received payments that paid the bill's advances hold, whether or not a sale is
+   * filed; absent when no received payment paid an advance. */
+  advancesPaid?: string;
 };
 
 /**
@@ -853,6 +855,7 @@ async function readFamilyBills(
     }
     const outstanding = owing ? outstandingOf(total, received.get(row.workingOrderId)) : ZERO;
     const overpaid = overpaidBy(outstanding);
+    const advanced = advancesPaid.get(row.workingOrderId);
     return {
       workingOrderId: row.workingOrderId,
       partyId: row.partyId!,
@@ -866,9 +869,7 @@ async function readFamilyBills(
       total,
       outstanding: overpaid === undefined ? outstanding : ZERO,
       ...(overpaid === undefined ? {} : { overpaid }),
-      ...(advancesPaid.has(row.workingOrderId)
-        ? { advancesPaid: toScale(advancesPaid.get(row.workingOrderId)!, MONEY_SCALE) }
-        : {}),
+      ...(advanced === undefined ? {} : { advancesPaid: advanced }),
       hasPayments: holding.has(row.workingOrderId),
       ...(holdingMoney.has(row.workingOrderId) ? { holdsMoney: true as const } : {}),
       ...(deferred.has(row.workingOrderId) ? { deferred: true as const } : {}),

@@ -13,6 +13,7 @@ import {
   stillOwed,
   stillToPay,
 } from "./bill-state.js";
+import { owesPayment } from "./paid-payment.js";
 
 afterEach(() => setLocale("en"));
 
@@ -341,6 +342,75 @@ describe("stillOwed", () => {
     expect(stillOwed(bill({ total: "30.00", outstanding: "25.00", hasPayments: true }))).toBe(
       "25.00",
     );
+  });
+
+  /** A printed €72.00 bill whose receipt took `advance` of deposits off, owing `owed`. */
+  const printedWithAdvance = (advance: string, owed: string) =>
+    bill({
+      status: "placed",
+      total: "72.00",
+      outstanding: owed,
+      hasPayments: true,
+      receiptAvailable: true,
+      invoiceNumber: "A/2",
+      correctives: [],
+      amountDue: owed,
+      advancesPaid: advance,
+    });
+
+  describe("a printed bill with a €20.00 deposit taken off its receipt", () => {
+    const printed = printedWithAdvance("20.00", "52.00");
+
+    it("control: the same bill with its 20.00 paid in part on the table's receipt still owes 52.00", () => {
+      expect(stillOwed({ ...printed, amountDue: "72.00", advancesPaid: undefined })).toBe("52.00");
+    });
+
+    it("still owes 52.00, not the deposit taken off twice (Record unpaid departure's amount)", () => {
+      expect(stillOwed(printed)).toBe("52.00");
+    });
+  });
+
+  describe("a printed bill with a €50.00 deposit, over half of it, taken off its receipt", () => {
+    const printed = printedWithAdvance("50.00", "22.00");
+
+    it("still owes 22.00, not below zero", () => {
+      expect(stillOwed(printed)).toBe("22.00");
+    });
+
+    it("with €10.00 then paid on its printed receipt, still owes 12.00", () => {
+      expect(stillOwed({ ...printed, outstanding: "12.00" })).toBe("12.00");
+    });
+  });
+
+  /** A printed €10.00 bill paid €15.00, which the box sends as nothing outstanding, 5.00 over. */
+  const overpaidPrinted = (over: Partial<PartyBill>) =>
+    bill({
+      status: "placed",
+      total: "10.00",
+      outstanding: "0.00",
+      overpaid: "5.00",
+      hasPayments: true,
+      receiptAvailable: true,
+      invoiceNumber: "A/2",
+      correctives: [],
+      amountDue: "10.00",
+      ...over,
+    });
+
+  it("an overpaid printed bill reads the box's figure, 5.00 below zero, and is not one to pay", () => {
+    const printed = overpaidPrinted({});
+    expect(stillOwed(printed)).toBe("-5.00");
+    expect(owesPayment(printed)).toBe(false);
+  });
+
+  it("a printed bill paid a €5.00 deposit and €10.00, then corrected up by 2.20, is still 2.80 overpaid and not one to pay", () => {
+    const printed = overpaidPrinted({
+      correctives: ["R/1"],
+      amountDue: "7.20",
+      advancesPaid: "5.00",
+    });
+    expect(stillOwed(printed)).toBe("-2.80");
+    expect(owesPayment(printed)).toBe(false);
   });
 });
 

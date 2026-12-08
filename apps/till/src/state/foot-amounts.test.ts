@@ -12,6 +12,7 @@ import {
   unsentLines,
   withLeftUnsent,
 } from "./foot-amounts.js";
+import { owesPayment } from "./paid-payment.js";
 
 function bill(over: Partial<PartyBill>): PartyBill {
   return {
@@ -125,6 +126,30 @@ describe("Pay's amount in the order foot", () => {
       hasPayments: true,
     });
     expect(footPayAmount(shown, decimal("28.00"), [], "28.00")).toBe("18.00");
+  });
+
+  /** A printed €72.00 bill whose receipt took `advance` of deposits off, owing `owed`. */
+  const printedWithAdvance = (advance: string, owed: string) =>
+    bill({
+      status: "placed",
+      total: "72.00",
+      outstanding: owed,
+      hasPayments: true,
+      receiptAvailable: true,
+      invoiceNumber: "A/2",
+      correctives: [],
+      amountDue: owed,
+      advancesPaid: advance,
+    });
+
+  it("on a printed bill with a €20.00 deposit taken off its receipt, Pay, and the bill chip that shows Pay's amount, read 52.00", () => {
+    expect(footPayAmount(printedWithAdvance("20.00", "52.00"), decimal("72.00"), [])).toBe("52.00");
+  });
+
+  it("on a printed bill with a €50.00 deposit, over half of it, taken off its receipt, Pay reads 22.00, and the bill is still one to pay", () => {
+    const printed = printedWithAdvance("50.00", "22.00");
+    expect(footPayAmount(printed, decimal("72.00"), [])).toBe("22.00");
+    expect(owesPayment(printed)).toBe(true);
   });
 });
 
