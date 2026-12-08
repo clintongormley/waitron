@@ -106,14 +106,7 @@ export async function readHeld(
   const read = advances ?? (await advancesPaidBy(tx, workingOrderIds, advanced));
   return { held: moneyOf(rows, await completedRefundsOf(tx, rows), read.payments), advances: read };
 }
-/** Each payment of the bills, with what its completed refunds leave of it. */
-export async function readPaymentMoney(
-  tx: Transaction,
-  workingOrderIds: readonly string[],
-): Promise<PaymentMoney[]> {
-  return (await readHeld(tx, workingOrderIds)).held;
-}
-/** {@link readPaymentMoney} for one payment already read, which paid no advance. */
+/** {@link readHeld}'s money for one payment already read, which paid no advance. */
 export async function readOnePaymentMoney(tx: Transaction, row: PaymentRow): Promise<PaymentMoney> {
   return moneyOf([row], await completedRefundsOf(tx, [row]), new Map())[0]!;
 }
@@ -272,25 +265,35 @@ export async function holdsPayment(tx: Transaction, workingOrderId: string): Pro
   return held !== undefined;
 }
 /**
- * For these bills: the net applied money each has received, for those that have received any, the
+ * For these bills: the net applied money each has received, for those that have received any, of
+ * it what the payments that paid an advance received (`advancesPaid`, for those that have any), the
  * bills holding a payment as {@link holdsPayment} reads it, and those holding money as
  * {@link billsHoldingMoney} reads it.
  */
 export async function readPaymentsByBill(
   tx: Transaction,
   workingOrderIds: readonly string[],
-): Promise<{ received: Map<string, Decimal>; holding: Set<string>; holdingMoney: Set<string> }> {
+): Promise<{
+  received: Map<string, Decimal>;
+  advancesPaid: Map<string, Decimal>;
+  holding: Set<string>;
+  holdingMoney: Set<string>;
+}> {
   const received = new Map<string, Decimal>();
+  const advancesPaid = new Map<string, Decimal>();
   const holding = new Set<string>();
   const holdingMoney = new Set<string>();
-  for (const payment of await readPaymentMoney(tx, workingOrderIds)) {
+  const { held, advances } = await readHeld(tx, workingOrderIds);
+  for (const payment of held) {
     const { state, workingOrderId: bill } = payment.row;
     if (HOLDING_STATES.includes(state)) holding.add(bill);
     if (holdsMoney([payment])) holdingMoney.add(bill);
-    if (state === "received")
-      received.set(bill, addDecimal(received.get(bill) ?? ZERO, payment.netApplied));
+    if (state !== "received") continue;
+    received.set(bill, addDecimal(received.get(bill) ?? ZERO, payment.netApplied));
+    if (advances.payments.has(payment.row.id))
+      advancesPaid.set(bill, addDecimal(advancesPaid.get(bill) ?? ZERO, payment.netApplied));
   }
-  return { received, holding, holdingMoney };
+  return { received, advancesPaid, holding, holdingMoney };
 }
 /**
  * Point the provider row of each of these received card bill payments at the sale, a payment

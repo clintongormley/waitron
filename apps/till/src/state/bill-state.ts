@@ -136,12 +136,16 @@ export function stillToPay(
 }
 
 /**
- * What a bill still owes: for a bill whose ticket is issued, its amount due (correctives counted)
- * less what it has received (`total − outstanding`); else its outstanding.
+ * What a bill still owes: for a bill whose ticket is issued, its amount due (correctives counted,
+ * advances already taken off) less what its own payments received (`total − outstanding`, less
+ * what paid its advances); else its outstanding.
  */
-export function stillOwed(bill: Pick<PartyBill, "total" | "outstanding" | "amountDue">): string {
+export function stillOwed(
+  bill: Pick<PartyBill, "total" | "outstanding" | "amountDue" | "advancesPaid">,
+): string {
   if (bill.amountDue === undefined) return bill.outstanding;
-  return toScale(subtractDecimal(decimal(bill.amountDue), receivedOf(bill)), MONEY_SCALE);
+  const paidOnTicket = subtractDecimal(receivedOf(bill), decimal(bill.advancesPaid ?? "0"));
+  return toScale(subtractDecimal(decimal(bill.amountDue), paidOnTicket), MONEY_SCALE);
 }
 
 /** What a bill has received: its total less what it still owes. */

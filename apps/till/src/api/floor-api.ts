@@ -190,6 +190,10 @@ export interface PartyBill {
   /** Its sale's total plus its correctives, whether or not the bill has been paid, or 0.00 once the
    * sale is voided; absent while no sale is filed. */
   amountDue?: string;
+  /** What the received payments that paid the bill's advances hold; their money is on the
+   * advances' own receipts, which {@link amountDue} has taken off. Absent while no sale is filed,
+   * and when no received payment paid an advance. */
+  advancesPaid?: string;
   /** The bill was closed as a deferred payment: the customer pays outside Waitron. */
   deferred?: true;
   /** The customer's legal name on the full invoice the bill's receipt was made into. */

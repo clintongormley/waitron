@@ -27,8 +27,10 @@ import type { CoreServices, TableRemoval } from "@waitron/module";
 import {
   AppError,
   jobOrigin,
+  MONEY_SCALE,
   normalisePartyName,
   rawCentsToDecimal,
+  toScale,
   type BillSetMenuState,
   type Dining,
   type ServedSetMenuCopy,
@@ -159,6 +161,10 @@ export interface PartyBill {
   /** Its sale's total plus its correctives, whether or not the bill has been paid, or 0.00 once the
    * sale is voided; absent while no sale is filed. */
   amountDue?: string;
+  /** What the received payments that paid the bill's advances hold; their money is on the
+   * advances' own receipts, which `amountDue` has taken off. Absent while no sale is filed, and
+   * when no received payment paid an advance. */
+  advancesPaid?: string;
   /** The bill was closed as a deferred payment: the customer pays outside Waitron. */
   deferred?: true;
   /** The customer's legal name on the full invoice the bill's receipt was made into; absent
@@ -725,6 +731,7 @@ export async function readPartyBills(
             invoiceNumber: formatInvoiceNumber(sale.code, sale.number),
             correctives: correctives.get(sale.id) ?? [],
             amountDue: issued.get(bill.workingOrderId)!.amountDue,
+            ...(bill.advancesPaid === undefined ? {} : { advancesPaid: bill.advancesPaid }),
           }),
       ...(bill.deferred === undefined ? {} : { deferred: bill.deferred }),
       ...(sale !== undefined && reissuedTo.get(sale.id) != null
@@ -818,7 +825,7 @@ async function readFamilyBills(
     .where(inArray(workingOrders.partyId, members))
     .groupBy(workingOrders.id)
     .orderBy(workingOrders.openedAt, workingOrders.orderNumber, workingOrders.id);
-  const { received, holding, holdingMoney } = await readPaymentsByBill(
+  const { received, advancesPaid, holding, holdingMoney } = await readPaymentsByBill(
     tx,
     rows.map((row) => row.workingOrderId),
   );
@@ -859,6 +866,9 @@ async function readFamilyBills(
       total,
       outstanding: overpaid === undefined ? outstanding : ZERO,
       ...(overpaid === undefined ? {} : { overpaid }),
+      ...(advancesPaid.has(row.workingOrderId)
+        ? { advancesPaid: toScale(advancesPaid.get(row.workingOrderId)!, MONEY_SCALE) }
+        : {}),
       hasPayments: holding.has(row.workingOrderId),
       ...(holdingMoney.has(row.workingOrderId) ? { holdsMoney: true as const } : {}),
       ...(deferred.has(row.workingOrderId) ? { deferred: true as const } : {}),
