@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, onTestFinished, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
+  accessibleDialogs,
   actionSheetPart,
   cleanup,
   expectShownOnlyAt,
@@ -44,6 +45,20 @@ async function openSheet(attributes = "", rows = ROWS) {
   el.open = true;
   await el.updateComplete;
   return el;
+}
+
+async function anchoredSheet(place: string, attributes = "") {
+  const el = (await mount(
+    `<wt-step-sheet heading="Move to station" ${attributes}>${ROWS}</wt-step-sheet>`,
+  )) as WtStepSheet;
+  const opener = document.createElement("button");
+  opener.textContent = "⋮";
+  opener.style.cssText = `position: fixed; width: 44px; height: 44px; ${place}`;
+  host.append(opener);
+  el.anchor = opener;
+  el.open = true;
+  await el.updateComplete;
+  return { el, opener: opener.getBoundingClientRect() };
 }
 
 function deepActive(): Element | null {
@@ -293,7 +308,66 @@ it("gives a form actions row in a modal form the dialog's raised surface, not th
   );
 });
 
+it("marks the sheet over its own dimmed layer as a dialog but not a modal one, and wraps Tab inside it, in a bottom sheet and a wide panel", async () => {
+  const el = await openSheet();
+  expect(layer(el).matches(":popover-open")).toBe(true);
+  expect(getComputedStyle(layer(el)).backgroundColor, "the page behind is dimmed").not.toBe(
+    "rgba(0, 0, 0, 0)",
+  );
+  const wraps = async (sheetEl: WtStepSheet) => {
+    expect(sheet(sheetEl).getAttribute("role")).toBe("dialog");
+    expect(sheet(sheetEl).hasAttribute("aria-modal")).toBe(false);
+    const buttons = sheetEl.querySelectorAll("button");
+    buttons[3]!.focus();
+    await userEvent.keyboard("{Tab}");
+    expect(deepActive(), "the first control the sheet holds").toBe(buttons[1]);
+  };
+  await wraps(el);
+  el.open = false;
+  await el.updateComplete;
+  const original = [window.innerWidth, window.innerHeight] as const;
+  try {
+    await page.viewport(1280, 800);
+    const { el: panel } = await anchoredSheet("left: 600px; top: 600px");
+    expect(panel.hasAttribute("data-sheet-panel")).toBe(true);
+    await wraps(panel);
+  } finally {
+    await page.viewport(...original);
+  }
+});
+
+it("marks a row menu's action sheet as a dialog but not a modal one", async () => {
+  const menu = (await mount(
+    '<wt-row-actions label="Dish" bottom-sheet><wt-menu-row action label="Void"></wt-menu-row></wt-row-actions>',
+  )) as WtRowActions;
+  await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+  const part = actionSheetPart(menu.shadowRoot!);
+  await expect.poll(() => part.checkVisibility()).toBe(true);
+  expect(part.getAttribute("role")).toBe("dialog");
+  expect(part.hasAttribute("aria-modal")).toBe(false);
+});
+
+it.each([
+  ["", "WHY?"],
+  ["modal", "Why?"],
+])("reads name-detail after its heading in the dialog's name (%s)", async (attributes, heading) => {
+  const el = await openSheet(`${attributes} name-detail="Table 4 · Bill 1"`);
+  await expect.poll(accessibleDialogs).toEqual([`${heading} Table 4 · Bill 1`]);
+  el.nameDetail = "";
+  await el.updateComplete;
+  await expect.poll(accessibleDialogs).toEqual([heading]);
+});
+
 describe("modal sheets", () => {
+  it("draws its rows in a native modal wt-dialog, adding no role or aria-modal of its own", async () => {
+    const el = await openSheet("modal");
+    const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+    expect(dialog.shadowRoot!.querySelector("dialog")!.matches(":modal")).toBe(true);
+    expect(layer(el)).toBeNull();
+    expect(sheet(el).hasAttribute("role")).toBe(false);
+    expect(sheet(el).hasAttribute("aria-modal")).toBe(false);
+  });
+
   it("centres a compact modal at wide widths and keeps the bottom sheet on a phone", async () => {
     const original = [window.innerWidth, window.innerHeight] as const;
     try {
@@ -794,20 +868,6 @@ test("takes the order screen's placement: the inline inset and the bottom bar's 
 });
 
 describe("continuing a menu sheet from its anchor", () => {
-  async function anchoredSheet(place: string, attributes = "") {
-    const el = (await mount(
-      `<wt-step-sheet heading="Move to station" ${attributes}>${ROWS}</wt-step-sheet>`,
-    )) as WtStepSheet;
-    const opener = document.createElement("button");
-    opener.textContent = "⋮";
-    opener.style.cssText = `position: fixed; width: 44px; height: 44px; ${place}`;
-    host.append(opener);
-    el.anchor = opener;
-    el.open = true;
-    await el.updateComplete;
-    return { el, opener: opener.getBoundingClientRect() };
-  }
-
   afterEach(() => page.viewport(1280, 900));
 
   it("on a wide window draws the menu's panel, lined up with the anchor's start and 8 px above it", async () => {

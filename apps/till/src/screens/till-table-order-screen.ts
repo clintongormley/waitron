@@ -468,6 +468,9 @@ export interface AdjustDetail {
   replacesDiscountId?: string;
   /** The sent row whose ⋮ opened this, so Back can reopen it. */
   sentLineId?: string;
+  /** Gives focus back to what opened this once a dismissal closes it; absent, to what held the
+   * focus as it opened, while that is still on the page. */
+  refocus?: () => void;
 }
 
 export interface BillPayDetail {
@@ -1228,7 +1231,7 @@ export class TillTableOrderScreen extends LitElement {
   #compMenu = (lineId: string, name: string) => {
     const line = this.lines.find(({ id }) => id === lineId);
     if (line !== undefined && this.#shownBill?.revision === this.revision && this.#adjustable())
-      this.#adjust("comp", lineAdjustTarget(line, this.lines, name));
+      this.#adjust("comp", { ...lineAdjustTarget(line, this.lines, name), setMenu: true });
   };
 
   get #draftStore(): WorkingOrderStore | null {
@@ -2083,8 +2086,8 @@ export class TillTableOrderScreen extends LitElement {
         });
   }
 
-  #adjust(kind: AdjustKind, target: AdjustTarget): void {
-    const detail: AdjustDetail = { kind, target };
+  #adjust(kind: AdjustKind, target: AdjustTarget, refocus?: () => void): void {
+    const detail: AdjustDetail = { kind, target, ...(refocus === undefined ? {} : { refocus }) };
     this.dispatchEvent(new CustomEvent("adjust", { detail, bubbles: true, composed: true }));
   }
 
@@ -5015,7 +5018,9 @@ export class TillTableOrderScreen extends LitElement {
       action("name-bill", "table.action_name_bill", () => this.#openBillNaming()),
       this.#adjustable() && this.lines.length > 0
         ? discountBillRow(this.#billName(shown), this.#payStore!.total, (event, target) =>
-            this.#fromMenu(event, () => this.#adjust("discount", target)),
+            this.#fromMenu(event, () =>
+              this.#adjust("discount", target, () => this.#focusMenuOpener()),
+            ),
           )
         : nothing,
       owing(shown) &&

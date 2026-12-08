@@ -176,7 +176,7 @@ as it already did on the Counter.
   approval for it. Today the window asks the kind first and the reason after; reason first means the
   sheet offers only what that reason allows (owner approved phone 3);
 - a reason that allows only Free finishes on the tap;
-- otherwise a second step: **Free / % / €** (kinds the reason does not allow are drawn disabled),
+- otherwise a second step: **Free / % / €** (kinds the reason does not allow were drawn disabled; left out since 2026-12-08, below),
   quick amounts within the reason's limit plus a typed value, and one teal button saying exactly what
   will happen ("Make 1 Croquettes free · −€7.80", "Take 20% off 1 Croquettes · −€1.56");
 - "Dish and extras" against a single extra (`comp.whole_dish`) stays where today's window offers it,
@@ -215,6 +215,14 @@ names the extra alone ("Make Peppers free"), as Back already names the dish; and
 gives as `management.request_invalid` says only "Request unsuccessful, please try again.", the
 owner's words for a failure with no known cause. Unlike Cancel, on that refusal it does not read the
 bill again to see whether the dish changed.
+
+**2026-12-08 (A1762 PR 6a-2):** on a table, a set menu's Discount…, Discount the bill and the
+discounts check's Give a different discount open this sheet too, under the order column with no
+Back; the whole-bill full-screen panel is gone. On the Counter, a dish's Discount…, Discount the
+bill and the discounts check's Give a different discount still open `till-adjustment-dialog` until
+PR 6b. The first step, with no Back, is headed Discount over a title naming the bill (as the bill ⋮
+names it) or the set menu; a set menu is named without a count; How much draws only the kinds the
+reason allows, and no kinds row when it allows one (DESIGN.md, Choosing one, owner 2026-12-08).
 
 ### 4. Change… takes the dish back to New order (owner)
 

@@ -750,7 +750,8 @@ What each element sends, and what its code does not show at a glance:
   the message look; give it `role="alert"` yourself. Opening focus goes to a row marked
   `data-sheet-start`, else the first enabled control. `wt-step-sheet-dismiss` —
   `{ reason: "escape" | "backdrop" | "swipe" | "close" }`; `wt-step-sheet-back` — `{}`; both bubble and
-  compose.
+  compose. `name-detail` is read after `heading` in the dialog's name, for a title the page draws in
+  the rows.
 - `wt-dish-facts`: the dish goes in `heading`, not `title`, the global attribute that draws a browser
   tooltip. Only elements slotted directly are styled. There is no pill primitive: the `pills` slot
   takes plain elements.

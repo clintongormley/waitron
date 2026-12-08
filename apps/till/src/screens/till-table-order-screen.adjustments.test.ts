@@ -453,6 +453,7 @@ describe("till-table-order-screen: comping the whole bill", () => {
           total: "74.50",
           unitTotal: null,
         },
+        refocus: expect.any(Function),
       },
     ]);
   });

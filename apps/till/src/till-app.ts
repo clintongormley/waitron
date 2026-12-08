@@ -10691,7 +10691,6 @@ export class TillApp extends LitElement {
       set result(value: TillSaleResult) {
         app.result = value;
       },
-      orderScreen: () => app.renderRoot.querySelector("till-table-order-screen"),
       basketStoredLines: () => app.#basketStoredLines(),
       openCounterCancellation: (target) => app.#itemCancellation.openCounter(target),
       counterStillAdjustable: (open) => app.#counterStillAdjustable(open),
@@ -14716,7 +14715,7 @@ export class TillApp extends LitElement {
             this.finishingTable ||
             this.departing ||
             this.#tableAllergy.editing ||
-            this.#tillAdjustments.wholeBillComp() ||
+            this.#tillAdjustments.sheetOpen() ||
             this.#paySheetOpen() ||
             this.settlementDocument?.surface === "counter" ||
             this.#deferredClose.isOpen

@@ -39,8 +39,6 @@ export type DiscountPreviewDetail = AdjustmentChoice & { oneTap?: true };
 
 type Step = "reasons" | "few-words" | "how-much";
 
-const KINDS: DiscountKind[] = ["free", "percent", "amount"];
-
 /** The property `willUpdate`'s reset key reads: the key is rebuilt only when it changed. */
 const KEYED = "target";
 
@@ -64,6 +62,11 @@ export class TillDiscountSheet extends LitElement {
         margin: 0;
         overflow-wrap: anywhere;
       }
+      [data-discount-title] {
+        padding: 0 var(--wt-menu-row-padding-start) var(--wt-space-1);
+        font-size: var(--wt-font-size-lg);
+        font-weight: var(--wt-font-weight-bold);
+      }
       .tiles {
         display: grid;
         gap: var(--wt-space-2);
@@ -73,10 +76,12 @@ export class TillDiscountSheet extends LitElement {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
       .kinds {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-auto-columns: minmax(0, 1fr);
+        grid-auto-flow: column;
       }
       .quick {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-auto-columns: minmax(0, 1fr);
+        grid-auto-flow: column;
       }
       .entry {
         display: grid;
@@ -382,9 +387,7 @@ export class TillDiscountSheet extends LitElement {
   #heading(): string {
     if (this.step === "few-words") return t("cancel.few_words");
     if (this.step === "how-much") return "";
-    if (this.backLabel !== "") return t("table.discount_line");
-    if (this.#isBill()) return t("table.discount_bill_dialog");
-    return fill(t("discount.heading"), { dish: this.target!.name });
+    return t("table.discount_line");
   }
   #backLabel(): string {
     if (this.step === "reasons") return this.backLabel;
@@ -400,6 +403,8 @@ export class TillDiscountSheet extends LitElement {
     const target = this.target!;
     const quantity = Number(target.quantity);
     return html`${
+      this.backLabel === "" ? html`<p data-discount-title>${target.name}</p>` : nothing
+    }${
       this.#counted() && quantity > 1
         ? html`<wt-count-row
             .label=${t("adjust.quantity")}
@@ -503,19 +508,28 @@ export class TillDiscountSheet extends LitElement {
               )}
             </div>`
       }
-      <div class="tiles kinds" role="group" data-how-much aria-label=${t("comp.how_much")}>
-        ${KINDS.map(
-          (kind) =>
-            html`<wt-choice-tile
-              data-kind=${kind}
-              check-position="hidden"
-              .label=${kind === "free" ? t("comp.free") : kind === "percent" ? "%" : "€"}
-              .selected=${this.kind === kind}
-              .disabled=${this.busy || !allowed.includes(kind)}
-              @click=${() => this.#pickKind(kind)}
-            ></wt-choice-tile>`,
-        )}
-      </div>
+      ${
+        allowed.length < 2
+          ? nothing
+          : html`<div
+              class="tiles kinds"
+              role="group"
+              data-how-much
+              aria-label=${t("comp.how_much")}
+            >
+              ${allowed.map(
+                (kind) =>
+                  html`<wt-choice-tile
+                    data-kind=${kind}
+                    check-position="hidden"
+                    .label=${kind === "free" ? t("comp.free") : kind === "percent" ? "%" : "€"}
+                    .selected=${this.kind === kind}
+                    .disabled=${this.busy}
+                    @click=${() => this.#pickKind(kind)}
+                  ></wt-choice-tile>`,
+              )}
+            </div>`
+      }
       ${
         this.kind === "percent"
           ? html`<div class="tiles quick">
@@ -578,6 +592,7 @@ export class TillDiscountSheet extends LitElement {
       .floor=${this.floor}
       .clear=${this.clear}
       heading=${this.#heading()}
+      .nameDetail=${step === "reasons" && this.backLabel === "" ? this.target.name : ""}
       aria-label=${step === "how-much" ? t("comp.how_much") : nothing}
       back-label=${this.#backLabel()}
       ?busy=${this.busy}

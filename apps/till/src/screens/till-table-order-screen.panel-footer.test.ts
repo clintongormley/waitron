@@ -140,6 +140,7 @@ describe("the bill actions below Sent and New order", () => {
           total: "10.00",
           unitTotal: null,
         },
+        refocus: expect.any(Function),
       },
     ]);
     expect(events[0]!.bubbles && events[0]!.composed).toBe(true);

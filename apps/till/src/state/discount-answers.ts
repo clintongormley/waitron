@@ -103,14 +103,17 @@ export function count(state: Pick<DiscountState, "count">): string {
 }
 
 /** How many of the dish its words name: the count chosen, or all of a dish of whole portions, even
- * one, so two identical rows are told apart; null for the bill, an extra or a dish sold by weight
- * or measure, named bare. */
+ * one, so two identical rows are told apart; null for the bill, an extra, a set menu or a dish sold
+ * by weight or measure, named bare. */
 export function namedCount(
   state: Pick<DiscountState, "target" | "extraId" | "count">,
 ): string | null {
   if (partial(state)) return count(state);
   const covered = covers(state);
-  return isBill(state.target) || covered.extra === true || covered.weighed === true
+  return isBill(state.target) ||
+    covered.extra === true ||
+    covered.weighed === true ||
+    covered.setMenu === true
     ? null
     : wholePortions(covered.quantity);
 }

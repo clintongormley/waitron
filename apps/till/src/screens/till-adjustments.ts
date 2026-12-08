@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { MONEY_SCALE, toScale } from "@waitron/shared";
+import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
@@ -32,12 +33,12 @@ import {
   type AdjustTarget,
 } from "../widgets/adjustment-dialog.js";
 import type { StoredLines } from "../widgets/basket.js";
-import { receivedOf } from "../state/bill-state.js";
+import { billName, receivedOf } from "../state/bill-state.js";
 import { approvalText, appliesAtOnce } from "../state/discount-answers.js";
 import { discountSheetView } from "../widgets/discount-sheet-view.js";
 import type { DiscountPreviewDetail } from "../widgets/discount-sheet.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
-import type { AdjustDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
+import type { AdjustDetail } from "./till-table-order-screen.js";
 
 interface TillAdjustmentsHost {
   readonly api: TillApi;
@@ -56,14 +57,16 @@ interface TillAdjustmentsHost {
   readonly billDiscounts: BillDiscountsController;
   /** Where the table screen is drawn. */
   readonly root: ParentNode;
-  readonly partyBills: readonly Pick<PartyBill, "workingOrderId" | "total" | "outstanding">[];
+  readonly partyBills: readonly Pick<
+    PartyBill,
+    "workingOrderId" | "total" | "outstanding" | "billNumber" | "billName"
+  >[];
   adjusting: Adjusting | null;
   adjustApprovers: StaffMember[] | undefined;
   adjustApproverError: ApproverRefusal | null;
   adjustOpening: boolean;
   set errorKey(value: CounterError | undefined);
   set result(value: TillSaleResult);
-  orderScreen(): TillTableOrderScreen | null;
   basketStoredLines(): StoredLines | null;
   openCounterCancellation(target: AdjustTarget & { lineId: string }): Promise<void>;
   counterStillAdjustable(open: Pick<Adjusting, "orderId" | "revision">): boolean;
@@ -92,18 +95,17 @@ interface TillAdjustmentsHost {
 export class TillAdjustments {
   /** Each opening gets its own ID so an answer to a closed dialog cannot change the next one. */
   #adjustments = 0;
+  /** Gives focus back to what opened the table's Discount sheet, once a dismissal closes it. */
+  #refocus = () => {};
 
   constructor(private readonly host: TillAdjustmentsHost) {}
 
-  /** The adjustment dialog, or a sent dish's Discount sheet, and over either its approver's PIN
+  /** A table's Discount sheet, or else the adjustment dialog, and over either its approver's PIN
    * prompt, whose events stop here so the drawer's override handlers on the wrapper never see them. */
   render(): TemplateResult | typeof nothing {
     const open = this.host.adjusting;
     if (open === null) return nothing;
-    if (open.sentLineId !== undefined)
-      return this.#discountSheet({ ...open, sentLineId: open.sentLineId });
-    const panel = this.wholeBillComp();
-    const order = panel ? this.host.orderScreen() : null;
+    if (this.sheetOpen()) return this.#discountSheet(open);
     const past = this.host.billDiscounts.givingWords(open.preview, open.surface === "counter");
     return html`<till-adjustment-dialog
         .approvalWords=${past}
@@ -114,8 +116,6 @@ export class TillAdjustments {
         .choice=${open.choice}
         .refusal=${open.refusal}
         .busy=${open.busy}
-        .panelInset=${panel ? (order?.orderPaneInset ?? 0) : undefined}
-        .panelBackLabel=${order?.tableHeading ?? ""}
         @adjust-preview=${(event: Event) => void this.#onAdjustPreview(event)}
         @adjust-confirm=${() => void this.#onAdjustConfirm()}
         @adjust-edit=${() => this.#onAdjustEdit()}
@@ -138,7 +138,7 @@ export class TillAdjustments {
       }`;
   }
 
-  #discountSheet(open: Adjusting & { sentLineId: string }): TemplateResult {
+  #discountSheet(open: Adjusting): TemplateResult {
     const preview = open.preview;
     const giving = this.host.billDiscounts.givingWords(preview, false);
     const reason = open.reasons.find((row) => row.id === open.choice?.reasonId);
@@ -152,6 +152,7 @@ export class TillAdjustments {
         giving ?? (preview?.needsApproval ? approvalText(preview.needsApproval, reason) : ""),
       showing: () => this.host.adjusting?.id === open.id,
       close: () => this.closeAdjust(),
+      dismissed: () => this.#refocus(),
       preview: (event) => void this.#onAdjustPreview(event),
       confirm: () => void this.#onAdjustConfirm(),
       approverConfirm: (event) => void this.#onAdjustApproverConfirm(event),
@@ -168,13 +169,14 @@ export class TillAdjustments {
     return bill && toScale(receivedOf(bill), MONEY_SCALE);
   }
 
-  wholeBillComp(): boolean {
+  /** Whether a discount on a table is open: it is drawn as the Discount sheet. */
+  sheetOpen(): boolean {
     const open = this.host.adjusting;
-    return open?.surface === "table" && open.kind === "discount" && open.target.lineId === null;
+    return open?.surface === "table" && open.kind !== "cancel";
   }
 
   async onAdjust(event: Event): Promise<void> {
-    const { kind, target, counter, replacesDiscountId, sentLineId } = (
+    const { kind, target, counter, replacesDiscountId, sentLineId, refocus } = (
       event as CustomEvent<AdjustDetail>
     ).detail;
     const surface = counter === true ? "counter" : "table";
@@ -210,6 +212,8 @@ export class TillAdjustments {
       visit: surface === "counter" ? session : this.host.orderVisit,
     } as const;
     if (surface === "counter" && !this.host.counterStillAdjustable(opened)) return;
+    const active = deepActiveElement();
+    const opener = active instanceof HTMLElement ? active : null;
     this.host.errorKey = undefined;
     this.host.adjustOpening = true;
     let reasons: AdjustmentReason[];
@@ -232,11 +236,17 @@ export class TillAdjustments {
       (surface === "counter" && !this.host.counterStillAdjustable(opened))
     )
       return;
+    this.#refocus =
+      refocus ??
+      (() => {
+        if (opener?.isConnected) opener.focus();
+      });
     this.host.adjusting = {
       id: ++this.#adjustments,
       ...opened,
       kind,
-      target,
+      target:
+        surface === "table" && target.lineId === null ? this.#namedBill(target, orderId) : target,
       reasons,
       choice: null,
       preview: null,
@@ -245,6 +255,17 @@ export class TillAdjustments {
       ...(replacesDiscountId === undefined ? {} : { replacesDiscountId }),
       ...(sentLineId === undefined || surface !== "table" ? {} : { sentLineId }),
     };
+  }
+
+  /** The table's bill, named as its ⋮ names it, whichever way the sheet was opened. */
+  #namedBill(target: AdjustTarget, orderId: string): AdjustTarget {
+    const bill = this.host.partyBills.find((row) => row.workingOrderId === orderId);
+    const party =
+      this.host.root.querySelector("till-table-order-screen")?.billPanelPartyName ??
+      this.host.orderParty?.displayName;
+    return bill === undefined || party === undefined
+      ? target
+      : { ...target, name: billName(party, bill) };
   }
 
   hasLeftAdjusted(open: Pick<Adjusting, "surface" | "orderId" | "visit">): boolean {
@@ -277,6 +298,9 @@ export class TillAdjustments {
       expectedRevision: open.revision,
       lineId: open.target.lineId,
       ...choice,
+      ...(open.replacesDiscountId === undefined
+        ? {}
+        : { replacesDiscountId: open.replacesDiscountId }),
     };
   }
 
@@ -373,9 +397,6 @@ export class TillAdjustments {
       ...this.#adjustAsk(open, open.choice!),
       submissionId: crypto.randomUUID(),
       ...(approver === undefined ? {} : { approver }),
-      ...(open.replacesDiscountId === undefined
-        ? {}
-        : { replacesDiscountId: open.replacesDiscountId }),
     };
     this.host.adjusting = { ...open, refusal: null, busy: true };
     const session = this.host.operatorSession;

@@ -33,6 +33,9 @@ export interface DiscountCheckView {
   removeOnly?: string;
   /** Why the box refused the last Remove, said beside that discount. */
   refused?: { discountId: string; said: string };
+  /** The discount whose Give a different discount takes focus as the sheet opens, in place of the
+   * sheet itself. */
+  focusReplace?: string;
 }
 
 export interface DiscountCheckDetail {
@@ -159,12 +162,12 @@ export abstract class DiscountSheet extends LitElement {
     this.emit(this.closeEvent);
   }
 
-  protected sheet(heading: string, back: string, body: unknown) {
+  protected sheet(heading: string, back: string, body: unknown, focusSheet = true) {
     return html`<wt-step-sheet
       ${trackDialog()}
       modal
       open
-      focus-sheet
+      ?focus-sheet=${focusSheet}
       aria-label=${heading}
       @wt-step-sheet-dismiss=${(event: Event) => {
         event.stopPropagation();
@@ -196,7 +199,8 @@ export class TillDiscountsCheckDialog extends DiscountSheet {
   }
 
   override render() {
-    const { heading, back, items, removing, withoutReplace, removeOnly, refused } = this.view;
+    const { heading, back, items, removing, withoutReplace, removeOnly, refused, focusReplace } =
+      this.view;
     const many = items.length > 1;
     return this.sheet(
       heading,
@@ -227,6 +231,7 @@ export class TillDiscountsCheckDialog extends DiscountSheet {
                 ? nothing
                 : html`<wt-button
                     data-check-replace
+                    ?data-sheet-start=${discountId === focusReplace}
                     variant="secondary"
                     aria-label=${words.replaceName}
                     ?disabled=${removing !== null}
@@ -237,6 +242,7 @@ export class TillDiscountsCheckDialog extends DiscountSheet {
           </div>`,
       )}
       ${removeOnly === undefined ? nothing : html`<p class="remove-only" data-check-remove-only>${removeOnly}</p>`}`,
+      focusReplace === undefined,
     );
   }
 }

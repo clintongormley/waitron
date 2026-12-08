@@ -8,16 +8,13 @@ registrar un cobro.
 
 ## Aplicar un descuento {#comps-and-discounts}
 
-Para aplicar un descuento a toda la cuenta de una mesa, elige **Descuento en la cuenta** en **⋮**
-junto al selector de cuentas. Escribe el importe o el porcentaje que se descuenta en el teclado
-numérico que aparece debajo. Elige **Revisar descuento** para ver el importe antes de aplicarlo.
-Usa la flecha para volver y cambiar el importe o el motivo.
-
 Para aplicar un descuento a un plato ya enviado, abre su línea entre los platos enviados, pulsa
-**Más** (⋮) y elige **Descuento…**. En una línea de varios platos, indica primero cuántos. Elige un
+**Más** (⋮) y elige **Descuento…**. Para toda la cuenta de una mesa, elige **Descuento en la
+cuenta** en **⋮** junto al selector de cuentas; para un menú, abre su línea en **Cuenta** y elige
+**Descuento…**. En una línea de varios platos, indica primero cuántos. Elige un
 motivo: la línea bajo cada uno dice si permite Gratis, un porcentaje o un importe, y sus límites. Si
-el motivo pide unas palabras, escríbelas. Después elige **Gratis**, **%** o **€**, y el botón dice
-cuánto se descuenta. En un plato sin extras, un motivo que solo permite Gratis, y que no pide
+el motivo pide unas palabras, escríbelas. Después indica cuánto, y el botón dice lo que se
+descuenta. En un plato sin extras, un motivo que solo permite Gratis, y que no pide
 palabras, se aplica en cuanto lo pulsas. Si la hoja se detiene y muestra lo que va a cambiar, pulsa
 el botón para aplicarlo.
 
