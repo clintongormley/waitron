@@ -432,6 +432,64 @@ describe("guestBillView", () => {
     expect(view.billDiscounts[0]!.adjustment).toEqual({ kind: "discount" });
   });
 
+  it("shows a discount on both of two dishes under each by its own share once one is free", () => {
+    const view = guestBillView(
+      source({
+        lines: [line("b1", 1), line("b2", 2)],
+        discounts: [
+          discount(
+            "d-free",
+            { kind: "line", lineId: "b1" },
+            { action: "comp", percentBp: null, takes: "14.50" },
+          ),
+          discount(
+            "d-pct",
+            { kind: "line", lineId: "b1" },
+            {
+              lines: [
+                { lineId: "b1", takes: "0.00" },
+                { lineId: "b2", takes: "1.45" },
+              ],
+            },
+          ),
+        ],
+      }),
+    );
+    expect(view.rows.map((row) => row.discounts.map(({ id, takes }) => [id, takes]))).toEqual([
+      [["d-free", "14.50"]],
+      [["d-pct", "1.45"]],
+    ]);
+    expect(view.billDiscounts).toEqual([]);
+  });
+
+  it("splits a discount's amount between the rows of the dishes it sits on", () => {
+    const view = guestBillView(
+      source({
+        lines: [line("b1", 1), extra("c1", 1), line("b2", 2), extra("c2", 2)],
+        discounts: [
+          discount(
+            "d-pct",
+            { kind: "line", lineId: "b2" },
+            {
+              takes: "3.10",
+              lines: [
+                { lineId: "b1", takes: "1.45" },
+                { lineId: "c1", takes: "0.10" },
+                { lineId: "b2", takes: "1.45" },
+                { lineId: "c2", takes: "0.10" },
+              ],
+            },
+          ),
+        ],
+      }),
+    );
+    expect(view.rows.map((row) => row.discounts.map(({ id, takes }) => [id, takes]))).toEqual([
+      [["d-pct", "1.55"]],
+      [["d-pct", "1.55"]],
+    ]);
+    expect(view.billDiscounts).toEqual([]);
+  });
+
   it("words a comp and a percentage as the receipt's adjustment", () => {
     const view = guestBillView(
       source({

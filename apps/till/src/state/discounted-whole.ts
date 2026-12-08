@@ -1,6 +1,7 @@
 import {
   compareDecimal,
   decimal,
+  isZeroDecimal,
   sumDecimals,
   type Decimal,
   type PendingDiscountView,
@@ -19,6 +20,25 @@ export function heldLineTakes(
       ? lines.filter(({ lineId }) => ids.has(lineId)).map(({ takes }) => decimal(takes))
       : [],
   );
+}
+
+/** The line discount `discount` as a row holding the lines `lineIds` shows it, with the line it is
+ * named by: whole where the row holds every line it sits on, otherwise taking only what it takes
+ * on the row's lines, and null where that is nothing while it takes something, so the row taking
+ * it shows it. One sitting on no line shows whole under its target's row. */
+export function lineDiscountShare(
+  discount: PendingDiscountView,
+  lineIds: readonly string[],
+): { discount: PendingDiscountView; lineId: string } | null {
+  if (discount.target.kind !== "line") return null;
+  const target = discount.target.lineId;
+  const inRow = discount.lines.filter(({ lineId }) => lineIds.includes(lineId));
+  if (inRow.length === 0) return lineIds.includes(target) ? { discount, lineId: target } : null;
+  if (inRow.length === discount.lines.length) return { discount, lineId: target };
+  const share = sumDecimals(inRow.map(({ takes }) => decimal(takes)));
+  if (isZeroDecimal(share) && !isZeroDecimal(decimal(discount.takes))) return null;
+  const lineId = inRow.some((line) => line.lineId === target) ? target : inRow[0]!.lineId;
+  return { discount: { ...discount, takes: share }, lineId };
 }
 
 /** Whether the discounts held on the lines `lineIds` (a row's portions and extras) already take
