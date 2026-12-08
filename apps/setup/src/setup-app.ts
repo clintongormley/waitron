@@ -1,6 +1,11 @@
 import { getVenueSetupCountryPack } from "@waitron/country-packs";
 import { SETUP_MODULES } from "@waitron/dashboard-modules/setup";
 import { FirstSetupSession } from "./first-setup-session.js";
+import {
+  firstSetupReplyWords,
+  unreadableSetupReply,
+  type FirstSetupNoReply,
+} from "./first-setup-reply-words.js";
 import { readWipeSummary, sendWipe, wipeRefusal, type WipeRefusal } from "./start-again-wipe.js";
 import type {
   FirstSetupInspection,
@@ -456,25 +461,6 @@ function repairErrorKey(error: unknown): StringKey | undefined {
   const { code, params } = (error ?? {}) as { code?: string; params?: Record<string, unknown> };
   if (code === "storage.disk_full") return diskFullKey(params);
   return code === undefined ? undefined : FIRST_SETUP_ERROR_MESSAGES[code];
-}
-
-function unreadableSetupReply(error: unknown): boolean {
-  const reply = error as Partial<ApiError> | null | undefined;
-  return (
-    reply?.unreadableReply === true || error instanceof TypeError || error instanceof SyntaxError
-  );
-}
-
-type FirstSetupNoReply = "carryOnFailed" | "statusUnreadable" | "requestUnconfirmed";
-
-function firstSetupReplyWords(
-  error: unknown,
-  key: StringKey | undefined,
-  noReply: FirstSetupNoReply,
-): Message {
-  if (key !== undefined) return say(key);
-  if (unreadableSetupReply(error)) return () => initialOwnerWords(currentLocale())[noReply];
-  return say("shell.provision.failed");
 }
 
 /**
