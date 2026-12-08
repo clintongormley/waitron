@@ -192,10 +192,13 @@ export function correctionBaseAtRate(
     addDecimal(decimal("1"), divideDecimal(rate, decimal("100"), 4)),
     2,
   );
-  // Stored line rounding sets the rate's total budgets, including before its final return.
-  const minimumBase = subtractDecimal(cumulativeGross, original.tax);
-  if (compareDecimal(cumulativeBase, original.base) > 0) cumulativeBase = original.base;
-  if (compareDecimal(cumulativeBase, minimumBase) < 0) cumulativeBase = minimumBase;
+  // Stored line rounding sets the rate's total budgets, including before its final return. Earlier
+  // takings need not follow the rate (an advance's deduction re-split by the invoice), so this one
+  // is also kept within what they left: neither its base nor its VAT below zero.
+  const highest = lesser(original.base, addDecimal(prior.base, gross));
+  const lowest = greater(subtractDecimal(cumulativeGross, original.tax), prior.base);
+  if (compareDecimal(cumulativeBase, highest) > 0) cumulativeBase = highest;
+  if (compareDecimal(cumulativeBase, lowest) < 0) cumulativeBase = lowest;
   // What is left must stay a pair AEAT accepts on a new invoice, so one cent moves between base
   // and VAT when it would not be.
   const leftBase = subtractDecimal(original.base, cumulativeBase);
@@ -208,10 +211,18 @@ export function correctionBaseAtRate(
       ? subtractDecimal(cumulativeBase, CENT)
       : addDecimal(cumulativeBase, CENT);
     // A stored pair with no cent to move keeps the usual split rather than refusing the give-back.
-    const base = subtractDecimal(moved, prior.base);
-    if (compareDecimal(base, ZERO) >= 0 && compareDecimal(base, gross) <= 0) cumulativeBase = moved;
+    if (compareDecimal(moved, lowest) >= 0 && compareDecimal(moved, highest) <= 0)
+      cumulativeBase = moved;
   }
   return subtractDecimal(cumulativeBase, prior.base);
+}
+
+function lesser(left: Decimal, right: Decimal): Decimal {
+  return compareDecimal(left, right) <= 0 ? left : right;
+}
+
+function greater(left: Decimal, right: Decimal): Decimal {
+  return compareDecimal(left, right) >= 0 ? left : right;
 }
 
 function unusable(): never {

@@ -842,3 +842,54 @@ describe("an invoice that takes an advance off (example 8)", () => {
     );
   });
 });
+
+describe("an invoice whose advance's deduction was re-split", () => {
+  type Stored =
+    PartialCorrectionHistory["invoiceLines"] extends ReadonlyMap<string, infer Line> ? Line : never;
+  const dish: Stored = {
+    vatRate: 400,
+    quantity: 1000,
+    unitPrice: 36,
+    lineTotal: 36,
+    lineGross: 37,
+    advanceRole: null,
+    deductsSaleId: null,
+  };
+  // Five €0.37 dishes at 4% less a €1.18 advance: the invoice files 0.64/0.03, so its deduction
+  // takes 1.16/0.02 off the meal's 1.80/0.05.
+  const history: PartialCorrectionHistory = {
+    invoiceBreakdown: [{ rate: "4.00", base: "0.64", tax: "0.03" }],
+    invoiceLines: new Map<string, Stored>([
+      ...Array.from({ length: 5 }, (_, index): [string, Stored] => [`dish-${index}`, dish]),
+      [
+        "advance",
+        {
+          vatRate: 400,
+          quantity: 1000,
+          unitPrice: -116,
+          lineTotal: -116,
+          lineGross: -118,
+          advanceRole: "deduction",
+          deductsSaleId: "advance-sale",
+        },
+      ],
+    ]),
+    earlierBreakdowns: [],
+    earlierLines: [],
+  };
+  const cent = (base: string): RecordSaleLine[] => [
+    { ...line(1, undefined, "4.00", base, "-0.01"), correctsLineId: "dish-0" },
+  ];
+  const split = (base: string, tax: string): VatBreakdownLine[] => [
+    { rate: decimal("4.00"), base: decimal(base), tax: decimal(tax) },
+  ];
+
+  it("checks a cent given back as VAT, within what the deduction left of the meal's base and VAT", () => {
+    expect(() =>
+      checkPartialCorrectionHistory(cent("0.00"), split("0.00", "-0.01"), history),
+    ).not.toThrow();
+    expect(() =>
+      checkPartialCorrectionHistory(cent("-0.01"), split("-0.01", "0.00"), history),
+    ).toThrow(expect.objectContaining({ code: "sale.correction_breakdown_invalid" }));
+  });
+});
