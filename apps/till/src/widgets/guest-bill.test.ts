@@ -860,6 +860,19 @@ describe("till-guest-bill on a sideways phone", () => {
     expect([done!.top, done!.left >= back!.right]).toEqual([back!.top, true]);
   });
 
+  it("shares the row between the two tiles a €0.09 bill shows", async () => {
+    const el = await mountAt(844, 390, { ...fiveDishes, total: "0.09" });
+    await toTipStep(el);
+    const row = root(el).querySelector<HTMLElement>(".tips")!;
+    const padding = parseFloat(getComputedStyle(row).paddingInlineEnd);
+    const [ten, fifteen] = [...row.querySelectorAll("[data-guest-tip]")].map((tile) =>
+      tile.getBoundingClientRect(),
+    );
+    expect(fifteen!.top).toBe(ten!.top);
+    expect(Math.abs(fifteen!.width - ten!.width)).toBeLessThan(1);
+    expect(Math.abs(row.getBoundingClientRect().right - padding - fifteen!.right)).toBeLessThan(1);
+  });
+
   it("keeps the heading in the header, the foot's buttons stacked and the tiles in a column on an upright phone", async () => {
     const el = await mountAt(390, 844);
     expect(root(el).querySelector("#guest-bill-heading")!.closest("header")).not.toBeNull();

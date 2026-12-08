@@ -17,7 +17,8 @@ export const guestTipStyles = css`
   }
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {
     .tips {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 1fr);
     }
   }
 `;
