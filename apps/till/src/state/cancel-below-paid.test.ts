@@ -96,10 +96,10 @@ describe("cancelBelowPaidView: dt-e 1's words", () => {
     );
   });
 
-  it("one Remove per listed discount still held, each named by its discount; a comp's shows its whole name", () => {
+  it("one Remove per listed discount still held, each named by its discount; a comp taking nothing shows its whole name", () => {
     const view = cancelBelowPaidView(
       [fiveOff, tenPercent, freeBurger],
-      held("d-10", "d-free"),
+      [...held("d-10"), { id: "d-free", takes: "0.00" } as unknown as PendingDiscountView],
       "5.00",
       "d-10",
     )!;

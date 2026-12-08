@@ -163,11 +163,14 @@ export function changedDishWords(changed: ChangedDish) {
   const to = staffPresentationName(changed.to);
   const amount = money(changed.amount);
   const value = { action: "discount_amount", percentBp: null, amount: changed.amount } as const;
-  const { the } = discountNames({
-    ...value,
-    discountId: changed.discountId,
-    on: { kind: "dish", targetName: from },
-  });
+  const { the } = discountNames(
+    {
+      ...value,
+      discountId: changed.discountId,
+      on: { kind: "dish", targetName: from },
+    },
+    null,
+  );
   const sentence =
     from === to
       ? fill(t("discount_check.dish_repriced"), { dish: from, amount })

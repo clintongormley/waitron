@@ -28,7 +28,7 @@ const tenOff: NoLongerApplies = {
 
 describe("checkWords: dt-c's owner sentences", () => {
   it("a set menu that has gone, in the owner's words", () => {
-    const words = checkWords(half, null);
+    const words = checkWords(half, null, null);
     expect(words.sentence).toBe(
       "The 50% off the Set lunch no longer applies: that set menu is no longer on the bill.",
     );
@@ -41,14 +41,14 @@ describe("checkWords: dt-c's owner sentences", () => {
   });
 
   it("an amount bigger than its bill, with what the bill's dishes cost in brackets", () => {
-    const words = checkWords(tenOff, "7.80");
+    const words = checkWords(tenOff, "7.80", null);
     expect(words.sentence).toBe("The €10.00 off the bill is more than its dishes cost (€7.80).");
     expect(words.label).toBe("Discount €10.00");
     expect(words.removeName).toBe("Remove it: the €10.00 off the bill");
   });
 
-  it("a free dish, named by the till's word Free", () => {
-    const words = checkWords(askedOf("set_menu_gone", "dish", "comp"), null);
+  it("a Free with no held amount, named by the till's word Free", () => {
+    const words = checkWords(askedOf("set_menu_gone", "dish", "comp"), null, null);
     expect(words.sentence).toBe(
       "Free on the Burger no longer applies: its set menu is no longer on the bill.",
     );
@@ -56,8 +56,31 @@ describe("checkWords: dt-c's owner sentences", () => {
     expect(words.removed).toBe("Free on the Burger removed");
   });
 
+  it("a Free the bill held shows taking an amount, named as that amount off", () => {
+    const words = checkWords(askedOf("set_menu_gone", "dish", "comp"), null, "14.50");
+    expect(words.sentence).toBe(
+      "The €14.50 off the Burger no longer applies: its set menu is no longer on the bill.",
+    );
+    expect(words.label).toBe("Free · Burger");
+    expect(words.removeName).toBe("Remove it: the €14.50 off the Burger");
+    expect(words.replaceName).toBe(
+      "Give a different discount instead of the €14.50 off the Burger",
+    );
+    expect(words.removed).toBe("€14.50 off the Burger removed");
+  });
+
+  it("a Free the bill held shows taking nothing, named Free rather than €0.00 off", () => {
+    const words = checkWords(askedOf("set_menu_gone", "dish", "comp"), null, "0.00");
+    expect(words.sentence).toBe(
+      "Free on the Burger no longer applies: its set menu is no longer on the bill.",
+    );
+    expect(words.removeName).toBe("Remove it: Free on the Burger");
+    expect(words.replaceName).toBe("Give a different discount instead of Free on the Burger");
+    expect(words.removed).toBe("Free on the Burger removed");
+  });
+
   it("leaves the bracket out when nothing gives the figure", () => {
-    expect(checkWords(tenOff, null).sentence).toBe(
+    expect(checkWords(tenOff, null, null).sentence).toBe(
       "The €10.00 off the bill is more than its dishes cost.",
     );
   });
@@ -127,7 +150,7 @@ describe("checkWords: every reason, target and kind of discount, in English", ()
     for (const kind of KINDS)
       for (const action of ACTIONS)
         it(`${why} on ${kind} for ${action}`, () => {
-          expect(checkWords(askedOf(why, kind, action), "1.50").sentence).toBe(
+          expect(checkWords(askedOf(why, kind, action), "1.50", null).sentence).toBe(
             expected[`${why} ${kind} ${action}`],
           );
         });
@@ -137,6 +160,7 @@ describe("checkWords: every reason, target and kind of discount, in English", ()
       checkWords(
         { ...askedOf("cut_down", kind, "discount_amount"), on: { kind, targetName: null } },
         null,
+        null,
       ).sentence;
     expect(unnamed("dish")).toBe("The €2.00 off the dish is more than the dish costs.");
     expect(unnamed("extra")).toBe("The €2.00 off the extra is more than the extra costs.");
@@ -144,11 +168,11 @@ describe("checkWords: every reason, target and kind of discount, in English", ()
   });
 
   it("labels a free target as Free, and a dish's discount with the dish", () => {
-    expect(checkWords(askedOf("cut_down", "bill", "comp"), null).label).toBe("Free");
-    expect(checkWords(askedOf("cut_down", "dish", "discount_amount"), null).label).toBe(
+    expect(checkWords(askedOf("cut_down", "bill", "comp"), null, null).label).toBe("Free");
+    expect(checkWords(askedOf("cut_down", "dish", "discount_amount"), null, null).label).toBe(
       "Discount €2.00 · Burger",
     );
-    expect(checkWords(askedOf("cut_down", "set_menu", "comp"), null).label).toBe(
+    expect(checkWords(askedOf("cut_down", "set_menu", "comp"), null, null).label).toBe(
       "Free · Set lunch",
     );
   });

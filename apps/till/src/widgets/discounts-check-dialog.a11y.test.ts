@@ -26,7 +26,7 @@ const tooBig: NoLongerApplies = {
 const item = (asked: NoLongerApplies) => ({
   discountId: asked.discountId,
   cutDown: asked.why === "cut_down",
-  words: checkWords(asked, "7.80"),
+  words: checkWords(asked, "7.80", null),
 });
 const base = { heading: "Check the discount", back: "Back to the bill", removing: null };
 

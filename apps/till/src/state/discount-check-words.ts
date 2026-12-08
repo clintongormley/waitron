@@ -93,12 +93,13 @@ export function replacesSentence(replaced: DiscountValue & { amount: string }): 
       });
 }
 
-/** A discount as a refusal names it: what it takes off ("€5.00", "10%"; empty for a comp), what
- * it is ("€5.00 off the bill") and that with its article ("the €5.00 off the bill"). A comp whose
- * `compTakes` is above zero is named as that amount off; otherwise as "Free on …". */
+/** A discount as a refusal names it: what it takes off ("€5.00", "10%"; empty for a comp taking
+ * nothing), what it is ("€5.00 off the bill") and that with its article ("the €5.00 off the
+ * bill"). A comp whose `compTakes` is above zero is named as that amount off; otherwise as
+ * "Free on …". */
 export function discountNames(
   given: Omit<NoLongerApplies, "why">,
-  compTakes: string | null = null,
+  compTakes: string | null,
 ): {
   value: string;
   what: string;
@@ -162,7 +163,7 @@ export function checkWording(request: keyof typeof HEADINGS): CheckWording {
 export function checkWords(
   asked: NoLongerApplies,
   costs: string | null,
-  compTakes: string | null = null,
+  compTakes: string | null,
 ): CheckWords {
   const { kind, targetName } = asked.on;
   const { what, the } = discountNames(asked, compTakes);

@@ -158,9 +158,12 @@ export function discountsUnder(
   extrasInRow: readonly string[] = [],
 ): TemplateResult | typeof nothing {
   if (view === null) return nothing;
-  const shown = view.discounts.flatMap((discount) => lineDiscountShare(discount, lineIds) ?? []);
+  const shown = view.discounts.flatMap((whole) => {
+    const share = lineDiscountShare(whole, lineIds);
+    return share === null ? [] : [{ ...share, wholeTakes: whole.takes }];
+  });
   if (shown.length === 0) return nothing;
-  return html`${shown.map(({ discount, lineId }) => {
+  return html`${shown.map(({ discount, lineId, wholeTakes }) => {
     const name = view.nameOf(lineId);
     const label =
       discount.origin === "bill_share" ? t("bill_discount.on_dish") : discountValueText(discount);
@@ -170,6 +173,7 @@ export function discountsUnder(
       .discount=${discount}
       .label=${extrasInRow.includes(lineId) && name !== undefined ? `${label} · ${name}` : label}
       .dishName=${name ?? ""}
+      .wholeTakes=${wholeTakes}
       .removing=${view.removing}
       .counter=${view.counter}
       .readOnly=${view.readOnly === true}
@@ -279,6 +283,9 @@ export class TillBillDiscountRow extends LitElement {
   @property({ type: Boolean, reflect: true }) quiet = false;
   /** On a dish: the dish's name, which Remove's accessible name and the bar after it say. */
   @property() dishName = "";
+  /** What the whole discount takes off, where the row shows only its share of it: Remove takes
+   * the whole off, so its names say this. */
+  @property({ attribute: false }) wholeTakes: string | null = null;
   @property({ attribute: false }) removing: string | null = null;
   @property({ type: Boolean }) counter = false;
   @property({ type: Boolean }) readOnly = false;
@@ -292,7 +299,7 @@ export class TillBillDiscountRow extends LitElement {
     const kind = this.discount.target.kind === "set_menu" ? "set_menu" : "dish";
     const { what } = discountNames(
       { ...this.discount, discountId: this.discount.id, on: { kind, targetName: this.dishName } },
-      this.discount.holds === "set_menu_gone" ? null : this.discount.takes,
+      this.wholeTakes ?? this.discount.takes,
     );
     return what;
   }

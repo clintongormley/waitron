@@ -276,6 +276,40 @@ describe("under a dish", () => {
     expect(await amounts(["p1", "p2"])).toEqual(["−€0.66"]);
   });
 
+  it("names Remove on a row holding a share of a split Free by the whole it takes off, since Remove takes it all off", async () => {
+    const free: PendingDiscountView = {
+      ...burgerShare,
+      id: "d-free",
+      origin: "given",
+      action: "comp",
+      amount: null,
+      target: { kind: "line", lineId: "p1" },
+      lines: [
+        { lineId: "p1", takes: "7.80" },
+        { lineId: "p2", takes: "7.80" },
+      ],
+      takes: "15.60",
+    };
+    const heard: string[] = [];
+    host.addEventListener("remove-discount", (event) =>
+      heard.push((event as CustomEvent<RemoveDiscountDetail>).detail.removed),
+    );
+    const shown: (string | null | undefined)[][] = [];
+    for (const lineIds of [["p1"], ["p2"]]) {
+      const [row] = await drawn(
+        discountsUnder(view([free], { nameOf: () => "Burger" }), lineIds, true),
+      );
+      shown.push([text(row!, "[data-discount-amount]"), remove(row!).getAttribute("aria-label")]);
+      remove(row!).click();
+    }
+
+    expect(shown).toEqual([
+      ["−€7.80", "Remove €15.60 off the Burger"],
+      ["−€7.80", "Remove €15.60 off the Burger"],
+    ]);
+    expect(heard).toEqual(["€15.60 off the Burger removed", "€15.60 off the Burger removed"]);
+  });
+
   it("draws nothing under a row whose share of a split discount is zero while the discount takes something, but a discount taking nothing still draws", async () => {
     const both: PendingDiscountView = {
       ...burgerShare,
@@ -413,7 +447,7 @@ describe("under a dish", () => {
       ...over,
     });
     const discounts = view([
-      free({ id: "d-gone", holds: "set_menu_gone", takes: "14.50" }),
+      free({ id: "d-gone", holds: "set_menu_gone", takes: "0.00" }),
       free({ id: "d-zero", takes: "0.00" }),
     ]);
     const heard: string[] = [];

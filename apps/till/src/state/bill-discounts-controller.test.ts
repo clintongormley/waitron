@@ -349,6 +349,33 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
     expect(ports.removed).toHaveBeenCalledExactlyOnceWith("€14.50 off the Burger removed");
   });
 
+  it("names a Free in the bar after its Remove as the sheet last showed it, though the bill held changed since", async () => {
+    const gone = {
+      why: "set_menu_gone",
+      on: { kind: "dish", targetName: "Set lunch" },
+      action: "comp",
+      percentBp: null,
+      amount: null,
+    } as const;
+    const heldFree = { ...tenPercent, action: "comp", percentBp: null, amount: null } as const;
+    const { controller, host, ports } = setUp(
+      {},
+      { held: [{ ...heldFree, id: "d-free", takes: "14.50" }] },
+    );
+    void controller.ask(refusal({ ...gone, discountId: "d-free" }), { counter: false });
+    expect(controller.check!.items[0]!.words.removeName).toBe(
+      "Remove it: the €14.50 off the Set lunch",
+    );
+
+    ports.held.mockReturnValue([{ ...heldFree, id: "d-free", takes: "0.00" }]);
+    host.dispatchEvent(
+      new CustomEvent("discount-check-remove", { detail: { discountId: "d-free" } }),
+    );
+    await vi.waitFor(() => expect(controller.removing).toBeNull());
+
+    expect(ports.removed).toHaveBeenCalledExactlyOnceWith("€14.50 off the Set lunch removed");
+  });
+
   it("keeps the same view while what it shows is unchanged, and words it again once the bill read again changes", () => {
     let held = [heldTooBig];
     const { controller, ports } = setUp();

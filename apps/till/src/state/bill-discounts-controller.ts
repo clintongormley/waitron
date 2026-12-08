@@ -288,8 +288,18 @@ export class BillDiscountsController implements ReactiveController {
     const check = this.#check;
     const asked = check?.asked.find((one) => one.discountId === discountId);
     if (check === null || asked === undefined) return;
-    const takes = this.#ports.held(check.counter).find(({ id }) => id === discountId)?.takes;
-    const { removed } = checkWords(asked, null, takes ?? null);
+    // The bar names the discount as the sheet last showed it, though the bill held changed since.
+    const shown =
+      this.#view?.inputs[0] === check
+        ? this.#view.view.items.find((item) => item.discountId === discountId)?.words
+        : undefined;
+    const { removed } =
+      shown ??
+      checkWords(
+        asked,
+        null,
+        this.#ports.held(check.counter).find(({ id }) => id === discountId)?.takes ?? null,
+      );
     const refused = (error: RemoveRefusal) => this.#refusedOnSheet(discountId, error);
     if (await this.#send({ discountId, removed, counter: check.counter }, refused)) {
       if (this.#drop(discountId)) this.#ports.removed(removed);
