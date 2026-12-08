@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import { customElement, property, state } from "lit/decorators.js";
-import { SETTING_WIDTHS } from "@waitron/printing/src/layout.js";
+import { dpiValue, SETTING_WIDTHS } from "@waitron/printing/src/layout.js";
 import { baseStyles, saveFile } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-modal.js";
@@ -124,10 +124,14 @@ export class InvoicePreviewDialog extends LitElement {
     const invoice = this.invoice;
     const preview = this.preview;
     const order = preview?.order;
-    const ticketWidth =
+    const ticket =
       preview?.kind === "ticket"
-        ? SETTING_WIDTHS.find(({ widthDots }) => widthDots === preview.pages[0]?.width)?.paperWidth
+        ? SETTING_WIDTHS.find(({ widthDots }) => widthDots === preview.pages[0]?.width)
         : undefined;
+    // The ticket PNG covers the printed area inside the paper margins.
+    const ticketWidth = ticket
+      ? `${(ticket.widthDots * 25.4) / dpiValue(ticket.resolution)}mm`
+      : undefined;
     const copy = readStateCopy(currentLocale());
     return html`<wt-modal
         size="standard"
@@ -139,7 +143,7 @@ export class InvoicePreviewDialog extends LitElement {
       >
         ${
           preview
-            ? html`<div class="paper" style=${styleMap({ "--preview-paper-width": ticketWidth })}>
+            ? html`<div class="paper" style=${styleMap({ "--preview-image-width": ticketWidth })}>
                 ${invoicePreviewPages(preview.pages)}
               </div>`
             : nothing

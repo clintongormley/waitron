@@ -451,7 +451,8 @@ Use [`invoicePreviewPages`](../../apps/dashboard/src/widgets/invoice-preview-pag
 `invoicePreviewPageStyles` with the ordered PNG pages returned by the box. Each image keeps its
 dimensions and has a numbered alternative text. Invoices fits the images to the window and uses
 `wt-modal` with a fixed heading and `wt-form-actions` so the invoice number and actions stay in
-view. The Printers preview keeps full-width paper inside its keyboard-scrollable viewport.
+view. Set `--preview-image-width` to the unscaled width of a receipt’s printed area. A4 uses
+210 mm. The Printers preview keeps full-width paper inside its keyboard-scrollable viewport.
 
 ### Loading placeholders
 

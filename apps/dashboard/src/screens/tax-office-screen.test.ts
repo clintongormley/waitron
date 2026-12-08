@@ -860,9 +860,9 @@ it("downloads a copy when the preview fails and finishes even if the preview is 
 });
 
 it.each([
-  [384, 58],
-  [576, 80],
-])("shows a %i-dot ticket at the scale of its %i mm paper", async (width, mm) => {
+  [384, 203],
+  [512, 180],
+])("shows a %i-dot ticket at its %i dpi print scale", async (width, dpi) => {
   const el = await mount({
     listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([invoice()])),
     getTaxOfficeInvoicePreview: vi.fn().mockResolvedValue({
@@ -876,7 +876,7 @@ it.each([
   const dialog = await visiblePreview(el);
   await vi.waitFor(() => {
     const paper = dialog.querySelector<HTMLImageElement>(".invoice-page")!;
-    expect(paper.getBoundingClientRect().width).toBeCloseTo((mm * 0.75 * 96) / 25.4, 1);
+    expect(paper.getBoundingClientRect().width).toBeCloseTo((width * 96 * 0.75) / dpi, 1);
   });
 });
 
