@@ -900,10 +900,12 @@ export const CODE_MESSAGES: Readonly<
   "pin.invalid": {
     en: "Incorrect PIN",
     es: "PIN incorrecto",
+    "ca-ES": "PIN incorrecte",
   },
   "pin.throttled": {
     en: "Too many incorrect PINs. More attempts are temporarily blocked.",
     es: "Demasiados PIN incorrectos. Los nuevos intentos están bloqueados temporalmente.",
+    "ca-ES": "Massa intents amb un PIN incorrecte. Els intents nous estan bloquejats temporalment.",
   },
   "person.email_invalid": {
     en: "That email address isn't valid",
@@ -2099,22 +2101,34 @@ export const CODE_MESSAGES: Readonly<
   "payment.not_stuck": {
     en: "This payment is no longer stuck.",
     es: "Este cobro ya no está pendiente.",
+    "ca-ES": "Aquest pagament ja no està pendent.",
+    "ca-ES-valencia": "Este pagament ja no està pendent.",
   },
   "payment.hold_not_found": {
     en: "That payment is no longer held.",
     es: "Ese pago ya no está retenido.",
+    "ca-ES": "Aquest pagament ja no està retingut.",
+    "ca-ES-valencia": "Este pagament ja no està retingut.",
   },
   "payment.hold_already_recorded": {
     en: "Someone has already recorded what was done with that payment.",
     es: "Alguien ya ha registrado qué se hizo con ese pago.",
+    "ca-ES": "Ja s’ha registrat què s’ha fet amb aquest pagament.",
+    "ca-ES-valencia": "Ja s’ha registrat què s’ha fet amb este pagament.",
   },
   "payment.resolve_unsupported": {
     en: "Waitron cannot ask this card provider about a stuck payment, so the order stays locked.",
     es: "Waitron no puede consultar un cobro pendiente con este proveedor de pagos, así que el pedido sigue bloqueado.",
+    "ca-ES":
+      "Waitron no pot consultar aquest pagament pendent amb el proveïdor de targetes. La comanda continua bloquejada.",
+    "ca-ES-valencia":
+      "Waitron no pot consultar este pagament pendent amb el proveïdor de targetes. La comanda continua bloquejada.",
   },
   "payment.outcome_unknown": {
     en: "The card provider could not say what happened to this payment. The order stays locked.",
     es: "El proveedor de pagos no pudo confirmar qué pasó con este cobro. El pedido sigue bloqueado.",
+    "ca-ES":
+      "El proveïdor de targetes no ha pogut confirmar el resultat del pagament. La comanda continua bloquejada.",
   },
   "bill.allocation_changed": {
     en: "The amounts changed.",
@@ -2139,54 +2153,79 @@ export const CODE_MESSAGES: Readonly<
   "bill.payment_not_found": {
     en: "That bill payment no longer exists.",
     es: "Ese pago de la cuenta ya no existe.",
+    "ca-ES": "Aquest pagament del compte ja no existeix.",
+    "ca-ES-valencia": "Este pagament del compte ja no existix.",
   },
   "bill.payment_not_stuck": {
     en: "This card payment is no longer waiting, or it is being handled right now.",
     es: "Este pago con tarjeta ya no está pendiente, o se está gestionando ahora mismo.",
+    "ca-ES": "Aquest pagament amb targeta ja no està pendent o s’està gestionant ara mateix.",
+    "ca-ES-valencia":
+      "Este pagament amb targeta ja no està pendent o s’està gestionant ara mateix.",
   },
   "bill.payment_outcome_unconfirmed": {
     en: "Waitron could not confirm what happened to this card payment, so nothing was recorded and the bill stays locked.",
     es: "Waitron no ha podido confirmar qué pasó con este pago con tarjeta, así que no se ha registrado nada y la cuenta sigue bloqueada.",
+    "ca-ES":
+      "Waitron no ha pogut confirmar el resultat del pagament amb targeta. No s’ha registrat cap resultat i el compte continua bloquejat.",
   },
   "bill.refund_not_found": {
     en: "That refund no longer exists.",
     es: "Esa devolución ya no existe.",
+    "ca-ES": "Aquesta devolució ja no existeix.",
+    "ca-ES-valencia": "Esta devolució ja no existix.",
   },
   "tender.refund_not_found": {
     en: "That refund could not be found.",
     es: "No se ha encontrado esa devolución.",
+    "ca-ES": "No s’ha trobat la devolució.",
   },
   "tender.refund_not_stuck": {
     en: "This refund is no longer waiting, or it is being checked right now.",
     es: "Esta devolución ya no está pendiente, o se está comprobando ahora mismo.",
+    "ca-ES": "Aquesta devolució ja no està pendent o s’està comprovant ara mateix.",
+    "ca-ES-valencia": "Esta devolució ja no està pendent o s’està comprovant ara mateix.",
   },
   "tender.refund_outcome_unconfirmed": {
     en: "The provider has not confirmed this refund's outcome. It stays pending and the original invoice is unchanged.",
     es: "El proveedor no ha confirmado el resultado de esta devolución. Sigue pendiente y la factura original no cambia.",
+    "ca-ES":
+      "El proveïdor no ha confirmat el resultat de la devolució. Continua pendent i la factura original no canvia.",
   },
   "tender.attestation_contradicted": {
     en: "Waitron's records show this refund was never sent, so it cannot be recorded as completed.",
     es: "Los registros de Waitron muestran que esta devolución nunca se envió, así que no se puede registrar como completada.",
+    "ca-ES":
+      "La devolució no consta com a enviada al registre de Waitron. No es pot registrar com a completada.",
   },
   "bill.refund_not_stuck": {
     en: "This refund is no longer waiting, or it is being checked right now.",
     es: "Esta devolución ya no está pendiente, o se está comprobando ahora mismo.",
+    "ca-ES": "Aquesta devolució ja no està pendent o s’està comprovant ara mateix.",
+    "ca-ES-valencia": "Esta devolució ja no està pendent o s’està comprovant ara mateix.",
   },
   "bill.refund_outcome_unconfirmed": {
     en: "The card provider does not show what happened to this refund, so nothing was recorded and the bill stays locked.",
     es: "El proveedor de pagos no muestra qué pasó con esta devolución, así que no se ha registrado nada y la cuenta sigue bloqueada.",
+    "ca-ES":
+      "El proveïdor de targetes no indica el resultat de la devolució. No s’ha registrat cap resultat i el compte continua bloquejat.",
   },
   "payment.not_refundable": {
     en: "This card payment can no longer be refunded.",
     es: "Este pago con tarjeta ya no se puede devolver.",
+    "ca-ES": "Aquest pagament amb targeta ja no es pot retornar.",
+    "ca-ES-valencia": "Este pagament amb targeta ja no es pot retornar.",
   },
   "payment.refund_exceeds_capture": {
     en: "That is more than is left to refund on this card payment.",
     es: "Es más de lo que queda por devolver de este pago con tarjeta.",
+    "ca-ES": "L’import supera el que queda per retornar d’aquest pagament amb targeta.",
+    "ca-ES-valencia": "L’import supera el que queda per retornar d’este pagament amb targeta.",
   },
   "bill.attestation_contradicted": {
     en: "Waitron's own records contradict that outcome, so it was not recorded.",
     es: "Los registros de Waitron contradicen ese resultado, así que no se ha registrado.",
+    "ca-ES": "El resultat contradiu el registre de Waitron i no s’ha registrat.",
   },
   "membership.node_not_found": {
     en: "That box is not on this venue's list of boxes.",

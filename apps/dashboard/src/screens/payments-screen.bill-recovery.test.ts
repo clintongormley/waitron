@@ -189,6 +189,21 @@ describe("bill payment recovery on the Payments screen", () => {
     expect(q(el, "[data-test=bill-payment-bp-1]")!.textContent).toContain("Pedido 12");
   });
 
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "draws Check card payments in %s",
+    async (locale) => {
+      setLocale(locale);
+      const el = await mount();
+      expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe(
+        "Comprova els pagaments amb targeta",
+      );
+      expect(q(el, "[data-test=bill-recovery]")!.textContent).toContain("Devolucions");
+      expect(q(el, "[data-test=check-bill-payment-bp-1]")!.textContent).toContain(
+        "Comprova amb el proveïdor",
+      );
+    },
+  );
+
   it("asks the provider about one payment and refreshes without losing the successful result", async () => {
     const api = stubApi({
       listStuckBillPayments: vi
@@ -375,29 +390,33 @@ describe("bill payment recovery on the Payments screen", () => {
     });
   });
 
-  it("keeps the attestation form and PIN refusal visible for correction", async () => {
-    const api = stubApi({
-      attestStuckBillPayment: vi.fn().mockRejectedValue({ code: "pin.invalid" }),
-    });
-    const el = await mount(api);
-    q(el, "[data-test=attest-bill-payment-bp-1]")!.click();
-    await flush(el);
-    await chooseOption(q(el, "[data-test=bill-attest-outcome]")!, "received");
-    change(el, "[data-test=bill-attest-note]", "Provider says no charge");
-    change(el, "[data-test=bill-attest-pin]", "0000");
-    await flush(el);
-    q(el, "[data-test=confirm-bill-attest]")!.click();
-    await flush(el);
-    expect(api.attestStuckBillPayment).toHaveBeenCalledWith("bp-1", {
-      outcome: "received",
-      note: "Provider says no charge",
-      pin: "0000",
-    });
-    expect(q(el, "[data-test=bill-attest-dialog]")).not.toBeNull();
-    expect(
-      (q(el, "[data-test=bill-attest-pin]") as HTMLElement & { error: string }).error,
-    ).toBeTruthy();
-  });
+  it.each(["en", "ca-ES", "ca-ES-valencia"] as const)(
+    "keeps the %s attestation form and PIN refusal visible for correction",
+    async (locale) => {
+      setLocale(locale);
+      const api = stubApi({
+        attestStuckBillPayment: vi.fn().mockRejectedValue({ code: "pin.invalid" }),
+      });
+      const el = await mount(api);
+      q(el, "[data-test=attest-bill-payment-bp-1]")!.click();
+      await flush(el);
+      await chooseOption(q(el, "[data-test=bill-attest-outcome]")!, "received");
+      change(el, "[data-test=bill-attest-note]", "Provider says no charge");
+      change(el, "[data-test=bill-attest-pin]", "0000");
+      await flush(el);
+      q(el, "[data-test=confirm-bill-attest]")!.click();
+      await flush(el);
+      expect(api.attestStuckBillPayment).toHaveBeenCalledWith("bp-1", {
+        outcome: "received",
+        note: "Provider says no charge",
+        pin: "0000",
+      });
+      expect(q(el, "[data-test=bill-attest-dialog]")).not.toBeNull();
+      expect(errorOf(el, "bill-attest-pin")).toBe(
+        locale === "en" ? "Incorrect PIN" : "PIN incorrecte",
+      );
+    },
+  );
 
   it("clears the outcome, note and PIN when a different row's form opens", async () => {
     const el = await mount();

@@ -345,6 +345,18 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     overrides: dashboardSales(regionalDashboardCatalogues["ca-ES-valencia"]),
   },
   {
+    name: "Catalan and Valencian Dashboard VAT return and payment checks",
+    english: dashboardSalesAndTax(dashboardEnglish),
+    base: dashboardSalesAndTax(regionalDashboardCatalogues["ca-ES"]),
+    overrides: dashboardSalesAndTax(regionalDashboardCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian Dashboard payment check refusals",
+    english: dashboardPaymentCheckCodeText("en"),
+    base: dashboardPaymentCheckCodeText("ca-ES"),
+    overrides: dashboardPaymentCheckCodeText("ca-ES-valencia"),
+  },
+  {
     name: "Catalan and Valencian Dashboard Sales refusals",
     english: dashboardSalesCodeText("en"),
     base: dashboardSalesCodeText("ca-ES"),
@@ -705,6 +717,21 @@ function dashboardSales(strings: Strings): Strings {
   const keys =
     /^(sales\.|handover_warning\.)|^(reports\.business_days|source\.(demo_seed|readiness_test|operator_script|business_day_close))$/;
   return Object.fromEntries(Object.entries(strings).filter(([key]) => keys.test(key)));
+}
+
+function dashboardSalesAndTax(strings: Strings): Strings {
+  const keys =
+    /^vat_return\.|^payments\.(abandoned|backup|paired|refunds|bill|held|tender|partial|stuck)\.|^payments\.(checks_title|reader_col_status)$/;
+  return Object.fromEntries(Object.entries(strings).filter(([key]) => keys.test(key)));
+}
+
+function dashboardPaymentCheckCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+  const codes =
+    /^(payment\.(not_stuck|resolve_unsupported|outcome_unknown|hold_not_found|hold_already_recorded|not_refundable|refund_exceeds_capture)|bill\.(payment_(not_found|not_stuck|outcome_unconfirmed)|refund_(not_found|not_stuck|outcome_unconfirmed)|attestation_contradicted)|tender\.(refund_(not_found|not_stuck|outcome_unconfirmed)|attestation_contradicted)|pin\.(invalid|throttled))$/;
+  return localizedCodeText(
+    Object.fromEntries(Object.entries(dashboardCodes).filter(([code]) => codes.test(code))),
+    locale,
+  );
 }
 
 function dashboardSalesCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {

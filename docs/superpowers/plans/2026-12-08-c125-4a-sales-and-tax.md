@@ -17,3 +17,11 @@ This PR lets reviewers preview both reports in Catalan and Valencian, including 
 - [ ] Add typed base and sparse Valencian maps in `apps/dashboard/src/i18n/strings/payment-checks.ts`, compose them in `i18n/strings.ts`, and register the two maps in `scripts/staff-catalogues.test.ts`. Cover `payments.checks_title`, `payments.{abandoned,backup,paired,refunds,bill,held,tender,partial,stuck}.*` and the shared `payments.reader_col_status`. Include the audit's dynamic status, refund reason and exception labels. Match the staged navigation label. Translate and register the existing refusal codes from `i18n/codes.test.ts` for stuck card checks, held outcomes and manager bill actions. Include `tender.refund_{not_found,not_stuck,outcome_unconfirmed}` and `tender.attestation_contradicted` from the invoiced refund path. Use the existing refusal parity helper. Reuse shared actions, order labels, provider names and table controls. Give refusals the cause and preserve the differences between confirmed, unconfirmed, pending and held amounts.
 
 Run Dashboard `vat-return-screen`, `payments-screen{,.a11y,.bill-recovery,.held,.tender-refunds,.orphan-refunds}.test.ts`, `widgets/backup-audit.test.ts` and `i18n/codes.test.ts`, root staff catalogue and English-only checks, and Dashboard typecheck. Send Lane P pictures at 390 and 1280 px in both themes and staged languages, with English and Spanish controls. Show the VAT choices and refusal, payment recovery and manager refusal, and the open SumUp comparison with its status choices. Record the previews in `docs/backlog/languages.md`. Note that `payment.bill_settle_failed`, `payment.pending_outcome_unactionable` and `payment.reconcile_held` must use the staged page, section and action names when their alerts are translated.
+
+The watcher cleared this plan at 04:13 on 8 December with these three field refusals pinned by their English sentences, and with year and declaration-type pictures in English and Spanish at 390 px in light. The screen says:
+
+| Field | English | Spanish |
+| --- | --- | --- |
+| Year | The tax year is invalid | El ejercicio indicado no es válido |
+| Period | The period is neither a valid month nor a valid quarter | El periodo indicado no corresponde a ningún mes ni trimestre válido |
+| Declaration type | The declaration type is invalid | El tipo de declaración indicado no es válido |

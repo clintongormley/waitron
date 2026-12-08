@@ -1,5 +1,7 @@
 import { catalanOrders, valencianOrders } from "./strings/orders.js";
 import { catalanOverview, valencianOverview } from "./strings/overview.js";
+import { catalanPaymentChecks, valencianPaymentChecks } from "./strings/payment-checks.js";
+import { catalanVatReturn, valencianVatReturn } from "./strings/vat-return.js";
 import { catalanSales, valencianSales } from "./strings/sales.js";
 import { catalanCataloguePages, valencianCataloguePages } from "./strings/catalogue-pages.js";
 import { catalanProductDialogs, valencianProductDialogs } from "./strings/product-dialogs.js";
@@ -4748,9 +4750,9 @@ export const en = {
   "vat_return.type_N": "N — No activity or zero result",
   "vat_return.type_V": "V — Tax current account: refund",
   "vat_return.type_required": "Choose a declaration type",
-  "vat_return.year_refused": "Choose one of the years offered",
-  "vat_return.period_refused": "Choose a monthly or quarterly period",
-  "vat_return.type_refused": "Choose one of the declaration types offered",
+  "vat_return.year_refused": "The tax year is invalid",
+  "vat_return.period_refused": "The period is neither a valid month nor a valid quarter",
+  "vat_return.type_refused": "The declaration type is invalid",
   "vat_return.download": "Download file",
   "vat_return.download_corrections": "Download corrections (XLSX)",
   "device_profiles.receipt_default": "Default receipt printer",
@@ -10206,9 +10208,10 @@ export const es: Record<StringKey, string> = {
   "vat_return.type_N": "N — Sin actividad o resultado cero",
   "vat_return.type_V": "V — Cuenta corriente tributaria: devolución",
   "vat_return.type_required": "Elige un tipo de declaración",
-  "vat_return.year_refused": "Elige uno de los ejercicios ofrecidos",
-  "vat_return.period_refused": "Elige un periodo mensual o trimestral",
-  "vat_return.type_refused": "Elige uno de los tipos de declaración ofrecidos",
+  "vat_return.year_refused": "El ejercicio indicado no es válido",
+  "vat_return.period_refused":
+    "El periodo indicado no corresponde a ningún mes ni trimestre válido",
+  "vat_return.type_refused": "El tipo de declaración indicado no es válido",
   "vat_return.download": "Descargar fichero",
   "vat_return.download_corrections": "Descargar correcciones (XLSX)",
   "device_profiles.receipt_default": "Impresora de tickets predeterminada",
@@ -10869,6 +10872,8 @@ export const regionalDashboardCatalogues = {
     ...catalanOrders,
     ...catalanOverview,
     ...catalanSales,
+    ...catalanVatReturn,
+    ...catalanPaymentChecks,
   },
   "ca-ES-valencia": {
     ...valencianSignInAndShell,
@@ -10891,6 +10896,8 @@ export const regionalDashboardCatalogues = {
     ...valencianOrders,
     ...valencianOverview,
     ...valencianSales,
+    ...valencianVatReturn,
+    ...valencianPaymentChecks,
   },
 };
 

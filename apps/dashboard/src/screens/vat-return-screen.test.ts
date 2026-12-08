@@ -3,6 +3,8 @@ import type { WtButton, WtCombobox, WtFormActions } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DashboardApi } from "../api/client.js";
 import { codeMessage } from "../i18n/codes.js";
+import { es } from "../i18n/strings.js";
+import { catalanVatReturn } from "../i18n/strings/vat-return.js";
 import { setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import "./vat-return-screen.js";
@@ -246,12 +248,18 @@ describe("dashboard-vat-return-screen", () => {
   });
 
   it.each([
-    ["period", "vat_return.period_refused", "01"],
-    ["year", "vat_return.year_refused", "2025"],
-    ["declarationType", "vat_return.type_refused", "D"],
+    ["en", "period", "The period is neither a valid month nor a valid quarter", "01"],
+    ["en", "year", "The tax year is invalid", "2025"],
+    ["en", "declarationType", "The declaration type is invalid", "D"],
+    ["es-ES", "period", es["vat_return.period_refused"], "01"],
+    ["es-ES", "year", es["vat_return.year_refused"], "2025"],
+    ["es-ES", "declarationType", es["vat_return.type_refused"], "D"],
+    ["ca-ES", "period", catalanVatReturn["vat_return.period_refused"], "01"],
+    ["ca-ES-valencia", "period", catalanVatReturn["vat_return.period_refused"], "01"],
   ] as const)(
-    "puts a refusal naming %s under that field alone until it changes",
-    async (name, sentence, changed) => {
+    "puts a refusal from %s under %s alone until that field changes",
+    async (locale, name, sentence, changed) => {
+      setLocale(locale);
       const el = await mount(
         stubApi(() =>
           Promise.reject({ code: "management.request_invalid", params: { field: name } }),
@@ -262,7 +270,7 @@ describe("dashboard-vat-return-screen", () => {
       await press(el);
 
       for (const other of ["year", "period", "declarationType"]) {
-        expect(field(el, other).error).toBe(other === name ? t(sentence) : "");
+        expect(field(el, other).error).toBe(other === name ? sentence : "");
       }
       expect(await bottom(el)).toBeNull();
       expect(button(el).disabled).toBe(false);
@@ -493,6 +501,23 @@ describe("dashboard-vat-return-screen", () => {
       expect(button(el).loading).toBe(false);
       expect(api.downloadVatCorrections).toHaveBeenCalledOnce();
     });
+  });
+
+  it.each([
+    ["ca-ES", "aquest fitxer"],
+    ["ca-ES-valencia", "este fitxer"],
+  ] as const)("shows the VAT return controls and guidance in %s", async (locale, file) => {
+    setLocale(locale);
+    const el = await mount();
+    expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe(
+      catalanVatReturn["vat_return.title"],
+    );
+    expect(el.shadowRoot!.querySelector(".intro")!.textContent).toContain(file);
+    expect(field(el, "period").options[0]!.label).toBe("1r trimestre (1T)");
+    expect(field(el, "declarationType").options[3]!.label).toBe(
+      catalanVatReturn["vat_return.type_I"],
+    );
+    expect(correctionsButton(el).textContent?.trim()).toBe("Descarrega les correccions (XLSX)");
   });
 
   it("names the months and the declaration types in Spanish", async () => {
