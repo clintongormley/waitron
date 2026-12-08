@@ -549,6 +549,7 @@ describe("till-app: giving away a dish", () => {
     const order = await openTable4(el);
     await requestComp(el, order, 1);
     expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
     expect(banner(el)!.textContent).toBe(t("adjust.reasons_error"));
   });
 
@@ -1212,6 +1213,7 @@ describe("till-app: answers that arrive after the flow moved on", () => {
     reasons.resolve([complaint]);
     await flush(el);
     expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
   });
 
   it("sends one preview while one is out, and none of its answer reaches a closed dialog", async () => {
@@ -3111,6 +3113,7 @@ describe("till-app: service cancellation consent", () => {
     });
     await flush(el);
     expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
     expect(api.listAdjustmentReasons).not.toHaveBeenCalled();
     expect(cancelDialog(el)?.name).toBe("Wine");
   });
@@ -5249,6 +5252,7 @@ describe("table adjustments retain bill editing authority", () => {
     const order = await openTable4(el);
     await requestComp(el, order, 1);
     expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
     expect(api.listAdjustmentReasons).not.toHaveBeenCalled();
     expect(api.previewAdjustment).not.toHaveBeenCalled();
     expect(banner(el)?.textContent).toBe(codeMessage("draft.out_of_date"));
@@ -5267,6 +5271,7 @@ describe("table adjustments retain bill editing authority", () => {
     resolve([complaint]);
     await flush(el);
     expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
     expect(el.api.previewAdjustment).not.toHaveBeenCalled();
   });
 
@@ -5408,6 +5413,7 @@ describe("table adjustment reason-read identity", () => {
     await flush(el);
     expect(banner(el)).toBeNull();
     expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
     expect(replacement.listAdjustmentReasons).not.toHaveBeenCalled();
   });
 });
