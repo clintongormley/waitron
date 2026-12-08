@@ -299,6 +299,23 @@ describe("recovery after a crash (design §8 test 13)", () => {
     expect(provided!.saleId).not.toBeNull();
   });
 
+  it("two passes at once settle a captured card once, both without errors", async () => {
+    venue.db.run(
+      sql`update bill_payments set state = 'failed', failed_at = ${new Date().toISOString()} where state = 'pending'`,
+    );
+    const billId = await tabWith(venue, "Seafood rice");
+    venue.card.crashNextCollect("captured");
+    expect((await cardContribution(billId, "35.00")).status).toBe(500);
+    const [payment] = await paymentRows(venue, billId);
+
+    const passes = await Promise.all([settle(), settle()]);
+
+    expect(passes.map((pass) => pass.errors)).toEqual([[], []]);
+    expect(passes.reduce((sum, pass) => sum + pass.received, 0)).toBe(1);
+    expect(await stateOf(payment!.id)).toBe("received");
+    expect(fiscalRecordCount(venue, billId)).toBe(1);
+  });
+
   it("files the invoice under the device that took the payment, not the loop's", async () => {
     const billId = await tabWith(venue, "Seafood rice");
     await capturedPendingPayment(venue, billId, 3500);
