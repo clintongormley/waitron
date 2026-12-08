@@ -16,6 +16,7 @@ import {
   factLines,
   finishesOnTap,
   offeredReasons,
+  namedCount,
   partial,
   quickPercents,
   reasonKinds,
@@ -389,13 +390,10 @@ export class TillDiscountSheet extends LitElement {
     if (this.step === "reasons") return this.backLabel;
     const reason = this.reason!.name;
     const dish = this.target!.name;
-    return this.#counted()
-      ? fill(t("cancel.answer_back"), {
-          answer: reason,
-          n: quantityText(this.#countValue()),
-          dish,
-        })
-      : fill(t("discount.reason_back"), { reason, dish });
+    const n = namedCount({ target: this.target!, extraId: null, count: this.count });
+    return n === null
+      ? fill(t("discount.reason_back"), { reason, dish })
+      : fill(t("cancel.answer_back"), { answer: reason, n: quantityText(n), dish });
   }
 
   #reasonsStep() {
