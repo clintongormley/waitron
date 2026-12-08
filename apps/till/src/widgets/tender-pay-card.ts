@@ -14,7 +14,6 @@ import type { CollectCardDetail, ConfirmPaymentDetail, TillTenderPay, View } fro
 import "./reader-picker.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 
-export { tipEntryStyles } from "./tender-pay-tip.js";
 export { typedAmountEntryStyles } from "./till-amount-entry.js";
 
 export type SimulationOutcome = NonNullable<CollectCardDetail["simulationOutcome"]>;

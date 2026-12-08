@@ -32,10 +32,10 @@ import type { StringKey } from "../i18n/strings.js";
 import { receiptLanguageLabel } from "./receipt-language.js";
 import {
   TenderPayCard,
-  tipEntryStyles,
   typedAmountEntryStyles,
   type SimulationOutcome,
 } from "./tender-pay-card.js";
+import { tipEntryStyles } from "./tender-pay-tip.js";
 import { TenderPayHold } from "./tender-pay-hold.js";
 import { padInputFor, pressIfEnabled } from "../state/pad-keys.js";
 import { StoreChangeController } from "../state/store-controller.js";

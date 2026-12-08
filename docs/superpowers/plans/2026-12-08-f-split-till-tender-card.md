@@ -29,7 +29,9 @@ and the state ownership described below, in Lane F’s `questions.md`. [Backlog]
   trigger its redraw, so this split makes an exception to the 2 December rule of moving data,
   actions and display together. Card receives eight writable values, four read-only values
   and twelve callbacks. It also uses sixteen public host members. Hold receives two writable
-  values, one read-only value and five callbacks, and uses five public host members.
+  values, one read-only value and five callbacks, and uses five public host members directly
+  plus its update request through FormFeedback. Card supplies the existing typed-amount styles
+  through its export. Pay applies them in its own style list.
 - [ ] Move opening, editing, confirming and rendering the Hold dialog to `tender-pay-hold.ts`.
   Keep the label, draft scope and existing Hold button on Pay. Reuse its `wt-dialog`, `wt-input`,
   button and form message. The existing Hold browser cases check the trimmed optional label and
