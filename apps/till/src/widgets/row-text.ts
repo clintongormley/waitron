@@ -22,8 +22,8 @@ export function rowNote(note: string | null | undefined): TemplateResult | typeo
     : nothing;
 }
 
-/** The text cells an order row draws — quantity, name, second line and price — shared by the new
- * dishes' rows and the sent ones. Each row's own sheet lays the cells out. */
+/** The text cells an order row draws — quantity, name, second line and price — and the columns they
+ * sit in, shared by the new dishes' rows and the sent ones. */
 export const rowTextStyles = css`
   ${dotPartStyles}
 
