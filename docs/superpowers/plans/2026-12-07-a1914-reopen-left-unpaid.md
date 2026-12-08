@@ -159,18 +159,33 @@ Left unpaid whose party has closed (drawing R1; a Counter bill gets no tile, R6)
 
 **The steps, as drawn** (drawing README, "The steps"):
 
-1. **The tile (R1).** A third row tile under Full invoice instead and Close as deferred payment:
-   **Reopen bill**, icon `menu-map` (the folded floor map, `packages/ui/src/components/wt-icon.ts:108`;
-   `undo` is the Refund arrow on `bf` 1 and `be`), hint "back to a table". At phone width every
-   tile's hint sits under its label, set in the window's own styles beside the cap it already lifts
-   (`find-bill-dialog.ts:83-87`), not in `wt-choice-tile`; above phone width the hint keeps the
-   tile's own rule (end of the label's line).
+1. **The tile (R1).** A third row tile under Full invoice instead and Defer payment: **Reopen
+   bill**, icon `menu-map` (the folded floor map, `packages/ui/src/components/wt-icon.ts:108`;
+   `undo` is the Refund arrow on `bf` 1 and `be`). Owner, 7 Dec 21:47: "So instead of "close
+   as....", just "Defer payment" and "Reopen bill" no need for "pay later" or "back to a table"".
+   So neither Defer payment nor Reopen bill carries a hint, and "Close as deferred payment" becomes
+   "Defer payment" / «Aplazar el pago» wherever it is a button or title (Pay, Find a bill, the
+   question's heading `deferred_close.title`, the staff guide). Full invoice instead keeps its
+   hint; at phone width it sits under its label, set in the window's own styles beside the cap it
+   already lifts (`find-bill-dialog.ts:83-87`), not in `wt-choice-tile`; above phone width the hint
+   keeps the tile's own rule (end of the label's line).
 2. **The tables (R2).** Pressing the tile reads the floor afresh (as the parked-orders list's
    `move-held-order-open` does, `till-app.ts:15251-15254`) and replaces the window's own content:
    its `wt-dialog` heading becomes "Reopen at", the body is `tablePicker`'s list, and one secondary
    **Back** (`action.back`) in `wt-form-actions`, stacked at phone width as the window's own buttons
-   are (`find-bill-dialog.ts:443`), brings the window's body back. One window, one dimming. No "To
-   the counter" row.
+   are (`find-bill-dialog.ts:443`), brings the window's body back. One window, one dimming. Owner,
+   7 Dec 21:48, "Offer the Counter (Recommended)": on a till with a counter zone the list starts
+   with **The counter**, Move this bill's row and words (`table.to_counter`, "The counter" / «El
+   mostrador», `till-table-order-move-panel.ts:87-96`), "Closed" under it when that zone is closed
+   (drawing `R2-counter-390-light.png`). The reopen route takes `{ counter: { zoneId } }` as Move
+   bill does, with Move bill's checks (`refuseBillDestination`: the till takes orders and serves
+   the zone), and moves the reopened bill there with `moveBill`'s counter path inside the same one
+   transaction. A closed party holds no table, so the bill's name on the Counter falls back to the
+   tables the party held when it closed (`parties.table_names`). The question reads "Reopen bill at
+   the counter" (`find_bill.reopen_counter`), and on success the till opens the bill on the Counter
+   as Find a bill opens an unfinished Counter order (`#onFindBillOpen`). From there the bill follows
+   the Counter's own rules: it cannot be marked Left unpaid or reopened again, and the end of the
+   day does not issue it; nothing is added for those.
 3. **The question (R1b).** Tapping a table opens the bill menu's own question,
    `till-cancel-credit-dialog` in `split` mode (`cancel-credit-dialog.ts:499-511`), as its own
    `wt-dialog` over the window, which it dims. Its heading names the tapped table: "Reopen bill at
@@ -180,8 +195,8 @@ Left unpaid whose party has closed (drawing R1; a Counter bill gets no tile, R6)
    at once, sending the table and `seatedRead(table)` for it as the parked-orders list does
    (`held-orders.ts:231`). **Keep the bill** closes the question and leaves the tables in view. A tap
    on a table never files without the question.
-4. **Success (R5).** The till opens the chosen table with the reopened bill on screen. Nothing on
-   that screen is new.
+4. **Success (R5).** The till opens the chosen table, or the Counter, with the reopened bill on
+   screen. Nothing on that screen is new.
 5. **A clash (R4, R4b).** Another till seated the table first: the reopen answers
    `party.out_of_date` (Task 1). The question closes and the window shows its body again with the
    move's existing words ("Someone else changed this table.") as `wt-form-actions`' red line, as
@@ -204,8 +219,10 @@ parked-orders list's rule (`held-orders.ts:385-388`, `:401`): leave out a free t
 does not seat guests, sort by shown name.
 
 Three callers move onto it **in the same change**, so the till has one look for picking a table:
+Reopen bill, and two table pickers that already exist, the parked-orders list and Join a table:
 
-- **Reopen bill** (above), with `pickableTables`, empty sentence "No tables to choose from." (new).
+- **Reopen bill** (above), with `pickableTables`, empty sentence "No tables to choose from." (new),
+  and The counter drawn above the list by the collection window itself.
 - **The parked-orders list**: `#picker` (`held-orders.ts:384-422`) keeps its `wt-dialog`, heading
   and Cancel, and draws `tablePicker` over `pickableTables`; its rows change from centred
   grey-bordered `wt-button`s to tiles, and its empty sentence `held.no_tables` becomes centred
@@ -216,7 +233,7 @@ Three callers move onto it **in the same change**, so the till has one look for 
   place of `.empty`, `:30-33`).
 
 The order screen's Move this bill and Move dishes step keeps its own `tableTargetPicker`
-(`screens/till-table-order-move-panel.ts:68-127`): it carries the **To the counter** row and the
+(`screens/till-table-order-move-panel.ts:68-127`): it carries the **The counter** row and the
 guest counts, and already draws the same tile rows. shared-pieces.md gets an entry for
 `tablePicker`.
 
@@ -264,16 +281,18 @@ rulebook keeper edits DESIGN.md, not this PR's author):
 - *Current drawings, After payment:* add `mockups/2026-12-07-a1914-reopen-left-unpaid/` once the
   owner approves.
 
-**Words** (English and Spanish). Four new strings:
+**Words** (English and Spanish). Four new strings, and one renamed:
 
 | Words | Key (proposed) | Where |
 | --- | --- | --- |
-| back to a table / de nuevo en una mesa | `find_bill.reopen_hint` | the tile's hint |
+| the counter / el mostrador | `find_bill.reopen_counter` | the question's heading for the counter |
 | Reopen at / Reabrir en | `find_bill.reopen_at` | the window's heading while it shows the tables |
 | No tables to choose from. / No hay mesas para elegir. | `find_bill.reopen_no_tables` | Reopen's empty list |
 | Reopen bill at {table} / Reabrir cuenta en {table} | `split.title_named` | the question's heading from Find a bill |
 
-Existing: the tile `split.action` "Reopen bill" / «Reabrir cuenta»; the question's `split.scope`,
+Renamed: `deferred_close.title` "Close as deferred payment" / «Cerrar como pago aplazado» →
+"Defer payment" / «Aplazar el pago»; `deferred_close.title_hint` ("pay later") is removed with the
+hint. Existing: the counter row `table.to_counter`; the tile `split.action` "Reopen bill" / «Reabrir cuenta»; the question's `split.scope`,
 `cancel_credit.keep` and `split.confirm`; `action.back`; `floor.free`, `floor.status_seated`,
 `table.held_by`, `floor.needs_clearing`, `floor.closed`; the parked-orders and Join empty
 sentences `held.no_tables` and `table.no_other_tables`, unchanged words. No new refusal: a stale
@@ -283,7 +302,7 @@ read gets `bill.left_unpaid`'s sentence; a clash gets the move's existing `party
 
 | # | Question | Default | Who |
 | --- | --- | --- | --- |
-| DA1 | Where a reopened bill goes once its party closed | (a) the person picks a free or seated table; (b) back to its own table, refused when taken. Not the counter: it needs a venue counter, turns a table bill into a Counter order, and a Counter order cannot be marked Left unpaid again | owner, with the Task 3 drawing, after lane P passes it |
+| DA1 | Where a reopened bill goes once its party closed | (a) the person picks the counter or a free or seated table; (b) back to its own table, refused when taken. The counter turns a table bill into a Counter order, which cannot be marked Left unpaid or reopened again, and which the end of the day does not issue | decided (a) with the counter, the owner, 7 Dec 21:48: "Offer the Counter (Recommended)" |
 | DA2 | A Counter order issued unpaid with a deposit taken off | (a) keep its plain refund (outside the owner's words); (b) queue Reopen for Counter orders | decided (a), the watcher, 7 Dec 14:42 |
 | DA3 | Permission to reopen a left-unpaid bill | (a) Reopen bill's (`payment.take`); (b) Left unpaid's (`sale.void` with a PIN) | decided (a), the watcher, 7 Dec 14:42: "not a question", Reopen bill keeps `payment.take`, no PIN |
 | DA4 | How `moveBill` takes a bill from a closed party | (i) a narrow option only the reopen sets; (ii) open the bill in the destination party, losing its allergies | decided (i), the watcher (risk trigger), 7 Dec 14:42 |
@@ -374,7 +393,9 @@ of the drawing (§6, Current design), then follows §6:
   `:36`, `:55`; `till-app.ts:5466-5484`). Add one optional field to that read, set only for a
   left-unpaid table bill whose party is closed, as `deferred` is set only when offered, and offer
   the tile from it.
-- `strings.ts`: the four new strings, English and Spanish.
+- `strings.ts`: the four new strings, English and Spanish, and `deferred_close.title` renamed.
+- Server: the reopen route takes the counter; `refuseBillDestination` takes a table or counter;
+  `reopenOnto` moves to either; `counterLabel` falls back to the closed party's recorded tables.
 
 **Failing tests first**, each seen to fail:
 
@@ -384,13 +405,21 @@ of the drawing (§6, Current design), then follows §6:
   not seat guests and sorts by name; no tables gives one `.empty-read-message` with the caller's
   words.
 - `find-bill-dialog` tests: a left-unpaid table bill whose party closed offers the Reopen bill tile
-  with `menu-map`; a Counter bill's window does not (R6); pressing it asks for a floor read and shows
-  "Reopen at", the tiles and Back, and Back brings the body back; with no tables, "No tables to
-  choose from." centred; at phone width every tile's hint is under its label.
+  with `menu-map` and no hint; a Counter bill's window does not (R6); pressing it asks for a floor
+  read and shows "Reopen at", The counter first on a till with one ("Closed" under it when its zone
+  is closed), the tiles and Back, and Back brings the body back; with no tables, "No tables to
+  choose from." centred; at phone width Full invoice instead's hint is under its label.
+- Server: a departed bill whose party closed reopens onto the counter, crediting its receipt, named
+  for its table, in the counter's zone, with nothing sent to the kitchen; the counter is refused for
+  a printed bill not left unpaid or left unpaid while its party is open; a till without take-orders
+  is refused the counter. A second reopen of a Counter order is already refused
+  (`split-after-print.test.ts`, "refuses a counter order").
 - The question: tapping a table opens it with the heading "Reopen bill at Table 2"; Keep the bill
   closes it and the tables stay; Reopen bill sends the reopen with that table; a `party.out_of_date`
   answer closes the question and shows the red line in the window; pressing the tile again reads the
-  floor again and shows the tables with no question; success opens the chosen table (till-app test).
+  floor again and shows the tables with no question; success opens the chosen table (till-app test);
+  The counter asks "Reopen bill at the counter", sends the till's counter zone and opens the bill
+  on the Counter.
 - `cancel-credit-dialog` tests: at phone width its `wt-form-actions` is `stacked`, Keep the bill
   first; above it, not stacked; with no table name (the bill menu) the heading stays "Reopen bill".
 - `held-orders` and `join-with-dialog` tests: their rows are `wt-choice-tile`s and their empty
@@ -463,6 +492,13 @@ table also moves onto `table-picker.ts`, the question gains phone stacking and i
 and Find a bill's read gains one field (§6, Task 3); about 40 lines move from `held-orders.ts` into
 `table-picker.ts`; 450 test lines and more, plus guide and backlog prose. The moved pickers'
 look change goes to the owner with the drawing (README, "Points for the owner" 1).
+
+**Size as built (8 Dec 2026, `git diff --numstat` against main, whole branch with the Counter and
+the owner's tile words):** production +770 / −155, tests +1,286 / −120, guide and docs +107 / −37.
+That is about four times the first estimate's production lines and well past the 3-hour budget for
+a small item. The growth: the Counter as a destination (owner, 7 Dec 21:48), the tile words (21:47),
+the shared table picker, and two other table pickers (parked orders, Join a table) moving onto it,
+as the owner saw in the drawing.
 Risk triggers: fiscal (a corrective filed on a new path); a cross-command guard (`moveBill`'s
 open-party check, which every Move bill passes); concurrency (reopen and move in one transaction
 against a table another till may seat); a by-id read (the bill and the named table). Full review
