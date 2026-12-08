@@ -171,7 +171,7 @@ export function amountEntry(options: AmountEntryOptions) {
     ></wt-price-input>`,
     pad: html`<till-numeric-pad
       ?compact=${options.compact}
-      .locale=${locale}
+      .locale=${options.locale}
       ?inert=${options.disabled}
       .disabled=${options.disabled ?? false}
       .value=${formatDecimalInput(options.padValue ?? options.value, "en")}

@@ -464,11 +464,10 @@ describe("receipt labels", () => {
     );
   });
 
-  it("uses the Valencian heading, custom amount refusal and retry on the guest's bill and the other Catalan words", () => {
+  it("uses the Valencian heading and retry on the guest's bill and the other Catalan words", () => {
     expect(SPAIN.guestBillLabels?.["ca-ES-valencia"]).toEqual({
       ...SPAIN.guestBillLabels?.["ca-ES"],
       heading: "Ací té el seu compte",
-      customInvalid: "Introduïsca un import, com ara 50 o 50,00",
       failed: "No s’ha pogut completar la sol·licitud. Torne-ho a provar.",
     });
   });

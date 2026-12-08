@@ -378,6 +378,8 @@ it("hides a key's spoken name from sight while keeping it in the accessibility t
 });
 
 it("shows a given locale's decimal mark, its keys' names staying in the staff language", async () => {
+  const before = currentLocale();
+  onTestFinished(() => setLocale(before));
   setLocale("en");
   const { el } = await mountWidget<TillNumericPad>("till-numeric-pad", { value: "", locale: "ca" });
   const decimal = el.shadowRoot!.querySelector<HTMLElement>('[data-key="."]')!;

@@ -209,7 +209,9 @@ it("keeps Remove tip plain under the pointer and outlined on keyboard focus", as
   await type(el, "cardTip", "12");
   await click(el, "[data-quiet-pay-tip]");
 
-  const remove = root(el).querySelector("[data-quiet-pay-tip]")!.shadowRoot!.querySelector("button")!;
+  const remove = root(el)
+    .querySelector("[data-quiet-pay-tip]")!
+    .shadowRoot!.querySelector("button")!;
   await userEvent.hover(remove);
   expect.soft(getComputedStyle(remove).borderColor).toBe("rgba(0, 0, 0, 0)");
   expect(getComputedStyle(remove).outlineStyle).toBe("none");
