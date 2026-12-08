@@ -494,7 +494,8 @@ The [Formats rules](../../DESIGN.md#formats) show the approved wording.
 Pass already formatted clock labels to `formatTimeRange`. Use `TIME_RANGE_SEPARATOR` when each
 endpoint needs its own markup, such as a `time` element with a `datetime` attribute.
 For recorded or scheduled shifts, `shortAttendanceLabel` adds the day offset relative to the
-work date. Show `22:00–02:00 (+1)` when a dated shift ends the next day. For recurring opening
+work date, or the shift’s start date if the work date is unavailable. Show `22:00–02:00 (+1)`
+when a dated shift ends the next day. For recurring opening
 hours, menu periods and staffing demand, show the clock pair as `22:00–02:00`.
 
 Calendar and attendance day headings use `formatBusinessDate`. On phone Calendar the whole date

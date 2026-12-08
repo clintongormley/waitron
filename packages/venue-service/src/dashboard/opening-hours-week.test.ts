@@ -216,6 +216,7 @@ describe("Opening hours week", () => {
     const bar = [...trackElement.querySelectorAll(".block")].find((block) =>
       block.textContent?.includes(range),
     )!;
+    expect(getComputedStyle(bar.querySelector(".text")!).visibility).toBe("visible");
     const walker = document.createTreeWalker(bar, NodeFilter.SHOW_TEXT);
     let node = walker.nextNode();
     while (node && !node.textContent?.includes(range)) node = walker.nextNode();

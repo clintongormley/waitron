@@ -7,7 +7,10 @@ export const wallTime = (instant: string, offset: number): string =>
 export function shiftTime(s: RotaWeek["shifts"][number]): string {
   const start = storedAttendanceTime(s.startsAt, s.startsOffsetMinutes);
   const end = storedAttendanceTime(s.endsAt, s.endsOffsetMinutes);
-  return formatTimeRange(start.slice(11, 16), shortAttendanceLabel(end, start.slice(0, 10)));
+  return formatTimeRange(
+    shortAttendanceLabel(start, s.businessDay),
+    shortAttendanceLabel(end, s.businessDay),
+  );
 }
 export function minuteTime(minute: number, cutover: string): string {
   const n = (minute + Number(cutover.slice(0, 2)) * 60 + Number(cutover.slice(3))) % 1440;

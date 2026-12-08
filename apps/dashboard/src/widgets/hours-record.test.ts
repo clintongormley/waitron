@@ -202,6 +202,30 @@ it.each([
     expect(text).toContain(day);
     expect(text).toContain("02:30 +02:00–02:30 +01:00");
     expect(text).toContain("23:00–01:00 (+1)");
+
+    el.view = {
+      ...view,
+      days: [
+        {
+          date: "2026-10-24",
+          workedMinutes: 330,
+          sessions: [
+            {
+              ...shift,
+              workDate: "2026-10-24",
+              startedAt: "2026-10-24T20:00:00Z",
+              endedAt: "2026-10-25T01:30:00Z",
+              startOffsetMinutes: 120,
+              endOffsetMinutes: 60,
+            },
+          ],
+        },
+      ],
+    };
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-day]")!.textContent).toContain(
+      "22:00–02:30 +01:00 (+1)",
+    );
   },
 );
 
