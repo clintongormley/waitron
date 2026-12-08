@@ -167,7 +167,7 @@ describe("stripe-add-reader", () => {
     expect(input.placeholder).toBe(t("payments.stripe.reader_id_hint"));
   });
 
-  it.each(["en", "ca-ES", "ca-ES-valencia"])(
+  it.each(["en", "es", "ca-ES", "ca-ES-valencia"])(
     "puts a reader id Stripe does not know under the Reader ID field, leaving Save working in %s",
     async (locale) => {
       setLocale(locale);
@@ -189,9 +189,12 @@ describe("stripe-add-reader", () => {
       await setInput(el, "reader-id", "tmr_bad");
       await add(el);
 
-      await vi.waitFor(() =>
-        expect(fieldError(el, "reader-id")).toBe(words["payments.stripe.reader_id_unknown"]),
-      );
+      const message =
+        locale === "en"
+          ? "Stripe reader ID not found."
+          : words["payments.stripe.reader_id_unknown"];
+      await vi.waitFor(() => expect(fieldError(el, "reader-id")).toBe(message));
+      expect(message).toMatch(/\.$/u);
       expect(fieldError(el, "reader-name")).toBe("");
       expect(await bottomOf(el)).toBe("");
       expect(addDisabled(el)).toBe(false);

@@ -924,7 +924,9 @@ describe("reader discovery and status", () => {
     q(el, "[data-test=adopt-v-1]")!.click();
     await flush(el);
     expect(api.adoptReader).not.toHaveBeenCalled();
-    expect(q(el, "[data-test=name-v-1]")!.shadowRoot!.textContent).toContain("Enter a reader name");
+    expect(q(el, "[data-test=name-v-1]")!.shadowRoot!.textContent).toContain(
+      "The reader has no name.",
+    );
     expect(await bottomOf(el, "reader-discovery")).toBe("");
     expect(isDisabled(el, "adopt-v-1")).toBe(true);
     expect(q(el, "wt-form-error-summary")).toBeNull();
@@ -1159,7 +1161,7 @@ describe("reader discovery and status", () => {
     await flush(el);
     expect(api.saveReader).not.toHaveBeenCalled();
     expect(q(el, "[data-test=edit-reader-name]")!.shadowRoot!.textContent).toContain(
-      "Enter a reader name",
+      "The reader has no name.",
     );
     changeName(el, "[data-test=edit-reader-name]", "Garden");
     vi.mocked(api.listReaders).mockRejectedValue({ code: "server.internal" });

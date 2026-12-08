@@ -23,7 +23,7 @@ const en = {
   "payments.stripe.reader_name": "Reader name",
   "payments.stripe.reader_id": "Reader ID",
   "payments.stripe.reader_id_hint": "Starts with tmr_",
-  "payments.stripe.reader_id_unknown": "Stripe has no reader with this ID",
+  "payments.stripe.reader_id_unknown": "Stripe reader ID not found.",
   "payments.stripe.reader_name_required": "The reader has no name.",
   "payments.stripe.reader_id_required": "The Stripe reader ID is missing.",
   "payments.stripe.save": "Save",
@@ -51,7 +51,7 @@ const es: Record<keyof typeof en, string> = {
   "payments.stripe.reader_name": "Nombre del lector",
   "payments.stripe.reader_id": "ID del lector",
   "payments.stripe.reader_id_hint": "Empieza por tmr_",
-  "payments.stripe.reader_id_unknown": "Stripe no tiene ningún lector con este ID",
+  "payments.stripe.reader_id_unknown": "No se encontró el ID en Stripe.",
   "payments.stripe.reader_name_required": "El lector no tiene nombre.",
   "payments.stripe.reader_id_required": "Falta el ID del lector Stripe.",
   "payments.stripe.save": "Guardar",
@@ -63,7 +63,7 @@ const ca = {
   "payments.stripe.reader_name": "Nom del lector",
   "payments.stripe.reader_id": "ID del lector",
   "payments.stripe.reader_id_hint": "Comença per tmr_",
-  "payments.stripe.reader_id_unknown": "Stripe no té cap lector amb aquest ID",
+  "payments.stripe.reader_id_unknown": "No s’ha trobat l’ID a Stripe.",
   "payments.stripe.reader_name_required": "El lector no té nom.",
   "payments.stripe.reader_id_required": "Falta l’ID del lector Stripe.",
   "payments.stripe.save": "Desa",
@@ -72,7 +72,6 @@ const ca = {
 
 const valencia = {
   "payments.stripe.add_reader_heading": "Afig un lector Stripe",
-  "payments.stripe.reader_id_unknown": "Stripe no té cap lector amb este ID",
   "payments.stripe.save": "Guarda",
 } satisfies Partial<Record<keyof typeof ca, string>>;
 
