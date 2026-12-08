@@ -113,7 +113,7 @@ it.each(["missing", "partial"])(
     if (draft === "missing") {
       await expect
         .poll(() => street.shadowRoot!.querySelector('[role="status"]')?.textContent)
-        .toContain("Enter it by hand");
+        .toBe("Could not fill that address.");
       expect(street.value).toBe("Calle Mayor");
       expect(postal.value).toBe("28001");
     } else {
