@@ -61,7 +61,7 @@ registerCatalogue({
     "modules.add": "Añadir un módulo",
     "modules.category": "Categoría",
     "modules.all_categories": "Todas las categorías",
-    "modules.providers": "Proveedores de tarjeta",
+    "modules.providers": "Proveedores de tarjetas",
     "modules.state": "Estado",
     "modules.enabled": "Habilitado",
     "modules.disabled": "Deshabilitado",
