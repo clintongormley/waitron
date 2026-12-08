@@ -273,7 +273,9 @@ describe("till-paid-screen", () => {
     const el = await mount({
       next: t("paid.items_next_guest"),
       payRest: fill(t("paid.pay_the_rest"), { amount: "43,20\u00a0€" }),
-      backToTable: fill(t("paid.counter_back_order"), { place: "pedido 12" }),
+      backToTable: fill(t("paid.counter_back_order"), {
+        place: fill(t("find_page.order_number"), { number: "12" }),
+      }),
       slip: { print: () => {} },
     });
     el.toggleAttribute("data-counter-paid", true);
@@ -299,7 +301,9 @@ describe("till-paid-screen", () => {
       {
         next: fill(t("paid.pay_the_rest"), { amount: "43,20\u00a0€" }),
         payRest: t("paid.another_amount"),
-        backToTable: fill(t("paid.back_to"), { place: "Mesa 4" }),
+        backToTable: fill(t("paid.back_to"), {
+          place: fill(t("floor.table_title"), { table: "4" }),
+        }),
         slip: { print: () => {} },
       },
       guests,
