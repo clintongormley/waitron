@@ -12,6 +12,11 @@ export function trimQuantity(quantity: string): string {
   return quantity.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
 }
 
+/** `quantity` when it is a count of whole portions, such as "2"; null otherwise. */
+export function wholePortions(quantity: string | null | undefined): string | null {
+  return /^[1-9]\d*$/.test(quantity ?? "") ? quantity! : null;
+}
+
 export function quantityText(quantity: string, unitName?: Record<string, string> | null): string {
   const unit = unitName == null ? "" : ` ${snapshotDescriptionFor(unitName, "")}`;
   return `${formatDecimalInput(trimQuantity(quantity), currentLocale())}${unit}`;

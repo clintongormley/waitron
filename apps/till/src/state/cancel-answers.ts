@@ -12,8 +12,7 @@ import {
 } from "@waitron/shared";
 import type { CancellationRead } from "../api/line-cancel-types.js";
 import { discountedLineIds, inSetMenu } from "./recall-offer.js";
-import { wholePortions } from "./discount-answers.js";
-import { trimQuantity } from "../widgets/dish-format.js";
+import { trimQuantity, wholePortions } from "../widgets/dish-format.js";
 
 export type CancelOutcome = "keep_charge" | "remove_charge" | "refund";
 

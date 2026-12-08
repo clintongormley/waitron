@@ -10,6 +10,7 @@ import { parseDecimalInput } from "@waitron/ui";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { money, replacesSentence } from "./discount-check-words.js";
+import { wholePortions } from "../widgets/dish-format.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { AdjustmentChoice, AdjustTarget } from "../widgets/adjustment-dialog.js";
 import type {
@@ -111,11 +112,6 @@ export function namedCount(
   return isBill(state.target) || covered.extra === true || covered.weighed === true
     ? null
     : wholePortions(covered.quantity);
-}
-
-/** `quantity` when it is a count of whole portions, such as "2"; null otherwise. */
-export function wholePortions(quantity: string | null | undefined): string | null {
-  return /^[1-9]\d*$/.test(quantity ?? "") ? quantity! : null;
 }
 
 function action(state: DiscountState): Exclude<AdjustmentAction, "cancel"> {
