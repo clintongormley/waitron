@@ -24,11 +24,13 @@ import {
   printAgainRow,
   printStatusShown,
   receiptScreenStyles,
-  refundRow,
   renderReceiptScreen,
   takenOffByNote,
+  type EndLineParts,
+  NO_END_PARTS,
+  focusEndLine,
 } from "./till-receipt-screen.js";
-import "./till-receipt-full-invoice.js";
+import { ticketActions, type TicketActions } from "../widgets/ticket-actions.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import {
   renderOpenInvoiceEmailDialog,
@@ -86,8 +88,11 @@ export class TillTicketView extends LitElement {
   /** With `saleId`, offers a past receipt's Make it a full invoice. */
   @property({ attribute: false }) fullInvoiceApi?: TillReceiptFullInvoice["api"];
   @property() saleId = "";
+  /** With `saleId`, offers a past full invoice's Change customer. */
+  @property({ attribute: false }) customerChangeApi?: TicketActions["customerChangeApi"];
   /** How a full invoice just made from a receipt went, shown above it. */
   @property() fullInvoiceLine = "";
+  @property({ attribute: false }) fullInvoiceLineParts: EndLineParts = NO_END_PARTS;
   /** A full invoice made from this receipt during this sign-in when the till did not open it. */
   @property() fullInvoiceMade = "";
   /** True only while the issuance-time original action remains available on this completion screen. */
@@ -95,7 +100,6 @@ export class TillTicketView extends LitElement {
   @property({ attribute: false }) originalReceiptPrint?: OriginalReceiptPrint;
   @property({ type: Boolean }) originalReceiptBusy = false;
   @property({ type: Boolean }) originalReceiptReadFailed = false;
-  /** Whether this caller may request receipt print jobs. */
   @property({ type: Boolean }) canPrintReceipt = true;
   /** Whether this device may expose the manual no-sale cash-drawer action. */
   @property({ type: Boolean }) canOpenDrawer = true;
@@ -133,19 +137,11 @@ export class TillTicketView extends LitElement {
     this.shadowRoot?.querySelector("till-receipt-full-invoice")?.read();
   }
 
-  /** Where focus goes when Make it a full invoice's details close over this ticket: the line
-   * saying how it went, else the offer, else the top bar's Back. */
-  async focusFullInvoice(): Promise<void> {
+  /** Where focus goes when Make it a full invoice's details close over this ticket: the end line's
+   * `control` when named and drawn, else the line saying how it went, else the offer, else Back. */
+  async focusFullInvoice(control?: string): Promise<void> {
     await this.updateComplete;
-    const root = this.shadowRoot!;
-    const line = root.querySelector<HTMLElement>("[data-full-invoice-line]");
-    if (line !== null) return line.focus({ focusVisible: false } as FocusOptions);
-    const offer = root.querySelector("till-receipt-full-invoice");
-    await offer?.updateComplete;
-    (
-      offer?.shadowRoot!.querySelector<HTMLElement>("wt-choice-tile") ??
-      root.querySelector("wt-top-bar")?.shadowRoot?.querySelector<HTMLElement>("wt-button")
-    )?.focus();
+    await focusEndLine(this.shadowRoot!, control);
   }
 
   #documentChoice(document: "receipt" | "invoice"): void {
@@ -927,7 +923,6 @@ export class TillTicketView extends LitElement {
 
   #renderFound() {
     const r = this.result;
-    const failedButSuperseded = this.#failedButSuperseded();
     const choosesPrinter = this.invoicePrintersEnabled && this.canPrintReceipt;
     const open = choosesPrinter ? this.documentPrinterOpen : undefined;
     const printer = this.receiptEquipment?.resolved?.name ?? this.deviceReceiptPrinter;
@@ -935,30 +930,31 @@ export class TillTicketView extends LitElement {
       this.printAgainOn = r.invoiceNumber;
       return choosesPrinter ? this.#toggleDocumentPrinter() : this.#reprint();
     });
-    const giveBack = () =>
-      this.dispatchEvent(new CustomEvent("give-back-open", { bubbles: true, composed: true }));
     return renderReceiptScreen({
       heading: r.invoiceNumber,
       found: this.found,
       backLabel: t(this.backKey),
       back: () =>
         this.dispatchEvent(new CustomEvent("back-to-find-bill", { bubbles: true, composed: true })),
-      body: html`${fullInvoiceLineNote(this.fullInvoiceLine)}
+      body: html`${fullInvoiceLineNote(this.fullInvoiceLine, this.fullInvoiceLineParts)}
       ${renderReceipt(r, r.locale ?? this.invoiceLocale)} ${this.#receiptNotes(choosesPrinter)}
       ${takenOffByNote(r)}`,
       choices: this.#renderDocumentPrinter(),
-      foot: html`${this.#receiptPrintActions(failedButSuperseded, choosesPrinter ? nothing : printAgain)}
-      ${choosesPrinter ? printAgain : nothing}
-      ${
-        r.invoiceType === "F2" && r.credits === undefined
-          ? html`<till-receipt-full-invoice
-              .api=${this.fullInvoiceApi}
-              .saleId=${this.saleId}
-              .made=${this.fullInvoiceMade}
-            ></till-receipt-full-invoice>`
-          : nothing
-      }
-      ${this.refundable ? refundRow(this.refundableTenders, giveBack) : nothing}`,
+      foot: ticketActions({
+        result: r,
+        printActions: this.#receiptPrintActions(
+          this.#failedButSuperseded(),
+          choosesPrinter ? nothing : printAgain,
+        ),
+        printAgain: choosesPrinter ? printAgain : nothing,
+        fullInvoiceApi: this.fullInvoiceApi,
+        customerChangeApi: this.customerChangeApi,
+        saleId: this.saleId,
+        fullInvoiceMade: this.fullInvoiceMade,
+        refundable: this.refundable,
+        refundableTenders: this.refundableTenders,
+        host: this,
+      }),
     });
   }
 
@@ -967,7 +963,7 @@ export class TillTicketView extends LitElement {
     const r = this.result;
     const documentPrinter = this.#renderDocumentPrinter();
     return html`
-      ${fullInvoiceLineNote(this.fullInvoiceLine)}
+      ${fullInvoiceLineNote(this.fullInvoiceLine, this.fullInvoiceLineParts)}
       ${renderReceipt(r, r.locale ?? this.invoiceLocale)}
       ${this.#receiptNotes(documentPrinter !== nothing)} ${documentPrinter} ${takenOffByNote(r)}
       <div class="receipt-actions" ?data-beside-print=${documentPrinter !== nothing}>

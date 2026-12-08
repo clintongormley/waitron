@@ -1,9 +1,5 @@
-import {
-  customerColumns,
-  formatInvoiceNumber,
-  sameCustomer,
-  storedCounterparty,
-} from "@waitron/core";
+import { customerColumns, formatInvoiceNumber, storedCounterparty } from "@waitron/core";
+import { sameCustomer } from "@waitron/country-packs";
 import type { RecipientIdentifierType } from "@waitron/country";
 import {
   type Transaction,

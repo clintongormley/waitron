@@ -293,6 +293,17 @@ export class TillInvoiceDetailsFields extends LitElement {
     return this.#scope?.isDirty() === true;
   }
 
+  /** The identifier as typed, unchecked. */
+  get identifier(): RecipientIdentifier {
+    return this.identifierType === "tax-number"
+      ? { taxId: this.taxId }
+      : {
+          taxId: this.taxId,
+          identifierType: this.identifierType,
+          identifierCountryCode: this.identifierCountryCode,
+        };
+  }
+
   /** A check found an invalid field that is still invalid. */
   get failed(): boolean {
     return this.#feedback.attempted && Object.values(this.#errors()).some(Boolean);
@@ -411,8 +422,13 @@ export class TillInvoiceDetailsFields extends LitElement {
     this.#release();
   }
 
+  /** Focuses the tax number with the caret after it: focus handed into the field selects its
+   * text, and a key pressed then would replace the whole number. */
   focusTaxId(): void {
-    this.querySelector<HTMLElement>("wt-input[name=taxId]")?.focus();
+    const field = this.querySelector<HTMLElement>("wt-input[name=taxId]");
+    field?.focus();
+    const input = field?.shadowRoot?.querySelector("input");
+    input?.setSelectionRange(input.value.length, input.value.length);
   }
 
   #release(): void {

@@ -16,7 +16,7 @@ import type { AuthzInput } from "@waitron/identity";
 import { AppError, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
 import {
   checkCorrectiveDelivery,
-  readCorrectiveChoice,
+  readCorrectiveChoices,
   readSentCorrective,
   readShownCorrectiveDelivery,
   sendFiledCorrective,
@@ -29,6 +29,7 @@ import type { InvoiceDeliveryAttempt } from "./invoice-delivery-status.js";
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
 import { openCorrectionOf } from "./invoice-correction-legs.js";
 import { moveToCustomer } from "./customer-reissue.js";
+import { withEmailFailure, type EmailFailure } from "./unsent-email-cause.js";
 import { storedInvoiceRecipient, type InvoiceRecipient } from "./invoice-selection.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
@@ -62,13 +63,20 @@ export interface CustomerChangeView {
   /** A reason the write would refuse a paid invoice: with `offered`, money moving on the invoice
    * now; without, the invoice's history. */
   refusal?: { code: string };
+  /** Whether a press keeping the customer's identifier moves the invoice too, as one holding a
+   * correction by differences does. */
+  alwaysMoves: boolean;
   delivery: CorrectiveChoice;
+  /** What the form offers for the new invoice of a move: as `delivery`, but by default never to
+   * the address the original went to, which is the old customer's ({@link moveToCustomer}). */
+  moveDelivery: CorrectiveChoice;
 }
 
 interface FiledDocument {
+  saleId: string;
   number: string;
   customer: string | null;
-  sent: InvoiceDeliveryAttempt | null;
+  sent: (InvoiceDeliveryAttempt & { emailFailure?: EmailFailure }) | null;
 }
 
 /** What a change filed, as its answer shows it: a details fix, or a credit and a new invoice. */
@@ -123,9 +131,11 @@ async function offersChange(
 ): Promise<{
   correctable: CustomerCorrectable | null;
   offered: boolean;
+  /** Offered only as a move, whatever the customer's identifier. */
+  moves: boolean;
   refusal: AppError | null;
 }> {
-  const none = { correctable: null, offered: false, refusal: null };
+  const none = { correctable: null, offered: false, moves: false, refusal: null };
   if (sale.correctsSaleId !== null && !sale.replacesOriginal) return none;
   if (!(await isPaid(tx, ids))) return none;
   const refused = (error: unknown) => {
@@ -135,12 +145,12 @@ async function offersChange(
   try {
     const correctable = await requireCustomerCorrectable(tx, target);
     await requireTaxpayerDomicile(tx);
-    return { correctable, offered: true, refusal: null };
+    return { correctable, offered: true, moves: false, refusal: null };
   } catch (error) {
     if (!moves(error)) return refused(error);
   }
   return previewCustomerReissue(tx, deps.backend, ids.saleId, cfg.nodeId).then(
-    () => ({ ...none, offered: true }),
+    () => ({ ...none, offered: true, moves: true }),
     refused,
   );
 }
@@ -162,13 +172,22 @@ export async function readCustomerChange(
     })
     .from(sales)
     .where(eq(sales.id, ids.saleId));
-  const delivery = await readCorrectiveChoice(tx, deps, cfg, device, ids.contactId);
+  const { choice: delivery, withoutEmail } = await readCorrectiveChoices(
+    tx,
+    deps,
+    cfg,
+    device,
+    ids.contactId,
+  );
+  const moveDelivery = { ...delivery, ...withoutEmail };
   if (sale!.counterpartyTaxId === null) {
     return {
       customer: null,
       latestNumber: await readInvoiceNumber(tx, ids.saleId),
       offered: false,
+      alwaysMoves: false,
       delivery,
+      moveDelivery,
     };
   }
   const target = await correctionTargetFor(tx, ids.saleId);
@@ -182,7 +201,9 @@ export async function readCustomerChange(
     latestNumber: await readInvoiceNumber(tx, latest),
     offered,
     ...(refusal !== null && { refusal: { code: refusal.code } }),
+    alwaysMoves: checked.moves,
     delivery,
+    moveDelivery,
   };
 }
 
@@ -254,6 +275,7 @@ export async function changeCustomer(
 /** The answer to the press that filed `filed`. */
 export async function readCustomerChangeOutcome(
   tx: Transaction,
+  deps: Pick<CustomerChangeDeps, "invoiceEmailAvailable">,
   cfg: DeviceRequestConfig,
   filed: CustomerChangeFiled,
 ): Promise<CustomerChangeOutcome> {
@@ -264,9 +286,10 @@ export async function readCustomerChangeOutcome(
     filed.correctiveSaleId,
   );
   const corrective = {
+    saleId: filed.correctiveSaleId,
     number: sent!.invoiceNumber,
     customer: sent!.customerName,
-    sent: sent!.delivery,
+    sent: await withEmailFailure(tx, deps, filed.correctiveSaleId, sent!.delivery),
   };
   if (filed.invoiceSaleId === undefined) return { kind: "details", corrective };
   const invoice = await readSentCorrective(
@@ -279,9 +302,10 @@ export async function readCustomerChangeOutcome(
     kind: "reissued",
     corrective,
     invoice: {
+      saleId: filed.invoiceSaleId,
       number: invoice!.invoiceNumber,
       customer: invoice!.customerName,
-      sent: invoice!.delivery,
+      sent: await withEmailFailure(tx, deps, filed.invoiceSaleId, invoice!.delivery),
     },
   };
 }

@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import {
   deviceProfiles,
   devices,
   floorZones,
   invoiceDeliveries,
+  outgoingMail,
   sales,
   taxpayer,
   withTransaction,
@@ -28,6 +29,12 @@ import type { Hono } from "hono";
 import { readBillEditState } from "./bill-editing.js";
 import { DEVICE_COOKIE } from "./device-session.js";
 import { settleInvoiceEmail, startInvoiceEmail } from "./invoice-delivery.js";
+import { invoiceMail } from "./invoice-mail.js";
+import type { InvoiceDeliveryAttempt } from "./invoice-delivery-status.js";
+import { runMailPass, type MailTransport } from "./mail-sender.js";
+import { VENUE_SERVICE } from "./modules.js";
+import type { ReceiptDocumentInput } from "./receipt-document.js";
+import { withEmailFailure } from "./unsent-email-cause.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 import { correctCustomer, replaceRefused } from "./testing/customer-fix.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
@@ -148,6 +155,38 @@ const deliveriesOf = (saleId: string) =>
     })
     .from(invoiceDeliveries)
     .where(eq(invoiceDeliveries.saleId, saleId));
+
+/** Mail job passes, `send` answering for the box's SMTP server (the real sender, to a closed local
+ * port, when absent), until `deliveryId` leaves `queued`; the status it ends with. */
+async function mailUntilEnded(deliveryId: string, send?: MailTransport) {
+  for (let pass = 0; pass < 20; pass++) {
+    const [row] = await venue.db
+      .select({ status: invoiceDeliveries.status })
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.id, deliveryId));
+    if (row!.status !== "queued") return row!.status;
+    await runMailPass({
+      db: venue.db,
+      owners: [
+        invoiceMail({
+          db: venue.db,
+          readDocument: async () => ({}) as ReceiptDocumentInput,
+          render: async () => ({ subject: "Invoice", text: "Invoice attached" }),
+        }),
+      ],
+      now: () => new Date(),
+      isPrimary: () => true,
+      signal: new AbortController().signal,
+      resolveDelivery: async () => ({
+        mode: "smtp",
+        smtp: { url: "smtp://127.0.0.1:1", from: "sender@example.test" },
+      }),
+      log: () => {},
+      ...(send && { send }),
+    });
+  }
+  throw new Error(`delivery ${deliveryId} stayed queued`);
+}
 
 /** The one corrective `saleId` holds. */
 async function onlyCorrectiveOf(saleId: string): Promise<string> {
@@ -313,6 +352,24 @@ describe("GET /api/transactions/:saleId/customer-change", () => {
     expect(await saleCount()).toBe(before + 2);
   });
 
+  it("says a press keeping the customer moves the invoice exactly when the write would", async () => {
+    const plain = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const differences = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await seedFullInvoiceCorrection(venue, brandSaleId(differences.saleId), "1.10", {
+      sessionId: await adminSessionOf(venue),
+    });
+
+    expect((await read(plain.saleId)).json).toMatchObject({ offered: true, alwaysMoves: false });
+    expect((await read(differences.saleId)).json).toMatchObject({
+      offered: true,
+      alwaysMoves: true,
+    });
+    const kept = await change(plain.saleId, renamed("Harbour Foods Ltd"));
+    const moved = await change(differences.saleId, renamed("Harbour Foods Ltd"));
+    expect(kept.json).toMatchObject({ kind: "details" });
+    expect(moved.json).toMatchObject({ kind: "reissued" });
+  });
+
   it("does not offer a change, by details or by a move, with no registered business address", async () => {
     const plain = await fixture.fullInvoice(venue, { cash: "37.00" });
     const differences = await fixture.fullInvoice(venue, { cash: "37.00" });
@@ -365,6 +422,7 @@ describe("POST /api/transactions/:saleId/customer-change", () => {
     expect(answer.json).toEqual({
       kind: "details",
       corrective: {
+        saleId: correctiveId,
         number: await inTx(venue, (tx) => readInvoiceNumber(tx, brandSaleId(correctiveId))),
         customer: "Harbour Foods Ltd",
         sent: expect.objectContaining({ medium: "a4" }),
@@ -400,6 +458,161 @@ describe("POST /api/transactions/:saleId/customer-change", () => {
     expect(await deliveriesOf(await onlyCorrectiveOf(saleId))).toEqual([
       { medium: "email", recipient: "accounts@harbour.test", printerId: null },
     ]);
+  });
+
+  /** A change whose corrective's email failed for good; the corrective as the answer names it. */
+  async function correctiveEmailFailed() {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const answer = await change(
+      saleId,
+      {
+        ...renamed("Harbour Foods Ltd"),
+        correctiveDelivery: { medium: "email", recipient: "accounts@harbour.test" },
+      },
+      { app: mailApp },
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { corrective } = answer.json as { corrective: { saleId: string; sent: { id: string } } };
+    await inTx(venue, async (tx) => {
+      const started = await startInvoiceEmail(tx, corrective.sent.id);
+      const failed = { status: "failed", failureCode: "transport_failed" } as const;
+      await settleInvoiceEmail(tx, started!, 5, failed, new Date());
+    });
+    return corrective;
+  }
+
+  it("names the corrective's sale and attempt by which Find a bill's retry sends it again", async () => {
+    const corrective = await correctiveEmailFailed();
+
+    const resent = await send(
+      mailApp,
+      adminCookie,
+      "POST",
+      `/api/transactions/${corrective.saleId}/deliveries/${corrective.sent.id}/retry`,
+      { requestKey: randomUUID() },
+    );
+
+    expect(resent.status, JSON.stringify(resent.json)).toBe(200);
+    expect(resent.json).toMatchObject({ medium: "email", status: "queued" });
+    expect(await deliveriesOf(corrective.saleId)).toEqual([
+      { medium: "email", recipient: "accounts@harbour.test", printerId: null },
+      { medium: "email", recipient: "accounts@harbour.test", printerId: null },
+    ]);
+  });
+
+  it("names the corrective's sale by which Find a bill's reprint prints it", async () => {
+    const corrective = await correctiveEmailFailed();
+
+    const printed = await send(
+      venue.app,
+      adminCookie,
+      "POST",
+      `/api/transactions/${corrective.saleId}/reprint`,
+      {},
+    );
+
+    expect(printed.status, JSON.stringify(printed.json)).toBe(200);
+    expect(await deliveriesOf(corrective.saleId)).toEqual([
+      { medium: "email", recipient: "accounts@harbour.test", printerId: null },
+      { medium: "receipt", recipient: null, printerId: null },
+    ]);
+    expect(
+      venue.db.all(
+        sql`select printer_id as printer from print_jobs where sale_id = ${corrective.saleId}`,
+      ),
+    ).toEqual([{ printer: receiptPrinterId() }]);
+  });
+
+  /** A change emailing the corrective, its mail job run with `send` answering for the box's SMTP
+   * server (the real sender, to a closed local port, when absent); the press's answer sent again. */
+  async function correctiveMailed(send?: MailTransport) {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const body = {
+      ...renamed("Harbour Foods Ltd"),
+      correctiveDelivery: { medium: "email", recipient: "accounts@harbour.test" },
+    };
+    const first = await change(saleId, body, { app: mailApp });
+    const { id } = (first.json as { corrective: { sent: { id: string } } }).corrective.sent;
+    // The invoice owner queues automatic retries until its fifth attempt; this one is the fifth.
+    await venue.db
+      .update(outgoingMail)
+      .set({ params: { attempt: 5 } })
+      .where(eq(outgoingMail.dedupeKey, `invoice:${id}`));
+    const recorded = await mailUntilEnded(id, send);
+    const again = await change(saleId, body, { app: mailApp });
+    expect(again.status, JSON.stringify(again.json)).toBe(200);
+    return {
+      id,
+      recorded,
+      sent: (again.json as { corrective: { sent: unknown } }).corrective.sent,
+    };
+  }
+
+  it("says why the corrective's email failed when the mail server refused it", async () => {
+    // What `sendSmtpMessage` answers for a 535 reply to the login.
+    const { id, recorded, sent } = await correctiveMailed(() =>
+      Promise.resolve({
+        status: "rejected",
+        reason: "email.test_login_refused",
+        serverRefused: true,
+      }),
+    );
+
+    expect(recorded).toBe("failed");
+    expect(sent).toMatchObject({ id, status: "failed", emailFailure: "email.test_login_refused" });
+  });
+
+  it("answers an email that never left the box as failed with its cause, though its delivery records it unknown", async () => {
+    const { id, recorded, sent } = await correctiveMailed();
+
+    expect(recorded).toBe("unknown");
+    expect(sent).toMatchObject({
+      id,
+      status: "failed",
+      emailFailure: "email.test_connection_refused",
+    });
+  });
+
+  it("keeps an email the server may have taken unknown, with no cause", async () => {
+    // What `sendSmtpMessage` answers for a deadline passed once the message was handed over.
+    const { id, recorded, sent } = await correctiveMailed(() =>
+      Promise.resolve({ status: "unknown", reason: "email.test_timeout" }),
+    );
+
+    expect(recorded).toBe("unknown");
+    expect(sent).toMatchObject({ id, status: "unknown" });
+    expect(sent).not.toHaveProperty("emailFailure");
+  });
+
+  it("names an email recorded unsent at filing by what the box lacks: email, or a receipt contact", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const unsent = {
+      id: randomUUID(),
+      medium: "email",
+      status: "failed",
+      failureCode: "transport_failed",
+    } as InvoiceDeliveryAttempt;
+    const cause = (invoiceEmailAvailable: () => Promise<boolean>, sent = unsent) =>
+      inTx(venue, (tx) => withEmailFailure(tx, { invoiceEmailAvailable }, saleId, sent));
+    const yes = () => Promise.resolve(true);
+
+    expect(await cause(() => Promise.resolve(false))).toEqual({
+      ...unsent,
+      emailFailure: "mail.not_set_up",
+    });
+    expect(await cause(() => Promise.reject(new Error("mail settings unreadable")))).toEqual(
+      unsent,
+    );
+    expect(await cause(yes)).toEqual(unsent);
+    const lookup = vi.spyOn(VENUE_SERVICE, "readRetainedDepartmentReceipt");
+    onTestFinished(() => lookup.mockRestore());
+    lookup.mockRejectedValueOnce(new Error("receipt contact unreadable"));
+    expect(await cause(yes)).toEqual(unsent);
+    const noCode = { ...unsent, failureCode: null };
+    expect(await cause(() => Promise.resolve(false), noCode)).toEqual(noCode);
+    await inTx(venue, (tx) => fixture.setReceiptContact(tx));
+    onTestFinished(() => inTx(venue, (tx) => fixture.setReceiptContact(tx, "dining@example.test")));
+    expect(await cause(yes)).toEqual({ ...unsent, emailFailure: "mail.no_receipt_contact" });
   });
 
   it("sends the corrective the way the invoice went when the till names none", async () => {
@@ -469,6 +682,7 @@ describe("POST /api/transactions/:saleId/customer-change", () => {
     });
     expect(await saleCount()).toBe(before + 2);
     const correctiveId = await onlyCorrectiveOf(saleId);
+    expect(answer.json).toMatchObject({ corrective: { saleId: correctiveId } });
     const [invoice] = await venue.db
       .select({ taxId: sales.counterpartyTaxId, correctsSaleId: sales.correctsSaleId })
       .from(sales)

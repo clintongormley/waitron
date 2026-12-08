@@ -11,6 +11,7 @@ import {
 } from "./supervisor-override-dialog.js";
 import { giveBackStyles } from "./give-back-styles.js";
 import {
+  APPROVER_OR_RIGHT_REFUSALS,
   NEEDS_APPROVER,
   askedAgainText,
   holdingReload,
@@ -65,7 +66,6 @@ interface Terminal {
   confirmed: boolean;
   attempted: boolean;
 }
-const PIN_REFUSALS = new Set(["pin.invalid", "pin.throttled", "authorization.not_permitted"]);
 /** Refusals of recording on this receipt, worded as the view words its own filing refusal. */
 const FILING_REFUSALS = new Set([
   "sale.correction_not_admitted",
@@ -322,7 +322,11 @@ export class TillGiveBackUnderWay extends LitElement {
     }
     const refusal = refusalOf(error);
     if (signInEnded(this, refusal.code)) return;
-    if (this.approvers !== null && approverId !== undefined && PIN_REFUSALS.has(refusal.code)) {
+    if (
+      this.approvers !== null &&
+      approverId !== undefined &&
+      APPROVER_OR_RIGHT_REFUSALS.has(refusal.code)
+    ) {
       this.pinError = approverRefusal(error, approverId);
       return;
     }

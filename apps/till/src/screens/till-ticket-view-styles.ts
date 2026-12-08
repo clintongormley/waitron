@@ -1,6 +1,9 @@
 import { css } from "lit";
+import { formMessageStyles } from "@waitron/ui";
 
 export const tillTicketViewStyles = css`
+  ${formMessageStyles}
+
   :host {
     display: block;
   }
@@ -156,7 +159,31 @@ export const tillTicketViewStyles = css`
     scroll-margin-block-start: var(--wt-space-3);
   }
 
-  .full-invoice-line:focus-visible {
+  .full-invoice-failed {
+    max-width: var(--wt-till-ticket-column-width);
+    margin: var(--wt-space-3) auto;
+    scroll-margin-block-start: var(--wt-space-3);
+  }
+
+  .end-line-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wt-space-2);
+    max-width: var(--wt-till-ticket-column-width);
+    margin: 0 auto var(--wt-space-3);
+  }
+
+  .full-invoice-failed .form-message {
+    max-width: none;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  [data-full-invoice-line] .unbroken {
+    white-space: nowrap;
+  }
+
+  [data-full-invoice-line]:focus-visible {
     outline: var(--wt-focus-ring);
     outline-offset: var(--wt-focus-offset);
   }

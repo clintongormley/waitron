@@ -1,0 +1,375 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render } from "lit";
+import { CustomerChangeFlow, type CustomerChangeFlowDeps } from "./customer-change-flow.js";
+import { changeView } from "../test/customer-change-screen.js";
+import type { TillCustomerChangeScreen } from "./widgets/customer-change-screen.js";
+import { setLocale } from "./i18n/t.js";
+
+beforeEach(() => setLocale("en"));
+
+let shownReceipt: object | null = null;
+
+function flow(api: Record<string, unknown> = {}) {
+  const shared = { changeCustomer: vi.fn(), ...api };
+  const deps = {
+    host: { requestUpdate: vi.fn() },
+    api: () => shared,
+    lookupAddress: vi.fn(),
+    invoiceNumber: () => "F/7",
+    openInvoice: vi.fn().mockResolvedValue(true),
+    focusTicket: vi.fn(),
+    readOffer: vi.fn(),
+    receipt: vi.fn(() => shownReceipt),
+    printsReceipts: vi.fn(() => true),
+  } as unknown as CustomerChangeFlowDeps & {
+    openInvoice: ReturnType<typeof vi.fn>;
+    focusTicket: ReturnType<typeof vi.fn>;
+    readOffer: ReturnType<typeof vi.fn>;
+    printsReceipts: ReturnType<typeof vi.fn>;
+  };
+  const opener = new CustomerChangeFlow(deps);
+  /** Drawn outside the document, so the screen reads and focuses nothing. */
+  const screen = () => {
+    const container = document.createElement("div");
+    render(opener.render(), container);
+    return container.querySelector<TillCustomerChangeScreen>("till-customer-change-screen");
+  };
+  return { deps, opener, screen };
+}
+
+describe("CustomerChangeFlow", () => {
+  it("opens the screen on the answer the ticket read, Back naming the invoice", () => {
+    const { opener, screen } = flow();
+    expect(screen()).toBeNull();
+    const view = changeView({ latestNumber: "R/1" });
+    opener.start({ saleId: "sale-1", view });
+    const shown = screen()!;
+    expect(shown.change.saleId).toBe("sale-1");
+    expect(shown.change.view).toBe(view);
+    expect(shown.backLabel).toBe("F/7");
+  });
+
+  it("opens the invoice again once the change is filed", async () => {
+    const { deps, opener, screen } = flow();
+    opener.start({ saleId: "sale-1", view: changeView() });
+    screen()!.dispatchEvent(
+      new CustomEvent("customer-change-done", {
+        detail: {
+          kind: "details",
+          corrective: { number: "R/1", customer: "Acme Catering SL", sent: null },
+        },
+      }),
+    );
+    expect(screen()).toBeNull();
+    expect(deps.openInvoice).toHaveBeenCalledExactlyOnceWith("sale-1");
+    await vi.waitFor(() => expect(deps.focusTicket).toHaveBeenCalledOnce());
+  });
+
+  it("goes back to the ticket when left, and a sign-out drops it", () => {
+    const { deps, opener, screen } = flow();
+    opener.start({ saleId: "sale-1", view: changeView() });
+    screen()!.dispatchEvent(new CustomEvent("customer-change-cancel"));
+    expect(screen()).toBeNull();
+    expect(deps.openInvoice).not.toHaveBeenCalled();
+    expect(deps.focusTicket).toHaveBeenCalledOnce();
+    opener.start({ saleId: "sale-1", view: changeView() });
+    opener.close();
+    expect(screen()).toBeNull();
+  });
+
+  it("opens the new invoice after a move and puts the end line on it, and on no other", async () => {
+    const { deps, opener, screen } = flow();
+    opener.start({ saleId: "sale-1", view: changeView() });
+    const opened = (shownReceipt = { saleId: "sale-8" });
+    screen()!.dispatchEvent(
+      new CustomEvent("customer-change-done", {
+        detail: {
+          kind: "reissued",
+          corrective: { number: "R/1", customer: "Acme SL", sent: null },
+          invoice: { saleId: "sale-8", number: "F/8", customer: "Other SL", sent: null },
+        },
+      }),
+    );
+    expect(deps.openInvoice).toHaveBeenCalledExactlyOnceWith("sale-8");
+    const line = "Invoice F/8 for Other SL has been issued. Corrective invoice R/1 cancels F/7.";
+    await vi.waitFor(() => expect(opener.lineFor(opened)).toBe(line));
+    expect(opener.lineFor({ saleId: "sale-8" })).toBe("");
+    opener.close();
+    expect(opener.lineFor(opened)).toBe("");
+  });
+
+  it("puts the end line on the ticket still showing when the new invoice does not open, and reads its offer again", async () => {
+    const { deps, opener, screen } = flow();
+    deps.openInvoice.mockResolvedValue(false);
+    const stayed = (shownReceipt = { saleId: "sale-1" });
+    opener.start({ saleId: "sale-1", view: changeView() });
+    screen()!.dispatchEvent(
+      new CustomEvent("customer-change-done", {
+        detail: {
+          kind: "reissued",
+          corrective: { number: "R/1", customer: "Acme SL", sent: null },
+          invoice: { saleId: "sale-8", number: "F/8", customer: "Other SL", sent: null },
+        },
+      }),
+    );
+    await vi.waitFor(() => expect(deps.focusTicket).toHaveBeenCalledOnce());
+    expect(opener.lineFor(stayed)).toBe(
+      "Invoice F/8 for Other SL has been issued. Corrective invoice R/1 cancels F/7.",
+    );
+    expect(deps.readOffer).toHaveBeenCalledOnce();
+  });
+
+  it("puts the end line on no ticket when the new invoice does not open and another shows", async () => {
+    const { deps, opener, screen } = flow();
+    deps.openInvoice.mockResolvedValue(false);
+    shownReceipt = { saleId: "sale-1" };
+    opener.start({ saleId: "sale-1", view: changeView() });
+    const other = (shownReceipt = { saleId: "sale-3" });
+    screen()!.dispatchEvent(
+      new CustomEvent("customer-change-done", {
+        detail: {
+          kind: "reissued",
+          corrective: { number: "R/1", customer: "Acme SL", sent: null },
+          invoice: { saleId: "sale-8", number: "F/8", customer: "Other SL", sent: null },
+        },
+      }),
+    );
+    await vi.waitFor(() => expect(deps.focusTicket).toHaveBeenCalledOnce());
+    expect(opener.lineFor(other)).toBe("");
+    expect(deps.readOffer).not.toHaveBeenCalled();
+  });
+
+  it("drops the end line when another change opens", async () => {
+    const { opener, screen } = flow();
+    opener.start({ saleId: "sale-1", view: changeView() });
+    const opened = (shownReceipt = { saleId: "sale-1" });
+    screen()!.dispatchEvent(
+      new CustomEvent("customer-change-done", {
+        detail: {
+          kind: "details",
+          corrective: { number: "R/1", customer: "Acme Catering SL", sent: null },
+        },
+      }),
+    );
+    await vi.waitFor(() => expect(opener.lineFor(opened)).not.toBe(""));
+    opener.start({ saleId: "sale-1", view: changeView() });
+    expect(opener.lineFor(opened)).toBe("");
+  });
+
+  const failedEmail = {
+    id: "delivery-1",
+    medium: "email",
+    designation: "original",
+    status: "failed",
+    invoiceRecipientEmail: "billing@acme.test",
+    emailFailure: "email.test_timeout",
+  };
+
+  /** The controls drawn under the end line on `receipt`, by their names. */
+  const controlsOn = (opener: CustomerChangeFlow, receipt: object) => {
+    const container = document.createElement("div");
+    render(opener.partsFor(receipt).controls, container);
+    return [...container.querySelectorAll("wt-button")].map((button) =>
+      [...button.attributes].map((a) => a.name).find((name) => name.startsWith("data-end-line-")),
+    );
+  };
+
+  /**
+   * The document's delivery status as Find a bill reads it: the box offers `printers`, and offers
+   * the failed email again only when it can email the document (`emails`).
+   */
+  const deliveries = (printers: { id: string; name: string; kind: string }[], emails = true) => ({
+    current: failedEmail,
+    originalCompleted: false,
+    originalPrinterId: null,
+    actions: {
+      retryOriginal: emails ? { medium: "email" } : null,
+      print: printers.length === 0 ? null : { printers, designation: "original" },
+      receiptInstead: null,
+      email: emails ? { designation: "original" } : null,
+    },
+    history: [failedEmail],
+  });
+
+  for (const [emails, controls] of [
+    [true, ["data-end-line-send-again", "data-end-line-print"]],
+    [false, ["data-end-line-print"]],
+  ] as const)
+    it(`offers ${emails ? "to send and print" : "only to print"} a corrective that could not be sent on a box that ${emails ? "can" : "cannot"} email it`, async () => {
+      const getTransactionDeliveries = vi.fn().mockResolvedValue(deliveries([], emails));
+      const { opener, screen } = flow({ getTransactionDeliveries });
+      opener.start({ saleId: "sale-1", view: changeView() });
+      const shown = (shownReceipt = { saleId: "sale-1" });
+      screen()!.dispatchEvent(
+        new CustomEvent("customer-change-done", {
+          detail: {
+            kind: "details",
+            corrective: { saleId: "sale-r1", number: "R/1", customer: "Acme", sent: failedEmail },
+          },
+        }),
+      );
+      await vi.waitFor(() => expect(opener.partsFor(shown).failure).toMatch(/could not be sent/));
+      await vi.waitFor(() =>
+        expect(getTransactionDeliveries).toHaveBeenCalledExactlyOnceWith("sale-r1"),
+      );
+      await Promise.resolve();
+      expect(controlsOn(opener, shown)).toEqual(controls);
+    });
+
+  for (const [emailFailure, controls] of [
+    ["mail.not_set_up", ["data-end-line-print"]],
+    ["mail.no_receipt_contact", ["data-end-line-print"]],
+    ["email.test_login_refused", ["data-end-line-print"]],
+    ["email.test_login_required", ["data-end-line-print"]],
+    ["email.test_certificate_untrusted", ["data-end-line-print"]],
+    ["email.test_tls_refused", ["data-end-line-print"]],
+    ["email.test_starttls_refused", ["data-end-line-send-again", "data-end-line-print"]],
+    ["email.test_connection_refused", ["data-end-line-send-again", "data-end-line-print"]],
+    ["email.test_timeout", ["data-end-line-send-again", "data-end-line-print"]],
+    ["mail.relay_refused", ["data-end-line-send-again", "data-end-line-print"]],
+  ] as const)
+    it(`offers ${controls.length === 1 ? "only to print" : "to send and print"} a corrective whose email failed with ${emailFailure}, under its cause`, async () => {
+      const getTransactionDeliveries = vi.fn().mockResolvedValue(deliveries([], true));
+      const { opener, screen } = flow({ getTransactionDeliveries });
+      opener.start({ saleId: "sale-1", view: changeView() });
+      const shown = (shownReceipt = { saleId: "sale-1" });
+      const sent = { ...failedEmail, emailFailure };
+      screen()!.dispatchEvent(
+        new CustomEvent("customer-change-done", {
+          detail: {
+            kind: "details",
+            corrective: { saleId: "sale-r1", number: "R/1", customer: "Acme", sent },
+          },
+        }),
+      );
+      await vi.waitFor(() =>
+        expect(opener.partsFor(shown).failure).toMatch(/^The email could not be sent: /),
+      );
+      await vi.waitFor(() => expect(getTransactionDeliveries).toHaveBeenCalledOnce());
+      await Promise.resolve();
+      expect(controlsOn(opener, shown)).toEqual(controls);
+    });
+
+  it("offers neither on a till that does not print receipts", async () => {
+    const { deps, opener, screen } = flow();
+    deps.printsReceipts.mockReturnValue(false);
+    opener.start({ saleId: "sale-1", view: changeView() });
+    const shown = (shownReceipt = { saleId: "sale-1" });
+    screen()!.dispatchEvent(
+      new CustomEvent("customer-change-done", {
+        detail: {
+          kind: "details",
+          corrective: { saleId: "sale-r1", number: "R/1", customer: "Acme", sent: failedEmail },
+        },
+      }),
+    );
+    await vi.waitFor(() => expect(opener.partsFor(shown).failure).toMatch(/could not be sent/));
+    expect(controlsOn(opener, shown)).toEqual([]);
+  });
+
+  it("leaves a new invoice that could not be sent to its own ticket's delivery, once it opens", async () => {
+    const { opener, screen } = flow();
+    opener.start({ saleId: "sale-1", view: changeView() });
+    const opened = (shownReceipt = { saleId: "sale-8" });
+    screen()!.dispatchEvent(
+      new CustomEvent("customer-change-done", {
+        detail: {
+          kind: "reissued",
+          corrective: { saleId: "sale-r1", number: "R/1", customer: "Acme SL", sent: null },
+          invoice: { saleId: "sale-8", number: "F/8", customer: "Other SL", sent: failedEmail },
+        },
+      }),
+    );
+    await vi.waitFor(() => expect(opener.partsFor(opened).failure).toMatch(/could not be sent/));
+    expect(controlsOn(opener, opened)).toEqual([]);
+  });
+
+  /** A move whose new invoice F/8 could not be sent and did not open; the ticket left showing. */
+  async function movedUnsent(api: Record<string, unknown>) {
+    const made = flow(api);
+    made.deps.openInvoice.mockResolvedValue(false);
+    const stayed = (shownReceipt = { saleId: "sale-1" });
+    made.opener.start({ saleId: "sale-1", view: changeView() });
+    made.screen()!.dispatchEvent(
+      new CustomEvent("customer-change-done", {
+        detail: {
+          kind: "reissued",
+          corrective: { saleId: "sale-r1", number: "R/1", customer: "Acme SL", sent: null },
+          invoice: { saleId: "sale-8", number: "F/8", customer: "Other SL", sent: failedEmail },
+        },
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(made.opener.partsFor(stayed).failure).toMatch(/could not be sent/),
+    );
+    return { ...made, stayed };
+  }
+
+  it("offers to send and print a new invoice that could not be sent when it does not open, printing it as Find a bill does", async () => {
+    const getTransactionDeliveries = vi
+      .fn()
+      .mockResolvedValue(deliveries([{ id: "bar", name: "Bar", kind: "receipt" }]));
+    const printTransactionInvoice = vi.fn().mockResolvedValue({
+      ...failedEmail,
+      id: "delivery-2",
+      medium: "receipt",
+      status: "queued",
+      printerHold: null,
+    });
+    const reprintTransaction = vi.fn();
+    const { opener, stayed } = await movedUnsent({
+      getTransactionDeliveries,
+      printTransactionInvoice,
+      reprintTransaction,
+    });
+    await vi.waitFor(() =>
+      expect(controlsOn(opener, stayed)).toEqual([
+        "data-end-line-send-again",
+        "data-end-line-print",
+      ]),
+    );
+    expect(getTransactionDeliveries).toHaveBeenCalledExactlyOnceWith("sale-8");
+
+    const container = document.createElement("div");
+    render(opener.partsFor(stayed).controls, container);
+    container.querySelector<HTMLElement>("[data-end-line-print]")!.click();
+
+    await vi.waitFor(() =>
+      expect(opener.lineFor(stayed)).toBe(
+        "Invoice F/8 for Other SL is printing. Corrective invoice R/1 cancels F/7.",
+      ),
+    );
+    expect(printTransactionInvoice).toHaveBeenCalledExactlyOnceWith(
+      "sale-8",
+      "bar",
+      expect.stringMatching(/^[0-9a-f-]{36}$/),
+    );
+    expect(reprintTransaction).not.toHaveBeenCalled();
+  });
+
+  it("offers only to send again a new invoice the box offers no printer for", async () => {
+    const getTransactionDeliveries = vi.fn().mockResolvedValue(deliveries([]));
+    const { opener, stayed } = await movedUnsent({ getTransactionDeliveries });
+    await vi.waitFor(() => expect(getTransactionDeliveries).toHaveBeenCalledOnce());
+    await Promise.resolve();
+    expect(controlsOn(opener, stayed)).toEqual(["data-end-line-send-again"]);
+  });
+
+  it("offers only to print a new invoice the box cannot email", async () => {
+    const getTransactionDeliveries = vi
+      .fn()
+      .mockResolvedValue(deliveries([{ id: "bar", name: "Bar", kind: "receipt" }], false));
+    const { opener, stayed } = await movedUnsent({ getTransactionDeliveries });
+    await vi.waitFor(() => expect(getTransactionDeliveries).toHaveBeenCalledOnce());
+    await Promise.resolve();
+    expect(controlsOn(opener, stayed)).toEqual(["data-end-line-print"]);
+  });
+
+  it("offers nothing for a new invoice whose delivery cannot be read", async () => {
+    const getTransactionDeliveries = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const { opener, stayed } = await movedUnsent({ getTransactionDeliveries });
+    await vi.waitFor(() => expect(getTransactionDeliveries).toHaveBeenCalledOnce());
+    await Promise.resolve();
+    expect(controlsOn(opener, stayed)).toEqual([]);
+  });
+});

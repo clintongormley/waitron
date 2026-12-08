@@ -401,6 +401,10 @@ describe("Make it a full invoice and the ticket around it", () => {
     await vi.waitFor(() =>
       expect(line(el)).toBe("Full invoice FF-0012 for Example Guest is printing."),
     );
+    const unbroken = [
+      ...ticket()!.shadowRoot!.querySelectorAll("[data-full-invoice-line] *"),
+    ].filter((part) => getComputedStyle(part).whiteSpace === "nowrap");
+    expect(unbroken.map((part) => part.textContent)).toEqual(["FF-0012"]);
     emit(ticket(), "back-to-find-bill");
     await expect.poll(ticket).toBeNull();
     await findOpen("invoice-9", "wo-4");

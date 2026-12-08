@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { listOutstandingSales } from "@waitron/core";
 import {
@@ -25,6 +25,7 @@ import {
   filedInvoiceOf,
 } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { refusedCaseOf } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
+import { readPrinterEquipment } from "@waitron/layouts";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { computeTopSellers, computeVatReturn, vatMovements } from "@waitron/reporting";
 import { decimal, saleId as brandSaleId } from "@waitron/shared";
@@ -52,6 +53,11 @@ import * as fixture from "./testing/full-invoice-give-back.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
 import { printed } from "./testing/split-after-print-fixture.js";
 
+vi.mock("@waitron/layouts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@waitron/layouts")>();
+  return { ...actual, readPrinterEquipment: vi.fn(actual.readPrinterEquipment) };
+});
+
 // A full invoice to Harbour Foods, sold and paid in one quarter, is moved to Lighthouse Supplies in
 // the next.
 const SOLD_AT = "2026-11-20T12:00:00.000Z";
@@ -63,6 +69,7 @@ let officeId: string;
 /** A receipt printer the till's profile lists for full invoices; the till's own is not listed. */
 let barId: string;
 let tillReceiptId: string;
+let tillProfileId: string;
 let later: Hono;
 /** The venue with its routes and clock at the sale's instant. */
 let sold: BillVenue;
@@ -101,6 +108,7 @@ useVenueDb({
         .from(devices)
         .where(eq(devices.id, venue.deviceId));
       tillReceiptId = device!.receipt!;
+      tillProfileId = device!.profileId;
       [{ id: barId }] = (await tx
         .insert(printers)
         .values({ name: "Bar", transport: "network_tcp", host: "10.0.0.8" })
@@ -214,11 +222,13 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
     expect(answer.json).toEqual({
       kind: "reissued",
       corrective: {
+        saleId: creditSaleId,
         number: await inTx(venue, (tx) => readInvoiceNumber(tx, brandSaleId(creditSaleId))),
         customer: HARBOUR.legalName,
         sent: expect.objectContaining({ medium: "a4" }),
       },
       invoice: {
+        saleId: invoiceSaleId,
         number: await inTx(venue, (tx) => readInvoiceNumber(tx, brandSaleId(invoiceSaleId))),
         customer: LIGHTHOUSE.legalName,
         sent: expect.objectContaining({ medium: "receipt" }),
@@ -395,6 +405,93 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
     expect(answer.json).toMatchObject({ invoice: { sent: { medium: "receipt" } } });
   });
 
+  it("never sends the new F1 to the old customer's address kept as the form's default way", async () => {
+    const { saleId } = await fixture.fullInvoice(sold, { cash: "37.00" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.test",
+    });
+    const mail = venue.appWith({
+      clock: clockAtIso(MOVED_AT),
+      invoiceEmailAvailable: () => Promise.resolve(true),
+    });
+
+    const answer = await change(
+      saleId,
+      {
+        submissionId: randomUUID(),
+        recipient: LIGHTHOUSE,
+        correctiveDelivery: {
+          medium: "email",
+          recipient: "accounts@harbour.test",
+          byDefault: true,
+        },
+      },
+      mail,
+    );
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { creditSaleId, invoiceSaleId } = await linkOf(saleId);
+    expect(await sentTo(creditSaleId)).toEqual([
+      { medium: "email", recipient: "accounts@harbour.test", status: "queued" },
+    ]);
+    expect(await sentTo(invoiceSaleId)).toEqual([
+      { medium: "receipt", recipient: null, status: "queued" },
+    ]);
+    expect(printersOf(invoiceSaleId)).toEqual([tillReceiptId]);
+  });
+
+  it("reads the new F1's default way with no email to the old customer's address, and the credit's as the original went", async () => {
+    const { saleId } = await fixture.fullInvoice(sold, { cash: "37.00" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.test",
+    });
+    const mail = venue.appWith({
+      clock: clockAtIso(MOVED_AT),
+      invoiceEmailAvailable: () => Promise.resolve(true),
+    });
+
+    const shown = await send(
+      mail,
+      adminCookie,
+      "GET",
+      `/api/transactions/${saleId}/customer-change`,
+    );
+
+    expect(shown.status, JSON.stringify(shown.json)).toBe(200);
+    expect(shown.json).toMatchObject({
+      delivery: { default: { medium: "email", recipient: "accounts@harbour.test" } },
+      moveDelivery: {
+        default: { medium: "receipt", printerId: tillReceiptId },
+        emailAvailable: true,
+      },
+    });
+  });
+
+  it("reads the till's printers once for both default ways", async () => {
+    const { saleId } = await fixture.fullInvoice(sold, { cash: "37.00" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.test",
+    });
+    const mail = venue.appWith({
+      clock: clockAtIso(MOVED_AT),
+      invoiceEmailAvailable: () => Promise.resolve(true),
+    });
+    vi.mocked(readPrinterEquipment).mockClear();
+
+    const shown = await send(
+      mail,
+      adminCookie,
+      "GET",
+      `/api/transactions/${saleId}/customer-change`,
+    );
+
+    expect(shown.status, JSON.stringify(shown.json)).toBe(200);
+    expect(readPrinterEquipment).toHaveBeenCalledTimes(1);
+  });
+
   it("emails the new F1 to the address chosen for the new customer", async () => {
     const { saleId } = await fixture.fullInvoice(sold, { cash: "37.00" });
     const mail = venue.appWith({
@@ -434,7 +531,8 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
     expect(answer.json).toMatchObject({ invoice: { sent: { medium: "receipt" } } });
   });
 
-  it("records the new F1 as not sent when its email cannot go once it is filed", async () => {
+  /** A paid full invoice moved to Lighthouse Supplies by email, mail going down once it is moved. */
+  async function movedEmailFailed() {
     const { saleId } = await fixture.fullInvoice(sold, { cash: "37.00" });
     // Mail is up when the press is checked, and down by the time the new F1 is sent.
     const mailDropsOnceMoved = venue.appWith({
@@ -459,13 +557,69 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
     );
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    const { invoiceSaleId } = await linkOf(saleId);
+    return { saleId, answer, ...(await linkOf(saleId)) };
+  }
+
+  it("records the new F1 as not sent when its email cannot go once it is filed, saying why", async () => {
+    const { answer, invoiceSaleId } = await movedEmailFailed();
+
     expect(await sentTo(invoiceSaleId)).toEqual([
       { medium: "email", recipient: "accounts@lighthouse.test", status: "failed" },
     ]);
     expect(answer.json).toMatchObject({
-      invoice: { sent: { medium: "email", status: "failed", failureCode: "transport_failed" } },
+      invoice: {
+        sent: {
+          medium: "email",
+          status: "failed",
+          failureCode: "transport_failed",
+          emailFailure: "mail.not_set_up",
+        },
+      },
     });
+  });
+
+  it("prints the new F1 that could not be sent on the printer Find a bill offers, not by its reprint", async () => {
+    const { invoiceSaleId } = await movedEmailFailed();
+    const lists = (defaultId: string | null) =>
+      inTx(venue, (tx) =>
+        setPrinterListsForTest(tx, tillProfileId, {
+          invoice: { ids: [officeId, barId], defaultId },
+        }),
+      );
+    await lists(barId);
+    onTestFinished(() => lists(null));
+
+    const reprinted = await send(
+      later,
+      adminCookie,
+      "POST",
+      `/api/transactions/${invoiceSaleId}/reprint`,
+      {},
+    );
+    const offered = await send(
+      later,
+      adminCookie,
+      "GET",
+      `/api/transactions/${invoiceSaleId}/deliveries`,
+    );
+    const { print } = (offered.json as { actions: { print: { printers: { id: string }[] } } })
+      .actions;
+    const printed = await send(
+      later,
+      adminCookie,
+      "POST",
+      `/api/transactions/${invoiceSaleId}/deliveries`,
+      { medium: "print", printerId: print.printers[0]!.id, requestKey: randomUUID() },
+    );
+
+    expect(reprinted).toEqual({
+      status: 409,
+      json: { code: "invoice_delivery.receipt_invalid", params: {} },
+    });
+    expect(print.printers.map((printer) => printer.id)).toEqual([barId]);
+    expect(printed.status, JSON.stringify(printed.json)).toBe(200);
+    expect(printed.json).toMatchObject({ medium: "receipt", status: "queued" });
+    expect(printersOf(invoiceSaleId)).toEqual([barId]);
   });
 
   it("refuses a move while a give-back is open on the invoice, writing nothing", async () => {

@@ -316,6 +316,64 @@ export const en = {
   "full_invoice.made_printing": "Full invoice {number} for {name} is printing.",
   "full_invoice.made_held": "Full invoice {number} for {name} is waiting at {printer}.",
   "full_invoice.made_emailing": "Full invoice {number} for {name} is being emailed to {address}.",
+  "customer_change.title": "Change customer",
+  "customer_change.same":
+    "The customer gets a corrective invoice with these details. The amounts stay the same.",
+  "customer_change.other":
+    "Another customer: the invoice to {old} is cancelled with a corrective invoice, and a new invoice is issued to this customer.",
+  "customer_change.confirm_same": "Issue corrective invoice",
+  "customer_change.confirm_other": "Issue new invoice",
+  "customer_change.done_same": "Corrective invoice {number} for {customer} {sent}.",
+  "customer_change.done_moved": "Invoice {number} for {customer} {sent}.",
+  "customer_change.done_cancels": "Corrective invoice {corrective} cancels {old}.",
+  "customer_change.sent_printing": "is printing",
+  "customer_change.sent_printed": "has been printed",
+  "customer_change.sent_held": "is waiting at the office printer",
+  "customer_change.sent_emailing": "is being emailed to {email}",
+  "customer_change.sent_emailed": "has been emailed to {email}",
+  "customer_change.sent_issued": "has been issued",
+  "customer_change.sent_failed": "has been issued but could not be sent",
+  "customer_change.send_again": "Send {number} again",
+  "customer_change.email_failed_not_set_up":
+    "The email could not be sent: this box has no email set up.",
+  "customer_change.email_failed_no_receipt_contact":
+    "The email could not be sent: this bill's receipt has no contact email.",
+  "customer_change.email_failed_host_not_found":
+    "The email could not be sent: the mail server could not be found.",
+  "customer_change.email_failed_connection_refused":
+    "The email could not be sent: the mail server refused the connection.",
+  "customer_change.email_failed_encryption":
+    "The email could not be sent: the mail server would not make an encrypted connection.",
+  "customer_change.email_failed_certificate":
+    "The email could not be sent: the mail server's certificate is not trusted.",
+  "customer_change.email_failed_login_refused":
+    "The email could not be sent: the mail server refused the user and password.",
+  "customer_change.email_failed_login_required":
+    "The email could not be sent: the mail server needs a user and password.",
+  "customer_change.email_failed_timeout":
+    "The email could not be sent: the mail server did not answer in time.",
+  "customer_change.email_failed_server_refused":
+    "The email could not be sent: the mail server refused it.",
+  "customer_change.email_failed_cloud_refused":
+    "The email could not be sent: Waitron Cloud did not accept it.",
+  "customer_change.print_document": "Print {number}",
+  "customer_change.not_fully_paid":
+    "This invoice is not fully paid, so it cannot go to another customer.",
+  "customer_change.advance_taken_off":
+    "This invoice took an advance off, or was taken off another bill as one, so it cannot go to another customer.",
+  "customer_change.is_advance": "This invoice is an advance, so it cannot go to another customer.",
+  "customer_change.already_moved":
+    "This invoice already replaces another invoice, or was replaced by one, so it cannot go to another customer.",
+  "customer_change.reissue":
+    "The invoice to {old} is cancelled with a corrective invoice, and a new invoice is issued with these details.",
+  "customer_change.invoice_heading": "New invoice",
+  "customer_change.invoice_printed_a4": "New invoice: printed on A4 · {printer}",
+  "customer_change.invoice_printed_receipt": "New invoice: printed on the receipt printer",
+  "customer_change.invoice_printed_receipt_on":
+    "New invoice: printed on the receipt printer · {printer}",
+  "customer_change.invoice_emailed": "New invoice: emailed to {address}",
+  "customer_change.invoice_emailed_customer": "New invoice: emailed to the customer",
+  "customer_change.invoice_not_sent": "New invoice: not sent; find it in Find a bill",
   "full_invoice.made":
     "Full invoice {number} for {name} has been made. Print or email it from here.",
   "full_invoice.no_answer":
@@ -3298,6 +3356,65 @@ export const es: Record<StringKey, string> = {
     "El servidor no respondió, así que no se sabe si esta devolución terminó.",
   "full_invoice.make": "Pasar a factura completa",
   "full_invoice.make_hint": "para una empresa",
+  "customer_change.title": "Cambiar cliente",
+  "customer_change.same":
+    "El cliente recibe una factura rectificativa con estos datos. Los importes no cambian.",
+  "customer_change.other":
+    "Otro cliente: la factura a {old} se anula con una factura rectificativa y se emite una factura nueva a este cliente.",
+  "customer_change.confirm_same": "Emitir factura rectificativa",
+  "customer_change.confirm_other": "Emitir factura nueva",
+  "customer_change.done_same": "Factura rectificativa {number} para {customer}: {sent}.",
+  "customer_change.done_moved": "Factura {number} para {customer}: {sent}.",
+  "customer_change.done_cancels": "La factura rectificativa {corrective} anula {old}.",
+  "customer_change.sent_printing": "se está imprimiendo",
+  "customer_change.sent_printed": "se ha impreso",
+  "customer_change.sent_held": "está esperando en la impresora de oficina",
+  "customer_change.sent_emailing": "se está enviando por correo a {email}",
+  "customer_change.sent_emailed": "se ha enviado por correo a {email}",
+  "customer_change.sent_issued": "se ha emitido",
+  "customer_change.sent_failed": "se ha emitido, pero no se ha podido enviar",
+  "customer_change.send_again": "Volver a enviar {number}",
+  "customer_change.email_failed_not_set_up":
+    "No se ha podido enviar el correo: este servidor no tiene el correo configurado.",
+  "customer_change.email_failed_no_receipt_contact":
+    "No se ha podido enviar el correo: el ticket de esta cuenta no tiene correo de contacto.",
+  "customer_change.email_failed_host_not_found":
+    "No se ha podido enviar el correo: no se ha encontrado el servidor de correo.",
+  "customer_change.email_failed_connection_refused":
+    "No se ha podido enviar el correo: el servidor de correo ha rechazado la conexión.",
+  "customer_change.email_failed_encryption":
+    "No se ha podido enviar el correo: el servidor de correo no ha establecido una conexión cifrada.",
+  "customer_change.email_failed_certificate":
+    "No se ha podido enviar el correo: el certificado del servidor de correo no es de confianza.",
+  "customer_change.email_failed_login_refused":
+    "No se ha podido enviar el correo: el servidor de correo ha rechazado el usuario y la contraseña.",
+  "customer_change.email_failed_login_required":
+    "No se ha podido enviar el correo: el servidor de correo necesita un usuario y una contraseña.",
+  "customer_change.email_failed_timeout":
+    "No se ha podido enviar el correo: el servidor de correo no ha respondido a tiempo.",
+  "customer_change.email_failed_server_refused":
+    "No se ha podido enviar el correo: el servidor de correo lo ha rechazado.",
+  "customer_change.email_failed_cloud_refused":
+    "No se ha podido enviar el correo: Waitron Cloud no lo ha aceptado.",
+  "customer_change.print_document": "Imprimir {number}",
+  "customer_change.not_fully_paid":
+    "Esta factura no está pagada del todo, así que no puede pasar a otro cliente.",
+  "customer_change.advance_taken_off":
+    "Esta factura descontó un anticipo, o se descontó en otra cuenta como anticipo, así que no puede pasar a otro cliente.",
+  "customer_change.is_advance":
+    "Esta factura es un anticipo, así que no puede pasar a otro cliente.",
+  "customer_change.already_moved":
+    "Esta factura ya sustituye a otra factura, o fue sustituida por otra, así que no puede pasar a otro cliente.",
+  "customer_change.reissue":
+    "La factura a {old} se anula con una factura rectificativa y se emite una factura nueva con estos datos.",
+  "customer_change.invoice_heading": "Factura nueva",
+  "customer_change.invoice_printed_a4": "Factura nueva: se imprime en A4 · {printer}",
+  "customer_change.invoice_printed_receipt": "Factura nueva: se imprime en la impresora de tickets",
+  "customer_change.invoice_printed_receipt_on":
+    "Factura nueva: se imprime en la impresora de tickets · {printer}",
+  "customer_change.invoice_emailed": "Factura nueva: se envía por correo a {address}",
+  "customer_change.invoice_emailed_customer": "Factura nueva: se envía por correo al cliente",
+  "customer_change.invoice_not_sent": "Factura nueva: no se envía; está en Buscar cuenta",
   "full_invoice.show": "Abrir la factura completa",
   "full_invoice.made_printing": "La factura completa {number} para {name} se está imprimiendo.",
   "full_invoice.made_held": "La factura completa {number} para {name} está esperando en {printer}.",

@@ -321,10 +321,11 @@ async function readDefaultWay(
   cfg: DeviceRequestConfig,
   originalSaleId: string,
   emailable: () => Promise<boolean>,
-): Promise<{ way: DefaultWay | null; customerName: string | null }> {
+): Promise<{ way: DefaultWay | null; previous: OriginalWay | null; customerName: string | null }> {
   const target = await readWayOf(tx, await correctionTargetFor(tx, brandSaleId(originalSaleId)));
   return {
     way: await defaultCorrectiveWay(tx, cfg, target.way, emailable),
+    previous: target.way,
     customerName: target.customerName,
   };
 }
@@ -357,15 +358,71 @@ export async function readCorrectiveChoice(
   device: DeviceBinding,
   originalSaleId: string,
 ): Promise<CorrectiveChoice> {
+  return (await readChoice(tx, deps, cfg, device, originalSaleId)).choice;
+}
+
+/** {@link readCorrectiveChoice}, and the default way and printers it would show were this box unable
+ * to email. */
+export async function readCorrectiveChoices(
+  tx: Transaction,
+  deps: Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">,
+  cfg: DeviceRequestConfig,
+  device: DeviceBinding,
+  originalSaleId: string,
+): Promise<{
+  choice: CorrectiveChoice;
+  withoutEmail: Pick<CorrectiveChoice, "default" | "printers">;
+}> {
+  const { choice, way, previous, mayPrint, printers } = await readChoice(
+    tx,
+    deps,
+    cfg,
+    device,
+    originalSaleId,
+  );
+  // `defaultCorrectiveWay` asks `emailable` only to choose email, so any other way stands without it.
+  const withoutEmail =
+    way?.medium === "email"
+      ? await shownWay(
+          tx,
+          { mayPrint, printers },
+          await defaultCorrectiveWay(tx, cfg, previous, () => Promise.resolve(false)),
+        )
+      : { default: choice.default, printers: choice.printers };
+  return { choice, withoutEmail };
+}
+
+async function readChoice(
+  tx: Transaction,
+  deps: Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">,
+  cfg: DeviceRequestConfig,
+  device: DeviceBinding,
+  originalSaleId: string,
+) {
   let email: Promise<EmailNow> | undefined;
   const emailNow = () => (email ??= readEmailNow(tx, deps, originalSaleId));
   const offers = await readCorrectiveOffers(tx, device, emailNow);
-  const { way, customerName } = await readDefaultWay(
+  const { way, previous, customerName } = await readDefaultWay(
     tx,
     cfg,
     originalSaleId,
     async () => (await emailNow()).emailAvailable,
   );
+  const choice: CorrectiveChoice = {
+    customerName,
+    ...(await shownWay(tx, offers, way)),
+    emailAvailable: offers.emailAvailable,
+    emailNeedsReceiptContact: offers.emailNeedsReceiptContact,
+  };
+  return { choice, way, previous, mayPrint: offers.mayPrint, printers: offers.printers };
+}
+
+/** The default `way` as the give-back form shows it, and the offered `printers` with its first. */
+async function shownWay(
+  tx: Transaction,
+  offers: { mayPrint: boolean; printers: DocumentOffers["printers"] },
+  way: DefaultWay | null,
+): Promise<Pick<CorrectiveChoice, "default" | "printers">> {
   const first = way !== null && way.medium !== "email" ? way.printerId : null;
   const [receipt] =
     way?.medium === "receipt"
@@ -375,7 +432,6 @@ export async function readCorrectiveChoice(
           .where(and(isReceiptPrinter(), eq(printers.id, way.printerId)))
       : [];
   return {
-    customerName,
     default:
       way?.medium === "email" && !offers.mayPrint
         ? { medium: "email", recipient: null }
@@ -386,8 +442,6 @@ export async function readCorrectiveChoice(
       ...offers.printers.filter((printer) => printer.id === first),
       ...offers.printers.filter((printer) => printer.id !== first),
     ],
-    emailAvailable: offers.emailAvailable,
-    emailNeedsReceiptContact: offers.emailNeedsReceiptContact,
   };
 }
 

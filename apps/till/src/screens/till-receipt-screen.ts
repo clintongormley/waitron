@@ -1,6 +1,7 @@
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { ref } from "lit/directives/ref.js";
 import { compareDecimal, decimal, formatMoney, sumDecimals } from "@waitron/shared";
+import { formMessage } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
@@ -158,12 +159,71 @@ export function takenOffByNote(r: TransactionReceipt) {
       </p>`;
 }
 
-export function fullInvoiceLineNote(line: string) {
-  return line === ""
-    ? nothing
-    : html`<p class="full-invoice-line" role="status" tabindex="-1" data-full-invoice-line>
-        ${line}
-      </p>`;
+/** `line` with each of `numbers` in it drawn unbroken, so a number never wraps at its hyphen. */
+function unbrokenNumbers(line: string, numbers: readonly string[]): unknown[] {
+  const parts: unknown[] = [];
+  let rest = line;
+  for (;;) {
+    let at = -1;
+    let found = "";
+    for (const number of numbers) {
+      const index = number === "" ? -1 : rest.indexOf(number);
+      if (index !== -1 && (at === -1 || index < at)) [at, found] = [index, number];
+    }
+    if (at === -1) return [...parts, rest];
+    parts.push(rest.slice(0, at), html`<span class="unbroken">${found}</span>`);
+    rest = rest.slice(at + found.length);
+  }
+}
+
+/** The document numbers an end line names, what failed, drawn as its one red line, and the
+ * controls drawn under that line. */
+export interface EndLineParts {
+  numbers: readonly string[];
+  failure?: string;
+  controls?: unknown;
+}
+
+export const NO_END_PARTS: EndLineParts = { numbers: [] };
+
+/** Focuses the end line's `control` when it is drawn, else `root`'s end line, else Make it a full
+ * invoice's offer, else the top bar's Back. */
+export async function focusEndLine(root: ShadowRoot, control?: string): Promise<void> {
+  const pressed =
+    control === undefined ? null : root.querySelector<HTMLElement>(`[data-end-line-${control}]`);
+  if (pressed !== null) return pressed.focus();
+  const line = root.querySelector<HTMLElement>("[data-full-invoice-line]");
+  if (line !== null) return line.focus({ focusVisible: false } as FocusOptions);
+  const offer = root.querySelector("till-receipt-full-invoice");
+  await offer?.updateComplete;
+  (
+    offer?.shadowRoot!.querySelector<HTMLElement>("wt-choice-tile") ??
+    root.querySelector("wt-top-bar")?.shadowRoot?.querySelector<HTMLElement>("wt-button")
+  )?.focus();
+}
+
+/** The end line over a ticket in normal text, then what failed as the form's one red refusal line
+ * with the controls under it. */
+export function fullInvoiceLineNote(line: string, parts: EndLineParts = NO_END_PARTS) {
+  const failure = parts.failure ?? "";
+  const facts =
+    line === ""
+      ? nothing
+      : html`<p
+          class="full-invoice-line"
+          role="status"
+          tabindex="-1"
+          ?data-full-invoice-line=${failure === ""}
+          data-full-invoice-facts
+        >
+          ${unbrokenNumbers(line, parts.numbers)}
+        </p>`;
+  if (failure === "") return facts;
+  return html`${facts}
+    <div class="full-invoice-failed" tabindex="-1" data-full-invoice-line>
+      ${formMessage(html`${unbrokenNumbers(failure, parts.numbers)}`)}
+    </div>
+    ${parts.controls ?? nothing}`;
 }
 
 export const receiptScreenStyles = css`
@@ -215,7 +275,7 @@ export const receiptScreenStyles = css`
       --receipt-edge: 0px;
     }
 
-    .receipt-body :is(.ticket, .full-invoice-line, .taken-off-by) {
+    .receipt-body :is(.ticket, .full-invoice-line, .full-invoice-failed, .taken-off-by) {
       max-width: none;
     }
 

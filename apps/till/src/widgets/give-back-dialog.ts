@@ -58,6 +58,7 @@ import {
   type GiveBackFill,
 } from "./give-back-draft.js";
 import { shownErrors } from "../state/shown-errors.js";
+import { APPROVER_REFUSALS } from "../state/late-send.js";
 import type { StringKey } from "../i18n/strings.js";
 import { REASON_MAX, moneyPlus, refusalOf, typedMoney } from "../state/bill-payment.js";
 import type { GiveBackSession } from "../state/give-back.js";
@@ -82,7 +83,6 @@ import {
 } from "./supervisor-override-dialog.js";
 import {
   NEEDS_APPROVER,
-  APPROVER_PIN_REFUSALS,
   afterCheck,
   approverRights,
   checkReceipt,
@@ -553,7 +553,7 @@ export class TillGiveBackDialog extends LitElement {
         refusal.code === "busy"
           ? { ...this.#lost()!, said: t("give_back.busy") }
           : lostAfter(sending, this.#saved()?.sent, this.#lost()?.ids);
-    } else if (override !== undefined && APPROVER_PIN_REFUSALS.has(refusal.code))
+    } else if (override !== undefined && APPROVER_REFUSALS.has(refusal.code))
       this.pinError = approverRefusal(error, override.personId);
     else if (override === undefined && NEEDS_APPROVER.has(refusal.code))
       void this.#askApprover({

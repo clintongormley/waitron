@@ -333,6 +333,8 @@ import {
   renderInvoiceDetails,
 } from "./screens/invoice-details-view.js";
 import { FullInvoiceReissueFlow } from "./full-invoice-reissue-flow.js";
+import { CustomerChangeFlow } from "./customer-change-flow.js";
+import type { CustomerChangeOpen } from "./screens/till-receipt-customer-change.js";
 import { payInvoiceFlows } from "./screens/pay-invoice.js";
 import "./widgets/make-now.js";
 import "./widgets/dead-ends-dialog.js";
@@ -452,9 +454,7 @@ import {
   restoreTillMoreFocus,
 } from "./widgets/floor-bar.js";
 import { floorToastStyles } from "./widgets/floor-bar-styles.js";
-import "./screens/till-drawer-close.js";
-import "./screens/till-drawer-cash.js";
-import "./screens/till-waiter-float.js";
+import { renderDrawerDialog, type DrawerDialog } from "./screens/drawer-dialog.js";
 import type { WaiterFloatIntent } from "./widgets/till-waiter-float-menu.js";
 import "./widgets/find-bill-dialog.js";
 import "./widgets/profile-dialog.js";
@@ -720,6 +720,30 @@ export class TillApp extends LitElement {
       session: this.#operatorSession,
       api: this.api,
     }),
+  });
+  readonly #customerChange = new CustomerChangeFlow({
+    host: this,
+    api: () => this.api,
+    lookupAddress: this.#lookupInvoiceAddress,
+    invoiceNumber: () => this.result?.invoiceNumber ?? "",
+    openInvoice: async (saleId) => {
+      const before = this.historicalReceipt;
+      await this.#openHistoricalReceipt({ saleId, workingOrderId: null, refundId: null });
+      const now = this.historicalReceipt;
+      return now !== before && now?.kind === "invoice" && now.saleId === saleId;
+    },
+    // After this app's own update, which draws the end line on the ticket.
+    focusTicket: (control) =>
+      void this.updateComplete.then(() =>
+        this.renderRoot.querySelector("till-ticket-view")?.focusFullInvoice(control),
+      ),
+    readOffer: () =>
+      this.renderRoot
+        .querySelector("till-ticket-view")
+        ?.shadowRoot?.querySelector("till-receipt-customer-change")
+        ?.read(),
+    receipt: () => this.historicalReceipt,
+    printsReceipts: () => this.#mayPrintReceipt,
   });
 
   readonly #payInvoices = payInvoiceFlows({
@@ -2105,45 +2129,15 @@ export class TillApp extends LitElement {
   }
 
   #renderDrawerDialog() {
-    const dialog = this.drawerDialog;
-    if (dialog === null) return nothing;
-    const dismiss = () => (this.drawerDialog = null);
-    if (dialog.floatIntent !== undefined)
-      return html`<till-waiter-float
-        .api=${this.api}
-        .intent=${dialog.floatIntent}
-        .printerId=${dialog.printerId}
-        .printerName=${dialog.printerName}
-        .operatorName=${this.operatorName}
-        @waiter-float-dismiss=${dismiss}
-      ></till-waiter-float>`;
-    return dialog.kind === "cash"
-      ? html`<till-drawer-cash
-          .api=${this.api}
-          .printerId=${dialog.printerId}
-          .printerName=${dialog.printerName}
-          .opensDrawer=${dialog.opensDrawer}
-          .opener=${dialog.opener}
-          @drawer-cash-dismiss=${dismiss}
-          @drawer-cash-saved=${() => {
-            const toast = this.renderRoot.querySelector<WtToast>("[data-drawer-key-toast]");
-            if (toast === null) return;
-            toast.message = t(
-              dialog.opensDrawer ? "drawer_close.key_if_needed" : "drawer_close.use_key",
-            );
-            toast.show();
-          }}
-        ></till-drawer-cash>`
-      : html`<till-drawer-close
-          .api=${this.api}
-          .printerId=${dialog.printerId}
-          .printerName=${dialog.printerName}
-          .opensDrawer=${dialog.opensDrawer}
-          .opener=${dialog.opener}
-          .canClockOut=${this.#ownTime.canClockOut}
-          .clockBusy=${this.#ownTime.clockActionBusy}
-          @drawer-close-dismiss=${dismiss}
-        ></till-drawer-close>`;
+    return renderDrawerDialog({
+      dialog: this.drawerDialog,
+      api: this.api,
+      operatorName: this.operatorName,
+      canClockOut: this.#ownTime.canClockOut,
+      clockBusy: this.#ownTime.clockActionBusy,
+      dismiss: () => (this.drawerDialog = null),
+      keyToast: () => this.renderRoot.querySelector<WtToast>("[data-drawer-key-toast]"),
+    });
   }
 
   #showDrawerDialog(
@@ -2523,14 +2517,7 @@ export class TillApp extends LitElement {
     lateChangeShown: () => this.#lateChangeShown(),
     readEquipment: () => this.#equipmentFlow.readEquipment(),
   });
-  @state() private drawerDialog: {
-    kind: "close" | "cash";
-    printerId: string;
-    printerName: string;
-    opensDrawer: boolean;
-    opener: HTMLElement | null;
-    floatIntent?: WaiterFloatIntent;
-  } | null = null;
+  @state() private drawerDialog: DrawerDialog | null = null;
   @state() private boxTimeOpen = false;
   @state() private paymentsPausedOpen = false;
   /** Only while the latest read carried a notice that pauses payments: a notice kept for display
@@ -11874,6 +11861,7 @@ export class TillApp extends LitElement {
     this.#cancelFindBillRead();
     this.historicalReceipt = null;
     this.#fullInvoice.close();
+    this.#customerChange.close();
     this.#payItems.close();
     this.#payOwn.close();
     this.findingBill = false;
@@ -14826,8 +14814,11 @@ export class TillApp extends LitElement {
           .found=${this.historicalReceipt?.kind === "invoice" ? this.historicalReceipt.found : ""}
           @give-back-open=${() => this.#openGiveBack()}
           .fullInvoiceApi=${this.capabilities.includes("take-orders") ? this.api : undefined}
+          .customerChangeApi=${this.capabilities.includes("take-orders") ? this.api : undefined}
+          @customer-change-open=${(event: CustomEvent<CustomerChangeOpen>) => this.#customerChange.start(event.detail)}
           .saleId=${this.historicalReceipt?.saleId ?? ""}
-          .fullInvoiceLine=${this.#fullInvoice.lineFor(this.historicalReceipt)}
+          .fullInvoiceLine=${this.#fullInvoice.lineFor(this.historicalReceipt) || this.#customerChange.lineFor(this.historicalReceipt)}
+          .fullInvoiceLineParts=${this.#fullInvoice.lineFor(this.historicalReceipt) ? this.#fullInvoice.partsFor(this.historicalReceipt) : this.#customerChange.partsFor(this.historicalReceipt)}
           .fullInvoiceMade=${this.#fullInvoice.madeFrom(this.historicalReceipt?.saleId)}
           @full-invoice-open=${(event: CustomEvent<{ saleId: string }>) => void this.#fullInvoice.start(event.detail.saleId, this.result?.invoiceNumber ?? "", this.historicalReceipt?.kind === "invoice" ? this.historicalReceipt.workingOrderId : null)}
           @full-invoice-show=${(event: CustomEvent<{ saleId: string }>) => void this.#openHistoricalReceipt({ saleId: event.detail.saleId, workingOrderId: null, refundId: null })}
@@ -15553,8 +15544,8 @@ export class TillApp extends LitElement {
         ${this.#stationChoices.renderMoveStation()} ${this.#stationChoices.renderMakeAt()}
         ${this.#renderEditDeadEnds()} ${this.#renderDifferentPeopleConfirmation()}
         ${this.#rates.render()} ${this.#renderMergeInvoiceQuestion()}
-        ${this.#renderInvoiceDetails()} ${this.#fullInvoice.render()} ${this.#payItems.render()}
-        ${this.#payOwn.render()}
+        ${this.#renderInvoiceDetails()} ${this.#fullInvoice.render()}
+        ${this.#customerChange.render()} ${this.#payItems.render()} ${this.#payOwn.render()}
         ${
           this.deadEndsQuestion === null
             ? nothing

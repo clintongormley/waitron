@@ -1,4 +1,4 @@
-import { FullInvoiceReissueApi } from "./full-invoice-reissue-api.js";
+import { CustomerChangeApi } from "./customer-change-api.js";
 import type { TillSaleResult, TransactionReceipt } from "./payments-api.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
 
@@ -84,6 +84,9 @@ export interface InvoiceDeliveryAttempt {
   printerName?: string;
   invoiceRecipientEmail?: string;
   lateSuccess: boolean;
+  /** Only in Change customer's answer, on a failed email whose cause the box knows (`EmailFailure`,
+   * `apps/server/src/unsent-email-cause.ts`). */
+  emailFailure?: string;
 }
 /** A printer the status offers to print the full invoice on (`OfferedPrinter`, `apps/server/src/invoice-delivery-status.ts`). */
 export interface InvoiceOfferedPrinter {
@@ -110,7 +113,7 @@ export interface InvoiceDeliveryStatus {
   history: InvoiceDeliveryAttempt[];
 }
 
-export class InvoiceDeliveryApi extends FullInvoiceReissueApi {
+export class InvoiceDeliveryApi extends CustomerChangeApi {
   readonly #request: TillRequest;
   constructor(request: TillRequest) {
     super(request);
