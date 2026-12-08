@@ -168,6 +168,36 @@ describe("opening and closing", () => {
     }
   });
 
+  it("opens once drawn when its page asks to place it before it was first drawn", async () => {
+    const container = await mount("<div></div>");
+    const el = document.createElement("wt-step-sheet");
+    el.heading = "Why?";
+    el.innerHTML = ROWS;
+    el.open = true;
+    container.append(el);
+    el.reposition();
+    await el.updateComplete;
+    await expect.element(page.getByRole("dialog", { name: "Why?" })).toBeVisible();
+    expect(deepActive()).toBe(el.querySelectorAll("button")[2]);
+  });
+
+  it("stays closed when its page puts it back and takes it off again before it reopens", async () => {
+    const el = await openSheet();
+    const failures: unknown[] = [];
+    const failed = (event: PromiseRejectionEvent) => failures.push(event.reason);
+    window.addEventListener("unhandledrejection", failed);
+    onTestFinished(() => window.removeEventListener("unhandledrejection", failed));
+    el.remove();
+    host.append(el);
+    el.remove();
+    await frames(2);
+    expect(failures).toEqual([]);
+    expect(layer(el).matches(":popover-open")).toBe(false);
+    host.append(el);
+    await expect.element(page.getByRole("dialog", { name: "Why?" })).toBeVisible();
+    await expect.poll(deepActive).toBe(el.querySelectorAll("button")[2]);
+  });
+
   it("stays closed when its page closes it while it is off the page and then puts it back", async () => {
     const el = await openSheet();
     el.remove();
@@ -1929,6 +1959,57 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     expect(order.style.paddingBlockEnd).toBe("");
     expect(order.scrollHeight).toBe(2000);
     expect(order.scrollTop).toBe(1156);
+  });
+
+  it("scrolls the page where the box a low row sits in grows with its content, though its style sheet marks its padding important", async () => {
+    await page.viewport(390, 844);
+    const step = (await mount(
+      `<wt-step-sheet heading="Why?" back-label="Hake">${reasons(2)}</wt-step-sheet>`,
+    )) as WtStepSheet;
+    const rule = document.createElement("style");
+    rule.textContent = ".padded { padding-block-end: 0px !important }";
+    const tall = document.createElement("div");
+    tall.style.cssText = "height: 3000px; padding-top: 1000px; box-sizing: border-box";
+    const inner = document.createElement("div");
+    inner.className = "padded";
+    inner.style.cssText = "overflow: auto";
+    const row = document.createElement("div");
+    row.style.cssText = "margin-top: 100px; height: 100px";
+    inner.append(row);
+    tall.append(inner);
+    host.append(rule, tall);
+    document.scrollingElement!.scrollTop = 400;
+    step.clear = row;
+    await opened(step);
+    expect(document.scrollingElement!.scrollTop).toBeGreaterThan(400);
+    expect(box(row).bottom).toBeCloseTo(box(sheet(step)).top - 8, 0);
+    expect(inner.style.paddingBlockEnd).toBe("");
+    expect(inner.clientHeight).toBe(200);
+  });
+
+  it("covers the row a row menu's sheet acts on rather than scroll the order", async () => {
+    const order = document.createElement("div");
+    order.style.cssText = "position: fixed; inset: 0; overflow: auto";
+    const content = document.createElement("div");
+    content.style.cssText = "position: relative; height: 2000px";
+    const row = document.createElement("div");
+    row.style.cssText = "position: absolute; left: 0; right: 0; top: 700px; height: 100px";
+    content.append(row);
+    order.append(content);
+    await page.viewport(390, 844);
+    const menu = (await mount(
+      `<wt-row-actions label="Dish" bottom-sheet><wt-menu-row action label="Void"></wt-menu-row><wt-menu-row action label="Move"></wt-menu-row><wt-menu-row action label="Discount"></wt-menu-row></wt-row-actions>`,
+    )) as WtRowActions;
+    host.append(order);
+    menu.clear = row;
+    await menu.updateComplete;
+    menu.show();
+    const panel = actionSheetPart(menu.shadowRoot!, "sheet");
+    await expect.poll(() => Math.round(panel.getBoundingClientRect().bottom)).toBe(844);
+    await frames(3);
+    expect(order.scrollTop).toBe(0);
+    expect(order.style.paddingBlockEnd).toBe("");
+    expect(panel.getBoundingClientRect().top).toBeLessThan(box(row).bottom);
   });
 
   it("scrolls a row in a list under a header only to 8 px under the list's top", async () => {
