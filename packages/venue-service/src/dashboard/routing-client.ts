@@ -51,7 +51,7 @@ export interface PrepStationsView {
   categories: { id: string; name: string; parentId: string | null }[];
   zones: { id: string; name: string; active?: boolean }[];
   products: { id: string; name: string }[];
-  printers: { id: string; name: string; active?: boolean }[];
+  printers: { id: string; name: string; active?: boolean; paperWidth: "58mm" | "80mm" }[];
   stationPrinters: { stationId: string; printerId: string }[];
   devices: {
     id: string;

@@ -2870,10 +2870,10 @@ const ticketView: PrepStationsView = {
   ...view,
   stations: [...view.stations, upstairs],
   printers: [
-    { id: "old", name: "Old printer", active: true },
-    { id: "next", name: "Next printer", active: true },
-    { id: "watcher", name: "Pass printer", active: true },
-    { id: "disabled", name: "Disabled printer", active: false },
+    { id: "old", name: "Old printer", active: true, paperWidth: "80mm" },
+    { id: "next", name: "Next printer", active: true, paperWidth: "80mm" },
+    { id: "watcher", name: "Pass printer", active: true, paperWidth: "80mm" },
+    { id: "disabled", name: "Disabled printer", active: false, paperWidth: "80mm" },
   ],
   stationPrinters: [{ stationId: "bar", printerId: "old" }],
   devices: [
@@ -3033,10 +3033,14 @@ it("the station editor offers printers as a multi-select, explains unavailable c
   const watcherPrinter = combo.options.find((o) => o.value === "watcher")!;
   expect(watcherPrinter.disabled).toBe(false);
   expect(watcherPrinter.description).toBeUndefined();
-  expect(combo.options.find((o) => o.value === "disabled")).toMatchObject({
+  expect(watcherPrinter.trailing).toBe("80 mm");
+  const disabledPrinter = combo.options.find((o) => o.value === "disabled")!;
+  expect(disabledPrinter).toMatchObject({
+    label: "Disabled printer",
     disabled: true,
-    description: "Disabled",
+    trailing: "80 mm · switched off",
   });
+  expect(disabledPrinter.description).toBeUndefined();
   await pickPrinters(el, ["old", "next"]);
   expect(a.updateStation).not.toHaveBeenCalled();
   editorSave(el).click();

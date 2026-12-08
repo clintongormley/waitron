@@ -111,7 +111,7 @@ import type { StringKey } from "../i18n/strings.js";
 import { dashboardPath } from "../navigation.js";
 import { PrintAgentAddress } from "./print-agent-address.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { a4Choices, jobStatusName } from "../i18n/domain.js";
+import { jobStatusName, pagePrinterChoices } from "../i18n/domain.js";
 import {
   ENDED_BY_SERVER,
   JOB_STATUSES,
@@ -4166,7 +4166,7 @@ export class PrintersScreen extends LitElement {
       .elsewhereOnly=${this.reprintElsewhere}
       .printers=${
         this.reprintJob?.kind === "a4"
-          ? [...this.printers, ...a4Choices(this.pagePrinters)]
+          ? [...this.printers, ...pagePrinterChoices(this.pagePrinters)]
           : this.printers
       }
       @reprint-close=${() => {

@@ -33,8 +33,8 @@ async function mount(printerIds = ["epson"], waitsForPass = false) {
     readyWarningAfterMinutes: 3,
   };
   el.printers = [
-    { id: "epson", name: "Epson" },
-    { id: "star", name: "Star" },
+    { id: "epson", name: "Epson", paperWidth: "80mm" },
+    { id: "star", name: "Star", paperWidth: "80mm" },
   ];
   el.canManagePrinters = true;
   el.open = true;

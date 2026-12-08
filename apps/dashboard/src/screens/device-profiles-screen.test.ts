@@ -1638,7 +1638,7 @@ describe("device-profiles-screen printer lists", () => {
     const oldReceipt = profilePrinterControl<HTMLInputElement>(el, "receipt-printers-pr4")!;
     expect(oldSlip.checked).toBe(true);
     expect(oldSlip.disabled).toBe(false);
-    expect(oldSlip.getAttribute("aria-label")).toContain("Old (Deshabilitada)");
+    expect(oldSlip.getAttribute("aria-label")).toMatch(/: Old, desactivada$/);
     expect(oldReceipt.checked).toBe(false);
     expect(oldReceipt.disabled).toBe(true);
     expect(profilePrinterControl(el, "payment-slip-printers-default-pr4")).toBeNull();
@@ -3697,6 +3697,48 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
       expect(rowKeys().slice(0, 3)).toEqual(["pr1", "pr2", "pr3"]);
       expect(root.activeElement).toBe(counter);
     });
+
+    it.each([
+      ["en-GB", "switched off", "Invoice"],
+      ["es-ES", "desactivada", "Factura"],
+    ] as const)(
+      "names each printer plainly with its paper and state in grey, in %s",
+      async (locale, off, invoice) => {
+        const before = currentLocale();
+        onTestFinished(() => setLocale(before));
+        setLocale(locale);
+        const { el } = await editListed(withOffices, {
+          ...invoiceProfile,
+          invoicePrinterIds: ["pg3", "pr2", "pg2"],
+        });
+        await selectProfileTab(el, "equipment");
+        const root = profilePrinterTable(el)!.shadowRoot!;
+        const cells = [...root.querySelectorAll<HTMLElement>('th[scope="row"]')];
+        expect(
+          cells.map((cell) => [
+            cell.textContent!.replace(/\s+/g, " ").trim(),
+            cell.querySelector('[part~="printer-assignment-name"]')!.textContent,
+            cell.querySelector('[part~="printer-note"]')!.textContent,
+          ]),
+        ).toEqual([
+          ["Counter 80 mm", "Counter", "80 mm"],
+          ["Kitchen 80 mm", "Kitchen", "80 mm"],
+          ["Office A4", "Office", "A4"],
+          ["Reception A4", "Reception", "A4"],
+          [`Storeroom A4 · ${off}`, "Storeroom", `A4 · ${off}`],
+          ["Terrace 80 mm", "Terrace", "80 mm"],
+        ]);
+        const storeroom = profilePrinterControl<HTMLInputElement>(el, "invoice-printers-pg2")!;
+        expect(storeroom.getAttribute("aria-label")).toMatch(
+          new RegExp(`^${invoice}[^:]*: Storeroom, ${off}$`),
+        );
+        expect(
+          profilePrinterControl<HTMLInputElement>(el, "invoice-printers-pg3")!.getAttribute(
+            "aria-label",
+          ),
+        ).toMatch(new RegExp(`^${invoice}[^:]*: Reception$`));
+      },
+    );
 
     it("assigns printers by ticking a job in each printer's row", async () => {
       const { api, el } = await editListed(withOffices, invoiceProfile);

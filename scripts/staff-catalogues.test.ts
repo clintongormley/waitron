@@ -1119,7 +1119,6 @@ function dashboardDevices(strings: Strings): Strings {
     "payments.reader_unpaired",
     "printers.list_title",
     "printers.refresh_failed",
-    "printers.status_disabled",
     "search.clear",
   ]);
   return Object.fromEntries(

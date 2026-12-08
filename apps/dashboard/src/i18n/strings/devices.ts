@@ -273,7 +273,6 @@ export const catalanDevices = {
   "device_profiles.payment_slip_default": "Impressora de comprovants de pagament predeterminada",
   "device_profiles.cash_drawer_default": "Calaix de caixa predeterminat",
   "device_profiles.invoice_default": "Impressora de factures predeterminada",
-  "device_profiles.a4_choice": "{name} · A4",
   "device_profiles.default_none": "Sense predeterminat",
   "device_profiles.no_drawer_attached": "sense calaix connectat",
   "device_profiles.err_default_not_listed":
@@ -296,7 +295,6 @@ export const catalanDevices = {
   "payments.reader_unpaired": "Desaparellat",
   "printers.list_title": "Impressores",
   "printers.refresh_failed": "No s’han pogut actualitzar les dades de la impressora.",
-  "printers.status_disabled": "Desactivada",
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianDevices = {
