@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, disabledStyles, visuallyHiddenStyles } from "../base-styles.js";
 import "./wt-icon.js";
+import "./wt-lozenge.js";
 
 export type WtCourseHeadingMark = "" | "sent" | "now" | "held";
 
@@ -84,7 +85,7 @@ export class WtCourseHeading extends LitElement {
         color: var(--wt-color-on-primary);
       }
 
-      .mark.held {
+      button.mark.held {
         background: var(--wt-color-surface-sunken);
         color: var(--wt-color-text);
         box-shadow: inset 0 0 0 var(--wt-field-line-width) var(--wt-color-field-line);
@@ -194,15 +195,17 @@ export class WtCourseHeading extends LitElement {
                     <span id="mark-label">${this.markLabel}</span
                     ><wt-icon name="menu-move" aria-hidden="true"></wt-icon></button
                   >${this.markHint === "" ? nothing : html`<span id="mark-hint" hidden>${this.markHint}</span>`}`
-              : marked
-                ? html`<span part="mark" class="mark ${this.mark}" aria-hidden="true"
-                    >${
-                      this.mark === "sent"
-                        ? html`<wt-icon name="check" size="sm" aria-hidden="true"></wt-icon>`
-                        : nothing
-                    }<span>${this.markLabel}</span></span
-                  >`
-                : nothing
+              : this.mark === "held"
+                ? html`<wt-lozenge part="mark" aria-hidden="true">${this.markLabel}</wt-lozenge>`
+                : marked
+                  ? html`<span part="mark" class="mark ${this.mark}" aria-hidden="true"
+                      >${
+                        this.mark === "sent"
+                          ? html`<wt-icon name="check" size="sm" aria-hidden="true"></wt-icon>`
+                          : nothing
+                      }<span>${this.markLabel}</span></span
+                    >`
+                  : nothing
           }
           <slot
             name="end"

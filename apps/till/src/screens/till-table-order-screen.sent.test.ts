@@ -86,7 +86,7 @@ it("places this bill's sent rows before its New order on the table screen", asyn
     '[data-sent-section="g3"] wt-course-heading',
   ) as HTMLElementTagNameMap["wt-course-heading"];
   await heading.updateComplete;
-  expect(heading.shadowRoot!.querySelector(".mark.held")!.textContent?.trim()).toBe(
+  expect(heading.shadowRoot!.querySelector('[part="mark"]')!.textContent?.trim()).toBe(
     "held · fire later",
   );
   expect(panel(el).billId).toBe("wo-4");

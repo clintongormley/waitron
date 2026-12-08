@@ -1119,6 +1119,10 @@ past the box that holds it: words too long end in an ellipsis unless `wrap` is s
 as plain text where a tight phone row needs it: an ancestor, or a `::part` rule on the badge, sets
 `--wt-lozenge-plain: true`, which works only in browsers that support style container queries.
 
+`wt-course-heading` uses a neutral badge for passive Held. Its `mark-label` supplies both the badge
+text and the words in the accessible heading. Use `mark-action` when staff can change the timing
+from the heading itself.
+
 `scripts/status-badge-styles.test.ts` refuses a `.pill`, `.badge` or `.tag` class, or a `pill`,
 `badge` or `tag` part, in a `css` rule outside `wt-lozenge`, bar the files it lists with a reason.
 It is weaker than its name: it reads, as text, every template tagged `css` in `.ts` files under

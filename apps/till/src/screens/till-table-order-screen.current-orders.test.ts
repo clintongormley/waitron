@@ -612,7 +612,7 @@ describe("the release reminder in Sent", () => {
       '[data-sent-section="g3"] wt-course-heading',
     ) as HTMLElementTagNameMap["wt-course-heading"];
     await heading.updateComplete;
-    expect(text(heading.shadowRoot!.querySelector(".mark.held")!)).toBe("held · fire later");
+    expect(text(heading.shadowRoot!.querySelector('[part="mark"]')!)).toBe("held · fire later");
     expect(sq(el, '[data-group-fire="g4"]')).not.toBeNull();
     const snoozes = capture(el, "snooze-group");
     const fires = capture(el, "fire-group");
