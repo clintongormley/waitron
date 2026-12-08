@@ -65,9 +65,8 @@ export const initialOwnerStrings = {
     reconnect: "Reconnect",
     secureConnection: "Set up secure connection",
     error: "Reconnect to check the saved result. Do not repeat activation.",
-    scope: "Setup details are frozen. Abandon this attempt before changing them.",
-    scopeCarryOn:
-      "Setup details are frozen. Reconnect goes on with them; Abandon this attempt to change them.",
+    scope: "Setup details are frozen.",
+    scopeCarryOn: "Setup details are frozen.",
     carryOnFailed: "This page could not read the next step of this setup.",
   },
   es: {
@@ -139,9 +138,8 @@ export const initialOwnerStrings = {
     reconnect: "Reconectar",
     secureConnection: "Configurar conexión segura",
     error: "Reconecta para comprobar el resultado guardado. No repitas la activación.",
-    scope: "Los datos están fijados. Abandona este intento antes de cambiarlos.",
-    scopeCarryOn:
-      "Los datos están fijados. Reconectar sigue con ellos; abandona este intento para cambiarlos.",
+    scope: "Los datos están fijados.",
+    scopeCarryOn: "Los datos están fijados.",
     carryOnFailed: "Esta página no pudo leer el siguiente paso de esta configuración.",
   },
 } as const;
@@ -215,10 +213,8 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
   reconnect: "Torna a connectar",
   secureConnection: "Configura la connexió segura",
   error: "Torna a connectar per comprovar el resultat desat. No repeteixis l’activació.",
-  scope:
-    "Les dades de la configuració s’han bloquejat. Tria Abandona aquest intent abans de canviar-les.",
-  scopeCarryOn:
-    "Les dades de la configuració s’han bloquejat. Tria Torna a connectar per continuar amb aquestes dades o Abandona aquest intent per canviar-les.",
+  scope: "Les dades de la configuració s’han bloquejat.",
+  scopeCarryOn: "Les dades de la configuració s’han bloquejat.",
   carryOnFailed: "La pàgina no ha pogut llegir el pas següent de la configuració.",
 };
 
@@ -264,10 +260,8 @@ export const initialOwnerValencia = {
   consumed:
     "Pot ser que la configuració ja haja fet servir les seues sèries de facturació. Mantín-les com a utilitzades.",
   error: "Torna a connectar per a comprovar el resultat guardat. No repetisques l’activació.",
-  scope:
-    "Les dades de la configuració s’han bloquejat. Tria Abandona este intent abans de canviar-les.",
-  scopeCarryOn:
-    "Les dades de la configuració s’han bloquejat. Tria Torna a connectar per a continuar amb estes dades o Abandona este intent per a canviar-les.",
+  scope: "Les dades de la configuració s’han bloquejat.",
+  scopeCarryOn: "Les dades de la configuració s’han bloquejat.",
   carryOnFailed: "La pàgina no ha pogut llegir el pas següent de la configuració.",
 } satisfies Partial<typeof initialOwnerCa>;
 

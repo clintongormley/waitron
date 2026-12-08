@@ -416,15 +416,13 @@ it.each(["claimed", "consumption-intent"])(
     ).toEqual([]);
   },
 );
-it("a reloaded tab sent back from the certificate screen says Reconnect goes on, and Reconnect carries on", async () => {
+it("shows why details cannot be edited when a reloaded tab returns from the certificate screen, and Reconnect carries on", async () => {
   const { app, requests } = await reloadHoldingKey(ownerStatus({ status: "claimed" }));
   await screen(app, "cert");
   emit(app, "setup-goto", { screen: "venue" });
   const owner = await screen(app, "first-owner");
   const words = owner.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error;
-  expect(words).toBe(
-    "Setup details are frozen. Reconnect goes on with them; Abandon this attempt to change them.",
-  );
+  expect(words).toBe("Setup details are frozen.");
   expect(enabled(owner, "abandon-attempt")).toBe(true);
   owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
   await screen(app, "cert");
@@ -450,7 +448,7 @@ it("the words for a reloaded tab whose next-step read fails, and for frozen deta
     emit(app, "setup-goto", { screen: "venue" });
     const frozen = await screen(app, "first-owner");
     expect(frozen.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error).toBe(
-      "Los datos están fijados. Reconectar sigue con ellos; abandona este intento para cambiarlos.",
+      "Los datos están fijados.",
     );
   } finally {
     setLocale("en-GB");

@@ -87,7 +87,9 @@ it("mounts only a server-selected module and refuses to continue without its con
   el.offerings = [{ module: "not-installed", version: "1" }];
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("test-example-initial-setup")).toBeNull();
-  expect(el.shadowRoot!.textContent).toContain("unavailable");
+  expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toBe(
+    "This setup screen is unavailable.",
+  );
 });
 it("collects administrator proof separately for candidates and activation and projects only public module actions", async () => {
   let actions: import("@waitron/module/src/setup-contract.js").InitialSetupActions | undefined;
@@ -255,7 +257,9 @@ it("shows reconnect after a refused public write and never marks the module read
     code: "setup.attempt_conflict",
   });
   await el.updateComplete;
-  expect(el.shadowRoot!.textContent).toContain("Reconnect to check");
+  expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toBe(
+    "This page could not verify what was saved.",
+  );
   expect(el.shadowRoot!.querySelector("[data-test=next]")!.hasAttribute("disabled")).toBe(true);
   const reconnected = new Promise<void>((resolve) =>
     el.addEventListener("initial-reconnect", () => resolve(), { once: true }),
