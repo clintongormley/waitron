@@ -234,6 +234,32 @@ describe("till-paid-screen", () => {
       .toEqual(["data-pay-rest", "data-pay-close", "data-pay-next"]);
   });
 
+  it.each([
+    ["not yet printed", undefined],
+    ["failed", "failed"],
+  ] as const)(
+    "on a landscape phone, gives the slip link (%s) only its print button's width and the buttons the rest",
+    async (_, state) => {
+      await pageAt(844, 390);
+      onTestFinished(resetPage);
+      const el = await mount({ payRest: "Pay the rest", slip: { print: () => {}, state } });
+      const box = (selector: string) => root(el).querySelector(selector)!.getBoundingClientRect();
+      await expect.poll(() => box("[data-pay-next]").top - box("[data-pay-rest]").top).toBe(0);
+      const footer = root(el)
+        .querySelector("wt-foot-button-bar")!
+        .shadowRoot!.querySelector("footer")!;
+      expect(box(".slip").left - box("[data-pay-next]").right).toBeCloseTo(
+        parseFloat(getComputedStyle(footer).columnGap),
+        0,
+      );
+      expect(box(".slip").width).toBeCloseTo(box("[data-print-payment-slip]").width, 0);
+      expect(box(".slip").right).toBeCloseTo(
+        footer.getBoundingClientRect().right - parseFloat(getComputedStyle(footer).paddingRight),
+        0,
+      );
+    },
+  );
+
   for (const [turned, from, to] of [
     ["upright to sideways", [390, 844], [844, 390]],
     ["sideways to upright", [844, 390], [390, 844]],
