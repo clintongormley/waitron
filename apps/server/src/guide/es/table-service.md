@@ -1044,9 +1044,9 @@ sin pagar.** encima del pie. **Cobrar esta cuenta** pone en pantalla
 una cuenta sin pagar para que la cobres. **Imprimir la cuenta**, cuando aparece, pone esa cuenta
 en pantalla y la imprime, o muestra los platos aún sin servir.
 
-Si una cuenta se ha pagado de más, resuélvela en la ventana **Cerrar mesa**. Elige **Devolver** o
-**Dejar de propina** cuando esté disponible. Para devolver lo pagado de más en efectivo, elige
-**Devolver**. Cuando hayas resuelto todas las cuentas, elige **Cerrar mesa** de nuevo.
+Si una cuenta se ha pagado de más, resuélvela en la ventana **Cerrar mesa**. Elige **Devolver** o, si
+está disponible, **Dejar de propina**. Cuando hayas resuelto todas las cuentas, elige **Cerrar mesa**
+de nuevo.
 
 Si un cliente se va sin pagar, selecciona su cuenta, abre **⋮** y elige **Registrar salida sin
 pagar** bajo esa cuenta. Comprueba el importe e indica el motivo. Toca **Atrás** para volver a la

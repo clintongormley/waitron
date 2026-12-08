@@ -72,13 +72,8 @@ export function cardMoneyCoversTip(payments: readonly BillPaymentView[], excess:
 export function overpaidChoiceReason(
   balance: BillBalance,
   payments: readonly BillPaymentView[],
-  tipsEnabled: boolean,
 ): string {
-  if (payments.length === 0) return t(liveRefundRefusal(balance));
-  if (!tipsEnabled) return "";
-  if (isZeroDecimal(decimal(balance.total))) return t("table.finish_tip_no_sale");
-  if (payments.every(({ method }) => method === "cash")) return t("table.finish_tip_cash");
-  return "";
+  return payments.length === 0 ? t(liveRefundRefusal(balance)) : "";
 }
 
 export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeof nothing {
@@ -125,7 +120,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
   const first = payments[0];
   const reason = refundPending
     ? codeMessage("bill.refund_in_progress")
-    : overpaidChoiceReason(balance, payments, notice.tipsEnabled);
+    : overpaidChoiceReason(balance, payments);
   const tip = excess === null ? null : keptAsTip(notice, balance, excess);
   const closes =
     notice.closeLabel !== undefined &&

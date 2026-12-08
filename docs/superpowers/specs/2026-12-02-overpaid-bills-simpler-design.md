@@ -309,6 +309,9 @@ the next day it is a money decision for whoever may refund.
 no sale. If it can, Keep as tip is offered there like anywhere else. If not, only Refund is offered on
 such a bill, and the bill and list say why in one line.
 
+**7 December owner decision.** On the bill and in Finish, cash-only excess and a bill whose total
+is zero show the overpayment and Refund. See the [Finish amendment](../plans/2026-12-07-f-overpaid-finish.md#owner-review-amendment-7-december).
+
 ## 9. Words
 
 One name for the money, one for each action. English and Spanish:

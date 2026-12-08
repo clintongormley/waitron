@@ -2877,24 +2877,22 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
   });
 
   it.each([
-    { tipsEnabled: false, total: "14.00", received: "16.00", method: "card", reason: null },
+    { tipsEnabled: false, total: "14.00", received: "16.00", method: "card" },
     {
       tipsEnabled: true,
       total: "14.00",
       received: "16.00",
       method: "cash",
-      reason: "Cash can't be kept as a tip.",
     },
     {
       tipsEnabled: true,
       total: "0.00",
       received: "2.00",
       method: "card",
-      reason: "There is no sale to add a tip to.",
     },
   ] as const)(
     "offers Refund without a tip on an ineligible bill ($tipsEnabled, $method, $total)",
-    async ({ tipsEnabled, total, received, method, reason }) => {
+    async ({ tipsEnabled, total, received, method }) => {
       const { el } = await mountFinish({
         getTill: vi.fn().mockResolvedValue({ ...till, tipsEnabled }),
         finishTable: vi.fn().mockRejectedValue({ code: "party.bill_outstanding" }),
@@ -2924,9 +2922,10 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       await expect.poll(() => sheet()?.querySelector("[data-give-back]")).toBeTruthy();
       expect(sheet()!.querySelector("[data-keep-as-tip]")).toBeNull();
       expect(sheet()!.querySelector("wt-form-actions")!.error).toBe("");
-      expect(sheet()!.querySelector("wt-card [role=status]")?.textContent?.trim() ?? null).toBe(
-        reason,
+      expect(sheet()!.querySelector("wt-card p")?.textContent?.trim()).toBe(
+        "Bill 1 is overpaid by €2.00.",
       );
+      expect(sheet()!.querySelector("wt-card [role=status]")).toBeNull();
     },
   );
 

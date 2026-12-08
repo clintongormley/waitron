@@ -132,10 +132,7 @@ export function finishOverpaidBlocks(
           amount: formatMoney(decimal(excess), currentLocale()),
         }),
         excess,
-        status:
-          balance === undefined
-            ? ""
-            : waiting || overpaidChoiceReason(balance, payments, options.tipsEnabled),
+        status: balance === undefined ? "" : waiting || overpaidChoiceReason(balance, payments),
         waiting: waiting !== "",
         busy: options.disabled || waiting !== "",
         refund: refund ? options.ask(id, excess, true) : undefined,

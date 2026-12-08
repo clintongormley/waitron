@@ -27,3 +27,5 @@ The watcher’s 19:31 direction uses Lane P’s muted status line inside each ca
 At 21:08 the watcher asked for direct Refund on ordinary issued bills during the day too. For cash-only excess and advances, use the same muted reason on the bill and in Finish. Keep Refund visible for cash. The advance reason names the advance and the unavailable Refund button is hidden.
 
 At 21:30 the watcher confirmed one rule for eligible card excess regardless of when the bill was issued. Use the existing Keep as tip settlement against the original invoice, before or after day close. Check both cases preserve its number, issue time and fiscal record count.
+
+At 21:56 the owner asked to remove the cash and zero-total tip explanations. On the bill and in Finish, show the overpaid amount and Refund in those two cases. Keep the advance explanation where Refund is unavailable.

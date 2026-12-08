@@ -2288,8 +2288,6 @@ export const en = {
   "table.finish_overpaid_question":
     "{bill} is overpaid by {amount}. Refund it or keep it as a tip to finish the table.",
   "table.finish_refund_only": "{bill} is overpaid by {amount}.",
-  "table.finish_tip_no_sale": "There is no sale to add a tip to.",
-  "table.finish_tip_cash": "Cash can't be kept as a tip.",
   "table.bill_overpaid": "{amount} overpaid",
   "table.finish": "Finish table",
   "table.finish_bill_holds_money": "A bill on this table owes nothing but still holds money.",
@@ -5260,8 +5258,6 @@ export const es: Record<StringKey, string> = {
   "table.finish_overpaid_question":
     "En la {bill} se han pagado {amount} de más. Devuélvelos o déjalos de propina para cerrar la mesa.",
   "table.finish_refund_only": "En la {bill} se han pagado {amount} de más.",
-  "table.finish_tip_no_sale": "No hay ninguna venta a la que añadir una propina.",
-  "table.finish_tip_cash": "El efectivo no se puede dejar como propina.",
   "table.bill_overpaid": "{amount} de más",
   "table.finish": "Cerrar mesa",
   "table.finish_bill_holds_money":
