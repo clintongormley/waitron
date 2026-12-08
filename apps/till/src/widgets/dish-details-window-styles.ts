@@ -1,7 +1,8 @@
 import { css } from "lit";
 
 /**
- * Size the window from the screen so opening details and translating text cannot move its sides.
+ * The body asks for the screen's width so its content cannot size the window. Its percentage
+ * limit takes effect once the window's width is known.
  */
 export const dishDetailsWindowStyles = css`
   wt-dialog:is([data-sent-line-dialog], [data-product-info]) {
