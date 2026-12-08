@@ -18,6 +18,7 @@ goes; a venue reset is needed (pre-live; no compatibility code).
   request body carries it. `rg printCardSlip` finds only the server's parser, type, fingerprint and
   tests; only `POST /api/working-orders/:id/payments` parses it (Pay for items' `parseItemsPayment`
   never reads it). `slip_wanted` is written only by the insert at `bill-payments.ts:682-705`.
+  2026-12-09, review: that till test was deleted, since the box now ignores the field.
 - Probe (plan read, 2026-12-08): with `readerSlipWanted` and `enqueueRequestedPaymentSlip` forced to
   decline and `slipDue` finding nothing, 41 payment test files ran 1,453 tests; the 87 failures were
   all in the files listed below, none elsewhere.
@@ -76,6 +77,8 @@ queued with". Each task's report lists every deleted case with why, and every re
   the settle helpers). The e2e file then holds only Pay for items cases: keep its name (the CI
   tmpfs mount and pins in `.github/workflows/ci.yml` and `scripts/ci-workflow.test.mjs` name it) and
   correct its header to say what it now tests.
+  2026-12-09, review: the file was renamed `pay-for-items-full-disk.e2e.test.ts` (small-disk folder
+  `pay-for-items`) instead of keeping its name.
 - Docs: `docs/developers/testing-guide.md:1873-1885` drops the reader-slip sentences and the
   "8 MiB slip" claim; `docs/superpowers/specs/2026-10-22-a739-owner-payment-and-receipt-flow.md`
   gets a dated pointer line, not a rewrite; `scripts/payments-api-split.json` replaces

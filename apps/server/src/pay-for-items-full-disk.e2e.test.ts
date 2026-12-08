@@ -36,7 +36,7 @@ beforeAll(() => {
     tmp = disk.folder("tmp");
     process.env.TMPDIR = tmp;
   } else if (!REQUIRE_FULL_DISK)
-    console.warn(`Pay for items full-disk tests SKIPPED: ${opened.reason}`);
+    console.warn(`pay-for-items full-disk tests SKIPPED: ${opened.reason}`);
 });
 
 let venue: BillVenue;
