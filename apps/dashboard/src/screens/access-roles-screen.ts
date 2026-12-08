@@ -6,6 +6,9 @@ import {
   saveActionState,
   submitOnEnter,
   FormFeedback,
+  itemEditLink,
+  navigationGuardFor,
+  UrlStateController,
 } from "@waitron/ui";
 import { invalidFieldsMessage, tableNoMatches } from "@waitron/dashboard-kit";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
@@ -14,12 +17,15 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-notice.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
+import { AccessRoleAddress, accessRoleHref } from "./access-role-address.js";
+import { dashboardPath } from "../navigation.js";
 import { guideHref } from "../help-guide.js";
 import type { DashboardApi } from "../api/client.js";
 import type { AccessRole } from "../api/staff-api.js";
@@ -97,6 +103,9 @@ export class AccessRolesScreen extends LitElement {
   ];
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) viewerPermissions: readonly string[] = [];
+  readonly #url = new UrlStateController(this, () => this.#restoreAddress(), dashboardPath);
+  @property({ attribute: false }) address = new AccessRoleAddress(this.#url);
+  @state() private linkUnavailable = false;
   @state() private roles: AccessRole[] = [];
   @state() private loaded = false;
   @state() private loadError = false;
@@ -114,6 +123,10 @@ export class AccessRolesScreen extends LitElement {
   @state() private copyNameRefusal = "";
   readonly #copyOwner = {};
   #confirmationFromList = false;
+  #addressId: string | null = null;
+  #addressPending = false;
+  #returnToMenu = false;
+  #pendingSave?: Promise<boolean>;
   #scope?: DraftScope<Draft>;
   #copyScope?: DraftScope<Draft>;
   #leave?: LeaveCoordinator;
@@ -133,10 +146,10 @@ export class AccessRolesScreen extends LitElement {
     void this.#load();
   }
   override disconnectedCallback(): void {
-    this.#scope?.dispose();
-    this.#copyScope?.dispose();
-    this.editing = null;
-    this.confirmation = null;
+    this.#clearConfirmation();
+    this.#clearEditor();
+    this.#addressId = null;
+    this.#addressPending = false;
     super.disconnectedCallback();
   }
   async #load(): Promise<void> {
@@ -145,6 +158,7 @@ export class AccessRolesScreen extends LitElement {
         this.roles = roles;
         this.loaded = true;
         this.loadError = false;
+        this.#restoreAddress();
       });
     } catch {
       this.loadError = true;
@@ -162,20 +176,90 @@ export class AccessRolesScreen extends LitElement {
   async #reloadEditor(): Promise<void> {
     const role = this.#role();
     if (!role || this.busy) return;
-    const proceed = async () => {
-      this.busy = true;
-      try {
-        await this.#load();
-        const current = this.roles.find((item) => item.id === role.id);
-        if (!this.loadError && current) this.#open(current);
-      } finally {
-        this.busy = false;
-      }
-    };
-    if (this.#leave) await this.#leave.request({ scopes: [this], reason: "navigation", proceed });
-    else await proceed();
+    if (
+      this.#leave &&
+      (await this.#leave.request({ scopes: [this], reason: "navigation", proceed() {} })) !==
+        "proceeded"
+    )
+      return;
+    if (this.editing !== role) return;
+    this.busy = true;
+    try {
+      await this.#load();
+      if (this.editing !== role || this.loadError) return;
+      const current = this.roles.find((item) => item.id === role.id);
+      if (current) this.#open(current);
+      else if (this.address.role === role.id) this.#unavailable(role.id);
+    } finally {
+      this.busy = false;
+    }
   }
+
+  #restoreAddress(): void {
+    if (!this.address.onList) {
+      if (this.editing === null) this.#addressId = null;
+      return;
+    }
+    const id = this.address.role;
+    if (id !== this.#addressId) {
+      const previous = this.#addressId;
+      this.#addressId = id;
+      this.#addressPending = id !== null;
+      if (id !== null) this.linkUnavailable = false;
+      this.#clearConfirmation();
+      this.#clearEditor();
+      if (id === null && previous !== null) {
+        void this.#focusList(previous, this.#returnToMenu);
+        this.#returnToMenu = false;
+      }
+    }
+    if (id === null || !this.#addressPending || !this.loaded || this.loadError) return;
+    this.#addressPending = false;
+    const role = this.roles.find((item) => item.id === id);
+    if (!role) {
+      this.#unavailable(id);
+      return;
+    }
+    this.#open(role);
+    void this.updateComplete.then(() => {
+      if (this.address.role === id && this.isConnected)
+        this.shadowRoot!.querySelector("h1")?.focus();
+    });
+  }
+
+  #unavailable(id: string): void {
+    this.#clearEditor();
+    this.linkUnavailable = true;
+    void Promise.resolve(this.address.clear(id)).then(() => this.#restoreAddress());
+  }
+
+  async #openLinked(role: AccessRole, fromMenu = false): Promise<void> {
+    if (this.busy) return;
+    if (!this.address.onList) {
+      this.#open(role);
+      return;
+    }
+    this.#returnToMenu = fromMenu;
+    await this.address.open(role.id);
+    this.#restoreAddress();
+  }
+
+  async #focusList(id: string, fromMenu: boolean): Promise<void> {
+    await this.updateComplete;
+    const table = this.shadowRoot!.querySelector("wt-data-table");
+    await table?.updateComplete;
+    const row = table?.shadowRoot?.querySelector(`tr[data-row-key="${CSS.escape(id)}"]`);
+    const menu = fromMenu ? row?.querySelector("wt-row-actions") : null;
+    await menu?.updateComplete;
+    if (!this.isConnected || this.editing !== null) return;
+    const target = fromMenu
+      ? menu?.shadowRoot?.querySelector("button")
+      : row?.querySelector<HTMLElement>(".row-activate");
+    (target?.isConnected ? target : this.shadowRoot!.querySelector("h1"))?.focus();
+  }
+
   #open(role: AccessRole | "new"): void {
+    this.linkUnavailable = false;
     this.editing = role === "new" ? "new" : structuredClone(role);
     this.name = role === "new" ? "" : (role.name ?? "");
     this.permissions = role === "new" ? [] : [...role.permissions];
@@ -195,16 +279,33 @@ export class AccessRolesScreen extends LitElement {
     this.#scope = draft.scope;
     this.#leave = draft.coordinator;
   }
+  #clearEditor(): void {
+    this.editing = null;
+    this.#scope?.dispose();
+    this.#scope = undefined;
+  }
+
+  #finishEditor(): void {
+    const id = this.#role()?.id;
+    this.#clearEditor();
+    if (id !== undefined && !navigationGuardFor(window)?.hasPendingNavigation)
+      void Promise.resolve(this.address.close(id)).then(() => this.#restoreAddress());
+  }
+
   async #close(reason: LeaveReason = "navigation"): Promise<void> {
     if (this.busy) return;
-    const proceed = () => {
-      this.editing = null;
-      this.#scope?.dispose();
-      this.#scope = undefined;
-    };
-    if (this.#leave) await this.#leave.request({ scopes: [this], reason, proceed });
-    else proceed();
+    if (
+      this.#leave &&
+      (await this.#leave.request({ scopes: [this], reason, proceed() {} })) !== "proceeded"
+    )
+      return;
+    this.#finishEditor();
   }
+
+  blocksNavigation(): Promise<boolean> | true | undefined {
+    return this.#pendingSave ?? (this.busy && this.confirmation ? true : undefined);
+  }
+
   #changeName(value: string): void {
     this.name = value;
     this.nameRefusal = "";
@@ -233,38 +334,58 @@ export class AccessRolesScreen extends LitElement {
   }
   async #save(): Promise<void> {
     if (this.busy || !this.#scope?.isDirty()) return;
+    const pending = this.#saveDraft(this.#scope);
+    this.#pendingSave = pending;
+    let saved: boolean;
+    try {
+      saved = await pending;
+    } finally {
+      this.#pendingSave = undefined;
+    }
+    if (saved) {
+      this.#finishEditor();
+      void this.#load();
+    }
+  }
+
+  async #saveDraft(scope: DraftScope<Draft>): Promise<boolean> {
     this.#feedback.press();
     this.error = this.nameRefusal = "";
     const submitted = this.#draft();
     const role = this.#role();
     if ((!role || !role.builtInKey) && !submitted.name) {
       await this.#feedback.focus(this.shadowRoot!.querySelector("form")!);
-      return;
+      return false;
     }
     this.busy = true;
+    const changes: Partial<Draft> = {};
     try {
       if (!role) await this.api.createAccessRole(submitted);
       else {
         if (!role.builtInKey && submitted.name !== role.name) {
           await this.api.renameAccessRole(role.id, submitted.name, role.name!);
-          role.name = submitted.name;
-          this.#scope.commit({ name: submitted.name, permissions: [...role.permissions].sort() });
+          role.name = changes.name = submitted.name;
+          scope.commit({ name: submitted.name, permissions: [...role.permissions].sort() });
         }
-        if (submitted.permissions.join("\n") !== [...role.permissions].sort().join("\n"))
+        if (submitted.permissions.join("\n") !== [...role.permissions].sort().join("\n")) {
           await this.api.setAccessRolePermissions(role.id, submitted.permissions, role.permissions);
+          changes.permissions = submitted.permissions;
+        }
       }
-      this.#scope.commit(submitted);
-      this.#scope.dispose();
-      this.#scope = undefined;
-      this.editing = null;
+      scope.commit(submitted);
+      if (!this.isConnected || this.#scope !== scope) return false;
+      if (role)
+        this.roles = this.roles.map((item) =>
+          item.id === role.id ? { ...item, ...changes } : item,
+        );
+      return true;
     } catch (error) {
       if (this.#isNameFailure(error)) this.nameRefusal = this.#failure(error);
       else this.error = this.#failure(error);
-      return;
+      return false;
     } finally {
       this.busy = false;
     }
-    await this.#load();
   }
   #ask(kind: "copy" | "delete", fromList = false): void {
     this.#confirmationFromList = fromList;
@@ -292,11 +413,7 @@ export class AccessRolesScreen extends LitElement {
     );
   };
   #clearConfirmation(): void {
-    if (this.#confirmationFromList) {
-      this.editing = null;
-      this.#scope?.dispose();
-      this.#scope = undefined;
-    }
+    if (this.#confirmationFromList) this.#clearEditor();
     this.#confirmationFromList = false;
     this.confirmation = null;
     this.#copyScope?.dispose();
@@ -309,6 +426,7 @@ export class AccessRolesScreen extends LitElement {
     this.copyAttempted = true;
     this.copyError = this.copyNameRefusal = "";
     if (this.confirmation === "copy" && !this.copyName.trim()) return;
+    const deleting = this.confirmation === "delete";
     this.busy = true;
     try {
       if (this.confirmation === "copy") {
@@ -320,12 +438,9 @@ export class AccessRolesScreen extends LitElement {
         this.#copyScope?.commit({ name: this.copyName.trim(), permissions: [] });
       } else {
         await this.api.deleteAccessRole(role.id);
-        this.#scope?.dispose();
-        this.#scope = undefined;
-        this.editing = null;
+        this.roles = this.roles.filter((item) => item.id !== role.id);
       }
-      const dialog = this.shadowRoot!.querySelector("wt-dialog")!;
-      dialog.closeAfter("saved");
+      this.shadowRoot!.querySelector("wt-dialog")?.closeAfter("saved");
       this.#clearConfirmation();
     } catch (error) {
       if (this.confirmation === "copy" && this.#isNameFailure(error))
@@ -335,6 +450,7 @@ export class AccessRolesScreen extends LitElement {
     } finally {
       this.busy = false;
     }
+    if (deleting) this.#finishEditor();
     await this.#load();
   }
   #columns(): DataTableColumn<AccessRole>[] {
@@ -359,9 +475,16 @@ export class AccessRolesScreen extends LitElement {
         pinned: "end",
         cell: (role) =>
           html` <wt-row-actions label=${`${t("access_roles.actions")}: ${accessRoleName(role)}`}>
-            <wt-button icon="menu-edit" @click=${() => this.#open(role)}
-              >${t("action.edit")}</wt-button
-            >
+            ${itemEditLink({
+              test: `edit-${role.id}`,
+              href: accessRoleHref(role.id),
+              disabled: false,
+              content: t("action.edit"),
+              open: (link) => {
+                link.closest("wt-row-actions")?.hide();
+                void this.#openLinked(role, true);
+              },
+            })}
             <wt-button
               icon="menu-copy"
               ?disabled=${!this.#canChange(role)}
@@ -423,7 +546,7 @@ export class AccessRolesScreen extends LitElement {
             : nothing
         }
       </div>
-      <h1>${role ? accessRoleName(role) : t("access_roles.add")}</h1>
+      <h1 tabindex="-1">${role ? accessRoleName(role) : t("access_roles.add")}</h1>
       <form
         @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector("[data-test=save]"))}
         @submit=${(e: Event) => {
@@ -555,7 +678,7 @@ export class AccessRolesScreen extends LitElement {
       this.editing
         ? this.#renderEditor()
         : html` <div class="heading">
-              <h1>${t("access_roles.title")}</h1>
+              <h1 tabindex="-1">${t("access_roles.title")}</h1>
               <div class="toolbar">
                 <wt-button variant="secondary" @click=${() => void this.#load()}
                   >${t("access_roles.refresh")}</wt-button
@@ -570,6 +693,7 @@ export class AccessRolesScreen extends LitElement {
               </div>
             </div>
             ${this.viewerPermissions.some((p) => p === "venue.view" || p === "schedule.manage") ? html`<p><a href="/staff-roles">${t("access_roles.job_roles")}</a></p>` : nothing}
+            ${this.linkUnavailable ? html`<wt-notice duration="0">${codeMessage("role.not_found")}</wt-notice>` : nothing}
             <wt-data-table
               noMatchesMessage=${tableNoMatches()}
               searchable
@@ -589,7 +713,8 @@ export class AccessRolesScreen extends LitElement {
               .rows=${this.roles}
               .columns=${this.#columns()}
               .rowKey=${(role: AccessRole) => role.id}
-              .rowClick=${(role: AccessRole) => this.#open(role)}
+              .rowHref=${(role: AccessRole) => accessRoleHref(role.id)}
+              .rowClick=${(role: AccessRole) => void this.#openLinked(role)}
               .rowClickLabel=${(role: AccessRole) => `${t("action.edit")}: ${accessRoleName(role)}`}
               .loading=${!this.loaded && !this.loadError}
               emptyMessage=${t("access_roles.empty")}

@@ -188,6 +188,20 @@ it.each([
   },
 );
 
+it("links the Accountants row and its Edit action to the same saved role", async () => {
+  const { el } = await mount();
+  const table = el.shadowRoot!.querySelector("wt-data-table")!;
+  const row = () => table.shadowRoot!.querySelector('[data-row-key="accounts"]');
+  await expect
+    .poll(() => row()?.querySelector(".row-activate")?.getAttribute("href"))
+    .toBe("/access-roles/role/accounts");
+  expect(
+    row()!
+      .querySelector('wt-row-actions a[href="/access-roles/role/accounts"]')
+      ?.textContent?.trim(),
+  ).toBe(t("action.edit"));
+});
+
 it("creates a role with the selected permissions, then closes before a failed refresh", async () => {
   const create = vi.fn().mockResolvedValue({ id: "new" });
   const list = vi
