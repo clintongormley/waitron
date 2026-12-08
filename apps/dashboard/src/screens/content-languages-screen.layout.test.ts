@@ -99,7 +99,7 @@ describe.each(["light", "dark"] as const)("regional translation warnings (%s)", 
           width === 390 ? "block" : "inline-flex",
         );
         await action.updateComplete;
-        const button = action.shadowRoot!.querySelector("button")!;
+        const link = action.shadowRoot!.querySelector("a[href]")!;
         const icon = action.querySelector("wt-icon")!;
         await icon.updateComplete;
         expect(icon.shadowRoot!.querySelector("svg path")).not.toBeNull();
@@ -107,12 +107,12 @@ describe.each(["light", "dark"] as const)("regional translation warnings (%s)", 
         const range = document.createRange();
         range.selectNodeContents(text);
         expect([...range.getClientRects()]).toHaveLength(1);
-        const bounds = button.getBoundingClientRect();
+        const bounds = link.getBoundingClientRect();
         expect(bounds.width).toBeGreaterThan(0);
         expect(bounds.left).toBeGreaterThanOrEqual(0);
         expect(bounds.right).toBeLessThanOrEqual(width);
-        await userEvent.hover(button);
-        expect(button.matches(":hover")).toBe(true);
+        await userEvent.hover(link);
+        expect(link.matches(":hover")).toBe(true);
         await expectNoA11yViolations(host);
         await page.screenshot({
           element: el,
