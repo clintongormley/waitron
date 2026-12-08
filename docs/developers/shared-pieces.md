@@ -12,7 +12,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-icon` draws a registered icon. See the cart beside **Basket**.
 - `pairedHeadingTick` draws the green check beside the paired device or card reader’s name. [Source](../../apps/dashboard/src/widgets/device-pairing-fields.ts)
 - `wt-choice-row` offers a choice with a heading and explanation. See **Demo**, **Prepare your restaurant** and **Live**.
-- `wt-choice-tile` marks a selected option in a group of large buttons or pills. Its button sits in its own shadow root, with no field name or error link, and its pill draws no check. With `size="row"` and `check-position="none"` it is an action row: a leading icon, the label and a hint at the end, or under the label when the line has no room for it, as in Find a bill's Full invoice instead and Close as deferred payment, and the found receipt's Print again, Make it a full invoice and Refund. [Source](../../packages/ui/src/components/wt-choice-tile.ts)
+- `wt-choice-tile` marks a selected option in a group of large buttons or pills. Its button sits in its own shadow root, with no field name or error link, and its pill draws no check. In the default size, an enabled immediate tile makes room for the label before filling out the hint at the end. Both can wrap in a narrow tile. With `size="row"` and `check-position="none"` it is an action row: a leading icon, the label and a hint at the end, or under the label when the line has no room for it, as in Find a bill's Full invoice instead and Close as deferred payment, and the found receipt's Print again, Make it a full invoice and Refund. [Source](../../packages/ui/src/components/wt-choice-tile.ts)
 - `wt-segmented-control` offers a short, visible list of mutually exclusive choices in the shared medium text size. It balances wrapping labels on rows that stay in view. See **Anyone**, **Staff only** and **Nobody**.
 - `togglePill()` and `togglePillStyles` draw a wrapping group of pills where several can be on at once. Each button sits in the screen's own root with its field name, error id and focus, and an on pill shows a check. See the allergens and diets in a product's details. [Source](../../packages/ui/src/toggle-pill.ts)
 - `wt-row-actions` opens actions attached to a row or a trigger. See **Table 4** and **Team actions**.
@@ -72,6 +72,10 @@ see [Primitives](design-system.md#primitives).
 - `wt-sheet` gives a sheet its heading, handle and content area. See **Tables** below **Table 4** and **Till menu**.
 - `wt-step-sheet` gives a till sheet a heading, a back action and a swipe to dismiss. The copied-bill
   question uses its modal mode. Select **Step sheet** in the workbench to see **Why?**.
+- `floorMoveTargets` and `floorMoveConfirm` give the till’s delivery and booking moves the same table
+  tiles and confirmation layout inside `wt-step-sheet`. Supply the picker’s empty state and table
+  renderer. The booking move shows a destination’s next booking in the tile’s hint.
+  [Source](../../apps/till/src/widgets/floor-move-steps.ts)
 - `wt-floor-plan-canvas` edits the position and shape of tables on a floor plan. See the upper floor preview with **T1**, **T2** and **Bar 1**.
 - `wt-floor-map` shows tables and their service state. See the lower floor preview with **Terrace 6** and **Terrace 7**.
 - `wt-table-token` draws one table and its service indicators. [Source](../../packages/ui/src/components/wt-table-token.ts)

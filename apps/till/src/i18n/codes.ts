@@ -204,6 +204,10 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "Another party is already seated at this table",
     es: "Ya hay clientes sentados en esta mesa",
   },
+  "booking.table_off_layout": {
+    en: "That table isn't on the plan at the time of the booking.",
+    es: "Esa mesa no está en el plano a la hora de la reserva.",
+  },
   "booking.invalid_transition": {
     en: "This booking is no longer available at this table.",
     es: "Esta reserva ya no está disponible en esta mesa.",

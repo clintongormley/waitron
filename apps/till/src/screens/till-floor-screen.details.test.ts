@@ -230,6 +230,26 @@ describe("till-floor-screen's details sheet", () => {
     await expect.element(tables, { timeout: 2000 }).not.toBeInTheDocument();
   });
 
+  it("shows the shared empty status when a delivery has no other table in its zone", async () => {
+    const el = await mount([
+      table("t4", {
+        state: "delivery-pending",
+        pendingDeliveries: 1,
+        movableDeliveries: [{ id: "order-12", orderNumber: 12, dish: null, paid: false }],
+      }),
+    ]);
+    el.canChangeToday = true;
+    await askDetails(el, "t4");
+    await page.getByRole("button", { name: "Move delivery", exact: true }).click();
+    await page.getByRole("button", { name: "Order #12 Unpaid", exact: true }).click();
+    await expect
+      .element(
+        page.getByRole("status").filter({ hasText: "There are no other tables in this zone." }),
+        { timeout: 2000 },
+      )
+      .toBeVisible();
+  });
+
   it("shows one line of party details in a bottom sheet with an Open the order button", async () => {
     const openedAt = "2026-10-10T18:24:00.000Z";
     const el = await mount([

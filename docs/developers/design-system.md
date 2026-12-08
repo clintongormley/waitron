@@ -534,8 +534,10 @@ beside the actions assumes the foot holds only the actions and the link.
 `wt-choice-tile` exposes its own pressed state and native click, so a group can allow one choice or
 several without changing the tile. `check-position="none"` is for an immediate action and, on a tile
 that is not a pill, drops the pressed state too; `check-position="hidden"` draws no tick but keeps
-it. Mark a swatch in the `leading` slot `aria-hidden="true"`. A row that opens more choices carries
-`aria-expanded`, and the tile passes it to its button.
+it. An enabled immediate tile in the default size starts with room for its label and the widest
+unbroken part of its hint, then gives the hint the remaining width. Both can wrap in a narrow
+tile. Mark a swatch in the `leading` slot `aria-hidden="true"`. A row that opens more choices
+carries `aria-expanded`, and the tile passes it to its button.
 
 `togglePill` and `togglePillStyles` (`packages/ui/src/toggle-pill.ts`): put the pills in a
 `role="group"` element with an accessible name and the `toggle-pills` class. Each pill is a native
@@ -722,6 +724,12 @@ that check.
 
 A `wt-row-actions` selection returns focus to its trigger before the action runs, so an action that
 opens a dialog can take focus and return it there on close.
+
+The Floor’s [move steps](../../apps/till/src/widgets/floor-move-steps.ts) take the question, table
+options, empty-state template and table renderer for the picker. Render a table through
+`tableTarget` for its usual state or `tableChoice` when supplying the hint, as the booking move
+does. Confirmation takes its sentence, button label, busy state and submit callback. The caller
+checks the destination, handles refusals and closes the sheet.
 
 #### Menu sheets
 

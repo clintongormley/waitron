@@ -1,12 +1,14 @@
 import { html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import type { TillApi } from "../api/client.js";
 import type { TableState } from "../api/floor-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { countText, fill, t } from "../i18n/t.js";
 import { asRefusal } from "../state/draft-sync.js";
 import { shownName } from "../state/floor-today.js";
+import { floorMoveConfirm, floorMoveTargets } from "./floor-move-steps.js";
 import { tableTarget } from "./table-targets.js";
 import { trackDialog } from "./track-dialog.js";
 
@@ -126,25 +128,25 @@ export class FloorDeliveryMove {
                 >`,
             )
           : target === undefined
-            ? html`<p data-sheet-question>${orderName(order)}</p>
-                ${
-                  targets.length === 0
-                    ? html`<p data-sheet-message>${t("floor.delivery_no_tables")}</p>`
-                    : targets.map((each) =>
-                        tableTarget(each, undefined, (selected) =>
-                          this.#set({ ...move, target: selected }),
-                        ),
-                      )
-                }`
-            : html`<p data-sheet-question>
-                  ${fill(t("floor.delivery_destination"), { number: String(order.orderNumber), source: shownName(source), table: shownName(target) })}
-                </p>
-                <wt-button
-                  variant="primary"
-                  ?disabled=${move.busy}
-                  @click=${() => void this.#send(move, order, target)}
-                  >${t("floor.move_delivery")}</wt-button
-                >`
+            ? floorMoveTargets(
+                orderName(order),
+                targets,
+                emptyReadMessage(t("floor.delivery_no_tables")),
+                (table) =>
+                  tableTarget(table, undefined, (selected) =>
+                    this.#set({ ...move, target: selected }),
+                  ),
+              )
+            : floorMoveConfirm(
+                fill(t("floor.delivery_destination"), {
+                  number: String(order.orderNumber),
+                  source: shownName(source),
+                  table: shownName(target),
+                }),
+                t("floor.move_delivery"),
+                move.busy === true,
+                () => void this.#send(move, order, target),
+              )
       }
     </wt-step-sheet>`;
   }

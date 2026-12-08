@@ -143,7 +143,7 @@ export interface TableState {
   waitingStationName?: string;
   today: TableToday;
   /** Merged from the enabled modules' floor annotators; `null` when none annotates the table. */
-  nextReservation: { time: string } | null;
+  nextReservation: { time: string; due?: true } | null;
   party: TableParty | null;
   hasAllergy?: true;
   /** One of the party's bills was closed as a deferred payment. */
@@ -332,7 +332,7 @@ export async function listTablesWithState(
             >,
           }),
       today: today.get(r.id)!,
-      nextReservation: null as { time: string } | null,
+      nextReservation: null as TableState["nextReservation"],
       party: party ?? null,
       ...(party !== undefined && allergicParties.has(party.id)
         ? { hasAllergy: true as const }
@@ -361,8 +361,13 @@ export async function listTablesWithState(
     for (const annotator of annotators) {
       const annotations = await annotator.annotate(tx, now, tableIds);
       for (const s of states) {
-        const reserved = annotations.get(s.id)?.reservedTime ?? null;
-        if (reserved !== null) s.nextReservation = { time: reserved };
+        const reservation = annotations.get(s.id);
+        if (reservation?.reservedTime != null) {
+          s.nextReservation = {
+            time: reservation.reservedTime,
+            ...(reservation.reservationDue && s.party !== null ? { due: true as const } : {}),
+          };
+        }
       }
     }
   }

@@ -164,6 +164,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | POST /api/working-orders/:id/split-after-print          | order                  | refuses POST /api/working-orders/:id/split-after-print |
  * | GET  /api/tables/state, /api/zones                      | list, by table or zone | "lists only the profile's zones, tables and orders"  |
  * | GET  /api/tables/:id/seat-booking                       | table                  | refuses a seating booking read outside the profile's zones |
+ * | GET and POST /api/tables/:id/move-booking              | source and target      | refuses to read or move a booking outside the profile's zones |
  * | POST /api/tables/:id/seat                               | table                  | refuses POST /api/tables/:id/seat                    |
  * | POST /api/tables/:id/seat (withTableIds)                | body tables            | refuses POST /api/tables/:id/seat (other tables)     |
  * | POST /api/tables/:id/move-delivery                      | order, source, target  | refuses POST /api/tables/:id/move-delivery           |
@@ -1771,6 +1772,37 @@ describe("a Restaurant profile on another department's zone", () => {
     const path = `/api/tables/${f.deliTable}/seat-booking`;
     expect(await send(restaurant, "GET", path)).toEqual(notAllowed(f.deliTables));
     expect(await send(plain, "GET", path)).toEqual({ status: 200, body: null });
+  });
+
+  it.each(["GET", "POST"] as const)(
+    "refuses to read or move a booking outside the profile's zones (%s)",
+    async (method) => {
+      for (const [source, targetId] of [
+        [f.deliTable, f.restFreeTable],
+        [f.restFreeTable, f.deliTable],
+      ]) {
+        const path = `/api/tables/${source}/move-booking`;
+        const answer =
+          method === "GET"
+            ? await send(restaurant, method, `${path}?time=13:45&targetId=${targetId}`)
+            : await send(restaurant, method, path, {
+                time: "13:45",
+                targetId,
+                bookingId: randomUUID(),
+              });
+        expect(answer).toEqual(notAllowed(f.deliTables));
+      }
+    },
+  );
+
+  it("refuses a booking-warning list that includes a table outside the profile's zones", async () => {
+    expect(
+      await send(
+        restaurant,
+        "GET",
+        `/api/tables/booking-warnings?row=${f.restFreeTable}:13:45&row=${f.deliTable}:13:45`,
+      ),
+    ).toEqual(notAllowed(f.deliTables));
   });
 
   it.each(ROUTES)("refuses %s", async (_name, method, path, body, zone) => {

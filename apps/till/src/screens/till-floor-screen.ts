@@ -68,6 +68,7 @@ import type { FloorMapTable, WtFloorMap, ZoneTab } from "@waitron/ui";
 import { partyTablesName } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { floorDetailsSheet, type FloorDetailsOptions } from "../widgets/floor-table-menu.js";
+import { FloorBookingMove } from "../widgets/floor-move-booking.js";
 import { FloorDeliveryMove } from "../widgets/floor-move-delivery.js";
 import "../widgets/today-name-dialog.js";
 import type {
@@ -314,6 +315,7 @@ export class TillFloorScreen extends LitElement {
   #rereadTimer?: { stop(): void };
 
   readonly #phone = new MediaQueryController(this, PHONE_WIDTH);
+  readonly #bookingMove = new FloorBookingMove(this, () => this.#requestFloorRefresh());
   readonly #deliveryMove = new FloorDeliveryMove(this, () => this.#requestFloorRefresh());
 
   constructor() {
@@ -1091,6 +1093,7 @@ export class TillFloorScreen extends LitElement {
             clear: (table) => this.#markCleared(table),
             move: this.canChangeToday ? (table) => this.#markMoved(table) : undefined,
             moveDelivery: this.canChangeToday ? this.#deliveryMove.open : undefined,
+            moveBooking: this.canChangeToday ? this.#bookingMove.forJobs(jobs.other) : undefined,
             moving: (table) => this.#layoutEdits.pendingAction(table.id) !== undefined,
             snooze: this.canSnoozeWarnings
               ? (table, warning) => this.#onWarningSnooze(table, warning)
@@ -1246,7 +1249,7 @@ export class TillFloorScreen extends LitElement {
     )}
     ${this.#waitingDialog("clear")} ${this.#waitingDialog("move")} ${this.#detailsSheet()}
     ${this.#layoutEdits.seatsPrompt()} ${this.#layoutEdits.splitJoined()} ${this.#renameWindow()}
-    ${this.#layoutEdits.joinWith()} ${this.#deliveryMove.render()}`;
+    ${this.#layoutEdits.joinWith()} ${this.#deliveryMove.render()} ${this.#bookingMove.render()}`;
   }
 
   readonly #openCounterFloor = (zoneId: string) =>

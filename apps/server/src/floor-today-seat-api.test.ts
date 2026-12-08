@@ -6,11 +6,25 @@ import { bookings } from "@waitron/bookings";
 import { and, eq, isNull } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { seedDevice } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { TrustedClock } from "@waitron/fiscal";
-import { diningTables, floorResetTables, parties, partyTables, workingOrders } from "@waitron/db";
-import { loginWithPin } from "@waitron/identity";
-import { ALL_MODULES, enabledFloorAnnotators, enabledTableRemovals } from "./modules.js";
+import {
+  diningTables,
+  floorResetTables,
+  floorZones,
+  parties,
+  partyTables,
+  workingOrders,
+} from "@waitron/db";
+import { setProfileServiceAccess } from "@waitron/venue-service";
+import { loginWithPin, registerModulePermissions } from "@waitron/identity";
+import {
+  ALL_MODULES,
+  ALL_MODULE_PERMISSIONS,
+  enabledFloorAnnotators,
+  enabledTableRemovals,
+} from "./modules.js";
 import { mountTillApi } from "./till-api.js";
 import { moduleCoreServices } from "./parties.js";
 import { OPERATOR, inTx, setupPartyVenue, type PartyVenue } from "./testing/party-venue.js";
@@ -29,6 +43,7 @@ import "./errors.js";
 let v: PartyVenue;
 let app: Hono;
 let cookie: string;
+let operatorId: string;
 
 const NOW = new Date("2026-10-10T12:00:00Z");
 const REMOVALS = enabledTableRemovals(ALL_MODULES);
@@ -66,6 +81,7 @@ function mountedApi(floorAnnotators = enabledFloorAnnotators(ALL_MODULES)): Hono
 }
 
 beforeAll(async () => {
+  registerModulePermissions(ALL_MODULE_PERMISSIONS);
   app = mountedApi();
   const deviceId = await seedSessionDevice(v.db);
   const session = await inTx(v, async (tx) => {
@@ -74,7 +90,8 @@ beforeAll(async () => {
       pinHash: fixturePinHash("5555"),
       role: "staff",
     });
-    return loginWithPin(tx, { deviceId, personId: person!.id, pin: "5555" });
+    operatorId = person!.id;
+    return loginWithPin(tx, { deviceId, personId: operatorId, pin: "5555" });
   });
   cookie = await sessionCookieForTest(v.db, session.token);
 });
@@ -126,7 +143,7 @@ async function needsClearing(tableId: string): Promise<void> {
 }
 
 async function threeTables(fixed = false) {
-  const { table } = await plannedZone(
+  const { zoneId, table } = await plannedZone(
     v,
     [
       { key: "a", place: { x: 0, y: 0 }, fixed },
@@ -135,7 +152,7 @@ async function threeTables(fixed = false) {
     ],
     NOW,
   );
-  return { a: table.a!, b: table.b!, c: table.c! };
+  return { zoneId, a: table.a!, b: table.b!, c: table.c! };
 }
 
 async function takeOff(tableId: string): Promise<void> {
@@ -493,7 +510,7 @@ describe("seating from the dashboard at a table taken off", () => {
   });
 });
 
-async function book(tableId: string, name = "Garcia"): Promise<string> {
+async function book(tableId: string, name = "Garcia", time = "13:45"): Promise<string> {
   const [row] = await inTx(v, (tx) =>
     tx
       .insert(bookings)
@@ -504,7 +521,7 @@ async function book(tableId: string, name = "Garcia"): Promise<string> {
         notes: "Birthday cake",
         contactPhone: "000000000",
         bookingDate: "2026-10-10",
-        bookingTime: "13:45",
+        bookingTime: time,
         createdBy: OPERATOR,
       })
       .returning({ id: bookings.id }),
@@ -603,3 +620,176 @@ it("leaves a booking and table untouched when Bookings is switched off", async (
   expect(answer.status).toBe(409);
   expect(await heldRows(a)).toBe(0);
 });
+
+it("opens a due booking on an occupied table and moves only that booking after approval", async () => {
+  const { zoneId, a, b, c } = await threeTables();
+  const { a: outside } = await threeTables();
+  const id = await book(a);
+  await book(b, "Miller", "18:30");
+  await book(c, "Morgan", "13:47");
+  await needsClearing(c);
+  await book(outside, "Ellis", "19:00");
+  const seated = await post(`/api/tables/${a}/seat`, { guestCount: 2 });
+  expect(seated.status).toBe(200);
+  const [approver] = await inTx(v, (tx) =>
+    seedPersons(tx, {
+      displayName: "Booking manager",
+      pinHash: fixturePinHash("6666"),
+      role: "manager",
+    }),
+  );
+  const limited = await inTx(v, async (tx) => {
+    const { deviceId, profileId } = await seedDevice(tx, { capabilities: ["take-orders"] });
+    const [zone] = await tx
+      .select({ departmentId: floorZones.departmentId })
+      .from(floorZones)
+      .where(eq(floorZones.id, zoneId));
+    await setProfileServiceAccess(tx, profileId, {
+      departmentId: zone!.departmentId,
+      allowedZoneIds: [zoneId],
+      startingZoneId: zoneId,
+    });
+    return loginWithPin(tx, { deviceId, personId: operatorId, pin: "5555" });
+  });
+  const scopedCookie = await sessionCookieForTest(v.db, limited.token);
+  const path = `/api/tables/${a}/move-booking`;
+  const read = await app.request(`${path}?time=13:45`, { headers: { cookie: scopedCookie } });
+  expect(read.status).toBe(200);
+  expect(read.headers.get("Cache-Control")).toBe("no-store");
+  expect(await read.json()).toEqual({
+    booking: { id, time: "13:45", name: "Garcia", partySize: 4 },
+    destinationBookings: [{ tableId: b, time: "18:30", name: "Miller", partySize: 4 }],
+    authorizers: expect.arrayContaining([expect.objectContaining({ personId: approver!.id })]),
+  });
+  const checked = await app.request(`${path}?time=13:45&targetId=${b}`, { headers: { cookie } });
+  expect(checked.status).toBe(200);
+  expect(await checked.json()).toEqual({
+    booking: { id, time: "13:45", name: "Garcia", partySize: 4 },
+    authorizers: expect.arrayContaining([expect.objectContaining({ personId: approver!.id })]),
+  });
+  const warnings = "/api/tables/booking-warnings";
+  const warning = await app.request(`${warnings}?row=${a}:13:45&row=${c}:13:47`, {
+    headers: { cookie },
+  });
+  expect(warning.headers.get("Cache-Control")).toBe("no-store");
+  expect(await warning.json()).toEqual([
+    { tableId: a, time: "13:45", name: "Garcia", partySize: 4 },
+  ]);
+  const invalidWarning = await app.request(`${warnings}?row=${a}:29:00`, { headers: { cookie } });
+  expect(invalidWarning.status).toBe(400);
+  expect(await invalidWarning.json()).toEqual({
+    error: { code: "management.request_invalid", params: { field: "time" } },
+  });
+  const floor = await app.request("/api/tables/state", { headers: { cookie } });
+  const tables = await floor.json();
+  expect(tables).toContainEqual(
+    expect.objectContaining({ id: a, nextReservation: { time: "13:45", due: true } }),
+  );
+  expect(JSON.stringify(tables)).not.toMatch(/Garcia|Miller|Morgan|Birthday cake|000000000/);
+
+  const body = { bookingId: id, time: "13:45", targetId: b };
+  expect(await refusal(post(path, body))).toMatchObject({
+    status: 403,
+    body: { error: { code: "authorization.not_permitted" } },
+  });
+  expect(
+    (await post(path, { ...body, override: { personId: approver!.id, pin: "6666" } })).status,
+  ).toBe(204);
+  const [booking] = await inTx(v, (tx) => tx.select().from(bookings).where(eq(bookings.id, id)));
+  expect(booking).toMatchObject({
+    tableId: b,
+    status: "booked",
+    tabId: null,
+    contactName: "Garcia",
+  });
+  expect(await heldRows(a)).toBe(1);
+  expect(await heldRows(b)).toBe(0);
+});
+
+it("refuses a destination with a booking at the same time when staff choose it", async () => {
+  const { a, b } = await threeTables();
+  await book(a);
+  await book(b, "Miller");
+  expect((await post(`/api/tables/${a}/seat`, { guestCount: 2 })).status).toBe(200);
+  const selected = await app.request(`/api/tables/${a}/move-booking?time=13:45&targetId=${b}`, {
+    headers: { cookie },
+  });
+  expect(selected.status).toBe(409);
+  expect(await selected.json()).toEqual({
+    error: { code: "table.booked", params: { tableId: b, date: "2026-10-10", time: "13:45" } },
+  });
+});
+
+it("refuses an approved move after the source table is freed", async () => {
+  const { a, b } = await threeTables();
+  const bookingId = await book(a);
+  expect((await post(`/api/tables/${a}/seat`, { guestCount: 2 })).status).toBe(200);
+  const [approver] = await inTx(v, (tx) =>
+    seedPersons(tx, {
+      displayName: "Manager for the freed table",
+      pinHash: fixturePinHash("7777"),
+      role: "manager",
+    }),
+  );
+  await inTx(v, (tx) =>
+    tx.update(partyTables).set({ leftAt: NOW.toISOString() }).where(eq(partyTables.tableId, a)),
+  );
+  expect(
+    await refusal(
+      post(`/api/tables/${a}/move-booking`, {
+        bookingId,
+        time: "13:45",
+        targetId: b,
+        override: { personId: approver!.id, pin: "7777" },
+      }),
+    ),
+  ).toEqual({
+    status: 409,
+    body: { error: { code: "booking.invalid_transition", params: { bookingId } } },
+  });
+  const [booking] = await inTx(v, (tx) =>
+    tx.select({ tableId: bookings.tableId }).from(bookings).where(eq(bookings.id, bookingId)),
+  );
+  expect(booking?.tableId).toBe(a);
+});
+
+it.each(["occupied", "taken off", "uncleared"] as const)(
+  "refuses a booking move when the destination is %s",
+  async (condition) => {
+    const { a, b } = await threeTables();
+    expect((await post(`/api/tables/${a}/seat`, { guestCount: 2 })).status).toBe(200);
+    const bookingId = await book(a);
+    const [approver] = await inTx(v, (tx) =>
+      seedPersons(tx, {
+        displayName: `Manager for ${condition}`,
+        pinHash: fixturePinHash("7777"),
+        role: "manager",
+      }),
+    );
+    if (condition === "occupied")
+      expect((await post(`/api/tables/${b}/seat`, { guestCount: 2 })).status).toBe(200);
+    if (condition === "taken off") await takeOff(b);
+    if (condition === "uncleared") await needsClearing(b);
+    const code = {
+      occupied: "tab.already_open",
+      "taken off": "table.taken_off",
+      uncleared: "table.needs_clearing",
+    }[condition];
+    const path = `/api/tables/${a}/move-booking`;
+    const selected = await app.request(`${path}?time=13:45&targetId=${b}`, { headers: { cookie } });
+    expect(selected.status).toBe(409);
+    expect(await selected.json()).toMatchObject({ error: { code } });
+    const answer = await post(path, {
+      bookingId,
+      time: "13:45",
+      targetId: b,
+      override: { personId: approver!.id, pin: "7777" },
+    });
+    expect(answer.status).toBe(409);
+    expect(await answer.json()).toMatchObject({ error: { code } });
+    const [booking] = await inTx(v, (tx) =>
+      tx.select().from(bookings).where(eq(bookings.id, bookingId)),
+    );
+    expect(booking?.tableId).toBe(a);
+  },
+);

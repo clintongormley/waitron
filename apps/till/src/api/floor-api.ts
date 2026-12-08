@@ -1,5 +1,7 @@
 import type { RecipientIdentifierType } from "@waitron/country";
 import type {
+  FloorDestinationBooking,
+  FloorMoveBooking,
   FloorSeatBooking,
   PartyAllergyRead,
   AllergySendTarget,
@@ -328,11 +330,8 @@ export interface TableState {
   /** The oldest dish in `timingBand`, when it is warmer than fresh. */
   waitingSince?: string;
   waitingStationName?: string;
-  /**
-   * The table's next imminent `booked` reservation today, or `null`. Only `time` (venue-local "HH:MM")
-   * is projected, so the party size and contact name are deliberately kept off every till device.
-   */
-  nextReservation: { time: string } | null;
+  /** The next booked reservation on this table today. The Floor snapshot carries no guest details. */
+  nextReservation: { time: string; due?: true } | null;
   /** `null` when the table has no today's row. */
   today: TableToday | null;
   party: TableParty | null;
@@ -383,6 +382,17 @@ export function seatTableRequest(
   };
 }
 
+export interface FloorBookingMoveRead {
+  booking: FloorMoveBooking;
+  destinationBookings?: FloorDestinationBooking[];
+  authorizers: StaffMember[];
+}
+export interface FloorBookingSlot {
+  tableId: string;
+  time: string;
+}
+export type FloorBookingWarning = FloorBookingSlot & Pick<FloorMoveBooking, "name" | "partySize">;
+
 export class FloorApi extends InvoiceDeliveryApi {
   readonly #request: TillRequest;
   constructor(request: TillRequest) {
@@ -401,6 +411,35 @@ export class FloorApi extends InvoiceDeliveryApi {
   }
   moveDelivery(sourceId: string, orderId: string, targetId: string): Promise<void> {
     return this.#request(`/api/tables/${sourceId}/move-delivery`, "POST", { orderId, targetId });
+  }
+  getMoveBooking(
+    tableId: string,
+    time: string,
+    targetId?: string,
+  ): Promise<FloorBookingMoveRead | null> {
+    const query = new URLSearchParams({ time });
+    if (targetId !== undefined) query.set("targetId", targetId);
+    return this.#request(`/api/tables/${tableId}/move-booking?${query}`, "GET");
+  }
+  getDueBookingWarnings(rows: readonly FloorBookingSlot[]): Promise<FloorBookingWarning[]> {
+    const query = new URLSearchParams(
+      rows.map(({ tableId, time }) => ["row", `${tableId}:${time}`]),
+    );
+    return this.#request(`/api/tables/booking-warnings?${query}`, "GET");
+  }
+  moveBooking(
+    tableId: string,
+    bookingId: string,
+    time: string,
+    targetId: string,
+    override?: { personId: string; pin: string },
+  ): Promise<void> {
+    return this.#request(`/api/tables/${tableId}/move-booking`, "POST", {
+      bookingId,
+      time,
+      targetId,
+      override,
+    });
   }
   getSeatBooking(tableId: string): Promise<FloorSeatBooking | null> {
     return this.#request(`/api/tables/${tableId}/seat-booking`, "GET");

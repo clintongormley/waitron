@@ -190,7 +190,7 @@ export const firstReadNoticeStyles = [
   emptyReadMessageStyles,
 ];
 
-export function firstReadNotice(view: FirstReadView, retry?: () => void) {
+export function firstReadNotice(view: FirstReadView, retry?: () => void, inline = false) {
   const stage =
     view === "box-unreachable" ? "unreachable" : view === "unreachable" ? "waiting" : view;
   const action = view === "unreachable" && retry ? { whileWaiting: retry } : retry;
@@ -198,6 +198,7 @@ export function firstReadNotice(view: FirstReadView, retry?: () => void) {
     typeof stage === "object" ? { failed: t(stage.failed) } : stage,
     { ...readStateCopy(currentLocale()), unreachable: t("offline.title") },
     action,
+    inline,
   );
 }
 

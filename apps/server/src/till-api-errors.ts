@@ -163,6 +163,8 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "reader.not_held": 409,
   "reader.payment_in_progress": 409,
   "booking.invalid_transition": 409,
+  "booking.table_off_layout": 409,
+  "table.booked": 409,
   "table.not_found": 404,
   "table.inactive": 409,
   "table.not_on_today_plan": 409,
