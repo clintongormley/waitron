@@ -61,8 +61,12 @@ import {
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { formatRecentMinute } from "../date-utils.js";
-import { a4PrinterName, type ChoicePrinter } from "../i18n/domain.js";
-import { pagePrinterChoices, printerChoiceDetail } from "../i18n/domain.js";
+import {
+  a4PrinterName,
+  type ChoicePrinter,
+  pagePrinterChoices,
+  printerChoiceDetail,
+} from "../i18n/domain.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { DashboardApi } from "../api/client.js";
 import type { ReaderHolderRow, ReaderRow } from "../api/payments-api.js";
@@ -1467,7 +1471,7 @@ export class DevicesScreen extends LitElement {
     return !drawer && printer.portable && holder !== null && holder.deviceId !== this.editing?.id;
   }
 
-  /** The printers a role may name: an invoice may name an A4 printer too, marked. */
+  /** The printers a role may name: an invoice may name an office printer too. */
   #rolePrinters(role: (typeof PRINTER_ROLES)[number]): RolePrinter[] {
     if (role.field !== "invoice") return this.printers;
     return [
