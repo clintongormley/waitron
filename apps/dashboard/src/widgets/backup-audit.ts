@@ -146,6 +146,8 @@ export class BackupAudit extends LitElement {
       <wt-combobox
         name="paired-status"
         label=${t("payments.reader_col_status")}
+        searchPlaceholder=${t("categories.combobox_search")}
+        noResultsLabel=${t("categories.combobox_no_results")}
         preserve-order
         .value=${this.statusFilter}
         .options=${statusFilters.map((value) => ({ value, label: t(`payments.paired.${value}`) }))}

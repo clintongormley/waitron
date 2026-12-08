@@ -103,20 +103,27 @@ const result = {
   ],
 };
 
-it.each(["ca-ES", "ca-ES-valencia"] as const)(
-  "labels the SumUp comparison and status picker in %s",
-  async (locale) => {
-    setLocale(locale);
-    const api = new DashboardApi("", async () => Response.json(result));
-    const { el } = await mountWidget<LitElement>("dashboard-backup-audit", { api } as never);
-    const status = () => el.shadowRoot!.querySelector("wt-combobox")!;
-    await expect.poll(() => status()?.label).toBe("Estat");
-    expect(el.shadowRoot!.querySelector("section")!.getAttribute("aria-label")).toBe(
-      catalanPaymentChecks["payments.backup.title"],
-    );
-    expect(status().options.find(({ value }) => value === "matched")?.label).toBe("Coincideixen");
-  },
-);
+it.each([
+  ["ca-ES", "Cerca"],
+  ["ca-ES-valencia", "Busca"],
+] as const)("labels the SumUp comparison and status picker in %s", async (locale, search) => {
+  setLocale(locale);
+  const api = new DashboardApi("", async () => Response.json(result));
+  const { el } = await mountWidget<LitElement>("dashboard-backup-audit", { api } as never);
+  const status = () => el.shadowRoot!.querySelector("wt-combobox")!;
+  await expect.poll(() => status()?.label).toBe("Estat");
+  expect(el.shadowRoot!.querySelector("section")!.getAttribute("aria-label")).toBe(
+    catalanPaymentChecks["payments.backup.title"],
+  );
+  expect(status().options.find(({ value }) => value === "matched")?.label).toBe("Coincideixen");
+  await userEvent.click(status().shadowRoot!.querySelector('[role="combobox"]')!);
+  const input = status().shadowRoot!.querySelector("input")!;
+  expect.soft(input.placeholder).toBe(search);
+  await userEvent.fill(input, "unmatchable");
+  await expect
+    .poll(() => status().shadowRoot!.querySelector(".empty")?.textContent)
+    .toBe("Cap resultat");
+});
 
 it("shows standalone matches and exceptions, filters paired readers and reads a changed day passively", async () => {
   const changedDay = {
