@@ -316,8 +316,8 @@ afterwards.
 ### 7.7 Paid
 
 What was taken and how, where the receipt went, and what is still owed on the table ("Bill 2 · Ana
-€21.90"), with "Pay Bill 2 · Ana" and "Back to Table 4". **"Print payment slip"** sits under it:
-only if the guest asks, it prints once and then reads "Slip printed", with no reprint, as decided on
+€21.90"), with "Pay Bill 2 · Ana" and "Back to Table 4". **"Print payment slip"** sits under the
+receipt line: only if the guest asks, it prints once and then reads "Slip printed", with no reprint, as decided on
 2026-11-19 (owner, 2026-11-26: "we need to be able to optionally 'print payment slip' after
 payments"). Paying never frees the table; Finish table does, from the table's menu.
 

@@ -95,7 +95,7 @@ test("the message slot draws its line above the actions, in its own row of the f
     <wt-foot-button-bar style="width: 360px">
       <p slot="message">The bill could not be closed.</p>
       <wt-button>Next</wt-button>
-      <wt-button slot="link" variant="ghost">Print payment slip</wt-button>
+      <wt-button slot="link" variant="ghost">Other card machine</wt-button>
     </wt-foot-button-bar>`);
   const message = element.querySelector("p")!;
   const [action, link] = [...element.querySelectorAll("wt-button")];

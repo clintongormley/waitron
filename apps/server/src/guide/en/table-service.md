@@ -390,8 +390,8 @@ Use **Refresh printers** when none are listed, or **Cancel** to leave without pr
 
 If the payer wants a slip, choose **Print payment slip** after you take their payment by cash,
 separate card machine or card reader. For a part payment, use the button on Pay when it shows the
-payment was received; after a guest's equal share, it is at the foot of **Paid**. After the
-final payment, use the link at the foot of **Paid**. The link appears
+payment was received; after a guest's equal share or the final payment, it is under the receipt
+line on **Paid**. The link appears
 when your device has a payment slip printer. A reader set to print its own slip handles that payment.
 A slip shows the payment and how it was made. For a separate card machine, it includes the machine
 name and any operation number you supplied.

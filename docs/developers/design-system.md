@@ -559,8 +559,7 @@ as `formMessage(message, "message")`, goes above them as its own row of the `foo
 outside the actions' row. Set `--wt-foot-padding-bottom` when the surrounding screen supplies its
 own bottom inset. Use the `footer` part to remove the top border when the buttons share the sheet's
 surface; a rule on that part that puts the link in a column beside the actions assumes the foot
-holds only the actions and the link, apart from `message` lines the rule places on rows of their own
-(`grid-column: 1 / -1`), as the till's Paid screen does.
+holds only the actions and the link.
 
 On the till, a screen that puts its foot's main button last on a sideways phone reads the turn from
 `SidewaysFoot` (`apps/till/src/widgets/sideways-foot.ts`), not from its own media query, and orders
