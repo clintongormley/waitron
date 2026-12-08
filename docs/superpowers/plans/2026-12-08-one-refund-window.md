@@ -915,8 +915,8 @@ treats an `open` bill as "no receipt yet" must learn about it.
     which is what Change customer reads as paid (`isPaid`, `:111-117`), so without this its move
     would file a credit and a new invoice in the middle of a reopening. (2026-12-08: A1643 PR 8b
     deleted `isPaid`; Change customer now admits an unpaid invoice too, so this refusal covers every
-    reopened bill, paid or not. The read and the press now share one check, `standingRefusal` in
-    `customer-change.ts`; the line numbers above are main `db187f7511`'s.) Its till words are written
+    reopened bill, paid or not. The read (on an invoice it offers) and the press now share one check,
+    `standingRefusal` in `customer-change.ts`; the line numbers above are main `db187f7511`'s.) Its till words are written
     with the rest of `bill.reopened`'s till words (the till words each refusal by its code in
     `apps/till/src/i18n/codes.ts`; Change customer's screen reads them through
     `customerChangeRefusal`, `apps/till/src/state/customer-change-words.ts:22`, which maps its own

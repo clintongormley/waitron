@@ -1119,8 +1119,9 @@ request, PR 8b.
 
 _As built (2026-12-08, PR 8b's review): the two reads name the customer as `latestCustomer` and
 `latestCustomerTaxId` (`apps/server/src/newest-customer.ts`), from the newest version of the moved-to
-invoice, or of the bill's own full invoice once corrected without a move; `reissuedTo` is renamed.
-Change customer's read answers `copied_bill.unanswered` as its press does._
+invoice, or of the bill's own full invoice once corrected without a move; the field `reissuedTo` / `reissuedTaxId` on both reads is now `latestCustomer` /
+`latestCustomerTaxId`; the search variable `reissuedTo` at `find-bill-bills.ts:280` keeps its name.
+On an invoice it offers, Change customer's read answers `copied_bill.unanswered` as its press does._
 
 **Lands now, waiting for nothing outside `main`** (the watcher, 2026-12-08 18:03): nothing on the
 till calls the new Reopen before the refund plan's PR 3-i-a, and Change customer's refusal of a
