@@ -31,7 +31,6 @@ export const catalanSetMenus = {
   "menus.set_menu_line_added": "S’ha afegit una línia: {count} × {courses}",
   "menus.set_menu_add_selected": "Afegeix els seleccionats",
   "menus.set_menu_variants": "Variants…",
-  "menus.set_menu_remove_dish": "Treu",
   "menus.set_menu_variants_for": "Variants de {name}",
   "menus.set_menu_edit_variants": "Edita les variants de {name}",
   "menus.set_menu_include_variant": "Inclou {name}",
@@ -83,7 +82,6 @@ export const valencianSetMenus = {
   "menus.set_menu_remove_line": "Trau la línia",
   "menus.set_menu_add_line": "Afig una línia",
   "menus.set_menu_fix_before_publishing": "Problemes que impedixen publicar",
-  "menus.set_menu_remove_dish": "Trau",
   "menus.set_menu_no_dishes": "Este menú tancat no té cap plat.",
   "menus.set_menu_no_lines": "Este menú tancat no té cap línia que indique què inclou.",
   "menus.set_menu_dish_not_included":

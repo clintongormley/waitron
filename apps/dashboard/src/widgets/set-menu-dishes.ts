@@ -366,7 +366,7 @@ export class SetMenuDishes extends LitElement {
                 icon="menu-remove"
                 variant="secondary"
                 @click=${() => this.#remove(dish)}
-                >${t("menus.set_menu_remove_dish")}</wt-button
+                >${t("menus.remove_selected_confirm")}</wt-button
               >`,
             ])}
           </wt-row-actions>`,
