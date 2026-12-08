@@ -324,6 +324,10 @@ export function a4Choices(
   return printers.map(({ id, name, active }) => ({ id, name: a4PrinterName(name), active }));
 }
 
+function pagePaper(media: PagePrinterRow["media"]): "a4" | "letter" {
+  return media === "na_letter_8.5x11in" ? "letter" : "a4";
+}
+
 /** Office printers as entries of a list that also holds receipt printers, by their page size. */
 export function pagePrinterChoices(
   printers: readonly Pick<PagePrinterRow, "id" | "name" | "active" | "media">[],
@@ -332,8 +336,13 @@ export function pagePrinterChoices(
     id,
     name,
     active,
-    paperWidth: media === "na_letter_8.5x11in" ? "letter" : "a4",
+    paperWidth: pagePaper(media),
   }));
+}
+
+/** An office printer's name followed by its page size, "Office · A4" or "Office · Letter". */
+export function pagePrinterName(name: string, media: PagePrinterRow["media"]): string {
+  return `${name} · ${printerDetail(currentLocale(), { paper: pagePaper(media) })}`;
 }
 
 /** A printer a device's equipment field lists: its paper, and whether it is switched off. */

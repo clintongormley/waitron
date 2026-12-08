@@ -62,9 +62,9 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { formatRecentMinute } from "../date-utils.js";
 import {
-  a4PrinterName,
   type ChoicePrinter,
   pagePrinterChoices,
+  pagePrinterName,
   printerChoiceDetail,
 } from "../i18n/domain.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -288,10 +288,9 @@ function equipmentName(
 ): string {
   if (device.kind === "kds_station" && role !== "card_terminal") return "";
   const equipment = device.equipment.find((entry) => entry.role === role);
-  let name = equipment?.resolved?.name ?? noneFor(role);
-  if (role === "invoice" && pagePrinters.some((p) => p.id === equipment?.resolved?.id))
-    name = a4PrinterName(name);
-  return name;
+  const name = equipment?.resolved?.name ?? noneFor(role);
+  const page = role === "invoice" && pagePrinters.find((p) => p.id === equipment?.resolved?.id);
+  return page ? pagePrinterName(name, page.media) : name;
 }
 
 function inheritEquipment(valueLabel: string, trailing?: string): ComboboxOption {

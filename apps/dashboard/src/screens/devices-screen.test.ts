@@ -3458,6 +3458,34 @@ describe("the Edit dialog", () => {
         );
       });
 
+      for (const [locale, letter] of [
+        ["en-GB", "Letter"],
+        ["es-ES", "Carta"],
+      ] as const) {
+        it(`marks a Letter office printer with its page size in ${locale}`, async () => {
+          setLocale(locale);
+          const upstairs = { ...office, id: "pg2", name: "Upstairs", media: "na_letter_8.5x11in" };
+          const device = {
+            ...onDefault,
+            equipment: [
+              { ...invoiceOn(null), resolved: { id: "pg2", name: "Upstairs", available: true } },
+            ],
+          };
+          const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", {
+            api: invoiceApi(
+              {
+                ...device,
+                equipment: [{ ...device.equipment[0]!, selection: "item", chosenId: "pg2" }],
+              },
+              { listPagePrinters: vi.fn().mockResolvedValue([office, upstairs]) },
+            ),
+          });
+          await vi.waitFor(() =>
+            expect(deepText(el, "[data-test=device-invoice-t1]")).toBe(`Upstairs · ${letter}`),
+          );
+        });
+      }
+
       it("offers Use default and the profile's invoice printers, the A4 one marked, none as carried", async () => {
         const el = await openEdit(invoiceApi({ ...onDefault, equipment: [invoiceOn(null)] }));
         const invoice = field(el, "edit-invoice-printer");
