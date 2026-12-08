@@ -229,3 +229,39 @@ it("offers The kitchen can change it and Cancel it instead… on the kitchen ste
   host.querySelector<HTMLElement>('[data-sent-change-kitchen="can"]')!.click();
   expect(offered.kitchenCan).toHaveBeenCalledOnce();
 });
+
+it.each([
+  ["en", "250 ml Juice", "0.35 kg Ham", "2 Croquettes"],
+  ["es", "250 ml Juice", "0,35 kg Ham", "2 Croquettes"],
+] as const)(
+  "heads the sheet with a measured dish's unit after its quantity, a counted dish's bare (%s)",
+  (locale, juice, ham, croquettes) => {
+    setLocale(locale);
+    const heading = (dish: ReturnType<typeof row>, quantity: string) => {
+      const host = document.createElement("div");
+      render(
+        html`${sentDishSheet({
+          row: dish,
+          line: undefined,
+          extraLine: () => undefined,
+          group: undefined,
+          station: undefined,
+          quantity,
+          price: "€2.00",
+          state: nothing,
+          served: undefined,
+          allergy: undefined,
+          disabled: false,
+          choices: [],
+        })}`,
+        host,
+      );
+      return host.querySelector("[data-sent-facts]")!.getAttribute("heading");
+    };
+    const measured = { countsWholePortions: false, unitName: { en: "ml", es: "ml" } };
+    expect(heading(row("l-juice", "Juice", "250.000", measured), "250.000")).toBe(juice);
+    const weighed = { countsWholePortions: false, unitPrecision: 3, unitName: { en: "kg" } };
+    expect(heading(row("l-ham", "Ham", "0.350", weighed), "0.350")).toBe(ham);
+    expect(heading(row("l-croquettes", "Croquettes", "2.000"), "2.000")).toBe(croquettes);
+  },
+);

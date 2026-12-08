@@ -188,6 +188,48 @@ it("a weighed dish, or one not counted in whole portions, offers one Serve for t
   ]);
 });
 
+it("draws a measured dish's unit after its quantity, with a gap before the name, and a counted dish's bare count where it was", async () => {
+  const el = await mount(
+    sentCurrent([
+      sentDish("juice", {
+        quantity: "250.000",
+        countsWholePortions: false,
+        unitName: { en: "ml" },
+      }),
+      sentDish("ham", {
+        quantity: "0.350",
+        unitPrecision: 3,
+        countsWholePortions: false,
+        unitName: { en: "kg" },
+        lineNo: 2,
+      }),
+      sentDish("croquettes", { quantity: "2.000", lineNo: 3 }),
+    ]),
+  );
+  const li = (line: string) => find(el, toggle(line))!.closest("li")!;
+  const qty = (line: string) => text(li(line).querySelector(".row-qty")!);
+  expect([qty("juice"), qty("ham"), qty("croquettes")]).toEqual(["250 ml", "0.35 kg", "2"]);
+  const textRight = (cell: Element) => {
+    const range = document.createRange();
+    range.selectNodeContents(cell);
+    return range.getBoundingClientRect().right;
+  };
+  const juice = li("juice");
+  const gap =
+    juice.querySelector(".product-name")!.getBoundingClientRect().left -
+    textRight(juice.querySelector(".row-qty")!);
+  expect(gap).toBeGreaterThanOrEqual(4);
+  const croquettes = li("croquettes");
+  const nameIndent =
+    croquettes.querySelector(".product-name")!.getBoundingClientRect().left -
+    croquettes.querySelector(".sent-row-open")!.getBoundingClientRect().left;
+  expect(nameIndent).toBeCloseTo(28, 1);
+  await tap(el, toggle("juice"));
+  expect(find(el, "li[data-open] [data-sent-more]")!.getAttribute("sheet-label")).toBe(
+    "250 ml juice",
+  );
+});
+
 it("after Serve 1 the same row stays open and reads the new count", async () => {
   const el = await mount(sentCurrent([sentDish("bravas", { quantity: "3.000" })]));
   await tap(el, toggle("bravas"));

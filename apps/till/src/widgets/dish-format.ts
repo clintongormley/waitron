@@ -22,6 +22,14 @@ export function quantityText(quantity: string, unitName?: Record<string, string>
   return `${formatDecimalInput(trimQuantity(quantity), currentLocale())}${unit}`;
 }
 
+/** A sent dish's quantity: a measured one's with its unit, "250 ml"; a counted one's bare, "2". */
+export function sentQuantityText(
+  dish: { countsWholePortions?: boolean; unitName?: Record<string, string> },
+  quantity: string,
+): string {
+  return quantityText(quantity, dish.countsWholePortions === false ? dish.unitName : undefined);
+}
+
 /** `name` after the count `n`, "2 Croquettes", or bare with no count. */
 export function countedNameText(n: string | null, name: string): string {
   return n === null ? name : `${quantityText(n)} ${name}`;

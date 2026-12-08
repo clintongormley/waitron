@@ -8,7 +8,7 @@ import { nutritionDietLabels } from "../diet-labels.js";
 import type { RecallStep } from "../state/recall-offer.js";
 import type { SentSlice } from "../state/sent-panel.js";
 import { type SentWindowCount, sentWindowShare } from "../state/sent-window.js";
-import { countedExtraText, quantityText } from "./dish-format.js";
+import { countedExtraText, quantityText, sentQuantityText } from "./dish-format.js";
 import { dietLabel } from "./nutrition-icons.js";
 import { optionAnswers } from "./option-snapshot.js";
 import {
@@ -139,7 +139,7 @@ function facts(view: SentDishSheetView): TemplateResult {
   return html`<wt-dish-facts
     data-sent-facts
     caption=${caption}
-    heading=${`${quantityText(view.quantity)} ${row.name}`}
+    heading=${`${sentQuantityText(row, view.quantity)} ${row.name}`}
     price=${view.price}
     >${picks.map((pick, at) => html`${at > 0 ? " · " : ""}${pick}`)}${note}${picks.length > 0 || row.note !== null ? html`<br />` : nothing}${view.state}${
       view.state !== nothing && view.served !== undefined ? " · " : ""

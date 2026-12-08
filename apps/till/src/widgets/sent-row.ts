@@ -6,7 +6,7 @@ import { elapsedAgo, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { SentRow, SentRowState, SentSectionTitle } from "../state/sent-sections.js";
 import { type BillDiscountsView, discountsUnder } from "./bill-discount-row.js";
-import { countedExtraText, quantityText } from "./dish-format.js";
+import { countedExtraText, quantityText, sentQuantityText } from "./dish-format.js";
 import { GRIP_WIDTH, rowMore, rowNote, rowTextStyles } from "./row-text.js";
 import "./fired-ago.js";
 
@@ -96,7 +96,7 @@ function cells(
   marks: TemplateResult,
   more: readonly (TemplateResult | string)[],
 ) {
-  return html`<span class="row-qty">${quantityText(quantity)}</span
+  return html`<span class="row-qty">${sentQuantityText(dish, quantity)}</span
     ><span class="row-text"
       ><span class="row-name"
         ><span class="product-name" lang=${currentContentLanguages().defaultLanguage}
@@ -225,6 +225,10 @@ export const sentRowStyles = [
     .sent-row-open > .row-text,
     .sent-row-open > .row-price {
       align-self: baseline;
+    }
+    /* Inside the column's least width for a count, so only a wider quantity ("250 ml") moves the name. */
+    .sent-row-open > .row-qty {
+      padding-inline-end: var(--wt-space-1);
     }
     button.sent-row-open {
       cursor: pointer;
