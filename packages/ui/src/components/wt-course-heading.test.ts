@@ -201,7 +201,8 @@ it("draws passive Held with the shared grey badge and reads the words once in th
   const el = await mount(
     '<wt-course-heading mark="held" mark-label="held · fire later">Mains</wt-course-heading>',
   );
-  const badge = el.shadowRoot!.querySelector('wt-lozenge[part="mark"]');
+  const badge =
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-lozenge"]>('wt-lozenge[part="mark"]');
   expect(badge, "Held uses the shared status badge").not.toBeNull();
   await expect
     .element(page.getByRole("heading", { name: /^mains held · fire later$/i }))
