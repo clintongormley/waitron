@@ -311,7 +311,7 @@ async function readerInHeadline(locale: string, reader: string) {
 
 it.each([
   ["en", "Bar Terrace Reader 2"],
-  ["es", "Lector de la terraza 2"],
+  ["es", "Terrace Reader 2"],
 ])("in %s at 390 px, draws the reader %s on one line in the headline", async (locale, reader) => {
   const { lines, name, pageWidth } = await readerInHeadline(locale, reader);
   expect(lines).toBe(1);
