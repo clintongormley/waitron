@@ -134,6 +134,18 @@ export class WtChoiceTile extends LitElement {
         flex-direction: column;
       }
 
+      :host([check-position="none"]:not([size="row"], [variant="pill"])) [part="hint"] {
+        min-inline-size: 0;
+        overflow-wrap: break-word;
+      }
+
+      /* Leave room for a short label when a choice has a long hint. */
+      :host([check-position="none"]:not([size="row"], [variant="pill"]))
+        button:not(:disabled)
+        [part="hint"] {
+        max-inline-size: calc(100% - var(--wt-choice-gap) - 3ch);
+      }
+
       [part="label"] {
         font-weight: var(--wt-font-weight-bold);
         overflow-wrap: anywhere;

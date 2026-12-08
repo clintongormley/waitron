@@ -186,6 +186,25 @@ test("a narrow tile with no detail keeps every letter of its label inside the la
   }
 });
 
+test("a default tile wraps a long unbroken table name and hint inside the row", async () => {
+  const tile = await mount(`
+    <wt-choice-tile style="inline-size: 314px" check-position="none"
+      label="TerraceWindowTogetherForTheWholeWeddingParty"
+      hint="Seated with MontgomeryFitzwilliamFeatherstonehaughLongbottom">
+    </wt-choice-tile>
+  `);
+  const button = tile.shadowRoot!.querySelector("button")!.getBoundingClientRect();
+  const label = tile.shadowRoot!.querySelector<HTMLElement>("[part=label]")!;
+  const hint = tile.shadowRoot!.querySelector<HTMLElement>("[part=hint]")!;
+  const labelLines = textLines(label);
+  const hintLines = textLines(hint);
+  expect(labelLines.length).toBeGreaterThan(1);
+  expect(hintLines.length).toBeGreaterThan(1);
+  const hintBox = hint.getBoundingClientRect();
+  for (const line of labelLines) expect(line.right).toBeLessThanOrEqual(hintBox.left);
+  for (const line of hintLines) expect(line.right).toBeLessThanOrEqual(button.right - 14);
+});
+
 test("a selected pill paints its detail and hint in its own inverted text colour, not the muted one", async () => {
   const tile = await mount(
     '<wt-choice-tile variant="pill" label="Bacon" hint="+€1.50" selected><span slot="detail">Gluten · Milk</span></wt-choice-tile>',

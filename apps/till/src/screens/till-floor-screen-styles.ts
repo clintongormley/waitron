@@ -63,14 +63,6 @@ export const tillFloorScreenStyles = css`
     z-index: 1;
   }
 
-  [data-booking-move] > wt-choice-tile::part(label) {
-    overflow-wrap: break-word;
-  }
-
-  [data-booking-move] > wt-choice-tile::part(hint) {
-    overflow-wrap: anywhere;
-  }
-
   /* As wide as its words and button, so its help badge hangs on Update layout's corner. */
   .layout-due {
     display: flex;

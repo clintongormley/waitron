@@ -108,3 +108,5 @@ visible, before the move reaches approval. Lane P’s 11:46 review uses the seat
 time and guest-count translations for the choice.
 At 11:55, the watcher cleared a time-only hint from the live Tables snapshot when a new choice has
 a booking whose details were absent from the opening read. The picker sends no further name read.
+At 12:03, the watcher moved long-hint wrapping to the shared default choice tile and asked for
+390 px comparisons of the Hold, Join and Move pickers.

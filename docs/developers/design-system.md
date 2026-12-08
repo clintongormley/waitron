@@ -528,8 +528,9 @@ beside the actions assumes the foot holds only the actions and the link.
 `wt-choice-tile` exposes its own pressed state and native click, so a group can allow one choice or
 several without changing the tile. `check-position="none"` is for an immediate action and, on a tile
 that is not a pill, drops the pressed state too; `check-position="hidden"` draws no tick but keeps
-it. Mark a swatch in the `leading` slot `aria-hidden="true"`. A row that opens more choices carries
-`aria-expanded`, and the tile passes it to its button.
+it. The default tile gives a short label room beside its hint and wraps long text inside the
+tile. Mark a swatch in the `leading` slot `aria-hidden="true"`. A row that opens more choices
+carries `aria-expanded`, and the tile passes it to its button.
 
 `togglePill` and `togglePillStyles` (`packages/ui/src/toggle-pill.ts`): put the pills in a
 `role="group"` element with an accessible name and the `toggle-pills` class. Each pill is a native
