@@ -200,10 +200,10 @@ it("Start again's confirmation words are the design's, in English and Spanish", 
     ])
       expect(Object.hasOwn(shell, key)).toBe(false);
   expect(en.keptFault).toBe(
-    "The setup database holds records that Waitron never deletes. An unfinished setup should hold none, so this is a fault in Waitron. Deleting this setup is not offered. Reconnect keeps everything as it is.",
+    "The setup database holds records that Waitron never deletes. An unfinished setup should hold none, so this is a fault in Waitron. Deleting this setup is not offered.",
   );
   expect(es.keptFault).toBe(
-    "La base de datos de configuración guarda registros que Waitron nunca borra. Una configuración sin terminar no debería tener ninguno, así que es un fallo de Waitron. No se ofrece borrar esta configuración. Reconectar lo deja todo como está.",
+    "La base de datos de configuración guarda registros que Waitron nunca borra. Una configuración sin terminar no debería tener ninguno, así que es un fallo de Waitron. No se ofrece borrar esta configuración.",
   );
   expect(en.setupFinished).toBe("This setup already finished, so deleting it is not offered.");
   expect(es.setupFinished).toBe("Esta configuración ya terminó, así que no se ofrece borrarla.");
@@ -1821,7 +1821,7 @@ it.each([
   ["en-GB", initialOwnerStrings.en.wipeFault, initialOwnerStrings.en.stopped],
   [
     "ca-ES-valencia",
-    "Un error de Waitron impedix esborrar la configuració. Si tries Torna a connectar, no es canvia res.",
+    "Un error de Waitron impedix esborrar la configuració.",
     "La configuració s’ha parat i no s’ha esborrat res.",
   ],
 ] as const)(
@@ -1839,7 +1839,7 @@ it.each([
     await click(app, "start-again");
     await expect.poll(() => q(app, "confirm-stop")).not.toBeNull();
     await click(app, "confirm-stop");
-    await expect.poll(() => q(app, "start-again-refused")?.textContent).toContain(words);
+    await expect.poll(() => q(app, "start-again-refused")?.textContent).toBe(words);
     expect(stopRequests(requests)).toHaveLength(1);
     expect(app.shadowRoot!.textContent).not.toContain(stopped);
     expect(q(app, "confirm-stop")).toBeNull();

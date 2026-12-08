@@ -224,7 +224,10 @@ const refusals: { name: string; summary: () => Response; words: (lang: "en" | "e
     {
       name: "the setup database holds records Waitron never deletes",
       summary: () => refusedCause("kept-records"),
-      words: (lang) => initialOwnerStrings[lang].keptFault,
+      words: (lang) =>
+        lang === "en"
+          ? "The setup database holds records that Waitron never deletes. An unfinished setup should hold none, so this is a fault in Waitron. Deleting this setup is not offered."
+          : "La base de datos de configuración guarda registros que Waitron nunca borra. Una configuración sin terminar no debería tener ninguno, así que es un fallo de Waitron. No se ofrece borrar esta configuración.",
     },
     {
       name: "the box answers setup.connection_insecure",
@@ -233,26 +236,48 @@ const refusals: { name: string; summary: () => Response; words: (lang: "en" | "e
           { error: { code: "setup.connection_insecure", params: {} } },
           { status: 403 },
         ),
-      words: (lang) => initialOwnerStrings[lang].wipeInsecure,
+      words: (lang) =>
+        lang === "en"
+          ? "Deleting this setup needs the box's secure connection."
+          : "Para borrar esta configuración hace falta la conexión segura del servidor.",
     },
     {
       name: "the box answers setup.not_ready",
       summary: () =>
         Response.json({ error: { code: "setup.not_ready", params: {} } }, { status: 409 }),
-      words: (lang) => initialOwnerStrings[lang].wipeFault,
+      words: (lang) =>
+        lang === "en"
+          ? "Deleting this setup is not offered because of a fault in Waitron."
+          : "No se ofrece borrar esta configuración por un fallo de Waitron.",
     },
     ...(
       [
-        ["may-have-filed", "wipeMayHaveFiled"],
-        ["unexpected", "wipeUnexpected"],
-        ["too-large", "wipeTooLarge"],
-        ["unreadable", "wipeUnreadable"],
+        [
+          "may-have-filed",
+          "This box cannot show that this setup sent nothing to AEAT, so deleting it is not offered.",
+          "Este servidor no puede demostrar que esta configuración no haya enviado nada a la AEAT, así que no se ofrece borrarla.",
+        ],
+        [
+          "unexpected",
+          "This box finds files or data it does not expect, so deleting this setup is not offered.",
+          "Este servidor encuentra archivos o datos que no espera, así que no se ofrece borrar esta configuración.",
+        ],
+        [
+          "too-large",
+          "This setup holds more than Start again can check, so deleting it is not offered.",
+          "Esta configuración guarda más de lo que Empezar de nuevo puede comprobar, así que no se ofrece borrarla.",
+        ],
+        [
+          "unreadable",
+          "This box cannot read some of this setup's files, so deleting it is not offered.",
+          "Este servidor no puede leer algunos archivos de esta configuración, así que no se ofrece borrarla.",
+        ],
       ] as const
-    ).map(([cause, key]) => ({
+    ).map(([cause, en, es]) => ({
       name: `the box answers setup.not_ready for ${cause}`,
       summary: () =>
         Response.json({ error: { code: "setup.not_ready", params: { cause } } }, { status: 503 }),
-      words: (lang: "en" | "es") => initialOwnerStrings[lang][key],
+      words: (lang: "en" | "es") => (lang === "en" ? en : es),
     })),
   ];
 
@@ -281,6 +306,7 @@ for (const [locale, lang] of locales)
       expect(q(app, "start-again-refused")!.textContent).toBe(r.words(lang));
       expect(q(app, "start-again")).toBeNull();
       expect(q(app, "retire-confirmed")).toBeNull();
+      expect(q<WtButton>(app, "reconnect-first")!.disabled).toBe(false);
     });
 
 it("where the box answers setup.connection_insecure, the link to set up the secure connection stays", async () => {
