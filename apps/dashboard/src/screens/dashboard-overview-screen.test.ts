@@ -101,32 +101,33 @@ describe("dashboard-overview-screen", () => {
     expect(day?.querySelector("time")?.getAttribute("datetime")).toBe("2026-08-29");
   });
 
-  it.each(["ca-ES", "ca-ES-valencia"])(
-    "shows the Overview and department headings in %s",
-    async (locale) => {
-      setLocale(locale);
-      const api = stubApi({
-        getSalesOverview: vi.fn().mockResolvedValue({
-          ...overview,
-          departmentTakings: [
-            {
-              departmentId: "restaurant",
-              departmentName: "Restaurant",
-              active: true,
-              byMethod: [],
-              billsClosed: { count: 0, total: "0.00" },
-            },
-          ],
-        }),
-      });
-      const { el } = await mountWidget<OverviewScreen>("dashboard-overview-screen", { api });
-      await flush(el);
-      const root = el.shadowRoot!;
-      const table = root.querySelector('[data-test="department-table"]')!.shadowRoot!;
-      expect.soft(root.querySelector("h1")?.textContent?.trim()).toBe("Avui d’una ullada");
-      expect(table.querySelector("thead th")?.textContent?.trim()).toBe("Departament");
-    },
-  );
+  it.each([
+    ["ca-ES", "fins que s’emeti la factura"],
+    ["ca-ES-valencia", "fins que s’emeta la factura"],
+  ])("shows the Overview and department wording in %s", async (locale, issued) => {
+    setLocale(locale);
+    const api = stubApi({
+      getSalesOverview: vi.fn().mockResolvedValue({
+        ...overview,
+        departmentTakings: [
+          {
+            departmentId: "restaurant",
+            departmentName: "Restaurant",
+            active: true,
+            byMethod: [],
+            billsClosed: { count: 0, total: "0.00" },
+          },
+        ],
+      }),
+    });
+    const { el } = await mountWidget<OverviewScreen>("dashboard-overview-screen", { api });
+    await flush(el);
+    const root = el.shadowRoot!;
+    const table = root.querySelector('[data-test="department-table"]')!.shadowRoot!;
+    expect.soft(root.querySelector("h1")?.textContent?.trim()).toBe("Avui d’una ullada");
+    expect(table.querySelector("thead th")?.textContent?.trim()).toBe("Departament");
+    expect(root.querySelector("[data-test=department-note]")?.textContent).toContain(issued);
+  });
 
   it.each(["en-GB", "es-ES"] as const)(
     "shows department cash, card, deferred and closed bills in %s",
@@ -592,6 +593,39 @@ describe("dashboard-overview-screen — overdue orders (KDS order-timing alerts)
       "server.internal",
     );
     expect((el as unknown as { overdueErrorKey: string | null }).overdueErrorKey).toBeNull();
+  });
+
+  it("hides the empty overdue state when the sales overview read fails", async () => {
+    setLocale("en-GB");
+    const api = stubApi({
+      getSalesOverview: vi.fn().mockRejectedValue({ code: "server.internal" }),
+    });
+    const { el } = await mountWidget<OverviewScreen>("dashboard-overview-screen", { api });
+    await flush(el);
+    const root = el.shadowRoot!;
+    expect(root.querySelector("[data-test=error]")).not.toBeNull();
+    expect(root.querySelector("[data-test=overdue]")).toBeNull();
+  });
+
+  it("hides a previously empty overdue state when the overdue read fails", async () => {
+    vi.useFakeTimers();
+    try {
+      const getOverdueOrders = vi
+        .fn()
+        .mockResolvedValueOnce({ orders: [] })
+        .mockRejectedValue({ code: "server.internal" });
+      const api = stubApi({ liveData: new LiveData(), getOverdueOrders });
+      const { el } = await mountWidget<OverviewScreen>("dashboard-overview-screen", { api });
+      await vi.advanceTimersByTimeAsync(0);
+      await el.updateComplete;
+      const root = el.shadowRoot!;
+      expect(root.querySelector("[data-test=overdue-empty]")).not.toBeNull();
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(root.querySelector("[data-test=overdue-error]")).not.toBeNull();
+      expect(root.querySelector("[data-test=overdue-empty]")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("(c) the two error fields are fully independent — neither fetch's outcome ever touches the other's error key", async () => {
