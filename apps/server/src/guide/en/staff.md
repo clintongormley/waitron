@@ -219,10 +219,10 @@ Choose **Add profile**, then pick **Counter till**, **Waiter's phone or tablet**
 screen** or **Pass screen**. Choose **Next** to review and adjust the settings before saving. To
 change between a till and a kitchen screen, add a new profile.
 
-For a till profile, open **What it can do**. Choose the kitchen screen and the stations or zones
-it covers, then use **Opens on** to pick the first screen. The default name in **Opens on** is
-**Tables** or **Counter**, taken from the profile’s [starting zone](table-service.md#device-zones). To fire and mark
-orders ready from a Pass, switch on both **Can fire and mark orders ready** and **Marks dishes ready**.
+For a till profile, choose its [starting zone](table-service.md#device-zones) in **Where it serves**.
+In **What it can do**, choose the kitchen screen and the stations or zones it covers. Use
+**Opens on** to pick the first screen. To fire and mark orders ready from a Pass, switch on both
+**Can fire and mark orders ready** and **Marks dishes ready**.
 
 For a kitchen profile, open **Kitchen screen**. Choose the board and the stations or zones it
 covers. Choose the actions for **Station** or **Pass** under **What it can do**.

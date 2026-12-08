@@ -74,15 +74,30 @@ function layout(el: WtTabs) {
   };
 }
 
-test.each([false, true])("the help badge clears its label and error mark (%s)", async (marked) => {
+test.each([
+  ["ltr", false],
+  ["ltr", true],
+  ["rtl", false],
+] as const)("the help badge fits after its label and error mark (%s, %s)", async (dir, marked) => {
   const el = await setup(
     items().map((item) => (item.help && marked ? { ...item, marked: "Invalid field" } : item)),
   );
+  el.dir = dir;
   await turnHelp(true, el);
-  const last = el
-    .shadowRoot!.querySelector(marked ? ".mark" : ".tab-label")!
-    .getBoundingClientRect();
-  expect(badgeButton(el).getBoundingClientRect().left - last.right).toBeGreaterThan(0);
+  const tab = tabs(el)[1]!;
+  const label = tab.querySelector(".tab-label")!;
+  const last = (marked ? tab.querySelector(".mark")! : label).getBoundingClientRect();
+  const button = badgeButton(el);
+  const badge = button.getBoundingClientRect();
+  const bounds = tab.getBoundingClientRect();
+  expect(centreOf(button).y).toBeCloseTo(centreOf(label).y, 0);
+  if (dir === "rtl") {
+    expect(badge.right).toBeLessThan(last.left);
+    expect(badge.left).toBeGreaterThanOrEqual(bounds.left);
+  } else {
+    expect(badge.left).toBeGreaterThan(last.right);
+    expect(badge.right).toBeLessThanOrEqual(bounds.right);
+  }
 });
 
 test("the badge is outside the tablist", async () => {
@@ -138,7 +153,7 @@ test("it follows its tab when the strip scrolls", async () => {
   expect(Math.abs(before.y - after.y)).toBeLessThanOrEqual(1);
 });
 
-test("a badge whose tab is scrolled out of view is hidden and cannot be focused", async () => {
+test("a partly or fully clipped badge is hidden and cannot be focused", async () => {
   const el = await setup(
     [
       { key: "status", label: "Status" },
@@ -150,7 +165,17 @@ test("a badge whose tab is scrolled out of view is hidden and cannot be focused"
   await turnHelp(true, el);
   const badge = badgeOf(el);
   expect(getComputedStyle(badge).visibility).toBe("hidden");
-  badgeButton(el).focus();
+  const strip = stripOf(el);
+  const button = badgeButton(el);
+  const widenBy = centreOf(button).x + 6 - strip.getBoundingClientRect().right;
+  host.style.width = `${Math.ceil(host.clientWidth + widenBy)}px`;
+  await frame();
+  await frame();
+  const edge = strip.getBoundingClientRect().right;
+  expect(centreOf(button).x).toBeLessThan(edge);
+  expect(button.getBoundingClientRect().right).toBeGreaterThan(edge);
+  expect(getComputedStyle(badge).visibility).toBe("hidden");
+  button.focus();
   expect(badge.shadowRoot!.activeElement).toBeNull();
   expect(el.shadowRoot!.activeElement).toBeNull();
 });
@@ -252,15 +277,6 @@ test("the help badge opens the guide link without selecting the tab", async () =
   await userEvent.click(link!);
   expect(opened).toBe(href);
   expect(tabs(el)[0]!.getAttribute("aria-selected")).toBe("true");
-});
-
-test("in a right-to-left page the help badge clears the left end of its label", async () => {
-  const el = await setup();
-  el.setAttribute("dir", "rtl");
-  await turnHelp(true, el);
-  await frame();
-  const label = el.shadowRoot!.querySelector(".tab-label")!.getBoundingClientRect();
-  expect(label.left - badgeButton(el).getBoundingClientRect().right).toBeGreaterThan(0);
 });
 
 test("while help is off it cannot be reached; with help on, Tab goes from the selected tab to the badges", async () => {

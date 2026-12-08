@@ -233,11 +233,10 @@ Pulsa **Añadir perfil** y elige **Caja de mostrador**, **Teléfono o tableta de
 ajustar la configuración antes de guardar. Para pasar de una caja a una pantalla de cocina,
 añade un perfil nuevo.
 
-En un perfil de TPV, abre **Qué puede hacer**. Elige la pantalla de cocina y las estaciones o
-zonas que abarca. Después, usa **Se abre en** para elegir la primera pantalla. El nombre
-predeterminado, **Mesas** o **Mostrador**, corresponde a la [zona de inicio](table-service.md#device-zones) del perfil.
-Para dar salida y marcar pedidos como listos desde el pase, activa **Permite dar salida y marcar
-pedidos como listos** y **Marca platos como listos**.
+En un perfil de caja, elige la [zona de inicio](table-service.md#device-zones) en **Dónde sirve**.
+En **Qué puede hacer**, elige la pantalla de cocina y las estaciones o zonas que abarca. Usa
+**Se abre en** para elegir la primera pantalla. Para dar salida y marcar pedidos como listos desde
+el pase, activa **Permite dar salida y marcar pedidos como listos** y **Marca platos como listos**.
 
 En un perfil de cocina, abre **Pantalla de cocina**. Elige la pantalla y las estaciones o zonas
 que abarca. En **Qué puede hacer**, elige las acciones para **Estación** o **Pase**.

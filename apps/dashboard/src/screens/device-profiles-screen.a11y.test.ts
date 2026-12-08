@@ -385,6 +385,14 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
         );
         expect(await saveState(el)).toEqual(["secondary", true, true]);
         await expectNoA11yViolations(host);
+        await selectProfileTab(el, "capabilities");
+        const opening = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+          "[data-test=profile-starting-screen]",
+        )!;
+        await opening.updateComplete;
+        expect(opening.shadowRoot!.querySelector("[role=combobox]")?.textContent?.trim()).toBe(
+          t("device_profiles.starting_screen_default"),
+        );
         await selectProfileTab(el, "where");
         const zone = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-switch"]>(
           "[data-test=profile-zone-z1]",

@@ -1372,10 +1372,10 @@ so the app can show the guide its own way, as `till-shell` does
 `guide-href` and `guide-label` on `wt-menu-row`.
 
 **A tab.** Set `help` on a `wt-tabs` item with `text` and `label`. To link to the guide, also set
-`guideHref` and `guideLabel`. The badge sits after the label and any error star, with space reserved
-so turning Help mode on and off leaves the tabs in place. The selected underline ends before that
-space. The badge stays outside the `tablist`, which owns only tabs. Opening the badge or following
-its guide link keeps the selected tab.
+`guideHref` and `guideLabel`. The badge sits after the label and any error star. Its reserved space
+keeps it clear of the next tab. The selected underline ends before that space, and the tabs stay in
+place when Help mode is toggled. The badge stays outside the `tablist`, which owns only tabs.
+Opening the badge or following its guide link keeps the selected tab.
 
 Guards: `packages/ui/src/components/wt-help-tooltip.help-mode.test.ts`,
 `packages/ui/src/components/wt-help-tooltip.slots.test.ts`, `wt-help-switch.test.ts`,
