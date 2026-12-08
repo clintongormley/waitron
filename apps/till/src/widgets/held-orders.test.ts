@@ -513,7 +513,13 @@ describe("till-held-orders: moving a counter order to a table", () => {
       "[data-table-picker]",
     );
   const target = (el: TillHeldOrders, id: string) =>
-    el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(`[data-target="${id}"]`);
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+      `wt-choice-tile[data-target="${id}"]`,
+    );
+  async function drawnPart(tile: HTMLElementTagNameMap["wt-choice-tile"], part: string) {
+    await tile.updateComplete;
+    return tile.shadowRoot!.querySelector(`[part=${part}]`)!.textContent!.trim();
+  }
   function heard(el: TillHeldOrders, type: string): unknown[] {
     const details: unknown[] = [];
     el.addEventListener(type, (event) => {
@@ -573,12 +579,14 @@ describe("till-held-orders: moving a counter order to a table", () => {
         (row) => row.dataset.target,
       ),
     ).toEqual(["t6", "t7", "t9"]);
-    expect(target(el, "t9")!.textContent).toContain(t("floor.free"));
-    expect(target(el, "t7")!.textContent).toContain(t("table.held_by").replace("{party}", "Luis"));
-    expect(target(el, "t6")!.disabled).toBe(true);
-    expect(el.shadowRoot!.querySelector('[data-target-reason="t6"]')!.textContent!.trim()).toBe(
-      codeMessage("table.needs_clearing"),
+    expect(await drawnPart(target(el, "t9")!, "hint")).toBe(t("floor.free"));
+    expect(await drawnPart(target(el, "t7")!, "hint")).toBe(
+      t("table.held_by").replace("{party}", "Luis"),
     );
+    expect(target(el, "t6")!.disabled).toBe(true);
+    expect(await drawnPart(target(el, "t6")!, "hint")).toBe(t("floor.needs_clearing"));
+    expect(el.shadowRoot!.querySelector("[data-target-reason]")).toBeNull();
+    expect(el.shadowRoot!.textContent).not.toContain(codeMessage("table.needs_clearing"));
   });
 
   it.each(["prepay", "ticket_then_pay", null] as const)(
@@ -703,10 +711,13 @@ describe("till-held-orders: moving a counter order to a table", () => {
     await openPicker(el);
 
     expect(
-      [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-target]")].map((row) => [
-        row.dataset.target,
-        row.querySelector(".target-label")!.textContent!.trim(),
-      ]),
+      await Promise.all(
+        [
+          ...el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>(
+            "wt-choice-tile[data-target]",
+          ),
+        ].map(async (row) => [row.dataset.target, await drawnPart(row, "label")]),
+      ),
     ).toEqual([
       ["t2", "Arch"],
       ["t1", "Zinc"],
@@ -743,7 +754,7 @@ describe("till-held-orders: moving a counter order to a table", () => {
     ).toEqual(["c3", "c4", "c5", "long", "stool-2"]);
   });
 
-  it("Move to table lists a table that needs moving but cannot pick it, saying why", async () => {
+  it("Move to table lists a table that needs moving but cannot pick it, showing only its state", async () => {
     const onMap = (needsMoving: boolean) => ({
       placement: { x: 0, y: 0, width: 2, height: 2, shape: "round" as const, rotation: 0 },
       seats: 2,
@@ -770,11 +781,10 @@ describe("till-held-orders: moving a counter order to a table", () => {
         (row) => row.dataset.target,
       ),
     ).toEqual(["t1", "t2"]);
-    expect(target(el, "t1")!.textContent).toContain(t("floor.needs_moving"));
+    expect(await drawnPart(target(el, "t1")!, "hint")).toBe(t("floor.needs_moving"));
     expect(target(el, "t1")!.disabled).toBe(true);
-    expect(el.shadowRoot!.querySelector('[data-target-reason="t1"]')!.textContent!.trim()).toBe(
-      codeMessage("table.needs_moving"),
-    );
+    expect(el.shadowRoot!.querySelector("[data-target-reason]")).toBeNull();
+    expect(el.shadowRoot!.textContent).not.toContain(codeMessage("table.needs_moving"));
     target(el, "t1")!.click();
     await el.updateComplete;
     expect(moved).toEqual([]);

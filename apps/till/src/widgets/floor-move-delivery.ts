@@ -131,11 +131,8 @@ export class FloorDeliveryMove {
                   targets.length === 0
                     ? html`<p data-sheet-message>${t("floor.delivery_no_tables")}</p>`
                     : targets.map((each) =>
-                        tableTarget(
-                          each,
-                          undefined,
-                          (selected) => this.#set({ ...move, target: selected }),
-                          true,
+                        tableTarget(each, undefined, (selected) =>
+                          this.#set({ ...move, target: selected }),
                         ),
                       )
                 }`

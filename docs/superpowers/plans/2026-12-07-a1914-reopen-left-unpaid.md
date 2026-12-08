@@ -8,7 +8,10 @@ it (watcher, 18:50); DA1 and the drawing go to the owner together. Fiscal: the
 owner lands it. Queued by the watcher 12:13 from the owner's words while landing #5456: "this seems
 to indicate a wider problem that prevents us from opening unpaid bills later on, which we will need
 to do. so land this, but queue a fix for reopening bills marked as left unpaid"
-(`~/waitron-campaign-l/questions.md`, "WATCHER 2026-12-07 12:13"). Line numbers are main
+(`~/waitron-campaign-l/questions.md`, "WATCHER 2026-12-07 12:13"). **2026-12-08, A1933:** the
+line under a table that cannot be chosen (`data-target-reason`), `tableTarget`'s `useTile` argument
+and `tableTargetStyles` are gone, and Join with and held orders already draw `tableTarget`'s tile;
+where this plan names them, read them as removed. Line numbers are main
 `1256ec8494` (#5456), except those the watcher's four changes added, which are main `5e222a7ffa`,
 and those in §6 and Task 3, which are main `72d37a396c`.
 "Read" means I read the code there; "ran" means a probe in §9, reverted, `git status` clean after;

@@ -1,33 +1,9 @@
-import { css, html, nothing, type TemplateResult } from "lit";
+import { html, type TemplateResult } from "lit";
 import { partyTablesName } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import { fill, t } from "../i18n/t.js";
-import { codeMessage } from "../i18n/codes.js";
 import { needsMovingToday, shownName, shownUnder } from "../state/floor-today.js";
 import type { TableActionRevisions, TableParty, TableState } from "../api/floor-api.js";
-
-/** The styles {@link tableTarget} needs. */
-export const tableTargetStyles = css`
-  .table-target {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wt-space-1);
-  }
-
-  .target-state,
-  .target-reason {
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-  }
-
-  .target-state {
-    margin-inline-start: var(--wt-space-2);
-  }
-
-  .target-reason {
-    margin: 0;
-  }
-`;
 
 /** The party a picker showed seated at a table, which a move sends as what it read there; null for
  * a table it showed free. */
@@ -99,13 +75,12 @@ export function tableChoice(
 }
 
 /** One table a person may name, with its condition. A table that needs clearing or moving is
- * listed but cannot be chosen, and says why. `ownPartyId` names the acting party, whose tables read
+ * listed but cannot be chosen. `ownPartyId` names the acting party, whose tables read
  * as theirs. */
 export function tableTarget(
   table: TableState,
   ownPartyId: string | undefined,
   pick: (table: TableState) => void,
-  useTile = false,
   zoneClosed = false,
   label?: string,
   occupiedHint?: string,
@@ -126,29 +101,5 @@ export function tableTarget(
           ? t("table.this_party")
           : (occupiedHint ?? fill(t("table.held_by"), { party: held.displayName }));
   const state = zoneClosed ? `${condition} · ${t("floor.closed")}` : condition;
-  return html`<div class="table-target">
-    ${
-      useTile
-        ? tableChoice(table, state, () => pick(table), blocked !== null, label)
-        : html`<wt-button
-            class="target"
-            data-target=${table.id}
-            variant="secondary"
-            ?disabled=${blocked !== null}
-            @click=${() => {
-              if (blocked === null) pick(table);
-            }}
-          >
-            <span class="target-label">${shownName(table)}</span>
-            <span class="target-state">${state}</span>
-          </wt-button>`
-    }
-    ${
-      blocked !== null
-        ? html`<p class="target-reason" data-target-reason=${table.id}>
-            ${codeMessage(`table.${blocked}`)}
-          </p>`
-        : nothing
-    }
-  </div>`;
+  return tableChoice(table, state, () => pick(table), blocked !== null, label);
 }

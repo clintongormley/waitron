@@ -164,8 +164,12 @@ describe.each(["light", "dark"] as const)("till-held-orders a11y (%s theme)", (t
     );
     el.shadowRoot!.querySelector<HTMLElement>("wt-button.move")!.click();
     await el.updateComplete;
-    if (el.shadowRoot!.querySelector('[data-target-reason="t6"]') === null)
-      throw new Error("the scan must include the table needing clearing");
+    if (
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+        'wt-choice-tile[data-target="t6"]',
+      )?.disabled !== true
+    )
+      throw new Error("the scan must include the disabled tile of the table needing clearing");
     await expectNoA11yViolations(host);
   });
 

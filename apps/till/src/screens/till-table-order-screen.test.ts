@@ -4001,9 +4001,11 @@ describe("till-table-order-screen", () => {
           t("table.held_by").replace("{party}", "Luis"),
         );
         expect(target(el, "t6")!.disabled).toBe(true);
-        expect(el.shadowRoot!.querySelector('[data-target-reason="t6"]')!.textContent!.trim()).toBe(
-          codeMessage("table.needs_clearing"),
+        expect(target(el, "t6")!.shadowRoot!.querySelector("[part=hint]")!.textContent).toContain(
+          t("floor.needs_clearing"),
         );
+        expect(el.shadowRoot!.querySelector("[data-target-reason]")).toBeNull();
+        expect(el.shadowRoot!.textContent).not.toContain(codeMessage("table.needs_clearing"));
       });
 
       it("moves the bill to the counter, or to a free table, at once", async () => {
@@ -4148,7 +4150,7 @@ describe("till-table-order-screen", () => {
       ).toContain(t("table.action_split_table"));
     });
 
-    it("Move guests lists every other table with its condition, a table needing clearing disabled with its reason", async () => {
+    it("Move guests lists every other table with its condition, a table needing clearing disabled, showing only its state", async () => {
       const { el } = await mount({ lines: [pendingLine], orderId: "wo-4", ...partyTables() });
       await toMenu(el);
       click(el, '[data-action="move"]');
@@ -4171,9 +4173,11 @@ describe("till-table-order-screen", () => {
         )
         .toBeVisible();
       expect(target(el, "t6")!.disabled).toBe(true);
-      expect(el.shadowRoot!.querySelector('[data-target-reason="t6"]')!.textContent!.trim()).toBe(
-        codeMessage("table.needs_clearing"),
+      expect(target(el, "t6")!.shadowRoot!.querySelector("[part=hint]")!.textContent).toContain(
+        t("floor.needs_clearing"),
       );
+      expect(el.shadowRoot!.querySelector("[data-target-reason]")).toBeNull();
+      expect(el.shadowRoot!.textContent).not.toContain(codeMessage("table.needs_clearing"));
       const moved = heard(el, "move-guests");
       target(el, "t6")!.click();
       await el.updateComplete;
@@ -4600,7 +4604,7 @@ describe("till-table-order-screen", () => {
       ["Move guests", "move"],
       ["Move this bill", "move-bill"],
     ])(
-      "%s lists a table that needs moving but cannot pick it, saying why",
+      "%s lists a table that needs moving but cannot pick it, showing only its state",
       async (_name, action) => {
         const onMap = (needsMoving: boolean) => ({
           placement: { x: 0, y: 0, width: 2, height: 2, shape: "round" as const, rotation: 0 },
@@ -4641,9 +4645,8 @@ describe("till-table-order-screen", () => {
         await expect
           .element(page.elementLocator(target(el, "t6")!).getByRole("button"))
           .toBeEnabled();
-        expect(el.shadowRoot!.querySelector('[data-target-reason="t5"]')!.textContent!.trim()).toBe(
-          codeMessage("table.needs_moving"),
-        );
+        expect(el.shadowRoot!.querySelector("[data-target-reason]")).toBeNull();
+        expect(el.shadowRoot!.textContent).not.toContain(codeMessage("table.needs_moving"));
       },
     );
 

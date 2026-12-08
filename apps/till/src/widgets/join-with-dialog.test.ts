@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./join-with-dialog.js";
 import type { TillJoinWithDialog } from "./join-with-dialog.js";
@@ -63,12 +63,24 @@ async function mount(over: Partial<TillJoinWithDialog> = {}): Promise<TillJoinWi
 }
 
 const dialogOf = (el: TillJoinWithDialog) => el.shadowRoot!.querySelector("wt-dialog")!;
-const rows = (el: TillJoinWithDialog) =>
-  [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-target]")].map((button) => ({
-    id: button.dataset.target,
-    text: button.textContent!.replace(/\s+/g, " ").trim(),
-    disabled: (button as HTMLElementTagNameMap["wt-button"]).disabled,
-  }));
+const tiles = (el: TillJoinWithDialog) => {
+  const drawn = [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-target]")];
+  expect(drawn.every((each) => each.localName === "wt-choice-tile")).toBe(true);
+  return drawn as HTMLElementTagNameMap["wt-choice-tile"][];
+};
+const part = (tile: HTMLElementTagNameMap["wt-choice-tile"], name: string) =>
+  tile.shadowRoot!.querySelector(`[part=${name}]`)!.textContent!.trim();
+const rows = async (el: TillJoinWithDialog) =>
+  Promise.all(
+    tiles(el).map(async (tile) => {
+      await tile.updateComplete;
+      return {
+        id: tile.dataset.target,
+        text: `${part(tile, "label")} ${part(tile, "hint")}`,
+        disabled: tile.disabled,
+      };
+    }),
+  );
 
 function captured(el: TillJoinWithDialog) {
   const seen: unknown[] = [];
@@ -84,7 +96,7 @@ it("lists the zone's other tables with their condition and sends the pick", asyn
   const seen = captured(el);
   expect(dialogOf(el).open).toBe(true);
   expect(dialogOf(el).heading).toBe("Join 1 with");
-  expect(rows(el)).toEqual([
+  expect(await rows(el)).toEqual([
     { id: "t2", text: "2 Free", disabled: false },
     { id: "t3", text: "3 Seated: Ana", disabled: false },
     { id: "t4", text: "4+5 Free", disabled: false },
@@ -96,7 +108,7 @@ it("lists the zone's other tables with their condition and sends the pick", asyn
   expect(seen).toEqual([{ pick: { tableId: "t1", targetId: "t3" } }, "close"]);
 });
 
-it("lists a table that needs moving but cannot pick it, saying why, and Needs clearing first", async () => {
+it("lists a table that needs moving but cannot pick it, showing only its state, and Needs clearing first", async () => {
   const today = {
     placement: { x: 0, y: 0, width: 2, height: 2, shape: "round" as const, rotation: 0 },
     seats: 2,
@@ -112,23 +124,23 @@ it("lists a table that needs moving but cannot pick it, saying why, and Needs cl
   });
   const seen = captured(el);
 
-  expect(rows(el)).toEqual([
+  expect(await rows(el)).toEqual([
     { id: "t7", text: "7 Needs moving", disabled: true },
     { id: "t8", text: "8 Needs clearing", disabled: true },
   ]);
-  expect(el.shadowRoot!.querySelector('[data-target-reason="t7"]')!.textContent!.trim()).toBe(
-    codeMessage("table.needs_moving"),
-  );
-  expect(el.shadowRoot!.querySelector('[data-target-reason="t8"]')!.textContent!.trim()).toBe(
-    codeMessage("table.needs_clearing"),
-  );
+  expect(el.shadowRoot!.querySelector("[data-target-reason]")).toBeNull();
+  const [moving, clearing] = tiles(el);
+  expect(part(moving!, "hint")).toBe(t("floor.needs_moving"));
+  expect(part(clearing!, "hint")).toBe(t("floor.needs_clearing"));
+  expect(el.shadowRoot!.textContent).not.toContain(codeMessage("table.needs_moving"));
+  expect(el.shadowRoot!.textContent).not.toContain(codeMessage("table.needs_clearing"));
   el.shadowRoot!.querySelector<HTMLElement>('[data-target="t7"]')!.click();
   expect(seen).toEqual([]);
 });
 
 it("says so when there is no other table", async () => {
   const el = await mount({ targets: [] });
-  expect(rows(el)).toEqual([]);
+  expect(await rows(el)).toEqual([]);
   expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
     "No other tables",
   );
@@ -168,6 +180,6 @@ it("stays closed, and asks nothing, without a table", async () => {
   const el = await mount({ table: null });
   const seen = captured(el);
   expect(dialogOf(el).open).toBe(false);
-  expect(rows(el)).toEqual([]);
+  expect(await rows(el)).toEqual([]);
   expect(seen).toEqual([]);
 });

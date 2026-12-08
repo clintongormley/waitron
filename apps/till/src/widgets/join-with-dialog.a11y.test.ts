@@ -32,7 +32,7 @@ function table(id: string, over: Partial<TableState> = {}): TableState {
 describe.each(["light", "dark"] as const)("till-join-with-dialog a11y (%s theme)", (theme) => {
   it("has no violations listing free, clearing and seated tables", async () => {
     setLocale("es-ES");
-    const { host } = await mountWidget<TillJoinWithDialog>(
+    const { el, host } = await mountWidget<TillJoinWithDialog>(
       "till-join-with-dialog",
       {
         table: table("t1"),
@@ -63,6 +63,12 @@ describe.each(["light", "dark"] as const)("till-join-with-dialog a11y (%s theme)
       },
       theme,
     );
+    if (
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+        'wt-choice-tile[data-target="t3"]',
+      )?.disabled !== true
+    )
+      throw new Error("the scan must include the disabled tile of the table needing clearing");
     await expectNoA11yViolations(host);
   });
 

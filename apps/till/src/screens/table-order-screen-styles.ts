@@ -14,7 +14,6 @@ import { draftSlotStyles } from "../widgets/draft-row-open.js";
 import { draftSelectingStyles } from "./draft-selecting.js";
 import { draftMoveStyles } from "./draft-move.js";
 import { draftNewCourseStyles } from "./draft-lift.js";
-import { tableTargetStyles } from "../widgets/table-targets.js";
 import { priceWasStyles } from "../widgets/price-was.js";
 import { orderLayoutStyles } from "./table-order-layout.js";
 import { draftCourseHeadingStyles } from "./draft-course-heading.js";
@@ -498,7 +497,6 @@ export const tableOrderStyleSheets = [
   allergyMarkStyles,
   tableServicePeriodStyles,
   tableMenuSheetStyles,
-  tableTargetStyles,
   tableOrderScreenStyles,
   orderColumnStyles,
   draftSelectingStyles,

@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { partyScope } from "./table-targets.js";
+import { render } from "lit";
+import { afterEach, describe, expect, it } from "vitest";
+import { page } from "vitest/browser";
+import { codeMessage } from "../i18n/codes.js";
+import { t } from "../i18n/t.js";
+import { partyScope, tableTarget } from "./table-targets.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 
 const tableRow = (id: string, label: string, over: Partial<TableState> = {}): TableState => ({
@@ -54,5 +58,77 @@ describe("partyScope", () => {
     const typed = { ...luis, name: "Ana {tables} $&" };
 
     expect(partyScope(typed, [{ ...tables[0]!, party: typed }])).toBe("Ana {tables} $& (Table 7)");
+  });
+});
+
+describe("tableTarget", () => {
+  const today = {
+    placement: { x: 0, y: 0, width: 2, height: 2, shape: "round" as const, rotation: 0 },
+    seats: 2,
+    fixed: false,
+    takenOff: false,
+    joinId: null,
+    joinSeats: null,
+    zoneRevision: 0,
+    needsMoving: true,
+  };
+  const blocked = [
+    ["needs_clearing", tableRow("t6", "Table 6", { condition: "needs_clearing" })],
+    ["needs_moving", tableRow("t5", "Table 5", { today })],
+  ] as const;
+  const hosts: HTMLElement[] = [];
+  afterEach(() => hosts.splice(0).forEach((host) => host.remove()));
+
+  async function drawn(table: TableState) {
+    const host = document.createElement("div");
+    document.body.append(host);
+    hosts.push(host);
+    const picked: string[] = [];
+    render(
+      tableTarget(table, undefined, (each) => picked.push(each.id)),
+      host,
+    );
+    const row = host.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+      `wt-choice-tile[data-target="${table.id}"]`,
+    )!;
+    await row.updateComplete;
+    return { host, row, picked };
+  }
+
+  it.each(blocked)(
+    "draws a %s table as a disabled tile, with its state word and no line saying why",
+    async (code, table) => {
+      const { host, row, picked } = await drawn(table);
+
+      expect(row.disabled).toBe(true);
+      expect(row.shadowRoot!.querySelector("[part=hint]")!.textContent).toBe(t(`floor.${code}`));
+      expect(host.querySelector("[data-target-reason]")).toBeNull();
+      expect([...host.querySelectorAll("*")]).toEqual([row]);
+      expect(host.textContent).not.toContain(codeMessage(`table.${code}`));
+      row.click();
+      expect(picked).toEqual([]);
+    },
+  );
+
+  it("draws a free table as a tile that picks it", async () => {
+    const { row, picked } = await drawn(tableRow("t9", "Table 9"));
+
+    expect(row.disabled).toBe(false);
+    expect(row.shadowRoot!.querySelector("[part=hint]")!.textContent).toBe(t("floor.free"));
+    row.click();
+    expect(picked).toEqual(["t9"]);
+  });
+
+  it("names a blocked tile to a screen reader by its table, then its state, kept apart", async () => {
+    const { row } = await drawn(tableRow("t6", "Table 6", { condition: "needs_clearing" }));
+
+    await expect
+      .element(
+        page.elementLocator(row).getByRole("button", {
+          name: `Table 6 ${t("floor.needs_clearing")}`,
+          exact: true,
+        }),
+      )
+      .toBeInTheDocument();
   });
 });

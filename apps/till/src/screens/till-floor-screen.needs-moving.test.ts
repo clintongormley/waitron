@@ -316,13 +316,16 @@ describe("till-floor-screen: a table that needs moving", () => {
       )!;
     expect(dialog.targets.map((table) => table.id)).toEqual(["t3", "t5"]);
     await dialog.updateComplete;
-    const row =
-      dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-target="t3"]')!;
+    const row = dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+      'wt-choice-tile[data-target="t3"]',
+    )!;
+    await row.updateComplete;
     expect(row.disabled).toBe(true);
-    expect(row.textContent).toContain("Needs moving");
-    expect(dialog.shadowRoot!.querySelector('[data-target-reason="t3"]')!.textContent!.trim()).toBe(
-      codeMessage("table.needs_moving"),
-    );
+    const state = row.shadowRoot!.querySelector("[part=hint]")!.textContent;
+    expect(state).toBe("Needs moving");
+    expect(state).toBe(t("floor.needs_moving"));
+    expect(dialog.shadowRoot!.querySelector("[data-target-reason]")).toBeNull();
+    expect(dialog.shadowRoot!.textContent).not.toContain(codeMessage("table.needs_moving"));
   });
 
   it("replaces a refusal when another action is refused", async () => {
