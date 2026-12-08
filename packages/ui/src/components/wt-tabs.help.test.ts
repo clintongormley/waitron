@@ -120,7 +120,7 @@ test("turning help on or off leaves the tab strip in place", async () => {
   }
 });
 
-test("the selected underline stops before the space reserved for help", async () => {
+test("the selected underline has even padding around the label on a tab with help", async () => {
   const el = await setup();
   el.value = "menus";
   await el.updateComplete;
@@ -129,10 +129,10 @@ test("the selected underline stops before the space reserved for help", async ()
   const label = tab.querySelector(".tab-label")!.getBoundingClientRect();
   const at = await elementPixels(el);
   const y = box.bottom - 1.5;
-  const gap = box.right - 2;
-  const background = at(gap, box.top + 2);
-  expect(at(label.left + label.width / 2, y)).not.toEqual(background);
-  expect(at(gap, y)).toEqual(background);
+  const end = label.right + (label.left - box.left);
+  const background = at(box.right - 2, box.top + 2);
+  expect(at(end - 2, y)).not.toEqual(background);
+  expect(at(end + 2, y)).toEqual(background);
 });
 
 test("it follows its tab when the strip scrolls", async () => {

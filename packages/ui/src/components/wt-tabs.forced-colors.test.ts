@@ -32,9 +32,19 @@ test("only the selected tab is underlined under forced colours", async () => {
   };
   const box = unselected.getBoundingClientRect();
   const background = at(box.left + 2, box.top + 2);
-  expect(underline(selected)).not.toEqual(background);
+  const highlight = underline(selected);
+  expect(highlight).not.toEqual(background);
   expect(underline(unselected)).toEqual(background);
   expect(selected.offsetHeight).toBe(unselected.offsetHeight);
+
+  el.items = [
+    { ...el.items[0]!, help: { text: "Venue status", label: "Help: Status" } },
+    el.items[1]!,
+  ];
+  await el.updateComplete;
+  const withHelp = await elementPixels(el);
+  const selectedBox = selected.getBoundingClientRect();
+  expect(withHelp(selectedBox.left + 8, selectedBox.bottom - 1.5)).toEqual(highlight);
 });
 
 test("outside forced colours an unselected tab's underline is still transparent", async () => {

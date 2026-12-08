@@ -128,29 +128,27 @@ export class WtTabs extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
       button[aria-selected="true"] {
+        --underline-colour: var(--wt-color-primary);
         color: var(--wt-color-text);
         font-weight: var(--wt-font-weight-bold);
       }
       button[aria-selected="true"]:not([data-has-help]) {
-        border-bottom-color: var(--wt-color-primary);
+        border-bottom-color: var(--underline-colour);
       }
       button[data-has-help][aria-selected="true"]::after {
         content: "";
         position: absolute;
         inset-inline: 0 var(--help-space);
         inset-block-end: calc(-1 * var(--wt-space-1));
-        border-block-end: var(--wt-space-1) solid var(--wt-color-primary);
+        border-block-end: var(--wt-space-1) solid var(--underline-colour);
       }
       /* A contrast theme paints a transparent border in the text colour, underlining every tab. */
       @media (forced-colors: active) {
         button {
           border-bottom-color: Canvas;
         }
-        button[aria-selected="true"]:not([data-has-help]) {
-          border-bottom-color: Highlight;
-        }
-        button[data-has-help][aria-selected="true"]::after {
-          border-block-end-color: Highlight;
+        button[aria-selected="true"] {
+          --underline-colour: Highlight;
         }
       }
       button.marked {
