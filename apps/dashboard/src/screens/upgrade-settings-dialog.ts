@@ -17,6 +17,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import type { DashboardApi } from "../api/client.js";
+import { FirstListRead } from "../widgets/first-list-read.js";
 import type { BoxUpgradeSettingsEdit } from "../api/servers-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -60,6 +61,7 @@ const SAVE_ERRORS: Partial<Record<string, StringKey>> = {
 export class UpgradeSettingsDialog extends LitElement {
   static override styles = [
     baseStyles,
+    FirstListRead.styles,
     css`
       .fields {
         width: min(
@@ -86,6 +88,11 @@ export class UpgradeSettingsDialog extends LitElement {
   #generation = 0;
   #scope?: DraftScope<Draft>;
   #leave?: LeaveCoordinator;
+  readonly #settingsRead = new FirstListRead(this, () => this.#settingsPending);
+
+  get #settingsPending(): boolean {
+    return this.opener !== null && this.draft === null && this.error === "";
+  }
 
   async show(opener: HTMLElement): Promise<void> {
     if (this.opener) return;
@@ -225,9 +232,9 @@ export class UpgradeSettingsDialog extends LitElement {
               <p>${t("box_status.upgrade_settings.hours_help")}</p>
               ${this.#hour("start", draft, errors.start)} ${this.#hour("end", draft, errors.end)}
             </div>`
-          : this.error
-            ? nothing
-            : html`<p role="status">${t("box_status.upgrade_settings.loading")}</p>`
+          : this.#settingsPending
+            ? html`<div class="fields">${this.#settingsRead.render()}</div>`
+            : nothing
       }
       <wt-form-actions slot="footer" .error=${this.error}>
         <wt-button

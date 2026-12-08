@@ -89,7 +89,7 @@ it("shows loading, hides stale observations on failure and recovers independentl
     .mockResolvedValue(observation);
   const client = api(read);
   const el = await mount(client);
-  expect(card(el)?.textContent).toContain("Reading network");
+  await expect.poll(() => card(el)?.querySelector("wt-placeholder")).toBeTruthy();
   resolve(observation);
   await vi.waitFor(() => expect(card(el)?.textContent).toContain("192.0.2.8"));
   read.mockRejectedValue({ code: "box_host.failed", params: { detail: "PRIVATE" } });

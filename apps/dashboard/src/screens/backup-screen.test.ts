@@ -336,6 +336,18 @@ function tickCheckbox(el: BackupScreen, sel: string): void {
 }
 
 describe("backup-screen", () => {
+  it("shows archive status loading shapes before the settings arrive", async () => {
+    const read = deferred<BackupStatusView>();
+    const api = stubApi({ getBackupStatus: vi.fn().mockReturnValue(read.promise) });
+    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
+    await expect.poll(() => q(el, "wt-placeholder")?.checkVisibility()).toBe(true);
+    expect(q(el, "h1")?.checkVisibility()).toBe(true);
+    expect(q(el, "#backup-body")).toBeNull();
+    read.resolve(OFF);
+    await expect.poll(() => q(el, "#backup-body")).not.toBeNull();
+    expect(q(el, "wt-placeholder")).toBeNull();
+  });
+
   it.each([
     ["off", { ...OFF, recoveryKeySet: true }],
     ["on", ENABLED],

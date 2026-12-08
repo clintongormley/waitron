@@ -229,7 +229,9 @@ it.each([
   const showing = el.show(opener);
   await el.updateComplete;
   const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
-  expect(dialog.textContent).toContain("Reading upgrade settings…");
+  await expect
+    .poll(() => dialog.querySelector(".fields wt-placeholder")?.checkVisibility())
+    .toBe(true);
   const closed = dialogClosed(dialog);
   await userEvent.click(dialog.querySelector("wt-button[slot=cancel]")!);
   await closed;

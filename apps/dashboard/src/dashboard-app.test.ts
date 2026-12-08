@@ -586,7 +586,11 @@ describe("dashboard-app", () => {
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
     await flush(el);
     expect(el.shadowRoot!.querySelector("dashboard-products-screen")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=content-language-loading]")).not.toBeNull();
+    await expect
+      .poll(() =>
+        el.shadowRoot!.querySelector("[data-test=content-language-loading] wt-placeholder"),
+      )
+      .not.toBeNull();
     expect(logoutBtn(el)).not.toBeNull();
     expect(currentLocale()).toBe("es-ES");
     finish({ defaultLanguage: "fr", languages: ["fr", "es"] });

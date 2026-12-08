@@ -57,6 +57,7 @@ import {
   type BucketPlace,
   type CustomBucket,
 } from "./backup-destination-model.js";
+import { FirstListRead } from "../widgets/first-list-read.js";
 
 /** Mirrors the configuration export route's floor (`apps/server/src/configuration-export-api.ts`);
  * the server stays the authority. */
@@ -143,6 +144,7 @@ export class BackupScreen extends LitElement {
 
   static override styles = [
     baseStyles,
+    FirstListRead.styles,
     pageTitleStyles,
     css`
       :host {
@@ -264,6 +266,10 @@ export class BackupScreen extends LitElement {
   @state() private errorKey: string | null = null;
   /** Kept apart from `errorKey` so a later good read clears its own failure and never an action's. */
   @state() private refreshErrorKey: string | null = null;
+  readonly #statusRead = new FirstListRead(
+    this,
+    () => this.status === undefined && this.refreshErrorKey === null,
+  );
 
   // The configure and settings forms share this draft: only ONE of them renders at a time.
   @state() private cloudOn = false;
@@ -975,7 +981,7 @@ export class BackupScreen extends LitElement {
       <p><a class="guide" href=${guideHref("backups.overview")}>${t("backup.guide")}</a></p>
       ${this.canManage ? html`<div class="card recovery-pack"><dashboard-recovery-pack-card .openRequested=${new URL(location.href).searchParams.get("recovery-pack") === "make"} .api=${this.api} .canManage=${this.canManage} @recovery-pack-make=${() => this.#disarmTurnOff()}></dashboard-recovery-pack-card></div>` : nothing}
       ${this.onboardingIntent === "prepare" || this.onboardingIntent === "live" ? this.#renderConfigurationExport() : nothing}
-      ${s === undefined ? nothing : this.#renderBody(s)}
+      ${s ? this.#renderBody(s) : this.refreshErrorKey === null ? this.#statusRead.render() : nothing}
       ${alertKey ? html`<p class="error" role="alert">${codeMessage(alertKey)}</p>` : nothing}
       ${alertKey === "authorization.not_permitted" && !this.streamPermissionRefused && !this.#formNeedsAdmin ? this.#adminAction() : nothing}
       <dashboard-backup-settings-evidence

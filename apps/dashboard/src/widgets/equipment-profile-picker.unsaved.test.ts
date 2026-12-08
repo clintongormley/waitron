@@ -46,7 +46,9 @@ it("retries a refused profile load and explains an empty choice list", async () 
   const retry = actions().querySelector('wt-button[variant="primary"]')!;
   expect(retry.textContent?.trim()).toBe(t("equipment_profiles.retry"));
   await userEvent.click(retry);
-  await expect.poll(() => el.shadowRoot!.textContent).toContain(t("equipment_profiles.empty"));
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("wt-card .empty-read-message")?.textContent)
+    .toContain(t("equipment_profiles.empty"));
   expect(actions().error).toBe("");
   expect(actions().querySelector('[data-test="save-equipment-profiles"]')).toHaveProperty(
     "disabled",

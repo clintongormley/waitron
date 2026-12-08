@@ -23,6 +23,9 @@ import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-notice.js";
+import "@waitron/ui/src/components/wt-placeholder.js";
+import { firstReadNotice, firstReadNoticeBaseStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import "@waitron/ui/src/components/wt-toast.js";
 import { CARD_PROVIDER_PANELS, MODULE_LABEL_KEYS } from "@waitron/dashboard-modules";
 import {
@@ -38,8 +41,9 @@ import type { ModuleRow } from "../api/servers-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { dashboardPath } from "../navigation.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { guideHref } from "../help-guide.js";
+import { FirstListRead } from "../widgets/first-list-read.js";
 
 export const CARD_PROVIDERS_PATH = "/modules/view/card-providers/state/all";
 export const CARD_PROVIDERS_FROM_READERS_PATH = `${CARD_PROVIDERS_PATH}/return-to/card-readers`;
@@ -49,6 +53,7 @@ export class ModulesScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    firstReadNoticeBaseStyles,
     css`
       :host {
         display: block;
@@ -75,6 +80,10 @@ export class ModulesScreen extends LitElement {
       }
       .error {
         color: var(--wt-color-danger);
+      }
+      wt-data-table::part(provider-configuration-loading) {
+        block-size: var(--wt-font-size-sm);
+        inline-size: calc(2 * var(--wt-space-6));
       }
       wt-data-table::part(switch-reason) {
         color: var(--wt-color-text-muted);
@@ -103,6 +112,7 @@ export class ModulesScreen extends LitElement {
   @state() private refusedDisconnectId: string | null = null;
   @state() private menuError = "";
   @state() private providersError = "";
+  readonly #providerRead = new FirstListRead(this, () => !this.providers && !this.providersError);
   @state() private category = "all";
   @state() private filter = "enabled";
   @state() private busy = false;
@@ -355,7 +365,7 @@ export class ModulesScreen extends LitElement {
   #configuration(row: ModuleRow): string {
     if (row.category === "module") return "";
     if (this.providersError) return text("modules.configuration_unavailable");
-    if (this.providers === undefined) return text("modules.loading");
+    if (this.providers === undefined) return "";
     return text(
       this.providers.find((provider) => provider.providerId === row.id)?.state === "connected"
         ? "modules.configured"
@@ -381,7 +391,10 @@ export class ModulesScreen extends LitElement {
         key: "configuration",
         choosable: "shown",
         label: text("modules.configuration"),
-        cell: (row) => this.#configuration(row),
+        cell: (row) =>
+          row.category === "card-provider" && this.#providerRead.view !== "quiet"
+            ? html`<wt-placeholder part="provider-configuration-loading"></wt-placeholder>`
+            : this.#configuration(row),
         searchValue: (row) => this.#configuration(row),
       },
       {
@@ -541,7 +554,7 @@ export class ModulesScreen extends LitElement {
       ${this.disconnectError ? html`<p class="error" role="alert">${codeMessage(this.disconnectError)}</p>` : nothing}
       ${readError ? html`<p class="error" role="alert">${codeMessage(readError)} <wt-button data-test="retry-modules" variant="secondary" @click=${() => void this.#load()}>${text("modules.retry")}</wt-button></p>` : nothing}
       ${
-        rows
+        rows || !this.menuError
           ? html`<wt-data-table
               aria-label=${text("nav.modules")}
               viewKey="waitron.modules.table"
@@ -559,7 +572,9 @@ export class ModulesScreen extends LitElement {
               searchLabel=${text("modules.search")}
               .emptyMessage=${tableNoMatches()}
               noMatchesMessage=${tableNoMatches()}
-              .rows=${rows}
+              .rows=${rows ?? []}
+              .loading=${rows === undefined}
+              .loadingMessage=${text("modules.loading")}
               .columns=${this.#columns()}
               .rowKey=${(row: ModuleRow) => `${row.category}:${row.id}`}
               .rowClick=${(row: ModuleRow, opener: HTMLElement) => this.#openProvider(row, opener)}
@@ -568,7 +583,19 @@ export class ModulesScreen extends LitElement {
               .rowClickLabel=${(row: ModuleRow) => `${text("modules.configure")}: ${this.#name(row)}`}
               .wrapToFit=${true}
             ></wt-data-table>`
-          : html`<p>${text("modules.loading")}</p>`
+          : nothing
+      }
+      ${
+        this.providers === undefined &&
+        !this.providersError &&
+        rows?.some((row) => row.category === "card-provider")
+          ? firstReadNotice(
+              this.#providerRead.view,
+              readStateCopy(currentLocale()),
+              undefined,
+              true,
+            )
+          : nothing
       }
       <p><a href=${guideHref("modules.set-up")}>${text("modules.guide")}</a></p>
       ${

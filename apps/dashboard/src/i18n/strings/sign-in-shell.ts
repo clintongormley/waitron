@@ -131,9 +131,7 @@ export const catalanSignInAndShell = {
   "nav.servers": "Servidors",
   "nav.set_menus": "Menús tancats",
   "nav.setting_choose": "Tria on ho vols obrir",
-  "nav.setting_loading": "S’estan cercant les finestres disponibles…",
-  "nav.setting_empty":
-    "Cap finestra disponible té aquest paràmetre. Cancel·la per tornar a la cerca.",
+  "nav.setting_empty": "Cap finestra disponible té aquest paràmetre.",
   "nav.setting_failed":
     "No s’han pogut carregar les finestres disponibles. Torna-ho a provar o cancel·la per tornar a la cerca.",
   "nav.setting_unavailable":
@@ -249,9 +247,7 @@ export const valencianSignInAndShell = {
   "menus.schedule_not_saved": "No s’ha confirmat el canvi de programació de {name}.",
   "nav.no_matches": "No hi ha cap pàgina que coincidisca.",
   "nav.search": "Busca pàgines",
-  "nav.setting_loading": "S’estan buscant les finestres disponibles…",
-  "nav.setting_empty":
-    "Cap finestra disponible té este paràmetre. Cancel·la per a tornar a la busca.",
+  "nav.setting_empty": "Cap finestra disponible té este paràmetre.",
   "nav.setting_failed":
     "No s’han pogut carregar les finestres disponibles. Torna-ho a provar o cancel·la per a tornar a la busca.",
   "nav.setting_unavailable":

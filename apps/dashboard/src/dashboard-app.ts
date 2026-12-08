@@ -90,7 +90,6 @@ import {
   type DashboardRequest,
   type DashboardModuleContext,
   type MenuPeriodUsageProvider,
-  type DashboardSettingCandidate,
   type DashboardSettingSearchDestination,
   type DashboardScreenHandle,
   type DashboardScreenPlacement,
@@ -115,6 +114,9 @@ import "./screens/vat-return-screen.js";
 import "./screens/tax-office-screen.js";
 import "./screens/orders-screen.js";
 import type { AlertDestination } from "./widgets/alert-format.js";
+import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { FirstListRead } from "./widgets/first-list-read.js";
+import { renderSettingSearch, type SettingSearchState } from "./widgets/setting-search-dialog.js";
 import "./screens/staff-screen.js";
 import "./screens/access-roles-screen.js";
 import { AccessRoleAddress } from "./screens/access-role-address.js";
@@ -440,6 +442,8 @@ const UNLISTED_SCREENS: ScreenRule[] = [
 export class DashboardApp extends LitElement {
   static override styles = [
     baseStyles,
+    FirstListRead.styles,
+    emptyReadMessageStyles,
     iconButtonStyles,
     accountMenuStyles,
     sidebarHeadingStyles,
@@ -983,12 +987,7 @@ export class DashboardApp extends LitElement {
   #menuPeriodUsage?: { module: string; canEdit: boolean; provider: MenuPeriodUsageProvider };
   #coreSettingDestinations: readonly DashboardSettingSearchDestination[] = [];
   #settingSearchEpoch = 0;
-  @state() private settingSearch?: {
-    destination: NavSearchDestination;
-    status: "loading" | "choose" | "empty" | "unavailable" | "failed";
-    candidates: readonly DashboardSettingCandidate[];
-    selected: string;
-  };
+  @state() private settingSearch?: SettingSearchState;
 
   @state() private profileOpen = false;
   /** The address beneath Your profile, which its close button writes back so the screen beneath gets
@@ -1071,6 +1070,15 @@ export class DashboardApp extends LitElement {
   };
   @state() private contentLanguageError: string | null = null;
   @state() private contentLanguagesReady = false;
+  readonly #languageRead = new FirstListRead(
+    this,
+    () =>
+      !this.contentLanguagesReady &&
+      this.contentLanguageError === null &&
+      !this.reloadingForReplacedBox &&
+      this.screen !== "login" &&
+      this.screen !== "zone-repair",
+  );
   readonly #languageQueries = new DashboardQueries(
     this,
     () => this.api,
@@ -2438,9 +2446,7 @@ export class DashboardApp extends LitElement {
                 this.contentLanguagesReady
                   ? keyed(`${currentLocale()}/${this.#screenAccountEpoch}`, this.#renderScreen())
                   : this.contentLanguageError === null
-                    ? html`<p role="status" data-test="content-language-loading">
-                        ${t("content_languages.loading")}
-                      </p>`
+                    ? this.#languageRead.render("content-language-loading")
                     : nothing
               }
             </div>
@@ -3228,6 +3234,8 @@ export class DashboardApp extends LitElement {
     }
   }
 
+  readonly #settingRead = new FirstListRead(this, () => this.settingSearch?.status === "loading");
+
   #closeSettingSearch(): void {
     this.#settingSearchEpoch += 1;
     this.settingSearch = undefined;
@@ -3290,58 +3298,12 @@ export class DashboardApp extends LitElement {
   #renderSettingSearch(): TemplateResult | typeof nothing {
     const state = this.settingSearch;
     if (!state) return nothing;
-    return html`<wt-modal
-      data-test="setting-search"
-      size="compact"
-      .open=${true}
-      heading=${state.destination.label}
-      @wt-close=${(event: Event) => {
-        if (event.target === event.currentTarget) this.#closeSettingSearch();
-      }}
-    >
-      ${
-        state.status === "choose"
-          ? html`<wt-combobox
-              name="setting-row"
-              required
-              label=${t("nav.setting_choose")}
-              .options=${state.candidates.map((row) => ({ value: row.id, label: row.label }))}
-              .value=${state.selected}
-              @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                this.settingSearch = { ...state, selected: event.detail.value };
-              }}
-            ></wt-combobox>`
-          : html`<p role="status">
-              ${t(state.status === "loading" ? "nav.setting_loading" : state.status === "empty" ? "nav.setting_empty" : state.status === "failed" ? "nav.setting_failed" : "nav.setting_unavailable")}
-            </p>`
-      }
-      <wt-form-actions slot="footer">
-        <wt-button
-          slot="cancel"
-          data-test="setting-cancel"
-          @click=${(event: Event) => void (event.currentTarget as HTMLElement).closest("wt-modal")?.requestClose("navigation")}
-          >${t("action.cancel")}</wt-button
-        >
-        ${
-          state.status === "choose"
-            ? html`<wt-button
-                data-test="setting-open"
-                variant=${state.selected ? "primary" : "secondary"}
-                ?disabled=${!state.selected}
-                @click=${() => void this.#resolveSetting(state.destination, state.selected)}
-                >${t("nav.setting_open")}</wt-button
-              >`
-            : state.status === "failed"
-              ? html`<wt-button
-                  data-test="setting-retry"
-                  variant="primary"
-                  @click=${() => void this.#resolveSetting(state.destination)}
-                  >${t("nav.setting_retry")}</wt-button
-                >`
-              : nothing
-        }
-      </wt-form-actions>
-    </wt-modal>`;
+    return renderSettingSearch(state, {
+      loading: this.#settingRead.render(),
+      close: () => this.#closeSettingSearch(),
+      select: (selected) => (this.settingSearch = { ...state, selected }),
+      resolve: (selected) => void this.#resolveSetting(state.destination, selected),
+    });
   }
 
   #folded(): boolean {

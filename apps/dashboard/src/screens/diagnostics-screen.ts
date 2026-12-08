@@ -15,6 +15,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { DashboardApi } from "../api/client.js";
 import type { DiagnosticsLevel, DiagnosticsLog, Verbosity } from "../api/servers-api.js";
+import { FirstListRead } from "../widgets/first-list-read.js";
 
 const POLL_MS = 1500;
 const LINE_LIMIT = 200;
@@ -26,6 +27,7 @@ const LEVELS = ["error", "warn", "info", "all"] as const;
 export class DiagnosticsScreen extends LitElement {
   static override styles = [
     baseStyles,
+    FirstListRead.styles,
     pageTitleStyles,
     css`
       :host {
@@ -129,6 +131,8 @@ export class DiagnosticsScreen extends LitElement {
   @state() private errorKey: string | null = null;
   /** Whether `errorKey` is a read's failure, the only message a later successful read may clear. */
   #readErrorShown = false;
+  @state() private logReadFailed = false;
+  readonly #logRead = new FirstListRead(this, () => !this.recent && !this.logReadFailed);
 
   /** `#refresh` is driven by both the interval and `#raise()` and awaits two round trips; a call that
    * finds this true returns early, so a slower OLDER response can never overwrite a newer one. */
@@ -282,6 +286,7 @@ export class DiagnosticsScreen extends LitElement {
 
   /** A read's failure never replaces an action's message. */
   #showReadError(error: unknown): void {
+    this.logReadFailed = true;
     if (this.errorKey === null || this.#readErrorShown) this.#showError(codeOf(error), true);
   }
 
@@ -397,7 +402,7 @@ export class DiagnosticsScreen extends LitElement {
         ></wt-input>
       </div>
 
-      ${this.#renderLog()}
+      ${this.recent ? this.#renderLog() : this.logReadFailed ? nothing : this.#logRead.render()}
       ${
         this.errorKey
           ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>`

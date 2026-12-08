@@ -96,6 +96,17 @@ it("clears an unavailable provider address with a notice over the list", async (
   expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull();
 });
 
+it("shows module table loading shapes while its controls stay visible", async () => {
+  const api = modulesClient({ listModules: vi.fn(() => new Promise<never>(() => {})) });
+  const { el } = await mountWidget<ModulesScreen>("dashboard-modules-screen", { api });
+  const root = el.shadowRoot!;
+  const table = () => root.querySelector("wt-data-table")?.shadowRoot;
+  await expect.poll(() => table()?.querySelector("wt-placeholder")).toBeTruthy();
+  expect(table()?.querySelector(".empty .message")).toBeNull();
+  expect(root.querySelector("[data-test=add-module]")?.checkVisibility()).toBe(true);
+  expect(root.querySelector("[name=category]")?.checkVisibility()).toBe(true);
+});
+
 it("shows a failed menu read and retries without substituting an empty list", async () => {
   const api = modulesClient({
     listModules: vi
@@ -132,6 +143,17 @@ it("wraps the pending restart note on a Spanish phone display", async () => {
   } finally {
     await page.viewport(1280, 900);
   }
+});
+
+it("keeps module rows visible while provider configuration shows loading shapes", async () => {
+  const api = modulesClient({ listPaymentProviders: vi.fn(() => new Promise<never>(() => {})) });
+  const el = await mount(api);
+  const table = el.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
+  await expect
+    .poll(() => table.querySelector("tbody tr[data-row-key] wt-placeholder"))
+    .toBeTruthy();
+  expect(rows(el).join()).toContain("Card payments");
+  expect(rows(el).join()).not.toContain("Loading");
 });
 
 it("ends the loading indication when provider configuration cannot be read, and recovers on Retry", async () => {

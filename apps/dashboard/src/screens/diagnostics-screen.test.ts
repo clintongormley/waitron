@@ -41,8 +41,12 @@ function stubApi(
 
 function deferredLog() {
   let resolve!: (value: DiagnosticsLog) => void;
-  const promise = new Promise<DiagnosticsLog>((finish) => (resolve = finish));
-  return { promise, resolve };
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<DiagnosticsLog>((finish, fail) => {
+    resolve = finish;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
 }
 
 async function flush(el: DiagnosticsScreen): Promise<void> {
@@ -213,11 +217,19 @@ describe("diagnostics-screen", () => {
     expect(getComputedStyle(q(el, "[data-test=log]")!).fontFamily).toBe("serif");
   });
 
-  it("shows the empty state when the ring is empty", async () => {
-    const api = stubApi({}, []);
+  it("shows log loading shapes before an empty answer", async () => {
+    const read = deferredLog();
+    const api = stubApi({ getRecentLogs: vi.fn().mockReturnValue(read.promise) });
     const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
+    await expect.poll(() => q(el, "wt-placeholder")?.checkVisibility()).toBe(true);
+    expect(q(el, "[data-test=empty]")).toBeNull();
+    expect(q(el, "h1")?.checkVisibility()).toBe(true);
+    expect(q(el, "[name=log-search]")?.checkVisibility()).toBe(true);
+    read.resolve({ timeZone: "UTC", oldestScannedAt: null, lines: [] });
     await flush(el);
-    expect(q(el, "[data-test=empty]")).not.toBeNull();
+    expect(q(el, "[data-test=empty]")?.closest(".log")).toBeNull();
+    expect(q(el, "[data-test=empty]")?.checkVisibility()).toBe(true);
+    expect(q(el, "wt-placeholder")).toBeNull();
     expect(q(el, "[data-test=log]")).toBeNull();
   });
 
@@ -434,6 +446,23 @@ describe("diagnostics-screen verbosity and polling details", () => {
 });
 
 describe("diagnostics-screen messages across an outage", () => {
+  it("takes away the first log shapes when the read fails behind a raise refusal", async () => {
+    const read = deferredLog();
+    const api = stubApi({
+      getRecentLogs: vi.fn().mockReturnValue(read.promise),
+      setVerbosity: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
+    });
+    const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
+    await expect.poll(() => q(el, "wt-placeholder")?.checkVisibility()).toBe(true);
+    q(el, "[data-test=raise-verbosity]")!.click();
+    await flush(el);
+    read.reject({ code: "connection.failed" });
+    await flush(el);
+    expect(q(el, "wt-placeholder")).toBeNull();
+    expect(q(el, "[data-test=empty]")).toBeNull();
+    expect(q(el, ".error")?.textContent).toBe(codeMessage("authorization.not_permitted"));
+  });
+
   it("keeps a raise's connection failure when the polls recover", async () => {
     vi.useFakeTimers();
     try {

@@ -212,8 +212,8 @@ it("keeps Done and Add another reader quiet and disabled while the profiles load
   const button = (test: string) =>
     el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(`[data-test=${test}]`)!;
   await expect
-    .poll(() => el.shadowRoot!.querySelector("[role=status]")?.textContent)
-    .toBe(t("equipment_profiles.loading"));
+    .poll(() => el.shadowRoot!.querySelector("wt-placeholder")?.checkVisibility())
+    .toBe(true);
   expect(button("save-equipment-profiles").disabled).toBe(true);
   expect(button("save-equipment-profiles").getAttribute("variant")).toBe("secondary");
   expect(button("add-another-reader").disabled).toBe(true);

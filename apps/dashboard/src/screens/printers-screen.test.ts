@@ -1401,14 +1401,13 @@ describe("printer configuration tabs", () => {
     expect(q(el, '[slot="agents"] [data-test="open-add-agent"]')!.checkVisibility()).toBe(true);
   });
 
-  it("puts Add printer under the empty printer table's sentence, opening the same search", async () => {
+  it("keeps a single Add printer in the heading above the empty table", async () => {
     const api = stubApi({ listPrinters: vi.fn().mockResolvedValue([]) });
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
     await selectTab(el, "printers");
-    const table = q(el, '[data-test="printers-table"]')!;
-    const button = table.querySelector<HTMLElement>(":scope > [slot=empty-action]")!;
-    expect(button.assignedSlot).not.toBeNull();
+    expect(el.shadowRoot!.querySelectorAll('[data-test="open-add-printer"]')).toHaveLength(1);
+    const button = q(el, 'h1 + [data-test="open-add-printer"]')!;
     expect(button.textContent!.trim()).toBe(t("printers.add_printer"));
     button.click();
     await flush(el);
@@ -1495,6 +1494,14 @@ describe("printer configuration tabs", () => {
     expect(modal.getAttribute("height")).toBe("medium");
   });
 
+  async function pressAddPrinter(el: PrintersScreen): Promise<HTMLElement> {
+    const button = q(el, 'h1 + [data-test="open-add-printer"]')!;
+    button.focus();
+    button.click();
+    await flush(el);
+    return button;
+  }
+
   /** Focuses and presses the empty table's Add button, as a person's click leaves it. */
   async function pressEmptyAction(el: PrintersScreen, tableId: string): Promise<HTMLElement> {
     const button = q(el, `[data-test="${tableId}"]`)!.querySelector<HTMLElement>(
@@ -1506,7 +1513,7 @@ describe("printer configuration tabs", () => {
     return button;
   }
 
-  it("returns focus to the tab's Add printer after the first printer is made from the empty table", async () => {
+  it("returns focus to the heading's Add printer after the first printer is made", async () => {
     let rows: Printer[] = [];
     const api = stubApi({
       listPrinters: vi.fn(() => Promise.resolve(rows)),
@@ -1519,17 +1526,16 @@ describe("printer configuration tabs", () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
     await selectTab(el, "printers");
-    const button = await pressEmptyAction(el, "printers-table");
+    const button = await pressAddPrinter(el);
     await addDiscovered(el, q(el, "[data-test='register-a1:SN-1']")!);
     await flush(el);
     await vi.waitFor(() =>
       expect(q(el, "[data-test=calibration-step-1]")?.checkVisibility()).toBe(true),
     );
-    await vi.waitFor(() => expect(button.isConnected).toBe(false));
     await clickAndAwaitClose(el, "edit-printer-modal", "cancel-edit-printer");
     await vi.waitFor(() => expect(q(el, "[data-test=edit-printer-modal]")).toBeNull());
     await flush(el);
-    expect(el.shadowRoot!.activeElement).toBe(q(el, '[data-test="open-add-printer"]:not([slot])'));
+    expect(el.shadowRoot!.activeElement).toBe(button);
   });
 
   it("opens the added printer's detail editor from its row menu", async () => {
@@ -1545,10 +1551,9 @@ describe("printer configuration tabs", () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
     await selectTab(el, "printers");
-    const button = await pressEmptyAction(el, "printers-table");
+    await pressAddPrinter(el);
     await addDiscovered(el, q(el, "[data-test='register-a1:SN-1']")!);
-    await flush(el);
-    await vi.waitFor(() => expect(button.isConnected).toBe(false));
+    await expect.poll(() => q(el, "[data-test=cancel-edit-printer]")).not.toBeNull();
     await clickAndAwaitClose(el, "edit-printer-modal", "cancel-edit-printer");
     await vi.waitFor(() => expect(q(el, "[data-test=edit-printer-modal]")).toBeNull());
     await flush(el);
@@ -1562,12 +1567,12 @@ describe("printer configuration tabs", () => {
     expect(q(el, '[name="printer-detail-name"]')).not.toBeNull();
   });
 
-  it("returns focus to the empty printer table's Add printer after Close", async () => {
+  it("returns focus to the heading's Add printer after Close", async () => {
     const api = stubApi({ listPrinters: vi.fn().mockResolvedValue([]) });
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
     await selectTab(el, "printers");
-    const button = await pressEmptyAction(el, "printers-table");
+    const button = await pressAddPrinter(el);
     await clickAndAwaitClose(el, "new-printer-modal", "cancel-new-printer");
     await vi.waitFor(() => expect(q(el, "[data-test=new-printer-modal]")).toBeNull());
     await flush(el);
@@ -15383,7 +15388,7 @@ describe("one table for every printer", () => {
     );
     expect(table(none.el).rows).toHaveLength(0);
     expect(table(none.el).emptyMessage).toBe(t("printers.no_printers"));
-    expect(q(none.el, "[slot=empty-action]")).not.toBeNull();
+    expect(q(none.el, "[slot=empty-action]")).toBeNull();
   });
 
   it("puts an A4 printer name holding a replacement pattern into its menu as written, with Edit, Print test page and Delete", async () => {
