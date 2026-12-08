@@ -237,7 +237,7 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     expect(dialog).not.toBeNull();
     expect(dialog.action).toBe("join");
     expect(dialog.seats).toBe(9);
-    expect(dialog.heading).toBe("Join 1 and 2");
+    expect(dialog.heading).toBe("Join Table 1 and Table 2");
     expect(dialog.renderRoot.textContent).toContain(`The party keeps its ${P.guestCount} guests.`);
     expect(api.joinTables).not.toHaveBeenCalled();
     expect(refreshes.count).toBe(0);
@@ -388,7 +388,7 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     const dialog = el.shadowRoot!.querySelector("till-today-seats-dialog")!;
     expect(dialog.action).toBe("join");
     expect(dialog.seats).toBe(10);
-    expect(dialog.heading).toBe("Join 1+2 and 3");
+    expect(dialog.heading).toBe("Join Table 1, Table 2 and Table 3");
   });
 
   it.each([false, true])("seats both fixed tables with zone closed=%s", async (closed) => {

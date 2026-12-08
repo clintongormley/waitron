@@ -365,10 +365,10 @@ describe("Split a table's panel", () => {
   });
 
   it.each([
-    ["en-GB", "T8 leaves García (T7, T8)", "Split off Table T8"],
+    ["en-GB", "T8 leaves García (T7 and T8)", "Split off Table T8"],
     [
       "es-ES",
-      fill(t("table.split_pick_heading", "es-ES"), { table: "T8", party: "García (T7, T8)" }),
+      fill(t("table.split_pick_heading", "es-ES"), { table: "T8", party: "García (T7 y T8)" }),
       fill(t("table.split_confirm", "es-ES"), {
         table: fill(t("floor.table_title", "es-ES"), { table: "T8" }),
       }),
@@ -401,7 +401,7 @@ describe("Split a table's panel", () => {
 
     expect(
       q<HTMLElementTagNameMap["wt-full-screen-panel"]>(el, "[data-split-pick]")!.bodyLabel,
-    ).toBe("Window leaves García (T7, Window)");
+    ).toBe("Window leaves García (T7 and Window)");
     expect(stepper(el, "leaving").label).toBe("Guests at Window");
   });
 
@@ -437,7 +437,7 @@ describe("Split a table's panel", () => {
 
     expect(
       q<HTMLElementTagNameMap["wt-full-screen-panel"]>(el, "[data-split-table]")!.bodyLabel,
-    ).toBe("Split a table off García (T7, T8):");
+    ).toBe("Split a table off García (T7 and T8):");
     for (const [id, name] of [
       ["t7", "T7 4 seats"],
       ["t8", "T8 1 seat"],
@@ -455,8 +455,8 @@ describe("Split a table's panel", () => {
   });
 
   it.each([
-    [null, "Split a table off Tables 4, 5:"],
-    ["García", "Split a table off García (Tables 4, 5):"],
+    [null, "Split a table off Table 4 and Table 5:"],
+    ["García", "Split a table off García (Table 4 and Table 5):"],
   ])(
     "the list step titles a party's tables named by digits alone, in its choices and its heading (%s)",
     async (name, heading) => {
@@ -485,8 +485,8 @@ describe("Split a table's panel", () => {
   );
 
   it.each([
-    [null, "Table 4 leaves Tables 4, 5"],
-    ["García", "Table 4 leaves García (Tables 4, 5)"],
+    [null, "Table 4 leaves Table 4 and Table 5"],
+    ["García", "Table 4 leaves García (Table 4 and Table 5)"],
   ])(
     "the pick step titles tables named by digits alone in every sentence (%s)",
     async (name, heading) => {
@@ -547,7 +547,7 @@ describe("Split a table's panel", () => {
       .toBeVisible();
     expect(
       q<HTMLElementTagNameMap["wt-full-screen-panel"]>(el, "[data-split-table]")!.bodyLabel,
-    ).toBe("Split a table off García (T7, Window):");
+    ).toBe("Split a table off García (T7 and Window):");
   });
 
   it("the hint names the tables that stay", async () => {
@@ -559,7 +559,7 @@ describe("Split a table's panel", () => {
     await toPanel(el, "t8");
 
     expect(textOf(el, "[data-split-hint]")).toBe(
-      fill(t("table.split_pick_hint"), { table: "T8", kept: "T7, T9" }),
+      fill(t("table.split_pick_hint"), { table: "T8", kept: "T7 and T9" }),
     );
   });
 
@@ -2305,10 +2305,10 @@ describe("A803 split: Everything ticked", () => {
     split(el).click();
     await settled(el);
     expect(textOf(el, "[data-split-question]")).toBe(
-      "Nothing would stay at T6, T7. Move the guests to T8 instead?",
+      "Nothing would stay at T6 and T7. Move the guests to T8 instead?",
     );
     expect(textOf(el, "[data-split-anyway-note]")).toBe(
-      "Split anyway leaves T6, T7 with an empty bill.",
+      "Split anyway leaves T6 and T7 with an empty bill.",
     );
   });
 

@@ -66,21 +66,49 @@ describe("partyHeadingName", () => {
     );
   };
 
-  it("puts Table before each table named by digits alone, and Tables before several", () => {
+  it("puts Table before each table named by digits alone, and lists several in the till's language", () => {
     expect(heading(["3"])).toBe("Table 3");
-    expect(heading(["3", "4"])).toBe("Tables 3, 4");
+    expect(heading(["3", "4"])).toBe("Table 3 and Table 4");
+    expect(heading(["3", "4", "7"])).toBe("Table 3, Table 4 and Table 7");
   });
 
   it("leaves names that are not digits alone as they stand", () => {
-    expect(heading(["Table 4", "Table 5"])).toBe("Table 4, 5");
+    expect(heading(["Table 4", "Table 5"])).toBe("Table 4 and Table 5");
     expect(heading(["12A"])).toBe("12A");
     expect(heading(["4+5"])).toBe("4+5");
   });
 
-  it("titles each numbered table of a mixed party before joining, naming a shared first word once", () => {
-    expect(heading(["3", "12A"])).toBe("Table 3, 12A");
-    expect(heading(["3", "Table 5"])).toBe("Table 3, 5");
-    expect(heading(["3", "Terrace 4"])).toBe("Table 3, Terrace 4");
+  it("titles each numbered table of a mixed party on its own before listing them", () => {
+    expect(heading(["3", "12A"])).toBe("Table 3 and 12A");
+    expect(heading(["3", "B1"])).toBe("Table 3 and B1");
+    expect(heading(["3", "Table 5"])).toBe("Table 3 and Table 5");
+    expect(heading(["3", "Terrace 4"])).toBe("Table 3 and Terrace 4");
+  });
+
+  it("lists a joined group with its own name for today once, as typed", () => {
+    const party = { ...luis, name: null, displayName: "Smith", tableIds: ["j3", "j4", "t5"] };
+    const joined = (id: string, label: string): TableState =>
+      tableRow(id, label, {
+        state: "open-tab",
+        condition: "held",
+        party,
+        today: {
+          placement: null,
+          seats: null,
+          fixed: false,
+          takenOff: false,
+          joinId: "g",
+          joinSeats: null,
+          zoneRevision: 0,
+          joinName: "Smith birthday",
+        },
+      });
+    const rows = [
+      joined("j3", "3"),
+      joined("j4", "4"),
+      tableRow("t5", "5", { state: "open-tab", condition: "held", party }),
+    ];
+    expect(partyHeadingName(party, rows)).toBe("Smith birthday and Table 5");
   });
 
   it("reads one table named with a comma as one name, not as several tables", () => {
@@ -105,13 +133,14 @@ describe("partyHeadingName", () => {
 
   it("names a named party with its titled tables", () => {
     expect(heading(["3"], "Ana")).toBe("Ana (Table 3)");
-    expect(heading(["3", "4"], "Ana")).toBe("Ana (Tables 3, 4)");
+    expect(heading(["3", "4"], "Ana")).toBe("Ana (Table 3 and Table 4)");
     expect(heading(["12A"], "Ana")).toBe("Ana (12A)");
   });
 
   it("titles numbered tables in the till's language", () => {
     setLocale("es");
-    const several = fill(t("floor.tables_title"), { tables: "3, 4" });
+    const titled = (name: string) => fill(t("floor.table_title"), { table: name });
+    const several = `${titled("3")} y ${titled("4")}`;
     expect(heading(["3"])).not.toBe("Table 3");
     expect(heading(["3"])).toBe(fill(t("floor.table_title"), { table: "3" }));
     expect(heading(["3", "4"])).toBe(several);

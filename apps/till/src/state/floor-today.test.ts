@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { freeSide, touchingPlace } from "@waitron/shared";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import type {
   FloorZone,
   TableParty,
@@ -14,6 +14,7 @@ import {
   dropSeatingRefusal,
   groupName,
   groupSplitOf,
+  joinSeatHeading,
   normalGroupName,
   onTodaysPlan,
   pendingPlaces,
@@ -23,6 +24,7 @@ import {
   shownName,
   spareSpot,
   tableTitle,
+  tablesTitle,
   titledName,
   sparesOf,
   takenOffOf,
@@ -702,6 +704,40 @@ describe("today's names", () => {
       expect(titledName(name)).toBe(name);
     setLocale("es");
     expect(titledName("2")).toBe("Mesa 2");
+  });
+
+  it("names several tables as a list in the till's language, each numbered one titled on its own", () => {
+    expect(tablesTitle(["3", "4"])).toBe("Table 3 and Table 4");
+    expect(tablesTitle(["3", "4", "7"])).toBe("Table 3, Table 4 and Table 7");
+    expect(tablesTitle(["3", "B1"])).toBe("Table 3 and B1");
+    expect(tablesTitle(["3", "12A", "Terrace 4"])).toBe("Table 3, 12A and Terrace 4");
+    expect(tablesTitle(["3"])).toBe("Table 3");
+    expect(tablesTitle(["García birthday", "5"])).toBe("García birthday and Table 5");
+    setLocale("es");
+    const titled = (name: string) => fill(t("floor.table_title"), { table: name });
+    expect(titled("3")).not.toBe("Table 3");
+    expect(tablesTitle(["3", "4"])).toBe(`${titled("3")} y ${titled("4")}`);
+    expect(tablesTitle(["3", "4", "B1"])).toBe(`${titled("3")}, ${titled("4")} y B1`);
+  });
+
+  it("names Join's seats window by every table of both sides, a named group once", () => {
+    const t3 = table("t3", "3", { today: null });
+    const t4 = table("t4", "4", { today: null });
+    const j5 = table("t5", "5", { today: today({ joinId: "g" }) });
+    const j6 = table("t6", "6", { today: today({ joinId: "g" }) });
+    const both = [t3, t4, j5, j6];
+    expect(joinSeatHeading(both, "t4", "t3", "fallback")).toBe("Join Table 3 and Table 4");
+    expect(joinSeatHeading(both, "t3", "t6", "fallback")).toBe("Join Table 3, Table 5 and Table 6");
+    const party = [t3, named(j5), named(j6)];
+    expect(joinSeatHeading(party, "t5", "t3", "fallback")).toBe("Join Table 3 and García birthday");
+    expect(joinSeatHeading(both, "t3", "gone", "12A")).toBe(
+      fill(t("floor.seats_title"), { table: "12A" }),
+    );
+    setLocale("es");
+    const titled = (name: string) => fill(t("floor.table_title"), { table: name });
+    expect(joinSeatHeading(both, "t4", "t3", "fallback")).toBe(
+      fill(t("floor.join_seats_title"), { tables: `${titled("3")} y ${titled("4")}` }),
+    );
   });
 
   it("names a group by its own name, else its tables' shown names in number order", () => {

@@ -256,7 +256,7 @@ it("suggests Long table's seats only while two or more tables would stay", async
   expect(seats.value).toBe(8);
   expect(seats.renderRoot.querySelector("[part=label]")!.getBoundingClientRect().height).toBe(0);
   expect([seats.min, seats.max]).toEqual([1, 999]);
-  expect(heading(el)).toBe("How many seats at Counter 3 + Counter 4?");
+  expect(heading(el)).toBe("How many seats at Counter 3 and Counter 4?");
   await page.getByRole("button", { name: "Back" }).click();
   await choose(el, ["c5", "c4"]);
   await press(el);
@@ -475,7 +475,7 @@ describe("on a group", () => {
     await press(el);
     const seats = seatsField(el)!;
     expect(seats.required).toBe(false);
-    expect(heading(el)).toBe("How many seats at Bar + Counter 3 + Counter 4?");
+    expect(heading(el)).toBe("How many seats at Bar, Counter 3, and Counter 4?");
     await blankSeats(el);
     await press(el);
     expect(seats.error).toBe("No seat count");
@@ -651,7 +651,17 @@ describe("tables named by digits alone", () => {
     ]);
     await choose(el, ["t5"]);
     await press(el);
-    expect(heading(el)).toBe("How many seats at Table 3 + Table 4?");
+    expect(heading(el)).toBe("How many seats at Table 3 and Table 4?");
+  });
+
+  it("lists three tables left, a name that is not digits alone as it stands", async () => {
+    const el = await mount({
+      parts: [...numbered(), part("b1", "B1", 2)],
+      name: "3+4+5+B1",
+    });
+    await choose(el, ["t4"]);
+    await press(el);
+    expect(heading(el)).toBe("How many seats at Table 3, Table 5, and B1?");
   });
 
   it("titles both tables of an empty pair, and a joined name of digits alone", async () => {
@@ -669,7 +679,7 @@ describe("tables named by digits alone", () => {
     const title = (table: string): string => fill(t("floor.table_title"), { table });
     expect(text(el)).not.toContain("Table 3");
     expect(text(el)).toContain(
-      fill(t("floor.split_pair"), { first: title("3"), second: title("4") }),
+      fill(t("floor.split_pair"), { tables: `${title("3")} y ${title("4")}` }),
     );
   });
 });

@@ -4262,8 +4262,8 @@ describe("till-table-order-screen", () => {
       await toMenu(two.el);
       click(two.el, '[data-action="join"]');
       await two.el.updateComplete;
-      expect(targetHeading(two.el)).toBe("Join a table to Tables 4, 5:");
-      expect(subtitle(two.el)).toBe("Tables 4, 5");
+      expect(targetHeading(two.el)).toBe("Join a table to Table 4 and Table 5:");
+      expect(subtitle(two.el)).toBe("Table 4 and Table 5");
 
       const floor = partyTables(true);
       const party = { ...floor.party, name: null, displayName: "Table 4, 5" };
@@ -4274,7 +4274,7 @@ describe("till-table-order-screen", () => {
       await toMenu(words.el);
       click(words.el, '[data-action="move"]');
       await words.el.updateComplete;
-      expect(subtitle(words.el)).toBe("Table 4, 5");
+      expect(subtitle(words.el)).toBe("Table 4 and Table 5");
 
       const named = await mount({ lines: [pendingLine], orderId: "wo-4", ...partyTables() });
       await toMenu(named.el);
@@ -4296,7 +4296,7 @@ describe("till-table-order-screen", () => {
       await toMenu(anas.el);
       click(anas.el, '[data-action="move"]');
       await anas.el.updateComplete;
-      expect(subtitle(anas.el)).toBe("Ana (Tables 4, 5)");
+      expect(subtitle(anas.el)).toBe("Ana (Table 4 and Table 5)");
     });
 
     it("Move guests to a free table dispatches move-guests { toTableId } at once and closes", async () => {
@@ -4809,7 +4809,7 @@ describe("till-table-order-screen", () => {
       click(el, '[data-action="move"]');
       await el.updateComplete;
 
-      expect(targetSubtitle(el)).toBe("Ana (Table 4, Terrace)");
+      expect(targetSubtitle(el)).toBe("Ana (Table 4 and Terrace)");
       expect(target(el, "t9")!.shadowRoot!.querySelector("[part=label]")!.textContent).toBe(
         "Window",
       );

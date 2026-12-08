@@ -2,13 +2,7 @@ import { html, type TemplateResult } from "lit";
 import { partyTablesName } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import { fill, t } from "../i18n/t.js";
-import {
-  isNumberedName,
-  needsMovingToday,
-  shownUnder,
-  tableTitle,
-  titledName,
-} from "../state/floor-today.js";
+import { needsMovingToday, shownUnder, tableTitle, tablesTitle } from "../state/floor-today.js";
 import type { TableActionRevisions, TableParty, TableState } from "../api/floor-api.js";
 
 /** The party a picker showed seated at a table, which a move sends as what it read there; null for
@@ -51,10 +45,7 @@ export function partyTablesLabel(party: TableParty, tables: readonly TableState[
 }
 
 export function titledTablesLabel(ids: readonly string[], tables: readonly TableState[]): string {
-  const names = shownTableNames(ids, tables);
-  return names.length > 1 && names.every(isNumberedName)
-    ? fill(t("floor.tables_title"), { tables: partyTablesName(names) })
-    : partyTablesName(names.map(titledName));
+  return tablesTitle(shownTableNames(ids, tables));
 }
 
 export function partyHeadingName(party: TableParty, tables: readonly TableState[]): string {

@@ -230,7 +230,7 @@ describe("till-floor-screen: dragging on today's plan", () => {
     expect(dialog).not.toBeNull();
     expect(dialog.action).toBe("join");
     expect(dialog.seats).toBe(8);
-    expect(dialog.heading).toBe("Join 1 and 2");
+    expect(dialog.heading).toBe("Join Table 1 and Table 2");
     expect(drawnAt(el, "t2")).toBe(4);
     expect(refusal(el)).toBeNull();
 
@@ -272,7 +272,7 @@ describe("till-floor-screen: dragging on today's plan", () => {
     const dialog = el.shadowRoot!.querySelector("till-today-seats-dialog")!;
     expect(dialog.action).toBe("join");
     expect(dialog.seats).toBe(10);
-    expect(dialog.heading).toBe("Join 1+2 and 3");
+    expect(dialog.heading).toBe("Join Table 1, Table 2 and Table 3");
   });
 
   it("a re-read while the seats are asked keeps the table where it was dropped", async () => {

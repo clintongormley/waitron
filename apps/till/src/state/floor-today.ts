@@ -1,6 +1,7 @@
 import {
   type JoinSide,
   NEW_TABLE_SIZE,
+  conjunctionList,
   freeSide,
   groupJoinStep,
   groupStep,
@@ -17,7 +18,7 @@ import {
 import type { FloorZone, TableParty, TableState, TodayPlacement } from "../api/floor-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
-import { fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 
 export type DropAction =
   | { kind: "none" }
@@ -85,6 +86,12 @@ export function isNumberedName(name: string): boolean {
 
 export function titledName(name: string): string {
   return isNumberedName(name) ? fill(t("floor.table_title"), { table: name }) : name;
+}
+
+/** Several tables as one list in the till's language, each titled on its own: "Table 3, Table 4
+ * and B1". */
+export function tablesTitle(names: readonly string[]): string {
+  return conjunctionList(names.map(titledName), currentLocale());
 }
 
 export function tableTitle(table: TableState): string {
@@ -203,16 +210,17 @@ export function joinSeatHeading(
   target: string,
   fallback: string,
 ): string {
-  const names = [moving, target]
-    .flatMap((id) => {
-      const table = tables.find((each) => each.id === id);
-      if (!table) return [];
-      const members = mergeMembersOf(tables, table).sort((a, b) => inNumberOrder(a.label, b.label));
-      return [groupName(members)];
-    })
-    .sort(inNumberOrder);
-  return names.length === 2
-    ? fill(t("floor.join_seats_title"), { first: names[0]!, second: names[1]! })
+  const sides = [moving, target].flatMap((id) => {
+    const table = tables.find((each) => each.id === id);
+    if (!table) return [];
+    const members = mergeMembersOf(tables, table).sort((a, b) => inNumberOrder(a.label, b.label));
+    const joinName = members[0]!.today?.joinName;
+    return [joinName == null ? members.map(shownName) : [joinName]];
+  });
+  return sides.length === 2
+    ? fill(t("floor.join_seats_title"), {
+        tables: tablesTitle(sides.sort((a, b) => inNumberOrder(a[0]!, b[0]!)).flat()),
+      })
     : fill(t("floor.seats_title"), { table: fallback });
 }
 
