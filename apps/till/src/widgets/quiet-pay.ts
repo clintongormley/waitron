@@ -303,32 +303,32 @@ export function quietTenderActions(
             manual.primary ? "tender.card" : "bill_pay.method_other_terminal",
           )}</wt-button
         >`;
+  const main = html`${
+    card === undefined
+      ? nothing
+      : html`<wt-button
+          data-quiet-pay-card
+          variant="primary"
+          .loading=${busy}
+          .disabled=${busy || card.disabled === true}
+          @click=${card.run}
+          >${cardIcon}${card.retry ? t("bill_pay.retry") : fill(t("bill_pay.charge_on_reader"), { amount })}</wt-button
+        >`
+  }${manual?.primary ? manualButton : nothing}`;
+  const cashButton =
+    cash === undefined
+      ? nothing
+      : html`<wt-button
+          data-quiet-pay-cash
+          variant=${cash.primary ? "primary" : "secondary"}
+          .disabled=${busy || cash.disabled === true}
+          @click=${cash.run}
+          >${t("tender.cash")}</wt-button
+        >`;
   return html`<wt-foot-button-bar layout=${row ? "row" : nothing}
-    >${
-      card === undefined
-        ? nothing
-        : html`<wt-button
-            data-quiet-pay-card
-            variant="primary"
-            .loading=${busy}
-            .disabled=${busy || card.disabled === true}
-            @click=${card.run}
-            >${cardIcon}${card.retry ? t("bill_pay.retry") : fill(t("bill_pay.charge_on_reader"), { amount })}</wt-button
-          >`
-    }
-    ${manual?.primary ? manualButton : nothing}
-    ${
-      cash === undefined
-        ? nothing
-        : html`<wt-button
-            data-quiet-pay-cash
-            variant=${cash.primary ? "primary" : "secondary"}
-            .disabled=${busy || cash.disabled === true}
-            @click=${cash.run}
-            >${t("tender.cash")}</wt-button
-          >`
-    }
-    ${manual?.primary ? nothing : manualButton}</wt-foot-button-bar
+    >${row ? html`${cashButton}${main}` : html`${main}${cashButton}`}${
+      manual?.primary ? nothing : manualButton
+    }</wt-foot-button-bar
   >`;
 }
 

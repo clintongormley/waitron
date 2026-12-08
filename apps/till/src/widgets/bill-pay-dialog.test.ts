@@ -4897,8 +4897,8 @@ describe("till-bill-pay-dialog: Pay on a phone", () => {
       "[data-quiet-pay-cash]",
       "[data-quiet-pay-manual]",
     ].map((selector) => box(el, selector));
-    expect([cash!.top, cash!.left >= charge!.right]).toEqual([charge!.top, true]);
-    expect([other!.left >= cash!.right, other!.top < cash!.bottom]).toEqual([true, true]);
+    expect([charge!.top, charge!.left >= cash!.right]).toEqual([cash!.top, true]);
+    expect([other!.left >= charge!.right, other!.top < cash!.bottom]).toEqual([true, true]);
     expect(text(root(el).querySelector("[data-quiet-pay-manual]"))).toBe("Other card machine");
     const view = root(el)
       .querySelector("wt-full-screen-panel")!

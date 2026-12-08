@@ -219,6 +219,20 @@ describe("till-paid-screen", () => {
     expect(tops()).toEqual(before);
   });
 
+  it("puts Next first upright and last, at the right, on a landscape phone", async () => {
+    const order = (el: TillPaidScreen) =>
+      [...root(el).querySelectorAll("wt-foot-button-bar > wt-button")].map((button) =>
+        button.getAttributeNames().find((name) => name.startsWith("data-pay-"))!,
+      );
+    const el = await mount({ payRest: "Pay the rest" });
+    expect(order(el)).toEqual(["data-pay-next", "data-pay-rest", "data-pay-close"]);
+    await pageAt(844, 390);
+    onTestFinished(resetPage);
+    await expect
+      .poll(() => order(el))
+      .toEqual(["data-pay-rest", "data-pay-close", "data-pay-next"]);
+  });
+
   it("on a landscape phone, keeps the result whole below the top bar with a failed slip and a refusal in the foot, however far the list scrolls", async () => {
     await pageAt(844, 390);
     onTestFinished(resetPage);

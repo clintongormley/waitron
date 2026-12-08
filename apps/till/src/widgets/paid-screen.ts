@@ -222,6 +222,13 @@ export class TillPaidScreen extends LitElement {
   }
 
   override render() {
+    const sideways = this.#landscape.matches;
+    const next =
+      this.next === null
+        ? nothing
+        : html`<wt-button variant="primary" data-pay-next @click=${() => this.#send("paid-next")}
+            >${this.next}</wt-button
+          >`;
     return html`<wt-full-screen-panel .bodyLabel=${this.heading}>
       <wt-top-bar
         slot="header"
@@ -263,18 +270,9 @@ export class TillPaidScreen extends LitElement {
         </div>
         <slot></slot>
       </div>
-      <wt-foot-button-bar slot="footer" layout=${this.#landscape.matches ? "row" : nothing}>
+      <wt-foot-button-bar slot="footer" layout=${sideways ? "row" : nothing}>
         <slot name="message"></slot>
-        ${
-          this.next === null
-            ? nothing
-            : html`<wt-button
-                variant="primary"
-                data-pay-next
-                @click=${() => this.#send("paid-next")}
-                >${this.next}</wt-button
-              >`
-        }
+        ${sideways ? nothing : next}
         ${
           this.payRest === null
             ? nothing
@@ -296,7 +294,7 @@ export class TillPaidScreen extends LitElement {
                 >${this.backToTable}</wt-button
               >`
         }
-        ${slipLink(this.slip)}
+        ${sideways ? next : nothing} ${slipLink(this.slip)}
       </wt-foot-button-bar>
     </wt-full-screen-panel>`;
   }
