@@ -703,6 +703,7 @@ it("moves a due booking from Other jobs without opening the order", async () => 
     exact: true,
   });
   await expect.element(target, { timeout: 2000 }).toBeVisible();
+  expect(target.element().querySelector('[part="hint"]')?.textContent).toContain("2\u00a0guests");
   await expect.element(page.getByRole("button", { name: "8 Free", exact: true })).toBeVisible();
   const choice = target.element();
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -774,6 +775,7 @@ it("keeps a booked table name readable and leaves other choices available on ref
     exact: true,
   });
   await expect.element(choice).toBeVisible();
+  expect(choice.element().querySelector('[part="hint"]')?.textContent).toContain("1\u00a0guest");
   const label = choice.element().querySelector('[part="label"]')!;
   const text = document.createRange();
   text.selectNodeContents(label);

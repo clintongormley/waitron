@@ -188,7 +188,7 @@ it("shows the booking first and sends only its ID when the guest arrives", async
   const seen = details(el);
   const card = el.renderRoot.querySelector("wt-card");
   expect(card?.textContent ?? "").toContain("Booked for 21:30");
-  expect(card?.textContent).toContain("4 guests");
+  expect(card?.textContent).toContain("4\u00a0guests");
   expect(card?.textContent).toContain("Birthday cake");
   expect(field(el).placeholder).toBe("Name of the party (optional)");
   expect(seat(el).textContent?.trim()).toBe("Seat walk-in");
