@@ -1255,10 +1255,11 @@ to open the order with the name and guest count from the booking. You can also s
 the booking card. The booking stays assigned to the table.
 
 If the table is still taken when the booking is due, **Other jobs** shows the guest's name, party
-size, time and table for up to 30 minutes. Tap **Move the booking**. The list shows the time, name
-and party size beside any table with a booking still waiting or due later that day. Choose a table
-and confirm. A manager can approve the move in the same window if approval is needed. The guests
-already seated keep their table and order.
+size, time and table for up to 30 minutes. Tap **Move the booking**. Look for the booking time beside
+a table with a booking still waiting or due later that day. The row can also show the guest’s name
+and party size. Choose a table and confirm. A table booked at the same time cannot take this booking.
+A manager can approve the move in the same window if approval is needed. The guests already seated
+keep their table and order.
 
 For a walk-in, choose the guest count, or tap **8 +** to enter a larger group.
 Add a name if you want it to appear on Tables and on the order. Tap **Seat 3 guests** for a party
