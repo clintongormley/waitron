@@ -392,6 +392,8 @@ async function flush(el: DashboardApp): Promise<void> {
   await el.updateComplete;
 }
 
+const closeProfileButton = (el: DashboardApp) =>
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=close-profile]")!.click();
 const login = (el: DashboardApp) => el.shadowRoot!.querySelector("dashboard-login-screen");
 const mySchedule = (el: DashboardApp) =>
   el.shadowRoot!.querySelector("dashboard-my-schedule-screen");
@@ -1445,8 +1447,6 @@ describe("dashboard-app", () => {
     };
     return { el, screen, name, rename };
   }
-  const closeProfileButton = (el: DashboardApp) =>
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=close-profile]")!.click();
   const travel = (move: () => void) =>
     new Promise<void>((resolve) => {
       window.addEventListener("popstate", () => resolve(), { once: true });
@@ -12409,18 +12409,63 @@ describe("Access roles item addresses", () => {
     expect(location.pathname).toBe(rolePath);
   });
 
-  it("keeps an edited Access role draft under Your profile", async () => {
-    const { el, editor, open, changeName } = await mountRoles();
+  it.each([
+    ["Back", () => history.back()],
+    ["Close", closeProfileButton],
+  ] as const)(
+    "keeps an edited Access role draft after leaving Your profile with %s",
+    async (_label, close) => {
+      const { el, editor, open, changeName } = await mountRoles();
+      await open();
+      await changeName("role-name", "Accounts team");
+      el.shadowRoot!.querySelector<HTMLElement>('[data-test="profile"]')!.click();
+      await expect.poll(() => location.pathname).toBe("/profile");
+      await flush(el);
+      close(el);
+      await expect.poll(() => location.pathname).toBe(rolePath);
+      await expect
+        .poll(
+          () =>
+            editor()?.querySelector<HTMLElementTagNameMap["wt-input"]>('wt-input[name="roleName"]')
+              ?.value,
+        )
+        .toBe("Accounts team");
+      expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+    },
+  );
+
+  it("returns from Your profile to the Access role that saved while it opened", async () => {
+    const pending = deferred<void>();
+    const renameAccessRole = vi.fn(() => pending.promise);
+    const refresh = deferred<typeof roles>();
+    const listAccessRoles = vi
+      .fn()
+      .mockResolvedValueOnce(roles)
+      .mockImplementation(() => refresh.promise);
+    const { el, editor, open, changeName, control } = await mountRoles({
+      renameAccessRole,
+      listAccessRoles,
+    });
     await open();
     await changeName("role-name", "Accounts team");
+    await userEvent.click(control("save")!);
+    await expect.poll(() => renameAccessRole.mock.calls.length).toBe(1);
     el.shadowRoot!.querySelector<HTMLElement>('[data-test="profile"]')!.click();
-    await expect.poll(() => location.pathname).toBe("/profile");
-    history.back();
-    await expect.poll(() => location.pathname).toBe(rolePath);
-    await expect
-      .poll(() => editor()?.querySelector('wt-input[name="roleName"]')?.value)
-      .toBe("Accounts team");
-    expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+    const guard = navigationGuardFor(window)!;
+    await expect.poll(() => guard.hasPendingNavigation).toBe(true);
+    expect(location.pathname).toBe(rolePath);
+    pending.resolve();
+    try {
+      await expect.poll(() => location.pathname).toBe("/profile");
+      await expect.poll(() => listAccessRoles.mock.calls.length).toBe(2);
+      history.back();
+      await expect.poll(() => location.pathname).toBe(rolePath);
+      await expect.poll(() => editor()?.querySelector("h1")?.textContent).toBe("Accounts team");
+    } finally {
+      refresh.resolve(
+        roles.map((role) => (role.id === "accounts" ? { ...role, name: "Accounts team" } : role)),
+      );
+    }
   });
 
   it("keeps a copied Access role address during a failed list read and opens it after Refresh", async () => {
