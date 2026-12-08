@@ -26,7 +26,7 @@ describe("the guest's tip choices", () => {
     expect(guestTipAmount("4.10", 15)).toBe("0.62");
   });
 
-  it("keeps Done off when the chosen percentage comes to €0.00", () => {
+  it("counts a percentage that comes to €0.00 as no tip: 5% of €0.09, but not 10%", () => {
     expect(guestTipAmount("0.09", 5)).toBe("0.00");
     expect(chosenGuestTip("0.09", 5)).toBeNull();
     expect(chosenGuestTip("0.09", 10)).toBe("0.01");

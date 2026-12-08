@@ -1,6 +1,6 @@
 import { decimal, isZeroDecimal, percentOf } from "@waitron/shared";
 
-/** The tip percentages the guest is offered, the same at every venue. */
+/** The tip percentages the guest can be offered, the same at every venue. */
 export const GUEST_TIP_PERCENTS = [5, 10, 15] as const;
 
 export type GuestTipPercent = (typeof GUEST_TIP_PERCENTS)[number];
@@ -20,7 +20,6 @@ export function guestTipAmount(
   return percentOf(decimal(total), decimal(String(percent)));
 }
 
-/** Leaves out a percentage that comes to €0.00; while the total is unknown, shows all three. */
 export function guestTipOptions(total: string | null): GuestTipOption[] {
   return GUEST_TIP_PERCENTS.filter(
     (percent) => total === null || chosenGuestTip(total, percent) !== null,
