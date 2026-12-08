@@ -5196,15 +5196,19 @@ describe("dashboard-app", () => {
     await expect.poll(() => location.pathname).toBe("/appearance/theme/courtyard");
     await squareCorners();
 
-    const back = vi.spyOn(history, "back");
-    history.back();
+    const back = history.back.bind(history);
+    const extraBack = vi.spyOn(history, "back");
+    onTestFinished(() => {
+      extraBack.mockRestore();
+    });
+    back();
     await expect.poll(() => question.open).toBe(true);
     await userEvent.click(
       question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!,
     );
     await expect.poll(() => look()?.querySelector("form")).toBeNull();
     await expect.poll(() => location.pathname).toBe("/appearance");
-    expect(back).toHaveBeenCalledTimes(1);
+    expect(extraBack).not.toHaveBeenCalled();
     expect(guard.position).toEqual(listPosition);
   });
 
