@@ -234,6 +234,60 @@ it("keeps the agent address for Retry when its list read fails", async () => {
     .toBe("Kitchen box");
 });
 
+async function mountAgentsWithFailingRefresh() {
+  let refuseRefresh = false;
+  const { app, api } = await mountPrinterApp({
+    path: "/printers/view/agents",
+    respond: (url) =>
+      url === "/management-api/print-agents"
+        ? Promise.resolve(
+            refuseRefresh
+              ? Response.json({ code: "connection.failed" }, { status: 500 })
+              : Response.json([kitchenAgent]),
+          )
+        : undefined,
+  });
+  const screen = printerScreen(app);
+  const root = screen.shadowRoot!;
+  const row = () =>
+    root.querySelector("#agents-table")?.shadowRoot?.querySelector<HTMLElement>("a.row-activate");
+  await expect.poll(row).toBeTruthy();
+  return {
+    screen,
+    row: row()!,
+    name: () => root.querySelector<WtInput>("[data-test=edit-agent-name]"),
+    async failRefresh() {
+      refuseRefresh = true;
+      api.liveData.invalidate([{ type: "print_agents", id: "a1" }]);
+      await api.liveData.refresh();
+      await expect.poll(() => root.querySelector("[data-test=printer-refresh-error]")).toBeTruthy();
+    },
+  };
+}
+
+it("opens a listed agent immediately when its list refresh has failed", async () => {
+  const { row, name, failRefresh } = await mountAgentsWithFailingRefresh();
+  await failRefresh();
+
+  await userEvent.click(row);
+  expect(location.pathname).toBe("/printers/view/agents/agent/a1");
+  await expect.poll(() => name()?.value).toBe("Kitchen box");
+});
+
+it("keeps a Forward address for Retry after the agent list refresh fails", async () => {
+  const { screen, row, name, failRefresh } = await mountAgentsWithFailingRefresh();
+  await userEvent.click(row);
+  await expect.poll(() => name()?.value).toBe("Kitchen box");
+  history.back();
+  await expect.poll(name).toBeNull();
+  await failRefresh();
+
+  history.forward();
+  await expect.poll(() => location.pathname).toBe("/printers/view/agents/agent/a1");
+  await screen.updateComplete;
+  expect(name()).toBeNull();
+});
+
 it("retains unsaved agent typing when the saved row is refreshed", async () => {
   let deliveredName = "Kitchen box";
   const { app, api } = await mountPrinterApp({

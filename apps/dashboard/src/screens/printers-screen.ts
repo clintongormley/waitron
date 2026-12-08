@@ -852,7 +852,7 @@ export class PrintersScreen extends LitElement {
     return this.#agentWrite;
   }
 
-  #restoreAgentTarget(): void {
+  #restoreAgentTarget(picked?: PrintAgentRow): void {
     const id = this.#agentAddress.agent;
     if (this.view !== "agents") this.agentUnavailable = false;
     if (id === this.#agentTarget) return;
@@ -867,8 +867,9 @@ export class PrintersScreen extends LitElement {
       return;
     }
     this.#agentTarget = null;
-    if (id === null || !this.#agentsReady || this.#queries.failing("listAgents")) return;
-    const agent = this.agents.find((row) => row.id === id && row.active);
+    if (id === null || (!picked && (!this.#agentsReady || this.#queries.failing("listAgents"))))
+      return;
+    const agent = picked ?? this.agents.find((row) => row.id === id && row.active);
     if (!agent) {
       this.agentUnavailable = true;
       this.#agentAddress.clear();
@@ -4228,7 +4229,7 @@ export class PrintersScreen extends LitElement {
     if (this.#agentAddress.inPrinters) {
       await this.#agentAddress.open(agent.id);
       if (this.#agentAddress.agent !== agent.id) return;
-      this.#restoreAgentTarget();
+      this.#restoreAgentTarget(agent);
     } else {
       this.formAttempted = false;
       this.errorKey = null;

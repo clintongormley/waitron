@@ -170,7 +170,7 @@ comandas de estación, recibos de devolución, comprobantes de pago ni informes 
 
 En **Impresoras**, abre **Agentes** para ver dónde se ejecuta cada agente y a qué impresoras llega. En **Se ejecuta en** verás si está en este servidor, en el servidor de reserva o en otro dispositivo. Comprueba el estado de **Bluetooth** antes de vincular una impresora con ese agente.
 
-Para cambiar el nombre de un agente, selecciona su fila o elige **Editar** en su menú. Para abrir el editor en otra pestaña, mantén pulsada la tecla Ctrl al hacer clic en la fila o en **Editar** (Cmd en Mac).
+Para cambiar el nombre de un agente, selecciona su fila o elige **Editar** en su menú. Para abrir el editor en otra pestaña, haz Ctrl-clic en la fila o en **Editar** (Cmd-clic en Mac).
 
 El servidor principal y el de reserva ya tienen un agente. Si conectas una impresora USB o Bluetooth a otro dispositivo, elige **Añadir un agente** para vincular el agente de ese dispositivo con Waitron. Sigue los pasos de configuración y comprueba su número. Si cerraste el diálogo antes de darlo de alta, vuelve a abrirlo y espera a que el agente solicite otro número. Tras vincularlo, busca y añade de nuevo sus impresoras A4.
 

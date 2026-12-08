@@ -17641,17 +17641,17 @@ describe("the printers and print agents tables' row click", () => {
     expect(q(el, "[data-test=edit-agent-modal]")).toBeNull();
   });
 
-  it("hands focus back to the clicked agent row's button when Edit closes, in a browser that does not focus a clicked button", async () => {
+  it("returns focus to the clicked agent row link when Edit closes, even when the click did not focus it", async () => {
     const { el, table } = await mountOn("agents");
-    const { button, click } = await rowParts(table, "a1");
+    const { button: link, click } = await rowParts(table, "a1");
     keepFocusOnClick(table);
     await click();
     await flush(el);
     expect(q(el, "[data-test=edit-agent-modal]")).not.toBeNull();
-    expect(table.shadowRoot!.activeElement).not.toBe(button);
+    expect(table.shadowRoot!.activeElement).not.toBe(link);
     await clickAndAwaitClose(el, "edit-agent-modal", "cancel-edit-agent");
     await vi.waitFor(() => expect(q(el, "[data-test=edit-agent-modal]")).toBeNull());
     await flush(el);
-    expect(table.shadowRoot!.activeElement).toBe(button);
+    expect(table.shadowRoot!.activeElement).toBe(link);
   });
 });
