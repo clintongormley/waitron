@@ -92,11 +92,11 @@ describe("SetupRestoreBucketScreen", () => {
     expect(await bottomOf(el)).toMatch(FIELD_COUNT);
     expect(el.shadowRoot!.querySelectorAll("[required]")).toHaveLength(6);
     expect(fieldMessages(el)).toEqual([
-      ...Array<string>(4).fill("Check your backup location's details."),
+      ...Array<string>(4).fill("The backup location details are incomplete or invalid."),
       "Confirm that no other running box has newer data.",
     ]);
     expect((q(el, "[data-test=bucket]") as unknown as { error: string }).error).toBe(
-      "Check your backup location's details.",
+      "The backup location details are incomplete or invalid.",
     );
     expect(q(el, "#acknowledge-error")!.textContent).toBe(
       "Confirm that no other running box has newer data.",
@@ -372,7 +372,7 @@ describe("SetupRestoreBucketScreen", () => {
       oldBoxGone: false,
       venueConfirmed: null,
     };
-    const REFUSAL = "Check your backup location's details.";
+    const REFUSAL = "The backup location details are incomplete or invalid.";
 
     it("shows it under that field and focuses it, leaving Restore working", async () => {
       const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {
@@ -445,13 +445,13 @@ describe("SetupRestoreBucketScreen", () => {
         "oldBoxGone",
         { liveSince: "2026-09-23T11:58:00.000Z" },
         "old-box-gone",
-        "Check your answer about the old box.",
+        "Your answer about the old box was not accepted.",
       ],
       [
         "venueConfirmed",
         { venue: VENUE },
         "venue-confirmed",
-        "Check the confirmation that this is your business.",
+        "The confirmation that this is your business was not accepted.",
       ],
     ] as const;
 
@@ -548,7 +548,7 @@ describe("SetupRestoreBucketScreen", () => {
       fillBucket(el, " ");
       await el.updateComplete;
       expect(fieldMessages(el)).toEqual([
-        "Check your backup location's details.",
+        "The backup location details are incomplete or invalid.",
         "Confirm that no other running box has newer data.",
       ]);
       fillBucket(el);
@@ -598,7 +598,9 @@ describe("SetupRestoreBucketScreen in Spanish", () => {
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
     expect(fieldMessages(el)).toEqual([
-      ...Array<string>(4).fill("Revisa los datos de la ubicación de la copia de seguridad."),
+      ...Array<string>(4).fill(
+        "Los datos de la ubicación de la copia de seguridad están incompletos o no son válidos.",
+      ),
       "Confirma que ningún otro servidor en funcionamiento tiene datos más recientes.",
       "Confirma que este es tu negocio.",
     ]);

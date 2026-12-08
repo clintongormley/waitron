@@ -82,15 +82,15 @@ export const restoreEn = {
   "restore_bucket.choose_folder": "This folder holds several copies.",
   "restore_bucket.folder_required":
     "The box could not identify the backup without its exact folder.",
-  "restore_bucket.check.bucket": "Check your backup location's details.",
+  "restore_bucket.check.bucket": "The backup location details are incomplete or invalid.",
   "restore_bucket.acknowledge": "I confirm no other running box has newer restaurant data.",
   "restore_bucket.acknowledge_missing": "Confirm that no other running box has newer data.",
   "restore_bucket.venue_owner": "The copy in the backup location belongs to",
   "restore_bucket.venue_details": "(tax id {taxId}), venue {venue}.",
   "restore_bucket.venue_confirm": "This is my business. Restore it onto this box.",
   "restore_bucket.venue_missing": "Confirm that this is your business.",
-  "restore_bucket.check.old_box": "Check your answer about the old box.",
-  "restore_bucket.check.venue": "Check the confirmation that this is your business.",
+  "restore_bucket.check.old_box": "Your answer about the old box was not accepted.",
+  "restore_bucket.check.venue": "The confirmation that this is your business was not accepted.",
   "restore_bucket.back": "Back",
   "restore_bucket.submit": "Restore from my backup location",
 
@@ -116,8 +116,8 @@ export const restoreEn = {
     "I confirm the old box and surviving peers are stopped, and I accept losing changes after this snapshot.",
   "cloud_restore.acknowledge_missing":
     "Confirm that the old box and surviving peers are stopped, and that you accept losing changes after this snapshot.",
-  "cloud_restore.check.point": "Check the approved snapshot.",
-  "cloud_restore.check.old_box": "Check your answer about the old box.",
+  "cloud_restore.check.point": "The approved snapshot was not accepted.",
+  "cloud_restore.check.old_box": "Your answer about the old box was not accepted.",
   "cloud_restore.restore": "Restore this snapshot",
   "cloud_restore.back": "Back to backup file",
 
@@ -266,7 +266,8 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.choose_folder": "Esta carpeta contiene varias copias.",
   "restore_bucket.folder_required":
     "El servidor no pudo identificar la copia de seguridad sin su carpeta exacta.",
-  "restore_bucket.check.bucket": "Revisa los datos de la ubicación de la copia de seguridad.",
+  "restore_bucket.check.bucket":
+    "Los datos de la ubicación de la copia de seguridad están incompletos o no son válidos.",
   "restore_bucket.acknowledge":
     "Confirmo que ningún otro servidor en funcionamiento tiene datos más recientes del restaurante.",
   "restore_bucket.acknowledge_missing":
@@ -275,8 +276,8 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.venue_details": "(NIF {taxId}), local {venue}.",
   "restore_bucket.venue_confirm": "Este es mi negocio. Restáuralo en este servidor.",
   "restore_bucket.venue_missing": "Confirma que este es tu negocio.",
-  "restore_bucket.check.old_box": "Revisa tu respuesta sobre el servidor anterior.",
-  "restore_bucket.check.venue": "Revisa la confirmación de que este es tu negocio.",
+  "restore_bucket.check.old_box": "No se ha aceptado tu respuesta sobre el servidor anterior.",
+  "restore_bucket.check.venue": "No se ha aceptado la confirmación de que este es tu negocio.",
   "restore_bucket.back": "Volver",
   "restore_bucket.submit": "Restaurar desde mi ubicación de la copia de seguridad",
 
@@ -304,8 +305,8 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
     "Confirmo que el servidor anterior y los demás servidores que queden están detenidos, y acepto perder los cambios posteriores a esta instantánea.",
   "cloud_restore.acknowledge_missing":
     "Confirma que el servidor anterior y los demás servidores que queden están detenidos, y que aceptas perder los cambios posteriores a esta instantánea.",
-  "cloud_restore.check.point": "Revisa la instantánea aprobada.",
-  "cloud_restore.check.old_box": "Revisa tu respuesta sobre el servidor anterior.",
+  "cloud_restore.check.point": "No se ha aceptado la instantánea aprobada.",
+  "cloud_restore.check.old_box": "No se ha aceptado tu respuesta sobre el servidor anterior.",
   "cloud_restore.restore": "Restaurar esta instantánea",
   "cloud_restore.back": "Volver al archivo de copia de seguridad",
 
@@ -455,7 +456,8 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.choose_folder": "Aquesta carpeta conté diverses còpies.",
   "restore_bucket.folder_required":
     "El servidor no ha pogut identificar la còpia de seguretat sense la seva carpeta exacta.",
-  "restore_bucket.check.bucket": "Comprova les dades de la ubicació de la còpia de seguretat.",
+  "restore_bucket.check.bucket":
+    "Les dades de la ubicació de la còpia de seguretat són incompletes o no són vàlides.",
   "restore_bucket.acknowledge":
     "Confirmo que no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.",
   "restore_bucket.acknowledge_missing":
@@ -464,8 +466,8 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.venue_details": "(NIF {taxId}), local {venue}.",
   "restore_bucket.venue_confirm": "Aquesta és la meva empresa. Restaura-la en aquest servidor.",
   "restore_bucket.venue_missing": "Confirma que aquesta és la teva empresa.",
-  "restore_bucket.check.old_box": "Comprova la resposta sobre el servidor antic.",
-  "restore_bucket.check.venue": "Comprova la confirmació que aquesta és la teva empresa.",
+  "restore_bucket.check.old_box": "No s’ha acceptat la resposta sobre el servidor antic.",
+  "restore_bucket.check.venue": "No s’ha acceptat la confirmació que és la teva empresa.",
   "restore_bucket.back": "Enrere",
   "restore_bucket.submit": "Restaura des de la meva ubicació de la còpia de seguretat",
 
@@ -493,8 +495,8 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
     "Confirmo que el servidor antic i la resta de servidors estan aturats i accepto perdre els canvis posteriors a la instantània.",
   "cloud_restore.acknowledge_missing":
     "Confirma que el servidor antic i la resta de servidors estan aturats i que acceptes perdre els canvis posteriors a la instantània.",
-  "cloud_restore.check.point": "Comprova la instantània aprovada.",
-  "cloud_restore.check.old_box": "Comprova la resposta sobre el servidor antic.",
+  "cloud_restore.check.point": "No s’ha acceptat la instantània aprovada.",
+  "cloud_restore.check.old_box": "No s’ha acceptat la resposta sobre el servidor antic.",
   "cloud_restore.restore": "Restaura la instantània",
   "cloud_restore.back": "Torna al fitxer de còpia de seguretat",
 
@@ -592,7 +594,7 @@ export const restoreValencia = {
   "restore_bucket.submit": "Restaura des de la meua ubicació de la còpia de seguretat",
   "restore_bucket.venue_confirm": "Esta és la meua empresa. Restaura-la en este servidor.",
   "restore_bucket.venue_missing": "Confirma que esta és la teua empresa.",
-  "restore_bucket.check.venue": "Comprova la confirmació que esta és la teua empresa.",
+  "restore_bucket.check.venue": "No s’ha acceptat la confirmació que és la teua empresa.",
   "cloud_restore.intro":
     "Fes servir una instantània verificada d’un local en preparació o de demostració. Para el servidor antic i els altres servidors que continuen en funcionament abans de restaurar-la. Es perdran els canvis posteriors a la instantània.",
   "cloud_restore.enter_code": "Introduïx este codi en el compte de Waitron Cloud:",
