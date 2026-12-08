@@ -39,16 +39,15 @@ export const venueEn = {
   "email.from.hint": "invoices@example.com",
   "email.from.error": "Enter a valid sender email address.",
   "email.accepted": "The mail server accepted the test message. Check your inbox.",
-  "email.test_host_not_found": "No mail server has this name. Check the spelling.",
-  "email.test_connection_refused":
-    "Check the port: nothing at this mail server accepts connections on it.",
+  "email.test_host_not_found": "No mail server has this name.",
+  "email.test_connection_refused": "This mail server refused the connection on this port.",
   "email.test_starttls_refused": "This mail server would not start encryption on this port.",
   "email.test_tls_refused": "This port does not start with TLS.",
   "email.test_certificate_untrusted":
     "This mail server's certificate is not trusted, so Waitron will not send it your password.",
   "email.test_login_refused": "The mail server refused this user and password.",
   "email.test_login_required":
-    "This mail server does not offer a username-and-password login on this port. Check the port (usually 587 or 465).",
+    "This mail server does not offer a username-and-password login on this port.",
   "email.test_timeout": "The mail server did not answer in time.",
   "email.test_refused": "Waitron could not confirm that the mail server accepted the test message.",
   "email.failed": "Request unsuccessful, please try again.",
@@ -324,17 +323,15 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "email.from.hint": "facturas@example.com",
   "email.from.error": "Introduce una dirección válida para el remitente.",
   "email.accepted": "El servidor de correo ha aceptado la prueba. Revisa tu bandeja.",
-  "email.test_host_not_found":
-    "No hay ningún servidor de correo con este nombre. Revisa cómo está escrito.",
-  "email.test_connection_refused":
-    "Revisa el puerto: el servidor de correo no acepta conexiones en él.",
+  "email.test_host_not_found": "No hay ningún servidor de correo con este nombre.",
+  "email.test_connection_refused": "El servidor de correo ha rechazado la conexión en este puerto.",
   "email.test_starttls_refused": "El servidor de correo no ha iniciado el cifrado en este puerto.",
   "email.test_tls_refused": "Este puerto no inicia la conexión con TLS.",
   "email.test_certificate_untrusted":
     "El certificado de este servidor de correo no es de confianza, por lo que Waitron no le enviará tu contraseña.",
   "email.test_login_refused": "El servidor de correo ha rechazado este usuario y contraseña.",
   "email.test_login_required":
-    "Este servidor de correo no ofrece inicio de sesión con usuario y contraseña en este puerto. Revisa el puerto (normalmente 587 o 465).",
+    "Este servidor de correo no ofrece inicio de sesión con usuario y contraseña en este puerto.",
   "email.test_timeout": "El servidor de correo no ha respondido a tiempo.",
   "email.test_refused":
     "Waitron no ha podido confirmar que el servidor de correo haya aceptado el mensaje de prueba.",
@@ -620,17 +617,15 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "email.from.error": "Indica una adreça electrònica vàlida per al remitent.",
   "email.accepted":
     "El servidor de correu ha acceptat el missatge de prova. Revisa la bústia d’entrada.",
-  "email.test_host_not_found":
-    "No s’ha trobat cap servidor de correu amb el nom indicat. Comprova com està escrit.",
-  "email.test_connection_refused":
-    "Comprova el port. El servidor de correu no hi accepta connexions.",
+  "email.test_host_not_found": "No s’ha trobat cap servidor de correu amb el nom indicat.",
+  "email.test_connection_refused": "El servidor de correu ha rebutjat la connexió al port indicat.",
   "email.test_starttls_refused": "El servidor de correu no ha iniciat el xifratge al port indicat.",
   "email.test_tls_refused": "La connexió al port indicat no comença amb TLS.",
   "email.test_certificate_untrusted":
     "El certificat d’aquest servidor de correu no és de confiança i Waitron no li enviarà la teva contrasenya.",
   "email.test_login_refused": "El servidor de correu ha rebutjat el nom d’usuari i la contrasenya.",
   "email.test_login_required":
-    "El servidor de correu no permet iniciar sessió amb nom d’usuari i contrasenya al port indicat. Comprova el port (normalment el 587 o el 465).",
+    "El servidor de correu no permet iniciar sessió amb nom d’usuari i contrasenya al port indicat.",
   "email.test_timeout": "El servidor de correu no ha respost a temps.",
   "email.test_refused":
     "Waitron no ha pogut confirmar que el servidor de correu hagi acceptat el missatge de prova.",
