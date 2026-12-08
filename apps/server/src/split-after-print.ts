@@ -11,7 +11,9 @@ import {
 } from "@waitron/db";
 import { correctionTargetFor, latestVersionOf, withIssuanceTransaction } from "@waitron/core";
 import { lineGross } from "@waitron/adjustments";
+import { authorize, type Override, type PinAttempts } from "@waitron/identity";
 import { AppError, decimalToCents, stringToThousandths, type SaleId } from "@waitron/shared";
+import { excessOnIssuedSale } from "./bill-overpaid.js";
 import { holdsPayment } from "./bill-payment-rows.js";
 import { billReopenRefusal } from "./bill-reopen-state.js";
 import { creditWholeInvoice, type IssuedInvoice } from "./cancel-credit.js";
@@ -35,6 +37,7 @@ import {
   abandonPlacedOrder,
   lockPlacedOrder,
   recordPlacedOrderCancelled,
+  withCancelPinAhead,
   type BillRead,
 } from "./working-order-counter.js";
 import { createOpenOrder } from "./working-order-open.js";
@@ -76,21 +79,31 @@ export async function splitAfterPrint(
   deps: TillSaleDeps,
   cfg: DeviceRequestConfig,
   id: string,
-  operator: { personId: string; sessionId: string },
+  operator: { personId: string; sessionId: string; attempts: PinAttempts },
   stop = KEEP_UNSERVED,
+  override?: Override,
 ): Promise<SplitAfterPrint> {
-  return withIssuanceTransaction(deps.db, async (tx) => {
-    const { billId, correctiveNumber } = await reopenToSplitIn(
-      tx,
-      deps,
-      cfg,
-      id,
-      operator,
-      undefined,
-      stop,
-    );
-    return { billId, correctiveNumber };
-  });
+  return withCancelPinAhead(deps, operator, override, (checkedOverride) =>
+    withIssuanceTransaction(deps.db, async (tx) => {
+      // Reopening frees the money a direct refund would need `sale.refund` for.
+      if ((await excessOnIssuedSale(tx, id)) !== undefined)
+        await authorize(
+          tx,
+          { sessionId: operator.sessionId, permission: "sale.refund", override: checkedOverride },
+          operator.attempts,
+        );
+      const { billId, correctiveNumber } = await reopenToSplitIn(
+        tx,
+        deps,
+        cfg,
+        id,
+        operator,
+        undefined,
+        stop,
+      );
+      return { billId, correctiveNumber };
+    }),
+  );
 }
 
 /** Reopen bill's refusals, which write nothing; answers the bill's party and ticket, and the
