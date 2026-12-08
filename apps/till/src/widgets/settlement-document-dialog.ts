@@ -416,13 +416,6 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       .payRest=${billsUnconfirmed ? null : (itemView?.rest ?? null)}
       .backToTable=${billsUnconfirmed || continuingItems || next !== undefined ? back : null}
       .slip=${this.paymentSlip ?? null}
-      .refusal=${
-        loading || retryRead === undefined
-          ? nothing
-          : counter === undefined
-            ? fill(t("paid.bills_read_failed"), { table: table.replace(/ (?=\S+$)/, "\u00a0") })
-            : fill(t("paid.counter_read_failed"), { order })
-      }
       @paid-next=${() => (counter !== undefined && !continuingItems ? backToCounter() : this.#close(continuingItems ? { way: "items" } : next?.workingOrderId))}
       @paid-rest=${() => this.#close({ way: "whole" })}
       @paid-back=${close}
@@ -480,6 +473,15 @@ export class TillSettlementDocumentDialog extends TillTicketView {
           : retryRead === undefined
             ? nothing
             : html`<div slot="message" class="bill-check">
+                <p role="alert">
+                  ${
+                    counter === undefined
+                      ? fill(t("paid.bills_read_failed"), {
+                          table: table.replace(/ (?=\S+$)/, "\u00a0"),
+                        })
+                      : fill(t("paid.counter_read_failed"), { order })
+                  }
+                </p>
                 <wt-button data-items-paid-retry variant="secondary" @click=${retryRead}
                   >${t("bill_pay.retry")}</wt-button
                 >
