@@ -717,7 +717,9 @@ builds on A1914 (#5548, landed), which changed `billReopenRefusal`
     Rounding the change's tax on its own would give €0.31 and a restated tax of €1.32;
   - in `partial-correction-breakdown.test.ts`: a split beside an added line naming no row, and
     beside a negative line naming no row, is accepted; a line naming a receipt row that adds money,
-    or whose quantity is zero or above, is still refused `sale.correction_breakdown_invalid`; a split
+    or whose quantity is zero or above (`:89`, the control in the other direction the watcher asked
+    for on 8 December 18:39), is still refused `sale.correction_breakdown_invalid`, with the same split
+    beside an added line naming no row in the same correction; a split
     that does not add up to the correction's total is still refused;
   - a first correction adds Coffee 2.20 at 10% naming no row; a second lowers the Paella's row with
     the split sent → files (the history check no longer refuses the 10% rate because an earlier
@@ -1077,12 +1079,16 @@ split → `article_80` (R1 "S"). A split alone → `other` (R4 "S"). Emptied →
   (`:423-428`), because `restating` is false (`:397-422`) or because `restatementFigures` answers
   null (its record-check mirrors, `:579-597`). The refusal follows that outcome, not the `restating`
   step. An R4 for part of an invoice is then only ever filed by substitution, never by differences.
-- So that a split alone does not meet that refusal, core exports the condition `restating` already
-  starts from, `correctionsAllRestate(tx, saleId)` (every earlier correction restated and names this
-  sale, `:397-400`), and `recordCorrection` uses the same function. The close sends `other` for a
-  split alone only when it answers true; otherwise it sends `article_80` and core files an R1 (by
-  differences). A split alone that `correctionsAllRestate` admits but that core still files no
-  restatement for (a record-check mirror) meets the refusal at close.
+- So that a split alone does not meet that refusal, the close's pre-check and core's own decision
+  answer from **one** test of "can this be restated" (the watcher, 8 December 18:39: "so no split can
+  be let in and then refused at close"). Core exports it: it covers both the condition `restating`
+  starts from (every earlier correction restated and names this sale, `:397-400`) and the figures
+  `restatementFigures` would build from the same proposed lines, including its record-check mirrors
+  (`:579-597`), and `recordCorrection` decides `restating` and `restatement` through the same call.
+  The close sends `other` for a split alone only when it answers true; otherwise it sends
+  `article_80` and core files an R1 (by differences). If the two cannot share one function (for
+  example, a mirror needs something only known after the number is taken), stop and bring the case
+  to the watcher before building Task 2b.5.
 - **That fallback is with the owner** (watcher, 8 December 17:46; point 14): a full invoice an
   earlier correction changed by differences, then split alone, files an R1 by differences (as
   written here) or an R4 by differences. 2b-i waits for the answer and builds what the owner
@@ -1116,8 +1122,12 @@ for the owner.
   (`restatementFigures` answers null for one of its record-check mirrors, `:579-597`; find such a
   shape before writing the case) → `sale.correction_unsupported` and the next number unchanged.
   Each refusal case asserts the outcome (no corrective sale written, no restatement filed), not the
-  `restating` step. `correctionsAllRestate` answers true with no earlier correction or only
-  restatements, false after one by differences.
+  `restating` step. The shared "can this be restated" test answers true with no earlier correction
+  or only restatements, false after one by differences, and false for the record-check-mirror shape
+  above. **Agreement test** (the watcher, 18:39): over every case above, the close's pre-check and
+  `recordCorrection`'s outcome agree: wherever the pre-check answers true, core files a restatement
+  (an R4 "S" or R1 "S"), and wherever it answers false the close sends `article_80` and an R1 by
+  differences is filed; no case reaches `sale.correction_unsupported` through the close.
 - [ ] **Steps 2–5:** run → FAIL; implement; pass; commit `-s`.
 
 ### Task 2b.6: a bill reopened from an earlier day takes no new dishes
@@ -1852,3 +1862,4 @@ with on 8 December, at 17:46, 18:03 and 18:07.
 | 18:03, 1. Change customer refuses while a bill is reopened | Task 2a.5 (Modify list, tests); §5 (2a-iii row, coordination) | Read and press refuse `bill.reopened`; Change customer's sentence in English and Spanish; A1643's Task 21 no longer waits for this plan |
 | 18:03, 4. A moved bill that is then reopened; the invoice-choice route | Task 2b.5; Task 2a.5 (Step 0, tests) | 2b.5 traces and tests a bill moved to another customer and then reopened; `readChoiceChangeableOrder` refuses `bill.reopened` in words |
 | 18:07. The refusal test asserts "no restatement" | Task 2b.5 | The refusal of `other` on part of a full invoice follows the outcome (`restatement` undefined), not the `restating` step, with a case where every earlier correction restated but core still files no restatement |
+| 18:39, (1) and (4). The not-negative-quantity control; the pre-check and the close agree | Task 2a.1 (Step 1); Task 2b.5 | A line naming a receipt row whose quantity is zero or above is still refused beside an added line. The close's pre-check and core's `restating` decision answer from one shared "can this be restated" test that includes `restatementFigures`' record-check mirrors, with a test proving they agree over every case; if they cannot share it, the case goes to the watcher before 2b.5 |
