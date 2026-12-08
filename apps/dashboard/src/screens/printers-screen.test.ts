@@ -2204,7 +2204,7 @@ describe("printers-screen", () => {
       cell.textContent?.trim(),
     );
     expect(headings).toContain("Last heard from");
-    await userEvent.click(q(el, 'button[aria-label="Edit: Kitchen agent"]')!);
+    await userEvent.click(q(el, 'a[aria-label="Edit: Kitchen agent"]')!);
     await flush(el);
     const editor = q(el, "[data-test=edit-agent-modal]")!;
     expect(editor.textContent).toContain("Last heard from:");
@@ -12997,10 +12997,9 @@ describe("Deleting a printer", () => {
     const menus = [...table.shadowRoot!.querySelectorAll("dashboard-row-actions")];
     expect(menus.length).toBeGreaterThan(0);
     for (const menu of menus) {
-      expect([...menu.querySelectorAll("wt-button")].map((b) => b.textContent?.trim())).toEqual([
-        t("action.edit_dialog"),
-        t("action.delete_dialog"),
-      ]);
+      expect(
+        [...menu.querySelectorAll("a[href], wt-button")].map((b) => b.textContent?.trim()),
+      ).toEqual([t("action.edit_dialog"), t("action.delete_dialog")]);
     }
   });
 
