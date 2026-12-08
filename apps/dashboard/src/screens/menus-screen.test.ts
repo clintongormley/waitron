@@ -8785,7 +8785,9 @@ describe("the Home page tab", () => {
     const client = api({ getMenuHome: vi.fn(() => pending.promise) });
     const el = await mount(client, HOME_PATH);
     await vi.waitFor(() => expect(q(el, '[data-test="home-loading"]')).not.toBeNull());
-    expect(text(q(el, '[data-test="home-loading"]'))).toBe(t("home.loading"));
+    await vi.waitFor(() =>
+      expect(q(el, '[data-test="home-loading"] wt-placeholder')).not.toBeNull(),
+    );
     expect(control(el)).toBeNull();
     pending.resolve(menuHome());
     await vi.waitFor(() => expect(control(el)).not.toBeNull());

@@ -1,3 +1,5 @@
+import { firstReadNoticeBaseStyles } from "@waitron/ui/src/first-read-notice.js";
+import { FirstListRead } from "./first-list-read.js";
 import {
   menuFontFamily,
   prepareMenuAppearance,
@@ -73,6 +75,7 @@ type Draft = {
 @customElement("dashboard-menu-customer-style-dialog")
 export class MenuCustomerStyleDialog extends LitElement {
   static override styles = [
+    firstReadNoticeBaseStyles,
     baseStyles,
     colourValueStyles,
     fixLineStyles,
@@ -191,6 +194,7 @@ export class MenuCustomerStyleDialog extends LitElement {
   @state() private copyName: string | null = null;
   @state() private managing?: CustomerMenuStyleCommand["action"];
   @state() private open = false;
+  readonly #firstRead = new FirstListRead(this, () => this.open && this.styles === undefined);
   @state() private draft: Draft = {};
   @state() private busy = false;
   @state() private refusal?: unknown;
@@ -646,7 +650,7 @@ export class MenuCustomerStyleDialog extends LitElement {
             <wt-button variant="secondary" @click=${() => void this.#load()}
               >${t("menus.retry")}</wt-button
             >`
-        : html`<p role="status">${t("menus.loading")}</p>`;
+        : this.#firstRead.render();
     }
     if (this.#previewDraft?.source !== this.draft) {
       const appearance = { ...this.draft };

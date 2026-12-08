@@ -1055,7 +1055,6 @@ export class ProductBrowser extends LitElement {
   override render() {
     const renamed = this.#renamed(this.nameDraft);
     const boxColor = this.nameColor !== undefined ? this.nameColor : (renamed?.color ?? null);
-    const emptyTree = !this.tableHidden && this.view === "tree" && this.#emptyProducts;
     const availability = this.#availability.ids();
     const batchNotice = this.tableHidden
       ? null
@@ -1195,7 +1194,6 @@ export class ProductBrowser extends LitElement {
         }
         ${productListActionFeedback(this.#actionNotice, !this.operation && !this.colorTarget)}
       </dashboard-product-list>
-      ${emptyTree ? html`<div class="empty-tree-action"><slot name="empty-action"></slot></div>` : nothing}
       ${this.#operationDialog()}${this.#takeawayVatActions.render({ vatRates: this.vatRates, today: this.takeawayVatToday })}<dashboard-category-color-form
         .open=${this.colorTarget !== null}
         .busy=${this.colorBusy}

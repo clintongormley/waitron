@@ -416,11 +416,11 @@ describe("menu-screen", () => {
     const count = table.shadowRoot!.querySelector('[data-test="count-root"]')!;
     await vi.waitFor(() => expect(api.listProducts).toHaveBeenCalledOnce());
     expect(count.checkVisibility()).toBe(false);
-    expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
-      t("products.loading"),
-    );
+    const placeholder = () => el.shadowRoot!.querySelector("wt-placeholder");
+    await vi.waitFor(() => expect(placeholder()?.checkVisibility()).toBe(true));
     pending.resolve([]);
     await vi.waitFor(() => expect(count.checkVisibility()).toBe(true));
+    expect(placeholder()).toBeNull();
     expect(count.textContent?.trim()).toContain("0 products");
   });
 
@@ -1386,12 +1386,12 @@ describe("menu-screen", () => {
   });
 
   it.each([
-    { view: "list", width: 390, chooser: false, addCount: 1 },
-    { view: "list", width: 1280, chooser: true, addCount: 1 },
-    { view: "tree", width: 1280, chooser: true, addCount: 2 },
+    { view: "list", width: 390, chooser: false },
+    { view: "list", width: 1280, chooser: true },
+    { view: "tree", width: 1280, chooser: true },
   ])(
-    "keeps the toolbar and the expected Add actions in an empty $view at $width px",
-    async ({ view, width, chooser, addCount }) => {
+    "keeps the toolbar and one Add action in an empty $view at $width px",
+    async ({ view, width, chooser }) => {
       const previous = [window.innerWidth, window.innerHeight] as const;
       onTestFinished(() => page.viewport(...previous));
       await page.viewport(width, 844);
@@ -1420,7 +1420,7 @@ describe("menu-screen", () => {
       const addButtons = [...el.shadowRoot!.querySelectorAll('[data-test="add-product"]')].filter(
         (button) => button.checkVisibility(),
       );
-      expect(addButtons).toHaveLength(addCount);
+      expect(addButtons).toHaveLength(1);
       expect(addButtons).toContain(
         el.shadowRoot!.querySelector('.heading [data-test="add-product"]'),
       );
@@ -1432,10 +1432,10 @@ describe("menu-screen", () => {
     },
   );
 
-  it.each(["heading", "empty"] as const)(
-    "adds an unfiled product from the %s action and returns focus to the heading",
+  it.each(["populated", "empty"] as const)(
+    "opens the product editor from the heading and restores focus on a %s list",
     async (from) => {
-      localStorage.setItem("waitron.products.view", from === "empty" ? "tree" : "list");
+      localStorage.setItem("waitron.products.view", "list");
       const api = stubApi({
         listProducts: vi.fn().mockResolvedValue(from === "empty" ? [] : products),
       });
@@ -1444,17 +1444,16 @@ describe("menu-screen", () => {
       const heading = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
         '.heading [data-test="add-product"]',
       )!;
-      const opener =
-        from === "heading"
-          ? heading
-          : el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-              '[slot="empty-action"] wt-button',
-            )!;
-      expect(opener?.checkVisibility()).toBe(true);
-      await userEvent.click(opener);
+      if (from === "empty") {
+        expect((await productTable(el)).shadowRoot!.querySelector(".message")?.textContent).toBe(
+          "There are no products yet.",
+        );
+      }
+      expect(heading.checkVisibility()).toBe(true);
+      await userEvent.click(heading);
       expect(editor(el).open).toBe(true);
       expect(editor(el).newCategoryId).toBeNull();
-      if (from === "heading") {
+      if (from === "populated") {
         emit(editor(el), "wt-submit", { value: value as ProductEditorInput });
         await vi.waitFor(() => expect(step(el).open).toBe(true));
         const closed = dialogClosed(step(el));
@@ -4736,7 +4735,7 @@ describe("menu-screen", () => {
     expect(visibleAddButtons()).toHaveLength(1);
     for (const resolve of pending) resolve([]);
     await vi.waitFor(() => expect(table.checkVisibility()).toBe(true));
-    expect(visibleAddButtons()).toHaveLength(2);
+    expect(visibleAddButtons()).toHaveLength(1);
   });
 });
 

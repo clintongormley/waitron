@@ -1,3 +1,5 @@
+import { firstReadNoticeBaseStyles } from "@waitron/ui/src/first-read-notice.js";
+import { FirstListRead } from "../widgets/first-list-read.js";
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -54,6 +56,7 @@ const languageHref = (code: string, allNames: boolean) =>
 @customElement("dashboard-content-languages-screen")
 export class ContentLanguagesScreen extends LitElement {
   static override styles = [
+    firstReadNoticeBaseStyles,
     baseStyles,
     pageTitleStyles,
     css`
@@ -171,6 +174,10 @@ export class ContentLanguagesScreen extends LitElement {
   @state() private config: ContentLanguages | null = null;
   @state() private rules: TranslationLanguageRules | null = null;
   @state() private loadFailed = false;
+  readonly #firstRead = new FirstListRead(
+    this,
+    () => !(this.config && this.rules) && !this.loadFailed,
+  );
   @state() private translating = false;
   @state() private languageLinkUnavailable = false;
   @state() private translationLanguage = "";
@@ -613,7 +620,7 @@ export class ContentLanguagesScreen extends LitElement {
               ></dashboard-content-translations-dialog>`
           : this.loadFailed
             ? nothing
-            : html`<p role="status">${t("content_languages.loading")}</p>`
+            : this.#firstRead.render()
       }`;
   }
 }

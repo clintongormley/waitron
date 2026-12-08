@@ -4,8 +4,8 @@ A product describes what you sell. A menu decides whether that product is sold i
 service, and at what price. Keeping those jobs separate lets you reuse one coffee on several menus
 without copying its prep station name, dietary declarations or choices.
 
-You can add products before creating a menu. Open **Products** in the management dashboard and choose **Add product**. Give the product a name
-and enter its price.
+You can add products before creating a menu. Open **Products** in the management dashboard and choose
+**Add product** at the top of the page. Give the product a name and enter its price.
 
 To compare two products while keeping your place, hold Ctrl (Command on a Mac) as you click
 a product or variant row. The editor opens in a new tab. When you open an editor in the same tab,

@@ -1,3 +1,5 @@
+import { firstReadNoticeBaseStyles } from "@waitron/ui/src/first-read-notice.js";
+import { FirstListRead } from "./first-list-read.js";
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { LitElement, css, html, nothing } from "lit";
@@ -58,6 +60,7 @@ export class ContentTranslationsDialog extends LitElement {
     new LocaleChangeController(this);
   }
   static override styles = [
+    firstReadNoticeBaseStyles,
     baseStyles,
     css`
       :host {
@@ -134,6 +137,7 @@ export class ContentTranslationsDialog extends LitElement {
   @property({ attribute: false }) opener: HTMLElement | null = null;
   @state() private showEveryLanguage = false;
   @property({ type: Boolean }) open = false;
+  readonly #firstRead = new FirstListRead(this, () => this.open && this.loading);
   @state() private reader?: TranslationPages;
   @state() private loading = false;
   @state() private busy = false;
@@ -882,7 +886,6 @@ export class ContentTranslationsDialog extends LitElement {
               }}
             ></dashboard-content-suggestions-bar>`
       }
-      ${this.loading ? html`<p role="status" data-test="loading">${t("content_gaps.loading")}</p>` : nothing}
       ${
         this.readError
           ? html`<p role="alert" data-test="read-error">${this.readError}</p>
@@ -1009,6 +1012,7 @@ export class ContentTranslationsDialog extends LitElement {
               ${this.fixesFilter ? html`<p role="status" data-test="fixes-filter-notice">${t("suggestions.fixes_filter")}</p>` : nothing}
               ${count >= 100 ? html`<p role=${count > 100 ? "alert" : "status"}>${t(count > 100 ? "translations.capacity" : "translations.batch_full")}</p>` : nothing}
               ${draft!.waitingCount > 0 && draft!.suggestedCount > 0 ? html`<p data-test="suggestion-capacity" role="status">${fill("suggestions.capacity", { shown: String(draft!.suggestedCount) })}</p>` : nothing}
+              ${this.loading ? this.#firstRead.render() : nothing}
               <dashboard-content-translation-window
                 .rows=${reader.page?.rows ?? []}
                 .languages=${config.languages}
@@ -1130,7 +1134,9 @@ export class ContentTranslationsDialog extends LitElement {
                     </div>`
                   : nothing
               }`
-          : nothing
+          : this.loading
+            ? this.#firstRead.render()
+            : nothing
       }
       <wt-form-actions slot="footer" .error=${this.actionError}>
         ${

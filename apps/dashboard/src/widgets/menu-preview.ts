@@ -1,3 +1,5 @@
+import { firstReadNoticeBaseStyles } from "@waitron/ui/src/first-read-notice.js";
+import { FirstListRead } from "./first-list-read.js";
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
@@ -93,6 +95,7 @@ export class MenuPreviewPanel extends LitElement {
   }
 
   static override styles = [
+    firstReadNoticeBaseStyles,
     baseStyles,
     publishWarningStyles,
     css`
@@ -275,7 +278,12 @@ export class MenuPreviewPanel extends LitElement {
   /** Null while the changes are being worked out, or when that failed. */
   @property({ attribute: false }) preview: MenuPreview | null = null;
   /** The preview could not be read. */
+  @property({ type: Boolean }) active = true;
   @property({ type: Boolean }) failed = false;
+  readonly #firstRead = new FirstListRead(
+    this,
+    () => this.active && this.preview === null && !this.failed,
+  );
   @property() failureReason = "";
   @property({ type: Boolean }) publishing = false;
   @property({ attribute: false }) result: PublishResult | null = null;
@@ -449,10 +457,7 @@ export class MenuPreviewPanel extends LitElement {
             >${t("menus.retry")}</wt-button
           >
         </div>`;
-    if (this.preview === null)
-      return html`<p class="note" role="status" data-test="preview-loading">
-        ${t("menu_preview.loading")}
-      </p>`;
+    if (this.preview === null) return this.#firstRead.render("preview-loading");
     return nothing;
   }
 

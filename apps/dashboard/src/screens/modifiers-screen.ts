@@ -1,7 +1,8 @@
+import { firstReadNoticeBaseStyles } from "@waitron/ui/src/first-read-notice.js";
+import { FirstListRead } from "../widgets/first-list-read.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
-import { ifDefined } from "lit/directives/if-defined.js";
 import {
   DialogEntryHistory,
   rowActionTail,
@@ -73,6 +74,7 @@ type Target = { kind: Kind; id: string; name: string; active: boolean };
 export class ModifiersScreen extends LitElement {
   static override styles = [
     baseStyles,
+    firstReadNoticeBaseStyles,
     pageTitleStyles,
     titleRowStyles,
     css`
@@ -154,7 +156,7 @@ export class ModifiersScreen extends LitElement {
   /** A null `value` is a create. */
   @state() private editing: { kind: Kind; value: ModifierList | null } | null = null;
   /** The Add button that opened the create form, which the closing dialog hands focus back to. */
-  #addOpener: HTMLElement | null = null;
+  readonly #listRead = new FirstListRead(this, () => this.loading);
   @state() private busy = false;
   @state() private fieldErrors: Record<string, string> = {};
   @state() private deleting: Target | null = null;
@@ -454,18 +456,9 @@ export class ModifiersScreen extends LitElement {
       this.shadowRoot!.querySelector("dashboard-option-list-form")!.closeSaved(
         event.detail.value as OptionListInput,
       );
-    const opener = editing.value ? null : this.#addOpener;
     this.#closeEditor();
     this.busy = false;
     await this.#load();
-    await this.updateComplete;
-    // The empty table's Add button is gone once the list it made is listed.
-    if (opener?.isConnected === false)
-      this.renderRoot
-        .querySelector<HTMLElement>(
-          `.heading [data-test="add-${kind === "extras" ? "extra" : "option"}-list"]`,
-        )
-        ?.focus();
   }
   async #actOnList(action: "delete" | "disable"): Promise<void> {
     const target = this.deleting;
@@ -725,17 +718,13 @@ export class ModifiersScreen extends LitElement {
       }}
     ></wt-delete-dialog>`;
   }
-  #renderAdd(kind: Kind, slot?: "empty-action") {
+  #renderAdd(kind: Kind) {
     const row = kind === "extras" ? "extra" : "option";
     return html`<wt-button
       data-test=${`add-${row}-list`}
-      slot=${ifDefined(slot)}
       variant=${this.locales ? "primary" : "secondary"}
       .disabled=${!this.locales}
-      @click=${(event: Event) => {
-        this.#addOpener = event.currentTarget as HTMLElement;
-        this.#edit(kind, null);
-      }}
+      @click=${() => this.#edit(kind, null)}
       >${t(`${kind}.add`)}</wt-button
     >`;
   }
@@ -773,8 +762,7 @@ export class ModifiersScreen extends LitElement {
       .rowClick=${(list: ModifierList) => this.#openList(list.id)}
       .rowClickLabel=${(list: ModifierList) => `${t("action.edit")}: ${list.name}`}
       .emptyMessage=${t(`${kind}.empty`)}
-      >${this.#lists(kind).length === 0 ? this.#renderAdd(kind, "empty-action") : nothing}</wt-data-table
-    >`;
+    ></wt-data-table>`;
   }
   override render() {
     const editing = this.editing;
@@ -798,7 +786,7 @@ export class ModifiersScreen extends LitElement {
         ${t(`${kind}.description`)} <a href=${`/${other}`}>${t(`${other}.title`)}</a>.
       </p>
       ${this.unavailableList ? html`<wt-notice duration="0">${t("modifiers.list_unavailable")}</wt-notice>` : nothing}
-      ${this.loading ? html`<p role="status">${t(`${kind}.loading`)}</p>` : nothing}
+      ${this.loading ? this.#listRead.render() : nothing}
       ${
         this.loadError
           ? html`<p class="error" role="alert" data-test="load-error">${t(`${kind}.load_error`)}</p>

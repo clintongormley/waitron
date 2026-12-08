@@ -1,3 +1,4 @@
+import { FirstListRead } from "../widgets/first-list-read.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
@@ -34,12 +35,7 @@ import "../widgets/menu-copy-dialog.js";
 import "../widgets/menu-delete-dialog.js";
 import "../widgets/set-menu-editor.js";
 import { menuEditorHeading, menuEditorHeadingStyles } from "./menu-editor-heading.js";
-import {
-  MenuListLayout,
-  MenuListRead,
-  menuListStyles,
-  type ListLayout,
-} from "./menu-list-layout.js";
+import { MenuListLayout, menuListStyles, type ListLayout } from "./menu-list-layout.js";
 
 @customElement("dashboard-set-menus-screen")
 export class SetMenusScreen extends LitElement {
@@ -91,7 +87,7 @@ export class SetMenusScreen extends LitElement {
   @state() private menuId: string | null = null;
   @state() private customer = false;
   @state() private loading = true;
-  readonly #listRead = new MenuListRead(this, () => this.loading && this.menuId === null);
+  readonly #listRead = new FirstListRead(this, () => this.loading);
   @state() private loadError = false;
   @state() private unavailableMenu = false;
   @state() private layout: ListLayout = "wide";
@@ -405,11 +401,8 @@ export class SetMenusScreen extends LitElement {
       }`;
   }
 
-  #renderLoadState(editor = false) {
-    if (this.loading)
-      return editor
-        ? html`<p role="status" data-test="loading">${t("menus.set_menu_loading")}</p>`
-        : this.#listRead.render();
+  #renderLoadState() {
+    if (this.loading) return this.#listRead.render();
     if (!this.loadError) return nothing;
     return html`<p class="error" role="alert" data-test="load-error">
         ${t("menus.set_menu_sources_load_error")}
@@ -437,7 +430,7 @@ export class SetMenusScreen extends LitElement {
           >`
         : nothing,
     })}
-    ${this.#renderLoadState(true)}
+    ${this.#renderLoadState()}
     ${
       menu
         ? html`<wt-tabs

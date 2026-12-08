@@ -910,7 +910,9 @@ it("holds the publish button while a publish is out, saying what it is doing", a
 
 it("says while the changes are being worked out, and when they could not be, offering to try again", async () => {
   const el = await mount({ preview: null });
-  expect(text(q(el, '[data-test="preview-loading"]'))).toBe(t("menu_preview.loading"));
+  await vi.waitFor(() =>
+    expect(q(el, '[data-test="preview-loading"] wt-placeholder')).not.toBeNull(),
+  );
   expect(q(el, '[data-test="publish"]')).toBeNull();
   expect(q(el, '[data-test="document"]')).toBeNull();
   el.failed = true;

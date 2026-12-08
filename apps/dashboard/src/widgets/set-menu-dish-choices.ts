@@ -1,3 +1,5 @@
+import { firstReadNoticeBaseStyles } from "@waitron/ui/src/first-read-notice.js";
+import { FirstListRead } from "./first-list-read.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -46,6 +48,7 @@ export function dishRefusal(
 @customElement("dashboard-set-menu-dish-choices")
 export class SetMenuDishChoices extends LitElement {
   static override styles = [
+    firstReadNoticeBaseStyles,
     baseStyles,
     css`
       .copy-action {
@@ -95,6 +98,7 @@ export class SetMenuDishChoices extends LitElement {
   @state() private excluded = new Set<string>();
   @state() private draft: VariantChoice[] = [];
   @state() private loading = false;
+  readonly #firstRead = new FirstListRead(this, () => this.loading);
   @state() private loadError = false;
   @state() private saving = false;
   @state() private error = "";
@@ -367,7 +371,7 @@ export class SetMenuDishChoices extends LitElement {
   }
 
   #addBody() {
-    if (this.loading) return html`<p role="status">${t("menus.set_menu_dishes_loading")}</p>`;
+    if (this.loading) return this.#firstRead.render();
     if (this.loadError)
       return html`<p role="alert">${t("menus.set_menu_products_load_error")}</p>
         <wt-button variant="secondary" @click=${() => void this.#loadProducts()}

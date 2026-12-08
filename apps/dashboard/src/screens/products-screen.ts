@@ -1,3 +1,5 @@
+import { firstReadNoticeBaseStyles } from "@waitron/ui/src/first-read-notice.js";
+import { FirstListRead } from "../widgets/first-list-read.js";
 import type { MenuSettingsAnswer } from "../api/menu-api.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -49,6 +51,7 @@ export class ProductsScreen extends LitElement {
     pageTitleStyles,
     titleRowStyles,
     productsAddActionStyles,
+    firstReadNoticeBaseStyles,
     css`
       :host {
         display: block;
@@ -102,6 +105,10 @@ export class ProductsScreen extends LitElement {
   #restoreAddFocus: (() => void) | null = null;
   #linkedEditor: ProductsEditorAddress | null = null;
   #loading = false;
+  readonly #listRead = new FirstListRead(
+    this,
+    () => !this.productsLoaded && this.#tableReadError() === null,
+  );
   readonly #resumeInitialLoad = (): void => {
     if (!this.productsLoaded && this.initialLoadError !== null) void this.#load();
   };
@@ -565,9 +572,11 @@ export class ProductsScreen extends LitElement {
         ${productsAddAction(readyToAdd, hasLanguages, hasUnits, this.#addFromHeading)}
       </div>
       ${
-        tableHidden || readError !== null
+        readError !== null
           ? productsListLoadFeedback(readError, this.retrying, () => void this.#retryTable())
-          : nothing
+          : tableHidden
+            ? this.#listRead.render()
+            : nothing
       }
       <dashboard-product-browser
         .tableHidden=${tableHidden}
@@ -610,8 +619,7 @@ export class ProductsScreen extends LitElement {
           event.stopPropagation();
           this.#openDelete(event.detail.productId);
         }}
-        >${productsAddAction(readyToAdd, hasLanguages, hasUnits, this.#addFromHeading, "empty-action")}</dashboard-product-browser
-      >
+      ></dashboard-product-browser>
       ${errorText ? html`<p class="error" role="alert">${errorText}</p>` : nothing}
       ${this.#editor.render(this.#editorChoices(), this.busy)}
       <dashboard-add-to-menus

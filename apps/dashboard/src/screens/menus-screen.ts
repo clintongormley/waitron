@@ -1,3 +1,4 @@
+import { FirstListRead } from "../widgets/first-list-read.js";
 import {
   firstUnusedCalendarColour,
   type CalendarColour,
@@ -493,6 +494,32 @@ export class MenusScreen extends LitElement {
   @state() private memberError: string | null = null;
   @state() private structureWriteError: string | null = null;
   @state() private view: Tab = TABS[0];
+  readonly #editorRead = new FirstListRead(this, () => this.menuId !== null && this.loading);
+  readonly #structureRead = new FirstListRead(
+    this,
+    () =>
+      this.menuId !== null &&
+      this.view === "structure" &&
+      this.#structureSave.draft.structure === null &&
+      !this.structureError,
+  );
+  readonly #homeRead = new FirstListRead(
+    this,
+    () =>
+      this.menuId !== null &&
+      this.view === "home" &&
+      this.#homeSave.home === null &&
+      !this.homeLoadError,
+  );
+  readonly #homePreviewRead = new FirstListRead(
+    this,
+    () =>
+      this.menuId !== null &&
+      this.view === "home" &&
+      this.#homeSave.home !== null &&
+      this.preview === null &&
+      !this.previewError,
+  );
   #clashAddress = false;
   #filterClashes = false;
 
@@ -2200,9 +2227,7 @@ export class MenusScreen extends LitElement {
   }
 
   #renderLoadState() {
-    return html`${
-      this.loading ? html`<p role="status" data-test="loading">${t("menus.loading")}</p>` : nothing
-    }
+    return html`${this.loading ? this.#editorRead.render() : nothing}
     ${
       this.loadError
         ? html`<p class="error" role="alert" data-test="load-error">${t("menus.load_error")}</p>
@@ -2242,9 +2267,7 @@ export class MenusScreen extends LitElement {
       : nothing;
     if (structure === null)
       return html`${error}${
-        this.structureError
-          ? nothing
-          : html`<p role="status" data-test="structure-loading">${t("menus.structure_loading")}</p>`
+        this.structureError ? nothing : this.#structureRead.render("structure-loading")
       }`;
     return html`${error}
       ${(structure.includedBy ?? []).length ? html`<p data-test="included-by">${t("menus.included_in")}: ${structure.includedBy.map((menu, index) => html`${index ? ", " : ""}<a href=${`/menus/menu/${menu.id}/view/structure`}>${menu.name}${this.statuses?.[menu.id]?.clashes ? ` (${this.statuses[menu.id]!.clashes} ${t(this.statuses[menu.id]!.clashes === 1 ? "menus.clash" : "menus.clashes")})` : ""}</a>`)}</p>` : nothing}
@@ -2719,6 +2742,7 @@ export class MenusScreen extends LitElement {
 
   #renderPreview() {
     return html`<dashboard-menu-preview
+      .active=${this.view === "preview"}
       .api=${this.api}
       .menuId=${this.menuId!}
       .lateRefusalFor=${this.#lateScheduleRefusalFor}
@@ -2763,9 +2787,7 @@ export class MenusScreen extends LitElement {
     const home = this.#homeSave.home;
     if (home === null)
       return html`${loadError}${
-        this.homeLoadError
-          ? nothing
-          : html`<p role="status" data-test="home-loading">${t("home.loading")}</p>`
+        this.homeLoadError ? nothing : this.#homeRead.render("home-loading")
       }`;
     return html`${loadError}
       <wt-segmented-control
@@ -2808,10 +2830,7 @@ export class MenusScreen extends LitElement {
           if (!this.busy) this.#homeSave.move(event.detail.memberId, event.detail.to);
         }}
       ></dashboard-device-home-preview>`;
-    if (!this.previewError)
-      return html`<p role="status" data-test="home-preview-loading">
-        ${t("home.preview_loading")}
-      </p>`;
+    if (!this.previewError) return this.#homePreviewRead.render("home-preview-loading");
     return html`<p class="error" role="alert" data-test="home-preview-error">
         ${this.previewResetRequired ? codeMessage("menu.reset_required") : t("home.preview_error")}
       </p>

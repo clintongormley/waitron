@@ -1153,11 +1153,12 @@ it("opens the options form from the Options page's Add button", async () => {
   expect(extraForm(el).open).toBe(false);
 });
 
-it("puts the Extras page's Add button under its empty table's sentence, opening the same form", async () => {
+it("offers one Extras Add button when the table is empty", async () => {
   const el = await mount(api({ listExtraLists: vi.fn().mockResolvedValue([]) }));
-  const table = el.shadowRoot!.querySelector('[data-test="extra-lists"]')!;
-  const button = table.querySelector<HTMLElement>(":scope > [slot=empty-action]")!;
-  expect(button.assignedSlot).not.toBeNull();
+  expect(el.shadowRoot!.querySelectorAll('[data-test="add-extra-list"]')).toHaveLength(1);
+  const button = el.shadowRoot!.querySelector<HTMLElement>(
+    '.heading [data-test="add-extra-list"]',
+  )!;
   expect(button.textContent!.trim()).toBe(t("extras.add"));
   button.click();
   await el.updateComplete;
@@ -1166,11 +1167,12 @@ it("puts the Extras page's Add button under its empty table's sentence, opening 
   expect(optionForm(el).open).toBe(false);
 });
 
-it("puts the Options page's Add button under its empty table's sentence, opening the same form", async () => {
+it("offers one Options Add button when the table is empty", async () => {
   const el = await mount(api({ listOptionLists: vi.fn().mockResolvedValue([]) }), "options");
-  const table = el.shadowRoot!.querySelector('[data-test="option-lists"]')!;
-  const button = table.querySelector<HTMLElement>(":scope > [slot=empty-action]")!;
-  expect(button.assignedSlot).not.toBeNull();
+  expect(el.shadowRoot!.querySelectorAll('[data-test="add-option-list"]')).toHaveLength(1);
+  const button = el.shadowRoot!.querySelector<HTMLElement>(
+    '.heading [data-test="add-option-list"]',
+  )!;
   expect(button.textContent!.trim()).toBe(t("options.add"));
   button.click();
   await el.updateComplete;
@@ -2588,42 +2590,39 @@ async function afterDialogCloses(el: ModifiersScreen): Promise<void> {
 }
 
 it.each([
-  ["extras", "extra-lists", "add-extra-list", extraForm, "listExtraLists", extraList],
-  ["options", "option-lists", "add-option-list", optionForm, "listOptionLists", optionList],
+  ["extras", "add-extra-list", extraForm, "listExtraLists", extraList],
+  ["options", "add-option-list", optionForm, "listOptionLists", optionList],
 ] as const)(
-  "returns focus to the %s page's Add button after the first list is made from the empty table",
-  async (tab, tableId, addButton, formOf, list, made) => {
+  "returns focus to the %s page's Add button after saving the first list",
+  async (tab, addButton, formOf, list, made) => {
     setHelpMode(true);
     onTestFinished(() => setHelpMode(false));
     const client = api({ [list]: vi.fn().mockResolvedValueOnce([]).mockResolvedValue([made]) });
     const el = await mount(client, tab);
-    const button = el
-      .shadowRoot!.querySelector(`[data-test="${tableId}"]`)!
-      .querySelector<HTMLElement>(":scope > [slot=empty-action]")!;
+    const button = el.shadowRoot!.querySelector<HTMLElement>(
+      `.heading [data-test="${addButton}"]`,
+    )!;
     button.focus();
     button.click();
     await el.updateComplete;
     const form = formOf(el);
     submitFrom(form, tab === "extras" ? { ...extraList, items: [] } : { ...optionList });
     await vi.waitFor(() => expect(form.open).toBe(false));
-    await vi.waitFor(() => expect(button.isConnected).toBe(false));
     await afterDialogCloses(el);
-    expect(el.shadowRoot!.activeElement).toBe(
-      el.shadowRoot!.querySelector(`.heading [data-test="${addButton}"]`),
-    );
+    expect(el.shadowRoot!.activeElement).toBe(button);
   },
 );
 
 it.each([
-  ["extras", "extra-lists", extraForm, "listExtraLists"],
-  ["options", "option-lists", optionForm, "listOptionLists"],
+  ["extras", "add-extra-list", extraForm, "listExtraLists"],
+  ["options", "add-option-list", optionForm, "listOptionLists"],
 ] as const)(
-  "returns focus to the %s empty table's Add button after Cancel",
-  async (tab, tableId, formOf, list) => {
+  "returns focus to the %s heading's Add button after cancelling on an empty list",
+  async (tab, addButton, formOf, list) => {
     const el = await mount(api({ [list]: vi.fn().mockResolvedValue([]) }), tab);
-    const button = el
-      .shadowRoot!.querySelector(`[data-test="${tableId}"]`)!
-      .querySelector<HTMLElement>(":scope > [slot=empty-action]")!;
+    const button = el.shadowRoot!.querySelector<HTMLElement>(
+      `.heading [data-test="${addButton}"]`,
+    )!;
     button.focus();
     button.click();
     await el.updateComplete;

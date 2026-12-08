@@ -732,7 +732,10 @@ describe("the customer menu Online preview", () => {
         .mockReturnValueOnce(Response.json({ state: "unpublished" }))
         .mockReturnValue(Response.json({ ...published(), appearance: menuAppearances[pageTheme] }));
       const { el, host } = await open(preview, theme);
-      await expect.element(page.getByText("Loading the published menu…")).toBeVisible();
+      const panel = el.shadowRoot!.querySelector("dashboard-menu-online-preview");
+      await vi.waitFor(() =>
+        expect(panel?.shadowRoot?.querySelector("wt-placeholder")?.checkVisibility()).toBe(true),
+      );
       await expectNoA11yViolations(host);
       first.resolve(Response.json({ error: { code: "menu.not_found" } }, { status: 404 }));
       const retry = page.getByRole("button", { name: "Try again", exact: true });
