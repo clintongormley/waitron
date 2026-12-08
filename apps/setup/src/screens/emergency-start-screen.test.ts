@@ -104,12 +104,15 @@ it("requires all three factors and sends recovery codes in place of authenticato
 });
 
 it.each([
-  "password.invalid",
-  "authorization.not_permitted",
-  "management_session.expired",
-  "password.throttled",
-  "network",
-])("offers a usable next step after %s", async (code) => {
+  ["password.invalid", startEn["emergency.invalid"]],
+  [
+    "authorization.not_permitted",
+    "Your role does not allow you to start the venue on another machine.",
+  ],
+  ["management_session.expired", "Your sign-in has expired. Nothing was started."],
+  ["password.throttled", "Too many sign-in attempts."],
+  ["network", startEn["emergency.unavailable"]],
+])("explains the failure and keeps the sign-in choices after %s", async (code, message) => {
   const { el } = await mount();
   el.transport = async (input) => {
     if (String(input) === "/locked-api/context") return Response.json(context);
@@ -123,21 +126,10 @@ it.each([
   ])
     await fill(el, name!, value!);
   await click(el, "sign-in");
-  const key =
-    code === "authorization.not_permitted"
-      ? "permission"
-      : code === "management_session.expired"
-        ? "expired"
-        : code === "password.throttled"
-          ? "throttled"
-          : code === "network"
-            ? "unavailable"
-            : "invalid";
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("wt-form-actions")?.shadowRoot?.textContent).toContain(
-      startEn[`emergency.${key}`],
-    ),
-  );
+  await vi.waitFor(() => {
+    const actions = el.shadowRoot!.querySelector("wt-form-actions");
+    expect(actions?.shadowRoot?.querySelector("[data-error]")?.textContent).toBe(message);
+  });
   expect(el.shadowRoot!.querySelectorAll("wt-input[invalid]")).toHaveLength(0);
   expect(el.shadowRoot!.querySelector("[data-action=sign-in]")?.hasAttribute("disabled")).toBe(
     false,
@@ -262,11 +254,12 @@ it("shows the source contact and reason after retrying an unavailable status rea
     const time = el.shadowRoot!.querySelector("[data-source-contact]");
     expect(time?.getAttribute("datetime")).toBe(contact);
     expect(time?.textContent?.trim()).toBe("17 Nov 2026 22:00");
-    expect(el.shadowRoot!.textContent).toContain(
-      "Cloud reported recent contact with the old box. Reload this page to check again.",
+    expect(time?.parentElement?.nextElementSibling?.textContent).toBe(
+      "Cloud reported recent contact with the old box.",
     );
   });
   expect(el.shadowRoot!.textContent).toContain("Nora");
+  expect(el.shadowRoot!.querySelector("a")?.href).toBe(context.accountUrl);
 });
 
 it("shows an unknown source contact and a known closure in Spanish", async () => {
