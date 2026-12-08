@@ -346,11 +346,7 @@ export class TillBillDiscountRow extends LitElement {
           : html`<wt-button
               variant="secondary"
               data-discount-remove=${this.discount.id}
-              aria-label=${
-                this.form === "dish"
-                  ? fill(t("bill_discount.remove_dish"), { dish: this.dishName })
-                  : fill(t("bill_discount.remove_named"), { name: this.label })
-              }
+              aria-label=${fill(t("bill_discount.remove_named"), { name: this.#name() })}
               ?loading=${this.removing === this.discount.id}
               ?disabled=${this.removing !== null}
               @click=${() => this.#remove()}

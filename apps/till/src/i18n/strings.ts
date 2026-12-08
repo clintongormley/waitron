@@ -1664,7 +1664,6 @@ export const en = {
   "bill_discount.more_than_bill": "More than the bill",
   "bill_discount.more_than_dish": "More than the dish's price",
   "bill_discount.remove_named": "Remove {name}",
-  "bill_discount.remove_dish": "Remove the {dish}'s discount",
   "bill_discount.removed": "{name} removed",
   "bill_discount.approval_over":
     "Removing this makes {reason} discounts take {takes}, {over} over its limit.",
@@ -4630,7 +4629,6 @@ export const es: Record<StringKey, string> = {
   "bill_discount.more_than_bill": "Más que la cuenta",
   "bill_discount.more_than_dish": "Más que el precio del plato",
   "bill_discount.remove_named": "Quitar {name}",
-  "bill_discount.remove_dish": "Quitar el descuento de {dish}",
   "bill_discount.removed": "Quitado: {name}",
   "bill_discount.approval_over":
     "Si lo quitas, los descuentos «{reason}» suman {takes}, {over} más de su límite.",

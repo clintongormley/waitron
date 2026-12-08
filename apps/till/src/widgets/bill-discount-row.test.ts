@@ -242,7 +242,7 @@ describe("under a dish", () => {
     expect(rows.map((row) => row.discount.id)).toEqual(["d-share"]);
     expect(text(rows[0]!, "[data-discount-label]")).toBe("Discount");
     expect(text(rows[0]!, "[data-discount-amount]")).toBe("−€1.20");
-    expect(remove(rows[0]!).getAttribute("aria-label")).toBe("Remove the Burger's discount");
+    expect(remove(rows[0]!).getAttribute("aria-label")).toBe("Remove €1.20 off the Burger");
     remove(rows[0]!).click();
     expect(heard).toHaveBeenCalledExactlyOnceWith({
       discountId: "d-share",
@@ -305,7 +305,7 @@ describe("under a dish", () => {
       "Free",
       "Discount",
     ]);
-    expect(remove(rows[1]!).getAttribute("aria-label")).toBe("Remove the Burger's discount");
+    expect(remove(rows[1]!).getAttribute("aria-label")).toBe("Remove €2.00 off the Burger");
     remove(rows[1]!).click();
     expect(heard).toHaveBeenCalledExactlyOnceWith({
       discountId: "d-two",
@@ -338,6 +338,33 @@ describe("under a dish", () => {
       "Free on the Burger removed",
       "Quitado: descuento del 10\u00a0% en Burger",
       "Quitado: Burger gratis",
+    ]);
+  });
+
+  it("names Remove on a dish's discount with the words the bar says after it, in English and Spanish", async () => {
+    const own = (over: Partial<PendingDiscountView>): PendingDiscountView => ({
+      ...burgerShare,
+      origin: "given",
+      ...over,
+    });
+    const discounts = view([
+      own({ id: "d-pc", action: "discount_percent", percentBp: 1000, amount: null }),
+      own({ id: "d-free", action: "comp", amount: null, takes: "14.50" }),
+    ]);
+    const spoken = async () =>
+      (await drawn(discountsUnder(discounts, ["burger"], true))).map((row) =>
+        remove(row).getAttribute("aria-label"),
+      );
+
+    const english = await spoken();
+    setLocale("es");
+    const spanish = await spoken();
+
+    expect([...english, ...spanish]).toEqual([
+      "Remove 10% off the Burger",
+      "Remove Free on the Burger",
+      "Quitar descuento del 10\u00a0% en Burger",
+      "Quitar Burger gratis",
     ]);
   });
 
@@ -441,7 +468,7 @@ describe("under a set menu", () => {
     expect(rows[0]!.form).toBe("dish");
     expect(text(rows[0]!, "[data-discount-label]")).toBe("50%");
     expect(text(rows[0]!, "[data-discount-amount]")).toBe("−€5.50");
-    expect(remove(rows[0]!).getAttribute("aria-label")).toBe("Remove the Lunch menu's discount");
+    expect(remove(rows[0]!).getAttribute("aria-label")).toBe("Remove 50% off the Lunch menu");
     remove(rows[0]!).click();
     expect(heard).toHaveBeenCalledExactlyOnceWith({
       discountId: "d-menu",

@@ -347,7 +347,6 @@ describe("a discount button's longer name holds the words it shows", () => {
       ["discount_check.change_amount_named", "discount_check.change_amount"],
       ["discount_check.remove_whole_named", "discount_check.remove_whole"],
       ["bill_discount.remove_named", "action.remove"],
-      ["bill_discount.remove_dish", "action.remove"],
     ] as const satisfies readonly (readonly [StringKey, StringKey])[];
     for (const [named, shown] of pairs) {
       expect(fill(strings[named], { name: "X", dish: "X" }), named).toContain(strings[shown]);

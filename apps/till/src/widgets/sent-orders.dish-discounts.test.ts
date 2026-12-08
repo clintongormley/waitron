@@ -95,7 +95,7 @@ it("draws a discount on a sent dish's extra under the dish, naming the extra, wh
   const li = el.shadowRoot!.querySelector('li:has([data-sent-row="burger"])')!;
   const rows = await rowsIn(li);
   expect(rows.map(label)).toEqual(["Discount €0.50 · Bacon"]);
-  expect(removeOf(rows[0]!).getAttribute("aria-label")).toBe("Remove the Bacon's discount");
+  expect(removeOf(rows[0]!).getAttribute("aria-label")).toBe("Remove €0.50 off the Bacon");
 });
 
 it("puts a served dish's discount below the opened row's Served, which stays straight under the dish", async () => {
