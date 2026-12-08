@@ -44,6 +44,12 @@ export function ephemeralServerFixture() {
   return { ...fixture, startServer, startConfiguredServer, httpPort };
 }
 
+/** One request to the box can outlast `vi.waitFor`'s 1-second default on a busy runner, and
+ * `vi.waitFor` starts no second try while the first is pending. */
+export function untilBoxAnswers<T>(check: () => Promise<T>): Promise<T> {
+  return vi.waitFor(check, { timeout: 10_000 });
+}
+
 export async function withTradingBootServer(
   options: {
     db: Database;
@@ -66,7 +72,7 @@ export async function withTradingBootServer(
       WAITRON_HTTP_PORT: String(port),
     });
     const base = `http://127.0.0.1:${options.httpPort()}`;
-    await vi.waitFor(async () => {
+    await untilBoxAnswers(async () => {
       expect((await fetch(`${base}/health`)).status).toBe(200);
     });
     await use(base);
