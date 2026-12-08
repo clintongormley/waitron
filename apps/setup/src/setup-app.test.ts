@@ -4681,7 +4681,11 @@ describe("restore from my bucket", () => {
       undefined,
       "This box holds saved setup work that does not match this request, so it did not do this one.",
     ],
-    ["setup.request_invalid", { field: "prefix" }, "Check your backup location's details."],
+    [
+      "setup.request_invalid",
+      { field: "prefix" },
+      "The backup location details are incomplete or invalid.",
+    ],
     [
       "restore.hook_failed",
       { module: "fiscal", code: "x.y" },
@@ -4739,16 +4743,16 @@ describe("restore from my bucket", () => {
         status: 409,
       },
       "old-box-gone",
-      "Check your answer about the old box.",
+      "Your answer about the old box was not accepted.",
     ],
     [
       "venueConfirmed",
       { code: "restore.stream_venue_unconfirmed", params: VENUE, status: 409 },
       "venue-confirmed",
-      "Check the confirmation that this is your business.",
+      "The confirmation that this is your business was not accepted.",
     ],
   ])(
-    "says to check the %s tick box under it when the server's request check names it",
+    "explains the refused %s answer under its tick box when the request check names that field",
     async (field, question, box, message) => {
       const restoreFromBucket = vi
         .fn()
@@ -4775,10 +4779,10 @@ describe("restore from my bucket", () => {
   );
 
   it.each([
-    ["oldBoxGone", "Check your answer about the old box."],
-    ["venueConfirmed", "Check the confirmation that this is your business."],
+    ["oldBoxGone", "Your answer about the old box was not accepted."],
+    ["venueConfirmed", "The confirmation that this is your business was not accepted."],
   ])(
-    "says above Restore to check the %s tick box when that tick box is not on the screen",
+    "explains the refused %s answer above Restore when its tick box is absent",
     async (field, message) => {
       const screen = await refusedWith({
         code: "setup.request_invalid",
@@ -5816,7 +5820,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
 
   const unavailable = "Cloud recovery is unavailable.";
 
-  it("says to check the old-server tick box under it when the server's request check names it", async () => {
+  it("explains the refused old-box answer under its tick box", async () => {
     const restoreFromCloud = vi
       .fn()
       .mockRejectedValueOnce(live)
@@ -5835,7 +5839,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     const input = screen.shadowRoot!.querySelector("[data-test=old-box-gone]")!;
     expect(input.getAttribute("aria-invalid")).toBe("true");
     expect(screen.shadowRoot!.querySelector("#old-box-gone-error")!.textContent).toBe(
-      "Check your answer about the old box.",
+      "Your answer about the old box was not accepted.",
     );
     expect(await bottomOf(screen)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
     expect(screen.shadowRoot!.textContent).not.toContain(unavailable);
@@ -5846,7 +5850,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     await vi.waitFor(() => expect(screen.shadowRoot!.activeElement).toBe(input));
   });
 
-  it("says above Restore to check the old-server answer when that tick box is not on the screen", async () => {
+  it("explains the refused old-box answer above Restore when its tick box is absent", async () => {
     const el = await approvedCloudApp({
       restoreFromCloud: vi.fn().mockRejectedValue({
         code: "setup.request_invalid",
@@ -5857,11 +5861,11 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     cloudRecoveryAction(el, "restore", pointId, false);
     await flush(el);
     const screen = await cloudScreen(el);
-    expect(await bottomOf(screen)).toBe("Check your answer about the old box.");
+    expect(await bottomOf(screen)).toBe("Your answer about the old box was not accepted.");
     expect(screen.shadowRoot!.querySelector("[aria-invalid=true]")).toBeNull();
   });
 
-  it("says above Restore to check the approved snapshot when the server's request check names the point", async () => {
+  it("explains the refused snapshot above Restore when the server names the point", async () => {
     const el = await approvedCloudApp({
       restoreFromCloud: vi.fn().mockRejectedValue({
         code: "setup.request_invalid",
@@ -5872,7 +5876,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     cloudRecoveryAction(el, "restore", pointId, false);
     await flush(el);
     const screen = await cloudScreen(el);
-    expect(await bottomOf(screen)).toBe("Check the approved snapshot.");
+    expect(await bottomOf(screen)).toBe("The approved snapshot was not accepted.");
     expect(screen.shadowRoot!.querySelector("[aria-invalid=true]")).toBeNull();
     expect(screen.shadowRoot!.querySelector("p.error[id$='-error']")).toBeNull();
     expect(screen.shadowRoot!.textContent).not.toContain(unavailable);
@@ -5899,7 +5903,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     cloudRecoveryAction(el, "restore", pointId, true);
     await flush(el);
     let screen = await cloudScreen(el);
-    const sentence = "Check your answer about the old box.";
+    const sentence = "Your answer about the old box was not accepted.";
     expect(screen.shadowRoot!.querySelector("#old-box-gone-error")!.textContent).toBe(sentence);
     for (const box of ["acknowledge", "old-box-gone"]) {
       const input = screen.shadowRoot!.querySelector<HTMLInputElement>(`[data-test=${box}]`)!;
@@ -5971,8 +5975,8 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     afterEach(() => setLocale("en-GB"));
 
     it.each([
-      [{ field: "pointId" }, "Revisa la instantánea aprobada."],
-      [{ field: "oldBoxGone" }, "Revisa tu respuesta sobre el servidor anterior."],
+      [{ field: "pointId" }, "No se ha aceptado la instantánea aprobada."],
+      [{ field: "oldBoxGone" }, "No se ha aceptado tu respuesta sobre el servidor anterior."],
       [{}, "El servidor ha rechazado los datos."],
     ])("says above Restore what the request check refused (%o)", async (params, sentence) => {
       const el = await approvedCloudApp({
