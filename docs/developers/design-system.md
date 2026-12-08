@@ -1938,6 +1938,9 @@ edits open their own modal inside the outer one. Two traps:
 `variant="secondary"` and takes its hover accent through that part:
 
 ```css
+.card-action {
+  min-width: 12ch;
+}
 .card-action.accent-primary::part(button):hover {
   border-color: var(--wt-color-primary);
   color: var(--wt-color-primary-text);

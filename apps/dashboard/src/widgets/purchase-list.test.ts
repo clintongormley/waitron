@@ -79,6 +79,20 @@ describe("purchase-list", () => {
     expect(getComputedStyle(inner).color).not.toBe(red);
   });
 
+  it("draws a row's Edit and Delete at one shared minimum width", async () => {
+    const { el } = await mountWidget<PurchaseList>("dashboard-purchase-list", {
+      invoices: [invoice()],
+    });
+    const edit = el.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-pi-1]")!;
+    const remove = el.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-pi-1]")!;
+    expect(edit.textContent!.trim().length).not.toBe(remove.textContent!.trim().length);
+    for (const button of [edit, remove]) {
+      expect(getComputedStyle(button).minWidth).toMatch(/^[1-9][\d.]*px$/);
+    }
+    expect(getComputedStyle(edit).minWidth).toBe(getComputedStyle(remove).minWidth);
+    expect(edit.getBoundingClientRect().width).toBe(remove.getBoundingClientRect().width);
+  });
+
   it("renders one wt-card row per invoice", async () => {
     const invoices = [invoice({ id: "a" }), invoice({ id: "b" }), invoice({ id: "c" })];
     const { el } = await mountWidget<PurchaseList>("dashboard-purchase-list", { invoices });

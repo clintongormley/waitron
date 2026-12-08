@@ -23,6 +23,9 @@ export class PurchaseList extends LitElement {
         flex-direction: column;
         gap: var(--wt-space-3);
       }
+      .card-action {
+        min-width: 12ch;
+      }
       .card-action.accent-primary::part(button):hover {
         border-color: var(--wt-color-primary);
         color: var(--wt-color-primary-text);
