@@ -569,7 +569,7 @@ it("shows and announces a finished day's zero total in minutes", async () => {
   const worked = root.querySelector("[data-worked]")!;
   expect(worked.querySelector<HTMLElement>('[aria-hidden="true"]')?.innerText).toBe("0 min");
   const editDay = page.getByRole("button", { name: /Edit.*Javier/ });
-  await expect.element(editDay, { timeout: 1000 }).toHaveAccessibleName(/0 minutes$/);
+  await expect.element(editDay, { timeout: 1000 }).toHaveAccessibleName(/ 0 minutes$/);
 });
 
 it("names added times, unknown entries and unknown people plainly", async () => {
