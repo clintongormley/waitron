@@ -28,7 +28,6 @@ export const catalanProducts = {
   "products.view": "Vista de productes",
   "products.view_list": "Llista",
   "products.view_tree": "Arbre",
-  "products.loading": "S’estan carregant els productes…",
   "products.add_product": "Afegeix un producte",
   "products.add_needs_unit": "Cal una unitat per afegir productes.",
   "products.add_needs_language": "Cal un idioma principal per afegir productes.",
@@ -295,7 +294,6 @@ export const catalanProducts = {
   "add_to_menus.shared": "També a {menus}",
   "add_to_menus.shared_note":
     "Si afegeixes un producte aquí, també s’afegeix a totes les cartes que inclouen aquesta carta.",
-  "add_to_menus.loading": "S’estan carregant les cartes…",
   "add_to_menus.load_error":
     "S’ha desat {name}, però les cartes no s’han pogut carregar i no s’ha afegit a cap.",
   "add_to_menus.failed": "S’ha desat {name}, però no s’ha pogut afegir als llocs seleccionats:",

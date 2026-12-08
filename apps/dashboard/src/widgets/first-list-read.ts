@@ -1,10 +1,11 @@
 import { html, nothing, type LitElement, type ReactiveController } from "lit";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
-import { firstReadNotice, listReadShapes } from "@waitron/ui/src/first-read-notice.js";
+import * as readNotice from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { currentLocale } from "../i18n/t.js";
 
 export class FirstListRead implements ReactiveController {
+  static readonly styles = readNotice.firstReadNoticeBaseStyles;
   #view: FirstReadView = "quiet";
   #stop?: () => void;
 
@@ -41,8 +42,8 @@ export class FirstListRead implements ReactiveController {
       data-test=${testId}
       class=${this.#view === "quiet" ? "" : "first-content-read"}
     >
-      ${this.#view === "quiet" ? nothing : listReadShapes()}
-      ${firstReadNotice(this.#view, readStateCopy(currentLocale()))}
+      ${this.#view === "quiet" ? nothing : readNotice.listReadShapes()}
+      ${readNotice.firstReadNotice(this.#view, readStateCopy(currentLocale()))}
     </div>`;
   }
 }

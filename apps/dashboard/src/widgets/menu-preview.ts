@@ -1,4 +1,3 @@
-import { firstReadNoticeBaseStyles } from "@waitron/ui/src/first-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
@@ -95,7 +94,7 @@ export class MenuPreviewPanel extends LitElement {
   }
 
   static override styles = [
-    firstReadNoticeBaseStyles,
+    FirstListRead.styles,
     baseStyles,
     publishWarningStyles,
     css`
@@ -277,7 +276,6 @@ export class MenuPreviewPanel extends LitElement {
   @property({ attribute: false }) status: MenuStatus | null = null;
   /** Null while the changes are being worked out, or when that failed. */
   @property({ attribute: false }) preview: MenuPreview | null = null;
-  /** The preview could not be read. */
   @property({ type: Boolean }) active = true;
   @property({ type: Boolean }) failed = false;
   readonly #firstRead = new FirstListRead(

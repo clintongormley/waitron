@@ -455,7 +455,7 @@ request, and `startFirstRead` when the screen also needs a cancellable request. 
 an answer or when the view goes away. The existing connection-recovery screens opt in to the
 fifteen-second notice. Use `listReadShapes` for a list. A till with its own shapes can keep them.
 In a Dashboard view outside a shared table, use `FirstListRead` from
-`apps/dashboard/src/widgets/first-list-read.ts` with `firstReadNoticeBaseStyles`. Pass the host
+`apps/dashboard/src/widgets/first-list-read.ts` with `FirstListRead.styles`. Pass the host
 and a predicate that is true while the visible view waits for its first answer. Render the
 feedback in the pending branch. The controller stops its timer when the predicate turns false
 or the host disconnects.

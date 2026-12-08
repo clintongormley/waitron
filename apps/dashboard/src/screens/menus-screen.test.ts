@@ -1180,6 +1180,7 @@ it("replaces an address naming an unknown menu or tab rather than adding a histo
 it("clears the invalid menu link notice when adding a menu", async () => {
   const el = await mount(api(), "/menus/menu/menu-gone/view/structure");
   await vi.waitFor(() => expect(q(el, '[role="alert"]')).not.toBeNull());
+  await vi.waitFor(() => expect(headerAdd(el)?.checkVisibility()).toBe(true));
   await chooseOrdinaryMenu(el, headerAdd(el));
   expect(modal(el, "menu-form").open).toBe(true);
   expect(q(el, '[role="alert"]')).toBeNull();
@@ -8743,7 +8744,9 @@ describe("the Home page tab", () => {
     const client = api({ getMenuPreview: vi.fn(() => pending.promise) });
     const el = await mountHome(client);
     expect(preview(el)).toBeNull();
-    expect(q(el, '[data-test="home-preview-loading"]')).not.toBeNull();
+    await vi.waitFor(() =>
+      expect(q(el, '[data-test="home-preview-loading"] wt-placeholder')).not.toBeNull(),
+    );
     pending.resolve(lunchPreview());
     await vi.waitFor(() => expect(preview(el)).not.toBeNull());
     expect(preview(el)!.document).toEqual(lunchDocument());

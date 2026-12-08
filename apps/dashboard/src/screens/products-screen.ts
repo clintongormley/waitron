@@ -1,4 +1,3 @@
-import { firstReadNoticeBaseStyles } from "@waitron/ui/src/first-read-notice.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import type { MenuSettingsAnswer } from "../api/menu-api.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
@@ -51,7 +50,7 @@ export class ProductsScreen extends LitElement {
     pageTitleStyles,
     titleRowStyles,
     productsAddActionStyles,
-    firstReadNoticeBaseStyles,
+    FirstListRead.styles,
     css`
       :host {
         display: block;

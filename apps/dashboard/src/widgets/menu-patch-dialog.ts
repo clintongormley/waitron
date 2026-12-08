@@ -1,4 +1,3 @@
-import { firstReadNoticeBaseStyles } from "@waitron/ui/src/first-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -139,7 +138,7 @@ const targetOf = (key: string) => key.slice(0, key.lastIndexOf("/"));
 /** @fires wt-menu-patched - `detail` is the `MenuPatchResult`, after a patch is put live. */
 @customElement("dashboard-menu-patch-dialog")
 export class MenuPatchDialog extends LitElement {
-  static override styles = [menuPatchDialogStyles, firstReadNoticeBaseStyles];
+  static override styles = [menuPatchDialogStyles, FirstListRead.styles];
 
   @property({ attribute: false }) api!: DashboardApi;
   @property() menuId = "";

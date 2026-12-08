@@ -915,6 +915,9 @@ it("says while the changes are being worked out, and when they could not be, off
   );
   expect(q(el, '[data-test="publish"]')).toBeNull();
   expect(q(el, '[data-test="document"]')).toBeNull();
+  el.active = false;
+  await el.updateComplete;
+  expect(q(el, "wt-placeholder")).toBeNull();
   el.failed = true;
   await el.updateComplete;
   expect(q(el, '[data-test="preview-loading"]')).toBeNull();

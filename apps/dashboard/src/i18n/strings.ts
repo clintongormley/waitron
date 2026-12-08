@@ -899,7 +899,6 @@ export const en = {
   "options.title": "Options",
   "options.description":
     "A choice the customer makes about a dish, such as how a steak is cooked or which milk. It goes to the kitchen with the dish and adds nothing to the bill. To charge for a choice, use",
-  "options.loading": "Loading options…",
   "options.load_error": "Options could not be loaded.",
   "options.help": "Use options for choices the kitchen needs to see that do not change the price.",
   "options.help_label": "About options",
@@ -936,7 +935,6 @@ export const en = {
   "extras.title": "Extras",
   "extras.description":
     "Products a customer can add to a dish, such as a side of chips or an extra shot. Each one goes on the bill as its own line, with its own price and VAT. For a free choice, such as how a steak is cooked, use",
-  "extras.loading": "Loading extras…",
   "extras.load_error": "Extras could not be loaded.",
   "extras.help": "Use extras to offer products that go on the bill with their own price and VAT.",
   "extras.help_label": "About extras",
@@ -2123,7 +2121,6 @@ export const en = {
   "products.view": "Products view",
   "products.view_list": "List",
   "products.view_tree": "Tree",
-  "products.loading": "Loading products…",
   "units.title": "Units",
   "units.description":
     "The units you sell by weight, volume or portion. A product without one is sold each.",
@@ -4120,7 +4117,6 @@ export const en = {
   "menus.search": "Search menus",
   "menus.loading": "Loading menus…",
   "menus.set_menu_loading": "Loading set menus…",
-  "menus.set_menu_dishes_loading": "Loading dishes…",
   "menus.available_yes": "Yes",
   "menus.available_no": "No",
   "menus.load_error": "The menus could not be loaded.",
@@ -4251,7 +4247,6 @@ export const en = {
   "menu_prices.variant_clash": "{variant}: {candidates}.",
   "menus.tree_heading": "What is on this menu",
   "menus.structure_empty": "Nothing is on this menu yet.",
-  "menus.structure_loading": "Loading the menu…",
   "menus.structure_error": "This menu could not be loaded.",
   "menus.structure_dropped": "Saved the menu without {names}.",
   "menus.expand": "Show what is in {name}",
@@ -4343,10 +4338,8 @@ export const en = {
     "“{name}” was removed from the page. Remove it from your draft and save again.",
   "home.shortcut_refused": "“{name}” could not be saved. {reason}",
   "home.shortcuts_dropped": "Saved the page without {names}.",
-  "home.loading": "Loading the home page…",
   "home.error": "The home page could not be loaded.",
   "home.order": "Shown first",
-  "home.preview_loading": "Loading the preview…",
   "home.preview_error": "The preview could not be loaded.",
   "home.missing": "Missing: {name}",
   "home.remove": "Remove shortcut",
@@ -4467,7 +4460,6 @@ export const en = {
   "customer_menu.unpublished": "This menu has never been published.",
   "customer_menu.set_unpublished": "No published menu sells this set menu.",
   "customer_menu.go_to_preview": "Go to Preview",
-  "customer_menu.loading": "Loading the published menu…",
   "customer_menu.load_error": "Could not load the published menu.",
   "customer_menu.style.open": "Style",
   "customer_menu.style.change": "Change…",
@@ -4544,7 +4536,6 @@ export const en = {
   "menu_preview.choose_price": "Choose a price",
   "menu_preview.price_clash": "Price clash",
   "menu_preview.reordered": "{name} reordered",
-  "menu_preview.loading": "Working out the changes…",
   "menu_preview.error": "The changes could not be worked out.",
   "menu_preview.nothing": "Nothing to publish: version {number} matches this menu.",
   "menu_preview.no_changes": "No changes to list.",
@@ -4737,7 +4728,6 @@ export const en = {
   "add_to_menus.shared": "Also on {menus}",
   "add_to_menus.shared_note":
     "Adding a product here also puts it on every menu that includes this menu.",
-  "add_to_menus.loading": "Loading your menus…",
   "add_to_menus.load_error":
     "{name} is saved, but your menus could not be loaded, so it has not been added to any.",
   "add_to_menus.failed": "{name} is saved, but it could not be added to these places:",
@@ -6268,7 +6258,6 @@ export const es: Record<StringKey, string> = {
   "options.title": "Opciones",
   "options.description":
     "Una elección que el cliente hace sobre un plato, como el punto de la carne o qué leche quiere. Va a cocina con el plato y no añade nada a la cuenta. Para cobrar por una elección, usa",
-  "options.loading": "Cargando opciones…",
   "options.load_error": "No se pudieron cargar las opciones.",
   "options.help":
     "Usa opciones para las elecciones que cocina necesita ver y que no cambian el precio.",
@@ -6305,7 +6294,6 @@ export const es: Record<StringKey, string> = {
   "extras.title": "Extras",
   "extras.description":
     "Productos que el cliente puede añadir a un plato, como una ración de patatas o una carga extra de café. Cada uno va en la cuenta como una línea propia, con su precio y su IVA. Para una elección sin coste, como el punto de la carne, usa",
-  "extras.loading": "Cargando extras…",
   "extras.load_error": "No se pudieron cargar los extras.",
   "extras.help":
     "Usa extras para ofrecer productos que van en la cuenta con su propio precio y su IVA.",
@@ -7524,7 +7512,6 @@ export const es: Record<StringKey, string> = {
   "products.view": "Vista de productos",
   "products.view_list": "Lista",
   "products.view_tree": "Árbol",
-  "products.loading": "Cargando productos…",
   "units.title": "Unidades",
   "units.description":
     "Las unidades que usas para vender por peso, volumen o porciones. Los productos sin unidad se venden de uno en uno.",
@@ -9570,7 +9557,6 @@ export const es: Record<StringKey, string> = {
   "menus.search": "Buscar cartas",
   "menus.loading": "Cargando cartas…",
   "menus.set_menu_loading": "Cargando menús…",
-  "menus.set_menu_dishes_loading": "Cargando platos…",
   "menus.available_yes": "Sí",
   "menus.available_no": "No",
   "menus.load_error": "No se pudieron cargar las cartas.",
@@ -9705,7 +9691,6 @@ export const es: Record<StringKey, string> = {
   "menu_prices.variant_clash": "{variant}: {candidates}.",
   "menus.tree_heading": "Qué hay en esta carta",
   "menus.structure_empty": "Todavía no hay nada en esta carta.",
-  "menus.structure_loading": "Cargando la carta…",
   "menus.structure_error": "No se pudo cargar esta carta.",
   "menus.structure_dropped": "Se ha guardado la carta sin {names}.",
   "menus.expand": "Mostrar lo que hay en {name}",
@@ -9797,10 +9782,8 @@ export const es: Record<StringKey, string> = {
     "“{name}” se ha quitado de la página. Quítalo de tus cambios y vuelve a guardar.",
   "home.shortcut_refused": "No se ha podido guardar “{name}”. {reason}",
   "home.shortcuts_dropped": "Se ha guardado la página sin {names}.",
-  "home.loading": "Cargando la página de inicio…",
   "home.error": "No se ha podido cargar la página de inicio.",
   "home.order": "Se muestra primero",
-  "home.preview_loading": "Cargando la vista previa…",
   "home.preview_error": "No se ha podido cargar la vista previa.",
   "home.missing": "Falta: {name}",
   "home.remove": "Quitar el acceso directo",
@@ -9923,7 +9906,6 @@ export const es: Record<StringKey, string> = {
   "customer_menu.unpublished": "Esta carta aún no se ha publicado.",
   "customer_menu.set_unpublished": "Ninguna carta publicada ofrece este menú.",
   "customer_menu.go_to_preview": "Abrir Vista previa",
-  "customer_menu.loading": "Cargando la carta publicada…",
   "customer_menu.load_error": "No se ha podido cargar la carta publicada.",
   "customer_menu.style.open": "Estilo",
   "customer_menu.style.change": "Cambiar…",
@@ -10003,7 +9985,6 @@ export const es: Record<StringKey, string> = {
   "menu_preview.choose_price": "Elegir un precio",
   "menu_preview.price_clash": "Conflicto de precio",
   "menu_preview.reordered": "{name}: orden cambiado",
-  "menu_preview.loading": "Calculando los cambios…",
   "menu_preview.error": "No se pudieron calcular los cambios.",
   "menu_preview.nothing": "No hay nada que publicar: la versión {number} coincide con esta carta.",
   "menu_preview.no_changes": "No hay cambios que mostrar.",
@@ -10206,7 +10187,6 @@ export const es: Record<StringKey, string> = {
   "add_to_menus.shared": "También en {menus}",
   "add_to_menus.shared_note":
     "Añadir un producto aquí también lo añade a cada carta que incluye esta carta.",
-  "add_to_menus.loading": "Cargando tus cartas…",
   "add_to_menus.load_error":
     "{name} está guardado, pero no se pudieron cargar tus cartas, así que no se ha añadido a ninguna.",
   "add_to_menus.failed": "{name} está guardado, pero no se pudo añadir a estos lugares:",

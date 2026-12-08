@@ -1,4 +1,3 @@
-import { firstReadNoticeBaseStyles } from "@waitron/ui/src/first-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -60,7 +59,7 @@ export class ContentTranslationsDialog extends LitElement {
     new LocaleChangeController(this);
   }
   static override styles = [
-    firstReadNoticeBaseStyles,
+    FirstListRead.styles,
     baseStyles,
     css`
       :host {

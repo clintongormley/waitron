@@ -1,4 +1,3 @@
-import { firstReadNoticeBaseStyles } from "@waitron/ui/src/first-read-notice.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -74,7 +73,7 @@ type Target = { kind: Kind; id: string; name: string; active: boolean };
 export class ModifiersScreen extends LitElement {
   static override styles = [
     baseStyles,
-    firstReadNoticeBaseStyles,
+    FirstListRead.styles,
     pageTitleStyles,
     titleRowStyles,
     css`
@@ -155,7 +154,6 @@ export class ModifiersScreen extends LitElement {
   @state() private error: string | null = null;
   /** A null `value` is a create. */
   @state() private editing: { kind: Kind; value: ModifierList | null } | null = null;
-  /** The Add button that opened the create form, which the closing dialog hands focus back to. */
   readonly #listRead = new FirstListRead(this, () => this.loading);
   @state() private busy = false;
   @state() private fieldErrors: Record<string, string> = {};

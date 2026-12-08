@@ -1,4 +1,3 @@
-import { firstReadNoticeBaseStyles } from "@waitron/ui/src/first-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -48,7 +47,7 @@ export function dishRefusal(
 @customElement("dashboard-set-menu-dish-choices")
 export class SetMenuDishChoices extends LitElement {
   static override styles = [
-    firstReadNoticeBaseStyles,
+    FirstListRead.styles,
     baseStyles,
     css`
       .copy-action {

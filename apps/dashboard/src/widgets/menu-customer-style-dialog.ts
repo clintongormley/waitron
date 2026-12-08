@@ -1,4 +1,3 @@
-import { firstReadNoticeBaseStyles } from "@waitron/ui/src/first-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
 import {
   menuFontFamily,
@@ -75,7 +74,7 @@ type Draft = {
 @customElement("dashboard-menu-customer-style-dialog")
 export class MenuCustomerStyleDialog extends LitElement {
   static override styles = [
-    firstReadNoticeBaseStyles,
+    FirstListRead.styles,
     baseStyles,
     colourValueStyles,
     fixLineStyles,

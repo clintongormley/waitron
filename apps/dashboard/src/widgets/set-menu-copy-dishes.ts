@@ -1,4 +1,3 @@
-import { firstReadNoticeBaseStyles } from "@waitron/ui/src/first-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -22,7 +21,7 @@ import "@waitron/ui/src/components/wt-modal.js";
 
 @customElement("dashboard-set-menu-copy-dishes")
 export class SetMenuCopyDishes extends LitElement {
-  static override styles = [baseStyles, firstReadNoticeBaseStyles];
+  static override styles = [baseStyles, FirstListRead.styles];
   @property({ attribute: false }) api!: DashboardApi;
   @property() menuId = "";
   @state() private sources: MenuSummary[] | null = null;

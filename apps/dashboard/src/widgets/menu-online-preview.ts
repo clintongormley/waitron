@@ -1,4 +1,3 @@
-import { firstReadNoticeBaseStyles } from "@waitron/ui/src/first-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
 import { addMenuFont } from "@waitron/customer-menu";
 import { renderPrintMenu } from "@waitron/customer-menu/print";
@@ -42,7 +41,7 @@ function editionOf(status: MenuStatus): number | null {
 @customElement("dashboard-menu-online-preview")
 export class MenuOnlinePreview extends LitElement {
   static override styles = [
-    firstReadNoticeBaseStyles,
+    FirstListRead.styles,
     baseStyles,
     css`
       :host {

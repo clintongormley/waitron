@@ -494,7 +494,6 @@ export class MenusScreen extends LitElement {
   @state() private memberError: string | null = null;
   @state() private structureWriteError: string | null = null;
   @state() private view: Tab = TABS[0];
-  readonly #editorRead = new FirstListRead(this, () => this.menuId !== null && this.loading);
   readonly #structureRead = new FirstListRead(
     this,
     () =>
@@ -2227,15 +2226,12 @@ export class MenusScreen extends LitElement {
   }
 
   #renderLoadState() {
-    return html`${this.loading ? this.#editorRead.render() : nothing}
-    ${
-      this.loadError
-        ? html`<p class="error" role="alert" data-test="load-error">${t("menus.load_error")}</p>
-            <wt-button data-test="retry" variant="secondary" @click=${this.#retryLoad}
-              >${t("menus.retry")}</wt-button
-            >`
-        : nothing
-    }`;
+    return this.loadError
+      ? html`<p class="error" role="alert" data-test="load-error">${t("menus.load_error")}</p>
+          <wt-button data-test="retry" variant="secondary" @click=${this.#retryLoad}
+            >${t("menus.retry")}</wt-button
+          >`
+      : nothing;
   }
 
   /** Drawn whatever the structure's state, so a window closed by a refusal while another menu's
