@@ -14,7 +14,8 @@ list. Closing a pasted link leaves the list open.
   empty state. Use `item-edit-link.ts` in `wt-row-actions.ts`. Keep `wt-tabs.ts` and `wt-button.ts`
   for the tabs and Add, and `station-editor.ts` with its existing `wt-modal.ts` and form fields.
   Use the screen's existing message line and the localized `prep.station_not_found` sentence,
-  “This station could not be found.” Follow any new gone-item notice decision from Lane P.
+  “This station could not be found.” The screen already shows that sentence in this line, so
+  the slice keeps the current design while Lane P’s notice decision is open.
 
 ## Build and checks
 
@@ -30,8 +31,8 @@ list. Closing a pasted link leaves the list open.
   `prep-stations-screen.ts`. Use `/prep-stations/view/stations/station/<id>` and `encodePathSegment`.
   Keep native link drag and the link menu. Keep the shared table's disabled behavior during a
   running route change. Use `itemEditLink` for Edit. Remember the activating row link or menu
-  trigger for focus. Push through the existing guarded `UrlStateController` first. Only the
-  accepted address opens the existing editor, using its current active station lookup.
+  trigger for focus. Record the history entry with `DialogEntryHistory.push(station.id)`, as Staff roles does.
+  Only the accepted address opens the existing editor, using its current active station lookup.
 - [ ] Replace the linked editor's unconditional address cleanup in `willUpdate` with the single
   close path shared by Cancel, accepted Back, Save and disappearance on refresh. Use
   `DialogEntryHistory.close` for a locally opened entry and replace the station word for a direct
