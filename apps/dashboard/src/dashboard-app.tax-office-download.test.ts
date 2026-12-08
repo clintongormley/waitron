@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
 import type { WtToast } from "@waitron/ui";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { goToLabel } from "./widgets/alert-format.js";
 import "./dashboard-app.js";
 import type { DashboardApp } from "./dashboard-app.js";
 import type { DashboardApi } from "./api/client.js";
@@ -555,7 +556,7 @@ describe("the shell's notice for the tax office's month file", () => {
     await expect.poll(() => toast(el).open).toBe(true);
     expect(toast(el).querySelector("[data-test=tax-office-admin-sign-in]")).toBeNull();
     const goTo = toast(el).querySelector<HTMLElement>("[data-test=tax-office-go-to-backups]")!;
-    expect(goTo).not.toBeNull();
+    expect(goTo?.textContent?.trim()).toBe(goToLabel("backup"));
     goTo.click();
     await expect.poll(() => location.pathname).toBe("/backup");
     expect(api.logout).not.toHaveBeenCalled();
