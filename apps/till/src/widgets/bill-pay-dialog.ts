@@ -1290,7 +1290,7 @@ export class TillBillPayDialog extends LitElement {
     const reviewQuote = partItems ? (priced ?? undefined) : undefined;
     const reviewUnpriced = partItems && reviewQuote?.itemsBill === undefined;
     const pickedCount = pickedDishCount(reviewedPicks(this.lines, this.picks));
-    const removeItemsTip = partItems && tip !== null;
+    const removeTip = tip !== null && (partItems || !this.quietTip);
     const quoted = checked != null || cashChecked != null;
     const stillToPay = Number(this.people.trim());
     const reading =
@@ -1368,12 +1368,12 @@ export class TillBillPayDialog extends LitElement {
         expanded: this.quietTip,
         initialLabel: reviewingAmount ? "bill_pay.amount_add_tip" : undefined,
         edit: () => {
-          if (!removeItemsTip) {
+          if (!removeTip) {
             this.quietTip = !this.quietTip;
             if (this.quietTip) this.selectedAmount = "cardTip";
           } else this.#dropTip();
         },
-        remove: removeItemsTip,
+        remove: removeTip,
       }),
       shares:
         sharePay && base !== null && this.balance !== null

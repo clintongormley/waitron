@@ -1584,7 +1584,7 @@ Para otra ronda en el mismo sitio, elige **+ Cuenta nueva**. Usa **Cerrar mesa**
 
 Para cobrar una cuenta, abre **Cobrar** en Mostrador o en la cuenta de la mesa. En el servicio de mesa
 habitual, envía o quita primero los artículos sin enviar. **A pagar** muestra el importe en la parte superior de Cobrar.
-En un local que acepta propinas, **Cobrar** en la cuenta de una mesa muestra primero al cliente su
+En un local que acepta propinas, **Cobrar** en la cuenta de una mesa, impresa o no, muestra primero al cliente su
 cuenta. Gira la pantalla hacia el cliente; **Omitir** o su botón **Devolver a su camarero**
 (**Sin propina · devolver a su camarero** si se ofrece propina) pasa a Cobrar.
 En un dispositivo que puede cobrar con tarjeta, la cuenta del cliente también ofrece **¿Dejar
@@ -1733,8 +1733,8 @@ botón **Cobrar** antes de pulsarlo. Para usar otra máquina, sigue
 [Usar otro datáfono](table-service.md#outside-card).
 
 Si el local acepta propinas, pulsa **Introducir propina** en Cobrar antes de iniciar el lector
-o abrir **Otro datáfono**. Para retirar la propina antes de iniciar el pago, pulsa **Editar propina**
-y luego **Quitar propina**.
+o abrir **Otro datáfono**. Para retirar la propina antes de iniciar el pago, la hayas elegido tú o el
+cliente, pulsa **Quitar propina** a su lado.
 En un cobro directo en el mostrador o **Buscar cuenta**, introduce la
 propina con los demás datos del pago. La confirmación muestra el importe que se descuenta de la
 cuenta, la propina y el cargo en la tarjeta.

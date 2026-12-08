@@ -637,9 +637,14 @@ it("checks the amount again after Remove tip before starting Charge", async () =
   const charge = button(el, "[data-quiet-pay-card]");
   expect(text(charge)).toBe(`Charge ${money("132.00")}`);
   expect(charge.disabled).toBe(false);
-  await click(el, "[data-quiet-pay-tip]");
-  expect(text(root(el).querySelector("[data-clear-card-tip]"))).toBe("Remove tip");
-  await click(el, "[data-clear-card-tip]");
+  const lineButton = root(el).querySelector<HTMLElement>("[data-quiet-pay-tip]")!;
+  expect(text(lineButton)).toBe("Remove tip");
+  expect(lineButton.shadowRoot!.querySelector("button")!.hasAttribute("aria-expanded")).toBe(false);
+  expect(root(el).querySelectorAll("[data-clear-card-tip]")).toHaveLength(0);
+  await userEvent.click(lineButton);
+  await el.updateComplete;
+  expect(root(el).activeElement).toBe(lineButton);
+  expect(root(el).querySelector('wt-price-input[name="cardTip"]')).toBeNull();
   expect(text(root(el).querySelector("[data-quiet-pay-amount]"))).toBe(money("120.00"));
   expect(text(breakdown)).toBe("Enter tip");
   expect(text(charge)).toBe(`Charge ${money("120.00")}`);

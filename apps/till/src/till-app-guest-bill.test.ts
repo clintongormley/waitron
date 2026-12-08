@@ -598,6 +598,42 @@ describe("the guest's tip, charged once with the card", () => {
     expect(sent(api)[0]).toMatchObject({ method: "card", entry: "reader", addedTip: "12.00" });
   });
 
+  it.each<[string, (el: TillApp) => Promise<void>]>([
+    ["the guest's 10%", (el) => guestLeaves(el, 10)],
+    [
+      "a tip the waiter typed",
+      async (el) => {
+        await handBack(el, "skip");
+        await type(el, "cardTip", "12");
+        await press(el, "[data-quiet-pay-tip]");
+      },
+    ],
+  ])("Remove tip on Pay's tip line drops %s and charges the bill only", async (_, tipped) => {
+    const { el, api } = await mountApp({
+      ...withReader,
+      previewBillPayment: previewBillPayment(),
+      takeBillPayment: paid("card", "0.00"),
+    });
+    await openPay(el);
+    await tipped(el);
+    await expect.poll(() => asked(api).at(-1)).toHaveProperty("addedTip");
+    const removeTip = inDialog(el, "[data-quiet-pay-tip]")!;
+    expect(text(removeTip)).toBe("Remove tip");
+
+    await press(el, "[data-quiet-pay-tip]");
+    await expect.poll(() => asked(api).at(-1)).not.toHaveProperty("addedTip");
+    expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("120.00"));
+    const charge = await readyBillCharge(el);
+    expect(text(charge)).toContain(money("120.00"));
+    await userEvent.click(charge);
+    await flush(el);
+
+    await vi.waitFor(() => expect(paidShown(el)).not.toBeNull());
+    expect(sent(api)).toHaveLength(1);
+    expect(sent(api)[0]).toMatchObject({ method: "card", entry: "reader" });
+    expect(sent(api)[0]).not.toHaveProperty("addedTip");
+  });
+
   it("charges the guest's 10% once on Other card machine", async () => {
     const { el, api } = await mountApp({
       ...handKeyed,
