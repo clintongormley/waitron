@@ -1,0 +1,23 @@
+# A1844 · Preview an invoice from Invoices
+
+**Finish line.** A plain row click opens the Dashboard item window, titled with the invoice number, with every page as an image. The foot offers authorized **Print…**, **Download PDF**, and **Close**. Land this three-hour slice first. The invoice-link slice alone adds Ctrl/Cmd/middle click, Copy link and one-row navigation. Scope is Invoices, with fiscal generation, chains and numbering untouched.
+
+**Request.** Watcher note in `~/waitron-campaign-h/questions.md`, 8 Dec 11:55, and `~/waitron-campaign-shared/watcher-inbox.md`, “FROM owner chat 2026-12-08 11:55”: “i think clicking it should open a visual preview (ie show the pdf) and then offer to download or print it, no?” Then “only downloads or printed copies. and send it to the watcher”.
+
+**Current design.** `DESIGN.md` Current drawings, Reports, approved 2 Dec (one-of-each Rounds 11/12). Keep list styles. No approved preview frame. The 11:55 direction supersedes the 11:35 pictures. Send the watcher a two-page drawing at wide/390 in both themes and EN/ES for owner approval before changing the look.
+
+**Pieces used.** Under `packages/ui/src/components`, reuse `wt-data-table.ts`, `wt-dialog.ts`, `wt-button.ts` and `wt-form-actions.ts` (footer slot). Use `packages/ui/src/{first-read,first-read-notice}.ts` for loading/retry. Put ordered `<img>` pages with localized page labels in the scrolling body of `apps/dashboard/src/widgets/invoice-preview-dialog.ts`. Reuse sibling `order-reprint-dialog.ts`, following `order-detail-dialog.ts`’s `order-invoice-print` handler in `apps/dashboard/src/screens/orders-screen.ts`.
+
+Design rule change: An Invoices row opens a window titled with its invoice number, with page images and the permitted Print and Download PDF actions.
+
+**Watcher choice.** Keep inspector-only single-PDF access if “Download needs `report.export`” referred to Orders (recommended), or require both rights for Tax Office single-PDF downloads in UI and server under watcher clearance. `orders-api.ts` requires `report.export`. `tax-office-api.ts` requires `invoice.inspect`. `orders-invoice-pdf.test.ts` proves inspector-only download with attribution and refusal for report rights alone. The page admits inspectors and permission help promises downloads. Preview requires `invoice.inspect` either way. Align permission wording with the cleared choice.
+
+**Phone check.** Before choosing rendering/transport, compare the same two-page embedded original PDF and pictures on physical iPhone Safari and Android Chrome. Record device/browser versions, both pages and scrolling. ADB was empty, `xcrun` lacked `devicectl`/`xctrace`, and USB showed no phone. Physical checks are pending.
+
+## Build and launch checks
+
+- [ ] In `orders-invoice-pdf.test.ts`, fail first on preview authorization, missing ID and zero changes to downloads, deliveries, reprints and jobs. Keep explicit download and print controls green (`orders-invoice-deliveries.test.ts`, `orders-api.inspection.test.ts`). Add a no-store GET in `tax-office-api.ts`. Use `authorizeManager(deps.db, …)` for `invoice.inspect` with `touch: false`, then read through `copyOfSale(deps.db, …)`. Render outside any write transaction. The PDF POST retains audited `readSaleCopy`. Candidate: share `invoice-raster.ts`’s `renderInvoiceRaster`/`layoutA4Invoice` drawing at screen resolution, outside `page-print-api.ts`’s 300/600-dpi wrapper. Reuse `ticket-pdf.ts`’s `TicketDrawing` and margins for F2/R5, including existing A4 fallback. Pin two A4 pages in order and a receipt-shaped F2/R5. Use the existing document selection for every kind.
+- [ ] Fail first in `tax-office-screen.test.ts` on two ordered images, Close/Escape, focus return, stale replies and action rights. Wire the preview read in `reporting-api.ts`, replacing the popup and keeping the audited PDF POST explicit. Extract the widget to keep `tax-office-screen.ts` (931 lines) below cap. For Print, match the sale’s exact working-order ID. Reuse Orders’ scope and `readVisibleOrder` from `orders-detail.ts` for a genuine row, its delivery offer or receipt-reprint rule, and a passive device check. `getOrder` expires claims, so preview uses read-only helpers. Keep the existing order-ID POSTs (`invoice-deliveries`/`reprint`). Hide Print for ineligible rows, including inspector-only and unmatched rows. Keep month downloads as today. Update the four Dashboard catalogues, English and Spanish Invoices guides, and the A1844 backlog.
+- [ ] Rerun focused suites and scoped types, then unchanged `write-path.e2e`, `inmutabilidad`, `till-api.sell-published` Review Focus 1/2 and `till-app-menu-refresh`.
+
+Estimate +210–300/−25–45 product lines and +125–190/−45–70 test lines.
