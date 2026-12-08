@@ -105,8 +105,8 @@ still gets its own one-page plan.
 | --- | --- | --- | --- | --- |
 | R1 "Refund" | Every till string saying "Give money back" or "Give back" says "Refund", in English and Spanish (the `give_back.*` and `bill_refund.*` keys), guides included. | none | nothing | lane O |
 | R2 Find a bill | Finished sales only (the Bills tab goes), one list newest first, a search that also finds an amount (new in `apps/server/src/find-bill-transactions.ts`), the day, staff and kind chips, and the strip of refunds waiting on the card company. | `be` | I 15a's top bar | lane O |
-| R3 The receipt screen | The receipt as printed with Print again (a printer and language sheet), Refund and Make it a full invoice opening lane L's screens, and Change how it was paid once R4 lands. | `bf` | R2; lane D's sheet | lane O |
-| R4 Change how it was paid | Any waiter switches a payment between cash and another card machine, recorded with who and when, until its drawer is closed for the day; never a payment on a reader Waitron drives; the drawer's expected cash and a reprint follow; the tax record is untouched. | `bh` | R3, O13 (the machine dropdown) | lane O |
+| R3 The receipt screen | The receipt as printed with Print again (a printer and language sheet), Refund and Make it a full invoice opening lane L's screens, and Change how it was paid once R4 lands (dropped by the owner, 8 Dec 2026 15:49 ('Drop it'): nothing builds Change how it was paid.). | `bf` | R2; lane D's sheet | lane O |
+| R4 Change how it was paid | _Dropped by the owner, 8 Dec 2026 15:49 ('Drop it'): nothing builds Change how it was paid._ Any waiter switches a payment between cash and another card machine, recorded with who and when, until its drawer is closed for the day; never a payment on a reader Waitron drives; the drawer's expected cash and a reprint follow; the tax record is untouched. | `bh` | R3, O13 (the machine dropdown) | lane O |
 
 R1 needs nothing and can be built between PAY-2's PRs while they wait for lane I. R2 and R3 follow
 once 15a is on `main`; R4 after O13. R4 changes no invoice or filing (`SaleForFiscalRecord`,

@@ -669,7 +669,7 @@ full-width actions, each with a hint at its right end, plus a fourth (below):
    becomes one full invoice, and later corrections go on the F1. The adviser is asked in question 15
    of `docs/compliance/2026-11-19-adviser-meeting.md`, not Q5(d)._
 3. **Refund**, hint "up to €80.52".
-4. **Change how it was paid** (below).
+4. **Change how it was paid** (below). _Dropped by the owner, 8 Dec 2026 15:49 ('Drop it'): nothing builds Change how it was paid._
 
 **Refund** (`bg`).
 1. "What is the refund for?": three choices with a line each: **Dishes** ("Something never came, or
@@ -689,6 +689,8 @@ full-width actions, each with a hint at its right end, plus a fourth (below):
 
 Refunding on another card machine, a refund waiting on the card company, and refunding the rest stay
 as today, under the new words.
+
+_Dropped by the owner, 8 Dec 2026 15:49 ('Drop it'): nothing builds Change how it was paid._
 
 **Change how it was paid** (`bh`). **New.** For a sale recorded as cash that was really paid on
 another card machine, or the reverse, so the drawer count comes out right.
@@ -733,7 +735,7 @@ Ana". The receipt itself on a plain card with a line border, 4px corners and `--
 monospace face at 12.5px, dashed lines between its parts, as the printer lays it out. The foot holds
 the actions one under another, 52px, 8px corners, line border, plain: a 20px icon in the primary text
 colour first (printer, a page with lines for the full invoice, the undo arrow for Refund, and for
-Change how it was paid a cash note), the action in bold 16px, and the hint muted 13px at the right
+Change how it was paid a cash note, dropped by the owner, 8 Dec 2026 15:49 ('Drop it'): nothing builds Change how it was paid), the action in bold 16px, and the hint muted 13px at the right
 end. Print again's sheet: §7.11's sheet (scrim, 16px top corners, grab handle), "Print again" bold
 18px, two 48px dropdowns with muted labels (Printer; Language), and a filled "Print on Bar" with the
 printer icon before the words.
@@ -748,6 +750,8 @@ dropdown, four PIN dots (14px circles, filled in the text colour as digits arriv
 §7.5. Refunded: a 64px circle in `--wt-color-success` with the check icon in the surface colour, the
 outcome as a 30px bold sentence, the corrective receipt in muted 14px; the foot "Back to the receipt"
 (filled) over "Find a bill" (plain).
+
+_Dropped by the owner, 8 Dec 2026 15:49 ('Drop it'): nothing builds Change how it was paid._
 
 **Change how it was paid** (`bh`). A muted 14px label over each group ("Payments on this receipt",
 "Taken on a card reader Waitron drives"). Each payment is a card, 10px corners, line border, plain:
