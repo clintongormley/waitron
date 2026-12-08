@@ -1644,12 +1644,15 @@ describe("till-app: the three ways to pay part of a bill", () => {
   });
 
   it("shows a hand-keyed card's tip and charge before it is taken, and records it as a hand-keyed card", async () => {
-    const previewBillPayment = vi.fn().mockResolvedValue({
-      kind: "allocated",
-      applied: "40.00",
-      tip: "10.00",
-      change: null,
-      charged: "50.00",
+    const previewBillPayment = vi.fn(async (_id: string, ask: BillPaymentAsk) => {
+      const tipped = ask.method === "card" && ask.addedTip !== undefined;
+      return {
+        kind: "allocated",
+        applied: "40.00",
+        tip: tipped ? "10.00" : "0.00",
+        change: null,
+        charged: tipped ? "50.00" : "40.00",
+      };
     });
     const takeBillPayment = vi
       .fn()
