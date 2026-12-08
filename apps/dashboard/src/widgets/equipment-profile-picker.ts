@@ -17,6 +17,8 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import { codeOf, codeMessage } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 import { pairedHeadingStyles, pairedHeadingTick } from "./device-pairing-fields.js";
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
+import { FirstListRead } from "./first-list-read.js";
 
 export interface EquipmentProfileAssignment {
   name: string;
@@ -30,6 +32,7 @@ export interface EquipmentProfileAssignment {
 export class EquipmentProfilePicker extends LitElement {
   static override styles = [
     baseStyles,
+    FirstListRead.styles,
     tickListStyles,
     pairedHeadingStyles,
     css`
@@ -51,6 +54,7 @@ export class EquipmentProfilePicker extends LitElement {
   @state() private error: string | null = null;
   #scope?: DraftScope<string[]>;
   #leave?: LeaveCoordinator;
+  readonly #profilesRead = new FirstListRead(this, () => this.#loading);
 
   override firstUpdated(): void {
     void this.#load();
@@ -156,10 +160,10 @@ export class EquipmentProfilePicker extends LitElement {
       ${
         this.choices === undefined
           ? this.error === null
-            ? html`<p role="status">${t("equipment_profiles.loading")}</p>`
+            ? this.#profilesRead.render()
             : nothing
           : this.choices.length === 0
-            ? html`<p>${t("equipment_profiles.empty")}</p>`
+            ? emptyReadMessage(t("equipment_profiles.empty"))
             : html`<fieldset class=${reader ? "tick-list tick-list-full-size" : "tick-list"}>
                 <legend>${t("device_profiles.title")}</legend>
                 ${tickListRows({

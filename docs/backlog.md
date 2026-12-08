@@ -1205,8 +1205,10 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   Shared tables and the Menus and Set menus lists show the loading shapes. Servers and the alerts
   popup offer Try again after a failed list read.
   Catalogue editors and previews use shared first-read shapes. Products, Units, Extras and Options
-  put the only Add action for an empty list in its heading. Convert the remaining first reads and
-  empty lists by area. A1915 covers failed reads.
+  put the only Add action for an empty list in its heading. Shared loading shapes also appear in
+  the shell, Modules, Cloud services, Backups, Box status, upgrade settings, Diagnostics, Devices
+  and equipment profile selection. Printers keeps its single Add printer in the heading.
+  Convert the remaining first reads and empty lists by area. A1915 covers failed reads.
   Till Floor, Close drawer and Floor plans use the shared states. The shared table, till Basket,
   Counter and menu search use the common empty state. The alerts bell, Device home search, held
   orders and their Move to table picker, station queues and the station chooser, table and bill

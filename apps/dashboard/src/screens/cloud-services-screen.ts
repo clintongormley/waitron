@@ -26,6 +26,7 @@ import { dashboardQuery } from "../api/live-queries.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { lastIncludedDay } from "./cloud-billing-day.js";
+import { FirstListRead } from "../widgets/first-list-read.js";
 
 function priceDisplay(prices: CloudBilling["prices"] | undefined) {
   const locale = currentLocale();
@@ -47,6 +48,7 @@ export class CloudServicesScreen extends LitElement {
 
   static override styles = [
     baseStyles,
+    FirstListRead.styles,
     pageTitleStyles,
     css`
       :host {
@@ -343,6 +345,10 @@ export class CloudServicesScreen extends LitElement {
   #clock: ReturnType<typeof setTimeout> | undefined;
   /** The status read's own failure, kept apart from `error` so its recovery never clears an action's. */
   @state() private readError: string | undefined;
+  readonly #statusRead = new FirstListRead(
+    this,
+    () => !this.status && !this.readError && !this.error,
+  );
   /** Counts applied action results, so a read that started before one cannot replace it. */
   #actionResults = 0;
   readonly #queries = new QueryController(
@@ -884,7 +890,7 @@ export class CloudServicesScreen extends LitElement {
         }
         ${
           !s
-            ? html`${error ? nothing : html`<p role="status">${t("cloud.loading")}</p>`}
+            ? html`${error ? nothing : this.#statusRead.render()}
               ${button("retry", t("cloud.retry"), () => this.api.getCloudStatus())}`
             : !s.configured
               ? html`<p>${t("cloud.not_configured")}</p>`

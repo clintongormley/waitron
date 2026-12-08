@@ -614,12 +614,17 @@ describe("devices-screen", () => {
     );
   });
 
-  it("says there are no devices yet in the devices table itself", async () => {
-    const api = stubApi({ listDevices: vi.fn().mockResolvedValue([]) });
+  it("shows device list loading shapes before an empty answer", async () => {
+    let answer!: (rows: DeviceRow[]) => void;
+    const read = new Promise<DeviceRow[]>((resolve) => (answer = resolve));
+    const api = stubApi({ listDevices: vi.fn().mockReturnValue(read) });
     const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", { api });
-    await flush(el);
-
     const table = devicesTable(el);
+    await expect.poll(() => table.shadowRoot!.querySelector("wt-placeholder")).not.toBeNull();
+    expect(table.shadowRoot!.querySelector(".empty .message")).toBeNull();
+    expect(q(el, "[data-test=open-add-device]")?.checkVisibility()).toBe(true);
+    answer([]);
+    await flush(el);
     await table.updateComplete;
     expect(table.rows).toEqual([]);
     expect(table.emptyMessage).toBe(t("devices.no_devices", "es-ES"));
@@ -4323,11 +4328,16 @@ describe("add a device", () => {
     expect(q(el, "[data-test=pair-match]")).toBeNull();
   });
 
-  it("asks for the number on the device, offering the three as large named buttons", async () => {
-    const api = stubApi();
+  it("shows loading shapes before offering the three numbers as large named buttons", async () => {
+    let answer!: (result: { choices: string[] }) => void;
+    const read = new Promise<{ choices: string[] }>((resolve) => (answer = resolve));
+    const api = stubApi({ joinChallenge: vi.fn().mockReturnValue(read) });
     const el = await openAdd(api);
     await openPair(el);
 
+    await expect.poll(() => q(el, "[data-test=pair-modal] wt-placeholder")).not.toBeNull();
+    expect(q(el, "[data-choice]")).toBeNull();
+    answer({ choices: CHOICES });
     expect(q(el, "[data-test=pair-modal]")!.getAttribute("heading")).toBe(
       t("devices.pair_title").replace("{name}", "Bar 1"),
     );

@@ -213,11 +213,19 @@ describe("diagnostics-screen", () => {
     expect(getComputedStyle(q(el, "[data-test=log]")!).fontFamily).toBe("serif");
   });
 
-  it("shows the empty state when the ring is empty", async () => {
-    const api = stubApi({}, []);
+  it("shows log loading shapes before an empty answer", async () => {
+    const read = deferredLog();
+    const api = stubApi({ getRecentLogs: vi.fn().mockReturnValue(read.promise) });
     const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
+    await expect.poll(() => q(el, "wt-placeholder")?.checkVisibility()).toBe(true);
+    expect(q(el, "[data-test=empty]")).toBeNull();
+    expect(q(el, "h1")?.checkVisibility()).toBe(true);
+    expect(q(el, "[name=log-search]")?.checkVisibility()).toBe(true);
+    read.resolve({ timeZone: "UTC", oldestScannedAt: null, lines: [] });
     await flush(el);
-    expect(q(el, "[data-test=empty]")).not.toBeNull();
+    expect(q(el, "[data-test=empty]")?.closest(".log")).toBeNull();
+    expect(q(el, "[data-test=empty]")?.checkVisibility()).toBe(true);
+    expect(q(el, "wt-placeholder")).toBeNull();
     expect(q(el, "[data-test=log]")).toBeNull();
   });
 

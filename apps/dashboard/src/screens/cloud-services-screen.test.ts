@@ -42,6 +42,19 @@ it.each([
   }
 });
 
+it("shows Cloud loading shapes before the connection status answers", async () => {
+  let answer!: (response: Response) => void;
+  const read = new Promise<Response>((resolve) => (answer = resolve));
+  const api = new DashboardApi("", () => read);
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelector("wt-placeholder")?.checkVisibility()).toBe(true);
+  expect(root.querySelector("h1")?.checkVisibility()).toBe(true);
+  answer(Response.json({ state: "not_connected", configured: false, isPrimary: true }));
+  await expect.poll(() => root.textContent).toContain(t("cloud.not_configured"));
+  expect(root.querySelector("wt-placeholder")).toBeNull();
+});
+
 it("can turn automatic error reports on and off before Cloud is connected", async () => {
   const calls: unknown[] = [];
   const api = new DashboardApi("", async (url, request) => {

@@ -892,9 +892,10 @@ describe("dashboard-box-status-screen", () => {
     expect(freeButton(below.el)!.hasAttribute("disabled")).toBe(true);
   });
 
-  it("draws no row, so no free-space button, before the first read answers", async () => {
+  it("shows box status loading shapes and offers no free-space button before the first answer", async () => {
     const pending = deferred<BoxHealth>();
     const { el } = await mount(stubApi({ getBoxHealth: vi.fn().mockReturnValue(pending.promise) }));
+    await expect.poll(() => q(el, "[data-test=box-health-loading] wt-placeholder")).not.toBeNull();
     expect(qa(el, "ul.rows > li")).toHaveLength(0);
     expect(freeButton(el)).toBeNull();
     pending.resolve(health());

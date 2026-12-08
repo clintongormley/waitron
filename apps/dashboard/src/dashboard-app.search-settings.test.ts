@@ -119,7 +119,9 @@ it("no candidates explains, and Cancel retains query and address", async () => {
   state.resolve.mockResolvedValue([]);
   const app = await mount();
   await open(app);
-  await expect.poll(() => settingChooser(app)?.textContent).toContain("No available");
+  const empty = () => settingChooser(app)?.querySelector(".empty-read-message");
+  await expect.poll(() => empty()?.textContent).toContain("No available");
+  expect(empty()?.checkVisibility()).toBe(true);
   expect(settingChooser(app)!.querySelector("wt-combobox")).toBeNull();
   await cancelSettingSearch(app);
   await expect.poll(() => settingChooser(app)).toBeNull();
@@ -166,8 +168,10 @@ it.each(["cancel", "new activation", "session exit", "disconnect", "back"])(
     if (mode === "back") await navigationGuardFor(window)!.write("/venue-operations");
     await open(app);
     await expect.poll(() => settingChooser(app)).toBeTruthy();
-    if (mode === "cancel") await cancelSettingSearch(app);
-    else if (mode === "new activation") {
+    if (mode === "cancel") {
+      await expect.poll(() => settingChooser(app)?.querySelector("wt-placeholder")).not.toBeNull();
+      await cancelSettingSearch(app);
+    } else if (mode === "new activation") {
       searchResult(app, "reminder")!.click();
       await expect.poll(() => settingChooser(app)?.textContent).toContain("No available");
     } else if (mode === "back") {

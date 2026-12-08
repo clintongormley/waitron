@@ -3812,8 +3812,7 @@ export class PrintersScreen extends LitElement {
             .loadingMessage=${t("printers.table_loading")}
             .emptyMessage=${t("printers.no_printers")}
             .errorMessage=${errorMessage}
-            >${rows.length === 0 ? this.#renderAddPrinter("empty-action") : nothing}
-            ${this.#listRefusals.render(
+            >${this.#listRefusals.render(
               !dialogOpen && this.view === "printers"
                 ? this.#bluetoothRefusal(this.#listRefusal)
                 : null,
@@ -3889,10 +3888,9 @@ export class PrintersScreen extends LitElement {
     >`;
   }
 
-  #renderAddPrinter(slot?: "empty-action"): TemplateResult {
+  #renderAddPrinter(): TemplateResult {
     return html`<wt-button
-      slot=${ifDefined(slot)}
-      variant=${slot === undefined ? "primary" : "secondary"}
+      variant="primary"
       data-test="open-add-printer"
       @click=${() => this.#openAddPrinter()}
       >${t("printers.add_printer")}</wt-button
@@ -4242,11 +4240,7 @@ export class PrintersScreen extends LitElement {
   }
 
   #tabAction(key: "open-add-printer" | "open-add-agent"): HTMLElement | null {
-    return this.renderRoot.querySelector<HTMLElement>(
-      key === "open-add-agent"
-        ? '[data-test="open-add-agent"]'
-        : '[data-test="open-add-printer"]:not([slot])',
-    );
+    return this.renderRoot.querySelector<HTMLElement>(`[data-test="${key}"]`);
   }
 
   #restoreEditFocus(): void {

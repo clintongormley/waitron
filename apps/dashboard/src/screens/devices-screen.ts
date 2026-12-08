@@ -83,6 +83,7 @@ type IdentityErrors = Record<PairField, string>;
 const SHARED_DISPLAY: FormFactor = "kds";
 /** A printer an equipment choice may offer. */
 type RolePrinter = Pick<Printer, "id" | "name" | "active" | "portable" | "holder">;
+import { FirstListRead } from "../widgets/first-list-read.js";
 
 /** `sentence`, when set, is what the field says in place of the code's own message. */
 type FieldRefusal = { field: EditField; code: string; sentence?: string } | null;
@@ -324,6 +325,7 @@ export class DevicesScreen extends LitElement {
     ListRefusalActions.styles,
     baseStyles,
     tickListStyles,
+    FirstListRead.styles,
     pageTitleStyles,
     titleRowStyles,
     holdNoticeStyles,
@@ -475,6 +477,7 @@ export class DevicesScreen extends LitElement {
   @property({ attribute: false }) canManageReaders = true;
 
   @state() private devices: DeviceRow[] = [];
+  @state() private devicesRead = false;
   @state() private stations: Station[] | undefined;
   @state() private deviceProfiles: DeviceProfile[] = [];
   @state() private profilesRead = false;
@@ -526,6 +529,14 @@ export class DevicesScreen extends LitElement {
   @state() private checking = false;
   @state() private submitting = false;
   @state() private pairError: string | null = null;
+  readonly #numberRead = new FirstListRead(
+    this,
+    () =>
+      this.pairRequest !== null &&
+      this.pairStep === "number" &&
+      this.choices === null &&
+      this.pairError === null,
+  );
   @state() private pairName = "";
   @state() private chosenProfileId = "";
   readonly #pairFeedback = new FormFeedback(this);
@@ -812,6 +823,7 @@ export class DevicesScreen extends LitElement {
       const listed = new Set(value.map(({ id }) => id));
       const gone = this.devices.filter(({ id }) => !listed.has(id));
       this.devices = value;
+      this.devicesRead = true;
       for (const { id } of gone) this.#deviceGone(id, true);
     });
   }
@@ -1876,7 +1888,10 @@ export class DevicesScreen extends LitElement {
       filtersClearAllLabel=${t("table.filters_clear_all")}
       filtersCloseLabel=${t("table.filters_close")}
       aria-label=${t("devices.title")}
-      .loading=${this.profileFilterId !== null && this.#appliedProfileFilter !== this.profileFilterId}
+      .loading=${
+        (!this.devicesRead && !this.#queries.failing("listDevices")) ||
+        (this.profileFilterId !== null && this.#appliedProfileFilter !== this.profileFilterId)
+      }
       .loadingMessage=${t("device_profiles.scope_loading")}
       .rows=${this.profileFilterId === null ? this.devices : this.devices.filter((device) => device.active)}
       .columns=${columns}
@@ -1887,7 +1902,7 @@ export class DevicesScreen extends LitElement {
         void this.#editFromList(d, opener);
       }}
       .rowClickLabel=${(d: DeviceRow) => fill("devices.edit_title", { name: d.label })}
-      .emptyMessage=${t("devices.no_devices")}
+      .emptyMessage=${this.devicesRead ? t("devices.no_devices") : ""}
       @wt-filter-change=${(event: CustomEvent<{ filters: Record<string, unknown> }>) => {
         if (this.profileFilterId !== null && event.detail.filters.profile !== this.profileFilterId)
           void this.#url.write({ "devices-profile": null }, true);
@@ -2078,10 +2093,7 @@ export class DevicesScreen extends LitElement {
   }
 
   #renderNumberStep(request: JoinRequestRow): TemplateResult {
-    if (this.choices === null)
-      return this.pairError === null
-        ? html`<p class="hint">${t("devices.join_loading")}</p>`
-        : html``;
+    if (this.choices === null) return this.pairError === null ? this.#numberRead.render() : html``;
     const name = request.label;
     return html`<p id="pair-prompt">${fill("devices.join_match_prompt", { name })}</p>
       <div class="choices" role="group" aria-labelledby="pair-prompt">

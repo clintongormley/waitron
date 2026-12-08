@@ -43,6 +43,7 @@ import {
   networkOutcome,
   type PartRow,
 } from "./box-status-rows.js";
+import { FirstListRead } from "../widgets/first-list-read.js";
 
 /** The least `formatBytes` writes in megabytes. */
 const LEAST_TO_FREE = 500_000;
@@ -98,6 +99,7 @@ type ReadName = "getBoxHealth" | "listAlerts";
 export class BoxStatusScreen extends LitElement {
   static override styles = [
     baseStyles,
+    FirstListRead.styles,
     pageTitleStyles,
     wholeTimesStyles,
     css`
@@ -287,7 +289,13 @@ export class BoxStatusScreen extends LitElement {
   @state() private forgetError = "";
   @state() private network: BoxNetwork | null = null;
   @state() private networkState: "loading" | "ready" | "failed" | "unavailable" = "loading";
+  readonly #networkRead = new FirstListRead(this, () => this.networkState === "loading");
   @state() private health: BoxHealth | null = null;
+  readonly #healthRead = new FirstListRead(this, () => this.#healthPending);
+  get #healthPending(): boolean {
+    if (this.health === null) return !this.failingReads.has("getBoxHealth");
+    return this.alerts === null && !this.failingReads.has("listAlerts");
+  }
   /** The bell's own list, as last read; null until it has been read once. */
   @state() private alerts: AlertView[] | null = null;
   @state() private failingReads: ReadonlySet<ReadName> = new Set();
@@ -920,7 +928,8 @@ export class BoxStatusScreen extends LitElement {
     // A pending alert read ends in an answer or a failure (it has a time limit); until then the
     // rows wait rather than look clear. A failed one must not hide the box's own read: on a full
     // disk the alert read is refused while this one answers.
-    if (health === null || (this.alerts === null && !alertsFailed)) return nothing;
+    if (this.#healthPending) return this.#healthRead.render("box-health-loading");
+    if (health === null) return nothing;
     const alerts = this.alerts;
     const { rows, other, checksUnavailable } = boxStatusRows(health, alerts ?? []);
     return html`
@@ -1350,9 +1359,9 @@ export class BoxStatusScreen extends LitElement {
       <h2 id="network-title">${t("box_status.network.title")}</h2>
       ${
         network === null
-          ? html`<p role="status">
-              ${t(this.networkState === "failed" ? "box_status.network.failed" : "box_status.network.loading")}
-            </p>`
+          ? this.networkState === "failed"
+            ? html`<p role="status">${t("box_status.network.failed")}</p>`
+            : this.#networkRead.render()
           : html`<dl>
                 <dt>${t("box_status.network.wired")}</dt>
                 <dd>
