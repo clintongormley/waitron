@@ -139,7 +139,6 @@ describe("purchase-list", () => {
     const control = del(el, "b");
     expect(control.textContent!.trim()).toBe(t("purchase.delete", "es-ES"));
     expect(control.getAttribute("aria-label")).toBe(`${t("purchase.delete", "es-ES")} B-2`);
-    expect(control.hasAttribute("data-armed")).toBe(false);
   });
 
   it("emits edit-purchase and delete-purchase as bubbling, composed events", async () => {

@@ -460,7 +460,7 @@ it.each([
   expect(dialog.shadowRoot!.querySelector("a")!.textContent).toBe(t("email.settings.remove_help"));
 });
 
-it("requires confirmation, lets Stop keep the relay, then clears a removed relay before a failed refresh", async () => {
+it("requires confirmation, lets Cancel keep the relay, then clears a removed relay before a failed refresh", async () => {
   const { el, client, read } = await mount();
   const dialog = await askToRemove(el);
   expect(client.removeEmailSettings).not.toHaveBeenCalled();

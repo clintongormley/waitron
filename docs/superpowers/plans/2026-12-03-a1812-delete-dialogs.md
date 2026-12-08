@@ -42,7 +42,7 @@ service periods, Email settings, Purchases, floor plan sets, seasons, special da
 editor use the shared confirmation and keep each existing delete request. The watcher added the
 last four on 3 December at 02:55 CET. Split the shift editor into its own PR within A1812 if the
 final slice runs past three hours. Remove each exception as its screen lands. The guard misses labels it cannot read
-as text and two-press controls such as Purchases. Update the design system, shared catalogue and
+as text and two-press controls such as Purchases (2026-12-08: Purchases now asks through `wt-delete-dialog`; the final delete PR removed its two-press button). Update the design system, shared catalogue and
 English and Spanish guides where actions change. Remove the delete and Undo clause from the A1812
 backlog when the delete work lands. The date chip, period stepper, language fields and printer
 lines each get their own PR.

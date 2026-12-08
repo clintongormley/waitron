@@ -2138,7 +2138,7 @@ TypeScript files under `apps/` and `packages/`. It counts button labels of exact
 ending in `.delete`, `.remove`, `.confirm_delete` or `.delete_named`. It also counts `confirm-delete`
 test markers. Other labels and
 confirmations without a modal, such as a two-press button, fall outside the check. Its counted
-exceptions include removal buttons for attachments and drafts.
+exceptions include removal buttons for attachments and drafts, and the shift editor's own Delete, which opens the shared dialog.
 
 ### Navigation and language controls
 
