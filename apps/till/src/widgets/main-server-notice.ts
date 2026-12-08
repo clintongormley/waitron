@@ -62,7 +62,7 @@ export function renderShellServerNotice(
       @start-in-cloud=${controls.startInCloud}
       @try-now=${() => void tryNow(router, controls.retryLists)}
     ></till-main-server-strip>`;
-  if (!router?.waiting || controls.floorSaysUnreachable) return nothing;
+  if (!router?.waiting || (router.noBoxAnswering && controls.floorSaysUnreachable)) return nothing;
   return serverConnectionNotice(router.noBoxAnswering, router.waitingFor, {
     label: "server.try_again",
     run: () => void tryNow(router, controls.retryLists),

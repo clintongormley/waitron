@@ -149,7 +149,7 @@ it.each([
   ["no box takes sales", undefined, "server.waiting_sales"],
   ["the box checks its backup", "bucket", "server.checking_backup"],
 ] as const)(
-  "offers Try again, which asks the boxes again, while %s",
+  "offers Try again, which asks the boxes again, while %s and Tables still show an old read",
   async (_case, waitingFor, message) => {
     const checkNow = vi.fn(async () => undefined);
     const router = {
@@ -160,7 +160,7 @@ it.each([
     } as unknown as ServerRouter;
     const { host } = await draw(router, undefined, {
       fullScreen: true,
-      floorSaysUnreachable: false,
+      floorSaysUnreachable: true,
     });
     const banner = host.querySelector<WtBanner>("wt-banner[data-server-notice]")!;
     expect(banner.message).toBe(t(message));

@@ -291,17 +291,14 @@ export class WtFloorMap extends LitElement {
 
   @property({ attribute: false }) placeholders: readonly PlanRect[] = [];
 
-  /** A change fits the view again. */
   @property() fitKey = "";
 
-  /** Keep tables tappable when only part of the plan can fit on the screen. */
   @property({ type: Boolean }) compact = false;
 
   @property({ type: Boolean, attribute: "fit-round-captions" }) fitRoundCaptions = false;
 
   @property({ attribute: false }) copy: Partial<FloorMapCopy> = {};
 
-  /** `undefined` reads `prefers-reduced-motion` on every render; a test sets it. */
   @property({ attribute: false }) reducedMotion?: boolean;
 
   /** Read on each move: off, a held table does not move, though a drag already moved is still sent on release; a long press still works. */
@@ -611,8 +608,6 @@ export class WtFloorMap extends LitElement {
     return target;
   }
 
-  /** The drag's target while it still heads a group: the table `data-drop-target` marks, the drag
-   * link points at and a release sends. */
   #markedTarget(drag: Drag | null): Group | null {
     const targetId = drag?.targetId ?? null;
     if (targetId === null) return null;

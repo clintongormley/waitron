@@ -26,12 +26,7 @@ import {
   type FloorSeating,
 } from "./floor-seating.js";
 import type { SeatConfirmDetail } from "../widgets/seat-dialog.js";
-import {
-  floorBookingRefusal,
-  floorLayoutBanner,
-  floorMapPanel,
-  floorTrayItem,
-} from "./till-floor-map-panel.js";
+import { floorBookingRefusal, floorMapPanel, floorTrayItem } from "./till-floor-map-panel.js";
 import { floorMapStyles } from "./floor-map-styles.js";
 import { tillFloorScreenStyles } from "./till-floor-screen-styles.js";
 import {
@@ -211,7 +206,6 @@ export class TillFloorScreen extends LitElement {
   @property({ attribute: false }) tables: TableState[] = [];
   /** When the read that drew `tables` started, numbered by `nextFloorMoment`. */
   @property({ attribute: false }) tablesReadAt = 0;
-  /** `tables` is a read's answer, not a list kept after a failed read; `tablesReadAt` moves on either. */
   @property({ attribute: false }) tablesAnswered = false;
   @property({ attribute: false }) floorReadFailed = false;
   @property({ attribute: false }) firstRead?: FirstReadView;
@@ -503,8 +497,7 @@ export class TillFloorScreen extends LitElement {
     seatingRefusal?: string,
     job?: FloorOrderOpen,
   ): void {
-    if (this.offlineAt !== undefined) return;
-    if (!this.tables.some((current) => current.id === table.id)) return;
+    if (this.offlineAt !== undefined || !this.tables.some(({ id }) => id === table.id)) return;
     if (needsClearing(table)) {
       this.clearing = table;
       return;
@@ -884,20 +877,6 @@ export class TillFloorScreen extends LitElement {
     this.dispatchEvent(new CustomEvent("floor-refresh", { detail, bubbles: true, composed: true }));
   }
 
-  #layoutBanner(activeKey: string | undefined) {
-    const zone = this.zones.find(({ id }) => id === activeKey);
-    if (!this.canChangeToday || !zone?.layoutDue) return nothing;
-    const { periodName, setId, revision: offered } = zone.layoutDue;
-    return floorLayoutBanner(periodName, this.offlineAt !== undefined, (event) =>
-      this.#layoutEdits.onZoneChange(
-        event,
-        zone.id,
-        (api, revision) => api.updateLayoutToday(zone.id, { setId, revision: offered }, revision),
-        { zones: true },
-      ),
-    );
-  }
-
   #zoneOnScreen(): ZoneOnScreen {
     const inputs = [
       this.tables,
@@ -1051,6 +1030,9 @@ export class TillFloorScreen extends LitElement {
     this.shadowRoot!.querySelector<HTMLElement>(".screen")?.focus();
   }
 
+  #offlineNotice() {
+    return offlineFloorNotice(this.offlineAt, () => this.#requestFloorRefresh({ zones: true }));
+  }
   override render() {
     if (this.collectionStation) return this.#renderStation(this.collectionStation);
 
@@ -1115,7 +1097,7 @@ export class TillFloorScreen extends LitElement {
         tabindex="-1"
         aria-label=${t("floor.title")}
       >
-        ${this.offlineAt === undefined ? nothing : offlineFloorNotice(this.offlineAt, () => this.#requestFloorRefresh({ zones: true }))}
+        ${showMapCard ? nothing : this.#offlineNotice()}
         <div class="actions help-anchor">
           ${
             this.useFloorFooter ||
@@ -1143,7 +1125,7 @@ export class TillFloorScreen extends LitElement {
             { guide: "table-service.service-steps" },
           )}
         </div>
-        ${this.#showAllZones ? nothing : this.#layoutBanner(activeKey)}
+        ${this.#showAllZones ? nothing : this.#layoutEdits.layoutBanner(activeKey)}
         ${
           refusedZone === undefined
             ? nothing
@@ -1156,7 +1138,7 @@ export class TillFloorScreen extends LitElement {
                 </p>`
         }
         ${floorRefusal(typeof this.refusal === "string" ? this.refusal : null)}
-        ${showMapCard ? nothing : floorBookingRefusal(bookingRefusal ?? null)}
+        ${showMapCard || offline ? nothing : floorBookingRefusal(bookingRefusal ?? null)}
         ${(() => {
           const zone = this.#showAllZones ? undefined : this.zones.find((z) => z.id === activeKey);
           return zone?.closesAt
@@ -1229,20 +1211,22 @@ export class TillFloorScreen extends LitElement {
     const content =
       this.firstRead !== undefined
         ? firstFloorRead(this.firstRead, retry)
-        : this.floorReadFailed
+        : this.floorReadFailed && this.offlineAt === undefined
           ? floorEmptyState(false, false, true, retry)
           : floorStationList(station.name, rows, this.#drawnAt, {
               open: (table) => this.#openTable(table),
               rooms: this.#zone.tabs,
+              offline: this.offlineAt !== undefined,
               collect: this.canCollectFloorJobs ? this.#jobActions : undefined,
             });
     return html`<section
       class="screen"
       data-floor-footer
+      ?data-floor-offline=${this.offlineAt !== undefined}
       tabindex="-1"
       aria-label=${t("floor.title")}
     >
-      ${floorRefusal(
+      ${this.#offlineNotice()}${floorRefusal(
         typeof this.refusal === "string" ? this.refusal : (this.refusal?.booking ?? null),
       )}
       ${content}${this.#dialogs()}
@@ -1272,6 +1256,7 @@ export class TillFloorScreen extends LitElement {
     const offline = this.offlineAt !== undefined;
     const map = floorMapPanel({
       onMap,
+      notice: this.#offlineNotice(),
       refusal: typeof this.refusal === "string" ? null : (this.refusal?.booking ?? null),
       unplaced,
       activeKey,

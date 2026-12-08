@@ -146,6 +146,16 @@ afterEach(async () => {
 });
 
 describe("till-floor-screen: the zone menu", () => {
+  it("keeps plan actions unavailable while the zone is stale", async () => {
+    const el = await mount();
+    el.offlineAt = Date.now();
+    await el.updateComplete;
+    const menu = menuOf(el)!;
+    await menu.updateComplete;
+    const spares = menu.shadowRoot!.querySelector('[data-menu-item="spares"]');
+    expect(spares?.hasAttribute("disabled")).toBe(true);
+  });
+
   it("shows the zone menu for a planned zone only, in both views", async () => {
     const el = await mount();
     await showZone(el, "z1");

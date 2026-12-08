@@ -11,6 +11,7 @@ import { floorTableToken } from "./floor-table-indicators.js";
 
 interface FloorMapPanel {
   onMap: FloorMapTable[];
+  notice: TemplateResult | typeof nothing;
   refusal: string | null;
   unplaced: TableState[];
   activeKey: string | undefined;
@@ -34,6 +35,7 @@ interface FloorMapPanel {
 /** `fitKey` and `tables` change in one update, so a new zone is fitted to its own tables. */
 export function floorMapPanel({
   onMap,
+  notice,
   refusal,
   unplaced,
   activeKey,
@@ -76,7 +78,7 @@ export function floorMapPanel({
                 @wt-table-drag-end=${onDragEnd}
                 @wt-table-bin-drop=${onBinDrop}
                 >${canDrag && !offline ? html`<till-drag-bin slot="drag-bin" kind="floor" .label=${t("floor.menu_take_off")}></till-drag-bin>` : nothing}</wt-floor-map
-              >${floorBookingRefusal(refusal)}
+              >${offline ? notice : floorBookingRefusal(refusal)}
             </div>`
           : nothing
       }
@@ -135,7 +137,11 @@ export function floorTrayItem(
   </button>`;
 }
 
-export function floorLayoutBanner(periodName: string | null, offline: boolean, update: (event: Event) => void) {
+export function floorLayoutBanner(
+  periodName: string | null,
+  offline: boolean,
+  update: (event: Event) => void,
+) {
   return html`<div class="layout-due help-anchor" data-layout-due>
     <p role="status">
       ${

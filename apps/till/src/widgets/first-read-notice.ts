@@ -202,12 +202,17 @@ export function firstReadNotice(view: FirstReadView, retry?: () => void, inline 
   );
 }
 
-export function offlineFloorNotice(at: number, retry: () => void) {
-  return renderFirstReadNotice("unreachable", {
-    ...readStateCopy(currentLocale()),
-    unreachable: t("server.none_answering"),
-    connectionHint: fill(t("floor.last_read"), { time: clockTime(at) }),
-  }, retry);
+export function offlineFloorNotice(at: number | undefined, retry: () => void) {
+  if (at === undefined) return nothing;
+  return renderFirstReadNotice(
+    "unreachable",
+    {
+      ...readStateCopy(currentLocale()),
+      unreachable: t("server.none_answering"),
+      connectionHint: fill(t("floor.last_read"), { time: clockTime(at) }),
+    },
+    retry,
+  );
 }
 
 export function firstMenuRead(stage: FirstReadView, retry?: () => void) {

@@ -35,6 +35,14 @@ export const tillFloorScreenStyles = css`
     opacity: 0.55;
   }
 
+  [data-floor-offline] > .first-read-notice {
+    inset-inline: var(--wt-space-3);
+  }
+
+  .map-card > .first-read-notice {
+    inset-block-start: 0;
+  }
+
   @media ${unsafeCSS(PHONE_WIDTH)} {
     .screen {
       padding-inline: 0;

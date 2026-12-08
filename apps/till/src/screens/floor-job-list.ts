@@ -270,7 +270,12 @@ function otherRows(other: Jobs["other"], actions: ListActions) {
                 actions,
                 actions.moveBooking === undefined
                   ? nothing
-                  : action(t("floor.move_booking"), label, () => actions.moveBooking!.open(table)),
+                  : action(
+                      t("floor.move_booking"),
+                      label,
+                      () => actions.moveBooking!.open(table),
+                      actions.offline,
+                    ),
               );
             }
             const warning = kind === "table-warning" ? tableWarning(table.signals) : undefined;

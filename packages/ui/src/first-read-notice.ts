@@ -147,7 +147,8 @@ export function firstReadNotice(
         ? retry.whileWaiting
         : undefined;
   const errorMessage = unreachable
-    ? html`<strong>${copy.unreachable}</strong> ${copy.connectionHint}`
+    ? html`<strong data-danger-title>${copy.unreachable}</strong
+        >${copy.connectionHint === undefined ? nothing : html`<p>${copy.connectionHint}</p>`}`
     : typeof view === "object"
       ? view.failed
       : nothing;
@@ -163,7 +164,8 @@ export function firstReadNotice(
       role="alert"
       ?data-first-read-status=${failed}
       ?data-floor-read-failed=${failed}
-      ?data-danger-title=${failed}
+      ?data-danger-title=${failed && !unreachable}
+      ?data-danger-words=${unreachable}
     >
       ${errorMessage}
     </div>

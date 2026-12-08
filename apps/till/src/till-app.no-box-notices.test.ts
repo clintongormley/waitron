@@ -543,8 +543,8 @@ describe("a handheld whose zones could not be read because no box answers", () =
 });
 
 it.each([
-  ["the shell's", {}],
-  ["the Floor's, its tables unread too,", { getTablesState: failed() }],
+  ["with a retained Floor,", {}],
+  ["before the first tables read,", { getTablesState: failed() }],
 ])(
   "a handheld's Try again, %s reads its zones again once a box answers",
   async (_case, failing) => {

@@ -451,6 +451,10 @@ it("shows the chosen collection station across the device’s zones until staff 
   expect(page.getByRole("button", { name: "Collected · Table 8", exact: true }).query()).toBeNull();
   expect(page.getByRole("button", { name: "Map", exact: true }).query()).toBeNull();
 
+  floor(el)!.offlineAt = Date.now();
+  await expect.element(table4).toBeDisabled();
+  floor(el)!.offlineAt = undefined;
+  await expect.element(table4).toBeEnabled();
   (table4.element() as HTMLElement).focus();
   await userEvent.keyboard(" ");
   await vi.waitFor(() => expect(markServed.mock.calls[0]?.[1]).toEqual(items));

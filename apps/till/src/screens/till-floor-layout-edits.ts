@@ -45,6 +45,8 @@ import {
 import { drawnGroupKey, seatsFor, totalSeats } from "../state/floor-map.js";
 import type { Renaming, RenameShown, TillFloorScreen } from "./till-floor-screen.js";
 
+import { floorLayoutBanner } from "./till-floor-map-panel.js";
+
 export type TodayAction = "leave-here" | "mark-moved";
 
 /** `poll` is the 15-second re-read; `zones` asks for the zones as well as the tables. */
@@ -158,6 +160,21 @@ export class FloorLayoutEdits {
 
   constructor(private readonly options: FloorLayoutEditsOptions) {}
 
+  layoutBanner(activeKey: string | undefined) {
+    const { host } = this.options;
+    const zone = host.zones.find(({ id }) => id === activeKey);
+    if (!host.canChangeToday || !zone?.layoutDue) return nothing;
+    const { periodName, setId, revision: offered } = zone.layoutDue;
+    return floorLayoutBanner(periodName, host.offlineAt !== undefined, (event) =>
+      this.onZoneChange(
+        event,
+        zone.id,
+        (api, revision) => api.updateLayoutToday(zone.id, { setId, revision: offered }, revision),
+        { zones: true },
+      ),
+    );
+  }
+
   zoneMenu(
     planned: boolean,
     view: FloorView,
@@ -177,6 +194,7 @@ export class FloorLayoutEdits {
       .embedded=${host.useFloorFooter}
       .view=${view}
       .canChangeToday=${canChange}
+      .offline=${host.offlineAt !== undefined}
       @zone-toggle-view=${(event: Event) => {
         event.stopPropagation();
         toggleView();

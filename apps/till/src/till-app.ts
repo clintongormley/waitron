@@ -8487,7 +8487,7 @@ export class TillApp extends LitElement {
     }
   };
 
-  #onFloorRefresh({ poll, zones }: FloorRefreshDetail = {}): void {
+  async #onFloorRefresh({ poll, zones }: FloorRefreshDetail = {}): Promise<void> {
     if (this.signInReadView !== undefined) {
       if (poll !== true) this.#signInRead?.retry();
       return;
@@ -8498,6 +8498,13 @@ export class TillApp extends LitElement {
         void this.#loadFloorData(undefined, poll !== true);
       if (poll !== true && this.deviceZonesUnread) void this.#menuPoll.refreshContext();
       return;
+    }
+    if (poll !== true && zones === true && this.#floorRead.offlineAt !== undefined) {
+      const session = this.#operatorSession;
+      const router = this.router;
+      if (router?.noBoxAnswering) await router.checkNow();
+      if (session !== this.#operatorSession || router !== this.router) return;
+      if (this.deviceZonesUnread) void this.#menuPoll.refreshContext();
     }
     if (poll === true) void this.#pollFloor();
     else void this.#refreshFloor();
@@ -14617,6 +14624,15 @@ export class TillApp extends LitElement {
     );
   }
 
+  #handheldWithoutZones(): boolean {
+    return (
+      this.#handheld() &&
+      ((this.deviceZonesRetrying && this.deviceZoneSelection === null) ||
+        this.#deviceNavigation()?.home === null ||
+        this.#unreadFloorWithoutTables())
+    );
+  }
+
   #retryLiveDeviceZones = (): void => {
     this.deviceZoneRecoveryBusy = true;
     void this.#menuPoll.refreshContext().finally(() => (this.deviceZoneRecoveryBusy = false));
@@ -14640,13 +14656,7 @@ export class TillApp extends LitElement {
           ></till-menu-browser>`
         : html`${keyed("preparing-floor", this.#tabBody("floor"))}`;
     }
-    // Retry clears the selection during its read. Keep the empty view until the new selection answers.
-    const noZones =
-      handheld &&
-      ((this.deviceZonesRetrying && this.deviceZoneSelection === null) ||
-        this.#deviceNavigation()?.home === null ||
-        this.#unreadFloorWithoutTables());
-    if (tab !== undefined && !noZones) return this.#tabBody(tab);
+    if (tab !== undefined && !this.#handheldWithoutZones()) return this.#tabBody(tab);
     const readFailed = this.deviceZoneSelection === null && this.deviceZonesUnread;
     if (readFailed && this.#noBoxSpeaks()) return nothing;
     return emptyZones(
@@ -15012,12 +15022,13 @@ export class TillApp extends LitElement {
       [];
     const noBoxAnswering = this.router?.noBoxAnswering ?? false;
     const mainServerStrip = this.#mainServerStrip();
-    const floorOffline =
+    const staleFloorShown =
       this.#floorRead.offlineAt !== undefined &&
       this.#activeTab() === "floor" &&
       !signingIn &&
       this.firstFloorView === undefined &&
-      this.drill === undefined;
+      this.drill === undefined &&
+      !this.#handheldWithoutZones();
     const salesWait =
       this.screen === "lock" &&
       shellFormFactor === undefined &&
@@ -15184,7 +15195,7 @@ export class TillApp extends LitElement {
           this.#requestLeave(() => this.#onShowSchedule());
         }}
         @floor-refresh=${(event: CustomEvent<FloorRefreshDetail | null>) =>
-          this.#onFloorRefresh(event.detail ?? {})}
+          void this.#onFloorRefresh(event.detail ?? {})}
         @open-table=${(event: Event) => void this.#onOpenTable(event)}
         @submit-draft=${(event: Event) => void this.#tableDraftSend.onSubmitDraft(event)}
         @table-pane=${(event: CustomEvent<{ pane: TablePane; push: boolean }>) => this.#navigation.changePane(event)}
@@ -15241,7 +15252,7 @@ export class TillApp extends LitElement {
           void this.#ownBillsChange((hold) => this.#tableBillActions.onMoveBill(event, hold))}
         @held-relocation-open=${(event: Event) => void this.#heldOrderMove.open(event)}
         @move-held-order-open=${() => {
-          this.#onFloorRefresh();
+          void this.#onFloorRefresh();
           void this.#refreshFloorZones();
         }}
         @move-held-order=${(event: CustomEvent<MoveHeldOrderDetail>) => {
@@ -15476,8 +15487,9 @@ export class TillApp extends LitElement {
             ? nothing
             : renderShellServerNotice(this.router, mainServerStrip, {
                 floorSaysUnreachable:
-                  this.activeTabKey === "floor" &&
-                  (this.signInReadView ?? this.firstFloorView) === "box-unreachable",
+                  staleFloorShown ||
+                  (this.activeTabKey === "floor" &&
+                    (this.signInReadView ?? this.firstFloorView) === "box-unreachable"),
                 fullScreen: !this.deviceMode,
                 switchBusy: this.spareSwitchBusy,
                 refused: this.mainServerRefused,
@@ -15676,7 +15688,7 @@ export class TillApp extends LitElement {
                           .clockError=${this.#ownTime.attendanceMessage()}
                           .affordances=${this.#affordanceList}
                           .barTables=${signingIn ? [] : this.#barTables()}
-                          .floorOffline=${floorOffline}
+                          .tableShortcutsDisabled=${staleFloorShown}
                           @open-bar-table=${(
                             event: CustomEvent<{ tableId: string; held: boolean }>,
                           ) => this.#onOpenBarTable(event.detail)}

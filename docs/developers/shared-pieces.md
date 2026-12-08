@@ -172,7 +172,7 @@ see [Primitives](design-system.md#primitives).
   `shortAttendanceLabel` for dated shift endpoints such as `02:00 (+1)`. It takes the stored
   clock reading and the work date, or the shift’s start date if the work date is unavailable. [Source](../../packages/workforce/src/hours-ui/time.ts)
 - `subscribeLocalDay` updates relative date labels at local midnight and catches up when a tab becomes visible. [Source](../../packages/shared/src/date-time.ts)
-- `watchFirstRead` stages loading feedback and `firstReadNotice` displays it. `readStateCopy` supplies the waiting, retry and connection-failure wording. Pass a retry handler for a failure or `{ whileWaiting: retry }` to offer Try again while the read is still pending. [Timer](../../packages/ui/src/first-read.ts), [notice](../../packages/ui/src/first-read-notice.ts), [wording](../../packages/ui/src/i18n/read-state-strings.ts)
+- `watchFirstRead` stages loading feedback and `firstReadNotice` displays it. `readStateCopy` supplies the waiting, retry and connection-failure wording. On a connection failure, `connectionHint` supplies the line beneath the bold title. Pass a retry handler for a failure or `{ whileWaiting: retry }` to offer Try again while the read is still pending. [Timer](../../packages/ui/src/first-read.ts), [notice](../../packages/ui/src/first-read-notice.ts), [wording](../../packages/ui/src/i18n/read-state-strings.ts)
 
 - `FirstListRead` wires the Dashboard’s list placeholder and waiting notice to the host’s pending read. Tables use their own `loading` property. [Source](../../apps/dashboard/src/widgets/first-list-read.ts)
 

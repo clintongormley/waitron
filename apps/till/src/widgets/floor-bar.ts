@@ -292,7 +292,11 @@ export function floorControls(
   </div>`;
 }
 
-export function floorBarTable(table: BarTable, open: () => void, disabled: boolean): TemplateResult {
+export function floorBarTable(
+  table: BarTable,
+  open: () => void,
+  disabled: boolean,
+): TemplateResult {
   return html`<button
     type="button"
     class="bar-table"
