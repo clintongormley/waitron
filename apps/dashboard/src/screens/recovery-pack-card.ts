@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, leaveCoordinatorFor, navigationGuardFor } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import type { DashboardApi } from "../api/client.js";
 import type { RecoveryPackStatus } from "../api/backup-api.js";
@@ -150,6 +150,8 @@ export class RecoveryPackCard extends LitElement {
   );
   /** How many statuses the dialog has handed over; a read started before the latest is dropped. */
   #taken = 0;
+  /** Held here once the link's query is gone: Backups then binds `openRequested` false from the address. */
+  #openOnStatus = false;
 
   constructor() {
     super();
@@ -166,14 +168,24 @@ export class RecoveryPackCard extends LitElement {
       this.#forget();
       if (this.canManage && this.api && this.isConnected) this.#watch();
     }
-    if (this.openRequested && this.canManage && this.api && (this.status !== null || this.failed)) {
+    if (this.openRequested && this.canManage && this.api) {
       this.openRequested = false;
-      const url = new URL(location.href);
+      this.#openOnStatus = true;
+      const guard = navigationGuardFor(window);
+      const url = new URL(guard?.href ?? location.href);
       if (url.searchParams.get("recovery-pack") === "make") {
         url.searchParams.delete("recovery-pack");
-        history.replaceState(history.state, "", url);
+        if (guard) guard.rewrite(url);
+        else history.replaceState(history.state, "", url);
       }
-      this.#make();
+    }
+    if (this.#openOnStatus && (this.status !== null || this.failed)) {
+      this.#openOnStatus = false;
+      if (
+        !navigationGuardFor(window)?.hasPendingNavigation &&
+        leaveCoordinatorFor(this)?.isAsking() !== true
+      )
+        this.#make();
     }
   }
 

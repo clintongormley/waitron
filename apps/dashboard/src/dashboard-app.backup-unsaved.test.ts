@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
+import type { RecoveryPackStatus } from "./api/backup-api.js";
 import type { DashboardApi } from "./api/client.js";
 import { DashboardApp } from "./dashboard-app.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
@@ -13,6 +14,7 @@ afterEach(() => {
 async function mount(
   path = "/backup",
   permissions = ["venue.view", "venue.configure", "system.manage"],
+  more: Partial<DashboardApi> = {},
 ) {
   history.replaceState(null, "", path);
   let logouts = 0;
@@ -81,6 +83,7 @@ async function mount(
       putLocale: async (code: string) => {
         locales.push(code);
       },
+      ...more,
     } as unknown as DashboardApi,
   });
   await expect.poll(() => app.shadowRoot!.querySelector("[data-test=account-menu]")).not.toBeNull();
@@ -214,4 +217,108 @@ it("forced expiry clears export credentials and cancels an unanswered leave deci
   const event = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(false);
+});
+const packStatus: RecoveryPackStatus = {
+  latest: null,
+  cloudMissing: false,
+  keep: null,
+  backupsUseOlderKey: false,
+  masterKey: { name: "2026-09-02 · QZJV", pack: null },
+  timeZone: "Europe/Madrid",
+  backupKey: null,
+};
+async function openPackLink() {
+  const { app } = await mount("/backup?recovery-pack=make", undefined, {
+    getRecoveryPackStatus: async () => packStatus,
+  });
+  const dialog = packMaker(app);
+  await expect.poll(() => dialog()?.open).toBe(true);
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => dialog()?.open).toBe(false);
+  await expect.poll(() => field(app, "configuration-passphrase")).not.toBeNull();
+  return app;
+}
+function packCard(app: DashboardApp) {
+  return backup(app)?.shadowRoot?.querySelector("dashboard-recovery-pack-card");
+}
+function packMaker(app: DashboardApp) {
+  return () =>
+    packCard(app)
+      ?.shadowRoot?.querySelector("dashboard-recovery-pack-dialog")
+      ?.shadowRoot?.querySelector("wt-dialog")
+      ?.shadowRoot?.querySelector("dialog");
+}
+it("after the Recovery Pack link, leaving Backups with an unsaved export passphrase still asks", async () => {
+  const app = await openPackLink();
+  await enter(app, "configuration-passphrase", "synthetic secret");
+  app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]")!.click();
+  await choose(app, "discard");
+  await expect.poll(() => location.pathname).toBe("/overview");
+});
+it("after the Recovery Pack link, Overview drops the link's query and Backups does not reopen the pack maker", async () => {
+  const app = await openPackLink();
+  app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]")!.click();
+  await expect.poll(() => location.pathname).toBe("/overview");
+  expect(location.search).toBe("");
+  app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-backup]")!.click();
+  await expect
+    .poll(() => packCard(app)?.shadowRoot?.querySelector("[data-test=pack-status]"))
+    .not.toBeNull();
+  expect(packMaker(app)()?.open).toBe(false);
+});
+async function openPackLinkWithStatusHeld() {
+  let arrive!: (status: RecoveryPackStatus) => void;
+  const held = new Promise<RecoveryPackStatus>((resolve) => {
+    arrive = resolve;
+  });
+  const { app } = await mount("/backup?recovery-pack=make", undefined, {
+    getRecoveryPackStatus: () => held,
+  });
+  await expect.poll(() => field(app, "configuration-passphrase")).not.toBeNull();
+  return { app, arrive };
+}
+it("a Recovery Pack status that arrives while the leave question is open neither opens the pack maker nor keeps the link's query", async () => {
+  const { app, arrive } = await openPackLinkWithStatusHeld();
+  await enter(app, "configuration-passphrase", "synthetic secret");
+  app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]")!.click();
+  const warning = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
+  await expect.poll(() => warning.open).toBe(true);
+  arrive(packStatus);
+  await expect
+    .poll(() => packCard(app)?.shadowRoot?.querySelector("[data-test=pack-status]"))
+    .not.toBeNull();
+  const card = packCard(app)!;
+  await card.updateComplete;
+  await card.shadowRoot!.querySelector("dashboard-recovery-pack-dialog")!.updateComplete;
+  expect.soft(packMaker(app)()?.open).toBe(false);
+  expect.soft(location.search).toBe("");
+  await choose(app, "keep");
+  expect(location.pathname).toBe("/backup");
+  expect(location.search).toBe("");
+  expect(packMaker(app)()?.open).toBe(false);
+  expect(card.shadowRoot!.querySelector("[data-test=make-recovery-pack]")).not.toBeNull();
+});
+it("leaving Backups before the Recovery Pack status loads does not carry the link's query", async () => {
+  const { app, arrive } = await openPackLinkWithStatusHeld();
+  app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]")!.click();
+  await expect.poll(() => location.pathname).toBe("/overview");
+  expect(location.search).toBe("");
+  arrive(packStatus);
+});
+it("a Recovery Pack status that arrives while Log out's unsaved-changes question is open does not open the pack maker", async () => {
+  const { app, arrive } = await openPackLinkWithStatusHeld();
+  await enter(app, "configuration-passphrase", "synthetic secret");
+  app.shadowRoot!.querySelector<HTMLElement>("[data-test=logout]")!.click();
+  const warning = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
+  await expect.poll(() => warning.open).toBe(true);
+  arrive(packStatus);
+  await expect
+    .poll(() => packCard(app)?.shadowRoot?.querySelector("[data-test=pack-status]"))
+    .not.toBeNull();
+  const card = packCard(app)!;
+  await card.updateComplete;
+  await card.shadowRoot!.querySelector("dashboard-recovery-pack-dialog")!.updateComplete;
+  expect(packMaker(app)()?.open).toBe(false);
+  await choose(app, "keep");
+  expect(packMaker(app)()?.open).toBe(false);
 });
