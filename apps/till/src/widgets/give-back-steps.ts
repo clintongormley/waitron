@@ -1,5 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { compareDecimal, decimal, formatMoney, sumDecimals } from "@waitron/shared";
+import { compareDecimal, decimal, formatMoney, negateDecimal, sumDecimals } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import "@waitron/ui/src/components/wt-amount-block.js";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -231,7 +231,7 @@ function correctiveWent(corrective: SentCorrective | undefined): string[] {
   if (went === null || went.way === "failed" || customer === null) return [];
   const line = t(CORRECTIVE_WENT[went.way])
     .replace("{customer}", () => customer)
-    .replace("{amount}", () => money(corrective!.amount))
+    .replace("{amount}", () => money(negateDecimal(decimal(corrective!.amount))))
     .replace("{email}", () => ("email" in went ? went.email : ""));
   return went.way === "held" && went.hold !== null ? [line, went.hold] : [line];
 }

@@ -1,6 +1,6 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { ref } from "lit/directives/ref.js";
-import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
+import { compareDecimal, decimal, formatMoney, negateDecimal } from "@waitron/shared";
 import { formMessage } from "@waitron/ui";
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -114,7 +114,7 @@ function deduction(payment: BillPaymentView): TemplateResult | typeof nothing {
   const label = fill(t(pending ? "paid.deduction_pending" : "paid.deduction"), { way, method });
   return html`<div class="part-paid-deduction">
     <dt>${label}</dt>
-    <dd>−${money(applied)}</dd>
+    <dd>${money(negateDecimal(decimal(applied)))}</dd>
   </div>`;
 }
 

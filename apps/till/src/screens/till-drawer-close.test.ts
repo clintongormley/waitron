@@ -125,7 +125,7 @@ it("keeps the count blind until the keypad entry is saved and lets staff count a
   save({ ...pending, first: counted, available: "412.30" });
   await vi.waitFor(() => expect(words(el)).toMatch(/Short by\s*(?:Count again once[^€]+)?€2\.70/));
   expect(words(el)).toContain("€415.00");
-  expect(words(el)).not.toContain("-€2.70");
+  expect(words(el)).not.toMatch(/[-−]€2\.70/);
   await press(el, "recount");
   expect(words(el)).not.toContain("€415.00");
   expect(action(el, "count")).toHaveProperty("disabled", true);

@@ -388,7 +388,7 @@ describe("the box's facts", () => {
       { action: "discount_percent", percentBp: 1000, amount: "1.40" },
       es["adjust.replaces_percent"]
         .replace("{value}", "10\u00a0%")
-        .replace("{amount}", "1,40\u00a0€"),
+        .replace("{amount}", "−1,40\u00a0€"),
     ],
     [
       "es",
@@ -398,7 +398,7 @@ describe("the box's facts", () => {
     [
       "es",
       { action: "comp", percentBp: null, amount: "14.00" },
-      es["adjust.replaces_free"].replace("{amount}", "14,00\u00a0€"),
+      es["adjust.replaces_free"].replace("{amount}", "−14,00\u00a0€"),
     ],
   ] as const)("says what it replaces in %s: %j", (locale, replaces, sentence) => {
     setLocale(locale);

@@ -12,6 +12,7 @@ import {
   formatMoney,
   formatRecentMinute,
   multiplyDecimal,
+  negateDecimal,
   toScale,
   type DietaryLabel,
 } from "@waitron/shared";
@@ -479,7 +480,7 @@ export class OrderDetailDialog extends LitElement {
                   <h3>${t("orders.detail.lines")}</h3>
                   <ul>
                     ${detail.lines.map((line) => html`<li>${staffPresentationName(line)} × ${quantity(line.quantity)} — ${money(line.total)}${differsFromListPrice(line) ? html` (${fill("orders.detail.was", { price: money(line.listUnitPrice!) })})` : nothing}${line.creditedTo === null ? nothing : html` · ${fill("orders.detail.served_by", { name: line.creditedTo })}`}${line.sent ? this.#nutrition(line.sentNutrition) : nothing}</li>`)}
-                    ${detail.discounts.map((discount) => html`<li data-pending-discount>${fill("orders.detail.pending_discount", { name: discount.reasonName, amount: money(discount.takes) })}</li>`)}
+                    ${detail.discounts.map((discount) => html`<li data-pending-discount>${fill("orders.detail.pending_discount", { name: discount.reasonName, amount: money(negateDecimal(decimal(discount.takes))) })}</li>`)}
                   </ul>
                 </section>
                 <section>

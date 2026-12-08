@@ -299,12 +299,12 @@ it("emails drawer counts and differences even on a day without sales", async () 
   const es = sent.find(({ to }) => to === "alex@example.test")?.text;
   const en = sent.find(({ to }) => to === "sam@example.test")?.text;
   expect(en).toMatch(
-    /Sales +0.*\n[\s\S]*Drawer closes\nHistory drawer.*Counted.*8\.00.*Difference.*-€2\.00/,
+    /Sales +0.*\n[\s\S]*Drawer closes\nHistory drawer.*Counted.*8\.00.*Difference.*−€2\.00/,
   );
   const spanish = DAILY_REPORT_EMAIL_WORDS.es;
   expect(es).toContain(`${spanish.sales}  0  `);
   expect(es).toContain(
-    `\n${spanish.drawerCloses}\nHistory drawer · ${spanish.drawerCounted} 8,00\u00a0€ · ${spanish.drawerDifference} -2,00\u00a0€`,
+    `\n${spanish.drawerCloses}\nHistory drawer · ${spanish.drawerCounted} 8,00\u00a0€ · ${spanish.drawerDifference} −2,00\u00a0€`,
   );
   expect(en).toContain("Back bar needs a close. Assign it to a till so staff can close it.");
   expect(es).toContain(spanish.drawerNeedsTill("Back bar"));

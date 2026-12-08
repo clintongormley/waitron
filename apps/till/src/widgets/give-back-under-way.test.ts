@@ -2358,7 +2358,7 @@ describe("the end screen says how the corrective full invoice went", () => {
 
   it("in Spanish, says each way in Spanish", async () => {
     setLocale("es-ES");
-    const money = formatMoney("4.50", "es-ES");
+    const money = "−4,50 €";
     const said = (key: keyof typeof en, email = "") =>
       es[key]
         .replace("{customer}", "Acme SL")

@@ -1,6 +1,5 @@
 import type { ReceiptDocumentInput } from "./receipt-document.js";
 import { receiptFacts } from "./receipt-facts.js";
-import { formatMoney } from "./receipt-money.js";
 import { renderInvoicePdf } from "./invoice-pdf.js";
 import { printsAsFullInvoice } from "./invoice-typing.js";
 import { invoicePdfFileName } from "./orders-invoice-pdf.js";
@@ -10,7 +9,7 @@ import type { MailMessage, MailSettlement } from "./mail-sender.js";
 import type { Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { readPrivacyContact } from "@waitron/provisioning";
-import { saleId as brandSaleId } from "@waitron/shared";
+import { formatMoney, saleId as brandSaleId } from "@waitron/shared";
 import { INVOICE_EMAIL_NOTICE_WORDS } from "./i18n/invoice-email-notice.js";
 import { invoiceEmailSentence } from "./i18n/invoice-email-message.js";
 
@@ -76,7 +75,7 @@ export async function composeInvoiceEmail({
     locale,
     title.toLocaleLowerCase(locale),
     invoiceNumber,
-    formatMoney(total, locale),
+    formatMoney(total, locale).replace(/[\u00a0\u202f]/g, " "),
     letterhead.tradingName ?? letterhead.legalName,
   );
   const notice = privacyNotice(document, privacy);

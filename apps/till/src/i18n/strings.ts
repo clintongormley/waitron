@@ -248,15 +248,15 @@ export const en = {
   "give_back.printed_on_receipt_not_a4":
     "Its corrective invoice was printed on the receipt printer, not on A4.",
   "give_back.corrective_done_printing":
-    "A corrective invoice for {customer} (−{amount}) is printing.",
+    "A corrective invoice for {customer} ({amount}) is printing.",
   "give_back.corrective_done_printed":
-    "A corrective invoice for {customer} (−{amount}) has been printed.",
+    "A corrective invoice for {customer} ({amount}) has been printed.",
   "give_back.corrective_done_held":
-    "A corrective invoice for {customer} (−{amount}) is waiting at the office printer.",
+    "A corrective invoice for {customer} ({amount}) is waiting at the office printer.",
   "give_back.corrective_done_emailing":
-    "A corrective invoice for {customer} (−{amount}) is being emailed to {email}.",
+    "A corrective invoice for {customer} ({amount}) is being emailed to {email}.",
   "give_back.corrective_done_emailed":
-    "A corrective invoice for {customer} (−{amount}) has been emailed to {email}.",
+    "A corrective invoice for {customer} ({amount}) has been emailed to {email}.",
   "give_back.pending": "{amount} is waiting for the card company's answer.",
   "give_back.rest": "{amount} is not refunded yet: it follows when the card company answers.",
   "give_back.check_again": "Check again",
@@ -1860,9 +1860,9 @@ export const en = {
   "adjust.takes_off": "Takes {amount} off the bill",
   "adjust.bill_goes": "The bill goes from {before} to {after}",
   "adjust.bill_stays": "The bill stays at {total}",
-  "adjust.replaces_percent": "This replaces the set menu's {value} (−{amount}).",
+  "adjust.replaces_percent": "This replaces the set menu's {value} ({amount}).",
   "adjust.replaces_amount": "This replaces the set menu's {amount} discount.",
-  "adjust.replaces_free": "This replaces the set menu being free (−{amount}).",
+  "adjust.replaces_free": "This replaces the set menu being free ({amount}).",
   "adjust.nearest": "The prices allow {amount} off, not the {asked} asked for.",
   "adjust.quantity_shown": "How many: 1 of {n}",
   "adjust.reason_shown": "Reason: {reason}",
@@ -3307,15 +3307,15 @@ export const es: Record<StringKey, string> = {
   "give_back.printed_on_receipt_not_a4":
     "Su factura rectificativa se ha impreso en la impresora de tickets, no en A4.",
   "give_back.corrective_done_printing":
-    "Se está imprimiendo una factura rectificativa para {customer} (−{amount}).",
+    "Se está imprimiendo una factura rectificativa para {customer} ({amount}).",
   "give_back.corrective_done_printed":
-    "Se ha impreso una factura rectificativa para {customer} (−{amount}).",
+    "Se ha impreso una factura rectificativa para {customer} ({amount}).",
   "give_back.corrective_done_held":
-    "Una factura rectificativa para {customer} (−{amount}) está esperando en la impresora de oficina.",
+    "Una factura rectificativa para {customer} ({amount}) está esperando en la impresora de oficina.",
   "give_back.corrective_done_emailing":
-    "Se está enviando por correo a {email} una factura rectificativa para {customer} (−{amount}).",
+    "Se está enviando por correo a {email} una factura rectificativa para {customer} ({amount}).",
   "give_back.corrective_done_emailed":
-    "Se ha enviado por correo a {email} una factura rectificativa para {customer} (−{amount}).",
+    "Se ha enviado por correo a {email} una factura rectificativa para {customer} ({amount}).",
   "give_back.pending": "{amount} esperan la respuesta de la compañía de la tarjeta.",
   "give_back.rest":
     "{amount} aún no se han devuelto: se devuelven cuando responda la compañía de la tarjeta.",
@@ -4907,9 +4907,9 @@ export const es: Record<StringKey, string> = {
   "adjust.takes_off": "Quita {amount} de la cuenta",
   "adjust.bill_goes": "La cuenta pasa de {before} a {after}",
   "adjust.bill_stays": "La cuenta sigue en {total}",
-  "adjust.replaces_percent": "Sustituye el {value} del menú (−{amount}).",
+  "adjust.replaces_percent": "Sustituye el {value} del menú ({amount}).",
   "adjust.replaces_amount": "Sustituye el descuento de {amount} del menú.",
-  "adjust.replaces_free": "Sustituye el menú gratis (−{amount}).",
+  "adjust.replaces_free": "Sustituye el menú gratis ({amount}).",
   "adjust.nearest": "Los precios permiten quitar {amount}, no los {asked} pedidos.",
   "adjust.quantity_shown": "Cuántos: 1 de {n}",
   "adjust.reason_shown": "Motivo: {reason}",

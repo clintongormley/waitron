@@ -98,7 +98,7 @@ describe("a money placeholder", () => {
     expect(alertMessage("test.charged", params, "es-ES")).toBe(
       "ES charged 1279,50\u00a0€, ES not 9,00\u00a0€; 2.50 ES",
     );
-    expect(alertMessage("test.charged", { amount: "-5.25" }, "en")).toContain("-€5.25");
+    expect(alertMessage("test.charged", { amount: "-5.25" }, "en")).toContain("−€5.25");
   });
 
   it("shows a dash for a missing amount, and a value that is not a decimal as it is", () => {

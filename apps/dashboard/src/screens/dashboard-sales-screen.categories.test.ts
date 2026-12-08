@@ -499,13 +499,15 @@ describe("dashboard-sales-screen — category report", () => {
     });
     const el = await mount(api);
     expect(rows(el)).toEqual([
-      ["Pagos a cuenta", 0, "payments_on_account", "-10,00\u00a0€", "-9,09\u00a0€"],
+      ["Pagos a cuenta", 0, "payments_on_account", "−10,00\u00a0€", "−9,09\u00a0€"],
     ]);
     const cell = categoryRoot(el).querySelector<HTMLElement>('tbody [part="tree-cell"]')!;
     expect(cell.querySelector('[part="category-path"]')).toBeNull();
     cleanupWidgets();
     setLocale("en");
-    expect(rows(await mount(api))[0]![0]).toBe("Payments on account");
+    expect(rows(await mount(api))).toEqual([
+      ["Payments on account", 0, "payments_on_account", "−€10.00", "−€9.09"],
+    ]);
   });
 
   it("names Custom items in Spanish and English", async () => {

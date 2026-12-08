@@ -8,10 +8,12 @@ import {
   receiptLabelsFor,
 } from "@waitron/country-packs";
 import {
+  decimal,
   formatAbsoluteDate,
   formatClockTime,
   formatMoney,
   languageDisplayName,
+  negateDecimal,
 } from "@waitron/shared";
 import { baseStyles } from "@waitron/ui";
 import { choiceChip, choiceChipStyles } from "@waitron/ui/src/components/choice-chip.js";
@@ -149,7 +151,8 @@ export class TillGuestBill extends LitElement {
   #discount(discount: GuestBillDiscount, language: string) {
     const label = adjustmentLabel(discount.adjustment, language, receiptLabelsFor(language));
     return html`<div class="discount" data-guest-discount>
-      <span class="label">${label}</span><span>−${formatMoney(discount.takes, language)}</span>
+      <span class="label">${label}</span
+      ><span>${formatMoney(negateDecimal(decimal(discount.takes)), language)}</span>
     </div>`;
   }
 
