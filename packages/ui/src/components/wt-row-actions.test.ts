@@ -503,6 +503,7 @@ test.each([
   ["tries above by default", "", 300, "above"],
   ["tries below when requested", "opens-below", 300, "below"],
   ["tries above when there is too little room below", "opens-below", 820, "above"],
+  ["opens over its trigger when it does not fit above", "opens-over", 16, "over"],
 ] as const)("a wide menu panel %s", async (_name, placement, top, expected) => {
   await page.viewport(1280, 900);
   const { popup, trigger } = await menuSheet(
@@ -513,7 +514,16 @@ test.each([
   const button = trigger.getBoundingClientRect();
   if (expected === "below")
     await expect.poll(() => panel.getBoundingClientRect().top).toBeCloseTo(button.bottom + 8, 0);
+  else if (expected === "over")
+    await expect.poll(() => panel.getBoundingClientRect().top).toBeCloseTo(button.top, 0);
   else await expect.poll(() => panel.getBoundingClientRect().bottom).toBeCloseTo(button.top - 8, 0);
+  // Over its trigger, its top corners are the trigger's, so the trigger's own corners do not show.
+  const corners = getComputedStyle(panel);
+  const row = getComputedStyle(trigger).borderTopLeftRadius;
+  expect(row).not.toBe(corners.borderBottomLeftRadius);
+  expect([corners.borderTopLeftRadius, corners.borderTopRightRadius]).toEqual(
+    Array(2).fill(expected === "over" ? row : corners.borderBottomLeftRadius),
+  );
 });
 
 test("a panel uses the room below a high trigger and keeps that edge as rows arrive", async () => {

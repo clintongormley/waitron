@@ -23,6 +23,7 @@ import "./wt-step-sheet.js";
 import "./wt-answer-row.js";
 import "./wt-count-row.js";
 import "./wt-dialog.js";
+import "./wt-form-actions.js";
 import type { WtDialog } from "./wt-dialog.js";
 import { surfaceOutside } from "../modal-layer.js";
 
@@ -226,6 +227,30 @@ it("does not ask to dismiss a form drawn as a wide window when dragged down from
   } finally {
     await page.viewport(...original);
   }
+});
+
+it("gives a form actions row inside it the sheet's own surface, whatever its page gives form rows", async () => {
+  const el = await openSheet("", "<wt-form-actions><button>Print</button></wt-form-actions>");
+  el.style.setProperty("--wt-form-actions-surface", "rgb(1, 2, 3)");
+  const painted = getComputedStyle(sheet(el)).backgroundColor;
+  expect(painted).not.toBe("rgb(1, 2, 3)");
+  expect(getComputedStyle(el.querySelector("wt-form-actions")!).backgroundColor).toBe(painted);
+});
+
+it("gives a form actions row in a modal form the dialog's raised surface, not the plain one", async () => {
+  const el = await openSheet(
+    "modal form-layout",
+    "<wt-form-actions><button>Print</button></wt-form-actions>",
+  );
+  el.style.setProperty("--wt-color-surface", "rgb(10, 10, 10)");
+  el.style.setProperty("--wt-color-surface-raised", "rgb(20, 20, 20)");
+  const dialog = el
+    .shadowRoot!.querySelector("wt-dialog")!
+    .shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!;
+  expect(getComputedStyle(dialog).backgroundColor).toBe("rgb(20, 20, 20)");
+  expect(getComputedStyle(el.querySelector("wt-form-actions")!).backgroundColor).toBe(
+    "rgb(20, 20, 20)",
+  );
 });
 
 describe("modal sheets", () => {

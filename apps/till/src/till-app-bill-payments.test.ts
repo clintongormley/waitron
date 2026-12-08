@@ -11280,9 +11280,11 @@ describe("till-app: Refund on a payment that has its own ticket", () => {
     expect(api.refundBillPayment).not.toHaveBeenCalled();
   });
 
-  it("opens Give money back on that ticket, and no bill refund", async () => {
+  it("opens Give money back on that ticket, no bill refund, and the receipt's Back returns to that bill, not the floor", async () => {
     const { el } = await mountApp(withAdvance());
     await openTable(el);
+    const billPath = location.pathname;
+    expect(billPath).toMatch(/\/table\/[^/]+\/bill\/[^/]+$/);
     await openDialog(el, "rest");
 
     await press(el, '[data-payment-refund="pay-1"]');
@@ -11308,6 +11310,7 @@ describe("till-app: Refund on a payment that has its own ticket", () => {
     ).toBe(t("action.back"));
     back.click();
     await vi.waitFor(() => expect(ticket()).toBeNull());
+    await expect.poll(() => location.pathname).toBe(billPath);
     expect(el.shadowRoot!.querySelector("till-find-bill-screen:not([hidden])")).toBeNull();
     expect(tableOrder(el)).not.toBeNull();
   });

@@ -1,5 +1,4 @@
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
-import { ref } from "lit/directives/ref.js";
 import { compareDecimal, decimal, formatMoney, sumDecimals } from "@waitron/shared";
 import { formMessage } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -51,9 +50,6 @@ export function renderReceiptScreen(parts: {
   backLabel: string;
   back: () => void;
   body: TemplateResult;
-  /** Print again's printer choices, drawn where the receipt scrolls: in the foot they could fill a
-   * landscape phone's height and leave no room for the receipt or Refund. */
-  choices: TemplateResult | typeof nothing;
   foot: TemplateResult;
 }) {
   return html`<wt-full-screen-panel class="receipt-screen" .bodyLabel=${parts.heading}>
@@ -65,53 +61,22 @@ export function renderReceiptScreen(parts: {
       .backLabel=${parts.backLabel}
       @wt-back=${parts.back}
     ></wt-top-bar>
-    <div class="receipt-body">
-      ${parts.body}
-      ${parts.choices === nothing ? nothing : html`<div ${ref(bringIntoView)}>${parts.choices}</div>`}
-    </div>
+    <div class="receipt-body">${parts.body}</div>
     <wt-foot-button-bar slot="footer">${parts.foot}</wt-foot-button-bar>
   </wt-full-screen-panel>`;
 }
 
-const bringIntoView = (element?: Element) =>
-  element && requestAnimationFrame(() => element.scrollIntoView({ block: "start" }));
-
-function actionRow(
-  test: string,
-  icon: string,
-  label: string,
-  hint: string,
-  press: () => void,
-  expanded?: boolean,
-) {
+function actionRow(test: string, icon: string, label: string, hint: string, press: () => void) {
   return html`<wt-choice-tile
     size="row"
     check-position="none"
     data-test=${test}
     ?data-give-back=${test === "give-back"}
-    aria-expanded=${expanded === undefined ? nothing : String(expanded)}
     .label=${label}
     .hint=${hint}
     @click=${press}
     ><wt-icon slot="leading" name=${icon}></wt-icon
   ></wt-choice-tile>`;
-}
-
-/** `open` is whether the printer choices Print again toggles are open; undefined where it prints
- * straight away. */
-export function printAgainRow(
-  open: boolean | undefined,
-  printer: string | undefined,
-  press: () => void,
-) {
-  return actionRow(
-    open === undefined ? "reprint" : "document-print-toggle",
-    "printer",
-    t("receipt_screen.print_again"),
-    printer ?? "",
-    press,
-    open,
-  );
 }
 
 export function refundRow(tenders: readonly RefundableTender[], press: () => void) {

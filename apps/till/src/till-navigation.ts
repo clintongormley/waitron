@@ -7,6 +7,7 @@ import {
 import type { LitElement } from "lit";
 import type { BuiltInScreen } from "./built-in-screens.js";
 import { diag } from "./diagnostics.js";
+import { onFoundPrintAgain, printAgainHistory } from "./print-again-history.js";
 import { isTillDestination, tillPath, type TillDestination } from "./navigation.js";
 import {
   beforeDuplicateSteps,
@@ -787,7 +788,12 @@ export class TillNavigation {
     const approvedPayTraversal = this.#approvedPayTraversal;
     this.#approvedPayTraversal = undefined;
     if (!this.screen.inShell()) return;
-    if (this.#skipRetiredStep(from, position) || this.#restoreFoundDocument(from, position)) return;
+    if (
+      printAgainHistory(this.host, from, (key) => this.read(key)) ||
+      this.#skipRetiredStep(from, position) ||
+      this.#restoreFoundDocument(from, position)
+    )
+      return;
     const phase = this.read("till-payment");
     const pay = this.#livePay;
     const dialog = this.host.renderRoot.querySelector("till-bill-pay-dialog");
@@ -927,19 +933,20 @@ export class TillNavigation {
     if (key !== undefined) this.screen.restoreTab(key, key === "counter");
   }
 
-  openFoundDocument(): void {
-    this.#writeStep(foundDocumentChanges, false, undefined, true);
+  openFoundDocument(changes: Record<string, string> = foundDocumentChanges): void {
+    const document = this.#step();
+    this.#writeStep(changes, false, document?.foundDocument && document.parent, true);
   }
-  backFromFoundDocument(): boolean {
-    return this.#step()?.foundDocument === true && this.back();
+  backFromFoundDocument(signingOut = false): boolean {
+    const step = this.#step();
+    if (step?.foundDocument) return this.back();
+    return onFoundPrintAgain(step, (key) => this.read(key)) && this.back(signingOut);
   }
 
   retireFoundDocument(signingOut = false): boolean {
     if (this.read(foundDocumentKey) === null) return false;
-    if (signingOut && this.backFromFoundDocument())
-      clearDocumentParentAfterBack(this.screen.activeTab, (changes) =>
-        this.writeUrl(changes, true),
-      );
+    if (signingOut && this.backFromFoundDocument(true))
+      clearDocumentParentAfterBack(this.screen.activeTab, this);
     retireDocumentStep(this.#step(), this.host.isConnected, () =>
       this.#writeStep(noFoundDocument, true, undefined, true),
     );

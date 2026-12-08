@@ -2,7 +2,11 @@ import type { LitElement } from "lit";
 
 export const foundDocumentKey = "till-found-document";
 export const foundDocumentChanges = { [foundDocumentKey]: "open" };
-export const noFoundDocument = { [foundDocumentKey]: null };
+export const printAgainKey = "till-print-again";
+export const printAgainSegment = "print-again";
+export const printAgainChanges = { [printAgainKey]: "open" };
+export const noPrintAgain = { [printAgainKey]: null };
+export const noFoundDocument = { [foundDocumentKey]: null, ...noPrintAgain };
 
 export type Position = { epoch: string; index: number };
 export type RoutePosition = Position & { route: string };
@@ -81,19 +85,23 @@ export function retireDocumentStep(
   if (connected) clearAddress();
   else {
     const url = new URL(location.href);
-    url.pathname = url.pathname.replace(/\/document\/[^/]+$/, "");
+    url.pathname = url.pathname.replace(/\/document\/[^/]+(\/print-again\/[^/]+)?$/, "");
     history.replaceState(history.state, "", url);
   }
 }
 
 export function clearDocumentParentAfterBack(
   activeTab: () => string | undefined,
-  replace: (changes: Record<string, string | null>) => void,
+  navigation: { writeUrl(changes: Record<string, string | null>, replace: boolean): void },
 ): void {
   // Locking is synchronous. When Back reaches the list underneath, replace it with the signed-out address.
   window.addEventListener(
     "popstate",
-    () => replace({ "till-tab": activeTab() ?? null, "till-view": null, "till-zone": null }),
+    () =>
+      navigation.writeUrl(
+        { "till-tab": activeTab() ?? null, "till-view": null, "till-zone": null },
+        true,
+      ),
     { once: true },
   );
 }

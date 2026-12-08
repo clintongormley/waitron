@@ -267,6 +267,8 @@ it("reads an unprinted F2 original when it is opened later from Find bill", asyn
     getTransactionReceipt: vi.fn().mockResolvedValue({ ...invoiceOf("120.00"), invoiceType: "F2" }),
     getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
     getDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
+    printReceipt: vi.fn().mockResolvedValue(undefined),
+    reprintTransaction: vi.fn().mockResolvedValue(undefined),
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
   await openTable(el);
@@ -279,10 +281,14 @@ it("reads an unprinted F2 original when it is opened later from Find bill", asyn
   expect(api.getReceiptPrintStatus).toHaveBeenCalledWith("wo-4");
   const ticket = el.shadowRoot!.querySelector("till-ticket-view")!;
   await ticket.updateComplete;
-  ticket.shadowRoot!.querySelector<HTMLElement>("[data-test=document-print-toggle]")!.click();
+  ticket.shadowRoot!.querySelector<HTMLElement>("[data-test=reprint]")!.click();
   await flush(el);
-  expect(ticket.shadowRoot!.querySelector("[data-test=print-receipt]")).not.toBeNull();
-  expect(ticket.shadowRoot!.querySelector("[data-test=reprint]")).toBeNull();
+  const print = ticket.shadowRoot!.querySelector<HTMLElement>("[data-print-again]")!;
+  expect(print.textContent!.trim()).toBe("Print on Barra");
+  print.click();
+  await flush(el);
+  expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4");
+  expect(api.reprintTransaction).not.toHaveBeenCalled();
 });
 
 it("opens the receipt email form and retries a failed original from Find bill", async () => {

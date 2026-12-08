@@ -230,6 +230,10 @@ export class WtRowActions extends LitElement {
   /** Prefer below to leave controls above the trigger visible. Ordinary popups may scroll below.
    * A wide menu sheet tries above when it cannot fit below. */
   @property({ type: Boolean, attribute: "opens-below" }) opensBelow = false;
+  /** A wide menu sheet that does not fit above the trigger, with more room from the trigger's top
+   * down than above it, opens over it, its top level with the trigger's top (never above the
+   * window's top margin), and scrolls what does not fit below that. */
+  @property({ type: Boolean, attribute: "opens-over" }) opensOver = false;
   /** For an ordinary popup, stay below and scroll even if fewer than one and a half rows fit. */
   @property({ type: Boolean, attribute: "stays-below" }) staysBelow = false;
   /** Opens the popup at its top, focusing a menu's checked choice without scrolling to it, for a
@@ -377,6 +381,7 @@ export class WtRowActions extends LitElement {
       trigger: this.trigger,
       focus: focus ?? (this.focusSheet ? "sheet" : "row"),
       preferBelow: this.opensBelow,
+      opensOver: this.opensOver,
     });
   }
 

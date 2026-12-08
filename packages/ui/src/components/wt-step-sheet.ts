@@ -39,6 +39,7 @@ interface ActionSheetMenu {
   trigger: HTMLElement;
   focus: "row" | "sheet" | "menu";
   preferBelow: boolean;
+  opensOver: boolean;
 }
 
 /** The room step sheets give at the end of a scroller: what each sheet has added to its padding,
@@ -172,6 +173,7 @@ export class WtStepSheet extends LitElement {
         padding-inline: 0;
         background: transparent;
         box-shadow: none;
+        --wt-form-actions-surface: var(--wt-dialog-surface);
       }
       wt-dialog.form .rows {
         padding: var(--wt-space-2) var(--wt-space-5) var(--wt-space-4);
@@ -209,6 +211,12 @@ export class WtStepSheet extends LitElement {
       :host([dock-to-bar][data-sheet-panel]) .sheet {
         border-end-start-radius: 0;
         border-end-end-radius: 0;
+      }
+      /* Drawn level with its trigger's top, it takes a row's corners so the trigger's do not show
+         past its own. */
+      :host([data-sheet-panel][data-over-trigger]) .sheet {
+        border-start-start-radius: var(--wt-radius-md);
+        border-start-end-radius: var(--wt-radius-md);
       }
       :host([data-sheet-panel]) .handle {
         display: none;
@@ -540,6 +548,7 @@ export class WtStepSheet extends LitElement {
     actions?.host.toggleAttribute("data-sheet-panel", panel);
     if (!panel) {
       this.#panelPlace = undefined;
+      this.removeAttribute("data-over-trigger");
       // Measuring without the cap clamps the rows' scroll to what the uncapped sheet allows.
       const { scrollTop } = this.rows;
       this.sheet.removeAttribute("style");
@@ -561,6 +570,14 @@ export class WtStepSheet extends LitElement {
       this.dockToBar,
       this.#floorTop(),
       this.clear ? drawnBox(this.clear) : undefined,
+      actions?.opensOver,
+    );
+    const trigger = actions?.opensOver ? drawnBox(actions.trigger) : undefined;
+    this.toggleAttribute(
+      "data-over-trigger",
+      trigger !== undefined &&
+        this.#panelPlace !== undefined &&
+        Math.abs(this.#panelPlace.top - trigger.top) < 0.5,
     );
     if (!this.#panelPlace) return;
     if (this.#rememberedOn !== anchor) this.#forgetPlace();

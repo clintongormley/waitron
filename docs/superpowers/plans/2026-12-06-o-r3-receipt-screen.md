@@ -125,11 +125,17 @@ Refund hint is display only and the server still limits a refund): one Codex run
 
 ## R3c-2: Print again's sheet
 
+As built (2026-12-07): the sheet is `wt-row-actions` in `bottom-sheet` mode, as
+`widgets/device-sheet.ts` uses; `packages/ui`'s `wt-sheet` is a fold-out bar with no scrim or
+handle. A bill's original receipt prints only on the device's own receipt printer, since that route takes no
+printer.
+
 `wt-sheet` (§7.11: scrim, 16 px top corners, handle), "Print again" bold 18 px; Printer
 (`wt-combobox`, 48 px, muted label: R3a's list, the device's printer first, and for a full invoice
 today's A4 printers); Language (`wt-combobox`) only when more than one copy language is offered,
 starting on today's default (`filedLanguage ?? invoiceLocale`, `till-app.ts:15576`), the guest's
-marked "· the guest's" as `bf` 2; a filled "Print on {printer}" with the printer icon. It prints
+marked "· the guest's" as `bf` 2 (the owner dropped the marker on
+2026-12-07: language names only); a filled "Print on {printer}" with the printer icon. It prints
 the original when none was printed, else a copy, as the toggle does today. It replaces, on this
 path only, the radio language dialog and the Print toggle; the bill's language dialog
 (`till-app.ts:15585`) and the paid-not-handed-over ticket's toggle stay. The sheet's state lives in

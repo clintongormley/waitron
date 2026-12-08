@@ -1,8 +1,7 @@
 /** Weaker than its name: reads text, so a `transaction` reached another way (destructured,
  * `["transaction"]`, an alias) escapes; it does not check that a listed site really runs inside a
  * write-queue transaction; it reads only product `.ts` files under `apps/<name>/src` and
- * `packages/<name>/src`, and skips `packages/store/src/` and the browser's IndexedDB calls in
- * `packages/ui/src/document-delivery-recovery.ts`; comment blanking shares blankComments'
+ * `packages/<name>/src`, and skips `packages/store/src/`; comment blanking shares blankComments'
  * documented guesses. */
 // Why: docs/developers/conventions-data.md, "A full disk sometimes ends the whole transaction".
 import { readFileSync } from "node:fs";
@@ -27,9 +26,7 @@ const allowed: Record<string, { count: number; reason: string }> = {
   "packages/fiscal-verifactu/src/handover-return.ts": { count: 1, reason: savepoint },
   "packages/workforce/src/chain.ts": { count: 1, reason: savepoint },
 };
-const excluded = (path: string) =>
-  path.startsWith("packages/store/src/") ||
-  path === "packages/ui/src/document-delivery-recovery.ts";
+const excluded = (path: string) => path.startsWith("packages/store/src/");
 
 function transactionCalls(source: string): number {
   return blankComments(source).match(/\.transaction\s*[<(]/g)?.length ?? 0;

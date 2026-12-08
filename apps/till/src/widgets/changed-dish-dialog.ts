@@ -1,6 +1,7 @@
 import { css, html, nothing, type LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
 import { scrollingBox } from "@waitron/ui/src/popup-helpers.js";
 import { t } from "../i18n/t.js";
 import type {
@@ -51,29 +52,8 @@ export class TillChangedDishDialog extends DiscountSheet {
       [data-changed-approve] {
         margin-block-start: var(--wt-space-4);
       }
-      :host {
-        --changed-sheet-end: max(var(--wt-space-5), env(safe-area-inset-bottom));
-      }
-      wt-step-sheet::part(rows) {
-        padding-block-end: var(--changed-sheet-end);
-      }
-      /* Confirm stays in sight over the questions scrolling under it. A sticky box stops at its
-         scroller's padding, so the foot reaches past it to the sheet's bottom edge and covers it.
-         Not wt-form-actions: it paints that padding only through a scroll-state container query,
-         which WebKit 27.2 does not support. */
-      .foot {
-        display: grid;
-        position: sticky;
-        inset-block-end: calc(-1 * var(--changed-sheet-end));
-        z-index: 1;
+      wt-form-actions {
         margin-block-start: var(--wt-space-2);
-        padding-block: var(--wt-space-2) calc(var(--wt-space-2) + var(--changed-sheet-end));
-        /* What stops part-way under the foot reads as passing under a pinned bar. */
-        border-block-start: 1px solid var(--wt-color-border);
-        background: var(--wt-color-surface);
-      }
-      .foot + [data-check-back] {
-        margin-block-start: 0;
       }
     `,
   ];
@@ -191,7 +171,7 @@ export class TillChangedDishDialog extends DiscountSheet {
       }
       ${
         confirm
-          ? html`<div class="foot">
+          ? html`<wt-form-actions stacked>
               <wt-button
                 data-changed-confirm
                 variant=${ready ? "primary" : "secondary"}
@@ -199,7 +179,7 @@ export class TillChangedDishDialog extends DiscountSheet {
                 @click=${() => this.emit("changed-dish-confirm")}
                 >${t("discount_check.confirm")}</wt-button
               >
-            </div>`
+            </wt-form-actions>`
           : nothing
       }
       ${approverPinStep(this.view.approval, {

@@ -342,9 +342,15 @@ la flecha de retroceso en el pedido de la mesa para volver a **Buscar cuenta**.
 ## Elegir un documento y una impresora {#invoice-printer}
 
 Abre una venta en **Buscar cuenta** para revisar su ticket con el formato de papel de 80 mm.
-El ticket se muestra en el idioma en que se emitió. Para una copia en papel, elige **Imprimir otra vez**. Para una factura completa, elige
-**Ticket** para la versión compacta o **Factura** para el formato de factura. Una factura
-simplificada muestra directamente sus impresoras de tickets. Ambas versiones de una factura
+El ticket se muestra en el idioma en que se emitió. Para una copia en papel, elige **Imprimir otra vez**. En la hoja que se abre, elige una
+**Impresora**: primero la impresora de tickets de este dispositivo, si está encendida, después las demás impresoras de
+tickets que puede usar y, para una factura completa, las impresoras que la imprimen entera (una A4
+termina en "· A4"). Cuando se ofrece más de un idioma para una copia, **Idioma** empieza en el idioma
+del ticket. Pulsa **Imprimir en {printer}**. El botón o el gesto Atrás del
+navegador cierra la hoja y deja el ticket abierto. Lo que eliges vale solo
+para esa impresión: la impresora de este dispositivo no cambia. Si el original no se ha impreso, se
+imprime; si no, se imprime una copia. En una cuenta, el ticket original solo se imprime en la impresora
+de tickets de este dispositivo. Ambas versiones de una factura
 completa conservan los datos del cliente registrados.
 
 Si una factura completa ligada a una cuenta puede haberse impreso, ábrela en **Buscar cuenta** y
@@ -354,25 +360,26 @@ revisa primero la impresora de oficina indicada. Si no se ha impreso, pulsa
 En una caja con permiso para imprimir tickets, comprueba **Última dirección de correo** antes de
 reenviar una factura completa.
 
-Elige una impresora de la lista de tu dispositivo. Elige **Heredar** para seguir el perfil. Cualquier
-otra elección se guarda en **Hardware de este dispositivo** en el punto de venta. Si otro
-dispositivo lleva la impresora de tickets, Waitron pregunta antes de que te la quedes.
+En la lista **Impresora de facturas**, elige **Heredar** para seguir el perfil. Cualquier otra
+elección se guarda en **Hardware de este dispositivo** en el punto de venta. Si la elección no se ha
+guardado o no se pudieron cargar las impresoras, pulsa **Reintentar**.
 
-Espera a que **Imprimir en {printer}** o **Imprimir una copia en {printer}** nombre tu destino y
-púlsalo. Elegir un documento o una impresora, actualizar la lista y volver atrás no imprime nada.
-La copia sigue preguntando el idioma cuando hay más de uno; cancelar no imprime nada. Si la
-elección no se ha guardado o no se pudieron cargar las impresoras, pulsa **Reintentar**.
+En el ticket de una venta que no se abrió desde **Buscar cuenta**, elige **Imprimir/Reimprimir**.
+Para una factura completa, elige **Ticket** o **Factura**. Elige una impresora de la lista de tu
+dispositivo: **Heredar** sigue el perfil y cualquier otra elección se guarda para este dispositivo; si otro dispositivo lleva la impresora de tickets, Waitron pregunta antes de que te la
+quedes. Después pulsa **Imprimir en {printer}** o **Imprimir una copia en {printer}**. La copia
+pregunta el idioma cuando hay más de uno; cancelar, cambiar el documento o la impresora y **Atrás**
+no imprimen nada.
 
 Para una factura completa antigua sin cuenta, o una factura rectificativa, ábrela en **Buscar cuenta** y
-elige **Factura**. Una factura rectificativa, o una factura completa hecha a partir de un ticket,
-también puede salir por correo desde ahí: elige **Enviar por correo electrónico**, o **Volver a
-enviar el correo** si falló.
-Usa **Ticket** para una copia compacta cuando se haya completado un original. Una factura
-rectificativa que no ha llegado a su cliente también puede salir por la impresora de tickets.
-Mientras siga en cola para la impresora de oficina o el correo, pulsa
-**Imprimir en {printer} en su lugar**, que nombra la impresora de tickets. Si falló su impresión en
-la oficina o su correo, elige **Ticket** y luego **Imprimir en {printer}**. Si falla la impresión,
-comprueba el destino de **Reintentar original** o elige la impresora de tickets indicada en su lugar.
+elige **Imprimir otra vez**, y luego una impresora A4 para el formato de factura o, cuando se haya
+completado un original, una impresora de tickets para una copia compacta. Una factura rectificativa, o una factura completa hecha a partir de
+un ticket, también puede salir por correo desde ahí: elige **Enviar por correo electrónico**, o
+**Volver a enviar el correo** si falló. Una factura rectificativa que no ha llegado a su cliente
+también puede salir por la impresora de tickets. Mientras siga en cola para la impresora de oficina
+o el correo, pulsa **Imprimir en {printer} en su lugar**, que nombra la impresora de tickets. Si
+falla la impresión, comprueba el destino de **Reintentar original** o elige la impresora de tickets
+indicada en su lugar.
 
 Si la caja indica que la impresora de oficina se ha quedado sin papel, añade papel y espera la
 factura. El aviso puede seguir en la pantalla de inicio de sesión si la caja se bloquea. Si puede que
