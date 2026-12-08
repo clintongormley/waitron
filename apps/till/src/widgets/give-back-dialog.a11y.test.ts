@@ -15,6 +15,7 @@ import {
 import { GiveBackSession } from "../state/give-back.js";
 import "./give-back-dialog.js";
 import type { TillGiveBackDialog } from "./give-back-dialog.js";
+import type { InvoiceRecipient } from "./invoice-details-fields.js";
 
 beforeEach(() => setLocale("es-ES"));
 afterEach(() => {
@@ -207,10 +208,11 @@ describe.each(["light", "dark"] as const)("give money back accessibility (%s)", 
     await expectNoA11yViolations(host);
   });
   /** The goodwill form for €5.00 with a reason, its preview saying the corrective invoice goes on
-   * A4, and its line drawn. */
-  async function correcting(api = fakeGiveBackApi()) {
+   * A4, and offering `customerFix` when given, and its line drawn. */
+  async function correcting(api = fakeGiveBackApi(), customerFix?: InvoiceRecipient) {
     api.previewGiveBack.mockImplementation(async (_saleId, request) => ({
       ...previewFor(request),
+      ...(customerFix === undefined ? {} : { customerFix }),
       corrective: {
         default: { medium: "a4", printerId: "office", printerName: "Oficina" },
         printers: [
@@ -287,6 +289,56 @@ describe.each(["light", "dark"] as const)("give money back accessibility (%s)", 
     await vi.waitFor(() =>
       expect(choiceOf(el).shadowRoot!.querySelector("[data-corrective-error]")).not.toBeNull(),
     );
+    await expectNoA11yViolations(host);
+  });
+
+  const ACME: InvoiceRecipient = {
+    taxId: "B12345674",
+    legalName: "Acme SL",
+    address: "Calle Mayor 1, 28013 Madrid, Madrid",
+    countryCode: "ES",
+  };
+  const customerOf = (el: TillGiveBackDialog) =>
+    el.shadowRoot!.querySelector("till-corrective-customer")!;
+
+  it("has no violations on the form showing the Customer line", async () => {
+    const { el, host } = await correcting(undefined, ACME);
+    await vi.waitFor(() =>
+      expect(
+        customerOf(el).shadowRoot!.querySelector("[data-corrective-customer-change]"),
+      ).not.toBeNull(),
+    );
+    await expectNoA11yViolations(host);
+  });
+
+  it("has no violations on the Customer sheet, with another tax number refused on its field", async () => {
+    const { el, host } = await correcting(undefined, ACME);
+    await vi.waitFor(() =>
+      expect(
+        customerOf(el).shadowRoot!.querySelector("[data-corrective-customer-change]"),
+      ).not.toBeNull(),
+    );
+    customerOf(el)
+      .shadowRoot!.querySelector<HTMLElement>("[data-corrective-customer-change]")!
+      .click();
+    await vi.waitFor(() =>
+      expect(
+        customerOf(el).shadowRoot!.querySelector("till-corrective-customer-sheet"),
+      ).not.toBeNull(),
+    );
+    const sheet = customerOf(el).shadowRoot!.querySelector("till-corrective-customer-sheet")!;
+    await sheet.updateComplete;
+    await expectNoA11yViolations(host);
+    const taxId =
+      sheet.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=taxId]")!;
+    await taxId.updateComplete;
+    await userEvent.fill(
+      page.elementLocator(taxId.shadowRoot!.querySelector("input")!),
+      "B87654323",
+    );
+    await sheet.updateComplete;
+    sheet.shadowRoot!.querySelector<HTMLElement>("[data-customer-done]")!.click();
+    await vi.waitFor(() => expect(taxId.error).not.toBe(""));
     await expectNoA11yViolations(host);
   });
 

@@ -66,8 +66,7 @@ import {
   type CorrectiveDelivery,
   type SentCorrective,
 } from "./corrective-delivery.js";
-import { correctionChangeOf, splitOf } from "./correction-change.js";
-import { filedCustomerInput } from "./give-back-customer.js";
+import { correctionChangeOf, filedCustomerInput, splitOf } from "./correction-change.js";
 import { optionalDocument } from "./optional-document.js";
 import { fingerprint } from "./parties.js";
 import { deviceMayPrintReceipts, enqueueOriginalReceipt } from "./receipt-print.js";
@@ -116,7 +115,7 @@ export interface InvoiceCorrectionAsk {
    * checked at the press; absent, the way the give-back form shows this device, worked out when the
    * correction opens. */
   delivery?: CorrectiveDelivery;
-  /** The customer as corrected, filed with the corrective; absent, the latest version's. */
+  /** The corrected customer the press asked for. */
   customer?: InvoiceCorrectionCustomer;
 }
 
@@ -657,18 +656,17 @@ export async function fileCorrectionIn(
   const seriesId = brandSeriesId(
     await readLiveSeriesIdTx(tx, cfg.nodeId, fullInvoice ? "full_corrective" : "corrective"),
   );
-  const change = correctionChangeOf(preview);
   const { saleId: correctiveSaleId } = await recordCorrection(tx, deps.backend, {
     operationDescription: await filedOrCurrentOperationDescription(tx, deps.backend, cfg, saleId),
     origin: cfg.origin,
     nodeId: cfg.nodeId,
     seriesId,
     correctsSaleId: saleId,
-    ...change,
+    ...correctionChangeOf(preview),
     authz,
     clock,
     ...(fullInvoice && { fullInvoice: true as const }),
-    ...(await filedCustomerInput(tx, saleId, change, correction.customer)),
+    ...filedCustomerInput(correction.customer),
   });
 
   const filed = await tx

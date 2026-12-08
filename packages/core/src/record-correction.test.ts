@@ -2134,6 +2134,75 @@ describe("recordCorrection — a full invoice's corrective, asked for with fullI
       expect(await seriesNext(fullRectSeriesId)).toBe(next);
       expect((await backend.recordsFor(nodeId)).length).toBe(filed);
     });
+
+    it("files by differences naming the latest version's customer with counterpartyIfRestating, where it would not restate", async () => {
+      const backend = new FakeFiscalBackend(suite.db);
+      const { saleId: originalId } = await sellFull(backend);
+      await withTransaction(suite.db, (tx) =>
+        seedReceiptCorrectionByDifferences(
+          tx,
+          backend,
+          correctionInput(originalId, full(credit("0.83", "-1.00"))),
+        ),
+      );
+      const filing = vi.spyOn(backend, "recordCorrection");
+
+      const { saleId } = await correct(
+        backend,
+        originalId,
+        full({ ...credit("2.48", "-3.00"), ...fix, counterpartyIfRestating: true }),
+      );
+
+      const [row] = await suite.db
+        .select({
+          legalName: sales.counterpartyLegalName,
+          address: sales.counterpartyAddress,
+          restatesSaleId: sales.restatesSaleId,
+        })
+        .from(sales)
+        .where(eq(sales.id, saleId));
+      expect(row).toEqual({
+        legalName: "Ana García",
+        address: "2 Main Street, 28013 Madrid, Spain",
+        restatesSaleId: null,
+      });
+      expect(filing.mock.calls[0]![1].counterparty).toEqual(SPANISH);
+      expect(filing.mock.calls[0]![2]).not.toHaveProperty("customerChange");
+    });
+
+    it("still restates carrying the corrected customer with counterpartyIfRestating", async () => {
+      const backend = new FakeFiscalBackend(suite.db);
+      const { saleId: originalId } = await sellFull(backend);
+      const filing = vi.spyOn(backend, "recordCorrection");
+
+      await correct(
+        backend,
+        originalId,
+        full({ ...credit("2.48", "-3.00"), ...fix, counterpartyIfRestating: true }),
+      );
+
+      expect(filing.mock.calls[0]![1].counterparty).toEqual(CORRECTED);
+      expect(filing.mock.calls[0]![2]).toMatchObject({ customerChange: true });
+    });
+
+    it("tells the regime of no customer change when the counterparty is the latest version's exactly", async () => {
+      const backend = new FakeFiscalBackend(suite.db);
+      const { saleId: originalId } = await sellFull(backend);
+      const filing = vi.spyOn(backend, "recordCorrection");
+
+      await correct(
+        backend,
+        originalId,
+        full({
+          ...credit("2.48", "-3.00"),
+          counterparty: SPANISH,
+          recipientAddress: "2 Main Street, 28013 Madrid, Spain",
+        }),
+      );
+
+      expect(filing.mock.calls[0]![2]).toMatchObject({ restatement: expect.anything() });
+      expect(filing.mock.calls[0]![2]).not.toHaveProperty("customerChange");
+    });
   });
 
   describe("correctionRestates", () => {

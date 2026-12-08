@@ -1,4 +1,6 @@
 import type { CorrectionPreview, RecordCorrectionInput } from "@waitron/core";
+import type { InvoiceCorrectionCustomer } from "@waitron/db";
+import type { Counterparty } from "@waitron/fiscal";
 import {
   centsToDecimal,
   decimal,
@@ -35,11 +37,17 @@ export function splitOf(
   }));
 }
 
+/** What a correction hands core's `recordCorrection` as its change. */
+export type CorrectionChange = Pick<
+  RecordCorrectionInput,
+  "total" | "lines" | "partialVatBreakdown"
+>;
+
 /** The change core's `recordCorrection` files for `preview`: its total and lines, and its split
  * (`splitOf`) signed as filed. */
 export function correctionChangeOf(
   preview: Pick<CorrectionPreview, "total" | "vatBreakdown" | "lines">,
-): Pick<RecordCorrectionInput, "total" | "lines" | "partialVatBreakdown"> {
+): CorrectionChange {
   return {
     total: preview.total,
     lines: preview.lines,
@@ -48,5 +56,24 @@ export function correctionChangeOf(
       base: negateDecimal(base),
       tax: negateDecimal(tax),
     })),
+  };
+}
+
+/**
+ * What core's `recordCorrection` takes of a correction's stored corrected `customer`: nothing for
+ * none; else them, carried only by a corrective that restates the invoice
+ * (`counterpartyIfRestating`). One filed by differences, as when the money back is not what was
+ * planned, names the latest version's customer rather than being refused for good.
+ */
+export function filedCustomerInput(
+  customer: InvoiceCorrectionCustomer | null,
+): Pick<RecordCorrectionInput, "counterparty" | "recipientAddress" | "counterpartyIfRestating"> {
+  if (customer === null) return {};
+  const { address, ...counterparty } = customer;
+  // Core checks the identifier type the column stores as plain text (`checkedCounterparty`).
+  return {
+    counterparty: counterparty as Counterparty,
+    recipientAddress: address,
+    counterpartyIfRestating: true,
   };
 }

@@ -169,13 +169,14 @@ it("lists the approvers holding every right a give-back needs", async () => {
   );
 });
 
-it("sends the corrected customer with the request's fields", async () => {
-  const customer = {
+it("sends the corrected customer, and the customer the preview showed, with the request's fields", async () => {
+  const customerShown = {
     taxId: "B12345674",
-    legalName: "Acme Catering SL",
+    legalName: "Acme Catering",
     address: "Calle Mayor 1, 28013 Madrid, Madrid",
     countryCode: "ES",
   };
+  const customer = { ...customerShown, legalName: "Acme Catering SL" };
   const request = { purpose: "goodwill" as const, amount: "5.00", extra: "0.00", way: "cash" };
   const press = {
     reasonId: "reason-1",
@@ -185,12 +186,13 @@ it("sends the corrected customer with the request's fields", async () => {
   };
   const fetcher = vi.fn().mockResolvedValue(response({ parts: [] }));
   await new TillApi("", fetcher).giveBack("sale/1", {
-    request: { ...request, customer },
+    request: { ...request, customer, customerShown },
     ...press,
   });
   expect(JSON.parse(fetcher.mock.calls[0]![1].body as string)).toEqual({
     ...request,
     customer,
+    customerShown,
     ...press,
   });
 });

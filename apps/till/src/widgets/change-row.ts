@@ -1,22 +1,15 @@
-import {
-  css,
-  nothing,
-  type ReactiveController,
-  type ReactiveControllerHost,
-  type TemplateResult,
-} from "lit";
+import { css, nothing, type ReactiveControllerHost, type TemplateResult } from "lit";
 import { createRef, ref } from "lit/directives/ref.js";
 import { html, type StaticValue } from "lit/static-html.js";
 import "@waitron/ui/src/components/wt-button.js";
-import { t } from "../i18n/t.js";
 
-/** The attributes a line's text and its Change carry, as `literal` values. */
-export interface ChangeLineMarks {
+/** The attributes a row's text and its button carry, as `literal` values. */
+interface ChangeRowMarks {
   text: StaticValue;
   change: StaticValue;
 }
 
-export const changeLineStyles = css`
+export const changeRowStyles = css`
   :host {
     display: flex;
     flex-wrap: wrap;
@@ -33,20 +26,16 @@ export const changeLineStyles = css`
   }
 `;
 
-/** A line of text with a secondary Change beside it, which opens a sheet. Closing the sheet gives
- * focus back to Change. It draws into its host's shadow root, beside `changeLineStyles`. */
-export class ChangeLine implements ReactiveController {
+/** A row of text with a secondary button beside it, which opens a sheet. Closing the sheet gives
+ * focus back to the button. It draws into its host's shadow root, beside `changeRowStyles`. */
+export class ChangeRow {
   open = false;
   readonly #change = createRef<HTMLElement>();
 
   constructor(
     private readonly host: ReactiveControllerHost & HTMLElement,
-    private readonly marks: ChangeLineMarks,
-  ) {
-    host.addController(this);
-  }
-
-  hostConnected(): void {}
+    private readonly marks: ChangeRowMarks,
+  ) {}
 
   async close(): Promise<void> {
     this.open = false;
@@ -55,11 +44,18 @@ export class ChangeLine implements ReactiveController {
     this.#change.value?.focus();
   }
 
-  /** `text`, then Change when `changeable`, then `below`, then the sheet while it is open. */
+  /** `text`, then the button reading `button` when `changeable`, then `below`, then the sheet
+   * while it is open. The button is announced as `button` and `label`, which is `text` unless
+   * given; give it whenever `text` is not a string. */
   render(
     text: string | TemplateResult,
     sheet: () => unknown,
-    { changeable = true, below = nothing }: { changeable?: boolean; below?: unknown } = {},
+    {
+      button,
+      label = typeof text === "string" ? text : "",
+      changeable = true,
+      below = nothing,
+    }: { button: string; label?: string; changeable?: boolean; below?: unknown },
   ) {
     return html`<p class="line-text" ${this.marks.text}>${text}</p>
       ${
@@ -68,11 +64,12 @@ export class ChangeLine implements ReactiveController {
               variant="secondary"
               ${this.marks.change}
               ${ref(this.#change)}
+              aria-label=${label === "" ? button : `${button} · ${label}`}
               @click=${() => {
                 this.open = true;
                 this.host.requestUpdate();
               }}
-              >${t("give_back.corrective_change")}</wt-button
+              >${button}</wt-button
             >`
           : nothing
       }

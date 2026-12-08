@@ -40,11 +40,10 @@ import {
   requireTaxpayerDomicile,
 } from "./correction-eligibility.js";
 import {
-  checkedCounterparty,
+  checkedCustomer,
   customerOfVersion,
-  requireRecipientAddress,
+  sameStoredCustomer,
   storedCounterparty,
-  storedCustomerOf,
   type StoredCustomer,
 } from "./counterparty.js";
 import { sameCustomer } from "@waitron/country-packs";
@@ -139,12 +138,16 @@ export interface RecordCorrectionInput {
   fullInvoice?: true;
   /**
    * With `fullInvoice`, the customer as corrected, at `recipientAddress`: stored and filed in place
-   * of the latest version's, with the change marked to the regime. Refused with
-   * `sale.correction_unsupported` without `fullInvoice` or when the corrective would not restate
-   * the invoice, and with `sale.customer_different` unless `sameCustomer` with the latest version's.
+   * of the latest version's, with the change marked to the regime unless they store exactly as the
+   * latest version does. Refused with `sale.correction_unsupported` without `fullInvoice` or when
+   * the corrective would not restate the invoice, and with `sale.customer_different` unless
+   * `sameCustomer` with the latest version's.
    */
   counterparty?: Counterparty;
   recipientAddress?: string;
+  /** With `counterparty`: a corrective that would not restate the invoice is filed by differences
+   * naming the latest version's customer instead of being refused. */
+  counterpartyIfRestating?: true;
   /**
    * Why the corrective is issued, stored on `sales.correction_reason` and passed to the fiscal
    * backend. A whole credit of a full invoice must state it; "other" on anything else, and any other value present (`null` included), is refused
@@ -342,8 +345,6 @@ export async function recordCorrection(
           given: input.counterparty,
           address: input.recipientAddress,
         });
-  const customer = corrected ?? latestCustomer;
-  const counterparty = customer === null ? null : storedCounterparty(customer);
   const standing =
     derived === undefined
       ? await standingFor(tx, backend, correctsSaleId, {
@@ -427,9 +428,17 @@ export async function recordCorrection(
   );
 
   // Filed by differences, the corrective could not carry the corrected customer.
-  if (corrected !== null && restatement === undefined) {
+  if (corrected !== null && restatement === undefined && input.counterpartyIfRestating !== true) {
     throw new AppError("sale.correction_unsupported", { saleId: correctsSaleId });
   }
+  const changed =
+    corrected !== null &&
+    restatement !== undefined &&
+    !sameStoredCustomer(corrected, latestCustomer!)
+      ? corrected
+      : null;
+  const customer = changed ?? latestCustomer;
+  const counterparty = customer === null ? null : storedCounterparty(customer);
 
   const verification = await backend.checkIntegrity(tx, input.nodeId);
   const pending: Array<{ error: AppError; severity: IncidentSeverity }> = [];
@@ -534,7 +543,7 @@ export async function recordCorrection(
           reason,
           rectifiesSaleId,
           restatement,
-          ...(corrected !== null && { customerChange: true as const }),
+          ...(changed !== null && { customerChange: true as const }),
           ...(supplyDay !== null && { operationDate: supplyDay }),
         },
   );
@@ -643,13 +652,12 @@ function correctedCustomer(
   latest: StoredCustomer,
   { given, address }: { given: Counterparty; address: string | undefined },
 ): StoredCustomer {
-  const checked = checkedCounterparty(backend, given);
-  requireRecipientAddress(address);
+  const { counterparty, customer } = checkedCustomer(backend, given, address);
   const named = storedCounterparty(latest);
-  if (named === null || !sameCustomer(named, checked)) {
+  if (named === null || !sameCustomer(named, counterparty)) {
     throw new AppError("sale.customer_different", { saleId });
   }
-  return storedCustomerOf(checked, address!);
+  return customer;
 }
 
 /**

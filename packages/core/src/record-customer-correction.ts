@@ -22,12 +22,10 @@ import { readCorrectionAdmission } from "./correction-history.js";
 import { correctionTargetFor, earlierCorrectionsOf, latestVersionOf } from "./correction-target.js";
 import { latestVersionFigures, type Figures } from "./restatement-figures.js";
 import {
-  checkedCounterparty,
+  checkedCustomer,
   customerOfVersion,
-  requireRecipientAddress,
   sameStoredCustomer,
   storedCounterparty,
-  storedCustomerOf,
   type StoredCustomer,
 } from "./counterparty.js";
 
@@ -128,9 +126,11 @@ export async function recordCustomerCorrection(
     input.counterparty,
   );
 
-  const counterparty = checkedCounterparty(backend, input.counterparty);
-  requireRecipientAddress(input.recipientAddress);
-  const customer = storedCustomerOf(counterparty, input.recipientAddress);
+  const { counterparty, customer } = checkedCustomer(
+    backend,
+    input.counterparty,
+    input.recipientAddress,
+  );
   // Compared as the insert below stores them, so a fix that changes nothing takes no number.
   if (sameStoredCustomer(customer, latest)) {
     throw new AppError("sale.customer_unchanged", { saleId: targetId });

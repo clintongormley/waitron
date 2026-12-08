@@ -160,6 +160,7 @@ describe("the Customer row of a give-back on a full invoice", () => {
     expect(text(row(el))).toBe("Customer: Acme Catering SL");
     await press(el, api);
     expect(asked(api)[0]!.customer).toEqual({ ...ACME, legalName: "Acme Catering SL" });
+    expect(asked(api)[0]!.customerShown).toEqual(ACME);
   });
 
   it("gives focus back to Change after Done", async () => {
@@ -226,21 +227,66 @@ describe("the Customer row of a give-back on a full invoice", () => {
     expect(row(el)).toBeNull();
   });
 
-  it("drops a corrected customer once a later preview offers no fix", async () => {
-    let fix: InvoiceRecipient | undefined = ACME;
-    const { el, api } = await mount(answering(() => fix));
-    await openSheet(el);
-    await fill(el, "legalName", "Acme Catering SL");
-    done(el).click();
-    await vi.waitFor(() => expect(sheet(el)).toBeNull());
-    fix = undefined;
-    await amountAgain(el, "4");
-    await vi.waitFor(() => expect(row(el)).toBeNull());
-    fix = ACME;
+  /** Corrects the name to Acme Catering SL, then follows Next with €4.00, which `fix` answers. */
+  async function correctedThenNoFix(fix: { now: InvoiceRecipient | undefined }) {
+    const mounted = await mount(answering(() => fix.now));
+    await openSheet(mounted.el);
+    await fill(mounted.el, "legalName", "Acme Catering SL");
+    done(mounted.el).click();
+    await vi.waitFor(() => expect(sheet(mounted.el)).toBeNull());
+    fix.now = undefined;
+    await amountAgain(mounted.el, "4");
+    await vi.waitFor(() => expect(row(mounted.el)).toBeNull());
+    return mounted;
+  }
+
+  it("keeps a corrected customer while a later preview offers no fix, and shows it again", async () => {
+    const fix: { now: InvoiceRecipient | undefined } = { now: ACME };
+    const { el, api } = await correctedThenNoFix(fix);
+    fix.now = ACME;
     await amountAgain(el, "5");
-    await vi.waitFor(() => expect(text(row(el))).toBe("Customer: Acme SL"));
+    await vi.waitFor(() => expect(text(row(el))).toBe("Customer: Acme Catering SL"));
+    await press(el, api);
+    expect(asked(api)[0]!.customer).toEqual({ ...ACME, legalName: "Acme Catering SL" });
+  });
+
+  it("sends no customer while the preview offers no fix", async () => {
+    const { el, api } = await correctedThenNoFix({ now: ACME });
     await press(el, api);
     expect(asked(api)[0]).not.toHaveProperty("customer");
+  });
+
+  it("drops a corrected customer once a later preview offers another fix", async () => {
+    const fix: { now: InvoiceRecipient | undefined } = { now: ACME };
+    const { el, api } = await correctedThenNoFix(fix);
+    const moved = { ...ACME, address: "Calle Real 2, 28013 Madrid, Madrid" };
+    fix.now = moved;
+    await amountAgain(el, "5");
+    await vi.waitFor(() => expect(text(row(el))).toBe("Customer: Acme SL"));
+    await openSheet(el);
+    expect(field(el, "address").value).toBe("Calle Real 2");
+    inSheet<HTMLElement>(el, "[data-customer-cancel]")!.click();
+    await vi.waitFor(() => expect(sheet(el)).toBeNull());
+    await press(el, api);
+    expect(asked(api)[0]).not.toHaveProperty("customer");
+  });
+
+  it("names each Change with the line it changes", async () => {
+    const { el } = await mount();
+    const label = (host: Element | null | undefined, selector: string) =>
+      host!
+        .shadowRoot!.querySelector(selector)!
+        .shadowRoot!.querySelector("button")!
+        .getAttribute("aria-label");
+    expect(
+      label(root(el).querySelector("till-corrective-choice"), "[data-corrective-change]"),
+    ).toBe("Change · Corrective invoice: printed on A4 · Office");
+    expect(
+      label(
+        root(el).querySelector("till-corrective-customer"),
+        "[data-corrective-customer-change]",
+      ),
+    ).toBe("Change · Customer: Acme SL");
   });
 
   it("refuses another tax number on its field and keeps the fields open", async () => {
@@ -264,7 +310,7 @@ describe("the Customer row of a give-back on a full invoice", () => {
     ["give_back.customer_not_correctable", "This refund cannot correct the customer's details."],
     [
       "sale.customer_fix_after_difference",
-      "An earlier refund keeps this invoice's customer details.",
+      "An earlier refund took money off this invoice, so its customer details cannot be corrected.",
     ],
   ])("shows the box's refusal %s of a press with a corrected customer", async (code, words) => {
     const api = answering();

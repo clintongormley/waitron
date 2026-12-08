@@ -19,6 +19,7 @@ import { GiveBackSession } from "../state/give-back.js";
 import { InvoiceCorrectionSession } from "../state/invoice-correction.js";
 import "./give-back-dialog.js";
 import type { TillGiveBackDialog } from "./give-back-dialog.js";
+import type { InvoiceRecipient } from "./invoice-details-fields.js";
 
 class GiveBackLeaveApp extends LitElement {
   /** What the next app's window reads. */
@@ -29,14 +30,17 @@ class GiveBackLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
   /** Where the next app's previews say a corrective full invoice goes; none when undefined. */
   static corrective: CorrectiveChoice | undefined = undefined;
+  /** The customer fix the next app's previews offer beside the corrective; none when undefined. */
+  static customerFix: InvoiceRecipient | undefined = undefined;
   readonly api = fakeGiveBackApi(GiveBackLeaveApp.view);
   constructor() {
     super();
-    const corrective = GiveBackLeaveApp.corrective;
+    const { corrective, customerFix } = GiveBackLeaveApp;
     if (corrective !== undefined)
       this.api.previewGiveBack.mockImplementation(async (_saleId, request) => ({
         ...previewFor(request),
         corrective,
+        ...(customerFix === undefined ? {} : { customerFix }),
       }));
   }
   readonly session = new GiveBackSession(SCOPE, this.api);
@@ -65,6 +69,7 @@ afterEach(() => {
   GiveBackLeaveApp.view = VIEW;
   GiveBackLeaveApp.fill = null;
   GiveBackLeaveApp.corrective = undefined;
+  GiveBackLeaveApp.customerFix = undefined;
 });
 
 async function mount() {
@@ -428,6 +433,90 @@ describe("the corrective invoice's way, in a window filled in after a cancel", (
     await userEvent.keyboard("{Escape}");
     await closed;
     expect((await question(app)).open).toBe(false);
+  });
+});
+
+describe("the Customer line, in a window filled in after a cancel", () => {
+  const customer = (form: TillGiveBackDialog) =>
+    form.shadowRoot!.querySelector("till-corrective-customer")!;
+  const sheetOf = (form: TillGiveBackDialog) =>
+    customer(form).shadowRoot!.querySelector("till-corrective-customer-sheet");
+  const nameIn = (sheet: Element) =>
+    sheet.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=legalName]")!;
+  /** Opens the Customer sheet and types `name` as the customer's name. */
+  async function sheetWithName(form: TillGiveBackDialog, name: string) {
+    await openRefundMethod(form);
+    await vi.waitFor(() =>
+      expect(
+        customer(form)?.shadowRoot?.querySelector("[data-corrective-customer-change]"),
+      ).toBeTruthy(),
+    );
+    customer(form)
+      .shadowRoot!.querySelector<HTMLElement>("[data-corrective-customer-change]")!
+      .click();
+    await vi.waitFor(() => expect(sheetOf(form)).not.toBeNull());
+    const sheet = sheetOf(form)!;
+    await sheet.updateComplete;
+    const field = nameIn(sheet);
+    await field.updateComplete;
+    await userEvent.fill(page.elementLocator(field.shadowRoot!.querySelector("input")!), name);
+    await sheet.updateComplete;
+    return sheet;
+  }
+  beforeEach(() => {
+    GiveBackLeaveApp.fill = { cancellationIds: ["cancel-1"], reasonId: "complaint" };
+    GiveBackLeaveApp.corrective = {
+      default: { medium: "a4", printerId: "office", printerName: "Office" },
+      printers: [{ id: "office", name: "Office", kind: "a4" }],
+      emailAvailable: false,
+      emailNeedsReceiptContact: false,
+    };
+    GiveBackLeaveApp.customerFix = {
+      taxId: "B12345674",
+      legalName: "Acme SL",
+      address: "Calle Mayor 1, 28013 Madrid, Madrid",
+      countryCode: "ES",
+    };
+  });
+
+  it("asks first once only the customer was corrected", async () => {
+    const { app, form } = await mount();
+    const sheet = await sheetWithName(form, "Acme Catering SL");
+    sheet.shadowRoot!.querySelector<HTMLElement>("[data-customer-done]")!.click();
+    await vi.waitFor(() => expect(sheetOf(form)).toBeNull());
+    await form.updateComplete;
+    expect(unload()).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    expect((await question(app)).open).toBe(true);
+    expect(app.closes).toBe(0);
+  });
+
+  it("Escape in the sheet with a name typed asks first, and Keep keeps the name", async () => {
+    const { app, form } = await mount();
+    const sheet = await sheetWithName(form, "Acme Catering SL");
+    await userEvent.keyboard("{Escape}");
+    const asked = await question(app);
+    expect(asked.open).toBe(true);
+    expect(sheetOf(form)).toBe(sheet);
+    asked.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
+    await vi.waitFor(() => expect(asked.open).toBe(false));
+    expect(sheetOf(form)).toBe(sheet);
+    expect(nameIn(sheet).value).toBe("Acme Catering SL");
+    expect(app.closes).toBe(0);
+  });
+
+  it("Escape in the sheet with a name typed and Discard closes only the sheet", async () => {
+    const { app, form } = await mount();
+    await sheetWithName(form, "Acme Catering SL");
+    await userEvent.keyboard("{Escape}");
+    const asked = await question(app);
+    expect(asked.open).toBe(true);
+    asked.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+    await vi.waitFor(() => expect(sheetOf(form)).toBeNull());
+    expect(text(customer(form).shadowRoot!.querySelector("[data-corrective-customer]"))).toBe(
+      "Customer: Acme SL",
+    );
+    expect(app.closes).toBe(0);
   });
 });
 

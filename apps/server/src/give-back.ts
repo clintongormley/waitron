@@ -202,7 +202,7 @@ async function checkResend(
         (ask.request.allocation !== undefined &&
           JSON.stringify(ask.request.allocation) !== JSON.stringify(part.allocation)) ||
         !sameCorrectiveDelivery(row.delivery, ask.request.correctiveDelivery) ||
-        !(await sameGiveBackCustomer(tx, row, ask.request.customer))
+        !sameGiveBackCustomer(row.customer, ask.request.customer)
       )
         throw new AppError("submission.id_reused", { submissionId: ask.ids.correction });
       if (row.allocation !== null && counted.length === 0) {

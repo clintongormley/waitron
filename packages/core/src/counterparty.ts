@@ -75,6 +75,18 @@ export function requireRecipientAddress(address: string | null | undefined): voi
   }
 }
 
+/** `counterparty` at `address`, checked (`checkedCounterparty`, `requireRecipientAddress`): as the
+ * regime takes them, and as a sale naming them stores them. */
+export function checkedCustomer(
+  backend: FiscalBackend,
+  counterparty: Counterparty,
+  address: string | null | undefined,
+): { counterparty: Counterparty; customer: StoredCustomer } {
+  const checked = checkedCounterparty(backend, counterparty);
+  requireRecipientAddress(address);
+  return { counterparty: checked, customer: storedCustomerOf(checked, address!) };
+}
+
 /** A sale row's stored recipient, as the `Counterparty` it was recorded with; null when it names
  * none. Throws when the row names a tax number without the customer's name, country or address. */
 export function storedCounterparty(row: StoredCustomer): Counterparty | null {

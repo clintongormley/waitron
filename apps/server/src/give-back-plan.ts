@@ -1,4 +1,4 @@
-import { shareByMenuPrice } from "@waitron/core";
+import { shareByMenuPrice, type StoredCustomer } from "@waitron/core";
 import type { InvoiceCorrectionAllocation, Transaction } from "@waitron/db";
 import type { FiscalBackend, TrustedReading } from "@waitron/fiscal";
 import { holds, type PersonAuthority } from "@waitron/identity";
@@ -21,9 +21,14 @@ import {
   checkGiveBackCustomer,
   customerFixOffer,
   plannedCorrectionChange,
+  type GiveBackCustomer,
 } from "./give-back-customer.js";
 import { correctionSelection } from "./invoice-correction-legs.js";
-import { checkedInvoiceRecipient, type InvoiceRecipient } from "./invoice-selection.js";
+import {
+  checkedInvoiceRecipient,
+  storedInvoiceRecipient,
+  type InvoiceRecipient,
+} from "./invoice-selection.js";
 import {
   checkCorrectiveDelivery,
   parseCorrectiveDelivery,
@@ -71,8 +76,11 @@ export interface GiveBackRequest {
   /** Where the corrective full invoice goes, as staff chose it or, `byDefault`, kept the form's;
    * only for a give-back that files one. */
   correctiveDelivery?: CorrectiveDelivery;
-  /** The customer as corrected, for a give-back that restates a full invoice. */
+  /** The customer as corrected, for a give-back that restates a full invoice; sent with
+   * `customerShown`. */
   customer?: InvoiceRecipient;
+  /** The customer the preview showed (`GiveBackPlan.customerFix`), which `customer` corrects. */
+  customerShown?: InvoiceRecipient;
 }
 
 export type GiveBackPart =
@@ -177,6 +185,8 @@ export function parseGiveBackRequest(
     Object.values(allocation).some(({ count }) => count > 0)
   )
     throw invalid("allocation");
+  if ((body.customer === undefined) !== (body.customerShown === undefined))
+    throw invalid("customerShown");
   return {
     purpose,
     amount: body.amount as string,
@@ -195,7 +205,33 @@ export function parseGiveBackRequest(
     ...(body.customer === undefined
       ? {}
       : { customer: checkedInvoiceRecipient(backend, body.customer) }),
+    ...(body.customerShown === undefined
+      ? {}
+      : { customerShown: shownCustomer(body.customerShown) }),
   };
+}
+
+const STRING_FIELDS = ["taxId", "legalName", "countryCode", "address"] as const;
+const IDENTIFIER_FIELDS = ["identifierType", "identifierCountryCode"] as const;
+
+/** `value` as the customer a preview showed, refused unless it has their shape; compared as sent. */
+function shownCustomer(value: unknown): InvoiceRecipient {
+  if (typeof value !== "object" || value === null || Array.isArray(value))
+    throw invalid("customerShown");
+  const fields = value as Record<string, unknown>;
+  if (
+    STRING_FIELDS.some((key) => typeof fields[key] !== "string") ||
+    IDENTIFIER_FIELDS.some((key) => fields[key] !== undefined && typeof fields[key] !== "string")
+  )
+    throw invalid("customerShown");
+  return value as InvoiceRecipient;
+}
+
+/** The corrected customer `request` carries with the customer its preview showed, if any. */
+export function customerAsked(request: GiveBackRequest): GiveBackCustomer | undefined {
+  return request.customer === undefined || request.customerShown === undefined
+    ? undefined
+    : { customer: request.customer, shown: request.customerShown };
 }
 
 function refusal(reason: WaitReason): AppError {
@@ -253,7 +289,7 @@ export async function planGiveBack(
   body: object,
 ): Promise<GiveBackPlan> {
   const request = parseGiveBackRequest(body as Record<string, unknown>, deps.backend);
-  const { plan, rights, filesFullCorrective } = await planWithRights(
+  const { plan, rights, fullCorrection, latestCustomer } = await planWithRights(
     tx,
     deps,
     cfg,
@@ -262,25 +298,26 @@ export async function planGiveBack(
     who.device,
     request,
   );
-  const correction = plan.parts.find((part) => part.kind === "correction");
   const fix =
-    filesFullCorrective && correction !== undefined
-      ? await customerFixOffer(tx, saleId, () =>
-          plannedCorrectionChange(
-            tx,
-            deps.backend,
-            cfg.nodeId,
-            saleId,
-            correctionPartSelection(correction).selection,
-          ),
-        )
-      : null;
+    fullCorrection === undefined
+      ? null
+      : latestCustomer !== undefined
+        ? storedInvoiceRecipient(latestCustomer)
+        : await customerFixOffer(tx, saleId, () =>
+            plannedCorrectionChange(
+              tx,
+              deps.backend,
+              cfg.nodeId,
+              saleId,
+              correctionPartSelection(fullCorrection).selection,
+            ),
+          );
   return {
     ...plan,
     needs: rights.filter(
       (right) => (right === "sale.refund" && request.cashInstead) || !holds(who.authority, right),
     ),
-    ...(filesFullCorrective && who.device !== null
+    ...(fullCorrection !== undefined && who.device !== null
       ? { corrective: await readCorrectiveChoice(tx, deps, cfg, who.device, saleId) }
       : {}),
     ...(fix === null ? {} : { customerFix: fix }),
@@ -322,8 +359,11 @@ export async function planWithRights(
 ): Promise<{
   plan: Omit<GiveBackPlan, "needs" | "corrective">;
   rights: GiveBackRight[];
-  /** The give-back files a corrective full invoice. */
-  filesFullCorrective: boolean;
+  /** The correction part, when it files a corrective full invoice. */
+  fullCorrection: GiveBackPart | undefined;
+  /** The customer the invoice's latest version names, when `request` carried a corrected one
+   * that passed its checks. */
+  latestCustomer: StoredCustomer | undefined;
   /** The sale of the way's first payment: for a card, the sale its refund is recorded on. */
   paidOn: string;
 }> {
@@ -495,15 +535,17 @@ export async function planWithRights(
   if (extra > 0) parts.push({ kind: "extra", amount: centsToDecimal(extra), way: way.way });
   if (correction !== undefined) parts.push(correction);
 
-  const filesFullCorrective = correction !== undefined && facts.fullInvoice;
+  const fullCorrection = facts.fullInvoice ? correction : undefined;
   // Checked before anything is written.
   if (request.correctiveDelivery !== undefined) {
-    if (!filesFullCorrective || device === null) throw invalid("correctiveDelivery");
+    if (fullCorrection === undefined || device === null) throw invalid("correctiveDelivery");
     await checkCorrectiveDelivery(tx, deps, cfg, device, saleId, request.correctiveDelivery);
   }
-  if (request.customer !== undefined) {
-    if (!filesFullCorrective) throw invalid("customer");
-    await checkGiveBackCustomer(
+  const asked = customerAsked(request);
+  let latestCustomer: StoredCustomer | undefined;
+  if (asked !== undefined) {
+    if (fullCorrection === undefined) throw invalid("customer");
+    latestCustomer = await checkGiveBackCustomer(
       tx,
       saleId,
       await plannedCorrectionChange(
@@ -511,9 +553,9 @@ export async function planWithRights(
         deps.backend,
         cfg.nodeId,
         saleId,
-        correctionPartSelection(correction!).selection,
+        correctionPartSelection(fullCorrection).selection,
       ),
-      request.customer,
+      asked,
     );
   }
   const rights = rightsFor({
@@ -529,7 +571,8 @@ export async function planWithRights(
   return {
     plan: { parts, leftUnderWay: centsToDecimal(leftUnderWay), manual: way.manual },
     rights,
-    filesFullCorrective,
+    fullCorrection,
+    latestCustomer,
     paidOn: tenders[0]!.saleId,
   };
 }

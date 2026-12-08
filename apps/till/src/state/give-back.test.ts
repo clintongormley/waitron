@@ -130,6 +130,30 @@ it("sends a lost answer again with the same ids, also after reopening, then forg
   expect(reopened.read("sale-1")).toBeNull();
 });
 
+it("sends a corrected customer with the customer its preview showed, again unchanged after a lost answer", async () => {
+  const api = fakeApi();
+  api.giveBack.mockRejectedValueOnce(new TypeError("lost answer"));
+  const customerShown = {
+    taxId: "B12345674",
+    legalName: "Acme SL",
+    address: "Calle Mayor 1, 28013 Madrid, Madrid",
+    countryCode: "ES",
+  };
+  const fixing = {
+    ...ask,
+    request: {
+      ...request,
+      customer: { ...customerShown, legalName: "Acme Catering SL" },
+      customerShown,
+    },
+  };
+  await expect(new GiveBackSession(scope, api).submit("sale-1", fixing)).rejects.toThrow();
+
+  await new GiveBackSession(scope, api).resend("sale-1");
+
+  for (const index of [0, 1]) expect(sent(api, index).request).toEqual(fixing.request);
+});
+
 it("pressing again with the same request after a lost answer reuses its ids", async () => {
   const api = fakeApi();
   api.giveBack.mockRejectedValueOnce(new TypeError("lost answer"));

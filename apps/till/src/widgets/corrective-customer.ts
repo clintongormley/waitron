@@ -10,11 +10,13 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "./invoice-details-fields.js";
 import {
   detailsAction,
+  invoiceDetailsFieldsStyles,
   type InvoiceRecipient,
   type TillInvoiceDetailsFields,
 } from "./invoice-details-fields.js";
+import { invoiceFormMessage } from "./invoice-form-layout.js";
 import { trackDialog } from "./track-dialog.js";
-import { ChangeLine, changeLineStyles } from "./change-line.js";
+import { ChangeRow, changeRowStyles } from "./change-row.js";
 import { codeMessage } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 import { chosenDelivery, correctiveLine, withCorrective } from "./corrective-choice.js";
@@ -34,31 +36,38 @@ const RECIPIENT_KEYS = [
 const sameDetails = (a: InvoiceRecipient, b: InvoiceRecipient) =>
   RECIPIENT_KEYS.every((key) => (a[key] ?? null) === (b[key] ?? null));
 
-/** What a press sends for `request` beside its preview's `answer`: the corrective's way, and the
- * customer as staff corrected them, unless they read as the invoice already names them. */
+/** What a press sends for `request` beside its preview's `answer`: the corrective's way, and,
+ * while the preview offers a customer fix, the customer as staff corrected them with the fix they
+ * started from, unless they read as the invoice already names them. */
 export function pressedRequest<T extends object>(
   request: T,
   answer: GiveBackPreview,
   draft: Draft,
-): T & { customer?: InvoiceRecipient } {
+): T & { customer?: InvoiceRecipient; customerShown?: InvoiceRecipient } {
   const pressed = withCorrective(request, answer.corrective, draft.corrective);
   const { customer } = draft;
-  if (
-    customer === null ||
-    (answer.customerFix !== undefined && sameDetails(customer, answer.customerFix))
-  )
-    return pressed;
-  return { ...pressed, customer };
+  const shown = answer.customerFix;
+  if (customer === null || shown === undefined || sameDetails(customer, shown)) return pressed;
+  return { ...pressed, customer, customerShown: shown };
 }
 
-/** `draft` without a corrected customer once a preview offers no fix. */
-export const keptCustomer = (
-  draft: Draft,
-  shown: { answer: GiveBackPreview } | { refusal: unknown },
-): Draft =>
-  "answer" in shown && shown.answer.customerFix === undefined && draft.customer !== null
-    ? { ...draft, customer: null }
-    : draft;
+/** The customer fix the give-back form's previews last offered, which a corrected customer
+ * started from. */
+export class OfferedCustomerFix {
+  #offered?: InvoiceRecipient;
+
+  /** `draft` once `shown` arrives. A corrected customer stays while a preview offers no fix, so the
+   * Customer line shows it again when the fix is offered again; another fix drops it. */
+  kept(draft: Draft, shown: { answer: GiveBackPreview } | { refusal: unknown }): Draft {
+    const fix = "answer" in shown ? shown.answer.customerFix : undefined;
+    if (fix === undefined) return draft;
+    const from = this.#offered;
+    this.#offered = fix;
+    return draft.customer !== null && (from === undefined || !sameDetails(from, fix))
+      ? { ...draft, customer: null }
+      : draft;
+  }
+}
 
 /** The give-back form's corrective block: where the corrective goes, then the Customer line. */
 export function correctiveBlock(
@@ -75,7 +84,7 @@ export function correctiveBlock(
 }
 
 /** The give-back form's Customer line, when the give-back may correct the invoice's customer. */
-export function correctiveCustomerLine(
+function correctiveCustomerLine(
   fix: InvoiceRecipient | undefined,
   corrected: InvoiceRecipient | null,
   onCorrect: (customer: InvoiceRecipient) => void,
@@ -95,12 +104,12 @@ export function correctiveCustomerLine(
  * `corrective-customer` with the customer as staff corrected them. */
 @customElement("till-corrective-customer")
 export class TillCorrectiveCustomer extends LitElement {
-  static override styles = [baseStyles, changeLineStyles];
+  static override styles = [baseStyles, changeRowStyles];
   /** The customer the invoice names. */
   @property({ attribute: false }) invoiceCustomer!: InvoiceRecipient;
   /** The customer as the press would name them. */
   @property({ attribute: false }) customer!: InvoiceRecipient;
-  readonly #line = new ChangeLine(this, {
+  readonly #line = new ChangeRow(this, {
     text: literal`data-corrective-customer`,
     change: literal`data-corrective-customer-change`,
   });
@@ -128,6 +137,7 @@ export class TillCorrectiveCustomer extends LitElement {
             void this.#line.close();
           }}
         ></till-corrective-customer-sheet>`,
+      { button: t("give_back.corrective_change") },
     );
   }
 }
@@ -139,6 +149,7 @@ export class TillCorrectiveCustomer extends LitElement {
 export class TillCorrectiveCustomerSheet extends LitElement {
   static override styles = [
     baseStyles,
+    invoiceDetailsFieldsStyles,
     css`
       .fields {
         display: flex;
@@ -214,7 +225,9 @@ export class TillCorrectiveCustomerSheet extends LitElement {
             if (event.key === "Enter") event.stopPropagation();
           }}
         ></till-invoice-details-fields>
-        <wt-form-actions .error=${action.failed || this.refusal !== "" ? t("form.fix_fields") : ""}>
+        <wt-form-actions
+          .error=${invoiceFormMessage(this.#fields(), action.failed, this.refusal, "taxId")}
+        >
           <wt-button
             slot="cancel"
             variant="secondary"

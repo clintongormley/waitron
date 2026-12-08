@@ -8,7 +8,8 @@ import { correctiveRecipientsOf } from "@waitron/fiscal-verifactu/test/invoice-r
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { saleId as brandSaleId } from "@waitron/shared";
 import { refundProvidersOf } from "./bill-refunds.js";
-import type { GiveBackRequest } from "./give-back-plan.js";
+import type { GiveBackPart, GiveBackRequest } from "./give-back-plan.js";
+import { openCorrectionPart, parseGiveBackWrite } from "./give-back-press.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
@@ -51,6 +52,11 @@ const FIXED = {
   legalName: "Harbour Foods Ltd",
   address: "4 Quay Street, 28013 Madrid, Madrid",
 };
+/** A press carrying `customer`, corrected from the customer the preview showed, Harbour Foods. */
+const fixing = (customer: typeof HARBOUR = FIXED) => ({ customer, customerShown: HARBOUR });
+
+/** Harbour Foods at another address, as Change customer corrects them. */
+const MOVED = { ...HARBOUR, address: "9 Dock Road, 28013 Madrid, Madrid" };
 
 const supervisor = () => ({ personId: venue.adminId, pin: "1234" });
 const fullInvoice = async (...parts: fixture.Part[]) =>
@@ -69,6 +75,12 @@ const press = (saleId: string, body: object) =>
   send(venue.app, adminCookie, "POST", `/api/transactions/${saleId}/give-back`, body);
 
 const recipientsOf = (saleId: string) => correctiveRecipientsOf(venue.db, saleId);
+
+const changeCustomer = (saleId: string, recipient: typeof HARBOUR) =>
+  send(venue.app, adminCookie, "POST", `/api/transactions/${saleId}/customer-change`, {
+    submissionId: randomUUID(),
+    recipient,
+  });
 
 function moneyOf(saleId: string) {
   return venue.db.all<{ applied: number; state: string }>(
@@ -106,10 +118,7 @@ describe("Give money back carrying a corrected customer", () => {
   it("files one R1 'S' restating the figures and naming the corrected customer", async () => {
     const saleId = await fullInvoice({ cash: "37.00" });
 
-    const answer = await press(
-      saleId,
-      await bodyFor(saleId, ask("goodwill", "5.00", { customer: FIXED })),
-    );
+    const answer = await press(saleId, await bodyFor(saleId, ask("goodwill", "5.00", fixing())));
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(recipientsOf(saleId)).toEqual([
@@ -151,7 +160,7 @@ describe("Give money back carrying a corrected customer", () => {
     venue.card.scriptNextRefund({ made: false, answer: { kind: "uncertain", reason: "network" } });
     const answer = await press(
       saleId,
-      await bodyFor(saleId, ask("goodwill", "10.00", { way: card, customer: FIXED })),
+      await bodyFor(saleId, ask("goodwill", "10.00", { way: card, ...fixing() })),
     );
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(recipientsOf(saleId)).toEqual([]);
@@ -188,7 +197,7 @@ describe("Give money back carrying a corrected customer", () => {
     const way = fixture.tenderOf(venue, saleId, "card");
     const answer = await press(
       saleId,
-      await bodyFor(saleId, ask("goodwill", "25.00", { way, customer: FIXED })),
+      await bodyFor(saleId, ask("goodwill", "25.00", { way, ...fixing() })),
     );
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(recipientsOf(saleId)).toEqual([]);
@@ -218,7 +227,7 @@ describe("Give money back carrying a corrected customer", () => {
     const saleId = await fullInvoice({ reader: "37.00" });
     const way = fixture.tenderOf(venue, saleId, "card");
     const body = await bodyFor(saleId, ask("goodwill", "5.00", { way }), {
-      customer: { ...FIXED, taxId: "A58818501" },
+      ...fixing({ ...FIXED, taxId: "A58818501" }),
     });
 
     expect((await press(saleId, body)).status).toBe(409);
@@ -227,7 +236,7 @@ describe("Give money back carrying a corrected customer", () => {
 
   it("refuses a give-back of everything left carrying a customer before any money moves", async () => {
     const saleId = await fullInvoice({ cash: "37.00" });
-    const body = await bodyFor(saleId, ask("goodwill", "37.00"), { customer: FIXED });
+    const body = await bodyFor(saleId, ask("goodwill", "37.00"), fixing());
 
     await expectRefusedBeforeMoney(saleId, body, "give_back.customer_not_correctable");
   });
@@ -235,7 +244,7 @@ describe("Give money back carrying a corrected customer", () => {
   it("refuses a customer the refund's corrective could not restate before the card reader is asked", async () => {
     const saleId = await fullInvoice({ reader: "37.00" });
     const way = fixture.tenderOf(venue, saleId, "card");
-    const body = await bodyFor(saleId, ask("goodwill", "36.95", { way }), { customer: FIXED });
+    const body = await bodyFor(saleId, ask("goodwill", "36.95", { way }), fixing());
 
     expect((await press(saleId, body)).status).toBe(409);
     await expectRefusedBeforeMoney(saleId, body, "give_back.customer_not_correctable");
@@ -243,10 +252,7 @@ describe("Give money back carrying a corrected customer", () => {
 
   it("files by differences naming the invoice's customer when the money back could not be restated", async () => {
     const saleId = await fullInvoice({ cash: "36.95" }, { reader: "0.05" });
-    const answer = await press(
-      saleId,
-      await bodyFor(saleId, ask("goodwill", "36.99", { customer: FIXED })),
-    );
+    const answer = await press(saleId, await bodyFor(saleId, ask("goodwill", "36.99", fixing())));
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const [row] = await correctionsOf(saleId);
     const [open] = venue.db.all<{ id: string }>(
@@ -280,7 +286,7 @@ describe("Give money back carrying a corrected customer", () => {
     await seedFullInvoiceCorrection(venue, brandSaleId(saleId), "3.00", {
       sessionId: await adminSessionOf(venue),
     });
-    const body = await bodyFor(saleId, ask("goodwill", "5.00"), { customer: FIXED });
+    const body = await bodyFor(saleId, ask("goodwill", "5.00"), fixing());
     const filed = recipientsOf(saleId);
 
     const answer = await press(saleId, body);
@@ -293,7 +299,7 @@ describe("Give money back carrying a corrected customer", () => {
 
   it("refuses a customer on a receipt before any money moves", async () => {
     const saleId = await receiptSale();
-    const body = await bodyFor(saleId, ask("goodwill", "5.00"), { customer: FIXED });
+    const body = await bodyFor(saleId, ask("goodwill", "5.00"), fixing());
 
     const answer = await press(saleId, body);
 
@@ -305,12 +311,12 @@ describe("Give money back carrying a corrected customer", () => {
     expect(await correctionsOf(saleId)).toEqual([]);
   });
 
-  it("files as without one a customer the invoice already names, storing none", async () => {
+  it("files as without one a customer the invoice already names, storing them as sent", async () => {
     const saleId = await fullInvoice({ cash: "37.00" });
 
     const answer = await press(
       saleId,
-      await bodyFor(saleId, ask("goodwill", "5.00", { customer: HARBOUR })),
+      await bodyFor(saleId, ask("goodwill", "5.00", fixing(HARBOUR))),
     );
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
@@ -320,12 +326,17 @@ describe("Give money back carrying a corrected customer", () => {
         customers: [{ name: "Harbour Foods", taxId: HARBOUR.taxId }],
       }),
     ]);
-    expect((await correctionsOf(saleId)).map((row) => row.customer)).toEqual([null]);
+    const [row] = await correctionsOf(saleId);
+    expect(row!.customer).toEqual(HARBOUR);
+    expect(await storedCustomerOf(row!.corrective!)).toEqual({
+      legalName: HARBOUR.legalName,
+      address: HARBOUR.address,
+    });
   });
 
   it("answers a resend with the same customer as the first, and refuses one naming another", async () => {
     const saleId = await fullInvoice({ cash: "37.00" });
-    const body = await bodyFor(saleId, ask("goodwill", "5.00", { customer: FIXED }));
+    const body = await bodyFor(saleId, ask("goodwill", "5.00", fixing()));
     const first = await press(saleId, body);
     expect(first.status, JSON.stringify(first.json)).toBe(200);
 
@@ -340,12 +351,130 @@ describe("Give money back carrying a corrected customer", () => {
 
   it("answers a resend of a customer the invoice already names as the first", async () => {
     const saleId = await fullInvoice({ cash: "37.00" });
-    const body = await bodyFor(saleId, ask("goodwill", "5.00", { customer: HARBOUR }));
+    const body = await bodyFor(saleId, ask("goodwill", "5.00", fixing(HARBOUR)));
     const first = await press(saleId, body);
     expect(first.status, JSON.stringify(first.json)).toBe(200);
 
     expect(await press(saleId, body)).toEqual(first);
     expect(recipientsOf(saleId)).toHaveLength(1);
+  });
+
+  it.each([
+    ["the invoice's own details", fixing(HARBOUR)],
+    ["a corrected customer", fixing()],
+    ["no customer", {}],
+  ])(
+    "answers a resend naming %s as the first after a declined card leg and a later change of customer",
+    async (_, carried) => {
+      const saleId = await fullInvoice({ reader: "37.00" });
+      const way = fixture.tenderOf(venue, saleId, "card");
+      const body = await bodyFor(saleId, ask("goodwill", "5.00", { way, ...carried }));
+      venue.card.scriptNextRefund({ made: "failed", answer: "made" });
+      const first = await press(saleId, body);
+      expect(first.status, JSON.stringify(first.json)).toBe(200);
+      expect(first.json).toMatchObject({ parts: [{ kind: "correction", state: "failed" }] });
+      expect(await press(saleId, body)).toEqual(first);
+
+      const moved = await changeCustomer(saleId, MOVED);
+      expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+
+      expect(await press(saleId, body)).toEqual(first);
+    },
+  );
+
+  it("refuses give_back.changed when the invoice's customer was corrected after the preview, writing nothing", async () => {
+    const saleId = await fullInvoice({ cash: "37.00" });
+    const body = await bodyFor(saleId, ask("goodwill", "5.00"));
+    const moved = await changeCustomer(saleId, MOVED);
+    expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+    const filed = recipientsOf(saleId);
+
+    const answer = await press(saleId, {
+      ...body,
+      ...fixing({ ...HARBOUR, legalName: "Harbour Foods Ltd" }),
+    });
+
+    expect(answer.json).toMatchObject({ code: "give_back.changed" });
+    expect(moneyOf(saleId)).toEqual([]);
+    expect(await correctionsOf(saleId)).toEqual([]);
+    expect(recipientsOf(saleId)).toEqual(filed);
+  });
+
+  it.each([
+    ["customer", { customer: FIXED }],
+    ["customerShown", { customerShown: HARBOUR }],
+  ])("refuses %s sent without the other before any money moves", async (_, more) => {
+    const saleId = await fullInvoice({ cash: "37.00" });
+    const body = { ...(await bodyFor(saleId, ask("goodwill", "5.00"))), ...more };
+
+    const answer = await press(saleId, body);
+
+    expect(answer.json).toMatchObject({
+      code: "management.request_invalid",
+      params: { field: "customerShown" },
+    });
+    expect(moneyOf(saleId)).toEqual([]);
+    expect(await correctionsOf(saleId)).toEqual([]);
+  });
+});
+
+describe("the transaction that opens a reader press's correction checks its customer again", () => {
+  /** Opens the correction `body` (checked at its preview) previewed, as a reader press's part does
+   * in the transaction that then reserves its card refund. */
+  async function openAsPressed(saleId: string, body: { expected: GiveBackPart[] }) {
+    const pressed = parseGiveBackWrite(body as unknown as Record<string, unknown>, venue.backend);
+    const part = body.expected.find((row) => row.kind === "correction")!;
+    const deps = {
+      db: venue.db,
+      backend: venue.backend,
+      clock: venue.clock,
+      admission: testTradingAdmission(),
+    };
+    return inTx(venue, (tx) =>
+      openCorrectionPart(
+        tx,
+        deps,
+        venue.cfg,
+        venue.clock.now(),
+        brandSaleId(saleId),
+        pressed,
+        part,
+        {
+          personId: venue.adminId,
+          authorization: {
+            authorizedBy: venue.adminId,
+            permission: "sale.rectify",
+            viaOverride: false,
+          },
+        },
+      ),
+    );
+  }
+
+  it("refusing a fix a correction by differences filed since the press check rules out, opening nothing", async () => {
+    const saleId = await fullInvoice({ cash: "36.95" }, { reader: "0.05" });
+    const way = fixture.tenderOf(venue, saleId, "card");
+    const body = await bodyFor(saleId, ask("goodwill", "0.01", { way, ...fixing() }));
+    const other = await press(saleId, await bodyFor(saleId, ask("goodwill", "36.95")));
+    expect(other.status, JSON.stringify(other.json)).toBe(200);
+    const filed = recipientsOf(saleId);
+    expect(filed).toEqual([expect.objectContaining({ by: "differences" })]);
+
+    await expect(openAsPressed(saleId, body)).rejects.toMatchObject({
+      code: "sale.customer_fix_after_difference",
+    });
+    expect(await correctionsOf(saleId)).toHaveLength(1);
+    expect(recipientsOf(saleId)).toEqual(filed);
+  });
+
+  it("refusing give_back.changed when the customer was corrected since the press check, opening nothing", async () => {
+    const saleId = await fullInvoice({ reader: "37.00" });
+    const way = fixture.tenderOf(venue, saleId, "card");
+    const body = await bodyFor(saleId, ask("goodwill", "5.00", { way, ...fixing() }));
+    expect((await changeCustomer(saleId, MOVED)).status).toBe(200);
+
+    await expect(openAsPressed(saleId, body)).rejects.toMatchObject({ code: "give_back.changed" });
+    expect(await correctionsOf(saleId)).toEqual([]);
   });
 });
 
@@ -392,7 +521,7 @@ describe("the rest a reader's pending extra leaves", () => {
     const way = fixture.tenderOf(venue, saleId, "card");
     const body = await bodyFor(
       saleId,
-      ask("goodwill", "10.00", { extra: "3.00", way, customer: FIXED }),
+      ask("goodwill", "10.00", { extra: "3.00", way, ...fixing() }),
     );
     venue.card.scriptNextRefund({ made: false, answer: { kind: "uncertain", reason: "network" } });
 
@@ -405,6 +534,7 @@ describe("the rest a reader's pending extra leaves", () => {
       extra: "0.00",
       way,
       customer: FIXED,
+      customerShown: HARBOUR,
     });
   });
 });

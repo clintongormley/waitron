@@ -16,7 +16,7 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { trackDialog } from "./track-dialog.js";
-import { ChangeLine, changeLineStyles } from "./change-line.js";
+import { ChangeRow, changeRowStyles } from "./change-row.js";
 import { t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { byDefaultThenName } from "../state/printer-order.js";
@@ -128,34 +128,41 @@ const WAY_WORDS = {
 } as const satisfies Record<WayDocument, Record<string, StringKey>>;
 
 /** The printer's name is drawn in one piece with the word before it (the dot), so a wrapping line
- * never leaves the name alone on the next line. */
+ * never leaves the name alone on the next line; `plain` gives the words as one string. */
 function printedOn(
   printer: { name: string; kind: "a4" | "receipt" },
   words: (typeof WAY_WORDS)[WayDocument],
+  plain: boolean,
 ): string | TemplateResult {
   if (printer.kind === "receipt" && printer.name === "") return t(words.receipt);
-  const [before = "", after = ""] = t(
-    printer.kind === "receipt" ? words.receiptOn : words.a4,
-  ).split("{printer}");
+  const sentence = t(printer.kind === "receipt" ? words.receiptOn : words.a4);
+  if (plain) return sentence.replace("{printer}", () => printer.name);
+  const [before = "", after = ""] = sentence.split("{printer}");
   const lead = before.trimEnd();
   const cut = lead.lastIndexOf(" ") + 1;
   return html`${lead.slice(0, cut)}<span class="kept">${lead.slice(cut)} ${printer.name}</span
     >${after}`;
 }
 
+type WayArgs = [CorrectiveChoice, CorrectiveDelivery | null, CorrectiveMemory, WayDocument];
+function wayText(...args: [...WayArgs, plain: true]): string;
+function wayText(...args: [...WayArgs, plain?: false]): string | TemplateResult;
 function wayText(
   choice: CorrectiveChoice,
   chosen: CorrectiveDelivery | null,
   memory: CorrectiveMemory,
   document: WayDocument,
+  plain = false,
 ): string | TemplateResult {
   const words = WAY_WORDS[document];
   if (chosen?.medium === "email")
     return t(words.emailed).replace("{address}", () => chosen.recipient);
-  if (chosen?.medium === "print") return printedOn(memory.printers.get(chosen.printerId)!, words);
+  if (chosen?.medium === "print")
+    return printedOn(memory.printers.get(chosen.printerId)!, words, plain);
   const way = choice.default;
   if (way === null) return t(words.notSent);
-  if (way.medium !== "email") return printedOn({ name: way.printerName, kind: way.medium }, words);
+  if (way.medium !== "email")
+    return printedOn({ name: way.printerName, kind: way.medium }, words, plain);
   return way.recipient === null
     ? t(words.emailedCustomer)
     : t(words.emailed).replace("{address}", () => way.recipient!);
@@ -191,7 +198,7 @@ export function correctiveLine(
 export class TillCorrectiveChoice extends LitElement {
   static override styles = [
     baseStyles,
-    changeLineStyles,
+    changeRowStyles,
     css`
       .kept {
         display: inline-block;
@@ -210,7 +217,7 @@ export class TillCorrectiveChoice extends LitElement {
   @property({ attribute: false }) document: WayDocument = "corrective";
   /** The box's refusal of the chosen way, or that the latest preview no longer offers it. */
   @property() error = "";
-  readonly #line = new ChangeLine(this, {
+  readonly #line = new ChangeRow(this, {
     text: literal`data-corrective-way`,
     change: literal`data-corrective-change`,
   });
@@ -241,6 +248,8 @@ export class TillCorrectiveChoice extends LitElement {
           }}
         ></till-corrective-sheet>`,
       {
+        button: t("give_back.corrective_change"),
+        label: wayText(this.choice, this.chosen, this.memory, this.document, true),
         changeable: this.choice.printers.length > 0 || this.choice.emailAvailable,
         below:
           this.error === ""

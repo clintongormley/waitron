@@ -16,14 +16,15 @@ import type { SentCorrective } from "./corrective-delivery.js";
 import { invalid } from "./bill-allocation.js";
 import {
   correctionPartSelection,
+  customerAsked,
   parseDishAllocation,
   parseGiveBackRequest,
   pickedValue,
   type GiveBackPart,
   type GiveBackRequest,
 } from "./give-back-plan.js";
-import { splitOf } from "./correction-change.js";
-import { storedGiveBackCustomer } from "./give-back-customer.js";
+import { correctionChangeOf, splitOf } from "./correction-change.js";
+import { checkGiveBackCustomer } from "./give-back-customer.js";
 import { readFacts, reasonOf, type GiveBackDeps, type WaitReason } from "./give-back-read.js";
 import { perDatabase } from "./live-in-process.js";
 import { readCorrectionLegs } from "./invoice-correction-legs.js";
@@ -245,7 +246,8 @@ function restOf(ask: GiveBackWrite, answer: GiveBackOutcome["parts"]): GiveBackR
       .reduce((total, part) => total + part.amount, 0);
   const amount = sum(["refund", "correction"]);
   const extra = sum(["extra"]);
-  const { purpose, lineIds, way, correctiveDelivery, customer, portionCounts } = ask.request;
+  const { purpose, lineIds, way, correctiveDelivery, portionCounts } = ask.request;
+  const asked = customerAsked(ask.request);
   const allocation = left.find((part) => part.kind === "correction")?.allocation;
   if (amount === 0) return { purpose: "extra", amount: centsToDecimal(extra), extra: "0.00", way };
   return {
@@ -256,8 +258,8 @@ function restOf(ask: GiveBackWrite, answer: GiveBackOutcome["parts"]): GiveBackR
     ...(correctiveDelivery !== undefined && left.some((part) => part.kind === "correction")
       ? { correctiveDelivery }
       : {}),
-    ...(customer !== undefined && left.some((part) => part.kind === "correction")
-      ? { customer }
+    ...(asked !== undefined && left.some((part) => part.kind === "correction")
+      ? { customer: asked.customer, customerShown: asked.shown }
       : {}),
     amount: centsToDecimal(amount),
     extra: centsToDecimal(extra),
@@ -365,7 +367,11 @@ export async function openCorrectionPart(
     }
   }
   const split = await previewInvoiceCorrection(tx, deps.backend, cfg, reading, saleId, selection);
-  const customer = await storedGiveBackCustomer(tx, saleId, ask.request.customer);
+  // Checked again where the correction opens: a reader's press opens it, and reserves its card
+  // refund, in a transaction of its own after the press's.
+  const asked = customerAsked(ask.request);
+  if (asked !== undefined)
+    await checkGiveBackCustomer(tx, saleId, correctionChangeOf(split), asked);
   return openInvoiceCorrection(
     tx,
     deps,
@@ -382,7 +388,7 @@ export async function openCorrectionPart(
       ...(ask.request.correctiveDelivery === undefined
         ? {}
         : { delivery: ask.request.correctiveDelivery }),
-      ...(customer === null ? {} : { customer }),
+      ...(asked === undefined ? {} : { customer: asked.customer }),
     },
     actor,
   );

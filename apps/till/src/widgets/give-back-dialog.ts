@@ -67,7 +67,7 @@ import type { InvoiceCorrectionView } from "../api/invoice-correction-types.js";
 import type { TenderRefundSession } from "../state/tender-refund.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { correctiveError, correctiveMemory } from "./corrective-choice.js";
-import { correctiveBlock, keptCustomer, pressedRequest } from "./corrective-customer.js";
+import { OfferedCustomerFix, correctiveBlock, pressedRequest } from "./corrective-customer.js";
 import "./give-back-under-way.js";
 import type { GiveBackUnderWayApi } from "./give-back-under-way.js";
 import "./supervisor-override-dialog.js";
@@ -158,6 +158,7 @@ export class TillGiveBackDialog extends LitElement {
   /** The dishes the window opened ticked; the cancel's ids go only with exactly these. */
   #filledLines: string[] = [];
   readonly #corrective = correctiveMemory();
+  readonly #customerFix = new OfferedCustomerFix();
   #scope?: DraftScope<Draft>;
   #leave?: LeaveCoordinator;
   readonly #beforeClose = async (reason: LeaveReason) =>
@@ -399,7 +400,7 @@ export class TillGiveBackDialog extends LitElement {
     }
     if (asked !== this.#previewRequest) return;
     this.preview = next;
-    this.draft = keptCustomer(this.draft, next);
+    this.draft = this.#customerFix.kept(this.draft, next);
   }
   #key(): string | null {
     const request = this.#request();

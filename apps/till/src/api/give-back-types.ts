@@ -74,8 +74,12 @@ export interface GiveBackRequest {
   fromCancel?: string[];
   /** Where the corrective full invoice goes. */
   correctiveDelivery?: PressedCorrectiveDelivery;
-  /** The customer as staff corrected them, for a give-back that restates a full invoice. */
+  /** The customer as staff corrected them, for a give-back that restates a full invoice; sent
+   * with `customerShown`. */
   customer?: InvoiceRecipient;
+  /** The customer the preview showed (`GiveBackPreview.customerFix`) when staff began correcting
+   * them; the server refuses the press if the invoice no longer names them exactly. */
+  customerShown?: InvoiceRecipient;
 }
 
 /** A way staff may choose for a corrective full invoice. */
