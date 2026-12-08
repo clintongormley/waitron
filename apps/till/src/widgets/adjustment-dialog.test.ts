@@ -1,13 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
-import {
-  cleanupWidgets,
-  measured,
-  mountWidget,
-  pageAt,
-  resetPage,
-} from "./test-helpers.js";
+import { cleanupWidgets, measured, mountWidget, pageAt, resetPage } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import { codeMessage } from "../i18n/codes.js";
