@@ -2745,6 +2745,12 @@ weaker than its name — it knows a menu column only by the literal `key: "actio
 object with that key is held to the rule and a data column must take another key. See
 [design-system.md](design-system.md).
 
+### Phone rows in dashboard lists
+
+**Use `wt-data-table`’s `phoneRow` for dashboard phone lists.** See the
+[table inputs](design-system.md#remembered-searchable-filterable-tables) for the summary, column
+chooser and `layoutHiddenColumns`.
+
 ### Every colour, spacing, radius and font reads a `--wt-*` token
 
 **Every colour, spacing, radius and font reads a `--wt-*` token**, and the name read must be

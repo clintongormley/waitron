@@ -340,6 +340,9 @@ box reaches 4 px past its container (`--wt-table-bleed-inline`, set by the shell
 `wt-data-table`, reset to 0 in `wt-dialog`) while its toolbar keeps the container's edge, so the rows of a table
 straight in the content column keep their old width (watcher, 2026-12-07 00:42).
 
+On 8 December 2026, [#5528](https://github.com/clintongormley/waitron/pull/5528) removed the 4 px
+bleed on phones so the table card and toolbar align.
+
 ## Where Card readers deliberately differs from Devices
 
 No Deny/Pair request rows (a reader never asks to join); no three-number matching step (the Solo's

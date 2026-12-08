@@ -129,6 +129,55 @@ it("keeps phone rows steady when the Used by tap target appears", async () => {
   await expect.poll(() => location.pathname).toBe("/devices/profile/dp1");
 });
 
+it("aligns the phone table card with its search toolbar", async () => {
+  const viewport: [number, number] = [innerWidth, innerHeight];
+  onTestFinished(() => page.viewport(...viewport));
+  await page.viewport(390, 844);
+  const { app } = await mountProfileApp();
+  await expect.element(page.getByText(deviceProfile.name, { exact: true })).toBeVisible();
+  const root = profileListRoot(profileScreen(app));
+  const card = root.querySelector(".scroll")!.getBoundingClientRect();
+  const toolbar = root.querySelector('[part="toolbar"]')!.getBoundingClientRect();
+  expect([card.left, card.right]).toEqual([toolbar.left, toolbar.right]);
+});
+
+it.each(["en-GB", "es-ES"] as const)(
+  "fits the profile capabilities summary on one phone line in %s",
+  async (locale) => {
+    const viewport: [number, number] = [innerWidth, innerHeight];
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(390, 844);
+    const { app } = await mountProfileApp({
+      locale,
+      profiles: [
+        {
+          ...deviceProfile,
+          capabilities: [
+            "take-orders",
+            "take-cash",
+            "integrated-card-payment",
+            "print-receipt",
+            "open-cash-drawer",
+            "clock-in",
+            "prepare-orders",
+            "show-schedule",
+          ],
+        },
+      ],
+    });
+    await expect.element(page.getByText(deviceProfile.name, { exact: true })).toBeVisible();
+    const root = profileListRoot(profileScreen(app));
+    const detail = root.querySelector(
+      '[part="phone-row-detail"] [part="profile-line"]:last-child',
+    )!;
+    expect(detail.textContent).toContain(t("device_profiles.list.orders"));
+    expect(detail.textContent).toMatch(/\+\d/);
+    const range = document.createRange();
+    range.selectNodeContents(detail);
+    expect(range.getClientRects()).toHaveLength(1);
+  },
+);
+
 it("opens the profile list from the sidebar without opening an editor", async () => {
   const viewport: [number, number] = [innerWidth, innerHeight];
   onTestFinished(() => page.viewport(...viewport));

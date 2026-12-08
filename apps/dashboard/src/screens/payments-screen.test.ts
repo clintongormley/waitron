@@ -1,15 +1,5 @@
 import { page, userEvent } from "vitest/browser";
-import {
-  afterAll,
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  onTestFinished,
-  vi,
-  type Mock,
-} from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { html } from "lit";
 import type { CardProviderPanel } from "@waitron/dashboard-kit";
 import { createRequest, LiveData, registerCatalogue, type FetchLike } from "@waitron/dashboard-kit";
@@ -3327,18 +3317,6 @@ describe("the card readers on a phone", () => {
         : [...node.childNodes].map(read).join("");
   const words = (node: Node) => read(node).replace(/\s+/g, " ").trim();
 
-  it("draws a summary and the row menu at 390 px wide, and the six columns above 48 rem", async () => {
-    const { el } = await mountAt("390px");
-    await vi.waitFor(() => expect(headers(el)).toEqual(["Card reader", "Actions"]));
-    expect(el.hasAttribute("phone-rows")).toBe(true);
-    expect(qCell(el, "[data-test=reader-status-bar]")).toBeNull();
-    el.style.width = "50rem";
-    await vi.waitFor(() =>
-      expect(headers(el)).toEqual(["Name", "Status", "Battery", "Used by", "Last seen", "Actions"]),
-    );
-    expect(part(el, "bar", "title")).toBeNull();
-  });
-
   it("sums up a reader with a battery and a profile's device, one used by nothing and one never seen", async () => {
     const { el } = await mountAt("390px");
     await vi.waitFor(() => expect(row(el, "bar").querySelector("wt-relative-time")).not.toBeNull());
@@ -3377,6 +3355,46 @@ describe("the card readers on a phone", () => {
     expect(words(part(el, "old", "detail"))).toBe("sin usar");
   });
 
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "uses the reader list language for the phone row’s last-seen time (%s)",
+    async (locale) => {
+      setLocale(locale);
+      const { el } = await mountAt("390px");
+      await vi.waitFor(() =>
+        expect(row(el, "bar").querySelector("wt-relative-time")).not.toBeNull(),
+      );
+      const yesterday = new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-1, "day");
+      const catalogue: Readonly<Record<string, string>> = {
+        ...regionalDashboardCatalogues["ca-ES"],
+        ...regionalDashboardCatalogues[locale],
+      };
+      const seen = catalogue["payments.reader_seen"]!;
+      expect(words(part(el, "bar", "detail"))).toBe(
+        `${seen.replace("{time}", yesterday)} · Waiter 2, Deli till`,
+      );
+    },
+  );
+
+  it("fits the Spanish search hint on a phone", async () => {
+    setLocale("es-ES");
+    const { el } = await mountAt("390px");
+    el.style.width = "304px";
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    const input = tableSearchInput(table.shadowRoot!);
+    expect(
+      table
+        .shadowRoot!.querySelector("wt-input.table-search")
+        ?.getAttribute("label")
+        ?.toLocaleLowerCase(),
+    ).toContain(t("nav.payments").toLocaleLowerCase());
+    const text = document.createElement("canvas").getContext("2d")!;
+    const style = getComputedStyle(input);
+    text.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const available =
+      input.clientWidth - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd);
+    expect(text.measureText(input.placeholder).width).toBeLessThanOrEqual(available);
+  });
+
   it("opens a reader's editor from a tap on its row", async () => {
     const { el } = await mountAt("390px");
     await vi.waitFor(() => expect(part(el, "bar", "title")).not.toBeNull());
@@ -3404,19 +3422,6 @@ describe("the card readers on a phone", () => {
     expect(q(el, "[data-test=reader-editor]")).toBeNull();
   });
 
-  it("moves to phone rows when a larger root font size makes 48 rem wider than the screen", async () => {
-    const { el } = await mountAt("390px");
-    el.style.width = "800px";
-    await vi.waitFor(() => expect(headers(el)).toHaveLength(6));
-    for (let frame = 0; frame < 4; frame += 1)
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-    onTestFinished(() => {
-      document.documentElement.style.removeProperty("font-size");
-    });
-    document.documentElement.style.fontSize = "20px";
-    await vi.waitFor(() => expect(headers(el)).toHaveLength(2));
-  });
-
   it.each([
     ["es-ES", "82\u00a0%"],
     ["fr-FR", "82%"],
@@ -3430,16 +3435,10 @@ describe("the card readers on a phone", () => {
       );
       expect.soft(qCell(el, "[data-test=reader-battery-bar]")?.textContent).toBe(percentage);
       el.style.width = "390px";
-      await vi.waitFor(() => expect(el.hasAttribute("phone-rows")).toBe(true));
+      await vi.waitFor(() => expect(headers(el)).toHaveLength(2));
       expect(part(el, "bar", "end").textContent).toContain(percentage);
     },
   );
-
-  it("draws its first frame on a phone as phone rows", async () => {
-    await page.viewport(390, 844);
-    const { el } = await mount(stubApi({ listReaders: vi.fn().mockResolvedValue(PHONE_READERS) }));
-    expect(headers(el)).toEqual(["Card reader", "Actions"]);
-  });
 
   it("writes the whole summary in English, with British dates, where the screen has no words for the language", async () => {
     setLocale("fr-FR");
@@ -3588,33 +3587,6 @@ describe("the card readers on a phone", () => {
       expect(shown(el)).toEqual(ONLINE);
       await widen(el);
       expect(shown(el)).toEqual(ONLINE);
-    });
-
-    it("offers no column chooser on a phone, and keeps the choices saved on a wider screen", async () => {
-      const saved = "waitron.payments.readers.table:columns";
-      localStorage.setItem(saved, JSON.stringify({ battery: false }));
-      const { el, table } = await mountTooled();
-      const chooser = () => table.shadowRoot!.querySelector(".columns-trigger");
-      expect(chooser()).not.toBeNull();
-      expect(headers(el)).not.toContain("Battery");
-      await narrow(el);
-      expect(chooser()).toBeNull();
-      await widen(el);
-      expect(chooser()).not.toBeNull();
-      expect(headers(el)).not.toContain("Battery");
-      expect(headers(el)).toContain("Status");
-      expect(JSON.parse(localStorage.getItem(saved)!)).toEqual({ battery: false });
-    });
-
-    it("leaves no keyboard stop in the headings a phone hides from sight", async () => {
-      const { el, table } = await mountTooled();
-      table.sortKey = "name";
-      await narrow(el);
-      const head = table.shadowRoot!.querySelector("thead")!;
-      const stops = [...head.querySelectorAll<HTMLElement>("*")].filter(
-        (node) => node.tabIndex >= 0,
-      );
-      expect(stops.map((node) => node.outerHTML)).toEqual([]);
     });
   });
 });

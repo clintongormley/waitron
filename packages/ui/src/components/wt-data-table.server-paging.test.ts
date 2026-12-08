@@ -271,7 +271,7 @@ test("a visible filtered heading draws its mark under the words", async () => {
   ).toBe("none");
 });
 
-test("active filters draw a corner count and offer a single Clear all", async () => {
+test("active filters combine the count and offer a single Clear all", async () => {
   const { el } = await table({ serverPaging: { page: 0, pageSize: 50, total: 1 } });
   applyTokens(el);
   el.style.width = "1000px";
@@ -284,10 +284,7 @@ test("active filters draw a corner count and offer a single Clear all", async ()
   const trigger = root.querySelector<HTMLButtonElement>(".filters-trigger")!;
   const badge = trigger.querySelector("wt-count-badge");
   expect(badge?.count).toBe(2);
-  const buttonBox = trigger.getBoundingClientRect();
-  const badgeBox = badge!.getBoundingClientRect();
-  expect(badgeBox.top).toBeLessThan(buttonBox.top);
-  expect(badgeBox.right).toBeGreaterThan(buttonBox.right);
+  expect(trigger.getAttribute("aria-label")).toBe("Filters 2");
   expect(root.querySelector(".filter-tags-clear")).not.toBeNull();
   await userEvent.click(page.elementLocator(trigger));
   expect(root.querySelector(".filter-tags-clear")).toBeNull();

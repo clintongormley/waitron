@@ -1,0 +1,97 @@
+import { css, html, nothing, type TemplateResult } from "lit";
+import { visuallyHiddenStyles } from "../base-styles.js";
+import type { DataTableColumn } from "./wt-data-table.js";
+
+type Content = string | TemplateResult | readonly TemplateResult[] | typeof nothing;
+
+export interface TablePhoneRow {
+  title: Content;
+  end?: Content;
+  detail?: Content;
+}
+
+const PHONE_WIDTH_REM = 48;
+
+export function measurePhoneRows(table: HTMLElement, enabled: boolean): boolean {
+  const width = enabled ? table.getBoundingClientRect().width : 0;
+  if (enabled && width === 0) return false;
+  const narrow =
+    enabled &&
+    width <= PHONE_WIDTH_REM * parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const previous = table.hasAttribute("phone-rows");
+  table.toggleAttribute("phone-rows", narrow);
+  return narrow !== previous;
+}
+
+export function phoneRowColumns<Row>(
+  columns: DataTableColumn<Row>[],
+  summary: (row: Row) => TablePhoneRow,
+  label?: string,
+): DataTableColumn<Row>[] {
+  const [first, ...rest] = columns;
+  if (!first) return columns;
+  return [
+    { ...first, label: label ?? first.label, cell: (row) => phoneRow(summary(row)) },
+    ...rest.filter((column) => column.pinned === "end"),
+  ];
+}
+
+function phoneRow({ title, end, detail }: TablePhoneRow): TemplateResult {
+  return html`<span part="phone-row-top"
+      ><span part="phone-row-title">${title}</span
+      >${end ? html`<span part="phone-row-end">${end}</span>` : nothing}</span
+    >${detail && detail !== nothing ? html`<span part="phone-row-detail">${detail}</span>` : nothing}`;
+}
+
+export const phoneRowStyles = css`
+  :host([phone-rows]) table {
+    min-width: 0;
+  }
+
+  :host([phone-rows]) thead:not(:focus-within) {
+    ${visuallyHiddenStyles}
+  }
+
+  :host([phone-rows]) :is(td, th):has([part="phone-row-top"]),
+  :host([phone-rows]) td[data-actions] {
+    padding-inline: 0;
+  }
+
+  :host([phone-rows]) td[data-actions]::before {
+    border-inline-start: 0;
+  }
+
+  :host([phone-rows]) td[data-actions] {
+    padding-block: var(--wt-space-1);
+    vertical-align: top;
+  }
+
+  [part="phone-row-top"],
+  [part="phone-row-detail"] {
+    padding-inline: var(--wt-space-4);
+  }
+
+  [part="phone-row-top"] {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--wt-space-3);
+  }
+
+  [part="phone-row-title"] {
+    overflow-wrap: anywhere;
+    font-weight: var(--wt-font-weight-bold);
+  }
+
+  [part="phone-row-end"] {
+    text-wrap: nowrap;
+  }
+
+  [part="phone-row-detail"] {
+    display: block;
+    margin-top: var(--wt-space-1);
+    overflow-wrap: anywhere;
+    font-size: var(--wt-font-size-sm);
+    color: var(--wt-color-text-muted);
+  }
+`;

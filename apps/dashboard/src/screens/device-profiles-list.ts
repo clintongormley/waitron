@@ -1,6 +1,7 @@
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import { foldForSearch, textSearch } from "@waitron/shared";
 import { encodePathSegment, rowActionTail, type DataTableColumn } from "@waitron/ui";
+import type { TablePhoneRow } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import type {
   DeviceProfile,
@@ -20,55 +21,51 @@ import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { devicesAddress } from "../navigation.js";
 import { KITCHEN_NAVIGATION, tillKitchenKind } from "../widgets/device-profile-kitchen.js";
-import { phoneRow, phoneRowStyles } from "../widgets/phone-row.js";
 
-export const deviceProfilesListStyles = [
-  phoneRowStyles,
-  css`
-    wt-data-table::part(profile-line) {
-      display: block;
-      overflow-wrap: anywhere;
-    }
+export const deviceProfilesListStyles = css`
+  wt-data-table::part(profile-line) {
+    display: block;
+    overflow-wrap: anywhere;
+  }
 
-    :host(:not([phone-rows])) wt-data-table::part(profile-identity) {
-      white-space: nowrap;
-    }
+  wt-data-table:not([phone-rows])::part(profile-identity) {
+    white-space: nowrap;
+  }
 
-    wt-data-table::part(profile-device-link),
-    wt-data-table::part(profile-device-status) {
-      white-space: nowrap;
-    }
+  wt-data-table::part(profile-device-link),
+  wt-data-table::part(profile-device-status) {
+    white-space: nowrap;
+  }
 
-    wt-data-table::part(profile-device-link) {
-      display: inline-flex;
-      align-items: center;
-      min-block-size: var(--wt-tap-min);
-      min-inline-size: var(--wt-tap-min);
-      color: var(--wt-color-primary-text);
-    }
+  wt-data-table::part(profile-device-link) {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--wt-tap-min);
+    min-inline-size: var(--wt-tap-min);
+    color: var(--wt-color-primary-text);
+  }
 
-    :host([phone-rows]) wt-data-table::part(profile-device-link) {
-      /* Extend the target below its text so the title above it still opens the profile. */
-      box-sizing: border-box;
-      align-items: flex-start;
-      padding-block-start: var(--wt-space-1);
-      margin-block: calc(-1 * var(--wt-space-1)) calc(1lh + var(--wt-space-1) - var(--wt-tap-min));
-    }
+  wt-data-table[phone-rows]::part(profile-device-link) {
+    /* Extend the target below its text so the title above it still opens the profile. */
+    box-sizing: border-box;
+    align-items: flex-start;
+    padding-block-start: var(--wt-space-1);
+    margin-block: calc(-1 * var(--wt-space-1)) calc(1lh + var(--wt-space-1) - var(--wt-tap-min));
+  }
 
-    wt-data-table::part(profile-device-link):focus-visible {
-      outline: var(--wt-focus-ring);
-      outline-offset: var(--wt-focus-offset);
-    }
+  wt-data-table::part(profile-device-link):focus-visible {
+    outline: var(--wt-focus-ring);
+    outline-offset: var(--wt-focus-offset);
+  }
 
-    wt-data-table::part(profile-device-status) {
-      color: var(--wt-color-text-muted);
-    }
-  `,
-];
+  wt-data-table::part(profile-device-status) {
+    color: var(--wt-color-text-muted);
+  }
+`;
 
-const PHONE_HIDDEN = ["formFactor", "scope", "capabilities", "used-by"];
 const SEPARATOR = "\u00a0· ";
 const SUMMARY_LENGTH = 5;
+const PHONE_SUMMARY_LENGTH = 3;
 const SHORT_CAPABILITIES: Partial<Record<CapabilityFlag, StringKey>> = {
   "take-orders": "device_profiles.list.orders",
   "take-cash": "device_profiles.list.cash",
@@ -90,7 +87,6 @@ interface DeviceProfilesList {
   kitchenScreensUnavailable: boolean;
   usage?: ReadonlyMap<string, string[]> | "loading" | "unavailable";
   tillCapabilityOrder: readonly CapabilityFlag[];
-  phone: boolean;
   loading: boolean;
   search: string;
   onSearch: (value: string) => void;
@@ -220,11 +216,15 @@ function capabilityLabels(
       }),
     ),
   ];
-  const extra = labels.length - SUMMARY_LENGTH;
-  const compact = labels.slice(0, SUMMARY_LENGTH);
-  if (extra > 0) compact.push(fill("device_profiles.more_capabilities", { count: String(extra) }));
+  const compact = (limit: number) => {
+    const extra = labels.length - limit;
+    const shown = labels.slice(0, limit);
+    if (extra > 0) shown.push(fill("device_profiles.more_capabilities", { count: String(extra) }));
+    return shown.join(SEPARATOR) || t("device_profiles.no_capabilities");
+  };
   return {
-    compact: compact.join(SEPARATOR) || t("device_profiles.no_capabilities"),
+    compact: compact(SUMMARY_LENGTH),
+    phone: compact(PHONE_SUMMARY_LENGTH),
     full: [
       ...new Set([...labels, ...known.map((flag) => t(`device_profiles.capability.${flag}`))]),
     ].join(SEPARATOR),
@@ -281,7 +281,7 @@ function usedBy(id: string, usage: NonNullable<DeviceProfilesList["usage"]>): Te
   return html`<span part="profile-device-status">${t(label)}</span>`;
 }
 
-function profileColumns(context: DeviceProfilesList): DataTableColumn<DeviceProfile>[] {
+function profileList(context: DeviceProfilesList) {
   const { usage } = context;
   const search = textSearch(context.search);
   const summaries = new Map(
@@ -298,37 +298,35 @@ function profileColumns(context: DeviceProfilesList): DataTableColumn<DeviceProf
   const summary = (profile: DeviceProfile) => summaries.get(profile)!;
   const matches = (parts: string[]) =>
     !search || search.rank(parts.map(foldForSearch)) !== undefined;
-  return [
+  const name = (profile: DeviceProfile) =>
+    html`<span part="profile-line profile-identity" data-test=${`profile-name-${profile.id}`}
+      >${profile.name}</span
+    >`;
+  const phoneRow = (profile: DeviceProfile): TablePhoneRow => {
+    const { kind, scope, caps } = summary(profile);
+    const kitchen = isSharedDisplay(profile.formFactor);
+    let details = kitchen ? scope : caps.phone;
+    if (!matches([profile.name, kind, details])) {
+      if (kitchen) details = `${scope}${SEPARATOR}${caps.full}`;
+      else if (matches([profile.name, kind, caps.full])) details = caps.full;
+      else if (matches([profile.name, kind, caps.compact, scope]))
+        details = `${caps.compact}${SEPARATOR}${scope}`;
+      else details = `${caps.full}${SEPARATOR}${scope}`;
+    }
+    return {
+      title: name(profile),
+      detail: html`<span part="profile-line"
+          >${kind}${usage === undefined ? nothing : html`${SEPARATOR}${usedBy(profile.id, usage)}`}</span
+        ><span part="profile-line">${details}</span>`,
+    };
+  };
+  const columns: DataTableColumn<DeviceProfile>[] = [
     {
       key: "name",
       label: t("device_profiles.name"),
       searchValue: (profile) => profile.name,
       sortValue: (profile) => profile.name,
-      cell: (profile) => {
-        const name = html`<span
-          part="profile-line profile-identity"
-          data-test=${`profile-name-${profile.id}`}
-          >${profile.name}</span
-        >`;
-        if (!context.phone) return name;
-        const { kind, scope, caps } = summary(profile);
-        const kitchen = isSharedDisplay(profile.formFactor);
-        let details = kitchen ? scope : caps.compact;
-        if (!matches([profile.name, kind, details])) {
-          if (kitchen) details = `${scope}${SEPARATOR}${caps.full}`;
-          else if (matches([profile.name, kind, caps.full])) details = caps.full;
-          else if (matches([profile.name, kind, caps.compact, scope]))
-            details = `${caps.compact}${SEPARATOR}${scope}`;
-          else details = `${caps.full}${SEPARATOR}${scope}`;
-        }
-        return phoneRow({
-          title: name,
-          end: "",
-          detail: html`<span part="profile-line"
-              >${kind}${usage === undefined ? nothing : html`${SEPARATOR}${usedBy(profile.id, usage)}`}</span
-            ><span part="profile-line">${details}</span>`,
-        });
-      },
+      cell: name,
     },
     {
       key: "formFactor",
@@ -367,9 +365,11 @@ function profileColumns(context: DeviceProfilesList): DataTableColumn<DeviceProf
         ]),
     actionsColumn(context),
   ];
+  return { columns, phoneRow };
 }
 
 export function renderDeviceProfilesTable(context: DeviceProfilesList): TemplateResult {
+  const { columns, phoneRow } = profileList(context);
   return html`<wt-data-table
     aria-label=${t("device_profiles.title")}
     noMatchesMessage=${tableNoMatches()}
@@ -395,9 +395,8 @@ export function renderDeviceProfilesTable(context: DeviceProfilesList): Template
     sortDirection="ascending"
     .searchTerm=${context.search}
     .rows=${context.profiles}
-    .columns=${profileColumns(context)}
-    .layoutHiddenColumns=${context.phone ? PHONE_HIDDEN : undefined}
-    .rowCellParts=${() => "phone-row-cell"}
+    .columns=${columns}
+    .phoneRow=${phoneRow}
     wrap-to-fit
     .rowKey=${(profile: DeviceProfile) => profile.id}
     .rowHref=${(profile: DeviceProfile) => `/device-profiles/profile/${encodePathSegment(profile.id)}`}

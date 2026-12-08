@@ -838,9 +838,9 @@ know which objects are table columns, so every object with that literal key is h
 data column must take another key.
 
 **Long dashboard tables keep their controls and column headings while their rows scroll.** The
-dashboard's main column supplies `--wt-table-max` (and, at the drawer breakpoint,
-`--wt-table-bleed-inline`); `wt-dialog` resets both, so the dialog body owns its scrolling. Outside
-the dashboard a table grows unless its caller caps it. Guards: the capped-table cases in
+dashboard's main column supplies `--wt-table-max`. The table card and toolbar share the same inline
+edges. `wt-dialog` resets `--wt-table-max` so the dialog body owns its scrolling. Outside the
+dashboard a table grows unless its caller caps it. Guards: the capped-table cases in
 `packages/ui/src/components/wt-data-table.test.ts`, heading resize and reconnect cases in
 `wt-data-table.lifecycle.test.ts`, both-theme cases in `wt-data-table.a11y.test.ts`, and the shell's
 cases in `apps/dashboard/src/dashboard-app*.test.ts`; these suites do not inventory every dashboard
@@ -881,6 +881,15 @@ it cannot see dynamically built tags or determine whether the runtime columns of
 file-and-label exceptions cover dialogs, pickers, the owner's Servers and Departments/zones choices,
 and tables with fewer than two movable columns. Browser tests check each added chooser.
 
+For a dashboard list, give the table a `phoneRow(row)` callback that returns `title` and optional
+`end` and `detail` content. Set `phoneRowLabel` if the summary needs a different heading from the
+first column. At 48 rem wide or less, the table uses the summary in the first column and keeps its
+pinned end columns and row controls. Headings remain accessible and appear when focused. Search,
+filters, sort and saved column choices still use the table’s regular columns. The column chooser
+appears in the wide view. Use `layoutHiddenColumns` to omit particular columns from the regular
+table while retaining its search, sort, filters and column choices. The fixed phone summary keeps
+its heading and pinned end columns regardless of that list.
+
 Set `report` for one-line report rows at `--wt-tap-min` height. Mark numeric columns with
 `numeric: true`. Sort on the raw number, even when the displayed value contains a currency sign or
 thousands separator. Use `rowHeader: true` for the column that names each row in a report without a
@@ -903,7 +912,7 @@ toolbar when there are no rows.
 
 The search box appears only when `searchable` is set. Set `searchLabel` to name what you can find and
 `searchPlaceholder` when a different hint helps. The Filters button uses `filtersLabel` and places
-a `wt-count-badge` with `tone="notice"` on its top trailing corner. The count follows the label in
+a `wt-count-badge` with `tone="notice"` beside its icon. The count follows the label in
 the button's name ("Filters 1"). A filtered heading draws the teal line under its visible text and
 includes the filtered state in its accessible name. Supply `filteredColumnLabel`,
 `filtersClearAllLabel` and `filtersCloseLabel` to translate those names and controls.
@@ -917,7 +926,8 @@ Toolbar controls follow their markup order at every width: Filters, `toolbar-sta
 `toolbar-end`, search, then Customise. Put a screen-owned search field in `toolbar-search` to fill
 the available width like the built-in Search. The table groups Search and Customise at 640 px or less (`STACKED_SEARCH_WIDTH`). When the narrow
 toolbar offers Filters, the built-in Search shares its line with Filters and Customise wherever
-they fit. A slotted Search and Customise take their own line by default at that width.
+they fit. A slotted Search shares the Filters line when there is no column chooser. When a table
+offers the chooser at that width, a slotted Search normally shares a separate line with Customise.
 
 Style a column's header cell by its `column-<key>` part, its sort button by `column-sort-<key>`,
 and its text label by `column-heading-<key>`.

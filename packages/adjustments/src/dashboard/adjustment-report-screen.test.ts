@@ -528,20 +528,19 @@ describe("the adjustment report", () => {
     },
   );
 
-  it("keeps the By action heading at the page's 12 px margin on a 390 px phone while its rows reach 4 px past it", async () => {
+  it("aligns the By action heading and rows with the page's 12 px margin on a 390 px phone", async () => {
     await atWidth(390, async () => {
       const el = await mount(fakeApi());
       const column = el.parentElement!;
       column.style.paddingInline = "12px";
-      column.style.setProperty("--wt-table-bleed-inline", "4px");
       const edge = column.getBoundingClientRect();
       expect(part(el, "heading")!.getBoundingClientRect().left - edge.left).toBe(12);
       expect(part(el, "by-action-heading")!.getBoundingClientRect().left - edge.left).toBe(12);
       const rows = part(el, "by-action")!
         .shadowRoot!.querySelector('[role="region"]')!
         .getBoundingClientRect();
-      expect(rows.left - edge.left).toBe(8);
-      expect(edge.right - rows.right).toBe(8);
+      expect(rows.left - edge.left).toBe(12);
+      expect(edge.right - rows.right).toBe(12);
     });
   });
 

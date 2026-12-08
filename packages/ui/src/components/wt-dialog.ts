@@ -34,7 +34,6 @@ export class WtDialog extends LitElement {
     css`
       :host {
         --wt-table-max: none;
-        --wt-table-bleed-inline: 0px;
         --wt-dialog-inset-inline-start: 0px;
         /* A screen sets this on its dialog to paint the whole window, footer included. */
         --wt-dialog-surface: var(--wt-color-surface-raised);

@@ -27,7 +27,6 @@ import {
 import { DeviceProfilesAddress } from "./device-profiles-address.js";
 import { profileDeviceNames } from "../device-profile-used-by.js";
 import { deviceProfilesListStyles, renderDeviceProfilesTable } from "./device-profiles-list.js";
-import { PhoneRows } from "../widgets/phone-row.js";
 import {
   KITCHEN_NAVIGATION,
   renderDeviceProfileKitchenScreens,
@@ -637,11 +636,12 @@ export class DeviceProfilesScreen extends LitElement {
     profilePurposeStyles,
     baseStyles,
     profileEquipmentStyles,
-    ...deviceProfilesListStyles,
+    deviceProfilesListStyles,
     pageTitleStyles,
     css`
       :host {
         display: block;
+        container-type: inline-size;
       }
       .title {
         margin: 0 0 var(--wt-space-4);
@@ -755,9 +755,11 @@ export class DeviceProfilesScreen extends LitElement {
         margin: 0;
         overflow-wrap: anywhere;
       }
-      :host([phone-rows]) wt-delete-dialog[data-profile-in-use]:lang(es) {
-        --wt-button-padding-inline: var(--wt-space-2);
-        --wt-delete-dialog-inline-margin: var(--wt-space-4);
+      @container (width <= 48rem) {
+        wt-delete-dialog[data-profile-in-use]:lang(es) {
+          --wt-button-padding-inline: var(--wt-space-2);
+          --wt-delete-dialog-inline-margin: var(--wt-space-4);
+        }
       }
     `,
   ];
@@ -864,7 +866,6 @@ export class DeviceProfilesScreen extends LitElement {
 
   @state() private profiles: DeviceProfile[] = [];
   @state() private listSearch = "";
-  readonly #phone = new PhoneRows(this);
   @state() private listScopeChoices: ProfileScopeChoices | null = null;
   @state() private listScopeError: string | null = null;
   readonly #listScopeQueries = new QueryController(
@@ -2295,7 +2296,6 @@ export class DeviceProfilesScreen extends LitElement {
             : (this.profileUsage ?? "loading")
           : undefined,
         tillCapabilityOrder: TILL_CAPABILITY_ORDER,
-        phone: this.#phone.narrow,
         loading: !this.#profilesRead,
         search: this.listSearch,
         onSearch: (value) => (this.listSearch = value),

@@ -1,9 +1,9 @@
 import { accessRoleChoices } from "../testing/access-role-fixture.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { page } from "vitest/browser";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { expectRowMenusOnScreen, rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
+import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import { roleName, statusName } from "../i18n/domain.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { PersonSummary } from "../api/staff-api.js";
@@ -19,6 +19,11 @@ function forgetStaffView() {
 beforeEach(() => {
   forgetStaffView();
   sessionStorage.setItem("waitron.staff.table", JSON.stringify({ filters: { status: "" } }));
+});
+beforeEach(async () => {
+  const viewport = { width: innerWidth, height: innerHeight };
+  onTestFinished(() => page.viewport(viewport.width, viewport.height));
+  await page.viewport(1024, 900);
 });
 afterEach(forgetStaffView);
 const people: PersonSummary[] = [
@@ -148,6 +153,9 @@ describe("staff-list", () => {
     expect(rows[0]!.textContent).not.toContain("manager");
     expect(rows[1]!.textContent).toContain(statusName("suspended", "es-ES"));
     expect(rows[1]!.textContent).not.toContain("suspended");
+    expect(
+      [...rows].map((row) => row.querySelector("dashboard-status-dot")?.getAttribute("tone")),
+    ).toEqual(["success", "muted"]);
   });
 
   it("shows the person's email, and an em-dash when there is none", async () => {
@@ -162,6 +170,42 @@ describe("staff-list", () => {
     expect(rows[0]!.textContent).toContain("ada@x.com");
     expect(rows[1]!.textContent).toContain("—");
     expect(rows[1]!.textContent).not.toContain("null");
+  });
+
+  it("summarises the user's role and email with no separator when either is missing", async () => {
+    await page.viewport(390, 844);
+    const { el } = await mountWidget<StaffList>("dashboard-staff-list", {
+      accessRoles: accessRoleChoices,
+      people: [
+        { ...people[0]!, roleIds: ["supervisor"] },
+        people[1]!,
+        { ...people[0]!, personId: "p3", displayName: "Cy", roleIds: [], email: "cy@x.com" },
+        { ...people[1]!, personId: "p4", displayName: "Dee", roleIds: [], status: "pending" },
+      ],
+    });
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    const values = (part: string) =>
+      [...table.shadowRoot!.querySelectorAll(`[part="phone-row-${part}"]`)].map((element) =>
+        element.textContent!.trim(),
+      );
+    expect(values("title")).toEqual(["Ada", "Bea", "Cy", "Dee"]);
+    expect(values("end")).toEqual([
+      "Activo",
+      "Deshabilitado",
+      "Activo",
+      statusName("pending", "es-ES"),
+    ]);
+    expect(values("detail")).toEqual([
+      "Supervisor · ada@x.com",
+      roleName("staff", "es-ES"),
+      "cy@x.com",
+    ]);
+    expect(
+      [...table.shadowRoot!.querySelectorAll('[part="phone-row-end"] dashboard-status-dot')].map(
+        (dot) => dot.getAttribute("tone"),
+      ),
+    ).toEqual(["success", "muted", "success", "warning"]);
   });
 
   it("emits edit-person when a row's edit control is clicked", async () => {
@@ -386,44 +430,4 @@ describe("staff-list sorting", () => {
       { personId: "a", action: "resend-invitation" },
     ]);
   });
-});
-
-describe("the staff list at phone width", () => {
-  // A long unbroken display name widens the name column past a phone's screen.
-  const phonePeople: PersonSummary[] = [
-    ...people,
-    {
-      personId: "p3",
-      displayName: "Maria-Guadalupe-Fernandez-de-la-Concepcion-Montoya",
-      roleIds: ["staff"],
-      status: "pending",
-      hasPassword: false,
-      hasTotp: false,
-      email: "guadalupe@x.com",
-    },
-  ];
-  it.each(["en-GB", "es-ES"])(
-    "keeps every person row's menu on screen and uncovered at 390 px while the other columns scroll sideways (%s)",
-    async (locale) => {
-      const width = window.innerWidth,
-        height = window.innerHeight;
-      const before = currentLocale();
-      try {
-        setLocale(locale);
-        await page.viewport(390, 844);
-        expect(window.innerWidth).toBe(390);
-        const { el } = await mountWidget<StaffList>("dashboard-staff-list", {
-          accessRoles: accessRoleChoices,
-          canAdminister: true,
-          people: phonePeople,
-        });
-        const table = el.shadowRoot!.querySelector("wt-data-table")!;
-        await table.updateComplete;
-        expectRowMenusOnScreen(table, phonePeople.length);
-      } finally {
-        setLocale(before);
-        await page.viewport(width, height);
-      }
-    },
-  );
 });

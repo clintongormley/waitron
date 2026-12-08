@@ -16,6 +16,10 @@ export const tableFilterSectionStyles = css`
 export const tableFilterStyles = css`
   ${tableFilterSectionStyles}
 
+  .filters-trigger {
+    gap: var(--wt-space-2);
+  }
+
   .filter-heading {
     display: flex;
     align-items: center;

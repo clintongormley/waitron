@@ -466,7 +466,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   according to what the profile supports. Update the Devices guide and print-agent wording. The
   Devices and Card readers use the shared table toolbar. The other pieces to bring over from
   Card readers are `inherited-mark.ts`
-  (the inherit mark and note), `wt-relative-time`'s `day-only` Last seen and `phone-row.ts` (rows
+  (the inherit mark and note), `wt-relative-time`'s `day-only` Last seen and `wt-data-table`'s `phoneRow` (rows
   on a phone; a phone row keeps its ⋮ menu, owner, 2026-12-06). Lane D;
   [spec](superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md).
 

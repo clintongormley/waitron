@@ -47,6 +47,12 @@ import {
 import { FilterExpansion, visibleTree } from "./wt-data-table-filter-expansion.js";
 import { revealFocusedTableControl } from "./wt-data-table-focus.js";
 import { tablePinningStyles } from "./wt-data-table-pinning.js";
+import {
+  measurePhoneRows,
+  phoneRowColumns,
+  phoneRowStyles,
+  type TablePhoneRow,
+} from "./wt-data-table-phone-row.js";
 import { tableFilterStyles } from "./wt-data-table-filter-styles.js";
 import { TableFilterTags, type TableFilterTag } from "./wt-data-table-filter-tags.js";
 import { mergeColumnOrder } from "./wt-data-table-column-order.js";
@@ -237,12 +243,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
         outline-offset: var(--wt-focus-offset);
       }
 
-      :is(.scroll, .empty, .table-loading) {
-        margin-inline: calc(-1 * var(--wt-table-bleed-inline, 0px));
-      }
-
       .scroll {
-        max-width: calc(100% + 2 * var(--wt-table-bleed-inline, 0px));
+        max-inline-size: 100%;
         overflow-x: auto;
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
@@ -413,13 +415,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
         outline-offset: var(--wt-focus-offset);
       }
 
-      .filters-count {
-        position: absolute;
-        inset-block-start: calc(-1 * var(--wt-space-1));
-        inset-inline-end: calc(-1 * var(--wt-space-1));
-        pointer-events: none;
-      }
-
       .filters-panel {
         position: fixed;
         margin: 0;
@@ -453,10 +448,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
       .table-body > :is(.scroll, .empty, .table-loading) {
         flex: 1 1 0;
         min-width: 0;
-      }
-
-      .filters-panel[data-side]:not([hidden]) + * {
-        margin-inline-start: 0;
       }
 
       .filters-panel[data-side] {
@@ -756,12 +747,15 @@ export class WtDataTable<Row = unknown> extends LitElement {
     iconButtonStyles,
     cellControlStyles,
     tableMessageStyles,
+    phoneRowStyles,
   ];
 
   @property({ attribute: false }) rows: readonly Row[] = [];
   @property({ attribute: false }) columns: readonly DataTableColumn<Row>[] = [];
   /** Layout can omit cells while retaining the current column choices, sort and filters. */
   @property({ attribute: false }) layoutHiddenColumns?: readonly string[];
+  @property({ attribute: false }) phoneRow?: (row: Row) => TablePhoneRow;
+  @property() phoneRowLabel?: string;
   @property({ attribute: false }) rowKey: (row: Row, index: number) => string = (_row, index) =>
     String(index);
   @property({ attribute: false }) rowParent?: (row: Row) => string | null;
@@ -997,6 +991,10 @@ export class WtDataTable<Row = unknown> extends LitElement {
     this.#resizeFrame = requestAnimationFrame(() => {
       this.#resizeFrame = null;
       if (!this.isConnected) return;
+      if (this.#measurePhoneRows()) {
+        this.#releaseColumnWidths();
+        this.requestUpdate();
+      }
       this.sideFilters = this.#hostWidth >= SIDE_FILTERS_WIDTH;
       // A hidden table measures 0 wide and is not stacked, so it is not drawn stacked for a frame
       // when shown in a wide window.
@@ -1128,7 +1126,11 @@ export class WtDataTable<Row = unknown> extends LitElement {
   }
 
   #watchesHost(): boolean {
-    return this.#hasFilters() || this.#hasToolbarSearch();
+    return !!this.phoneRow || this.#hasFilters() || this.#hasToolbarSearch();
+  }
+
+  #measurePhoneRows(): boolean {
+    return measurePhoneRows(this, this.phoneRow !== undefined && !this.report);
   }
 
   #observeHost(): void {
@@ -1230,6 +1232,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    if (this.#measurePhoneRows()) this.requestUpdate();
     for (const name of ["focusin", "focusout", "keydown"])
       this.renderRoot.addEventListener(name, this.#paintRowFocus);
     this.#observeHost();
@@ -1267,7 +1270,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
     this.#refocusActivator();
     this.#observeScroll();
     this.#observeHead();
-    if (changed.has("columns") || changed.has("searchable")) this.#observeHost();
+    if (changed.has("columns") || changed.has("searchable") || changed.has("phoneRow"))
+      this.#observeHost();
     if (
       changed.has("filtersOpen") ||
       changed.has("sideFilters") ||
@@ -1335,7 +1339,12 @@ export class WtDataTable<Row = unknown> extends LitElement {
       const keys = this.#rowsByKey();
       this.searchExpanded = new Set([...this.searchExpanded].filter((key) => keys.has(key)));
     }
+    const phoneRowEnabledChanged =
+      changed.has("phoneRow") && Boolean(changed.get("phoneRow")) !== Boolean(this.phoneRow);
+    const phoneLayoutChanged =
+      (changed.has("report") || phoneRowEnabledChanged) && this.#measurePhoneRows();
     if (
+      phoneLayoutChanged ||
       changed.has("rows") ||
       changed.has("columns") ||
       changed.has("selectable") ||
@@ -1343,7 +1352,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
     )
       this.#releaseColumnWidths();
     if (!this.#hasFilters()) this.filtersOpen = false;
-    if (!this.#offersChooser()) this.chooserOpen = false;
+    if (this.chooserOpen && !this.#offersChooser()) this.#closeChooser();
     if (
       this.#columnDrag &&
       changed.has("columns") &&
@@ -1498,10 +1507,14 @@ export class WtDataTable<Row = unknown> extends LitElement {
   }
 
   isColumnShown(key: string): boolean {
-    return (
-      !this.layoutHiddenColumns?.includes(key) &&
-      this.#shownColumns().some((column) => column.key === key)
-    );
+    return this.#renderedColumns(this.#shownColumns()).some((column) => column.key === key);
+  }
+
+  #renderedColumns(preferred: DataTableColumn<Row>[]): DataTableColumn<Row>[] {
+    if (this.phoneRow && this.hasAttribute("phone-rows"))
+      return phoneRowColumns(preferred, this.phoneRow, this.phoneRowLabel);
+    const hidden = this.layoutHiddenColumns;
+    return hidden ? preferred.filter((column) => !hidden.includes(column.key)) : preferred;
   }
 
   /** The person's visible columns, in their order; the first column stays selected. */
@@ -2881,7 +2894,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
       ${
         activeCount
           ? html`<wt-count-badge
-              class="filters-count"
               tone="notice"
               .count=${activeCount}
               aria-hidden="true"
@@ -3062,6 +3074,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
    * because the last shown movable column stays shown. */
   #offersChooser(): boolean {
     return (
+      !this.hasAttribute("phone-rows") &&
       this.columns.some((column) => column.choosable !== undefined) &&
       this.columns.filter((column, index) => index > 0 && column.pinned !== "end").length >= 2
     );
@@ -3210,8 +3223,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
       );
 
     const preferred = this.#shownColumns();
-    const hidden = this.layoutHiddenColumns;
-    const shown = hidden ? preferred.filter((column) => !hidden.includes(column.key)) : preferred;
+    const shown = this.#renderedColumns(preferred);
     const widths =
       this.filterColumnWidths?.length ===
       shown.length + Number(this.selectable || this.rowControls !== undefined)

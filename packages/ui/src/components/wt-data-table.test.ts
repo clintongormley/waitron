@@ -5,6 +5,7 @@ import {
   chooseOption,
   chooseOptions,
   cleanup,
+  expectRowMenusOnScreen,
   host,
   mount,
   mountInShadowRoot,
@@ -5480,6 +5481,137 @@ test("temporarily hidden columns keep the person's sort active", async () => {
   expect(rowText(el)).toEqual(["Ada10Edit", "Bea2Edit"]);
 });
 
+const phoneList = {
+  columns: [
+    columns[0]!,
+    columns[1]!,
+    {
+      key: "actions",
+      label: "Actions",
+      pinned: "end" as const,
+      cell: (row: Row) =>
+        html`<wt-row-actions label=${`Actions for ${row.name}`}
+          ><button>Edit</button></wt-row-actions
+        >`,
+    },
+  ],
+  phoneRow: (row: Row) => ({ title: row.name, end: `${row.count} in stock`, detail: "Kitchen" }),
+};
+
+test("draws compact rows on the first frame and keeps their actions and sort heading in reach", async () => {
+  await inWindow(390, 844, async () => {
+    const el = await table(phoneList);
+    const root = el.shadowRoot!;
+    const head = root.querySelector("thead")!;
+    const row = root.querySelector('tbody tr[data-row-key="b"]')!;
+    expect(rowText(el)).toEqual(["Bea2instockKitchenEdit", "Ada10instockKitchenEdit"]);
+    expect(headers(el)).toEqual(["Name", "Actions"]);
+    expect(head.getBoundingClientRect().height).toBeLessThanOrEqual(1);
+    expect(getComputedStyle(head).display).not.toBe("none");
+    const scroll = root.querySelector<HTMLElement>(".scroll")!;
+    const sort = head.querySelector("button")!;
+    scroll.focus();
+    await userEvent.tab();
+    expect(head.getBoundingClientRect().height).toBeGreaterThan(1);
+    expect(root.activeElement).toBe(sort);
+    const menu = row.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!;
+    expect(menu.getBoundingClientRect().right).toBeLessThanOrEqual(390);
+    expect(menu.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    expect(row.getBoundingClientRect().height).toBeLessThanOrEqual(64);
+    expect(scroll.scrollWidth).toBe(scroll.clientWidth);
+    const title = row.querySelector<HTMLElement>('[part="phone-row-title"]')!;
+    const end = row.querySelector<HTMLElement>('[part="phone-row-end"]')!;
+    const detail = row.querySelector<HTMLElement>('[part="phone-row-detail"]')!;
+    expect(getComputedStyle(title).fontWeight).toBe("600");
+    expect(end.getBoundingClientRect().left).toBeGreaterThan(title.getBoundingClientRect().right);
+    expect(detail.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      title.getBoundingClientRect().bottom,
+    );
+    expect(parseFloat(getComputedStyle(detail).fontSize)).toBeLessThan(
+      parseFloat(getComputedStyle(title).fontSize),
+    );
+  });
+});
+
+test("wraps unbroken summary text without covering the row menus", async () => {
+  await inWindow(390, 844, async () => {
+    const longName = "LemonMintHibiscus".repeat(10);
+    const phoneRow = (row: Row) => ({ title: row.name, end: "Ready", detail: row.name });
+    const el = await table({
+      ...phoneList,
+      phoneRow,
+      rows: [{ id: "long", name: longName, count: 15 }],
+    });
+    const scroll = el.shadowRoot!.querySelector(".scroll")!;
+    expect(scroll.scrollWidth).toBe(scroll.clientWidth);
+    expectRowMenusOnScreen(el, 1, "wt-row-actions", false);
+  });
+});
+
+test("switches at 48 rem of the table's width and keeps the last layout while hidden", async () => {
+  await inWindow(1280, 900, async () => {
+    const el = await table(phoneList);
+    expect(headers(el)).toEqual(["Name", "Count", "Actions"]);
+    el.style.display = "none";
+    el.style.width = "48rem";
+    for (let frame = 0; frame < 4; frame += 1)
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(headers(el)).toEqual(["Name", "Count", "Actions"]);
+    el.style.display = "";
+    await expect.poll(() => headers(el)).toEqual(["Name", "Actions"]);
+    el.remove();
+    el.style.width = "49rem";
+    host.append(el);
+    await el.updateComplete;
+    expect(headers(el)).toEqual(["Name", "Count", "Actions"]);
+  });
+});
+
+test("uses the root text size to decide when the table fits its columns", async () => {
+  await inWindow(1280, 900, async () => {
+    const root = document.documentElement;
+    const before = root.style.fontSize;
+    onTestFinished(() => {
+      root.style.fontSize = before;
+    });
+    root.style.fontSize = "16px";
+    const el = await table(phoneList);
+    el.style.width = "800px";
+    expect(headers(el)).toEqual(["Name", "Count", "Actions"]);
+    root.style.fontSize = "20px";
+    await expect.poll(() => headers(el)).toEqual(["Name", "Actions"]);
+  });
+});
+
+test("keeps the first heading for the summary when a screen hides that wide column", async () => {
+  await inWindow(390, 844, async () => {
+    const el = await table({ ...phoneList, layoutHiddenColumns: ["name"] });
+    expect(headers(el)).toEqual(["Name", "Actions"]);
+    el.style.width = "49rem";
+    await expect.poll(() => headers(el)).toEqual(["Count", "Actions"]);
+  });
+});
+
+test("updating phone row content at the same width needs no synchronous width read", async () => {
+  await inWindow(390, 844, async () => {
+    const el = await table(phoneList);
+    const measure = vi.spyOn(el, "getBoundingClientRect");
+    el.rows = [{ id: "b", name: "Bea", count: 7 }];
+    el.phoneRow = (row) => ({ title: row.name, detail: `${row.count} boxes` });
+    await el.updateComplete;
+    expect(rowText(el)).toEqual(["Bea7boxesEdit"]);
+    expect(measure).not.toHaveBeenCalled();
+  });
+});
+
+test("keeps report columns on a narrow table with a phone summary configured", async () => {
+  await inWindow(390, 844, async () => {
+    const el = await table({ ...phoneList, report: true });
+    expect(headers(el)).toEqual(["Name", "Count", "Actions"]);
+    expect(rowText(el)).toEqual(["Bea2Edit", "Ada10Edit"]);
+  });
+});
+
 test("the fixed first column cannot be hidden while other choices remain available", async () => {
   const all: DataTableColumn<Row>[] = [
     { key: "name", label: "Name", cell: (row) => row.name, choosable: "shown" },
@@ -8136,8 +8268,14 @@ test("Filters is drawn first, as an icon button named by its label and its count
     search.getBoundingClientRect().left,
   );
   expect(trigger.getAttribute("aria-label")).toBe("Filters 1");
-  expect(trigger.querySelector('wt-icon[name="table-filter"]')).not.toBeNull();
-  expect(trigger.querySelector("wt-count-badge")!.shadowRoot!.textContent).toBe("1");
+  const icon = trigger.querySelector('wt-icon[name="table-filter"]')!.getBoundingClientRect();
+  const badge = trigger.querySelector("wt-count-badge")!;
+  expect(badge.shadowRoot!.textContent).toBe("1");
+  const count = badge.getBoundingClientRect();
+  const button = trigger.getBoundingClientRect();
+  expect(count.left).toBeGreaterThan(icon.right);
+  expect(count.right).toBeLessThan(button.right);
+  expect(count.top + count.height / 2).toBeCloseTo(icon.top + icon.height / 2, 0);
   expect(trigger.hasAttribute("aria-describedby")).toBe(false);
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
   expect(root.getElementById(trigger.getAttribute("aria-controls")!)).toBe(
@@ -9784,6 +9922,39 @@ test("A462 Customise follows search through forwarded slot changes in a narrow c
   expect(trigger(el).getBoundingClientRect().width).toBeGreaterThan(0);
 });
 
+test("keeps Filters and slotted Search on one line above phone rows", async () => {
+  await inWindow(390, 844, async () => {
+    const el = await table({
+      ...phoneList,
+      columns: [
+        choosable[0]!,
+        {
+          ...choosable[1]!,
+          filter: {
+            label: "Count",
+            allLabel: "Any count",
+            value: (row) => String(row.count),
+            options: [{ value: "2", label: "Two" }],
+            initial: "2",
+          },
+        },
+        choosable[2]!,
+      ],
+    });
+    const search = document.createElement("wt-input");
+    search.type = "search";
+    search.label = "Search";
+    search.slot = "toolbar-search";
+    el.append(search);
+    await expect.poll(() => el.hasAttribute("stacked-search")).toBe(true);
+    const filter = el.shadowRoot!.querySelector(".filters-trigger")!.getBoundingClientRect();
+    const input = search.getBoundingClientRect();
+    const midpoint = ({ top, bottom }: DOMRect) => (top + bottom) / 2;
+    expect(midpoint(input)).toBeCloseTo(midpoint(filter), 0);
+    expect(input.left).toBeGreaterThan(filter.right);
+  });
+});
+
 test("A462 Customise stays after both search channels with no matches or no source rows", async () => {
   const el = await table({ columns: choosable, searchable: true });
   const forwarded = document.createElement("input");
@@ -10353,7 +10524,7 @@ test("search text keeps a 16px minimum and follows doubled browser text", async 
   }
 });
 
-test("reaches its rows box past its container's sides by the page's table bleed, keeps its toolbar at the container's edge, and sits flush without one", async () => {
+test("aligns the toolbar, rows, empty and loading states with the container", async () => {
   const box = await mount(
     '<div style="width: 300px; margin-inline: 20px"><wt-data-table aria-label="Users"><h2 slot="toolbar-start">By action</h2></wt-data-table></div>',
   );
@@ -10364,33 +10535,28 @@ test("reaches its rows box past its container's sides by the page's table bleed,
   const heading = () => el.querySelector("h2")!.getBoundingClientRect().left;
   const frame = (selector: string) =>
     el.shadowRoot!.querySelector(selector)!.getBoundingClientRect();
-  expect(frame(".scroll").left).toBe(outer.left);
-  expect(frame(".scroll").width).toBe(300);
+  const expectAligned = (selector: string) => {
+    const { left, right } = frame(selector);
+    expect(left).toBe(outer.left);
+    expect(right).toBe(outer.right);
+  };
   expect(heading()).toBe(outer.left);
-  box.style.setProperty("--wt-table-bleed-inline", "4px");
-  expect(heading()).toBe(outer.left);
-  expect(frame(".table-toolbar").left).toBe(outer.left);
-  expect(frame(".table-toolbar").width).toBe(300);
-  expect(el.getBoundingClientRect().width).toBe(300);
-  expect(frame(".scroll").left).toBe(outer.left - 4);
-  expect(frame(".scroll").width).toBe(308);
+  expectAligned(".table-toolbar");
+  expectAligned(".scroll");
   el.rows = [];
   await el.updateComplete;
-  expect(frame(".empty").left).toBe(outer.left - 4);
-  expect(frame(".empty").width).toBe(308);
+  expectAligned(".empty");
   el.loading = true;
   await el.updateComplete;
-  expect(frame(".table-loading").left).toBe(outer.left - 4);
-  expect(frame(".table-loading").width).toBe(308);
+  expectAligned(".table-loading");
 });
 
-test("keeps the page's table bleed off the side facing a Filters panel beside the rows", async () => {
+test("keeps the rows within the table and spaced from a Filters panel beside them", async () => {
   const previousWidth = innerWidth;
   const previousHeight = innerHeight;
   await page.viewport(1280, 900);
   try {
     const el = await tableS({ columns: withStatus });
-    host.style.setProperty("--wt-table-bleed-inline", "4px");
     const root = el.shadowRoot!;
     await userEvent.click(root.querySelector<HTMLButtonElement>(".filters-trigger")!);
     await el.updateComplete;
@@ -10400,7 +10566,7 @@ test("keeps the page's table bleed off the side facing a Filters panel beside th
     expect(scroll.left - panel.getBoundingClientRect().right).toBe(
       Number.parseFloat(getComputedStyle(root.querySelector(".table-body")!).columnGap),
     );
-    expect(scroll.right).toBe(el.getBoundingClientRect().right + 4);
+    expect(scroll.right).toBe(el.getBoundingClientRect().right);
   } finally {
     await page.viewport(previousWidth, previousHeight);
   }

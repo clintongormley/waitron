@@ -15,7 +15,6 @@ import {
   draftScopeFor,
   leaveCoordinatorFor,
   saveActionState,
-  type DataTableColumn,
   type WtDialog,
   type DraftScope,
   type LeaveCoordinator,
@@ -75,12 +74,10 @@ import "./other-card-machines-panel.js";
 import "./payments-settings-panel.js";
 import type { ReaderStatusKey } from "../widgets/reader-status.js";
 import {
-  readerListColumns,
-  readerListHidden,
   readerListNote,
+  readerListPresentation,
   readerListStyles,
 } from "../widgets/reader-list-columns.js";
-import { PhoneRows } from "../widgets/phone-row.js";
 import { readerUsedBy, readerUsedByStyles } from "../widgets/reader-used-by.js";
 import { readerOwnSlip } from "../widgets/reader-own-slip.js";
 import { switchHintStyles } from "../widgets/switch-hint.js";
@@ -429,7 +426,6 @@ export class PaymentsScreen extends LitElement {
   #linkedReader: string | null = null;
   #addressReader: string | null = null;
   #requestedEdit?: { reader: ReaderRow; opener?: HTMLElement };
-  readonly #phone = new PhoneRows(this);
   readonly #url = new UrlStateController(this, () => this.#restoreReaderAddress(), dashboardPath);
   readonly #readerHistory = new DialogEntryHistory(this.#url, "reader");
 
@@ -2317,9 +2313,8 @@ export class PaymentsScreen extends LitElement {
     return status.online ? "online" : "offline";
   }
 
-  #readerColumns(): DataTableColumn<ReaderRow>[] {
-    return readerListColumns({
-      phone: this.#phone.narrow,
+  #readerList() {
+    return readerListPresentation({
       readers: this.readers ?? [],
       showProvider:
         (this.providers?.filter((provider) => provider.state === "connected").length ?? 0) > 1,
@@ -2656,6 +2651,7 @@ export class PaymentsScreen extends LitElement {
   }
 
   #renderReaderTable(): TemplateResult {
+    const { columns, phoneRow } = this.#readerList();
     return html`<section data-test="readers-section">
       <wt-data-table
         noMatchesMessage=${tableNoMatches()}
@@ -2668,6 +2664,7 @@ export class PaymentsScreen extends LitElement {
         aria-label=${t("nav.payments")}
         searchable
         searchLabel=${t("payments.readers_search")}
+        searchPlaceholder=${t("payments.readers_search_hint")}
         viewKey="waitron.payments.readers.table"
         customiseColumnsLabel=${t("table.customise_columns")}
         customiseLabel=${t("table.customise")}
@@ -2680,10 +2677,9 @@ export class PaymentsScreen extends LitElement {
         lastShownColumnLabel=${t("table.column_last_shown")}
         columnPositionLabel=${t("table.column_position")}
         .rows=${this.readers ?? []}
-        .columns=${this.#readerColumns()}
-        .layoutHiddenColumns=${readerListHidden(this.#phone.narrow)}
-        .rowCellParts=${() => "phone-row-cell"}
-        ?wrap-to-fit=${this.#phone.narrow}
+        .columns=${columns}
+        .phoneRow=${phoneRow}
+        .phoneRowLabel=${t("payments.reader_col_summary")}
         .rowKey=${(reader: ReaderRow) => reader.id}
         .rowHref=${(reader: ReaderRow) => {
           const view = this.#url.read("view");
