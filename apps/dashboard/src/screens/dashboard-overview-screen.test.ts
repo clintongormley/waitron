@@ -84,6 +84,8 @@ describe("dashboard-overview-screen", () => {
   it.each([
     ["en-GB", "Today"],
     ["es-ES", "Hoy"],
+    ["ca-ES", "Avui"],
+    ["ca-ES-valencia", "Avui"],
   ])("names the venue's current business day after midnight in %s", async (locale, label) => {
     setLocale(locale);
     vi.setSystemTime(new Date("2026-08-30T01:30:00Z"));
@@ -98,6 +100,33 @@ describe("dashboard-overview-screen", () => {
     expect(day?.textContent?.trim()).toBe(label);
     expect(day?.querySelector("time")?.getAttribute("datetime")).toBe("2026-08-29");
   });
+
+  it.each(["ca-ES", "ca-ES-valencia"])(
+    "shows the Overview and department headings in %s",
+    async (locale) => {
+      setLocale(locale);
+      const api = stubApi({
+        getSalesOverview: vi.fn().mockResolvedValue({
+          ...overview,
+          departmentTakings: [
+            {
+              departmentId: "restaurant",
+              departmentName: "Restaurant",
+              active: true,
+              byMethod: [],
+              billsClosed: { count: 0, total: "0.00" },
+            },
+          ],
+        }),
+      });
+      const { el } = await mountWidget<OverviewScreen>("dashboard-overview-screen", { api });
+      await flush(el);
+      const root = el.shadowRoot!;
+      const table = root.querySelector('[data-test="department-table"]')!.shadowRoot!;
+      expect.soft(root.querySelector("h1")?.textContent?.trim()).toBe("Avui d’una ullada");
+      expect(table.querySelector("thead th")?.textContent?.trim()).toBe("Departament");
+    },
+  );
 
   it.each(["en-GB", "es-ES"] as const)(
     "shows department cash, card, deferred and closed bills in %s",
@@ -397,6 +426,10 @@ describe("dashboard-overview-screen — overdue orders (KDS order-timing alerts)
     ["en", 2, "2 orders overdue"],
     ["es-ES", 1, "1 pedido con retraso"],
     ["es-ES", 2, "2 pedidos con retraso"],
+    ["ca-ES", 1, "1 comanda amb retard"],
+    ["ca-ES", 2, "2 comandes amb retard"],
+    ["ca-ES-valencia", 1, "1 comanda amb retard"],
+    ["ca-ES-valencia", 2, "2 comandes amb retard"],
   ] as const)("in %s counts %i late order(s) as «%s»", async (locale, count, expected) => {
     setLocale(locale);
     const api = stubApi({
