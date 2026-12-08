@@ -1729,7 +1729,7 @@ export class PaymentsScreen extends LitElement {
       this.billRefunds.length ||
       this.refunds.length ||
       this.heldPayments.length;
-    if (!pending && !this.billResult && !errors.length) return nothing;
+    if (!pending && !this.billResult && !errors.length && this.canManageHardware) return nothing;
     return html`<section
       class="stuck-section ${pending ? "pending" : ""}"
       data-test="bill-recovery"

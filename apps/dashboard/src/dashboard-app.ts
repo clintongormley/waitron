@@ -2133,12 +2133,9 @@ export class DashboardApp extends LitElement {
       }));
   }
 
-  /** A module's screen, panel or Calendar view opens to its write permission or its read one. */
   #mayRead(item: { requiresPermission: string; readPermission?: string }): boolean {
-    return (
-      this.#sessionPermissions.includes(item.requiresPermission) ||
-      (item.readPermission !== undefined && this.#sessionPermissions.includes(item.readPermission))
-    );
+    const { requiresPermission, readPermission: orPermission } = item;
+    return mayOpenRule(this.#sessionPermissions, { requiresPermission, orPermission });
   }
 
   /**
@@ -3963,13 +3960,16 @@ export class DashboardApp extends LitElement {
           .request=${this.request}
         ></dashboard-modules-screen>`;
       case "check-card-payments":
-        return html`<dashboard-payments-screen
-          .api=${this.api}
-          .request=${this.request}
-          .surface=${"checks"}
-          .canManageHardware=${this.#sessionPermissions.includes("hardware.manage")}
-          .permissionContinuation=${this.#permissionContinuation}
-        ></dashboard-payments-screen>`;
+        return html`${keyed(
+          this.#sessionPermissions.includes("hardware.manage"),
+          html`<dashboard-payments-screen
+            .api=${this.api}
+            .request=${this.request}
+            .surface=${"checks"}
+            .canManageHardware=${this.#sessionPermissions.includes("hardware.manage")}
+            .permissionContinuation=${this.#permissionContinuation}
+          ></dashboard-payments-screen>`,
+        )}`;
       case "payments":
         return html`<dashboard-payments-screen
           .surface=${"readers"}

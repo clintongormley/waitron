@@ -160,6 +160,31 @@ describe("bill payment recovery on the Payments screen", () => {
     expect(listStuckBillPayments).toHaveBeenCalledTimes(2);
   });
 
+  it.each([true, false])(
+    "with every list empty, draws the recovery section only without hardware.manage (canManageHardware=%s)",
+    async (canManageHardware) => {
+      const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
+        api: stubApi({
+          listStuckBillPayments: vi.fn().mockResolvedValue([]),
+          listStuckBillRefunds: vi.fn().mockResolvedValue([]),
+        }),
+        request: vi.fn() as unknown as PaymentsScreen["request"],
+        panels: [],
+        surface: "checks",
+        canManageHardware,
+      });
+      await flush(el);
+      if (canManageHardware) {
+        expect(q(el, "[data-test=bill-recovery]")).toBeNull();
+        return;
+      }
+      const section = q(el, "[data-test=bill-recovery]")!;
+      expect(section.querySelector("[data-test=refresh-bill-recovery]")).not.toBeNull();
+      expect(section.textContent).toContain(t("payments.bill.no_refunds"));
+      expect(section.textContent).not.toContain(t("payments.bill.no_payments"));
+    },
+  );
+
   it("shows a shared load failure once and lets a deliberate refresh use the active client", async () => {
     const api = stubApi({
       listStuckBillPayments: vi.fn().mockRejectedValue({ code: "connection.failed" }),
