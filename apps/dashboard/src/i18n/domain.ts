@@ -13,7 +13,8 @@ import {
 } from "@waitron/dashboard-kit";
 import type { AccessRole } from "../api/staff-api.js";
 import type { PersonRole } from "../api/account-api.js";
-import type { Printer } from "../api/printing-api.js";
+import { printerDetail, type PrinterPaper } from "@waitron/ui";
+import type { PagePrinterRow, Printer } from "../api/printing-api.js";
 import type { AllergenDeclaration } from "../api/orders-api.js";
 import { fill, t } from "./t.js";
 
@@ -320,6 +321,36 @@ export function a4Choices(
   printers: readonly { id: string; name: string; active: boolean }[],
 ): { id: string; name: string; active: boolean }[] {
   return printers.map(({ id, name, active }) => ({ id, name: a4PrinterName(name), active }));
+}
+
+function pagePaper(media: PagePrinterRow["media"]): "a4" | "letter" {
+  return media === "na_letter_8.5x11in" ? "letter" : "a4";
+}
+
+/** Office printers as entries of a list that also holds receipt printers, by their page size. */
+export function pagePrinterChoices(
+  printers: readonly Pick<PagePrinterRow, "id" | "name" | "active" | "media">[],
+): { id: string; name: string; active: boolean; paperWidth: "a4" | "letter" }[] {
+  return printers.map(({ id, name, active, media }) => ({
+    id,
+    name,
+    active,
+    paperWidth: pagePaper(media),
+  }));
+}
+
+/** An office printer's name followed by its page size, "Office · A4" or "Office · Letter". */
+export function pagePrinterName(name: string, media: PagePrinterRow["media"]): string {
+  return `${name} · ${printerDetail(currentLocale(), { paper: pagePaper(media) })}`;
+}
+
+/** A printer a device's equipment field lists: its paper, and whether it is switched off. */
+export type ChoicePrinter = { paperWidth: PrinterPaper; active: boolean };
+
+/** The muted text after a printer in a device's equipment field; switched off outranks busy. */
+export function printerChoiceDetail(printer: ChoicePrinter, { busy = false } = {}): string {
+  const state = !printer.active ? "switched_off" : busy ? "busy" : undefined;
+  return printerDetail(currentLocale(), { paper: printer.paperWidth, state });
 }
 
 /** A printer's name, marked when it is switched off. */

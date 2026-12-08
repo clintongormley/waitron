@@ -947,7 +947,8 @@ export class WtCombobox extends LitElement {
     // Measure at the final width so wrapped rows contribute their drawn height.
     this.popup.style.width = "max-content";
     this.popup.style.minWidth = `${anchor.width}px`;
-    this.popup.style.maxWidth = `${innerWidth - 16}px`;
+    // Rows with trailing text share their line rather than widen the list past its field.
+    this.popup.style.maxWidth = `${this.hasTrailing ? anchor.width : innerWidth - 16}px`;
     this.listbox.style.maxHeight = "";
     const natural = this.popup.getBoundingClientRect();
     const bounds = this.stayInBox ? this.boxBounds() : { top: 0, bottom: innerHeight };
@@ -1203,8 +1204,8 @@ export class WtCombobox extends LitElement {
             ? html`<span class=${selected ? "check checked" : "check"} aria-hidden="true"></span>`
             : nothing
         }
-        ${this.renderIcon(option, false)} ${this.renderOptionText(option)}
-        ${option.trailing ? html`<span class="option-trailing">${option.trailing}</span>` : nothing}
+        ${this.renderIcon(option, false)}
+        ${option.trailing ? html`<span class="option-line">${this.renderOptionText(option)}<span class="option-trailing">${option.trailing}</span></span>` : this.renderOptionText(option)}
         ${this.renderIcon(option, true)}
         ${this.multiple ? nothing : tick(selected, this.hasTrailing)}
       </li>

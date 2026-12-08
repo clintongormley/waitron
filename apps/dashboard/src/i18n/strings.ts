@@ -2319,7 +2319,6 @@ export const en = {
   "devices.receipt_printer_now": "Receipt printer",
   "devices.slip_printer_now": "Payment slip printer",
   "devices.invoice_printer_now": "Invoice printer",
-  "devices.printer_not_on_profile_mark": "not on this profile",
   "devices.default_reader": "Card reader",
   "devices.approved_profiles": "Profiles staff can switch to",
   "devices.approved_profiles_hint":
@@ -7706,7 +7705,6 @@ export const es: Record<StringKey, string> = {
   "devices.receipt_printer_now": "Impresora de tickets",
   "devices.slip_printer_now": "Impresora de justificantes de pago",
   "devices.invoice_printer_now": "Impresora de facturas",
-  "devices.printer_not_on_profile_mark": "no está en este perfil",
   "devices.default_reader": "Lector de tarjetas",
   "devices.approved_profiles": "Perfiles a los que el personal puede cambiar",
   "devices.approved_profiles_hint":

@@ -9,24 +9,41 @@ export const trailingStyles = css`
     font-weight: var(--wt-font-weight-medium);
   }
 
-  .option .option-trailing {
-    margin-inline-start: calc(var(--wt-space-4) - var(--wt-space-2));
-  }
-
   .trigger .option-trailing {
     margin-inline-end: var(--wt-space-1);
   }
 
-  .value-line,
   .width-option:has(.option-trailing) {
     display: flex;
     align-items: center;
     gap: var(--wt-space-4);
   }
 
-  .value-line {
+  /* Both tracks grow equally until each holds its text on one line, so each part gets at least half
+     the width beside the gap, or all it needs if less; the name's track takes any width left over. */
+  .value-line,
+  .option-line {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, max-content);
+    align-items: center;
+    gap: var(--wt-space-4);
     flex: 1;
     min-width: 0;
+  }
+
+  /* The width lets text less than a pixel too long for its track take that pixel from the space
+     before the arrow and be drawn whole; max-content keeps text that fits where it was. */
+  .value-line .option-trailing {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-wrap: nowrap;
+    width: calc(100% - var(--wt-space-1) + 1px);
+    max-width: max-content;
+  }
+
+  .option-line .option-trailing {
+    text-align: end;
+    overflow-wrap: break-word;
   }
 
   /* An open row is wider than the closed text by its bold chosen name, the panel's two 1px borders,
