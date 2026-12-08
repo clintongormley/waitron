@@ -6,6 +6,7 @@ import type { ProfileChoice } from "../api/device-session-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import { DRAFT_REFUSALS, type DraftSync } from "../state/draft-sync.js";
+import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { lostNothing } from "../state/refusal-errors.js";
 import type { DeviceZonesRefusal } from "../widgets/device-zones-dialog.js";
 import { PAGE_NOTICE } from "../widgets/page-notices.js";
@@ -119,7 +120,7 @@ export class DeviceSettings {
   #deviceZonesReading = false;
   #deviceZonesSaving = false;
   #deviceZonesEditing: DeviceZoneSelection | null = null;
-  #deviceZonesReadError = "";
+  #deviceZonesReadError?: FailedReadView;
   #deviceZonesRefusal?: DeviceZonesRefusal;
   #deviceZonesOpening = 0;
   #deviceZonesRead = 0;
@@ -199,7 +200,7 @@ export class DeviceSettings {
     this.#deviceZonesOpening++;
     this.#deviceZonesEditing = this.callbacks.zoneSelection();
     this.#deviceZonesRefusal = undefined;
-    this.#deviceZonesReadError = "";
+    this.#deviceZonesReadError = undefined;
     this.#deviceZonesOpen = true;
     this.host.requestUpdate();
     void this.#readDeviceZonesEditor();
@@ -229,9 +230,9 @@ export class DeviceSettings {
       const selection = await api.getDeviceZones();
       if (!current()) return;
       this.#deviceZonesEditing = selection;
-      this.#deviceZonesReadError = "";
-    } catch {
-      if (current()) this.#deviceZonesReadError = t("device_zones.read_failed");
+      this.#deviceZonesReadError = undefined;
+    } catch (error) {
+      if (current()) this.#deviceZonesReadError = failedTillRead(error, "device_zones.read_failed");
     } finally {
       if (current()) {
         this.#deviceZonesReading = false;

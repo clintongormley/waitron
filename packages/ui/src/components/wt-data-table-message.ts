@@ -5,7 +5,7 @@ import { firstReadNotice, firstReadNoticeStyles, listReadShapes } from "../first
 import { readStateCopy } from "../i18n/read-state-strings.js";
 import type { WtButton } from "./wt-button.js";
 
-export type TableReadError = { message: string; retry: () => void };
+export type TableReadError = { message: string; retry: () => void; unreachable?: boolean };
 
 export class TableReadState implements ReactiveController {
   #view: FirstReadView = "quiet";
@@ -47,16 +47,16 @@ export class TableReadState implements ReactiveController {
     });
   }
 
-  error({ message, retry }: TableReadError) {
+  error({ message, retry, unreachable }: TableReadError, inline: boolean) {
     return firstReadNotice(
-      { failed: message },
+      unreachable ? "unreachable" : { failed: message },
       readStateCopy(document.documentElement.lang),
       () => {
         this.#retryFocused =
           this.host.shadowRoot?.activeElement?.hasAttribute("data-first-read-retry") ?? false;
         retry();
       },
-      true,
+      inline,
     );
   }
 

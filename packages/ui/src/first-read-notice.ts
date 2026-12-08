@@ -2,10 +2,9 @@ import "./components/wt-button.js";
 import "./components/wt-placeholder.js";
 import "./components/wt-spinner.js";
 import { css, html, nothing } from "lit";
-import { dangerPanelIcon } from "./danger-panel.js";
+import { dangerPanelIcon, dangerPanelStyles } from "./danger-panel.js";
 import type { FirstReadView } from "./first-read.js";
 
-/** Everything but a failed read's own look, which the till replaces with the danger panel. */
 export const firstReadNoticeBaseStyles = css`
   .first-content-read {
     position: relative;
@@ -92,52 +91,14 @@ export const firstReadNoticeBaseStyles = css`
   }
 `;
 
-const failedReadLookStyles = css`
-  .first-read-notice[data-first-read-failed] {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--wt-space-3);
-    padding: var(--wt-space-3) var(--wt-space-4);
-    border: 1px solid var(--wt-color-danger-pulse-dim);
-    border-radius: var(--wt-radius-lg);
-    background: var(--wt-color-notice-danger-tint);
-    color: var(--wt-color-text);
-    font-size: var(--wt-font-size-md);
-  }
-
-  .first-read-notice svg {
-    flex: none;
-    inline-size: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
-    block-size: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
-    color: var(--wt-color-danger);
-  }
-
-  .first-read-notice [data-floor-read-failed] {
-    flex: 1 1 min(calc(var(--wt-tap-min) * 3), 100%);
-  }
-
-  @media (forced-colors: active) {
-    .first-read-notice[data-first-read-failed] {
-      outline: 1px solid CanvasText;
-    }
-  }
-`;
-
 export const firstReadNoticeStyles = css`
   ${firstReadNoticeBaseStyles}
-  ${failedReadLookStyles}
+  ${dangerPanelStyles(".first-read-notice[data-first-read-failed]")}
 `;
 
 export function firstReadNotice(
   view: FirstReadView | { failed: string },
-  copy: {
-    waiting: string;
-    retry: string;
-    unreachable?: string;
-    connectionHint?: string;
-    connectionDetail?: string;
-  },
+  copy: { waiting: string; retry: string; unreachable?: string; connectionDetail?: string },
   retry?: (() => void) | { whileWaiting: () => void },
   inline = false,
   retrying = false,
@@ -154,8 +115,9 @@ export function firstReadNotice(
         : undefined;
   const detail = unreachable ? copy.connectionDetail : undefined;
   const errorMessage = unreachable
-    ? html`<strong ?data-danger-title=${detail !== undefined}>${copy.unreachable}</strong>
-        ${detail === undefined ? copy.connectionHint : html`<p>${detail}</p>`}`
+    ? detail === undefined
+      ? copy.unreachable
+      : html`<strong data-danger-title>${copy.unreachable}</strong><p>${detail}</p>`
     : typeof view === "object"
       ? view.failed
       : nothing;

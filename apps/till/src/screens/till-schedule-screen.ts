@@ -21,6 +21,8 @@ import { codeMessage } from "../i18n/codes.js";
 import type { TillApi } from "../api/client.js";
 import type { AbsenceKind, MyAbsence, MyShift, MySwap } from "../api/attendance-api.js";
 import type { StaffMember } from "../api/device-session-api.js";
+import { failedTillRead, type FailedReadView } from "../state/first-read.js";
+import { firstReadNotice, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 
 /** Mirrors the server's `absence_kind` enum; the server re-validates. */
 const ABSENCE_KINDS: readonly AbsenceKind[] = ["holiday", "sick_leave", "leave", "unpaid"];
@@ -86,6 +88,7 @@ function wallClock(iso: string, offsetMinutes: number): { date: string; time: st
 export class TillScheduleScreen extends LitElement {
   static override styles = [
     baseStyles,
+    firstReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -113,19 +116,12 @@ export class TillScheduleScreen extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
 
-      .load-failed {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        column-gap: var(--wt-space-3);
+      .schedule-read {
+        position: relative;
       }
 
-      .load-failed .notice {
-        flex: 1 1 auto;
-      }
-
-      .retry {
-        margin-bottom: var(--wt-space-3);
+      .schedule-read > .first-read-notice.inline {
+        margin-block-end: var(--wt-space-3);
       }
 
       .list-failed {
@@ -204,7 +200,7 @@ export class TillScheduleScreen extends LitElement {
   @state() private shifts?: MyShift[];
   @state() private swaps?: MySwap[];
   @state() private absences?: MyAbsence[];
-  @state() private failed: ReadonlySet<ScheduleRead> = new Set();
+  @state() private failed: ReadonlyMap<ScheduleRead, FailedReadView> = new Map();
   @state() private noticeCode?: string;
   @state() private busy = false;
   @state() private reloading = false;
@@ -313,7 +309,7 @@ export class TillScheduleScreen extends LitElement {
 
   #retry(): void {
     if (!this.isConnected || this.reloading) return;
-    this.failed = new Set();
+    this.failed = new Map();
     void this.#reload();
   }
 
@@ -341,12 +337,16 @@ export class TillScheduleScreen extends LitElement {
         if (!current()) return;
         apply(rows);
         if (this.failed.has(name)) {
-          const failed = new Set(this.failed);
+          const failed = new Map(this.failed);
           failed.delete(name);
           this.failed = failed;
         }
-      } catch {
-        if (current()) this.failed = new Set(this.failed).add(name);
+      } catch (error) {
+        if (current())
+          this.failed = new Map(this.failed).set(
+            name,
+            failedTillRead(error, "schedule.load_failed"),
+          );
       }
     };
     const { from, to } = this.#window();
@@ -551,25 +551,15 @@ export class TillScheduleScreen extends LitElement {
     ) {
       return html`<p class="status" role="status">${t("schedule.loading")}</p>`;
     }
-    return html`
-      ${
-        this.failed.size > 0
-          ? html`<div class="load-failed">
-              <p class="notice" role="alert">${t("schedule.load_failed")}</p>
-              <wt-button
-                class="retry"
-                variant="secondary"
-                .loading=${this.reloading}
-                @click=${() => this.#retry()}
-              >
-                ${t("schedule.retry")}
-              </wt-button>
-            </div>`
-          : nothing
-      }
+    const retained =
+      this.shifts !== undefined || this.swaps !== undefined || this.absences !== undefined;
+    const failure =
+      [...this.failed.values()].find((view) => view !== "box-unreachable") ?? "box-unreachable";
+    return html`<div class="schedule-read">
+      ${this.failed.size > 0 ? firstReadNotice(failure, () => this.#retry(), !retained, this.reloading) : nothing}
       ${this.#shiftsSection()} ${this.#swapsSection()} ${this.#coverSection()}
       ${this.#absencesSection()} ${this.#absenceForm()}
-    `;
+    </div>`;
   }
 
   #listFailed(read: ScheduleRead, message: string) {

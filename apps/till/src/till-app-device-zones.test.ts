@@ -1499,9 +1499,12 @@ it("retrying a failed settings read preserves edits and an action refusal", asyn
   expect(dialog.refusal?.code).toBe("device_zones.changed");
   api.getDeviceZones.mockRejectedValueOnce(new Error("offline"));
   dialog.dispatchEvent(new CustomEvent("retry-device-zones", { bubbles: true, composed: true }));
-  await vi.waitFor(() => expect(dialog.readError).not.toBe(""));
-  await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-zones-retry]")!);
-  await vi.waitFor(() => expect(dialog.readError).toBe(""));
+  await vi.waitFor(() => expect(dialog.readError).toBeDefined());
+  expect(
+    dialog.shadowRoot!.querySelector("[data-first-read-failed] [data-danger-icon]"),
+  ).not.toBeNull();
+  await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!);
+  await vi.waitFor(() => expect(dialog.readError).toBeUndefined());
   expect(
     dialog.shadowRoot!.querySelector<HTMLInputElement>('input[name="starting-zone"][value="room"]')!
       .checked,

@@ -129,6 +129,7 @@ describe.each(["light", "dark"] as const)("give money back accessibility (%s)", 
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[data-reasons-retry]")).not.toBeNull(),
     );
+    expect(el.shadowRoot!.querySelector("[data-reasons-retry] [data-danger-icon]")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 

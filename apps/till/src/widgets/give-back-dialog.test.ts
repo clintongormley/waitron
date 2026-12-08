@@ -277,8 +277,13 @@ describe("the choice", () => {
     const api = fakeGiveBackApi();
     api.readGiveBack.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     const { el } = await mount(api);
-    expect(bottom(el)).toBe(t("give_back.read_failed"));
-    root(el).querySelector<HTMLElement>("[data-reload]")!.click();
+    const panel = root(el).querySelector("[data-first-read-failed]");
+    expect(panel?.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      "Can't reach the box.",
+    );
+    root(el)
+      .querySelector<HTMLElement>("[data-receipt-read-error] [data-first-read-retry]")!
+      .click();
     await vi.waitFor(() => expect(choice(el, "dishes")).not.toBeNull());
   });
 
@@ -1767,7 +1772,9 @@ describe("the reason", () => {
     api.listAdjustmentReasons.mockRejectedValueOnce(new Error("offline"));
     const { el } = await mount(api);
     await choose(el, "goodwill");
-    const retry = root(el).querySelector<HTMLElement>("[data-reasons-retry]");
+    const retry = root(el).querySelector<HTMLElement>(
+      "[data-reasons-retry] [data-first-read-retry]",
+    );
     expect(retry).not.toBeNull();
     retry!.click();
     await vi.waitFor(() => expect(api.listAdjustmentReasons).toHaveBeenCalledTimes(2));
@@ -1934,8 +1941,10 @@ describe("closing", () => {
     const api = fakeGiveBackApi();
     api.readGiveBack.mockRejectedValue({ code: "sale.not_found" });
     const { el } = await mount(api);
-    expect(bottom(el)).toBe(codeMessage("sale.not_found", "en"));
-    expect(root(el).querySelector("[data-reload]")).toBeNull();
+    expect(
+      root(el).querySelector('[data-receipt-read-error] [role="alert"]')?.textContent?.trim(),
+    ).toBe(codeMessage("sale.not_found", "en"));
+    expect(root(el).querySelector("[data-receipt-read-error] [data-first-read-retry]")).toBeNull();
   });
 });
 
@@ -2461,7 +2470,9 @@ describe("sending", () => {
     await reopened.updateComplete;
 
     expect(outcomeText(reopened)).toContain("€5.00 is waiting for the card company's answer.");
-    expect(root(reopened).querySelector("[data-reload]")).toBeNull();
+    expect(
+      root(reopened).querySelector("[data-receipt-read-error] [data-first-read-retry]"),
+    ).toBeNull();
     root(reopened).querySelector<HTMLElement>("[data-check-again]")!.click();
     await vi.waitFor(() =>
       expect(outcomeText(reopened)).toContain(

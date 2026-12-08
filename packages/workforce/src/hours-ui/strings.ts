@@ -69,7 +69,6 @@ export const hoursViewEnglish = {
   "hours.time_out": "Clock-out",
   "hours.time_break_start": "Break start",
   "hours.time_break_end": "Break end",
-  "first_read.dashboard_network": "Check this device is connected to the venue's network.",
   "hours.day_close": "Close",
   "attendance.approved": "Approved",
   "attendance.declined": "Declined",
@@ -233,8 +232,6 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.time_out": "Salida",
   "hours.time_break_start": "Inicio del descanso",
   "hours.time_break_end": "Fin del descanso",
-  "first_read.dashboard_network":
-    "Comprueba que este dispositivo está conectado a la red del local.",
   "hours.day_close": "Cerrar",
   "attendance.approved": "Aprobado",
   "attendance.declined": "Rechazado",

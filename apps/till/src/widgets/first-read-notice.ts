@@ -1,9 +1,8 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import {
   firstReadNotice as renderFirstReadNotice,
-  firstReadNoticeBaseStyles as noticeStyles,
+  firstReadNoticeStyles as noticeStyles,
 } from "@waitron/ui/src/first-read-notice.js";
-import { dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
@@ -183,22 +182,23 @@ const tillReadStyles = css`
   }
 `;
 
-export const firstReadNoticeStyles = [
-  noticeStyles,
-  tillReadStyles,
-  dangerPanelStyles(".first-read-notice[data-first-read-failed]"),
-  emptyReadMessageStyles,
-];
+export const firstReadNoticeStyles = [noticeStyles, tillReadStyles, emptyReadMessageStyles];
 
-export function firstReadNotice(view: FirstReadView, retry?: () => void, inline = false) {
+export function firstReadNotice(
+  view: FirstReadView,
+  retry?: () => void,
+  inline = false,
+  retrying = false,
+) {
   const stage =
     view === "box-unreachable" ? "unreachable" : view === "unreachable" ? "waiting" : view;
   const action = view === "unreachable" && retry ? { whileWaiting: retry } : retry;
   return renderFirstReadNotice(
     typeof stage === "object" ? { failed: t(stage.failed) } : stage,
-    { ...readStateCopy(currentLocale()), unreachable: t("offline.title") },
+    { ...readStateCopy(currentLocale()), retry: t("server.try_again") },
     action,
     inline,
+    retrying,
   );
 }
 

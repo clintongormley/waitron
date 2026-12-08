@@ -292,7 +292,9 @@ it("counts a search only once its own answer arrives, never while it waits or af
   waiting[0]!.resolve(json({ error: { code: "server.internal" } }, 500));
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-list-error]")).not.toBeNull());
   expect(topBar(el).subtitle).toBe("Paid today");
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-list-retry]")!);
+  await userEvent.click(
+    el.shadowRoot!.querySelector<HTMLElement>("[data-list-error] [data-first-read-retry]")!,
+  );
   await vi.waitFor(() => expect(waiting).toHaveLength(2));
   waiting[1]!.resolve(
     json({ ...listPage([transactionRow({ transactionId: "sale-9" })], 2), dates: resolvedDates }),
@@ -513,13 +515,16 @@ it("an error keeps the search and Days chip and Retry reads the same days again"
   await ready(el);
   await choose(el, "yesterday");
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-list-error] [role='alert']")?.textContent).toBe(
+    expect(words(el.shadowRoot!.querySelector("[data-list-error] [role='alert']"))).toBe(
       "The list could not be loaded.",
     ),
   );
   expect(searchField(el)).not.toBeNull();
   expect(daysMenu(el)).not.toBeNull();
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-list-retry]")!);
+  expect(el.shadowRoot!.querySelector("[data-list-error] [data-danger-icon]")).not.toBeNull();
+  await userEvent.click(
+    el.shadowRoot!.querySelector<HTMLElement>("[data-list-error] [data-first-read-retry]")!,
+  );
   await ready(el);
   expect(requests(fetcher)).toHaveLength(3);
   expect(requests(fetcher)[2]!.searchParams.get("preset")).toBe("yesterday");
@@ -684,7 +689,10 @@ it("options can be retried without losing the full-page Back action", async () =
   const { el } = await mount(source);
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector('[role="alert"]')).not.toBeNull());
   expect(topBar(el).backLabel).toBe("Back");
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-options-retry]")!);
+  expect(el.shadowRoot!.querySelector("[data-options-error] [data-danger-icon]")).not.toBeNull();
+  await userEvent.click(
+    el.shadowRoot!.querySelector<HTMLElement>("[data-options-error] [data-first-read-retry]")!,
+  );
   await ready(el);
   expect(topBar(el).backLabel).toBe("Back");
 });
@@ -1518,11 +1526,16 @@ it.each([
     await el.updateComplete;
 
     const retry = await vi.waitFor(() => {
-      const button = el.shadowRoot!.querySelector<HTMLElement>("[data-list-retry]");
+      const button = el.shadowRoot!.querySelector<HTMLElement>(
+        "[data-list-error] [data-first-read-retry]",
+      );
       expect(button).not.toBeNull();
       return button!;
     });
     expect(saleIds()).toEqual(retained);
+    expect(words(el.shadowRoot!.querySelector('[data-list-error] [role="alert"]'))).toBe(
+      "Can't reach the box.",
+    );
 
     failRead = false;
     const before = requests(fetcher).length;
@@ -2154,12 +2167,12 @@ it("offers Retry when the corrections cannot be read, still loading the bills", 
   expect(bills).toHaveLength(1);
   const section = () => el.shadowRoot!.querySelector("[data-corrections]")!;
   await vi.waitFor(() =>
-    expect(section().querySelector('[role="alert"]')!.textContent).toBe(
-      "The list could not be loaded.",
-    ),
+    expect(words(section().querySelector('[role="alert"]'))).toBe("The list could not be loaded."),
   );
   fail = false;
-  await userEvent.click(section().querySelector<HTMLElement>("[data-corrections-retry]")!);
+  await userEvent.click(
+    section().querySelector<HTMLElement>("[data-corrections-error] [data-first-read-retry]")!,
+  );
   await vi.waitFor(() =>
     expect(section().querySelector('[data-correction="correction-1"]')).not.toBeNull(),
   );
@@ -2502,13 +2515,18 @@ it.each([
     const alerts = () => el.shadowRoot!.querySelectorAll('[data-owed-error] [role="alert"]');
     await vi.waitFor(() => expect(alerts()).toHaveLength(1));
     await el.updateComplete;
-    expect(alerts()[0]!.textContent).toBe(words);
+    expect(alerts()[0]!.textContent?.trim()).toBe(words);
+    expect(el.shadowRoot!.querySelector("[data-owed-error] [data-danger-icon]")).not.toBeNull();
     expect(el.shadowRoot!.querySelector("[data-owed-error] h2")!.textContent).toBe(heading);
-    expect(el.shadowRoot!.querySelectorAll("[data-owed-retry]")).toHaveLength(1);
+    expect(
+      el.shadowRoot!.querySelectorAll("[data-owed-error] [data-first-read-retry]"),
+    ).toHaveLength(1);
     expect(el.shadowRoot!.querySelector("[data-owed]")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-counter-orders]")).toBeNull();
     fail = false;
-    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-owed-retry]")!);
+    await userEvent.click(
+      el.shadowRoot!.querySelector<HTMLElement>("[data-owed-error] [data-first-read-retry]")!,
+    );
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector('[data-owed] [data-bill="bill-owed"]')).not.toBeNull(),
     );
@@ -2545,9 +2563,13 @@ it("shows no earlier row once a refresh of the unpaid bills and counter orders f
   el.active = true;
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-owed-error]")).not.toBeNull());
   expect(el.shadowRoot!.querySelectorAll("[data-bill]")).toHaveLength(0);
-  expect(el.shadowRoot!.querySelectorAll("[data-owed-retry]")).toHaveLength(1);
+  expect(el.shadowRoot!.querySelectorAll("[data-owed-error] [data-first-read-retry]")).toHaveLength(
+    1,
+  );
   bills = "wait";
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-owed-retry]")!);
+  await userEvent.click(
+    el.shadowRoot!.querySelector<HTMLElement>("[data-owed-error] [data-first-read-retry]")!,
+  );
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("[data-owed-error]")).toBeNull();
   expect(el.shadowRoot!.querySelectorAll("[data-bill]")).toHaveLength(0);
@@ -2590,7 +2612,9 @@ it("shows none of the old API's rows once the API is replaced, while the new rea
   el.api = next.api;
   await vi.waitFor(() => {
     expect(requests(next.fetcher, "/api/bills")).toHaveLength(1);
-    expect(el.shadowRoot!.querySelector("[data-corrections-retry]")).not.toBeNull();
+    expect(
+      el.shadowRoot!.querySelector("[data-corrections-error] [data-first-read-retry]"),
+    ).not.toBeNull();
   });
   await el.updateComplete;
   expect(el.shadowRoot!.querySelectorAll("[data-bill]")).toHaveLength(0);

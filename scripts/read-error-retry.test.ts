@@ -38,10 +38,6 @@ const EXISTING: Readonly<Record<string, number>> = {
   "apps/dashboard/src/widgets/my-hours-panel.ts": 1,
   "apps/dashboard/src/widgets/set-menu-dish-choices.ts": 1,
   "apps/dashboard/src/widgets/set-menu-dishes.ts": 1,
-  "apps/till/src/screens/till-find-bill-screen.ts": 3,
-  "apps/till/src/screens/till-schedule-screen.ts": 1,
-  "apps/till/src/widgets/device-zones-dialog.ts": 1,
-  "apps/till/src/widgets/give-back-dialog.ts": 1,
   "packages/media/src/dashboard/image-library.ts": 1,
   "packages/ui/src/components/wt-delete-dialog.ts": 1,
 };

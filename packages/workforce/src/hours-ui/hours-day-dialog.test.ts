@@ -396,7 +396,7 @@ it("shows both times when the worker asked to add a missing shift", async () => 
 it.each([
   {
     dashboard: true,
-    message: "Can't reach the box Check this device is connected to the venue's network.",
+    message: "Can't reach the box",
   },
   { dashboard: false, message: "Still waiting for the box…" },
 ])("describes a first read that did not answer ($dashboard)", async ({ dashboard, message }) => {

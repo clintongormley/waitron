@@ -346,7 +346,6 @@ export class HoursDayDialog extends LitElement {
                   ...readStateCopy(this.locale),
                   ...(this.dashboard && {
                     unreachable: this.#t("first_read.unreachable"),
-                    connectionHint: this.#t("first_read.dashboard_network"),
                   }),
                 })}
               </div>`

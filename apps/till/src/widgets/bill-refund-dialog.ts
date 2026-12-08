@@ -18,6 +18,8 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-answer-row.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
+import { firstReadNoticeStyles } from "./first-read-notice.js";
+import type { FailedReadView } from "../state/first-read.js";
 import { choiceStackStyles } from "./choice-styles.js";
 import { trackDialog } from "./track-dialog.js";
 import { amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
@@ -76,6 +78,7 @@ export class TillBillRefundDialog extends LitElement {
     typedAmountEntryStyles,
     baseStyles,
     choiceStackStyles,
+    firstReadNoticeStyles,
     cashPayoutStyles,
     billRefundSheetTitleStyles,
     css`
@@ -217,6 +220,7 @@ export class TillBillRefundDialog extends LitElement {
   };
   @property({ attribute: false }) reasons: AdjustmentReason[] | null = null;
   @property({ type: Boolean }) reasonsLoading = false;
+  @property({ attribute: false }) reasonsFailure?: FailedReadView;
 
   @state() private howMuch: "whole" | "part" = "whole";
   @state() private typedAmountValue = "";
@@ -685,6 +689,7 @@ export class TillBillRefundDialog extends LitElement {
       : reasonPicker({
           reasons: this.reasons,
           reasonsLoading: this.reasonsLoading,
+          reasonsFailure: this.reasonsFailure,
           reasonId: this.reasonId,
           note: this.note,
           disabled: this.busy,

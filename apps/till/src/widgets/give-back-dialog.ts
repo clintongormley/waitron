@@ -11,6 +11,8 @@ import {
   type LeaveReason,
   type WtDialog,
 } from "@waitron/ui";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { trackDialog } from "./track-dialog.js";
 import { giveBackDialogStyles, typedAmountEntryStyles } from "./give-back-styles.js";
@@ -57,6 +59,7 @@ import {
   type Field,
   type GiveBackFill,
 } from "./give-back-draft.js";
+import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { shownErrors } from "../state/shown-errors.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -120,7 +123,12 @@ export type GiveBackCloseDetail = { destination: "find-bill" };
 
 @customElement("till-give-back-dialog")
 export class TillGiveBackDialog extends LitElement {
-  static override styles = [baseStyles, typedAmountEntryStyles, giveBackDialogStyles];
+  static override styles = [
+    baseStyles,
+    typedAmountEntryStyles,
+    giveBackDialogStyles,
+    firstReadNoticeStyles,
+  ];
   @query("wt-dialog") private refundDialog?: WtDialog;
   @property({ attribute: false }) api!: GiveBackApi;
   @property({ attribute: false }) session!: GiveBackSession;
@@ -138,6 +146,7 @@ export class TillGiveBackDialog extends LitElement {
   @state() private loadRefusal: Refusal | null = null;
   @state() private reasons: AdjustmentReason[] | null = null;
   @state() private reasonsLoading = false;
+  @state() private reasonsFailure?: FailedReadView;
   @state() private purpose: GiveBackPurpose | null = null;
   @state() private choosingWay = false;
   @state() private draft: Draft = blank();
@@ -242,15 +251,19 @@ export class TillGiveBackDialog extends LitElement {
       this.view = await this.api.readGiveBack(this.saleId, {});
       this.#fillIn(this.view);
     } catch (error) {
-      this.loadRefusal = refusalOf(error);
+      this.loadRefusal =
+        failedTillRead(error, "give_back.read_failed") === "box-unreachable"
+          ? { code: "network" }
+          : refusalOf(error, false);
     }
   }
   async #loadReasons(): Promise<void> {
     this.reasonsLoading = true;
     try {
       this.reasons = await this.api.listAdjustmentReasons();
-    } catch {
-      // The picker can retry this read.
+      this.reasonsFailure = undefined;
+    } catch (error) {
+      this.reasonsFailure = failedTillRead(error, "adjust.reasons_error");
     }
     this.reasonsLoading = false;
   }
@@ -731,6 +744,7 @@ export class TillGiveBackDialog extends LitElement {
         limit: money(this.#limit(true).amount),
         reasons: this.reasons,
         reasonsLoading: this.reasonsLoading,
+        reasonsFailure: this.reasonsFailure,
         errors,
         onTick: (line, checked) =>
           this.#set(tickDish(view.lines, this.draft, line, checked, this.amountTyped)),
@@ -899,16 +913,16 @@ export class TillGiveBackDialog extends LitElement {
     if (this.view !== null) return this.#choices(this.view);
     if (this.loadRefusal === null)
       return html`<p class="muted" data-loading role="status">${t("give_back.loading")}</p>`;
-    return html`<wt-form-actions
-      .error=${this.#refusalText(this.loadRefusal, "give_back.read_failed")}
-      >${recoveryLinkOf(this.loadRefusal)}${
-        this.loadRefusal.code === "network"
-          ? html`<wt-button variant="primary" data-reload @click=${() => void this.#load()}
-              >${t("find_page.retry")}</wt-button
-            >`
-          : nothing
-      }</wt-form-actions
-    >`;
+    const noAnswer = this.loadRefusal.code === "network";
+    return html`<div data-receipt-read-error>
+      ${firstReadNotice(
+        noAnswer ? "unreachable" : { failed: refusalWords(this.loadRefusal, this.fullInvoice) },
+        { ...readStateCopy(currentLocale()), retry: t("server.try_again") },
+        noAnswer ? () => void this.#load() : undefined,
+        true,
+      )}
+      ${recoveryLinkOf(this.loadRefusal)}
+    </div>`;
   }
   override render() {
     const purpose = this.step === null && this.#underWayOf(null) === null ? this.purpose : null;

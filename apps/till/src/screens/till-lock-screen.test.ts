@@ -1029,12 +1029,7 @@ describe("till-lock-screen", () => {
   });
 
   it.each([
-    [
-      "unreachable",
-      "danger",
-      "Can't reach the box",
-      "It may be restarting, or this device may be off the venue's WiFi.",
-    ],
+    ["unreachable", "neutral", "Can't reach the box.", ""],
     ["waiting", "danger", "No box is taking sales", ""],
     ["bucket", "neutral", "The box is starting up", "The till carries on as soon as it is ready."],
   ] as const)(
@@ -1052,7 +1047,8 @@ describe("till-lock-screen", () => {
       el.salesWait = { reason, checking: false, nextCheckAt: performance.now() + 5_000 };
       await el.updateComplete;
       const cover = el.shadowRoot!.querySelector("wt-stop-screen")!;
-      expect(cover?.heading).toBe(heading);
+      expect(cover.heading || cover.ariaLabel).toBe(heading);
+      if (reason === "unreachable") expect(cover.querySelector("wt-banner")?.message).toBe(heading);
       expect(cover.description).toBe(description);
       expect(cover.tone).toBe(tone);
       expect(
@@ -1112,6 +1108,8 @@ describe("till-lock-screen", () => {
       const cover = el.shadowRoot!.querySelector("wt-stop-screen")!;
       const dialog = cover.shadowRoot!.querySelector("dialog:modal")!;
       expect(dialog).toBeTruthy();
+      const panel = cover.querySelector('wt-banner[variant="panel"]');
+      expect(panel?.getAttribute("danger-icon")).toBe("no-wifi");
       expect(cover.textContent).toContain(ten);
       const button = cover.querySelector("wt-icon-button")!.shadowRoot!.querySelector("button")!;
       const start = button.getBoundingClientRect();
@@ -1154,12 +1152,19 @@ describe("till-lock-screen", () => {
       });
       await flush(el);
       const cover = el.shadowRoot!.querySelector("wt-stop-screen")!;
-      const heading = cover.shadowRoot!.querySelector("h2")!;
-      const words = [...heading.childNodes].find((node) => node.textContent?.endsWith("servidor"))!;
-      expect(words.textContent).toMatch(/el\sservidor$/);
+      const panel = cover.querySelector("wt-banner")!;
+      const words = await vi.waitFor(() => {
+        const wordNode = [
+          ...(panel.shadowRoot!.querySelector('slot[name="message"]')?.childNodes ?? []),
+        ].find(
+          (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.endsWith("servidor."),
+        );
+        expect(wordNode).toBeDefined();
+        return wordNode!;
+      });
       const end = words.textContent!.length;
       const phrase = document.createRange();
-      phrase.setStart(words, end - "el servidor".length);
+      phrase.setStart(words, end - "el servidor.".length);
       phrase.setEnd(words, end);
       expect(phrase.getClientRects()).toHaveLength(1);
     } finally {

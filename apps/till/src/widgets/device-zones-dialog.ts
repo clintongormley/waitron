@@ -14,6 +14,8 @@ import {
 import type { DeviceZoneSelection, DeviceZoneSelectionInput } from "@waitron/venue-service";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
+import type { FailedReadView } from "../state/first-read.js";
+import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { trackDialog } from "./track-dialog.js";
 
@@ -44,8 +46,10 @@ export class DeviceZonesDialog extends LitElement {
   }
   static override styles = [
     baseStyles,
+    firstReadNoticeStyles,
     css`
       .fields {
+        position: relative;
         display: grid;
         gap: var(--wt-space-3);
         width: var(--wt-form-max-width);
@@ -92,7 +96,7 @@ export class DeviceZonesDialog extends LitElement {
   @property({ attribute: false }) selection: DeviceZoneSelection | null = null;
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) loading = false;
-  @property() readError = "";
+  @property({ attribute: false }) readError?: FailedReadView;
   @property({ attribute: false }) refusal?: DeviceZonesRefusal;
   @state() private draft: Draft = { selectedZoneIds: [], startingZoneId: null };
   readonly #feedback = new FormFeedback(this);
@@ -101,6 +105,10 @@ export class DeviceZonesDialog extends LitElement {
   #baseline?: Draft;
   #profile?: string;
   #rows: DeviceZoneSelection["zones"] = [];
+  readonly #retry = (): void => {
+    if (!this.loading && !this.busy)
+      this.dispatchEvent(new CustomEvent("retry-device-zones", { bubbles: true, composed: true }));
+  };
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
     !this.busy &&
     (!this.#leave ||
@@ -264,6 +272,7 @@ export class DeviceZonesDialog extends LitElement {
     const startError = errors.startingZoneId ?? "";
     const marked = new Set(Object.keys(errors).filter((key) => FIELDS.has(key)));
     const correction = attempted && this.#invalid();
+    const empty = !this.readError && this.selection?.zones.length === 0;
     return html`<wt-dialog
       ${trackDialog()}
       .open=${this.open}
@@ -332,8 +341,24 @@ export class DeviceZonesDialog extends LitElement {
         }
         <p data-zones-error id="zones-error" ?hidden=${!zonesError}>${zonesError}</p>
         <p data-start-error id="start-error" ?hidden=${!startError}>${startError}</p>
-        ${this.readError ? html`<p role="status">${this.readError}</p>` : nothing}
-        ${this.readError || this.selection?.zones.length === 0 ? html`<wt-button data-zones-retry variant="secondary" ?disabled=${this.loading || this.busy} @click=${() => this.dispatchEvent(new CustomEvent("retry-device-zones", { bubbles: true, composed: true }))}>${t("find_page.retry")}</wt-button>` : nothing}
+        ${
+          empty
+            ? html`<wt-button
+                data-zones-retry
+                variant="secondary"
+                ?disabled=${this.loading || this.busy}
+                @click=${this.#retry}
+                >${t("find_page.retry")}</wt-button
+              >`
+            : this.readError
+              ? firstReadNotice(
+                  this.readError,
+                  this.#retry,
+                  !this.selection?.zones.length,
+                  this.loading || this.busy,
+                )
+              : nothing
+        }
         <wt-form-actions .error=${this.#feedback.message(errors, marked, t("form.fix_fields"))}>
           <wt-button
             slot="cancel"
