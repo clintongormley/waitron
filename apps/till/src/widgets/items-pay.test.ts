@@ -182,24 +182,28 @@ it("A1762: shows a free portion as Free and not to tick, and the other at what i
   }
 });
 
-it("A1762: shows a dish paid a unit at a time at what is left on it, and a unit's share of that", async () => {
+it("A1762: shows a dish paid a unit at a time at what is left on it, and no guessed share of a part pick", async () => {
   const wine: PayLine = {
     lineNo: 7,
     lineId: "line-7",
     name: "Wine",
     quantity: "2",
-    total: "6.00",
-    unitTotal: "3.00",
-    owed: "5.40",
+    total: "12.00",
+    unitTotal: "6.00",
+    owed: "10.53",
   };
   const { row } = picker([wine, ham]);
   const dish = row(7);
   await dish.updateComplete;
-  expect(dish.amount).toBe(money("5.40"));
+  expect(dish.amount).toBe(money("10.53"));
   await userEvent.click(dish.shadowRoot!.querySelector("input")!);
+  await dish.updateComplete;
+  expect(dish.portionAmount).toBe(money("10.53"));
   quantityButton(dish.querySelector("wt-stepper")!, -1).click();
   await dish.updateComplete;
-  expect(dish.portionAmount).toBe(money("2.70"));
+  expect(dish.indeterminate).toBe(true);
+  expect(dish.portionAmount).toBe("");
+  expect(dish.amount).toBe(money("10.53"));
 });
 
 it("A1762: a refreshed bill drops a pick on a row now free and keeps the picks still to pay", () => {

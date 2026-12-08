@@ -2,7 +2,6 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import {
   MONEY_SCALE,
   decimal,
-  divideDecimal,
   formatMoney,
   multiplyDecimal,
   sumDecimals,
@@ -145,14 +144,6 @@ function pickAmount(line: PayLine, units: number): Decimal {
     : toScale(multiplyDecimal(decimal(line.unitTotal), decimal(String(units))), MONEY_SCALE);
 }
 
-/** As {@link pickAmount}, less the line discounts held on the row. */
-function owedAmount(line: PayLine, units: number): Decimal {
-  if (line.owed === undefined) return pickAmount(line, units);
-  if (line.unitTotal === null) return decimal(line.owed);
-  const share = multiplyDecimal(decimal(line.owed), decimal(String(units)));
-  return divideDecimal(share, decimal(line.quantity), MONEY_SCALE);
-}
-
 const owedOf = (line: PayLine): Decimal => decimal(line.owed ?? line.total);
 
 export function shownPickQuantity(line: PayLine, units: number): string {
@@ -288,14 +279,25 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
       : pickAmount(line, units)
     : grouped
       ? sumDecimals(group.map(owedOf))
-      : owedAmount(line, remaining);
+      : line.owed === undefined
+        ? pickAmount(line, remaining)
+        : decimal(line.owed);
   const stepping = !review && units > 0 && remaining > 1;
   const covered = line.setMenu !== undefined && Number(total) === 0;
   const free = !review && !covered && line.owed !== undefined && Number(total) === 0;
+  const discounted = group.some((member) => member.owed !== undefined);
+  // The box can charge a part of a discounted row other than its share of what is left on it, so
+  // such a part shows no amount.
   const portion =
-    !stepping || covered
+    !stepping || covered || (discounted && units < remaining)
       ? ""
-      : money(grouped ? sumDecimals(selected.map(owedOf)) : owedAmount(line, units));
+      : money(
+          grouped
+            ? sumDecimals(selected.map(owedOf))
+            : line.owed === undefined
+              ? pickAmount(line, units)
+              : decimal(line.owed),
+        );
   const details = [
     ...(review || line.setMenu === undefined ? [] : [line.setMenu.name]),
     ...(line.description ?? []),
