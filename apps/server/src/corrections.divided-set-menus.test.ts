@@ -234,8 +234,8 @@ describe("money given back on a set menu", () => {
       "1 Lunch menu 14,00",
       "Descuento -2,00",
       "TOTAL 12,00 €",
-      "A 10% 10,65 1,07 11,72",
-      "B 21% 0,23 0,05 0,28",
+      "A 10 % 10,65 1,07 11,72",
+      "B 21 % 0,23 0,05 0,28",
     ]);
     const emailed = await inTx(venue, (tx) =>
       readReceiptEmailDocument(venue.backend, tx, venue.cfg, correctiveId),

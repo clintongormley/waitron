@@ -291,14 +291,16 @@ it.each(
     // bill's 0,50 come to one row down to the filed base 8,51; the comped extra's 1,10 at 10% is
     // 1,00, taken off in full.
     const figure = (value: string) => (locale === "en-GB" ? value : value.replace(".", ","));
+    const rate = (value: string) =>
+      locale === "en-GB" ? `${value}%` : locale === "eu-ES" ? `% ${value}` : `${value} %`;
     expect(full).not.toContain(`(${included})`);
-    expect(full).toContain(`1 Plato ${figure("9.92")} ${figure("9.92")} 21%`);
-    expect(full).toContain(`1 Extra ${figure("1.00")} ${figure("1.00")} 10%`);
-    expect(full).toContain(`${discount} -${figure("1.41")} 21%`);
-    const comp = `${discount} 100% -${figure("1.00")} 10%`;
+    expect(full).toContain(`1 Plato ${figure("9.92")} ${figure("9.92")} ${rate("21")}`);
+    expect(full).toContain(`1 Extra ${figure("1.00")} ${figure("1.00")} ${rate("10")}`);
+    expect(full).toContain(`${discount} -${figure("1.41")} ${rate("21")}`);
+    const comp = `${discount} ${rate("100")} -${figure("1.00")} ${rate("10")}`;
     if (locale === "eu-ES" && printer.paperWidth === "80mm") expect(fullLines).toContain(comp);
     else expect(full).toContain(comp);
-    expect(full).toMatch(/10[,.]?0?%/);
+    expect(full).toMatch(/10[,.]?0? ?%|% 10/);
     expect(renderLines("F2").join(" ")).not.toContain(`(${included})`);
   },
 );
@@ -348,11 +350,11 @@ it.each([PRINTER_58, PRINTER_80])(
       .join(" ")
       .replace(/\s+/g, " ");
     const table = content.slice(content.indexOf("Plato") - 2, content.indexOf("Precios sin IVA"));
-    expect(table).toContain("1 Plato 10,00 10,00 21%");
-    expect(table).toContain("2 Extra 4,00 8,00 10%");
+    expect(table).toContain("1 Plato 10,00 10,00 21 %");
+    expect(table).toContain("2 Extra 4,00 8,00 10 %");
     const totals = content.slice(content.indexOf("Precios sin IVA"), content.indexOf("TOTAL"));
-    expect(totals).toContain("Base imponible 21% 10,00 € IVA 21% 2,10 €");
-    expect(totals).toContain("Base imponible 10% 8,00 € IVA 10% 0,80 €");
+    expect(totals).toContain("Base imponible 21 % 10,00 € IVA 21 % 2,10 €");
+    expect(totals).toContain("Base imponible 10 % 8,00 € IVA 10 % 0,80 €");
   },
 );
 
@@ -453,7 +455,7 @@ it("prints the filed combined quantity for an F1 extra rather than its per-dish 
     .join(" ")
     .replace(/\s+/g, " ")
     .trim();
-  expect(lines).toContain("4 Extra 2,00 8,00 10%");
+  expect(lines).toContain("4 Extra 2,00 8,00 10 %");
   expect(lines).not.toContain(" / ");
   expect(lines).not.toContain("Extra x2");
 });
@@ -487,19 +489,19 @@ it.each([PRINTER_58, PRINTER_80])(
       const content = lines.join(" ").replace(/\s+/g, " ").trim();
       expect(content).toContain(`${receiptLabelsFor(invoiceLocale).invoiceHeading} A/1`);
       const spanish = invoiceLocale === "es-ES";
-      expect(content).toContain(spanish ? "1 Plato 10,00 10,00 21%" : "1 Dish 10.00 10.00 21%");
+      expect(content).toContain(spanish ? "1 Plato 10,00 10,00 21 %" : "1 Dish 10.00 10.00 21%");
       expect(content).toContain(
-        spanish ? "0,32 kg Jamón 25,00 8,00 10%" : "0.32 kg Ham 25.00 8.00 10%",
+        spanish ? "0,32 kg Jamón 25,00 8,00 10 %" : "0.32 kg Ham 25.00 8.00 10%",
       );
       const hamStart = content.indexOf(spanish ? "Jamón" : "Ham");
       const hamEnd = content.indexOf(
-        `${receiptLabelsFor(invoiceLocale).taxableBase} 21%`,
+        `${receiptLabelsFor(invoiceLocale).taxableBase} ${spanish ? "21 %" : "21%"}`,
         hamStart,
       );
       expect(hamStart).toBeGreaterThan(-1);
       expect(hamEnd).toBeGreaterThan(hamStart);
       expect(content.slice(hamEnd)).toContain(
-        `${receiptLabelsFor(invoiceLocale).taxableBase} 10% ${spanish ? "8,00 €" : "€8.00"}`,
+        `${receiptLabelsFor(invoiceLocale).taxableBase} ${spanish ? "10 % 8,00 €" : "10% €8.00"}`,
       );
       expect(content).not.toContain(invoiceLocale === "es-ES" ? "8,80" : "8.80");
       const tableAt = lines.findIndex((line) => /Uds Concepto|Units Item/u.test(line));
@@ -509,11 +511,11 @@ it.each([PRINTER_58, PRINTER_80])(
           ? spanish
             ? [
                 "    Uds Concepto",
-                "            Precio Importe IVA",
+                "           Precio Importe  IVA",
                 "      1 Plato",
-                "             10,00   10,00 21%",
+                "            10,00   10,00 21 %",
                 "0,32 kg Jamón",
-                "             25,00    8,00 10%",
+                "            25,00    8,00 10 %",
                 "    Precios sin IVA",
               ]
             : [
@@ -527,9 +529,9 @@ it.each([PRINTER_58, PRINTER_80])(
               ]
           : spanish
             ? [
-                "    Uds Concepto        Precio Importe IVA",
-                "      1 Plato            10,00   10,00 21%",
-                "0,32 kg Jamón            25,00    8,00 10%",
+                "    Uds Concepto       Precio Importe  IVA",
+                "      1 Plato           10,00   10,00 21 %",
+                "0,32 kg Jamón           25,00    8,00 10 %",
                 "    Precios sin IVA",
               ]
             : [
@@ -1071,7 +1073,7 @@ describe("formatReceipt — the faithful, legally-complete customer receipt", ()
       // Tipo(s) impositivo(s) + base imponible per rate, plus the cuota (allowed extra) (7.1.f).
       for (const v of FILED_SALE.vatBreakdown) {
         const comma = (value: string): string => value.replace(".", ",");
-        expect(s).toMatch(new RegExp(` ${v.rate}% +${comma(v.base)} +${comma(v.tax)} `, "u"));
+        expect(s).toMatch(new RegExp(` ${v.rate} % +${comma(v.base)} +${comma(v.tax)} `, "u"));
       }
 
       // Contraprestación total (7.1.g).
@@ -1091,7 +1093,7 @@ describe("formatReceipt — the faithful, legally-complete customer receipt", ()
       expect(s).toContain("8,80"); // line 2 gross
       expect(s).toContain("10,00"); // base 21%
       // Rate and amount on one line: a bare "2,10" would match inside line 1's "12,10".
-      expect(s).toMatch(/21% +10,00 +2,10 /u); // IVA 21% cuota
+      expect(s).toMatch(/21 % +10,00 +2,10 /u); // IVA 21% cuota
       expect(s).toContain("8,00"); // base 10%
       expect(s).toContain("0,80"); // IVA 10%
       expect(s).toContain("20,90"); // TOTAL
@@ -1130,7 +1132,7 @@ describe("formatReceipt — the faithful, legally-complete customer receipt", ()
       "17 ago 2026",
       lineName(FILED_SALE.lines[0]!),
       "TOTAL",
-      "A 21%",
+      "A 21 %",
       "Efectivo",
       TRIM.footerMessage!,
     ];
@@ -2353,8 +2355,8 @@ describe("a bill paid in parts before its invoice", () => {
 
     expect(withoutRules(printed.slice(start + 1))).toEqual([
       "Tipo Base IVA Total",
-      "A 21% 10,00 2,10 12,10",
-      "B 10% 8,00 0,80 8,80",
+      "A 21 % 10,00 2,10 12,10",
+      "B 10 % 8,00 0,80 8,80",
       "Efectivo 50,00 €",
       "Cambio 40,00 €",
       "Tarjeta 11,90 €",
@@ -2404,8 +2406,8 @@ describe("a bill payment partly given back before its invoice", () => {
 
     expect(withoutRules(printed.slice(start + 1))).toEqual([
       "Tipo Base IVA Total",
-      "A 21% 10,00 2,10 12,10",
-      "B 10% 8,00 0,80 8,80",
+      "A 21 % 10,00 2,10 12,10",
+      "B 10 % 8,00 0,80 8,80",
       "Efectivo 50,00 €",
       "Devolución -6,00 €",
       "Devolución -4,00 €",
@@ -2443,8 +2445,8 @@ describe("a bill payment partly given back before its invoice", () => {
 
     expect(withoutRules(printed.slice(start + 1))).toEqual([
       "Tipo Base IVA Total",
-      "A 21% 10,00 2,10 12,10",
-      "B 10% 8,00 0,80 8,80",
+      "A 21 % 10,00 2,10 12,10",
+      "B 10 % 8,00 0,80 8,80",
       "Tarjeta 20,00 €",
       "Ref. OP-3",
       "Devolución -5,00 €",
@@ -2559,15 +2561,15 @@ describe("a comped or discounted dish (owner decision 2026-09-30)", () => {
     expect(first).toBeGreaterThanOrEqual(0);
     expect(lines.slice(first, first + 13)).toEqual([
       at80("1  Hamburguesa", "12,00"),
-      at80("  Descuento 100%", "-12,00"),
+      at80("  Descuento 100 %", "-12,00"),
       at80("1  Tabla de quesos", "12,00"),
-      at80("  Descuento 20%", "-2,40"),
+      at80("  Descuento 20 %", "-2,40"),
       at80("2  Agua mineral", "4,00"),
       "   2,00 € por unidad",
       at80("1  Pizza margarita", "9,00"),
       // The comp covers the dish and its extras, so it prints after them.
       at80("  Aceitunas", "1,50"),
-      at80("  Descuento 100%", "-10,50"),
+      at80("  Descuento 100 %", "-10,50"),
       at80("3  Croquetas", "9,99"),
       "   3,33 € por unidad",
       at80("  Descuento", "-0,99"),
@@ -2584,12 +2586,12 @@ describe("a comped or discounted dish (owner decision 2026-09-30)", () => {
       at80("2  Agua mineral", "4,00"),
       "   2,00 € por unidad",
       at80("1  Pan de pueblo", "2,50"),
-      at80("Descuento 12,5%", "-0,81"),
+      at80("Descuento 12,5 %", "-0,81"),
       rule(PRINTER_80),
       `TOTAL${" ".repeat(10)}5,69 €`,
       rule(PRINTER_80),
       "Tipo         Base         IVA        Total",
-      "10%          5,17        0,52         5,69",
+      "10 %         5,17        0,52         5,69",
     ]);
     expect(lines.filter((line) => line.startsWith("Descuento"))).toHaveLength(1);
   });
@@ -2622,7 +2624,7 @@ describe("a comped or discounted dish (owner decision 2026-09-30)", () => {
           printer,
         }),
       );
-      expect(lines.filter((line) => line.startsWith("  Descuento 100% "))).toHaveLength(2);
+      expect(lines.filter((line) => line.startsWith("  Descuento 100 % "))).toHaveLength(2);
     },
   );
 
@@ -2654,7 +2656,7 @@ describe("a comped or discounted dish (owner decision 2026-09-30)", () => {
     expect(lines.slice(first, first + 3)).toEqual([
       "1  Tostada con tomate y jamón",
       `   ibérico de bellota${" ".repeat(4)}12,50`,
-      `  Descuento 100%${" ".repeat(8)}-12,50`,
+      `  Descuento 100 %${" ".repeat(7)}-12,50`,
     ]);
   });
 
@@ -2693,14 +2695,14 @@ describe("a comped or discounted dish (owner decision 2026-09-30)", () => {
       printer.paperWidth === "58mm"
         ? [
             "1  Hamburguesa           12,00",
-            "  Descuento 100%        -12,00",
+            "  Descuento 100 %       -12,00",
             "1  Tabla de quesos       12,00",
-            "  Descuento 20%          -2,40",
+            "  Descuento 20 %         -2,40",
             "2  Agua mineral           4,00",
             "   2,00 € por unidad",
             "1  Pizza margarita        9,00",
             "  Aceitunas               1,50",
-            "  Descuento 100%        -10,50",
+            "  Descuento 100 %       -10,50",
             "3  Croquetas              9,99",
             "   3,33 € por unidad",
             "  Descuento              -0,99",
@@ -2708,27 +2710,27 @@ describe("a comped or discounted dish (owner decision 2026-09-30)", () => {
             "    a la brasa con guarnición",
             "                       1234,56",
             "    102,88 € por unidad",
-            "  Descuento 10%        -123,45",
-            "Descuento 12,5%       -1000,00",
+            "  Descuento 10 %       -123,45",
+            "Descuento 12,5 %      -1000,00",
           ]
         : [
             "1  Hamburguesa                       12,00",
-            "  Descuento 100%                    -12,00",
+            "  Descuento 100 %                   -12,00",
             "1  Tabla de quesos                   12,00",
-            "  Descuento 20%                      -2,40",
+            "  Descuento 20 %                     -2,40",
             "2  Agua mineral                       4,00",
             "   2,00 € por unidad",
             "1  Pizza margarita                    9,00",
             "  Aceitunas                           1,50",
-            "  Descuento 100%                    -10,50",
+            "  Descuento 100 %                   -10,50",
             "3  Croquetas                          9,99",
             "   3,33 € por unidad",
             "  Descuento                          -0,99",
             "12  Chuletón de buey madurado a la brasa",
             "    con guarnición                 1234,56",
             "    102,88 € por unidad",
-            "  Descuento 10%                    -123,45",
-            "Descuento 12,5%                   -1000,00",
+            "  Descuento 10 %                   -123,45",
+            "Descuento 12,5 %                  -1000,00",
           ],
     );
     expect(lines.filter((line) => line.endsWith("1234,56"))).toHaveLength(1);
@@ -2750,7 +2752,7 @@ describe("a comped or discounted dish (owner decision 2026-09-30)", () => {
       at80("2  Agua mineral", "4,00"),
       "   2,00 € por unidad",
       at80("1  Pan de pueblo", "2,50"),
-      at80("Descuento 100%", "-6,50"),
+      at80("Descuento 100 %", "-6,50"),
       rule(PRINTER_80),
     ]);
   });
@@ -2778,27 +2780,28 @@ describe("a comped or discounted dish (owner decision 2026-09-30)", () => {
           printer: PRINTER_58,
         }),
       );
-      const compAt = lines.findIndex((line) => line.includes("100%"));
+      const full = locale === "eu-ES" ? "% 100" : "100 %";
+      const compAt = lines.findIndex((line) => line.includes(full));
       const expected: Record<"F1" | "F2", Record<string, string[]>> = {
         F1: {
-          "es-ES": ["  Descuento 100% (IVA", "  incluido)           -12,00 €"],
-          "ca-ES": ["  Descompte 100% (IVA inclòs)", "                      -12,00 €"],
-          "gl-ES": ["  Desconto 100% (IVE incluído)", "                      -12,00 €"],
-          "eu-ES": ["  Deskontua 100% (BEZa barne)", "                      -12,00 €"],
+          "es-ES": ["  Descuento 100 % (IVA", "  incluido)           -12,00 €"],
+          "ca-ES": ["  Descompte 100 % (IVA inclòs)", "                      -12,00 €"],
+          "gl-ES": ["  Desconto 100 % (IVE", "  incluído)           -12,00 €"],
+          "eu-ES": ["  Deskontua % 100 (BEZa barne)", "                      -12,00 €"],
         },
         F2: {
-          "es-ES": ["  Descuento 100%        -12,00"],
-          "ca-ES": ["  Descompte 100%        -12,00"],
-          "gl-ES": ["  Desconto 100%         -12,00"],
-          "eu-ES": ["  Deskontua 100%        -12,00"],
+          "es-ES": ["  Descuento 100 %       -12,00"],
+          "ca-ES": ["  Descompte 100 %       -12,00"],
+          "gl-ES": ["  Desconto 100 %        -12,00"],
+          "eu-ES": ["  Deskontua % 100       -12,00"],
         },
       };
       expect(lines.slice(compAt, compAt + expected[invoiceType][locale]!.length)).toEqual(
         expected[invoiceType][locale],
       );
-      if (locale === "eu-ES") expect(lines.join("\n")).toContain("Deskontua 100%");
+      if (locale === "eu-ES") expect(lines.join("\n")).toContain("Deskontua % 100");
       const word = DISCOUNT_WORDS[locale]!;
-      expect(lines.some((line) => line.includes(word) && line.includes("100%"))).toBe(true);
+      expect(lines.some((line) => line.includes(word) && line.includes(full))).toBe(true);
     },
   );
 });
@@ -2904,15 +2907,15 @@ describe("the receipt's fixed words follow its language", () => {
         order: "Mesa 6 Comanda 41",
         date: "Data",
         day: "17 d’ag. 2026",
-        fullBase: "Base imposable 21% 10,00 €",
+        fullBase: "Base imposable 21 % 10,00 €",
         heading: "FACTURA A/1",
         customer: "Client",
         header: "Uts. Concepte Preu Import",
         registeredAddress: "Domicili fiscal: Calle Fiscal 27, Madrid",
-        comp: "Descompte 100% -12,00",
-        discount: "Descompte 12,5% -1,50",
+        comp: "Descompte 100 % -12,00",
+        discount: "Descompte 12,5 % -1,50",
         taxHeader: "Tipus Base IVA Total",
-        taxRow: "A 21% 10,00 2,10 12,10",
+        taxRow: "A 21 % 10,00 2,10 12,10",
         total: "TOTAL 20,90 €",
         cash: "Efectiu 50,00 €",
         change: "Canvi 40,00 €",
@@ -2939,15 +2942,15 @@ describe("the receipt's fixed words follow its language", () => {
         order: "Mesa 6 Pedido 41",
         date: "Data",
         day: "17 de ago. de 2026",
-        fullBase: "Base impoñible 21% 10,00 €",
+        fullBase: "Base impoñible 21 % 10,00 €",
         heading: "FACTURA A/1",
         customer: "Cliente",
         header: "Uds. Concepto Prezo Importe",
         registeredAddress: "Domicilio fiscal: Calle Fiscal 27, Madrid",
-        comp: "Desconto 100% -12,00",
-        discount: "Desconto 12,5% -1,50",
+        comp: "Desconto 100 % -12,00",
+        discount: "Desconto 12,5 % -1,50",
         taxHeader: "Tipo Base IVE Total",
-        taxRow: "A 21% 10,00 2,10 12,10",
+        taxRow: "A 21 % 10,00 2,10 12,10",
         total: "TOTAL 20,90 €",
         cash: "Efectivo 50,00 €",
         change: "Cambio 40,00 €",
@@ -2974,15 +2977,15 @@ describe("the receipt's fixed words follow its language", () => {
         order: "Mesa 6 Eskaera 41",
         date: "Data",
         day: "2026(e)ko abu. 17(a)",
-        fullBase: "Zerga-oinarria 21% 10,00 €",
+        fullBase: "Zerga-oinarria % 21 10,00 €",
         heading: "FAKTURA A/1",
         customer: "Bezeroa",
         header: "Kop. Kontzeptua Prezioa Zenbatekoa",
         registeredAddress: "Helbide fiskala: Calle Fiscal 27, Madrid",
-        comp: "Deskontua 100% -12,00",
-        discount: "Deskontua 12,5% -1,50",
+        comp: "Deskontua % 100 -12,00",
+        discount: "Deskontua % 12,5 -1,50",
         taxHeader: "Tasa Oinarria BEZ Guztira",
-        taxRow: "A 21% 10,00 2,10 12,10",
+        taxRow: "A % 21 10,00 2,10 12,10",
         total: "GUZTIRA 20,90 €",
         cash: "Eskudirua 50,00 €",
         change: "Atzerakoak 40,00 €",
@@ -3062,12 +3065,12 @@ describe("the receipt's fixed words follow its language", () => {
         printer: PRINTER_58,
       }),
     );
-    const compAt = lines.findIndex((line) => line.includes("Deskontua 100%"));
+    const compAt = lines.findIndex((line) => line.includes("Deskontua % 100"));
     expect(lines.slice(compAt, compAt + 2)).toEqual([
-      "       Deskontua 100%",
+      "       Deskontua % 100",
       "                         -9,92",
     ]);
-    expect(lines.some((line) => line.includes("Deskontua 100%"))).toBe(true);
+    expect(lines.some((line) => line.includes("Deskontua % 100"))).toBe(true);
   });
 
   it("prints the Veri*Factu legend and the QR caption identically in every language", () => {
@@ -3166,7 +3169,7 @@ describe("a receipt's goods names can be looked up in another language than its 
       .map((line) => line.trim().replace(/\s+/g, " "))
       .join("\n");
     expect(text).toContain("Tipus Base IVA Total");
-    expect(text).toContain("10% 3,64 0,36 4,00");
+    expect(text).toContain("10 % 3,64 0,36 4,00");
     expect(text).toContain("Efectiu 4,00 €");
     expect(text).toMatch(/^2 rebanada Pan con tomate 3,50$/mu);
     expect(text).toContain("Tipo de pan: Centeno entero");
@@ -3182,7 +3185,7 @@ describe("a receipt's goods names can be looked up in another language than its 
     ]) {
       expect(text).not.toContain(other);
     }
-    expect(text).not.toContain("Base imponible 10%");
+    expect(text).not.toContain("Base imponible 10 %");
   });
 
   it("looks the names up in the fixed words' language when no names' language is given", () => {
@@ -3401,7 +3404,14 @@ describe("the top block is centred: logo, names, slogan, legal name and NIF, add
       }),
     );
     const { columns } = textGrid(PRINTER_80.paperWidth, PRINTER_80.resolution);
-    for (const start of ["1  Menú del día", "2  Agua mineral", "Tipo", "A 21%", "B 10%", "TOTAL"]) {
+    for (const start of [
+      "1  Menú del día",
+      "2  Agua mineral",
+      "Tipo",
+      "A 21 %",
+      "B 10 %",
+      "TOTAL",
+    ]) {
       const line = lines.find((l) => l.startsWith(start));
       expect(line, start).toBeDefined();
       expect(line!.length, start).toBe(start === "TOTAL" ? Math.floor(columns / 2) : columns);
@@ -3833,15 +3843,15 @@ describe("the simplified receipt's own layout (A663)", () => {
       expect(lines).toContain("4 Agua, pan y aceite 24,00");
       expect(lines).toContain("TOTAL 39,00 €");
       expect(lines).toContain("Tipo Base IVA Total");
-      expect(lines).toContain("10% 35,45 3,55 39,00");
+      expect(lines).toContain("10 % 35,45 3,55 39,00");
       expect(lines).not.toContain("Factura T-2026/000112");
       expect(lines.some((line) => line.startsWith("Fecha"))).toBe(false);
       expect(lines.some((line) => line.startsWith("Factura simplificada"))).toBe(false);
       expect(number).toBeLessThan(at("1 Bloody Mary"));
       expect(at("1 Bloody Mary")).toBeLessThan(at("TOTAL"));
       expect(at("TOTAL")).toBeLessThan(at("Tipo"));
-      expect(at("Tipo")).toBeLessThan(at("10%"));
-      expect(at("10%")).toBeLessThan(at("Efectivo"));
+      expect(at("Tipo")).toBeLessThan(at("10 %"));
+      expect(at("10 %")).toBeLessThan(at("Efectivo"));
       expect(at("VERI*FACTU")).toBeGreaterThanOrEqual(0);
       expect(at("VERI*FACTU")).toBeLessThan(heading);
     },
@@ -3935,15 +3945,15 @@ describe("the simplified receipt's own layout (A663)", () => {
     expect(lines).toEqual(
       expect.arrayContaining([
         "Tipo Base IVA Total",
-        "A 21% 10,00 2,10 12,10",
-        "B 10% 8,00 0,80 8,80",
+        "A 21 % 10,00 2,10 12,10",
+        "B 10 % 8,00 0,80 8,80",
       ]),
     );
     expect(lines.some((line) => line.includes("incluido"))).toBe(false);
     expect(lines.findIndex((l) => l.startsWith("TOTAL"))).toBeLessThan(
-      lines.findIndex((l) => l.startsWith("A 21%")),
+      lines.findIndex((l) => l.startsWith("A 21 %")),
     );
-    expect(lines.findIndex((l) => l.startsWith("B 10%"))).toBeLessThan(
+    expect(lines.findIndex((l) => l.startsWith("B 10 %"))).toBeLessThan(
       lines.findIndex((l) => l.startsWith("Efectivo")),
     );
   });
@@ -3979,7 +3989,7 @@ describe("the simplified receipt's own layout (A663)", () => {
         },
         printer,
       );
-      const discount = lines.indexOf("Descuento 10% -3,90");
+      const discount = lines.indexOf("Descuento 10 % -3,90");
       expect(discount).toBeGreaterThan(lines.indexOf("4 Agua, pan y aceite 24,00"));
       expect(lines[discount + 1]).toMatch(/^-+$/);
       expect(lines[discount + 2]).toBe("TOTAL 35,10 €");
@@ -4034,8 +4044,8 @@ describe("a rule between TOTAL and the tax table on a simplified receipt (owner,
 describe("the full invoice's item table on roll paper (A663)", () => {
   it("prints the 80 mm table's header and its first row", () => {
     const lines = printedLines(formatReceipt(FULL_INVOICE_FIXTURE));
-    expect(lines).toContain("Uds Concepto            Precio Importe IVA");
-    expect(lines).toContain("  1 Menú del día con un  10,00   10,00 21%");
+    expect(lines).toContain("Uds Concepto           Precio Importe  IVA");
+    expect(lines).toContain("  1 Menú del día con    10,00   10,00 21 %");
   });
 
   it("prints a line whose unit's abbreviation nearly fills a 58 mm roll", () => {
@@ -4327,7 +4337,7 @@ describe("simplified receipt: price each and rate letters", () => {
     const lines = print(simplified(mixed, TWO_RATES));
     expect(lineWith(lines, "Tortilla")).toMatch(/ 5,00 A$/u);
     expect(lineWith(lines, "Extra queso")).toMatch(/ 1,00 A$/u);
-    expect(lineWith(lines, "Descuento 10%")).toMatch(/ -0,50 A$/u);
+    expect(lineWith(lines, "Descuento 10 %")).toMatch(/ -0,50 A$/u);
     expect(lineWith(lines, "Mahou caña")).toMatch(/ 2,70 B$/u);
   });
 
@@ -4358,7 +4368,7 @@ describe("simplified receipt: price each and rate letters", () => {
     );
     expect(lineWith(lines, "Margherita")).toMatch(/ 9,00 B$/u);
     expect(lineWith(lines, "Aceitunas aliñadas")).toMatch(/ 1,50 A$/u);
-    expect(lineWith(lines, "Descuento 100%")).toMatch(/ -10,50$/u);
+    expect(lineWith(lines, "Descuento 100 %")).toMatch(/ -10,50$/u);
   });
 
   it("letters an extra's own discount by the extra's rate", () => {
@@ -4385,7 +4395,7 @@ describe("simplified receipt: price each and rate letters", () => {
         TWO_RATES,
       ),
     );
-    expect(lineWith(lines, "Descuento 100%")).toMatch(/ -1,50 A$/u);
+    expect(lineWith(lines, "Descuento 100 %")).toMatch(/ -1,50 A$/u);
   });
 
   it("prints no letters on a single-rate bill", () => {
@@ -4397,7 +4407,7 @@ describe("simplified receipt: price each and rate letters", () => {
     );
     expect(lineWith(lines, "Tortilla")).toMatch(/ 5,00$/u);
     expect(lineWith(lines, "Extra queso")).toMatch(/ 1,00$/u);
-    expect(lineWith(lines, "Descuento 10%")).toMatch(/ -0,50$/u);
+    expect(lineWith(lines, "Descuento 10 %")).toMatch(/ -0,50$/u);
     expect(lineWith(lines, "Mahou caña")).toMatch(/ 2,70$/u);
   });
 
@@ -4434,7 +4444,7 @@ describe("simplified receipt: price each and rate letters", () => {
     expect(lines.slice(rules[2]! + 1, rules[3])).toEqual([
       "1  Tortilla             5,00 A",
       "  Extra queso           1,00 A",
-      "  Descuento 10%        -0,50 A",
+      "  Descuento 10 %       -0,50 A",
       "1  Mahou caña        1234,56 B",
       "2  Mahou caña           5,40 B",
       "   2,70 € por unidad",
@@ -4497,10 +4507,10 @@ describe("simplified receipt: tax table", () => {
       const table = taxTable(lines);
       expect(table).toHaveLength(2);
       expect(table[0]!.split(/ +/u)).toEqual(["Tipo", "Base", "IVA", "Total"]);
-      expect(table[1]!.split(/ +/u)).toEqual(["10%", "24,09", "2,41", "26,50"]);
+      expect(table[1]!.split(/ +/u)).toEqual(["10", "%", "24,09", "2,41", "26,50"]);
       for (const line of table) expect(line).toHaveLength(columns);
       expect(lines.join("\n")).not.toContain("Base imponible");
-      expect(lines.join("\n")).not.toContain("IVA 10%");
+      expect(lines.join("\n")).not.toContain("IVA 10 %");
     },
   );
 
@@ -4509,8 +4519,8 @@ describe("simplified receipt: tax table", () => {
     (printer) => {
       const table = taxTable(print(mixed, printer));
       expect(table.slice(1).map((line) => line.split(/ +/u))).toEqual([
-        ["A", "10%", "24,09", "2,41", "26,50"],
-        ["B", "21%", "6,00", "1,26", "7,26"],
+        ["A", "10", "%", "24,09", "2,41", "26,50"],
+        ["B", "21", "%", "6,00", "1,26", "7,26"],
       ]);
       expect(table[1]!.indexOf("24,09") + 5).toBe(table[0]!.indexOf("Base") + 4);
       expect(table[2]!.indexOf("6,00") + 4).toBe(table[0]!.indexOf("Base") + 4);
@@ -4532,8 +4542,8 @@ describe("simplified receipt: tax table", () => {
     const { columns } = esc(PRINTER_58).grid;
     expect(table.map((line) => line.split(/ +/u))).toEqual([
       ["Tipo", "Base", "IVA", "Total"],
-      ["A", "10%", "1234,56", "123,46", "1358,02"],
-      ["B", "21%", "1000,00", "210,00", "1210,00"],
+      ["A", "10", "%", "1234,56", "123,46", "1358,02"],
+      ["B", "21", "%", "1000,00", "210,00", "1210,00"],
     ]);
     for (const line of table) expect(line).toHaveLength(columns);
   });
@@ -4571,8 +4581,8 @@ describe("simplified receipt: tax table", () => {
         labels.taxBaseColumn,
         labels.taxAmountColumn,
         labels.taxTotalColumn,
-        `A ${formatVatRate("10", invoiceLocale)}`,
-        `B ${formatVatRate("21", invoiceLocale)}`,
+        `A ${formatVatRate("10", invoiceLocale).replace("\u00a0", " ")}`,
+        `B ${formatVatRate("21", invoiceLocale).replace("\u00a0", " ")}`,
         ...["-2727.27", "-272.73", "-2479.34", "-520.66", "-3000.00"].map((amount) =>
           formatAmount(amount, invoiceLocale),
         ),
@@ -4604,7 +4614,7 @@ describe("simplified receipt: tax table", () => {
     ).filter((command) => command.text !== undefined);
     const grid = esc(PRINTER_80).grid;
     const header = commands.find((command) => command.text!.startsWith("Tipo"))!;
-    const row = commands.find((command) => command.text!.startsWith("10%"))!;
+    const row = commands.find((command) => command.text!.startsWith("10 %"))!;
     expect(header.bytes.subarray(8)).toEqual(
       drawTextBand(header.text!, grid, "left", { bold: true }),
     );
@@ -4613,8 +4623,8 @@ describe("simplified receipt: tax table", () => {
 
   it("leaves a full invoice's tax rows as they were", () => {
     const lines = printedLines(formatReceipt(FULL_INVOICE_FIXTURE));
-    expect(lines.join("\n")).toContain("Base imponible 21%");
-    expect(lines.join("\n")).toContain("IVA 21%");
+    expect(lines.join("\n")).toContain("Base imponible 21 %");
+    expect(lines.join("\n")).toContain("IVA 21 %");
     expect(lines.some((line) => line.startsWith("Tipo "))).toBe(false);
   });
 });
@@ -4666,7 +4676,7 @@ describe("what is still owed", () => {
 
   it("prints Pendiente on an unpaid receipt", () => {
     const lines = printed(UNPAID);
-    const tax = lines.findIndex((line) => line.startsWith("10%"));
+    const tax = lines.findIndex((line) => line.startsWith("10 %"));
     expect(withoutRules(lines.slice(tax + 1))).toEqual(["Pendiente 60,00 €", TRIM.footerMessage!]);
     expect(
       buildReceiptDocument(input(UNPAID)).elements.filter(

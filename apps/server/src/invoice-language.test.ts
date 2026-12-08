@@ -22,6 +22,8 @@ const names: Record<string, string> = {
 function wanted(locale: string, name: string): string[] {
   const labels = receiptLabelsFor(locale);
   const money = (value: string) => formatMoney(value, locale);
+  const rate = (value: string) =>
+    locale.startsWith("en") ? `${value}%` : locale === "eu-ES" ? `% ${value}` : `${value} %`;
   return [
     `${labels.invoiceHeading} FF/1 ${labels.duplicate}`,
     [
@@ -32,15 +34,15 @@ function wanted(locale: string, name: string): string[] {
       labels.vatColumn,
       labels.totalWithVatColumn,
     ].join(" "),
-    `${name} 1 ${money("10.00")} ${money("10.00")} 21% ${money("12.10")}`,
-    `${labels.discount} 10% ${money("-1.00")} 21% ${money("-1.21")}`,
+    `${name} 1 ${money("10.00")} ${money("10.00")} ${rate("21")} ${money("12.10")}`,
+    `${labels.discount} ${rate("10")} ${money("-1.00")} ${rate("21")} ${money("-1.21")}`,
     [
       labels.taxRateColumn,
       labels.vatSummaryBaseColumn,
       labels.vatSummaryAmountColumn,
       labels.taxTotalColumn,
-      `21% ${money("9.00")} ${money("1.89")} ${money("10.89")}`,
-      `10% ${money("8.00")} ${money("0.80")} ${money("8.80")}`,
+      `${rate("21")} ${money("9.00")} ${money("1.89")} ${money("10.89")}`,
+      `${rate("10")} ${money("8.00")} ${money("0.80")} ${money("8.80")}`,
     ].join(" "),
     `${labels.total} ${money("19.69")}`,
     `${labels.paymentMethodHeading} ${[

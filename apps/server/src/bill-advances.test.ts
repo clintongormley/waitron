@@ -305,7 +305,7 @@ describe("a part payment whose payer wants their own receipt", () => {
     ]);
     const printed = printedLines(documents[0]!.payload).join(" ").replace(/\s+/g, " ");
     expect(printed).toContain(atTable7(spanish));
-    expect(printed).toContain("10% 27,27 2,73 30,00");
+    expect(printed).toContain("10 % 27,27 2,73 30,00");
     expect(printed).toMatch(new RegExp(` 7 ${spanish.order} \\d+`));
   });
 

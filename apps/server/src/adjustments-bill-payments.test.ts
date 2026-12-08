@@ -216,12 +216,12 @@ describe("a reduction after contributions (design §8 test 11)", () => {
     // The comped line prints at its price, with the comp on its own line beneath it.
     const pulpo = printed.findIndex((line) => line.endsWith(" Pulpo a la gallega 20,00"));
     expect(pulpo).toBeGreaterThanOrEqual(0);
-    expect(printed[pulpo + 1]).toBe("Descuento 100% -20,00");
+    expect(printed[pulpo + 1]).toBe("Descuento 100 % -20,00");
     const start = printed.findIndex((line) => line.startsWith("TOTAL"));
     expect(printed[start]).toBe("TOTAL 40,00 €");
     expect(withoutRules(printed.slice(start + 1)).slice(0, 4)).toEqual([
       "Tipo Base IVA Total",
-      "10% 36,36 3,64 40,00",
+      "10 % 36,36 3,64 40,00",
       "Efectivo 50,00 €",
       "Devolución -10,00 €",
     ]);

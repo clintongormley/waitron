@@ -197,8 +197,8 @@ const DIVIDED = [
   "1 Hake A",
   "1 Lemonade B",
   "1 Lunch menu 14,00",
-  "A 10% 10,65 1,07 11,72",
-  "B 21% 1,88 0,40 2,28",
+  "A 10 % 10,65 1,07 11,72",
+  "B 21 % 1,88 0,40 2,28",
 ];
 
 describe("a takeaway set menu divided between 10% and 21%", () => {
@@ -226,8 +226,8 @@ describe("a takeaway set menu divided between 10% and 21%", () => {
         "1 Hake +2,00 A",
         "1 Lemonade B",
         "1 Lunch menu 14,00",
-        "A 10% 12,47 1,25 13,72",
-        "B 21% 1,88 0,40 2,28",
+        "A 10 % 12,47 1,25 13,72",
+        "B 21 % 1,88 0,40 2,28",
       ]);
       expect(itemsAndVat(settled)).toEqual(itemsAndVat(original));
       expect(itemsAndVat(bySaleId)).toEqual(itemsAndVat(original));
@@ -247,8 +247,8 @@ describe("a takeaway set menu divided between 10% and 21%", () => {
       "1 Lemonade B",
       "1 Lunch menu 14,00",
       expect.stringMatching(/^Descuento 10 ?% -1,40$/u),
-      "A 10% 9,59 0,96 10,55",
-      "B 21% 1,69 0,36 2,05",
+      "A 10 % 9,59 0,96 10,55",
+      "B 21 % 1,69 0,36 2,05",
     ]);
     expect(itemsAndVat(settled)).toEqual(itemsAndVat(original));
     expect(itemsAndVat(bySaleId)).toEqual(itemsAndVat(original));
@@ -293,8 +293,8 @@ describe("a takeaway set menu divided between 10% and 21%", () => {
     expect(itemsAndVat(credit)).toEqual([
       `${takeaway} -11,72 A`,
       `${takeaway} -2,28 B`,
-      "A 10% -10,65 -1,07 -11,72",
-      "B 21% -1,88 -0,40 -2,28",
+      "A 10 % -10,65 -1,07 -11,72",
+      "B 21 % -1,88 -0,40 -2,28",
     ]);
   });
 
@@ -312,8 +312,8 @@ describe("a takeaway set menu divided between 10% and 21%", () => {
       "1 Agua mineral 2,00 A",
       expect.stringMatching(/^Descuento 100 ?% -2,00 A$/u),
       // 14.00 shared 12.25 : 1.75 by menu price, the 12.25 divided 3.13, 7.12 and 2.00.
-      "A 10% 10,91 1,09 12,00",
-      "B 21% 1,65 0,35 2,00",
+      "A 10 % 10,91 1,09 12,00",
+      "B 21 % 1,65 0,35 2,00",
     ]);
     expect(itemsAndVat(settled)).toEqual(itemsAndVat(original));
     expect(itemsAndVat(bySaleId)).toEqual(itemsAndVat(original));
@@ -331,8 +331,8 @@ describe("a takeaway set menu divided between 10% and 21%", () => {
       "1 Lemonade B",
       "1 Bread roll B",
       "1 Lunch menu 14,00",
-      "A 10% 10,65 1,07 11,72",
-      "B 21% 1,88 0,40 2,28",
+      "A 10 % 10,65 1,07 11,72",
+      "B 21 % 1,88 0,40 2,28",
     ]);
     expect(itemsAndVat(settled)).toEqual(itemsAndVat(original));
     expect(itemsAndVat(bySaleId)).toEqual(itemsAndVat(original));
@@ -356,8 +356,8 @@ describe("a takeaway set menu divided between 10% and 21%", () => {
       "1 Bread roll B",
       "1 Lunch menu 14,00",
       "1 Daily menu 14,00 A",
-      "A 10% 23,38 2,34 25,72",
-      "B 21% 1,88 0,40 2,28",
+      "A 10 % 23,38 2,34 25,72",
+      "B 21 % 1,88 0,40 2,28",
     ]);
     expect(itemsAndVat(settled)).toEqual(itemsAndVat(original));
     expect(itemsAndVat(bySaleId)).toEqual(itemsAndVat(original));
@@ -369,7 +369,7 @@ describe("a takeaway set menu divided between 10% and 21%", () => {
       const bill = await lunchBill(spec, lunch);
       await printSpecBill(spec, bill.partyId, bill.tabId);
       const { original, settled, bySaleId } = await prints(bill.tabId);
-      expect(itemsAndVat(original)).toEqual(["1 Lunch menu 14,00", "10% 12,73 1,27 14,00"]);
+      expect(itemsAndVat(original)).toEqual(["1 Lunch menu 14,00", "10 % 12,73 1,27 14,00"]);
       expect(itemsAndVat(settled)).toEqual(itemsAndVat(original));
       expect(itemsAndVat(bySaleId)).toEqual(itemsAndVat(original));
     } finally {

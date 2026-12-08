@@ -64,7 +64,7 @@ describe("the A4 page", () => {
       (page) => page.elements,
     );
     const money = (value: string) => formatMoney(value, locale);
-    const rate = formatVatRate("10.00", locale);
+    const rate = formatVatRate("10.00", locale).replace("\u00a0", " ");
     expect(rowNamed(elements, names.croquetas[locale]).map((text) => text.text)).toEqual([
       names.croquetas[locale],
       "-1",

@@ -205,7 +205,7 @@ describe("an advance made a full invoice before the table's bill is printed", ()
       advance: { invoiceNumber: fullInvoice, issuedOn: "2026-11-25" },
     });
     expect(invoice.total).toBe("90.00");
-    expect(lines).toContain("10% 81,82 8,18 90,00");
+    expect(lines).toContain("10 % 81,82 8,18 90,00");
     const rest = await restId(billId);
     expect(await storedBreakdown(rest)).toEqual({
       total: 9000,
@@ -777,7 +777,7 @@ describe("the table's invoice that took an advance off made a full invoice", () 
       "1",
       "109,09 €",
       "109,09 €",
-      "10%",
+      "10 %",
       "120,00 €",
     ]);
     expect(await a4Row(invoiceSaleId, words)).toEqual([
@@ -785,7 +785,7 @@ describe("the table's invoice that took an advance off made a full invoice", () 
       "1",
       "-27,27 €",
       "-27,27 €",
-      "10%",
+      "10 %",
       "-30,00 €",
     ]);
 
@@ -798,7 +798,7 @@ describe("the table's invoice that took an advance off made a full invoice", () 
     expect(creditLines.slice(meal, meal + 4)).toEqual([
       `${spanish.restaurantService} -120,00`,
       `-1 ${words} 30,00`,
-      ownFigures("27,27", "10%", "2,73"),
+      ownFigures("27,27", "10 %", "2,73"),
       "TOTAL -90,00 €",
     ]);
     expect(creditLines.join("\n")).not.toContain("Tasting menu");

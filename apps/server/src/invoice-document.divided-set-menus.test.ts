@@ -250,9 +250,9 @@ const DIVIDED_FIGURES = [
   ["Lunch menu", "1", "", "", "", ""],
 ];
 const DIVIDED_PAGE = [
-  ["Soup", "1", "3,25", "3,25", "10%", "3,58"],
-  ["Hake", "1", "7,40", "7,40", "10%", "8,14"],
-  ["Lemonade", "1", "1,88", "1,88", "21%", "2,28"],
+  ["Soup", "1", "3,25", "3,25", "10 %", "3,58"],
+  ["Hake", "1", "7,40", "7,40", "10 %", "8,14"],
+  ["Lemonade", "1", "1,88", "1,88", "21 %", "2,28"],
   ["Lunch menu", "1", "", "", "", ""],
 ];
 const DIVIDED_VAT = [
@@ -271,9 +271,9 @@ describe("the full invoice of a takeaway set menu divided between 10% and 21%", 
       await issue(bill.tabId, "14.00");
       const { settled, document, printed } = await both(bill.tabId);
       expect(itemLines(printed)).toEqual([
-        "1 Soup 3,25 3,25 10%",
-        "1 Hake 7,40 7,40 10%",
-        "1 Lemonade 1,88 1,88 21%",
+        "1 Soup 3,25 3,25 10 %",
+        "1 Hake 7,40 7,40 10 %",
+        "1 Lemonade 1,88 1,88 21 %",
         "1 Lunch menu",
       ]);
       expect(settled.invoiceType).toBe("F1");
@@ -299,9 +299,9 @@ describe("the full invoice of a takeaway set menu divided between 10% and 21%", 
     expect(filedRows(settled)).toEqual(expected);
     expect(filedRows(document.result as TillSaleResult)).toEqual(expected);
     expect(a4Rows(document)).toEqual([
-      ["Soup", "1", "2,93", "2,93", "10%", "3,22"],
-      ["Hake", "1", "6,66", "6,66", "10%", "7,33"],
-      ["Lemonade", "1", "1,69", "1,69", "21%", "2,05"],
+      ["Soup", "1", "2,93", "2,93", "10 %", "3,22"],
+      ["Hake", "1", "6,66", "6,66", "10 %", "7,33"],
+      ["Lemonade", "1", "1,69", "1,69", "21 %", "2,05"],
       ["Lunch menu", "1", "", "", "", ""],
     ]);
     expect(settled.total).toBe("12.60");
@@ -316,11 +316,11 @@ describe("the full invoice of a takeaway set menu divided between 10% and 21%", 
       await payWhole(bill.tabId, "14.00");
       const { settled, document } = await both(bill.tabId);
       expect(a4Rows(document)).toEqual([
-        ["Soup", "1", "2,95", "2,95", "10%", "3,24"],
-        ["Bread", "1", "1,24", "1,24", "21%", "1,50"],
-        ["Descuento", "", "", "-0,12", "21%", "-0,15"],
-        ["Hake", "1", "6,68", "6,68", "10%", "7,35"],
-        ["Lemonade", "1", "1,70", "1,70", "21%", "2,06"],
+        ["Soup", "1", "2,95", "2,95", "10 %", "3,24"],
+        ["Bread", "1", "1,24", "1,24", "21 %", "1,50"],
+        ["Descuento", "", "", "-0,12", "21 %", "-0,15"],
+        ["Hake", "1", "6,68", "6,68", "10 %", "7,35"],
+        ["Lemonade", "1", "1,70", "1,70", "21 %", "2,06"],
         ["Lunch menu", "1", "", "", "", ""],
       ]);
       expect(settled.total).toBe("14.00");
@@ -347,14 +347,14 @@ describe("the full invoice of a takeaway set menu divided between 10% and 21%", 
     expect(filedRows(document.result as TillSaleResult)).toEqual(expected);
     expect(filedRows(settled)).toEqual(expected);
     expect(a4Rows(document)).toEqual([
-      ["Soup", "1", "1,46", "1,46", "10%", "1,61"],
-      ["Hake", "1", "3,33", "3,33", "10%", "3,66"],
-      ["Lemonade", "1", "0,85", "0,85", "21%", "1,03"],
+      ["Soup", "1", "1,46", "1,46", "10 %", "1,61"],
+      ["Hake", "1", "3,33", "3,33", "10 %", "3,66"],
+      ["Lemonade", "1", "0,85", "0,85", "21 %", "1,03"],
       ["Lunch menu", "1", "", "", "", ""],
-      ["Daily menu", "1", "12,73", "12,73", "10%", "14,00"],
-      ["Descuento", "", "", "-7,00", "10%", "-7,70"],
+      ["Daily menu", "1", "12,73", "12,73", "10 %", "14,00"],
+      ["Descuento", "", "", "-7,00", "10 %", "-7,70"],
     ]);
-    expect(printed.replace(/\s+/gu, " ")).toContain("Descuento -7,00 10%");
+    expect(printed.replace(/\s+/gu, " ")).toContain("Descuento -7,00 10 %");
     expect(settled.total).toBe("12.60");
   });
 

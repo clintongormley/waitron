@@ -109,7 +109,7 @@ describe("formatSampleReceipt", () => {
     for (const pattern of [
       /^TOTAL +16,50 €$/,
       /^Tipo +Base +IVA +Total$/,
-      /^10% +15,00 +1,50 +16,50$/,
+      /^10 % +15,00 +1,50 +16,50$/,
       /^Efectivo +20,00 €$/,
       /^Cambio +3,50 €$/,
     ])

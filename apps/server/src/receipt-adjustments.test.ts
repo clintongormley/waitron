@@ -685,11 +685,11 @@ describe("receiptLines", () => {
     const rule = printed.findIndex((line, at) => at > start && /^-+$/.test(line));
     expect(printed.slice(start, rule)).toEqual([
       at80("1  Beef burger", "12,00 A"),
-      at80("  Descuento 100%", "-12,00 A"),
+      at80("  Descuento 100 %", "-12,00 A"),
       at80("1  Bottle of Rioja", "30,00 A"),
-      at80("  Descuento 20%", "-6,00 A"),
+      at80("  Descuento 20 %", "-6,00 A"),
       at80("1  Country bread", "2,50 B"),
-      at80("Descuento 10%", "-2,65"),
+      at80("Descuento 10 %", "-2,65"),
     ]);
     expect(printed).toContain(`TOTAL${" ".repeat(9)}23,85 €`);
   });
@@ -726,7 +726,7 @@ describe("receiptLines", () => {
       const { result, goods } = await payAndPrint(billId, "0.00");
 
       expect(result.lines[0]!.adjustments).toEqual([{ kind: "comp", amount: "12.00" }]);
-      expect(goods).toEqual([at80("1  Beef burger", "12,00"), at80("  Descuento 100%", "-12,00")]);
+      expect(goods).toEqual([at80("1  Beef burger", "12,00"), at80("  Descuento 100 %", "-12,00")]);
     });
 
     // Each line prints what its own step took: everything a 50% left is 100% of it, however it was
@@ -734,7 +734,7 @@ describe("receiptLines", () => {
     it.each<[string, Ask, ReceiptAdjustment]>([
       ["Free", { action: "comp" }, { kind: "comp", amount: "6.00" }],
       [
-        "100%",
+        "100 %",
         { action: "discount_percent", percentBp: 10000 },
         { kind: "discount", percentBp: 10000, amount: "6.00" },
       ],
@@ -761,8 +761,8 @@ describe("receiptLines", () => {
       ]);
       expect(goods).toEqual([
         at80("1  Beef burger", "12,00"),
-        at80("  Descuento 50%", "-6,00"),
-        at80("  Descuento 100%", "-6,00"),
+        at80("  Descuento 50 %", "-6,00"),
+        at80("  Descuento 100 %", "-6,00"),
       ]);
     });
 
@@ -783,8 +783,8 @@ describe("receiptLines", () => {
 
       expect(goods).toEqual([
         at80("1  Beef burger", "12,00"),
-        at80("  Descuento 50%", "-6,00"),
-        at80("  Descuento 100%", "-6,00"),
+        at80("  Descuento 50 %", "-6,00"),
+        at80("  Descuento 100 %", "-6,00"),
       ]);
     });
 
@@ -814,7 +814,7 @@ describe("receiptLines", () => {
 
       expect(goods).toEqual([
         at80("1  Beef burger", "12,00"),
-        at80("  Descuento 100%", "-12,00"),
+        at80("  Descuento 100 %", "-12,00"),
         at80("1  Country bread", "2,50"),
       ]);
       expect(await recordsOf(billId)).toEqual([
@@ -836,9 +836,9 @@ describe("receiptLines", () => {
 
       expect(goods).toEqual([
         at80("1  Beef burger", "12,00"),
-        at80("  Descuento 10%", "-1,20"),
+        at80("  Descuento 10 %", "-1,20"),
         at80("1  Country bread", "2,50"),
-        at80("  Descuento 100%", "-2,50"),
+        at80("  Descuento 100 %", "-2,50"),
       ]);
       expect(await recordsOf(billId)).toEqual([
         ["discount_percent", 1000, 120],
@@ -854,7 +854,7 @@ describe("receiptLines", () => {
       const { result, goods } = await payAndPrint(billId, "0.00");
 
       expect(result.billAdjustments).toBeUndefined();
-      expect(goods).toEqual([at80("1  Beef burger", "12,00"), at80("  Descuento 100%", "-12,00")]);
+      expect(goods).toEqual([at80("1  Beef burger", "12,00"), at80("  Descuento 100 %", "-12,00")]);
       expect(await recordsOf(billId)).toEqual([
         ["comp", null, 1200],
         ["discount_percent", 1000, 0],
@@ -873,14 +873,14 @@ describe("receiptLines", () => {
       expect(wholePrinted.result.billAdjustments).toEqual([{ kind: "comp", amount: "12.00" }]);
       expect(wholePrinted.goods).toEqual([
         at80("1  Beef burger", "12,00"),
-        at80("Descuento 100%", "-12,00"),
+        at80("Descuento 100 %", "-12,00"),
       ]);
       expect(partPrinted.result.billAdjustments).toEqual([
         { kind: "discount", percentBp: 4167, amount: "5.00" },
       ]);
       expect(partPrinted.goods).toEqual([
         at80("1  Beef burger", "12,00"),
-        at80("Descuento 41,67%", "-5,00"),
+        at80("Descuento 41,67 %", "-5,00"),
       ]);
     });
 
@@ -902,7 +902,7 @@ describe("receiptLines", () => {
         at80("2  Beef burger", "24,00"),
         "   12,00 € por unidad",
         at80("1  Beef burger", "12,00"),
-        at80("  Descuento 100%", "-12,00"),
+        at80("  Descuento 100 %", "-12,00"),
       ]);
     });
   });
@@ -966,7 +966,7 @@ describe("receiptLines", () => {
     // first portion is the one priced apart and the discount prints beneath it.
     expect(printed.slice(start, rule)).toEqual([
       at80("1  Ham croquettes", "3,33 A"),
-      at80("  Descuento 10,01%", "-1,00 A"),
+      at80("  Descuento 10,01 %", "-1,00 A"),
       at80("2  Ham croquettes", "6,66 A"),
       "   3,33 € por unidad",
       at80("1  Country bread", "2,50 B"),
@@ -1111,7 +1111,7 @@ describe("receiptLines", () => {
       }),
     );
     expect(printed.filter((line) => line.includes("Descuento"))).toEqual([
-      "      Descuento 100%                 -9,54",
+      "      Descuento 100 %                -9,54",
     ]);
     expect(families(invoice.lines)).toEqual([
       ["Margherita pizza", "2", 0],

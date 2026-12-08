@@ -731,7 +731,7 @@ describe("POST /management-api/receipt-preview", () => {
     it("draws the sample in a language asked for, whatever the venue has saved", async () => {
       const lines = await at("gl-ES");
       expect(labelled(lines, "Tipo Base IVE Total")).toBe(true);
-      expect(labelled(lines, "10%")).toBe(true);
+      expect(labelled(lines, "10 %")).toBe(true);
       expect(labelled(lines, "Tipo Base IVA Total")).toBe(false);
     });
 
@@ -740,7 +740,7 @@ describe("POST /management-api/receipt-preview", () => {
       try {
         const lines = await at();
         expect(labelled(lines, "Tipo Base IVE Total")).toBe(true);
-        expect(labelled(lines, "10%")).toBe(true);
+        expect(labelled(lines, "10 %")).toBe(true);
       } finally {
         await setVenueLanguages(["es-ES"]);
       }
