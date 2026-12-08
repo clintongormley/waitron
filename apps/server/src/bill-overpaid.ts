@@ -19,6 +19,7 @@ import {
   isZeroDecimal,
   rawCentsToDecimal,
   subtractDecimal,
+  sumDecimals,
 } from "@waitron/shared";
 import type { Decimal } from "@waitron/shared";
 import { money } from "./bill-allocation.js";

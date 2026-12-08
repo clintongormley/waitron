@@ -12,7 +12,7 @@ import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { FinishTableResolution, UnservedDish } from "../api/finish-table-types.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { CancellationRead, RefundLink } from "../api/line-cancel-types.js";
-import type { BillBalance } from "../api/payments-api.js";
+import type { BillBalance, KeepAsTipAsk } from "../api/payments-api.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import type { BuiltInScreen } from "../built-in-screens.js";
 import { finishFreeItems } from "../finish-free-items.js";
@@ -81,7 +81,7 @@ export interface FinishTableHost {
   requestLeave(proceed: () => void | Promise<void>): void;
   switchBill(billId: string): Promise<void>;
   refund(excess: string, finish?: true): Promise<true | void>;
-  keepTip(excess: string): Promise<void>;
+  keepTip(ask: KeepAsTipAsk): Promise<void>;
   rereadParty(): Promise<boolean>;
   finishCurrent(composition: BillComposition): boolean;
   billComposition(billIds: string[]): BillComposition | null;
@@ -264,7 +264,7 @@ export class FinishTable {
     open: OverpaidFinish,
     id: string,
     excess: string,
-    refund: boolean,
+    tip: string | undefined,
   ): Promise<void> {
     if (
       this.#overpaid !== open ||
@@ -281,7 +281,7 @@ export class FinishTable {
     if (this.host.activeTabId !== id) await this.host.switchBill(id);
     if (this.#overpaid !== open || !this.#overpaidCurrent(open)) return;
     if (this.host.activeTabId === id) {
-      if (refund) {
+      if (tip === undefined) {
         open.refunding = true;
         const opened = await this.host.refund(excess, true);
         if (opened && open.refunding) {
@@ -290,7 +290,7 @@ export class FinishTable {
           return;
         }
         open.refunding = false;
-      } else await this.host.keepTip(excess);
+      } else await this.host.keepTip({ overpaid: excess, tip });
     }
     if (this.#overpaid !== open || !this.#overpaidCurrent(open)) return;
     const error = this.host.readError();
@@ -303,8 +303,8 @@ export class FinishTable {
   #renderOverpaid(): TemplateResult | typeof nothing {
     const open = this.#overpaid;
     if (open === undefined || open.refunding) return nothing;
-    const ask = (id: string, excess: string, refund: boolean) => () => {
-      const settle = () => this.#settleOverpaid(open, id, excess, refund);
+    const ask = (id: string, excess: string, tip?: string) => () => {
+      const settle = () => this.#settleOverpaid(open, id, excess, tip);
       if (id === this.host.activeTabId) void settle();
       else this.host.requestLeave(settle);
     };

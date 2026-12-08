@@ -31,3 +31,5 @@ At 21:08 the watcher asked for direct Refund on ordinary issued bills during the
 At 21:30 the watcher confirmed one rule for eligible card excess regardless of when the bill was issued. Use the existing Keep as tip settlement against the original invoice, before or after day close. Check both cases preserve its number, issue time and fiscal record count.
 
 At 21:56 the owner replaced the cash part of the 21:08 instruction and removed the zero-total tip explanation. On the bill and in Finish, show the overpaid amount and Refund in those two cases. When an advance makes Refund unavailable, show the advance reason.
+
+The 8 December card-tip rule in the [simpler design](../specs/2026-12-02-overpaid-bills-simpler-design.md) also applies in Finish. When cards can hold only part of the excess, offer that amount as a tip and leave the rest available to refund.

@@ -60,15 +60,6 @@ export function draftBillDue(
   return outstandingAt(balance, draftTotal);
 }
 
-export function cardMoneyCoversTip(payments: readonly BillPaymentView[], excess: string): boolean {
-  const cardMoney = sumDecimals(
-    payments
-      .filter(({ method }) => method === "card")
-      .map((payment) => decimal(refundableOf(payment).applied)),
-  );
-  return compareDecimal(cardMoney, decimal(excess)) >= 0;
-}
-
 export function overpaidChoiceReason(
   balance: BillBalance,
   payments: readonly BillPaymentView[],
@@ -121,12 +112,15 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
   const reason = refundPending
     ? codeMessage("bill.refund_in_progress")
     : overpaidChoiceReason(balance, payments);
-  const tip = excess === null ? null : keptAsTip(notice, balance, excess);
+  const tip =
+    excess !== null && notice.tipsEnabled && !refundPending
+      ? keptAsTip(balance, excess)
+      : undefined;
   const closes =
     notice.closeLabel !== undefined &&
     !notice.busy &&
     excess !== null &&
-    tip !== null &&
+    tip !== undefined &&
     compareDecimal(tip, decimal(excess)) === 0 &&
     first !== undefined &&
     refundSuggested(balance, first) === excess;
@@ -153,7 +147,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
                   busy: notice.busy || refundPending,
                   onGiveBack: notice.onGiveBack,
                   onKeepAsTip: notice.onKeepAsTip,
-                  tip: tip ?? undefined,
+                  tip,
                 })
           }
           ${reason ? html`<p role="status">${reason}</p>` : nothing}
@@ -173,22 +167,10 @@ export function retryBillBalance(retry: () => void): TemplateResult {
   </div>`;
 }
 
-/** What Keep as tip would keep of `excess`, or null when it is not offered: while a refund waits
- * for its answer the box refuses it. */
-function keptAsTip(notice: BillOrderTotals, balance: BillBalance, excess: string): Decimal | null {
-  if (
-    !notice.tipsEnabled ||
-    isZeroDecimal(decimal(balance.total)) ||
-    balance.payments.some(({ refunds }) => refunds.some(({ state }) => state === "pending"))
-  )
-    return null;
-  const tip = tipCardsHold(balance, excess);
-  return isZeroDecimal(tip) ? null : tip;
-}
-
 /** Up to `excess`, what the received card payments that paid no advance have left of their applied
  * money after their completed refunds. */
-function tipCardsHold(balance: BillBalance, excess: string): Decimal {
+export function keptAsTip(balance: BillBalance, excess: string): Decimal | undefined {
+  if (isZeroDecimal(decimal(balance.total))) return undefined;
   const held = sumDecimals([
     decimal("0"),
     ...balance.payments
@@ -198,6 +180,7 @@ function tipCardsHold(balance: BillBalance, excess: string): Decimal {
       )
       .map((payment) => decimal(refundableOf(payment).applied)),
   ]);
+  if (isZeroDecimal(held)) return undefined;
   return compareDecimal(held, decimal(excess)) < 0 ? held : decimal(excess);
 }
 
@@ -211,6 +194,7 @@ export function overpaidActions(
   },
 ): TemplateResult {
   const amount = formatMoney(decimal(excess), currentLocale());
+  const { onKeepAsTip, tip } = actions;
   return html`<div class="bill-money-actions">
     ${
       actions.onGiveBack === undefined
@@ -225,14 +209,14 @@ export function overpaidActions(
           >`
     }
     ${
-      actions.onKeepAsTip !== undefined && actions.tip !== undefined
+      onKeepAsTip !== undefined && tip !== undefined
         ? html`<wt-button
             variant="secondary"
             size="md"
             data-keep-as-tip
             ?disabled=${actions.busy}
-            @click=${() => actions.onKeepAsTip?.(excess, actions.tip!)}
-            >${fill(t("table.keep_as_tip"), { amount: formatMoney(decimal(actions.tip), currentLocale()) })}</wt-button
+            @click=${() => onKeepAsTip(excess, tip)}
+            >${fill(t("table.keep_as_tip"), { amount: formatMoney(decimal(tip), currentLocale()) })}</wt-button
           >`
         : nothing
     }

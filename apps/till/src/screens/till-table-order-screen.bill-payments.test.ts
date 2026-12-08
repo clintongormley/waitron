@@ -1,4 +1,3 @@
-import { paymentOf } from "../../test/bill-pay-app.js";
 import { openSentDish, sentPanelFor } from "./till-table-order-screen.sent.test-helpers.js";
 import { chooseInvoiceFromTableMenu } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { sentFacts } from "../../test/open-sent-row.js";

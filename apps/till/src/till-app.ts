@@ -11083,7 +11083,7 @@ export class TillApp extends LitElement {
             : undefined,
           finish,
         ),
-      keepTip: (excess) => app.#onKeepAsTip(excess),
+      keepTip: (ask) => app.#onKeepAsTip(ask),
       rereadParty: () => app.#retakePartyFromFloor(),
       set errorKey(value: CounterError | undefined) {
         app.errorKey = value;

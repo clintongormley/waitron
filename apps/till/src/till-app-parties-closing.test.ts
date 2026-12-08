@@ -1,4 +1,4 @@
-import { balanceOf, paymentOf } from "../test/bill-pay-app.js";
+import { balanceOf, cardPaymentOf, paymentOf } from "../test/bill-pay-app.js";
 import { openRefundMethod } from "./widgets/give-back-dialog.test-helpers.js";
 import type { FinishTableResolution } from "./api/finish-table-types.js";
 import { switchToBill } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
@@ -2856,7 +2856,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(api.keepOverpaidAsTip).toHaveBeenCalledWith(
       "wo-check",
       expect.any(String),
-      "6.00",
+      { overpaid: "6.00", tip: "6.00" },
       expect.anything(),
     );
 
@@ -2874,6 +2874,49 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       .poll(() => vi.mocked(api.finishTable).mock.calls.at(-1)?.slice(0, 2))
       .toEqual(["v1", 5]);
     expect(api.finishTable).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers only the card portion as a tip in Finish while offering the whole excess for refund", async () => {
+    const balance = balanceOf({
+      total: "14.00",
+      received: "19.00",
+      outstanding: "-5.00",
+      overpaid: "5.00",
+      payments: [
+        paymentOf({ id: "cash", applied: "16.00", tendered: "16.00" }),
+        cardPaymentOf({ id: "card", applied: "3.00" }),
+      ],
+    });
+    const keepOverpaidAsTip = vi.fn().mockResolvedValue(balance);
+    const { el } = await mountFinish({
+      getTill: vi.fn().mockResolvedValue({ ...till, tipsEnabled: true }),
+      finishTable: vi.fn().mockRejectedValue({ code: "party.bill_outstanding" }),
+      getPartyBills: vi.fn().mockResolvedValue([
+        {
+          ...tabBill,
+          outstanding: balance.outstanding,
+          overpaid: balance.overpaid,
+          hasPayments: true,
+        },
+      ]),
+      getBillBalance: vi.fn().mockResolvedValue(balance),
+      keepOverpaidAsTip,
+    });
+    await openFinish(el);
+    const sheet = () => el.shadowRoot!.querySelector("[data-finish-overpaid]");
+    const tip = () => sheet()?.querySelector<HTMLElement>("[data-keep-as-tip]");
+    await expect.poll(() => tip()?.textContent?.trim()).toBe("Keep €3.00 as tip");
+    expect(sheet()!.querySelector("wt-card p")?.textContent?.trim()).toBe(
+      "Bill 1 is overpaid by €5.00.",
+    );
+    expect(sheet()!.querySelector("[data-give-back]")?.textContent?.trim()).toBe("Refund €5.00");
+    tip()!.click();
+    await expect
+      .poll(() => keepOverpaidAsTip.mock.calls[0]?.[2])
+      .toEqual({
+        overpaid: "5.00",
+        tip: "3.00",
+      });
   });
 
   it.each([

@@ -173,26 +173,6 @@ const payInCash = (billId: string, amount: string, ownReceipt = false) =>
 const payByCard = (billId: string, amount: string, ownReceipt = false) =>
   fixture.payByCard(venue, billId, amount, ownReceipt);
 
-async function payByCard(billId: string, amount: string): Promise<string> {
-  const paid = await send(
-    venue.app,
-    venue.cookie,
-    "POST",
-    `/api/working-orders/${billId}/payments`,
-    {
-      submissionId: randomUUID(),
-      kind: "contribution",
-      amount,
-      applied: amount,
-      method: "card",
-      entry: "manual",
-      tip: "0.00",
-    },
-  );
-  expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-  return (paid.json.payment as { id: string }).id;
-}
-
 /** The bills reopened from `printedId`. */
 async function reopenedFrom(printedId: string): Promise<string[]> {
   const rows = await inTx(venue, (tx) =>

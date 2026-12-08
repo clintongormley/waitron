@@ -977,7 +977,8 @@ unpaid bill on screen so you can take its payment. **Print the bill**, when offe
 screen and prints it, or lists dishes not yet served.
 
 If a bill is overpaid, settle it in the **Finish table** window. Choose **Refund**, or **Keep as tip**
-when offered. When each bill is settled, choose **Finish table** again.
+when offered. **Keep as tip** shows what the card payments can hold. Refund any excess that remains.
+When each bill is settled, choose **Finish table** again.
 
 If a guest leaves without paying, select their bill, open **⋮**, then choose **Record unpaid
 departure** under that bill. Check its amount and give a reason. Tap **Back** to return to the bill

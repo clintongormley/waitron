@@ -662,10 +662,6 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "This venue does not take tips.",
     es: "Este local no acepta propinas.",
   },
-  "bill.tip_requires_card": {
-    en: "There isn’t enough paid by card to keep the extra as a tip.",
-    es: "El importe pagado con tarjeta no basta para dejar de propina todo lo pagado de más.",
-  },
   "bill.left_unpaid": {
     en: "This bill was recorded as left unpaid: its guests have gone",
     es: "Esta cuenta se registró como no pagada: los clientes se han ido",

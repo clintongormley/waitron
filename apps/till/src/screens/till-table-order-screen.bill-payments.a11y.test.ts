@@ -1,4 +1,3 @@
-import { paymentOf } from "../../test/bill-pay-app.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { resized, showView } from "./till-table-order-screen.test-helpers.js";
