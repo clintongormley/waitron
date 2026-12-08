@@ -15,16 +15,33 @@ export interface DashboardPermissionContinuation {
   subscribe(
     listener: (snapshot: ReturnType<DashboardPermissionContinuation["snapshot"]>) => void,
   ): () => void;
-  signIn(input: { permission: string; signal: AbortSignal }): Promise<"signed-in" | "stopped">;
+  signIn(input: {
+    permission: string;
+    signal: AbortSignal;
+    handOver?: DashboardHandOver;
+  }): Promise<"signed-in" | "stopped">;
+  /** The value handed over by the last completed sign-in when its key is `key`, given once and
+   * only while the account signed in holds the permission that sign-in asked for. */
+  takeHandOver(key: string): unknown;
 }
 
-/** Signs in for `permission` in place. The shell owns the sign-in: submitting it takes the asking
- * screen off the page, so the screen passes no signal of its own that leaving would abort. */
+/** What a screen carries across an in-place sign-in to the screen that replaces it. The sign-in's
+ * leave check skips the `draft` scope, so the screen carries that scope's text in `value` itself. */
+export interface DashboardHandOver {
+  key: string;
+  value: unknown;
+  draft?: object;
+}
+
+/** Signs in for `permission` in place. The shell owns the sign-in: a submitted sign-in can take
+ * the asking screen off the page, so the screen passes no signal of its own that leaving would
+ * abort. */
 export function signInInPlace(
   continuation: DashboardPermissionContinuation,
   permission: string,
+  handOver?: DashboardHandOver,
 ): Promise<"signed-in" | "stopped"> {
-  return continuation.signIn({ permission, signal: new AbortController().signal });
+  return continuation.signIn({ permission, signal: new AbortController().signal, handOver });
 }
 
 /** What a contributed screen is handed at construction. */

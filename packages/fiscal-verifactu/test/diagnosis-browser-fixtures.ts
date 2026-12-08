@@ -59,6 +59,7 @@ export function permission(permissions = ["system.manage"]) {
       return () => listeners.delete(fn);
     },
     signIn: async () => "stopped",
+    takeHandOver: () => undefined,
   };
   return {
     hook,

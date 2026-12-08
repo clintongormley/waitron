@@ -890,13 +890,24 @@ describe("vf-fiscal-filing-screen", () => {
 const REMEDY = "/management-api/fiscal-records/remedy";
 
 function continuation(permissions: string[]) {
-  const signIn = vi.fn<DashboardPermissionContinuation["signIn"]>(async () => "signed-in");
+  let handed: { key: string; value: unknown } | undefined;
+  const signIn = vi.fn<DashboardPermissionContinuation["signIn"]>(async ({ handOver }) => {
+    handed = handOver;
+    return "signed-in";
+  });
+  const takeHandOver = vi.fn((key: string) => {
+    if (handed?.key !== key) return undefined;
+    const { value } = handed;
+    handed = undefined;
+    return value;
+  });
   const value: DashboardPermissionContinuation = {
     snapshot: () => ({ accountGeneration: 1, authenticated: true, permissions }),
     subscribe: () => () => {},
     signIn,
+    takeHandOver,
   };
-  return { value, signIn };
+  return { value, signIn, takeHandOver };
 }
 
 const refusal = (code: string) => Object.assign(new Error(code), { code });
@@ -1145,8 +1156,147 @@ describe("putting a case right", () => {
     expect(signIn).toHaveBeenCalledWith({
       permission: "fiscal.remedy",
       signal: expect.any(AbortSignal),
+      handOver: {
+        key: "fiscal-filing.case",
+        value: {
+          registroId: "rec-1",
+          page: 0,
+          kind: "record-correction",
+          text: "Venta en establecimiento",
+        },
+        draft: expect.any(Object),
+      },
     });
     expect(remedyCalls(request)).toHaveLength(0);
+  });
+
+  it("hands the typed text over to the sign-in, and takes it back while this page stays", async () => {
+    const { value, signIn, takeHandOver } = continuation(["report.export"]);
+    const request = server(refusedCase(1100, NAMES_DESCRIPTION));
+    const { screen } = await mount(request, value);
+    const details = await openDetails(screen);
+    await type(screen, details, "Servicio de restauración");
+    action(details).click();
+    await vi.waitFor(() => expect(takeHandOver).toHaveBeenCalledTimes(2));
+    expect(takeHandOver).toHaveBeenLastCalledWith("fiscal-filing.case");
+    expect(signIn.mock.calls[0]![0].handOver).toEqual({
+      key: "fiscal-filing.case",
+      value: {
+        registroId: "rec-1",
+        page: 0,
+        kind: "record-correction",
+        text: "Servicio de restauración",
+      },
+      draft: expect.any(Object),
+    });
+
+    const later = await mount(request, value);
+    expect(
+      later.screen.shadowRoot!.querySelector("wt-modal[data-test=case-details]"),
+    ).toHaveProperty("open", false);
+  });
+
+  it("a page put back on the screen after its first read never takes a hand-over", async () => {
+    const { value, signIn, takeHandOver } = continuation(["report.export"]);
+    let finish!: (outcome: "signed-in") => void;
+    const handOver = signIn.getMockImplementation()!;
+    signIn.mockImplementationOnce(async (input) => {
+      await handOver(input);
+      return new Promise((resolve) => (finish = resolve));
+    });
+    const { screen } = await mount(server(refusedCase(1100, NAMES_DESCRIPTION)), value);
+    const details = await openDetails(screen);
+    await type(screen, details, "Servicio de restauración");
+    action(details).click();
+    await vi.waitFor(() => expect(signIn).toHaveBeenCalledOnce());
+    const host = screen.parentElement!;
+    screen.remove();
+    host.append(screen);
+    expect(takeHandOver).toHaveBeenCalledOnce();
+
+    finish("signed-in");
+    await vi.waitFor(() => expect(takeHandOver).toHaveBeenCalledTimes(2));
+    expect(takeHandOver).toHaveLastReturnedWith(
+      expect.objectContaining({ registroId: "rec-1", text: "Servicio de restauración" }),
+    );
+  });
+
+  it.each([
+    ["reopens a carried case with its text", "rec-1", "record-correction", true],
+    ["opens nothing for a carried case no longer listed", "rec-gone", "record-correction", false],
+    [
+      "opens nothing for a carried case put right another way",
+      "rec-1",
+      "replacement-invoice",
+      false,
+    ],
+  ])("%s", async (_, registroId, kind, reopens) => {
+    const { value, takeHandOver } = continuation(["fiscal.remedy"]);
+    takeHandOver.mockImplementationOnce((key) =>
+      key === "fiscal-filing.case"
+        ? { registroId, page: 0, kind, text: "Servicio de restauración" }
+        : undefined,
+    );
+    const { screen } = await mount(server(refusedCase(1100, NAMES_DESCRIPTION)), value);
+    await screen.updateComplete;
+    expect(takeHandOver).toHaveBeenCalledWith("fiscal-filing.case");
+    const details = screen.shadowRoot!.querySelector("wt-modal[data-test=case-details]")!;
+    expect(details).toHaveProperty("open", reopens);
+    if (!reopens) return;
+    expect(field(details as HTMLElement).value).toBe("Servicio de restauración");
+    expect(action(details as HTMLElement).disabled).toBe(false);
+  });
+
+  it("reopens a carried case when the page is moved before its first read answers", async () => {
+    const { value, takeHandOver } = continuation(["fiscal.remedy"]);
+    takeHandOver.mockImplementationOnce(() => ({
+      registroId: "rec-1",
+      page: 0,
+      kind: "record-correction",
+      text: "Servicio de restauración",
+    }));
+    const answer = server(refusedCase(1100, NAMES_DESCRIPTION));
+    let release!: () => void;
+    const firstRead = new Promise<void>((resolve) => (release = resolve));
+    const request = vi.fn(async (path: string) => {
+      if (request.mock.calls.length === 1) await firstRead;
+      return answer(path);
+    });
+    const mounting = mount(request, value);
+    await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
+    const screen = document.querySelector<FiscalFilingScreen>("vf-fiscal-filing-screen")!;
+    const host = screen.parentElement!;
+    screen.remove();
+    host.append(screen);
+    release();
+    await mounting;
+    const details = screen.shadowRoot!.querySelector("wt-modal[data-test=case-details]")!;
+    await vi.waitFor(() => expect(details).toHaveProperty("open", true));
+    expect(field(details as HTMLElement).value).toBe("Servicio de restauración");
+  });
+
+  it("hands focus back to the reopened case's row button on close", async () => {
+    const { value, takeHandOver } = continuation(["fiscal.remedy"]);
+    takeHandOver.mockImplementationOnce(() => ({
+      registroId: "rec-1",
+      page: 0,
+      kind: "record-correction",
+      text: "Servicio de restauración",
+    }));
+    const { screen } = await mount(server(refusedCase(1100, NAMES_DESCRIPTION)), value);
+    const details = screen.shadowRoot!.querySelector("wt-modal[data-test=case-details]")!;
+    await vi.waitFor(() => expect(details).toHaveProperty("open", true));
+    const table = screen.shadowRoot!.querySelector("wt-data-table[data-test=case-table]")!;
+    const row = table.shadowRoot!.querySelector<HTMLElement>(
+      'tbody tr[data-row-key="rec-1"] .row-activate',
+    )!;
+    expect(row.getAttribute("aria-label")).toBe(`${t("fiscal_filing.view")}: T1/41`);
+
+    await userEvent.click(details.querySelector("[data-test=stop]")!);
+    await vi.waitFor(() => expect(details).toHaveProperty("open", false));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await screen.updateComplete;
+    expect(table.shadowRoot!.activeElement).toBe(row);
   });
 
   it("leaves the administrator's sign-in running when the page is taken off the screen", async () => {

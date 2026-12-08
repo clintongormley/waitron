@@ -1630,7 +1630,8 @@ For an action that leaves every registered editor, call
 `coordinator.request({ scopes: "all", reason, proceed })`. Keep editing preserves every selected
 input; Discard restores only dirty inputs before your continuation runs. An explicit ID list
 selects those owners and their descendants, while `[]` selects none. Supply `except: [retainedOwner]`
-when the action keeps an editor mounted; its descendants are retained too. A new or changed
+when the action keeps an editor mounted, or hands its text to the screen that replaces it (the
+Dashboard's in-place sign-in excepts a `handOver`'s `draft`); its descendants are retained too. A new or changed
 affected owner invalidates an unanswered question.
 
 The controller renders one `wt-unsaved-changes` per application, supplying `heading`, `message`,

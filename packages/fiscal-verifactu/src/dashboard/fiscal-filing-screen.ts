@@ -62,6 +62,15 @@ import { calendarDay } from "./dates.js";
 import { REFUSAL_WORDS, refusalKey } from "./put-right-words.js";
 import { t } from "./strings.js";
 
+const CARRIED_CASE = "fiscal-filing.case";
+/** The open case and its typed text, carried to the page that replaces this one after a sign-in. */
+interface CarriedCase {
+  registroId: string;
+  page: number;
+  kind: PutRight["kind"];
+  text: string;
+}
+
 const RECOVERY_PATH = "/recovery/fiscal-conflict";
 const PAGE_SIZE = 50;
 const CASE_CHANGED: ReadonlySet<string> = new Set(
@@ -710,6 +719,8 @@ export class FiscalFilingScreen extends LitElement {
   #scope?: DraftScope<string>;
   #leave?: LeaveCoordinator;
   #signingIn = false;
+  #readOnce = false;
+  #carried?: CarriedCase;
 
   constructor() {
     super();
@@ -720,6 +731,9 @@ export class FiscalFilingScreen extends LitElement {
     super.connectedCallback();
     this.#unsubscribeLocale = subscribeLocale(() => this.requestUpdate());
     this.#unsubscribeAccount = this.permissionContinuation?.subscribe(() => this.requestUpdate());
+    if (!this.#readOnce)
+      this.#carried ??= this.permissionContinuation?.takeHandOver(CARRIED_CASE) as
+        CarriedCase | undefined;
     void this.#read();
   }
 
@@ -881,7 +895,25 @@ export class FiscalFilingScreen extends LitElement {
     if (!this.permissionContinuation || this.#signingIn) return;
     this.#signingIn = true;
     this.requestUpdate();
-    await signInInPlace(this.permissionContinuation, "fiscal.remedy");
+    const continuation = this.permissionContinuation;
+    const kind = this.#fix?.kind;
+    const scope = this.#scope;
+    const carried: CarriedCase | undefined =
+      this.viewing !== null && scope !== undefined && kind !== undefined
+        ? {
+            registroId: this.viewing.registroId,
+            page: this.page,
+            kind,
+            text: this.#replaces() ? this.operationDate : this.description,
+          }
+        : undefined;
+    await signInInPlace(
+      continuation,
+      "fiscal.remedy",
+      carried && scope && { key: CARRIED_CASE, value: carried, draft: scope.id },
+    );
+    // Still on the page: no later page may reopen this case from the hand-over.
+    if (this.isConnected) continuation.takeHandOver(CARRIED_CASE);
     this.#signingIn = false;
     this.requestUpdate();
   }
@@ -1106,11 +1138,45 @@ export class FiscalFilingScreen extends LitElement {
       if (generation !== this.#generation) return;
       this.overview = overview;
       this.readError = "";
+      if (!this.#readOnce) {
+        this.#readOnce = true;
+        this.#reopen(overview);
+      }
     } catch (error) {
       if (generation === this.#generation) this.readError = codeMessage(codeOf(error));
     } finally {
       if (generation === this.#generation) this.loading = false;
     }
+  }
+
+  #reopen(overview: FilingOverviewAnswer): void {
+    const carried = this.#carried;
+    const row = overview.cases.find((found) => found.registroId === carried?.registroId);
+    if (
+      carried === undefined ||
+      row === undefined ||
+      putRightFor(row, { fullInvoiceReplacement: this.fullInvoiceReplacement }).kind !==
+        carried.kind
+    )
+      return;
+    this.page = carried.page;
+    this.#open(row);
+    if (carried.kind === "replacement-invoice") this.operationDate = carried.text;
+    else this.description = carried.text;
+    this.#scope?.changed();
+    void this.#returnFocusToRow(row);
+  }
+
+  /** The row's own button, as a click on the row would have handed the dialog. */
+  async #returnFocusToRow(row: FilingCaseView): Promise<void> {
+    await this.updateComplete;
+    const table = this.shadowRoot?.querySelector<LitElement>("wt-data-table[data-test=case-table]");
+    await table?.updateComplete;
+    if (this.viewing !== row) return;
+    this.opener =
+      table?.shadowRoot?.querySelector<HTMLElement>(
+        `tr[data-row-key="${CSS.escape(row.registroId)}"] .row-activate`,
+      ) ?? null;
   }
 
   async #export(): Promise<void> {

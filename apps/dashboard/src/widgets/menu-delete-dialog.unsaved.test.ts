@@ -144,6 +144,7 @@ it.each(["allowed", "refused"] as const)(
         snapshot: () => ({ accountGeneration: 0, authenticated: true, permissions: [] }),
         subscribe: () => () => {},
         signIn: signInAgain,
+        takeHandOver: () => undefined,
       };
       app.api.deleteMenu.mockRejectedValueOnce({
         code: "authorization.not_permitted",

@@ -20,6 +20,7 @@ async function mount(readOnly?: boolean, permissions?: string[]) {
             snapshot: () => ({ accountGeneration: 1, authenticated: true, permissions }),
             subscribe: () => () => {},
             signIn: async () => "stopped" as const,
+            takeHandOver: () => undefined,
           },
   });
   const container = document.createElement("div");

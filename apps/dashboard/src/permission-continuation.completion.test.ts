@@ -10,10 +10,11 @@ function held<T>() {
   });
   return { promise, resolve };
 }
-function fixture() {
+type Identity = { authenticated: boolean; permissions: string[] };
+function fixture(afterRead: () => void = () => {}) {
   const epoch = createSessionEpoch();
-  let identity = { authenticated: true, permissions: ["fiscal.view"] };
-  const session = held<typeof identity>();
+  let identity: Identity = { authenticated: true, permissions: ["fiscal.view"] };
+  const session = held<Identity>();
   const continuation = new PermissionContinuation({
     epoch: () => epoch,
     identity: () => identity,
@@ -24,9 +25,17 @@ function fixture() {
     changed() {},
     reconcile: async () => {
       identity = await session.promise;
+      afterRead();
     },
   });
-  return { epoch, session, continuation };
+  return {
+    epoch,
+    session,
+    continuation,
+    setIdentity: (next: Identity) => {
+      identity = next;
+    },
+  };
 }
 
 it("a request sent during sign-in cannot count as activity after the new cookie completes", async () => {
@@ -126,4 +135,111 @@ it("a completed sign-in whose session read fails answers rather than rejecting",
   continuation.complete();
 
   await expect(outcome).resolves.toBe("stopped");
+});
+
+const HAND_OVER = { key: "screen.case", value: { caseId: "rec-1", text: "typed" } };
+
+it("hands over its value once, once the session holds the permission, to the matching key only", async () => {
+  const { session, continuation } = fixture();
+  const outcome = continuation.signIn({
+    permission: "fiscal.remedy",
+    signal: new AbortController().signal,
+    handOver: HAND_OVER,
+  });
+  await vi.waitFor(() => expect(continuation.open).toBe(true));
+  expect(continuation.takeHandOver("screen.case")).toBeUndefined();
+  continuation.complete();
+  expect(continuation.takeHandOver("screen.case")).toBeUndefined();
+  session.resolve({ authenticated: true, permissions: ["fiscal.remedy"] });
+  await expect(outcome).resolves.toBe("signed-in");
+  expect(continuation.takeHandOver("another.case")).toBeUndefined();
+  expect(continuation.takeHandOver("screen.case")).toEqual(HAND_OVER.value);
+  expect(continuation.takeHandOver("screen.case")).toBeUndefined();
+  continuation.disconnect();
+});
+
+it("gives nothing when the sign-in ends on an account without the permission it asked for", async () => {
+  let takenOnRead: unknown = "not taken";
+  const { session, continuation, setIdentity } = fixture(() => {
+    takenOnRead = continuation.takeHandOver("screen.case");
+  });
+  const outcome = continuation.signIn({
+    permission: "fiscal.remedy",
+    signal: new AbortController().signal,
+    handOver: HAND_OVER,
+  });
+  await vi.waitFor(() => expect(continuation.open).toBe(true));
+  continuation.complete();
+  session.resolve({ authenticated: true, permissions: ["fiscal.view", "report.export"] });
+  await expect(outcome).resolves.toBe("signed-in");
+  expect(takenOnRead).toBeUndefined();
+  setIdentity({ authenticated: true, permissions: ["fiscal.remedy"] });
+  expect(continuation.takeHandOver("screen.case")).toBeUndefined();
+  continuation.disconnect();
+});
+
+it.each([
+  ["Stop", (continuation: PermissionContinuation) => continuation.stop()],
+  [
+    "a reset after completion",
+    (continuation: PermissionContinuation) => {
+      continuation.complete();
+      continuation.reset();
+    },
+  ],
+])("forgets the hand-over after %s", async (_, end) => {
+  const { continuation } = fixture();
+  const outcome = continuation.signIn({
+    permission: "fiscal.remedy",
+    signal: new AbortController().signal,
+    handOver: HAND_OVER,
+  });
+  await vi.waitFor(() => expect(continuation.open).toBe(true));
+  end(continuation);
+  await expect(outcome).resolves.toBe("stopped");
+  expect(continuation.takeHandOver("screen.case")).toBeUndefined();
+  continuation.disconnect();
+});
+
+it("forgets the hand-over when the completed sign-in ends unauthenticated", async () => {
+  const { session, continuation } = fixture();
+  const outcome = continuation.signIn({
+    permission: "fiscal.remedy",
+    signal: new AbortController().signal,
+    handOver: HAND_OVER,
+  });
+  await vi.waitFor(() => expect(continuation.open).toBe(true));
+  continuation.complete();
+  session.resolve({ authenticated: false, permissions: [] });
+  await expect(outcome).resolves.toBe("stopped");
+  expect(continuation.takeHandOver("screen.case")).toBeUndefined();
+  continuation.disconnect();
+});
+
+it.each([
+  [
+    "while its sign-in is open",
+    (continuation: PermissionContinuation) => continuation.dropHandOver(),
+  ],
+  [
+    "after its sign-in completes",
+    (continuation: PermissionContinuation) => {
+      continuation.complete();
+      continuation.dropHandOver();
+    },
+  ],
+])("drops the hand-over %s, though the sign-in still ends signed in", async (_, drop) => {
+  const { session, continuation } = fixture();
+  const outcome = continuation.signIn({
+    permission: "fiscal.remedy",
+    signal: new AbortController().signal,
+    handOver: HAND_OVER,
+  });
+  await vi.waitFor(() => expect(continuation.open).toBe(true));
+  drop(continuation);
+  continuation.complete();
+  session.resolve({ authenticated: true, permissions: ["fiscal.remedy"] });
+  await expect(outcome).resolves.toBe("signed-in");
+  expect(continuation.takeHandOver("screen.case")).toBeUndefined();
+  continuation.disconnect();
 });

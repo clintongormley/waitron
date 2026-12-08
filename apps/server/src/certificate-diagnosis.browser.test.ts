@@ -55,7 +55,7 @@ applyTokens(document.documentElement);
 const language=new URL(location.href).searchParams.get("lang")||"en";
 document.documentElement.lang=language;setLocale(language);
 document.documentElement.dataset.theme=new URL(location.href).searchParams.get("theme")||"light";
-const permissionContinuation={snapshot:()=>({accountGeneration:1,authenticated:true,permissions:["system.manage","fiscal.view"]}),subscribe:()=>()=>{},signIn:async()=>"stopped"};
+const permissionContinuation={snapshot:()=>({accountGeneration:1,authenticated:true,permissions:["system.manage","fiscal.view"]}),subscribe:()=>()=>{},signIn:async()=>"stopped",takeHandOver:()=>undefined};
 const panel=VERIFACTU_DASHBOARD.settingsPanels[0].create({request:createRequest(),permissionContinuation});
 render(panel.render(false),document.querySelector("#panel"));
 `,

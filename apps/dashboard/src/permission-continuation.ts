@@ -1,5 +1,5 @@
 import { isDashboardPath } from "@waitron/shared";
-import type { DashboardPermissionContinuation } from "@waitron/dashboard-kit";
+import type { DashboardHandOver, DashboardPermissionContinuation } from "@waitron/dashboard-kit";
 import type { SessionEpoch } from "./session-signals.js";
 
 const RETURN_KEY = "waitron-permission-return";
@@ -40,6 +40,7 @@ interface Pending {
   abort: () => void;
   resolve: (outcome: Outcome) => void;
   started: boolean;
+  handOver?: DashboardHandOver;
 }
 
 export class PermissionContinuation implements DashboardPermissionContinuation {
@@ -49,12 +50,13 @@ export class PermissionContinuation implements DashboardPermissionContinuation {
   #needsReconciliation = false;
   #reconciling = false;
   #completed?: Pending;
+  #handOver?: { permission: string; value: DashboardHandOver };
 
   constructor(
     private readonly host: {
       epoch: () => SessionEpoch;
       identity: () => Omit<Snapshot, "accountGeneration">;
-      prepare: () => Promise<boolean>;
+      prepare: (draft?: object) => Promise<boolean>;
       open: () => void;
       close: () => void;
       suspend: () => void;
@@ -96,9 +98,18 @@ export class PermissionContinuation implements DashboardPermissionContinuation {
     this.notify();
   }
 
-  signIn({ permission, signal }: { permission: string; signal: AbortSignal }): Promise<Outcome> {
+  signIn({
+    permission,
+    signal,
+    handOver,
+  }: {
+    permission: string;
+    signal: AbortSignal;
+    handOver?: DashboardHandOver;
+  }): Promise<Outcome> {
     if (signal.aborted || this.#pending !== undefined || this.unresolved)
       return Promise.resolve("stopped");
+    this.#handOver = undefined;
     return new Promise<Outcome>((resolve) => {
       const pending: Pending = {
         permission,
@@ -106,10 +117,11 @@ export class PermissionContinuation implements DashboardPermissionContinuation {
         abort: () => this.stop(),
         resolve,
         started: false,
+        handOver,
       };
       this.#pending = pending;
       signal.addEventListener("abort", pending.abort, { once: true });
-      void this.host.prepare().then(
+      void this.host.prepare(handOver?.draft).then(
         (allowed) => {
           if (this.#pending !== pending) return;
           if (!allowed || signal.aborted) {
@@ -144,6 +156,10 @@ export class PermissionContinuation implements DashboardPermissionContinuation {
     this.#pending = undefined;
     pending.signal.removeEventListener("abort", pending.abort);
     this.#completed = pending;
+    this.#handOver = pending.handOver && {
+      permission: pending.permission,
+      value: pending.handOver,
+    };
     this.#needsReconciliation = true;
     this.#advance();
     this.host.close();
@@ -182,12 +198,33 @@ export class PermissionContinuation implements DashboardPermissionContinuation {
       this.#reconciling = false;
       const completed = this.#completed;
       this.#completed = undefined;
-      completed?.resolve(this.snapshot().authenticated ? "signed-in" : "stopped");
+      const authenticated = this.snapshot().authenticated;
+      if (completed !== undefined && !this.#holds(completed.permission)) this.#handOver = undefined;
+      completed?.resolve(authenticated ? "signed-in" : "stopped");
       this.notify();
     }
   }
 
+  #holds(permission: string): boolean {
+    const { authenticated, permissions } = this.snapshot();
+    return authenticated && permissions.includes(permission);
+  }
+
+  takeHandOver(key: string): unknown {
+    const handOver = this.#handOver;
+    if (handOver?.value.key !== key || !this.#holds(handOver.permission)) return undefined;
+    this.#handOver = undefined;
+    return handOver.value.value;
+  }
+
+  /** The page that offered the hand-over is gone, so no later screen may take it. */
+  dropHandOver(): void {
+    this.#handOver = undefined;
+    if (this.#pending !== undefined) this.#pending.handOver = undefined;
+  }
+
   reset(): void {
+    this.#handOver = undefined;
     this.#needsReconciliation = false;
     this.stop();
     this.#completed?.resolve("stopped");

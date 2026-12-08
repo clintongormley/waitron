@@ -1160,10 +1160,11 @@ export class DashboardApp extends LitElement {
       authenticated: this.isConnected && this.sessionPersonId !== undefined,
       permissions: this.isConnected ? this.#sessionPermissions : [],
     }),
-    prepare: async () => {
+    prepare: async (draft) => {
       let allowed = false;
       await this.leave.coordinator.request({
         scopes: "all",
+        except: draft === undefined ? undefined : [draft],
         reason: "navigation",
         proceed: () => {
           allowed = true;
@@ -1464,6 +1465,7 @@ export class DashboardApp extends LitElement {
   }
 
   #historyNavigationCount = 0;
+  #acceptedPath?: string;
 
   async #probeSession(preference?: PendingLoginPreference): Promise<void> {
     const generation = this.sessionGeneration;
@@ -3074,6 +3076,9 @@ export class DashboardApp extends LitElement {
   }
 
   readonly #onHistory = (): void => {
+    const path = new URL(navigationGuardFor(window)?.href ?? location.href).pathname;
+    if (path !== this.#acceptedPath) this.#permissionContinuation.dropHandOver();
+    this.#acceptedPath = path;
     this.#closeSettingSearch();
     if (
       this.screen === "login" ||

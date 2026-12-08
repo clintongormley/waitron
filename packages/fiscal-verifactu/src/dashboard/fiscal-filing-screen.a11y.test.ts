@@ -105,6 +105,7 @@ function continuation(permissions: string[]): DashboardPermissionContinuation {
     snapshot: () => ({ accountGeneration: 1, authenticated: true, permissions }),
     subscribe: () => () => {},
     signIn: async () => "stopped",
+    takeHandOver: () => undefined,
   };
 }
 

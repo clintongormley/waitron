@@ -2,7 +2,7 @@ import { html } from "lit";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LiveData, type DashboardModuleContext } from "@waitron/dashboard-kit";
-import { draftScopeFor } from "@waitron/ui";
+import { draftScopeFor, navigationGuardFor } from "@waitron/ui";
 import type { DashboardApi } from "./api/client.js";
 import { DashboardApp } from "./dashboard-app.js";
 import { LoginScreen } from "./screens/login-screen.js";
@@ -11,6 +11,7 @@ import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import type { PaymentsScreen } from "./screens/payments-screen.js";
 import "./widgets/menu-delete-dialog.js";
 import {
+  FUTURE_DATE,
   NAMES_DESCRIPTION,
   overview,
   refusedCase,
@@ -722,15 +723,15 @@ it("keeps the menu deletion sign-in open while its password is checked", async (
   expect(h.logout).not.toHaveBeenCalled();
 });
 
-it("keeps the fiscal filing administrator sign-in open while its password is checked", async () => {
+async function mountFilingCase(found = refusedCase(1100, NAMES_DESCRIPTION)) {
   const real = await vi.importActual<typeof import("@waitron/dashboard-modules")>(
     "@waitron/dashboard-modules",
   );
   const filing = real.DASHBOARD_MODULES.flatMap((module) => module.moreScreens ?? []).find(
     (entry) => entry.screen.id === "fiscal-filing",
   )!;
-  const filingRequest = vi.fn(async () =>
-    overview({ cases: [refusedCase(1100, NAMES_DESCRIPTION)], totalCases: 1 }),
+  const filingRequest = vi.fn<() => Promise<ReturnType<typeof overview>>>(async () =>
+    overview({ cases: [found], totalCases: 1 }),
   );
   evidenceView = (ctx) =>
     filing
@@ -740,9 +741,14 @@ it("keeps the fiscal filing administrator sign-in open while its password is che
       })
       .render();
   const h = await mountShell("/test-evidence");
-  const screen = () => h.app.shadowRoot!.querySelector<HTMLElement>("vf-fiscal-filing-screen");
+  const screen = () =>
+    h.app.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>(
+      "vf-fiscal-filing-screen",
+    );
+  const inScreen = <T extends HTMLElement>(selector: string) =>
+    screen()?.shadowRoot?.querySelector<T>(selector) ?? null;
   const view = () => {
-    const table = screen()?.shadowRoot?.querySelector("wt-data-table[data-test=case-table]");
+    const table = inScreen("wt-data-table[data-test=case-table]");
     return (
       table?.shadowRoot?.querySelector<HTMLElement>("[data-test=view-rec-1]") ??
       table?.querySelector<HTMLElement>("[data-test=view-rec-1]") ??
@@ -751,19 +757,41 @@ it("keeps the fiscal filing administrator sign-in open while its password is che
   };
   await vi.waitFor(() => expect(view()).not.toBeNull());
   view()!.click();
-  const putRight = () =>
-    screen()?.shadowRoot?.querySelector<HTMLElement>("[data-test=put-right]") ?? null;
+  const putRight = () => inScreen<HTMLElementTagNameMap["wt-button"]>("[data-test=put-right]");
   await vi.waitFor(() => expect(putRight()?.textContent).toContain("Sign in as an administrator"));
-  const first = screen()!;
-  putRight()!.click();
-  await vi.waitFor(() => expect(dialog(h.app)?.open).toBe(true));
-
+  const details = () =>
+    inScreen<HTMLElementTagNameMap["wt-modal"]>("wt-modal[data-test=case-details]");
+  return { h, screen, inScreen, view, putRight, details, filingRequest };
+}
+function typeDescription(
+  inScreen: <T extends HTMLElement>(selector: string) => T | null,
+  typed: string,
+) {
+  const field = inScreen<HTMLElementTagNameMap["wt-textarea"]>(
+    "wt-textarea[name=operationDescription]",
+  )!;
+  field.value = typed;
+  field.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: typed }, bubbles: true, composed: true }),
+  );
+}
+async function submitHeldLogin(h: Awaited<ReturnType<typeof mountShell>>) {
   const submitted = held<{ personId: string; offerPasskey: boolean }>();
   h.login.mockImplementation(() => submitted.promise);
   const login = await fillLogin(h.app);
   login.shadowRoot!.querySelector<HTMLElement>("[data-test=submit]")!.click();
   await vi.waitFor(() => expect(h.login).toHaveBeenCalledOnce());
   await h.app.updateComplete;
+  return submitted;
+}
+
+it("keeps the fiscal filing administrator sign-in open while its password is checked", async () => {
+  const { h, screen, putRight } = await mountFilingCase();
+  const first = screen()!;
+  putRight()!.click();
+  await vi.waitFor(() => expect(dialog(h.app)?.open).toBe(true));
+
+  const submitted = await submitHeldLogin(h);
   expect(dialog(h.app)?.open).toBe(true);
 
   h.setMe(identity(["fiscal.view", "fiscal.remedy"]));
@@ -772,4 +800,136 @@ it("keeps the fiscal filing administrator sign-in open while its password is che
   await vi.waitFor(() => expect(screen()).not.toBeNull());
   expect(first.isConnected).toBe(false);
   expect(h.logout).not.toHaveBeenCalled();
+});
+
+it("reopens the fiscal filing case with its typed description after an administrator signs in", async () => {
+  const { h, screen, inScreen, putRight } = await mountFilingCase();
+  const typed = "Corrected meal description";
+  typeDescription(inScreen, typed);
+  const first = screen()!;
+  putRight()!.click();
+  await vi.waitFor(() => expect(dialog(h.app)?.open).toBe(true));
+
+  const submitted = await submitHeldLogin(h);
+  h.setMe(identity(["fiscal.view", "fiscal.remedy"]));
+  submitted.resolve({ personId: "reader", offerPasskey: false });
+  await vi.waitFor(() => expect(dialog(h.app)).toBeNull());
+  await vi.waitFor(() => expect(screen()).not.toBe(first));
+  expect(first.isConnected).toBe(false);
+  await vi.waitFor(() =>
+    expect(
+      inScreen<HTMLElementTagNameMap["wt-modal"]>("wt-modal[data-test=case-details]")?.open,
+    ).toBe(true),
+  );
+  expect(
+    inScreen<HTMLElementTagNameMap["wt-textarea"]>("wt-textarea[name=operationDescription]")?.value,
+  ).toBe(typed);
+  expect(putRight()?.textContent).toContain("Send the correction");
+  expect(putRight()?.disabled).toBe(false);
+});
+
+it("reopens a replacement invoice's case with its chosen operation date after an administrator signs in", async () => {
+  const { h, screen, inScreen, putRight, details } = await mountFilingCase(
+    refusedCase(1112, FUTURE_DATE),
+  );
+  const date = () =>
+    inScreen<HTMLElement>("wt-input[name=operationDate]")?.shadowRoot?.querySelector("input") ??
+    null;
+  const chosen = "2026-11-02";
+  date()!.value = chosen;
+  date()!.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  const first = screen()!;
+  putRight()!.click();
+  await vi.waitFor(() => expect(dialog(h.app)?.open).toBe(true));
+
+  const submitted = await submitHeldLogin(h);
+  h.setMe(identity(["fiscal.view", "fiscal.remedy"]));
+  submitted.resolve({ personId: "reader", offerPasskey: false });
+  await vi.waitFor(() => expect(screen()).not.toBe(first));
+  await vi.waitFor(() => expect(details()?.open).toBe(true));
+  await vi.waitFor(() => expect(date()?.value).toBe(chosen));
+});
+
+it("does not reopen the case for a sign-in that ends on an account without fiscal.remedy", async () => {
+  const { h, screen, inScreen, view, putRight, details, filingRequest } = await mountFilingCase();
+  typeDescription(inScreen, "Corrected meal description");
+  const first = screen()!;
+  putRight()!.click();
+  await vi.waitFor(() => expect(dialog(h.app)?.open).toBe(true));
+
+  const submitted = await submitHeldLogin(h);
+  h.setMe(identity(["fiscal.view", "report.export"], "another"));
+  submitted.resolve({ personId: "another", offerPasskey: false });
+  await vi.waitFor(() => expect(screen()).not.toBe(first));
+  await vi.waitFor(() => expect(filingRequest).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(view()).not.toBeNull());
+  await screen()!.updateComplete;
+  expect(details()?.open).toBe(false);
+});
+
+it("does not reopen the case on a later visit when the page was left during its first read", async () => {
+  const { h, screen, inScreen, view, putRight, details, filingRequest } = await mountFilingCase();
+  typeDescription(inScreen, "Corrected meal description");
+  const first = screen()!;
+  putRight()!.click();
+  await vi.waitFor(() => expect(dialog(h.app)?.open).toBe(true));
+
+  const submitted = await submitHeldLogin(h);
+  const firstRead = held<ReturnType<typeof overview>>();
+  filingRequest.mockImplementationOnce(() => firstRead.promise);
+  h.setMe(identity(["fiscal.view", "fiscal.remedy"]));
+  submitted.resolve({ personId: "reader", offerPasskey: false });
+  await vi.waitFor(() => expect(screen()).not.toBe(first));
+  await vi.waitFor(() => expect(filingRequest).toHaveBeenCalledTimes(2));
+
+  const filingView = evidenceView;
+  evidenceView = () => html`<p data-test="elsewhere">Another page</p>`;
+  h.app.requestUpdate();
+  await vi.waitFor(() => expect(screen()).toBeNull());
+  firstRead.resolve(overview({ cases: [refusedCase(1100, NAMES_DESCRIPTION)], totalCases: 1 }));
+  await Promise.resolve();
+
+  evidenceView = filingView;
+  h.app.requestUpdate();
+  await vi.waitFor(() => expect(filingRequest).toHaveBeenCalledTimes(3));
+  await vi.waitFor(() => expect(view()).not.toBeNull());
+  await screen()!.updateComplete;
+  expect(details()?.open).toBe(false);
+});
+
+it("does not reopen the case on a later visit when a passkey sign-in's page was left during its session read", async () => {
+  const { h, screen, inScreen, view, putRight, details, filingRequest } = await mountFilingCase();
+  typeDescription(inScreen, "Corrected meal description");
+  putRight()!.click();
+  await vi.waitFor(() => expect(dialog(h.app)?.open).toBe(true));
+
+  const read = held<ReturnType<typeof identity>>();
+  h.getMe.mockImplementationOnce(() => read.promise);
+  const reads = h.getMe.mock.calls.length;
+  dialog(h.app)!
+    .querySelector("dashboard-login-screen")!
+    .dispatchEvent(new CustomEvent("logged-in"));
+  await vi.waitFor(() => expect(h.getMe).toHaveBeenCalledTimes(reads + 1));
+  expect(screen()).not.toBeNull();
+
+  const leaving = navigationGuardFor(window)!.write("/alerts");
+  const question = h.app.shadowRoot!.querySelector("wt-unsaved-changes")!;
+  await expect.poll(() => question.open).toBe(true);
+  await question.updateComplete;
+  question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+  await expect(leaving).resolves.toBe("proceeded");
+  await vi.waitFor(() => expect(screen()).toBeNull());
+  read.resolve(identity(["fiscal.view", "fiscal.remedy"]));
+  await vi.waitFor(() =>
+    expect(contexts.at(-1)!.permissionContinuation!.snapshot().permissions).toContain(
+      "fiscal.remedy",
+    ),
+  );
+
+  const filingReads = filingRequest.mock.calls.length;
+  await navigationGuardFor(window)!.write("/test-evidence");
+  await vi.waitFor(() => expect(filingRequest).toHaveBeenCalledTimes(filingReads + 1));
+  await vi.waitFor(() => expect(view()).not.toBeNull());
+  await screen()!.updateComplete;
+  expect(details()?.open).toBe(false);
 });
