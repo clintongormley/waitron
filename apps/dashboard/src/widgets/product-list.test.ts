@@ -2355,6 +2355,10 @@ describe("the product list at phone width", () => {
     expect(toggle).not.toBeNull();
     expect(toggle!.textContent?.trim()).toBe(t("product.variant_count").replace("{count}", "2"));
     const button = toggle!.shadowRoot!.querySelector("button")!;
+    const hit = button.getBoundingClientRect();
+    expect(hit.width).toBeGreaterThanOrEqual(44);
+    expect(hit.height).toBeGreaterThanOrEqual(44);
+    expect(root.elementFromPoint(hit.left + hit.width / 2, hit.top + 39)).toBe(toggle);
     expect(button.getAttribute("aria-expanded")).toBe("false");
     expect(row.querySelector(".tree-toggle")).toBeNull();
     const name = row.querySelector('[part="phone-row-title"]')!.getBoundingClientRect();

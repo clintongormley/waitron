@@ -55,7 +55,6 @@ export function renderPhoneRow(
           ? html`<wt-button
               part="phone-row-toggle"
               variant="link"
-              size="sm"
               aria-expanded=${String(disclosure.expanded)}
               @click=${(event: Event) => {
                 event.stopPropagation();
@@ -136,6 +135,7 @@ export const phoneRowStyles = css`
   }
 
   [part="phone-row-toggle"] {
+    --wt-action-font-size: var(--wt-font-size-sm);
     display: block;
     inline-size: fit-content;
     margin-inline: var(--wt-space-4);
