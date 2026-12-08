@@ -62,10 +62,6 @@ export const amountPayStyles = css`
     max-inline-size: none;
   }
 
-  .amount-pay-receipt wt-segmented-control::part(button) {
-    font-size: var(--wt-font-size-md);
-  }
-
   .amount-pay-footer wt-button {
     inline-size: 100%;
     max-inline-size: calc(var(--wt-menu-sheet-panel-width) - 2 * var(--wt-space-4));

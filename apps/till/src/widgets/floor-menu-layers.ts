@@ -44,9 +44,6 @@ export const floorMenuLayerStyles = css`
   [data-floor-layer-copy] small::first-letter {
     text-transform: uppercase;
   }
-  .floor-menu wt-segmented-control::part(button) {
-    font-size: var(--wt-font-size-md);
-  }
   [data-floor-layer-heading] {
     display: flex;
     align-items: center;

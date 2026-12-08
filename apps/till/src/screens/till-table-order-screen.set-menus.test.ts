@@ -48,6 +48,10 @@ it("shows an unsent dish in Bill and the same included price in Courses while a 
   const courses = views.getByRole("radio", { name: "Courses", exact: true });
   const billChoice = views.getByRole("radio", { name: "Bill", exact: true });
   await expect.element(courses, { timeout: 3000 }).toHaveAttribute("aria-checked", "true");
+  const billControls = el.shadowRoot!.querySelector(".head-bill-controls")!.getBoundingClientRect();
+  const viewBar = (await views.element()).getBoundingClientRect();
+  expect(viewBar.left).toBeCloseTo(billControls.left);
+  expect(viewBar.right).toBeCloseTo(billControls.right);
   const row = draftRow(el, 0)!;
   const price = row.querySelector(".row-price")!;
   expect(price.textContent?.trim()).toBe("in menu");

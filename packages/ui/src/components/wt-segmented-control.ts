@@ -100,7 +100,7 @@ export class WtSegmentedControl extends LitElement {
         background: var(--wt-color-surface);
         color: var(--wt-color-text);
         font: inherit;
-        font-size: var(--wt-font-size-sm);
+        font-size: var(--wt-font-size-md);
         font-weight: var(--wt-font-weight-bold);
         cursor: pointer;
       }

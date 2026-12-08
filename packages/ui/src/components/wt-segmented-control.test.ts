@@ -303,9 +303,9 @@ test("inherits a selected colour pair across a shadow root", async () => {
   ]);
 });
 
-test("draws every choice in bold with at least the tap height", async () => {
+test("draws every choice in bold medium text with at least the tap height", async () => {
   const el = await setup();
-  host.style.setProperty("--wt-font-size-sm", "11px");
+  host.style.setProperty("--wt-font-size-md", "11px");
   host.style.setProperty("--wt-tap-min", "40px");
   const sizes = buttons(el).map((button) => [
     getComputedStyle(button).fontSize,
@@ -584,10 +584,10 @@ test("new labels are measured again", async () => {
 test("a larger text size is measured again", async () => {
   const el = await setupNarrow(300, PASS_ES);
   expect(givenWay(el)).toBe(false);
-  host.style.setProperty("--wt-font-size-sm", "24px");
+  host.style.setProperty("--wt-font-size-md", "24px");
   await expect.poll(() => givenWay(el)).toBe(true);
   expectInsideControl(el);
-  host.style.removeProperty("--wt-font-size-sm");
+  host.style.removeProperty("--wt-font-size-md");
   await expect.poll(() => givenWay(el)).toBe(false);
 });
 
@@ -604,7 +604,7 @@ test("a larger text size that leaves the control's height alone is measured agai
     false,
   ]);
   const height = el.getBoundingClientRect().height;
-  host.style.setProperty("--wt-font-size-sm", "14px");
+  host.style.setProperty("--wt-font-size-md", "16px");
   expect(el.getBoundingClientRect().height, "only the choices could report the change").toBe(
     height,
   );

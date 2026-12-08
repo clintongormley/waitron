@@ -11,7 +11,7 @@ export const tableSetMenuViewStyles = css`
   }
 
   .set-menu-views {
-    margin: var(--wt-space-2) var(--wt-space-3) var(--wt-space-1);
+    margin: var(--wt-space-2) 0 0;
   }
 `;
 

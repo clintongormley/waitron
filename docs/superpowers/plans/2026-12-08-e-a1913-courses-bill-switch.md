@@ -15,3 +15,7 @@ When a table order has a set menu, staff can switch between Courses and Bill wit
 4. Compare both selections in Chromium at 390 and 1280 px in English and Spanish, light and dark, against the set-menu frames and Round 10’s joined bar. Measure the height and first row below the switch, and show the shared line between the halves and the keyboard focus ring. Keep the pictures in the lane’s receipts folder. Record the pictures for Lane P and follow the queue’s visual approval and CI steps. Design rule change is none, follows Tabs, pick-one bar and on/off pills.
 
 Expected change is about 18 added and 38 removed production lines, 33 added and 24 removed test lines, plus this plan.
+
+## Shared label and alignment
+
+Lane P's first comparison found that the shared 12 px labels were smaller than the approved frames. The watcher cleared a shared 14 px label and alignment with the bill controls on 8 December at 06:54. Set `wt-segmented-control` choice text to `--wt-font-size-md`, remove the duplicate overrides from Pay's receipt choice, the floor menu, invoice details and the adjustment dialog, and align the Courses and Bill bar under the bill row. The UI suite checks the shared size token and text reflow. The order screen suite checks both edges against the bill controls. Compare all caller screens in Chromium for the shared font change and send the replacement pictures to Lane P.
