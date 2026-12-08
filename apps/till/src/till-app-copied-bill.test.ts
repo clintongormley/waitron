@@ -523,6 +523,7 @@ const counterOrder = (fromCopy: boolean) => ({
   invoiceType: "F2",
   ...(fromCopy ? { fromCopy: true } : {}),
   kitchenNote: { scope: { workingOrderId: "wo-9" }, note: null, revision: 0, ownerRevision: 0 },
+  discounts: [],
   lines: [
     { workingOrderLineId: "dish-1", menuItemId: "offer-meal", quantity: "1.000", product: lunch },
   ],

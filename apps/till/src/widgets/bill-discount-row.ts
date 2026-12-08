@@ -3,10 +3,11 @@ import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-course-heading.js";
-import type { PendingDiscountView } from "@waitron/shared";
+import { capitaliseFirst, type PendingDiscountView } from "@waitron/shared";
 import type { QuotedDiscount } from "../api/drafts-api.js";
-import { fill, t } from "../i18n/t.js";
-import { discountValueText, money } from "../state/discount-check-words.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
+import { discountNames, discountValueText, money } from "../state/discount-check-words.js";
+import { lineDiscountShare } from "../state/discounted-whole.js";
 
 export interface RemoveDiscountDetail {
   discountId: string;
@@ -147,8 +148,9 @@ export function dishAndExtraLineIds(
   return { dish: [...dishIds, ...unclaimed], extras, unclaimed };
 }
 
-/** The discounts on one of the lines `lineIds` names, each drawn under that line's row. One on a
- * line in `extrasInRow`, an extra the row shows only as words, is labelled with that extra's name. */
+/** The line discounts on the row holding the lines `lineIds`, each drawn as
+ * {@link lineDiscountShare} shows it. One named by a line in `extrasInRow`, an extra the row shows
+ * only as words, is labelled with that extra's name. */
 export function discountsUnder(
   view: BillDiscountsView | null,
   lineIds: readonly string[],
@@ -156,12 +158,15 @@ export function discountsUnder(
   extrasInRow: readonly string[] = [],
 ): TemplateResult | typeof nothing {
   if (view === null) return nothing;
-  const shown = view.discounts.filter(
-    (discount) => discount.target.kind === "line" && lineIds.includes(discount.target.lineId),
-  );
+  const shown = view.discounts.flatMap((whole) => {
+    if (whole.target.kind !== "line") return [];
+    const share = lineDiscountShare(whole, lineIds);
+    if (share === null) return [];
+    const on = view.nameOf(whole.target.lineId) ?? view.nameOf(share.lineId) ?? "";
+    return [{ ...share, wholeTakes: whole.takes, on }];
+  });
   if (shown.length === 0) return nothing;
-  return html`${shown.map((discount) => {
-    const lineId = discount.target.kind === "line" ? discount.target.lineId : "";
+  return html`${shown.map(({ discount, lineId, wholeTakes, on }) => {
     const name = view.nameOf(lineId);
     const label =
       discount.origin === "bill_share" ? t("bill_discount.on_dish") : discountValueText(discount);
@@ -170,7 +175,8 @@ export function discountsUnder(
       ?quiet=${quiet}
       .discount=${discount}
       .label=${extrasInRow.includes(lineId) && name !== undefined ? `${label} · ${name}` : label}
-      .dishName=${name ?? ""}
+      .dishName=${on}
+      .wholeTakes=${wholeTakes}
       .removing=${view.removing}
       .counter=${view.counter}
       .readOnly=${view.readOnly === true}
@@ -278,8 +284,12 @@ export class TillBillDiscountRow extends LitElement {
   @property({ reflect: true }) form: "foot" | "dish" = "foot";
   /** Under a sent dish, whose words are muted. */
   @property({ type: Boolean, reflect: true }) quiet = false;
-  /** On a dish: the dish's name, which Remove's accessible name and the bar after it say. */
+  /** On a dish: the name of the line or set menu the discount is on, even where this row shows only
+   * part of it; Remove's accessible name and the bar after it say it. */
   @property() dishName = "";
+  /** What the whole discount takes off, where the row shows only its share of it: Remove takes
+   * the whole off, so its names say this. */
+  @property({ attribute: false }) wholeTakes: string | null = null;
   @property({ attribute: false }) removing: string | null = null;
   @property({ type: Boolean }) counter = false;
   @property({ type: Boolean }) readOnly = false;
@@ -289,16 +299,23 @@ export class TillBillDiscountRow extends LitElement {
   }
 
   #name(): string {
-    return this.form === "dish"
-      ? fill(t("bill_discount.dish_named"), { dish: this.dishName })
-      : this.label;
+    if (this.form !== "dish") return this.label;
+    const kind = this.discount.target.kind === "set_menu" ? "set_menu" : "dish";
+    const { what } = discountNames(
+      { ...this.discount, discountId: this.discount.id, on: { kind, targetName: this.dishName } },
+      this.wholeTakes ?? this.discount.takes,
+    );
+    return what;
   }
 
   #remove(): void {
     if (this.removing !== null) return;
     const detail: RemoveDiscountDetail = {
       discountId: this.discount.id,
-      removed: fill(t("bill_discount.removed"), { name: this.#name() }),
+      removed: capitaliseFirst(
+        fill(t("bill_discount.removed"), { name: this.#name() }),
+        currentLocale(),
+      ),
       counter: this.counter,
     };
     this.dispatchEvent(
@@ -331,11 +348,7 @@ export class TillBillDiscountRow extends LitElement {
           : html`<wt-button
               variant="secondary"
               data-discount-remove=${this.discount.id}
-              aria-label=${
-                this.form === "dish"
-                  ? fill(t("bill_discount.remove_dish"), { dish: this.dishName })
-                  : fill(t("bill_discount.remove_named"), { name: this.label })
-              }
+              aria-label=${fill(t("bill_discount.remove_named"), { name: this.#name() })}
               ?loading=${this.removing === this.discount.id}
               ?disabled=${this.removing !== null}
               @click=${() => this.#remove()}

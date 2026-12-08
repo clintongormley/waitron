@@ -10,6 +10,7 @@ import { parseDecimalInput } from "@waitron/ui";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { money, replacesSentence } from "./discount-check-words.js";
+import { wholePortions } from "../widgets/dish-format.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { AdjustmentChoice, AdjustTarget } from "../widgets/adjustment-dialog.js";
 import type {
@@ -98,6 +99,19 @@ export function partial(state: Pick<DiscountState, "target" | "extraId">): boole
  * one-tap Free sends with no Undo. */
 export function count(state: Pick<DiscountState, "count">): string {
   return state.count ?? "1";
+}
+
+/** How many of the dish its words name: the count chosen, or all of a dish of whole portions, even
+ * one, so two identical rows are told apart; null for the bill, an extra or a dish sold by weight
+ * or measure, named bare. */
+export function namedCount(
+  state: Pick<DiscountState, "target" | "extraId" | "count">,
+): string | null {
+  if (partial(state)) return count(state);
+  const covered = covers(state);
+  return isBill(state.target) || covered.extra === true || covered.weighed === true
+    ? null
+    : wholePortions(covered.quantity);
 }
 
 function action(state: DiscountState): Exclude<AdjustmentAction, "cancel"> {
@@ -277,16 +291,16 @@ export function buttonParts(
       : money(TYPED_AMOUNT.test(typed) ? typed : "0");
   const covered = covers(state);
   const dish = covered.ownName ?? covered.name;
-  const n = count(state);
+  const n = namedCount(state);
   const words = isBill(state.target)
     ? state.kind === "free"
       ? t("discount.make_bill_free")
       : fill(t("discount.take_off_bill"), { off })
     : state.kind === "free"
-      ? partial(state)
+      ? n !== null
         ? fill(t("discount.make_free"), { n, dish })
         : fill(t("discount.make_one_free"), { dish })
-      : partial(state)
+      : n !== null
         ? fill(t("discount.take_off"), { off, n, dish })
         : fill(t("discount.take_off_one"), { off, dish });
   const named =

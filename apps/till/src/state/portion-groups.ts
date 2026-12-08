@@ -1,5 +1,9 @@
 import type { PartyAllergySnapshot } from "@waitron/module";
-import { type BillSetMenuState, optionSnapshotNames } from "@waitron/shared";
+import {
+  type BillSetMenuState,
+  type PendingDiscountView,
+  optionSnapshotNames,
+} from "@waitron/shared";
 import type { StationQueueItem } from "../api/client.js";
 import type { ExpoItem, LineNutrition, TabLine } from "../api/kitchen-api.js";
 import { trimQuantity } from "../widgets/dish-format.js";
@@ -78,10 +82,12 @@ export function portionLineFacts(line: TabLine) {
   ];
 }
 
+const extrasOf = (dish: TabLine, lines: readonly TabLine[]) =>
+  lines.filter((line) => line.parentLineNo === dish.lineNo);
+
 /** The facts of a dish line, its extras and `shown` that serving it does not change. */
 function unservedFacts(dish: TabLine, lines: readonly TabLine[], shown: unknown) {
-  const extras = lines
-    .filter((line) => line.parentLineNo === dish.lineNo)
+  const extras = extrasOf(dish, lines)
     .map((extra) => JSON.stringify(portionLineFacts(extra)))
     .sort();
   return [
@@ -184,15 +190,43 @@ export function sentSliceNotPrinted(slice: SentSlice, lineIds: ReadonlySet<strin
   );
 }
 
+/** The discounts held on a dish or its extras, sorted, one id per given-together group. The box's
+ * `heldKeys` (apps/server/src/adjustment-rows.ts) compares the same groups but counts each of a
+ * group's rows on the portion. */
+export function heldDiscountIds(
+  dish: { lineId: string; extras: readonly { lineId: string }[] },
+  discounts: readonly PendingDiscountView[],
+): string[] {
+  const own = new Set([dish.lineId, ...dish.extras.map(({ lineId }) => lineId)]);
+  return discounts
+    .filter(({ lines }) => lines.some(({ lineId }) => own.has(lineId)))
+    .map(({ id }) => id)
+    .sort();
+}
+
+/** {@link heldDiscountIds} for a bill line, its extras found among `lines`. */
+export function tabLineHeldDiscountIds(
+  dish: TabLine,
+  lines: readonly TabLine[],
+  discounts: readonly PendingDiscountView[],
+): string[] {
+  return heldDiscountIds(
+    { lineId: dish.id, extras: extrasOf(dish, lines).map((extra) => ({ lineId: extra.id })) },
+    discounts,
+  );
+}
+
 /** What besides the dish keeps sent portions apart, as {@link sentRowPortionKey}'s `shown`: each
- * one's guest allergy and set menu. */
+ * one's guest allergy, set menu and held discounts. */
 export function sentPortionsApart(
   allergy: PartyAllergySnapshot | null,
   setMenuDishes: ReadonlyMap<string, { setMenuId: string }>,
+  discounts: readonly PendingDiscountView[],
 ): (slice: SentSlice) => unknown[] {
-  return ({ row: { lineId: id } }) => [
-    allergyGuestId(allergy, { kind: "working", id }),
-    setMenuDishes.get(id)?.setMenuId,
+  return ({ row }) => [
+    allergyGuestId(allergy, { kind: "working", id: row.lineId }),
+    setMenuDishes.get(row.lineId)?.setMenuId,
+    heldDiscountIds(row, discounts),
   ];
 }
 

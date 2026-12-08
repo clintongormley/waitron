@@ -22,14 +22,26 @@ export function rowNote(note: string | null | undefined): TemplateResult | typeo
     : nothing;
 }
 
-/** The text cells an order row draws — quantity, name, second line and price — shared by the new
- * dishes' rows and the sent ones. Each row's own sheet lays the cells out. */
+/** The text cells an order row draws — quantity, name, second line and price — and the columns they
+ * sit in, shared by the new dishes' rows and the sent ones. */
 export const rowTextStyles = css`
   ${dotPartStyles}
 
   .row-qty {
     font-size: var(--wt-font-size-lg);
     font-weight: var(--wt-font-weight-bold);
+  }
+  /* A unit's abbreviation can be long: the quantity wraps within its share so the name keeps room. */
+  .draft-row-open,
+  .sent-row-open {
+    grid-template-columns: fit-content(40%) minmax(0, 1fr) auto;
+  }
+  .draft-row-open > .row-qty,
+  .sent-row-open > .row-qty {
+    box-sizing: border-box;
+    min-width: calc(var(--wt-space-5) + var(--wt-space-1));
+    padding-inline-end: var(--wt-space-1);
+    overflow-wrap: anywhere;
   }
   .row-text {
     min-width: 0;

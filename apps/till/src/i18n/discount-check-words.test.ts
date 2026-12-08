@@ -84,7 +84,7 @@ describe("checkWords: every reason, target and kind of discount, in Spanish", ()
       for (const action of ACTIONS)
         it(`${why} on ${kind} for ${action}`, () => {
           setLocale("es");
-          expect(plain(checkWords(askedOf(why, kind, action), "1.50").sentence)).toBe(
+          expect(plain(checkWords(askedOf(why, kind, action), "1.50", null).sentence)).toBe(
             expected[`${why} ${kind} ${action}`],
           );
         });
@@ -92,7 +92,11 @@ describe("checkWords: every reason, target and kind of discount, in Spanish", ()
   it("names a target the refusal does not name by what it is", () => {
     setLocale("es");
     const unnamed = (kind: (typeof KINDS)[number], action: (typeof ACTIONS)[number]) =>
-      checkWords({ ...askedOf("cut_down", kind, action), on: { kind, targetName: null } }, null);
+      checkWords(
+        { ...askedOf("cut_down", kind, action), on: { kind, targetName: null } },
+        null,
+        null,
+      );
     expect(unnamed("dish", "comp").sentence).toBe(
       "El plato gratis es más de lo que cuesta el plato.",
     );
@@ -115,7 +119,7 @@ describe("checkWords: every reason, target and kind of discount, in Spanish", ()
 
   it("names the buttons and the bar after a Remove", () => {
     setLocale("es");
-    const words = checkWords(half, null);
+    const words = checkWords(half, null, null);
     expect(plain(words.label)).toBe("50 % · Menú del día");
     expect(plain(words.removeName)).toBe("Quitarlo: el descuento del 50 % en Menú del día");
     expect(plain(words.replaceName)).toBe(
@@ -124,10 +128,33 @@ describe("checkWords: every reason, target and kind of discount, in Spanish", ()
     expect(plain(words.removed)).toBe("Quitado: descuento del 50 % en Menú del día");
   });
 
-  it("names a free dish's buttons and the bar after a Remove", () => {
+  it("names the buttons and the bar after a Remove for a Free with no held amount", () => {
     setLocale("es");
-    const words = checkWords(askedOf("set_menu_gone", "dish", "comp"), null);
+    const words = checkWords(askedOf("set_menu_gone", "dish", "comp"), null, null);
     expect(words.label).toBe("Gratis · Burger");
+    expect(words.removeName).toBe("Quitarlo: Burger gratis");
+    expect(words.replaceName).toBe("Dar otro descuento en lugar de este: Burger gratis");
+    expect(words.removed).toBe("Quitado: Burger gratis");
+  });
+
+  it("names a Free the bill held shows taking an amount as that amount off", () => {
+    setLocale("es");
+    const words = checkWords(askedOf("set_menu_gone", "dish", "comp"), null, "14.50");
+    expect(plain(words.sentence)).toBe(
+      "El descuento de 14,50 € en Burger ya no se aplica: su menú ya no está en la cuenta.",
+    );
+    expect(words.label).toBe("Gratis · Burger");
+    expect(plain(words.removeName)).toBe("Quitarlo: el descuento de 14,50 € en Burger");
+    expect(plain(words.replaceName)).toBe(
+      "Dar otro descuento en lugar de este: el descuento de 14,50 € en Burger",
+    );
+    expect(plain(words.removed)).toBe("Quitado: descuento de 14,50 € en Burger");
+  });
+
+  it("names a Free the bill held shows taking nothing as gratis, never 0,00 €", () => {
+    setLocale("es");
+    const words = checkWords(askedOf("set_menu_gone", "dish", "comp"), null, "0.00");
+    expect(words.sentence).toBe("Burger gratis ya no se aplica: su menú ya no está en la cuenta.");
     expect(words.removeName).toBe("Quitarlo: Burger gratis");
     expect(words.replaceName).toBe("Dar otro descuento en lugar de este: Burger gratis");
     expect(words.removed).toBe("Quitado: Burger gratis");

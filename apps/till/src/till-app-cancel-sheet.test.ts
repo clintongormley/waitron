@@ -128,12 +128,16 @@ describe("a table's sent dish cancels in a step sheet", () => {
     const el = await tableWithSentWine();
     await openSentDetails(panelOf(el), "line-1");
     await flush(el);
+    const dishSheetHeading = panelOf(el)
+      .shadowRoot!.querySelector("[data-sent-facts]")!
+      .getAttribute("heading");
     await userEvent.click(
       panelOf(el).shadowRoot!.querySelector<HTMLElement>("li[data-open] [data-sent-line-void]")!,
     );
     await expect.poll(() => cancelSheet(el)).not.toBeNull();
     await cancelSheet(el)!.updateComplete;
-    expect(cancelSheet(el)!.backLabel).toBe("Vino");
+    expect(dishSheetHeading).toBe("1 Vino");
+    expect(cancelSheet(el)!.backLabel).toBe("1 Vino");
     expect(cancelSheet(el)!.anchor).toBe(
       panelOf(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]"),
     );
@@ -557,6 +561,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
   it("works the amounts out with the bill's held discounts, showing none under a whole-bill percentage", async () => {
     const tenPercent: PendingDiscountView = {
       id: "d-10",
+      lines: [],
       target: { kind: "bill" },
       action: "discount_percent",
       percentBp: 1000,

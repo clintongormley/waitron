@@ -1,3 +1,4 @@
+import type { PendingDiscountView } from "@waitron/shared";
 import { describe, expect, it } from "vitest";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
@@ -70,6 +71,7 @@ describe("A1208 counter rows: folding a retrieved order's portions", () => {
       [basketLine("c3"), basketLine("c1"), basketLine("c2")],
       listed,
       false,
+      [],
     );
     expect(folded).toEqual([
       basketLine("c1", { quantity: "3", portionLineIds: ["c1", "c2", "c3"] }),
@@ -91,6 +93,7 @@ describe("A1208 counter rows: folding a retrieved order's portions", () => {
       [cake("k1"), cake("k2"), cake("k3"), basketLine("c1"), basketLine("c2")],
       listed,
       false,
+      [],
     );
     expect(folded.map((line) => [line.quantity, line.portionLineIds])).toEqual([
       ["2", ["k1", "k2"]],
@@ -106,7 +109,7 @@ describe("A1208 counter rows: folding a retrieved order's portions", () => {
   ])("keeps a portion with %s as a row of its own", (_, over) => {
     const listed = listing([stored("c1", 1), stored("c2", 2), stored("c3", 3, over)]);
     const lines = [basketLine("c1"), basketLine("c2"), basketLine("c3")];
-    expect(foldRetrievedPortions(lines, listed, false)).toEqual([
+    expect(foldRetrievedPortions(lines, listed, false, [])).toEqual([
       basketLine("c1", { quantity: "2", portionLineIds: ["c1", "c2"] }),
       basketLine("c3"),
     ]);
@@ -128,7 +131,7 @@ describe("A1208 counter rows: folding a retrieved order's portions", () => {
       ],
     });
     expect(
-      foldRetrievedPortions([basketLine("c1"), withCheese, basketLine("c3")], listed, false),
+      foldRetrievedPortions([basketLine("c1"), withCheese, basketLine("c3")], listed, false, []),
     ).toEqual([basketLine("c1", { quantity: "2", portionLineIds: ["c1", "c3"] }), withCheese]);
   });
 
@@ -138,14 +141,14 @@ describe("A1208 counter rows: folding a retrieved order's portions", () => {
       stored("c2", 2, { portion: false }),
     ]);
     const lines = [basketLine("c1"), basketLine("c2"), basketLine("gone")];
-    expect(foldRetrievedPortions(lines, listed, false)).toEqual(lines);
+    expect(foldRetrievedPortions(lines, listed, false, [])).toEqual(lines);
   });
 
   it("keeps a portion the basket makes at another station as a row of its own", () => {
     const listed = listing([stored("c1", 1), stored("c2", 2), stored("c3", 3)]);
     const terrace = basketLine("c3", { makeAt: "terrace" });
     expect(
-      foldRetrievedPortions([basketLine("c1"), basketLine("c2"), terrace], listed, false),
+      foldRetrievedPortions([basketLine("c1"), basketLine("c2"), terrace], listed, false, []),
     ).toEqual([basketLine("c1", { quantity: "2", portionLineIds: ["c1", "c2"] }), terrace]);
   });
 
@@ -153,15 +156,36 @@ describe("A1208 counter rows: folding a retrieved order's portions", () => {
     const listed = listing([stored("c1", 1), stored("c2", 2)]);
     const unsaved: OrderLine = { product: beer, quantity: "1" };
     expect(
-      foldRetrievedPortions([basketLine("c1"), unsaved, basketLine("c2")], listed, false),
+      foldRetrievedPortions([basketLine("c1"), unsaved, basketLine("c2")], listed, false, []),
     ).toEqual([basketLine("c1", { quantity: "2", portionLineIds: ["c1", "c2"] }), unsaved]);
+  });
+
+  it("A1762: keeps a portion made free as a row of its own, and two portions both made free as one", () => {
+    const free = (id: string, lineIds: string[]): PendingDiscountView => ({
+      id,
+      lines: lineIds.map((lineId) => ({ lineId, takes: "2.00" })),
+      target: { kind: "line", lineId: lineIds[0]! },
+      action: "comp",
+      percentBp: null,
+      amount: null,
+      takes: "2.00",
+      holds: "yes",
+      origin: "given",
+      reasonName: "Free",
+    });
+    const listed = listing([stored("c1", 1), stored("c2", 2)]);
+    const lines = [basketLine("c1"), basketLine("c2")];
+    expect(foldRetrievedPortions(lines, listed, false, [free("d1", ["c1"])])).toEqual(lines);
+    expect(foldRetrievedPortions(lines, listed, false, [free("d1", ["c1", "c2"])])).toEqual([
+      basketLine("c1", { quantity: "2", portionLineIds: ["c1", "c2"] }),
+    ]);
   });
 
   it("returns the lines as given when the listing is unknown or the order holds money", () => {
     const listed = listing([stored("c1", 1), stored("c2", 2)]);
     const lines = [basketLine("c1"), basketLine("c2")];
-    expect(foldRetrievedPortions(lines, null, false)).toEqual(lines);
-    expect(foldRetrievedPortions(lines, listed, true)).toEqual(lines);
+    expect(foldRetrievedPortions(lines, null, false, [])).toEqual(lines);
+    expect(foldRetrievedPortions(lines, listed, true, [])).toEqual(lines);
   });
 });
 

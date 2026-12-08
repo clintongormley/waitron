@@ -45,6 +45,7 @@ const stored: StoredLines = { orderId: "wo-9", revision: 4, lines: listed };
 const onLine = (id: string, lineId: string, over: Partial<PendingDiscountView> = {}) =>
   ({
     id,
+    lines: [{ lineId, takes: "2.00" }],
     target: { kind: "line", lineId },
     action: "discount_amount",
     percentBp: null,
@@ -119,7 +120,7 @@ it("draws the counter basket's dish discount under the dish, by its value, and R
   ]);
   rows[0]!.shadowRoot!.querySelector<HTMLElement>("[data-discount-remove]")!.click();
   expect(heard).toEqual([
-    { discountId: "d-burger", removed: "The Burger's discount removed", counter: true },
+    { discountId: "d-burger", removed: "€2.00 off the Burger removed", counter: true },
   ]);
 });
 
@@ -131,7 +132,7 @@ it("draws a discount on either burger's bacon under the Bacon row", async () => 
   expect(rows.map((row) => [label(row), drawnUnder(row)])).toEqual([["50%", "Bacon"]]);
   expect(
     rows[0]!.shadowRoot!.querySelector("[data-discount-remove]")!.getAttribute("aria-label"),
-  ).toBe("Remove the Bacon's discount");
+  ).toBe("Remove 50% off the Bacon");
 });
 
 it("draws each discount straight under its own row: the dish's before its extras, the extra's under the extra", async () => {
@@ -263,3 +264,67 @@ it.each([
     expect(rows.map((row) => row.discount.id)).toEqual(["d-burger", "d-bacon"]);
   },
 );
+
+it.each([
+  ["read only", { props: { counterTicket: true, readOnly: true } }],
+  ["in a round", { props: { counterTicket: true, counterRound: true, compactRows: true } }],
+  ["with its Discount…", { props: { counterTicket: true, compactRows: true }, lines: unsent }],
+])(
+  "draws a Counter row's discount inside that row, above its divider, %s",
+  async (_case, shape) => {
+    const { rows } = await basketWith([onLine("d-burger", "burger-2")], { extras: [] }, shape);
+
+    expect(rows.map((row) => row.discount.id)).toEqual(["d-burger"]);
+    const entry = rows[0]!.closest(".entry");
+    expect(entry?.querySelector(".product-name")?.textContent).toBe("Burger");
+    expect(entry?.querySelector("[data-draft-row]")).not.toBeNull();
+    // Its words stay where they started before it moved inside the row: four spaces in.
+    const left = (node: Element) => Math.round(node.getBoundingClientRect().left);
+    const space = parseFloat(getComputedStyle(entry!).getPropertyValue("--wt-space-4"));
+    expect(left(rows[0]!.shadowRoot!.querySelector("[data-discount-label]")!)).toBe(
+      left(entry!.parentElement!) + 4 * space,
+    );
+  },
+);
+
+it("offers no Discount… on a Counter row its own discounts make free, and still offers it on a row only part free", async () => {
+  const props = { counterTicket: true, compactRows: true };
+  const comp = (id: string, lineId: string, takes: string) =>
+    onLine(id, lineId, { action: "comp", amount: null, lines: [{ lineId, takes }], takes });
+  const offered = async (discounts: PendingDiscountView[]) => {
+    const { el } = await basketWith(discounts, { extras: [baconPick] }, { props, lines: unsent });
+    expect(el.shadowRoot!.querySelectorAll(".order-lines > .draft-row")).toHaveLength(1);
+    return el.shadowRoot!.querySelectorAll("[data-comp-line]").length;
+  };
+
+  const whole = [
+    comp("d-1", "burger-1", "9.50"),
+    comp("d-2", "burger-2", "9.50"),
+    comp("d-3", "bacon-1", "1.50"),
+    comp("d-4", "bacon-2", "1.50"),
+  ];
+  expect(await offered(whole)).toBe(0);
+  expect(await offered(whole.slice(0, 3))).toBe(1);
+});
+
+it("offers no Discount… on a Counter row's extra its own discounts make free on every portion", async () => {
+  const props = { counterTicket: true, compactRows: true };
+  const comp = (id: string, lineId: string) =>
+    onLine(id, lineId, {
+      action: "comp",
+      amount: null,
+      lines: [{ lineId, takes: "1.50" }],
+      takes: "1.50",
+    });
+  const offered = async (discounts: PendingDiscountView[]) => {
+    const { el } = await basketWith(discounts, { extras: [baconPick] }, { props, lines: unsent });
+    const root = el.shadowRoot!;
+    return [
+      root.querySelectorAll("[data-comp-line]").length,
+      root.querySelectorAll("[data-comp-extra]").length,
+    ];
+  };
+
+  expect(await offered([comp("d-1", "bacon-1"), comp("d-2", "bacon-2")])).toEqual([1, 0]);
+  expect(await offered([comp("d-1", "bacon-1")])).toEqual([1, 1]);
+});

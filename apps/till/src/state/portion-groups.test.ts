@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
+import type { PendingDiscountView } from "@waitron/shared";
 import type { CurrentOrderRow, LineNutrition, TabLine } from "../api/kitchen-api.js";
 import type { SentSlice } from "./sent-panel.js";
 import {
   portionGroups,
+  sentPortionsApart,
   sentRowId,
   sentRowPortionKey,
+  tabLineHeldDiscountIds,
   tabLinePortionKey,
 } from "./portion-groups.js";
 import { withRowRequestedAt } from "../../test/kitchen-stamps.js";
@@ -372,6 +375,82 @@ describe("A803 portion grouping: sent rows", () => {
       expect(key(slice(elsewhere, { kind: "served" })).dish).not.toBe(
         key(slice(row("b1", 1))).dish,
       );
+    });
+  });
+
+  describe("portions holding different discounts (A1762)", () => {
+    const free = (id: string, lineIds: string[]): PendingDiscountView => ({
+      id,
+      lines: lineIds.map((lineId) => ({ lineId, takes: "9.50" })),
+      target: { kind: "line", lineId: lineIds[0]! },
+      action: "comp",
+      percentBp: null,
+      amount: null,
+      takes: "9.50",
+      holds: "yes",
+      origin: "given",
+      reasonName: "Free",
+    });
+    const withCheese = (id: string, lineNo: number, cheeseId: string) =>
+      slice(
+        row(id, lineNo, {
+          extras: [
+            {
+              lineId: cheeseId,
+              name: "Cheese",
+              quantity: "1.000",
+              netAmount: "1.00",
+              unitPriceGross: "1.00",
+              priceQuantity: "1.000",
+            },
+          ],
+        }),
+      );
+    const rowsOf = (
+      slices: SentSlice[],
+      discounts: readonly PendingDiscountView[],
+      known: TabLine[] = lines,
+    ) => {
+      const shown = sentPortionsApart(null, new Map(), discounts);
+      const ids = new Map<string, string[]>();
+      for (const entry of slices) {
+        const id = sentRowId(sentRowPortionKey(entry, known, shown(entry))!);
+        ids.set(id, [...(ids.get(id) ?? []), entry.row.lineId]);
+      }
+      return [...ids.values()];
+    };
+    const twoBurgers = [slice(row("b1", 1)), slice(row("b2", 2))];
+
+    it("draws a free portion and its unfree twin as two rows", () => {
+      expect(rowsOf(twoBurgers, [free("d1", ["b1"])])).toEqual([["b1"], ["b2"]]);
+    });
+
+    it("keeps one row when one Free was given to both portions", () => {
+      expect(rowsOf(twoBurgers, [free("d1", ["b1", "b2"])])).toEqual([["b1", "b2"]]);
+    });
+
+    it("draws two rows when a Free sits on one portion's extra", () => {
+      const known = [...lines, cheese("c1", 1), cheese("c2", 2)];
+      const slices = [withCheese("b1", 1, "c1"), withCheese("b2", 2, "c2")];
+      expect(rowsOf(slices, [], known)).toEqual([["b1", "b2"]]);
+      expect(rowsOf(slices, [free("d1", ["c1"])], known)).toEqual([["b1"], ["b2"]]);
+    });
+
+    it("tabLineHeldDiscountIds finds a bill line's discounts on it and on its own extras only", () => {
+      const bill = [line("b1", 1), cheese("c1", 1), line("b2", 2), cheese("c2", 2)];
+      const discounts = [free("d2", ["c2"]), free("d1", ["c1"]), free("d0", ["b1"])];
+      expect(tabLineHeldDiscountIds(bill[0]!, bill, discounts)).toEqual(["d0", "d1"]);
+      expect(tabLineHeldDiscountIds(bill[2]!, bill, discounts)).toEqual(["d2"]);
+    });
+
+    it("draws one row per portion once a moved whole-bill discount gives each line its own share", () => {
+      const share = (id: string, lineId: string) => ({
+        ...free(id, [lineId]),
+        action: "discount_percent" as const,
+        percentBp: 1000,
+        origin: "bill_share" as const,
+      });
+      expect(rowsOf(twoBurgers, [share("s1", "b1"), share("s2", "b2")])).toEqual([["b1"], ["b2"]]);
     });
   });
 });

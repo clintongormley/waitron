@@ -5,7 +5,7 @@ import type { TabLine } from "../api/kitchen-api.js";
 import { portionLineFacts } from "../state/portion-groups.js";
 import type { SentSlice } from "../state/sent-panel.js";
 import { type SentRow, sentPortionId } from "../state/sent-sections.js";
-import { quantityText, trimQuantity } from "./dish-format.js";
+import { quantityText, sentQuantityText, trimQuantity } from "./dish-format.js";
 import {
   type WtRowActions,
   actionChoiceStyles,
@@ -238,7 +238,7 @@ export function sentOpenControls(view: SentOpenView): TemplateResult {
         if (more) (more as WtRowActions).clear = more.closest("li");
       })}
       label=${t("table.sent_more").replace("{name}", name)}
-      sheet-label=${`${quantityText(row.quantity)} ${name}`}
+      sheet-label=${`${sentQuantityText(row.lead.row, row.quantity)} ${name}`}
       ?disabled=${view.busy && view.holdOpen !== true}
       @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
         (event.currentTarget as HTMLElement).toggleAttribute("data-open", event.detail.open);
@@ -318,8 +318,8 @@ export const sentOpenStyles = css`
   .sent-row[data-open] .row-name {
     font-weight: var(--wt-font-weight-medium);
   }
-  /* One line under the dish, starting under its name: the quantity column's least width, which
-     .sent-row-open sets. */
+  /* One line under the dish, starting where a one- or two-digit count's name starts: the
+     quantity's least width. */
   .sent-open {
     grid-column: 2 / -1;
     display: flex;

@@ -137,6 +137,8 @@ export interface DraftRowView {
    * room for them, and a swipe over it scrolls the order. */
   plain?: boolean;
   disabled: boolean;
+  /** The row's discount lines, inside the row under the dish. */
+  discounts?: TemplateResult | typeof nothing;
   below?: TemplateResult | typeof nothing;
   open: () => void;
 }
@@ -259,6 +261,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
       </button>
       <slot class="draft-row-end" name=${`end-${index}`}></slot>
       <slot class="draft-row-opened" name=${`opened-${index}`}></slot>
+      ${view.discounts ?? nothing}
       <div class="line-after draft-row-after">
         <slot name=${`after-${index}`}></slot>${view.below ?? nothing}
       </div>
@@ -399,9 +402,6 @@ export const draftRowStyles = css`
   :host .draft-row > .draft-row-open {
     grid-column: 3;
     display: grid;
-    grid-template-columns:
-      minmax(calc(var(--wt-space-5) + var(--wt-space-1)), max-content) minmax(0, 1fr)
-      auto;
     align-items: center;
     column-gap: 0;
     min-height: var(--wt-tap-min);
@@ -459,6 +459,7 @@ export const draftRowStyles = css`
   :host .order-lines > .entry.draft-row[data-plain] {
     grid-template-columns: minmax(0, 1fr) var(--wt-tap-min);
     padding-inline-start: var(--till-row-start);
+    --till-discount-inset: calc(var(--wt-space-4) * 4 - var(--till-row-start));
   }
   :host .order-lines > .entry.draft-row[data-plain][data-open] {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -482,8 +483,12 @@ export const draftRowStyles = css`
     background: var(--wt-color-bg);
   }
   :host([counter-round]) .draft-row[data-plain] > .draft-row-open {
-    grid-template-columns: var(--wt-space-6) minmax(0, 1fr) auto;
+    grid-template-columns: fit-content(40%) minmax(0, 1fr) auto;
     column-gap: var(--wt-space-4);
+  }
+  :host([counter-round]) .draft-row[data-plain] > .draft-row-open > .row-qty {
+    min-width: var(--wt-space-6);
+    padding-inline-end: 0;
   }
   :host([counter-round]) .draft-row .row-price {
     font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);

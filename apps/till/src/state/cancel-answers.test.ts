@@ -14,6 +14,7 @@ import {
   cancelQuantityValue,
   cancelRemaining,
   cancelRefundTotal,
+  cancelRowPortions,
   cancelStarted,
   cancelTakesAll,
   type CancelAnswerFacts,
@@ -96,6 +97,25 @@ const withWater = (): CancellationRead => ({
   ...read("settled"),
   saleId: "sale",
   withFree: [{ lineId: "water-1", name: "Water", quantity: "1.000", refundAmount: "1.67" }],
+});
+
+describe("cancelRowPortions, the count the dish's ⋮ sheet heads its row with", () => {
+  it("counts a row's portions not yet cancelled, served ones included on a settled bill", () => {
+    expect(cancelRowPortions(facts())).toBe("3");
+    const served = read("settled");
+    served.context.components[0]!.servedQuantity = "3.000";
+    expect(cancelRowPortions(facts({ consent: served }))).toBe("3");
+    expect(
+      cancelRowPortions(facts({ lineIds: rowIds, consent: paidRow({ "dish-2": "1.000" }) })),
+    ).toBe("2");
+  });
+
+  it("names no count for a dish sold by weight or measure", () => {
+    const weighed = read();
+    weighed.context.components[0]!.quantity = "0.500";
+    expect(cancelRowPortions(facts({ wholeLine: true, consent: weighed }))).toBeNull();
+    expect(cancelRowPortions(facts({ wholeLine: true }))).toBeNull();
+  });
 });
 
 describe("the window's options, moved unchanged", () => {
@@ -528,23 +548,40 @@ describe("what the bill loses", () => {
     ).toBeUndefined();
   });
   it("a dish holding a held discount has no amount", () => {
-    const discounts: Pick<PendingDiscountView, "target" | "percentBp">[] = [
-      { target: { kind: "line", lineId: "dish-1" }, percentBp: null },
+    const discounts: Pick<PendingDiscountView, "lines" | "target" | "percentBp">[] = [
+      {
+        lines: [{ lineId: "dish-1", takes: "1.00" }],
+        target: { kind: "line", lineId: "dish-1" },
+        percentBp: null,
+      },
     ];
+    expect(amount({ discounts }, "3")).toBeUndefined();
+  });
+  it("a dish holding a discount given on it and another line together, named by the other, has no amount", () => {
+    const discounts: Pick<PendingDiscountView, "lines" | "target">[] = [
+      {
+        lines: [
+          { lineId: "dish-0", takes: "1.00" },
+          { lineId: "dish-1", takes: "1.00" },
+        ],
+        target: { kind: "line", lineId: "dish-0" },
+      },
+    ];
+    expect(amount({}, "3")).toBe("€10.00");
     expect(amount({ discounts }, "3")).toBeUndefined();
   });
   it("a set-menu dish has no amount", () => {
     expect(amount({ setMenuDishes: new Map([["dish-1", {}]]) }, "3")).toBeUndefined();
   });
   it("a bill with a whole-bill percentage discount has no amount", () => {
-    const discounts: Pick<PendingDiscountView, "target" | "percentBp">[] = [
-      { target: { kind: "bill" }, percentBp: 1000 },
+    const discounts: Pick<PendingDiscountView, "lines" | "target" | "percentBp">[] = [
+      { lines: [], target: { kind: "bill" }, percentBp: 1000 },
     ];
     expect(amount({ discounts }, "3")).toBeUndefined();
   });
   it("a bill with a whole-bill fixed-amount discount has no amount", () => {
-    const discounts: Pick<PendingDiscountView, "target" | "percentBp">[] = [
-      { target: { kind: "bill" }, percentBp: null },
+    const discounts: Pick<PendingDiscountView, "lines" | "target" | "percentBp">[] = [
+      { lines: [], target: { kind: "bill" }, percentBp: null },
     ];
     expect(amount({ discounts }, "3")).toBeUndefined();
   });

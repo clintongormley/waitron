@@ -6,7 +6,7 @@ import { elapsedAgo, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { SentRow, SentRowState, SentSectionTitle } from "../state/sent-sections.js";
 import { type BillDiscountsView, discountsUnder } from "./bill-discount-row.js";
-import { countedExtraText, quantityText } from "./dish-format.js";
+import { countedExtraText, sentQuantityText, servedOfText } from "./dish-format.js";
 import { GRIP_WIDTH, rowMore, rowNote, rowTextStyles } from "./row-text.js";
 import "./fired-ago.js";
 
@@ -96,7 +96,7 @@ function cells(
   marks: TemplateResult,
   more: readonly (TemplateResult | string)[],
 ) {
-  return html`<span class="row-qty">${quantityText(quantity)}</span
+  return html`<span class="row-qty">${sentQuantityText(dish, quantity)}</span
     ><span class="row-text"
       ><span class="row-name"
         ><span class="product-name" lang=${currentContentLanguages().defaultLanguage}
@@ -118,12 +118,7 @@ export function sentRow(view: SentRowView): TemplateResult {
       >`
     : stateText(view);
   const open = view.opened !== nothing;
-  const served =
-    row.left.length > 0 && row.served !== "0"
-      ? t("table.row_served_of")
-          .replace("{served}", quantityText(row.served))
-          .replace("{quantity}", quantityText(row.quantity))
-      : undefined;
+  const served = row.left.length > 0 && row.served !== "0" ? servedOfText(row, dish) : undefined;
   const contents = html`${cells(dish, row.quantity, view.marks, [
       ...view.options,
       ...extraWords(dish),
@@ -204,9 +199,6 @@ export const sentRowStyles = [
     .sent-row-open {
       grid-column: 2;
       display: grid;
-      grid-template-columns:
-        minmax(calc(var(--wt-space-5) + var(--wt-space-1)), max-content) minmax(0, 1fr)
-        auto;
       align-items: center;
       align-content: center;
       min-height: var(--wt-tap-min);

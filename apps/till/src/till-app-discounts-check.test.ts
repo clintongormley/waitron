@@ -73,6 +73,7 @@ const heldOnDish: PendingDiscountView = {
   ...heldTooBig,
   id: "d-dish",
   target: { kind: "line", lineId: "line-2" },
+  lines: [{ lineId: "line-2", takes: "2.00" }],
   amount: "2.00",
   takes: "2.00",
   holds: "yes",

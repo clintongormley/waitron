@@ -1265,6 +1265,7 @@ describe("TillApi", () => {
       id: "wo1",
       orderNumber: 7,
       label: "Table 4",
+      discounts: [],
       lines: [{ productId: "cafe", quantity: "2.000" }],
     };
     const fetchStub = vi.fn().mockResolvedValue(jsonResponse(order));
@@ -2331,6 +2332,7 @@ describe("TillApi", () => {
       orderNumber: 7,
       label: null,
       revision: 2,
+      discounts: [],
       lines: [],
     };
     const fetchStub = vi.fn().mockResolvedValue(jsonResponse(order));

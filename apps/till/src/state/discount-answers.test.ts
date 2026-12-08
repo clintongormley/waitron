@@ -570,11 +570,23 @@ describe("buttonParts", () => {
     expect(buttonText(two, preview({ reduction: "24.00" }))).toBe(
       `Make 2 Burger free ·\u00a0−\u2060${money("24.00")}`,
     );
-    expect(buttonText(state({ reason: free, target: burger }), null)).toBe("Make Burger free");
+    expect(buttonText(state({ reason: free, target: burger }), null)).toBe("Make 1 Burger free");
     expect(buttonText(state({ reason: amount, target: burger, value: "2,5" }), null)).toBe(
-      `Take ${money("2.50")} off Burger`,
+      `Take ${money("2.50")} off 1 Burger`,
     );
     expect(buttonText(state({ reason: percent, value: "10" }), null)).toBe("Take 10% off 3 Burger");
+  });
+
+  it("names how many of a dish of whole portions it acts on, even one, as the sent-dish frame does; a dish sold by weight or measure and an extra bare", () => {
+    expect(buttonText(state({ reason: free, target: burger }), null)).toBe("Make 1 Burger free");
+    expect(buttonText(state({ reason: percent, target: burger, value: "10" }), null)).toBe(
+      "Take 10% off 1 Burger",
+    );
+    const weighed = { ...burger, quantity: "0.35", weighed: true };
+    expect(buttonText(state({ reason: free, target: weighed }), null)).toBe("Make Burger free");
+    const measured = { ...burger, quantity: "250", weighed: true };
+    expect(buttonText(state({ reason: free, target: measured }), null)).toBe("Make Burger free");
+    expect(buttonText(state({ reason: free, target: extra }), null)).toBe("Make Cheese free");
   });
 
   it("names the bill", () => {
@@ -590,14 +602,14 @@ describe("buttonParts", () => {
   it("says a typed € amount once when the box takes off exactly that, and shows a nearest amount", () => {
     const typed = state({ reason: amount, target: burger, value: "5" });
     expect(buttonText(typed, preview({ reduction: "5.00" }))).toBe(
-      `Take ${money("5.00")} off Burger`,
+      `Take ${money("5.00")} off 1 Burger`,
     );
     expect(buttonParts(typed, preview({ reduction: "5.00" }))).toEqual({
-      words: `Take ${money("5.00")} off Burger`,
+      words: `Take ${money("5.00")} off 1 Burger`,
       off: null,
     });
     expect(buttonText(typed, preview({ reduction: "4.98" }))).toBe(
-      `Take ${money("5.00")} off Burger ·\u00a0−\u2060${money("4.98")}`,
+      `Take ${money("5.00")} off 1 Burger ·\u00a0−\u2060${money("4.98")}`,
     );
     const onTwo = state({ reason: amount, count: "2", value: "5,50" });
     expect(buttonText(onTwo, preview({ reduction: "5.50" }))).toBe(
@@ -620,12 +632,12 @@ describe("buttonParts", () => {
       off: `−\u2060${money("24.00")}`,
     });
     expect(buttonParts(typed, null)).toEqual({
-      words: `Take ${money("5.00")} off Burger`,
+      words: `Take ${money("5.00")} off 1 Burger`,
       off: null,
     });
     setLocale("es");
     expect(buttonText(typed, preview({ reduction: "5.00" }))).toBe(
-      `Descontar ${money("5.00")} de Burger`,
+      `Descontar ${money("5.00")} de 1 Burger`,
     );
   });
 

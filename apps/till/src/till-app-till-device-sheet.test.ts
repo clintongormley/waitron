@@ -778,6 +778,7 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
           label: null,
           expectedEdit: null,
           kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+          discounts: [],
           lines: [
             { workingOrderLineId: "dish-1", menuItemId: "offer-meal", quantity: "1.000", product },
           ],

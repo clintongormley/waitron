@@ -146,6 +146,7 @@ interface MoveDishesStep {
   markOf: (line: TabLine) => string;
   contentsOf: (line: TabLine) => string;
   menuOf: (line: TabLine) => string;
+  freeOf: (row: PickRow) => boolean;
   money: (amount: string) => string;
   hasTableTargets: () => boolean;
   tableName: string | undefined;
@@ -169,6 +170,7 @@ export function moveDishesStep({
   markOf,
   contentsOf,
   menuOf,
+  freeOf,
   money,
   hasTableTargets,
   tableName,
@@ -194,6 +196,7 @@ export function moveDishesStep({
       .markOf=${markOf}
       .contentsOf=${contentsOf}
       .menuOf=${menuOf}
+      .freeOf=${freeOf}
       .money=${money}
       @portion-picks=${onPicks}
     ></till-portion-picker>

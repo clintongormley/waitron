@@ -29,6 +29,7 @@ afterEach(() => {
 
 const tenPercent: PendingDiscountView = {
   id: "d-10",
+  lines: [],
   target: { kind: "bill" },
   action: "discount_percent",
   percentBp: 1000,

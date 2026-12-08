@@ -46,6 +46,11 @@ describe("New order quantities keep display separate from submission", () => {
           expect(quantity.checkVisibility()).toBe(true);
           expect(lead.textContent).toBe("Jamón 1.5, 2 small");
           expect(quantity.textContent).toBe(locale === "es" ? "0,375 kg" : "0.375 kg");
+          const quantityText = document.createRange();
+          quantityText.selectNodeContents(quantity);
+          expect(
+            lead.getBoundingClientRect().left - quantityText.getBoundingClientRect().right,
+          ).toBeGreaterThanOrEqual(4);
           expect(basket.shadowRoot!.textContent).toContain("Cut 1.5, 2 small");
           expect(draft.lines[0]!.quantity).toBe("0.375");
           expect(basket.shadowRoot!.querySelector(".stepper")).toBeNull();
@@ -104,4 +109,37 @@ describe("New order quantities keep display separate from submission", () => {
         expect(store(el).lines[0]!.quantity).toBe("0.350");
       });
     }
+
+  it("at 390px a long unit wraps its quantity and leaves the dish's name room", async () => {
+    await page.viewport(390, 900);
+    const long = "millilitres of a prepared drink";
+    const product = {
+      ...ham,
+      unit: {
+        id: "long-unit",
+        staffName: long,
+        staffAbbreviation: long,
+        name: { en: long, es: long },
+        abbreviation: { en: long, es: long },
+        precision: 3,
+        hardwareUnit: null,
+      },
+    };
+    const { el, host } = await mount({ products: [product], menus: menuOf([product]) });
+    host.style.width = "100%";
+    await resized(el);
+    store(el).addProduct(product, "0.250");
+    el.requestUpdate();
+    await el.updateComplete;
+    await showView(el, "order", { ifShown: true });
+    const basket = el.shadowRoot!.querySelector<TillBasket>("[data-draft-sections] till-basket")!;
+    await basket.updateComplete;
+    const open = basket.shadowRoot!.querySelector(".draft-row-open")!.getBoundingClientRect();
+    const quantity = document.createRange();
+    quantity.selectNodeContents(basket.shadowRoot!.querySelector(".row-qty")!);
+    const name = basket.shadowRoot!.querySelector(".row-text")!.getBoundingClientRect();
+    const price = basket.shadowRoot!.querySelector(".row-price")!.getBoundingClientRect();
+    expect(name.width).toBeGreaterThanOrEqual((price.left - open.left) / 2);
+    expect(name.left - quantity.getBoundingClientRect().right).toBeGreaterThanOrEqual(4);
+  });
 });

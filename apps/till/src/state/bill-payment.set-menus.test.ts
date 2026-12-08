@@ -120,6 +120,7 @@ it("Items keeps identical soups in different set menus apart and shows a covered
     [...menus, soup, second, hake, bread],
     (line) => line.name!,
     setMenus,
+    [],
   );
   expect(
     payPortionGroups(picker).map((group) =>
@@ -217,7 +218,7 @@ it("the pay window lists set menus when refunding and their covered dishes when 
   ];
   const setMenus = state(placed("soup", "daily-1", 0));
   const shown = (refunding: boolean) =>
-    payWindowRows(refunding, lines, setMenus).map(({ lineId, name }) => [lineId, name]);
+    payWindowRows(refunding, lines, setMenus, []).map(({ lineId, name }) => [lineId, name]);
 
   expect(shown(true)).toEqual([
     ["daily-1", "Daily menu"],

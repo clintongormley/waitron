@@ -142,6 +142,7 @@ function parkedWalkUp() {
         revision: 0,
         ownerRevision: 0,
       },
+      discounts: [],
       lines: [
         {
           workingOrderLineId: "dish-1",
@@ -223,6 +224,7 @@ export async function retrievedCounterOrder(
         label: null,
         expectedEdit,
         kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 3 },
+        discounts: [],
         lines: [
           {
             workingOrderLineId: "dish-1",
@@ -284,6 +286,7 @@ export async function placedFullInvoiceAtNothing(
         countryCode: "ES",
       },
       kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 3 },
+      discounts: [],
       lines: [
         {
           workingOrderLineId: "dish-1",

@@ -55,6 +55,7 @@ const sent = current({
 
 const tenPercent: PendingDiscountView = {
   id: "d-10",
+  lines: [],
   target: { kind: "bill" },
   action: "discount_percent",
   percentBp: 1000,
@@ -76,6 +77,7 @@ const burgerShare: PendingDiscountView = {
   ...tenEuros,
   id: "d-share",
   target: { kind: "line", lineId: "l-burger" },
+  lines: [{ lineId: "l-burger", takes: "1.20" }],
   amount: "1.20",
   takes: "1.20",
   origin: "bill_share",
@@ -151,7 +153,7 @@ it("dt-a 2: a moved dish's share sits under the Burger, the bill's own discount 
   under.shadowRoot!.querySelector<HTMLElement>("[data-discount-remove]")!.click();
   expect(heard).toHaveBeenCalledExactlyOnceWith({
     discountId: "d-share",
-    removed: "The Burger's discount removed",
+    removed: "€1.20 off the Burger removed",
     counter: false,
   });
 });

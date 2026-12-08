@@ -320,6 +320,46 @@ describe("A803 move dishes panel", () => {
     expect(labels[2]).toContain("Iberian ham ×0.32");
   });
 
+  it("A1762: lists two Cañas, one made free, as two rows, so either can be moved", async () => {
+    const free = (lineIds: string[]): PartyBill["discounts"][number] => ({
+      id: "d1",
+      lines: lineIds.map((lineId) => ({ lineId, takes: "5.00" })),
+      target: { kind: "line", lineId: lineIds[0]! },
+      action: "comp",
+      percentBp: null,
+      amount: null,
+      takes: "5.00",
+      holds: "yes",
+      origin: "given",
+      reasonName: "Free",
+    });
+    const sent = { sentAt: "2026-12-01T12:00:00Z" };
+    const details: string[][] = [];
+    const rows = async (discounts: PartyBill["discounts"]) => {
+      const el = await mountScreen({
+        lines: [
+          { ...BEERS[0]!, ...sent },
+          { ...BEERS[1]!, ...sent },
+        ],
+        bills: [partyBill("wo-2", 2, "10.00", { discounts }), partyBill("wo-1", 1, "0.00")],
+      });
+      await openMoveDishes(el);
+      await picker(el).updateComplete;
+      const members = picker(el).rows.map((row) => row.members.map((member) => member.id));
+      details.push(
+        [...picker(el).shadowRoot!.querySelectorAll("[data-pick-row] .extra")].map(textOf),
+      );
+      cleanupWidgets();
+      return members;
+    };
+    expect(await rows([free(["c1"])])).toEqual([["c1"], ["c2"]]);
+    expect(await rows([free(["c1", "c2"])])).toEqual([["c1", "c2"]]);
+    expect(details).toEqual([
+      ["Sent · Free · 1 on the bill", "Sent · 1 on the bill"],
+      ["Sent · Free · 2 on the bill"],
+    ]);
+  });
+
   it("offers the party's other open bills, one holding a payment included, in number order, then New bill", async () => {
     const el = await mountScreen();
     await openMoveDishes(el);
@@ -655,6 +695,41 @@ describe("A803 move dishes refresh:", () => {
     expect(picker(el).picks).toEqual(new Set(["c2", "c3"]));
     expect(await moveTo(el)).toEqual([
       { lineIds: ["c2", "c3"], toBillId: null, review: expect.any(Function) },
+    ]);
+  });
+
+  it("A1762: a bills re-read that makes one of two picked Cañas free splits their row and keeps both picked, and Move sends both", async () => {
+    const twoBeers = (discounts: PartyBill["discounts"]) => [
+      partyBill("wo-2", 2, "10.00", { discounts }),
+      partyBill("wo-1", 1, "0.00"),
+    ];
+    const el = await mountScreen({ lines: [BEERS[0]!, BEERS[1]!], bills: twoBeers([]) });
+    await openMoveDishes(el);
+    await toggleRow(el, "c1");
+    expect(picker(el).picks).toEqual(new Set(["c1", "c2"]));
+    el.bills = twoBeers([
+      {
+        id: "d1",
+        lines: [{ lineId: "c1", takes: "5.00" }],
+        target: { kind: "line", lineId: "c1" },
+        action: "comp",
+        percentBp: null,
+        amount: null,
+        takes: "5.00",
+        holds: "yes",
+        origin: "given",
+        reasonName: "Free",
+      },
+    ]);
+    await el.updateComplete;
+    await picker(el).updateComplete;
+    expect(picker(el).rows.map((row) => row.members.map((member) => member.id))).toEqual([
+      ["c1"],
+      ["c2"],
+    ]);
+    expect(picker(el).picks).toEqual(new Set(["c1", "c2"]));
+    expect(await moveTo(el)).toEqual([
+      { lineIds: ["c1", "c2"], toBillId: null, review: expect.any(Function) },
     ]);
   });
 

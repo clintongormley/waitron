@@ -226,6 +226,7 @@ it.each(["fresh", "parked"])(
         },
         setMenuCopies: [copy],
         lines: storedLines(),
+        discounts: [],
       })),
       getTabLines: vi.fn(async () => ({
         revision: beforeEdit ? 5 : 6,
@@ -318,6 +319,7 @@ async function reopenedSetMenu(total?: string) {
         dishes: [bill.dishes[0]!],
       },
       setMenuCopies: [daily],
+      discounts: [],
       lines: [
         {
           workingOrderLineId: bill.dishes[0]!.lineId,
@@ -392,6 +394,7 @@ async function takeawaySetMenuOnCounter(
       ],
     },
     setMenuCopies: [daily],
+    discounts: [],
     lines: [
       {
         workingOrderLineId: "soup-line",

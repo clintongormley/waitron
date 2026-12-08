@@ -93,13 +93,22 @@ export function replacesSentence(replaced: DiscountValue & { amount: string }): 
       });
 }
 
-/** A discount as a refusal names it: what it takes off ("€5.00", "10%"; empty for a comp), what
- * it is ("€5.00 off the bill") and that with its article ("the €5.00 off the bill"). */
-export function discountNames(asked: Omit<NoLongerApplies, "why">): {
+/** A discount as a refusal names it: what it takes off ("€5.00", "10%"; empty for a comp taking
+ * nothing), what it is ("€5.00 off the bill") and that with its article ("the €5.00 off the
+ * bill"). A comp whose `compTakes` is above zero is named as that amount off; otherwise as
+ * "Free on …". */
+export function discountNames(
+  given: Omit<NoLongerApplies, "why">,
+  compTakes: string | null,
+): {
   value: string;
   what: string;
   the: string;
 } {
+  const asked: Omit<NoLongerApplies, "why"> =
+    given.action === "comp" && compTakes !== null && Number(compTakes) > 0
+      ? { ...given, action: "discount_amount", amount: compTakes }
+      : given;
   const { kind, targetName } = asked.on;
   const target =
     kind === "bill" || targetName === null
@@ -149,10 +158,15 @@ export function checkWording(request: keyof typeof HEADINGS): CheckWording {
   };
 }
 
-/** `asked`'s words on the sheet. `costs` is what its target costs now, when the bill held gives it. */
-export function checkWords(asked: NoLongerApplies, costs: string | null): CheckWords {
+/** `asked`'s words on the sheet. `costs` is what its target costs now, when the bill held gives it;
+ * `compTakes` is what the held discount takes off, which names a comp. */
+export function checkWords(
+  asked: NoLongerApplies,
+  costs: string | null,
+  compTakes: string | null,
+): CheckWords {
   const { kind, targetName } = asked.on;
-  const { what, the } = discountNames(asked);
+  const { what, the } = discountNames(asked, compTakes);
   const sentence =
     asked.why === "set_menu_gone"
       ? fill(t("discount_check.gone"), {

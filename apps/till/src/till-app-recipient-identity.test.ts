@@ -84,6 +84,7 @@ function heldOrder(revision: number, drinkPrice = "2.50", drinkQuantity = "1.000
     orderNumber: 12,
     label: "Table 4",
     revision,
+    discounts: [] as HeldOrder["discounts"],
     lines: [
       {
         workingOrderLineId: "l-1",

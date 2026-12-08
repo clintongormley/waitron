@@ -180,6 +180,7 @@ describe("counterCancelAmounts", () => {
   const discounts = [
     {
       id: "d-1",
+      lines: [{ lineId: "line-1", takes: "1.05" }],
       target: { kind: "line" as const, lineId: "line-1" },
       action: "discount_percent" as const,
       percentBp: 1000,

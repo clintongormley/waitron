@@ -48,7 +48,7 @@ const tooBig: NoLongerApplies = {
 const item = (asked: NoLongerApplies, costs: string | null = null) => ({
   discountId: asked.discountId,
   cutDown: asked.why === "cut_down",
-  words: checkWords(asked, costs),
+  words: checkWords(asked, costs, null),
 });
 const viewOf = (over: Partial<DiscountCheckView> = {}): DiscountCheckView => ({
   heading: "Check the discount",

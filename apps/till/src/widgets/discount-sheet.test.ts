@@ -236,7 +236,7 @@ it("a reason needing a note steps to few words, with a primary button, then to H
   const { el, previews } = await mount({ target: single });
   await tap(el, '[data-reason="Noted"]');
   expect(sheet(el).heading).toBe(t("cancel.few_words"));
-  expect(sheet(el).backLabel).toBe("Noted · Burger");
+  expect(sheet(el).backLabel).toBe("Noted · 1 Burger");
   const confirm = find(el, "[data-few-words-confirm]")!;
   expect(confirm.getAttribute("variant")).toBe("primary");
   expect(confirm.textContent!.trim()).toBe(t("adjust.continue"));
@@ -255,7 +255,7 @@ it("a Free-only reason needing a note sends from its few words, its button sayin
   const { el, previews } = await mount({ target: single });
   await tap(el, '[data-reason="Noted free"]');
   const confirm = find(el, "[data-few-words-confirm]")!;
-  expect(confirm.textContent!.trim()).toBe("Make Burger free");
+  expect(confirm.textContent!.trim()).toBe("Make 1 Burger free");
   find(el, "wt-input")!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "cold" }, bubbles: true, composed: true }),
   );
@@ -693,7 +693,7 @@ it.each([
 it("Back from How much returns to the reasons, named for the reason and the dish", async () => {
   const { el, events } = await mount({ target: single });
   await tap(el, '[data-reason="Regular"]');
-  expect(sheet(el).backLabel).toBe("Regular · Burger");
+  expect(sheet(el).backLabel).toBe("Regular · 1 Burger");
   sheet(el).shadowRoot!.querySelector<HTMLElement>(".back")!.click();
   await settle(el);
   expect(find(el, "[data-how-much]")).toBeNull();

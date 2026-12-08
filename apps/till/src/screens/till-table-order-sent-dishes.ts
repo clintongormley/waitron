@@ -24,7 +24,7 @@ import {
   type BillSetMenuState,
 } from "@waitron/shared";
 import { t } from "../i18n/t.js";
-import { trimQuantity } from "../widgets/dish-format.js";
+import { servedOfText, trimQuantity } from "../widgets/dish-format.js";
 import type { WorkingOrderStore, OrderLine } from "../state/working-order.js";
 import {
   sentChoices,
@@ -33,7 +33,6 @@ import {
   sentDishSheet,
   sentPartStep,
   sentSliceState,
-  servedOfText,
 } from "../widgets/sent-dish-sheet.js";
 import { offeredListsOf, toWireModifiers } from "../state/order-line.js";
 import type {
@@ -66,6 +65,7 @@ import {
   sentRowPortionKey,
 } from "../state/portion-groups.js";
 import { type SentRow, formsOneSentRow } from "../state/sent-sections.js";
+import { discountsTakeTarget } from "../state/discounted-whole.js";
 
 export function stationAllowsChange(row: TabLine): boolean {
   return (
@@ -398,9 +398,10 @@ export class TableOrderSentDishes {
   }
 
   /** {@link sentRowPortionKey} as the sent rows draw it once the bill's lines and current orders
-   * agree, with each portion's allergy and set menu. */
+   * agree, with each portion's allergy, set menu and held discounts. */
   #sentPortionKey(): (slice: SentSlice) => SentRowPortionKey | null {
-    const shown = sentPortionsApart(this.options.allergy(), this.#menuDishes());
+    const discounts = this.options.shownBill()?.discounts ?? [];
+    const shown = sentPortionsApart(this.options.allergy(), this.#menuDishes(), discounts);
     return (slice) =>
       sentRowPortionKey(
         slice,
@@ -657,6 +658,7 @@ export class TableOrderSentDishes {
       ownName: this.options.nameForLine(this.#host.lines.find((row) => row.id === extra.lineId)!),
     }));
     if (members[0]!.kind === "cancelled_charged" && members.length > 1) target.unitTotal = null;
+    if (discountsTakeTarget(this.options.shownBill()?.discounts ?? [], target)) return;
     return target;
   }
 
@@ -776,7 +778,8 @@ export class TableOrderSentDishes {
       quantity: share.quantity,
       price,
       state: sentSliceState(slice!, this.#host.now),
-      served: slice!.kind === "fired" || partlyServed(share) ? servedOfText(share) : undefined,
+      served:
+        slice!.kind === "fired" || partlyServed(share) ? servedOfText(share, lead) : undefined,
       allergy: allergyGuestWho(this.options.allergy(), {
         kind: "working",
         id: lead.lineId,

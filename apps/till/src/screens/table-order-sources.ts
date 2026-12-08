@@ -1,10 +1,10 @@
 import type { PartyAllergyRead } from "@waitron/module";
-import type { BillSetMenuState } from "@waitron/shared";
+import type { BillSetMenuState, PendingDiscountView } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
 import type { Draft as PartyDraft, SplitSources } from "../api/drafts-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
-import { tabLinePortionKey } from "../state/portion-groups.js";
+import { tabLineHeldDiscountIds, tabLinePortionKey } from "../state/portion-groups.js";
 import { allergyGuestId } from "../widgets/party-allergy-mark.js";
 
 /** What Split a table's rows are made from. */
@@ -32,6 +32,7 @@ export interface DishSources {
   balance: BillBalance | null;
   allergy: PartyAllergyRead["snapshot"] | null;
   setMenus?: BillSetMenuState;
+  discounts: readonly PendingDiscountView[];
 }
 
 export function sameSources(a: DishSources, b: DishSources): boolean {
@@ -39,16 +40,21 @@ export function sameSources(a: DishSources, b: DishSources): boolean {
     a.lines === b.lines &&
     a.balance === b.balance &&
     a.allergy === b.allergy &&
-    a.setMenus === b.setMenus
+    a.setMenus === b.setMenus &&
+    a.discounts === b.discounts
   );
 }
 
 /** The key that groups a bill's dishes as the screen lists them. Portions also differ by the
- * allergy mark the list prints of each. */
+ * allergy mark the list prints of each and by the discounts each holds. */
 export function fallbackPortionKeys({
   lines,
   allergy,
-}: Pick<DishSources, "lines" | "allergy">): (dish: TabLine) => string | null {
+  discounts,
+}: Pick<DishSources, "lines" | "allergy" | "discounts">): (dish: TabLine) => string | null {
   return (dish) =>
-    tabLinePortionKey(dish, lines, allergyGuestId(allergy, { kind: "working", id: dish.id }));
+    tabLinePortionKey(dish, lines, [
+      allergyGuestId(allergy, { kind: "working", id: dish.id }),
+      tabLineHeldDiscountIds(dish, lines, discounts),
+    ]);
 }

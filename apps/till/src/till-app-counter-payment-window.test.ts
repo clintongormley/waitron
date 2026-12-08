@@ -116,6 +116,7 @@ async function openSetMenuPay({
       expectedEdit: null,
       dining: "takeaway",
       kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+      discounts: [],
       lines: [
         {
           workingOrderLineId: "dish-1",
@@ -266,6 +267,7 @@ it("persists the first Counter payment before opening the window, then offers th
     label: null,
     expectedEdit: null,
     kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+    discounts: [],
     lines: [{ workingOrderLineId: "dish-1", menuItemId: "offer-meal", quantity: "1.000", product }],
   }));
   const api = stubApi({
@@ -431,6 +433,7 @@ it.each([undefined, "F1/7"])(
         label: null,
         expectedEdit: null,
         kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+        discounts: [],
         lines: [
           { workingOrderLineId: "dish-1", menuItemId: "offer-meal", quantity: "1.000", product },
         ],
@@ -488,6 +491,7 @@ it("a sent Counter order whose own mode takes payment first shows Items barred i
       label: null,
       expectedEdit: null,
       kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+      discounts: [],
       lines: [
         { workingOrderLineId: "dish-1", menuItemId: "offer-meal", quantity: "1.000", product },
       ],
@@ -576,6 +580,7 @@ it("a Counter order just sent offers Items, and paying them keeps the Counter on
     label: null,
     expectedEdit: null,
     kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+    discounts: [],
     lines: (paid
       ? []
       : [{ workingOrderLineId: "dish-1", menuItemId: "offer-meal", quantity: "1.000", product }]
@@ -739,6 +744,7 @@ it("an unsent Counter order offers Items in its Pay window, with no reason", asy
       label: null,
       expectedEdit: null,
       kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+      discounts: [],
       lines: [
         { workingOrderLineId: "dish-1", menuItemId: "offer-meal", quantity: "1.000", product },
       ],
@@ -803,6 +809,7 @@ it("a sent Counter order in a mode that takes payment first shows Items barred i
       label: null,
       expectedEdit: null,
       kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+      discounts: [],
       lines: [
         { workingOrderLineId: "dish-1", menuItemId: "offer-meal", quantity: "1.000", product },
       ],
@@ -859,6 +866,7 @@ it.each([
       expectedEdit: null,
       status,
       kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+      discounts: [],
       lines: [{ workingOrderLineId: "dish-1", menuItemId: "offer-meal", quantity, product }],
     });
     const api = stubApi({
@@ -992,6 +1000,7 @@ it("a parked Counter order with an invoice choice reads its dishes once across t
       label: null,
       expectedEdit: null,
       kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+      discounts: [],
       lines: [
         { workingOrderLineId: "dish-1", menuItemId: "offer-meal", quantity: "1.000", product },
       ],
@@ -1070,6 +1079,7 @@ it("keeps charging the box's total once Pay saves only the invoice choice of a r
       label: null,
       expectedEdit: null,
       kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 3 },
+      discounts: [],
       lines: [
         {
           workingOrderLineId: "dish-1",
@@ -1144,6 +1154,7 @@ it("a Counter order sent after another order was parked lists its own dishes in 
     label: null,
     expectedEdit: null,
     kitchenNote: { scope: { workingOrderId: orderId }, note: null, revision: 0, ownerRevision: 0 },
+    discounts: [],
     lines: [{ workingOrderLineId: lineId, menuItemId: "offer-meal", quantity: "1.000", product }],
   });
   const api = stubApi({
@@ -1314,6 +1325,7 @@ async function sentWaitingOrder(
       label: null,
       expectedEdit: null,
       kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+      discounts: [],
       lines: (split()
         ? []
         : [{ workingOrderLineId: "dish-1", menuItemId: "offer-meal", quantity: "1.000", product }]
@@ -3315,6 +3327,7 @@ it.each([
       label: null,
       expectedEdit: null,
       kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+      discounts: [],
       lines: [
         {
           workingOrderLineId: "dish-1",
@@ -3491,6 +3504,7 @@ it("Items is available as soon as Place succeeds, while Waiting is still being r
       label: null,
       expectedEdit: null,
       kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+      discounts: [],
       lines: [
         { workingOrderLineId: "dish-1", menuItemId: "offer-meal", quantity: "1.000", product },
       ],

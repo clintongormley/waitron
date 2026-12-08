@@ -1240,6 +1240,7 @@ describe("A803 move dishes app:", () => {
   describe("dt-e 2: a move refused because a discount no longer applies", () => {
     const held: PendingDiscountView = {
       id: "d-50",
+      lines: [],
       target: { kind: "bill" },
       action: "discount_percent",
       percentBp: 5000,

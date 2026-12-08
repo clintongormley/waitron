@@ -226,14 +226,12 @@ export class BillDiscountsController implements ReactiveController {
             refused: { discountId: refused.discountId, said: saidOf(refused.error) },
           }),
       items: check.asked.map((asked) => {
-        const costs =
-          asked.why === "cut_down"
-            ? (held.find((discount) => discount.id === asked.discountId)?.takes ?? null)
-            : null;
+        const takes = held.find((discount) => discount.id === asked.discountId)?.takes ?? null;
+        const costs = asked.why === "cut_down" ? takes : null;
         return {
           discountId: asked.discountId,
           cutDown: asked.why === "cut_down",
-          words: checkWords(asked, costs),
+          words: checkWords(asked, costs, takes),
         };
       }),
     };
@@ -290,7 +288,18 @@ export class BillDiscountsController implements ReactiveController {
     const check = this.#check;
     const asked = check?.asked.find((one) => one.discountId === discountId);
     if (check === null || asked === undefined) return;
-    const { removed } = checkWords(asked, null);
+    // The bar names the discount as the sheet last showed it, though the bill held changed since.
+    const shown =
+      this.#view?.inputs[0] === check
+        ? this.#view.view.items.find((item) => item.discountId === discountId)?.words
+        : undefined;
+    const { removed } =
+      shown ??
+      checkWords(
+        asked,
+        null,
+        this.#ports.held(check.counter).find(({ id }) => id === discountId)?.takes ?? null,
+      );
     const refused = (error: RemoveRefusal) => this.#refusedOnSheet(discountId, error);
     if (await this.#send({ discountId, removed, counter: check.counter }, refused)) {
       if (this.#drop(discountId)) this.#ports.removed(removed);

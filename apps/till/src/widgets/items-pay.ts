@@ -14,7 +14,7 @@ import "@waitron/ui/src/components/wt-stepper.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { payPortionGroups } from "../state/items-paid.js";
 import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
-import { paysOnNewBill } from "../state/pay-for-items.js";
+import { itemsChoiceOf, owesNothing, paysOnNewBill } from "../state/pay-for-items.js";
 import { tableSetMenuBill } from "../state/table-set-menu-bill.js";
 import { billDiscountsViews } from "./bill-discount-row.js";
 import { countedExtraText, quantityText } from "./dish-format.js";
@@ -33,6 +33,9 @@ export interface PayLine {
   /** One unit's price when the dish can be paid for a unit at a time; null when only whole. */
   unitTotal: string | null;
   portionKey?: string;
+  /** What is left to pay on the row once the line discounts held on it are taken off, when that
+   * differs from `total`. */
+  owed?: string;
   setMenu?: Pick<PayLine, "lineId" | "name" | "total" | "quantity">;
 }
 
@@ -83,6 +86,17 @@ export function pickedDishCount(picks: ReadonlyMap<number, number>): number {
   return [...picks.values()].reduce((count, units) => count + units, 0);
 }
 
+/** What the review step lists: `picks`, and every free dish too when they pay the whole bill,
+ * since the whole bill holds those as well. */
+export function reviewedPicks(
+  lines: readonly PayLine[],
+  picks: ReadonlyMap<number, number>,
+): ReadonlyMap<number, number> {
+  if (itemsChoiceOf(lines, picks).kind !== "whole") return picks;
+  const free = lines.filter(owesNothing).map((line) => [line.lineNo, pickableUnits(line)] as const);
+  return new Map([...picks, ...free]);
+}
+
 export function reconcileItemPicks(
   before: readonly PayLine[],
   lines: readonly PayLine[],
@@ -99,7 +113,8 @@ export function reconcileItemPicks(
   const picks = new Map<number, number>();
   for (const line of lines) {
     const units = known.has(line.lineNo) ? held.get(line.lineNo) : unitsById.get(line.lineId);
-    if (units !== undefined) picks.set(line.lineNo, Math.min(units, pickableUnits(line)));
+    if (units !== undefined && !owesNothing(line))
+      picks.set(line.lineNo, Math.min(units, pickableUnits(line)));
   }
   return picks;
 }
@@ -139,6 +154,8 @@ function pickAmount(line: PayLine, units: number): Decimal {
     ? decimal(line.total)
     : toScale(multiplyDecimal(decimal(line.unitTotal), decimal(String(units))), MONEY_SCALE);
 }
+
+const owedOf = (line: PayLine): Decimal => decimal(line.owed ?? line.total);
 
 export function shownPickQuantity(line: PayLine, units: number): string {
   if (line.unitName !== undefined) return quantityText(line.quantity, line.unitName);
@@ -187,6 +204,7 @@ export function itemsField(field: ItemsField): TemplateResult {
   if (lines.length === 0)
     return html`<p class="muted" data-items-none>${t("bill_pay.items_none")}</p>`;
   const bill = review ? quote?.itemsBill : undefined;
+  const rows = review ? { ...field, picks: reviewedPicks(lines, field.picks) } : field;
   const groups = payPortionGroups(lines);
   const menuDishes = new Map<string, PayLine[][]>();
   if (!review) {
@@ -216,7 +234,7 @@ export function itemsField(field: ItemsField): TemplateResult {
       bill === undefined || quote?.total === undefined
         ? groups.map((group) => {
             const menu = group[0]!.setMenu;
-            if (review || menu === undefined) return lineRow(group, field);
+            if (review || menu === undefined) return lineRow(group, rows);
             const dishes = menuDishes.get(menu.lineId);
             if (dishes === undefined) return nothing;
             menuDishes.delete(menu.lineId);
@@ -267,18 +285,31 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
   const quantity = grouped
     ? String(review ? units : remaining)
     : shownPickQuantity(line, review ? units : remaining);
-  const total = grouped
-    ? sumDecimals((review ? selected : group).map((member) => decimal(member.total)))
-    : pickAmount(line, review ? units : remaining);
+  const total = review
+    ? grouped
+      ? sumDecimals(selected.map((member) => decimal(member.total)))
+      : pickAmount(line, units)
+    : grouped
+      ? sumDecimals(group.map(owedOf))
+      : line.owed === undefined
+        ? pickAmount(line, remaining)
+        : decimal(line.owed);
   const stepping = !review && units > 0 && remaining > 1;
   const covered = line.setMenu !== undefined && Number(total) === 0;
+  const free =
+    !covered && (review ? owesNothing(line) : line.owed !== undefined && Number(total) === 0);
+  const discounted = group.some((member) => member.owed !== undefined);
+  // The box can charge a part of a discounted row other than its share of what is left on it, so
+  // such a part shows no amount.
   const portion =
-    !stepping || covered
+    !stepping || covered || (discounted && units < remaining)
       ? ""
       : money(
           grouped
-            ? sumDecimals(selected.map((member) => decimal(member.total)))
-            : pickAmount(line, units),
+            ? sumDecimals(selected.map(owedOf))
+            : line.owed === undefined
+              ? pickAmount(line, units)
+              : decimal(line.owed),
         );
   const details = [
     ...(review || line.setMenu === undefined ? [] : [line.setMenu.name]),
@@ -300,10 +331,10 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
   return html`<wt-dish-pick-row
     name="line"
     data-pay-line=${line.lineNo}
-    .displayOnly=${review ?? false}
+    .displayOnly=${(review ?? false) || free}
     .label=${line.name}
     .quantity=${quantity}
-    .amount=${(review && field.unpriced) || covered ? "" : money(total)}
+    .amount=${(review && field.unpriced) || covered ? "" : free ? t("comp.free") : money(total)}
     .checked=${units > 0}
     .indeterminate=${units > 0 && units < remaining}
     .disabled=${busy}

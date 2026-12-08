@@ -1664,6 +1664,7 @@ const heldOmelette = {
   orderNumber: 5,
   label: null,
   revision: 3,
+  discounts: [],
   lines: [
     {
       menuItemId: offerId(BREAKFAST_MENU, "Omelette"),

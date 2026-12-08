@@ -903,6 +903,7 @@ async function counterPay(
       label: null,
       expectedEdit: null,
       kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+      discounts: [],
       lines: [
         {
           workingOrderLineId: "dish-1",
@@ -1061,6 +1062,7 @@ async function storedCounterPay(
       expectedEdit: null,
       invoiceType,
       kitchenNote: { scope: { workingOrderId: "wo-9" }, note: null, revision: 0, ownerRevision: 0 },
+      discounts: [],
       lines: [
         {
           workingOrderLineId: "dish-1",

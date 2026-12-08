@@ -211,6 +211,7 @@ it("shows the inexact estimate and free places in Spanish", async () => {
 
 const onBill: PendingDiscountView = {
   id: "d-bill",
+  lines: [],
   target: { kind: "bill" },
   action: "discount_percent",
   percentBp: 1000,
@@ -270,7 +271,7 @@ it("draws a set menu's discount once, under its set menu, and the bill's and a g
   expect(labelOf(under)).toBe("50%");
   expect(
     under.shadowRoot!.querySelector("[data-discount-remove]")!.getAttribute("aria-label"),
-  ).toBe("Remove the Special menu's discount");
+  ).toBe("Remove 50% off the Special menu");
   expect(menus[0]!.nextElementSibling?.localName).not.toBe("till-bill-discount-row");
 
   const foot = root.querySelector("[data-bill-discounts]")!;
@@ -304,7 +305,7 @@ it("draws a folded type's set-menu discounts under its folded row, where they sh
   expect(rows[0]!.checkVisibility()).toBe(true);
   expect(
     rows[0]!.shadowRoot!.querySelector("[data-discount-remove]")!.getAttribute("aria-label"),
-  ).toBe("Remove the Daily menu 3's discount");
+  ).toBe("Remove 50% off the Daily menu 3");
 });
 
 it.each(["light", "dark"] as const)(
@@ -329,6 +330,7 @@ const onDish = (id: string, lineId: string, takes: string) =>
     ...onBill,
     id,
     target: { kind: "line", lineId },
+    lines: [{ lineId, takes }],
     action: "discount_amount",
     percentBp: null,
     amount: takes,

@@ -7,8 +7,8 @@ import { clockTime, currentLocale, named, t } from "../i18n/t.js";
 import { nutritionDietLabels } from "../diet-labels.js";
 import type { RecallStep } from "../state/recall-offer.js";
 import type { SentSlice } from "../state/sent-panel.js";
-import { type SentWindowCount, sentWindowShare } from "../state/sent-window.js";
-import { countedExtraText, quantityText } from "./dish-format.js";
+import { sentWindowShare } from "../state/sent-window.js";
+import { countedExtraText, quantityText, sentQuantityText } from "./dish-format.js";
 import { dietLabel } from "./nutrition-icons.js";
 import { optionAnswers } from "./option-snapshot.js";
 import {
@@ -139,7 +139,7 @@ function facts(view: SentDishSheetView): TemplateResult {
   return html`<wt-dish-facts
     data-sent-facts
     caption=${caption}
-    heading=${`${quantityText(view.quantity)} ${row.name}`}
+    heading=${`${sentQuantityText(row, view.quantity)} ${row.name}`}
     price=${view.price}
     >${picks.map((pick, at) => html`${at > 0 ? " · " : ""}${pick}`)}${note}${picks.length > 0 || row.note !== null ? html`<br />` : nothing}${view.state}${
       view.state !== nothing && view.served !== undefined ? " · " : ""
@@ -288,13 +288,6 @@ export function sentSliceState(
   if (slice.kind === "cancelled_charged") return t("table.cancelled_charged");
   if (slice.kind === "held") return t("table.group_held");
   return rowState(slice.row, now);
-}
-
-/** "{served} of {quantity} served". */
-export function servedOfText({ served, quantity }: SentWindowCount): string {
-  return t("table.row_served_of")
-    .replace("{served}", quantityText(served))
-    .replace("{quantity}", quantityText(quantity));
 }
 
 /** The which-part step for `action`: `unserved` and `served` are the row's two parts. */

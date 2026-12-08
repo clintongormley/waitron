@@ -250,7 +250,7 @@ export class TillCancelSheet extends LitElement {
   #named(key: "cancel.answer_back" | "cancel.confirm", answer: string): string {
     return fill(t(key), {
       answer,
-      n: quantityText(cancelQuantityValue(this.quantity)),
+      n: quantityText(cancelQuantityValue(this.quantity), this.unitName),
       dish: this.name,
     });
   }

@@ -29,6 +29,7 @@ afterEach(cleanupWidgets);
 
 const tenPercent: PendingDiscountView = {
   id: "d-10",
+  lines: [],
   target: { kind: "bill" },
   action: "discount_percent",
   percentBp: 1000,
@@ -87,6 +88,7 @@ it("Remove under a table's dish sends that dish's own discount, drawn by its val
     ...tenPercent,
     id: "d-paella",
     target: { kind: "line", lineId: "line-1" },
+    lines: [{ lineId: "line-1", takes: "4.00" }],
     takes: "4.00",
   };
   const api = stubApi({
@@ -116,7 +118,7 @@ it("Remove under a table's dish sends that dish's own discount, drawn by its val
     expect.objectContaining({ signal: expect.any(AbortSignal) }),
   );
   await bar(el).updateComplete;
-  expect(said(bar(el))).toBe("The Paella's discount removed");
+  expect(said(bar(el))).toBe("10% off the Paella removed");
 });
 
 it("a refused Remove says the code's words and keeps the discount", async () => {

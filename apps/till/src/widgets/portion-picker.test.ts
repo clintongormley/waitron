@@ -534,6 +534,41 @@ describe("till-portion-picker", () => {
   });
 });
 
+describe("till-portion-picker's free row", () => {
+  const detail = (el: TillPortionPicker, id: string) =>
+    q(el, `[data-pick-row="${id}"] .extra`)?.textContent?.trim();
+
+  it("names a row freeOf says is free in its detail line, in English and Spanish, and no other row", async () => {
+    const sent = [
+      line("c1", 1, { sentAt: "2026-12-01T12:00:00Z" }),
+      line("c2", 2, { sentAt: "2026-12-01T12:00:00Z", note: "cold" }),
+    ];
+    const { el } = await picker(sent);
+    el.setAttribute("mode", "quantity");
+    el.freeOf = (row) => row.members[0]!.id === "c1";
+    await el.updateComplete;
+    expect(detail(el, "c1")).toBe("Sent · Free · 1 on the bill");
+    expect(detail(el, "c2")).toBe("Sent · 1 on the bill");
+    setLocale("es-ES");
+    try {
+      el.requestUpdate();
+      await el.updateComplete;
+      expect(detail(el, "c1")).toBe(
+        [t("table.sent_title"), "Gratis", fill(t("table.pick_on_bill"), { n: "1" })].join(" · "),
+      );
+    } finally {
+      setLocale("en-GB");
+    }
+  });
+
+  it("names no row free by default", async () => {
+    const { el } = await picker([line("c1", 1, { sentAt: "2026-12-01T12:00:00Z" })]);
+    el.setAttribute("mode", "quantity");
+    await el.updateComplete;
+    expect(detail(el, "c1")).toBe("Sent · 1 on the bill");
+  });
+});
+
 describe("till-portion-picker's mark", () => {
   const mark = (el: TillPortionPicker, id: string) =>
     q(el, `[data-pick-mark="${id}"]`)?.textContent?.trim();

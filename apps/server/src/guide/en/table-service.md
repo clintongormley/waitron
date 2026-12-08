@@ -1480,7 +1480,7 @@ Tap **Pay for …** when it shows the price of the selected dishes. Under **Payi
 their new bill groups and prices them. A set menu shows its price once, with any supplements or paid
 extras beside the dishes. Use **Back** from the review to change your picks in **Items**.
 Use it again to see all the payment choices. Your picks stay selected if you return to **Items**.
-Choosing every dish pays the whole bill. After an Items payment at a table confirms,
+Choosing every dish left to pay pays the whole bill. After an Items payment at a table confirms,
 **Paid** shows the guest's dishes and what remains. Choose **Next guest: choose dishes** to pick
 the next guest's dishes, **Pay the rest** to take the remaining balance, or **Back to Table** to
 return to the order. After charging for dishes on a sent Counter order, **Paid** shows the paid

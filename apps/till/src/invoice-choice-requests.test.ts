@@ -545,6 +545,7 @@ describe("the Counter's choice", () => {
               revision: 0,
               ownerRevision: 0,
             },
+            discounts: [],
             lines: [
               {
                 workingOrderLineId: "dish-1",

@@ -1,6 +1,7 @@
+import type { PendingDiscountView } from "@waitron/shared";
 import type { SaleLine } from "../api/order-types.js";
 import type { StoredLines } from "../widgets/basket.js";
-import { portionGroups, tabLinePortionKey } from "./portion-groups.js";
+import { portionGroups, tabLineHeldDiscountIds, tabLinePortionKey } from "./portion-groups.js";
 import type { OrderLine } from "./working-order.js";
 
 /**
@@ -13,6 +14,7 @@ export function foldRetrievedPortions(
   lines: readonly OrderLine[],
   listed: StoredLines | null,
   holdsMoney: boolean,
+  discounts: readonly PendingDiscountView[],
 ): OrderLine[] {
   if (listed === null || holdsMoney) return [...lines];
   const dishOf = (line: OrderLine) =>
@@ -29,7 +31,10 @@ export function foldRetrievedPortions(
       // station from the kitchen record, which an unsent dish does not have yet.
       return dish === undefined || line.setMenuId !== undefined
         ? null
-        : tabLinePortionKey(dish, listed.lines, line.makeAt ?? null);
+        : tabLinePortionKey(dish, listed.lines, [
+            line.makeAt ?? null,
+            tabLineHeldDiscountIds(dish, listed.lines, discounts),
+          ]);
     },
     (line) => dishOf(line)?.lineNo ?? 0,
   );

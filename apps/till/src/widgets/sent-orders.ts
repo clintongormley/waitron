@@ -323,6 +323,7 @@ export class TillSentOrders extends LitElement {
       this.unprintedLineIds,
       this.allergy,
       this.#setMenuDishes,
+      this.discounts,
     ];
     const built = this.#built;
     if (built?.inputs.every((input, index) => input === inputs[index])) return built.model;
@@ -333,7 +334,11 @@ export class TillSentOrders extends LitElement {
   #build(): SentModel | null {
     const current = this.#current();
     if (current === null) return null;
-    const apart = sentPortionsApart(this.allergy, this.#setMenuDishes);
+    const apart = sentPortionsApart(
+      this.allergy,
+      this.#setMenuDishes,
+      this.discounts?.discounts ?? [],
+    );
     const lines = this.#groupingLines(current);
     const sections = sentSections(current, this.billId, (slice) =>
       sentRowPortionKey(

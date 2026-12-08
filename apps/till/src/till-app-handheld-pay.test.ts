@@ -7165,6 +7165,7 @@ describe("the document choice on a handheld", () => {
           id: "wo-counter",
           orderNumber: 42,
           label: "Lucía",
+          discounts: [],
           lines: [],
         }),
         previewBillPayment: vi.fn().mockResolvedValue(share),
@@ -9924,6 +9925,7 @@ describe("a parked counter bill from Find a bill", () => {
         orderNumber: 42,
         label: "Lucía",
         revision: 1,
+        discounts: [],
         lines: [
           {
             workingOrderLineId: "l1",

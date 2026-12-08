@@ -15,6 +15,7 @@ import type { TabLine } from "../api/kitchen-api.js";
 import { dishAndExtraLineIds } from "../widgets/bill-discount-row.js";
 import { trimQuantity } from "../widgets/dish-format.js";
 import { tabLineGross } from "./adjust-target.js";
+import { lineDiscountShare } from "./discounted-whole.js";
 import { portionGroups } from "./portion-groups.js";
 import type { BillPaying } from "./table-pay-quote.js";
 
@@ -135,11 +136,13 @@ export function guestBillView(source: GuestBillSource): GuestBillView {
   const extrasOf = (dish: TabLine) => extrasByDish.get(dish.lineNo) ?? [];
   const discountsByDish = new Map(
     dishes.map((dish) => {
-      const ids = new Set(dishAndExtraLineIds([dish.id], extrasOf(dish), []).dish);
-      const on = taking.filter(
-        ({ target }) =>
-          (target.kind === "line" && ids.has(target.lineId)) ||
-          (target.kind === "set_menu" && target.lineId === dish.id),
+      const ids = dishAndExtraLineIds([dish.id], extrasOf(dish), []).dish;
+      const on = taking.flatMap((discount) =>
+        discount.target.kind === "set_menu"
+          ? discount.target.lineId === dish.id
+            ? [discount]
+            : []
+          : (lineDiscountShare(discount, ids)?.discount ?? []),
       );
       return [dish.id, on];
     }),

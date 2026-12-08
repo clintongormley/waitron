@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { es } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { setContentLanguages } from "@waitron/ui";
-import { descriptionFor, dishLine, snapshotDescriptionFor, trimQuantity } from "./dish-format.js";
+import {
+  descriptionFor,
+  dishLine,
+  servedOfText,
+  snapshotDescriptionFor,
+  trimQuantity,
+} from "./dish-format.js";
 
 let previousLocale: string;
 beforeEach(() => {
@@ -70,3 +77,19 @@ it.each([
   ).toEqual(expected.map((quantity) => `${quantity} kg× Fish`));
   expect(trimQuantity("0.500")).toBe("0.5");
 });
+
+const servedOf = (served: string, quantity: string) =>
+  es["table.row_served_of"].replace("{served}", served).replace("{quantity}", quantity);
+it.each([
+  ["en", "100 ml of 250 ml served", "1 of 3 served"],
+  ["es", servedOf("100 ml", "250 ml"), servedOf("1", "3")],
+] as const)(
+  "counts a part-served measured dish with its unit, a counted dish's bare (%s)",
+  (locale, juice, croquettes) => {
+    setLocale(locale);
+    const count = (served: string, quantity: string) => ({ served, quantity });
+    const measured = { countsWholePortions: false, unitName: { en: "ml", es: "ml" } };
+    expect(servedOfText(count("100", "250"), measured)).toBe(juice);
+    expect(servedOfText(count("1", "3"), { countsWholePortions: true })).toBe(croquettes);
+  },
+);

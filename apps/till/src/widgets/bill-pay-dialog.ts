@@ -9,6 +9,7 @@ import {
   itemsContinue,
   itemsTitle,
   pickedDishCount,
+  reviewedPicks,
   reconcileItemPicks,
   type PayLine,
 } from "./items-pay.js";
@@ -1235,7 +1236,7 @@ export class TillBillPayDialog extends LitElement {
     const priced = checked ?? cashChecked;
     const reviewQuote = partItems ? (priced ?? undefined) : undefined;
     const reviewUnpriced = partItems && reviewQuote?.itemsBill === undefined;
-    const pickedCount = pickedDishCount(this.picks);
+    const pickedCount = pickedDishCount(reviewedPicks(this.lines, this.picks));
     const removeItemsTip = partItems && tip !== null;
     const quoted = checked != null || cashChecked != null;
     const stillToPay = Number(this.people.trim());

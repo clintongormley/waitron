@@ -155,6 +155,27 @@ it("reads 1 of 3 served on one line of 3 and on three identical lines of 1", asy
   expect(serves).toEqual([{ items: [{ lineId: "burger-2", quantity: "1" }] }]);
 });
 
+it.each(["en", "es"] as const)(
+  "reads a part-served measured dish's count with its unit (%s)",
+  async (locale) => {
+    setLocale(locale);
+    const el = await mount(
+      sentCurrent([
+        sentDish("juice", {
+          quantity: "250.000",
+          servedQuantity: "100.000",
+          countsWholePortions: false,
+          unitName: { en: "ml", es: "ml" },
+        }),
+      ]),
+    );
+    const li = find(el, toggle("juice"))!.closest("li")!;
+    expect(text(li.querySelector(".row-more")!)).toBe(
+      t("table.row_served_of").replace("{served}", "100 ml").replace("{quantity}", "250 ml"),
+    );
+  },
+);
+
 it("Serve 1 on one line showing 3 sends 1, and Serve 3 sends all of it", async () => {
   const el = await mount(sentCurrent([sentDish("bravas", { quantity: "3.000" })]));
   const serves = collect(el, "serve-lines");
@@ -186,6 +207,71 @@ it("a weighed dish, or one not counted in whole portions, offers one Serve for t
     { items: [{ lineId: "ham", quantity: "0.35" }] },
     { items: [{ lineId: "wine", quantity: "2" }] },
   ]);
+});
+
+it("draws a measured dish's unit after its quantity, with a gap before the name, and a counted dish's bare count where it was", async () => {
+  const el = await mount(
+    sentCurrent([
+      sentDish("juice", {
+        quantity: "250.000",
+        countsWholePortions: false,
+        unitName: { en: "ml" },
+      }),
+      sentDish("ham", {
+        quantity: "0.350",
+        unitPrecision: 3,
+        countsWholePortions: false,
+        unitName: { en: "kg" },
+        lineNo: 2,
+      }),
+      sentDish("croquettes", { quantity: "2.000", lineNo: 3 }),
+      sentDish("bravas", { quantity: "12.000", lineNo: 4 }),
+    ]),
+  );
+  const li = (line: string) => find(el, toggle(line))!.closest("li")!;
+  const qty = (line: string) => text(li(line).querySelector(".row-qty")!);
+  expect([qty("juice"), qty("ham"), qty("croquettes")]).toEqual(["250 ml", "0.35 kg", "2"]);
+  const textRight = (cell: Element) => {
+    const range = document.createRange();
+    range.selectNodeContents(cell);
+    return range.getBoundingClientRect().right;
+  };
+  const juice = li("juice");
+  const gap =
+    juice.querySelector(".product-name")!.getBoundingClientRect().left -
+    textRight(juice.querySelector(".row-qty")!);
+  expect(gap).toBeGreaterThanOrEqual(4);
+  const nameIndent = (counted: Element) =>
+    counted.querySelector(".product-name")!.getBoundingClientRect().left -
+    counted.querySelector(".sent-row-open")!.getBoundingClientRect().left;
+  expect(nameIndent(li("croquettes"))).toBeCloseTo(28, 1);
+  expect(nameIndent(li("bravas"))).toBeCloseTo(28, 1);
+  await tap(el, toggle("juice"));
+  expect(find(el, "li[data-open] [data-sent-more]")!.getAttribute("sheet-label")).toBe(
+    "250 ml juice",
+  );
+});
+
+it("at 390 wide a long unit wraps its quantity and leaves the dish's name room", async () => {
+  await page.viewport(390, 800);
+  const el = await mount(
+    sentCurrent([
+      sentDish("juice", {
+        quantity: "250.000",
+        countsWholePortions: false,
+        unitName: { en: "millilitres of a prepared drink" },
+      }),
+    ]),
+  );
+  const li = find(el, toggle("juice"))!.closest("li")!;
+  const open = li.querySelector(".sent-row-open")!.getBoundingClientRect();
+  const qty = li.querySelector(".row-qty")!;
+  const range = document.createRange();
+  range.selectNodeContents(qty);
+  const name = li.querySelector(".row-text")!.getBoundingClientRect();
+  const textArea = li.querySelector(".row-price")!.getBoundingClientRect().left - open.left;
+  expect(name.width).toBeGreaterThanOrEqual(textArea / 2);
+  expect(name.left - range.getBoundingClientRect().right).toBeGreaterThanOrEqual(4);
 });
 
 it("after Serve 1 the same row stays open and reads the new count", async () => {

@@ -407,6 +407,7 @@ const menuDiscount = (
   over: Partial<PendingDiscountView> = {},
 ): PendingDiscountView => ({
   id,
+  lines: [],
   target: { kind: "set_menu", lineId },
   action: "discount_percent",
   percentBp: 1000,
@@ -474,6 +475,7 @@ it("draws a set menu's discount once in Courses, at the bill's foot by its set m
 const dishDiscount = (id: string, lineId: string, takes: string): PendingDiscountView => ({
   ...menuDiscount(id, null),
   target: { kind: "line", lineId },
+  lines: [{ lineId, takes }],
   action: "discount_amount",
   percentBp: null,
   amount: takes,

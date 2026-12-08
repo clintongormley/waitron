@@ -367,6 +367,62 @@ describe("A803 selection:", () => {
     expect(sorted(tidy(before, served, null, picks))).toEqual(["c1", "c2"]);
   });
 
+  it("tidyPicks keeps both picks of a row of 2 that a re-read splits in two: k1 and k2 picked, then a discount held on k1 alone, keeps k1 and k2", () => {
+    const lines = [line("k1", 1), line("k2", 2)];
+    const before = rowsOf(lines);
+    const picks = toggleRow(before[0]!, new Set());
+    const split = pickGroups(
+      lines,
+      (row) => tabLinePortionKey(row, lines, row.id === "k1" ? ["free"] : []),
+      null,
+    );
+
+    expect(before.map(ids)).toEqual([["k1", "k2"]]);
+    expect(pickRows(split, new Set()).map(ids)).toEqual([["k1"], ["k2"]]);
+    expect(sorted(tidyPicks(before, split, picks))).toEqual(["k1", "k2"]);
+  });
+
+  it("tidyPicks hands a split row's count to the row holding most of its members first: c1, c2 and c3 picked of 4 Cañas, then a discount held on c1 alone, picks c2, c3 and c4", () => {
+    const lines = [line("c1", 1), line("c2", 2), line("c3", 3), line("c4", 4)];
+    const before = rowsOf(lines);
+    const picks = setCount(before[0]!, 3, new Set());
+    const split = pickGroups(
+      lines,
+      (row) => tabLinePortionKey(row, lines, row.id === "c1" ? ["free"] : []),
+      null,
+    );
+
+    expect(pickRows(split, new Set()).map(ids)).toEqual([["c1"], ["c2", "c3", "c4"]]);
+    expect(sorted(tidyPicks(before, split, picks))).toEqual(["c2", "c3", "c4"]);
+  });
+
+  it("tidyPicks hands a row no more of a split row's count than the members of it the row holds: c1 and c2 picked with c3 apart, then c3 joins c2 and c1 goes apart, keeps c1 and c2", () => {
+    const lines = [line("c2", 2), line("c3", 3), line("c1", 1)];
+    const keyOf = (apart: string) => (row: TabLine) =>
+      tabLinePortionKey(row, lines, row.id === apart ? ["free"] : []);
+    const before = pickRows(pickGroups(lines, keyOf("c3"), null), new Set());
+    const picks = toggleRow(before[0]!, new Set());
+    const split = pickGroups(lines, keyOf("c1"), null);
+
+    expect(before.map(ids)).toEqual([["c1", "c2"], ["c3"]]);
+    expect(pickRows(split, new Set()).map(ids)).toEqual([["c2", "c3"], ["c1"]]);
+    expect(sorted(tidyPicks(before, split, picks))).toEqual(["c1", "c2"]);
+  });
+
+  it("tidyPicks hands a split row's count past a row the floor fills: 3 Cañas at €5.00, c1 and c2 picked, then c3 made free on €10.00 with €5.00 received, keeps c1 and c3", () => {
+    const lines = [line("c1", 1), line("c2", 2), line("c3", 3)];
+    const before = rowsOf(lines);
+    const picks = setCount(before[0]!, 2, new Set());
+    const after = [line("c1", 1), line("c2", 2), line("c3", 3, { unitPriceGross: "0.00" })];
+    const split = pickGroups(after, keyFor(after), balance("10.00", "5.00"));
+
+    expect(pickRows(split, new Set()).map((row) => [ids(row), row.limit])).toEqual([
+      [["c1", "c2"], 1],
+      [["c3"], 1],
+    ]);
+    expect(sorted(tidyPicks(before, split, picks))).toEqual(["c1", "c3"]);
+  });
+
   it("tidyPicks keeps a row's count when picked members leave the bill: c1 and c2 picked of 4 Cañas, then both moved off, picks c3 and c4", () => {
     const before = rowsOf(fourBeers());
     const picks = setCount(before[0]!, 2, new Set());

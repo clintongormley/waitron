@@ -96,10 +96,10 @@ describe("cancelBelowPaidView: dt-e 1's words", () => {
     );
   });
 
-  it("one Remove per listed discount still held, each named by its discount; a comp's shows its whole name", () => {
+  it("one Remove per listed discount still held, each named by its discount; a comp taking nothing shows its whole name", () => {
     const view = cancelBelowPaidView(
       [fiveOff, tenPercent, freeBurger],
-      held("d-10", "d-free"),
+      [...held("d-10"), { id: "d-free", takes: "0.00" } as unknown as PendingDiscountView],
       "5.00",
       "d-10",
     )!;
@@ -109,6 +109,24 @@ describe("cancelBelowPaidView: dt-e 1's words", () => {
       ["Remove Free on the Burger", "Remove Free on the Burger"],
     ]);
     expect(view.removing).toBe("d-10");
+  });
+
+  it("names a comp by what the bill holds it taking off, as a discount of that amount, in English and Spanish", () => {
+    const takes = [{ id: "d-free", takes: "7.80" } as unknown as PendingDiscountView];
+    const english = cancelBelowPaidView([freeBurger], takes, "5.00", null)!.removals[0]!;
+    setLocale("es-ES");
+    const spanish = cancelBelowPaidView([freeBurger], takes, "5.00", null)!.removals[0]!;
+
+    expect([english.label, english.name, english.removed]).toEqual([
+      "Remove the €7.80 off",
+      "Remove the €7.80 off the Burger",
+      "€7.80 off the Burger removed",
+    ]);
+    expect([spanish.label, spanish.name, spanish.removed].map(plain)).toEqual([
+      "Quitar el descuento de 7,80 €",
+      "Quitar el descuento de 7,80 € en Burger",
+      "Quitado: descuento de 7,80 € en Burger",
+    ]);
   });
 
   it("is null once no listed discount is held", () => {

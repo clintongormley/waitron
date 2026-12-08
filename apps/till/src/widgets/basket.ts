@@ -663,6 +663,15 @@ export class TillBasket extends LitElement {
               ticked: this.selectingLines?.includes(line) ?? false,
               plain: this.counterTicket,
               disabled: this.#rowBlocked(),
+              discounts:
+                this.discounts === null
+                  ? nothing
+                  : discountsUnder(
+                      this.discounts,
+                      [...discountIds.dish, ...discountIds.extras.flat()],
+                      compactSent,
+                      [...discountIds.unclaimed, ...discountIds.extras.flat()],
+                    ),
               below:
                 adjustable !== null && listed !== undefined
                   ? this.#compactSavedActions(line, index, listed, adjustable)
@@ -674,16 +683,7 @@ export class TillBasket extends LitElement {
                 else this.dispatchEvent(draftRowTap(this.store, line, index));
               },
             });
-            return html`${heading}${row}${
-              this.discounts === null
-                ? nothing
-                : discountsUnder(
-                    this.discounts,
-                    [...discountIds.dish, ...discountIds.extras.flat()],
-                    compactSent,
-                    [...discountIds.unclaimed, ...discountIds.extras.flat()],
-                  )
-            }`;
+            return html`${heading}${row}`;
           }
           return renderBasketDishRow({
             heading,
@@ -899,6 +899,7 @@ export class TillBasket extends LitElement {
       listed,
       sent,
       listing,
+      this.discounts?.discounts ?? [],
     );
   }
 
@@ -920,6 +921,7 @@ export class TillBasket extends LitElement {
       listedExtra,
       sent,
       listing,
+      this.discounts?.discounts ?? [],
     );
   }
 

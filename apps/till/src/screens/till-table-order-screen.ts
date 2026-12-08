@@ -9,6 +9,7 @@ import {
   discountFoot,
   discountsUnder,
   dishAndExtraLineIds,
+  NO_DISCOUNTS,
 } from "../widgets/bill-discount-row.js";
 import { renderFlagChoice } from "../widgets/flag-choice.js";
 import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
@@ -116,7 +117,7 @@ import { quantityText, servableDishes, serveListed, trimQuantity } from "../widg
 import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
 import { LastOrdersRead } from "../state/last-orders-read.js";
 import { lastOrdersClosed, menusOffered, sellsFrom } from "../state/ended-menus.js";
-import { servedOfText } from "../widgets/sent-dish-sheet.js";
+import { servedOfText } from "../widgets/dish-format.js";
 import { toWireLineExtras, toWireModifiers, toWireProductIdentity } from "../state/order-line.js";
 import "../widgets/basket.js";
 import { draftSelectBox, draftSelectLabel } from "../widgets/draft-row.js";
@@ -247,6 +248,7 @@ import { billHasUnsent, billUnsentText } from "../state/bill-unsent.js";
 import { apartInSetMenus } from "../state/portion-groups.js";
 import { type SentRow } from "../state/sent-sections.js";
 import {
+  freePickRows,
   pickGroups,
   pickRows,
   pickedLineIds,
@@ -976,6 +978,7 @@ export class TillTableOrderScreen extends LitElement {
   @state() private moveDishesTo: DishDestination | undefined = undefined;
   /** The rows Move dishes last drew, which a re-read's picks are tidied from. */
   #moveDishesDrawn?: DishSources & { rows: readonly PickRow[] };
+  #freePickRows = freePickRows();
   #dishGroups?: { sources: DishSources; groups: PickGroups };
   /** {@link moveDishesTo} while it is offered, as unsaved work last counted it. */
   #moveDishesCounted: DishDestination | undefined;
@@ -3604,7 +3607,12 @@ export class TillTableOrderScreen extends LitElement {
   #payPart(way: PayWay, amount?: string): void {
     const detail: BillPayDetail = {
       way,
-      lines: itemsPayLines(this.lines, (line) => this.#nameForLine(line), this.#setMenus),
+      lines: itemsPayLines(
+        this.lines,
+        (line) => this.#nameForLine(line),
+        this.#setMenus,
+        this.#shownBill?.discounts ?? NO_DISCOUNTS,
+      ),
       ...(amount === undefined ? {} : { amount }),
     };
     this.#dispatch("bill-pay", detail);
@@ -3940,7 +3948,7 @@ export class TillTableOrderScreen extends LitElement {
               </p>
               ${
                 partlyServed(pending.shown)
-                  ? html`<p class="serve-so-far">${servedOfText(pending.shown)}</p>`
+                  ? html`<p class="serve-so-far">${servedOfText(pending.shown, pending.row)}</p>`
                   : nothing
               }
               <div class="split-stepper">
@@ -4624,7 +4632,7 @@ export class TillTableOrderScreen extends LitElement {
     if (this.#splitRows !== undefined && sameSplitInputs(this.#splitRows.inputs, inputs))
       return this.#splitRows.sources;
     const sources = splitSourcesFrom(read, this.bills, this.partyDrafts, this.personId, (lines) =>
-      fallbackPortionKeys({ lines, allergy: inputs.allergy }),
+      fallbackPortionKeys({ lines, allergy: inputs.allergy, discounts: NO_DISCOUNTS }),
     );
     this.#splitRows = { inputs, sources };
     return sources;
@@ -5296,6 +5304,7 @@ export class TillTableOrderScreen extends LitElement {
       balance: this.#balanceShown(),
       allergy: this.#allergy()?.snapshot ?? null,
       setMenus: this.#setMenus,
+      discounts: this.#shownBill?.discounts ?? NO_DISCOUNTS,
     };
   }
 
@@ -5405,6 +5414,7 @@ export class TillTableOrderScreen extends LitElement {
       menuOf: setMenuNameOf(sources.setMenus?.dishes ?? [], sources.lines, (line) =>
         this.#nameForLine(line),
       ),
+      freeOf: this.#freePickRows(this.#dishGroupsFor(sources), sources.lines, sources.discounts),
       money: (amount) => this.#money(amount),
       hasTableTargets: () => this.#tableTargets().length > 0,
       tableName: table === undefined ? undefined : this.#targetTableName(table),

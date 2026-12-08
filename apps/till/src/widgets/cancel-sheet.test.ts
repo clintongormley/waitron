@@ -3,7 +3,8 @@ import { page, userEvent } from "vitest/browser";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import type { CancellationRead } from "../api/line-cancel-types.js";
 import type { CancelItemChoice } from "../state/cancel-answers.js";
-import { setLocale, t } from "../i18n/t.js";
+import { es } from "../i18n/strings.js";
+import { fill, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { TillCancelSheet } from "./cancel-sheet.js";
 import "./cancel-sheet.js";
@@ -240,6 +241,36 @@ it("a reason needing a note steps to a few words, which sends the trimmed note",
   await tap(el, "[data-few-words-confirm]");
   expect(calls).toMatchObject([{ outcome: "remove_charge", reasonId: "other", note: "burnt" }]);
 });
+
+it.each(["en", "es"] as const)(
+  "names a measured dish with its unit on the reasons' Back and the few words' confirm (%s)",
+  async (locale) => {
+    setLocale(locale);
+    const read = consent();
+    read.context.components[0]!.quantity = "250.000";
+    read.context.components[0]!.kitchenQuantity = "250.000";
+    const { el } = await mount({
+      consent: read,
+      name: "Juice",
+      wholeLine: true,
+      unitName: { en: "ml", es: "ml" },
+    });
+    await tap(el, answer("cancel.started_no_charge"));
+    expect(sheet(el).backLabel).toBe(
+      fill(t("cancel.answer_back"), {
+        answer: t("cancel.started_no_charge"),
+        n: "250 ml",
+        dish: "Juice",
+      }),
+    );
+    await tap(el, '[data-reason="other"]');
+    expect(root(el).querySelector("[data-few-words-confirm]")!.textContent!.trim()).toBe(
+      locale === "en"
+        ? "Cancel 250 ml Juice"
+        : fill(es["cancel.confirm"], { n: "250 ml", dish: "Juice" }),
+    );
+  },
+);
 
 it("asks for the reasons when it steps to them before they have loaded", async () => {
   const { el, events } = await mount({ reasons: null });

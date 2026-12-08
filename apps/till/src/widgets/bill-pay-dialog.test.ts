@@ -1082,6 +1082,38 @@ describe("till-bill-pay-dialog: paying for items", () => {
     expect(text(next())).toContain(money("34.00"));
   });
 
+  it("A1762: the whole bill's review lists and counts a free dish beside the one ticked", async () => {
+    const croquette = (lineNo: number, owed?: string): PayLine => ({
+      lineNo,
+      lineId: `line-${lineNo}`,
+      name: "Croquettes",
+      quantity: "1",
+      total: "3.33",
+      unitTotal: null,
+      ...(owed === undefined ? {} : { owed }),
+    });
+    const el = await mount({
+      quiet: true,
+      cardReader: "simulator",
+      lines: [croquette(1, "0.00"), croquette(2)],
+    });
+    await pick(el, "line", "2");
+    await showCardQuote(el, "3.33");
+    const next = button(el, "[data-items-continue]");
+    expect(text(next)).toContain("Pay for 2 dishes");
+    await click(el, "[data-items-continue]");
+    expect(
+      [
+        ...root(el).querySelectorAll<HTMLElementTagNameMap["wt-dish-pick-row"]>(
+          "[data-items-review] wt-dish-pick-row",
+        ),
+      ].map((row) => [row.label, row.amount]),
+    ).toEqual([
+      ["Croquettes", t("comp.free")],
+      ["Croquettes", money("3.33")],
+    ]);
+  });
+
   it("can price a new pick after the selected dish leaves the bill during separate-machine entry", async () => {
     const el = await mount({ quiet: true, cardReader: "none", takesManualCard: true });
     await pick(el, "line", "1");
@@ -1306,6 +1338,27 @@ describe("till-bill-pay-dialog: paying for items", () => {
 
     expect(scope(el)).not.toContain(money("44.00"));
     expect(scope(el)).toBe(fill(t("bill_pay.scope_items_unpriced"), { items: "Paella, Beer ×3" }));
+  });
+
+  it("A1762: names a free dish too when the dishes chosen beside it are the whole bill", async () => {
+    const croquette = (lineNo: number, name: string, owed?: string): PayLine => ({
+      lineNo,
+      lineId: `line-${lineNo}`,
+      name,
+      quantity: "1",
+      total: "3.33",
+      unitTotal: null,
+      ...(owed === undefined ? {} : { owed }),
+    });
+    const el = await mount({
+      lines: [croquette(1, "Croquettes", "0.00"), croquette(2, "Bravas"), croquette(3, "Olives")],
+    });
+    await pick(el, "line", "2");
+    expect(scope(el)).toBe(fill(t("bill_pay.scope_items_unpriced"), { items: "Bravas" }));
+    await pick(el, "line", "3");
+    expect(scope(el)).toBe(
+      fill(t("bill_pay.scope_items_unpriced"), { items: "Croquettes, Bravas, Olives" }),
+    );
   });
 
   it("asks for chosen whole lines, and for fewer units of a line by their count", async () => {
