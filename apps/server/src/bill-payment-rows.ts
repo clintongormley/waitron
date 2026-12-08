@@ -204,7 +204,7 @@ export async function refuseBillHoldingMoney(
 }
 /** The money each received payment of an issued bill has kept, the payments of its advances
  * aside: an advance's money is on its own ticket, and the bill's amount due has it taken off.
- * `money` holds the bill's payments, and may hold other bills'. */
+ * The {@link HeldMoney} given may hold other bills' payments too; only `workingOrderId`'s count. */
 function keptByIssuedBill({ held, advances }: HeldMoney, workingOrderId: string): Decimal[] {
   return held
     .filter(

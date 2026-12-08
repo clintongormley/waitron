@@ -42,7 +42,7 @@ async function partyBill(billId: string) {
   );
 }
 
-/** What the unpaid departure, the meal end and the close of day count the printed bill as owing. */
+/** What the unpaid departure counts the printed bill as owing ({@link stillOwedOnIssuedBill}). */
 async function boxStillOwed(billId: string, amountDue: string): Promise<string> {
   return inTx(venue(), async (tx) =>
     (await stillOwedOnIssuedBill(tx, billId, decimal(amountDue))).toString(),

@@ -160,9 +160,9 @@ export interface PartyBill {
   /** Its sale's total plus its correctives, whether or not the bill has been paid, or 0.00 once the
    * sale is voided; absent while no sale is filed. */
   amountDue?: string;
-  /** What an open or placed bill with a filed sale still owes, as the unpaid departure, the meal
-   * end and the close of day count it ({@link stillOwedOf}): its amount due less what its own
-   * payments kept, below zero when they kept more. Absent on any other bill. */
+  /** What an open or placed bill with a filed sale still owes, as the unpaid departure counts it
+   * ({@link stillOwedOf}): its amount due less what its own payments kept, below zero when they
+   * kept more. Absent on any other bill. */
   stillOwed?: string;
   /** The bill was closed as a deferred payment: the customer pays outside Waitron. */
   deferred?: true;
@@ -730,7 +730,7 @@ export async function readPartyBills(
             invoiceNumber: formatInvoiceNumber(sale.code, sale.number),
             correctives: correctives.get(sale.id) ?? [],
             amountDue: due!,
-            ...(owing && { stillOwed: stillOwedOf(money, bill.workingOrderId, due!) }),
+            ...(owing ? { stillOwed: stillOwedOf(money, bill.workingOrderId, due!) } : {}),
           }),
       ...(bill.deferred === undefined ? {} : { deferred: bill.deferred }),
       ...(sale !== undefined && reissuedTo.get(sale.id) != null

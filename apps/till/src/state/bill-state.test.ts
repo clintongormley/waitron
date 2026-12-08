@@ -324,7 +324,7 @@ describe("stillOwed", () => {
     ).toBe("15.58");
   });
 
-  it("a credited presented bill holding a part payment owes its amount due less what it received", () => {
+  it("a credited presented bill holding a part payment reads the box's figure, 13.00", () => {
     expect(
       stillOwed(
         bill({
@@ -364,12 +364,12 @@ describe("stillOwed", () => {
   describe("a printed bill with a €20.00 deposit taken off its receipt", () => {
     const printed = printedWithAdvance("52.00");
 
-    it("control: the same bill with its 20.00 paid in part on the table's receipt still owes 52.00", () => {
+    it("the same bill paid in part on the table's receipt reads the box's 52.00", () => {
       const paidOnReceipt: PartyBill = { ...printed, amountDue: "72.00" };
       expect(stillOwed(paidOnReceipt)).toBe("52.00");
     });
 
-    it("still owes 52.00, not the deposit taken off twice (Record unpaid departure's amount)", () => {
+    it("reads the box's 52.00 (Record unpaid departure's amount)", () => {
       expect(stillOwed(printed)).toBe("52.00");
     });
   });
@@ -377,11 +377,11 @@ describe("stillOwed", () => {
   describe("a printed bill with a €50.00 deposit, over half of it, taken off its receipt", () => {
     const printed = printedWithAdvance("22.00");
 
-    it("still owes 22.00, not below zero", () => {
+    it("reads the box's 22.00", () => {
       expect(stillOwed(printed)).toBe("22.00");
     });
 
-    it("with €10.00 then paid on its printed receipt, still owes 12.00", () => {
+    it("with €10.00 then paid on its printed receipt, reads the box's 12.00", () => {
       expect(stillOwed({ ...printed, outstanding: "12.00", stillOwed: "12.00" })).toBe("12.00");
     });
   });
@@ -427,7 +427,7 @@ describe("stillOwed", () => {
     expect(owesPayment(printed)).toBe(false);
   });
 
-  it("a printed bill paid a €5.00 deposit and €10.00, then corrected up by 2.20, is still 2.80 overpaid and not one to pay", () => {
+  it("a printed bill paid a €5.00 deposit and €10.00, then corrected up by 2.20, reads the box's 2.80 below zero and is not one to pay", () => {
     const printed = overpaidPrinted({
       correctives: ["R/1"],
       amountDue: "7.20",
