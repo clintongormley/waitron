@@ -11,7 +11,13 @@ import { payments, type RefundAnswer } from "@waitron/payments";
 import { liftPaymentGuard } from "@waitron/payments/src/testing/lift-payment-guard.js";
 import { clockAtIso, closeBillOnNextDay, filedFor } from "./testing/later-sale-date-fixture.js";
 import { printOrderForTest } from "./testing/issue-order.js";
-import { expectRefused, serve as serveDishes, split } from "./testing/split-after-print-fixture.js";
+import {
+  creditsOf,
+  expectRefused,
+  invoiceOf,
+  serve as serveDishes,
+  split,
+} from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { readBillEditState, readPartyBillIds } from "./bill-editing.js";
@@ -1328,7 +1334,7 @@ describe("Reopen bill on an overpaid printed bill", () => {
     );
   });
 
-  it("reopens for a waiter once a manager approves", async () => {
+  it("reopens for a waiter once a manager approves, the manager authorizing the credit", async () => {
     const billId = await overpaidPrinted();
 
     const reopened = await split(venue, billId, venue.cookie, venue.app, {
@@ -1339,5 +1345,8 @@ describe("Reopen bill on an overpaid printed bill", () => {
     expect(await statusOf(venue, billId)).toBe("abandoned");
     const newBill = reopened.json.billId as string;
     expect(await balanceOf(newBill)).toMatchObject({ status: "open", overpaid: "5.00" });
+    const [corrective] = await creditsOf(venue, (await invoiceOf(venue, billId)).id);
+    expect(venue.operatorId).not.toBe(venue.adminId);
+    expect(corrective!.authorizedBy).toBe(venue.adminId);
   });
 });

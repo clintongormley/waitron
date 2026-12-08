@@ -123,8 +123,9 @@ export async function refuseReopen(
 /**
  * {@link splitAfterPrint} inside the caller's issuance transaction. The new bill, open, names the
  * printed one in `reopened_from` and holds copies of its dishes, so `authorizeReopenedCredit` files
- * the whole credit for the session's person without `sale.rectify`. `operator.override`, checked
- * under `operator.attempts`, may supply `sale.refund` for a printed bill paid over its total.
+ * the whole credit without `sale.rectify`, for the session's person or the approver whose
+ * `operator.override`, checked under `operator.attempts`, supplied `sale.refund` for a printed bill
+ * paid over its total; the session's person stays the operator.
  */
 export async function reopenToSplitIn(
   tx: Transaction,
@@ -137,12 +138,16 @@ export async function reopenToSplitIn(
 ): Promise<ReopenedBill> {
   const { partyId, invoice, unserved } = await refuseReopen(tx, deps, cfg, id, read, stop);
   // Reopening frees what the bill holds over its total, which a direct refund needs `sale.refund` for.
-  if ((await excessOnIssuedSale(tx, id)) !== undefined)
-    await authorize(
-      tx,
-      { sessionId: operator.sessionId, permission: "sale.refund", override: operator.override },
-      operator.attempts,
-    );
+  const approvedBy =
+    (await excessOnIssuedSale(tx, id)) === undefined
+      ? undefined
+      : (
+          await authorize(
+            tx,
+            { sessionId: operator.sessionId, permission: "sale.refund", override: operator.override },
+            operator.attempts,
+          )
+        ).authorizedBy;
   const opened = await openSplitBill(tx, cfg, id, partyId, invoice.id);
   const started = await stopHeldDishes(tx, cfg, id, unserved);
   const correctiveId = await creditWholeInvoice(
@@ -150,7 +155,7 @@ export async function reopenToSplitIn(
     deps,
     cfg,
     invoice,
-    { reopenedBillId: opened.billId, tillSessionId: operator.sessionId },
+    { reopenedBillId: opened.billId, tillSessionId: operator.sessionId, approvedBy },
     { reason: "other", personId: operator.personId },
   );
   await abandonPlacedOrder(tx, cfg, id);
