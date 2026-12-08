@@ -5179,6 +5179,35 @@ describe("dashboard-app", () => {
       .toBe(fill("appearance.edit_theme_heading", { name: "Terrace" }));
   });
 
+  it("links the saved theme already open in Look when its draft is unchanged", async () => {
+    const { row, clickLook } = await linkedThemes();
+    await clickLook("edit");
+    expect(location.pathname).toBe("/appearance");
+    await userEvent.click(row("courtyard")!);
+    await expect.poll(() => location.pathname).toBe("/appearance/theme/courtyard");
+  });
+
+  it("Back and Discard leave the edited saved theme with one browser move", async () => {
+    const { question, look, row, squareCorners } = await linkedThemes();
+    const guard = navigationGuardFor(window)!;
+    await guard.write("/appearance#themes-card");
+    const listPosition = guard.position;
+    await userEvent.click(row("courtyard")!);
+    await expect.poll(() => location.pathname).toBe("/appearance/theme/courtyard");
+    await squareCorners();
+
+    const back = vi.spyOn(history, "back");
+    history.back();
+    await expect.poll(() => question.open).toBe(true);
+    await userEvent.click(
+      question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!,
+    );
+    await expect.poll(() => look()?.querySelector("form")).toBeNull();
+    await expect.poll(() => location.pathname).toBe("/appearance");
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(guard.position).toEqual(listPosition);
+  });
+
   it("keeps the active draft without a leave question when its saved row is clicked", async () => {
     const { question, row, clickLook, squareCorners } = await linkedThemes();
     await clickLook("edit");

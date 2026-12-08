@@ -623,6 +623,16 @@ describe("the page opens the Look card's editor from the Themes card", () => {
     },
   );
 
+  it("clears the linked editor when the right to edit is removed", async () => {
+    history.replaceState(null, "", "/appearance/theme/t-xmas");
+    const { el } = await mountBoth();
+    await expect.poll(() => heading(el)).toBe("Edit theme: Christmas");
+    el.canEdit = false;
+    await expect.poll(() => location.pathname).toBe("/appearance");
+    expect(lookQ(el, "form")).toBeNull();
+    expect(text(q(el, "wt-notice"))).toBe("You don’t have permission to edit this theme.");
+  });
+
   it("keeps a copied theme address on a read failure and opens it after Retry", async () => {
     history.replaceState(null, "", "/appearance/theme/t-xmas");
     const { api } = stubApi([json({ error: { code: "permission.denied" } }, 403), json(BOTH)]);
