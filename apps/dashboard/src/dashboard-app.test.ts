@@ -12807,6 +12807,9 @@ describe("Access roles item addresses", () => {
     const root = accessRoles(el)!.shadowRoot!;
     const control = (name: string) =>
       root.querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-test="${name}"]`);
+    const deleteDialog = () => root.querySelector("wt-delete-dialog");
+    const deleteConfirm = () =>
+      deleteDialog()?.shadowRoot?.querySelector<HTMLElement>('[data-test="delete-confirm"]');
     const editor = () => root.querySelector('[data-test="editor"]');
     const row = () =>
       root
@@ -12824,7 +12827,7 @@ describe("Access roles item addresses", () => {
       await userEvent.fill(field.shadowRoot!.querySelector("input")!, value);
       return field;
     };
-    return { el, root, control, editor, row, open, changeName, getMe };
+    return { el, root, control, deleteDialog, deleteConfirm, editor, row, open, changeName, getMe };
   }
 
   it("keeps Access roles Back and Forward after rechecking the session", async () => {
@@ -13078,17 +13081,27 @@ describe("Access roles item addresses", () => {
     async (kind) => {
       const pending = deferred<{ id: string }>();
       const write = vi.fn(() => pending.promise);
-      const { el, root, control, editor, open, changeName } = await mountRoles({
-        createAccessRole: write,
-        deleteAccessRole: async () => {
-          await write();
-          return { removedFrom: 2 };
-        },
-      });
+      const { el, root, control, deleteDialog, deleteConfirm, editor, open, changeName } =
+        await mountRoles({
+          createAccessRole: write,
+          deleteAccessRole: async () => {
+            await write();
+            return { removedFrom: 2 };
+          },
+        });
+      const question = () =>
+        kind === "copy"
+          ? root.querySelector("wt-dialog")
+          : deleteDialog()?.open
+            ? deleteDialog()
+            : null;
       await open();
       await userEvent.click(control(kind)!);
       if (kind === "copy") await changeName("copy-name", "Accounts team");
-      await userEvent.click(control(`${kind}-confirm`)!);
+      await expect
+        .poll(() => (kind === "copy" ? control("copy-confirm") : deleteConfirm()))
+        .toBeTruthy();
+      await userEvent.click((kind === "copy" ? control("copy-confirm") : deleteConfirm())!);
       await expect.poll(() => write.mock.calls.length).toBe(1);
       const guard = navigationGuardFor(window)!;
       const restore = vi.spyOn(history, "go");
@@ -13097,13 +13110,13 @@ describe("Access roles item addresses", () => {
         await expect.poll(() => restore).toHaveBeenCalledWith(1);
         await expect.poll(() => guard.hasPendingNavigation).toBe(false);
         expect(location.pathname).toBe(rolePath);
-        expect(root.querySelector("wt-dialog")?.open).toBe(true);
+        expect(question()?.open).toBe(true);
         expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
       } finally {
         restore.mockRestore();
         pending.resolve({ id: "copy" });
       }
-      await expect.poll(() => root.querySelector("wt-dialog")).toBeNull();
+      await expect.poll(question).toBeNull();
       if (kind === "copy") {
         expect(location.pathname).toBe(rolePath);
         history.back();
@@ -13119,13 +13132,14 @@ describe("Access roles item addresses", () => {
       .fn()
       .mockResolvedValueOnce(roles)
       .mockImplementation(() => refresh.promise);
-    const { control, editor, open, root } = await mountRoles({
+    const { control, deleteConfirm, editor, open, root } = await mountRoles({
       listAccessRoles,
       deleteAccessRole: vi.fn().mockResolvedValue({ removedFrom: 2 }),
     });
     await open();
     await userEvent.click(control("delete")!);
-    await userEvent.click(control("delete-confirm")!);
+    await expect.poll(deleteConfirm).toBeTruthy();
+    await userEvent.click(deleteConfirm()!);
     await expect.poll(() => location.pathname).toBe(listPath);
     await expect.poll(() => listAccessRoles.mock.calls.length).toBe(2);
     const index = navigationGuardFor(window)!.position.index;
@@ -13170,6 +13184,27 @@ describe("Access roles item addresses", () => {
       .toBe(codeMessage("role.not_found"));
     expect(location.pathname).toBe(listPath);
     expect(editor()).toBeNull();
+  });
+
+  it("returns to the list address when a list update closes the role's delete question and editor", async () => {
+    const liveData = new LiveData();
+    const listAccessRoles = vi
+      .fn()
+      .mockResolvedValueOnce(roles)
+      .mockResolvedValue(accessRoleChoices);
+    const { control, deleteDialog, editor, open } = await mountRoles({
+      liveData,
+      listAccessRoles,
+    });
+    await open();
+    await userEvent.click(control("delete")!);
+    await expect.poll(() => deleteDialog()?.open).toBe(true);
+    liveData.invalidate([{ type: "roles" }]);
+    await expect.poll(() => listAccessRoles.mock.calls.length).toBe(2);
+    await liveData.settled([JSON.stringify(["listAccessRoles", []])]);
+    await expect.poll(editor).toBeNull();
+    expect(deleteDialog()?.open).toBe(false);
+    await expect.poll(() => location.pathname).toBe(listPath);
   });
 
   it("leaves a pending Access role Reload and ignores its late answer", async () => {

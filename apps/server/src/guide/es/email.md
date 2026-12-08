@@ -154,8 +154,8 @@ esos ajustes para esa dirección.
 
 ## Quita un servidor de correo {#remove}
 
-Con **Gestionar servidores** (Admin de forma predeterminada), elige **Quitar servidor de correo** y lee la confirmación. **Parar** conserva
-los ajustes. Al quitar el servidor también se borran sus datos de acceso; introdúcelos de nuevo
+Con **Gestionar servidores** (Admin de forma predeterminada), elige **Quitar servidor de correo**, lee la confirmación y elige **Quitar**.
+**Cancelar** conserva los ajustes. Al quitar el servidor también se borran sus datos de acceso; introdúcelos de nuevo
 si lo configuras más adelante.
 
 En un servidor de producción, conserva un servidor de correo para enviar recibos, el informe diario

@@ -20,6 +20,7 @@ import { wallTime } from "./rota-format.js";
 import { t } from "./strings.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-dialog.js";
+import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -47,9 +48,6 @@ export class ShiftEditDialog extends LitElement {
         gap: var(--wt-space-4);
         padding-block: var(--wt-space-3);
       }
-      .note {
-        color: var(--wt-color-warning);
-      }
     `,
   ];
   @property({ type: Boolean }) open = false;
@@ -65,6 +63,7 @@ export class ShiftEditDialog extends LitElement {
   readonly #feedback = new FormFeedback(this);
   @state() private refusal?: { code: string; field?: string };
   @state() private confirmation?: "delete" | "save";
+  @state() private deleteError = "";
   private identity?: object;
   private subject = "";
   private baseline: Draft = empty();
@@ -97,6 +96,7 @@ export class ShiftEditDialog extends LitElement {
       this.#feedback.reset();
       this.refusal = undefined;
       this.confirmation = undefined;
+      this.deleteError = "";
       const shift = this.week.shifts.find((s) => s.shiftId === this.shiftId);
       this.draft = shift
         ? {
@@ -263,16 +263,51 @@ export class ShiftEditDialog extends LitElement {
     const identity = this.identity;
     this.busy = true;
     this.refusal = undefined;
+    this.deleteError = "";
     try {
       await this.api.removeRotaShift(this.shiftId);
       if (identity !== this.identity) return;
       this.open = false;
       this.emit("shift-saved");
     } catch (error) {
-      if (identity === this.identity) this.refusal = { code: codeOf(error) };
+      if (identity === this.identity) this.deleteError = codeMessage(codeOf(error));
     } finally {
       if (identity === this.identity) this.busy = false;
     }
+  }
+  private renderDeleteConfirmation() {
+    return html`<wt-delete-dialog
+      open
+      .impact=${{ target: { id: this.shiftId!, name: "" }, ends: [], removes: [], refusals: [] }}
+      .copy=${{
+        heading: t("staffing.shift.delete_question"),
+        summary: () => ({
+          sentence: "",
+          paragraphs: this.hasSwap() ? [t("staffing.shift.swap_delete")] : [],
+          ends: [],
+          irreversible: t("staffing.shift.delete_irreversible"),
+        }),
+        ends: "",
+        refusals: "",
+        cancel: t("staffing.role.cancel"),
+        confirm: t("staffing.grid.delete"),
+        retry: "",
+        loading: "",
+        refusal: () => "",
+      }}
+      .dismissible=${!this.busy}
+      .submitting=${this.busy}
+      .actionError=${this.deleteError}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        this.confirmation = undefined;
+        this.deleteError = "";
+      }}
+      @wt-delete-confirm=${(event: Event) => {
+        event.stopPropagation();
+        void this.deleteShift();
+      }}
+    ></wt-delete-dialog>`;
   }
   override render(): unknown {
     if (!this.open) return nothing;
@@ -381,17 +416,14 @@ export class ShiftEditDialog extends LitElement {
           </wt-form-actions>
         </wt-modal>
         <wt-dialog
-          .open=${!!this.confirmation}
-          heading=${t(this.confirmation === "delete" ? "staffing.shift.delete_heading" : "staffing.shift.swap_heading")}
+          .open=${this.confirmation === "save"}
+          heading=${t("staffing.shift.swap_heading")}
           .dismissible=${!this.busy}
           @wt-close=${() => {
             if (!this.busy) this.confirmation = undefined;
           }}
         >
-          <p>
-            ${t(this.confirmation === "delete" ? "staffing.shift.delete_question" : "staffing.shift.swap_changed")}
-          </p>
-          ${this.confirmation === "delete" && this.hasSwap() ? html`<p class="note">${t("staffing.shift.swap_delete")}</p>` : nothing}
+          <p>${t("staffing.shift.swap_changed")}</p>
           <wt-form-actions slot="footer">
             <wt-button
               slot="cancel"
@@ -405,15 +437,14 @@ export class ShiftEditDialog extends LitElement {
             <wt-button
               data-test="confirm"
               @click=${() => {
-                const kind = this.confirmation;
                 this.confirmation = undefined;
-                if (kind === "delete") void this.deleteShift();
-                else void this.save(true);
+                void this.save(true);
               }}
-              >${t(this.confirmation === "delete" ? "staffing.grid.delete" : "staffing.role.save")}</wt-button
+              >${t("staffing.role.save")}</wt-button
             >
           </wt-form-actions>
-        </wt-dialog>`,
+        </wt-dialog>
+        ${this.confirmation === "delete" ? this.renderDeleteConfirmation() : nothing}`,
     );
   }
 }

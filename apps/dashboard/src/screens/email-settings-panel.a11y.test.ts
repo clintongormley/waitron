@@ -126,11 +126,12 @@ describe.each(["light", "dark"] as const)("email settings in %s", (theme) => {
       if (state === "remove" || state === "remove-refused") {
         el.shadowRoot!.querySelector<HTMLElement>("[data-test=remove]")!.click();
         await el.updateComplete;
-        await el.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
+        const dialog = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+        await dialog.updateComplete;
         if (state === "remove-refused") {
-          el.shadowRoot!.querySelector<HTMLElement>("[data-test=remove-confirm]")!.click();
+          dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-confirm]")!.click();
           await vi.waitFor(() =>
-            expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).not.toBe(""),
+            expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).not.toBe(""),
           );
         }
       }

@@ -136,7 +136,7 @@ Continue becomes available after the mail server accepts a test of those setting
 
 ## Remove a mail server {#remove}
 
-With **Manage boxes** (Admin by default), choose **Remove mail server** and read the confirmation. **Stop** keeps the settings.
+With **Manage boxes** (Admin by default), choose **Remove mail server**, read the confirmation and choose **Remove**. **Cancel** keeps the settings.
 Removing the mail server clears its saved login details too; enter them again if you set it up later.
 
 On a production box, keep a mail server for receipt email, the daily report and monthly Hours

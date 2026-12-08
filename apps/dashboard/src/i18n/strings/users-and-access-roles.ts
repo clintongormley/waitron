@@ -21,6 +21,7 @@ export const catalanUsersAndAccessRoles = {
   "access_roles.copy_dialog": "Copia el rol…",
   "access_roles.copy_name": "Nom del rol nou",
   "access_roles.delete": "Elimina el rol",
+  "access_roles.delete_question": "Vols eliminar {role}?",
   "access_roles.delete_message": "{count} persones tenen el rol {role}. Si l’elimines, el perdran.",
   "access_roles.load_error": "No s’han pogut carregar els rols d’accés.",
   "access_roles.empty": "No hi ha cap rol d’accés.",

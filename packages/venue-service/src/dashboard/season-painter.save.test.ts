@@ -236,7 +236,7 @@ it("the business-day start changing has its own message, and the draft stays", a
   const { painter, writes } = await mount(withBar(), [{ code: "hours.clock_changed" }]);
   await drag(painter, "3", 7 * 60, 9 * 60);
   await save(painter, writes);
-  expect(frame(painter).refusal).toBe("The business-day start changed. Reload hours.");
+  expect(frame(painter).refusal).toBe("The business-day start changed.");
   expect(painter.edited()).toEqual({ departments: ["d1"], zones: [] });
 });
 
@@ -311,7 +311,7 @@ it("a Save refusal replaces a removal notice, and a save clears one", async () =
   await settle(painter);
   expect(frame(painter).refusal).toBe("Terrace was removed; its changes were dropped.");
   await save(painter, writes);
-  expect(frame(painter).refusal).toBe("The business-day start changed. Reload hours.");
+  expect(frame(painter).refusal).toBe("The business-day start changed.");
   await save(painter, writes);
   expect(frame(painter).refusal).toBe("");
 });

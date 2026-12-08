@@ -183,6 +183,16 @@ export const grid = (el: SpecialDayPainter) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["paint-grid"]>("paint-grid")!;
 export const part = <T extends HTMLElement = HTMLElement>(el: SpecialDayPainter, test: string) =>
   el.shadowRoot!.querySelector<T>(`[data-test="${test}"]`);
+export const deleteDialog = (el: SpecialDayPainter) =>
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-delete-dialog"]>(
+    "wt-delete-dialog[data-test=delete-special-day]",
+  );
+export const deletePart = (el: SpecialDayPainter, test: string) =>
+  deleteDialog(el)?.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    `[data-test="${test}"]`,
+  ) ?? null;
+export const deleteRefusal = (el: SpecialDayPainter) =>
+  deleteDialog(el)?.shadowRoot!.querySelector("wt-form-actions")?.error ?? "";
 export async function pick(el: SpecialDayPainter, value: string) {
   el.shadowRoot!.querySelector("[name=department]")!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),

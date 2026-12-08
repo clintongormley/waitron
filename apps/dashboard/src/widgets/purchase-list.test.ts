@@ -1,5 +1,6 @@
 import { useLocale } from "../testing/locale-setup.js";
 import { afterEach, describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import { regimeName } from "../i18n/domain.js";
@@ -9,6 +10,19 @@ import { PurchaseList } from "./purchase-list.js";
 useLocale("es-ES");
 
 afterEach(cleanupWidgets);
+
+function tokenColour(root: ShadowRoot, token: string): string {
+  const probe = document.createElement("span");
+  probe.style.color = `var(${token})`;
+  root.append(probe);
+  const colour = getComputedStyle(probe).color;
+  probe.remove();
+  return colour;
+}
+
+function dangerColour(root: ShadowRoot): string {
+  return tokenColour(root, "--wt-color-danger");
+}
 
 function invoice(overrides: Partial<PurchaseInvoice> = {}): PurchaseInvoice {
   return {
@@ -28,6 +42,57 @@ function invoice(overrides: Partial<PurchaseInvoice> = {}): PurchaseInvoice {
 }
 
 describe("purchase-list", () => {
+  it("keeps a row's Delete secondary at rest and turns it red only on hover", async () => {
+    const { el } = await mountWidget<PurchaseList>("dashboard-purchase-list", {
+      invoices: [invoice()],
+    });
+    const trigger = el.shadowRoot!.querySelector<HTMLElement & { variant: string }>(
+      "[data-test=delete-pi-1]",
+    )!;
+    expect(trigger.variant).toBe("secondary");
+    const inner = trigger.shadowRoot!.querySelector("button")!;
+    const red = dangerColour(trigger.shadowRoot!);
+    expect(getComputedStyle(inner).borderTopColor).not.toBe(red);
+    expect(getComputedStyle(inner).color).not.toBe(red);
+    await userEvent.hover(inner);
+    expect(getComputedStyle(inner).borderTopColor).toBe(red);
+    expect(getComputedStyle(inner).color).toBe(red);
+  });
+
+  it("keeps a row's Edit secondary at rest and gives it the primary accent on hover", async () => {
+    const { el } = await mountWidget<PurchaseList>("dashboard-purchase-list", {
+      invoices: [invoice()],
+    });
+    const trigger = el.shadowRoot!.querySelector<HTMLElement & { variant: string }>(
+      "[data-test=edit-pi-1]",
+    )!;
+    expect(trigger.variant).toBe("secondary");
+    const inner = trigger.shadowRoot!.querySelector("button")!;
+    const primary = tokenColour(trigger.shadowRoot!, "--wt-color-primary");
+    const primaryText = tokenColour(trigger.shadowRoot!, "--wt-color-primary-text");
+    const red = dangerColour(trigger.shadowRoot!);
+    expect(getComputedStyle(inner).borderTopColor).not.toBe(primary);
+    await userEvent.hover(inner);
+    expect(getComputedStyle(inner).borderTopColor).toBe(primary);
+    expect(getComputedStyle(inner).color).toBe(primaryText);
+    expect(getComputedStyle(inner).borderTopColor).not.toBe(red);
+    expect(getComputedStyle(inner).color).not.toBe(red);
+  });
+
+  it("draws a row's Edit and Delete at one shared minimum width", async () => {
+    const { el } = await mountWidget<PurchaseList>("dashboard-purchase-list", {
+      invoices: [invoice()],
+    });
+    const edit = el.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-pi-1]")!;
+    const remove = el.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-pi-1]")!;
+    expect(edit.textContent!.trim().length).not.toBe(remove.textContent!.trim().length);
+    for (const button of [edit, remove]) {
+      expect(getComputedStyle(button).minWidth).toMatch(/^[1-9][\d.]*px$/);
+    }
+    expect(getComputedStyle(edit).minWidth).toBe(getComputedStyle(remove).minWidth);
+    expect(edit.getBoundingClientRect().width).toBe(remove.getBoundingClientRect().width);
+  });
+
   it("renders one wt-card row per invoice", async () => {
     const invoices = [invoice({ id: "a" }), invoice({ id: "b" }), invoice({ id: "c" })];
     const { el } = await mountWidget<PurchaseList>("dashboard-purchase-list", { invoices });
@@ -127,95 +192,18 @@ describe("purchase-list", () => {
     return el.shadowRoot!.querySelector<HTMLElement>(`[data-test=delete-${id}]`)!;
   }
 
-  it("does NOT emit delete-purchase on the first click; the row arms instead", async () => {
+  it("emits delete-purchase with the pressed row's invoice id on one press, keeping its label", async () => {
     const { el } = await mountWidget<PurchaseList>("dashboard-purchase-list", {
-      invoices: [invoice({ id: "pi-7" })],
+      invoices: [invoice({ id: "a" }), invoice({ id: "b", supplierInvoiceNumber: "B-2" })],
     });
-    let fired = false;
-    el.addEventListener("delete-purchase", () => (fired = true));
-    del(el, "pi-7").click();
+    const deleted: unknown[] = [];
+    el.addEventListener("delete-purchase", (event) => deleted.push((event as CustomEvent).detail));
+    del(el, "b").click();
     await el.updateComplete;
-    expect(fired).toBe(false);
-    const control = del(el, "pi-7");
-    expect(control.textContent!.trim()).toBe(t("purchase.delete_confirm", "es-ES"));
-    expect(control.getAttribute("aria-label")).toContain(t("purchase.delete_confirm", "es-ES"));
-    expect(control.getAttribute("data-armed")).toBe("true");
-  });
-
-  it("emits delete-purchase with the invoice id on the SECOND (confirming) click", async () => {
-    const { el } = await mountWidget<PurchaseList>("dashboard-purchase-list", {
-      invoices: [invoice({ id: "pi-7" })],
-    });
-    const detail = new Promise<{ id: string }>((resolve) =>
-      el.addEventListener("delete-purchase", (e) => resolve((e as CustomEvent).detail)),
-    );
-    del(el, "pi-7").click(); // arm
-    await el.updateComplete;
-    del(el, "pi-7").click(); // confirm
-    expect((await detail).id).toBe("pi-7");
-    await el.updateComplete;
-    const control = del(el, "pi-7");
+    expect(deleted).toEqual([{ id: "b" }]);
+    const control = del(el, "b");
     expect(control.textContent!.trim()).toBe(t("purchase.delete", "es-ES"));
-    expect(control.getAttribute("data-armed")).toBeNull();
-  });
-
-  it("disarms a row when another row's Delete is clicked (only one armed at a time)", async () => {
-    const { el } = await mountWidget<PurchaseList>("dashboard-purchase-list", {
-      invoices: [invoice({ id: "a" }), invoice({ id: "b" })],
-    });
-    let fired = false;
-    el.addEventListener("delete-purchase", () => (fired = true));
-    del(el, "a").click(); // arm a
-    await el.updateComplete;
-    del(el, "b").click(); // arms b, disarms a — no emit
-    await el.updateComplete;
-    expect(fired).toBe(false);
-    expect(del(el, "a").getAttribute("data-armed")).toBeNull();
-    expect(del(el, "b").getAttribute("data-armed")).toBe("true");
-  });
-
-  it("disarms an armed row when its Edit control is clicked", async () => {
-    const { el } = await mountWidget<PurchaseList>("dashboard-purchase-list", {
-      invoices: [invoice({ id: "pi-7" })],
-    });
-    del(el, "pi-7").click(); // arm
-    await el.updateComplete;
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-pi-7]")!.click();
-    await el.updateComplete;
-    expect(del(el, "pi-7").getAttribute("data-armed")).toBeNull();
-  });
-
-  it("disarms on a click elsewhere (pointerdown outside the armed control)", async () => {
-    const { el } = await mountWidget<PurchaseList>("dashboard-purchase-list", {
-      invoices: [invoice({ id: "pi-7" })],
-    });
-    del(el, "pi-7").click(); // arm
-    await el.updateComplete;
-    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true, composed: true }));
-    await el.updateComplete;
-    expect(del(el, "pi-7").getAttribute("data-armed")).toBeNull();
-  });
-
-  it("stays armed on a pointerdown that lands ON the armed control (the confirming click starts)", async () => {
-    const { el } = await mountWidget<PurchaseList>("dashboard-purchase-list", {
-      invoices: [invoice({ id: "pi-7" })],
-    });
-    del(el, "pi-7").click(); // arm
-    await el.updateComplete;
-    del(el, "pi-7").dispatchEvent(new Event("pointerdown", { bubbles: true, composed: true }));
-    await el.updateComplete;
-    expect(del(el, "pi-7").getAttribute("data-armed")).toBe("true");
-  });
-
-  it("disarms when the invoices list is replaced (a screen refresh)", async () => {
-    const { el } = await mountWidget<PurchaseList>("dashboard-purchase-list", {
-      invoices: [invoice({ id: "pi-7" })],
-    });
-    del(el, "pi-7").click(); // arm
-    await el.updateComplete;
-    el.invoices = [invoice({ id: "pi-7" })];
-    await el.updateComplete;
-    expect(del(el, "pi-7").getAttribute("data-armed")).toBeNull();
+    expect(control.getAttribute("aria-label")).toBe(`${t("purchase.delete", "es-ES")} B-2`);
   });
 
   it("emits edit-purchase and delete-purchase as bubbling, composed events", async () => {
@@ -231,9 +219,7 @@ describe("purchase-list", () => {
     const deleted = new Promise<Event>((resolve) =>
       el.addEventListener("delete-purchase", resolve),
     );
-    del(el, "pi-9").click(); // arm
-    await el.updateComplete;
-    del(el, "pi-9").click(); // confirm → emits
+    del(el, "pi-9").click();
     const delEvent = await deleted;
     expect(delEvent.bubbles).toBe(true);
     expect(delEvent.composed).toBe(true);
@@ -246,10 +232,7 @@ describe("purchase-list", () => {
 });
 
 describe("purchase-list refreshes", () => {
-  const deleteControl = (el: PurchaseList, id: string): HTMLElement =>
-    el.shadowRoot!.querySelector<HTMLElement>(`[data-test=delete-${id}]`)!;
-
-  it("renders a replaced invoices list when no row was armed", async () => {
+  it("renders a replaced invoices list", async () => {
     const { el } = await mountWidget<PurchaseList>("dashboard-purchase-list", {
       invoices: [invoice({ id: "a" })],
     });
@@ -261,25 +244,5 @@ describe("purchase-list refreshes", () => {
     const rows = el.shadowRoot!.querySelectorAll("wt-card[data-test=row]");
     expect(rows).toHaveLength(2);
     expect(rows[1]!.textContent).toContain("Northern Cellars Ltd");
-  });
-
-  it("stays disarmed through a second outside press, so the next Delete arms instead of deleting", async () => {
-    const { el } = await mountWidget<PurchaseList>("dashboard-purchase-list", {
-      invoices: [invoice({ id: "pi-7" })],
-    });
-    deleteControl(el, "pi-7").click(); // arm
-    await el.updateComplete;
-    // Both presses land before the list re-renders, so the second reaches the click-away listener
-    // while nothing is armed.
-    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true, composed: true }));
-    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true, composed: true }));
-    await el.updateComplete;
-    expect(deleteControl(el, "pi-7").getAttribute("data-armed")).toBeNull();
-    const deleted: unknown[] = [];
-    el.addEventListener("delete-purchase", (event) => deleted.push((event as CustomEvent).detail));
-    deleteControl(el, "pi-7").click();
-    await el.updateComplete;
-    expect(deleted).toEqual([]);
-    expect(deleteControl(el, "pi-7").getAttribute("data-armed")).toBe("true");
   });
 });

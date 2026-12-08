@@ -13,7 +13,7 @@ import {
 import { invalidFieldsMessage, tableNoMatches } from "@waitron/dashboard-kit";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -22,10 +22,12 @@ import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-dialog.js";
+import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { AccessRoleAddress, accessRoleHref } from "./access-role-address.js";
 import { dashboardPath } from "../navigation.js";
+import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { guideHref } from "../help-guide.js";
 import type { DashboardApi } from "../api/client.js";
 import type { AccessRole } from "../api/staff-api.js";
@@ -116,7 +118,11 @@ export class AccessRolesScreen extends LitElement {
   readonly #feedback = new FormFeedback(this);
   @state() private nameRefusal = "";
   @state() private error = "";
+  /** A refusal whose dialog and editor have both closed. */
+  @state() private pageError = "";
   @state() private confirmation: "copy" | "delete" | null = null;
+  /** The role as the delete question shows it, read from the list when Delete was pressed. */
+  @state() private deleteAsked: AccessRole | null = null;
   @state() private copyName = "";
   @state() private copyError = "";
   @state() private copyAttempted = false;
@@ -151,6 +157,35 @@ export class AccessRolesScreen extends LitElement {
     this.#addressId = null;
     this.#addressPending = false;
     super.disconnectedCallback();
+  }
+  /** A delete question shows its role's saved name and holder count as they were when asked; a
+   * list that shows either otherwise, or no such role, closes it unless its delete is being sent,
+   * and a refusal the closed question held is said in the editor, or on the page when the editor
+   * closes too. Delete is offered only while the editor's draft is unchanged, so refreshing the
+   * editor from the list discards nothing the person typed. */
+  override willUpdate(changed: PropertyValues): void {
+    const asked = this.deleteAsked;
+    if (!(changed.has("roles") || changed.has("busy"))) return;
+    if (this.confirmation !== "delete" || asked === null || this.busy) return;
+    const current = this.roles.find((role) => role.id === asked.id);
+    if (current?.name === asked.name && current.holderCount === asked.holderCount) return;
+    const refusal = this.copyError;
+    const fromList = this.#confirmationFromList;
+    this.#clearConfirmation();
+    if (!fromList && current) {
+      this.#open(current);
+      this.error = refusal;
+      return;
+    }
+    if (!fromList) this.#finishEditor();
+    this.pageError = refusal;
+  }
+  /** Runs before the delete dialog updates, so a question that Cancel, a refresh or a delete closes
+   * with the editor hands focus to Add rather than the first control on the screen. */
+  override updated(changed: PropertyValues): void {
+    if (changed.get("confirmation") === "delete")
+      this.renderRoot.querySelector("wt-delete-dialog")!.opener =
+        this.renderRoot.querySelector<HTMLElement>("[data-test=create]");
   }
   async #load(): Promise<void> {
     try {
@@ -260,6 +295,7 @@ export class AccessRolesScreen extends LitElement {
 
   #open(role: AccessRole | "new"): void {
     this.linkUnavailable = false;
+    this.pageError = "";
     this.editing = role === "new" ? "new" : structuredClone(role);
     this.name = role === "new" ? "" : (role.name ?? "");
     this.permissions = role === "new" ? [] : [...role.permissions];
@@ -392,6 +428,9 @@ export class AccessRolesScreen extends LitElement {
     this.confirmation = kind;
     this.copyName = this.copyError = this.copyNameRefusal = "";
     this.copyAttempted = false;
+    const role = this.#role();
+    this.deleteAsked =
+      kind === "delete" && role ? (this.roles.find((r) => r.id === role.id) ?? role) : null;
     if (kind === "copy") {
       this.#copyScope = draftScopeFor<Draft>(this, {
         id: this.#copyOwner,
@@ -420,7 +459,7 @@ export class AccessRolesScreen extends LitElement {
     this.#copyScope = undefined;
   }
   async #confirm(): Promise<void> {
-    if (this.busy) return;
+    if (this.busy || this.confirmation === null) return;
     const role = this.#role();
     if (!role) return;
     this.copyAttempted = true;
@@ -436,11 +475,11 @@ export class AccessRolesScreen extends LitElement {
           copiedFrom: role.id,
         });
         this.#copyScope?.commit({ name: this.copyName.trim(), permissions: [] });
+        this.shadowRoot!.querySelector("wt-dialog")!.closeAfter("saved");
       } else {
         await this.api.deleteAccessRole(role.id);
         this.roles = this.roles.filter((item) => item.id !== role.id);
       }
-      this.shadowRoot!.querySelector("wt-dialog")?.closeAfter("saved");
       this.#clearConfirmation();
     } catch (error) {
       if (this.confirmation === "copy" && this.#isNameFailure(error))
@@ -617,44 +656,79 @@ export class AccessRolesScreen extends LitElement {
       </form>
     </div>`;
   }
+  #renderDeleteConfirmation() {
+    const role = this.confirmation === "delete" ? this.deleteAsked : null;
+    const name = role ? accessRoleName(role) : "";
+    const count = role?.holderCount ?? 0;
+    return html`<wt-delete-dialog
+      .open=${role !== null}
+      .impact=${role ? { target: { id: role.id, name }, ends: [], removes: [], refusals: [] } : null}
+      .copy=${{
+        heading: fill("access_roles.delete_question", { role: name }),
+        summary: () => ({
+          sentence: fill(
+            count === 1 ? "access_roles.delete_message_one" : "access_roles.delete_message",
+            { count: String(count), role: name },
+          ),
+          ends: [],
+          irreversible: t("action.delete_warning"),
+        }),
+        ends: "",
+        refusals: "",
+        cancel: t("action.cancel"),
+        confirm: t("action.delete"),
+        retry: "",
+        loading: "",
+        refusal: () => "",
+      }}
+      .dismissible=${!this.busy}
+      .submitting=${this.busy}
+      .actionError=${this.copyError}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        this.#clearConfirmation();
+        // Escape hands focus back before the list re-renders, so updated() sets the opener too late.
+        void this.updateComplete.then(() => {
+          if (deepActiveElement() === document.body)
+            this.renderRoot.querySelector<HTMLElement>("[data-test=create]")?.focus();
+        });
+      }}
+      @wt-delete-confirm=${(event: Event) => {
+        event.stopPropagation();
+        void this.#confirm();
+      }}
+    ></wt-delete-dialog>`;
+  }
   #renderConfirmation() {
-    if (!this.confirmation) return nothing;
-    const role = this.#role()!;
-    const copy = this.confirmation === "copy";
+    if (this.confirmation !== "copy") return nothing;
     const fieldError =
       this.copyNameRefusal ||
       (this.copyAttempted && !this.copyName.trim() ? t("access_roles.name_required") : "");
     const save = saveActionState(this.#copyScope);
     return html`<wt-dialog
       .open=${true}
-      heading=${t(copy ? "access_roles.copy" : "access_roles.delete")}
+      heading=${t("access_roles.copy")}
       .dismissible=${!this.busy}
-      .beforeClose=${copy ? this.#beforeConfirmationClose : undefined}
+      .beforeClose=${this.#beforeConfirmationClose}
       @wt-close=${(e: Event) => {
         if (e.target === e.currentTarget) this.#clearConfirmation();
       }}
     >
-      ${
-        copy
-          ? html`<wt-input
-              data-test="copy-name"
-              @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector("[data-test=copy-confirm]"))}
-              name="newRoleName"
-              required
-              label=${t("access_roles.copy_name")}
-              .value=${this.copyName}
-              .error=${fieldError}
-              ?disabled=${this.busy}
-              @wt-change=${(e: CustomEvent<{ value: string }>) => {
-                this.copyName = e.detail.value;
-                this.copyNameRefusal = "";
-                this.#copyScope?.changed();
-              }}
-            ></wt-input>`
-          : html`<p data-test="delete-message">
-              ${fill(role.holderCount === 1 ? "access_roles.delete_message_one" : "access_roles.delete_message", { count: String(role.holderCount), role: accessRoleName(role) })}
-            </p>`
-      }
+      <wt-input
+        data-test="copy-name"
+        @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector("[data-test=copy-confirm]"))}
+        name="newRoleName"
+        required
+        label=${t("access_roles.copy_name")}
+        .value=${this.copyName}
+        .error=${fieldError}
+        ?disabled=${this.busy}
+        @wt-change=${(e: CustomEvent<{ value: string }>) => {
+          this.copyName = e.detail.value;
+          this.copyNameRefusal = "";
+          this.#copyScope?.changed();
+        }}
+      ></wt-input>
       <wt-form-actions slot="footer" error=${this.copyError}>
         <wt-button
           slot="cancel"
@@ -664,17 +738,18 @@ export class AccessRolesScreen extends LitElement {
           >${t("action.cancel")}</wt-button
         >
         <wt-button
-          data-test=${copy ? "copy-confirm" : "delete-confirm"}
-          variant=${copy ? save.variant : "danger"}
-          ?disabled=${this.busy || (copy && (save.unchanged || (this.copyAttempted && !this.copyName.trim())))}
+          data-test="copy-confirm"
+          variant=${save.variant}
+          ?disabled=${this.busy || save.unchanged || (this.copyAttempted && !this.copyName.trim())}
           @click=${() => void this.#confirm()}
-          >${t(copy ? "action.save" : "action.delete")}</wt-button
+          >${t("action.save")}</wt-button
         >
       </wt-form-actions>
     </wt-dialog>`;
   }
   override render() {
     return html` ${this.loadError ? html`<p class="error" role="alert" data-test="load-error">${t("access_roles.load_error")}</p>` : nothing}
+    ${this.pageError ? html`<p class="error" role="alert" data-test="page-error">${this.pageError}</p>` : nothing}
     ${
       this.editing
         ? this.#renderEditor()
@@ -721,7 +796,7 @@ export class AccessRolesScreen extends LitElement {
               emptyMessage=${t("access_roles.empty")}
             ></wt-data-table>`
     }
-    ${this.#renderConfirmation()}`;
+    ${this.#renderDeleteConfirmation()} ${this.#renderConfirmation()}`;
   }
 }
 declare global {

@@ -3,8 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-dialog.js";
-import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "../widgets/email-settings-form.js";
 import "../widgets/daily-report-mail-form.js";
 import type { DashboardApi } from "../api/client.js";
@@ -38,6 +37,10 @@ export class EmailSettingsPanel extends LitElement {
       .summary {
         overflow-wrap: anywhere;
       }
+      .card-action.accent-danger::part(button):hover {
+        border-color: var(--wt-color-danger);
+        color: var(--wt-color-danger);
+      }
       .actions {
         display: flex;
         flex-wrap: wrap;
@@ -65,7 +68,6 @@ export class EmailSettingsPanel extends LitElement {
   @state() private modeKnown = true;
   #generation = 0;
   #lifetime = 0;
-  #focusAfterRemove = false;
   constructor() {
     super();
     new LocaleChangeController(this);
@@ -82,7 +84,6 @@ export class EmailSettingsPanel extends LitElement {
     this.actionError = undefined;
     this.cloudBusy = false;
     this.cloudMessage = undefined;
-    this.#focusAfterRemove = false;
     super.disconnectedCallback();
   }
   override updated(changed: PropertyValues): void {
@@ -141,9 +142,9 @@ export class EmailSettingsPanel extends LitElement {
       ++this.#generation;
       this.view = { ...this.view!, settings: null };
       this.modeKnown = false;
-      this.#focusAfterRemove = true;
       this.removeOpen = false;
       this.api.liveData?.invalidate([{ type: "email_inbox" }]);
+      void this.#afterRemoved(lifetime);
     } catch (error) {
       if (current()) this.actionError = codeOf(error);
       else if (this.isConnected) void this.#load();
@@ -151,12 +152,7 @@ export class EmailSettingsPanel extends LitElement {
       if (current()) this.removing = false;
     }
   }
-  async #removedClosed(event: Event): Promise<void> {
-    event.stopPropagation();
-    this.removeOpen = false;
-    if (!this.isConnected || !this.#focusAfterRemove) return;
-    this.#focusAfterRemove = false;
-    const lifetime = this.#lifetime;
+  async #afterRemoved(lifetime: number): Promise<void> {
     await this.updateComplete;
     await this.#focusChange();
     if (this.isConnected && lifetime === this.#lifetime) void this.#load();
@@ -270,7 +266,8 @@ export class EmailSettingsPanel extends LitElement {
                   view.settings
                     ? html`<wt-button
                         data-test="remove"
-                        variant="danger"
+                        variant="secondary"
+                        class="card-action accent-danger"
                         .disabled=${this.removing}
                         @click=${() => {
                           if (
@@ -331,44 +328,52 @@ export class EmailSettingsPanel extends LitElement {
             ></dashboard-daily-report-mail-form>`
           : nothing
       }
-      <wt-dialog
+      <wt-delete-dialog
         data-test="remove-dialog"
         .open=${this.removeOpen}
-        .dismissible=${!this.removing}
-        .heading=${t("email.settings.remove")}
-        @wt-close=${(event: Event) => void this.#removedClosed(event)}
-      >
-        <p>
-          ${t(
-            this.view?.mode === "local_capture"
-              ? "email.settings.remove_capture"
-              : "email.settings.remove_live",
-          )}
-        </p>
-        <p><a href=${guideHref("email.remove")}>${t("email.settings.remove_help")}</a></p>
-        <wt-form-actions
-          slot="footer"
-          data-test="remove-actions"
-          .error=${this.actionError ? codeMessage(this.actionError) : ""}
-        >
-          <wt-button
-            data-test="remove-stop"
-            variant="secondary"
-            .disabled=${this.removing}
-            @click=${() => {
-              if (!this.removing) this.removeOpen = false;
-            }}
-            >${t("email.settings.stop")}</wt-button
-          >
-          <wt-button
-            data-test="remove-confirm"
-            variant="danger"
-            .disabled=${this.removing}
-            @click=${() => void this.#remove()}
-            >${t("email.settings.remove")}</wt-button
-          >
-        </wt-form-actions>
-      </wt-dialog>
+        .impact=${
+          this.removeOpen
+            ? {
+                target: { id: "email-settings", name: t("email.settings.remove_question") },
+                ends: [],
+                removes: [],
+                refusals: [],
+              }
+            : null
+        }
+        .copy=${{
+          heading: t("email.settings.remove_question"),
+          summary: () => ({
+            sentence: t(
+              this.view?.mode === "local_capture"
+                ? "email.settings.remove_capture"
+                : "email.settings.remove_live",
+            ),
+            paragraphs: [
+              html`<a href=${guideHref("email.remove")}>${t("email.settings.remove_help")}</a>`,
+            ],
+            ends: [],
+            irreversible: t("action.delete_warning"),
+          }),
+          ends: "",
+          refusals: "",
+          cancel: t("action.cancel"),
+          confirm: t("email.settings.remove_confirm"),
+          retry: "",
+          loading: "",
+          refusal: () => "",
+        }}
+        .submitting=${this.removing}
+        .actionError=${this.actionError ? codeMessage(this.actionError) : ""}
+        @wt-close=${(event: Event) => {
+          event.stopPropagation();
+          this.removeOpen = false;
+        }}
+        @wt-delete-confirm=${(event: Event) => {
+          event.stopPropagation();
+          void this.#remove();
+        }}
+      ></wt-delete-dialog>
     </section>`;
   }
 }

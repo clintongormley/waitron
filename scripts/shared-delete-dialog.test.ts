@@ -11,14 +11,11 @@ const deleteLabel =
   /^(Delete|Remove)$|["'][\w.]+\.(?:delete|remove|confirm_delete|delete_named)["']/;
 const deleteConfirm = /\bdata-test=["']confirm-delete["']/;
 
-// Keep the counts for existing confirmations and actions that only remove an attachment or draft.
+// Keep the counts for existing confirmations, an editor's own Delete that opens wt-delete-dialog (the shift editor), and actions that only remove an attachment or draft.
 const existing = {
-  "apps/dashboard/src/screens/access-roles-screen.ts": 1,
-  "apps/dashboard/src/screens/email-settings-panel.ts": 1,
   "apps/dashboard/src/screens/profile-screen.ts": 1,
   "apps/dashboard/src/widgets/image-upload.ts": 1,
-  "packages/staffing/src/dashboard/shift-edit-dialog.ts": 2,
-  "packages/venue-service/src/dashboard/special-day-painter.ts": 1,
+  "packages/staffing/src/dashboard/shift-edit-dialog.ts": 1,
 };
 
 test("screens use the shared delete confirmation", () => {

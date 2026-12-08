@@ -1,5 +1,6 @@
-import { LitElement, type PropertyValues, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { LitElement, css, html } from "lit";
+import { customElement, property } from "lit/decorators.js";
+import { repeat } from "lit/directives/repeat.js";
 import { baseStyles } from "@waitron/ui";
 import { formatMoney } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-card.js";
@@ -9,10 +10,6 @@ import { currentLocale, t } from "../i18n/t.js";
 import { regimeName } from "../i18n/domain.js";
 import type { PurchaseInvoice } from "../api/reporting-api.js";
 
-/**
- * DELETE IS A TWO-STEP CONFIRM. A supplier invoice is re-keyable (not an immutable fiscal record), so a
- * heavyweight dialog is disproportionate — but an accidental single click still costs a full re-entry.
- */
 @customElement("dashboard-purchase-list")
 export class PurchaseList extends LitElement {
   static override styles = [
@@ -25,6 +22,17 @@ export class PurchaseList extends LitElement {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-3);
+      }
+      .card-action {
+        min-width: 12ch;
+      }
+      .card-action.accent-primary::part(button):hover {
+        border-color: var(--wt-color-primary);
+        color: var(--wt-color-primary-text);
+      }
+      .card-action.accent-danger::part(button):hover {
+        border-color: var(--wt-color-danger);
+        color: var(--wt-color-danger);
       }
       .row {
         display: flex;
@@ -60,34 +68,6 @@ export class PurchaseList extends LitElement {
 
   @property({ attribute: false }) invoices: PurchaseInvoice[] = [];
 
-  @state() private armedDeleteId: string | null = null;
-
-  readonly #onOutsidePointerDown = (event: Event): void => {
-    if (this.armedDeleteId === null) return;
-    const armed = this.renderRoot.querySelector(`[data-test="delete-${this.armedDeleteId}"]`);
-    if (armed !== null && event.composedPath().includes(armed)) return;
-    this.armedDeleteId = null;
-  };
-
-  /** A new/replaced invoices list (a screen refresh) disarms — the armed row may no longer exist. */
-  override willUpdate(changed: PropertyValues): void {
-    if (changed.has("invoices")) this.armedDeleteId = null;
-  }
-
-  override updated(changed: PropertyValues): void {
-    if (!changed.has("armedDeleteId")) return;
-    if (this.armedDeleteId !== null) {
-      document.addEventListener("pointerdown", this.#onOutsidePointerDown, true);
-    } else {
-      document.removeEventListener("pointerdown", this.#onOutsidePointerDown, true);
-    }
-  }
-
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    document.removeEventListener("pointerdown", this.#onOutsidePointerDown, true);
-  }
-
   #emit(name: "edit-purchase" | "delete-purchase", id: string): void {
     this.dispatchEvent(
       new CustomEvent<{ id: string }>(name, { detail: { id }, bubbles: true, composed: true }),
@@ -96,29 +76,23 @@ export class PurchaseList extends LitElement {
 
   #onEdit(event: Event, id: string): void {
     event.stopPropagation();
-    this.armedDeleteId = null;
     this.#emit("edit-purchase", id);
   }
 
   #onDelete(event: Event, id: string): void {
     event.stopPropagation();
-    if (this.armedDeleteId === id) {
-      this.armedDeleteId = null;
-      this.#emit("delete-purchase", id);
-      return;
-    }
-    this.armedDeleteId = id;
+    this.#emit("delete-purchase", id);
   }
 
   override render() {
     const editLabel = t("action.edit");
     const deleteLabel = t("purchase.delete");
-    const confirmLabel = t("purchase.delete_confirm");
     return html`
       <div class="list">
-        ${this.invoices.map((inv) => {
-          const armed = this.armedDeleteId === inv.id;
-          return html`
+        ${repeat(
+          this.invoices,
+          (inv) => inv.id,
+          (inv) => html`
             <wt-card data-test="row">
               <div class="row">
                 <div class="details">
@@ -134,25 +108,26 @@ export class PurchaseList extends LitElement {
                 </div>
                 <div class="controls">
                   <wt-button
-                    variant="ghost"
+                    variant="secondary"
+                    class="card-action accent-primary"
                     data-test=${`edit-${inv.id}`}
                     aria-label=${`${editLabel} ${inv.supplierInvoiceNumber}`}
                     @click=${(e: Event) => this.#onEdit(e, inv.id)}
                     >${editLabel}</wt-button
                   >
                   <wt-button
-                    variant="danger"
+                    variant="secondary"
+                    class="card-action accent-danger"
                     data-test=${`delete-${inv.id}`}
-                    data-armed=${armed ? "true" : nothing}
-                    aria-label=${`${armed ? confirmLabel : deleteLabel} ${inv.supplierInvoiceNumber}`}
+                    aria-label=${`${deleteLabel} ${inv.supplierInvoiceNumber}`}
                     @click=${(e: Event) => this.#onDelete(e, inv.id)}
-                    >${armed ? confirmLabel : deleteLabel}</wt-button
+                    >${deleteLabel}</wt-button
                   >
                 </div>
               </div>
             </wt-card>
-          `;
-        })}
+          `,
+        )}
       </div>
     `;
   }

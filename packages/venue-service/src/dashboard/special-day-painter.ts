@@ -12,8 +12,7 @@ import {
   type LeaveCoordinator,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-dialog.js";
-import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-delete-dialog.js";
 import { layerPaint, layerZonePaint, stepSpan } from "../day-paint.js";
 import { holidayDateName } from "../holiday-naming.js";
 import type { CalendarColour, HolidayFact, LocalDate } from "../hours-types.js";
@@ -1724,40 +1723,38 @@ export class SpecialDayPainter extends LitElement {
   private deleteDialog() {
     const deleting = this.deleting;
     if (!deleting) return nothing;
-    return html`<wt-dialog
+    const name = this.baseline.name;
+    return html`<wt-delete-dialog
       open
       data-test="delete-special-day"
-      heading=${t("hours.delete")}
+      .impact=${{ target: { id: this.specialDayId ?? "", name }, ends: [], removes: [], refusals: [] }}
+      .copy=${{
+        heading: format("special.delete", { name }),
+        summary: () => ({
+          sentence: this.baseline.repeatsYearly ? t("special.delete_repeat") : "",
+          ends: [],
+          irreversible: t("venue.delete_irreversible"),
+        }),
+        ends: "",
+        refusals: "",
+        cancel: t("hours.cancel"),
+        confirm: t("hours.delete"),
+        retry: "",
+        loading: "",
+        refusal: () => "",
+      }}
       .dismissible=${!deleting.busy}
+      .submitting=${deleting.busy}
+      .actionError=${deleting.message}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
         this.deleting = undefined;
       }}
-    >
-      <p>
-        ${format(this.baseline.repeatsYearly ? "special.delete_repeat" : "special.delete", { name: this.baseline.name })}
-      </p>
-      ${deleting.message ? html`<p role="alert" data-test="delete-refusal">${deleting.message}</p>` : nothing}
-      <wt-form-actions slot="footer"
-        ><wt-button
-          slot="cancel"
-          data-test="cancel-delete"
-          variant="secondary"
-          ?disabled=${deleting.busy}
-          @click=${() => {
-            this.deleting = undefined;
-          }}
-          >${t("hours.cancel")}</wt-button
-        ><wt-button
-          data-test="confirm-delete"
-          variant="danger"
-          ?disabled=${deleting.busy}
-          ?loading=${deleting.busy}
-          @click=${() => void this.confirmDelete()}
-          >${t("hours.delete")}</wt-button
-        ></wt-form-actions
-      >
-    </wt-dialog>`;
+      @wt-delete-confirm=${(event: Event) => {
+        event.stopPropagation();
+        void this.confirmDelete();
+      }}
+    ></wt-delete-dialog>`;
   }
 
   override render() {

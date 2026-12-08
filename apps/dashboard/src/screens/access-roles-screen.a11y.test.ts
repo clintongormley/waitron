@@ -63,14 +63,12 @@ describe.each(["light", "dark"] as const)("Access roles accessibility (%s)", (th
     await el.updateComplete;
     q("delete").click();
     await el.updateComplete;
+    const remove = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+    await remove.updateComplete;
     await expectNoA11yViolations(host);
-    const remove = el.shadowRoot!.querySelector("wt-dialog")!;
-    const deleted = new Promise<void>((resolve) =>
-      remove.addEventListener("wt-close", () => resolve(), { once: true }),
-    );
-    await remove.requestClose("cancel");
-    await deleted;
+    remove.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-cancel]")!.click();
     await el.updateComplete;
+    expect(remove.open).toBe(false);
     q("back").click();
     await el.updateComplete;
     await open("admin");
