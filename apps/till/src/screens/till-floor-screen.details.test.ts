@@ -190,6 +190,46 @@ describe("till-floor-screen's details sheet", () => {
     expect(sheetText(await askDetails(el, "t5"), "[data-delivery]")).toContain("1");
   });
 
+  it("steps back through a delivery move, shows the box's refusal, and closes on Escape", async () => {
+    const order = { id: "order-20", orderNumber: 20, dish: null, paid: false };
+    const el = await mount([
+      table("t4", { state: "delivery-pending", pendingDeliveries: 1, movableDeliveries: [order] }),
+      table("t5"),
+    ]);
+    const moveDelivery = vi.fn().mockRejectedValue({ code: "table.needs_clearing" });
+    Object.assign(el, { canChangeToday: true, api: { moveDelivery } });
+    await askDetails(el, "t4");
+    await page.getByRole("button", { name: "Move delivery", exact: true }).click({ timeout: 2000 });
+    const orderTile = page.getByRole("button", { name: "Order #20 Unpaid", exact: true });
+    await orderTile.click({ timeout: 2000 });
+    const tables = page.getByRole("dialog", { name: "Choose a table" });
+    await expect.element(tables, { timeout: 2000 }).toBeVisible();
+
+    await page
+      .getByRole("button", { name: "Choose an order", exact: true })
+      .click({ timeout: 2000 });
+    await expect.element(tables, { timeout: 2000 }).not.toBeInTheDocument();
+    await orderTile.click({ timeout: 2000 });
+    await page
+      .getByRole("button", { name: "Terrace 5 Free", exact: true })
+      .click({ timeout: 2000 });
+    const confirm = page.getByRole("dialog", { name: "Move to another table" });
+    await page.getByRole("button", { name: "Move delivery", exact: true }).click({ timeout: 2000 });
+
+    expect(moveDelivery).toHaveBeenCalledExactlyOnceWith("t4", "order-20", "t5");
+    await expect
+      .element(page.getByText("That table needs clearing", { exact: true }), { timeout: 2000 })
+      .toBeVisible();
+    await expect.element(confirm).toBeVisible();
+    await page
+      .getByRole("button", { name: "Choose a table", exact: true })
+      .click({ timeout: 2000 });
+    await expect.element(tables, { timeout: 2000 }).toBeVisible();
+    expect(page.getByText("That table needs clearing", { exact: true }).all()).toHaveLength(0);
+    await userEvent.keyboard("{Escape}");
+    await expect.element(tables, { timeout: 2000 }).not.toBeInTheDocument();
+  });
+
   it("shows one line of party details in a bottom sheet with an Open the order button", async () => {
     const openedAt = "2026-10-10T18:24:00.000Z";
     const el = await mount([

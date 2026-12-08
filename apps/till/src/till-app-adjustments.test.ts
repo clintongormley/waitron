@@ -6113,4 +6113,23 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
       },
     ]);
   });
+
+  it("closes the PIN window on Cancel and leaves the dish's Discount sheet open, applying nothing", async () => {
+    const el = await openSentDiscount({
+      previewAdjustment: vi.fn().mockResolvedValue(
+        preview({
+          billTotal: { before: "40.00", after: "10.00" },
+          needsApproval: byReason,
+        }),
+      ),
+    });
+    await tap(el, '[data-reason="r-house"]');
+    await expect.poll(() => approval(el)).not.toBeNull();
+
+    await press(el, approval(el)!.shadowRoot!.querySelector<HTMLElement>(".cancel")!);
+
+    await expect.poll(() => approval(el)).toBeNull();
+    expect(sheet(el)).not.toBeNull();
+    expect(api.applyAdjustment).not.toHaveBeenCalled();
+  });
 });
