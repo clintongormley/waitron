@@ -291,21 +291,20 @@ export class WtFloorMap extends LitElement {
 
   @property({ attribute: false }) placeholders: readonly PlanRect[] = [];
 
-  /** A change fits the view again. */
   @property() fitKey = "";
 
-  /** Keep tables tappable when only part of the plan can fit on the screen. */
   @property({ type: Boolean }) compact = false;
 
   @property({ type: Boolean, attribute: "fit-round-captions" }) fitRoundCaptions = false;
 
   @property({ attribute: false }) copy: Partial<FloorMapCopy> = {};
 
-  /** `undefined` reads `prefers-reduced-motion` on every render; a test sets it. */
   @property({ attribute: false }) reducedMotion?: boolean;
 
   /** Read on each move: off, a held table does not move, though a drag already moved is still sent on release; a long press still works. */
   @property({ attribute: false }) canDrag = true;
+
+  @property({ attribute: false }) tableActionsDisabled = false;
 
   #size: { width: number; height: number } | null = null;
 
@@ -398,7 +397,7 @@ export class WtFloorMap extends LitElement {
     super.connectedCallback();
     this.#observer.observe(this);
     this.#gestures = new Gestures(this, {
-      canDrag: (at) => this.canDrag && idOf(at.target) !== null,
+      canDrag: (at) => this.canDrag && !this.tableActionsDisabled && idOf(at.target) !== null,
       tap: this.#onTap,
       doubleTap: this.#onDoubleTap,
       holdStart: (at) => {
@@ -514,7 +513,7 @@ export class WtFloorMap extends LitElement {
     const first = members?.find((m) => m.id === id);
     if (first === undefined) return;
     const squares = this.#travelled(dx, dy);
-    if (squares === null || !this.canDrag) return;
+    if (squares === null || !this.canDrag || this.tableActionsDisabled) return;
     // The whole group stays on the grid, as the server holds it when the move lands.
     const { dx: movedX, dy: movedY } = groupStep(
       members!.map((m) => m.placement),
@@ -609,8 +608,6 @@ export class WtFloorMap extends LitElement {
     return target;
   }
 
-  /** The drag's target while it still heads a group: the table `data-drop-target` marks, the drag
-   * link points at and a release sends. */
   #markedTarget(drag: Drag | null): Group | null {
     const targetId = drag?.targetId ?? null;
     if (targetId === null) return null;
@@ -621,6 +618,7 @@ export class WtFloorMap extends LitElement {
   /** Sends the table `data-drop-target` marks, not the one under the pointer at release: a refit
    * since the last move can make the two differ. */
   #sendDrop(drag: Drag): void {
+    if (this.tableActionsDisabled) return;
     const targetId = this.#markedTarget(drag)?.members[0]!.id ?? null;
     const group = this.#groupOf.get(drag.tableId)!;
     const place = group.members[0]!.placement;
@@ -897,6 +895,7 @@ export class WtFloorMap extends LitElement {
   };
 
   #send(type: "wt-table-tap" | "wt-table-details" | "wt-table-bin-drop", tableId: string): void {
+    if (this.tableActionsDisabled) return;
     this.dispatchEvent(
       new CustomEvent<FloorMapTap | FloorMapDetails>(type, {
         detail: { tableId },
@@ -1126,6 +1125,7 @@ export class WtFloorMap extends LitElement {
       ?data-drop-target=${dropTarget === group}
       ?data-moving=${drag !== null}
       tabindex=${tabStop ? 0 : -1}
+      aria-disabled=${this.tableActionsDisabled ? "true" : nothing}
       aria-label=${[
         spokenName,
         ...(job !== null

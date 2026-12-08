@@ -110,6 +110,7 @@ export class TillFloorZoneMenu extends LitElement {
   @property() view: "map" | "list" = "map";
   /** Whether this device may change this zone's plan today; without it only a phone's toggle is offered. */
   @property({ type: Boolean }) canChangeToday = false;
+  @property({ type: Boolean }) offline = false;
   @state() private open: Dialog | null = null;
 
   #emit(type: string, detail: object): void {
@@ -247,6 +248,7 @@ export class TillFloorZoneMenu extends LitElement {
   openPlanAction(action: Dialog): void {
     if (
       this.canChangeToday &&
+      !this.offline &&
       this.zone &&
       (action !== "reset" || this.zone.layoutSetName !== null)
     )
@@ -259,13 +261,14 @@ export class TillFloorZoneMenu extends LitElement {
     const setName = zone.layoutSetName;
     const row = (action: Dialog, label: string, value: string | number = "") => {
       const empty = value === 0;
+      const disabled = empty || this.offline;
       return html`<button
         type="button"
         role="menuitem"
         data-row-choice
         data-menu-item=${action}
-        ?disabled=${empty}
-        aria-disabled=${empty ? "true" : nothing}
+        ?disabled=${disabled}
+        aria-disabled=${disabled ? "true" : nothing}
         @click=${() => this.openPlanAction(action)}
       >
         <wt-menu-row
@@ -305,7 +308,11 @@ export class TillFloorZoneMenu extends LitElement {
     if (!zone || !this.canChangeToday) return nothing;
     const setName = zone.layoutSetName;
     const row = (item: Dialog, label: string, icon: string) =>
-      html`<wt-button icon=${icon} data-menu-item=${item} @click=${() => this.openPlanAction(item)}
+      html`<wt-button
+        icon=${icon}
+        data-menu-item=${item}
+        ?disabled=${this.offline}
+        @click=${() => this.openPlanAction(item)}
         >${label}</wt-button
       >`;
     const heading = this.phone

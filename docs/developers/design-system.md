@@ -472,7 +472,8 @@ already available. Use `wt-placeholder` in the cells and one shared waiting noti
 When two reads in the same view are pending, pass `false` as the second argument to `render`
 for the one whose shapes should remain while the other read shows the waiting notice.
 
-Use `firstReadNotice` for a failed read. Only the message is inside `role="alert"`; **Try again**
+Use `firstReadNotice` for a failed read. For a connection failure, `connectionDetail` appears below
+the bold title. Only the message is inside `role="alert"`; **Try again**
 stays outside the announcement and calls the screen's own read. Where the notice stays on screen
 while that read is out, pass `retrying` so the button stays where it is, keeps focus and ignores
 presses. Use `readStateCopy` from `@waitron/ui/src/i18n/read-state-strings.js` for the shared
@@ -816,7 +817,9 @@ over; `reveal(key)` scrolls the canvas, never the page, to show that table above
 `data-table-id` is its first member's; a table's id in an event is that attribute. The `allergy` flag
 describes the party, not a dish. A tap sends `wt-table-tap` at once; a press held 500 ms sends
 `wt-table-details` on release, or `wt-table-drag-end` if it was dragged, after which the table is
-drawn back where `tables` puts it. `canDrag` is read on each move. The host has no `delegatesFocus`
+drawn back where `tables` puts it. `canDrag` is read on each move.
+Set `tableActionsDisabled` to keep named table buttons focusable with `aria-disabled`, while
+blocking table taps, details and drops. Pan and zoom remain available. The host has no `delegatesFocus`
 and uses `overflow: clip`: in headless Chromium 153 a click on empty space in a `delegatesFocus` host
 focused its first button, and with `overflow: hidden` the browser scrolled the host when an
 off-screen table took focus.

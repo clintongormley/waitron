@@ -6,7 +6,7 @@ import {
 import { dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import type { FirstReadView } from "../state/first-read.js";
 import { serverConnectionNotice } from "./server-connection-notice.js";
 
@@ -200,6 +200,27 @@ export function firstReadNotice(view: FirstReadView, retry?: () => void, inline 
     action,
     inline,
   );
+}
+
+export function offlineFloorNotice(
+  at: number | undefined,
+  retry: () => void,
+  retrying: boolean,
+  overList = false,
+) {
+  if (at === undefined) return nothing;
+  const notice = renderFirstReadNotice(
+    "unreachable",
+    {
+      ...readStateCopy(currentLocale()),
+      unreachable: t("server.none_answering"),
+      connectionDetail: fill(t("floor.last_read"), { time: clockTime(at) }),
+    },
+    retry,
+    false,
+    retrying,
+  );
+  return overList ? html`<div class="offline-notice-anchor">${notice}</div>` : notice;
 }
 
 export function firstMenuRead(stage: FirstReadView, retry?: () => void) {

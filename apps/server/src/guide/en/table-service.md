@@ -771,6 +771,9 @@ return to any table where you have unsent dishes.
 If Tables or the menu says **Still waiting for the box…**, give it a moment to load.
 Tap **Try again** when it appears.
 
+If Tables says **Can't reach the box**, you can still see the last map or list and when it was
+read. Table actions wait for a fresh read.
+
 ## Take an order on a phone {#phone-order}
 
 In a window narrower than 800 pixels, tap **Menu** at the bottom of **Order** to bring the menu up over the order. A table opens on **Menu** until something has been sent on the

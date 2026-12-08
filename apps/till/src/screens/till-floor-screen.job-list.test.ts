@@ -174,6 +174,9 @@ it.each([
       .toBe(t("floor.table_title").replace("{table}", "4"));
     const emptySeated = countText(0, "floor.job_seated_count", "floor.job_seated_one");
     expect.soft(page.getByText(emptySeated, { exact: true }).query()).toBeNull();
+    el.offlineAt = Date.now();
+    await el.updateComplete;
+    await expect.element(action, { timeout: 2000 }).toBeDisabled();
   } finally {
     cleanupWidgets();
     document.fonts.delete(phoneFont);

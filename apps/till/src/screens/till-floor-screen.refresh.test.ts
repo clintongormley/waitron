@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
   mountWidget,
@@ -141,6 +142,108 @@ async function tapMap(el: TillFloorScreen, tableId: string): Promise<void> {
 
 const seatDialog = (el: TillFloorScreen) =>
   el.shadowRoot!.querySelector<TillSeatDialog>("till-seat-dialog");
+
+it("keeps the Map button usable when the list is offline", async ({ onTestFinished }) => {
+  const size = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...size));
+  await page.viewport(1024, 768);
+  const el = await mount({ zones: [zone({ hasPlan: true })], canChangeToday: true });
+  await click(el, "[data-view-toggle]");
+  el.offlineAt = Date.now();
+  await el.updateComplete;
+
+  const root = el.shadowRoot!;
+  const toggle = root.querySelector("[data-view-toggle]")!;
+  const { x, y, width, height } = toggle.getBoundingClientRect();
+  expect(root.elementFromPoint(x + width / 2, y + height / 2)).toBe(toggle);
+});
+
+it("keeps the first job visible in the offline phone list", async ({ onTestFinished }) => {
+  const size = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...size));
+  await page.viewport(390, 844);
+  const el = await mount({
+    handheld: true,
+    useFloorFooter: true,
+    allZones: true,
+    tablesAnswered: true,
+    tables: [table2(3)],
+    offlineAt: Date.now(),
+  });
+  const root = el.shadowRoot!;
+  const notice = root.querySelector(".first-read-notice")!;
+  const job = root.querySelector('[data-job-table="t2"]')!;
+  expect(job.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    notice.getBoundingClientRect().bottom,
+  );
+});
+
+it("fits the stale map below the notice on a short landscape screen", async ({
+  onTestFinished,
+}) => {
+  const size = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...size));
+  await page.viewport(844, 390);
+  const el = await mount({ zones: [zone({ hasPlan: true })], offlineAt: Date.now() });
+  const root = el.shadowRoot!;
+  const notice = root.querySelector(".first-read-notice")!;
+  const map = root.querySelector("wt-floor-map")!;
+  expect(map.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    notice.getBoundingClientRect().bottom,
+  );
+});
+
+it("blocks keyboard activation of a stale map table until a fresh read", async () => {
+  const el = await mount({ zones: [zone({ hasPlan: true })], canChangeToday: true });
+  const map = el.shadowRoot!.querySelector("wt-floor-map")!;
+  const tableButton = () =>
+    map.shadowRoot!.querySelector<HTMLButtonElement>('[data-table-id="t1"]');
+  await vi.waitFor(() => expect(tableButton()).not.toBeNull());
+  const target = tableButton()!;
+
+  el.offlineAt = Date.now();
+  await el.updateComplete;
+  expect(map.tableActionsDisabled).toBe(true);
+  target.focus();
+  expect(map.shadowRoot!.activeElement).toBe(target);
+  await userEvent.keyboard("{Enter}");
+  expect(seatDialog(el)).toBeNull();
+
+  el.offlineAt = undefined;
+  await el.updateComplete;
+  target.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(seatDialog(el)).not.toBeNull();
+});
+
+it("blocks keyboard activation of stale table jobs until a fresh read", async () => {
+  const el = await mount({
+    handheld: true,
+    useFloorFooter: true,
+    allZones: true,
+    tablesAnswered: true,
+    zones: [zone()],
+    tables: [table2(3)],
+  });
+  const target = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-job-table="t2"] button')!;
+  const opened = vi.fn();
+  el.addEventListener("open-table", opened);
+
+  el.offlineAt = Date.now();
+  await el.updateComplete;
+  target.focus();
+  expect(el.shadowRoot!.activeElement).toBe(target);
+  await userEvent.keyboard("{Enter}");
+  expect(opened).not.toHaveBeenCalled();
+  await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+  expect(el.shadowRoot!.querySelector("till-table-details-sheet")).toBeNull();
+
+  el.offlineAt = undefined;
+  await el.updateComplete;
+  target.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(opened).toHaveBeenCalledOnce();
+});
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });

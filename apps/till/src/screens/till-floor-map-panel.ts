@@ -11,6 +11,7 @@ import { floorTableToken } from "./floor-table-indicators.js";
 
 interface FloorMapPanel {
   onMap: FloorMapTable[];
+  notice: TemplateResult | typeof nothing;
   refusal: string | null;
   unplaced: TableState[];
   activeKey: string | undefined;
@@ -21,6 +22,7 @@ interface FloorMapPanel {
   copy: WtFloorMap["copy"];
   reducedMotion: boolean | undefined;
   canDrag: boolean;
+  offline?: boolean;
   swipes: WtFloorMap["swipeZones"];
   drawTrayItem: (table: TableState) => TemplateResult;
   onPage: (event: CustomEvent<{ direction: -1 | 1 }>) => void;
@@ -33,6 +35,7 @@ interface FloorMapPanel {
 /** `fitKey` and `tables` change in one update, so a new zone is fitted to its own tables. */
 export function floorMapPanel({
   onMap,
+  notice,
   refusal,
   unplaced,
   activeKey,
@@ -43,6 +46,7 @@ export function floorMapPanel({
   copy,
   reducedMotion,
   canDrag,
+  offline = false,
   swipes,
   drawTrayItem,
   onPage,
@@ -65,15 +69,16 @@ export function floorMapPanel({
                 .fitRoundCaptions=${fitRoundCaptions}
                 .copy=${copy}
                 .reducedMotion=${reducedMotion}
-                .canDrag=${canDrag}
+                .canDrag=${canDrag && !offline}
+                .tableActionsDisabled=${offline}
                 .swipeZones=${swipes}
                 @wt-floor-map-page=${onPage}
                 @wt-table-tap=${onTap}
                 @wt-table-details=${onDetails}
                 @wt-table-drag-end=${onDragEnd}
                 @wt-table-bin-drop=${onBinDrop}
-                >${canDrag ? html`<till-drag-bin slot="drag-bin" kind="floor" .label=${t("floor.menu_take_off")}></till-drag-bin>` : nothing}</wt-floor-map
-              >${floorBookingRefusal(refusal)}
+                >${canDrag && !offline ? html`<till-drag-bin slot="drag-bin" kind="floor" .label=${t("floor.menu_take_off")}></till-drag-bin>` : nothing}</wt-floor-map
+              >${offline ? notice : floorBookingRefusal(refusal)}
             </div>`
           : nothing
       }
@@ -105,6 +110,7 @@ export function floorTrayItem(
   fireDue: boolean,
   compact: boolean,
   reducedMotion: boolean | undefined,
+  offline: boolean,
   onOpen: () => void,
 ): TemplateResult {
   return html`<button
@@ -112,6 +118,7 @@ export function floorTrayItem(
     data-tray-table=${table.id}
     data-floor-table=${table.id}
     ?data-floor-draft=${compact}
+    aria-disabled=${offline ? "true" : nothing}
     @click=${onOpen}
   >
     <wt-table-token
@@ -130,7 +137,11 @@ export function floorTrayItem(
   </button>`;
 }
 
-export function floorLayoutBanner(periodName: string | null, update: (event: Event) => void) {
+export function floorLayoutBanner(
+  periodName: string | null,
+  offline: boolean,
+  update: (event: Event) => void,
+) {
   return html`<div class="layout-due help-anchor" data-layout-due>
     <p role="status">
       ${
@@ -139,7 +150,7 @@ export function floorLayoutBanner(periodName: string | null, update: (event: Eve
           : t("floor.layout_ready").replace("{period}", () => periodName)
       }
     </p>
-    <wt-button data-update-layout variant="primary" @click=${update}>
+    <wt-button data-update-layout variant="primary" ?disabled=${offline} @click=${update}>
       ${t("floor.update_layout")}
     </wt-button>
     ${helpBadge("help.floor.layout_due", t("floor.update_layout"))}

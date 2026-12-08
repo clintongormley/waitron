@@ -82,7 +82,7 @@ see [Primitives](design-system.md#primitives).
   renderer. The booking move shows a destination’s next booking in the tile’s hint.
   [Source](../../apps/till/src/widgets/floor-move-steps.ts)
 - `wt-floor-plan-canvas` edits the position and shape of tables on a floor plan. See the upper floor preview with **T1**, **T2** and **Bar 1**.
-- `wt-floor-map` shows tables and their service state. See the lower floor preview with **Terrace 6** and **Terrace 7**.
+- `wt-floor-map` shows tables and their service state. See the lower floor preview with **Terrace 6** and **Terrace 7**. Set `tableActionsDisabled` to keep a map readable and navigable while its table actions are unavailable.
 - `wt-table-token` draws one table and its service indicators. [Source](../../packages/ui/src/components/wt-table-token.ts)
 
 ## Status, identity and order details
@@ -176,7 +176,7 @@ see [Primitives](design-system.md#primitives).
   `shortAttendanceLabel` for dated shift endpoints such as `02:00 (+1)`. It takes the stored
   clock reading and the work date, or the shift’s start date if the work date is unavailable. [Source](../../packages/workforce/src/hours-ui/time.ts)
 - `subscribeLocalDay` updates relative date labels at local midnight and catches up when a tab becomes visible. [Source](../../packages/shared/src/date-time.ts)
-- `watchFirstRead` stages loading feedback and `firstReadNotice` displays it. `readStateCopy` supplies the waiting, retry and connection-failure wording. Pass a retry handler for a failure or `{ whileWaiting: retry }` to offer Try again while the read is still pending. [Timer](../../packages/ui/src/first-read.ts), [notice](../../packages/ui/src/first-read-notice.ts), [wording](../../packages/ui/src/i18n/read-state-strings.ts)
+- `watchFirstRead` stages loading feedback and `firstReadNotice` displays it. `readStateCopy` supplies the waiting, retry and connection-failure wording. On a connection failure, `connectionDetail` supplies the line beneath the bold title. Pass a retry handler for a failure or `{ whileWaiting: retry }` to offer Try again while the read is still pending. [Timer](../../packages/ui/src/first-read.ts), [notice](../../packages/ui/src/first-read-notice.ts), [wording](../../packages/ui/src/i18n/read-state-strings.ts)
 
 - `FirstListRead` wires the Dashboard’s list placeholder and waiting notice to the host’s pending read. Tables use their own `loading` property. For cells waiting in an otherwise usable table, use `FirstListRead.view` with `wt-placeholder`. [Source](../../apps/dashboard/src/widgets/first-list-read.ts)
 

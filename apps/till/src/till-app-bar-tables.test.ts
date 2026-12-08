@@ -1388,14 +1388,14 @@ describe("till-app: a table left for another keeps its button", () => {
     expect(shortcuts(el)).toContain("✎ T4");
   });
 
-  it("opens T4's saved dishes from its kept button after a floor read failed", async () => {
+  it("opens T4's saved dishes from its kept button after the box refuses a floor read", async () => {
     const { el, answer } = await leaveT4ForT9(phone, {
       getTablesState: vi.fn().mockResolvedValue([table4, table("t5", "T5", null), table9WithAnas]),
       seatTable: vi.fn().mockResolvedValue({ tabId: "wo-5", partyId: "v5", revision: 1 }),
     });
     await openT9(el);
     await flush(el, 6);
-    api.getTablesState!.mockRejectedValue(new TypeError("Failed to fetch"));
+    api.getTablesState!.mockRejectedValue({ code: "server.internal", status: 500 });
     answer();
     await flush(el, 6);
     await toFloor(el);

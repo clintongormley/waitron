@@ -88,7 +88,16 @@ export const tillShellStyles = css`
     cursor: pointer;
   }
 
-  .bar-table:hover {
+  .bar-table[aria-disabled="true"] {
+    color: var(--wt-color-text-muted);
+    cursor: default;
+  }
+
+  .bar-table > wt-icon {
+    color: inherit;
+  }
+
+  .bar-table:not([aria-disabled="true"]):hover {
     background: var(--wt-color-surface-raised);
   }
 

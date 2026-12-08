@@ -2056,6 +2056,8 @@ The zone and More sheets dock against that bar on a phone. On a wider window the
 panels by their buttons. Pending work appears first in More. Bills and cash, Your time and This
 phone open a second layer when they hold several actions. The zone chooser opens today's layout
 actions for the selected room.
+When the box stops answering, Tables shows the last map or list and its read time. Table actions
+and layout changes wait for a fresh answer.
 While you're working, More shows when your shift started, with the clock actions below your name.
 The table order has its own Tables button and shows the table name above the guests and party
 name. The table name opens the shared action sheet with Finish table at the end.

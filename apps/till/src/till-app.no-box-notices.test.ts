@@ -30,10 +30,10 @@ afterEach(() => {
 });
 
 /** A probe fetch that fails at the network level until `answering.box` is set. */
-function boxFetch(answering: { box: boolean }) {
+function boxFetch(answering: { box: boolean; acceptingSales?: boolean }) {
   return vi.fn(async () => {
     if (!answering.box) throw new TypeError("Failed to fetch");
-    return Response.json({ acceptingSales: true, term: 1 });
+    return Response.json({ acceptingSales: answering.acceptingSales ?? true, term: 1 });
   }) as unknown as typeof fetch;
 }
 
@@ -486,8 +486,10 @@ describe("a signed-in till while the main box stays silent", () => {
 describe("a handheld whose zones could not be read because no box answers", () => {
   const offline = { code: "server.waiting_sales", status: 503 };
 
-  async function handheldApp(floor: Record<string, unknown>) {
-    const answering = { box: false };
+  async function handheldApp(
+    floor: Record<string, unknown>,
+    answering: { box: boolean; acceptingSales?: boolean } = { box: false },
+  ) {
     const router = new ServerRouter({
       origin: BOX,
       fetchImpl: boxFetch(answering),
@@ -502,6 +504,20 @@ describe("a handheld whose zones could not be read because no box answers", () =
     await flush(el, 10);
     return { el, router, answering };
   }
+
+  it("shows only the box's waiting notice while it answers and Tables are still stale", async () => {
+    const answering = { box: false, acceptingSales: false };
+    const { el, router } = await handheldApp({}, answering);
+    await vi.waitFor(() => expect(deepText(el.shadowRoot!)).toContain(UNREACHABLE));
+
+    answering.box = true;
+    await router.probeNow();
+    await flush(el);
+    await vi.waitFor(() => expect(deepText(el.shadowRoot!)).toContain(t("server.waiting_sales")));
+    const words = deepText(el.shadowRoot!);
+    expect(words).not.toContain(UNREACHABLE);
+    expect(words).toContain(t("floor.last_read").split("{time}")[0]!.trim());
+  });
 
   const zoneRetries = (el: TillApp) =>
     deepButtons(el.shadowRoot!).filter(
@@ -543,8 +559,8 @@ describe("a handheld whose zones could not be read because no box answers", () =
 });
 
 it.each([
-  ["the shell's", {}],
-  ["the Floor's, its tables unread too,", { getTablesState: failed() }],
+  ["with a retained Floor,", {}],
+  ["before the first tables read,", { getTablesState: failed() }],
 ])(
   "a handheld's Try again, %s reads its zones again once a box answers",
   async (_case, failing) => {

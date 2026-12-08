@@ -1,5 +1,6 @@
 import { html, nothing } from "lit";
 import { MAIN_SILENT_MS, type ServerRouter } from "../api/server-router.js";
+import { clockTime, fill, t } from "../i18n/t.js";
 import { serverConnectionNotice } from "./server-connection-notice.js";
 import "./main-server-strip.js";
 
@@ -31,6 +32,7 @@ interface ServerNoticeControls {
   retryLists: () => Promise<void>;
   /** The Floor's own notice already says the box cannot be reached, with its own retry. */
   floorSaysUnreachable: boolean;
+  floorReadAt?: number;
 }
 
 async function tryNow(router: ServerRouter | undefined, retryLists: () => Promise<void>) {
@@ -62,9 +64,17 @@ export function renderShellServerNotice(
       @start-in-cloud=${controls.startInCloud}
       @try-now=${() => void tryNow(router, controls.retryLists)}
     ></till-main-server-strip>`;
-  if (!router?.waiting || controls.floorSaysUnreachable) return nothing;
+  if (
+    !router?.waiting ||
+    (controls.floorSaysUnreachable && (router.noBoxAnswering || controls.floorReadAt === undefined))
+  )
+    return nothing;
   return serverConnectionNotice(router.noBoxAnswering, router.waitingFor, {
     label: "server.try_again",
     run: () => void tryNow(router, controls.retryLists),
+    detail:
+      controls.floorReadAt === undefined
+        ? undefined
+        : fill(t("floor.last_read"), { time: clockTime(controls.floorReadAt) }),
   });
 }

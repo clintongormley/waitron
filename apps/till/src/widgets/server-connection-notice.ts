@@ -48,16 +48,17 @@ function serverWaitingText(waitingFor: ServerWaitingFor | undefined): string {
 export function serverConnectionNotice(
   noBoxAnswering: boolean,
   waitingFor?: ServerWaitingFor,
-  check?: { label: StringKey; run: () => void },
+  check?: { label: StringKey; run: () => void; detail?: string },
 ) {
   const danger = noBoxAnswering || waitingFor !== "bucket";
+  const message = noBoxAnswering ? t("server.none_answering") : serverWaitingText(waitingFor);
   return html`<wt-banner
     data-server-notice
     ?data-no-box=${noBoxAnswering}
     variant=${danger ? "panel" : "strip"}
     danger-icon=${noBoxAnswering ? "no-wifi" : danger ? "warning" : ""}
     tone=${danger ? "error" : "info"}
-    message=${noBoxAnswering ? t("server.none_answering") : serverWaitingText(waitingFor)}
+    message=${check?.detail === undefined ? message : `${message} ${check.detail}`}
     action-label=${check === undefined ? "" : t(check.label)}
     action-variant="secondary"
     @wt-banner-action=${() => check?.run()}

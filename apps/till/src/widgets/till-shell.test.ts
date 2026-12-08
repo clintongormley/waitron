@@ -313,6 +313,31 @@ it.each([
   }
 });
 
+it.each(["light", "dark"] as const)(
+  "dims the unavailable shortcut's pencil with its label in %s",
+  async (theme) => {
+    const { el } = await mountHandheldFloor(
+      {
+        barTables: [{ tableId: "t4", name: "T4", unsent: true, current: false, held: false }],
+      },
+      theme,
+    );
+    const shortcut = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-bar-table="t4"]')!;
+    const pencil = shortcut.querySelector("wt-icon")!;
+    await pencil.updateComplete;
+    const shape = pencil.shadowRoot!.querySelector("path")!;
+    const enabledColor = getComputedStyle(shortcut).color;
+    expect(getComputedStyle(shape).fill).toBe(enabledColor);
+
+    el.tableShortcutsDisabled = true;
+    await el.updateComplete;
+
+    const disabledColor = getComputedStyle(shortcut).color;
+    expect(disabledColor).not.toBe(enabledColor);
+    expect(getComputedStyle(shape).fill).toBe(disabledColor);
+  },
+);
+
 it.each(["en-GB", "es-ES"] as const)(
   "reports a transfer count from one status while More is open or closed (%s)",
   async (locale) => {

@@ -39,7 +39,8 @@ it("offers the supplied retry on a connection failure", async () => {
   const view = await mount("<div></div>");
   const retry = vi.fn();
   render(firstReadNotice("unreachable", copy, retry), view);
-  expect(view.querySelector("[role=alert]")!.textContent).toContain(copy.connectionHint);
+  const words = view.querySelector("[role=alert]")!.textContent!.replace(/\s+/g, " ");
+  expect(words).toContain(`${copy.unreachable} ${copy.connectionHint}`);
   await userEvent.click(view.querySelector("[data-first-read-retry]")!);
   expect(retry).toHaveBeenCalledOnce();
   render(firstReadNotice("unreachable", copy), view);
