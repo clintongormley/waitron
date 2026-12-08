@@ -29,11 +29,13 @@ import {
 } from "./invoice-corrections.js";
 import { enqueueRefundDrawer } from "./receipt-print.js";
 import { readCorrectionPayments } from "./correction-payments.js";
+import type { RefundOf } from "./refund-permission.js";
 import { carryNewTenderRefund } from "./tender-refund-completion.js";
 import { reserveTenderRefund } from "./tender-refund-reservation.js";
 import { toTenderRefundView } from "./tender-refunds.js";
 import type { TenderRefundView } from "./tender-refund-types.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
+import { anyReceivedOnEarlierDay } from "./trading-day.js";
 import "./errors.js";
 
 const ZERO = decimal("0.00");
@@ -77,6 +79,29 @@ async function cashSources(tx: Transaction, saleId: string, tenderId: string | u
   return { paying, payments: [card] };
 }
 
+/** The one refund rule's facts for cash given back on the correction of `saleId`: cash for the card
+ * `tenderId`, or from the cash payments `cashSources` names. */
+async function cashRefundOf(
+  tx: Transaction,
+  saleId: string,
+  tenderId: string | undefined,
+  now: Date,
+): Promise<RefundOf> {
+  if (tenderId !== undefined)
+    return { payout: "cash", paidBy: "card", manual: false, receivedOnEarlierDay: false };
+  const { payments } = await cashSources(tx, saleId, undefined);
+  return {
+    payout: "cash",
+    paidBy: "cash",
+    manual: false,
+    receivedOnEarlierDay: await anyReceivedOnEarlierDay(
+      tx,
+      payments.map((payment) => payment.tenderId),
+      now,
+    ),
+  };
+}
+
 /**
  * Gives `request.amount` of the open correction `correctionId` back in cash with one drawer
  * opening, and, once the money back reaches the correction's gross, files its corrective in the
@@ -90,15 +115,20 @@ export async function giveCorrectionCash(
   correctionId: string,
   ask: CorrectionCashRequest,
   actor: { personId: string; authz: AuthzInput } & (
-    { authorization: Authorization } | { authorize: (replayed: boolean) => Promise<Authorization> }
+    { authorization: Authorization } | { authorize: (of: RefundOf) => Promise<Authorization> }
   ),
 ): Promise<{ correction: InvoiceCorrectionView; refunds: TenderRefundView[]; replayed: boolean }> {
   const correction = await readCorrectionRow(tx, correctionId);
   const legs = await readCorrectionLegs(tx, correctionId);
   // One request's links share one time, so these stay in payment order.
   const earlier = legs.refunds.filter((_, i) => legs.requestIds[i] === ask.submissionId);
+  const reading = deps.clock.now();
   const authorization =
-    "authorize" in actor ? await actor.authorize(earlier.length > 0) : actor.authorization;
+    "authorize" in actor
+      ? await actor.authorize(
+          await cashRefundOf(tx, correction.originalSaleId, ask.tenderId, reading.instant),
+        )
+      : actor.authorization;
   const cashInstead = ask.tenderId !== undefined;
   if (earlier.length > 0) {
     const given = earlier.reduce((sum, refund) => sum + refund.appliedAmount, 0);
@@ -165,7 +195,6 @@ export async function giveCorrectionCash(
     paying,
   );
 
-  const reading = deps.clock.now();
   const createdAt = reading.instant.toISOString();
   const refunds: TenderRefundView[] = [];
   for (const { payment, cents: leg } of planned) {

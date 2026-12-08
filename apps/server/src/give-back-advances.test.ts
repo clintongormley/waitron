@@ -114,7 +114,7 @@ describe("Give money back on the table's ticket that took a deposit off", () => 
       json: {
         parts: [{ kind: "correction", amount: "55.00", way: "cash", lineIds: [] }],
         leftUnderWay: "0.00",
-        needs: ["sale.refund", "sale.rectify"],
+        needs: ["sale.rectify"],
         manual: false,
       },
     });

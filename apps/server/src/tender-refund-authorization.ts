@@ -9,10 +9,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import {
-  authorizeByPin,
   canUseDeviceProfile,
-  holds,
-  verifyThrottledCredential,
   type Authorization,
   type Override,
   type PinAttempts,
@@ -140,37 +137,6 @@ export async function withRefundPinCheck<T>(
     confirmsManual,
   );
   return withPinCheckAhead(db, check, operator.attempts, body);
-}
-
-export async function confirmManualRefundAuthority(
-  tx: Transaction,
-  authorization: Authorization,
-  override: ReturnType<typeof withCheck>,
-  attempts: PinAttempts,
-  pinRequired: () => AppError,
-): Promise<Authorization> {
-  if (authorization.viaOverride) return authorization;
-  if (override === undefined) throw pinRequired();
-  const confirmer = await verifyThrottledCredential(
-    tx,
-    override.personId,
-    override.pin,
-    attempts,
-    override.checked,
-  );
-  if (!holds(confirmer.authority, "sale.refund"))
-    throw new AppError("authorization.not_permitted", { permission: "sale.refund" });
-  return { ...authorization, authorizedBy: override.personId, viaOverride: true };
-}
-
-export async function authorizeCashForCard(
-  tx: Transaction,
-  operator: { attempts: PinAttempts },
-  override: ReturnType<typeof withCheck>,
-): Promise<Authorization> {
-  const permission = "sale.refund";
-  if (override === undefined) throw new AppError("authorization.not_permitted", { permission });
-  return authorizeByPin(tx, { permission, override }, operator.attempts);
 }
 
 // The body must call `authorize` before writing. PIN derivation runs ahead of the write lock;

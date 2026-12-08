@@ -132,8 +132,7 @@ export function mountGiveBackApi(
       const body = asObject(await readRawJsonBody<unknown>(c));
       const override = overrideOf(body);
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
-      // Checked whoever is signed in: the rights needed are known only inside the transaction, and
-      // a separate terminal asks the PIN of a person holding them too.
+      // Checked whoever is signed in: the rights needed are known only inside the transaction.
       const toCheck = await overrideToCheck(
         deps.db,
         { sessionId: session.sessionId, permission: "sale.refund" },

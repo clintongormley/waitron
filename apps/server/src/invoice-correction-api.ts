@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 import { withTransaction, type Transaction } from "@waitron/db";
-import { authorize, type AuthzInput, type PinThrottle } from "@waitron/identity";
+import type { AuthzInput, PinThrottle } from "@waitron/identity";
 import { createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
 import { AppError, isUuid } from "@waitron/shared";
 import { asObject } from "./bill-payments-api.js";
@@ -23,8 +23,9 @@ import {
 import type { Logger } from "./logger.js";
 import { withCheck } from "./pin-check-ahead.js";
 import { requestCfg } from "./request-config.js";
+import { authorizeRefund } from "./refund-permission.js";
 import { overrideOf } from "./tender-refund-api.js";
-import { authorizeCashForCard, checkAccess } from "./tender-refund-authorization.js";
+import { checkAccess } from "./tender-refund-authorization.js";
 import { overridePinAttempts } from "./till-request-fields.js";
 import { STATUS } from "./till-api-errors.js";
 import { type TillApiDeps } from "./till-api-deps.js";
@@ -106,18 +107,14 @@ export function mountInvoiceCorrectionApi(
           return giveCorrectionCash(tx, correctionDeps, cfg, correctionId, ask, {
             personId: session.personId,
             authz,
-            authorize: async (replayed) => {
-              const authorization =
-                ask.tenderId !== undefined && !replayed
-                  ? await authorizeCashForCard(tx, operator, authz.override)
-                  : await authorize(tx, { ...authz, permission: "sale.refund" }, operator.attempts);
+            authorize: async (of) => {
+              const authorization = await authorizeRefund(tx, operator, authz.override, of);
               await requireEconomicWrite(tx, cfg, deps.admission);
               return authorization;
             },
           });
         },
         { permission: "sale.refund", tender: "cash" },
-        ask.tenderId !== undefined,
       );
       return c.json(result);
     }),

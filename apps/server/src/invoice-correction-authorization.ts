@@ -27,13 +27,11 @@ export async function withCorrectionAccess<T>(
   operator: CorrectionOperator,
   body: (tx: Transaction, checked: SecretCheck | undefined) => Promise<T>,
   need: CorrectionAccess,
-  checkAnyPin = false,
 ): Promise<T> {
   const toCheck = await overrideToCheck(
     db,
     { sessionId: operator.sessionId, permission: need.permission },
     override,
-    checkAnyPin,
   );
   return withPinCheckAhead(db, toCheck, operator.attempts, (checked) =>
     withTransaction(db, async (tx) => {

@@ -26,7 +26,7 @@ export function refundPermission(of: RefundOf): RefundPermission {
  * a holder's override. */
 export function authorizeRefund(
   tx: Transaction,
-  operator: { sessionId: string; attempts: PinAttempts },
+  operator: { sessionId: string; attempts?: PinAttempts },
   override: ReturnType<typeof withCheck> | undefined,
   of: RefundOf,
 ): Promise<Authorization> {
