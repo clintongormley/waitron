@@ -1,4 +1,4 @@
-import { LitElement, type TemplateResult, css, html } from "lit";
+import { LitElement, type TemplateResult, css, html, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
@@ -12,13 +12,13 @@ import {
 import "@waitron/ui/src/components/wt-language-chooser.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-spinner.js";
-import { pairedHeadingStyles, pairedHeadingTick } from "@waitron/ui/src/paired-heading.js";
+import { largeSuccessMark, largeSuccessMarkStyles } from "@waitron/ui/src/success-mark.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import type { TillApi } from "../api/client.js";
 import { kindOfFormFactor, type DeviceKind } from "../layout.js";
-import { chooserStyles } from "../widgets/chooser-styles.js";
+import { chooserStyles, PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { themeChooser } from "../widgets/theme-chooser.js";
 import "../widgets/about-button.js";
 
@@ -40,7 +40,7 @@ export class TillEnrolScreen extends LitElement {
   static override styles = [
     baseStyles,
     chooserStyles,
-    pairedHeadingStyles,
+    largeSuccessMarkStyles,
     css`
       :host {
         display: flex;
@@ -94,6 +94,8 @@ export class TillEnrolScreen extends LitElement {
       }
 
       .dashboard-status {
+        --wt-spinner-track: var(--wt-color-border);
+        --wt-spinner-arc: var(--wt-color-primary);
         display: flex;
         align-items: center;
         gap: var(--wt-space-2);
@@ -111,19 +113,21 @@ export class TillEnrolScreen extends LitElement {
         font-size: var(--wt-font-size-xl);
       }
 
-      .paired-ring {
-        display: grid;
-        place-items: center;
-        inline-size: calc(2 * var(--wt-space-6));
-        aspect-ratio: 1;
-        border: 0.375rem solid var(--wt-color-success);
-        border-radius: 50%;
+      .paired .large-success-mark {
         margin-block-end: var(--wt-space-3);
       }
 
-      .paired-ring .paired-tick {
-        width: var(--wt-space-6);
-        height: var(--wt-space-6);
+      #paired-venue {
+        margin: 0;
+        color: var(--wt-color-text);
+        font-size: 1rem;
+        text-wrap: balance;
+      }
+
+      @media ${unsafeCSS(PHONE_WIDTH)} {
+        .paired {
+          padding-block-start: calc(var(--wt-space-5) - var(--wt-space-1));
+        }
       }
 
       [data-start-over] {
@@ -376,7 +380,7 @@ export class TillEnrolScreen extends LitElement {
         ${before}<strong>${t("device.join_approval_link")}</strong>${between}<strong>${t("device.join_dashboard_add")}</strong>${after}
       </p>
       <p class="hint dashboard-status" role="status">
-        <wt-spinner decorative></wt-spinner>${t("device.join_dashboard_status")}
+        <wt-spinner size="lg" decorative></wt-spinner>${t("device.join_dashboard_status")}
       </p>
       <wt-button
         data-start-over
@@ -475,15 +479,15 @@ export class TillEnrolScreen extends LitElement {
           ? "device.paired_open_kitchen"
           : "device.paired_open";
     return html`
-      <div class="paired-ring">${pairedHeadingTick("")}</div>
+      ${largeSuccessMark}
       <h1 class="title" id="paired-heading" tabindex="-1" aria-describedby="paired-venue">
         ${fill(t("device.paired_title"), { name: this.#pairingName })}
       </h1>
-      <p id="paired-venue" class="hint">
+      <p id="paired-venue">
         ${fill(t("device.paired_venue"), { venue: this.venueDisplayName })}${this.#pairedKind === "pos" ? ` ${t("device.paired_staff")}` : ""}
       </p>
       <p class="hint dashboard-status" role="status">
-        <wt-spinner decorative></wt-spinner>${t(opening)}
+        <wt-spinner size="lg" decorative></wt-spinner>${t(opening)}
       </p>
     `;
   }

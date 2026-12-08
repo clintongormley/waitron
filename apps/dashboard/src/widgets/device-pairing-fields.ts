@@ -13,10 +13,6 @@ export const devicePairingStyles = [
   radioChoiceStyles,
   pairedHeadingStyles,
   css`
-    .pair-match {
-      --wt-action-native-icon-color: var(--wt-color-success);
-      color: var(--wt-color-success);
-    }
     .pairing-dialog::part(dialog) {
       height: fit-content;
     }
@@ -59,6 +55,8 @@ export const devicePairingStyles = [
       --wt-field-max-width: none;
     }
     .pair-match {
+      --wt-action-native-icon-color: var(--wt-color-success);
+      color: var(--wt-color-success);
       display: flex;
       align-items: center;
       gap: var(--wt-space-2);
@@ -209,7 +207,7 @@ export function renderPairConfirmation({
       onClose();
     }}
   >
-    ${pairedHeadingTick()}
+    ${pairedHeadingTick}
     ${
       headingOnly
         ? nothing

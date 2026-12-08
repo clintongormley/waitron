@@ -3,6 +3,7 @@ import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/
 import "./till-enrol-screen.js";
 import type { TillEnrolScreen } from "./till-enrol-screen.js";
 import type { TillApi } from "../api/client.js";
+import type { ReadOptions } from "../api/till-request.js";
 
 type JoinVerbs = "join" | "joinStatus" | "pairingWindow" | "getLocales" | "getDeviceIdentity";
 function stubApi(overrides: Partial<Record<JoinVerbs, unknown>> = {}): TillApi {
@@ -72,30 +73,33 @@ describe.each(["light", "dark"] as const)("till-enrol-screen a11y (%s theme)", (
     expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent).toContain(
       "Waiting for the dashboard",
     );
+    const ring = el.shadowRoot!.querySelector("wt-spinner")!.shadowRoot!.querySelector(".ring")!;
+    expect(getComputedStyle(ring).borderRightColor).not.toBe("rgba(0, 0, 0, 0)");
+    expect(getComputedStyle(ring).borderTopColor).not.toBe(getComputedStyle(ring).borderRightColor);
     await expectNoA11yViolations(host);
   });
 
-  it("has no violations while confirming a paired device", async () => {
+  it("focuses an accessible confirmation when the details read runs out of time", async () => {
     const { el, host } = await mountWidget<TillEnrolScreen>(
       "till-enrol-screen",
       {
         venueDisplayName: "Harbour Cafe",
         api: stubApi({
           joinStatus: async () => ({ status: "approved" }),
-          getDeviceIdentity: async () => ({
-            deviceId: "jr-1",
-            name: "Patio",
-            formFactor: "pos",
-            kitchenScreens: [],
-          }),
+          getDeviceIdentity: ({ signal }: ReadOptions) =>
+            new Promise((_, reject) => {
+              signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+            }),
         }),
       },
       theme,
     );
     await knock(el);
     await expect
-      .poll(() => el.shadowRoot!.querySelector("h1")?.textContent?.trim(), { timeout: 3_000 })
-      .toBe("Patio is paired");
+      .poll(() => el.shadowRoot!.querySelector("h1")?.textContent?.trim(), { timeout: 4_000 })
+      .toBe("Front counter is paired");
+    expect(el.shadowRoot!.activeElement?.id).toBe("paired-heading");
+    expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()).toBe("Opening…");
     await expectNoA11yViolations(host);
   });
 

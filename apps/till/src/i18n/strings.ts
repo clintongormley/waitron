@@ -4167,7 +4167,7 @@ export const es: Record<StringKey, string> = {
   "device.join_refused_hint": "Se agotó el tiempo o un responsable la detuvo.",
   "device.join_retry": "Reintentar",
   "device.paired_title": "Se ha emparejado {name}",
-  "device.paired_venue": "Ya forma parte de {venue}.",
+  "device.paired_venue": "Ahora forma parte de {venue}.",
   "device.paired_staff": "El personal ya puede iniciar sesión.",
   "device.paired_open_login": "Abriendo el inicio de sesión…",
   "device.paired_open_kitchen": "Abriendo la pantalla de cocina…",

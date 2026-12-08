@@ -10,6 +10,9 @@ export const pairedHeadingStyles = css`
   }
 `;
 
-export function pairedHeadingTick(slot = "heading-icon") {
-  return html`<wt-icon slot=${slot} class="paired-tick" name="check" aria-hidden="true"></wt-icon>`;
-}
+export const pairedHeadingTick = html`<wt-icon
+  slot="heading-icon"
+  class="paired-tick"
+  name="check"
+  aria-hidden="true"
+></wt-icon>`;

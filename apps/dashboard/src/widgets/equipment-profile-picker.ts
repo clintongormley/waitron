@@ -154,7 +154,7 @@ export class EquipmentProfilePicker extends LitElement {
     >
       ${
         reader
-          ? html`${pairedHeadingTick()}
+          ? html`${pairedHeadingTick}
               <p>${t("equipment_profiles.reader_heading")}</p>`
           : html`<p>${name}<span class="hint">${t(`equipment_profiles.${kind}`)}</span></p>`
       }

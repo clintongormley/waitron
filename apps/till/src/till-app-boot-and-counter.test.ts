@@ -3779,6 +3779,38 @@ describe("till-app fits the page it is given", () => {
     expect(edges.screen).toBe(pageBottom);
     expectChooserOnPage(edges.chooser, pageBox);
   });
+
+  it("shows the venue display name from startup when a fresh till pairs", async () => {
+    const { el } = await mountApp({
+      getTill: async () => ({ ...till, venueDisplayName: "Garden Bar" }),
+      getDeviceIdentity: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "device.unauthorized" })
+        .mockResolvedValue({
+          deviceId: "paired-till",
+          name: "Patio",
+          formFactor: "pos",
+          kitchenScreens: [],
+        }),
+      join: async () => ({ joinId: "paired-till", verificationNumber: "47" }),
+      joinStatus: async () => ({ status: "approved" }),
+    });
+    await flush(el);
+    const screen = el.shadowRoot!.querySelector("till-enrol-screen")!;
+    const field = screen.shadowRoot!.querySelector("wt-input")!;
+    await userEvent.fill(field.shadowRoot!.querySelector("input")!, "Patio");
+    await screen.updateComplete;
+    vi.useFakeTimers();
+    try {
+      screen.shadowRoot!.querySelector<HTMLElement>("[data-submit]")!.click();
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(screen.shadowRoot!.querySelector("#paired-venue")?.textContent).toContain(
+        "Garden Bar",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("till-app battery report", () => {
