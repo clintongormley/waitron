@@ -19044,6 +19044,17 @@ describe("the main-server strip", () => {
     expect(dialog(el)).toBeNull();
   });
 
+  it("opens Cloud from a signed-in till's strip and closes it from its Close button", async () => {
+    const { el, router } = await mountCloud();
+    await signIn(el, ["payment.take"]);
+    await silentFor(el, router, 20_000);
+    cloudPress(shellStrip(el)!);
+    await settle(el);
+    expect(dialog(el)).not.toBeNull();
+    dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-close]")!.click();
+    await vi.waitFor(() => expect(dialog(el)).toBeNull());
+  });
+
   it("a press while the main server answers shows the refusal, does not navigate, and clears when it answers again", async () => {
     const { el, router } = await mount();
     const navigate = vi.fn();

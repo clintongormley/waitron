@@ -35,21 +35,23 @@ async function makeTable(label: string): Promise<string> {
   return row.rows[0]!.id;
 }
 
-/** Insert a booking row directly — this read test only needs rows in the table. */
+/** Insert a booking row directly: Ana, a party of 2, booked unless `status` says otherwise. */
 async function insertBooking(fields: {
   tableId: string | null;
   date: string;
   time: string;
   status?: string;
-}): Promise<void> {
+}): Promise<string> {
+  const id = newId();
   await withTransaction(db, async (tx) => {
     const personId = await seedPerson(tx, { id: "booking-reader" });
     await tx.execute(sql`
       insert into bookings
         (id, created_at, table_id, booking_date, booking_time, party_size, contact_name, created_by, status)
       values
-        (${newId()}, ${nowIso()}, ${fields.tableId}, ${fields.date}, ${fields.time}, 2, 'Ana', ${personId}, ${fields.status ?? "booked"})`);
+        (${id}, ${nowIso()}, ${fields.tableId}, ${fields.date}, ${fields.time}, 2, 'Ana', ${personId}, ${fields.status ?? "booked"})`);
   });
+  return id;
 }
 
 function annotate(
@@ -249,24 +251,19 @@ describe("booking for seating", () => {
 });
 
 describe("seating a booked guest", () => {
-  async function bookingIdOn(tableId: string, time: string): Promise<string> {
-    const rows = await db.execute<{ id: string }>(
-      sql`select id from bookings where table_id = ${tableId} and booking_time = ${time}`,
-    );
-    return rows.rows[0]!.id;
-  }
+  // 00:30 on 16 September in Madrid, while UTC is still on the 15th.
+  const justAfterMidnight = new Date("2026-09-15T22:30:00Z");
 
   it("opens the tab with the booking's name and party and marks the booking seated on it", async () => {
     await setupVenue();
     const tableId = await makeTable("Window");
-    await insertBooking({ tableId, date: "2026-09-15", time: "12:15" });
-    const bookingId = await bookingIdOn(tableId, "12:15");
+    const bookingId = await insertBooking({ tableId, date: "2026-09-16", time: "00:45" });
     const parties: { name: string; partySize: number }[] = [];
 
     const seated = await withTransaction(db, async (tx) =>
       BOOKINGS_FLOOR_ANNOTATIONS.seating!.open(
         tx,
-        MADRID_NOON,
+        justAfterMidnight,
         tableId,
         bookingId,
         async (party) => {
@@ -287,22 +284,26 @@ describe("seating a booked guest", () => {
   });
 
   it.each([
-    ["another table", { status: "booked", date: "2026-09-15", otherTable: true }],
-    ["another day", { status: "booked", date: "2026-09-16", otherTable: false }],
-    ["a cancelled booking", { status: "cancelled", date: "2026-09-15", otherTable: false }],
+    ["another table", { status: "booked", date: "2026-09-16", otherTable: true }],
+    ["another day", { status: "booked", date: "2026-09-15", otherTable: false }],
+    ["a cancelled booking", { status: "cancelled", date: "2026-09-16", otherTable: false }],
   ])("refuses to seat %s and opens no tab", async (_case, c) => {
     await setupVenue();
     const tableId = await makeTable("Window");
     const elsewhere = await makeTable("Door");
-    await insertBooking({ tableId, date: c.date, time: "12:15", status: c.status });
-    const bookingId = await bookingIdOn(tableId, "12:15");
+    const bookingId = await insertBooking({
+      tableId,
+      date: c.date,
+      time: "00:45",
+      status: c.status,
+    });
     const seat = vi.fn(async () => ({ tabId: "never" }));
 
     await expect(
       withTransaction(db, (tx) =>
         BOOKINGS_FLOOR_ANNOTATIONS.seating!.open(
           tx,
-          MADRID_NOON,
+          justAfterMidnight,
           c.otherTable ? elsewhere : tableId,
           bookingId,
           seat,

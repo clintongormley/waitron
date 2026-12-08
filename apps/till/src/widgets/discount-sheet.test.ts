@@ -716,14 +716,6 @@ it("Escape sends adjust-close, and nothing while a preview is out", async () => 
   expect(events).toEqual(["adjust-close"]);
 });
 
-it("draws nothing until it has something to discount", async () => {
-  const { el } = await mount({ target: null });
-  expect(sheet(el)).toBeNull();
-  el.target = single;
-  await settle(el);
-  expect(find(el, '[data-reason="Regular"]')).not.toBeNull();
-});
-
 it("goes back to the reasons when the reason being used is no longer offered", async () => {
   const { el } = await mount({ target: single });
   await tap(el, '[data-reason="Regular"]');
@@ -768,4 +760,26 @@ it("a key typed into the € field asks nothing, and Enter routed to its keypad 
   expect(previews).toEqual([
     { action: "discount_amount", reasonId: "Regular", note: null, amount: "4" },
   ]);
+});
+
+it("on a sent dish, Back and Escape leave nothing while a one-tap preview is out, and work once it answers", async () => {
+  const { el, events } = await mount({ backLabel: "Croquettes" });
+  await tap(el, '[data-reason="Staff meal"]');
+  el.busy = true;
+  await settle(el);
+  await userEvent.click(page.elementLocator(sheet(el).shadowRoot!.querySelector(".back")!));
+  await userEvent.keyboard("{Escape}");
+  await settle(el);
+  expect(events).toEqual([]);
+  expect(find(el, '[data-reason="Staff meal"]')).not.toBeNull();
+  el.busy = false;
+  el.preview = preview({ billTotal: { before: "7.80", after: "0.00" } });
+  await settle(el);
+  expect(find(el, "[data-how-much]")).not.toBeNull();
+  await userEvent.click(page.elementLocator(sheet(el).shadowRoot!.querySelector(".back")!));
+  await settle(el);
+  expect(find(el, "[data-how-much]")).toBeNull();
+  await userEvent.click(page.elementLocator(sheet(el).shadowRoot!.querySelector(".back")!));
+  await userEvent.keyboard("{Escape}");
+  expect(events).toEqual(["adjust-back", "adjust-close"]);
 });

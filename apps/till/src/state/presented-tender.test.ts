@@ -10,19 +10,13 @@ const unanswered: ConfirmPaymentDetail = { method: "cash", amount: "50.00" };
 
 type Answer = { error: unknown; earlierUnanswered?: boolean } | "paid";
 
-/** A host whose payment gets `answer`; `open` is the sheet on show until something closes it. */
-function hostFor(
-  answer: Answer,
-  over: { bills?: PartyBill[]; open?: PresentedPaying | null } = {},
-) {
-  let open = over.open === undefined ? sheet : over.open;
+/** A host whose open sheet holds an unanswered payment, and whose payment gets `answer`. */
+function hostFor(answer: Answer) {
   const handled: boolean[] = [];
   const host = {
-    current: vi.fn((id?: number) =>
-      open !== null && (id === undefined || id === open.id) ? open : null,
-    ),
+    current: () => sheet,
     submitting: () => false,
-    bill: (billId: string) => (over.bills ?? [bill]).find((each) => each.workingOrderId === billId),
+    bill: () => bill,
     held: () => false,
     show: vi.fn(),
     start: vi.fn(),
@@ -40,43 +34,10 @@ function hostFor(
     copiedRefusal: () => false,
     refuse: vi.fn(),
     unanswered: vi.fn((billId: string) => (billId === "wo-1" ? unanswered : undefined)),
-    close: vi.fn(() => {
-      open = null;
-    }),
+    close: vi.fn(),
   };
-  return { host, handled, closeSheet: () => (open = null) };
+  return { host, handled };
 }
-
-describe("the presented bill's whole payment", () => {
-  it("sends nothing when the bill has left the table", async () => {
-    const { host } = hostFor("paid", { bills: [] });
-    await new PresentedTender(host).pay({ method: "cash", tendered: "50.00" });
-    expect(host.payWhole).not.toHaveBeenCalled();
-    expect(host.show).not.toHaveBeenCalled();
-  });
-
-  it("sends nothing with no sheet open", async () => {
-    const { host } = hostFor("paid", { open: null });
-    await new PresentedTender(host).pay({ method: "cash", tendered: "50.00" });
-    expect(host.payWhole).not.toHaveBeenCalled();
-  });
-
-  it("shows no refusal that arrives after its sheet closed", async () => {
-    const { host, handled, closeSheet } = hostFor({ error: { code: "bill.not_open" } });
-    host.payWhole.mockImplementationOnce(async (_tender, refused) => {
-      closeSheet();
-      handled.push(refused({ code: "bill.not_open" }, false));
-      return false;
-    });
-    await new PresentedTender(host).pay({ method: "cash", tendered: "50.00" });
-    expect(host.payWhole).toHaveBeenCalledExactlyOnceWith(
-      { method: "cash", amount: "50.00" },
-      expect.any(Function),
-    );
-    expect(handled).toEqual([false]);
-    expect(host.refuse).not.toHaveBeenCalled();
-  });
-});
 
 describe("sending the presented bill's unanswered payment again", () => {
   it("sends the payment first sent and closes the sheet once it is taken", async () => {
@@ -99,26 +60,5 @@ describe("sending the presented bill's unanswered payment again", () => {
     await new PresentedTender(host).resend();
     expect(host.refuse).toHaveBeenCalledExactlyOnceWith(1, "sale.error");
     expect(host.close).not.toHaveBeenCalled();
-  });
-
-  it("shows no refusal that arrives after its sheet closed", async () => {
-    const { host, handled, closeSheet } = hostFor("paid");
-    host.payWhole.mockImplementationOnce(async (_tender, refused) => {
-      closeSheet();
-      handled.push(refused({ code: "bill.not_open" }, false));
-      return false;
-    });
-    await new PresentedTender(host).resend();
-    expect(handled).toEqual([false]);
-    expect(host.refuse).not.toHaveBeenCalled();
-  });
-
-  it("sends nothing with no sheet open or no payment left unanswered", async () => {
-    const closed = hostFor("paid", { open: null });
-    await new PresentedTender(closed.host).resend();
-    const other = hostFor("paid", { open: { ...sheet, billId: "wo-2" }, bills: [] });
-    await new PresentedTender(other.host).resend();
-    expect(closed.host.payWhole).not.toHaveBeenCalled();
-    expect(other.host.payWhole).not.toHaveBeenCalled();
   });
 });

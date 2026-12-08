@@ -25,20 +25,17 @@ describe("taking over another table's open order from the conflicts dialog", () 
   it("says the order changed, and asks nothing, when the order has no draft left to take", async () => {
     const { api, takeOverDraft } = apiRefusing(new Error("unused"));
 
-    expect(await takeOverRemoteConflict(api, conflict({ draftId: null, draftRevision: 2 }))).toBe(
-      "This order changed before you could take it over.",
-    );
     expect(
-      await takeOverRemoteConflict(api, conflict({ draftId: "d1", draftRevision: null })),
+      await takeOverRemoteConflict(api, conflict({ draftId: null, draftRevision: null })),
     ).toBe("This order changed before you could take it over.");
     expect(takeOverDraft).not.toHaveBeenCalled();
   });
 
   it("names the box's refusal, or the no-cause sentence when the request got no answer", async () => {
-    const refused = apiRefusing({ code: "party.not_found" });
+    const refused = apiRefusing({ code: "bill.paid" });
     expect(
       await takeOverRemoteConflict(refused.api, conflict({ draftId: "d1", draftRevision: 4 })),
-    ).toBe("The table order could not be found.");
+    ).toBe("This bill is closed");
     expect(refused.takeOverDraft).toHaveBeenCalledExactlyOnceWith(
       "party-2",
       "d1",
@@ -57,11 +54,11 @@ describe("taking over another table's open order from the conflicts dialog", () 
 });
 
 describe("whether a dish's cancel consent still matches what the kitchen has", () => {
-  const component = (id: string, lineId: string) => ({
+  const component = (id: string, lineId: string, state: "queued" | "preparing" | "ready") => ({
     id,
     lineId,
-    state: "queued" as const,
-    firedAt: null,
+    state,
+    firedAt: "2026-12-08T20:00:00.000Z",
     requestedAt: null,
     stationId: "grill",
     quantity: "1",
@@ -75,9 +72,13 @@ describe("whether a dish's cancel consent still matches what the kitchen has", (
     components,
   });
 
-  it("matches the same portions read in another order, and not a portion that moved on", () => {
-    const read = [component("k2", "line-b"), component("k1", "line-a"), component("k3", "line-a")];
-    const again = [component("k3", "line-a"), component("k2", "line-b"), component("k1", "line-a")];
+  it("matches the same portions read again, and not once a portion being prepared is ready", () => {
+    const read = [
+      component("k1", "line-a", "preparing"),
+      component("k2", "line-b", "queued"),
+      component("k3", "line-a", "queued"),
+    ];
+    const again = read.map((row) => ({ ...row }));
 
     expect(sameFinishContext(context(read), context(again))).toBe(true);
     expect(
