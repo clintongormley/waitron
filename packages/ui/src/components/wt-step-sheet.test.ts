@@ -1658,6 +1658,20 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     expect(order.style.maxHeight).toBe("");
   });
 
+  it("gives an order whose style sheet sets its least height just enough room to lift a low row in one placement", async () => {
+    const { step, row, order } = await phoneStep(575, 2, { length: 677, clear: false });
+    const rule = document.createElement("style");
+    rule.textContent = ".at-least { box-sizing: border-box; min-height: 844px }";
+    host.append(rule);
+    order.classList.add("at-least");
+    step.clear = row;
+    await frames(3);
+    expect(order.scrollTop).toBeGreaterThan(0);
+    expect(box(row).bottom).toBeCloseTo(box(sheet(step)).top - 8, 0);
+    expect(order.scrollHeight).toBe(order.clientHeight + order.scrollTop);
+    expect(order.style.minHeight).toBe("");
+  });
+
   it("scrolls the page where the box a low row sits in grows with its content, never padding that box", async () => {
     await page.viewport(390, 844);
     const step = (await mount(
