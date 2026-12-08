@@ -2046,30 +2046,44 @@ export const CODE_MESSAGES: Readonly<
   "reader.not_listed": {
     en: "This reader is no longer listed by the payment provider.",
     es: "Este lector ya no aparece en la lista del proveedor de pagos.",
+    "ca-ES": "El proveïdor de pagaments ja no té aquest lector a la llista.",
+    "ca-ES-valencia": "El proveïdor de pagaments ja no té este lector en la llista.",
   },
   "reader.not_found": {
     en: "That card reader no longer exists",
     es: "Ese lector de tarjetas ya no existe",
+    "ca-ES": "Aquest lector de targetes ja no existeix",
+    "ca-ES-valencia": "Este lector de targetes ja no existix",
   },
   "reader.reference_unknown": {
     en: "The payment provider has no reader with this ID",
     es: "El proveedor de pagos no tiene ningún lector con este ID",
+    "ca-ES": "El proveïdor de pagaments no té cap lector amb aquest ID",
+    "ca-ES-valencia": "El proveïdor de pagaments no té cap lector amb este ID",
   },
   "reader.provider_disconnected": {
     en: "This payment provider isn't connected.",
     es: "Este proveedor de pagos no está conectado.",
+    "ca-ES": "Aquest proveïdor de pagaments no està connectat.",
+    "ca-ES-valencia": "Este proveïdor de pagaments no està connectat.",
   },
   "reader.unpair_failed": {
     en: "The card provider didn't confirm the removal, so the card reader is switched off.",
     es: "El proveedor de pagos no confirmó la eliminación, así que el lector de tarjetas está desactivado.",
+    "ca-ES":
+      "El proveïdor de pagaments no ha confirmat la retirada i el lector ha quedat desactivat.",
   },
   "reader.unpair_in_progress": {
     en: "That card reader is already being removed.",
     es: "Ese lector de tarjetas ya se está eliminando.",
+    "ca-ES": "Aquest lector de targetes ja s’està retirant.",
+    "ca-ES-valencia": "Este lector de targetes ja s’està retirant.",
   },
   "reader.removed_while_adding": {
     en: "That card reader was being removed while it was being added.",
     es: "Ese lector de tarjetas se estaba eliminando mientras se añadía.",
+    "ca-ES": "Aquest lector de targetes s’estava retirant mentre s’afegia.",
+    "ca-ES-valencia": "Este lector de targetes s’estava retirant mentre s’afegia.",
   },
   "payment.provider_disabled": {
     en: "This payment provider is switched off.",
@@ -2098,10 +2112,12 @@ export const CODE_MESSAGES: Readonly<
   "payment.pairing_expired": {
     en: "The reader did not pair in time.",
     es: "El lector no se emparejó a tiempo.",
+    "ca-ES": "El lector no s’ha aparellat a temps.",
   },
   "payment.pairing_refused": {
     en: "The reader refused to pair.",
     es: "El lector rechazó el emparejamiento.",
+    "ca-ES": "El lector ha rebutjat l’aparellament.",
   },
   "payment.credential_environment_mismatch": {
     en: "Those credentials are for a different environment (test vs live) than this venue",

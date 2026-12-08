@@ -9,11 +9,12 @@ import {
 } from "@waitron/dashboard-kit";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { t } from "./strings.js";
+import { STRIPE_STRINGS, t } from "./strings.js";
 import { StripeAddReader } from "./stripe-add-reader.js";
 
 afterEach(() => {
   cleanupWidgets();
+  setLocale("en");
   vi.restoreAllMocks();
 });
 
@@ -151,8 +152,8 @@ describe("stripe-add-reader", () => {
     await add(el);
 
     expect(request).not.toHaveBeenCalled();
-    expect(fieldError(el, "reader-name")).toBe(t("payments.stripe.reader_name_required"));
-    expect(fieldError(el, "reader-id")).toBe(t("payments.stripe.reader_id_required"));
+    expect.soft(fieldError(el, "reader-name")).toBe("The reader has no name.");
+    expect(fieldError(el, "reader-id")).toBe("The Stripe reader ID is missing.");
   });
 
   it("names the Reader ID field once and gives its help as the field's placeholder", async () => {
@@ -166,37 +167,46 @@ describe("stripe-add-reader", () => {
     expect(input.placeholder).toBe(t("payments.stripe.reader_id_hint"));
   });
 
-  it("puts a reader id Stripe does not know under the Reader ID field, leaving Save working", async () => {
-    const request = vi.fn(async () => {
-      throw {
-        code: "reader.reference_unknown",
-        params: { providerId: "stripe", field: "reference" },
+  it.each(["en", "ca-ES", "ca-ES-valencia"])(
+    "puts a reader id Stripe does not know under the Reader ID field, leaving Save working in %s",
+    async (locale) => {
+      setLocale(locale);
+      const catalogues: Partial<Record<string, Readonly<Record<string, string>>>> = STRIPE_STRINGS;
+      const words = {
+        ...(locale.startsWith("ca") ? catalogues["ca-ES"] : {}),
+        ...catalogues[locale],
       };
-    }) as unknown as DashboardRequest;
-    const onAdded = vi.fn();
-    const { el } = await mountWidget<StripeAddReader>("stripe-add-reader", { request, onAdded });
+      const request = vi.fn(async () => {
+        throw {
+          code: "reader.reference_unknown",
+          params: { providerId: "stripe", field: "reference" },
+        };
+      }) as unknown as DashboardRequest;
+      const onAdded = vi.fn();
+      const { el } = await mountWidget<StripeAddReader>("stripe-add-reader", { request, onAdded });
 
-    await setInput(el, "reader-name", "Bar");
-    await setInput(el, "reader-id", "tmr_bad");
-    await add(el);
+      await setInput(el, "reader-name", "Bar");
+      await setInput(el, "reader-id", "tmr_bad");
+      await add(el);
 
-    await vi.waitFor(() =>
-      expect(fieldError(el, "reader-id")).toBe(t("payments.stripe.reader_id_unknown")),
-    );
-    expect(fieldError(el, "reader-name")).toBe("");
-    expect(await bottomOf(el)).toBe("");
-    expect(addDisabled(el)).toBe(false);
-    await vi.waitFor(() => expect(focused(el, "reader-id")).toBe(true));
-    expect(onAdded).not.toHaveBeenCalled();
+      await vi.waitFor(() =>
+        expect(fieldError(el, "reader-id")).toBe(words["payments.stripe.reader_id_unknown"]),
+      );
+      expect(fieldError(el, "reader-name")).toBe("");
+      expect(await bottomOf(el)).toBe("");
+      expect(addDisabled(el)).toBe(false);
+      await vi.waitFor(() => expect(focused(el, "reader-id")).toBe(true));
+      expect(onAdded).not.toHaveBeenCalled();
 
-    await setInput(el, "reader-name", "Bar 2");
-    expect(fieldError(el, "reader-id")).toBe(t("payments.stripe.reader_id_unknown"));
+      await setInput(el, "reader-name", "Bar 2");
+      expect(fieldError(el, "reader-id")).toBe(t("payments.stripe.reader_id_unknown"));
 
-    await setInput(el, "reader-id", "tmr_good");
-    expect(fieldError(el, "reader-id")).toBe("");
-    expect(await bottomOf(el)).toBe("");
-    expect(addDisabled(el)).toBe(false);
-  });
+      await setInput(el, "reader-id", "tmr_good");
+      expect(fieldError(el, "reader-id")).toBe("");
+      expect(await bottomOf(el)).toBe("");
+      expect(addDisabled(el)).toBe(false);
+    },
+  );
 
   it("drops the Reader ID refusal on the next press", async () => {
     const request = vi

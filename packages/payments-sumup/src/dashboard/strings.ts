@@ -26,8 +26,8 @@ const en = {
   "payments.sumup.add_reader_heading": "Pair a new SumUp reader",
   "payments.sumup.reader_name": "Name",
   "payments.sumup.pairing_code": "Pairing code",
-  "payments.sumup.reader_name_required": "Give the reader a name",
-  "payments.sumup.pairing_code_required": "Enter the pairing code shown on the reader",
+  "payments.sumup.reader_name_required": "The reader has no name.",
+  "payments.sumup.pairing_code_required": "The pairing code is missing.",
   "payments.sumup.pairing_steps":
     "On the Solo, log out, then open Connections, then Cloud API, then Connect, and type the code it shows in Pairing code. Pairing switches off standalone use.",
   "payments.sumup.pair": "Pair",
@@ -62,8 +62,8 @@ const es: Record<keyof typeof en, string> = {
   "payments.sumup.add_reader_heading": "Emparejar un lector SumUp nuevo",
   "payments.sumup.reader_name": "Nombre",
   "payments.sumup.pairing_code": "Código de emparejamiento",
-  "payments.sumup.reader_name_required": "Ponle un nombre al lector",
-  "payments.sumup.pairing_code_required": "Introduce el código que muestra el lector",
+  "payments.sumup.reader_name_required": "El lector no tiene nombre.",
+  "payments.sumup.pairing_code_required": "Falta el código de emparejamiento.",
   "payments.sumup.pairing_steps":
     "En el Solo, cierra la sesión, abre Connections, luego Cloud API y luego Connect, y escribe el código que muestra en Código de emparejamiento. El emparejamiento desactiva el uso autónomo.",
   "payments.sumup.pair": "Emparejar",
@@ -80,8 +80,38 @@ const es: Record<keyof typeof en, string> = {
     "Escribe un nombre y el código que muestra el Solo, y elige Emparejar.",
 };
 
-/** The `{ en, es }` catalogue the panel declares (the screen merges it on mount). */
-export const SUMUP_STRINGS = { en, es };
+const ca = {
+  "payments.sumup.add_reader_heading": "Aparella un lector SumUp nou",
+  "payments.sumup.reader_name": "Nom",
+  "payments.sumup.pairing_code": "Codi d’aparellament",
+  "payments.sumup.reader_name_required": "El lector no té nom.",
+  "payments.sumup.pairing_code_required": "Falta el codi d’aparellament.",
+  "payments.sumup.pairing_steps":
+    "Al Solo, tanca la sessió, obre Connections, Cloud API i Connect, i escriu el codi que hi surt a Codi d’aparellament. En aparellar-lo, es desactiva l’ús autònom.",
+  "payments.sumup.pair": "Aparella",
+  "payments.sumup.pairing_in_progress": "S’està esperant que el lector confirmi…",
+  "payments.sumup.pairing_time_left": "S’està esperant que el lector confirmi… Queden {time}",
+  "payments.sumup.pairing_expired":
+    "El codi d’aparellament ha caducat abans que el lector confirmés.",
+  "payments.sumup.pairing_failed": "No s’ha pogut aparellar el lector.",
+  "payments.sumup.try_again": "Torna-ho a provar",
+  "payments.sumup.back": "Enrere",
+  "payments.sumup.help_label": "Ajuda: Aparella un lector SumUp nou",
+  "payments.sumup.guide_link": "Més informació a la guia",
+  "payments.sumup.pair_help": "Escriu un nom i el codi que mostra el Solo, i prem Aparella.",
+} satisfies Partial<Record<keyof typeof en, string>>;
+
+const valencia = {
+  "payments.sumup.pairing_steps":
+    "Al Solo, tanca la sessió, obri Connections, Cloud API i Connect, i escriu el codi que hi ix en Codi d’aparellament. En aparellar-lo, es desactiva l’ús autònom.",
+  "payments.sumup.pairing_in_progress": "S’està esperant que el lector confirme…",
+  "payments.sumup.pairing_time_left": "S’està esperant que el lector confirme… Queden {time}",
+  "payments.sumup.pairing_expired":
+    "El codi d’aparellament ha caducat abans que el lector confirmara.",
+  "payments.sumup.back": "Arrere",
+} satisfies Partial<Record<keyof typeof ca, string>>;
+
+export const SUMUP_STRINGS = { en, es, "ca-ES": ca, "ca-ES-valencia": valencia };
 
 registerCatalogue(SUMUP_STRINGS);
 

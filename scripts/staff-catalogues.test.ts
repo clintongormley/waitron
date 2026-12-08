@@ -60,6 +60,8 @@ import {
   recoveryHourValencia,
 } from "../packages/fiscal-verifactu/src/setup/recovery-hour-words.js";
 import { MEDIA_CODE_MESSAGES, MEDIA_STRINGS } from "../packages/media/src/dashboard/strings.js";
+import { STRIPE_STRINGS } from "../packages/payments-stripe/src/dashboard/strings.js";
+import { SUMUP_STRINGS } from "../packages/payments-sumup/src/dashboard/strings.js";
 import { PACK_WORDS } from "../packages/recovery-pack/src/i18n/pack-words.js";
 
 type Strings = Readonly<Record<string, string>>;
@@ -349,6 +351,32 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     english: dashboardSalesAndTax(dashboardEnglish),
     base: dashboardSalesAndTax(regionalDashboardCatalogues["ca-ES"]),
     overrides: dashboardSalesAndTax(regionalDashboardCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian Dashboard Card readers",
+    english: dashboardCardReaders(dashboardEnglish),
+    base: dashboardCardReaders(regionalDashboardCatalogues["ca-ES"]),
+    overrides: dashboardCardReaders(regionalDashboardCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian Dashboard Card reader refusals",
+    english: dashboardCardReaderCodeText("en"),
+    base: dashboardCardReaderCodeText("ca-ES"),
+    overrides: dashboardCardReaderCodeText("ca-ES-valencia"),
+  },
+  {
+    name: "Catalan and Valencian SumUp reader pairing",
+    ...providerReaderTopic(
+      SUMUP_STRINGS,
+      /^payments\.sumup\.(add_reader_heading|reader_name(_required)?|pairing_\w+|pair|try_again|back|help_label|guide_link|pair_help)$/,
+    ),
+  },
+  {
+    name: "Catalan and Valencian Stripe reader setup",
+    ...providerReaderTopic(
+      STRIPE_STRINGS,
+      /^payments\.stripe\.(add_reader_heading|reader_\w+|save|cancel)$/,
+    ),
   },
   {
     name: "Catalan and Valencian Dashboard Invoices",
@@ -735,6 +763,40 @@ function dashboardSalesAndTax(strings: Strings): Strings {
   const keys =
     /^vat_return\.|^payments\.(abandoned|backup|paired|refunds|bill|held|tender|partial|stuck)\.|^payments\.(checks_title|reader_col_status)$/;
   return Object.fromEntries(Object.entries(strings).filter(([key]) => keys.test(key)));
+}
+
+function dashboardCardReaders(strings: Strings): Strings {
+  const section =
+    /^other_card_machines\.|^payments\.(readers?_|delete[._]|deleted$|discovery_|connect_provider|settings_|test_providers_|filter_(status|provider)_all|add_reader|choose_provider|check_again|already_added|change_in_device_profiles|remove_refused|details|edit_named|name_required|connection|software|last_seen|model|serial|pair_hint|pair_new|prints_own_slip|simulator_banner)/;
+  const sharedKeys =
+    /^(nav\.payments|help\.(badge_label|guide_link)|action\.(add|cancel|close|edit|edit_dialog|remove|remove_dialog|save)|categories\.combobox_(search|no_results))$/;
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) => section.test(key) || sharedKeys.test(key)),
+  );
+}
+
+function dashboardCardReaderCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+  return localizedCodeText(
+    Object.fromEntries(
+      Object.entries(dashboardCodes).filter(([code]) =>
+        /^reader\.|^payment\.pairing_(expired|refused)$/.test(code),
+      ),
+    ),
+    locale,
+  );
+}
+
+function providerReaderTopic(
+  catalogues: { en: Strings; "ca-ES"?: Strings; "ca-ES-valencia"?: Strings },
+  keys: RegExp,
+) {
+  const select = (strings: Strings = {}) =>
+    Object.fromEntries(Object.entries(strings).filter(([key]) => keys.test(key)));
+  return {
+    english: select(catalogues.en),
+    base: select(catalogues["ca-ES"]),
+    overrides: select(catalogues["ca-ES-valencia"]),
+  };
 }
 
 function dashboardInvoices(strings: Strings): Strings {
