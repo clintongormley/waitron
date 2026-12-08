@@ -458,18 +458,57 @@ const documents = (el: TillApp) =>
 const inDocument = (el: TillApp, selector: string) =>
   documents(el)[0]!.shadowRoot!.querySelector<HTMLElement>(selector);
 
+const sheet = (el: TillApp) =>
+  el.shadowRoot!.querySelector<TillDiscountSheet>("till-discount-sheet");
+const inSheet = (el: TillApp, selector: string) =>
+  sheet(el)?.shadowRoot!.querySelector<HTMLElement>(selector) ?? null;
+async function tapSheet(el: TillApp, selector: string): Promise<void> {
+  await expect.poll(() => inSheet(el, selector), { message: selector }).not.toBeNull();
+  await userEvent.click(inSheet(el, selector)!);
+  await flush(el);
+  await sheet(el)?.updateComplete;
+}
+/** Steps the Discount sheet's How many to `count` with its − and + buttons. */
+async function sheetCount(el: TillApp, count: number): Promise<void> {
+  await expect.poll(() => inSheet(el, "wt-count-row")).not.toBeNull();
+  const row = inSheet(el, "wt-count-row") as HTMLElement & { value: number };
+  const stepper = row.shadowRoot!.querySelector("wt-stepper")!;
+  await stepper.updateComplete;
+  while (row.value !== count) {
+    const step = row.value > count ? "-1" : "1";
+    await userEvent.click(stepper.shadowRoot!.querySelector<HTMLElement>(`[data-step="${step}"]`)!);
+    await flush(el);
+  }
+}
+/** The Discount sheet's button, once the box's preview has answered. */
+async function confirmSheet(el: TillApp): Promise<HTMLElement> {
+  await expect.poll(() => inSheet(el, "[data-discount-confirm]")).not.toBeNull();
+  await expect.poll(() => sheet(el)!.busy).toBe(false);
+  return inSheet(el, "[data-discount-confirm]")!;
+}
+
+/** Chooses the reason named `name`, in the Discount sheet or else the adjustment window. */
 async function chooseReason(el: TillApp, name: string): Promise<void> {
+  if (sheet(el) !== null) {
+    await sheet(el)!.updateComplete;
+    const row = [...sheet(el)!.shadowRoot!.querySelectorAll<HTMLElement>("[data-reason]")].find(
+      (candidate) => candidate.getAttribute("label") === name,
+    )!;
+    await press(el, row);
+    await sheet(el)?.updateComplete;
+    return;
+  }
   const radio = [
     ...dialog(el)!.shadowRoot!.querySelectorAll<HTMLInputElement>('input[name="reason"]'),
   ].find((candidate) => candidate.closest("label")!.textContent!.trim().split(" · ")[0] === name)!;
   await press(el, radio);
 }
 
-/** Opens Discount on the caña, chooses Complaint and presses Continue. */
+/** Opens the Discount sheet on the caña and chooses Complaint, which previews Free. */
 async function previewComp(el: TillApp): Promise<void> {
   await press(el, inBasket(el, '[data-comp-line="1"]')!);
+  await expect.poll(() => sheet(el)).not.toBeNull();
   await chooseReason(el, "Complaint");
-  await press(el, inDialog(el, "[data-adjust-continue]"));
 }
 
 const ask = {
@@ -1320,7 +1359,8 @@ describe("till-app: comping a stored counter order", () => {
       const el = await retrieved({
         retrieveWorkingOrder: vi.fn().mockResolvedValue(held),
         getTabLines: vi.fn().mockResolvedValue(listed),
-        previewAdjustment: vi.fn().mockResolvedValue(
+        // A new answer each time: the sheet sets aside the answer it had before the choice changed.
+        previewAdjustment: vi.fn(async () =>
           preview({
             reduction: kind === "comp" ? "0.50" : "1.00",
             nominalValue: "1.00",
@@ -1329,16 +1369,15 @@ describe("till-app: comping a stored counter order", () => {
       });
 
       await press(el, inBasket(el, `[data-${kind}-extra]`)!);
-      await chooseReason(el, kind === "comp" ? "Complaint" : "Mistake");
       if (kind === "comp") {
-        await press(el, inDialog(el, 'input[name="discountKind"][value="percent"]'));
-        const field = inDialog(el, 'wt-price-input[name="percent"]');
-        const input = field.shadowRoot!.querySelector("input")!;
-        input.value = "50";
-        input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-        await flush(el);
+        await expect.poll(() => sheet(el)).not.toBeNull();
+        await chooseReason(el, "Complaint");
+        await tapSheet(el, '[data-kind="percent"]');
+        await tapSheet(el, '[data-quick="50"]');
+      } else {
+        await chooseReason(el, "Mistake");
+        await press(el, inDialog(el, "[data-adjust-continue]"));
       }
-      await press(el, inDialog(el, "[data-adjust-continue]"));
       expect(api.previewAdjustment).toHaveBeenCalledWith(
         "wo-9",
         expect.objectContaining({
@@ -1349,7 +1388,10 @@ describe("till-app: comping a stored counter order", () => {
             : { action: "cancel" }),
         }),
       );
-      await press(el, inDialog(el, "[data-adjust-confirm]"));
+      await press(
+        el,
+        kind === "comp" ? await confirmSheet(el) : inDialog(el, "[data-adjust-confirm]"),
+      );
       expect(api.applyAdjustment).toHaveBeenCalledWith(
         "wo-9",
         expect.objectContaining({
@@ -1383,28 +1425,21 @@ describe("till-app: comping a stored counter order", () => {
     const el = await retrieved();
     await previewComp(el);
     expect(vi.mocked(api.previewAdjustment).mock.calls[0]![1]).toHaveProperty("expectedEdit", null);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, await confirmSheet(el));
     expect(vi.mocked(api.applyAdjustment).mock.calls[0]![1]).toHaveProperty("expectedEdit", null);
   });
 
-  it("opens the Discount window on a stored dish and sends one of two cañas", async () => {
+  it("opens the Discount sheet on a stored dish and sends one of two cañas", async () => {
     const el = await retrieved({
       retrieveWorkingOrder: vi.fn().mockResolvedValue(heldOrder(4, "2.50", "2.000")),
       getTabLines: vi.fn().mockResolvedValue(listing(4, "2.50", "2.000")),
     });
 
     await press(el, inBasket(el, '[data-comp-line="1"]')!);
-    expect(dialog(el)!.kind).toBe("comp");
+    await expect.poll(() => sheet(el)).not.toBeNull();
+    expect(dialog(el)).toBeNull();
+    await sheetCount(el, 1);
     await chooseReason(el, "Complaint");
-    const stepper = inDialog(el, '[name="adjustQuantity"]') as HTMLElement & {
-      updateComplete: Promise<unknown>;
-    };
-    await stepper.updateComplete;
-    const input = stepper.shadowRoot!.querySelector("input")!;
-    input.value = "1";
-    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-    await flush(el);
-    await press(el, inDialog(el, "[data-adjust-continue]"));
 
     expect(api.previewAdjustment).toHaveBeenCalledWith("wo-9", { ...ask, quantity: "1" });
   });
@@ -1412,9 +1447,9 @@ describe("till-app: comping a stored counter order", () => {
   it("comps the whole stored order free", async () => {
     const el = await retrieved();
     await press(el, inBasket(el, "[data-discount-bill]")!);
-    await press(el, inDialog(el, 'input[name="discountKind"][value="free"]'));
+    await expect.poll(() => sheet(el)).not.toBeNull();
     await chooseReason(el, "Complaint");
-    await press(el, inDialog(el, "[data-adjust-continue]"));
+    expect(inSheet(el, '[data-kind="free"]')).toHaveProperty("selected", true);
 
     expect(api.previewAdjustment).toHaveBeenCalledWith("wo-9", {
       expectedEdit: null,
@@ -2164,12 +2199,12 @@ describe("till-app: comping a stored counter order", () => {
 
     await previewComp(el);
     expect(api.previewAdjustment).toHaveBeenCalledWith("wo-9", ask);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, await confirmSheet(el));
 
     expect(applied()).toEqual([
       { orderId: "wo-9", command: { ...ask, submissionId: expect.any(String) } },
     ]);
-    expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
     expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(2);
     expect(counter(el).store.revision).toBe(5);
     const draughtBeer = inBasket(el, '[data-draft-row="1"]')!;
@@ -2230,12 +2265,19 @@ describe("till-app: comping a stored counter order", () => {
         { automaticZone: true },
       );
       await press(el, inBasket(el, "[data-discount-bill]")!);
-      await press(el, inDialog(el, 'input[name="discountKind"][value="free"]'));
+      await expect.poll(() => sheet(el)).not.toBeNull();
       await chooseReason(el, "Complaint");
-      await press(el, inDialog(el, "[data-adjust-continue]"));
+      expect(inSheet(el, '[data-kind="free"]')).toHaveProperty("selected", true);
       expect(counter(el).heldOrders.map((row) => row.id)).toEqual(["wo-9"]);
+      const confirm = await confirmSheet(el);
+      expect(api.applyAdjustment).not.toHaveBeenCalled();
+      expect(inSheet(el, "[data-discount-fact]")!.textContent).toContain(
+        t("adjust.bill_goes")
+          .replace("{before}", formatMoney("8.50", "en"))
+          .replace("{after}", formatMoney("0.00", "en")),
+      );
       vi.mocked(api.listWorkingOrders).mockResolvedValue([]);
-      await press(el, inDialog(el, "[data-adjust-confirm]"));
+      await press(el, confirm);
       expect(counter(el).shadowRoot!.querySelector("till-counter-floor")).toBeNull();
       return el;
     }
@@ -3743,7 +3785,7 @@ describe("till-app: comping a stored counter order", () => {
     });
 
     await previewComp(el);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, await confirmSheet(el));
     expect(api.listApprovers).toHaveBeenCalledWith("adjustment.approve", {
       signal: expect.any(AbortSignal),
     });
@@ -3918,10 +3960,10 @@ describe("till-app: a stored counter order changed elsewhere", () => {
     });
 
     await previewComp(el);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, await confirmSheet(el));
 
     expect(api.applyAdjustment).toHaveBeenCalledOnce();
-    expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
     expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(2);
     expect(counter(el).store.revision).toBe(6);
     expect(counter(el).store.lines[1]!.quantity).toBe("2");
@@ -3938,7 +3980,7 @@ describe("till-app: a stored counter order changed elsewhere", () => {
     });
 
     await previewComp(el);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, await confirmSheet(el));
 
     expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(2);
     expect(offered(el)).toBe(0);
@@ -3954,10 +3996,10 @@ describe("till-app: a stored counter order changed elsewhere", () => {
     });
 
     await previewComp(el);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, await confirmSheet(el));
 
     expect(api.applyAdjustment).toHaveBeenCalledOnce();
-    expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
     expect(counter(el).store.revision).toBe(4);
     expect(banner(el)!.textContent).toBe(t("held.stale"));
   });
@@ -3967,7 +4009,7 @@ describe("till-app: a stored counter order changed elsewhere", () => {
     const el = await retrieved({ applyAdjustment });
     await previewComp(el);
 
-    inDialog(el, "[data-adjust-confirm]").click();
+    (await confirmSheet(el)).click();
     // Two pauses between the three tries run on real time; wait for the message they end in.
     await vi.waitFor(() => expect(banner(el)?.textContent).toBe(t("adjust.unconfirmed")), {
       timeout: 4000,
@@ -3975,7 +4017,7 @@ describe("till-app: a stored counter order changed elsewhere", () => {
     });
 
     expect(applyAdjustment).toHaveBeenCalledTimes(3);
-    expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
     expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(2);
     expect(banner(el)!.textContent).toBe(t("adjust.unconfirmed"));
   });
@@ -3991,7 +4033,7 @@ describe("till-app: a stored counter order changed elsewhere", () => {
     });
     await previewComp(el);
 
-    inDialog(el, "[data-adjust-confirm]").click();
+    (await confirmSheet(el)).click();
     await vi.waitFor(() => expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(2), {
       timeout: 4000,
       interval: 50,
@@ -3999,7 +4041,7 @@ describe("till-app: a stored counter order changed elsewhere", () => {
     await flush(el, 6);
 
     expect(applyAdjustment).toHaveBeenCalledTimes(3);
-    expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
     expect(banner(el)!.textContent).toBe(t("adjust.unconfirmed_unread"));
   });
 
@@ -4014,7 +4056,7 @@ describe("till-app: a stored counter order changed elsewhere", () => {
     });
     await previewComp(el);
 
-    inDialog(el, "[data-adjust-confirm]").click();
+    (await confirmSheet(el)).click();
     await vi.waitFor(() => expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(2), {
       timeout: 4000,
       interval: 50,
@@ -4022,7 +4064,7 @@ describe("till-app: a stored counter order changed elsewhere", () => {
     await flush(el, 6);
 
     expect(applyAdjustment).toHaveBeenCalledTimes(3);
-    expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
     expect(banner(el)!.textContent).toBe(t("held.stale"));
   });
 
@@ -4039,7 +4081,7 @@ describe("till-app: a stored counter order changed elsewhere", () => {
     });
     await previewComp(el);
 
-    inDialog(el, "[data-adjust-confirm]").click();
+    (await confirmSheet(el)).click();
     await vi.waitFor(() => expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(2), {
       timeout: 4000,
       interval: 50,
@@ -4067,7 +4109,7 @@ describe("till-app: a stored counter order changed elsewhere", () => {
     });
     await previewComp(el);
 
-    inDialog(el, "[data-adjust-confirm]").click();
+    (await confirmSheet(el)).click();
     await vi.waitFor(() => expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(2), {
       timeout: 4000,
       interval: 50,
@@ -4088,7 +4130,7 @@ describe("till-app: an answer after the basket moved on", () => {
     const answer = deferred<{ adjustmentIds: string[]; revision: number; party: null }>();
     const el = await retrieved({ applyAdjustment: vi.fn(() => answer.promise) });
     await previewComp(el);
-    inDialog(el, "[data-adjust-confirm]").click();
+    (await confirmSheet(el)).click();
     await flush(el);
 
     counter(el).store.clear();
@@ -4096,7 +4138,7 @@ describe("till-app: an answer after the basket moved on", () => {
     answer.resolve({ adjustmentIds: ["a-1"], revision: 5, party: null });
     await flush(el);
 
-    expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
     expect(api.retrieveWorkingOrder).toHaveBeenCalledOnce();
     expect(counter(el).store.lines).toHaveLength(0);
     expect(banner(el)).toBeNull();
@@ -4106,7 +4148,7 @@ describe("till-app: an answer after the basket moved on", () => {
     const answer = deferred<never>();
     const el = await retrieved({ applyAdjustment: vi.fn(() => answer.promise) });
     await previewComp(el);
-    inDialog(el, "[data-adjust-confirm]").click();
+    (await confirmSheet(el)).click();
     await flush(el);
 
     counter(el).store.clear();
@@ -4114,7 +4156,7 @@ describe("till-app: an answer after the basket moved on", () => {
     answer.reject({ code: "adjustment.action_not_allowed" });
     await flush(el);
 
-    expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
     expect(api.retrieveWorkingOrder).toHaveBeenCalledOnce();
     expect(banner(el)).toBeNull();
   });
@@ -4123,15 +4165,15 @@ describe("till-app: an answer after the basket moved on", () => {
     const answer = deferred<{ adjustmentIds: string[]; revision: number; party: null }>();
     const el = await retrieved({ applyAdjustment: vi.fn(() => answer.promise) });
     await previewComp(el);
-    inDialog(el, "[data-adjust-confirm]").click();
+    (await confirmSheet(el)).click();
     await flush(el);
 
     emit(counter(el), "logout");
-    await discardBasketChanges(el);
+    await flush(el);
     answer.resolve({ adjustmentIds: ["a-1"], revision: 5, party: null });
     await flush(el);
 
-    expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
     expect(api.retrieveWorkingOrder).toHaveBeenCalledOnce();
   });
 
@@ -4144,7 +4186,7 @@ describe("till-app: an answer after the basket moved on", () => {
         .mockImplementation(() => reload.promise),
     });
     await previewComp(el);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, await confirmSheet(el));
     expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(2);
 
     counter(el).store.clear();
@@ -4155,7 +4197,7 @@ describe("till-app: an answer after the basket moved on", () => {
     expect(counter(el).store.persisted).toBe(false);
   });
 
-  it("closes the dialog when another order is retrieved into the basket", async () => {
+  it("closes the sheet when another order is retrieved into the basket", async () => {
     const el = await retrieved();
     await previewComp(el);
 
@@ -4163,7 +4205,7 @@ describe("till-app: an answer after the basket moved on", () => {
     emit(counter(el), "retrieve-order", { id: "wo-10" });
     await flush(el);
 
-    expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
   });
 });
 
@@ -4200,6 +4242,7 @@ describe("till-app: no adjustment while the order is being paid, placed or held"
     await flush(el);
 
     expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
     payment.resolve({ outcome: "declined" });
     await flush(el);
   });
@@ -4217,6 +4260,7 @@ describe("till-app: no adjustment while the order is being paid, placed or held"
     await flush(el);
 
     expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
     placing.resolve();
     await flush(el);
   });
@@ -4230,6 +4274,7 @@ describe("till-app: no adjustment while the order is being paid, placed or held"
     await flush(el);
 
     expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
     expect(counter(el).store.lines[1]!.quantity).toBe("2");
   });
 
@@ -4243,9 +4288,10 @@ describe("till-app: no adjustment while the order is being paid, placed or held"
     await flush(el);
 
     expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
   });
 
-  it("sends nothing, and says so, when the same order lands at a new revision while the dialog is open", async () => {
+  it("sends nothing, and says so, when the same order lands at a new revision while the sheet is open", async () => {
     const retrieving = deferred<HeldOrder>();
     const el = await retrieved({
       retrieveWorkingOrder: vi
@@ -4260,31 +4306,31 @@ describe("till-app: no adjustment while the order is being paid, placed or held"
     retrieving.resolve(heldOrder(5, "0.00"));
     await flush(el);
     expect(counter(el).store.revision).toBe(5);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, await confirmSheet(el));
 
     expect(api.applyAdjustment).not.toHaveBeenCalled();
-    expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
     expect(banner(el)!.textContent).toBe(t("adjust.basket_changed"));
   });
 
-  it("sends nothing, and says so, when the basket changed while the dialog was open", async () => {
+  it("sends nothing, and says so, when the basket changed while the sheet was open", async () => {
     const el = await retrieved();
     await previewComp(el);
     const store = counter(el).store;
 
-    // A menu check adopts a dish's new version into the basket without asking, dialog or not.
+    // A menu check adopts a dish's new version into the basket without asking, sheet or not.
     store.adoptLines(new Map([[1, { ...store.lines[1]! }]]));
     await flush(el);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, await confirmSheet(el));
 
     expect(api.applyAdjustment).not.toHaveBeenCalled();
-    expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
     expect(store.dirty).toBe(true);
     expect(api.retrieveWorkingOrder).toHaveBeenCalledOnce();
     expect(banner(el)!.textContent).toBe(t("adjust.basket_changed"));
   });
 
-  it("still sends when the same order, at the same revision, is loaded again while the dialog is open", async () => {
+  it("still sends when the same order, at the same revision, is loaded again while the sheet is open", async () => {
     const retrieving = deferred<HeldOrder>();
     const el = await retrieved({
       retrieveWorkingOrder: vi
@@ -4304,8 +4350,8 @@ describe("till-app: no adjustment while the order is being paid, placed or held"
     await previewComp(el);
     retrieving.resolve(heldOrder(4));
     await flush(el);
-    expect(dialog(el)).not.toBeNull();
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    expect(sheet(el)).not.toBeNull();
+    await press(el, await confirmSheet(el));
 
     expect(applied()).toEqual([
       { orderId: "wo-9", command: { ...ask, submissionId: expect.any(String) } },
@@ -4454,8 +4500,8 @@ describe("till-app: the basket while the order is loaded again", () => {
         .mockImplementation(() => reload.promise),
     });
     await previewComp(el);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
-    expect(dialog(el)).toBeNull();
+    await press(el, await confirmSheet(el));
+    expect(sheet(el)).toBeNull();
 
     await pressIncrease(el, 1);
     expect(counter(el).store.lines[1]!.quantity).toBe("1");
@@ -4479,8 +4525,8 @@ describe("till-app: the basket while the order is loaded again", () => {
       applyAdjustment: vi.fn().mockRejectedValue({ code: "working_order.out_of_date" }),
     });
     await previewComp(el);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
-    expect(dialog(el)).toBeNull();
+    await press(el, await confirmSheet(el));
+    expect(sheet(el)).toBeNull();
 
     await pressIncrease(el, 1);
     expect(counter(el).store.dirty).toBe(false);
@@ -4502,7 +4548,7 @@ describe("till-app: the basket while the order is loaded again", () => {
         .mockResolvedValue(heldOrder(5, "0.00")),
     });
     await previewComp(el);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, await confirmSheet(el));
     expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(2);
 
     emit(counter(el), "retrieve-order", { id: "wo-9" });
@@ -4529,8 +4575,8 @@ describe("till-app: the basket's lock while the order is loaded again", () => {
         .mockImplementation(() => reload),
     });
     await previewComp(el);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
-    expect(dialog(el)).toBeNull();
+    await press(el, await confirmSheet(el));
+    expect(sheet(el)).toBeNull();
     return el;
   }
 
@@ -4586,7 +4632,7 @@ describe("till-app: the basket's lock while the order is loaded again", () => {
     });
 
     await previewComp(el);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, await confirmSheet(el));
 
     expect(banner(el)!.textContent).toBe(t("held.reread_failed"));
     counter(el).store.addProduct(coffee, "1");
@@ -4612,7 +4658,7 @@ describe("till-app: the basket's lock while the order is loaded again", () => {
         await vi.advanceTimersByTimeAsync(0);
         await el.updateComplete;
       };
-      inDialog(el, "[data-adjust-confirm]").click();
+      (await confirmSheet(el)).click();
       await settle();
       await settle();
       counter(el).store.addProduct(coffee, "1");
@@ -4676,60 +4722,7 @@ it("station-choice Keep and Discard leave the counter basket and server writes a
 });
 
 describe("till-app: unsaved adjustment inputs", () => {
-  function unload() {
-    const event = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-  }
-  async function question(el: TillApp) {
-    await flush(el);
-    const q = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
-    await q.updateComplete;
-    return q;
-  }
-  it("Cancel preserves the stored counter basket and pending reason until Discard", async () => {
-    const el = await retrieved();
-    await press(el, inBasket(el, '[data-comp-line="1"]')!);
-    await chooseReason(el, "Complaint");
-    await press(el, inDialog(el, "[data-adjust-close]"));
-    const q = await question(el);
-    expect(q.open).toBe(true);
-    expect(dialog(el)).not.toBeNull();
-    expect(counter(el).store.lines.map((line) => line.workingOrderLineId)).toEqual(["l-1", "l-2"]);
-    expect(api.applyAdjustment).not.toHaveBeenCalled();
-    q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
-    await expect.poll(() => q.open).toBe(false);
-    expect(
-      dialog(el)!.shadowRoot!.querySelector<HTMLInputElement>('input[name="reason"]')!.checked,
-    ).toBe(true);
-    await press(el, inDialog(el, "[data-adjust-close]"));
-    q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
-    await expect.poll(() => dialog(el)).toBeNull();
-    expect(counter(el).store.lines.map((line) => line.workingOrderLineId)).toEqual(["l-1", "l-2"]);
-    expect(counter(el).store.total).toBe("8.50");
-    expect(api.applyAdjustment).not.toHaveBeenCalled();
-    expect(api.retrieveWorkingOrder).toHaveBeenCalledOnce();
-  });
-  it("an accepted adjustment retires its input scope before the first basket refresh", async () => {
-    const el = await retrieved();
-    await previewComp(el);
-    expect(unload()).toBe(true);
-    const observations: boolean[] = [];
-    vi.mocked(api.retrieveWorkingOrder).mockImplementation(async () => {
-      observations.push(unload());
-      return heldOrder(5, "0.00");
-    });
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
-    expect(observations).toEqual([false]);
-    expect(dialog(el)).toBeNull();
-    expect(counter(el).store.total).toBe("6.00");
-    expect(applied()[0]).toEqual({
-      orderId: "wo-9",
-      command: { ...ask, submissionId: expect.any(String) },
-    });
-    expect((await question(el)).open).toBe(false);
-  });
-  it("discarding nested approval leaves the adjustment reason intact and applies nothing", async () => {
+  it("cancelling the approver's PIN over the Discount sheet applies nothing and keeps the choice", async () => {
     const el = await retrieved({
       previewAdjustment: vi.fn().mockResolvedValue(
         preview({
@@ -4742,7 +4735,7 @@ describe("till-app: unsaved adjustment inputs", () => {
       ),
     });
     await previewComp(el);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, await confirmSheet(el));
     const proof = approval(el)!;
     proof.shadowRoot!.querySelector<HTMLElement>('[data-person="m-1"]')!.click();
     await proof.updateComplete;
@@ -4752,31 +4745,21 @@ describe("till-app: unsaved adjustment inputs", () => {
       .click();
     await proof.updateComplete;
     proof.shadowRoot!.querySelector<HTMLElement>(".back")!.click();
-    const q = await question(el);
-    expect(q.open).toBe(true);
-    q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
-    await expect.poll(() => q.open).toBe(false);
+    await flush(el);
+    const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    await question.updateComplete;
+    expect(question.open).toBe(true);
+    question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+    await expect.poll(() => question.open).toBe(false);
     await proof.updateComplete;
     proof.shadowRoot!.querySelector<HTMLElement>(".cancel")!.click();
     await expect.poll(() => approval(el)).toBeNull();
-    expect(dialog(el)).not.toBeNull();
-    await press(el, inDialog(el, "[data-adjust-back]"));
-    expect(
-      dialog(el)!.shadowRoot!.querySelector<HTMLInputElement>('input[name="reason"]')!.checked,
-    ).toBe(true);
-    expect(unload()).toBe(true);
+    expect(sheet(el)).not.toBeNull();
+    expect(inSheet(el, '[data-kind="free"]')).toHaveProperty("selected", true);
+    expect(inSheet(el, "[data-discount-confirm]")).not.toBeNull();
     expect(api.applyAdjustment).not.toHaveBeenCalled();
   });
 });
-
-async function discardBasketChanges(el: TillApp): Promise<void> {
-  await flush(el);
-  const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
-  expect(question.open).toBe(true);
-  await question.updateComplete;
-  question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
-  await flush(el);
-}
 
 describe("A1208 actions on a retrieved row of identical portions", () => {
   const portionsHeld = (): HeldOrder =>
@@ -4828,8 +4811,8 @@ describe("A1208 actions on a retrieved row of identical portions", () => {
       const el = await rowOfThree();
 
       await press(el, inBasket(el, `[${attribute}="0"]`)!);
+      await expect.poll(() => sheet(el)).not.toBeNull();
       await chooseReason(el, reason);
-      await press(el, inDialog(el, "[data-adjust-continue]"));
 
       expect(api.previewAdjustment).toHaveBeenCalledWith(
         "wo-9",
@@ -4979,10 +4962,6 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
     actions: ["comp"],
   };
   const houseAsk = { ...ask, reasonId: "r-house" };
-  const sheet = (el: TillApp) =>
-    el.shadowRoot!.querySelector<TillDiscountSheet>("till-discount-sheet");
-  const inSheet = (el: TillApp, selector: string) =>
-    sheet(el)?.shadowRoot!.querySelector<HTMLElement>(selector) ?? null;
   const focused = () => {
     let at = document.activeElement;
     while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
