@@ -1472,6 +1472,31 @@ describe("continuing a menu sheet from its anchor", () => {
     expect([box.left, box.right]).toEqual([860, 1272]);
   });
 
+  it("closed as a panel and opened again at once as a bottom sheet, is seen from its first frame", async () => {
+    await page.viewport(1280, 900);
+    const { el } = await anchoredSheet("left: 600px; top: 600px");
+    const opener = el.anchor;
+    await frames(2);
+    el.open = false;
+    await el.updateComplete;
+    await frames(2);
+    const recording = recordFrames(() => sheet(el));
+    el.anchor = opener;
+    el.open = true;
+    await el.updateComplete;
+    expect(el.hasAttribute("data-sheet-panel")).toBe(true);
+    el.open = false;
+    await el.updateComplete;
+    el.anchor = null;
+    el.open = true;
+    await el.updateComplete;
+    await frames(3);
+    const drawn = recording.stop();
+    expect(el.hasAttribute("data-sheet-panel")).toBe(false);
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(drawn.every((frame) => frame.shown)).toBe(true);
+  });
+
   it("centres the panel when its anchor is not drawn as it opens", async () => {
     await page.viewport(1280, 900);
     const { el } = await anchoredSheet("left: 600px; top: 600px; visibility: hidden");
@@ -2503,6 +2528,46 @@ test("a Back a page puts in a menu sheet's rows starts where a step's own Back d
     await expect.poll(() => Math.round(panel.getBoundingClientRect().bottom)).toBe(844);
     const chevron = menu.querySelector("wt-icon")!.getBoundingClientRect().left;
     expect(chevron - panel.getBoundingClientRect().left).toBeCloseTo(ownChevron - ownSheet, 0);
+  } finally {
+    await page.viewport(1280, 900);
+  }
+});
+
+test("a row menu's panel takes its row's top corners only while it is drawn level with its trigger", async () => {
+  const opened = async (top: number) => {
+    const menu = (await mount(
+      `<wt-row-actions label="Table 4" bottom-sheet opens-over style="position: fixed; top: ${top}px; left: 36px"><button>Edit</button></wt-row-actions>`,
+    )) as WtRowActions;
+    const trigger = menu.shadowRoot!.querySelector("button")!;
+    await userEvent.click(trigger);
+    return { trigger, panel: actionSheetPart(menu.shadowRoot!, "sheet") };
+  };
+  const tops = (panel: HTMLElement) => {
+    const drawn = getComputedStyle(panel);
+    return [drawn.borderTopLeftRadius, drawn.borderTopRightRadius];
+  };
+  try {
+    await page.viewport(1280, 900);
+    const level = await opened(16);
+    await expect
+      .poll(() => level.panel.getBoundingClientRect().top)
+      .toBeCloseTo(level.trigger.getBoundingClientRect().top, 0);
+    const row = getComputedStyle(level.trigger).borderTopLeftRadius;
+    const own = getComputedStyle(level.panel).borderBottomLeftRadius;
+    expect(row).not.toBe(own);
+    expect(tops(level.panel)).toEqual([row, row]);
+
+    await page.viewport(390, 844);
+    await expect.poll(() => Math.round(level.panel.getBoundingClientRect().bottom)).toBe(844);
+    expect(tops(level.panel)).not.toContain(row);
+    cleanup();
+
+    await page.viewport(1280, 900);
+    const above = await opened(300);
+    await expect
+      .poll(() => above.panel.getBoundingClientRect().bottom)
+      .toBeCloseTo(above.trigger.getBoundingClientRect().top - 8, 0);
+    expect(tops(above.panel)).toEqual([own, own]);
   } finally {
     await page.viewport(1280, 900);
   }
