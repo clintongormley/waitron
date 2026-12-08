@@ -4,8 +4,9 @@
 
 Status: plan, 8 December 2026, written in the owner's session from the approved spec. Read once by a
 fresh-context reviewer on 8 December; every finding is folded in (§11 says where). Not yet cleared by
-the watcher. PRs 2a, 2b and 5 file fiscal records: the owner lands
-them. The others land themselves once their review wave and CI pass.
+the watcher; the watcher's sixteen changes of 8 December are folded in (§12 says where). §5 says
+who lands each pull request: the owner lands every one that files or deletes a filing path, lane L
+the rest once their review wave and CI pass.
 
 **Goal:** staff fix a closed bill by reopening it (one corrected receipt per reopening, chosen by
 Waitron), then settle the money from one refund window, reached the same way everywhere.
@@ -85,6 +86,10 @@ text wins where it is more precise than a picture. DESIGN.md's "Current drawings
 them yet: lane P adds it. Set aside by them:
 
 - `till/bf`'s **Refund** row and `till/bg` (the receipt refund window, "What is the refund for?");
+- `till/bh` (Change how it was paid), listed in DESIGN.md's "After payment" entry: the owner dropped
+  it on 8 December 15:49 (picker: "Drop it"); reopening, then refunding and taking the payment
+  again, covers a wrong tender. Nothing in this plan builds it, and nothing on main draws it
+  (`rg -n -i 'change how it was paid' apps/till/src apps/server/src` finds nothing);
 - `2026-12-02-overpaid-bills-simpler` `2-refund`'s radios (frame 4 uses the pick-one bar), and that
   design's §2 "Cancel and refund" offer on an open bill and §4 cancel choices (spec §6);
 - the sent-dish sheets' (`2026-12-01-till-sent-dish-sheets-design.md`) "Cancel and refund" and
@@ -93,9 +98,12 @@ them yet: lane P adds it. Set aside by them:
 - the "Paid ✓" picker mark (frame 1 writes "Bill 1 · Paid", the tag in muted text after a middle
   dot).
 
-Kept and reused: `till/be` (Find a bill), `till/bh` (Change how it was paid), the 2 December
-frames `1-bill` (totals), `6b-settle` (settle sheet) and the 5 December Finish layout (#5501), the
-Counter part-payment frames `2026-12-04-counter-part-payment`.
+Kept and reused (approval dates from DESIGN.md's "Current drawings"): `till/be` (Find a bill,
+"After payment", approved 26 Nov, one results list 7 Dec), the 2 December frames `1-bill` (totals)
+and `6b-settle` (settle sheet) ("Overpaid bills" and "After payment", approved 2 Dec), the 2
+December frame `4-move-last-dish` for Task 4b.6 ("Overpaid bills", approved 2 Dec), the 5 December
+Finish layout (#5501), and the Counter part-payment frames `2026-12-04-counter-part-payment`
+(approved 4 Dec).
 
 **One difference from a drawing, decided here.** Frames 4 and 5 write an advance's date as "19 Nov".
 DESIGN.md "Single day" writes a date with no year on screen as "19 Nov 2026" (`formatAbsoluteDate`).
@@ -131,6 +139,8 @@ time as "21:04": use `formatClockTime` for a payment received in the current tra
 | That table's bills | `billTargetPicker` fed the other party's bills | `till-table-order-move-panel.ts:12-50` |
 | Receipt actions (frame 7) | `ticketActions`, `actionRow` (`wt-choice-tile size="row"`) | `apps/till/src/widgets/ticket-actions.ts:28-52`, `apps/till/src/screens/till-receipt-screen.ts:69-80` |
 | Payments list under a refunded payment, waiting line | `paymentRow` refund lines | `apps/till/src/widgets/bill-payments-list.ts:181-202` |
+| Last-dish question (Task 4b.6, 2 Dec frame `4-move-last-dish`): warning-tint block, no border, one bold sentence | the table screen's warning notice, as `.menu-sheet-notices .print-problem` draws it (warning tint, `border: none`) | `apps/till/src/screens/table-order-screen-styles.ts:147-162` |
+| Its two buttons (Move the whole bill instead, primary; Move the dish anyway, secondary) | `wt-button`, in the place of the Move dishes step's Move button | `apps/till/src/screens/till-table-order-move-panel.ts:159` (`moveDishesStep`) |
 
 ## 4. Review focus
 
@@ -151,35 +161,72 @@ in the task named.
 
 ## 5. Order and dependencies
 
-Landing order: 1, 2a, 4a, 2b, 3, 4b, 4c, 5.
+Landing order: 1-i, 1-ii, 2a-i, 2a-ii, 2a-iii, 4a-i, 4a-ii, 2b-i, 2b-ii, 3-i, 3-ii, 4b, 4c-i,
+4c-ii, 5. Lane F's overpaid PR 3 lands between 4a-i and 5.
 
-| PR | What | Depends on | Lands |
-| --- | --- | --- | --- |
-| 1 | Permissions (§2.6) | nothing | lane |
-| 2a | Reopen on the box: reopen, close (no changes, print, email), one corrective | PR 1; A1914 (#5548) landed | owner |
-| 4a | Money on the box: one refund route (settled bills included), move a payment, read model | 2a (its `bill.reopened` refusals and the settled-bill status of §7) | lane |
-| 2b | Reopen on the box: split order, day close, edits never close, Finish's Cancel and refund (O17), full invoices | 2a, 4a (Finish's refund step refunds a settled bill); lane F's PR 5 if it landed first (rebase onto its day close) | owner |
-| 3 | Reopen on the till: frames 1, 1b, 2, 2b, 8; deletes today's reopen | 2b, 4a (frame 8's Pay and the Refund on a settled bill that closed overpaid need 4a.2) | owner (deletes a filing path) |
-| 4b | Money on the till: frames 3–7 | 3 | lane |
-| 4c | Delete the receipt refund window and the refund handoffs | 4b | owner (deletes a filing path) |
-| 5 | Advances in the window (frames 4, 5 advance rows) | 4c; lane F's PR 3 | owner |
+Each id is one branch and one pull request (`feat/one-refund-<id>`, e.g. `feat/one-refund-2a-ii`).
+The owner lands every pull request that files a fiscal record or deletes a filing path; lane L lands
+the rest. One migration-changing branch is open at a time: 2a-ii, 4a-ii, 3-ii and (only if Task
+4c.2 drops its trigger) 4c-ii each open after the one before has landed.
 
-No dead end between PRs: from 4a on, a settled bill's read shows what it owes or overpaid (4a.1)
-and today's refund window refunds it (4a.2). So after PR 3 removes the receipt window's Dishes and
-An amount and the closed bill's Cancel and refund, a bill closed again overpaid shows today's
-Overpaid notice, whose Refund works, until PR 4b draws frame 3.
+Sizes are changed lines (added plus deleted), estimated from each task's file list and, for
+deletions, `wc -l` of the files deleted at main `f98f7b96d2`; none is measured from a build.
+"Generated" is the rebuilt migration baseline (`packages/db/drizzle/0000_baseline.sql` and the
+payments set's).
 
-Coordination (the watcher's): lane F's held PR 2 remainder, PR 4b and PR 5 are re-planned against
-the spec (§6 of the spec); lane N's sent-dish sheets keep the closed-bill Cancel answers until PR 3
-lands, which removes them. A1914 (#5548) changes `billReopenRefusal` and builds reopening a bill left unpaid
-on `reopenToSplitIn`; PR 2a starts after it lands, and Task 3.8 ports A1914's entry onto `reopenBill`
-before deleting `reopenToSplitIn`.
+| PR | Tasks | What | Depends on | Migration | Code | Tests | Generated | Lands |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1-i | 1.1, 1.2, 1.4, 1.5 | One refund rule on every refund route; the till asks a PIN only when the person lacks the permission; words | #5599 (A1946, landed `d2b6c79b60`: Task 1.6 done) | no | ~600 | ~700 | 0 | lane L |
+| 1-ii | 1.3 | Removing a sent or served dish's charge needs Approve discounts (O15) | nothing; may run beside 1-i (both touch the till's `payments-api.ts`) | no | ~100 | ~150 | 0 | lane L |
+| 2a-i | 2a.1 | Substitutions admit new rates and increases; the corrected receipt prints added dishes as rows | nothing | no | ~250 | ~300 | 0 | owner (changes what a correction files) |
+| 2a-ii | 2a.2–2a.4 | The reopenings table; Reopen; Close (no changes, print, email), one corrective | 1-i (Task 1.1's helper), 2a-i; A1914 (#5548) landed | **yes** | ~1,050 | ~1,250 | ~150 | owner (files) |
+| 2a-iii | 2a.5–2a.6 | Nothing else closes, pays or issues a reopened bill; the till's bill read | 2a-ii | no | ~400 | ~550 | 0 | owner (changes when today's issuing paths file: `readyToIssue`, `issueUnpaidInvoice`) |
+| 4a-i | 4a.1–4a.2 | The bill read tells the whole money story; one refund route for any payment | 1-i (Task 1.2's rule), 2a-iii (its `bill.reopened` refusals and the settled-bill status of §7) | no | ~550 | ~700 | 0 | lane L |
+| 4a-ii | 4a.3 | Move a whole payment | 4a-i | **yes** | ~500 | ~650 | ~150 | lane L |
+| 2b-i | 2b.1, 2b.2, 2b.5 | Split order; Pay for items becomes reopen and move; full invoices (O18) | 2a-iii | no | ~500 | ~850 | 0 | owner (files) |
+| 2b-ii | 2b.3, 2b.4, 2b.6 | The day close closes reopened bills; Finish's Cancel and refund as one reopening (O17); no new dishes on an earlier day's bill | 2b-i, 4a-i (Finish's refund step refunds a settled bill); lane F's PR 5 if it landed first (rebase onto its day close) | no | ~400 | ~550 | 0 | owner (files) |
+| 3-i | 3.1–3.7, 3.9 | Reopen on the till: frames 1, 1b, 2, 2b, 8, frame 7's Reopen bill row, Counter orders, guides | 2b-ii, 4a-i (frame 8's Pay and the Refund on a settled bill that closed overpaid need 4a.2); lane P's frame for Task 3.6's own-screen header | no | ~1,000 | ~1,100 | 0 | lane L |
+| 3-ii | 3.8 | Port A1914's entry onto `reopenBill`; delete today's reopen (box and till) and the receipt window's Dishes and An amount | 3-i | **yes** | ~1,500 (~1,300 deleted) | ~4,000 (~3,500 deleted) | ~100 | owner (deletes a filing path) |
+| 4b | 4b.1–4b.7 | Money on the till: frames 3–7; the last-dish question | 3-ii, 4a-ii | no | ~1,200 | ~1,250 | 0 | lane L |
+| 4c-i | 4c.1 | Test helpers that file correctives without give-back | 4b | no | 0 | ~1,000 | 0 | lane L |
+| 4c-ii | 4c.2 | Delete give-back and the refund handoffs | 4c-i | only if the trigger goes | ~6,700 (~6,600 deleted) | ~17,600 (all deleted) | ~20 | owner (deletes a filing path) |
+| 5 | 5.1 | Advances in the window (frames 4, 5 advance rows) | 4c-ii; lane F's PR 3 | no | ~250 | ~300 | 0 | owner (files) |
+
+Three pull requests are still estimated past 1,500 changed lines that are not deletions: 2a-ii,
+3-i and 4b. The watcher decides whether they split further; the plan does not split them.
+
+No dead end between PRs: from 4a-i on, a settled bill's read shows what it owes or overpaid (4a.1)
+and today's refund window refunds it (4a.2). So after 3-i removes the closed bill's Cancel and
+refund and 3-ii the receipt window's Dishes and An amount, a bill closed again overpaid shows
+today's Overpaid notice, whose Refund works, until 4b draws frame 3. Between 3-i and 3-ii the
+receipt window's Dishes and An amount still work beside frame 7's Reopen bill row. No till screen
+calls the new reopen route until 3-i, so 2a-ii landing before 2a-iii's refusals exposes nothing to
+staff.
+
+Coordination (the watcher's):
+
+- Lane F's held PR 2 remainder, PR 4b and PR 5 are re-planned against the spec (§6 of the spec).
+  Lane F's PR 2 remainder no longer builds the last-dish question: Task 4b.6 does.
+- **Lane F's overpaid PR 3** (automatic advance correction) is re-planned onto PR 1-i's permission
+  helpers (`refund-permission.ts`) and Task 4a.2's refund route, so it lands after 4a-i, and still
+  before PR 5, which needs it.
+- **Lane N's sent-dish sheets** keep the closed bill's Cancel answers (`cancelOptions`' settled
+  branch, `apps/till/src/state/cancel-answers.ts:159-162`, and `cancelAnswers`' settled branch from
+  `:337`) until 3-i's Task 3.3 removes them.
+- **Lane P's frame** for the bill's own screen (Task 3.6) is a dependency of 3-i.
+- **A1914 (#5548, open on 8 December)** changes `billReopenRefusal` and builds reopening a bill left
+  unpaid on `reopenToSplitIn`; 2a-ii starts after it lands, and Task 3.8a (3-ii) ports A1914's entry
+  onto `reopenBill` before deleting `reopenToSplitIn`.
+- **#5599 (A1946, landed)** made the stuck card refund actions need `sale.refund`; PR 1-i builds on
+  it (Task 1.6).
 
 ---
 
 ## PR 1: Permissions
 
-Risk trigger (permissions): full review path. Branch `feat/one-refund-1-permissions`.
+Risk trigger (permissions): full review path. Lands as two pull requests (§5): 1-i (Tasks 1.1,
+1.2, 1.4, 1.5), branch `feat/one-refund-1-i`, and 1-ii (Task 1.3, the discount permission, O15),
+branch `feat/one-refund-1-ii`. Both build on #5599 (Task 1.6).
 
 What changes (spec §2.6): anyone with `payment.take` refunds to a card any amount up to the payment,
 refunds cash paid in cash received in the current trading day, and keeps as tip. The cash permission
@@ -187,7 +234,7 @@ refunds cash paid in cash received in the current trading day, and keeps as tip.
 refund of a payment received on an earlier day, and a refund keyed by hand on the separate card
 terminal; a holder's PIN is asked **only** when the person lacks it (O7). Removing the charge of a
 dish already started or served moves to `adjustment.approve` (O15). The dashboard's stuck card refund
-actions move to `sale.refund`.
+actions already need `sale.refund` (#5599, Task 1.6).
 
 Today (read): `refundPermission` (`apps/server/src/bill-overpaid.ts:70-83`) asks `sale.refund` above
 the overpayment; `authorizeCashForCard` (`apps/server/src/tender-refund-authorization.ts:143-151`)
@@ -236,6 +283,9 @@ the PR body with what it becomes. At main `d920cbb9a0` the hits outside tests an
 `bill-payments-api.ts:716` (the approver list), `adjustment-rows.ts`, `adjustments-api.ts`,
 `testing/invoice-correction.ts`, `packages/adjustments/src/policy.ts`, `packages/identity`'s
 permission list, and the till's `payments-api.ts:25, 52`, `give-back-*.ts` and `box-time-dialog.ts`.
+#5599 added two that stay as they are (spec §2.6's last row): `REFUND_DECIDE`
+(`apps/server/src/payments-refunds-routes.ts:39`) and `STUCK_REFUND_LIST`
+(`apps/server/src/payments-api-deps.ts:41`).
 
 **Files:**
 - Create: `apps/server/src/refund-permission.ts`, test `apps/server/src/refund-permission.test.ts`
@@ -246,9 +296,10 @@ permission list, and the till's `payments-api.ts:25, 52`, `give-back-*.ts` and `
   `apps/server/src/give-back-plan.ts:249-273`, `apps/server/src/give-back.ts:309-405, 536-552`;
   `apps/server/src/invoice-correction-api.ts:77-125`;
   `apps/server/src/bill-balance.ts:63-95` (`BillPaymentView`), `apps/server/src/bill-payment-rows.ts`
-- Test: `apps/server/src/bill-refunds.card.test.ts`, `bill-overpaid.test.ts`,
-  `tender-refund-authorization.test.ts`, `give-back.test.ts`, `give-back-api.test.ts`,
-  `invoice-correction-api.test.ts`, `take-payment-permission.test.ts`, `bill-payments-api.test.ts`
+- Test: `apps/server/src/refund-permission.test.ts` (the rule, once), and per route
+  `bill-refunds.card.test.ts`, `bill-overpaid.test.ts`, `tender-refund-authorization.test.ts`,
+  `give-back.test.ts`, `give-back-api.test.ts`, `invoice-correction-api.test.ts`,
+  `take-payment-permission.test.ts`, `bill-payments-api.test.ts`
 
 **Interfaces:**
 - Produces:
@@ -275,27 +326,41 @@ permission list, and the till's `payments-api.ts:25, 52`, `give-back-*.ts` and `
   `rg 'authorizeCashForCard|confirmManualRefundAuthority' apps packages`).
 - "Received" is the bill payment's `bill_payments.received_at`; on the tender route it is reached
   through `tenders.bill_payment_id`, and a tender with no bill payment uses its own `created_at`.
-- Produces: `BillPaymentView.receivedOnEarlierDay: boolean`, read with Task 1.1's helper; the till's
-  copy of the type in `apps/till/src/api/payments-api.ts` gains it.
+- Produces: `BillPaymentView.refundNeeds: { toCard?: "payment.take" | "sale.refund"; inCash:
+  "payment.take" | "sale.refund" }`, each the `refundPermission` of that payout for this payment
+  (`receivedOnEarlierDay` read with Task 1.1's helper, `manual` from `entry === "manual"`); `toCard`
+  is absent for a cash payment. The till's copy of the type in `apps/till/src/api/payments-api.ts`
+  gains it, and the till keeps no copy of the rule (Task 1.4).
 - Consumes: Task 1.1.
 
-- [ ] **Step 1: failing tests**, one `it` each, in `bill-refunds.card.test.ts` (bill payments) and
-  `tender-refund-authorization.test.ts` (refunds after settlement), staff = `payment.take` only,
-  supervisor = holds `sale.refund`:
-  - staff refunds the whole €30 of a card payment on an open bill that is not overpaid, no override →
-    completes (today: `authorization.not_permitted`);
-  - staff refunds in cash a cash payment received today → completes, no override;
-  - staff refunds in cash a cash payment received before today's changeover, no override →
-    `authorization.not_permitted {permission: "sale.refund"}`; with a supervisor's override →
-    completes and `refunds.authorized_by` is the supervisor;
-  - staff refunds yesterday's card payment to the card → completes, no override;
-  - supervisor gives cash back for a card payment with no override → completes (today refused);
-  - staff gives cash back for a card payment with no override → refused; with a supervisor's PIN →
-    completes;
-  - separate terminal (`manualConfirmed`): staff with no PIN → `bill.manual_refund_pin_required`
-    (`tender.manual_refund_pin_required` on the tender route); supervisor with no PIN → completes.
-  - `refund-permission.test.ts`: the truth table of `refundPermission`, all sixteen combinations.
-- [ ] **Step 2:** run the three files; the new cases FAIL for the reason stated.
+- [ ] **Step 1: failing tests**, staff = `payment.take` only, supervisor = holds `sale.refund`. The
+  rule is tested once, in `refund-permission.test.ts`; each route file proves only that its route
+  goes through it.
+  - `refund-permission.test.ts`: the truth table of `refundPermission`, all sixteen combinations, one
+    `it.each` row each asserting the permission returned; and `authorizeRefund`'s three answers: a
+    holder with no override → authorized as themselves; a non-holder with no override →
+    `authorization.not_permitted {permission: "sale.refund"}`; a non-holder with a holder's override →
+    authorized, the holder named as approver.
+  - `bill-refunds.card.test.ts` (bill payments), three cases: **allowed**, staff refunds the whole
+    €30 of a card payment on an open bill that is not overpaid, no override → completes (today:
+    `authorization.not_permitted`); **refused**, staff refunds in cash a cash payment received before
+    today's changeover, no override → `authorization.not_permitted {permission: "sale.refund"}`;
+    **approver's PIN**, the same with a supervisor's override → completes and `refunds.authorized_by`
+    is the supervisor.
+  - `tender-refund-authorization.test.ts` (refunds after settlement), three cases: **allowed**, staff
+    refunds yesterday's card payment to the card, no override → completes; **refused**, staff gives
+    cash back for a card payment, no override → `authorization.not_permitted {permission:
+    "sale.refund"}`; **approver's PIN**, the same with a supervisor's PIN → completes, the supervisor
+    recorded as authorizer.
+  - 1.2c's routes (`give-back.test.ts`, `invoice-correction-api.test.ts`): the same three shapes,
+    cash back for a card payment as the refused one.
+  - `bill-payments-api.test.ts`, the wire: a reader card payment received yesterday reads
+    `refundNeeds {toCard: "payment.take", inCash: "sale.refund"}`; a hand-keyed card payment reads
+    `toCard: "sale.refund"`; a cash payment received today reads `{inCash: "payment.take"}` with no
+    `toCard`.
+  The separate-terminal codes (`bill.manual_refund_pin_required`, `tender.manual_refund_pin_required`)
+  keep the cases that assert them today, rewritten in Step 4 to the new rule.
+- [ ] **Step 2:** run the files above; the new cases FAIL for the reason stated.
 - [ ] **Step 3:** implement `refund-permission.ts`; route `refundBillPayment`,
   `withTenderRefundAuthorization`, `authorizeStoredTenderRefund`, give-back's `rightsFor` /
   `authorizeRights` / `authorizeCashPayout` / `resendRights` and the correction cash route through it.
@@ -304,7 +369,8 @@ permission list, and the till's `payments-api.ts:25, 52`, `give-back-*.ts` and `
   give-back. Keep `withRefundPinCheck` as the PIN check ahead of the transaction.
 - [ ] **Step 4:** the new cases pass; rewrite the old cases that asserted the old rule (cash for card
   always asks a PIN; refunds above the overpayment need `sale.refund`) to the new rule, each named in
-  the PR body under "Changed test checks".
+  the PR body under "Changed test checks"; a route case that only repeats a row of the truth table
+  is deleted instead, and named there too.
 - [ ] **Step 5:** run the test files listed under **Test** above; commit `-s`.
 
 ### Task 1.3: removing a started or served dish's charge needs Approve discounts
@@ -340,23 +406,22 @@ permission list, and the till's `payments-api.ts:25, 52`, `give-back-*.ts` and `
 ### Task 1.4: the till asks for a PIN only when the person lacks the right
 
 **Files:**
-- Create: `apps/till/src/state/refund-right.ts`, test `apps/till/src/state/refund-right.test.ts`
 - Modify: `apps/till/src/screens/till-bill-refund.ts:236-302` (`renderBillRefunding`),
   `apps/till/src/widgets/give-back-dialog.ts:507` and `give-back-steps.ts:643-652` (`approverRights`)
   (`give-back-dialog.ts` has no spare lines: move code out to keep it at or under 1,000)
 - Test: `apps/till/src/till-app-bill-payments.test.ts`, `apps/till/src/widgets/give-back-dialog.test.ts`
 
 **Interfaces:**
-- Produces: `needsCashRight(of: { payout: "card" | "cash"; paidBy: "card" | "cash"; manual: boolean;
-  receivedOnEarlierDay: boolean }, permissions: readonly string[]): boolean`, mirroring the server's
-  rule and returning `false` when `permissions` includes `"sale.refund"`.
-- Consumes: `BillPaymentView.receivedOnEarlierDay` (Task 1.2); `this.permissions` in `till-app.ts`.
+- Consumes: `BillPaymentView.refundNeeds` (Task 1.2); `this.permissions` in `till-app.ts`. The till
+  holds no copy of the refund rule: the approval step opens exactly when
+  `!permissions.includes(payment.refundNeeds[payout === "card" ? "toCard" : "inCash"])`.
 
-- [ ] **Step 1: failing tests**: a supervisor choosing In cash for a card payment sees no PIN step
-  and the request carries no `override`; staff doing the same sees `data-refund-approval`; staff
-  refunding a card payment in full sees no PIN step.
-- [ ] **Step 2:** run → FAIL. **Step 3:** implement; the approval step opens only when
-  `needsCashRight` is true. **Step 4:** pass; commit `-s`.
+- [ ] **Step 1: failing tests**, in `till-app-bill-payments.test.ts`, the payment's `refundNeeds`
+  served by the test's box: a supervisor choosing In cash for a card payment (`inCash:
+  "sale.refund"`) sees no PIN step and the request carries no `override`; staff doing the same sees
+  `data-refund-approval`; staff refunding a card payment in full (`toCard: "payment.take"`) sees no
+  PIN step.
+- [ ] **Step 2:** run → FAIL. **Step 3:** implement. **Step 4:** pass; commit `-s`.
 
 ### Task 1.5: words — the dashboard's Roles, the till's PIN prompt, the guide
 
@@ -372,7 +437,10 @@ Words (spec §2.6; the owner reads them in the PR): `sale.refund` → **Give cas
 **Dar devoluciones en efectivo**, "Cash back for a card payment, and cash refunds on a bill closed on
 an earlier day." / "Efectivo por un pago con tarjeta, y devoluciones en efectivo de una cuenta cerrada
 otro día." Add the hand-keyed terminal to that line if it reads clearly ("…, and refunds keyed on
-the separate card terminal"), and say so in the PR. `payment.take`'s description gains "refund
+the separate card terminal"), and say so in the PR. Keep the sentence #5599 added to this
+description in all four languages (English: "Also needed to check or record a card refund awaiting
+the card provider on Check card payments."), and the guide paragraph it added on what **Check card
+payments** shows with this permission alone, renaming the permission in both. `payment.take`'s description gains "refund
 them to the card" (its "reopen a printed bill" sentence stays; `permissions.test.ts:31-39` pins it).
 `adjustment.approve`'s description gains "and remove the charge of a dish already sent".
 
@@ -382,28 +450,22 @@ them to the card" (its "reopen a printed bill" sentence stays; `permissions.test
 - [ ] **Step 3:** `pnpm --filter @waitron/dashboard exec vitest run src/i18n/permissions.test.ts`
   and `pnpm exec vitest run scripts/access-role-permissions.test.ts` pass; commit `-s`.
 
-### Task 1.6: stuck card refunds on the dashboard need Give cash refunds
+### Task 1.6: stuck card refunds on the dashboard need Give cash refunds — done by #5599
 
-Skip this task if the watcher's separately queued item (8 December, "the dashboard's actions on a
-stuck card refund should need the Refund payments permission") has landed; say so in the PR.
+Done by #5599 (A1946, lane B, landed as `d2b6c79b60`), in the shape the watcher set at 15:00 on 8
+December. On main (read at `f98f7b96d2`): the actions that check a stuck refund at the provider or
+record its outcome need `sale.refund` (`REFUND_DECIDE`, `apps/server/src/payments-refunds-routes.ts:39`,
+used at `:124, 161, 217, 247`); listing stuck refunds accepts `hardware.manage` or `sale.refund`
+(`STUCK_REFUND_LIST`, `apps/server/src/payments-api-deps.ts:41`); the dashboard's **Check card
+payments** entry shows for either (`requiresPermission: "hardware.manage"`, `orPermission:
+"sale.refund"`, `apps/dashboard/src/dashboard-app.ts:282-286`). Nothing to build: PR 1-i rebases onto
+it, and Task 1.5 keeps the words it added.
 
-**Files:**
-- Modify: `apps/server/src/payments-refunds-routes.ts:65-207` (the six refund routes use
-  `sale.refund` instead of `PAYMENTS_MANAGE`, `apps/server/src/payments-api-deps.ts:40`);
-  `apps/dashboard/src/dashboard-app.ts:282-287` (the `check-card-payments` entry shows for
-  `hardware.manage` **or** `sale.refund`; its refund sections only for `sale.refund`, its payment
-  sections only for `hardware.manage`)
-- Test: `apps/server/src/tender-refund-management.test.ts:235`, `apps/server/src/payments-api.stuck.test.ts`
-  (`:871, 1312, 1656, 1825, 2297`), `apps/dashboard/src/api/client-routes.test.ts:1224`
-
-- [ ] **Step 1: failing tests**: a manager holding `sale.refund` but not `hardware.manage` lists,
-  resolves and attests a bill refund and a tender refund; a person holding only `hardware.manage` is
-  refused on all six with `authorization.not_permitted {permission: "sale.refund"}`.
-- [ ] **Step 2:** run → FAIL. **Step 3:** implement. **Step 4:** pass; commit `-s`.
-
-**PR 1 done when:** the tests above pass, `packages/identity/src/permissions.test.ts` and
-`roles.test.ts` pass unedited (the id and its holders do not change), and the PR body lists the
-changed test checks and the words for the owner.
+**PR 1-i done when:** the tests of Tasks 1.1, 1.2, 1.4 and 1.5 pass,
+`packages/identity/src/permissions.test.ts` and `roles.test.ts` pass unedited (the id and its
+holders do not change), and the PR body lists the changed test checks and the words for the owner.
+**PR 1-ii done when:** Task 1.3's tests pass and the PR body names each reader of the old approval
+shape it moved.
 
 ---
 
@@ -423,11 +485,14 @@ picker:
   the line rule (`restatesWithinLines`, `packages/core/src/restatement-lines.ts:49-57`) and the
   printing (`packages/orders-sales/src/receipt-facts.ts:606-640`) were written when corrections could
   only lower a bill. PR 2a lifts the rate rule and the printing. The line rule stays: an increase files as a new line
-  naming no receipt row (§7), within its range, so a reopened bill closing above zero always files a
-  substitution. A bill closing at zero is corrected by differences, after which
+  naming no receipt row (§7), within its range, so a reopened bill closing above zero files a
+  substitution, except where an earlier correction of the same receipt was filed by differences:
+  core restates only while every earlier correction restated (`record-correction.ts:397-400`), so
+  such a bill's closing correction is filed by differences too, and its print shows an added dish as
+  an added line (Tasks 2a.1, 2a.4). A bill closing at zero is corrected by differences, after which
   `sales_restatement_names_latest`'s second clause (`packages/db/triggers/core.sql:816-822`) refuses
   any later substitution; such a bill holds no dishes, so Reopen refuses it (`bill.closed_at_zero`,
-  Task 2a.3). PR 2a files both new shapes against AEAT's test service before it lands.
+  Task 2a.3). PR 2a-i files both new shapes against AEAT's test service before it lands.
 - **D2. A payment moves only while no tender names it.** Asked what happens to a payment on a fully
   paid bill (its tender is append-only and `tenders.bill_payment_id` is unique, probe §10.2), the
   owner picked "Refund and retake (Recommended)": off a fully paid bill, staff refund the payment
@@ -483,9 +548,10 @@ the latest version:
 - **Dish rows.** Each priced row carries its dish lines (`identities[i].dishLineIds`, as
   `linkSaleDishes` uses them, `order-portions.ts:331`). The latest version of a dish line is every row
   that charges it: the receipt's rows and each earlier correction's lines, reached through
-  `sale_line_dishes` directly or through `correctsLineId`. A correction's added lines are linked to
-  their dish lines in `sale_line_dishes` when it is filed (`linkSaleDishes`, as for a receipt), so a
-  second reopening finds an added dish already charged.
+  `sale_line_dishes` directly or through `correctsLineId`. Every line of a correction that names no
+  receipt row, added or taken off, is linked to its dish lines in `sale_line_dishes` when it is filed
+  (`linkSaleDishes`, as for a receipt), so a second reopening finds an added dish already charged,
+  and one taken off again no longer charged.
 - **Advance rows.** The deduction rows `filedLines` appends (`deductionLines`, `:375-382`) match the
   latest version's deduction rows by the advance sale they name; they are never new lines. A
   reopening does not change them: a close that would leave the bill below its advances refuses
@@ -497,11 +563,29 @@ the latest version:
   `apps/server/src/corrective-lines-in-part.ts` for a row whose quantity changes in part.
 
 The change lines: per matched row, the difference between what it is priced at now and what the
-latest version charges, naming that row when it goes down; an increase, and every priced row with no
-match, as a new line naming none (so `restatesWithinLines` keeps its range); `partialVatBreakdown` =
-priced split minus latest split, so the corrected figures equal a fresh pricing to the cent. Then
-`recordCorrection` (`packages/core/src/record-correction.ts:197`), authorised by the reopening
-(below), decides: above zero → substitution naming the latest version; zero → to zero by differences.
+latest version charges. A decrease of a row on the receipt itself names that receipt row. A decrease
+of a row that sits on an earlier correction (a dish added in an earlier reopening) is a negative
+line naming nothing: core refuses a line naming anything but a row of the receipt being corrected
+(`sale.correction_line_not_on_invoice`, `record-correction.ts:369-377`), and `restatesWithinLines`
+skips a line naming no receipt row (`packages/core/src/restatement-lines.ts:40`), so it still restates. An increase,
+and every priced row with no match, is a new line naming none (so `restatesWithinLines` keeps its
+range).
+
+The split. When every change line names a receipt row and lowers it, send `partialVatBreakdown` =
+priced split minus latest split, as today's corrections do. Otherwise send none, and core derives
+the split from the lines (`deriveVatBreakdown`, `packages/core/src/record-sale.ts:154-164`): core's
+check of a supplied split refuses `sale.correction_breakdown_invalid` for any line that names no
+receipt line, adds money or has a quantity above zero
+(`checkPartialCorrectionBreakdown`, `packages/core/src/partial-correction-breakdown.ts:58-92`), so a
+close that added a dish and sent a split would be refused. Chosen over widening that check because
+it loosens no fiscal check: core still refuses, before a number is taken, a restatement whose split
+does not add up (its doc comment, `record-correction.ts:193-194`). Task 2a.4 tests that the result still equals a
+fresh pricing to the cent; if it does not, the implementer stops and hands back (a decision for the
+watcher, not the implementer).
+
+Then `recordCorrection` (`packages/core/src/record-correction.ts:197`), authorised by the reopening
+(below), decides: above zero → substitution naming the latest version, unless an earlier correction
+was by differences (§6 D1); zero → to zero by differences.
 The close calls `requireEconomicWrite` first, as `give-back.ts:426` does (`recordCorrection` does not
 check the clock gate).
 
@@ -528,12 +612,16 @@ are refused on such a bill (Task 2b.6). A Counter order has no party and reopens
 does not use `billReopenRefusal`'s `bill.not_at_table`. The till opens a reopened bill whose party is
 closed, or whose first receipt is from an earlier day, on its own screen by bill id (Task 3.6).
 
-**"Nothing changed"** is `sameAsLatestVersion(priced, latest): boolean` in
-`packages/core/src/restatement-lines.ts`: equal total, equal split rate by rate (`sameFigures`),
-each receipt row's quantity and gross equal, and no priced row without a receipt row. Totals alone are
-not enough: one €5 dish swapped for another €5 dish must file. The till's choice between frame 2b's
-**Close, no changes** and frame 2's **Email** / **Print the bill** comes from this same function,
-served on the bill read as `changedSinceReceipt`.
+**"Nothing changed"** compares the bill now with the bill as last closed (the latest version: the
+receipt's rows and every earlier correction's lines, matched as "Closing computes one change"
+matches them), never with the original receipt, which does not hold a dish added in an earlier
+reopening. It is `changeSinceLastClose(tx, billId): Promise<{ lines; split }>` in
+`apps/server/src/bill-reopen-change.ts`, the very computation the close files, and "nothing
+changed" is no change line and the priced split equal to the latest version's rate by rate
+(`sameFigures`). One computation decides both whether to file and what to file, so they cannot
+disagree. Totals alone are not enough: one €5 dish swapped for another €5 dish must file. The till's
+choice between frame 2b's **Close, no changes** and frame 2's **Email** / **Print the bill** comes
+from this same function, served on the bill read as `changedSinceLastClose`.
 
 **Status after closing.** A bill that was `settled` before the reopening (`status_before`) always
 goes back to `settled`, with `settled_at` restored, whatever it now owes or overpaid: its sale
@@ -547,8 +635,10 @@ settles as today when the close leaves it paid in full (`settleIssuedOrder`,
 
 ## PR 2a: Reopen on the box — reopen and close
 
-Fiscal: the owner lands it. Branch `feat/one-refund-2a-reopen`. Starts after A1914 (#5548) lands,
-because A1914 changes `billReopenRefusal` (`apps/server/src/bill-reopen-state.ts`) and the bill menu.
+Fiscal: the owner lands each part. Lands as three pull requests (§5): 2a-i (Task 2a.1), 2a-ii
+(Tasks 2a.2–2a.4, the migration) and 2a-iii (Tasks 2a.5–2a.6). 2a-ii starts after A1914 (#5548)
+lands, because A1914 changes `billReopenRefusal` (`apps/server/src/bill-reopen-state.ts`) and the
+bill menu; 2a-i does not wait for it.
 
 ### Task 2a.1: substitutions admit new rates, increases, and print added dishes
 
@@ -556,13 +646,17 @@ because A1914 changes `billReopenRefusal` (`apps/server/src/bill-reopen-state.ts
 - Modify: `packages/core/src/record-correction.ts:575-581` (drop the "rate the receipt was sold at"
   condition; keep the record-check mirrors below it); the corrected receipt's reading and printing:
   `apps/server/src/restated-invoice.ts`, `apps/server/src/restated-receipt-lines.ts`,
-  `packages/orders-sales/src/receipt-facts.ts:606-640`
+  `packages/orders-sales/src/receipt-facts.ts:606-640`; and the reader that prints a correction by
+  differences (trace it from `printSaleReceipt`, `apps/server/src/till-sale.ts:361`, before writing
+  its test; the plan's author did not read it)
 - Test: `packages/core/src/record-correction.test.ts`, `packages/core/src/restatement-figures.test.ts`,
   `apps/server/src/restated-invoice.test.ts`, `apps/server/src/restated-full-invoice-copies.test.ts`
 
 **Interfaces:**
 - Produces: a restatement may state rates the receipt did not sell at; a restated receipt read
-  (`readRestatedInvoice`) returns added lines as ordinary rows (`rows`), not as `reductions`.
+  (`readRestatedInvoice`) returns added lines as ordinary rows (`rows`), not as `reductions`, and nets
+  an added row against a later negative line naming no receipt row that stands for the same dish
+  line in `sale_line_dishes` (§7): a dish whose rows net to nothing prints no row.
 
 - [ ] **Step 1: failing tests** (the sale: Paella 10.00 and Wine 5.00, both 10%, total 16.50):
   - add Coffee 2.00 at 21%, no `correctsLineId` → `restatesSaleId` is the receipt and the restated
@@ -570,10 +664,22 @@ because A1914 changes `billReopenRefusal` (`apps/server/src/bill-reopen-state.ts
   - after that, Wine off → `restatesSaleId` is the first correction;
   - restated receipt print: a 9.00 receipt (Beer 3.00, Chips 6.00) restated with +2.20 Coffee naming
     no line reads rows Beer 3.00, Chips 6.00, Coffee 2.20, total 11.20, and no `reductions` entry
-    (today: Coffee appears as a +2.20 reduction); the same as a full invoice.
+    (today: Coffee appears as a +2.20 reduction); the same as a full invoice;
+  - restated receipt print, Coffee added then taken off again: the same 9.00 receipt, a first
+    restatement with +2.20 Coffee naming no line, then a second with −2.20 Coffee naming no line,
+    both linked to the same dish line in `sale_line_dishes` (the test links them with
+    `linkSaleDishes`, as Task 2a.4a's close will) → the second version reads rows Beer 3.00 and Chips
+    6.00 only, total 9.00: no Coffee row and no `reductions` entry.
 - [ ] **Step 2:** run them; they FAIL as stated.
 - [ ] **Step 3:** implement. **Step 4:** pass, and `scripts/corrective-sums.test.ts` and the golden
   huella and inmutabilidad tests pass unedited. **Step 5:** commit `-s`.
+
+**PR 2a-i done when:** the tests above pass; AEAT's test service accepts four corrections this task
+lets core file: an R5 "S" with a higher total, an R5 "S" with a new rate, a corrected full invoice
+(R1 "S") with a higher total, and an R1 "S" with a new rate (the run, its commands and record ids in
+the PR body; the substitution plan's test-service procedure,
+`docs/superpowers/plans/2026-11-28-substitution-1-correctives.md`); the golden huella and
+inmutabilidad tests pass unedited; full review wave with two Codex run-it seats.
 
 ### Task 2a.2: the reopenings table and its triggers
 
@@ -631,14 +737,16 @@ because A1914 changes `billReopenRefusal` (`apps/server/src/bill-reopen-state.ts
 
 ### Task 2a.4: Close — no changes, print, email
 
-**Dispatch as three:** 2a.4a, core: `sameAsLatestVersion`, the change lines, linking a correction's
-added lines in `sale_line_dishes`, and `authorizeReopening` (§7); 2a.4b, the close route for
-`unchanged` and `print`, the status after closing and the cancelled-dish state; 2a.4c, `email`,
-reprint and email of the latest version, and the receipt's payment lines.
+**Dispatch as three:** 2a.4a, `changeSinceLastClose` (the change lines, the split or none, and
+"nothing changed", §7), linking every correction line that names no receipt row in
+`sale_line_dishes`, and core's `authorizeReopening` (§7); 2a.4b, the close route for `unchanged` and
+`print`, the status after closing and the cancelled-dish state; 2a.4c, `email`, reprint and email of
+the latest version, and the receipt's payment lines.
 
 **Files:**
-- Create: `apps/server/src/bill-reopen-close.ts`, test `bill-reopen-close.test.ts`; in core,
-  `sameAsLatestVersion` and its test in `packages/core/src/restatement-lines{,.test}.ts`
+- Create: `apps/server/src/bill-reopen-close.ts`, test `bill-reopen-close.test.ts`;
+  `apps/server/src/bill-reopen-change.ts` (`changeSinceLastClose`), test `bill-reopen-change.test.ts`;
+  in core, `packages/core/src/correction-reopening.ts` (`authorizeReopening`) and its test
 - Modify: `apps/server/src/bill-reopen-api.ts`; `apps/server/src/meal-end.ts:120` (a reopened bill
   answers `bill.reopened` there; the till closes through the new route); reprint and email of a
   reopened-and-closed bill print or send its latest version: `printSaleReceipt`
@@ -652,7 +760,7 @@ reprint and email of the latest version, and the receipt's payment lines.
   "email"; expectedRevision: number; printerId?: string; recipient?: string; requestKey?: string }`.
   `closeReopenedBill(tx, deps, cfg, billId, how: ReopenCloseHow, operator): Promise<{ correctiveSaleId:
   string | null }>` where `ReopenCloseHow = "unchanged" | "printed" | "emailed" | "day_close" | "split"`.
-- `how: "unchanged"` on a changed bill → `bill.changed_since_receipt`; `print` or `email` on an
+- `how: "unchanged"` on a changed bill → `bill.changed_since_last_close`; `print` or `email` on an
   unchanged bill → closes with nothing filed and still prints or sends the latest version.
 - Removing a dish that a sale line points at deletes its line row today
   (`apps/server/src/working-order-removal.ts:194, 305`), which the receipt-link foreign key refuses
@@ -674,10 +782,47 @@ reprint and email of the latest version, and the receipt's payment lines.
   with no change → nothing filed (the added line is found in `sale_line_dishes`); a bill with an
   advance taken off, reopened and a dish discounted → the substitution keeps the advance's row once;
   a bill-level discount added while reopened → priced; a set menu's course removed; a free item's
-  share moves; two of three coffees off.
+  share moves; two of three coffees off. And, from the watcher's changes of 8 December:
+  - **Coffee added in reopening 1, taken off in reopening 2** (the 16.50 receipt; first close adds
+    Coffee 2.20 at 21%, second close takes it off) → the second close files one substitution
+    naming the first correction; its Coffee line is −2.20, names no `correctsLineId`, and is linked
+    to Coffee's dish line in `sale_line_dishes`; the restated total is 16.50.
+  - **A bill whose earlier correction was by differences** (set up with `recordCorrection` in a
+    shape core files by differences: a line naming the Paella's row that adds 11.00, §10.1's last
+    row), reopened with Coffee 2.20 added → one correction, filed by differences
+    (`restates_sale_id` null), and its print lists Coffee as an added row of +2.20, not as a
+    reduction or a "taken off" row.
+  - **Nothing changed after an earlier addition**: a bill whose first reopening added Coffee,
+    reopened again → `changeSinceLastClose` returns no line, the read's `changedSinceLastClose` is
+    false, and Close, no changes files nothing (compared with the bill as last closed, not with the
+    receipt, which has no Coffee row).
+  - **The split, or none** (`bill-reopen-change.test.ts`): a close that only lowers receipt rows
+    sends `partialVatBreakdown`; one that adds a dish sends none, and core files it (no
+    `sale.correction_breakdown_invalid`).
+  - **To the cent**: for the Coffee-at-21% close, and for a close whose prices make rounding each
+    rate's VAT on the change alone differ from rounding it on the whole bill (find such prices before
+    writing the test with a short throwaway script over core's rule, `buildVatBreakdown`,
+    `packages/core/src/record-sale.ts:132-145`; the plan's author did not run one), the restated
+    split equals `priceForIssuance`'s split for the same bill rate by rate, base and tax, and the
+    restated total equals its total. If either differs by a cent, stop and hand back.
 - [ ] **Step 2–4:** run → FAIL; implement; pass. **Step 5:** commit `-s`.
 
+**PR 2a-ii done when:** the tests of Tasks 2a.2–2a.4 pass; the §2 schema guards pass with core's
+baseline rebuilt; the golden huella and inmutabilidad tests pass unedited; full review wave with two
+Codex run-it seats (an authority change in core, §7).
+
 ### Task 2a.5: nothing else closes or pays a reopened bill
+
+A reopened bill is `open` yet already has a receipt, which no path handles today: every path that
+treats an `open` bill as "no receipt yet" must learn about it.
+
+- [ ] **Step 0:** list every server reader of a working order's status `open` and write it into the
+  PR body with what it does for a reopened bill (refuses `bill.reopened`; treats it as open on
+  purpose, and why; or cannot be reached). Start from
+  `rg -n --no-heading '(status[^\n]{0,40}"open"|"open"[^\n]{0,40}status)' apps/server/src -g '!*.test.ts' -g '!testing/**'`,
+  which at main `f98f7b96d2` prints 84 lines in 49 files (parties' own `open` status among them;
+  those are listed and set aside). A reader the list finds that the files below do not name is
+  added to this task.
 
 **Files:**
 - Modify: `apps/server/src/bill-payment-settlement.ts:251` (`readyToIssue` answers "not yet" while
@@ -691,8 +836,29 @@ reprint and email of the latest version, and the receipt's payment lines.
   each refuses `bill.reopened`; `apps/server/src/bill-payment-rows.ts:389` (`readBillFigures` prices the live
   lines while reopened); `apps/server/src/find-bill-bills.ts:109` (a reopened bill's total is its live
   lines)
+- Modify, each refusing `bill.reopened` by name before anything is written:
+  - `issueUnpaidInvoice` (`apps/server/src/working-order-invoice.ts:430-472`), first thing after
+    `requireEconomicWrite`, so every caller gets it: Print the bill (`meal-end.ts:157`), the day
+    close (`close-of-day.ts:135`), deferred close (`deferred-close.ts:185`) and unpaid departure
+    (`unpaid-departure.ts:123`). It checks nothing today and goes straight to `recordSale`
+    (`:447`), which a bill that already has a sale meets as `sales_working_order_id_key`
+    (`packages/db/src/schema/sales.ts:219`). Print the bill also refuses at its route,
+    `meal-end.ts:120-121`, which today answers `meal_end.already_issued` for any bill that has a
+    sale. The day close's `dueBills` (`close-of-day.ts:245-268`) skips a bill with an open
+    reopening, so this refusal never stops a day close (Task 2b.3 closes the reopened bills it must).
+  - **Make it a full invoice**: `admit` in `apps/server/src/full-invoice-reissue-api.ts:74-84`, when
+    any bill in the receipt's `workingOrderIds` holds an open reopening, for both the preview and the
+    reissue.
+  - **Pay for items**: before `reopenIfPrinted` (`apps/server/src/pay-for-items.ts:411-460`), which
+    today answers a bill that is not `placed` as sent (`:431`) and goes on to move its dishes to a
+    new bill (`moveItemsToNewBill`, `:257-276`, whose `refuseClosedBill` passes an `open` bill,
+    `apps/server/src/bill-actions.ts:69-73`).
 - Test: one case per route in its existing test file, plus `bill-reopen.test.ts`: a discount that
-  leaves a reopened bill exactly paid files nothing and leaves it reopened.
+  leaves a reopened bill exactly paid files nothing and leaves it reopened. For the three above, each
+  on a reopened bill: Print the bill → `bill.reopened`, `sales` count unchanged; Make it a full
+  invoice (preview and reissue) → `bill.reopened`, nothing filed; Pay for items → `bill.reopened`, no
+  bill created and no payment taken; and `issueUnpaidInvoice` called directly on a reopened bill →
+  `bill.reopened`, not a unique-key error.
 
 **Dispatch as two:** 2a.5a, the payment and refund routes; 2a.5b, the bill and table routes and the
 reads.
@@ -710,21 +876,20 @@ reads.
 spread into the bill read in one line; move an existing helper out of `parties.ts` first if needed.
 
 **Interfaces:**
-- Produces on each bill: `reopened: boolean`; `changedSinceReceipt: boolean` (only while reopened,
-  from `sameAsLatestVersion`); `closedReceipt?: { number: string; at: string; how: "printed" | "emailed" |
+- Produces on each bill: `reopened: boolean`; `changedSinceLastClose: boolean` (only while reopened,
+  from `changeSinceLastClose`, §7); `closedReceipt?: { number: string; at: string; how: "printed" | "emailed" |
   "filed"; corrected: boolean }` (the latest version's number and time; `filed` when the day close
   issued it); `reopenNeedsRectify: boolean` (first receipt before the current trading day).
 
 - [ ] **Steps:** failing read test for each field → run → implement → pass → commit `-s`.
 
-**PR 2a done when:** the tests above pass; AEAT's test service accepts an R5 "S" with a higher total
-and one with a new rate (the run, its commands and record ids in the PR body; the substitution plan's
-test-service procedure, `docs/superpowers/plans/2026-11-28-substitution-1-correctives.md`); the golden
-huella and inmutabilidad tests pass unedited; full review wave with two Codex run-it seats.
+**PR 2a-iii done when:** the tests of Tasks 2a.5–2a.6 pass; the PR body holds Step 0's list; the
+golden huella and inmutabilidad tests pass unedited; full review wave.
 
 ## PR 2b: Reopen on the box — split, day close, edits, Finish, full invoices
 
-Fiscal: the owner lands it. Branch `feat/one-refund-2b-reopen-rest`, after 2a.
+Fiscal: the owner lands each part. Lands as two pull requests (§5): 2b-i (Tasks 2b.1, 2b.2, 2b.5),
+after 2a-iii, and 2b-ii (Tasks 2b.3, 2b.4, 2b.6), after 2b-i and 4a-i.
 
 ### Task 2b.1: split order — a reopened bill closes before the bill its dishes went to
 
@@ -814,14 +979,46 @@ Fiscal: the owner lands it. Branch `feat/one-refund-2b-reopen-rest`, after 2a.
   bill issued as a new full invoice to the same customer, which staff may change or make a receipt
   (28 Nov D4's option "b"); both in one reopening → one R1 "S" on bill 1 (Q70); every dish moved
   off → R4 to zero by differences, then the new bills (`recordCustomerReissue` /
-  `apps/server/src/customer-reissue.ts:32` as the shape). The split order of Task 2b.1 applies.
-- Test: `apps/server/src/bill-reopen-full-invoice.test.ts`
+  `apps/server/src/customer-reissue.ts:32` as the shape; it credits with `wholeInvoice: true` and
+  `reason: "other"`, `packages/core/src/record-customer-reissue.ts:107-109`). The split order of Task
+  2b.1 applies.
+- Modify, in core (an R4 for part of an invoice): `requireWholeCreditReason`
+  (`packages/core/src/correction-eligibility.ts:28-43`) and `recordCorrection`
+  (`packages/core/src/record-correction.ts`).
+- Test: `apps/server/src/bill-reopen-full-invoice.test.ts`; `packages/core/src/record-correction.test.ts`
 
-- [ ] **Step 1: failing tests**: one per row above, asserting record type (`R1`/`R4`), `S`/`I`, the
-  customer on each new invoice, and exactly one document on bill 1 for each of the first three
-  cases (none of them a to-zero correction). PR 2a's AEAT test-service run gains an R4 "S" with
-  lower amounts than the invoice it replaces (not filed there before: question 6 of the adviser
-  email files one with the amounts unchanged).
+**Which reason each correction carries.** For a full invoice the record type follows the reason:
+`article_80` files an R1 and `other` an R4 (`correctionRecordType`,
+`packages/fiscal-verifactu/src/correction-record-type.ts:17-21`). Amounts changed, with or without a
+split → `article_80` (R1 "S"). A split alone → `other` (R4 "S"). Emptied → `other`, as a whole credit
+(R4 to zero). Today core refuses `other` on anything but a whole credit of a full invoice
+(`sale.correction_unsupported`, `correction-eligibility.ts:39`), so core changes:
+
+- `requireWholeCreditReason` also admits `other` on a correction of a full invoice that is not a
+  whole credit; a receipt's correction with `other` stays refused.
+- `recordCorrection` refuses `sale.correction_unsupported` before the number is taken
+  (`allocateInvoiceNumber`, `record-correction.ts:461`) when a full invoice's correction carries
+  `other`, is not a whole credit, and would not restate (`restating` false, `:397-422`). An R4 for
+  part of an invoice is then only ever filed by substitution, never by differences.
+- So that a split alone never meets that refusal, core exports the condition `restating` already
+  starts from, `correctionsAllRestate(tx, saleId)` (every earlier correction restated and names this
+  sale, `:397-400`), and `recordCorrection` uses the same function. The close sends `other` for a
+  split alone only when it answers true; otherwise it sends `article_80` and core files an R1 (by
+  differences). That fallback is this plan's call for a case O18 does not name (a full invoice an
+  earlier correction changed by differences); the PR body lists it for the owner. The safer-for-filing
+  reason: no R4 for part of an invoice is ever filed by differences, and no reopened bill is left
+  unable to close.
+
+- [ ] **Step 1: failing tests**: in `bill-reopen-full-invoice.test.ts`, one per row above, asserting
+  record type (`R1`/`R4`), `S`/`I`, the reason stored on the corrective sale, the customer on each
+  new invoice, and exactly one document on bill 1 for each of the first three cases (none of them a
+  to-zero correction); and a full invoice whose earlier correction was by differences, split alone →
+  one R1 filed by differences, no refusal. In `record-correction.test.ts`: a full invoice corrected
+  down by lines naming its rows with `reason: "other"`, not a whole credit → files a restatement and
+  the fiscal record is an R4 "S"; the same on a receipt → `sale.correction_unsupported`; the same on
+  a full invoice whose earlier correction was by differences → `sale.correction_unsupported` and the
+  series' next number unchanged; `correctionsAllRestate` answers true with no earlier correction or
+  only restatements, false after one by differences.
 - [ ] **Steps 2–5:** run → FAIL; implement; pass; commit `-s`.
 
 ### Task 2b.6: a bill reopened from an earlier day takes no new dishes
@@ -836,18 +1033,27 @@ Fiscal: the owner lands it. Branch `feat/one-refund-2b-reopen-rest`, after 2a.
 - [ ] **Steps:** failing case (a dish saved to yesterday's reopened bill is refused, and to today's
   reopened bill whose party Finish closed; a discount is accepted on both) → run → implement → pass → commit `-s`.
 
-**PR 2b done when:** the tests above pass; the golden huella and inmutabilidad tests pass unedited;
-full review wave.
+**PR 2b-i done when:** the tests of Tasks 2b.1, 2b.2 and 2b.5 pass; AEAT's test service accepts
+2b.5's shapes: an R4 "S" with lower amounts than the full invoice it corrects (not filed there
+before: question 6 of the adviser email files one with the amounts unchanged), an R1 "S" lower for a
+split with an amount changed, and an R4 to zero by differences followed by new full invoices to the
+same customer (the run, its commands and record ids in the PR body; the procedure of PR 2a-i); the
+golden huella and inmutabilidad tests pass unedited; full review wave with two Codex run-it seats
+(an eligibility change in core).
+**PR 2b-ii done when:** the tests of Tasks 2b.3, 2b.4 and 2b.6 pass; the golden huella and
+inmutabilidad tests pass unedited; full review wave.
 
 ---
 
 ## PR 3: Reopen on the till (frames 1, 1b, 2, 2b, 8)
 
-Screen PR. It also deletes today's reopen (a filing path), so the owner lands it. Branch
-`feat/one-refund-3-reopen-till`, after 2b. Frames `1-closed`, `1b-closed-dish`, `2-reopened`,
-`2b-reopened-unchanged`, `8-closed-underpaid`, and frame `7-receipt`'s **Reopen bill** row (the
-receipt window's Dishes and An amount go in this PR, so the receipt needs its replacement now; the
-rest of frame 7 is PR 4b). Pieces: §3's table. Words: spec §5.
+Lands as two pull requests (§5): 3-i (Tasks 3.1–3.7 and 3.9), the screen PR, after 2b-ii and 4a-i
+and once lane P's frame for Task 3.6 exists, landed by lane L; and 3-ii (Task 3.8), which deletes
+today's reopen (a filing path) and carries the migration, landed by the owner. Frames `1-closed`,
+`1b-closed-dish`, `2-reopened`, `2b-reopened-unchanged`, `8-closed-underpaid`, and frame
+`7-receipt`'s **Reopen bill** row (the receipt window's Dishes and An amount go in 3-ii, so the
+receipt needs its replacement first; the rest of frame 7 is PR 4b). Pieces: §3's table. Words:
+spec §5.
 
 ### Task 3.1: the till's client and the picker tags
 
@@ -902,7 +1108,9 @@ Pressing Reopen bill calls `reopenBill`; a `sale.rectify` refusal opens
   `apps/till/src/screens/till-table-order-sent-dishes.ts:748-815` (6 lines spare: put the closed-bill
   branch in `sent-dish-sheet.ts`); `apps/till/src/state/cancel-answers.ts:321-365` (delete the
   `billStatus === "settled"` answers `cancel.paid_still_charge` and `cancel_item.refund` and their
-  notes `:329-337`; delete the keys)
+  notes `:329-337`; delete the keys) and `cancelOptions`' settled branch (`:159-162`, which offers
+  `keep_charge` and `refund`); lane N's sent-dish sheets keep both branches until this task
+  (§5)
 - Test: `apps/till/src/widgets/sent-dish-sheet.test.ts`, `apps/till/src/state/cancel-answers.test.ts`,
   `apps/till/src/till-app-cancel-sheet.test.ts`
 
@@ -928,7 +1136,7 @@ What it draws (spec §4 frames 2, 2b): picker **Bill 1 · Reopened**; above Sent
 (§3) with bold "Reopened" and muted "Changes go on a corrected receipt when you print or
 email it."; dishes act as on an open bill; New order and the basket shown (not for a bill reopened from
 an earlier day, Task 2b.6); totals update live; foot **Email** (secondary) and **Print the bill**
-(primary, `bill.print`) side by side, equal width, while `changedSinceReceipt`; otherwise one primary
+(primary, `bill.print`) side by side, equal width, while `changedSinceLastClose`; otherwise one primary
 **Close, no changes** (`bill.close_unchanged`, "Close, no changes" / "Cerrar sin cambios"). Email opens
 `renderInvoiceEmailDialog` (`apps/till/src/widgets/invoice-email-dialog.ts:36-80`); sending calls
 `closeReopenedBill({how: "email", recipient})`. Print calls `closeReopenedBill({how: "print"})` with
@@ -936,7 +1144,7 @@ today's printer choice.
 
 - [ ] **Step 1: failing tests**: the notice text in both languages; no Refund button while reopened;
   the foot switches from Close no changes to Email + Print after a 100% discount and back after the
-  discount is removed (the read's `changedSinceReceipt`); each foot button sends its `how`; Pay is not
+  discount is removed (the read's `changedSinceLastClose`); each foot button sends its `how`; Pay is not
   offered.
 - [ ] **Steps 2–5:** run → FAIL; implement; pass; commit `-s`.
 
@@ -964,7 +1172,10 @@ current trading day and its party is still open; otherwise on the bill's own scr
 table screen's bill view exactly as frames 2, 2b and 8 draw it, with the receipt number in place of
 the table name, no bill picker and no New order (Task 2b.6), every edit going through
 `guardBillParty` (§7). It is not A1914's Find a bill screen, which is a table picker. No frame draws
-this header: before building it, the lane asks the watcher for lane P's frame, and builds to that.
+this header: lane P's frame for it is a dependency of 3-i (§5); the lane builds to that frame.
+
+The same rule decides where a bill recorded as an unpaid departure reopens once Task 3.8a (3-ii) has
+ported A1914's entry; 3.8a builds and tests that case.
 
 - [ ] **Steps:** failing tests for both openings → run → implement → pass → commit `-s`.
 
@@ -987,6 +1198,14 @@ route and refusals stay; the whole credit it filed at reopen becomes the one cor
 deletes the box's names below; 3.8c deletes the till's. The names reach about 49 files: 3.8b and 3.8c
 each start by listing their own.
 
+**3.8a, where a bill left unpaid reopens** (spec §2.3 and frame 7): at its table when the bill is
+from the current trading day and its table still holds it; otherwise on the bill's own screen (Task
+3.6), never at a table. A1914's **Reopen at** picker (The counter, then tables) is offered only in
+the first case. Failing tests first, in `apps/till/src/till-app-reopen.test.ts`: a bill left unpaid
+today whose table still holds it → reopens at that table; one left unpaid yesterday → reopens on its
+own screen, and no **Reopen at** picker is shown; on the box, reopening either files nothing until
+it closes (no credit at reopen).
+
 **Files:**
 - Delete: today's reopen screens (`apps/till/src/screens/cancel-credit.ts`'s `split` mode and
   `apps/till/src/widgets/cancel-credit-dialog.ts`'s `mode="split"`, `split.done`); the give-back
@@ -1008,6 +1227,10 @@ each start by listing their own.
   write the list into the PR body. **Step 2:** delete; run the server and till test files that named
   them and the §2 schema guards. **Step 3:** commit `-s`.
 
+**PR 3-ii done when:** the tests above pass with core's baseline rebuilt and the §2 schema guards
+green; the PR body lists every caller traced; the golden huella and inmutabilidad tests pass
+unedited; full review wave.
+
 ### Task 3.9: guides and pictures
 
 - [ ] Update `apps/server/src/guide/{en,es}/table-service.md`: reopening a closed bill, closing it,
@@ -1017,13 +1240,17 @@ each start by listing their own.
   replaces "Paid ✓"; a closed bill's dish rows end in their price; a reopened bill's notice is an
   the table screen's tinted notice, not a `wt-banner`.
 
+**PR 3-i done when:** the tests of Tasks 3.1–3.7 pass; the pictures and lane P's finish review of
+Task 3.9 are in the PR; full review wave.
+
 ---
 
 ## PR 4a: Money on the box
 
-Risk trigger (money totals, a trigger change): full review path; lands itself. Branch
-`feat/one-refund-4a-money-box`, after PR 1 (it can run beside PRs 2a–3, but rebases onto 2a's
-`bill.reopened` refusals before landing).
+Risk trigger (money totals, a trigger change): full review path; lane L lands it. Lands as two
+pull requests (§5): 4a-i (Tasks 4a.1–4a.2), after 1-i (it can be built beside 2a, but rebases onto
+2a-iii's `bill.reopened` refusals before landing), and 4a-ii (Task 4a.3, the migration), after
+4a-i.
 
 A refund's parent is the bill payment before the bill settles, and the sale and tender after
 (`refunds_parent_ck`, `packages/db/src/schema/refunds.ts:119-123`); today the bill route refuses closed
@@ -1146,11 +1373,14 @@ schema tests; 4a.3b, the route, `findSubmission`, the receipt's lines and cash-u
 - [ ] **Steps 2–5:** run → FAIL; implement; pass, plus the §2 schema guards and
   `packages/reporting/src/cash-up.test.ts`, `cash-up-tender-refunds.test.ts`; commit `-s`.
 
-**PR 4a done when:** the tests above and the money-total tests (§10.4) pass.
+**PR 4a-i done when:** the tests of Tasks 4a.1–4a.2 and the money-total tests (§10.4) pass; full
+review wave.
+**PR 4a-ii done when:** Task 4a.3's tests, the money-total tests (§10.4) and the §2 schema guards
+pass with both baselines rebuilt; full review wave.
 
 ## PR 4b: Money on the till (frames 3–7)
 
-Screen PR; lands itself. Branch `feat/one-refund-4b-money-till`, after 3 and 4a. Frames
+Screen PR; lane L lands it. Branch `feat/one-refund-4b`, after 3-ii and 4a-ii. Frames
 `3-closed-overpaid`, `4-refund`, `4b-refund-tip`, `4c-refund-amount`, `5-payments`,
 `5b-payment-actions`, `6-move-payment`, the rest of `7-receipt`. Pieces: §3's table. Words: spec §5.
 
@@ -1172,8 +1402,8 @@ Screen PR; lands itself. Branch `feat/one-refund-4b-money-till`, after 3 and 4a.
   (spec §4 frame 4), and on an overpaid bill Overpaid is among them and chosen first (the plan's call:
   the spec names only a bill that is not overpaid); titles by kind (`bill_refund.title_card`, `_cash`, `_advance`; Overpaid keeps
   `bill_refund.overpaid_title`); the native "whole"/"part" radios (`#howMuch()`, `:753-782`) go.
-  `apps/till/src/screens/till-bill-refund.ts`: the approval step only when Task 1.4's `needsCashRight`
-  says so.
+  `apps/till/src/screens/till-bill-refund.ts`: the approval step only when the person lacks the
+  permission the payment's `refundNeeds` names for the chosen payout (Tasks 1.2, 1.4).
 - Test: `apps/till/src/widgets/bill-refund-dialog.test.ts` (and `.a11y`, `.unsaved`),
   `apps/till/src/till-app-bill-payments.test.ts`
 
@@ -1202,7 +1432,15 @@ Screen PR; lands itself. Branch `feat/one-refund-4b-money-till`, after 3 and 4a.
 `wt-answer-row`s with `chevron`: **Refund** (opens frame 4 for this payment) and **Move to another
 bill** (frame 6), the latter only when `move.allowed`; an advance's step has **Refund** only.
 
-- [ ] **Steps:** failing tests for each item → run → implement → pass → commit `-s`.
+**An advance before PR 5.** Until PR 5 draws frame 5's advance row, a payment that paid an advance
+(`hasTicket`) shows in the sheet with no ⋮: refunding it is refused until PR 5 (`refuseAdvanceRefund`,
+Task 4a.2) and moving it always is (`bill.advance_not_moved`), so a ⋮ would offer only refusals. Its
+row is otherwise drawn like the others, with the ticket line `paymentRow` draws under it today
+(`data-payment-ticket`, `apps/till/src/widgets/bill-payments-list.ts:161`).
+
+- [ ] **Steps:** failing tests for each item, and: a bill holding an advance payment lists that row
+  with its ticket line and no ⋮ (no `wt-row-actions` in the row) → run → implement → pass → commit
+  `-s`.
 
 ### Task 4b.3: frame 6, move a payment
 
@@ -1254,18 +1492,44 @@ Refund opens frame 4.
 
 - [ ] **Steps:** failing tests → run → implement → pass → commit `-s`.
 
-### Task 4b.6: no refusal button on moving the last dish
+### Task 4b.6: the last-dish question, and no refusal button on moving the last dish
+
+Spec §3 path 4 and §6 keep the 2 December last-dish question (2 December design §4 and frame
+`4-move-last-dish`, approved 2 Dec); lane F's PR 2 remainder no longer builds it, so this task does.
+The emptied bill's money is then refunded, kept as tip or moved from frame 5.
 
 **Files:**
-- Modify: `apps/till/src/widgets/counter-error-message.ts:100-128` (the `bill.refund_excess` button
-  goes); `apps/till/src/state/refusal-errors.ts:269-274`
-- Test: `apps/till/src/widgets/counter-error-message.test.ts`, `till-app-move-dishes.test.ts`
+- Modify (box): `refuseMoveLeavingMoney` (`apps/server/src/bill-actions.ts:318-331`), called by
+  `moveDishes` (`:424`): a move that empties a bill holding plain money is accepted when the command
+  carries `leaveEmpty: true`, and the emptied bill stays open with its payments (trace first whether
+  `moveDishes` treats an emptying move as a merge and abandons the source, `checkMoveInvoice`,
+  `:301-316`, and keep the source open when `leaveEmpty` is sent). Without `leaveEmpty`, today's
+  `bill.received_exceeds_total` refusal stands, for a till that did not ask. `refuseBelowAdvances`
+  (`:324`) and the `bill.payments_received` refusal (`:329-330`) are unchanged; so is the split
+  table path (`apps/server/src/table-actions.ts:467`).
+- Modify (till): `apps/till/src/screens/till-table-order-move-panel.ts` (`moveDishesStep`, `:159`):
+  when the chosen dishes are every dish left on a bill that has taken money, pressing Move shows, in
+  place of the Move button, the warning-tint block of §3 with the bold sentence
+  `move.last_dish_left` ("{bill} will have nothing left on it, and {paid} paid." / "A la {bill} no le
+  quedará nada y tiene {paid} pagados.", the 2 December design §9 table) and two buttons: **Move the
+  whole bill instead** (primary, first; `move.whole_bill_instead`, "Mover toda la cuenta"), which
+  runs today's Move bill to the chosen destination, and **Move the dish anyway** (secondary;
+  `move.dish_anyway`, "Mover el plato igualmente"), which sends the move with `leaveEmpty: true`.
+  Back stays in the footer. `apps/till/src/widgets/counter-error-message.ts:100-128` (the
+  `bill.refund_excess` button goes); `apps/till/src/state/refusal-errors.ts:269-274`.
+- Test: the server file holding `moveDishes`' money cases (`rg -l 'received_exceeds_total'
+  apps/server/src`), `apps/till/src/widgets/counter-error-message.test.ts`,
+  `till-app-move-dishes.test.ts`
 
-Spec §3 path 4: the 2 December "Move the whole bill instead / Move the dish anyway" question (lane
-F's PR 2 remainder) stays; the emptied bill's money is refunded, kept as tip or moved from frame 5.
-If lane F's question has not landed, keep its refusal text and drop only the button; say so in the PR.
-
-- [ ] **Steps:** failing test (no Refund button on the refusal) → run → implement → pass → commit `-s`.
+- [ ] **Step 1: failing tests**: box — moving the only dish off a bill with €20.00 received, with
+  `leaveEmpty: true` → accepted, the source bill still `open` with no dishes and its €20.00 payment,
+  and its read shows €20.00 overpaid; the same without `leaveEmpty` → `bill.received_exceeds_total`
+  as today. Till — choosing the last dish of a paid bill and pressing Move shows the block with
+  "Bill 1 will have nothing left on it, and €20.00 paid." and the two buttons, in English and
+  Spanish, and no Move button; **Move the dish anyway** sends `leaveEmpty: true`; **Move the whole
+  bill instead** sends today's Move bill request; a refusal carrying `excess` shows its words and no
+  Refund button.
+- [ ] **Steps 2–5:** run → FAIL; implement; pass; commit `-s`.
 
 ### Task 4b.7: guides and pictures
 
@@ -1273,11 +1537,17 @@ If lane F's question has not landed, keep its refusal text and drop only the but
   delete the receipt Refund passages.
 - [ ] Pictures of frames 3, 4, 4b, 4c, 5, 5b, 6, 7 beside the frames; lane P's finish review;
   `Design rule change:` lines: pick-one bars replace the refund window's radios; a payment's actions
-  sit behind a ⋮ in the payments sheet; the advance date and payment time formats of §3.
+  sit behind a ⋮ in the payments sheet; the advance date and payment time formats of §3; the
+  last-dish question's block is the table screen's warning notice.
+
+**PR 4b done when:** the tests of Tasks 4b.1–4b.6 pass; the pictures and lane P's finish review of
+Task 4b.7 are in the PR; full review wave.
 
 ## PR 4c: Delete the receipt refund window and the refund handoffs
 
-Deletes a filing path: the owner lands it. Branch `feat/one-refund-4c-delete-give-back`, after 4b.
+Lands as two pull requests (§5): 4c-i (Task 4c.1, test helpers only), after 4b, landed by lane L;
+and 4c-ii (Task 4c.2), which deletes a filing path, after 4c-i, landed by the owner. 4c-ii changes a
+migration only if Task 4c.2 drops its trigger.
 
 ### Task 4c.1: test helpers that file correctives without give-back
 
@@ -1317,11 +1587,15 @@ Deletes a filing path: the owner lands it. Branch `feat/one-refund-4c-delete-giv
   run the server and till suites of the files touched, the route inventories, the §2 guards, and the
   golden huella and inmutabilidad tests. **Step 3:** commit `-s`.
 
+**PR 4c-i done when:** every file importing the helper passes, each changed expectation named in
+the PR body. **PR 4c-ii done when:** Task 4c.2's runs pass and the PR body lists every caller
+traced; full review wave.
+
 ---
 
 ## PR 5: Advances in the refund window
 
-Fiscal: the owner lands it. Branch `feat/one-refund-5-advances`, after 4c and lane F's PR 3 (its
+Fiscal: the owner lands it. Branch `feat/one-refund-5`, after 4c-ii and lane F's PR 3 (its
 automatic advance correction: taking the advance off the bill's receipt, then correcting the advance's
 own receipt by what goes back; spec §2.5). This PR only puts the advance in the list and the window.
 
@@ -1430,3 +1704,27 @@ run). Each finding was checked against the code before it was folded in.
 | S12: O11's scope | §2 |
 | Nits: `give_back.how`'s words, the baseline command, the huella file names, the trigger's meaning, the day close's `rule.dayStartedAt` and parties join, New order away from the table, the reason from a payment's ⋮, the tender route's "received" time | §2; Tasks 1.2, 1.3, 2a.2, 2b.3, 2b.6, 3.6, 4b.1, 4c.2 |
 
+## 12. The watcher's changes of 8 December and where each went
+
+The watcher's list (`~/waitron-campaign-shared/refund-plan-changes-20261208.md`, points 1–16). Each
+code fact was read again at main `f98f7b96d2` before it went in; where the code differed from the
+list, the plan follows the code.
+
+| Point | Where it went | What changed |
+| --- | --- | --- |
+| 1. Task 1.6 done by #5599 | Task 1.6; §5 (1-i depends on #5599); Tasks 1.2 (Step 0), 1.5 | Task 1.6 records what #5599 put on main; PR 1-i rebases onto it and keeps the words it added |
+| 2. A split with an added dish fails core's breakdown check | §7 "The split"; Task 2a.4 (2a.4a and its tests) | No split is sent when any change line names no receipt row or adds money; core derives it; a to-the-cent test with a stop rule. Chosen over widening core's check: it loosens no fiscal check |
+| 3. Lowering a dish added in an earlier reopening | §7 "The change lines" and "Dish rows"; Task 2a.1 (reader and print test); Task 2a.4 (test) | A negative line naming nothing, linked to its dish line; "Coffee added in reopening 1, taken off in reopening 2" files one substitution and prints no Coffee row |
+| 4. Core files by differences after an earlier correction by differences | §6 D1; §7; Task 2a.1 (Files); Task 2a.4 (test) | D1 no longer says "always"; a test that such a bill with a dish added files one correction by differences and prints the dish as an added row |
+| 5. A reopened bill is `open` with a receipt | Task 2a.5 (Step 0, Files, tests) | Step 0 lists every server reader of status `open`; Print the bill (`issueUnpaidInvoice`), Make it a full invoice and Pay for items refuse `bill.reopened`; the day close's `dueBills` skips a reopened bill |
+| 6. AEAT runs | PR 2a-i done when; PR 2b-i done when | 2a-i adds R1 "S" higher and R1 "S" new rate; 2b-i carries 2b.5's shapes |
+| 7. Tests by layer | Tasks 1.2, 1.4; Task 4b.1 | The sixteen-case table lives once in `refund-permission.test.ts`; three cases per route; the till's `needsCashRight` is gone, `BillPaymentView.refundNeeds` says which permission each payout needs |
+| 8. Sizes and splits | §5; the PR headers and "done when" lines | Fifteen pull requests with ids, sizes, migration and lander; 1-ii splits Task 1.3 off |
+| 9. Lane P's frame; an advance before PR 5 | §5; Task 3.6; Task 4b.2 | Lane P's frame is a dependency of 3-i; before PR 5 an advance's row has no ⋮ (it would offer only refusals) |
+| 10. Where a bill left unpaid reopens | Task 3.6; Task 3.8a | At its table when from the current trading day and its table still holds it; otherwise its own screen; A1914's Reopen at only in the first case |
+| 11. The last-dish question | Task 4b.6; §3 (pieces); §5 coordination | Built here, box and till: `leaveEmpty` on the move, the warning block and its two buttons |
+| 12. Change how it was paid dropped | §3 | `till/bh` moved from "Kept and reused" to "Set aside"; nothing builds it |
+| 13. Lane F's overpaid PR 3 | §5 (order and coordination) | Lands after 4a-i, before PR 5 |
+| 14. The reason for a full invoice's split correction | Task 2b.5 | Split alone carries `other` (R4 "S"); core admits `other` on part of a full invoice only as a substitution; a fallback to `article_80` when an earlier correction was by differences, listed for the owner |
+| 15. "R1 to zero" removed by O18 | PR 2b-i done when | Dropped; emptying is R4 to zero |
+| 16. "Nothing changed" against the receipt | §7 "Nothing changed"; Tasks 2a.4, 2a.6, 3.4 | Compared with the bill as last closed through `changeSinceLastClose`, the same computation the close files; the read field is `changedSinceLastClose` |
