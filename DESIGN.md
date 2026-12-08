@@ -711,6 +711,11 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 - **Use:** `wt-tabs` for parts of a page holding different things; `wt-segmented-control` for the same things another way or one of a few, the chosen option filled with the text colour in every app; `togglePill` (`packages/ui/src/toggle-pill.ts`) for several at once: round pills, black with ✓ when on, pale grey with ✓ when on through another.
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 10 (pills changed to black by the owner the same afternoon).
 
+### Choosing one
+
+- **Use:** a short fixed set (two to four options whose labels fit one row at 390 px in every language the app has) uses `wt-segmented-control`, the pick-one bar. Radios are used only when the options grow with the venue's data, sit one per row in a table, or carry their own field or long explanation under them: on the till as `wt-choice-tile` rows, on the dashboard through `renderRadioChoices` (`apps/dashboard/src/widgets/radio-choice-row.ts`). An option that cannot be used is left out, never greyed. A single fixed option is shown as text, not as a choice.
+- **Owner decision:** 8 Dec 2026 14:37, "Adopt; leave out unusable (Recommended)" (`~/waitron-campaign-shared/desk/done/20261208-1425-p-choosing-one-rule.md`), on lane P's survey of the till's and dashboard's choices.
+
 ### Expand and collapse
 
 - **Use:** `wt-disclosure` (`packages/ui/src/components/wt-disclosure.ts`). The whole heading row opens it; a thin chevron at the row's far end points down closed and up open; an optional summary line under the heading while closed. No `<details>`.
