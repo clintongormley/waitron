@@ -1,6 +1,12 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { rowActionTail, baseStyles, type DataTableColumn } from "@waitron/ui";
+import {
+  baseStyles,
+  encodePathSegment,
+  itemEditLink,
+  rowActionTail,
+  type DataTableColumn,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
@@ -65,6 +71,10 @@ interface Switching {
   id: string | null;
   name: string;
   lines: string[];
+}
+
+function themeHref(view: ThemeView): string {
+  return "/appearance/theme/" + encodePathSegment(view.id);
 }
 
 function coloursOf(view: ThemeView | null): [string, string, string] {
@@ -252,7 +262,7 @@ export class ThemesCard extends LitElement {
 
   #item(
     row: Row,
-    kind: "use" | "edit" | "rename" | "copy" | "delete",
+    kind: "use" | "rename" | "copy" | "delete",
     label: string,
     onClick: (menu: HTMLElement | null) => void,
   ): TemplateResult {
@@ -281,7 +291,13 @@ export class ThemesCard extends LitElement {
       ${
         view === null
           ? nothing
-          : html`${this.#item(row, "edit", t("action.edit"), () => this.#edit({ id: view.id }))}
+          : html`${itemEditLink({
+              test: "edit-" + row.key,
+              href: themeHref(view),
+              content: t("action.edit"),
+              disabled: this.submitting,
+              open: () => this.#edit({ id: view.id }),
+            })}
             ${this.#item(row, "rename", t("appearance.rename"), (menu) => this.#rename(view, menu))}`
       }
       ${this.#item(row, "copy", t("appearance.make_copy"), (menu) => this.#copy(row, menu))}
@@ -490,6 +506,7 @@ export class ThemesCard extends LitElement {
               }
             : undefined
         }
+        .rowHref=${(row: Row) => (this.canEdit && row.view ? themeHref(row.view) : null)}
         .rowActivation=${(row: Row) => (row.view === null ? "none" : "click")}
         .rowClickLabel=${(row: Row) => `${t("action.edit")}: ${row.name}`}
       >

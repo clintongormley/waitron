@@ -339,7 +339,12 @@ describe("what the editor announces and when it closes", () => {
     await pickBrandColour(el, "#dd5f5f");
     await userEvent.click(button(el, "save"));
     await expect.poll(() => isEditing(el)).toBe(false);
-    expect(editing).toEqual([{ id: "t-xmas" }, { id: null }, { id: "t-xmas" }, { id: null }]);
+    expect(editing).toEqual([
+      { id: "t-xmas" },
+      { id: null },
+      { id: "t-xmas" },
+      { id: null, saved: true },
+    ]);
 
     el.edit({ id: "t-lucia" });
     await el.updateComplete;

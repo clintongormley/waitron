@@ -118,10 +118,12 @@ async function openMenu(el: Card, key: string): Promise<HTMLElement> {
 }
 
 /** The menu's items, by the kind its `data-test` names. */
-function itemsOf(actions: HTMLElement, key: string): Record<string, WtButton> {
-  const found: Record<string, WtButton> = {};
+function itemsOf(actions: HTMLElement, key: string): Record<string, WtButton | HTMLAnchorElement> {
+  const found: Record<string, WtButton | HTMLAnchorElement> = {};
   for (const item of ITEMS) {
-    const button = actions.querySelector<WtButton>(`[data-test="${item}-${key}"]`);
+    const button = actions.querySelector<WtButton | HTMLAnchorElement>(
+      `[data-test="${item}-${key}"]`,
+    );
     if (button) found[item] = button;
   }
   return found;
@@ -215,11 +217,16 @@ describe("dashboard-themes-card actions", () => {
     expect(Object.keys(xmasItems)).toEqual(["use", "edit", "rename", "copy", "delete"]);
     expect(xmasItems.use!.textContent!.trim()).toBe("Use on every screen");
     for (const [kind, item] of Object.entries(xmasItems)) {
-      await item.updateComplete;
-      expect(item.variant).toBe(kind === "delete" ? "danger" : "secondary");
-      expect(getComputedStyle(item.shadowRoot!.querySelector("button")!).justifyContent).toBe(
-        "start",
-      );
+      if (item instanceof HTMLAnchorElement) {
+        expect(kind).toBe("edit");
+        expect(getComputedStyle(item).justifyContent).toBe("start");
+      } else {
+        await item.updateComplete;
+        expect(item.variant).toBe(kind === "delete" ? "danger" : "secondary");
+        expect(getComputedStyle(item.shadowRoot!.querySelector("button")!).justifyContent).toBe(
+          "start",
+        );
+      }
     }
     expect(Object.keys(itemsOf(await openMenu(el, "waitron"), "waitron"))).toEqual(["use", "copy"]);
 
@@ -244,6 +251,10 @@ describe("dashboard-themes-card actions", () => {
 
   it("Edit and Add theme ask the page to open the editor", async () => {
     const { el, edits, createTheme, renameTheme, getVenueTheme } = await mount(four);
+    const actions = await openMenu(el, "t-xmas");
+    expect(actions.querySelector('a[data-test="edit-t-xmas"]')?.getAttribute("href")).toBe(
+      "/appearance/theme/t-xmas",
+    );
     await choose(el, "t-xmas", "edit");
     await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=new-theme]")!);
     expect(edits).toEqual([{ id: "t-xmas" }, { kind: "new" }]);
@@ -260,6 +271,7 @@ describe("dashboard-themes-card actions", () => {
       (box) => ({ x: box.width - 2, y: 2 }),
     );
     expect(opener.getAttribute("aria-label")).toBe("Edit: Christmas");
+    expect(opener.getAttribute("href")).toBe("/appearance/theme/t-xmas");
     await click();
     expect(edits).toEqual([{ id: "t-xmas" }]);
   });
@@ -410,10 +422,12 @@ describe("dashboard-themes-card actions", () => {
     await settle(el);
     expect(renameTheme).toHaveBeenCalledTimes(1);
     await table(el).updateComplete;
-    for (const item of ["edit", "rename", "copy", "delete"]) {
-      expect(
-        menu(el, "t-lucia").querySelector<WtButton>(`[data-test=${item}-t-lucia]`)!.disabled,
-      ).toBe(false);
+    const actions = menu(el, "t-lucia");
+    const edit = actions.querySelector('a[data-test="edit-t-lucia"]');
+    expect(edit).not.toBeNull();
+    expect(edit!.getAttribute("aria-disabled")).toBeNull();
+    for (const item of ["rename", "copy", "delete"]) {
+      expect(actions.querySelector<WtButton>(`[data-test=${item}-t-lucia]`)!.disabled).toBe(false);
     }
   });
 

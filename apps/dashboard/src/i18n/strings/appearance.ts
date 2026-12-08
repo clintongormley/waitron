@@ -240,6 +240,8 @@ export const catalanAppearance = {
   "appearance.rename": "Canvia el nom…",
   "appearance.make_copy": "Fes-ne una còpia…",
   "appearance.edit_theme_heading": "Edita el tema: {name}",
+  "appearance.link_unavailable": "Aquest tema ja no està disponible.",
+  "appearance.link_refused": "No tens permís per editar aquest tema.",
   "appearance.save_as_new": "Desa com a tema nou…",
   "appearance.name_heading": "Posa un nom al tema",
   "appearance.name_label": "Nom",
@@ -271,6 +273,8 @@ export const catalanAppearance = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianAppearance = {
+  "appearance.link_unavailable": "Este tema ja no està disponible.",
+  "appearance.link_refused": "No tens permís per a editar este tema.",
   "appearance.logo_replace_name": "Substituïx el logotip",
   "appearance.logo_dark_replace_name": "Substituïx el logotip per a pantalles fosques",
   "appearance.logo_print":

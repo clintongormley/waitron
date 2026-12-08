@@ -43,8 +43,9 @@ Solo un **Encargado** o un **Administrador** puede cambiar el aspecto.
 ## Edita un tema {#edit}
 
 La tarjeta Aspecto muestra **Editar** a un **Encargado** o a un **Administrador**, sea cual sea el
-tema en uso. Abre el tema en uso. Para editar otro de los temas del local, o para empezar uno
-nuevo, usa la tarjeta **Temas**, debajo.
+tema en uso. Abre el tema en uso. En la tarjeta **Temas**, selecciona la fila de un tema guardado
+o elige **Editar** en su menú. Puedes abrir cualquiera de los dos enlaces en otra pestaña o
+copiarlo para volver al mismo tema más adelante. Elige **Añadir tema** para empezar uno nuevo.
 
 Mientras está en uso el tema de Waitron, Editar se abre con las elecciones de Waitron. El tema
 propio de Waitron no cambia nunca, así que al guardar, Guardar te pide un nombre y guarda tus

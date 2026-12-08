@@ -1,3 +1,4 @@
+import { WAITRON_CHOICES } from "@waitron/ui-core/theme";
 import { deferred } from "./testing/backup-settings-evidence-fixture.js";
 import { withStaffPages } from "./testing/staff-page-fixture.js";
 import { openNewProfile, profileAction, profileListRoot } from "./testing/profile-table.js";
@@ -5101,6 +5102,144 @@ describe("dashboard-app", () => {
       expect(hasLink()).toBe(!canManageMenus);
     },
   );
+
+  async function linkedThemes(overrides: Partial<DashboardApi> = {}) {
+    history.replaceState(null, "", "/appearance");
+    const themes = ["Courtyard", "Terrace"].map((name) => ({
+      id: name.toLowerCase(),
+      name,
+      choices: WAITRON_CHOICES,
+      updatedAt: "2026-12-01T12:00:00Z",
+      light: null,
+      dark: null,
+      warnings: [],
+    }));
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", {
+      api: stubApi({
+        getMe: vi.fn().mockResolvedValue(venueViewer(["venue.view", "venue.configure"])),
+        listStaff: vi.fn().mockResolvedValue([]),
+        listThemes: vi.fn().mockResolvedValue({ themes, inUse: "courtyard" }),
+        ...overrides,
+      }),
+    });
+    await flush(el);
+    const face = el.shadowRoot!.querySelector("dashboard-appearance-screen")!;
+    const look = () => face.shadowRoot!.querySelector("dashboard-look-card")?.shadowRoot;
+    const table = () =>
+      face
+        .shadowRoot!.querySelector("dashboard-themes-card")
+        ?.shadowRoot?.querySelector("wt-data-table")?.shadowRoot;
+    const row = (id: string) =>
+      table()?.querySelector<HTMLElement>('[data-row-key="' + id + '"] .row-activate');
+    await expect.poll(() => row("courtyard")).toBeTruthy();
+    const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    const clickLook = async (control: string) => {
+      await userEvent.click(look()!.querySelector<HTMLElement>('[data-test="' + control + '"]')!);
+    };
+    const squareCorners = async () => {
+      const corners = look()!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+        "wt-segmented-control[name=corners]",
+      )!;
+      await userEvent.click(corners.shadowRoot!.querySelectorAll<HTMLButtonElement>("button")[0]!);
+      await expect.poll(() => corners.value).toBe("square");
+      return corners;
+    };
+    return { question, look, row, clickLook, squareCorners, themes };
+  }
+
+  it("keeps a saved theme address and draft when a theme switch is declined", async () => {
+    const { question, look, row, squareCorners } = await linkedThemes();
+    await userEvent.click(row("courtyard")!);
+    await expect.poll(() => location.pathname).toBe("/appearance/theme/courtyard");
+    const corners = await squareCorners();
+
+    await userEvent.click(row("terrace")!);
+    await expect.poll(() => question.open).toBe(true);
+    await userEvent.click(question.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!);
+    expect(location.pathname).toBe("/appearance/theme/courtyard");
+    expect(corners.value).toBe("square");
+
+    await userEvent.click(row("terrace")!);
+    await expect.poll(() => question.open).toBe(true);
+    await userEvent.click(
+      question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!,
+    );
+    await expect.poll(() => location.pathname).toBe("/appearance/theme/terrace");
+    await expect
+      .poll(() => look()?.querySelector("h2")?.textContent?.trim())
+      .toBe(fill("appearance.edit_theme_heading", { name: "Terrace" }));
+    expect(question.open).toBe(false);
+
+    history.back();
+    await expect.poll(() => location.pathname).toBe("/appearance");
+    await expect.poll(() => look()?.querySelector("form")).toBeNull();
+    history.forward();
+    await expect
+      .poll(() => look()?.querySelector("h2")?.textContent?.trim())
+      .toBe(fill("appearance.edit_theme_heading", { name: "Terrace" }));
+  });
+
+  it("links the saved theme already open in Look when its draft is unchanged", async () => {
+    const { row, clickLook } = await linkedThemes();
+    await clickLook("edit");
+    expect(location.pathname).toBe("/appearance");
+    await userEvent.click(row("courtyard")!);
+    await expect.poll(() => location.pathname).toBe("/appearance/theme/courtyard");
+  });
+
+  it("Back and Discard leave the edited saved theme with one browser move", async () => {
+    const { question, look, row, squareCorners } = await linkedThemes();
+    const guard = navigationGuardFor(window)!;
+    await guard.write("/appearance#themes-card");
+    const listPosition = guard.position;
+    await userEvent.click(row("courtyard")!);
+    await expect.poll(() => location.pathname).toBe("/appearance/theme/courtyard");
+    await squareCorners();
+
+    const back = history.back.bind(history);
+    const extraBack = vi.spyOn(history, "back");
+    onTestFinished(() => {
+      extraBack.mockRestore();
+    });
+    back();
+    await expect.poll(() => question.open).toBe(true);
+    await userEvent.click(
+      question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!,
+    );
+    await expect.poll(() => look()?.querySelector("form")).toBeNull();
+    await expect.poll(() => location.pathname).toBe("/appearance");
+    expect(extraBack).not.toHaveBeenCalled();
+    expect(guard.position).toEqual(listPosition);
+  });
+
+  it("keeps the active draft without a leave question when its saved row is clicked", async () => {
+    const { question, row, clickLook, squareCorners } = await linkedThemes();
+    await clickLook("edit");
+    const corners = await squareCorners();
+    await userEvent.click(row("courtyard")!);
+    expect(question.open).toBe(false);
+    expect(corners.value).toBe("square");
+  });
+
+  it("returns to the list when a saved theme write finishes during a Back question", async () => {
+    const answer = deferred<Awaited<ReturnType<DashboardApi["saveTheme"]>>>();
+    const saveTheme = vi.fn(() => answer.promise);
+    const { question, look, row, clickLook, squareCorners, themes } = await linkedThemes({
+      saveTheme,
+    });
+    await userEvent.click(row("courtyard")!);
+    await expect.poll(() => location.pathname).toBe("/appearance/theme/courtyard");
+    await squareCorners();
+    await clickLook("save");
+    await expect.poll(() => saveTheme.mock.calls.length).toBe(1);
+
+    history.back();
+    await expect.poll(() => question.open).toBe(true);
+    answer.resolve({ ...themes[0]!, choices: { ...WAITRON_CHOICES, corners: "square" } });
+    await expect.poll(() => look()?.querySelector("form")).toBeNull();
+    await expect.poll(() => question.open).toBe(false);
+    await expect.poll(() => location.pathname).toBe("/appearance");
+  });
 
   it("opens the pinned Themes row menu inside the card at desktop width", async () => {
     history.replaceState(null, "", "/appearance");

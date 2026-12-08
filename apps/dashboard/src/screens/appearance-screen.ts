@@ -1,7 +1,14 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, pageTitleStyles } from "@waitron/ui";
+import {
+  DialogEntryHistory,
+  UrlStateController,
+  baseStyles,
+  navigationGuardFor,
+  pageTitleStyles,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-notice.js";
 import { QueryController } from "@waitron/dashboard-kit";
 import { themeNameKey } from "@waitron/ui-core/theme";
 import type { DashboardApi } from "../api/client.js";
@@ -9,10 +16,11 @@ import type { ThemeList, ThemeView } from "../api/email-theme-api.js";
 import { dashboardQuery } from "../api/live-queries.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
+import { dashboardPath } from "../navigation.js";
 import { readAfterSave } from "../widgets/read-after-save.js";
 import "./look-card.js";
 import "./themes-card.js";
-import type { LookCard } from "./look-card.js";
+import type { LookCard, LookEditing } from "./look-card.js";
 import type { ThemeEdit, ThemesChanged } from "./themes-card.js";
 
 /** Placed by name key, as the server orders the list, until the next read. */
@@ -67,6 +75,10 @@ export class AppearanceScreen extends LitElement {
   @state() private list?: ThemeList;
   @state() private readError = "";
   @state() private editingId: string | null = null;
+  @state() private themeLinkProblem?: "appearance.link_unavailable" | "appearance.link_refused";
+  readonly #url = new UrlStateController(this, () => this.#restoreAddress(), dashboardPath);
+  readonly #themeEntry = new DialogEntryHistory(this.#url, "theme");
+  #linkedTheme: string | null = null;
   #generation = 0;
   #writes = 0;
   #places = 0;
@@ -92,6 +104,85 @@ export class AppearanceScreen extends LitElement {
     this.#reads.abort();
     super.disconnectedCallback();
   }
+  override updated(changed: PropertyValues): void {
+    if (changed.has("list") || changed.has("readError") || changed.has("canEdit")) {
+      this.#restoreAddress();
+    }
+  }
+
+  get #look(): LookCard | null {
+    return this.renderRoot.querySelector<LookCard>("dashboard-look-card");
+  }
+
+  #edit(target: ThemeEdit): void {
+    if ("kind" in target) {
+      this.#look?.edit(target);
+      return;
+    }
+    this.#look?.edit(target, () => {
+      this.#linkedTheme = target.id;
+      this.themeLinkProblem = undefined;
+      const previous = this.#url.read("theme");
+      if (previous !== target.id) {
+        void this.#themeEntry.writeStep(
+          target.id,
+          { dashboard: "appearance" },
+          {
+            start: true,
+            replace: previous !== null,
+          },
+        );
+      }
+    });
+  }
+
+  #restoreAddress(): void {
+    if (this.#url.read("dashboard") !== "appearance") return;
+    const id = this.#url.read("theme");
+    if (id === null) {
+      if (this.#linkedTheme !== null) {
+        this.#linkedTheme = null;
+        this.#look?.closeFromAddress();
+      }
+      return;
+    }
+    if (!this.list || this.readError || (this.canEdit && this.#linkedTheme === id)) return;
+    if (!this.canEdit || !this.list.themes.some((theme) => theme.id === id)) {
+      this.#linkedTheme = null;
+      this.#look?.closeFromAddress();
+      this.themeLinkProblem = this.canEdit
+        ? "appearance.link_unavailable"
+        : "appearance.link_refused";
+      void this.#url.write({ theme: null }, true);
+      return;
+    }
+    this.#look?.edit({ id }, () => {
+      this.#linkedTheme = id;
+      this.themeLinkProblem = undefined;
+    });
+  }
+
+  #lookEditing({ id, saved }: LookEditing): void {
+    this.editingId = id;
+    // Discard can close the old draft and open its replacement in the same turn.
+    queueMicrotask(() => {
+      const linked = this.#linkedTheme;
+      if (
+        linked === null ||
+        linked === this.editingId ||
+        (!saved && navigationGuardFor(window)?.hasPendingNavigation) ||
+        this.#url.read("theme") !== linked
+      )
+        return;
+      if (this.#look?.editing) {
+        this.#linkedTheme = null;
+        void this.#url.write({ theme: null }, true);
+      } else {
+        void this.#themeEntry.close(linked);
+      }
+    });
+  }
+
   async #load(): Promise<void> {
     const generation = this.#generation;
     const query = dashboardQuery(
@@ -166,6 +257,11 @@ export class AppearanceScreen extends LitElement {
       ${
         this.list
           ? html`<div class="cards">
+              ${
+                this.themeLinkProblem
+                  ? html`<wt-notice duration="0">${t(this.themeLinkProblem)}</wt-notice>`
+                  : nothing
+              }
               <dashboard-look-card
                 .api=${this.api}
                 .list=${this.list}
@@ -173,19 +269,15 @@ export class AppearanceScreen extends LitElement {
                 .legalName=${this.legalName}
                 .canOpen=${this.canOpen}
                 @themes-changed=${(event: CustomEvent<ThemesChanged>) => this.#changed(event.detail)}
-                @look-editing=${(event: CustomEvent<{ id: string | null }>) => {
-                  this.editingId = event.detail.id;
-                }}
+                @look-editing=${(event: CustomEvent<LookEditing>) =>
+                  this.#lookEditing(event.detail)}
               ></dashboard-look-card>
               <dashboard-themes-card
                 .api=${this.api}
                 .list=${this.list}
                 .canEdit=${this.canEdit}
                 .editingId=${this.editingId}
-                @theme-edit=${(event: CustomEvent<ThemeEdit>) =>
-                  this.renderRoot
-                    .querySelector<LookCard>("dashboard-look-card")
-                    ?.edit(event.detail)}
+                @theme-edit=${(event: CustomEvent<ThemeEdit>) => this.#edit(event.detail)}
                 @themes-changed=${(event: CustomEvent<ThemesChanged>) => this.#changed(event.detail)}
               ></dashboard-themes-card>
             </div>`
