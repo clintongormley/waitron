@@ -553,7 +553,7 @@ describe("answering the sheet", () => {
       await vi.waitFor(() =>
         expect(
           comp!.shadowRoot!.querySelector("[data-discount-fact]")?.textContent?.trim(),
-        ).toContain("This replaces the set menu's 50% (−€7.00)."),
+        ).toContain("This replaces the set menu's 50% (−\u2060€7.00)."),
       );
       expect(api.previewAdjustment).toHaveBeenCalledOnce();
       expect(api.applyAdjustment).not.toHaveBeenCalled();
