@@ -111,11 +111,17 @@ function remainingOf(
   return settled ? subtractDecimal(left, decimal(row.servedQuantity)) : left;
 }
 
+function remainingIn(
+  rows: readonly CancellationRead["context"]["components"][number][],
+  settled: boolean,
+): Decimal {
+  return sumDecimals(rows.map((row) => remainingOf(row, settled)));
+}
+
 export function cancelRemaining(facts: CancelSubject): string {
   const rows = cancelDishes(facts);
   if (rows.length === 0) return decimal("0");
-  const settled = facts.consent!.context.billStatus === "settled";
-  return sumDecimals(rows.map((row) => remainingOf(row, settled)));
+  return remainingIn(rows, facts.consent!.context.billStatus === "settled");
 }
 
 /** How many whole portions of the row are not yet cancelled; null for a weighed dish or when none are left. */
@@ -123,8 +129,7 @@ export function cancelRowPortions(
   facts: CancelSubject & Pick<CancelFacts, "unitPrecision">,
 ): string | null {
   if (facts.unitPrecision !== 0) return null;
-  const left = sumDecimals(cancelDishes(facts).map((row) => remainingOf(row, false)));
-  return wholePortions(trimQuantity(left));
+  return wholePortions(trimQuantity(remainingIn(cancelDishes(facts), false)));
 }
 
 /** Whether anything of the dish is left to cancel on a bill that can still change. */
