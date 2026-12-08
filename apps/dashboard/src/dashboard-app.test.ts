@@ -6782,6 +6782,26 @@ describe("dashboard URL navigation", () => {
     },
   );
 
+  it("Save from a pasted station address leaves the list ready to open a row again", async () => {
+    const el = await mountWithGrill("/prep-stations/view/stations/station/grill");
+    await expect.poll(() => grillEditor(el)?.station?.id).toBe("grill");
+    grillEditor(el)!
+      .shadowRoot!.querySelector("wt-input[name=stationName]")!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Hot grill" } }));
+    await flush(el);
+    await userEvent.click(
+      grillEditor(el)!.shadowRoot!.querySelector<HTMLElement>('[data-test="save-station-edit"]')!,
+    );
+    const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    await expect.poll(() => location.pathname).toBe("/prep-stations/view/stations");
+    await expect.poll(() => grillEditor(el)).toBeNull();
+    expect(question.open).toBe(false);
+    expect(navigationGuardFor(window)!.hasPendingNavigation).toBe(false);
+    await userEvent.click(grillRow(el)!);
+    await expect.poll(() => grillEditor(el)?.station?.id).toBe("grill");
+    expect(location.pathname).toBe("/prep-stations/view/stations/station/grill");
+  });
+
   it("an old tester link opens the Routing tab", async () => {
     history.replaceState(null, "", "/prep-stations/view/routing/test/lager?dev=1#saved");
     const push = vi.spyOn(history, "pushState");

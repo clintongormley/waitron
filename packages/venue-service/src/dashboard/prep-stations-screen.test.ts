@@ -3243,6 +3243,7 @@ it("the station editor retains printer memberships independently for each statio
     expect(next.getAttribute("aria-selected")).toBe("false");
     combo.shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!.click();
     await cancelEditor(el);
+    await expect.poll(() => location.pathname).toBe("/prep-stations/view/stations");
   }
   expect(a.updateStation).not.toHaveBeenCalled();
 });
