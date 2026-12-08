@@ -397,11 +397,11 @@ it.each(["edit", "recipient", "removed"])("ignores a stale refusal after %s", as
 });
 
 const diagnostics = [
-  ["email.test_host_not_found", "server", "No mail server has this name. Check the spelling."],
+  ["email.test_host_not_found", "server", "No mail server has this name."],
   [
     "email.test_connection_refused",
     "port",
-    "Check the port: nothing at this mail server accepts connections on it.",
+    "This mail server refused the connection on this port.",
   ],
   [
     "email.test_starttls_refused",
@@ -418,7 +418,7 @@ const diagnostics = [
   [
     "email.test_login_required",
     "port",
-    "This mail server does not offer a username-and-password login on this port. Check the port (usually 587 or 465).",
+    "This mail server does not offer a username-and-password login on this port.",
   ],
   ["email.test_timeout", null, "The mail server did not answer in time."],
   [
