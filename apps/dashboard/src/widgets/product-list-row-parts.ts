@@ -90,15 +90,26 @@ export const productRowStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
-  wt-data-table::part(phone-category-status) {
-    position: relative;
-    min-inline-size: 0;
+  wt-data-table[phone-rows]::part(unavailable-label) {
+    --wt-lozenge-plain: true;
+    margin-block: 0;
   }
-  wt-data-table::part(phone-category-status)::before {
-    /* Wrapping puts the label at the line start, outside which its separator is clipped. */
-    content: "·" / "";
-    position: absolute;
-    inset-inline-end: calc(100% + var(--wt-space-1) / 2);
+  wt-data-table::part(phone-variant-name) {
+    display: block;
+    padding-inline-start: calc(var(--wt-tap-min) + var(--wt-space-2));
+    font-weight: var(--wt-font-weight-normal);
+  }
+  wt-data-table[phone-rows]::part(phone-row-end) {
+    min-inline-size: 0;
+    max-inline-size: 50%;
+  }
+  wt-data-table[phone-rows]::part(price-layout) {
+    display: block;
+    white-space: normal;
+    font-variant-numeric: tabular-nums;
+  }
+  wt-data-table[phone-rows]::part(price-unit) {
+    white-space: nowrap;
   }
   wt-data-table::part(inherited-allergens),
   wt-data-table::part(inherited-price) {

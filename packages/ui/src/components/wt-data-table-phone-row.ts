@@ -37,10 +37,12 @@ export function phoneRowColumns<Row>(
 }
 
 function phoneRow({ title, end, detail }: TablePhoneRow): TemplateResult {
-  return html`<span part="phone-row-top"
+  return html`<span part="phone-row">
+    <span part="phone-row-top"
       ><span part="phone-row-title">${title}</span
       >${end ? html`<span part="phone-row-end">${end}</span>` : nothing}</span
-    >${detail && detail !== nothing ? html`<span part="phone-row-detail">${detail}</span>` : nothing}`;
+    >${detail && detail !== nothing ? html`<span part="phone-row-detail">${detail}</span>` : nothing}
+  </span>`;
 }
 
 export const phoneRowStyles = css`
@@ -64,6 +66,16 @@ export const phoneRowStyles = css`
   :host([phone-rows]) td[data-actions] {
     padding-block: var(--wt-space-1);
     vertical-align: top;
+  }
+
+  .tree-cell:has(> [part="phone-row"]) {
+    display: flex;
+  }
+
+  [part="phone-row"] {
+    display: block;
+    flex: 1;
+    min-inline-size: 0;
   }
 
   [part="phone-row-top"],

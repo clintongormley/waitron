@@ -38,10 +38,7 @@ export const productListCategoryStyles = css`
 export function productCategoryColumn(
   categories: readonly CategorySummary[],
   defaultColor: CalendarColour | null,
-  phone: boolean,
-): DataTableColumn<ProductCategory> & {
-  categoryName: (row: ProductCategory) => string | undefined;
-} {
+): DataTableColumn<ProductCategory> {
   const byId = new Map(categories.map((category) => [category.id, category]));
   const paths = new Map(
     categories.map((category) => [category.id, categoryAncestors(category, categories).reverse()]),
@@ -55,8 +52,7 @@ export function productCategoryColumn(
   return {
     key: "category",
     label: t("product.category"),
-    choosable: phone ? "hidden" : "shown",
-    categoryName: name,
+    choosable: "shown",
     cell: (row) => {
       const category = path(row)?.at(-1);
       if (row.variant !== null || !category) return nothing;

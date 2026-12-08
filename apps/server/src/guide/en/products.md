@@ -22,8 +22,8 @@ it contains something you need to fix, it opens itself and stays open until you 
 In **List**, search by product or variant name. To find dishes in a category and its subcategories,
 choose a **Category** in **Filters**. Under **Available**, choose **No** to find dishes or variants that are off sale. To remove a filter, choose **✕** on its tag below the toolbar.
 A dish with an unavailable variant can appear under **Yes** and **No**. On a phone, look under
-the product name for its category. The switch beside the price controls availability. On a phone,
-exit **Select** to see the price and switch again.
+the product name for its category. In **List**, open its **⋮** menu and choose
+**Mark available** or **Mark unavailable**. In **Tree** or the wide table, use the **Available** switch.
 
 To change several products together, turn on **Select**, tick the products and choose
 **Mark available** or **Mark unavailable**. Where your region taxes takeaway food differently,
@@ -747,9 +747,10 @@ stay with the work.
 
 ## Mark a dish sold out during service {#sold-out}
 
-In the dashboard, open **Products** and turn off **Available** on the dish or size. Its row shows
-**Unavailable**. On a phone, look just below the name. The change takes effect on every menu
-that sells it. Turn the switch on when it is ready again.
+In the dashboard, open **Products** and turn off **Available** on the dish or size. In **List** on a phone,
+open its **⋮** menu and choose **Mark unavailable**. Its row shows **Unavailable** and the
+change takes effect on every menu that sells it. Turn the switch on or choose **Mark available**
+when it is ready again.
 
-For an extra, use **Available** on its own product row. To put an option choice on or off sale,
+Follow the same steps on an extra’s own product row. To put an option choice on or off sale,
 edit the choice in [its option list](modifiers.md#kinds).

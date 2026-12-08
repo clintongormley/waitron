@@ -23,9 +23,9 @@ abierta hasta que lo corriges.
 En **Lista**, busca por nombre de producto o variante. Para encontrar platos de una categoría y
 sus subcategorías, elige una **Categoría** en **Filtros**. En **Disponible**, elige **No** para encontrar platos o
 variantes que no están a la venta. Para quitar un filtro, pulsa la **✕** de su etiqueta, debajo de la barra de herramientas. Un plato con una variante no disponible puede aparecer bajo
-**Sí** y **No**. En un teléfono, busca la categoría debajo del nombre del producto. El interruptor
-junto al precio controla la disponibilidad. En un teléfono, sal de **Seleccionar** para volver a
-ver el precio y el interruptor.
+**Sí** y **No**. En un teléfono, busca la categoría debajo del nombre del producto. Para cambiar
+su disponibilidad en **Lista**, abre su menú **⋮** y elige **Marcar como disponible** o **Marcar como no
+disponible**. En **Árbol** o en la tabla ancha, usa el interruptor **Disponible**.
 
 Para cambiar varios productos a la vez, activa **Seleccionar**, marca los productos y elige
 **Marcar como disponible** o **Marcar como no disponible**. Si tu región grava de otra forma la
@@ -809,9 +809,10 @@ aviso aparte que debe confirmarse. Consulta cómo las
 
 ## Marca un plato como agotado durante el servicio {#sold-out}
 
-En el panel, abre **Productos** y desactiva **Disponible** en la fila del plato o del tamaño. La fila
-muestra **No disponible**. En el móvil, busca el aviso justo debajo del nombre. El cambio afecta
-a todas las cartas que lo venden. Activa el interruptor cuando vuelva a estar listo.
+En el panel, abre **Productos** y desactiva **Disponible** en la fila del plato o del tamaño. En **Lista** en
+un teléfono, abre su menú **⋮** y elige **Marcar como no disponible**. Su fila muestra **No
+disponible** y el cambio afecta a todas las cartas que lo venden. Activa el interruptor o elige
+**Marcar como disponible** cuando vuelva a estar listo.
 
-Para un extra, usa **Disponible** en la fila de su producto. Para quitar una opción de la venta
+Sigue los mismos pasos en la fila del producto de un extra. Para quitar una opción de la venta
 o volver a ofrecerla, edítala en [su lista de opciones](modifiers.md#kinds).

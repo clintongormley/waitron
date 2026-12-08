@@ -29,6 +29,9 @@ export const productListLayoutStyles = css`
   }
   /* Cell templates are rendered in wt-data-table's shadow root, so ::part is the one boundary
      crossing used for their presentation. */
+  wt-data-table[phone-rows][data-list]::part(tree-indent) {
+    display: none;
+  }
   wt-data-table::part(folder-frame) {
     display: inline-flex;
     flex: none;
@@ -298,11 +301,6 @@ export const fullRowProductsMediaStyles = css`
   wt-data-table[narrow]::part(count) {
     display: table;
     margin-inline-start: 0;
-  }
-  wt-data-table::part(phone-category) {
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-    padding-block-start: 0;
   }
   wt-data-table[data-compact-products]::part(vat-note) {
     white-space: normal;

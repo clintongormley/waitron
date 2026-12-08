@@ -1753,7 +1753,7 @@ describe("product-list", () => {
   );
 
   it.each(["en-GB", "es-ES"])(
-    "keeps ordinary Products text on one line at 390 px (%s)",
+    "keeps ordinary Products Tree text on one line at 390 px (%s)",
     async (locale) => {
       setLocale(locale);
       await page.viewport(390, 844);
@@ -1762,7 +1762,7 @@ describe("product-list", () => {
         { ...bunVariant, id: "double", name: "Double coffee", available: false, unitPrice: "2.10" },
       ];
       const { el, root, table } = await mountTree({
-        view: "list",
+        view: "tree",
         reordering: false,
         categories: [
           { ...drinks, name: "Charcuterie" },
@@ -1790,47 +1790,12 @@ describe("product-list", () => {
       });
       el.parentElement!.style.width = "374px";
       await vi.waitFor(() => expect(table.hasAttribute("narrow")).toBe(true));
-      await vi.waitFor(() => expect(root.querySelector('[part~="phone-category"]')).not.toBeNull());
       const nameCell = (key: string) => cellUnder(root, key, t("product.name"));
-      const ham = nameCell("ham");
-      const label = ham.querySelector('[data-test="availability-badge"]')!;
-      const category = ham.querySelector('[part~="phone-category"]')!;
-      const labelBox = label.getBoundingClientRect();
+      const ham = nameCell("root");
       const probe = ham.appendChild(document.createElement("span"));
       probe.style.color = "var(--wt-color-danger)";
       const danger = getComputedStyle(probe).color;
       probe.remove();
-      expect.soft(getComputedStyle(label).borderTopWidth).toBe("0px");
-      const labelText = document.createRange();
-      labelText.selectNodeContents(label);
-      expect.soft(labelText.getClientRects()).toHaveLength(1);
-      expect.soft(labelBox.top).toBeGreaterThanOrEqual(category.getBoundingClientRect().bottom - 1);
-      const separator = (cell: Element) => {
-        const status = cell.querySelector('[part~="phone-category-status"]')!;
-        const style = getComputedStyle(status, "::before");
-        expect.soft(style.content).toContain("·");
-        const right = status.getBoundingClientRect().right - Number.parseFloat(style.right);
-        return { left: right - Number.parseFloat(style.width), right };
-      };
-      const wrapped = separator(ham);
-      const labels = label.closest('[part~="phone-row-labels"]')!;
-      expect.soft(getComputedStyle(labels).overflowX).toBe("hidden");
-      expect.soft(wrapped.right).toBeLessThan(labels.getBoundingClientRect().left);
-      const oil = nameCell("oil");
-      const shortCategory = oil.querySelector('[part~="phone-category"]')!.getBoundingClientRect();
-      const shortLabel = oil
-        .querySelector('[data-test="availability-badge"]')!
-        .getBoundingClientRect();
-      const visible = separator(oil);
-      expect.soft(shortLabel.top).toBeLessThan(shortCategory.bottom);
-      expect.soft(visible.left).toBeGreaterThan(shortCategory.right);
-      expect.soft(visible.right).toBeLessThan(shortLabel.left);
-      const listNameLeft = (key: string) =>
-        nameCell(key).querySelector("strong")!.getBoundingClientRect().left;
-      expect.soft(listNameLeft("coffee")).toBeCloseTo(listNameLeft("ham"), 0);
-      expect
-        .soft(labelBox.top)
-        .toBeGreaterThanOrEqual(ham.querySelector("strong")!.getBoundingClientRect().bottom);
       const checkMenuDots = (cell: Element, icon: Element, label: string) => {
         const bounds = cell.getBoundingClientRect();
         const line = Number.parseFloat(getComputedStyle(cell, "::before").insetInlineStart);
@@ -1849,7 +1814,7 @@ describe("product-list", () => {
           `${view} row menu`,
         );
       };
-      const checkPriceAndSwitch = (view: "list" | "tree") => {
+      const checkPriceAndSwitch = (view: "tree" | "tree") => {
         const cell = cellUnder(root, "ham", t("product.price"));
         const amount = cell.querySelector('[data-test="price"]')!.getBoundingClientRect();
         const unit = cell.querySelector('[data-test="price-unit"]')!.getBoundingClientRect();
@@ -1875,21 +1840,6 @@ describe("product-list", () => {
           .soft(divider - track.getBoundingClientRect().right, `${view} switch gap`)
           .toBeCloseTo(8, 0);
       };
-      checkPriceAndSwitch("list");
-      checkActions("List");
-
-      const priceSort = root.querySelector<HTMLButtonElement>('button[data-sort="price"]')!;
-      root.querySelector<HTMLButtonElement>('button[data-sort="name"]')!.focus();
-      await userEvent.tab();
-      expect(root.activeElement).toBe(priceSort);
-      const priceButton = priceSort.getBoundingClientRect();
-      expect(
-        root.elementFromPoint(priceButton.right - 1, priceButton.top + priceButton.height / 2),
-      ).toBe(priceSort);
-
-      el.view = "tree";
-      await el.updateComplete;
-      await table.updateComplete;
       const count = root.querySelector('[data-test="count-d"]')!;
       const closedSuffix = count.querySelector('[part~="unavailable-count"]');
       expect
@@ -1951,7 +1901,7 @@ describe("product-list", () => {
   );
 
   it.each(["en-GB", "es-ES"])(
-    "wraps a wide phone price range after the dash (%s)",
+    "fits a wide price range and unit in the phone row (%s)",
     async (locale) => {
       setLocale(locale);
       await page.viewport(390, 844);
@@ -1973,7 +1923,7 @@ describe("product-list", () => {
       });
       el.parentElement!.style.width = "374px";
       await vi.waitFor(() => expect(table.hasAttribute("narrow")).toBe(true));
-      const cell = cellUnder(root, "ham", t("product.price"));
+      const cell = root.querySelector('tr[data-row-key="ham"] [part="phone-row-end"]')!;
       const amount = cell.querySelector('[data-test="price"]')!;
       const unit = cell.querySelector('[data-test="price-unit"]')!;
       const amountText = [...amount.childNodes].find((node) => node.nodeType === Node.TEXT_NODE)!;
@@ -1989,12 +1939,10 @@ describe("product-list", () => {
       expect(first.getClientRects()).toHaveLength(1);
       expect(second.getClientRects()).toHaveLength(1);
       expect(unitText.getClientRects()).toHaveLength(1);
-      expect(second.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-        first.getBoundingClientRect().bottom,
-      );
-      expect(unitText.getBoundingClientRect().top).toBeGreaterThan(
-        second.getBoundingClientRect().top,
-      );
+      const lastAmount = second.getBoundingClientRect();
+      const unitBounds = unitText.getBoundingClientRect();
+      if (unitBounds.top < lastAmount.bottom)
+        expect(lastAmount.right).toBeLessThan(unitBounds.left);
       for (const text of [first, second, unitText]) {
         expect(text.getBoundingClientRect().left).toBeGreaterThanOrEqual(
           cell.getBoundingClientRect().left,
@@ -2057,7 +2005,7 @@ describe("product-list", () => {
 
   it("keeps the desktop availability badge padded when only the scrolling area is phone-sized", async () => {
     const { el, root, table } = await mountTree({
-      view: "list",
+      view: "tree",
       products: [product({ id: "ham", name: "Cabrales", available: false })],
     });
     el.parentElement!.style.width = "441px";
@@ -2076,7 +2024,7 @@ describe("product-list", () => {
       products: [product({ id: "ham", name: "Cabrales", available: false })],
     });
     el.parentElement!.style.width = "374px";
-    await vi.waitFor(() => expect(table.hasAttribute("data-phone")).toBe(true));
+    await vi.waitFor(() => expect(table.hasAttribute("phone-rows")).toBe(true));
     const label = root.querySelector<HTMLElement & { tone?: string }>(
       '[data-test="availability-badge"]',
     )!;
@@ -2363,6 +2311,51 @@ it("keeps touch scrolling on the name cell and starts a drag from its grip", asy
 });
 
 describe("the product list at phone width", () => {
+  it("summarises a priced product with its category and variants in the shared phone row", async () => {
+    await page.viewport(390, 844);
+    const { root, table } = await mountTree({
+      view: "list",
+      products: [
+        product({
+          id: "ham",
+          name: "Cured ham",
+          primaryCategoryId: "d",
+          unitId: "kg",
+          unit: {
+            id: "kg",
+            name: { es: "Kilogramo" },
+            abbreviation: { es: "kg" },
+            staffName: "Kilogram",
+            staffAbbreviation: "kg",
+            precision: 3,
+          },
+          variants: [bunVariant, { ...bunVariant, id: "large", unitPrice: "2.00" }],
+        }),
+      ],
+    });
+    const row = root.querySelector('tr[data-row-key="ham"]')!;
+    expect(row.querySelector('[part="phone-row-title"]')?.textContent).toBe("Cured ham");
+    expect(row.querySelector('[part="phone-row-end"]')?.textContent).toContain("/ kg");
+    expect(row.querySelector('[part="phone-row-end"]')?.textContent).toContain(euros("2,00"));
+    expect(row.querySelector('[part="phone-row-detail"]')?.textContent).toContain("Drinks");
+    expect(row.querySelector('[part="phone-row-detail"]')?.textContent).toContain(
+      t("product.variant_count").replace("{count}", "2"),
+    );
+    const name = row.querySelector('[part="phone-row-title"]')!.getBoundingClientRect();
+    const detail = row.querySelector('[part="phone-row-detail"]')!.getBoundingClientRect();
+    expect(detail.top).toBeGreaterThanOrEqual(name.bottom);
+    expect(row.querySelector("wt-switch")).toBeNull();
+    expect(row.querySelector("wt-row-actions")).toBeVisible();
+
+    row.querySelector<HTMLButtonElement>(".tree-toggle")!.click();
+    await table.updateComplete;
+    const variant = root.querySelector('tr[data-row-key="ham:small"]')!;
+    const variantTitle = document.createRange();
+    const title = variant.querySelector('[part="phone-row-title"]')!;
+    variantTitle.selectNodeContents(title.firstElementChild ?? title);
+    expect(variantTitle.getBoundingClientRect().left).toBeGreaterThan(name.left);
+  });
+
   it.each([
     [390, true, true],
     [800, false, true],
@@ -4139,7 +4132,6 @@ describe("a product's variants in the list", () => {
   const nameCell = (root: ShadowRoot, key: string) => cellUnder(root, key, t("product.name"));
 
   it.each([
-    { width: 390, view: "list", selecting: false },
     { width: 390, view: "tree", selecting: true },
     { width: 600, view: "tree", selecting: false },
     { width: 1180, view: "list", selecting: true },
@@ -4334,7 +4326,7 @@ describe("a product's variants in the list", () => {
   });
 
   it.each(["list", "tree"] as const)(
-    "gives names the Price and Available space while selecting in the phone %s",
+    "keeps the controls clear while selecting in the phone %s",
     async (view) => {
       await page.viewport(390, 844);
       showColumns("price", "available");
@@ -4345,7 +4337,9 @@ describe("a product's variants in the list", () => {
           product({ id: "ale", name: "Ale", available: false }),
         ],
       });
-      await vi.waitFor(() => expect(table.hasAttribute("data-phone")).toBe(true));
+      await vi.waitFor(() =>
+        expect(table.hasAttribute(view === "list" ? "phone-rows" : "data-phone")).toBe(true),
+      );
       expect(table.hasAttribute("narrow")).toBe(true);
       await choose(el, "available", "no");
       expect(rowKeys(root).filter((key) => !key.startsWith("folder:"))).toEqual(["ale"]);
@@ -4355,12 +4349,12 @@ describe("a product's variants in the list", () => {
       const headingHeight = () => root.querySelector("thead")!.getBoundingClientRect().height;
       const normalHeadingHeight = headingHeight();
       expect(price()).not.toBeNull();
-      expect(available()).not.toBeNull();
+      expect(Boolean(available())).toBe(view === "tree");
 
       el.selecting = true;
       await el.updateComplete;
       await table.updateComplete;
-      expect(price()).toBeNull();
+      expect(Boolean(price())).toBe(view === "list");
       expect(available()).toBeNull();
       expect(headingHeight() - normalHeadingHeight).toBeLessThanOrEqual(8);
       expect(table.filterValues("available")).toEqual(["no"]);
@@ -4370,16 +4364,17 @@ describe("a product's variants in the list", () => {
         available: true,
       });
 
-      await page.viewport(800, 844);
-      await vi.waitFor(() => expect(price()).not.toBeNull());
-      expect(available()).not.toBeNull();
+      await page.viewport(1280, 844);
+      await vi.waitFor(() => expect(available()).not.toBeNull());
+      expect(price()).not.toBeNull();
       await page.viewport(390, 844);
-      await vi.waitFor(() => expect(price()).toBeNull());
+      await vi.waitFor(() => expect(available()).toBeNull());
+      expect(Boolean(price())).toBe(view === "list");
       el.selecting = false;
       await el.updateComplete;
       await table.updateComplete;
       expect(price()).not.toBeNull();
-      expect(available()).not.toBeNull();
+      expect(Boolean(available())).toBe(view === "tree");
     },
   );
 
@@ -4457,12 +4452,13 @@ describe("a product's variants in the list", () => {
     expect(root.querySelector('wt-combobox[data-filter="category"]')).not.toBeNull();
     await vi.waitFor(() => {
       expect(scroll.scrollWidth).toBe(scroll.clientWidth);
-      const category = longName.querySelector('[part~="category-path-name"]')!;
-      expect(category.textContent).toBe(
+      const compact = nameCell(root, "cecina");
+      const category = compact.querySelector('[part="phone-row-detail"]')!;
+      expect(category.textContent?.trim()).toContain(
         "Food and drinks served during the evening › Cured meats from local producers",
       );
       expect(category.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-        longName.querySelector("strong")!.getBoundingClientRect().bottom - 1,
+        compact.querySelector('[part="phone-row-title"]')!.getBoundingClientRect().bottom - 1,
       );
     });
   });
@@ -4473,7 +4469,7 @@ describe("a product's variants in the list", () => {
     const { table, root } = await mountTree({ view: "list" });
     await vi.waitFor(() => expect(table.hasAttribute("narrow")).toBe(true));
     const row = root.querySelector('tr[data-row-key="lager"]')!;
-    expect(cellUnder(root, "lager", t("product.category")).textContent!.trim()).toBe(
+    expect(row.querySelector('[part="phone-row-detail"]')?.textContent?.trim()).toBe(
       "Drinks › Beer",
     );
     expect(row.textContent!.match(/Drinks › Beer/g)).toHaveLength(1);

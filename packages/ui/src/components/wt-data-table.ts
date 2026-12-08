@@ -991,10 +991,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
     this.#resizeFrame = requestAnimationFrame(() => {
       this.#resizeFrame = null;
       if (!this.isConnected) return;
-      if (this.#measurePhoneRows()) {
-        this.#releaseColumnWidths();
-        this.requestUpdate();
-      }
+      this.#refreshPhoneRows();
       this.sideFilters = this.#hostWidth >= SIDE_FILTERS_WIDTH;
       // A hidden table measures 0 wide and is not stacked, so it is not drawn stacked for a frame
       // when shown in a wide window.
@@ -1068,9 +1065,9 @@ export class WtDataTable<Row = unknown> extends LitElement {
       this.#scrollObserver.observe(scroll.firstElementChild!);
   }
 
-  /** Takes the phone layout or not from the scrolling box's whole-pixel width now; a hidden box's 0
-   * changes nothing. A screen showing a table it drew hidden calls this, or it follows a frame later. */
+  /** Measure a newly shown table before its first visible frame. */
   measureWidth(): void {
+    this.#refreshPhoneRows();
     const width = this.#observedScroll?.clientWidth ?? 0;
     if ((this.rowParent || this.denseRows) && width > 0)
       this.toggleAttribute("narrow", width <= NARROW_TABLE_WIDTH);
@@ -1131,6 +1128,12 @@ export class WtDataTable<Row = unknown> extends LitElement {
 
   #measurePhoneRows(): boolean {
     return measurePhoneRows(this, this.phoneRow !== undefined && !this.report);
+  }
+
+  #refreshPhoneRows(): void {
+    if (!this.#measurePhoneRows()) return;
+    this.#releaseColumnWidths();
+    this.requestUpdate();
   }
 
   #observeHost(): void {
