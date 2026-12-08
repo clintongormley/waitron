@@ -170,9 +170,12 @@ export function mountTillDrawerAndCancelRoutes(
           },
           cfg,
           id,
-          { personId, sessionId, attempts: overridePinAttempts(pinThrottle, session.deviceId) },
+          { personId, sessionId },
           { stopUnserved: stopUnserved === true, mayStop: mayStopDishes(session.device) },
-          parseOverrideField(override),
+          {
+            override: parseOverrideField(override),
+            attempts: overridePinAttempts(pinThrottle, session.deviceId),
+          },
         ),
       );
     }),

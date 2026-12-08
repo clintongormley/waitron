@@ -72,25 +72,27 @@ export interface ReopenedBill extends SplitAfterPrint {
 /**
  * Credit a table's printed ticket in full and put copies of its dishes on a new open bill of the
  * same party, so each guest's dishes can be moved to their own bill and printed; the copies leave
- * out the dishes `stopUnserved` stops that the kitchen had not started. Refuses in the order the
- * till offers the fix: the bill's state, then its money, then its unserved dishes.
+ * out the dishes `stopUnserved` stops that the kitchen had not started. A printed bill paid over its
+ * total needs `sale.refund`, from the session's person or `approval`'s override, checked first.
+ * Then refuses in the order the till offers the fix: the bill's state, then its money, then its
+ * unserved dishes.
  */
 export async function splitAfterPrint(
   deps: TillSaleDeps,
   cfg: DeviceRequestConfig,
   id: string,
-  operator: { personId: string; sessionId: string; attempts: PinAttempts },
+  operator: { personId: string; sessionId: string },
   stop = KEEP_UNSERVED,
-  override?: Override,
+  approval?: { override?: Override; attempts: PinAttempts },
 ): Promise<SplitAfterPrint> {
-  return withCancelPinAhead(deps, operator, override, (checkedOverride) =>
+  const reopen = (override: Override | undefined) =>
     withIssuanceTransaction(deps.db, async (tx) => {
       // Reopening frees the money a direct refund would need `sale.refund` for.
       if ((await excessOnIssuedSale(tx, id)) !== undefined)
         await authorize(
           tx,
-          { sessionId: operator.sessionId, permission: "sale.refund", override: checkedOverride },
-          operator.attempts,
+          { sessionId: operator.sessionId, permission: "sale.refund", override },
+          approval?.attempts,
         );
       const { billId, correctiveNumber } = await reopenToSplitIn(
         tx,
@@ -102,8 +104,10 @@ export async function splitAfterPrint(
         stop,
       );
       return { billId, correctiveNumber };
-    }),
-  );
+    });
+  return approval === undefined
+    ? reopen(undefined)
+    : withCancelPinAhead(deps, approval, approval.override, reopen);
 }
 
 /** Reopen bill's refusals, which write nothing; answers the bill's party and ticket, and the
