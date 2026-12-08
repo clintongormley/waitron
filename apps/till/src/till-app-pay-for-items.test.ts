@@ -2645,7 +2645,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     }
 
     it("at the Counter an order left paid over its total offers Give back and no Pay", async () => {
-      const el = await leftOverpaid();
+      const el = await leftOverpaid({}, [], false, cardPaymentOf({ applied: "95.00" }));
 
       const notice = counter(el).shadowRoot!.querySelector("[data-overpaid]");
       expect(text(notice?.querySelector("[data-last]"))).toBe(
@@ -3815,6 +3815,21 @@ describe("till-app: a bill paid more than it comes to", () => {
     await flush(el, 6);
 
     expect(text(banner(el))).toContain(codeMessage("bill.tip_needs_a_sale"));
+  });
+
+  it("Keep as tip refused as no card payment can hold the tip says why in its own words", async () => {
+    const { el } = await mountApp({
+      getPartyBills: vi.fn().mockResolvedValue([overpaidRow]),
+      getBillBalance: vi.fn().mockResolvedValue(tippableBalance),
+      keepOverpaidAsTip: vi.fn().mockRejectedValue({ code: "bill.tip_needs_card", status: 409 }),
+    });
+    const order = await openTable(el, ["payment.take"]);
+    await flush(el);
+
+    order.shadowRoot!.querySelector<HTMLElement>("[data-keep-as-tip]")!.click();
+    await flush(el, 6);
+
+    expect(text(banner(el))).toContain(codeMessage("bill.tip_needs_card"));
   });
 
   it("Back, Cancel and Escape from Give back return to the same table bill", async () => {

@@ -608,6 +608,7 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
         received: "15.00",
         outstanding: "-15.00",
         overpaid: "15.00",
+        payments: [cardPaymentOf({ applied: "15.00" })],
       }),
       tipsEnabled: true,
     });

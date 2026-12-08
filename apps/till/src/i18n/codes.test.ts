@@ -54,6 +54,15 @@ it("explains why Keep as tip is refused on a bill that comes to nothing", () => 
   );
 });
 
+it("explains why Keep as tip is refused on a bill with no card payment that can take a tip", () => {
+  expect(codeMessage("bill.tip_needs_card", "en")).toBe(
+    "This bill has no card payment that can take a tip.",
+  );
+  expect(codeMessage("bill.tip_needs_card", "es")).toBe(
+    "Esta cuenta no tiene ningún pago con tarjeta que pueda llevar propina.",
+  );
+});
+
 it("words a bill paid more than it comes to without promising Keep as tip where the bill does not offer it", () => {
   expect(codeMessage("bill.overpaid", "en")).toBe("This bill has been paid more than it comes to.");
   expect(codeMessage("bill.overpaid", "es")).toBe("Esta cuenta se ha pagado de más.");
