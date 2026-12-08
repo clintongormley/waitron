@@ -129,6 +129,7 @@ export class WtDeleteDialog extends LitElement {
         margin: 0;
       }
 
+      .summary a,
       .guidance a,
       .group a {
         color: var(--wt-color-primary-text);

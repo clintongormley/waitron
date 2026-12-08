@@ -245,6 +245,24 @@ test("a delete summary can introduce linked refusals and end with the irreversib
   ]);
 });
 
+test("a link in a summary paragraph takes the primary text colour", async () => {
+  const el = await openDialog();
+  el.style.setProperty("--wt-color-primary-text", "rgb(4, 5, 6)");
+  el.copy = {
+    ...copy,
+    summary: () => ({
+      sentence: "First setting.",
+      paragraphs: [html`Read the <a href="/guide">guide</a>.`],
+      ends: [],
+      irreversible: "This cannot be undone.",
+    }),
+  };
+  await settle(el);
+  const link = el.shadowRoot!.querySelector("p.summary a")!;
+  expect(link.getAttribute("href")).toBe("/guide");
+  expect(getComputedStyle(link).color).toBe("rgb(4, 5, 6)");
+});
+
 test("shows guidance before either choice and retains the safe initial focus", async () => {
   const el = await openDialog({ loading: true });
   el.copy = {
