@@ -177,11 +177,7 @@ export class AccessRolesScreen extends LitElement {
       this.error = refusal;
       return;
     }
-    if (!fromList) {
-      this.editing = null;
-      this.#scope?.dispose();
-      this.#scope = undefined;
-    }
+    if (!fromList) this.#finishEditor();
     this.pageError = refusal;
   }
   /** Runs before the delete dialog updates, so a question that Cancel, a refresh or a delete closes
