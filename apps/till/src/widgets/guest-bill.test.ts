@@ -693,10 +693,10 @@ describe("till-guest-bill on a sideways phone", () => {
       customerName: `Dish ${n}`,
     })),
   });
-  async function mountAt(width: number, height: number) {
+  async function mountAt(width: number, height: number, bill: GuestBillView = fiveDishes) {
     await pageAt(width, height);
     onTestFinished(resetPage);
-    const el = await mount(fiveDishes, true);
+    const el = await mount(bill, true);
     Object.assign(el.parentElement!.style, { position: "fixed", inset: "0" });
     await measured();
     return el;
@@ -739,10 +739,7 @@ describe("till-guest-bill on a sideways phone", () => {
   });
 
   it("draws the foot's two buttons the same height when one label wraps", async () => {
-    await pageAt(568, 320);
-    onTestFinished(resetPage);
-    const el = await mount({ ...fiveDishes, language: "es-ES" }, true);
-    await measured();
+    const el = await mountAt(568, 320, { ...fiveDishes, language: "es-ES" });
     const [noTip, leaveTip] = [...footBar(el).querySelectorAll("wt-button")].map(
       (button) => button.shadowRoot!.querySelector("button")!.getBoundingClientRect().height,
     );

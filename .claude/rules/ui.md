@@ -193,8 +193,8 @@ are relative to this file.
   ([design-system.md](../../docs/developers/design-system.md#full-screen-panels-and-payment-controls)).
   Cost: on #5508 the guest's bill, then Pay and Paid, each redrew a focused foot button on the turn
   and dropped a keyboard or screen-reader user's focus to the page until review caught it. Guard:
-  `apps/till/src/widgets/sideways-foot.test.ts`, weaker than the rule: it tests the controller, not
-  that every sideways foot uses it.
+  `apps/till/src/widgets/sideways-foot.test.ts`, weaker than the rule: it tests the controller and
+  `mainLast`, not that every sideways foot uses them.
 
 ## From §4: Testing
 
