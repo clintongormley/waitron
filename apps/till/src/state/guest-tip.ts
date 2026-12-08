@@ -27,6 +27,10 @@ export function guestTipOptions(total: string | null): GuestTipOption[] {
   ).map((percent) => ({ percent, amount: guestTipAmount(total, percent) }));
 }
 
+export function guestTipLeavable(total: string | null): boolean {
+  return guestTipOptions(total).length > 0;
+}
+
 /** The tip Done hands over, null until there is one to hand over: a tip of €0.00 is none. */
 export function chosenGuestTip(
   total: string | null,

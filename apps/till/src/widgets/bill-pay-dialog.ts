@@ -61,7 +61,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { lastOtherCardMachine } from "../state/local-storage.js";
 import type { GuestBillView } from "../state/guest-bill.js";
-import { GUEST_START, guestBillHeading, guestBillPanel } from "./bill-pay-guest.js";
+import { GUEST_START, guestBillHeading, guestBillPanel, guestTipShown } from "./bill-pay-guest.js";
 import { payTipEditor, shownCardTip } from "./bill-pay-tip.js";
 import { deferredButton } from "./bill-pay-deferred.js";
 import { payInput, payRadio, paySimulationFields, type PayAmountName } from "./bill-pay-input.js";
@@ -503,7 +503,7 @@ export class TillBillPayDialog extends LitElement {
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("guestBill") && changed.get("guestBill") == null) this.guest = GUEST_START;
-    if (this.guest.tip && (!this.#guestTipOffered || !this.guestBill)) this.#retireGuestTip();
+    if (this.guest.tip && !guestTipShown(this.guestBill, this.#tipByCard)) this.#retireGuestTip();
     if (this.#cash && !this.busy && !this.confirmationLocked && !this.takesCash) {
       if (this.preview !== null) this.leavePayChild("confirm");
       this.#retireTender();
@@ -1206,13 +1206,13 @@ export class TillBillPayDialog extends LitElement {
     </wt-dialog>`;
   }
 
-  get #guestTipOffered(): boolean {
+  get #tipByCard(): boolean {
     // The box refuses a hand-keyed card from a device whose profile does not take one.
     return this.tipsEnabled && (this.#readerCard || this.takesManualCard);
   }
 
   #guestBill(view: GuestBillView): TemplateResult {
-    return guestBillPanel(view, this.guest, this.#guestTipOffered, {
+    return guestBillPanel(view, this.guest, this.#tipByCard, {
       history: this.payHistory,
       change: (guest) => (this.guest = guest),
       back: () => this.#backFromChild("guest-tip"),

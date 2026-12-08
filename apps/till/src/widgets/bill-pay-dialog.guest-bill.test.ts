@@ -305,6 +305,42 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     expect(guest().querySelector("[data-guest-leave-tip]")).not.toBeNull();
   });
 
+  it("retires the tip's step and goes back to the guest's bill when the bill shrinks to where every percentage comes to €0.00", async () => {
+    const calls: string[] = [];
+    const log = (call: string, phase: string) => {
+      if (phase === "guest-tip") calls.push(`${call} ${phase}`);
+    };
+    const payHistory = {
+      enterSplit: () => false,
+      leaveSplit: () => false,
+      startShare: () => {},
+      enterPayChild: (phase: string) => (log("enter", phase), true),
+      backFromPayChild: (phase: string) => (log("back", phase), true),
+      retirePayChild: (phase: string) => log("retire", phase),
+    };
+    const el = await mount(true, { guestBill, tipsEnabled: true, payHistory });
+    await settle(el);
+    const guest = () => shown(el)!.shadowRoot!;
+    const press = async (selector: string) => {
+      await shown(el)!.updateComplete;
+      guest().querySelector(selector)!.shadowRoot!.querySelector<HTMLElement>("button")!.click();
+      await settle(el);
+    };
+    const name = () => root(el).querySelector("wt-dialog")!.ariaLabel;
+    await press("[data-guest-leave-tip]");
+
+    el.guestBill = { ...guestBill, total: "0.03" };
+    await settle(el);
+    expect(calls).toEqual(["enter guest-tip", "retire guest-tip"]);
+    expect(name()).toBe("Here is your bill");
+    expect(guest().querySelector("[data-guest-leave-tip]")).toBeNull();
+    el.guestBill = guestBill;
+    await settle(el);
+    expect(name()).toBe("Here is your bill");
+    expect(guest().querySelector("[data-guest-tip]")).toBeNull();
+    expect(guest().querySelector("[data-guest-leave-tip]")).not.toBeNull();
+  });
+
   it("re-sends the guest's done as Pay's own event", async () => {
     const el = await mount(true, { guestBill });
     await settle(el);

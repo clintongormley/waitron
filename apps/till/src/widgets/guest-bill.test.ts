@@ -439,6 +439,11 @@ describe("till-guest-bill's tip", () => {
     root(el).querySelector(selector)!.shadowRoot!.querySelector<HTMLElement>("button")!.click();
     await el.updateComplete;
   }
+  const focusTile = (el: TillGuestBill, percent: number) => {
+    const tile = root(el).querySelector<HTMLElement>(`[data-guest-tip="${percent}"]`)!;
+    tile.shadowRoot!.querySelector<HTMLElement>("button")!.focus();
+    expect(root(el).activeElement).toBe(tile);
+  };
   const english = guestBillLabelsFor("en-GB");
 
   function heard(el: TillGuestBill) {
@@ -546,11 +551,34 @@ describe("till-guest-bill's tip", () => {
     expect(root(el).querySelector('[data-guest-tip="5"]')).toBeNull();
   });
 
-  it("offers no percentage and keeps Done off when all three come to €0.00", async () => {
+  it("keeps the one Hand back button when all three percentages come to €0.00 on a €0.03 bill", async () => {
     const el = await mount(view({ total: "0.03" }), true);
+    expect(root(el).querySelector("[data-guest-leave-tip]")).toBeNull();
+    expect(foot(el)).toEqual([
+      { text: "Hand back to your waiter", variant: "primary", disabled: false },
+    ]);
+  });
+
+  it("goes back to the bill, focus on its heading, when the bill shrinks to €0.03 on the tip's step", async () => {
+    const el = await mount(view(), true);
+    const { tips } = heard(el);
     await press(el, "[data-guest-leave-tip]");
-    expect(tiles(el)).toEqual([]);
-    expect(foot(el)[0]!.disabled).toBe(true);
+    focusTile(el, 10);
+    await press(el, '[data-guest-tip="10"]');
+    el.view = view({ total: "0.03" });
+    await el.updateComplete;
+
+    expect(text(el, "h2")).toBe(english.heading);
+    expect(root(el).querySelector("[data-guest-tip]")).toBeNull();
+    expect(foot(el)).toEqual([
+      { text: "Hand back to your waiter", variant: "primary", disabled: false },
+    ]);
+    await expect.poll(() => root(el).activeElement?.id).toBe("guest-bill-heading");
+    // Pay closes the step it holds when the bill shrinks so; this host has not.
+    el.view = view();
+    await el.updateComplete;
+    expect(tiles(el).map(({ pressed }) => pressed)).toEqual(["false", "false", "false"]);
+    expect(tips).toEqual([]);
   });
 
   it("drops a chosen percentage once the bill makes it €0.00, so it is not chosen again", async () => {
@@ -564,12 +592,6 @@ describe("till-guest-bill's tip", () => {
     expect(tiles(el).map(({ pressed }) => pressed)).toEqual(["false", "false", "false"]);
     expect(foot(el)[0]!.disabled).toBe(true);
   });
-
-  const focusTile = (el: TillGuestBill, percent: number) => {
-    const tile = root(el).querySelector<HTMLElement>(`[data-guest-tip="${percent}"]`)!;
-    tile.shadowRoot!.querySelector<HTMLElement>("button")!.focus();
-    expect(root(el).activeElement).toBe(tile);
-  };
 
   it("keeps focus on 10% when the bill grows and 5% appears before it, so Enter picks 10%", async () => {
     const el = await mount(view({ total: "0.09" }), true);

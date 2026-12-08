@@ -24,7 +24,7 @@ import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
 import { fill, t } from "../i18n/t.js";
 import { guestLanguage, type GuestBillDiscount, type GuestBillView } from "../state/guest-bill.js";
-import { chosenGuestTip, type GuestTipPercent } from "../state/guest-tip.js";
+import { chosenGuestTip, guestTipLeavable, type GuestTipPercent } from "../state/guest-tip.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { SidewaysFoot, mainLast } from "./sideways-foot.js";
 import {
@@ -140,7 +140,7 @@ export class TillGuestBill extends LitElement {
   @property({ attribute: false }) view!: GuestBillView;
   /** The guest's language pick, held by the host so that its own words can follow it. */
   @property({ attribute: false }) picked: string | null = null;
-  /** Whether this payment can take the guest's tip, which adds "Leave a tip?" to the bill. */
+  /** Whether this payment can take the guest's tip. */
   @property({ type: Boolean }) tipOffered = false;
   /** Whether the tip's step is open, held by the host; it shows only while the tip is offered. */
   @property({ type: Boolean }) tipStep = false;
@@ -150,8 +150,12 @@ export class TillGuestBill extends LitElement {
   #focusedTile: Element | null = null;
   readonly #landscape = new SidewaysFoot(this, "data-guest-");
 
+  get #tipShown(): boolean {
+    return this.tipOffered && guestTipLeavable(this.view.total);
+  }
+
   get #onTipStep(): boolean {
-    return this.tipStep && this.tipOffered;
+    return this.tipStep && this.#tipShown;
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
@@ -206,7 +210,7 @@ export class TillGuestBill extends LitElement {
         () => this.#step(false),
         sideways,
       );
-    if (!this.tipOffered)
+    if (!this.#tipShown)
       return html`<wt-button variant="primary" data-guest-done @click=${this.#done}
         >${labels.handBack}</wt-button
       >`;

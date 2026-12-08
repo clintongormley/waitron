@@ -3,6 +3,7 @@ import {
   GUEST_TIP_PERCENTS,
   chosenGuestTip,
   guestTipAmount,
+  guestTipLeavable,
   guestTipOptions,
 } from "./guest-tip.js";
 
@@ -37,6 +38,12 @@ describe("the guest's tip choices", () => {
       { percent: 15, amount: "0.01" },
     ]);
     expect(guestTipOptions("0.03")).toEqual([]);
+  });
+
+  it("offers the tip only while a percentage is left: on €0.09 and an unknown total, not €0.03", () => {
+    expect(guestTipLeavable("0.09")).toBe(true);
+    expect(guestTipLeavable(null)).toBe(true);
+    expect(guestTipLeavable("0.03")).toBe(false);
   });
 
   it("shows no amounts and keeps Done off while the total is unknown", () => {
