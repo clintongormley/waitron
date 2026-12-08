@@ -5,7 +5,7 @@ import { formatMoney } from "@waitron/shared";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { itemsChoiceOf } from "../state/pay-for-items.js";
 import type { PayLine } from "./bill-pay-dialog.js";
-import { itemsField } from "./items-pay.js";
+import { itemsField, reconcileItemPicks } from "./items-pay.js";
 import { quantityButton } from "./test-helpers.js";
 
 function picker(lines: PayLine[], review = false, picked = new Map<number, number>()) {
@@ -151,16 +151,17 @@ it("draws an ordinary dish's options as parts that each end in their dot, in the
   expect(row(4).querySelector('[slot="details"]')).toBeNull();
 });
 
+const croquette = (lineNo: number, owed?: string): PayLine => ({
+  lineNo,
+  lineId: `line-${lineNo}`,
+  name: "Croquettes",
+  quantity: "1",
+  total: "3.33",
+  unitTotal: null,
+  ...(owed === undefined ? {} : { owed }),
+});
+
 it("A1762: shows a free portion as Free and not to tick, and the other at what is left on it", async () => {
-  const croquette = (lineNo: number, owed?: string): PayLine => ({
-    lineNo,
-    lineId: `line-${lineNo}`,
-    name: "Croquettes",
-    quantity: "1",
-    total: "3.33",
-    unitTotal: null,
-    ...(owed === undefined ? {} : { owed }),
-  });
   for (const locale of ["en", "es"] as const) {
     setLocale(locale);
     try {
@@ -199,4 +200,18 @@ it("A1762: shows a dish paid a unit at a time at what is left on it, and a unit'
   quantityButton(dish.querySelector("wt-stepper")!, -1).click();
   await dish.updateComplete;
   expect(dish.portionAmount).toBe(money("2.70"));
+});
+
+it("A1762: a refreshed bill drops a pick on a row now free and keeps the picks still to pay", () => {
+  const before = [croquette(1), croquette(2), croquette(3)];
+  const after = [croquette(1, "0.00"), croquette(2, "3.00"), croquette(3)];
+  const held = new Map([
+    [1, 1],
+    [2, 1],
+    [3, 1],
+  ]);
+  expect([...reconcileItemPicks(before, after, held)]).toEqual([
+    [2, 1],
+    [3, 1],
+  ]);
 });

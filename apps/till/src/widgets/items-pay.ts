@@ -15,7 +15,7 @@ import "@waitron/ui/src/components/wt-stepper.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { payPortionGroups } from "../state/items-paid.js";
 import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
-import { paysOnNewBill } from "../state/pay-for-items.js";
+import { owesNothing, paysOnNewBill } from "../state/pay-for-items.js";
 import { tableSetMenuBill } from "../state/table-set-menu-bill.js";
 import { billDiscountsViews } from "./bill-discount-row.js";
 import { countedExtraText, quantityText } from "./dish-format.js";
@@ -103,7 +103,8 @@ export function reconcileItemPicks(
   const picks = new Map<number, number>();
   for (const line of lines) {
     const units = known.has(line.lineNo) ? held.get(line.lineNo) : unitsById.get(line.lineId);
-    if (units !== undefined) picks.set(line.lineNo, Math.min(units, pickableUnits(line)));
+    if (units !== undefined && !owesNothing(line))
+      picks.set(line.lineNo, Math.min(units, pickableUnits(line)));
   }
   return picks;
 }

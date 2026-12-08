@@ -1,3 +1,4 @@
+import { compareDecimal, decimal } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
 import type { BillRevisions, PartyBill } from "../api/floor-api.js";
 import type { DeviceEquipment } from "../api/device-session-api.js";
@@ -37,6 +38,11 @@ export type ItemsPart = {
 };
 
 type ItemsChoice = Extract<PayChoice, { kind: "items" }>;
+
+/** A row whose held line discounts take its whole price. */
+export function owesNothing(line: PayLine): boolean {
+  return line.owed !== undefined && compareDecimal(decimal(line.owed), decimal("0")) === 0;
+}
 
 function wholeLine(line: PayLine, units: number): boolean {
   return line.unitTotal === null || units === Number(line.quantity);
