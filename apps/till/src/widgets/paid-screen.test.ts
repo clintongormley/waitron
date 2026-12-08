@@ -283,6 +283,34 @@ describe("till-paid-screen", () => {
     expect(box(".slip").width).toBeLessThanOrEqual(thirdOfFoot(el) + 0.5);
   });
 
+  it("on a landscape phone in Spanish, keeps Pay the rest's words together on its first line beside two more actions and the slip", async () => {
+    await pageAt(844, 390);
+    onTestFinished(resetPage);
+    setLocale("es");
+    const el = await mountFull(
+      {
+        next: fill(t("paid.pay_the_rest"), { amount: "43,20\u00a0€" }),
+        payRest: t("paid.another_amount"),
+        backToTable: fill(t("paid.back_to"), { place: "Mesa 4" }),
+        slip: { print: () => {} },
+      },
+      guests,
+    );
+    await inPhoneFont(el);
+    const next = root(el).querySelector("[data-pay-next]")!;
+    const rest = root(el).querySelector("[data-pay-rest]")!;
+    await expect
+      .poll(() => next.getBoundingClientRect().top - rest.getBoundingClientRect().top)
+      .toBe(0);
+    const label = [...next.childNodes].find(
+      (node): node is Text => node instanceof Text && node.data.includes("resto"),
+    )!;
+    const words = document.createRange();
+    words.setStart(label, label.data.indexOf("Cobrar"));
+    words.setEnd(label, label.data.indexOf("·") + 1);
+    expect(new Set([...words.getClientRects()].map((line) => Math.round(line.top))).size).toBe(1);
+  });
+
   it.each([
     [
       "not yet printed",
