@@ -483,8 +483,12 @@ export const draftRowStyles = css`
     background: var(--wt-color-bg);
   }
   :host([counter-round]) .draft-row[data-plain] > .draft-row-open {
-    grid-template-columns: var(--wt-space-6) minmax(0, 1fr) auto;
+    grid-template-columns: fit-content(40%) minmax(0, 1fr) auto;
     column-gap: var(--wt-space-4);
+  }
+  :host([counter-round]) .draft-row[data-plain] > .draft-row-open > .row-qty {
+    min-width: var(--wt-space-6);
+    padding-inline-end: 0;
   }
   :host([counter-round]) .draft-row .row-price {
     font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);

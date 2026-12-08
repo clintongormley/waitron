@@ -315,6 +315,74 @@ describe("a new dish's compact row", () => {
     },
   );
 
+  it.each([320, 400])(
+    "in a Counter round's basket at %i px keeps each number of a quantity on one line, a gap before the name, and a count's name where it was",
+    async (width) => {
+      const juice = product("juice", "Juice", {
+        unit: {
+          id: "ml",
+          staffName: "Millilitre",
+          staffAbbreviation: "ml",
+          name: { en: "ml" },
+          abbreviation: { en: "ml" },
+          precision: 0,
+          hardwareUnit: null,
+          measure: true,
+        },
+      });
+      const ham = product("ham", "Ham", { pricingUnit: "weight" });
+      const { el } = await rows(
+        [
+          { product: juice, quantity: "250" },
+          { product: steak, quantity: "100" },
+          { product: ham, quantity: "0.375" },
+          { product: steak, quantity: "2" },
+          { product: steak, quantity: "12" },
+          { product: steak, quantity: "99" },
+        ],
+        { counterTicket: true, counterRound: true },
+      );
+      el.style.width = `${width}px`;
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const entries = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".order-lines > .entry")];
+      const quantity = (entry: HTMLElement) => entry.querySelector(".row-qty")!;
+      expect(entries.map((entry) => quantity(entry).textContent!.trim())).toEqual([
+        "250 ml",
+        "100",
+        "0.375 kg",
+        "2",
+        "12",
+        "99",
+      ]);
+      const nameLeft = (entry: HTMLElement) =>
+        entry.querySelector(".product-name")!.getBoundingClientRect().left;
+      for (const entry of entries) {
+        const cell = quantity(entry);
+        const text = [...cell.childNodes].find(
+          (node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim() !== "",
+        )!;
+        const said = text.textContent!;
+        let at = 0;
+        for (const word of said.trim().split(" ")) {
+          at = said.indexOf(word, at);
+          const range = document.createRange();
+          range.setStart(text, at);
+          range.setEnd(text, at + word.length);
+          expect(range.getClientRects(), `"${word}" of "${said.trim()}"`).toHaveLength(1);
+          at += word.length;
+        }
+        const whole = document.createRange();
+        whole.selectNodeContents(cell);
+        expect(nameLeft(entry) - whole.getBoundingClientRect().right).toBeGreaterThanOrEqual(4);
+      }
+      const indent = (entry: HTMLElement) =>
+        nameLeft(entry) - entry.querySelector(".draft-row-open")!.getBoundingClientRect().left;
+      const counted =
+        tokenLength(el.shadowRoot!, "--wt-space-6") + tokenLength(el.shadowRoot!, "--wt-space-4");
+      expect(entries.slice(3).map(indent)).toEqual([counted, counted, counted]);
+    },
+  );
+
   it.each([
     ["the Counter's basket", false],
     ["a Counter round's basket", true],
