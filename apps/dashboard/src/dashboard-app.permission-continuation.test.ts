@@ -8,8 +8,12 @@ import { DashboardApp } from "./dashboard-app.js";
 import { LoginScreen } from "./screens/login-screen.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import type { PaymentsScreen } from "./screens/payments-screen.js";
+import "./widgets/menu-delete-dialog.js";
 
 const contexts: DashboardModuleContext[] = [];
+/** What the test module draws in place of its empty surface, when a case sets it. */
+let evidenceView: ((ctx: DashboardModuleContext) => unknown) | undefined;
 vi.mock("@waitron/dashboard-modules", async (original) => ({
   ...(await original<typeof import("@waitron/dashboard-modules")>()),
   DASHBOARD_MODULES: [
@@ -31,6 +35,7 @@ vi.mock("@waitron/dashboard-modules", async (original) => ({
         contexts.push(ctx);
         return {
           render: () =>
+            evidenceView?.(ctx) ??
             html`<p data-test="evidence-surface">Empty evidence surface</p>
               <wt-button
                 data-test="evidence-sign-in"
@@ -46,6 +51,7 @@ vi.mock("@waitron/dashboard-modules", async (original) => ({
 const originalLocale = currentLocale();
 beforeEach(() => {
   contexts.length = 0;
+  evidenceView = undefined;
   localStorage.clear();
   sessionStorage.clear();
   setLocale("en-GB");
@@ -91,8 +97,12 @@ function identity(permissions = ["fiscal.view"], personId = "reader") {
     sessionIdleTimeoutSeconds: 1800,
   };
 }
-async function mount(path = "/test-evidence") {
-  let me = identity();
+async function mountShell(
+  path: string,
+  permissions = ["fiscal.view"],
+  screenApi: Partial<DashboardApi> = {},
+) {
+  let me = identity(permissions);
   const getMe = vi.fn<DashboardApi["getMe"]>(async () => me);
   const login = vi.fn<DashboardApi["login"]>(async () => ({
     personId: "untrusted-login-detail",
@@ -118,14 +128,10 @@ async function mount(path = "/test-evidence") {
     }),
     listAlerts: async () => ({ visible: false, alerts: [] }),
     getDiskStop: async () => ({ stopped: false, deleted: null }),
+    ...screenApi,
   } as unknown as DashboardApi;
   history.replaceState(null, "", path);
   const { el: app } = await mountWidget<DashboardApp>("dashboard-app", { api, request });
-  await vi.waitFor(() =>
-    expect(app.shadowRoot!.querySelector("[data-test=evidence-surface]")).not.toBeNull(),
-  );
-  const continuation = contexts.at(-1)!.permissionContinuation;
-  expect(continuation).toBeDefined();
   return {
     app,
     api,
@@ -133,11 +139,19 @@ async function mount(path = "/test-evidence") {
     login,
     logout,
     request,
-    continuation: continuation!,
     setMe: (next: ReturnType<typeof identity>) => {
       me = next;
     },
   };
+}
+async function mount(path = "/test-evidence") {
+  const shell = await mountShell(path);
+  await vi.waitFor(() =>
+    expect(shell.app.shadowRoot!.querySelector("[data-test=evidence-surface]")).not.toBeNull(),
+  );
+  const continuation = contexts.at(-1)!.permissionContinuation;
+  expect(continuation).toBeDefined();
+  return { ...shell, continuation: continuation! };
 }
 const loginScreen = (app: DashboardApp) =>
   app.shadowRoot!.querySelector<LoginScreen>("dashboard-login-screen")!;
@@ -593,4 +607,113 @@ it("Google carries only a nonsecret surface and returns to fresh server-derived 
   expect(sessionStorage.getItem("waitron-permission-return")).toBeNull();
   expect(dialog(returned.app)).toBeNull();
   expect(returned.request).not.toHaveBeenCalled();
+});
+
+const REFUND_REFUSED = {
+  code: "authorization.not_permitted",
+  params: { permission: "sale.refund" },
+};
+const STUCK_REFUND = {
+  refundId: "br-1",
+  billPaymentId: "bp-2",
+  workingOrderId: "wo-2",
+  orderNumber: 13,
+  label: null,
+  source: "device",
+  deviceId: "device-1",
+  deviceName: "Bar till",
+  appliedAmount: "4.00",
+  tipAmount: "0.50",
+  reason: "Guest left",
+  requestedAt: "2026-09-26T10:07:00.000Z",
+  sentAt: "2026-09-26T10:08:00.000Z",
+  sendCount: 1,
+  provider: "sumup",
+};
+
+it("keeps the refund sign-in open on Check card payments while its password is checked", async () => {
+  const resolveStuckBillRefund = vi.fn().mockRejectedValue(REFUND_REFUSED);
+  const listStuckBillRefunds = vi.fn().mockResolvedValue([STUCK_REFUND]);
+  const h = await mountShell("/check-card-payments", ["fiscal.view", "hardware.manage"], {
+    listPaymentProviders: vi.fn().mockResolvedValue([]),
+    listReaders: vi.fn().mockResolvedValue([]),
+    listReaderHolders: vi.fn().mockResolvedValue([]),
+    listStuckBillPayments: vi.fn().mockResolvedValue([]),
+    listStuckTenderRefunds: vi.fn().mockResolvedValue([]),
+    listStuckBillRefunds,
+    listAbandonedRefunds: vi.fn().mockResolvedValue([]),
+    listHeldPayments: vi.fn().mockResolvedValue([]),
+    resolveStuckBillRefund,
+  });
+  const screen = () =>
+    h.app.shadowRoot!.querySelector<PaymentsScreen>("dashboard-payments-screen");
+  const inScreen = (selector: string) =>
+    screen()?.shadowRoot?.querySelector<HTMLElement>(selector) ?? null;
+  await vi.waitFor(() => expect(inScreen("[data-test=check-bill-refund-br-1]")).not.toBeNull());
+  inScreen("[data-test=check-bill-refund-br-1]")!.click();
+  await vi.waitFor(() => expect(inScreen("[data-test=confirm-bill-check]")).not.toBeNull());
+  inScreen("[data-test=confirm-bill-check]")!.click();
+  await vi.waitFor(() => expect(inScreen("[data-test=bill-permission-sign-in]")).not.toBeNull());
+  const first = screen()!;
+  inScreen("[data-test=bill-permission-sign-in]")!.click();
+  await vi.waitFor(() => expect(dialog(h.app)?.open).toBe(true));
+
+  const submitted = held<{ personId: string; offerPasskey: boolean }>();
+  h.login.mockImplementation(() => submitted.promise);
+  const login = await fillLogin(h.app);
+  login.shadowRoot!.querySelector<HTMLElement>("[data-test=submit]")!.click();
+  await vi.waitFor(() => expect(h.login).toHaveBeenCalledOnce());
+  await h.app.updateComplete;
+  expect(dialog(h.app)?.open).toBe(true);
+
+  h.setMe(identity(["fiscal.view", "hardware.manage", "sale.refund"]));
+  submitted.resolve({ personId: "reader", offerPasskey: false });
+  await vi.waitFor(() => expect(dialog(h.app)).toBeNull());
+  await vi.waitFor(() => expect(inScreen("[data-test=check-bill-refund-br-1]")).not.toBeNull());
+  expect(first.isConnected).toBe(false);
+  expect(inScreen("[data-test=bill-permission-sign-in]")).toBeNull();
+  expect(h.logout).not.toHaveBeenCalled();
+});
+
+it("keeps the menu deletion sign-in open while its password is checked", async () => {
+  const getMenuDeleteImpact = vi.fn().mockRejectedValue({
+    code: "authorization.not_permitted",
+    params: { permission: "menu.manage" },
+  });
+  const api = { getMenuDeleteImpact, deleteMenu: vi.fn() };
+  evidenceView = (ctx) =>
+    html`<dashboard-menu-delete-dialog
+      .menu=${{ id: "winter", name: "Winter", kind: "menu" }}
+      .api=${api}
+      .permissionContinuation=${ctx.permissionContinuation}
+    ></dashboard-menu-delete-dialog>`;
+  const h = await mountShell("/test-evidence");
+  const deleteDialog = () =>
+    h.app.shadowRoot!.querySelector<HTMLElementTagNameMap["dashboard-menu-delete-dialog"]>(
+      "dashboard-menu-delete-dialog",
+    );
+  const shared = () => deleteDialog()?.shadowRoot?.querySelector("wt-delete-dialog") ?? null;
+  await vi.waitFor(() =>
+    expect(
+      shared()?.shadowRoot?.querySelector('[data-test="delete-secondary"]') ?? null,
+    ).not.toBeNull(),
+  );
+  const first = deleteDialog()!;
+  shared()!.shadowRoot!.querySelector<HTMLElement>('[data-test="delete-secondary"]')!.click();
+  await vi.waitFor(() => expect(dialog(h.app)?.open).toBe(true));
+
+  const submitted = held<{ personId: string; offerPasskey: boolean }>();
+  h.login.mockImplementation(() => submitted.promise);
+  const login = await fillLogin(h.app);
+  login.shadowRoot!.querySelector<HTMLElement>("[data-test=submit]")!.click();
+  await vi.waitFor(() => expect(h.login).toHaveBeenCalledOnce());
+  await h.app.updateComplete;
+  expect(dialog(h.app)?.open).toBe(true);
+
+  h.setMe(identity(["fiscal.view", "menu.manage"]));
+  submitted.resolve({ personId: "reader", offerPasskey: false });
+  await vi.waitFor(() => expect(dialog(h.app)).toBeNull());
+  await vi.waitFor(() => expect(deleteDialog()).not.toBeNull());
+  expect(first.isConnected).toBe(false);
+  expect(h.logout).not.toHaveBeenCalled();
 });

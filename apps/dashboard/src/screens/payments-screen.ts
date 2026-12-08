@@ -64,7 +64,7 @@ import {
 } from "./card-provider-needed.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { PermissionSignIn, refusedPermission } from "./refused-permission.js";
+import { refusedPermission, signInFor } from "../permission-sign-in.js";
 import { passwordVisibility, currentLocale, fill, t } from "../i18n/t.js";
 import { formatAlertTime, sourceLabel } from "../widgets/alert-format.js";
 import {
@@ -395,7 +395,6 @@ export class PaymentsScreen extends LitElement {
   @property({ attribute: false }) canChangeProfiles = false;
 
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
-  readonly #permissionSignIn = new PermissionSignIn(this);
 
   @property({ attribute: false }) panels: readonly CardProviderPanel[] = CARD_PROVIDER_PANELS;
 
@@ -1386,7 +1385,7 @@ export class PaymentsScreen extends LitElement {
   }
 
   async #signInForBill(continuation: DashboardPermissionContinuation, permission: string) {
-    if (!(await this.#permissionSignIn.signIn(continuation, permission))) return;
+    if (!(await signInFor(continuation, permission, this))) return;
     this.billResult = null;
     await this.#loadBillRecovery(true);
   }
