@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget, shownOptions } from "./test-helpers.js";
 import type { WtCombobox } from "@waitron/ui";
+import { printerDetailWords } from "@waitron/ui/src/i18n/printer-detail.js";
 import { setLocale } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
 import type {
@@ -466,10 +467,15 @@ describe("Change", () => {
     await openSheet(el);
     const field = inSheet<WtCombobox>(el, "wt-combobox[name=delivery]")!;
     expect(await shownOptions(field)).toEqual(
-      ["Zeta", "Alley", "beta", "Kitchen"].map((name) => `${name} papel de ticket`),
+      ["Zeta", "Alley", "beta", "Kitchen"].map(
+        (name) => `${name} ${printerDetailWords("es-ES").receipt}`,
+      ),
     );
     expect(field.options.map((option) => [option.label, option.trailing])).toEqual(
-      ["Zeta", "Alley", "beta", "Kitchen"].map((name) => [name, "papel de ticket"]),
+      ["Zeta", "Alley", "beta", "Kitchen"].map((name) => [
+        name,
+        printerDetailWords("es-ES").receipt,
+      ]),
     );
   });
 

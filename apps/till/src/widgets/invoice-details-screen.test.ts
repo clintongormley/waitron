@@ -4,6 +4,7 @@ import { cleanupWidgets, mountWidget, resetPage } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { en, es } from "../i18n/strings.js";
+import { printerDetailWords } from "@waitron/ui/src/i18n/printer-detail.js";
 import "./invoice-details-screen.js";
 import type { TillInvoiceDetailsScreen } from "./invoice-details-screen.js";
 import type { InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
@@ -513,7 +514,7 @@ describe("till-invoice-details-screen's printer list", () => {
       try {
         const el = await mount({ deliveryOptions: receiptOnly });
         expect(printerField(el).value).toBe("p-terrace");
-        expect(closedLine(el)).toEqual(["Terrace", "papel de ticket"]);
+        expect(closedLine(el)).toEqual(["Terrace", printerDetailWords("es-ES").receipt]);
       } finally {
         setLocale(previous);
       }

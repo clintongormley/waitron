@@ -6,6 +6,7 @@ import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import { languageDisplayName } from "@waitron/shared";
 import type { WtCombobox, WtRowActions } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
+import { printerDetailWords } from "@waitron/ui/src/i18n/printer-detail.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -177,8 +178,8 @@ it("names each printer plainly with its paper in grey, in Spanish too", async ()
     defaultLanguage: "es-ES",
   });
   expect(box("printerId")!.options.map((option) => [option.label, option.trailing])).toEqual([
-    ["Terrace", "papel de ticket"],
-    ["Bar", "papel de ticket"],
+    ["Terrace", printerDetailWords("es-ES").receipt],
+    ["Bar", printerDetailWords("es-ES").receipt],
     ["Office", "A4"],
   ]);
 });
