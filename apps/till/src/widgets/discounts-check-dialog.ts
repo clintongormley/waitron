@@ -27,7 +27,7 @@ export interface DiscountCheckView {
   items: readonly DiscountCheckItem[];
   /** The discount whose Remove is out, if any. */
   removing: string | null;
-  /** Give a different discount is not offered: the comp window cannot open on this bill. */
+  /** Give a different discount is not offered: the Discount sheet cannot open on this bill. */
   withoutReplace?: true;
   /** Why only Remove it is offered, and what to do instead, said once under the discounts. */
   removeOnly?: string;

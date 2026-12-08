@@ -64,9 +64,9 @@ export interface BillDiscountsPorts {
   held(counter: boolean): readonly PendingDiscountView[];
   /** That bill's lines, as last read. */
   lines(counter: boolean): readonly TabLine[];
-  /** Opens the Discount sheet, or the Counter's adjustment window, as its own Discount… would. */
+  /** Opens the Discount sheet, as its own Discount… would. */
   openComp(detail: AdjustDetail): void;
-  /** False while the comp window cannot open on that bill; absent, it can. */
+  /** False while the Discount sheet cannot open on that bill; absent, it can. */
   canReplace?(counter: boolean): boolean;
   /** True while the counter's order is placed and waiting for payment. */
   placed?(counter: boolean): boolean;
@@ -489,7 +489,7 @@ export class BillDiscountsController implements ReactiveController {
     return { authorizers, error, prompt };
   }
 
-  /** What the comp window or Discount sheet says of the held discounts `preview` says the discount
+  /** What the Discount sheet says of the held discounts `preview` says the discount
    * takes past their limits; undefined when it names none. */
   givingWords(preview: AdjustmentPreview | null, counter: boolean): string | undefined {
     const past = pastLimitsOf(preview?.pastLimits);

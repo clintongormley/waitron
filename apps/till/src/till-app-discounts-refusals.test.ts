@@ -599,7 +599,7 @@ async function placedCounter(over: Record<string, unknown> = {}) {
 
 const tenCutSaid = "The 10% off the bill is more than its dishes cost (€1.20).";
 
-it("dt-d: on a placed Counter order waiting for payment, Pay refused opens the sheet with Remove it only: the comp window cannot open there", async () => {
+it("dt-d: on a placed Counter order waiting for payment, Pay refused opens the sheet with Remove it only: the Discount sheet cannot open there", async () => {
   const { el, counter } = await placedCounter();
   const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
   await tender.updateComplete;
@@ -609,7 +609,7 @@ it("dt-d: on a placed Counter order waiting for payment, Pay refused opens the s
 
   expect(sentences(el)).toEqual(["The 10% off the bill is more than its dishes cost (€1.20)."]);
   expect(inSheet(el, "[data-check-remove]")).toHaveLength(1);
-  expect(inSheet(el, "[data-check-replace]"), "a comp window that cannot open here").toEqual([]);
+  expect(inSheet(el, "[data-check-replace]"), "a Discount sheet that cannot open here").toEqual([]);
 });
 
 it("on a placed Counter order the sheet says in one line why only Remove it is offered and what to do", async () => {
