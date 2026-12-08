@@ -858,6 +858,22 @@ block); both guides' Give money back section. Tests `apps/server/src/give-back-c
 
 **Leaves:** D5's second row.
 
+_2026-12-08 (as built, PR 7): a refusal says what failed and stops (lane rule 4), so Step 1's
+"naming Change customer as the next step" is not built: `sale.customer_different` reads "This is a
+different customer from the invoice's.", and `sale.customer_fix_after_difference` "An earlier
+refund took money off this invoice, so its customer details cannot be corrected.". The give-back
+carries a customer only when core would restate the invoice (`correctionRestates`), not whenever it
+stays above zero; otherwise the preview offers no Customer line and a press carrying one is refused
+`give_back.customer_not_correctable`. The press also sends `customerShown`, the customer the preview
+offered, and is refused `give_back.changed` when the invoice's customer has changed since; the
+checks run again where the correction opens. When the money finally given back is not what was
+planned (a card refunds less, or File now files less), the corrective files by differences naming
+the latest customer (core's `counterpartyIfRestating`). Files: `apps/server/src/give-back-customer.ts`
+and `correction-change.ts`; the till's `widgets/corrective-customer.ts` and `widgets/change-row.ts`
+(the corrective line and the Customer line); tests in `give-back-dialog.customer.test.ts`. The same
+PR makes Change customer and Make full invoice refuse `left_not_invoiceable` when what is left on
+the invoice would fail the record check on a new one._
+
 ---
 
 ## PR 8 — a different customer for an unpaid invoice, or one that took an advance off
@@ -1276,15 +1292,15 @@ line rules, read). No new piece and no new format.
 | Pay's full invoice line with Change | `till-pay-invoice-line` (`apps/till/src/widgets/pay-invoice-line.ts:183-230`), given an invoice with no delivery and `receiptAllowed` false |
 | The invoice opened behind the screen | the past-document ticket `#openHistoricalReceipt` opens (`screens/till-ticket-view.ts`), from Pay through `#openReceiptFromPay` |
 | The Change customer screen | `till-customer-change-screen` (`apps/till/src/widgets/customer-change-screen.ts`): `wt-dialog` full screen, `wt-full-screen-panel`, `wt-top-bar`, `till-invoice-details-fields`, `wt-foot-button-bar` |
-| The corrective invoice's line and its Change | `correctiveLine` (`widgets/corrective-choice.ts:132`) on PR 7's `ChangeLine` (`widgets/change-line.ts`) |
+| The corrective invoice's line and its Change | `correctiveLine` (`widgets/corrective-choice.ts:132`) on PR 7's `ChangeRow` (`widgets/change-row.ts`) |
 | The PIN step | `supervisor-override-dialog` with `readApprovers` (`widgets/give-back-steps.js`), as the screen already draws it |
 | Refusal line, field errors | `formMessage` and the screen's `wt-form-actions` error, worded by `customerChangeRefusal` (`apps/till/src/state/customer-change-words.ts`) |
 | End line on the invoice | `customerChangeDone` (`customer-change-words.ts`) through `CustomerChangeFlow.lineFor` (`customer-change-flow.ts`) |
 | What the bill owes | the collection window's summary (`find_bill.owes`) and Pay's total, unchanged |
 | The pay-later sheet's customer (P28) | `deferredView`'s existing customer line (`state/deferred-close.ts:286-297`), with a different source |
 
-Pay's line is `pay-invoice-line.ts`'s own text and Change, not PR 7's `ChangeLine`; whether Pay
-moves onto that piece is outside this task (run: `rg -n "change-line" apps/till/src/widgets/pay-invoice-line.ts`
+Pay's line is `pay-invoice-line.ts`'s own text and Change, not PR 7's `ChangeRow`; whether Pay
+moves onto that piece is outside this task (run: `rg -n "change-row" apps/till/src/widgets/pay-invoice-line.ts`
 finds nothing). The new row has no hint, where its neighbours have one (`full_invoice.make_hint`,
 `deferred_close.title_hint`, "pay later"); it is the found invoice's own Change customer row, which
 has none either (`ticket-actions.ts:69-80`), and giving it one would change that row too. **The PR

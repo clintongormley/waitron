@@ -229,7 +229,8 @@ With another tax number, document type or issuing country, the button reads **Is
 corrective invoice, issues a new invoice with these details and opens it. The line under the details
 says where the corrective invoice goes, or the new invoice when one is issued; choose **Change** to
 send it elsewhere. You need **Issue corrective receipts and invoices**; if you do not have it,
-choose someone who does and ask them to enter their PIN.
+choose someone who does and ask them to enter their PIN. A refund can also correct the customer's
+name or address: see [Refund from a receipt](table-service.md#give-money-back).
 
 A printed bill not yet paid, or one whose guests left without paying, can be made a full invoice
 too: choose **Full invoice instead** on **Pay**, or in the window **Find a bill** opens for that

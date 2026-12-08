@@ -2188,6 +2188,16 @@ states, not the foot); `till-table-order-screen.split-table.test.ts` and
 `till-app-split-table.snapshot.test.ts` and `till-app-split-table.reads.test.ts`. Nothing checks
 another screen that might draw its own dish list instead of these widgets.
 
+### A line with Change (till)
+
+`ChangeRow` (`apps/till/src/widgets/change-row.ts`) is a helper class, not an element: it draws into
+its host's shadow root, so the host adds `changeRowStyles` to its styles. `render(text, sheet,
+{ button, label, changeable, below })` draws the text, the secondary button reading `button`, then
+`below`, then `sheet()` while `open`. The button is announced as `button · label`; `label` defaults
+to `text` when that is a string, so pass it whenever `text` is markup. `close()` shuts the sheet
+and puts focus back on the button. Users: `till-corrective-choice` (`corrective-choice.ts`) and the
+Customer line in `corrective-customer.ts`.
+
 ### The notice strip (till)
 
 `till-notice-strip` (`apps/till/src/widgets/notice-strip.ts`) is app-owned, not a `wt-*`

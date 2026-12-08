@@ -245,7 +245,8 @@ cambian. Con otro número fiscal, tipo de documento o país de expedición, el b
 factura rectificativa, emite una factura nueva con estos datos y la abre. La línea bajo los datos
 dice adónde va la factura rectificativa, o la factura nueva cuando se emite una; elige **Cambiar**
 para enviarla a otro sitio. Necesitas **Emitir tickets y facturas rectificativos**; si no lo tienes,
-elige a alguien que lo tenga y pídele que introduzca su PIN.
+elige a alguien que lo tenga y pídele que introduzca su PIN. Una devolución también puede corregir
+el nombre o la dirección del cliente: consulta [Devolución desde un ticket](table-service.md#give-money-back).
 
 Una cuenta impresa aún sin cobrar, o una cuyos clientes se fueron sin pagar, también se puede pasar
 a factura completa: elige **Factura completa en su lugar** en **Cobrar**, o en la ventana que
