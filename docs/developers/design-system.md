@@ -552,7 +552,8 @@ button. `wt-amount-block` takes the formatted amount in its default slot, a `lab
 `breakdown`.
 
 Place your `wt-button` actions in `wt-foot-button-bar`. It stacks them by default; `layout="row"`
-sets them side by side and wraps one that does not fit unless `--wt-foot-actions-wrap` is `nowrap`.
+sets them side by side, draws every button on a line as tall as its tallest one, and wraps one
+that does not fit unless `--wt-foot-actions-wrap` is `nowrap`.
 A ghost button in the `link` slot goes below the main actions. Set `--wt-foot-padding-bottom` when
 the surrounding screen supplies its own bottom inset. Use the `footer` part to remove the top border
 when the buttons share the sheet's surface; a rule on that part that puts the link in a column

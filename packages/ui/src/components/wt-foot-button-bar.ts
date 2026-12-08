@@ -34,6 +34,11 @@ export class WtFootButtonBar extends LitElement {
         flex-wrap: var(--wt-foot-actions-wrap, wrap);
       }
 
+      /* A flex host stretches its inner control to the row's height, set by the tallest action. */
+      :host([layout="row"]) ::slotted(wt-button:not([slot])) {
+        display: flex;
+      }
+
       ::slotted(wt-button) {
         --wt-tap-min: var(--wt-foot-action-height);
         --wt-action-font-size: var(--wt-foot-action-font-size);

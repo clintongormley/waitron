@@ -44,3 +44,24 @@ test("a row wraps a button that does not fit onto a second row unless --wt-foot-
   element.style.setProperty("--wt-foot-actions-wrap", "nowrap");
   expect(second!.getBoundingClientRect().top).toBe(first!.getBoundingClientRect().top);
 });
+
+test("a row gives every action the height of its tallest; a stack keeps each at its own", async () => {
+  const element = await mount(`
+    <wt-foot-button-bar layout="row" style="width: 320px">
+      <wt-button style="flex: 1 1 0">Next</wt-button>
+      <wt-button style="flex: 1 1 0">Pay the rest of this bill now</wt-button>
+    </wt-foot-button-bar>`);
+  const controlHeights = () =>
+    [...element.querySelectorAll("wt-button")].map(
+      (button) => button.shadowRoot!.querySelector("button")!.getBoundingClientRect().height,
+    );
+  const [short, long] = controlHeights();
+  expect(long).toBeGreaterThan(52);
+  expect(short).toBe(long);
+
+  element.removeAttribute("layout");
+  element.style.width = "160px";
+  const [stackedShort, stackedLong] = controlHeights();
+  expect(stackedShort).toBe(52);
+  expect(stackedLong).toBeGreaterThan(52);
+});
