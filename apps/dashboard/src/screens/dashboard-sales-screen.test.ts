@@ -465,6 +465,7 @@ describe("dashboard-sales-screen", () => {
   });
 
   it("renders the per-device tender table, VAT-by-rate table, counts and top sellers on a single day", async () => {
+    setLocale("es-ES");
     const api = stubApi();
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
     await flush(el);

@@ -672,10 +672,10 @@ describe("dashboard-sales-screen — category report", () => {
   it("has an English and a Spanish sentence for a refused current report", () => {
     const generic = codeMessage("test.unmapped_code", "en");
     expect(codeMessage("sale_classification.invalid", "en")).not.toBe(generic);
-    expect(codeMessage("sale_classification.invalid", "es")).not.toBe(
-      codeMessage("test.unmapped_code", "es"),
-    );
-    expect(codeMessage("sale_classification.invalid", "es")).toMatch(/^[^.]+\.$/);
+    const spanishRefusal = codeMessage("sale_classification.invalid", "es");
+    expect(spanishRefusal).not.toBe(codeMessage("test.unmapped_code", "es"));
+    expect(spanishRefusal).not.toContain("momento de la venta");
+    expect(spanishRefusal).toMatch(/^[^.]+\.$/);
   });
 
   it("drops the refusal when a refresh after the menu is fixed succeeds", async () => {
