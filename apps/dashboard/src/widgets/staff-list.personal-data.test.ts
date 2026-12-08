@@ -41,8 +41,10 @@ async function menuOf(el: StaffList, personId: string): Promise<HTMLElement> {
   return menus.find((menu) => menu.querySelector(`[data-test=edit-${personId}]`))!;
 }
 
-function buttonIds(menu: HTMLElement): (string | null)[] {
-  return [...menu.querySelectorAll("wt-button")].map((button) => button.getAttribute("data-test"));
+function actionIds(menu: HTMLElement): (string | null)[] {
+  return [...menu.querySelectorAll("a, wt-button")].map((action) =>
+    action.getAttribute("data-test"),
+  );
 }
 
 function downloadButton(menu: HTMLElement, personId: string): HTMLElement | null {
@@ -57,14 +59,14 @@ describe("staff-list: download their data", () => {
       people,
     });
 
-    expect(buttonIds(await menuOf(el, "p1"))).toEqual([
+    expect(actionIds(await menuOf(el, "p1"))).toEqual([
       "edit-p1",
       "reset-login-p1",
       "reset-pin-p1",
       "download-data-p1",
       "disable-p1",
     ]);
-    expect(buttonIds(await menuOf(el, "p2"))).toEqual([
+    expect(actionIds(await menuOf(el, "p2"))).toEqual([
       "edit-p2",
       "reset-login-p2",
       "reset-pin-p2",
@@ -84,7 +86,7 @@ describe("staff-list: download their data", () => {
 
       const menu = await menuOf(el, "p1");
       expect(downloadButton(menu, "p1")).toBe(null);
-      expect(buttonIds(menu)).toEqual(
+      expect(actionIds(menu)).toEqual(
         canAdminister ? ["edit-p1", "reset-login-p1", "reset-pin-p1", "disable-p1"] : ["edit-p1"],
       );
     },
@@ -96,7 +98,7 @@ describe("staff-list: download their data", () => {
       people,
     });
 
-    expect(buttonIds(await menuOf(el, "p1"))).toEqual(["edit-p1", "download-data-p1"]);
+    expect(actionIds(await menuOf(el, "p1"))).toEqual(["edit-p1", "download-data-p1"]);
   });
 
   it("a press dispatches one download-person-data event and no person-action", async () => {

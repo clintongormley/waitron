@@ -88,6 +88,7 @@ export const dashboardPath: UrlPathConfig = {
     },
     "set-menus": { setMenu: "menu", view: "view" },
     units: { view: "view", unit: "unit" },
+    staff: { person: "person" },
     courses: { course: "course", names: "names" },
     extras: { list: "list" },
     options: { list: "list", [optionEditor]: optionEditor },

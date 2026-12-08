@@ -122,6 +122,7 @@ import "./screens/set-menus-screen.js";
 import { UnitsAddress } from "./screens/units-address.js";
 import "./screens/units-screen.js";
 import { CoursesAddress } from "./screens/courses-address.js";
+import { StaffAddress } from "./screens/staff-address.js";
 import "./screens/courses-screen.js";
 import "./screens/department-receipt-editor.js";
 import "./screens/appearance-screen.js";
@@ -2958,13 +2959,16 @@ export class DashboardApp extends LitElement {
     ],
     leave: {
       isDirty: () =>
+        Boolean(this.renderRoot.querySelector("dashboard-staff-screen")?.blocksNavigation()) ||
         Boolean(this.#activeScreens.get(this.screen)?.handle.blocksNavigation?.()) ||
         this.leave.coordinator.isDirty(),
       request: async (proceed, signal, destination) => {
         const menus = this.renderRoot.querySelector("dashboard-menus-screen");
         const pendingSave = menus?.pendingMenuSave;
         if (pendingSave) await pendingSave;
-        const screenWrite = this.#activeScreens.get(this.screen)?.handle.blocksNavigation?.();
+        const screenWrite =
+          this.renderRoot.querySelector("dashboard-staff-screen")?.blocksNavigation() ??
+          this.#activeScreens.get(this.screen)?.handle.blocksNavigation?.();
         if (screenWrite === true) return "busy";
         if (screenWrite) await screenWrite;
         const next = new URL(destination);
@@ -3007,6 +3011,7 @@ export class DashboardApp extends LitElement {
 
   readonly #unitsAddress = new UnitsAddress(this.#url);
   readonly #coursesAddress = new CoursesAddress(this.#url);
+  readonly #staffAddress = new StaffAddress(this.#url);
 
   #departingViewQuery(destination: ScreenId): readonly string[] {
     return destination === this.screen
@@ -3788,6 +3793,8 @@ export class DashboardApp extends LitElement {
         ></dashboard-access-roles-screen>`;
       case "staff":
         return html`<dashboard-staff-screen
+          .address=${this.#staffAddress}
+          .canReadPerson=${this.#sessionPermissions.includes("person.manage")}
           .venueCountry=${this.#venueCountry}
           .viewerPermissions=${this.#sessionPermissions}
           .viewerRoleIds=${this.#sessionRoleIds}

@@ -1,7 +1,7 @@
 import { LitElement, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
-import { rowActionTail, type DataTableColumn } from "@waitron/ui";
+import { itemEditLink, rowActionTail, type DataTableColumn } from "@waitron/ui";
 import type { TableReadError } from "@waitron/ui/src/components/wt-data-table-message.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
@@ -10,9 +10,11 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { accessRoleName, statusName } from "../i18n/domain.js";
 import type { AccessRole, PersonSummary } from "../api/staff-api.js";
 
-const personKey = (person: PersonSummary): string => person.personId;
+import { staffPersonHref } from "../screens/staff-address.js";
 
-/** A row click passes its row's button, which the edit dialog hands focus back to on close. */
+const personKey = (person: PersonSummary): string => person.personId;
+const personHref = (person: PersonSummary): string => staffPersonHref(person.personId);
+
 export interface EditPersonDetail {
   personId: string;
   opener?: HTMLElement;
@@ -32,11 +34,6 @@ export class StaffList extends LitElement {
   @property({ attribute: false }) downloadingPersonId: string | null = null;
   @property() searchTerm = "";
   @property() emptyMessage?: string;
-
-  #edit(event: Event, personId: string): void {
-    event.stopPropagation();
-    this.#emitEdit({ personId });
-  }
 
   #emitEdit(detail: EditPersonDetail): void {
     this.dispatchEvent(
@@ -146,12 +143,17 @@ export class StaffList extends LitElement {
         pinned: "end",
         cell: (person) => html`
           <wt-row-actions label=${`${t("staff.actions")}: ${person.displayName}`}>
-            <wt-button
-              icon="menu-edit"
-              data-test="edit-${person.personId}"
-              @click=${(event: Event) => this.#edit(event, person.personId)}
-              >${t("action.edit_dialog")}</wt-button
-            >
+            ${itemEditLink({
+              href: personHref(person),
+              test: `edit-${person.personId}`,
+              disabled: false,
+              content: t("action.edit_dialog"),
+              open: (link) => {
+                const menu = link.closest("wt-row-actions")!;
+                menu.hide();
+                this.#emitEdit({ personId: person.personId, opener: menu });
+              },
+            })}
             ${this.#action(person, "reset-login", "menu-reset-login", t("person.reset_login"))}
             ${this.#action(person, "reset-pin", "menu-reset-pin", t("person.reset_pin"))}
             ${
@@ -251,6 +253,7 @@ export class StaffList extends LitElement {
         .searchTerm=${this.searchTerm}
         .columns=${this.#columns()}
         .rowKey=${personKey}
+        .rowHref=${personHref}
         .rowClick=${(person: PersonSummary, opener: HTMLElement) =>
           this.#emitEdit({ personId: person.personId, opener })}
         .rowClickLabel=${(person: PersonSummary) => `${t("action.edit")}: ${person.displayName}`}
