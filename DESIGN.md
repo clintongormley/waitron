@@ -599,9 +599,16 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 
 ### Device, box and printer names
 
-- **Rule:** the name as saved. A switched-off printer: `<name> (Disabled)` / `<name> (Desactivada)`
-  (`printerLabel`). The machine is "box" in English and "servidor" in Spanish.
-- **Owner decision:** the word, 22 Nov 2026 (root `CLAUDE.md` §3); the rest none recorded.
+- **Rule:** the name as saved. In a list of printers, the name is followed by muted text: the
+  printer's paper (`58 mm`, `80 mm`, `A4`, `Letter` / `Carta`, or `receipt paper` /
+  `papel de ticket` where only that is known) and, when it cannot print now, `switched off` /
+  `desactivada` or `busy` / `ocupada`, joined by a spaced middle dot: `80 mm · switched off`
+  (`printerDetail`, `packages/ui/src/printer-detail.ts`). A device's lists leave out printers
+  that are not on its profile. The machine is "box" in English and "servidor" in Spanish.
+- **Owner decision:** the printer line, 8 Dec 2026 15:01, "Land; build PRs 2–5 alike"
+  (`~/waitron-campaign-shared/desk/done/20261208-0800-a-5562-printer-line.md`); printers off the
+  profile left out, 8 Dec 2026 21:09 (`…/desk/done/20261208-2104-a-a1812-look-5619.md`); the word
+  box, 22 Nov 2026 (root `CLAUDE.md` §3); the name as saved, none recorded.
 
 ### Invoice and document numbers
 
