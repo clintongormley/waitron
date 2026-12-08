@@ -3713,8 +3713,8 @@ describe("provision refusals that need a fiscal test", () => {
     provisionRequest(el);
     await flush(el);
     const screen = await screenHost(el, "fiscal-test");
-    expect(screen.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
-      "Run an accepted fiscal test before activating production.",
+    expect(screen.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
+      "Production could not be activated without an accepted fiscal test.",
     );
     expect(screen.shadowRoot!.querySelector("[data-test=continue]")).toBeNull();
     expect(screen.shadowRoot!.querySelector("[data-test=run]")).not.toBeNull();
@@ -3725,8 +3725,8 @@ describe("provision refusals that need a fiscal test", () => {
     const el = await mountSetupApp(stubApi({ provision }));
     provisionRequest(el);
     await flush(el);
-    expect(await screenText(el, "fiscal-test", "[role=alert]")).toContain(
-      "Run an accepted fiscal test before activating production.",
+    expect(await screenText(el, "fiscal-test", "[role=alert]")).toBe(
+      "Production could not be activated without an accepted fiscal test.",
     );
     goto(el, "review");
     await el.updateComplete;
@@ -4460,7 +4460,7 @@ describe("restore, configuration and fiscal-test outcomes", () => {
     await flush(el);
     const screen = await screenHost(el, "fiscal-test");
     expect(screen.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
-      "The fiscal test could not run. Check the connection and try again.",
+      "Request unsuccessful, please try again.",
     );
     const run = screen.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
       "[data-test=run]",
@@ -4476,7 +4476,7 @@ describe("restore, configuration and fiscal-test outcomes", () => {
     fiscalTestRequest(el);
     await flush(el);
     expect(await screenText(el, "fiscal-test", "[role=alert]")).toBe(
-      "The fiscal test could not run. Check the connection and try again.",
+      "Request unsuccessful, please try again.",
     );
     goto(el, "review");
     await el.updateComplete;
