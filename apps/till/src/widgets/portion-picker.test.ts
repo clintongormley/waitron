@@ -544,7 +544,7 @@ describe("till-portion-picker's mark", () => {
     await el.updateComplete;
 
     expect(mark(el, "c1")).toBe("Held · Mains");
-    expect(tick(el, "c1").closest("label")!.textContent).toContain("Held · Mains");
+    expect(q(el, '[data-pick-row="c1"] .name')!.textContent).toMatch(/Caña\s+Held · Mains/);
     expect(page.getByRole("checkbox", { name: /Caña\s+Held · Mains/ }).element()).toBe(
       tick(el, "c1"),
     );
@@ -559,38 +559,31 @@ describe("till-portion-picker's mark", () => {
   });
 
   it.each(["checkbox", "quantity"] as const)(
-    "starts a %s row's wrapped mark under the dish's name, and keeps its gap beside it",
+    "shows a neutral Held badge in a %s row",
     async (mode) => {
       const { el } = await picker(BEERS.slice(0, 1));
       if (mode === "quantity") el.setAttribute("mode", "quantity");
-      el.style.display = "block";
-      el.style.width = "390px";
-      el.markOf = () => "With Soup and Hake";
+      el.markOf = () => "Held · Mains";
       await el.updateComplete;
-      const name = q(el, '[data-pick-row="c1"] .name')!;
-      const chip = q(el, 'wt-lozenge[tone="current"][data-pick-mark="c1"]')!;
-      expect(chip).not.toBeNull();
-      expect(chip.textContent?.trim()).toBe("With Soup and Hake");
-      const probe = document.createElement("div");
-      probe.style.inlineSize = "var(--wt-space-2)";
-      el.shadowRoot!.append(probe);
-      const gap = probe.getBoundingClientRect().width;
-      const words = document.createRange();
-      words.selectNodeContents(name);
-      words.setEndBefore(chip);
-      expect(chip.getBoundingClientRect().left - words.getBoundingClientRect().right).toBeCloseTo(
-        gap,
-        0,
+
+      const badge = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-lozenge"]>(
+        'wt-lozenge[data-pick-mark="c1"]',
       );
-      el.style.width = "160px";
-      await el.updateComplete;
-      expect(chip.hasAttribute("wrap")).toBe(true);
-      expect(chip.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-        words.getBoundingClientRect().bottom - 1,
-      );
-      expect(chip.getBoundingClientRect().left).toBeCloseTo(name.getBoundingClientRect().left, 0);
+      expect(badge?.tone).toBe("neutral");
+      expect(badge?.textContent?.trim()).toBe("Held · Mains");
     },
   );
+
+  it("names the held status on Move dishes count controls", async () => {
+    const { el } = await picker(BEERS);
+    el.setAttribute("mode", "quantity");
+    el.markOf = () => "Held · Mains";
+    await el.updateComplete;
+
+    expect(
+      page.getByRole("button", { name: "Increase Caña, Held · Mains, 4 on the bill" }).element(),
+    ).toBeInstanceOf(HTMLButtonElement);
+  });
 
   it("marks a whole bill's row too", async () => {
     const { el } = await picker(BEERS);

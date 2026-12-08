@@ -3104,7 +3104,7 @@ describe("A803 split: a read and a selected bill", () => {
   });
 });
 
-describe("Split a table's mark on a set menu", () => {
+describe("Split a table's set-menu details", () => {
   it("names the dishes it moves with, so two of the same can be told apart", async () => {
     const daily = { name: "Daily", productId: "daily", menuItemId: "offer-daily" };
     const held = (setMenuLineId: string, ...lineIds: string[]) =>
@@ -3165,11 +3165,13 @@ describe("Split a table's mark on a set menu", () => {
         mark.dataset.pickMark,
         mark.textContent!.trim(),
       ]),
-    ).toEqual([
-      ["d1", "With soup and hake"],
-      ["d2", "With salad"],
-      ["salad", t("table.group_held")],
-    ]);
+    ).toEqual([["salad", t("table.group_held")]]);
+    expect(picker.shadowRoot!.querySelector('[data-pick-row="d1"] .extra')?.textContent).toBe(
+      "With soup and hake",
+    );
+    expect(picker.shadowRoot!.querySelector('[data-pick-row="d2"] .extra')?.textContent).toBe(
+      "With salad",
+    );
   });
 });
 

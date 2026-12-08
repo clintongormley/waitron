@@ -111,6 +111,7 @@ export class TillSplitPicker extends LitElement {
   @property({ attribute: false }) nameOf: (line: TabLine) => string = (line) => line.name ?? "";
   /** Words to mark a dish with; empty for none. */
   @property({ attribute: false }) markOf: (line: TabLine) => string = () => "";
+  @property({ attribute: false }) contentsOf: (line: TabLine) => string = () => "";
   @property({ attribute: false }) money: (amount: string) => string = (amount) => amount;
 
   /** Waits for the row, which replaces the bill's dishes in the draw a read has just asked for. */
@@ -248,6 +249,7 @@ export class TillSplitPicker extends LitElement {
       .whole=${tick === "all"}
       .nameOf=${this.nameOf}
       .markOf=${this.markOf}
+      .contentsOf=${this.contentsOf}
       .money=${this.money}
       @portion-picks=${(event: CustomEvent<{ picks: string[] }>) => {
         event.stopPropagation();

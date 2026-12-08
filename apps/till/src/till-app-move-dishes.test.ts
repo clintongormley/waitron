@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { formatMoney, type BillSetMenuState, type PendingDiscountView } from "@waitron/shared";
 import type { PartyBill } from "./api/floor-api.js";
 import type { BillBalance } from "./api/payments-api.js";
@@ -366,7 +366,7 @@ describe("set menus in Move dishes", () => {
     const row = (id: string) => picker.shadowRoot!.querySelector(`[data-pick-row="${id}"]`)!;
     const details = (id: string) => row(id).querySelector(".extra")!.textContent;
     expect(details("sent-sirloin")).toBe("Daily menu · Sent · 1 on the bill");
-    expect(details("daily-1")).toBe("1 on the bill");
+    expect(details("daily-1")).toBe("With Sirloin · 1 on the bill");
     expect(details("loose")).toBe("1 on the bill");
     const parts = [...row("sent-sirloin").querySelectorAll(".extra > *")];
     expect(parts.map((part) => [part.textContent, getComputedStyle(part).display])).toEqual([
@@ -374,7 +374,10 @@ describe("set menus in Move dishes", () => {
       ["Sent ·", "inline-block"],
       ["1 on the bill", "inline-block"],
     ]);
-    expect(row("daily-1").querySelector("[data-pick-mark]")!.textContent).toBe("With Sirloin");
+    expect(row("daily-1").querySelector("wt-lozenge")).toBeNull();
+    expect(
+      page.getByRole("group", { name: "Daily menu, With Sirloin, 1 on the bill" }).element(),
+    ).toBeInstanceOf(HTMLElement);
     expect(
       picker.shadowRoot!.querySelector<HTMLElement & { label: string }>(
         '[data-pick="sent-sirloin"]',
@@ -541,8 +544,10 @@ describe("set menus in Move dishes", () => {
     await picker.updateComplete;
     expect(picker.shadowRoot!.querySelectorAll('[data-pick-row$="sirloin"]')).toHaveLength(2);
     expect(
-      [...picker.shadowRoot!.querySelectorAll("[data-pick-mark]")].map((mark) => mark.textContent),
-    ).toEqual(["With Sirloin", "With Sirloin"]);
+      [...picker.shadowRoot!.querySelectorAll('[data-pick-row^="daily-"] .extra')].map(
+        (detail) => detail.textContent,
+      ),
+    ).toEqual(["With Sirloin · 1 on the bill", "With Sirloin · 1 on the bill"]);
 
     move.order.currentOrders = null;
     await move.order.updateComplete;

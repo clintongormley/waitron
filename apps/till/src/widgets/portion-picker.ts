@@ -22,12 +22,8 @@ import { trimQuantity } from "./dish-format.js";
 import { dotPartStyles, dotParts } from "./dot-parts.js";
 import { optionAnswers } from "./option-snapshot.js";
 
-/** A dish's name, followed by its mark when it has one. */
 function marked(name: string, mark: string, id: string): TemplateResult | string {
-  return mark === ""
-    ? name
-    : html`<span class="marked">${name}</span
-        ><wt-lozenge tone="current" wrap data-pick-mark=${id}>${mark}</wt-lozenge>`;
+  return mark === "" ? name : html`${name} <wt-lozenge data-pick-mark=${id}>${mark}</wt-lozenge>`;
 }
 
 /** The picker's ticks: the bill header beside a row of them draws the same box. */
@@ -138,11 +134,6 @@ export class TillPortionPicker extends LitElement {
         flex: 1;
         overflow-wrap: anywhere;
       }
-      /* The gap trails the name rather than leading the mark, so a mark that wraps starts under
-         the name. */
-      .marked {
-        margin-inline-end: var(--wt-space-2);
-      }
       .extra {
         display: block;
         color: var(--wt-color-text-muted);
@@ -181,6 +172,7 @@ export class TillPortionPicker extends LitElement {
   @property({ attribute: false }) nameOf: (line: TabLine) => string = (line) => line.name ?? "";
   /** Words to mark a dish with, such as what it is waiting for; empty for none. */
   @property({ attribute: false }) markOf: (line: TabLine) => string = () => "";
+  @property({ attribute: false }) contentsOf: (line: TabLine) => string = () => "";
   /** The set menu a dish belongs to, leading its details in quantity mode; empty for none. */
   @property({ attribute: false }) menuOf: (line: TabLine) => string = () => "";
   @property({ attribute: false }) money: (amount: string) => string = (amount) => amount;
@@ -238,12 +230,15 @@ export class TillPortionPicker extends LitElement {
     const stepped = row.counted && count > 0 && !this.whole;
     const off = row.blocked !== null && (count === 0 || this.whole);
     const look = row.blocked?.reason === "presented" ? "pale" : this.whole ? "quiet" : "";
-    const dish = this.#what(row.members[0]!);
+    const line = row.members[0]!;
+    const dish = this.#what(line);
+    const contents = this.contentsOf(line);
+    const mark = contents === "" ? this.markOf(line) : "";
     const extras = row.extras.map((extra) => this.#what(extra));
-    const name = [dish, ...extras].join(", ");
+    const details = contents === "" ? extras : [contents, ...extras];
+    const name = [mark === "" ? dish : `${dish}, ${mark}`, ...details].join(", ");
     const reason = this.#reason(row);
     const reasonId = `pick-reason-${id}`;
-    const mark = this.markOf(row.members[0]!);
     const amount = toScale(
       multiplyDecimal(decimal(row.each), decimal(String(count > 0 ? count : row.members.length))),
       MONEY_SCALE,
@@ -260,7 +255,7 @@ export class TillPortionPicker extends LitElement {
           @change=${() => this.#emit(this.#toggled(row))}
         />
         <span class="name"
-          >${marked(dish, mark, id)}${extras.map((extra) => html`<span class="extra">${extra}</span>`)}</span
+          >${marked(dish, mark, id)}${details.map((detail) => html`<span class="extra">${detail}</span>`)}</span
         >
         ${
           row.counted && !stepped
@@ -323,9 +318,11 @@ export class TillPortionPicker extends LitElement {
     const line = row.members[0]!;
     const count = pickedCount(row, this.picks);
     const name = this.#what(line);
-    const mark = this.markOf(line);
+    const contents = this.contentsOf(line);
+    const mark = contents === "" ? this.markOf(line) : "";
     const reason = this.#reason(row);
     const details = [
+      contents,
       this.menuOf(line),
       ...optionAnswers(line.optionSnapshots, { reads: "staff" }),
       ...row.extras.map((extra) => this.#what(extra)),
@@ -342,7 +339,7 @@ export class TillPortionPicker extends LitElement {
       </div>
       <wt-stepper
         data-pick=${line.id}
-        .label=${[name, ...details].join(", ")}
+        .label=${[mark === "" ? name : `${name}, ${mark}`, ...details].join(", ")}
         .value=${live(count)}
         .max=${row.limit}
         .decreaseLabel=${(dish: string) => `${t("basket.decrease")} ${dish}`}

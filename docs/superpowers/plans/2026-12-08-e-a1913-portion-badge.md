@@ -5,20 +5,20 @@ When staff move dishes or split a table, the labels beside a dish use the same b
 ## Current design
 
 - Move dishes follows frame `h`, panel 3, and [till redesign §6 and §14.4](../specs/2026-11-26-till-handheld-redesign-design.md), approved 26 Nov. Split follows `2026-12-01-floor-menu/split.html` and [the floor plan fit and swipe spec §8](../specs/2026-12-01-till-floor-plan-fit-swipe-design.md#8-splitting-a-join-owner), approved 1 Dec. Its dish rows use the existing split picker on main where the drawing stops.
-- The badge follows `2026-12-02-badges/option-pills-A.png` and [one-of-each Round 4](../specs/2026-12-02-one-of-each-ui-design.md#round-4--status-badges-a1802), approved 2 Dec. Round 4 records the owner's choice, “A: soft tint (Recommended)”. The [current badge rule](../../../DESIGN.md#status-badges) allows wrapping where the screen needs it. Here the set-menu list needs every dish name to stay visible.
+- The badge follows `2026-12-02-badges/option-pills-A.png` and [one-of-each Round 4](../specs/2026-12-02-one-of-each-ui-design.md#round-4--status-badges-a1802), approved 2 Dec. Round 4 records the owner's choice, “A: soft tint (Recommended)”. Held uses the neutral badge under [Status badges](../../../DESIGN.md#status-badges), as the order's approved `sm-ab` panels 2–3 show (27 Nov).
+- Frame `h` and `sm-ab` show details as muted text. The watcher's 8 Dec 03:31 note after Lane P's read replaces the earlier instruction to keep the blue tint and sets this treatment for the two pickers.
 
 ## Pieces used
 
-- `packages/ui/src/components/wt-lozenge.ts` draws the badge. Use `wrap` and keep the existing blue tint through `current` for this reuse cut, as the watcher cleared on 8 Dec at 03:08. Round 4 would draw Held in grey as a plain fact and leave plain-text details as text. Lane P has that treatment question.
-- `apps/till/src/widgets/portion-picker.ts` owns the dish name, quantity, amounts, row layout, checkboxes and existing `wt-stepper` and `wt-button`. `split-picker.ts` and `till-table-order-move-panel.ts` share that picker. The till’s existing `#pickMark` supplies the translated words and dish names. Dish selection, counts, destinations, the quantity stepper’s accessible name and the other A1913 duplicates are outside this cut.
+- `packages/ui/src/components/wt-lozenge.ts` draws Held. `apps/till/src/widgets/portion-picker.ts` supplies the existing muted detail line, dish name, quantity, amounts, row layout, checkboxes, `wt-stepper` and `wt-button`. `split-picker.ts` and `till-table-order-move-panel.ts` share that picker.
+- The order screen supplies the translated Held words and set-menu contents to each picker. The checkbox and count controls include those words in their accessible names. Dish selection, counts, destinations and the other A1913 duplicates stay outside this cut.
 
 ## Build and checks
 
-1. In `apps/till/src/widgets/portion-picker.test.ts`, replace the local-paint assertion with a check for `wt-lozenge[tone="current"]` carrying the existing mark in both row kinds. Assert that `page.getByRole("checkbox", { name: /Caña\s+Held · Mains/ }).element()` finds the marked tick. Keep the empty, whole-bill and badge placement assertions. At 160 px, check that both row kinds set `wrap`. The shared component test covers wrapping. Run `pnpm --filter @waitron/till exec vitest run src/widgets/portion-picker.test.ts` and see the shared badge assertion fail.
-2. In `scripts/status-badge-styles.test.ts`, let `apps/till/src/widgets/portion-picker.ts` bypass the early name prefilter and count `.mark` in that file's CSS rules. Run `pnpm exec vitest run scripts/status-badge-styles.test.ts` and see it name the old rule. Other files' generic marks keep their current treatment. Record this one-file addition in the existing Status badges guard paragraph in `docs/developers/design-system.md`.
-3. Import `@waitron/ui/src/components/wt-lozenge.js` in `portion-picker.ts`. Move the text and `data-pick-mark` to the shared badge in `marked`, delete the local paint and keep the same gap from the dish name. Re-run both checks and restore the old span and style in a disposable copy to prove each catches it. Run the existing portion-picker accessibility, Move dishes and split-table snapshot files.
-4. Compare both picker uses in Chromium at 390 px and desktop, English and Spanish, light and dark. Look at row height in Move dishes against frame `h`, a selected row and a long set-menu list. Show the badge beside the approved frame for Lane P.
+1. Check that both picker rows use a neutral badge for Held and that the checkbox and count controls include its text. Check that the set-menu list is plain detail text in both screens and that Move dishes includes it in the count control's accessible name. Run the existing picker, Move dishes and Split browser suites.
+2. Keep the existing one-file extension of `scripts/status-badge-styles.test.ts` that detects the retired `.mark` style. Its deletion control restores the old rule and expects the guard to name it.
+3. Compare both picker uses in Chromium at 390 px and desktop, English and Spanish, light and dark. Show the selected Held row and a long set-menu list beside the approved drawings for Lane P.
 
-Estimate 5 production lines added and 10 removed, with up to 30 test and guard lines changed.
+The 03:31 follow-up touches the shared picker, the order screen and the panels that pass set-menu details through to both views. The normal focused checks and CI apply.
 
-Design rule change: none.
+Design rule change: none, follows Status badges.
