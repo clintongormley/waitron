@@ -37,6 +37,7 @@ import {
   press,
   takeBillPaymentFromDialog,
   resetBillPayDrafts,
+  skipGuestBill,
   shell,
   reviewItems,
   roleOf,
@@ -227,7 +228,8 @@ async function chooseItems(el: TillApp, lineNos: number[]): Promise<void> {
   for (const lineNo of lineNos) await pressPayDish(el, lineNo);
 }
 
-/** Pay > Items on the printed bill wo-4: its Pay opens the Pay window. */
+/** Pay > Items on the printed bill wo-4: its Pay opens the Pay window, past the guest's
+ * bill a printed bill shows first at a tips venue. */
 async function choosePrintedItems(el: TillApp, lineNos: number[]): Promise<void> {
   const order = await openTable(el);
   if (order.orderId !== "wo-4") {
@@ -236,6 +238,7 @@ async function choosePrintedItems(el: TillApp, lineNos: number[]): Promise<void>
   }
   order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
   await flush(el);
+  await skipGuestBill(el);
   await choosePayWay(el, "items");
   for (const lineNo of lineNos) await pressPayDish(el, lineNo);
 }
