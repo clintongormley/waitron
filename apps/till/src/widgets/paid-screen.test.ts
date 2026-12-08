@@ -89,7 +89,14 @@ async function inPhoneFont(el: TillPaidScreen): Promise<void> {
   onTestFinished(() => void document.fonts.delete(face));
   el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
   placeGlyphsFractionally(root(el));
+  const buttons = [...root(el).querySelectorAll<WtButton>("wt-button")];
+  for (const button of buttons) placeGlyphsFractionally(button.shadowRoot!);
   await measured();
+  for (const button of buttons) {
+    const control = button.shadowRoot!.querySelector("button")!;
+    expect(getComputedStyle(control).fontFamily).toBe(PHONE_FONT);
+    expect(getComputedStyle(control).textRendering).toBe("geometricprecision");
+  }
 }
 
 const footer = (el: TillPaidScreen) =>
@@ -278,6 +285,7 @@ describe("till-paid-screen", () => {
       inlineSize: "420px",
     });
     await inPhoneFont(el);
+    expect(footer(el).getBoundingClientRect().width).toBe(420);
     const box = (selector: string) => root(el).querySelector(selector)!.getBoundingClientRect();
     await expect.poll(() => box(".slip").top).toBeLessThan(box("[data-pay-next]").bottom);
     expect(box(".slip").width).toBeLessThanOrEqual(thirdOfFoot(el) + 0.5);
@@ -309,6 +317,9 @@ describe("till-paid-screen", () => {
     words.setStart(label, label.data.indexOf("Cobrar"));
     words.setEnd(label, label.data.indexOf("·") + 1);
     expect(new Set([...words.getClientRects()].map((line) => Math.round(line.top))).size).toBe(1);
+    const slip = root(el).querySelector(".slip")!.getBoundingClientRect();
+    expect(slip.left).toBeGreaterThanOrEqual(next.getBoundingClientRect().right);
+    expect(slip.top).toBeLessThan(next.getBoundingClientRect().bottom);
   });
 
   it.each([
