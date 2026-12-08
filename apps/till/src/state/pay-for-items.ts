@@ -48,18 +48,20 @@ function wholeLine(line: PayLine, units: number): boolean {
   return line.unitTotal === null || units === Number(line.quantity);
 }
 
-/** The choice for `picks` (units by line number): every line of the bill picked whole is the whole
- * bill, paid as today, with the bill's own invoice; otherwise the items carry `invoice`. */
+/** The choice for `picks` (units by line number): every line of the bill with something left on it
+ * picked whole is the whole bill, paid as today, with the bill's own invoice; otherwise the items
+ * carry `invoice`. */
 export function itemsChoiceOf(
   lines: readonly PayLine[],
   picks: ReadonlyMap<number, number>,
   invoice?: ItemsInvoice,
 ): PayChoice {
-  const everyLine = lines.every((line) => {
+  const owing = lines.filter((line) => !owesNothing(line));
+  const everyLine = owing.every((line) => {
     const units = picks.get(line.lineNo);
     return units !== undefined && wholeLine(line, units);
   });
-  if (lines.length > 0 && everyLine) return { kind: "whole" };
+  if (owing.length > 0 && everyLine) return { kind: "whole" };
   return {
     kind: "items",
     picks: lines.flatMap((line) => {

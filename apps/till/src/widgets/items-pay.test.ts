@@ -215,3 +215,17 @@ it("A1762: a refreshed bill drops a pick on a row now free and keeps the picks s
     [3, 1],
   ]);
 });
+
+it("A1762: ticking every row still to pay beside a free one pays the whole bill", async () => {
+  const halfFree = picker([croquette(1, "0.00"), croquette(2)]);
+  await halfFree.row(2).updateComplete;
+  await userEvent.click(halfFree.row(2).shadowRoot!.querySelector("input")!);
+  expect(halfFree.choice()).toEqual({ kind: "whole" });
+
+  const twoPaying = picker([croquette(3), croquette(4)]);
+  await twoPaying.row(4).updateComplete;
+  await userEvent.click(twoPaying.row(4).shadowRoot!.querySelector("input")!);
+  expect(twoPaying.choice()).toEqual({ kind: "items", picks: [{ lineNo: 4, lineId: "line-4" }] });
+
+  expect(itemsChoiceOf([croquette(5, "0.00")], new Map())).toEqual({ kind: "items", picks: [] });
+});
