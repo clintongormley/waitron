@@ -83,7 +83,14 @@ describe("dashboard-alerts-screen", () => {
     ["ca-ES-valencia", "Busca avisos oberts"],
   ])("localises the open Alerts list in %s", async (locale, search) => {
     setLocale(locale);
-    const alert: AlertView = { ...ongoing, severity: "notice" };
+    const alert: AlertView = {
+      ...open,
+      code: "fiscal.registro_rechazado",
+      params: {},
+      severity: "notice",
+      area: "fiscal",
+      source: "fiscal_filing",
+    };
     const listAlerts = vi.fn().mockResolvedValue({ visible: true, alerts: [alert] });
     const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {
       api: stubApi({ listAlerts }),
@@ -99,8 +106,10 @@ describe("dashboard-alerts-screen", () => {
     const table = el.shadowRoot!.querySelector("[data-test=open-alerts-table]")!.shadowRoot!;
     expect.soft(tableSearchInput(table).placeholder).toBe(search);
     const row = rows(el, "open-alerts-table")[0]!;
-    expect.soft(row.textContent).toContain("Informació");
-    expect(row.querySelector('[part="alert-area"]')!.textContent).toBe("Còpies de seguretat");
+    expect
+      .soft(row.querySelector('[part="alert-message"]')!.textContent)
+      .toContain("Informació · Enviament fiscal");
+    expect(row.querySelector('[part="alert-area"]')!.textContent).toBe("Enviament fiscal");
   });
 
   it("shows open alerts on the Open tab, with wording, and records the tab in the URL", async () => {

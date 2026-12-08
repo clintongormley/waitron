@@ -8,6 +8,7 @@ export const GENERIC_ALERT = {
   en: "Something needs attention",
   es: "Algo requiere atención",
   "ca-ES": "Alguna cosa requereix atenció",
+  "ca-ES-valencia": "Alguna cosa requerix atenció",
 };
 
 export const TABLE_NO_MATCHES = {

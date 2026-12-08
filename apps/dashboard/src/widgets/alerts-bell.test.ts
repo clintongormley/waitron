@@ -78,7 +78,10 @@ const q = (el: AlertsBell, sel: string) => el.shadowRoot!.querySelector<HTMLElem
 const qa = (el: AlertsBell, sel: string) => [...el.shadowRoot!.querySelectorAll<HTMLElement>(sel)];
 
 describe("dashboard-alerts-bell", () => {
-  it.each(["ca-ES", "ca-ES-valencia"])("localises unknown alert details in %s", async (locale) => {
+  it.each([
+    ["ca-ES", "Alguna cosa requereix atenció"],
+    ["ca-ES-valencia", "Alguna cosa requerix atenció"],
+  ])("localises unknown alert details in %s", async (locale, fallback) => {
     setLocale(locale);
     const alert = { ...event("unknown", "notice"), code: "example.unknown", area: "backup" };
     const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", { alerts: [alert] });
@@ -90,10 +93,11 @@ describe("dashboard-alerts-bell", () => {
       .soft(q(el, "[data-test=alerts-see-all]")!.textContent!.trim())
       .toBe("Mostra tots els avisos");
     expect.soft(q(el, "[data-test=alert-handle]")!.textContent!.trim()).toBe("Marca com a resolt");
-    const item = q(el, "[data-test=alert-item]")!.textContent!.replace(/\s+/g, " ");
-    expect.soft(item).toContain("Alguna cosa requereix atenció");
-    expect.soft(item).toContain("Informació · Còpies de seguretat");
-    expect(item).toContain(alert.code);
+    const item = q(el, "[data-test=alert-item]")!;
+    expect.soft(item.firstElementChild!.textContent).toBe(fallback);
+    const text = item.textContent!.replace(/\s+/g, " ");
+    expect.soft(text).toContain("Informació · Còpies de seguretat");
+    expect(text).toContain(alert.code);
   });
 
   it("names the bell in the singular when one alert is open", async () => {
