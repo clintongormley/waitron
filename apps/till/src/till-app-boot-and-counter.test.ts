@@ -459,8 +459,8 @@ describe("the POS presentation", () => {
 
 describe("till-app session activity", () => {
   it.each([
-    [["act-as-kds", "run-the-pass"], true],
-    [["act-as-kds"], false],
+    [["prepare-orders", "run-the-pass"], true],
+    [["prepare-orders"], false],
   ] as const)(
     "opens an enrolled pass screen without asking for a station (%j)",
     async (capabilities, runsPass) => {
@@ -811,7 +811,7 @@ describe("till-app session activity", () => {
           ...till,
           locale,
           formFactor: "kds",
-          capabilities: ["act-as-kds", "run-the-pass"],
+          capabilities: ["prepare-orders", "run-the-pass"],
         }),
         getDeviceIdentity,
         getDevicePassBoard: vi.fn().mockResolvedValue(board),
@@ -7205,14 +7205,14 @@ it.each([
   },
 );
 
-it.each([false, true])("direct Kitchen mount requires act-as-kds (%s)", async (allowed) => {
+it("direct Kitchen mounts the configured station and omits the sign-in header", async () => {
   const board = { stations: [] };
   const getDeviceStationScreen = vi.fn().mockResolvedValue(board);
   const { el } = await mountApp({
     getTill: vi.fn().mockResolvedValue({
       ...till,
       formFactor: "kds",
-      capabilities: allowed ? ["act-as-kds"] : [],
+      capabilities: [],
     }),
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "fixed-kds",
@@ -7227,7 +7227,7 @@ it.each([false, true])("direct Kitchen mount requires act-as-kds (%s)", async (a
   const fixedShell = el.shadowRoot!.querySelector("till-shell")!;
   expect(fixedShell).not.toBeNull();
   expect(fixedShell.shadowRoot!.querySelector("header")).toBeNull();
-  expect(el.shadowRoot!.querySelector("till-station-screen") !== null).toBe(allowed);
+  expect(el.shadowRoot!.querySelector("till-station-screen")).not.toBeNull();
   expect(el.shadowRoot!.querySelector("till-kitchen-screen-notice")).toBeNull();
   expect(el.shadowRoot!.querySelectorAll("till-lock-screen")).toHaveLength(0);
   expect(getDeviceStationScreen).toHaveBeenCalledTimes(1);

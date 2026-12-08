@@ -70,15 +70,16 @@ it.each(["en-GB", "es-ES"])(
           const tab = field.closest("section[slot]")?.getAttribute("slot");
           const name = field.getAttribute("name")!;
           const group = field.closest("[role=group]");
-          const heading = group?.getAttribute("aria-labelledby");
+          const fieldset = field.closest("fieldset");
+          const heading =
+            name === "kitchenScreens"
+              ? fieldset?.getAttribute("aria-labelledby")
+              : group?.getAttribute("aria-labelledby");
           const label =
-            heading &&
-            name !== "capabilities" &&
-            name !== "showNonPassStations" &&
-            name !== "kitchenScreens"
+            heading && name !== "capabilities" && name !== "showNonPassStations"
               ? form.querySelector(`[id="${heading}"]`)?.textContent?.trim()
               : field.matches('input[type="radio"]')
-                ? field.closest("fieldset")?.querySelector("legend")?.textContent?.trim()
+                ? fieldset?.querySelector("legend")?.textContent?.trim()
                 : field.label;
           actual.add(JSON.stringify([name, label, tab]));
           if (field.getAttribute("data-test")?.includes("-every-"))

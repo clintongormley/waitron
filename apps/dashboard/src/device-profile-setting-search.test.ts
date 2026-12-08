@@ -51,6 +51,11 @@ it("resolves offered profile settings passively", async () => {
     { id: "p/+", label: "Counter", path: "/device-profiles/profile/p%2F%2B/view/general" },
   ]);
   expect((await resolve("admittedStaffRoleIds", "who")).map((r) => r.id)).toEqual(["p/+"]);
+  const move = entry("capability.take-orders", "kitchen");
+  expect(move?.labelKey).toBe("device_profiles.kitchen_action.move");
+  expect(await resolve("capability.take-orders", "kitchen")).toEqual([
+    { id: "kds", label: "Kitchen", path: "/device-profiles/profile/kds/view/kitchen" },
+  ]);
   expect((await resolve("stationScreenStations", "kitchen")).map((r) => r.id)).toEqual([
     "kds",
     "monitor",

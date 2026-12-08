@@ -14552,8 +14552,7 @@ export class TillApp extends LitElement {
     >`;
   }
 
-  #kitchenBody(): TemplateResult | typeof nothing {
-    if (!this.capabilities.includes("act-as-kds")) return nothing;
+  #kitchenBody(): TemplateResult {
     return html`
       ${this.kitchenScreenSwitched === undefined ? nothing : html`<p class="switched" role="status" data-screen-switched>${kitchenScreenSwitchedText(this.kitchenScreenSwitched)}</p>`}
       ${this.#kitchenBoard()}
@@ -14588,7 +14587,7 @@ export class TillApp extends LitElement {
           embedded
           .live=${this.#live}
           .api=${this.api}
-          .runsPass=${this.capabilities.includes("run-the-pass")}
+          .runsPass=${this.capabilities.includes("run-the-pass") && this.capabilities.includes("prepare-orders")}
           .deviceMode=${this.deviceMode}
           .deviceName=${this.deviceName}
           .deviceId=${this.deviceId}

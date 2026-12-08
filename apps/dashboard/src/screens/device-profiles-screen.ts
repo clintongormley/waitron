@@ -29,10 +29,11 @@ import { profileDeviceNames } from "../device-profile-used-by.js";
 import { deviceProfilesListStyles, renderDeviceProfilesTable } from "./device-profiles-list.js";
 import {
   KITCHEN_NAVIGATION,
-  renderDeviceProfileKitchenScreens,
+  KITCHEN_ACTIONS,
+  kitchenActionEnabled,
+  kitchenScreenKind,
   renderTillKitchenChoice,
   tillKitchenKind,
-  tillKitchenChoiceStyles,
   type KitchenListsProps,
 } from "../widgets/device-profile-kitchen.js";
 import {
@@ -66,8 +67,6 @@ import type { StringKey } from "../i18n/strings.js";
 import {
   CAPABILITY_FLAGS,
   PURPOSE_CAPABILITIES,
-  PROFILE_ACTIONS,
-  PROFILE_SCREENS,
   isSharedDisplay,
   sharedDisplayMay,
   type CapabilityFlag,
@@ -394,13 +393,8 @@ const FIELD_TAB: Record<EditorField, EditorTab> = {
 
 export function profileSettingTab(field: EditorField, formFactor: FormFactor): EditorTab {
   const tab = FIELD_TAB[field];
-  return tab === "kitchen" && !isSharedDisplay(formFactor) ? "capabilities" : tab;
-}
-export function profileKindListsShown(
-  kind: KitchenScreenKind,
-  screens: ProfileKitchenScreens,
-): boolean {
-  return screens[kind] !== undefined;
+  if (isSharedDisplay(formFactor)) return field === "actions" ? "kitchen" : tab;
+  return tab === "kitchen" ? "capabilities" : tab;
 }
 type ProfileSetting = {
   key: string;
@@ -465,15 +459,17 @@ export const profileSettingFields: readonly ProfileSetting[] = [
     orderingProfile,
   ),
   profileField("admittedStaffRoleIds", "device_profiles.roles", FIELD_TAB.roles, orderingProfile),
-  ...CAPABILITY_FLAGS.filter(sharedDisplayMay).map((flag): ProfileSetting => ({
-    ...profileField(
-      "capabilities",
-      `device_profiles.capability.${flag}`,
-      "capabilities",
-      (p) => !orderingProfile(p),
-    ),
-    key: `capability.${flag}`,
-  })),
+  ...KITCHEN_SCREEN_KINDS.flatMap((kind) =>
+    KITCHEN_ACTIONS[kind].map(({ flag, label }) => ({
+      ...profileField(
+        "capabilities",
+        label,
+        "kitchen",
+        (p, screens) => !orderingProfile(p) && kitchenScreenKind(screens) === kind,
+      ),
+      key: `capability.${flag}`,
+    })),
+  ),
   ...[...TILL_ORDERS, ...TILL_STAFF, ...TILL_ALL_SCREENS, "run-the-pass" as const].map((flag) => ({
     ...profileField(
       "capabilities",
@@ -489,7 +485,7 @@ export const profileSettingFields: readonly ProfileSetting[] = [
     profileField(
       "kitchenScreens",
       tab === "kitchen"
-        ? "device_profiles.kitchen_screens"
+        ? "device_profiles.kitchen_question"
         : "device_profiles.till.kitchen_question",
       tab,
       (p) => (tab === "kitchen" ? !orderingProfile(p) : orderingProfile(p)),
@@ -500,7 +496,7 @@ export const profileSettingFields: readonly ProfileSetting[] = [
         profileSettingTab(fields.stations, p.formFactor) === tab &&
         (orderingProfile(p)
           ? tillKitchenKind(screens, p.capabilities) === kind
-          : profileKindListsShown(kind, screens));
+          : kitchenScreenKind(screens) === kind);
       return [
         ...[
           [fields.stations, "device_profiles.kitchen_stations", "device_profiles.every_station"],
@@ -524,7 +520,7 @@ export const profileSettingFields: readonly ProfileSetting[] = [
         (["pass", "pass_monitor"] as const).some((kind) =>
           orderingProfile(p)
             ? tillKitchenKind(screens, p.capabilities) === kind
-            : profileKindListsShown(kind, screens),
+            : kitchenScreenKind(screens) === kind,
         ),
     ),
   ]),
@@ -568,8 +564,7 @@ const FIELD_TARGET: Record<EditorField, string> = {
   roles: "[data-test=profile-roles] wt-switch",
   actions: "[data-test=profile-actions] wt-switch",
   startingScreen: "[data-test=profile-starting-screen]",
-  kitchenScreens:
-    "[data-test=profile-kitchen-screens], [data-test=profile-kitchen-choice] input:checked",
+  kitchenScreens: "wt-segmented-control[data-test=profile-kitchen-choice]",
   stationScreenStations: "[data-test=profile-station-screen-stations] wt-switch",
   passScreenStations: "[data-test=profile-pass-screen-stations] wt-switch",
   passScreenZones: "[data-test=profile-pass-screen-zones] wt-switch",
@@ -632,7 +627,6 @@ const FIELD_BY_REASON: Record<string, EditorField> = {
 @customElement("dashboard-device-profiles-screen")
 export class DeviceProfilesScreen extends LitElement {
   static override styles = [
-    tillKitchenChoiceStyles,
     profilePurposeStyles,
     baseStyles,
     profileEquipmentStyles,
@@ -688,7 +682,8 @@ export class DeviceProfilesScreen extends LitElement {
         min-inline-size: 0;
         max-inline-size: 420px;
       }
-      .till-capability-columns > div > [role="group"] > .panel-subtitle {
+      .till-capability-columns > div > [role="group"] > .panel-subtitle,
+      [slot="kitchen"] > [role="group"] > .panel-subtitle {
         color: var(--wt-color-text-muted);
         text-transform: uppercase;
         font-size: var(--wt-font-size-sm);
@@ -718,6 +713,9 @@ export class DeviceProfilesScreen extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
+      .kitchen-lead {
+        margin-block: var(--wt-space-2) var(--wt-space-4);
+      }
       .toggles {
         display: flex;
         flex-direction: column;
@@ -735,16 +733,13 @@ export class DeviceProfilesScreen extends LitElement {
         color: var(--wt-color-danger);
         margin: var(--wt-space-2) 0 0;
       }
-      .nested {
+      .kitchen-screen-settings {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-2);
         align-self: stretch;
-        margin-inline-start: var(--wt-space-5);
-        padding-inline-start: var(--wt-space-3);
-        border-inline-start: 1px solid var(--wt-color-border);
       }
-      .nested .field {
+      .kitchen-screen-settings .field {
         margin-bottom: 0;
       }
       .status {
@@ -1205,13 +1200,16 @@ export class DeviceProfilesScreen extends LitElement {
   /** The fields the form draws now, so a refusal about a hidden one goes to the bottom instead. */
   #shownFields(): EditorField[] {
     const kds = !this.#ordering();
+    const selected = kds ? kitchenScreenKind(this.draftKitchenScreens) : this.#tillKitchenKind();
     const listsShown: EditorField[] = KITCHEN_SCREEN_KINDS.flatMap((kind) => {
-      if (kds ? !this.#kindListsShown(kind) : this.#tillKitchenKind() !== kind) return [];
+      if (kind !== selected) return [];
       const { stations, zones } = KIND_FIELDS[kind];
       return zones === null ? [stations] : [stations, zones];
     });
     return FIELDS.filter((field) => {
       if (kds && FIELD_TAB[field] === "equipment") return false;
+      if (kds && field === "actions")
+        return selected !== undefined && KITCHEN_ACTIONS[selected].length > 0;
       if (KITCHEN_LIST_FIELDS.includes(field)) return listsShown.includes(field);
       if (
         ["inactivity", "department", "zones", "startingZone", "roles", "startingScreen"].includes(
@@ -1294,12 +1292,10 @@ export class DeviceProfilesScreen extends LitElement {
         ? [
             { key: "where" as const, label: "device_profiles.where_heading" as const },
             { key: "who" as const, label: "device_profiles.who_heading" as const },
+            { key: "capabilities" as const, label: "device_profiles.tab.capabilities" as const },
+            { key: "equipment" as const, label: "device_profiles.tab.equipment" as const },
           ]
         : [{ key: "kitchen" as const, label: "device_profiles.tab.kitchen" as const }]),
-      { key: "capabilities", label: "device_profiles.tab.capabilities" },
-      ...(this.#ordering()
-        ? [{ key: "equipment" as const, label: "device_profiles.tab.equipment" as const }]
-        : []),
     ];
     return tabs.map(({ key, label }) => ({
       key,
@@ -1695,7 +1691,12 @@ export class DeviceProfilesScreen extends LitElement {
   /** Switching off the screen a profile starts on starts it on the first tab instead. */
   #onCapToggle(event: CustomEvent<{ checked: boolean }>, flag: CapabilityFlag): void {
     event.stopPropagation();
-    if (flag === "run-the-pass" && this.#ordering()) this.#editedPassActions = event.detail.checked;
+    const focused = this.shadowRoot?.activeElement;
+    if (flag === "run-the-pass") {
+      if (this.#ordering()) this.#editedPassActions = event.detail.checked;
+      else if (event.detail.checked && !this.draftCapabilities.includes("prepare-orders"))
+        this.draftCapabilities = [...this.draftCapabilities, "prepare-orders"];
+    }
     this.draftCapabilities = toggleMembership(
       this.draftCapabilities,
       CAPABILITY_FLAGS,
@@ -1705,6 +1706,12 @@ export class DeviceProfilesScreen extends LitElement {
     if (!event.detail.checked && this.draftStartingScreen === flag) this.draftStartingScreen = null;
     this.#clearRefusal("actions", "startingScreen");
     this.#draftScope?.changed();
+    if (flag === "run-the-pass" && focused && focused === event.currentTarget) {
+      void this.updateComplete.then(() => {
+        if (!focused.isConnected)
+          this.renderRoot.querySelector<HTMLElement>(FIELD_TARGET.kitchenScreens)?.focus();
+      });
+    }
   }
 
   #onStartingScreen(event: CustomEvent<{ value: string }>): void {
@@ -1857,14 +1864,12 @@ export class DeviceProfilesScreen extends LitElement {
     this.#draftScope?.changed();
   }
 
-  #onKitchenScreenKind(event: CustomEvent<{ value: string }>): void {
-    event.stopPropagation();
-    const kind = KITCHEN_SCREEN_KINDS.find((kind) => kind === event.detail.value);
+  #chooseKitchenScreen(kind: KitchenScreenKind | undefined): void {
     this.draftKitchenScreens =
       kind === undefined
         ? {}
         : { [kind]: structuredClone(this.#loadedKitchenScreens[kind] ?? EVERY) };
-    this.#clearRefusal("kitchenScreens", ...KITCHEN_LIST_FIELDS);
+    this.#clearRefusal("kitchenScreens", "actions", ...KITCHEN_LIST_FIELDS);
     this.#draftScope?.changed();
   }
 
@@ -2352,10 +2357,6 @@ export class DeviceProfilesScreen extends LitElement {
     });
   }
 
-  #kindListsShown(kind: KitchenScreenKind): boolean {
-    return profileKindListsShown(kind, this.draftKitchenScreens);
-  }
-
   #kitchenLists(kind: KitchenScreenKind, errors: FieldErrors): KitchenListsProps {
     const fields = KIND_FIELDS[kind];
     return {
@@ -2376,18 +2377,33 @@ export class DeviceProfilesScreen extends LitElement {
   }
 
   #renderKitchenScreens(errors: FieldErrors): TemplateResult {
-    const selected = KITCHEN_SCREEN_KINDS.find(
-      (kind) => this.draftKitchenScreens[kind] !== undefined,
-    );
-    return renderDeviceProfileKitchenScreens({
-      selected,
-      error: errors.kitchenScreens ?? "",
-      lists:
-        selected !== undefined && this.#kindListsShown(selected)
-          ? this.#kitchenLists(selected, errors)
-          : undefined,
-      onKind: (event) => this.#onKitchenScreenKind(event),
-    });
+    const selected = kitchenScreenKind(this.draftKitchenScreens);
+    const actions = selected === undefined ? [] : KITCHEN_ACTIONS[selected];
+    return html`<p class="hint kitchen-lead" data-test="kitchen-lead">
+        ${t("device_profiles.kitchen_lead")}
+      </p>
+      ${renderSwitchGroup(
+        "profile-kitchen",
+        t("device_profiles.kitchen_question"),
+        undefined,
+        renderTillKitchenChoice({
+          selected,
+          error: errors.kitchenScreens ?? "",
+          lists: selected === undefined ? undefined : this.#kitchenLists(selected, errors),
+          onKind: (kind) => this.#chooseKitchenScreen(kind),
+          kitchenDisplay: true,
+        }),
+      )}
+      ${
+        actions.length === 0
+          ? nothing
+          : renderSwitchGroup(
+              "profile-actions",
+              t("device_profiles.actions"),
+              errors.actions,
+              actions.map(({ flag, label }) => this.#capabilitySwitch(flag, label)),
+            )
+      }`;
   }
 
   #renderWhere(errors: FieldErrors): TemplateResult {
@@ -2429,37 +2445,24 @@ export class DeviceProfilesScreen extends LitElement {
       name="capabilities"
       label=${t(label)}
       .description=${description}
-      .checked=${this.draftCapabilities.includes(flag)}
+      .checked=${
+        this.#ordering()
+          ? this.draftCapabilities.includes(flag)
+          : kitchenActionEnabled(flag, this.draftCapabilities)
+      }
       @wt-change=${(e: CustomEvent<{ checked: boolean }>) => this.#onCapToggle(e, flag)}
     ></wt-switch>`;
-  }
-
-  #renderCapabilities(errors: FieldErrors): TemplateResult {
-    if (this.#ordering()) return this.#renderTillCapabilities(errors);
-    const actions = PROFILE_ACTIONS.filter(sharedDisplayMay);
-    return html`<div class="capability-columns">
-      ${renderSwitchGroup(
-        "profile-actions",
-        t("device_profiles.actions"),
-        errors.actions,
-        actions.map((flag) => this.#capabilitySwitch(flag)),
-        {
-          test: "actions-hint",
-          text: t("device_profiles.shared_display_actions_hint"),
-        },
-      )}
-      ${renderSwitchGroup(
-        "profile-screens",
-        t("device_profiles.screens"),
-        undefined,
-        PROFILE_SCREENS.map((flag) => this.#capabilitySwitch(flag)),
-      )}
-    </div>`;
   }
 
   #renderTillCapabilities(errors: FieldErrors): TemplateResult {
     const kind = this.#tillKitchenKind();
     const passHelp = t("device_profiles.till.pass_requires_ready");
+    const passActionsStillOn = kind !== "pass" && this.draftCapabilities.includes("run-the-pass");
+    const passSwitch = this.#capabilitySwitch(
+      "run-the-pass",
+      "device_profiles.till.pass_actions",
+      kind === "pass" ? passHelp : "",
+    );
     const switches = (flags: readonly CapabilityFlag[]) =>
       flags.map((flag) => this.#capabilitySwitch(flag, tillCapabilityLabel(flag)));
     return html`${this.#renderStartingScreen(errors, kind)}
@@ -2473,15 +2476,15 @@ export class DeviceProfilesScreen extends LitElement {
             "profile-kitchen",
             t("device_profiles.till.kitchen"),
             undefined,
-            renderTillKitchenChoice({
+            html`${renderTillKitchenChoice({
               selected: kind,
               error: errors.kitchenScreens ?? "",
               lists: kind === undefined ? undefined : this.#kitchenLists(kind, errors),
               onKind: (choice) => this.#chooseTillKitchenKind(choice),
-              passActions: html`${this.#capabilitySwitch("run-the-pass", "device_profiles.till.pass_actions", passHelp)}
+              passActions: html`${passSwitch}
                 <p class="hint" aria-hidden="true">${passHelp}</p>`,
-            }),
-            kind !== "pass" && this.draftCapabilities.includes("run-the-pass")
+            })}${passActionsStillOn ? passSwitch : nothing}`,
+            passActionsStillOn
               ? { test: "stored-pass-actions", text: t("device_profiles.till.stored_pass_actions") }
               : undefined,
           )}
@@ -2573,10 +2576,10 @@ export class DeviceProfilesScreen extends LitElement {
           ${
             ordering
               ? html`<section slot="where">${this.#renderWhere(errors)}</section>
-                  <section slot="who">${this.#renderWho(errors)}</section>`
+                  <section slot="who">${this.#renderWho(errors)}</section>
+                  <section slot="capabilities">${this.#renderTillCapabilities(errors)}</section>`
               : html`<section slot="kitchen">${this.#renderKitchenScreens(errors)}</section>`
           }
-          <section slot="capabilities">${this.#renderCapabilities(errors)}</section>
           ${
             ordering
               ? html`<section slot="equipment">

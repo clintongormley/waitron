@@ -3,6 +3,7 @@ import {
   openNewProfile,
   selectProfileTab,
   profileAction,
+  profileKitchenChoice,
   profilePrinterControl,
   profilePrinterTable,
 } from "../testing/profile-table.js";
@@ -698,20 +699,14 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
       ).not.toBeNull();
       expect(el.scrollWidth).toBeLessThanOrEqual(width);
       await expectNoA11yViolations(host);
-      const monitor = el.shadowRoot!.querySelector<HTMLInputElement>(
-        "[data-test=profile-kitchen-choice-pass_monitor]",
-      )!;
-      const none = el.shadowRoot!.querySelector<HTMLInputElement>(
-        "[data-test=profile-kitchen-choice-none]",
-      )!;
-      monitor.focus();
-      await userEvent.keyboard("{ArrowDown}");
-      await expect.poll(() => el.shadowRoot!.activeElement).toBe(none);
-      expect(none.checked).toBe(true);
+      const none = profileKitchenChoice(el, "")!;
+      await userEvent.click(none);
+      expect(none.getAttribute("aria-checked")).toBe("true");
       expect(el.shadowRoot!.querySelector("[data-test=profile-pass-monitor-zone-z1]")).toBeNull();
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
       await flush(el);
       await flush(el);
+      expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]?.[6]?.kitchenScreens).toEqual({});
       expect(el.scrollWidth).toBeLessThanOrEqual(width);
       await expectNoA11yViolations(host);
       await page.viewport(1280, 900);

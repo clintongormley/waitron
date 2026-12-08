@@ -11,9 +11,6 @@ export function kindOfFormFactor(ff: FormFactor): DeviceKind {
   return kinds[ff];
 }
 
-/** Carried by a device profile. Each flag is either a {@link ProfileAction}, which
- * the server checks on the routes the map in `apps/server/src/till-api.profile-actions.test.ts`
- * lists, or a {@link ProfileScreen}, which only decides what the till shows. */
 export const CAPABILITY_FLAGS = [
   "integrated-card-payment",
   "open-cash-drawer",
@@ -48,9 +45,6 @@ export const PROFILE_ACTIONS = [
 ] as const satisfies readonly CapabilityFlag[];
 export type ProfileAction = (typeof PROFILE_ACTIONS)[number];
 
-/** What a profile's till offers to look at. `act-as-kds` shows the kitchen board card;
- * `run-the-pass` decides whether a pass screen draws Fire, Ready and Away, whose routes check the
- * action each one takes. */
 export const PROFILE_SCREENS = [
   "act-as-kds",
   "show-station",
