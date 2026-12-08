@@ -101,3 +101,8 @@ manager approval. The existing opening read supplies the first waiting or later 
 free table in the profile’s zones. It returns the table, venue-local time, name and party size.
 Use `tableChoice` in the shared `wt-step-sheet` and keep **Free** on the other rows. The selected
 table check still runs before confirmation. The write still checks the booking and destination.
+
+At 11:50 on 8 December, the watcher cleared the same-time refusal at selection. Keep the write’s
+check for bookings made after selection. The refusal stays in the picker with the other choices
+visible, before the move reaches approval. Lane P’s 11:46 review uses the seating sheet’s booking
+time and guest-count translations for the choice.

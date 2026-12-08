@@ -118,7 +118,10 @@ export function mountFloorBookingMoveApi(
         const now = deps.clock.now().instant;
         const booking = await relocation.read(tx, now, sourceId, time);
         if (booking === null) return null;
-        if (targetId !== undefined) await checkDestination(tx, sourceId, targetId);
+        if (targetId !== undefined) {
+          await checkDestination(tx, sourceId, targetId);
+          await relocation.checkDestination(tx, now, targetId, time);
+        }
         const authorizers = await listActivePersonsWithPermission(tx, "booking.manage");
         if (targetId !== undefined) return { booking, authorizers };
         const choices = await freeDestinations(tx, current.device.deviceProfileId, sourceId);

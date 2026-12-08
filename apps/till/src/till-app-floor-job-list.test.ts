@@ -742,6 +742,49 @@ it("moves a due booking from Other jobs without opening the order", async () => 
   expect(tableOrder(el)).toBeNull();
 });
 
+it("keeps a booked table name readable and leaves other choices available on refusal", async () => {
+  const booked = {
+    tableId: "t9",
+    time: "13:45",
+    name: "Miller Van Den Berg de la Vega",
+    partySize: 1,
+  };
+  const getMoveBooking = vi
+    .fn()
+    .mockResolvedValueOnce({
+      booking: { id: "booking-4", time: "13:45", name: "Garcia", partySize: 4 },
+      authorizers: [],
+      destinationBookings: [booked],
+    })
+    .mockRejectedValueOnce({ code: "table.booked" });
+  const moveBooking = vi.fn();
+  await phone({
+    getTablesState: vi.fn(async () => [
+      seated({ nextReservation: { time: "13:45", due: true } }),
+      { ...table9, label: "T1", shortName: "T1", nextReservation: { time: "13:45", due: true } },
+      { ...table9, id: "t8", label: "T2", shortName: "T2" },
+    ]),
+    getDueBookingWarnings: vi.fn(async () => []),
+    getMoveBooking,
+    moveBooking,
+  });
+  await page.getByRole("button", { name: "Move the booking · Table 4", exact: true }).click();
+  const choice = page.getByRole("button", {
+    name: "T1 Booked for 13:45 · Miller Van Den Berg de la Vega · 1 guest",
+    exact: true,
+  });
+  await expect.element(choice).toBeVisible();
+  const label = choice.element().querySelector('[part="label"]')!;
+  const text = document.createRange();
+  text.selectNodeContents(label);
+  expect(new Set([...text.getClientRects()].map(({ top }) => Math.round(top))).size).toBe(1);
+  await choice.click();
+  await expect.element(page.getByText(codeMessage("table.booked"), { exact: true })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "T2 Free", exact: true })).toBeVisible();
+  expect(page.getByRole("dialog", { name: "Move to another table" }).query()).toBeNull();
+  expect(moveBooking).not.toHaveBeenCalled();
+});
+
 it.each(["Escape", "a tap outside", "a swipe down from the grip"])(
   "lets %s close a booking destination check before its reply",
   async (dismissal) => {

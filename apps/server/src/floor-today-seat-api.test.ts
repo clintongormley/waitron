@@ -706,6 +706,55 @@ it("opens a due booking on an occupied table and moves only that booking after a
   expect(await heldRows(b)).toBe(0);
 });
 
+it("refuses a destination with a booking at the same time when staff choose it", async () => {
+  const { a, b } = await threeTables();
+  await book(a);
+  await book(b, "Miller");
+  expect((await post(`/api/tables/${a}/seat`, { guestCount: 2 })).status).toBe(200);
+  const selected = app.request(`/api/tables/${a}/move-booking?time=13:45&targetId=${b}`, {
+    headers: { cookie },
+  });
+  expect(await refusal(selected)).toEqual({
+    status: 409,
+    body: {
+      error: { code: "table.booked", params: { tableId: b, date: "2026-10-10", time: "13:45" } },
+    },
+  });
+});
+
+it("refuses an approved move after the source table is freed", async () => {
+  const { a, b } = await threeTables();
+  const bookingId = await book(a);
+  expect((await post(`/api/tables/${a}/seat`, { guestCount: 2 })).status).toBe(200);
+  const [approver] = await inTx(v, (tx) =>
+    seedPersons(tx, {
+      displayName: "Manager for the freed table",
+      pinHash: fixturePinHash("7777"),
+      role: "manager",
+    }),
+  );
+  await inTx(v, (tx) =>
+    tx.update(partyTables).set({ leftAt: NOW.toISOString() }).where(eq(partyTables.tableId, a)),
+  );
+  expect(
+    await refusal(
+      post(`/api/tables/${a}/move-booking`, {
+        bookingId,
+        time: "13:45",
+        targetId: b,
+        override: { personId: approver!.id, pin: "7777" },
+      }),
+    ),
+  ).toEqual({
+    status: 409,
+    body: { error: { code: "booking.invalid_transition", params: { bookingId } } },
+  });
+  const [booking] = await inTx(v, (tx) =>
+    tx.select({ tableId: bookings.tableId }).from(bookings).where(eq(bookings.id, bookingId)),
+  );
+  expect(booking?.tableId).toBe(a);
+});
+
 it.each(["occupied", "taken off", "uncleared"] as const)(
   "refuses a booking move when the destination is %s",
   async (condition) => {
@@ -728,7 +777,11 @@ it.each(["occupied", "taken off", "uncleared"] as const)(
       "taken off": "table.taken_off",
       uncleared: "table.needs_clearing",
     }[condition];
-    const answer = await post(`/api/tables/${a}/move-booking`, {
+    const path = `/api/tables/${a}/move-booking`;
+    const selected = await app.request(`${path}?time=13:45&targetId=${b}`, { headers: { cookie } });
+    expect(selected.status).toBe(409);
+    expect(await selected.json()).toMatchObject({ error: { code } });
+    const answer = await post(path, {
       bookingId,
       time: "13:45",
       targetId: b,

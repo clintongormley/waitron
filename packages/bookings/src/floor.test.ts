@@ -368,6 +368,24 @@ describe("moving a due booking", () => {
     );
   });
 
+  it.each(["11:00", "20:00"])("does not move the %s booking when it is not due", async (time) => {
+    await setupVenue();
+    const sourceId = await makeTable("Source");
+    const targetId = await makeTable("Target");
+    const id = await insertBooking({ tableId: sourceId, date: "2026-09-15", time });
+    await expect(
+      withTransaction(db, (tx) =>
+        BOOKINGS_FLOOR_ANNOTATIONS.relocation!.move(tx, MADRID_NOON, {
+          id,
+          sourceId,
+          targetId,
+          time,
+        }),
+      ),
+    ).rejects.toMatchObject({ code: "booking.invalid_transition" });
+    expect(await getBooking(db, id)).toMatchObject({ tableId: sourceId });
+  });
+
   it.each(["cancelled", "reassigned", "same minute"] as const)(
     "refuses a move after a booking change or clash (%s)",
     async (change) => {

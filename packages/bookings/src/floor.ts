@@ -1,4 +1,5 @@
 import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
+import type { Transaction } from "@waitron/db";
 import type { FloorAnnotator, FloorDestinationBooking } from "@waitron/module";
 import { AppError } from "@waitron/shared";
 import { getBooking, linkSeatedBooking, updateBooking } from "./bookings.js";
@@ -35,6 +36,15 @@ function bookedAtMinute(tableId: string, date: string, time: string) {
     gte(bookings.bookingTime, time),
     lt(bookings.bookingTime, `${time}:60`),
   );
+}
+
+async function refuseBookedAtMinute(tx: Transaction, date: string, tableId: string, time: string) {
+  const [clash] = await tx
+    .select({ id: bookings.id })
+    .from(bookings)
+    .where(bookedAtMinute(tableId, date, time))
+    .limit(1);
+  if (clash !== undefined) throw new AppError("table.booked", { tableId, date, time });
 }
 
 function isDue(time: string, now: string): boolean {
@@ -108,6 +118,10 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
       }
       return [...firstByTable.values()];
     },
+    async checkDestination(tx, now, tableId, shownTime) {
+      const { date } = await venueWallClockAt(tx, now);
+      await refuseBookedAtMinute(tx, date, tableId, shownTime);
+    },
     async move(tx, now, { id, sourceId, targetId, time: shownTime }, checkLayout) {
       const { date, time } = await venueWallClockAt(tx, now);
       const [source] = await tx
@@ -116,13 +130,7 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
         .where(and(eq(bookings.id, id), bookedAtMinute(sourceId, date, shownTime)));
       if (source === undefined || !isDue(shownTime, time))
         throw new AppError("booking.invalid_transition", { bookingId: id });
-      const [clash] = await tx
-        .select({ id: bookings.id })
-        .from(bookings)
-        .where(bookedAtMinute(targetId, date, shownTime))
-        .limit(1);
-      if (clash !== undefined)
-        throw new AppError("table.booked", { tableId: targetId, date, time: shownTime });
+      await refuseBookedAtMinute(tx, date, targetId, shownTime);
       await updateBooking(tx, id, { tableId: targetId }, checkLayout);
     },
   },

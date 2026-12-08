@@ -43,6 +43,7 @@ export interface FloorAnnotator {
       now: Date,
       tableIds: readonly string[],
     ): Promise<FloorDestinationBooking[]>;
+    checkDestination(tx: Transaction, now: Date, tableId: string, time: string): Promise<void>;
     move(
       tx: Transaction,
       now: Date,
