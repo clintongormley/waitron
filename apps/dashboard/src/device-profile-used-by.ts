@@ -1,4 +1,4 @@
-import type { DashboardPermissionContinuation } from "@waitron/dashboard-kit";
+import { signInInPlace, type DashboardPermissionContinuation } from "@waitron/dashboard-kit";
 import { navigationGuardFor } from "@waitron/ui";
 import type { DeviceRow } from "./api/devices-api.js";
 import { devicesAddress } from "./navigation.js";
@@ -28,10 +28,7 @@ export async function openProfileDevices(
     return session.authenticated && session.permissions.includes(PERMISSION);
   };
   if (!mayManage()) {
-    const outcome = await continuation.signIn({
-      permission: PERMISSION,
-      signal: new AbortController().signal,
-    });
+    const outcome = await signInInPlace(continuation, PERMISSION);
     if (outcome !== "signed-in" || !mayManage()) return;
   }
   if (navigationGuardFor(window) === navigation && navigation.href === origin)

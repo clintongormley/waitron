@@ -81,6 +81,7 @@ import {
   CALENDAR_OWN_VIEW_IDS,
   contributedScreens,
   registerCatalogue,
+  signInInPlace,
   t as tKit,
   type CalendarViewEntry,
   type DashboardCalendarView,
@@ -2575,10 +2576,7 @@ export class DashboardApp extends LitElement {
 
   async #signInForDiskStop(): Promise<void> {
     this.diskStopSignIn = true;
-    const result = await this.#permissionContinuation.signIn({
-      permission: "system.manage",
-      signal: new AbortController().signal,
-    });
+    const result = await signInInPlace(this.#permissionContinuation, "system.manage");
     this.diskStopSignIn = false;
     if (result === "signed-in" && this.#canOpenScreen("box-status")) {
       this.#selectScreen("box-status", () => void this.#focusMain());
