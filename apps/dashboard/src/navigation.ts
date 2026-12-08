@@ -44,6 +44,15 @@ export const venueLanguagesAddress = {
   view: "languages",
 } as const;
 
+export function pathScreen(url: URL): string | undefined {
+  const segment = url.pathname.split("/")[1];
+  try {
+    return segment === undefined ? undefined : decodeURIComponent(segment);
+  } catch {
+    return undefined;
+  }
+}
+
 export function movedDashboardPage(screen: string | null) {
   switch (screen) {
     case "printing-rules":
@@ -89,6 +98,7 @@ export const dashboardPath: UrlPathConfig = {
     "set-menus": { setMenu: "menu", view: "view" },
     units: { view: "view", unit: "unit" },
     staff: { person: "person" },
+    "access-roles": { role: "role" },
     courses: { course: "course", names: "names" },
     extras: { list: "list" },
     options: { list: "list", [optionEditor]: optionEditor },

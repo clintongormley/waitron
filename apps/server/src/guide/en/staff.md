@@ -83,6 +83,9 @@ to change its ticks. Use **Copy role** to start from its permissions with a new 
 a custom role, choose **Delete role** and check how many people will lose it before confirming.
 You can change or copy only roles whose permissions you hold.
 
+To compare two roles side by side, Ctrl-click a saved role or its **Edit** link to open it in a
+new tab. On a Mac, use Cmd-click. Choose **Back** from the role to return to the list.
+
 Turn on **Help** in the dashboard banner, then open a permission’s bubble to check what it
 allows before ticking it. Staff, Supervisor and Manager are built-in starting points whose
 permissions you can change. Admin always has everything, including permissions added later; its ticks are locked.

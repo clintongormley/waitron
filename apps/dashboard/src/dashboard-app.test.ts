@@ -12344,20 +12344,359 @@ describe("dashboard-app: About Waitron", () => {
   });
 });
 
+const accountsRole = {
+  id: "accounts",
+  builtInKey: null,
+  name: "Accountant",
+  permissions: ["report.view"],
+  holderCount: 2,
+};
+
+function accessRoles(el: DashboardApp) {
+  return el.shadowRoot!.querySelector("dashboard-access-roles-screen");
+}
+
+describe("Access roles item addresses", () => {
+  const listPath = "/access-roles";
+  const rolePath = "/access-roles/role/accounts";
+  const roles = [...accessRoleChoices, accountsRole];
+
+  async function mountRoles(overrides: Partial<DashboardApi> = {}, url = listPath) {
+    history.replaceState(null, "", url);
+    const getMe = vi.fn().mockResolvedValue(venueViewer(["person.admin", "report.view"]));
+    const api = stubApi({ getMe, listAccessRoles: vi.fn().mockResolvedValue(roles), ...overrides });
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
+    await flush(el);
+    const root = accessRoles(el)!.shadowRoot!;
+    const control = (name: string) =>
+      root.querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-test="${name}"]`);
+    const editor = () => root.querySelector('[data-test="editor"]');
+    const row = () =>
+      root
+        .querySelector("wt-data-table")
+        ?.shadowRoot?.querySelector<HTMLElement>('[data-row-key="accounts"] .row-activate');
+    const open = async () => {
+      await expect.poll(row).toBeTruthy();
+      await userEvent.click(row()!);
+      await expect.poll(editor).toBeTruthy();
+      expect(location.pathname).toBe(rolePath);
+    };
+    const changeName = async (testId: "role-name" | "copy-name", value: string) => {
+      const field = root.querySelector<HTMLElementTagNameMap["wt-input"]>(`[data-test=${testId}]`)!;
+      await field.updateComplete;
+      await userEvent.fill(field.shadowRoot!.querySelector("input")!, value);
+      return field;
+    };
+    return { el, root, control, editor, row, open, changeName, getMe };
+  }
+
+  it("keeps Access roles Back and Forward after rechecking the session", async () => {
+    const { el, root, editor, row, open, getMe } = await mountRoles();
+    await open();
+    await expect.poll(() => root.activeElement?.textContent).toBe("Accountant");
+    const probes = getMe.mock.calls.length;
+    document.dispatchEvent(new Event("visibilitychange"));
+    await expect.poll(() => getMe.mock.calls.length).toBeGreaterThan(probes);
+    await flush(el);
+    history.back();
+    await expect.poll(() => location.pathname).toBe(listPath);
+    await expect.poll(editor).toBeNull();
+    await expect
+      .poll(() => root.querySelector("wt-data-table")?.shadowRoot?.activeElement)
+      .toBe(row());
+    history.forward();
+    await expect.poll(() => editor()?.querySelector("h1")?.textContent).toBe("Accountant");
+    expect(location.pathname).toBe(rolePath);
+  });
+
+  it("keeps a copied Access role address during a failed list read and opens it after Refresh", async () => {
+    const listAccessRoles = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "management.failed" })
+      .mockResolvedValue(roles);
+    const { root, editor } = await mountRoles({ listAccessRoles }, rolePath);
+    await expect.poll(() => root.querySelector('[data-test="load-error"]')).toBeTruthy();
+    expect(location.pathname).toBe(rolePath);
+    expect(root.querySelector("wt-notice")).toBeNull();
+    await userEvent.click(root.querySelector<HTMLElement>(".toolbar wt-button")!);
+    await expect.poll(() => editor()?.querySelector("h1")?.textContent).toBe("Accountant");
+    expect(root.querySelector('[data-test="load-error"]')).toBeNull();
+    const opened = navigationGuardFor(window)!.position.index;
+    await userEvent.click(root.querySelector<HTMLElement>('wt-form-actions [slot="cancel"]')!);
+    await expect.poll(() => location.pathname).toBe(listPath);
+    await expect.poll(editor).toBeNull();
+    expect(navigationGuardFor(window)!.position.index).toBe(opened);
+  });
+
+  it("clears a missing Access role address after a successful read", async () => {
+    const { root, editor, open } = await mountRoles({}, "/access-roles/role/missing");
+    await expect.poll(() => location.pathname).toBe(listPath);
+    await expect
+      .poll(() => root.querySelector("wt-notice")?.textContent?.trim())
+      .toBe(codeMessage("role.not_found"));
+    expect(root.querySelectorAll("wt-notice")).toHaveLength(1);
+    expect(editor()).toBeNull();
+    await open();
+    expect(root.querySelector("wt-notice")).toBeNull();
+  });
+
+  it("clears the missing Access role notice when Add opens a new role", async () => {
+    const { control, root, editor } = await mountRoles({}, "/access-roles/role/missing");
+    await expect.poll(() => root.querySelector("wt-notice")).toBeTruthy();
+    await userEvent.click(control("create")!);
+    await expect.poll(editor).toBeTruthy();
+    await userEvent.click(root.querySelector<HTMLElement>('wt-form-actions [slot="cancel"]')!);
+    await expect.poll(editor).toBeNull();
+    expect(root.querySelector("wt-notice")).toBeNull();
+  });
+
+  it.each(["role-name", "copy-name"] as const)(
+    "keeps the Access role %s draft on Stay and discards it on Back",
+    async (testId) => {
+      const { el, root, control, editor, open, changeName } = await mountRoles();
+      await open();
+      if (testId === "copy-name") await userEvent.click(control("copy")!);
+      const name = await changeName(testId, "Accounts team");
+      const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+      const answer = async (choice: "keep" | "discard") => {
+        history.back();
+        await expect.poll(() => question.open).toBe(true);
+        await question.updateComplete;
+        question.shadowRoot!.querySelector<HTMLElement>(`[data-choice=${choice}]`)!.click();
+        await expect.poll(() => question.open).toBe(false);
+      };
+      await answer("keep");
+      expect(location.pathname).toBe(rolePath);
+      expect(name.value).toBe("Accounts team");
+      await answer("discard");
+      await expect.poll(() => location.pathname).toBe(listPath);
+      await expect.poll(editor).toBeNull();
+      expect(root.querySelector("wt-dialog")).toBeNull();
+      expect(question.open).toBe(false);
+    },
+  );
+
+  it("dismisses an idle Access roles list confirmation on Forward", async () => {
+    const { root, editor, open } = await mountRoles();
+    await open();
+    history.back();
+    await expect.poll(editor).toBeNull();
+    const menu = root
+      .querySelector("wt-data-table")!
+      .shadowRoot!.querySelector('[data-row-key="accounts"] wt-row-actions')!;
+    const copy = [...menu.querySelectorAll("wt-button")].find(
+      (button) => button.textContent?.trim() === t("access_roles.copy_dialog"),
+    )!;
+    copy.click();
+    await expect.poll(() => root.querySelector("wt-dialog")?.open).toBe(true);
+    history.forward();
+    await expect.poll(() => location.pathname).toBe(rolePath);
+    await expect.poll(() => root.querySelector("wt-dialog")).toBeNull();
+    expect(editor()?.querySelector("h1")?.textContent).toBe("Accountant");
+  });
+
+  it("keeps a running Access role Save protected and accepts the original Back once", async () => {
+    const pending = deferred<void>();
+    const rename = vi.fn(() => pending.promise);
+    const { el, control, editor, open, changeName } = await mountRoles({
+      renameAccessRole: rename,
+    });
+    await open();
+    await changeName("role-name", "Accounts team");
+    await userEvent.click(control("save")!);
+    await expect.poll(() => rename.mock.calls.length).toBe(1);
+    const guard = navigationGuardFor(window)!;
+    const opened = guard.position.index;
+    const back = history.back.bind(history);
+    const extraBack = vi.spyOn(history, "back");
+    try {
+      back();
+      await expect.poll(() => guard.hasPendingNavigation).toBe(true);
+      await expect.poll(() => location.pathname).toBe(rolePath);
+      expect(editor()).toBeTruthy();
+      expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+      pending.resolve();
+      await expect.poll(() => location.pathname).toBe(listPath);
+      await expect.poll(editor).toBeNull();
+      await expect.poll(() => guard.hasPendingNavigation).toBe(false);
+      expect(guard.position.index).toBe(opened - 1);
+      expect(extraBack).not.toHaveBeenCalled();
+    } finally {
+      extraBack.mockRestore();
+      pending.resolve();
+    }
+  });
+
+  it("asks about the Access role draft after Save is refused while Back waits", async () => {
+    const pending = deferred<void>();
+    const rename = vi.fn(() => pending.promise);
+    const { el, control, editor, open, changeName } = await mountRoles({
+      renameAccessRole: rename,
+    });
+    await open();
+    const field = await changeName("role-name", "Accounts team");
+    await userEvent.click(control("save")!);
+    await expect.poll(() => rename.mock.calls.length).toBe(1);
+    history.back();
+    await expect.poll(() => navigationGuardFor(window)!.hasPendingNavigation).toBe(true);
+    pending.reject({ code: "role.name_taken" });
+    const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    await expect.poll(() => question.open).toBe(true);
+    await question.updateComplete;
+    question.shadowRoot!.querySelector<HTMLElement>('[data-choice="keep"]')!.click();
+    await expect.poll(() => question.open).toBe(false);
+    expect(location.pathname).toBe(rolePath);
+    expect(editor()).toBeTruthy();
+    expect(field.value).toBe("Accounts team");
+    expect(field.error).toBe(codeMessage("role.name_taken"));
+  });
+
+  it.each(["copy", "delete"] as const)(
+    "holds the Access role address while %s is running",
+    async (kind) => {
+      const pending = deferred<{ id: string }>();
+      const write = vi.fn(() => pending.promise);
+      const { el, root, control, editor, open, changeName } = await mountRoles({
+        createAccessRole: write,
+        deleteAccessRole: async () => {
+          await write();
+          return { removedFrom: 2 };
+        },
+      });
+      await open();
+      await userEvent.click(control(kind)!);
+      if (kind === "copy") await changeName("copy-name", "Accounts team");
+      await userEvent.click(control(`${kind}-confirm`)!);
+      await expect.poll(() => write.mock.calls.length).toBe(1);
+      const guard = navigationGuardFor(window)!;
+      const restore = vi.spyOn(history, "go");
+      try {
+        history.back();
+        await expect.poll(() => restore).toHaveBeenCalledWith(1);
+        await expect.poll(() => guard.hasPendingNavigation).toBe(false);
+        expect(location.pathname).toBe(rolePath);
+        expect(root.querySelector("wt-dialog")?.open).toBe(true);
+        expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+      } finally {
+        restore.mockRestore();
+        pending.resolve({ id: "copy" });
+      }
+      await expect.poll(() => root.querySelector("wt-dialog")).toBeNull();
+      if (kind === "copy") {
+        expect(location.pathname).toBe(rolePath);
+        history.back();
+      }
+      await expect.poll(() => location.pathname).toBe(listPath);
+      await expect.poll(editor).toBeNull();
+    },
+  );
+
+  it("does not reopen a deleted Access role while its list refresh is pending", async () => {
+    const refresh = deferred<typeof roles>();
+    const listAccessRoles = vi
+      .fn()
+      .mockResolvedValueOnce(roles)
+      .mockImplementation(() => refresh.promise);
+    const { control, editor, open, root } = await mountRoles({
+      listAccessRoles,
+      deleteAccessRole: vi.fn().mockResolvedValue({ removedFrom: 2 }),
+    });
+    await open();
+    await userEvent.click(control("delete")!);
+    await userEvent.click(control("delete-confirm")!);
+    await expect.poll(() => location.pathname).toBe(listPath);
+    await expect.poll(() => listAccessRoles.mock.calls.length).toBe(2);
+    const index = navigationGuardFor(window)!.position.index;
+    try {
+      history.forward();
+      await expect.poll(() => navigationGuardFor(window)!.position.index).toBe(index + 1);
+      await expect
+        .poll(() => root.querySelector("wt-notice")?.textContent?.trim())
+        .toBe(codeMessage("role.not_found"));
+      expect(editor()).toBeNull();
+      expect(location.pathname).toBe(listPath);
+    } finally {
+      refresh.resolve(accessRoleChoices);
+    }
+  });
+
+  it("preserves an Access role draft through a list update until explicit Reload", async () => {
+    const liveData = new LiveData();
+    const listAccessRoles = vi
+      .fn()
+      .mockResolvedValueOnce(roles)
+      .mockResolvedValue(accessRoleChoices);
+    const { el, root, control, editor, open, changeName } = await mountRoles({
+      liveData,
+      listAccessRoles,
+    });
+    await open();
+    const field = await changeName("role-name", "Accounts team");
+    liveData.invalidate([{ type: "roles" }]);
+    await expect.poll(() => listAccessRoles.mock.calls.length).toBe(2);
+    await liveData.settled([JSON.stringify(["listAccessRoles", []])]);
+    expect(field.value).toBe("Accounts team");
+    expect(editor()?.querySelector("h1")?.textContent).toBe("Accountant");
+    expect(location.pathname).toBe(rolePath);
+    await userEvent.click(control("reload")!);
+    const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    await expect.poll(() => question.open).toBe(true);
+    await question.updateComplete;
+    question.shadowRoot!.querySelector<HTMLElement>('[data-choice="discard"]')!.click();
+    await expect
+      .poll(() => root.querySelector("wt-notice")?.textContent?.trim())
+      .toBe(codeMessage("role.not_found"));
+    expect(location.pathname).toBe(listPath);
+    expect(editor()).toBeNull();
+  });
+
+  it("leaves a pending Access role Reload and ignores its late answer", async () => {
+    const response = deferred<typeof roles>();
+    const listAccessRoles = vi
+      .fn()
+      .mockResolvedValueOnce(roles)
+      .mockImplementation(() => response.promise);
+    const { control, editor, open } = await mountRoles({ listAccessRoles });
+    await open();
+    await userEvent.click(control("reload")!);
+    await expect.poll(() => listAccessRoles.mock.calls.length).toBe(2);
+    history.back();
+    await expect.poll(() => location.pathname).toBe(listPath);
+    await expect.poll(editor).toBeNull();
+    response.resolve(
+      roles.map((role) => (role.id === "accounts" ? { ...role, name: "After reload" } : role)),
+    );
+    await expect.element(page.getByText("After reload", { exact: true })).toBeVisible();
+    expect(editor()).toBeNull();
+  });
+});
+
 it.each([false, true])(
   "opens Access roles only for holders of staff permission management (%s)",
   async (allowed) => {
-    history.replaceState(null, "", "/access-roles");
+    history.replaceState(null, "", "/access-roles/role/accounts");
     const permissions = allowed ? ["venue.view", "person.admin"] : ["venue.view"];
-    const api = stubApi({ getMe: vi.fn().mockResolvedValue({ ...meResponse, permissions }) });
+    const getMe = vi.fn().mockResolvedValue({ ...meResponse, permissions });
+    const listAccessRoles = vi.fn().mockResolvedValue([...accessRoleChoices, accountsRole]);
+    const api = stubApi({ getMe, listAccessRoles });
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
     await flush(el);
     const screen = el.shadowRoot!.querySelector("dashboard-access-roles-screen");
     expect(Boolean(screen)).toBe(allowed);
+    expect(Boolean(el.shadowRoot!.querySelector('[data-test="nav-access-roles"]'))).toBe(allowed);
     if (screen) {
       expect(screen.viewerPermissions).toEqual(permissions);
+      await expect
+        .poll(() => screen.shadowRoot!.querySelector('[data-test="editor"] h1')?.textContent)
+        .toBe("Accountant");
+      getMe.mockResolvedValue(venueViewer([]));
+      document.dispatchEvent(new Event("visibilitychange"));
+      await expect.poll(() => accessRoles(el)).toBeNull();
+    } else {
+      expect(listAccessRoles).not.toHaveBeenCalled();
     }
-    expect(Boolean(el.shadowRoot!.querySelector('[data-test="nav-access-roles"]'))).toBe(allowed);
+    expect(el.shadowRoot!.querySelector('[data-test="nav-access-roles"]')).toBeNull();
+    expect(location.pathname).not.toContain("/role/accounts");
   },
 );
 

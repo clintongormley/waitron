@@ -7,7 +7,7 @@ import {
   navigationGuardFor,
   type LeaveReason,
 } from "@waitron/ui";
-import { dashboardPath, movedDashboardPage, translationsNav } from "./navigation.js";
+import { dashboardPath, movedDashboardPage, pathScreen, translationsNav } from "./navigation.js";
 import { openProfileDevices } from "./device-profile-used-by.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -115,6 +115,7 @@ import "./screens/orders-screen.js";
 import type { AlertDestination } from "./widgets/alert-format.js";
 import "./screens/staff-screen.js";
 import "./screens/access-roles-screen.js";
+import { AccessRoleAddress } from "./screens/access-role-address.js";
 import "./screens/products-screen.js";
 import "./screens/modifiers-screen.js";
 import "./screens/menus-screen.js";
@@ -2949,6 +2950,14 @@ export class DashboardApp extends LitElement {
     return fallback;
   }
 
+  #screenWrite() {
+    return (
+      this.renderRoot.querySelector("dashboard-staff-screen")?.blocksNavigation() ??
+      this.renderRoot.querySelector("dashboard-access-roles-screen")?.blocksNavigation() ??
+      this.#activeScreens.get(this.screen)?.handle.blocksNavigation?.()
+    );
+  }
+
   readonly #url = new UrlStateController(this, () => this.#onHistory(), {
     ...dashboardPath,
     keepUnlisted: [
@@ -2958,27 +2967,16 @@ export class DashboardApp extends LitElement {
       ).filter((id) => dashboardPath.children[id] === undefined),
     ],
     leave: {
-      isDirty: () =>
-        Boolean(this.renderRoot.querySelector("dashboard-staff-screen")?.blocksNavigation()) ||
-        Boolean(this.#activeScreens.get(this.screen)?.handle.blocksNavigation?.()) ||
-        this.leave.coordinator.isDirty(),
+      isDirty: () => Boolean(this.#screenWrite()) || this.leave.coordinator.isDirty(),
       request: async (proceed, signal, destination) => {
         const menus = this.renderRoot.querySelector("dashboard-menus-screen");
         const pendingSave = menus?.pendingMenuSave;
         if (pendingSave) await pendingSave;
-        const screenWrite =
-          this.renderRoot.querySelector("dashboard-staff-screen")?.blocksNavigation() ??
-          this.#activeScreens.get(this.screen)?.handle.blocksNavigation?.();
+        const screenWrite = this.#screenWrite();
         if (screenWrite === true) return "busy";
         if (screenWrite) await screenWrite;
         const next = new URL(destination);
-        const segment = next.pathname.split("/")[1];
-        let requested: string | undefined;
-        try {
-          requested = segment === undefined ? undefined : decodeURIComponent(segment);
-        } catch {
-          requested = undefined;
-        }
+        const requested = pathScreen(next);
         const profile = this.renderRoot.querySelector<ProfileScreen>("dashboard-profile-screen");
         const moduleScopes =
           !this.profileOpen && requested === this.screen
@@ -3012,6 +3010,7 @@ export class DashboardApp extends LitElement {
   readonly #unitsAddress = new UnitsAddress(this.#url);
   readonly #coursesAddress = new CoursesAddress(this.#url);
   readonly #staffAddress = new StaffAddress(this.#url);
+  readonly #accessRoleAddress = new AccessRoleAddress(this.#url);
 
   #departingViewQuery(destination: ScreenId): readonly string[] {
     return destination === this.screen
@@ -3788,6 +3787,7 @@ export class DashboardApp extends LitElement {
         ></dashboard-orders-screen>`;
       case "access-roles":
         return html`<dashboard-access-roles-screen
+          .address=${this.#accessRoleAddress}
           .api=${this.api}
           .viewerPermissions=${this.#sessionPermissions}
         ></dashboard-access-roles-screen>`;

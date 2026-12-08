@@ -87,6 +87,9 @@ existente para cambiar sus permisos. Usa **Copiar rol** para partir de sus permi
 Para quitar un rol personalizado, pulsa **Eliminar rol** y comprueba cuántas personas lo perderán
 antes de confirmar. Solo puedes cambiar o copiar roles si tienes todos sus permisos.
 
+Para comparar dos roles, haz clic en un rol guardado o en su enlace **Editar** con Ctrl
+pulsado para abrirlo en otra pestaña. En Mac, usa Cmd. Pulsa **Volver** para regresar a la lista.
+
 Activa **Ayuda** en la cabecera del panel y abre la ayuda de un permiso para comprobar qué
 permite antes de marcarlo. Empleado, Supervisor y Encargado son puntos de partida integrados
 cuyos permisos puedes cambiar. Administrador siempre tiene todos, incluidos los que se añadan después; sus casillas están bloqueadas.
