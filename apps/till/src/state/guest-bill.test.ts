@@ -56,10 +56,13 @@ describe("showsGuestBill", () => {
     expect(showsGuestBill(paying({ balance: balance() }), true, unpaid)).toBe(true);
   });
 
+  it("shows on a printed bill", () => {
+    expect(showsGuestBill(paying({ printed: true, balance: balance() }), true, unpaid)).toBe(true);
+  });
+
   it.each<[string, Partial<BillPaying>]>([
     ["at the counter", { surface: "counter" }],
     ["paying a part", { way: "contribution" }],
-    ["on a printed bill", { printed: true }],
     ["with a payment shown", { taken: {} as NonNullable<BillPaying["taken"]> }],
     ["with a refusal shown", { refusal: {} as NonNullable<BillPaying["refusal"]> }],
     ["once handed back", { guestHandedBack: true }],

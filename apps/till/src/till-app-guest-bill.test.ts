@@ -574,6 +574,30 @@ describe("the guest's tip, charged once with the card", () => {
     expect(sent(api)[0]).toMatchObject({ method: "card", entry: "reader", addedTip: "12.00" });
   });
 
+  it("on a printed bill, shows the guest's bill and charges the guest's 10% once on the reader", async () => {
+    const { el, api } = await mountApp({
+      ...withReader,
+      getPartyBills: vi.fn(async () => [
+        billOf({ status: "placed", receiptAvailable: true, invoiceNumber: "A/7" }),
+      ]),
+      getBillBalance: vi.fn(async () => balanceOf({ status: "placed", saleId: "printed-sale" })),
+      previewBillPayment: previewBillPayment(),
+      takeBillPayment: paid("card", "12.00"),
+    });
+    await openPay(el);
+    await guestLeaves(el, 10);
+
+    await expect.poll(() => asked(api).at(-1)).toMatchObject({ method: "card", addedTip: "12.00" });
+    const charge = await readyBillCharge(el);
+    expect(text(charge)).toContain(money("132.00"));
+    await userEvent.click(charge);
+    await flush(el);
+
+    await vi.waitFor(() => expect(paidShown(el)).not.toBeNull());
+    expect(sent(api)).toHaveLength(1);
+    expect(sent(api)[0]).toMatchObject({ method: "card", entry: "reader", addedTip: "12.00" });
+  });
+
   it("charges the guest's 10% once on Other card machine", async () => {
     const { el, api } = await mountApp({
       ...handKeyed,
