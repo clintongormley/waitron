@@ -154,6 +154,13 @@ export class TillPaidScreen extends LitElement {
       }
 
       @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+        .tick,
+        :host([data-counter-paid]) .tick {
+          margin-block-start: var(--wt-space-2);
+          inline-size: var(--wt-tap-min);
+          block-size: var(--wt-tap-min);
+        }
+
         .paid {
           display: grid;
           grid-template-columns: repeat(2, minmax(0, 1fr));

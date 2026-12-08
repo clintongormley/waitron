@@ -372,45 +372,59 @@ describe("till-paid-screen", () => {
     });
   }
 
-  it("on a landscape phone, keeps the result whole below the top bar with a failed slip and a refusal in the foot, however far the list scrolls", async () => {
-    await pageAt(844, 390);
-    onTestFinished(resetPage);
-    const el = await mountFull(
-      {
-        sentence: "€30.00 in cash",
-        extraLine: "Give €5.57 in change",
-        receiptLine: "Own receipt sent to Bar printer",
-        slip: { print: () => {}, state: "failed" },
-      },
-      `${guests}<p slot="message" role="alert" style="margin: 0">The box did not answer.</p>`,
-    );
-    await inPhoneFont(el);
-    const shown = () => [
-      root(el).querySelector(".result")!,
-      tick(el),
-      amountBlock(el).shadowRoot!.querySelector('[part="amount"]')!,
-      amountBlock(el).querySelector("[data-paid-extra]")!,
-      [...amountBlock(el).querySelectorAll("div")].find(
-        (line) => text(line) === "Own receipt sent to Bar printer",
-      )!,
-    ];
-    const expectWhole = () => {
-      const view = body(el).getBoundingClientRect();
-      expect(view.top).toBe(topBar(el).getBoundingClientRect().bottom);
-      for (const line of shown()) {
-        const box = line.getBoundingClientRect();
-        expect([box.top >= view.top, box.bottom <= view.bottom]).toEqual([true, true]);
-      }
-    };
-    expectWhole();
-    const [next, back, slip] = ["[data-pay-next]", "[data-pay-close]", ".slip"].map((selector) =>
-      root(el).querySelector(selector)!.getBoundingClientRect(),
-    );
-    const refusal = el.querySelector('[slot="message"]')!.getBoundingClientRect();
-    expect([slip!.left >= back!.right, refusal.bottom <= next!.top]).toEqual([true, true]);
-    await scrollToEnd(el);
-    expectWhole();
-  });
+  it.each([
+    ["en", "Bar printer"],
+    ["es", "Barra"],
+  ] as const)(
+    "on a landscape phone in %s, keeps the result whole below the top bar with a failed slip and a refusal in the foot, however far the list scrolls",
+    async (locale, printer) => {
+      await pageAt(844, 390);
+      onTestFinished(resetPage);
+      setLocale(locale);
+      const receipt = fill(t("paid.own_receipt_sent"), { printer });
+      // The refusal line share-paid and part-paid draw: formMessage's spacing under it.
+      const refusalLine = `<p slot="message" role="alert" style="margin: 0 0 var(--wt-space-2)">${t("deferred_close.unanswered")}</p>`;
+      const el = await mountFull(
+        {
+          sentence: fill(t("paid.in_cash"), { amount: "€30.00" }),
+          extraLine: fill(t("paid.change"), { amount: "€5.57" }),
+          receiptLine: receipt,
+          ...(locale === "es"
+            ? { next: fill(t("paid.pay_the_rest"), { amount: "24,43\u00a0€" }) }
+            : {}),
+          backToTable: fill(t("paid.back_to"), {
+            place: fill(t("floor.table_title"), { table: "4" }),
+          }),
+          slip: { print: () => {}, state: "failed" },
+        },
+        `${guests}${refusalLine}`,
+      );
+      await inPhoneFont(el);
+      const shown = () => [
+        root(el).querySelector(".result")!,
+        tick(el),
+        amountBlock(el).shadowRoot!.querySelector('[part="amount"]')!,
+        amountBlock(el).querySelector("[data-paid-extra]")!,
+        [...amountBlock(el).querySelectorAll("div")].find((line) => text(line) === receipt)!,
+      ];
+      const expectWhole = () => {
+        const view = body(el).getBoundingClientRect();
+        expect(view.top).toBe(topBar(el).getBoundingClientRect().bottom);
+        for (const line of shown()) {
+          const box = line.getBoundingClientRect();
+          expect([box.top >= view.top, box.bottom <= view.bottom]).toEqual([true, true]);
+        }
+      };
+      expectWhole();
+      const [next, back, slip] = ["[data-pay-next]", "[data-pay-close]", ".slip"].map((selector) =>
+        root(el).querySelector(selector)!.getBoundingClientRect(),
+      );
+      const refusal = el.querySelector('[slot="message"]')!.getBoundingClientRect();
+      expect([slip!.left >= back!.right, refusal.bottom <= next!.top]).toEqual([true, true]);
+      await scrollToEnd(el);
+      expectWhole();
+    },
+  );
 
   it("shows no change line and no Next when none is given", async () => {
     const el = await mount({ next: null });
