@@ -266,8 +266,6 @@ export interface CancelCrediting {
   customer: string | null;
   /** The reason last pressed, which an approver's PIN is sent with. */
   reason: string;
-  /** Whether the last press stopped the unserved dishes, which an approver's PIN is sent with. */
-  stopUnserved?: true;
   refusal: CancelCreditRefusal | null;
   busy: boolean;
   done: CancelCreditDone | null;

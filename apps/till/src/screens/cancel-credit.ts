@@ -111,7 +111,7 @@ export class CancelCredit {
     // The dialog's events come only while it is open. A press while a request is out is dropped.
     const open = this.host.cancelCrediting!;
     if (open.busy) return;
-    await this.#sendCancelCredit({ ...open, reason, stopUnserved });
+    await this.#sendCancelCredit({ ...open, reason }, undefined, stopUnserved);
   }
 
   /** The approver's PIN leaves in the request and is never kept. */
@@ -128,6 +128,7 @@ export class CancelCredit {
   async #sendCancelCredit(
     open: CancelCrediting,
     override?: { personId: string; pin: string },
+    stopUnserved?: true,
   ): Promise<void> {
     if (this.host.orderParty?.id !== open.partyId) {
       this.close();
@@ -142,7 +143,7 @@ export class CancelCredit {
       if (open.mode === "split")
         answer = await this.host.api.splitAfterPrint(open.workingOrderId, {
           signal: limit.signal,
-          stopUnserved: open.stopUnserved,
+          stopUnserved,
           ...(override ? { override } : {}),
         });
       else

@@ -1130,7 +1130,7 @@ describe("till-app: reopening a printed bill", () => {
     expect(listRefundAuthorizers).toHaveBeenCalledOnce();
   });
 
-  it("a split refused for its unserved dishes, then for the refund permission once they are stopped, sends the approver's PIN with the stop", async () => {
+  it("a split refused for its unserved dishes, marked served, then refused for the refund permission, sends the approver's PIN", async () => {
     let sends = 0;
     const server = billServer(async () => {
       sends++;
@@ -1140,7 +1140,7 @@ describe("till-app: reopening a printed bill", () => {
           status: 409,
           workingOrderId: "wo-check",
           dishes: unserved,
-          canStop: true,
+          canStop: false,
         };
       if (sends === 2)
         throw { code: "authorization.not_permitted", status: 403, permission: "sale.refund" };
@@ -1151,23 +1151,20 @@ describe("till-app: reopening a printed bill", () => {
     const { el } = await openSplit({ ...server, listRefundAuthorizers });
     await confirmSplit(el);
     expect(approval(el)).toBeNull();
-    dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-split-stop-unserved]")!.click();
+    emit(dialog(el)!, "split-mark-served", { items: [{ lineId: "l-1", quantity: "1" }] });
     await flush(el, 8);
 
-    expect(listRefundAuthorizers).toHaveBeenCalledOnce();
+    expect(api.markServed).toHaveBeenCalledOnce();
+    expect(approval(el)!.authorizers).toEqual([{ personId: "ref-1", displayName: "Marta" }]);
     emit(approval(el)!, "override-confirm", { personId: "ref-1", pin: "4321" });
     await flush(el, 8);
 
     expect(server.splitAfterPrint.mock.calls).toEqual([
       ["wo-check", { signal: expect.any(AbortSignal) }],
-      ["wo-check", { signal: expect.any(AbortSignal), stopUnserved: true }],
+      ["wo-check", { signal: expect.any(AbortSignal) }],
       [
         "wo-check",
-        {
-          signal: expect.any(AbortSignal),
-          stopUnserved: true,
-          override: { personId: "ref-1", pin: "4321" },
-        },
+        { signal: expect.any(AbortSignal), override: { personId: "ref-1", pin: "4321" } },
       ],
     ]);
     expect(listRefundAuthorizers).toHaveBeenCalledOnce();

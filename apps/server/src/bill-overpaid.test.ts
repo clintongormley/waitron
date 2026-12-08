@@ -1320,6 +1320,22 @@ describe("Reopen bill on an overpaid printed bill", () => {
     });
   });
 
+  it("refuses to stop the unserved dishes of an overpaid printed bill, which holds payments", async () => {
+    const { billId, partyId } = await overpaidBill("cash", true);
+    expect((await serveDishes(venue, { partyId }, billId, "Croquettes")).status).toBe(200);
+    await issueBillWhileOpen(billId);
+    expect(await balanceOf(billId)).toMatchObject({ status: "placed", overpaid: "5.00" });
+
+    const refused = await expectRefused(
+      venue,
+      billId,
+      () => split(venue, billId, venue.cookie, venue.app, { stopUnserved: true }),
+      { status: 409, code: "bill.unserved_dishes" },
+    );
+
+    expect(refused.json.params).toMatchObject({ canStop: false });
+  });
+
   it("refuses a wrong approver's PIN as the refund route does, writing nothing", async () => {
     const billId = await overpaidPrinted();
 
