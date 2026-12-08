@@ -1,0 +1,716 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  dialog,
+  emit,
+  floor,
+  flush,
+  heldTable,
+  lock,
+  offers,
+  openTable,
+  resetBillPayDrafts,
+  shell,
+  stubApi,
+  tableOrder,
+  text,
+  till,
+} from "../test/bill-pay-app.js";
+import { counter, defaultMenu, fixtureOffers, tenderPay } from "../test/till-app-fixture.js";
+import { formatMoney } from "@waitron/shared";
+import type { HeldOrderSummary } from "./api/orders-api.js";
+import { deviceZonesFixture } from "../test/device-zones.js";
+import { billOptions, billRow, listPage } from "../test/find-bill-fixtures.js";
+import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { currentLocale, fill, setLocale, t } from "./i18n/t.js";
+import { codeMessage } from "./i18n/codes.js";
+import type { TillApp } from "./till-app.js";
+import type { TableState } from "./api/floor-api.js";
+import type { CapabilityFlag } from "./layout.js";
+import "./till-app.js";
+
+const originalLocale = currentLocale();
+beforeEach(() => {
+  setLocale("en");
+  resetBillPayDrafts();
+});
+afterEach(() => {
+  cleanupWidgets();
+  setLocale(originalLocale);
+});
+
+const left = {
+  ...billRow({
+    workingOrderId: "wo-9",
+    partyId: "party-9",
+    orderStatus: "placed",
+    collectionStatus: "left_without_paying",
+    invoiceNumber: "S/101",
+    saleId: "s-101",
+    state: "unpaid",
+    paid: "0.00",
+    stillOwed: "52.00",
+    total: "52.00",
+  }),
+  edit: null,
+  close: null,
+  partyClosed: true as const,
+};
+
+const free = (id: string, label: string): TableState => ({
+  ...heldTable(),
+  id,
+  label,
+  shortName: label,
+  state: "free",
+  condition: "free",
+  hasOpenTab: false,
+  party: null,
+});
+
+const root = (el: TillApp) => el.shadowRoot!;
+const collection = (el: TillApp) =>
+  root(el).querySelector("till-find-bill-dialog")?.shadowRoot ?? null;
+const question = (el: TillApp) => root(el).querySelector("till-cancel-credit-dialog");
+const questionRoot = (el: TillApp) => question(el)!.shadowRoot!;
+
+const takesOrders = [...till.capabilities, "take-orders"] as CapabilityFlag[];
+
+/** Opens the left-unpaid bill in Find a bill's collection window. */
+async function openLeftBill(over: Record<string, unknown> = {}, shown = "[data-reopen-bill]") {
+  const api = stubApi({
+    getTill: vi.fn().mockResolvedValue({ ...till, capabilities: takesOrders }),
+    getFindBill: vi.fn().mockResolvedValue(left),
+    findBillOptions: vi.fn().mockResolvedValue(billOptions),
+    listBills: vi.fn().mockResolvedValue(listPage([left])),
+    splitAfterPrint: vi.fn().mockResolvedValue({ billId: "wo-10", correctiveNumber: "R/5" }),
+    ...over,
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await openTable(el);
+  emit(shell(el), "find-bill");
+  await flush(el);
+  emit(root(el).querySelector("till-find-bill-screen")!, "find-bill-open", { row: left });
+  await vi.waitFor(() => expect(collection(el)?.querySelector(shown)).toBeTruthy());
+  return { el, api };
+}
+
+async function pressTile(el: TillApp) {
+  collection(el)!.querySelector<HTMLElement>("[data-reopen-bill]")!.click();
+  await vi.waitFor(() => expect(collection(el)!.querySelector("[data-target]")).toBeTruthy());
+}
+
+async function tapTable(el: TillApp, id: string) {
+  collection(el)!.querySelector<HTMLElement>(`[data-target="${id}"]`)!.click();
+  await vi.waitFor(() => expect(question(el)).toBeTruthy());
+  await question(el)!.updateComplete;
+}
+
+describe("Reopen bill from Find a bill", () => {
+  it("is not offered on a till that takes payments but not orders, which the server refuses", async () => {
+    const { el } = await openLeftBill(
+      { getTill: vi.fn().mockResolvedValue({ ...till, capabilities: ["take-cash"] }) },
+      "[data-collect]",
+    );
+
+    expect(collection(el)!.querySelector("[data-reopen-bill]")).toBeNull();
+  });
+
+  it("reads the floor afresh, and a tapped table asks first, naming it; Keep the bill leaves the tables", async () => {
+    const tables = vi.fn().mockResolvedValue([heldTable(), free("t2", "2")]);
+    const { el, api } = await openLeftBill({ getTablesState: tables });
+    const reads = tables.mock.calls.length;
+
+    await pressTile(el);
+
+    expect(tables.mock.calls.length).toBeGreaterThan(reads);
+    await tapTable(el, "t2");
+    expect(
+      questionRoot(el).querySelector<HTMLElement & { heading: string }>("wt-dialog")!.heading,
+    ).toBe("Reopen bill at 2");
+    expect(api.splitAfterPrint).not.toHaveBeenCalled();
+
+    questionRoot(el).querySelector<HTMLElement>("[data-cancel-credit-close]")!.click();
+    await vi.waitFor(() => expect(question(el)).toBeNull());
+    expect(collection(el)!.querySelector('[data-target="t2"]')).toBeTruthy();
+  });
+
+  it("names a full invoice's customer in the question, as the bill menu's Reopen bill does", async () => {
+    const invoiced = {
+      ...left,
+      invoiceType: "F1" as const,
+      recipient: { taxId: "B76543210", legalName: "Acme SL" },
+    };
+    const { el } = await openLeftBill({
+      getFindBill: vi.fn().mockResolvedValue(invoiced),
+      getTablesState: vi.fn().mockResolvedValue([free("t2", "2")]),
+    });
+    await pressTile(el);
+    await tapTable(el, "t2");
+
+    expect(question(el)!.customer).toBe("Acme SL");
+    expect(questionRoot(el).textContent).toContain(
+      fill(t("split.scope_full"), { customer: "Acme SL" }),
+    );
+    expect(questionRoot(el).textContent).not.toContain(t("split.scope"));
+  });
+
+  it("names the customer a receipt was made a full invoice for, as the bill menu's Reopen bill does", async () => {
+    const reissued = { ...left, reissued: true as const, reissuedTo: "Acme SL" };
+    const { el } = await openLeftBill({
+      getFindBill: vi.fn().mockResolvedValue(reissued),
+      getTablesState: vi.fn().mockResolvedValue([free("t2", "2")]),
+    });
+    await pressTile(el);
+    await tapTable(el, "t2");
+
+    expect(question(el)!.customer).toBe("Acme SL");
+    expect(questionRoot(el).textContent).toContain(
+      fill(t("split.scope_full"), { customer: "Acme SL" }),
+    );
+  });
+
+  it("files at once with the table and who was read seated there, then opens that table", async () => {
+    const seated = heldTable({ id: "v7", revision: 6 });
+    const edit = { billId: "wo-4", editorVersion: 2, draftId: null, draftRevision: null };
+    const { el, api } = await openLeftBill({
+      getTablesState: vi.fn().mockResolvedValue([seated]),
+      listDrafts: vi.fn().mockResolvedValue({ drafts: [], billEdits: [edit] }),
+    });
+    await pressTile(el);
+    await tapTable(el, "t4");
+
+    questionRoot(el).querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
+
+    await vi.waitFor(() => expect(api.splitAfterPrint).toHaveBeenCalled());
+    expect(vi.mocked(api.splitAfterPrint).mock.calls[0]![0]).toBe("wo-9");
+    expect(vi.mocked(api.splitAfterPrint).mock.calls[0]![1]).toMatchObject({
+      to: { tableId: "t4" },
+      revisions: { otherPartyId: "v7", expectedOtherPartyRevision: 6, expectedEdits: [edit] },
+    });
+    await vi.waitFor(() => expect(root(el).querySelector("till-find-bill-dialog")).toBeNull());
+    await vi.waitFor(() => expect(question(el)).toBeNull());
+    await vi.waitFor(() =>
+      expect(root(el).querySelector("till-table-order-screen")?.hasAttribute("hidden")).toBe(false),
+    );
+    expect((el as unknown as { activeTableId?: string }).activeTableId).toBe("t4");
+  });
+
+  it("lists The counter first; it asks first naming the counter, files to the till's counter, then opens the bill on the Counter as Find a bill opens an unfinished Counter order", async () => {
+    const reopened = billRow({ workingOrderId: "wo-10", orderStatus: "open", state: "unpaid" });
+    const getFindBill = vi.fn((id: string) => Promise.resolve(id === "wo-9" ? left : reopened));
+    const { el, api } = await openLeftBill({
+      getFindBill,
+      getTablesState: vi.fn().mockResolvedValue([free("t2", "2")]),
+      retrieveWorkingOrder: vi.fn(async (id: string) => ({
+        zoneId: null,
+        id,
+        orderNumber: 5,
+        label: "2",
+        revision: 0,
+        expectedEdit: null,
+        kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+        lines: [],
+      })),
+    });
+    await pressTile(el);
+    expect(
+      [...collection(el)!.querySelectorAll<HTMLElement & { label: string }>("[data-target]")].map(
+        (row) => row.label,
+      ),
+    ).toEqual(["The counter", "2"]);
+    await tapTable(el, "counter");
+    expect(
+      questionRoot(el).querySelector<HTMLElement & { heading: string }>("wt-dialog")!.heading,
+    ).toBe("Reopen bill at the counter");
+
+    questionRoot(el).querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
+
+    await vi.waitFor(() => expect(api.splitAfterPrint).toHaveBeenCalled());
+    const counterZone = (el as unknown as { counterServiceZoneId: string }).counterServiceZoneId;
+    expect(counterZone).not.toBe("");
+    const sent = vi.mocked(api.splitAfterPrint).mock.calls[0]![1]!;
+    expect(sent.to).toEqual({ counter: { zoneId: counterZone } });
+    expect(sent.revisions).toEqual({ expectedEdits: [] });
+    await vi.waitFor(() =>
+      expect(api.retrieveWorkingOrder).toHaveBeenCalledWith("wo-10", expect.anything()),
+    );
+    expect(getFindBill).toHaveBeenLastCalledWith("wo-10", expect.anything());
+    await vi.waitFor(() => expect(root(el).querySelector("till-find-bill-screen")).toBeNull());
+    expect(root(el).querySelector("till-find-bill-dialog")).toBeNull();
+  });
+
+  it("a reopen answered after the window was closed through Back leaves the till where it is", async () => {
+    let answer!: (value: { billId: string; correctiveNumber: string }) => void;
+    const { el, api } = await openLeftBill({
+      getTablesState: vi.fn().mockResolvedValue([free("t2", "2")]),
+      splitAfterPrint: vi.fn(() => new Promise((done) => (answer = done))),
+    });
+    await pressTile(el);
+    await tapTable(el, "t2");
+    questionRoot(el).querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
+    await vi.waitFor(() => expect(api.splitAfterPrint).toHaveBeenCalled());
+
+    history.back();
+    await vi.waitFor(() => expect(root(el).querySelector("till-find-bill-dialog")).toBeNull());
+    const pushes = vi.spyOn(history, "pushState");
+    const tableId = (el as unknown as { activeTableId?: string }).activeTableId;
+    answer({ billId: "wo-10", correctiveNumber: "R/5" });
+    await flush(el);
+    await new Promise((done) => setTimeout(done, 50));
+    await flush(el);
+
+    expect((el as unknown as { activeTableId?: string }).activeTableId).toBe(tableId);
+    expect(tableId).not.toBe("t2");
+    expect(pushes).not.toHaveBeenCalled();
+    expect(question(el)).toBeNull();
+    pushes.mockRestore();
+  });
+
+  it("on a clash closes the question and shows the red line; the tile then reads the floor again and asks nothing", async () => {
+    const tables = vi.fn().mockResolvedValue([heldTable(), free("t2", "2")]);
+    const { el } = await openLeftBill({
+      getTablesState: tables,
+      splitAfterPrint: vi.fn().mockRejectedValue({ code: "party.out_of_date", status: 409 }),
+    });
+    await pressTile(el);
+    await tapTable(el, "t2");
+
+    questionRoot(el).querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
+
+    await vi.waitFor(() => expect(question(el)).toBeNull());
+    await vi.waitFor(() =>
+      expect(
+        collection(el)!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error,
+      ).toBe(codeMessage("party.out_of_date")),
+    );
+    expect(collection(el)!.querySelector("[data-target]")).toBeNull();
+
+    const reads = tables.mock.calls.length;
+    await pressTile(el);
+    expect(tables.mock.calls.length).toBeGreaterThan(reads);
+    expect(question(el)).toBeNull();
+  });
+});
+
+describe("Reopen bill from Find a bill, on a bill holding money", () => {
+  // The plan's worked example as the server reads it: Grill for two 72.00, deposit A/1 20.00 taken
+  // off by receipt S/101 (52.00), left unpaid, its party closed.
+  const deposit = {
+    ...left,
+    ...billRow({
+      workingOrderId: "wo-9",
+      partyId: "party-9",
+      orderStatus: "placed",
+      collectionStatus: "left_without_paying",
+      invoiceNumber: "S/101",
+      saleId: "s-101",
+      state: "part-paid",
+      total: "72.00",
+      paid: "20.00",
+      stillOwed: "52.00",
+    }),
+    edit: {
+      billId: "wo-9",
+      editorId: null,
+      editorName: null,
+      editorVersion: 4,
+      draftId: null,
+      draftRevision: null,
+    },
+    close: {
+      revision: 3,
+      total: "52.00",
+      invoiceType: "F2" as const,
+      recipient: null,
+      receiptLanguage: "en",
+    },
+  };
+
+  it.each([
+    ["a deposit taken off, which Defer payment closes", deposit, true],
+    [
+      "a part payment, which Defer payment refuses, so the read has no close",
+      { ...deposit, close: null },
+      false,
+    ],
+  ])("offers Reopen bill on a left-unpaid bill with %s", async (_, read, defers) => {
+    const { el } = await openLeftBill({
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        capabilities: [...takesOrders, "close-deferred"],
+      }),
+      getFindBill: vi.fn().mockResolvedValue(read),
+    });
+
+    expect(collection(el)!.querySelector("[data-reopen-bill]")).toBeTruthy();
+    expect(collection(el)!.querySelector("[data-collect]")!.textContent).toContain("52.00");
+    expect(Boolean(collection(el)!.querySelector("[data-close-deferred]"))).toBe(defers);
+  });
+});
+
+describe("Reopen bill from Find a bill opened on the floor", () => {
+  async function fromFloor(over: Record<string, unknown>, smallScreen = false) {
+    const api = stubApi({
+      getTill: vi.fn().mockResolvedValue({ ...till, capabilities: takesOrders }),
+      getFindBill: vi.fn().mockResolvedValue(left),
+      findBillOptions: vi.fn().mockResolvedValue(billOptions),
+      listBills: vi.fn().mockResolvedValue(listPage([left])),
+      getTablesState: vi.fn().mockResolvedValue([free("t2", "2")]),
+      splitAfterPrint: vi.fn().mockResolvedValue({ billId: "wo-10", correctiveNumber: "R/5" }),
+      ...over,
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen });
+    await flush(el);
+    emit(lock(el), "logged-in", {
+      personId: "p1",
+      displayName: "Ana",
+      permissions: ["payment.take"],
+    });
+    await flush(el);
+    emit(shell(el), "screen-select", { screen: "floor" });
+    await flush(el);
+    expect(floor(el)).toBeTruthy();
+    emit(shell(el), "find-bill");
+    await flush(el);
+    emit(root(el).querySelector("till-find-bill-screen")!, "find-bill-open", { row: left });
+    await vi.waitFor(() =>
+      expect(collection(el)?.querySelector("[data-reopen-bill]")).toBeTruthy(),
+    );
+    await pressTile(el);
+    return { el, api };
+  }
+
+  it("opens the chosen table with the reopened bill", async () => {
+    const { el } = await fromFloor({});
+    await tapTable(el, "t2");
+
+    questionRoot(el).querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
+
+    await vi.waitFor(() => expect(tableOrder(el)?.hasAttribute("hidden")).toBe(false));
+    expect((el as unknown as { activeTableId?: string }).activeTableId).toBe("t2");
+    expect(root(el).querySelector("till-find-bill-dialog")).toBeNull();
+  });
+
+  it("opens the reopened bill on the Counter", async () => {
+    const reopened = billRow({ workingOrderId: "wo-10", orderStatus: "open", state: "unpaid" });
+    const { el } = await fromFloor({
+      getFindBill: vi.fn((id: string) => Promise.resolve(id === "wo-9" ? left : reopened)),
+      retrieveWorkingOrder: vi.fn(async (id: string) => ({
+        zoneId: null,
+        id,
+        orderNumber: 5,
+        label: "2",
+        revision: 0,
+        expectedEdit: null,
+        kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+        lines: [],
+      })),
+    });
+    await tapTable(el, "counter");
+
+    questionRoot(el).querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
+
+    await vi.waitFor(() => expect(counter(el)?.store.id).toBe("wo-10"));
+    expect(floor(el)).toBeNull();
+    expect(root(el).querySelector("till-find-bill-screen")).toBeNull();
+    expect(root(el).querySelector("till-find-bill-dialog")).toBeNull();
+  });
+
+  // A1914's worked example after the till's own flow: 72.00 served, 20.00 paid in cash on its own
+  // receipt, left unpaid. The reopened bill carries the 20.00, so Find a bill's read of it is part-paid.
+  const paidLeft = {
+    ...left,
+    ...billRow({
+      workingOrderId: "wo-9",
+      partyId: "party-9",
+      orderStatus: "placed",
+      collectionStatus: "left_without_paying",
+      invoiceNumber: "S/101",
+      saleId: "s-101",
+      state: "part-paid",
+      total: "72.00",
+      paid: "20.00",
+      stillOwed: "52.00",
+    }),
+  };
+  const paidReopened = billRow({
+    workingOrderId: "wo-10",
+    orderStatus: "open",
+    state: "part-paid",
+    total: "72.00",
+    paid: "20.00",
+    stillOwed: "52.00",
+  });
+
+  /** The reads of the left-unpaid bill `source` and the bill it reopens as, on the Counter. */
+  const reopenedOnCounter = (source: typeof left, reopened: ReturnType<typeof billRow>) => ({
+    getFindBill: vi.fn((id: string) => Promise.resolve(id === "wo-9" ? source : reopened)),
+    listBills: vi.fn().mockResolvedValue(listPage([source])),
+    retrieveWorkingOrder: vi.fn(async (id: string) => ({
+      zoneId: null,
+      id,
+      orderNumber: 5,
+      label: "2",
+      revision: 0,
+      expectedEdit: null,
+      kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+      lines: [],
+    })),
+  });
+
+  async function confirmCounterShowsReopened(el: TillApp) {
+    await tapTable(el, "counter");
+
+    questionRoot(el).querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
+
+    await vi.waitFor(() => expect(counter(el)?.store.id).toBe("wo-10"));
+    await new Promise((done) => setTimeout(done, 50));
+    await flush(el);
+    expect(dialog(el)).toBeNull();
+    expect(floor(el)).toBeNull();
+    expect(counter(el)?.store.id).toBe("wo-10");
+    expect(root(el).querySelector("till-find-bill-screen")).toBeNull();
+    expect(root(el).querySelector("till-find-bill-dialog")).toBeNull();
+  }
+
+  it("opens a reopened bill that carries a payment on the Counter, with no pay window", async () => {
+    const { el } = await fromFloor(reopenedOnCounter(paidLeft, paidReopened));
+    await confirmCounterShowsReopened(el);
+  });
+
+  it.each([
+    [
+      "nothing paid",
+      left,
+      billRow({ workingOrderId: "wo-10", orderStatus: "open", state: "unpaid" }),
+    ],
+    ["a payment", paidLeft, paidReopened],
+  ] as const)(
+    "on a phone whose Counter is permitted, opens a reopened bill with %s on the Counter, with no pay window",
+    async (_, source, reopened) => {
+      const { el } = await fromFloor(
+        {
+          getTill: vi
+            .fn()
+            .mockResolvedValue({ ...till, formFactor: "pos", capabilities: takesOrders }),
+          getDeviceIdentity: vi
+            .fn()
+            .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "pos" }),
+          getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(["z1"], ["room"], null)),
+          ...reopenedOnCounter(source, reopened),
+        },
+        true,
+      );
+      await confirmCounterShowsReopened(el);
+    },
+  );
+
+  describe("a reopened bill with 20.00 paid on 72.00 opens on the Counter as the Counter's own list opens it", () => {
+    const grill = {
+      id: "grill",
+      menuItemId: "menu-item-grill-0",
+      name: "Grill for two",
+      pricingUnit: "each" as const,
+      unitPrice: "36.00",
+      category: null,
+      allergens: null,
+      menuId: "cat-default",
+      menuName: "Carta",
+    };
+    const grillOffers = {
+      ...fixtureOffers({ menus: [defaultMenu], products: [grill] }),
+      context: offers.context,
+    };
+    const reopenedSummary: HeldOrderSummary = {
+      zoneId: null,
+      items: [],
+      id: "wo-10",
+      orderNumber: 5,
+      label: "2",
+      counts: { ordered: 2, unsent: 0, held: 0, waiting: 0, ready: 0 },
+      total: "72.00",
+      outstanding: "52.00",
+      hasPayments: true,
+      partyId: null,
+      billNumber: null,
+      billName: null,
+      openedAt: "2026-12-08T10:00:00.000Z",
+      signals: [],
+    };
+    const phone = {
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos", capabilities: takesOrders }),
+      getDeviceIdentity: vi
+        .fn()
+        .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "pos" }),
+      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(["z1"], ["room"], null)),
+    };
+
+    /** The server's held list gains the reopened bill only once the reopen is filed. */
+    function reads(device: Record<string, unknown>, filed = false) {
+      return {
+        ...device,
+        ...reopenedOnCounter(paidLeft, paidReopened),
+        listDefaultZoneOffers: vi.fn().mockResolvedValue(grillOffers),
+        listZoneOffers: vi.fn().mockResolvedValue(grillOffers),
+        splitAfterPrint: vi.fn(async () => {
+          filed = true;
+          return { billId: "wo-10", correctiveNumber: "R/5" };
+        }),
+        listWorkingOrders: vi.fn(async () => (filed ? [reopenedSummary] : [])),
+        retrieveWorkingOrder: vi.fn(async (id: string) => ({
+          zoneId: null,
+          id,
+          orderNumber: 5,
+          label: "2",
+          revision: 0,
+          expectedEdit: null,
+          kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+          lines: [{ menuItemId: "menu-item-grill-0", productId: "grill", quantity: "2.000" }],
+        })),
+      };
+    }
+
+    const payLabel = (el: TillApp) =>
+      text(tenderPay(el).shadowRoot!.querySelector("[data-counter-pay]"));
+    const notice = (el: TillApp) => text(root(el).querySelector<HTMLElement>('[role="alert"]'));
+    const topBar = (el: TillApp) =>
+      counter(el)!
+        .shadowRoot!.querySelector("till-basket")!
+        .shadowRoot!.querySelector<HTMLElement & { backLabel: string | null }>("wt-top-bar")!;
+    const backLabel = (el: TillApp) => topBar(el).backLabel;
+
+    async function expectAsFromList(el: TillApp) {
+      await vi.waitFor(() => expect(counter(el)?.store.id).toBe("wo-10"));
+      await vi.waitFor(() => expect(payLabel(el)).toContain(formatMoney("52.00", currentLocale())));
+      expect(payLabel(el)).not.toContain(formatMoney("72.00", currentLocale()));
+      expect(notice(el)).toContain(t("bill.pay_with_bill_payments"));
+      expect(notice(el)).toContain(
+        fill(t("table.bill_to_pay"), { amount: formatMoney("52.00", currentLocale()) }),
+      );
+      expect(backLabel(el)).toBe(t("tab.counter"));
+
+      topBar(el).shadowRoot!.querySelector<HTMLElement>("wt-button")!.click();
+
+      await vi.waitFor(() =>
+        expect(counter(el)!.shadowRoot!.querySelector("till-counter-floor")).toBeTruthy(),
+      );
+    }
+
+    const devices = [
+      ["a till", {}, false],
+      ["a phone whose Counter is permitted", phone, true],
+    ] as const;
+
+    it.each(devices)(
+      "on %s, opened from the Counter's list of orders",
+      async (_, device, small) => {
+        const api = stubApi(reads(device, true));
+        const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen: small });
+        await flush(el);
+        emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
+        await flush(el);
+        emit(shell(el), "screen-select", { screen: "counter", counterFloor: true });
+        await vi.waitFor(() =>
+          expect(counter(el)?.heldOrders.map(({ id }) => id)).toEqual(["wo-10"]),
+        );
+
+        emit(counter(el)!, "retrieve-order", { id: "wo-10" });
+
+        await expectAsFromList(el);
+      },
+    );
+
+    it.each(devices)(
+      "on %s, reopened to the counter from Find a bill",
+      async (_, device, small) => {
+        const { el } = await fromFloor(reads(device), small);
+        await tapTable(el, "counter");
+
+        questionRoot(el).querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
+
+        await expectAsFromList(el);
+      },
+    );
+
+    it("on a till, reopened to the counter while a newer read of the Counter's list overtakes the reopen's own", async () => {
+      const answers: { resolve: (rows: HeldOrderSummary[]) => void }[] = [];
+      let filed = false;
+      const device = reads({});
+      const { el } = await fromFloor({
+        ...device,
+        splitAfterPrint: vi.fn(async () => {
+          filed = true;
+          return { billId: "wo-10", correctiveNumber: "R/5" };
+        }),
+        listWorkingOrders: vi.fn(() => {
+          // The Counter's list fails before the reopen, so its retry can start a newer read.
+          if (!filed) return Promise.reject(new Error("offline"));
+          if (answers.length === 2) return Promise.resolve([reopenedSummary]);
+          return new Promise<HeldOrderSummary[]>((resolve) => answers.push({ resolve }));
+        }),
+      });
+      await vi.waitFor(() =>
+        expect(
+          root(el).querySelector("[data-refresh-notice=held] [data-refresh-retry]"),
+        ).toBeTruthy(),
+      );
+      await tapTable(el, "counter");
+
+      questionRoot(el).querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
+      await vi.waitFor(() => expect(answers).toHaveLength(1));
+      root(el)
+        .querySelector<HTMLElement>("[data-refresh-notice=held] [data-refresh-retry]")!
+        .click();
+      await vi.waitFor(() => expect(answers).toHaveLength(2));
+      answers[0]!.resolve([reopenedSummary]);
+
+      await vi.waitFor(() => expect(counter(el)?.store.id).toBe("wo-10"));
+      await flush(el);
+      expect(payLabel(el)).toContain(formatMoney("52.00", currentLocale()));
+      expect(notice(el)).toContain(t("bill.pay_with_bill_payments"));
+      answers[1]!.resolve([reopenedSummary]);
+      await expectAsFromList(el);
+    });
+  });
+
+  it("on a phone whose zones could not be read, so it cannot show the Counter, opens the reopened bill on Pay as Find a bill does", async () => {
+    const { el } = await fromFloor(
+      {
+        getTill: vi
+          .fn()
+          .mockResolvedValue({ ...till, formFactor: "pos", capabilities: takesOrders }),
+        getDeviceIdentity: vi
+          .fn()
+          .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "pos" }),
+        getDeviceZones: vi.fn().mockRejectedValue(new Error("offline")),
+        ...reopenedOnCounter(paidLeft, paidReopened),
+      },
+      true,
+    );
+    await tapTable(el, "counter");
+
+    questionRoot(el).querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
+
+    await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+    expect(counter(el)).toBeNull();
+    expect(floor(el)).toBeTruthy();
+  });
+
+  it("opens the chosen table with a reopened bill that carries a payment, with no pay window", async () => {
+    const { el } = await fromFloor({
+      getFindBill: vi.fn((id: string) => Promise.resolve(id === "wo-9" ? paidLeft : paidReopened)),
+      listBills: vi.fn().mockResolvedValue(listPage([paidLeft])),
+    });
+    await tapTable(el, "t2");
+
+    questionRoot(el).querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
+
+    await vi.waitFor(() => expect(tableOrder(el)?.hasAttribute("hidden")).toBe(false));
+    await new Promise((done) => setTimeout(done, 50));
+    await flush(el);
+    expect(dialog(el)).toBeNull();
+    expect(tableOrder(el)?.hasAttribute("hidden")).toBe(false);
+    expect((el as unknown as { activeTableId?: string }).activeTableId).toBe("t2");
+    expect(root(el).querySelector("till-find-bill-dialog")).toBeNull();
+  });
+});

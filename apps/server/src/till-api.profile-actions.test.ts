@@ -542,7 +542,7 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
     proof: "matching request (source)",
     actions: ["take-orders", "take-cash", "integrated-card-payment", "hand-keyed-card-payment"],
     basis:
-      'Take-orders or any payment action; take-orders to stop dishes, and without it an unserved-dishes refusal answers `canStop` false. This file: "reopens a printed bill on a till that takes payments but not orders", "tells a till without take-orders that it cannot stop a printed bill\'s unserved dishes", "refuses Stop these dishes and reopen on a till without take-orders, writing nothing" and "refuses Reopen bill on a till that neither takes orders nor takes payment, writing nothing"',
+      'Take-orders or any payment action; take-orders to stop dishes, and without it an unserved-dishes refusal answers `canStop` false; take-orders to name a table or the counter for the reopened bill. This file: "reopens a printed bill on a till that takes payments but not orders", "tells a till without take-orders that it cannot stop a printed bill\'s unserved dishes", "refuses Stop these dishes and reopen on a till without take-orders, writing nothing", "refuses Reopen bill on a till that neither takes orders nor takes payment, writing nothing", "refuses Reopen naming a table on a till without take-orders, filing nothing" and "refuses Reopen naming the counter on a till without take-orders, filing nothing"',
     routes: ["POST /api/working-orders/:id/split-after-print"],
   },
   {
@@ -1527,6 +1527,71 @@ describe("the person's permission and the profile's action are both needed", () 
     expect({ status: refused.status, error: refused.body.error }).toEqual(forbidden("take-orders"));
     expect(await statusOfBill(billId)).toBe("placed");
     expect(reopenWrites()).toEqual(before);
+  });
+
+  it("refuses Reopen naming a table on a till without take-orders, filing nothing", async () => {
+    const everything = (await signIn(CAPABILITY_FLAGS)).cookie;
+    const billId = await printedTableBill();
+    const [bill] = await suite.db
+      .select({ partyId: workingOrders.partyId })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, billId));
+    const left = await send(everything, "POST", `/api/parties/${bill!.partyId}/unpaid-departure`, {
+      billId,
+      expectedPartyRevision: await revisionOf(v, bill!.partyId!),
+      expectedEdits: [await withTransaction(suite.db, (tx) => readBillEditState(tx, billId))],
+      reason: "Se marcharon sin pagar",
+    });
+    expect(left.status, JSON.stringify(left.body)).toBe(200);
+    const reopen = async (cookie: string) =>
+      send(cookie, "POST", `/api/working-orders/${billId}/split-after-print`, {
+        to: { tableId: await v.table(`Free ${randomUUID().slice(0, 8)}`) },
+        otherPartyId: null,
+        expectedEdits: [],
+      });
+    const before = reopenWrites();
+
+    const refused = await reopen((await signIn(["take-cash"])).cookie);
+
+    expect({ status: refused.status, error: refused.body.error }).toEqual(forbidden("take-orders"));
+    expect(await statusOfBill(billId)).toBe("placed");
+    expect(reopenWrites()).toEqual(before);
+
+    const reopened = await reopen(everything);
+    expect(reopened.status, JSON.stringify(reopened.body)).toBe(200);
+    expect(await statusOfBill(billId)).toBe("abandoned");
+  });
+
+  it("refuses Reopen naming the counter on a till without take-orders, filing nothing", async () => {
+    const everything = (await signIn(CAPABILITY_FLAGS)).cookie;
+    const billId = await printedTableBill();
+    const [bill] = await suite.db
+      .select({ partyId: workingOrders.partyId })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, billId));
+    const left = await send(everything, "POST", `/api/parties/${bill!.partyId}/unpaid-departure`, {
+      billId,
+      expectedPartyRevision: await revisionOf(v, bill!.partyId!),
+      expectedEdits: [await withTransaction(suite.db, (tx) => readBillEditState(tx, billId))],
+      reason: "Se marcharon sin pagar",
+    });
+    expect(left.status, JSON.stringify(left.body)).toBe(200);
+    const reopen = (cookie: string) =>
+      send(cookie, "POST", `/api/working-orders/${billId}/split-after-print`, {
+        to: { counter: { zoneId: null } },
+        expectedEdits: [],
+      });
+    const before = reopenWrites();
+
+    const refused = await reopen((await signIn(["take-cash"])).cookie);
+
+    expect({ status: refused.status, error: refused.body.error }).toEqual(forbidden("take-orders"));
+    expect(await statusOfBill(billId)).toBe("placed");
+    expect(reopenWrites()).toEqual(before);
+
+    const reopened = await reopen(everything);
+    expect(reopened.status, JSON.stringify(reopened.body)).toBe(200);
+    expect(await statusOfBill(billId)).toBe("abandoned");
   });
 
   /** A table's bill printed as a full invoice and reopened by Reopen bill, on a till that may do

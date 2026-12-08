@@ -729,6 +729,19 @@ describe("Find Bills SQL paging", () => {
       );
   });
 
+  it("reads one bill with the customer its receipt was made a full invoice for, as the bill menu does", async () => {
+    const id = await placedIssuedBill(venue, "Small beer");
+    const other = await placedIssuedBill(venue, "Small beer");
+    const receipt = (await inTx(venue, (tx) => readIssuedSales(tx, [id]))).get(id)!.saleId;
+    await reissue(venue, receipt);
+
+    expect(await inTx(venue, (tx) => readFindBill(tx, id))).toMatchObject({
+      reissued: true,
+      reissuedTo: REISSUE_CUSTOMER.legalName,
+    });
+    expect(await inTx(venue, (tx) => readFindBill(tx, other))).not.toHaveProperty("reissuedTo");
+  });
+
   it("finds a reissued bill by its full invoice's replacement number", async () => {
     const id = await placedIssuedBill(venue, "Small beer");
     const receipt = (await inTx(venue, (tx) => readIssuedSales(tx, [id]))).get(id)!.saleId;
@@ -1319,7 +1332,11 @@ describe("Find a bill's owed and counter bills", () => {
     expect(await ids({ owed: "true" })).toEqual(new Set([left.tabId, partPaid.tabId]));
     expect(
       (await list({ owed: "true" })).rows.find((r) => r.workingOrderId === partPaid.tabId),
-    ).toMatchObject({ state: "part-paid", collectionStatus: null, stillOwed: "25.00" });
+    ).toMatchObject({
+      state: "part-paid",
+      collectionStatus: "left_without_paying",
+      stillOwed: "25.00",
+    });
     expect((await ids({})).has(printed.tabId)).toBe(true);
     expect((await ids({})).has(presented)).toBe(true);
   });

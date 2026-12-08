@@ -58,6 +58,8 @@ import { claimA4ForTest } from "./testing/a4-print-job.js";
 import { parkOrder } from "./working-order-open.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
+import { printOrderForTest } from "./testing/issue-order.js";
+import { serveLine } from "./testing/serve-line.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import {
   OPERATOR,
@@ -161,7 +163,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | POST /api/sales/:id/receipt                             | order                  | refuses POST /api/sales/:id/receipt                  |
  * | POST /api/sales/:id/reprint                             | order                  | refuses POST /api/sales/:id/reprint                  |
  * | POST /api/working-orders/:id/cancel                     | order                  | refuses POST /api/working-orders/:id/cancel          |
- * | POST /api/working-orders/:id/split-after-print          | order                  | refuses POST /api/working-orders/:id/split-after-print |
+ * | POST /api/working-orders/:id/split-after-print          | order; body table, inside the write | refuses POST /api/working-orders/:id/split-after-print; table: "refuses Reopen naming a table in another department's zone, filing nothing" |
  * | GET  /api/tables/state, /api/zones                      | list, by table or zone | "lists only the profile's zones, tables and orders"  |
  * | GET  /api/tables/:id/seat-booking                       | table                  | refuses a seating booking read outside the profile's zones |
  * | GET and POST /api/tables/:id/move-booking              | source and target      | refuses to read or move a booking outside the profile's zones |
@@ -255,7 +257,8 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * `/api/working-orders`, GET, PUT and DELETE `/api/working-orders/:id`, `/placed`,
  * `/invoice-choice`, `/receipt-language`, `/place`, `/rounds`, `/collect`, `/cancel`, `/split-after-print`,
  * `/api/sales/:id/receipt`, `/reprint` and the four bill-payment routes — where it reads just
- * before, outside any transaction.
+ * before, outside any transaction. `/split-after-print` checks a table its body names inside its
+ * write.
  *
  * Not zone-gated: `GET /api/service-day/authorizers`, `GET /api/stations/:stationId/today`,
  * `PUT /api/stations/:stationId/today` name no zone; the session, staff, till, locale and product
@@ -1872,6 +1875,43 @@ describe("a Restaurant profile on another department's zone", () => {
     );
     expect(order!.status).toBe("open");
     expect((await partyRow(v, f.deliParty)).name).toBeNull();
+  });
+
+  it("refuses Reopen naming a table in another department's zone, filing nothing", async () => {
+    const { partyId, tabId } = await seat(v, await v.table(`Left ${randomUUID().slice(0, 8)}`));
+    await order(v, tabId, "Caña");
+    await withTransaction(suite.db, (tx) => serveLine(tx, v.cfg, tabId, 1));
+    await printOrderForTest(
+      { admission: testTradingAdmission(), db: suite.db, backend: v.backend, clock: v.clock },
+      v.cfg,
+      tabId,
+      OPERATOR,
+    );
+    const left = await send(restaurant, "POST", `/api/parties/${partyId}/unpaid-departure`, {
+      billId: tabId,
+      expectedPartyRevision: await revisionOf(v, partyId),
+      expectedEdits: [await withTransaction(suite.db, (tx) => readBillEditState(tx, tabId))],
+      reason: "Se marcharon sin pagar",
+    });
+    expect(left.status, JSON.stringify(left.body)).toBe(200);
+    const reopen = (tableId: string) =>
+      send(restaurant, "POST", `/api/working-orders/${tabId}/split-after-print`, {
+        to: { tableId },
+        otherPartyId: null,
+        expectedEdits: [],
+      });
+    const filed = () =>
+      suite.db.all(sql`select (select count(*) from sales) as sales,
+        (select count(*) from verifactu_records) as records,
+        (select count(*) from working_orders) as bills`)[0];
+    const before = filed();
+
+    const refused = await reopen(f.deliTable);
+
+    expect(refused).toEqual(notAllowed(f.deliTables));
+    expect(filed()).toEqual(before);
+    const reopened = await reopen(await v.table(`Free ${randomUUID().slice(0, 8)}`));
+    expect(reopened.status, JSON.stringify(reopened.body)).toBe(200);
   });
 });
 

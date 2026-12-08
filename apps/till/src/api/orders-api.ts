@@ -12,7 +12,12 @@ import type {
 } from "@waitron/shared";
 import type { StaffMember } from "./device-session-api.js";
 import type { LateSend, DeadEndAnswer, BillRequestCommand } from "./drafts-api.js";
-import { type PartyBill, FloorApi } from "./floor-api.js";
+import {
+  type MoveBillRevisions,
+  type MoveBillTarget,
+  type PartyBill,
+  FloorApi,
+} from "./floor-api.js";
 import type { InvoiceDeliveryChoice } from "./invoice-delivery-api.js";
 import type { CancellationRead, CancelItemRequest, CancelItemAnswer } from "./line-cancel-types.js";
 import type { DiningChoice, TillProduct } from "./menu-api.js";
@@ -242,6 +247,12 @@ export interface OrderLinePatch {
   /** Staff checked with the kitchen, which agreed to change the started dish. */
   kitchenAgreed?: true;
 }
+
+/** What Reopen bill read at the table or counter it takes a bill to, sent as Move bill sends it. */
+export type ReopenRevisions = Pick<
+  MoveBillRevisions,
+  "otherPartyId" | "expectedOtherPartyRevision" | "expectedEdits"
+> & { closedZoneId?: string };
 
 export class OrdersApi extends FloorApi {
   readonly #request: TillRequest;
@@ -523,13 +534,23 @@ export class OrdersApi extends FloorApi {
    * `cancelOrder` does, and `bill.not_at_table`, `bill.left_unpaid`, `bill.not_issued`
    * and `bill.unserved_dishes` (`dishes`, as `meal_end.unserved_dishes` lists them,
    * and `canStop`: whether `stopUnserved` may be sent to stop them and leave them off the new bill,
-   * except a dish the kitchen started or finished, which stays on it, charged).
+   * except a dish the kitchen started or finished, which stays on it, charged). `to` takes the new
+   * bill to a table or the counter, which a bill left unpaid needs once its party has closed; it is
+   * refused as Move bill refuses its place.
    */
   splitAfterPrint(
     id: string,
-    options: ReadOptions & { stopUnserved?: true } = {},
+    options: ReadOptions & {
+      stopUnserved?: true;
+      to?: MoveBillTarget;
+      revisions?: ReopenRevisions;
+    } = {},
   ): Promise<{ billId: string; correctiveNumber: string }> {
-    const body = options.stopUnserved ? { stopUnserved: true } : {};
+    const { stopUnserved, to, revisions } = options;
+    const body = {
+      ...(stopUnserved ? { stopUnserved: true } : {}),
+      ...(to === undefined ? {} : { to, ...revisions }),
+    };
     return this.#request(
       `/api/working-orders/${id}/split-after-print`,
       "POST",

@@ -1186,7 +1186,7 @@ describe("Pay's invoice save across a sign-out", () => {
   });
 });
 
-describe("Close as deferred payment while Pay is busy with an invoice save", () => {
+describe("Defer payment while Pay is busy with an invoice save", () => {
   it("opens no deferred close while Receipt instead is unanswered, even when asked past the dialog", async () => {
     const save = deferred<{ revision: number }>();
     const { el, api } = await openTablePay({

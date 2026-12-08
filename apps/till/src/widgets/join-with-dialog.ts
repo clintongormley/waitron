@@ -1,10 +1,9 @@
-import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import type { TableState } from "../api/floor-api.js";
 import { t } from "../i18n/t.js";
-import { tableTarget } from "./table-targets.js";
+import { tablePicker, tablePickerStyles } from "./table-picker.js";
 import { trackDialog } from "./track-dialog.js";
 
 export interface JoinWithPickDetail {
@@ -18,17 +17,7 @@ export interface JoinWithPickDetail {
  */
 @customElement("till-join-with-dialog")
 export class TillJoinWithDialog extends LitElement {
-  static override styles = [
-    baseStyles,
-    emptyReadMessageStyles,
-    css`
-      .targets {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-2);
-      }
-    `,
-  ];
+  static override styles = [baseStyles, tablePickerStyles];
 
   /** `null` keeps the dialog closed. */
   @property({ attribute: false }) table: TableState | null = null;
@@ -49,15 +38,10 @@ export class TillJoinWithDialog extends LitElement {
   }
 
   #body(table: TableState) {
-    return html`${
-        this.targets.length === 0
-          ? emptyReadMessage(t("table.no_other_tables"))
-          : html`<div class="targets">
-              ${this.targets.map((target) =>
-                tableTarget(target, table.party?.id, () => this.#pick(table, target)),
-              )}
-            </div>`
-      }
+    return html`${tablePicker(this.targets, (target) => this.#pick(table, target), {
+        empty: t("table.no_other_tables"),
+        ownPartyId: table.party?.id,
+      })}
       <wt-button
         slot="footer"
         data-join-with-cancel

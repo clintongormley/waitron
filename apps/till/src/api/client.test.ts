@@ -2799,6 +2799,50 @@ describe("TillApi", () => {
     expect(fetchStub.mock.calls[0]![1].signal).toBe(signal);
   });
 
+  it("splitAfterPrint naming a table sends it as Move bill sends its own", async () => {
+    const fetchStub = vi
+      .fn()
+      .mockImplementation(async () => jsonResponse({ billId: "wo2", correctiveNumber: "R/3" }));
+    const edit = { billId: "wo7", editorVersion: 2, draftId: null, draftRevision: null };
+
+    await new TillApi("", fetchStub).splitAfterPrint("wo1", {
+      stopUnserved: true,
+      to: { tableId: "t2" },
+      revisions: {
+        otherPartyId: "p7",
+        expectedOtherPartyRevision: 4,
+        expectedEdits: [edit],
+        closedZoneId: "z9",
+      },
+    });
+
+    expect(JSON.parse(fetchStub.mock.calls[0]![1].body)).toEqual({
+      stopUnserved: true,
+      to: { tableId: "t2" },
+      otherPartyId: "p7",
+      expectedOtherPartyRevision: 4,
+      expectedEdits: [edit],
+      closedZoneId: "z9",
+    });
+  });
+
+  it("splitAfterPrint naming the counter sends it as Move bill sends its own", async () => {
+    const fetchStub = vi
+      .fn()
+      .mockImplementation(async () => jsonResponse({ billId: "wo2", correctiveNumber: "R/3" }));
+
+    await new TillApi("", fetchStub).splitAfterPrint("wo1", {
+      to: { counter: { zoneId: "zc" } },
+      revisions: { expectedEdits: [], closedZoneId: "zc" },
+    });
+
+    expect(JSON.parse(fetchStub.mock.calls[0]![1].body)).toEqual({
+      to: { counter: { zoneId: "zc" } },
+      expectedEdits: [],
+      closedZoneId: "zc",
+    });
+  });
+
   it("cancelOrder hands the caller's signal to the request, still sending the reason alone", async () => {
     const fetchStub = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
     const { signal } = new AbortController();

@@ -1,5 +1,5 @@
 import { recoveryLink, recoveryRefusalText } from "./recovery-refusal.js";
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, focusFirstInvalid, submitOnEnter, leaveCoordinatorFor } from "@waitron/ui";
@@ -16,6 +16,8 @@ import type { CancelFiled } from "../api/orders-api.js";
 import type { TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import { servableDishes, serveListed, unservedDishText } from "./dish-format.js";
+import { PHONE_WIDTH } from "./chooser-styles.js";
+import { MediaQueryController } from "../state/media-query-controller.js";
 
 /** `split` also puts the bill's dishes on a new bill. */
 export type CancelCreditMode = "cancel" | "split";
@@ -120,6 +122,11 @@ const TEXT = {
   Record<"title" | "confirm", StringKey> & { refusals: Record<string, StringKey> }
 >;
 
+/** Whether Reopen bill's question has words of its own for a refusal `code`. */
+export function splitWords(code: string): boolean {
+  return Object.hasOwn(TEXT.split.refusals, code) || code === "authorization.not_permitted";
+}
+
 @customElement("till-cancel-credit-dialog")
 export class TillCancelCreditDialog extends LitElement {
   static override styles = [
@@ -129,6 +136,13 @@ export class TillCancelCreditDialog extends LitElement {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-4);
+      }
+      /* A short sentence would otherwise narrow the window below the phone's width. */
+      @media ${unsafeCSS(PHONE_WIDTH)} {
+        .body {
+          width: calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5));
+          max-width: 100%;
+        }
       }
 
       p {
@@ -169,12 +183,16 @@ export class TillCancelCreditDialog extends LitElement {
   @property({ attribute: false }) refusal: CancelCreditRefusal | null = null;
   @property({ attribute: false }) done: CancelCreditDone | null = null;
   @property({ type: Boolean }) busy = false;
+  /** The table or the counter a reopen from Find a bill takes the bill to, which the heading
+   * names. */
+  @property({ attribute: false }) placeName: string | null = null;
 
   @state() private reason = "";
   @state() private attempted = false;
   @state() private shownRefusal: CancelCreditRefusal | null = null;
 
   @state() private active = true;
+  readonly #phone = new MediaQueryController(this, PHONE_WIDTH);
   #scope?: DraftScope<string>;
   #leave?: LeaveCoordinator;
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
@@ -472,7 +490,7 @@ export class TillCancelCreditDialog extends LitElement {
               ${t(this.customer === null ? "cancel_credit.approval_next" : "cancel_credit.approval_full")}
             </p>`
       }
-      <wt-form-actions .error=${this.#bottomMessage()}
+      <wt-form-actions ?stacked=${this.#phone.matches} .error=${this.#bottomMessage()}
         >${recoveryLink(this.shownRefusal)}
         <wt-button
           slot="cancel"
@@ -502,7 +520,11 @@ export class TillCancelCreditDialog extends LitElement {
       .open=${this.active}
       .panelInset=${this.panelInset}
       .beforeClose=${this.#scope ? this.#beforeClose : undefined}
-      .heading=${t(TEXT[this.mode].title)}
+      .heading=${
+        this.mode === "split" && this.placeName !== null
+          ? fill(t("split.title_named"), { place: this.placeName })
+          : t(TEXT[this.mode].title)
+      }
       .dismissible=${!this.busy}
       @wt-close=${(event: Event) => this.#closed(event)}
     >

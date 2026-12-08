@@ -587,7 +587,7 @@ On a table's receipt that took off payments with their own receipt or invoice, *
 give back what those payments hold, after the receipt's own payments. Their receipts or invoices are
 then filed at zero, and the table's receipt is restated without them. Once the bill has taken such a
 payment off, **Refund** on the payment's own receipt or invoice gives back only its tip, unless the
-bill was printed, nothing else was paid on it and it can no longer be reopened.
+bill is a Counter order whose receipt was issued with nothing else paid on it.
 
 Choose a reason under **Why**. A reason such as **Other** also asks for a note. Choose **Next**.
 
@@ -1011,7 +1011,14 @@ from the bills strip at the top of **Find a bill** and take the rest there. The 
 or paid food still needs serving. Serve the remaining food, then choose **Finish table** when
 everyone has finished.
 
-A bill still open when the business day ends gets its receipt then, without printing. Take its
+If the guests come back to split the bill, or it was recorded by mistake, reopen it. While the table
+is still open, open **⋮** and choose **Reopen bill** under that bill. Once the table has closed, open
+the bill in **Find a bill**, choose **Reopen bill**, then pick **The counter** or a free or seated
+table under **Reopen at**: the reopened bill goes there. On the counter it opens as a Counter order
+and is paid there like any other. Dishes stopped when the bill was recorded as unpaid stay stopped on
+the reopened bill and are still charged. To take that charge off, use **Discount…** on the dish.
+
+A table's bill still open when the business day ends gets its receipt then, without printing. Take its
 payment with **Pay**, or record an unpaid departure. A bill with dishes held or not yet sent stays
 open. A bill with a refund under way on a payment that has its own receipt or invoice stays
 open until that refund is finished or cancelled. A bill this box found open after an emergency switch or a restore
@@ -1064,7 +1071,8 @@ cancels the existing receipt and reopens the bill, ready for [**Move dishes**](t
 Money already paid counts towards it. Its discounts come back on the reopened bill, and you can
 remove them before you print it again. On a full invoice, a corrective invoice cancels it; the
 reopened bill, and each new bill you move its dishes to, starts as a full invoice to the same
-customer. You need **Take payments** to reopen a bill.
+customer. You need **Take payments** to reopen a bill. A bill whose guests left without paying can
+be reopened too.
 If **Reopen bill** lists dishes not yet served, choose **Mark sent dishes served**, offered only on a
 device whose profile **Hands orders over**, for any that came. Once
 something on the bill has been served and nothing has been paid, **Stop these dishes and reopen**,
@@ -1658,18 +1666,17 @@ charged but the payment was not recorded, choose **Check card payments / sign in
 know has already been charged. If the check fails, follow
 [A card-payment check failed](table-service.md#card-check-failed).
 
-## Close a bill as a deferred payment {#deferred-payment}
+## Defer payment {#deferred-payment}
 
-Use this when the customer will pay the whole bill later, outside Waitron. Open **Pay** on the bill
-and choose **Close as deferred payment** (where **Whole bill** is offered, choose it first).
+Use this when the customer will pay the bill later, outside Waitron. Open **Pay** on the bill
+and choose **Defer payment** (where **Whole bill** is offered, choose it first).
 Check the bill, the invoice and the total, then confirm. Waitron issues the invoice if it has not been issued yet and closes the bill for good. It
 records no payment for the bill, now or later, and the bill shows **Deferred payment** from then on.
-For a bill whose guests left without paying, open it in **Find a bill** and choose **Close as
-deferred payment** there.
+For a bill whose guests left without paying, open it in **Find a bill** and choose **Defer payment**
+there.
 
-The button is there only on a bill with nothing paid yet. On a table's bill, every dish must be
-served or cancelled first; at the Counter, the bill must have a simplified invoice. A manager
-allows it for a device by switching on **Closes bills as deferred payments** in the device's
+On a table's bill, every dish must be served or cancelled first; at the Counter, the bill must have
+a simplified invoice. A manager allows it for a device by switching on **Closes bills as deferred payments** in the device's
 profile, under **Device profiles** on the dashboard.
 
 The receipt and the invoice ask the customer to pay by bank transfer, quoting the invoice

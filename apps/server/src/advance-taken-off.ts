@@ -111,10 +111,11 @@ export async function advancesTakenOff(
 
 /**
  * The money the invoice `finalSaleId`'s own payments still hold, tips aside, once it is paid; while
- * its bill is still being paid, the money paid on it so far. A bill still being paid whose own state Reopen
- * bill admits ({@link billReopenRefusal}) is reopened first (`reopenBill`), even with nothing paid
- * on it, so the advance's money goes back with a corrective on the reopened bill; any other is
- * given back only once it is fully paid (`finalNotFullyPaid`). `settled` marks a paid invoice.
+ * its bill is still being paid, the money paid on it so far. A bill still being paid whose own
+ * state Reopen bill admits, at its own table or onto a table or the counter
+ * ({@link billReopenRefusal}), is reopened first (`reopenBill`), even with nothing paid on it, so
+ * the advance's money goes back with a corrective on the reopened bill; any other is given back
+ * only once it is fully paid (`finalNotFullyPaid`). `settled` marks a paid invoice.
  */
 async function moneyLeftOn(
   tx: Transaction,
@@ -141,6 +142,7 @@ async function moneyLeftOn(
       sale.workingOrderId,
       sale.partyId,
       brandSaleId(finalSaleId),
+      "either",
     );
     if (refusal === undefined) return { finalMoneyLeft: paid, reopenBill: true, settled: false };
     return compareDecimal(paid, ZERO) > 0

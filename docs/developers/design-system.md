@@ -2229,6 +2229,18 @@ states, not the foot); `till-table-order-screen.split-table.test.ts` and
 `till-app-split-table.snapshot.test.ts` and `till-app-split-table.reads.test.ts`. Nothing checks
 another screen that might draw its own dish list instead of these widgets.
 
+### The table picker (till)
+
+`tablePicker(tables, pick, { empty, zones?, ownPartyId?, counter? })`
+(`apps/till/src/widgets/table-picker.ts`) returns the list only; the caller keeps its own frame
+(heading, Cancel or Back) and adds `tablePickerStyles` to its styles. It draws `tables` in the order
+given: pass them through `pickableTables(tables, zones)` to leave out free tables in zones that seat
+no guests and sort by name. `zones` marks a table in a closed zone; `ownPartyId` makes the acting
+party's tables read as theirs. `pick` is never called for a table that needs clearing or moving.
+`counter: { closed, pick }` draws The counter above the tables, and above the empty sentence when
+there are none, through `counterTarget(closed, pick)`, which a list drawing its own table rows
+(Move this bill) calls directly. Tests: `table-picker.test.ts`.
+
 ### The notice strip (till)
 
 `till-notice-strip` (`apps/till/src/widgets/notice-strip.ts`) is app-owned, not a `wt-*`

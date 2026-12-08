@@ -60,7 +60,6 @@ import { optionAnswers } from "../widgets/option-snapshot.js";
 import {
   ContentLanguageController,
   formatDecimalInput,
-  inNumberOrder,
   leaveCoordinatorFor,
   preventTouchContextMenu,
 } from "@waitron/ui";
@@ -239,7 +238,8 @@ import {
   type SubmitGroup,
 } from "../state/draft-layout.js";
 import { billRequestOf } from "../state/table-signals.js";
-import { detailsHeading, seatsGuests, shownName as tableShownName } from "../state/floor-today.js";
+import { detailsHeading, shownName as tableShownName } from "../state/floor-today.js";
+import { pickableTables } from "../widgets/table-picker.js";
 import type { AdjustKind, AdjustTarget } from "../widgets/adjustment-dialog.js";
 import type { PayLine, PayWay } from "../widgets/bill-pay-dialog.js";
 import "../widgets/dead-ends-section.js";
@@ -4089,13 +4089,10 @@ export class TillTableOrderScreen extends LitElement {
     const own = new Set(this.party?.tableIds ?? []);
     const keepOwn = this.actionVerb === "move" && own.size > 1;
     const zoneId = this.actionVerb === "join" ? this.#partyZoneId() : null;
-    const tables = this.tables
-      .filter((table) => zoneId === null || table.zoneId === zoneId)
-      .filter(
-        (table) =>
-          table.party !== null || seatsGuests(this.zones.find((zone) => zone.id === table.zoneId)),
-      )
-      .sort((a, b) => inNumberOrder(tableShownName(a), tableShownName(b)));
+    const tables = pickableTables(
+      this.tables.filter((table) => zoneId === null || table.zoneId === zoneId),
+      this.zones,
+    );
     const owned = keepOwn ? tables.filter((table) => own.has(table.id)) : [];
     return [...owned, ...tables.filter((table) => !own.has(table.id))];
   }
@@ -5193,7 +5190,7 @@ export class TillTableOrderScreen extends LitElement {
           )
         : nothing,
       reopen:
-        reopens && bill.leftUnpaid !== true && this.takesPayment
+        reopens && this.takesPayment
           ? billActionRow("split.action", () => this.#dispatch("split-after-print-bill", target), {
               hook: "reopen",
             })

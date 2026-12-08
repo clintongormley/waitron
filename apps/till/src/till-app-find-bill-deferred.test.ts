@@ -92,7 +92,7 @@ const collection = (el: TillApp) =>
 const closing = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillDeferredCloseDialog>("till-deferred-close-dialog");
 
-/** Opens the bill in Find a bill's collection window and presses Close as deferred payment there,
+/** Opens the bill in Find a bill's collection window and presses Defer payment there,
  * waiting until the collection window has closed and Pay's history step has gone back. */
 async function closeFromFindBill(over: Record<string, unknown> = {}) {
   const api = stubApi({

@@ -124,7 +124,7 @@ describe("Find a bill list routes", () => {
       },
     });
   });
-  it("lists a part-paid bill left unpaid as part-paid, with its invoice and no collection", async () => {
+  it("lists a part-paid bill left unpaid as part-paid, with its invoice, for collection as left unpaid", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
     const paid = await send(
       venue.app,
@@ -167,7 +167,7 @@ describe("Find a bill list routes", () => {
       orderStatus: "placed",
       state: "part-paid",
       stillOwed: "25.00",
-      collectionStatus: null,
+      collectionStatus: "left_without_paying",
       invoiceNumber: expect.stringMatching(/\/\d+$/),
     };
     expect(

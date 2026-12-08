@@ -19,7 +19,12 @@ import { refuseTakenOff } from "./floor-today-table.js";
 import { sendingCfg } from "./made-here.js";
 import { readSentWork } from "./kitchen-ticket-paper.js";
 import { partyRevision } from "./parties.js";
-import { previewBillMoveAllergy, moveBill, type OtherPartyRead } from "./move-bill.js";
+import {
+  previewBillMoveAllergy,
+  moveBill,
+  type MoveTarget,
+  type OtherPartyRead,
+} from "./move-bill.js";
 import { requestCfg } from "./request-config.js";
 import { recheckFireSession } from "./till-order-commands.js";
 import { named } from "./till-order-zones.js";
@@ -39,7 +44,7 @@ import type { TillApiDeps } from "./till-api-deps.js";
 import { requireSession } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { OrderAttendance, TillSaleDeps } from "./working-order-context.js";
-import { checkZones } from "./zone-access.js";
+import { checkZones, type ZoneSubject } from "./zone-access.js";
 import type { Logger } from "./logger.js";
 import "./errors.js";
 
@@ -229,14 +234,8 @@ export function mountTillBillMoveRoutes(
         async (tx) => {
           const current =
             command.allergy === undefined ? session : await recheckFireSession(tx, session);
-          await checkZones(tx, current, [
-            { orderId: billId },
-            ...named(
-              "tableId" in to && { tableId: to.tableId },
-              "counter" in to && to.counter.zoneId !== null && { zoneId: to.counter.zoneId },
-            ),
-          ]);
-          const moved = await moveBill(
+          await refuseBillDestination(tx, current, to, [{ orderId: billId }]);
+          return moveBill(
             tx,
             sendCfg,
             billId,
@@ -246,14 +245,32 @@ export function mountTillBillMoveRoutes(
               ? undefined
               : { recorder: deps.attendance, clock: deps.clock },
           );
-          if ("tableId" in to) await refuseTakenOff(tx, [to.tableId]);
-          return moved;
         },
         log,
       );
       return c.json(result);
     }),
   );
+}
+
+/**
+ * The checks on the place a whole bill is sent to, by Move bill or by Reopen bill: the device
+ * serves `also`'s zones and then the place's, and a table is not taken off today.
+ */
+export async function refuseBillDestination(
+  tx: Transaction,
+  session: { device: { deviceProfileId: string } },
+  to: MoveTarget,
+  also: ZoneSubject[] = [],
+): Promise<void> {
+  await checkZones(tx, session, [
+    ...also,
+    ...named(
+      "tableId" in to && { tableId: to.tableId },
+      "counter" in to && to.counter.zoneId !== null && { zoneId: to.counter.zoneId },
+    ),
+  ]);
+  if ("tableId" in to) await refuseTakenOff(tx, [to.tableId]);
 }
 
 async function moveDishesToTable(

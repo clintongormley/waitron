@@ -476,7 +476,7 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
     await expectNoA11yViolations(host);
   });
 
-  it("has no violations offering Close as deferred payment, and with it switched off", async () => {
+  it("has no violations offering Defer payment, and with it switched off", async () => {
     const { el, host } = await mount({ way: "whole", deferredOffered: { state: "offered" } });
     await expectNoA11yViolations(host);
     el.deferredOffered = { state: "off", reason: "deferred_close.unserved" };

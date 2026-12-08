@@ -3967,17 +3967,17 @@ it.each(
   },
 );
 
-describe("till-bill-pay-dialog: Close as deferred payment", () => {
+describe("till-bill-pay-dialog: Defer payment", () => {
   const deferred = (el: TillBillPayDialog) =>
     root(el).querySelector<HTMLElement & { disabled: boolean }>("[data-pay-deferred]");
   const reason = (el: TillBillPayDialog) =>
     text(root(el).querySelector("[data-pay-deferred-reason]"));
 
-  it("offers Close as deferred payment with Whole bill chosen and emits bill-pay-deferred", async () => {
+  it("offers Defer payment with Whole bill chosen and emits bill-pay-deferred", async () => {
     const el = await mount({ way: "whole", deferredOffered: { state: "offered" } });
     const pressed = capture<unknown>(el, "bill-pay-deferred");
 
-    expect(text(deferred(el))).toBe("Close as deferred payment");
+    expect(text(deferred(el))).toBe("Defer payment");
     expect(deferred(el)!.disabled).toBe(false);
     expect(root(el).querySelector("[data-pay-deferred-reason]")).toBeNull();
     await click(el, "[data-pay-deferred]");

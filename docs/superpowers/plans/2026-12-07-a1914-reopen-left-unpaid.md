@@ -502,6 +502,18 @@ That is about four times the first estimate's production lines and well past the
 a small item. The growth: the Counter as a destination (owner, 7 Dec 21:48), the tile words (21:47),
 the shared table picker, and two other table pickers (parked orders, Join a table) moving onto it,
 as the owner saw in the drawing.
+**As built after review (8 Dec 2026):** `refuseBillDestination` no longer asks `take-orders`; the
+reopen route asks it, and the Move bill route sends the counter through the function too. The
+reopen hands `moveBill` the departed party as `reopened: { partyId }` (`move-bill.ts`,
+`ReopenedSource`) instead of a party revision and a closed-party option, and `parties.ts` keeps its
+open-party check unchanged. Find a bill's read of one bill also returns `reissuedTo`, so the reopen
+question names the customer of a receipt made a full invoice with Full invoice instead.
+Find a bill keeps a left-unpaid bill holding a received payment in the collection window, with
+Reopen bill, and sends Defer payment's close facts only for a bill that passes the close's checks
+on the bill itself (`readDeferredCloseOffer`, `deferred-close.ts`). Reopen to the counter opens the
+Counter screen with the bill in its basket, not Pay, after re-reading the Counter's open orders, so
+Pay asks only what is still owed and the back link reads Counter.
+
 Risk triggers: fiscal (a corrective filed on a new path); a cross-command guard (`moveBill`'s
 open-party check, which every Move bill passes); concurrency (reopen and move in one transaction
 against a table another till may seat); a by-id read (the bill and the named table). Full review

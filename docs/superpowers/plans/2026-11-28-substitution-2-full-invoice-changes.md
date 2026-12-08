@@ -1104,6 +1104,9 @@ and any other refusal Reopen bill still makes. Risk triggers: fiscal (an R4 "I" 
 for an invoice nobody has paid yet), money (where the debt stays and what a later payment is due),
 and a cross-package contract (core's `ReissueRefusal` loses `unpaid`, which the till words). Full
 path, two Codex reviews; the owner lands it. **No schema change, no migration, no new error code.**
+_2026-12-07: as A1914 is built, `billReopenRefusal` still answers `bill.left_unpaid` for a bill
+left unpaid whose party has closed when the request names no table. See
+[2026-12-07-a1914-reopen-left-unpaid.md](2026-12-07-a1914-reopen-left-unpaid.md) §4._
 
 Every `file:line` here is branch `feat/a1643-pr7-give-back-customer` at `03a627fdd8`, read, unless
 a run is named. **The probe** (run): a throwaway worktree at `03a627fdd8` in a `mktemp -d` folder,

@@ -1,19 +1,9 @@
 import { render } from "lit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { HeldOrderSummary } from "../api/orders-api.js";
 import { en, type StringKey } from "../i18n/strings.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { CounterListRefresh } from "./counter-list-refresh.js";
-
-let previous = currentLocale();
-beforeEach(() => {
-  previous = currentLocale();
-  setLocale("en");
-  vi.useFakeTimers();
-});
-afterEach(() => {
-  vi.useRealTimers();
-  setLocale(previous);
-});
 
 function refresher(api: {
   listWorkingOrders: () => Promise<unknown>;
@@ -38,6 +28,17 @@ function active(host: HTMLElement): HTMLElement[] {
 }
 
 describe("the Counter's list refresh notices", () => {
+  let previous = currentLocale();
+  beforeEach(() => {
+    previous = currentLocale();
+    setLocale("en");
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    setLocale(previous);
+  });
+
   it("says in one notice that both lists could not refresh, with one Try again that retries both", async () => {
     const listWorkingOrders = failing();
     const listCounterWaiting = failing();
@@ -112,5 +113,69 @@ describe("the Counter's list refresh notices", () => {
     expect(en["refresh.both_after_sale"]).toBe(
       "The sale was recorded, but the order lists could not refresh.",
     );
+  });
+});
+
+const rows = (id: string) => [{ id }] as unknown as HeldOrderSummary[];
+
+/** A held list whose every read waits until the test answers it. */
+function heldReads() {
+  const answers: { resolve: (rows: HeldOrderSummary[]) => void; reject: (e: Error) => void }[] = [];
+  const installed: string[][] = [];
+  const refresh = new CounterListRefresh({
+    api: () => ({
+      listCounterWaiting: vi.fn(),
+      listWorkingOrders: () =>
+        new Promise<HeldOrderSummary[]>((resolve, reject) => answers.push({ resolve, reject })),
+    }),
+    operatorSession: () => 1,
+    installWaiting: () => {},
+    installHeld: (held) => installed.push(held.map(({ id }) => id)),
+    requestUpdate: () => {},
+  });
+  return { answers, installed, refresh };
+}
+
+describe("CounterListRefresh.refreshHeldUntilNewest", () => {
+  it("reads the held list again when a newer read overtook its own, and returns once its read installs", async () => {
+    const { answers, installed, refresh } = heldReads();
+    const reading = refresh.refreshHeldUntilNewest(() => false);
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    void refresh.refreshAfterWrite("held", "refresh.held");
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+
+    answers[0]!.resolve(rows("own"));
+    await vi.waitFor(() => expect(answers).toHaveLength(3));
+    answers[1]!.resolve(rows("newer"));
+    answers[2]!.resolve(rows("again"));
+    await reading;
+
+    expect(installed).toEqual([["again"]]);
+  });
+
+  it("returns after its own read fails, when nothing overtook it", async () => {
+    const { answers, installed, refresh } = heldReads();
+    const reading = refresh.refreshHeldUntilNewest(() => false);
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+
+    answers[0]!.reject(new Error("offline"));
+    await reading;
+
+    expect(answers).toHaveLength(1);
+    expect(installed).toEqual([]);
+    refresh.abandonListRefreshes();
+  });
+
+  it("reads no more once `stop` says to give up", async () => {
+    const { answers, refresh } = heldReads();
+    const reading = refresh.refreshHeldUntilNewest(() => true);
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    void refresh.refreshAfterWrite("held", "refresh.held");
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+
+    answers[0]!.resolve(rows("own"));
+    await reading;
+
+    expect(answers).toHaveLength(2);
   });
 });

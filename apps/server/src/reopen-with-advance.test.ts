@@ -28,24 +28,17 @@ import {
   currentBusinessDay,
   resolveVenueClock,
 } from "@waitron/reporting";
-import {
-  AppError,
-  addDecimal,
-  centsToDecimal,
-  decimal,
-  nodeId as brandNodeId,
-} from "@waitron/shared";
+import { addDecimal, centsToDecimal, decimal, nodeId as brandNodeId } from "@waitron/shared";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import {
   correctiveRecordsOf,
   filedInvoicesOf,
 } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { listAccountantExport } from "./accountant-export.js";
-import { advancesTakenOff, refuseTakenOffAdvance } from "./advance-taken-off.js";
+import { advancesTakenOff } from "./advance-taken-off.js";
 import { readBillAdvances } from "./bill-advances.js";
 import { readBillEditState } from "./bill-editing.js";
 import { DEVICE_COOKIE } from "./device-session.js";
-import { readFindBill } from "./find-bill-bills.js";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
 import type { GiveBackPlan, GiveBackRequest } from "./give-back-plan.js";
 import {
@@ -1031,29 +1024,42 @@ describe("Giving back an advance on a bill printed, or reopened, after it was ta
     expect(left.status, JSON.stringify(left.json)).toBe(200);
   }
 
-  it("a printed bill its party left unpaid cannot be reopened, so Refund a payment still gives the advance back plainly", async () => {
+  it("a printed bill its party left unpaid: Refund a payment on the advance is refused `reopenBill`, so staff reopen the bill onto its table, give the advance back there and the receipt files the whole 72.00", async () => {
     const x = await seated("Grill for two");
     const advanceId = await advance(x, "20.00");
-    await print(x);
+    const xReceipt = await print(x);
+    const { partyId } = await partyOf(x);
+    const [table] = venue().db.all<{ tableId: string }>(
+      sql`select table_id as tableId from party_tables where party_id = ${partyId}`,
+    );
     await leftUnpaid(x);
-    const found = () => inTx(venue(), (tx) => readFindBill(tx, x));
-    const before = await found();
-    expect(await takenOffAnswer(advanceId)).toMatchObject({
-      code: "advance.taken_off_final_invoice",
-      params: { saleId: advanceId, finalMoneyLeft: "0.00" },
+
+    const refused = await plainRefund(advanceId, "20.00");
+
+    expect(refused.status, JSON.stringify(refused.json)).toBe(409);
+    expect(refused.json).toEqual(await reopenFirst(advanceId, xReceipt));
+    expect(await refundsOf(advanceId)).toEqual([]);
+
+    const reopened = await fixture.split(venue(), x, venue().cookie, venue().app, {
+      to: { tableId: table!.tableId },
+      otherPartyId: null,
+      expectedEdits: [],
     });
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    const y = reopened.json.billId as string;
+    const corrective = await givenBack(advanceId, "20.00");
 
-    const given = await plainRefund(advanceId, "20.00");
-
-    expect(given.status, JSON.stringify(given.json)).toBe(200);
+    expect(recordOf(corrective)).toEqual({
+      total: "-20.00",
+      breakdown: [["10.00", "-18.18", "-1.82"]],
+    });
     expect(await refundsOf(advanceId)).toEqual([{ state: "completed", appliedAmount: 2000 }]);
-    expect(await correctivesOf(advanceId)).toEqual([]);
-    // The bill still counts the advance given back: Find bills' paid figure does not move.
-    expect(before).toMatchObject({ paid: "20.00" });
-    expect(await found()).toMatchObject({ paid: before.paid, stillOwed: before.stillOwed });
+    expect(await balanceOf(y)).toMatchObject({ received: "0.00", outstanding: "72.00" });
+    const yReceipt = await print(y);
+    expect(recordOf(yReceipt)).toEqual({ total: "72.00", breakdown: [["10.00", "65.45", "6.55"]] });
   });
 
-  it("a part-paid printed bill its party left unpaid: Refund a payment on the advance waits until the receipt is fully paid, as before", async () => {
+  it("a part-paid printed bill its party left unpaid: Refund a payment on the advance is refused `reopenBill`, naming what was paid on it", async () => {
     const x = await seated("Grill for two");
     const advanceId = await advance(x, "20.00");
     const xReceipt = await print(x);
@@ -1063,16 +1069,7 @@ describe("Giving back an advance on a bill printed, or reopened, after it was ta
     const refused = await plainRefund(advanceId, "20.00");
 
     expect(refused.status, JSON.stringify(refused.json)).toBe(409);
-    expect(refused.json).toEqual({
-      code: "advance.taken_off_final_invoice",
-      params: {
-        saleId: advanceId,
-        finalSaleId: xReceipt,
-        invoiceNumber: (await advanceFacts(xReceipt)).invoiceNumber,
-        finalMoneyLeft: "10.00",
-        finalNotFullyPaid: true,
-      },
-    });
+    expect(refused.json).toEqual(await reopenFirst(advanceId, xReceipt, "10.00"));
     expect(await refundsOf(advanceId)).toEqual([]);
   });
 
@@ -1090,17 +1087,6 @@ describe("Giving back an advance on a bill printed, or reopened, after it was ta
     expect(given.status, JSON.stringify(given.json)).toBe(200);
     expect(await refundsOf(advanceId)).toEqual([{ state: "completed", appliedAmount: 2000 }]);
   });
-
-  /** `refuseTakenOffAdvance`'s answer on `advanceId`: its refusal, or "admitted". */
-  async function takenOffAnswer(advanceId: string) {
-    try {
-      await inTx(venue(), (tx) => refuseTakenOffAdvance(tx, advanceId));
-      return "admitted";
-    } catch (error) {
-      if (!(error instanceof AppError)) throw error;
-      return { code: error.code, params: error.params };
-    }
-  }
 
   it("RA-D4 on a printed full invoice: Refund a payment on the advance is refused `advance.taken_off_final_invoice` with `reopenBill`, the reopen files an R4 naming the customer, and the advance is given back on the reopened bill", async () => {
     const x = await seated("Grill for two");

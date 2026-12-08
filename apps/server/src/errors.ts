@@ -976,7 +976,8 @@ declare module "@waitron/shared" {
     "bill.pay_before_send": Record<string, never>;
     "bill.pay_or_remove_before_move": Record<string, never>;
     "bill.not_at_table": { workingOrderId: string };
-    /** Reopen bill refuses a bill its party left without paying: its guests have gone. */
+    /** Reopen bill refuses a bill its party left without paying, once that party has closed, when
+     * the request names no table or counter to reopen it at. */
     "bill.left_unpaid": { workingOrderId: string };
     /** Reopen bill found no ticket on the bill to credit. */
     "bill.not_issued": { workingOrderId: string };

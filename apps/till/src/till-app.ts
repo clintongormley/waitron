@@ -22,12 +22,13 @@ import { KitchenEntryCountRead } from "./state/kitchen-entry-counts.js";
 import { errorText } from "./widgets/counter-error-message.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import "./widgets/party-allergy-dialog.js";
-import type { BillUnsent, KeepAsTipAsk } from "./api/payments-api.js";
+import type { BillUnsent, CaptureWarning, KeepAsTipAsk } from "./api/payments-api.js";
 import type { BillEditExpected } from "./api/order-types.js";
 import { billHasUnsent, billUnsentText } from "./state/bill-unsent.js";
 import { afterLeaving, type LeftBill } from "./state/foot-amounts.js";
 import type { CounterError } from "./state/counter-error.js";
 import {
+  billPaymentsNotice,
   billWriteError,
   counterError,
   discardError,
@@ -186,7 +187,7 @@ import { TillApi, isBoxUnreachable, isNetworkFailure, type SessionPerson } from 
 import { MAIN_SILENT_MS, type ServerRouter } from "./api/server-router.js";
 import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
 import type { SaveKitchenNoteDetail, TillOrderKitchenNote } from "./widgets/order-kitchen-note.js";
-import { WorkingOrderStore } from "./state/working-order.js";
+import { WorkingOrderStore, type BasketRefusal, type OrderLine } from "./state/working-order.js";
 import { heldRefusal } from "./state/held-refusal.js";
 import { basketLinesOf } from "./state/held-order.js";
 import { askStoredDeadEnds, type StoredDeadEndsAsk } from "./state/stored-dead-ends.js";
@@ -220,7 +221,7 @@ import { PartyKitchenNote } from "./screens/till-party-kitchen-note.js";
 import { WaitingKitchenNote } from "./screens/waiting-kitchen-note.js";
 import { tillAppStyles } from "./till-app-styles.js";
 import { FoundDeferredClose } from "./state/found-deferred-close.js";
-import type { FindBillCloseDetail } from "./widgets/find-bill-dialog.js";
+import type { FindBillCloseDetail, FindBillPayDetail } from "./widgets/find-bill-dialog.js";
 import {
   CopiedBillQuestion,
   type CopiedBillSurface,
@@ -273,11 +274,6 @@ import "./screens/till-table-order-screen.js";
 import { TillAdjustments } from "./screens/till-adjustments.js";
 import { offeredReceiptLanguage, shownReceiptLanguage } from "./widgets/receipt-language.js";
 import { transferLocalCopy, type TransferEntry } from "./widgets/department-transfers.js";
-import type {
-  ChangeLineDetail,
-  OtherDraft,
-  TakeOverDraftDetail,
-} from "./screens/till-table-order-screen.js";
 import "@waitron/ui/src/components/wt-toast.js";
 import "@waitron/ui/src/components/wt-banner.js";
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
@@ -309,7 +305,6 @@ import {
   deferredView,
   counterDeferredOffered,
   deferredOffered,
-  foundDeferredOffer,
   openedDeferred,
   sentClosure,
   type DeferredClosing,
@@ -368,6 +363,7 @@ import {
 import "./widgets/cancel-credit-dialog.js";
 import "./widgets/dead-ends-section.js";
 import { foundBillEdit } from "./state/bill-edit.js";
+import { FoundBillReopen } from "./screens/found-bill-reopen.js";
 import "./widgets/bill-edit-conflicts-dialog.js";
 import { renderEditDeadEnds } from "./widgets/edit-dead-ends-dialog.js";
 import { recallResultOf, recallSentLine, type RecallLineDetail } from "./state/recall-command.js";
@@ -461,7 +457,6 @@ import { renderDrawerDialog, type DrawerDialog } from "./screens/drawer-dialog.j
 import type { WaiterFloatIntent } from "./widgets/till-waiter-float-menu.js";
 import "./widgets/find-bill-dialog.js";
 import "./widgets/profile-dialog.js";
-import type { FindBillPayDetail } from "./widgets/find-bill-dialog.js";
 import type { StringKey } from "./i18n/strings.js";
 import { TillHeldOrders, type MoveHeldOrderDetail } from "./widgets/held-orders.js";
 import type { PayWaitingOrderDetail } from "./widgets/counter-waiting.js";
@@ -480,11 +475,14 @@ import { TableBillActions, type TableBillActionsHost } from "./screens/table-bil
 import { TableBillConflicts, type TableBillConflictsHost } from "./screens/table-bill-conflicts.js";
 import type {
   BillPayDetail,
+  ChangeLineDetail,
   MealEndDeclinedDetail,
+  OtherDraft,
   TableRelocationOpenDetail,
   SplitRefusal,
+  TakeOverDraftDetail,
+  TillTableOrderScreen,
 } from "./screens/till-table-order-screen.js";
-import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import { AFTER_SALE_READS, CounterListRefresh } from "./screens/counter-list-refresh.js";
 import {
   renderDifferentPeopleConfirmation,
@@ -611,11 +609,9 @@ import {
   type BillRefundOutcome,
 } from "./screens/till-bill-refund.js";
 import type { ShellAffordance } from "./widgets/till-shell.js";
-import type { BasketRefusal, OrderLine } from "./state/working-order.js";
 import type { StoredLines } from "./widgets/basket.js";
 import { adjustableListing } from "./state/adjust-target.js";
 import type { LoggedInDetail } from "./screens/till-lock-screen.js";
-import type { CaptureWarning } from "./api/payments-api.js";
 import type {
   StaffMember,
   TillActiveReader,
@@ -1598,6 +1594,21 @@ export class TillApp extends LitElement {
       this.#showTicket(billId, true, { surface, cashChange: null });
     },
     say: (error) => (this.errorKey = error),
+  });
+
+  readonly #foundReopen = new FoundBillReopen(this, {
+    api: () => this.api,
+    session: () => this.#operatorSession,
+    shown: () => (this.findingBill ? this.collectionBill : null),
+    closeWindow: () => this.#navigation.dismissPay("counter"),
+    readFloor: () => this.#onFloorRefresh({ zones: true }),
+    presentLateSend: (prompt) => this.#presentLateSend(prompt),
+    openTable: (detail) => {
+      this.#onTabSelect("floor");
+      return this.#onOpenTable(new CustomEvent("open-table", { detail }));
+    },
+    counterZone: () => this.counterServiceZoneId,
+    openCounterBill: (billId) => this.#onFindBillOpen(billId, true),
   });
 
   readonly #foundDeferred = new FoundDeferredClose({
@@ -4610,12 +4621,7 @@ export class TillApp extends LitElement {
   }
 
   #sayBillPayments(outstanding: string, reportOverpaid = false): void {
-    this.errorKey =
-      compareDecimal(decimal(outstanding), decimal("0")) < 0
-        ? reportOverpaid
-          ? { code: "bill.overpaid" }
-          : undefined
-        : { billPayments: outstanding };
+    this.errorKey = billPaymentsNotice(outstanding, reportOverpaid);
   }
 
   /** A held basket sends nothing until it is loaded again or cleared, or a refused retry finds its
@@ -5404,7 +5410,7 @@ export class TillApp extends LitElement {
     this.findBillBusy = false;
   }
 
-  async #onFindBillOpen(workingOrderId: string): Promise<void> {
+  async #onFindBillOpen(workingOrderId: string, reopened = false): Promise<void> {
     if (this.drill?.kind !== "find-bill" || this.findBillBusy) return;
     this.#foundDeferred.selected();
     this.#cancelFindBillRead();
@@ -5421,9 +5427,7 @@ export class TillApp extends LitElement {
     this.findBillBusy = true;
     this.errorKey = undefined;
     try {
-      const row = await api.getFindBill(workingOrderId, {
-        signal: controller.signal,
-      });
+      const row = await api.getFindBill(workingOrderId, { signal: controller.signal });
       if (!current()) return;
       const pending = this.#unansweredWholePayments.get(row.workingOrderId);
       const presentedWithoutCounter =
@@ -5437,26 +5441,11 @@ export class TillApp extends LitElement {
           expectedEdit: foundBillEdit(row),
           shownInvoice: shownInvoiceOf(heldInvoiceOf(undefined, row)),
         };
-        this.collectionBill = pending?.bill ?? {
-          workingOrderId: row.workingOrderId,
-          orderNumber: row.orderNumber,
-          label: row.label,
-          partyName: row.partyName,
-          tables: row.tables,
-          invoiceNumber: pending?.invoiced === false ? null : row.invoiceNumber,
-          openedAt: row.openedAt,
-          departedAt: row.departedAt,
-          status: row.collectionStatus ?? "waiting_for_payment",
-          stillOwed: pending?.outstanding ?? row.stillOwed,
-          receiptSaleId:
-            this.fullInvoices && row.invoiceType === "F2" && !row.reissued ? row.saleId : undefined,
-          deferred: foundDeferredOffer({
-            row,
-            edit: foundBillEdit(row),
-            capabilities: this.capabilities,
-            unanswered: pending !== undefined,
-          }),
-        };
+        this.collectionBill = this.#foundReopen.collection(row, pending, {
+          fullInvoices: this.fullInvoices,
+          capabilities: this.capabilities,
+          permissions: this.permissions,
+        });
         this.findBillError = pending === undefined ? undefined : "sale.unconfirmed";
         this.findingBill = true;
         this.#navigation.openPay(row.workingOrderId, "counter");
@@ -5508,8 +5497,13 @@ export class TillApp extends LitElement {
             );
             if (current() && this.#store.id === row.workingOrderId) this.#onBackToCounter();
           } else if (row.orderStatus === "open") {
+            // The held list predates this bill; the Counter reads what was paid on it from there.
+            const toCounter = reopened && this.#resolveScreen("counter") === "counter";
+            if (toCounter) await this.#counterListRefresh.refreshHeldUntilNewest(() => !current());
             await this.#loadHeldOrder(row.workingOrderId, () => !current(), controller.signal);
             if (!current() || this.#store.id !== row.workingOrderId) return;
+            if (toCounter) this.#refusePaidInPart(false);
+            if (toCounter) return this.#onTabSelect("counter", false, false, true);
             this.#onBackToCounter();
             const unpaid = row.state !== "part-paid";
             if (!unpaid || !this.#canLoadFoundCounterBill()) {
@@ -15170,7 +15164,9 @@ export class TillApp extends LitElement {
               ? "sale.unconfirmed"
               : undefined;
         }}
+        @find-bill-reopen=${(event: CustomEvent) => this.#foundReopen.onWindow(event)}
         @find-bill-close=${(event: CustomEvent<FindBillCloseDetail | null>) => {
+          this.#foundReopen.reset();
           this.#navigation.dismissPay("counter");
           if (event.detail && "deferred" in event.detail)
             return this.#foundDeferred.open(this.collectionBill);
@@ -15459,15 +15455,17 @@ export class TillApp extends LitElement {
         ${
           this.findingBill
             ? html`<till-find-bill-dialog
-                .sumUpConnected=${this.sumUpConnected}
-                .bill=${this.collectionBill}
-                .confirmationTender=${this.collectionBill === null ? undefined : this.#unansweredWholePayments.get(this.collectionBill.workingOrderId)?.tender}
-                .unconfirmed=${this.collectionBill !== null && this.#unansweredWholePayments.has(this.collectionBill.workingOrderId)}
-                .takesCash=${this.#takesCash()}
-                .takesManualCard=${this.capabilities.includes("hand-keyed-card-payment")}
-                .busy=${this.findBillBusy}
-                .error=${this.findBillError}
-              ></till-find-bill-dialog>`
+                  .sumUpConnected=${this.sumUpConnected}
+                  .bill=${this.collectionBill}
+                  .confirmationTender=${this.collectionBill === null ? undefined : this.#unansweredWholePayments.get(this.collectionBill.workingOrderId)?.tender}
+                  .unconfirmed=${this.collectionBill !== null && this.#unansweredWholePayments.has(this.collectionBill.workingOrderId)}
+                  .takesCash=${this.#takesCash()}
+                  .takesManualCard=${this.capabilities.includes("hand-keyed-card-payment")}
+                  .busy=${this.findBillBusy}
+                  .error=${this.findBillError}
+                  .reopen=${this.#foundReopen.view(this.tables, this.zones)}
+                ></till-find-bill-dialog
+                >${this.#foundReopen.render()}`
             : nothing
         }
         ${this.#counterListRefresh.renderRefreshNotices(noBoxAnswering && shellFormFactor !== undefined)}

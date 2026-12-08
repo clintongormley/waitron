@@ -6,13 +6,13 @@ import { orderLabel } from "./order-label.js";
 import { orderPreview, orderPreviewStyles } from "./order-preview.js";
 import { LitElement, css, html, nothing, type TemplateResult, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, inNumberOrder, renderFloorChips } from "@waitron/ui";
+import { baseStyles, renderFloorChips } from "@waitron/ui";
 import { formatMoney } from "@waitron/shared";
 import { countText, currentLocale, t } from "../i18n/t.js";
 import { trackDialog } from "./track-dialog.js";
-import { seatedRead, tableTarget, type SeatedRead } from "./table-targets.js";
+import { seatedRead, type SeatedRead } from "./table-targets.js";
+import { pickableTables, tablePicker, tablePickerStyles } from "./table-picker.js";
 import { amountToPay, billName, paidInPart } from "../state/bill-state.js";
-import { seatsGuests, shownName } from "../state/floor-today.js";
 import { signalChipStyles, signalChips } from "./signal-chips.js";
 import { orderNumber, orderNumberStyles } from "./order-number.js";
 import { orderCountStyles, orderCounts } from "./order-counts.js";
@@ -46,6 +46,7 @@ export class TillHeldOrders extends LitElement {
     baseStyles,
     emptyReadMessageStyles,
     orderPreviewStyles,
+    tablePickerStyles,
     signalChipStyles,
     orderNumberStyles,
     orderCountStyles,
@@ -99,12 +100,6 @@ export class TillHeldOrders extends LitElement {
       .signals {
         display: flex;
         flex-wrap: wrap;
-        gap: var(--wt-space-2);
-      }
-
-      .action-options {
-        display: flex;
-        flex-direction: column;
         gap: var(--wt-space-2);
       }
 
@@ -371,10 +366,6 @@ export class TillHeldOrders extends LitElement {
   }
 
   #picker(order: HeldOrderSummary): TemplateResult {
-    const tables = this.tables.filter((table) => {
-      const zone = this.zones.find((zone) => zone.id === table.zoneId);
-      return table.party !== null || seatsGuests(zone);
-    });
     return html`<wt-dialog
       ${trackDialog()}
       data-table-picker
@@ -382,22 +373,10 @@ export class TillHeldOrders extends LitElement {
       .heading=${t("table.move_bill_heading").replace("{bill}", () => this.#scope(order))}
       @wt-close=${() => this.#closePicker()}
     >
-      ${
-        tables.length === 0
-          ? emptyReadMessage(t("held.no_tables"))
-          : html`<div class="action-options">
-              ${tables
-                .sort((a, b) => inNumberOrder(shownName(a), shownName(b)))
-                .map((table) =>
-                  tableTarget(
-                    table,
-                    undefined,
-                    (picked) => this.#pick(picked),
-                    this.zones.some((zone) => zone.id === table.zoneId && zone.closed),
-                  ),
-                )}
-            </div>`
-      }
+      ${tablePicker(pickableTables(this.tables, this.zones), (picked) => this.#pick(picked), {
+        empty: t("held.no_tables"),
+        zones: this.zones,
+      })}
       <wt-button
         slot="footer"
         data-picker-cancel

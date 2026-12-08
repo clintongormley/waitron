@@ -47,11 +47,13 @@ import {
   readPartyAllergy,
   setAllergyLineTicks,
   setRoutingCell,
+  writeKitchenNote,
   writePartyAllergy,
 } from "@waitron/venue-service";
 import { createPrinter } from "@waitron/printing";
 import { readBillEditState } from "./bill-editing.js";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
+import { VENUE_SERVICE } from "./modules.js";
 import { createStation } from "./kitchen.js";
 import { fireGroup } from "./order-group-release.js";
 import { attachPrinterToStation } from "./station-printers.js";
@@ -618,7 +620,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
     });
   });
 
-  it("refuses a bill its party left unpaid", async () => {
+  it("refuses a bill its party left unpaid, the party closed, when the request names no table", async () => {
     const party = await departed(venue, "Tarta");
     await expectRefused(party.tabId, () => split(party.tabId), {
       status: 409,
@@ -1817,6 +1819,393 @@ describe("Reopen bill stopping the dishes that never came", () => {
       `/api/working-orders/${party.tabId}/split-after-print`,
     );
     expect(absent.status, JSON.stringify(absent.json)).toBe(200);
+  });
+});
+
+describe("Reopen bill on a bill its party left unpaid", () => {
+  /** Records that the guests of the party's bill `billId` left without paying. */
+  async function leaveUnpaid(partyId: string, billId: string) {
+    const left = await send(
+      venue.app,
+      venue.supervisorTill,
+      "POST",
+      `/api/parties/${partyId}/unpaid-departure`,
+      { billId, expectedPartyRevision: revisionOf(partyId), reason: "Se marcharon sin pagar" },
+    );
+    expect(left.status, JSON.stringify(left.json)).toBe(200);
+  }
+
+  /** Reopen bill naming the table `tableId`, as the till read it: free, or held by `holder`. */
+  async function reopenAt(billId: string, tableId: string, holder?: Party) {
+    return fixture.split(venue, billId, venue.cookie, venue.app, {
+      to: { tableId },
+      ...(holder === undefined
+        ? { otherPartyId: null, expectedEdits: [] }
+        : {
+            otherPartyId: holder.partyId,
+            expectedOtherPartyRevision: revisionOf(holder.partyId),
+            expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, holder.tabId))],
+          }),
+    });
+  }
+
+  /** Reopen bill naming the counter of the venue's counter zone. */
+  function reopenAtCounter(billId: string) {
+    return fixture.split(venue, billId, venue.cookie, venue.app, {
+      to: { counter: { zoneId: venue.counterZone } },
+      expectedEdits: [],
+    });
+  }
+
+  function partyOfBill(billId: string) {
+    return venue.db.all<{ partyId: string; state: string }>(sql`
+      select p.id as partyId, p.state from working_orders w join parties p on p.id = w.party_id
+      where w.id = ${billId}`)[0]!;
+  }
+
+  function holderOfTable(tableId: string) {
+    return venue.db.all<{ partyId: string }>(sql`
+      select party_id as partyId from party_tables where table_id = ${tableId} and left_at is null`);
+  }
+
+  function departures(billIds: string[]) {
+    return venue.db
+      .all<{ billId: string }>(sql`select working_order_id as billId from unpaid_departures`)
+      .map((row) => row.billId)
+      .filter((billId) => billIds.includes(billId))
+      .sort();
+  }
+
+  /** What the kitchen and its printers have been sent. */
+  function kitchenSent() {
+    return venue.db.all<{ printJobs: number; notices: number; ticketItems: number }>(sql`
+      select
+        (select count(*) from print_jobs) as printJobs,
+        (select count(*) from kitchen_notices) as notices,
+        (select count(*) from ticket_items) as ticketItems
+    `)[0];
+  }
+
+  /** Tarta goes to a station of its own with a printer, for this test only. */
+  async function tartaAtPrintingStation() {
+    const cell = await inTx(venue, async (tx) => {
+      const stationId = (await createStation(tx, { name: `Pastry ${randomUUID()}` })).id;
+      const printer = await createPrinter(tx, {
+        name: `Pastry ${randomUUID()}`,
+        transport: "cloud_poll",
+        pollId: randomUUID(),
+      });
+      await attachPrinterToStation(tx, { stationId, printerId: printer.id });
+      const tarta = tx.all<{ id: string }>(sql`select id from products where name = 'Tarta'`)[0]!;
+      const cell = { row: { kind: "product" as const, productId: tarta.id }, zoneId: null };
+      await setRoutingCell(tx, cell, { kind: "station", stationId });
+      return cell;
+    });
+    onTestFinished(() => inTx(venue, (tx) => clearRoutingCell(tx, cell)));
+  }
+
+  it("reopens a departed bill while its party is open, at its own table", async () => {
+    const party = await seat("Red wine bottle", "Tarta");
+    const second = await moveToNewBill(party, party.tabId, "Tarta");
+    await leaveUnpaid(party.partyId, party.tabId);
+    expect(partyOfBill(second).state).toBe("open");
+    const receipt = await invoiceOf(party.tabId);
+
+    const answer = await split(party.tabId, venue.cookie);
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect((await creditsOf(receipt.id)).map((credit) => credit.total)).toEqual([-receipt.total]);
+    expect(await statusOf(venue, party.tabId)).toBe("abandoned");
+    const reopened = answer.json.billId as string;
+    expect(await statusOf(venue, reopened)).toBe("open");
+    expect(partyOfBill(reopened)).toEqual({ partyId: party.partyId, state: "open" });
+  });
+
+  it("Find a bill says a departed bill's party closed only once it has", async () => {
+    const party = await seat("Red wine bottle", "Tarta");
+    const second = await moveToNewBill(party, party.tabId, "Tarta");
+    await leaveUnpaid(party.partyId, party.tabId);
+    const read = () => send(venue.app, venue.cookie, "GET", `/api/bills/${party.tabId}`);
+
+    const open = await read();
+    await leaveUnpaid(party.partyId, second);
+    const closed = await read();
+
+    expect(open.json).toMatchObject({ collectionStatus: "left_without_paying" });
+    expect(open.json).not.toHaveProperty("partyClosed");
+    expect(partyOfBill(second).state).not.toBe("open");
+    expect(closed.json).toMatchObject({
+      collectionStatus: "left_without_paying",
+      partyClosed: true,
+    });
+  });
+
+  it("reopens a departed bill whose party closed onto a free table, as a new party, crediting its receipt, with no kitchen job and no moved slip printed", async () => {
+    await tartaAtPrintingStation();
+    const unsent = kitchenSent();
+    const party = await departed(venue, "Tarta");
+    expect(partyOfBill(party.tabId).state).toBe("closed");
+    expect(holderOfTable(party.tableId)).toEqual([]);
+    const receipt = await invoiceOf(party.tabId);
+    const sent = kitchenSent();
+    // The order and the departure's cancellation reached Tarta's printer, so a job would show.
+    expect(sent.printJobs).toBeGreaterThan(unsent.printJobs);
+
+    const answer = await reopenAt(party.tabId, party.tableId);
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const credits = await creditsOf(receipt.id);
+    expect(credits.map((credit) => credit.total)).toEqual([-receipt.total]);
+    expect(await filedSales(venue.db, [credits[0]!.id])).toEqual(
+      new Map([[credits[0]!.id, { kind: "R5", total: "-18.00" }]]),
+    );
+    expect(await statusOf(venue, party.tabId)).toBe("abandoned");
+    const reopened = answer.json.billId as string;
+    expect(await statusOf(venue, reopened)).toBe("open");
+    const seated = partyOfBill(reopened);
+    expect(seated.partyId).not.toBe(party.partyId);
+    expect(seated.state).toBe("open");
+    expect(holderOfTable(party.tableId)).toEqual([{ partyId: seated.partyId }]);
+    expect(partyOfBill(party.tabId)).toEqual({ partyId: party.partyId, state: "closed" });
+    expect(departures([party.tabId, reopened])).toEqual([party.tabId]);
+    expect(kitchenSent()).toEqual(sent);
+  });
+
+  it("Find a bill names the customer a departed bill's receipt was made a full invoice for, the invoice its reopen cancels", async () => {
+    venue.db.run(sql`update taxpayer set taxpayer_domicile = 'Calle Fiscal 8, Madrid'`);
+    onTestFinished(() => {
+      venue.db.run(sql`update taxpayer set taxpayer_domicile = null`);
+    });
+    const party = await departed(venue, "Tarta");
+    const receipt = await invoiceOf(party.tabId);
+    const made = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/transactions/${receipt.id}/full-invoice`,
+      {
+        recipient: {
+          taxId: "B12345674",
+          legalName: "Acme SL",
+          address: "2 Main Street, 28013 Madrid, Madrid",
+          countryCode: "ES",
+        },
+      },
+    );
+    expect(made.status, JSON.stringify(made.json)).toBe(200);
+
+    const read = await send(venue.app, venue.cookie, "GET", `/api/bills/${party.tabId}`);
+
+    expect(read.json).toMatchObject({
+      collectionStatus: "left_without_paying",
+      partyClosed: true,
+      recipient: null,
+      reissuedTo: "Acme SL",
+    });
+    const answer = await reopenAt(party.tabId, party.tableId);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const fullInvoice = made.json.invoiceSaleId as string;
+    expect((await creditsOf(fullInvoice)).map((credit) => credit.counterpartyLegalName)).toEqual([
+      "Acme SL",
+    ]);
+  });
+
+  it("reopens a departed bill whose party closed onto a seated table, joining that party", async () => {
+    const party = await departed(venue, "Tarta");
+    const holder = await seat();
+
+    const answer = await reopenAt(party.tabId, holder.tableId, holder);
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const reopened = answer.json.billId as string;
+    expect(partyOfBill(reopened)).toEqual({ partyId: holder.partyId, state: "open" });
+    expect(await statusOf(venue, party.tabId)).toBe("abandoned");
+    expect(partyOfBill(party.tabId)).toEqual({ partyId: party.partyId, state: "closed" });
+  });
+
+  it("a refused destination files nothing: a table taken off today answers table.taken_off", async () => {
+    const party = await departed(venue, "Tarta");
+    const { id: off } = await inTx(venue, (tx) =>
+      createTable(tx, { label: `Off-${randomUUID().slice(0, 8)}`, zoneId: venue.zoneId }),
+    );
+    venue.db.run(sql`update dining_tables set taken_off = 1 where id = ${off}`);
+    const receipt = await invoiceOf(party.tabId);
+
+    await expectRefused(party.tabId, () => reopenAt(party.tabId, off), {
+      status: 409,
+      code: "table.taken_off",
+    });
+
+    expect(await creditsOf(receipt.id)).toEqual([]);
+    expect(departures([party.tabId])).toEqual([party.tabId]);
+  });
+
+  it("refuses party.out_of_date when another till seats the table read free, filing nothing", async () => {
+    const party = await departed(venue, "Tarta");
+    const receipt = await invoiceOf(party.tabId);
+    const seated = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/tables/${party.tableId}/seat`,
+      {},
+    );
+    expect(seated.status, JSON.stringify(seated.json)).toBe(200);
+
+    await expectRefused(party.tabId, () => reopenAt(party.tabId, party.tableId), {
+      status: 409,
+      code: "party.out_of_date",
+    });
+
+    expect(await creditsOf(receipt.id)).toEqual([]);
+    expect(departures([party.tabId])).toEqual([party.tabId]);
+  });
+
+  it("reopens a departed bill whose party closed onto the counter, crediting its receipt, named for its table in the counter's zone, with nothing sent to the kitchen", async () => {
+    await tartaAtPrintingStation();
+    const party = await departed(venue, "Tarta");
+    const receipt = await invoiceOf(party.tabId);
+    const [table] = venue.db.all<{ label: string }>(
+      sql`select label from dining_tables where id = ${party.tableId}`,
+    );
+    const sent = kitchenSent();
+
+    const answer = await reopenAtCounter(party.tabId);
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const credits = await creditsOf(receipt.id);
+    expect(credits.map((credit) => credit.total)).toEqual([-receipt.total]);
+    expect(await statusOf(venue, party.tabId)).toBe("abandoned");
+    const reopened = answer.json.billId as string;
+    expect(await statusOf(venue, reopened)).toBe("open");
+    expect(
+      venue.db.all(
+        sql`select party_id as partyId, label, bill_number as billNumber from working_orders where id = ${reopened}`,
+      ),
+    ).toEqual([{ partyId: null, label: table!.label, billNumber: null }]);
+    expect((await inTx(venue, (tx) => VENUE_SERVICE.findOrderContext(tx, reopened)))?.zoneId).toBe(
+      venue.counterZone,
+    );
+    expect(departures([party.tabId, reopened])).toEqual([party.tabId]);
+    expect(kitchenSent()).toEqual(sent);
+  });
+
+  it("refuses the counter for a printed bill not left unpaid, or left unpaid while its party is open, filing nothing", async () => {
+    const ordinary = await printed("Tarta");
+    const stillSeated = await seat("Red wine bottle", "Tarta");
+    await moveToNewBill(stillSeated, stillSeated.tabId, "Tarta");
+    await leaveUnpaid(stillSeated.partyId, stillSeated.tabId);
+
+    const refusals = [];
+    for (const party of [ordinary, stillSeated])
+      refusals.push(
+        await expectRefused(party.tabId, () => reopenAtCounter(party.tabId), {
+          status: 400,
+          code: "management.request_invalid",
+        }),
+      );
+
+    expect(refusals.map((refused) => refused.json.params)).toEqual([
+      { field: "to" },
+      { field: "to" },
+    ]);
+    expect(partyOfBill(ordinary.tabId)).toEqual({ partyId: ordinary.partyId, state: "open" });
+  });
+
+  it("refuses a malformed closed zone as the place to reopen onto, filing nothing", async () => {
+    const party = await departed(venue, "Tarta");
+    const reopen = (body: Record<string, unknown>) =>
+      fixture.split(venue, party.tabId, venue.cookie, venue.app, body);
+
+    const zone = await expectRefused(
+      party.tabId,
+      () =>
+        reopen({
+          to: { tableId: party.tableId },
+          otherPartyId: null,
+          expectedEdits: [],
+          closedZoneId: "not-a-zone",
+        }),
+      { status: 400, code: "management.request_invalid" },
+    );
+
+    expect(zone.json.params).toEqual({ field: "closedZoneId" });
+  });
+
+  it("refuses a table named for a printed bill not left unpaid, or left unpaid while its party is open, filing nothing", async () => {
+    const { id: free } = await inTx(venue, (tx) =>
+      createTable(tx, { label: `F-${randomUUID().slice(0, 8)}`, zoneId: venue.zoneId }),
+    );
+    const ordinary = await printed("Tarta");
+    const stillSeated = await seat("Red wine bottle", "Tarta");
+    await moveToNewBill(stillSeated, stillSeated.tabId, "Tarta");
+    await leaveUnpaid(stillSeated.partyId, stillSeated.tabId);
+    expect(partyOfBill(stillSeated.tabId).state).toBe("open");
+
+    const refusals = [];
+    for (const party of [ordinary, stillSeated])
+      refusals.push(
+        await expectRefused(party.tabId, () => reopenAt(party.tabId, free), {
+          status: 400,
+          code: "management.request_invalid",
+        }),
+      );
+
+    expect(refusals.map((refused) => refused.json.params)).toEqual([
+      { field: "to" },
+      { field: "to" },
+    ]);
+    expect(holderOfTable(free)).toEqual([]);
+    expect(partyOfBill(ordinary.tabId)).toEqual({ partyId: ordinary.partyId, state: "open" });
+  });
+
+  it("leaves the departed party's kitchen note behind when its bill is reopened onto a seated table, telling the kitchen nothing", async () => {
+    await tartaAtPrintingStation();
+    const party = await departed(venue, "Tarta");
+    await inTx(venue, (tx) => writeKitchenNote(tx, { partyId: party.partyId }, 0, "No salt"));
+    const holder = await seat("Tarta");
+    const noteOf = (partyId: string) =>
+      venue.db.all<{ note: string | null }>(
+        sql`select note from order_kitchen_notes where party_id = ${partyId}`,
+      );
+    const sent = kitchenSent();
+
+    const answer = await reopenAt(party.tabId, holder.tableId, holder);
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(partyOfBill(answer.json.billId as string).partyId).toBe(holder.partyId);
+    expect(noteOf(holder.partyId)).toEqual([]);
+    expect(noteOf(party.partyId)).toEqual([{ note: "No salt" }]);
+    expect(kitchenSent()).toEqual(sent);
+  });
+
+  it("leaves the departed party's kitchen note behind when its bill is reopened onto the counter", async () => {
+    const party = await departed(venue, "Tarta");
+    await inTx(venue, (tx) => writeKitchenNote(tx, { partyId: party.partyId }, 0, "No salt"));
+
+    const answer = await reopenAtCounter(party.tabId);
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(
+      venue.db.all(
+        sql`select note from order_kitchen_notes where working_order_id = ${answer.json.billId as string}`,
+      ),
+    ).toEqual([]);
+    expect(
+      venue.db.all(sql`select note from order_kitchen_notes where party_id = ${party.partyId}`),
+    ).toEqual([{ note: "No salt" }]);
+  });
+
+  it("a reopened departed bill left unpaid again takes its own row", async () => {
+    const party = await departed(venue, "Tarta");
+    const answer = await reopenAt(party.tabId, party.tableId);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const reopened = answer.json.billId as string;
+
+    await leaveUnpaid(partyOfBill(reopened).partyId, reopened);
+
+    expect(departures([party.tabId, reopened])).toEqual([party.tabId, reopened].sort());
+    expect(await statusOf(venue, reopened)).toBe("placed");
   });
 });
 

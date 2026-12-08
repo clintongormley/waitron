@@ -90,10 +90,16 @@ export interface MoveBillResult {
   billId: string;
 }
 
-/** The intermediate bill carries the source's sent work for the MOVED slip. Both table notes stay
- * at their tables. */
+/** The intermediate bill carries the source's sent work for the MOVED slip. The source's kitchen
+ * note stays with its party, wherever the bill goes. */
 interface BillFromDishSplit {
   kitchenBefore: SentWork | null;
+}
+
+/** The bill Reopen bill opened earlier in this transaction, in its party `partyId`, which may have
+ * closed: no till has read the bill, so there is no party revision of its own to check. */
+interface ReopenedSource {
+  partyId: string;
 }
 
 /** Where the bill goes: the counter, a free table, or a table another party holds. */
@@ -141,7 +147,8 @@ export async function previewBillMoveAllergy(
 /**
  * Move a whole bill to another party, a free table (a new party) or the counter, or a counter order
  * into a party. Both parties' revisions are checked before either the bill's or the table's own
- * state, so of two tills acting from one read the second is refused `party.out_of_date`.
+ * state, so of two tills acting from one read the second is refused `party.out_of_date`; a
+ * {@link ReopenedSource} bill's own party has no revision to check.
  */
 export async function moveBill(
   tx: Transaction,
@@ -151,6 +158,7 @@ export async function moveBill(
   options: MoveBillOptions,
   attendance?: OrderAttendance,
   fromDishSplit?: BillFromDishSplit,
+  reopened?: ReopenedSource,
 ): Promise<MoveBillResult> {
   if ((options.submissionId === undefined) !== (options.allergy === undefined))
     throw new AppError("management.request_invalid", { field: "allergy" });
@@ -172,11 +180,11 @@ export async function moveBill(
       command.submissionId,
       "bill.move.allergy",
       { billId, to, ...command, zoneConfirmation: undefined },
-      () => moveBillOnce(tx, cfg, billId, to, command, attendance, fromDishSplit),
+      () => moveBillOnce(tx, cfg, billId, to, command, attendance, fromDishSplit, reopened),
       cfg.madeHereSink,
     );
   }
-  return moveBillOnce(tx, cfg, billId, to, options, attendance, fromDishSplit);
+  return moveBillOnce(tx, cfg, billId, to, options, attendance, fromDishSplit, reopened);
 }
 
 async function moveBillOnce(
@@ -187,8 +195,12 @@ async function moveBillOnce(
   options: MoveBillOptions,
   attendance?: OrderAttendance,
   fromDishSplit?: BillFromDishSplit,
+  reopened?: ReopenedSource,
 ): Promise<MoveBillResult> {
-  const path = await guardPathParty(tx, billId, options);
+  const path =
+    reopened === undefined
+      ? await guardPathParty(tx, billId, options)
+      : { partyId: reopened.partyId, status: "open" };
   if (options.allergy !== undefined && path.partyId !== null)
     throw new AppError("management.request_invalid", { field: "allergy" });
   const destination = await resolveDestination(tx, path.partyId, to, options);
@@ -254,7 +266,8 @@ async function moveBillOnce(
   };
   if (destination.kind === "counter") {
     if (source === null) throw new AppError("management.request_invalid", { field: "to" });
-    await inheritKitchenNote(tx, cfg, noteScope, { workingOrderId: billId }, "copy");
+    if (fromDishSplit === undefined)
+      await inheritKitchenNote(tx, cfg, noteScope, { workingOrderId: billId }, "copy");
     await tx
       .update(workingOrders)
       .set({
@@ -503,19 +516,22 @@ export async function refuseUnseatable(tx: Transaction, table: TargetTable): Pro
 interface SourceParty {
   id: string;
   name: string | null;
+  tableNames: string[] | null;
 }
 
 async function readSourceParty(tx: Transaction, partyId: string): Promise<SourceParty> {
   const [party] = await tx
-    .select({ id: parties.id, name: parties.name })
+    .select({ id: parties.id, name: parties.name, tableNames: parties.tableNames })
     .from(parties)
     .where(eq(parties.id, partyId));
   return party!;
 }
 
-/** What a bill taken from the party to the counter is labelled: the party's display name. */
+/** What a bill taken from the party to the counter is labelled: the party's display name, from the
+ * tables it held when it closed once it holds none. */
 async function counterLabel(tx: Transaction, party: SourceParty): Promise<string> {
-  return partyDisplayName(party.name, (await partyTableLabels(tx, [party.id])).get(party.id)!);
+  const held = (await partyTableLabels(tx, [party.id])).get(party.id)!;
+  return partyDisplayName(party.name, held.length > 0 ? held : (party.tableNames ?? []));
 }
 
 /**

@@ -9,7 +9,7 @@ export const helpEn = {
   "help.guide_title": "Guide",
   "help.guide_close": "Close",
   "help.deferred_close":
-    "For a customer who pays the whole bill later, outside Waitron. Confirming closes the bill for good with its invoice, and records no payment. On the dashboard's Sales & takings page, choose Download for accountant (XLSX) to find these bills on their own sheet.",
+    "For a customer who pays the bill later, outside Waitron. Confirming closes the bill for good with its invoice, and records no payment. On the dashboard's Sales & takings page, choose Download for accountant (XLSX) to find these bills on their own sheet.",
   "help.payment":
     "Choose an amount, an equal share, items, or the whole amount left. On a table, Split equally sets the guests with − and +; at the Counter it asks how many people are still to pay. After a part payment, go on to the next guest.",
   "help.give_money_back":
@@ -60,7 +60,7 @@ export const helpEs: Record<HelpKey, string> = {
   "help.guide_title": "Guía",
   "help.guide_close": "Cerrar",
   "help.deferred_close":
-    "Para un cliente que paga toda la cuenta más tarde, fuera de Waitron. Al confirmar, la cuenta se cierra definitivamente con su factura y no se registra ningún pago. En la página Ventas y recaudación del panel, elige Descargar para tu gestor (XLSX) para ver estas cuentas en su propia hoja.",
+    "Para un cliente que paga la cuenta más tarde, fuera de Waitron. Al confirmar, la cuenta se cierra definitivamente con su factura y no se registra ningún pago. En la página Ventas y recaudación del panel, elige Descargar para tu gestor (XLSX) para ver estas cuentas en su propia hoja.",
   "help.payment":
     "Elige una cantidad, una parte igual, artículos o todo lo que queda. En una mesa, Dividir a partes iguales fija los comensales con − y +; en Mostrador pregunta cuántas personas quedan por pagar. Tras un pago parcial, sigue con el siguiente comensal.",
   "help.give_money_back":
