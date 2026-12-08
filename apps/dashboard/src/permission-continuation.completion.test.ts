@@ -216,20 +216,22 @@ it("forgets the hand-over when the completed sign-in ends unauthenticated", asyn
   continuation.disconnect();
 });
 
+const elsewhere = new URL("https://box.test/alerts");
 it.each([
   [
     "while its sign-in is open",
-    (continuation: PermissionContinuation) => continuation.dropHandOver(),
+    (continuation: PermissionContinuation) => continuation.follow(elsewhere),
   ],
   [
     "after its sign-in completes",
     (continuation: PermissionContinuation) => {
       continuation.complete();
-      continuation.dropHandOver();
+      continuation.follow(elsewhere);
     },
   ],
-])("drops the hand-over %s, though the sign-in still ends signed in", async (_, drop) => {
+])("drops the hand-over on a move %s, though the sign-in still ends signed in", async (_, drop) => {
   const { session, continuation } = fixture();
+  continuation.follow(new URL("https://box.test/reporting/fiscal-filing"));
   const outcome = continuation.signIn({
     permission: "fiscal.remedy",
     signal: new AbortController().signal,
@@ -241,5 +243,22 @@ it.each([
   session.resolve({ authenticated: true, permissions: ["fiscal.remedy"] });
   await expect(outcome).resolves.toBe("signed-in");
   expect(continuation.takeHandOver("screen.case")).toBeUndefined();
+  continuation.disconnect();
+});
+
+it("keeps the hand-over while the address keeps its path", async () => {
+  const { session, continuation } = fixture();
+  continuation.follow(new URL("https://box.test/reporting/fiscal-filing"));
+  const outcome = continuation.signIn({
+    permission: "fiscal.remedy",
+    signal: new AbortController().signal,
+    handOver: HAND_OVER,
+  });
+  await vi.waitFor(() => expect(continuation.open).toBe(true));
+  continuation.complete();
+  continuation.follow(new URL("https://box.test/reporting/fiscal-filing?page=2"));
+  session.resolve({ authenticated: true, permissions: ["fiscal.remedy"] });
+  await expect(outcome).resolves.toBe("signed-in");
+  expect(continuation.takeHandOver("screen.case")).toEqual(HAND_OVER.value);
   continuation.disconnect();
 });

@@ -51,6 +51,7 @@ export class PermissionContinuation implements DashboardPermissionContinuation {
   #reconciling = false;
   #completed?: Pending;
   #handOver?: { permission: string; value: DashboardHandOver };
+  #path?: string;
 
   constructor(
     private readonly host: {
@@ -217,10 +218,14 @@ export class PermissionContinuation implements DashboardPermissionContinuation {
     return handOver.value.value;
   }
 
-  /** The page that offered the hand-over is gone, so no later screen may take it. */
-  dropHandOver(): void {
-    this.#handOver = undefined;
-    if (this.#pending !== undefined) this.#pending.handOver = undefined;
+  /** A move to another path leaves the page that offered the hand-over, so no later screen may
+   * take it. */
+  follow(address: URL): void {
+    if (address.pathname !== this.#path) {
+      this.#handOver = undefined;
+      if (this.#pending !== undefined) this.#pending.handOver = undefined;
+    }
+    this.#path = address.pathname;
   }
 
   reset(): void {

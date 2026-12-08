@@ -1465,7 +1465,6 @@ export class DashboardApp extends LitElement {
   }
 
   #historyNavigationCount = 0;
-  #acceptedPath?: string;
 
   async #probeSession(preference?: PendingLoginPreference): Promise<void> {
     const generation = this.sessionGeneration;
@@ -3076,9 +3075,7 @@ export class DashboardApp extends LitElement {
   }
 
   readonly #onHistory = (): void => {
-    const path = new URL(navigationGuardFor(window)?.href ?? location.href).pathname;
-    if (path !== this.#acceptedPath) this.#permissionContinuation.dropHandOver();
-    this.#acceptedPath = path;
+    this.#permissionContinuation.follow(new URL(navigationGuardFor(window)?.href ?? location.href));
     this.#closeSettingSearch();
     if (
       this.screen === "login" ||
