@@ -209,8 +209,7 @@ export function correctionBaseAtRate(
       : addDecimal(cumulativeBase, CENT);
     // A stored pair with no cent to move keeps the usual split rather than refusing the give-back.
     const base = subtractDecimal(moved, prior.base);
-    if (compareDecimal(base, ZERO) >= 0 && compareDecimal(base, gross) <= 0)
-      cumulativeBase = moved;
+    if (compareDecimal(base, ZERO) >= 0 && compareDecimal(base, gross) <= 0) cumulativeBase = moved;
   }
   return subtractDecimal(cumulativeBase, prior.base);
 }

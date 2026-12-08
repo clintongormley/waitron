@@ -461,8 +461,12 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     expect(made.status, JSON.stringify(made.json)).toBe(200);
     const { invoiceSaleId } = made.json as Record<string, string>;
     expect(
-      venue.db.all(sql`select total, vat_breakdown as split from sales where id = ${invoiceSaleId}`),
-    ).toEqual([{ total: 5, split: JSON.stringify([{ rate: "10.00", base: "0.04", tax: "0.01" }]) }]);
+      venue.db.all(
+        sql`select total, vat_breakdown as split from sales where id = ${invoiceSaleId}`,
+      ),
+    ).toEqual([
+      { total: 5, split: JSON.stringify([{ rate: "10.00", base: "0.04", tax: "0.01" }]) },
+    ]);
     expect(filedInvoicesOf(venue.db, invoiceSaleId!, venue.clock.now().instant)).toEqual([
       expect.objectContaining({ kind: "F1", total: "0.05", errors: [] }),
     ]);
