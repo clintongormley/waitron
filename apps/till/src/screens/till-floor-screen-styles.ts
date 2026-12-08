@@ -50,21 +50,21 @@ export const tillFloorScreenStyles = css`
     margin-inline-start: auto;
   }
 
-  [data-floor-refusal] {
+  wt-banner[data-floor-refusal] {
     position: absolute;
     z-index: 6;
     overflow-wrap: anywhere;
     pointer-events: none;
   }
 
-  .screen > [data-floor-refusal] {
+  .screen > wt-banner[data-floor-refusal] {
     inset-block-start: var(--wt-space-3);
     inset-inline: var(--wt-space-3);
     max-inline-size: var(--wt-form-max-width);
     margin-inline: auto;
   }
 
-  .screen:has(> [data-floor-columns]) > [data-floor-refusal] {
+  .screen:has(> [data-floor-columns]) > wt-banner[data-floor-refusal] {
     inset-inline-end: 50%;
   }
 

@@ -73,7 +73,7 @@ export function floorMapPanel({
                 @wt-table-drag-end=${onDragEnd}
                 @wt-table-bin-drop=${onBinDrop}
                 >${canDrag ? html`<till-drag-bin slot="drag-bin" kind="floor" .label=${t("floor.menu_take_off")}></till-drag-bin>` : nothing}</wt-floor-map
-              >${floorRefusal(refusal)}
+              >${floorBookingRefusal(refusal)}
             </div>`
           : nothing
       }
@@ -82,10 +82,10 @@ export function floorMapPanel({
   `;
 }
 
-export function floorRefusal(message: string | null): TemplateResult | typeof nothing {
+export function floorBookingRefusal(message: string | null): TemplateResult | typeof nothing {
   return message === null
     ? nothing
-    : html`<wt-banner data-floor-refusal tone="error"
+    : html`<wt-banner data-floor-refusal tone="error" variant="panel" danger-icon="warning"
         ><span slot="message">${message}</span></wt-banner
       >`;
 }

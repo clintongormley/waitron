@@ -473,6 +473,9 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     const banner = el.shadowRoot!.querySelector("wt-banner[data-floor-refusal]")!;
     expect(banner.getAttribute("tone")).toBe("error");
     expect(banner.getAttribute("role")).toBe("status");
+    const panel = banner.shadowRoot!.querySelector("[data-danger-title]");
+    expect(panel).not.toBeNull();
+    expect(banner.shadowRoot!.querySelector("[data-danger-icon]")).not.toBeNull();
   });
 
   it("a refused action is said on the floor", async () => {
