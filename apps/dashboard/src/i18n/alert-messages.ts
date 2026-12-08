@@ -1,4 +1,6 @@
-// Kept free of imports so the root guard (`scripts/alert-codes.test.ts`) can load it.
+// English and Spanish sentences for every alert code. `{name}` slots are filled from the alert's
+// params; `AlertMessageTable` in `@waitron/dashboard-kit` lists the slot kinds. Kept free of imports
+// so the root guard (`scripts/alert-codes.test.ts`) can load it.
 
 // An open payment incident swallows later detections for the same till and code, so its figures
 // are from when it was raised, and a bill payment's alert may stand for more than one payment.
