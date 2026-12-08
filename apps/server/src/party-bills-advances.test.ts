@@ -7,7 +7,8 @@ import { decimal } from "@waitron/shared";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx } from "./testing/bill-venue.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
-import { credit } from "./testing/order-venue.js";
+import { charge, credit } from "./testing/order-venue.js";
+import { splitPartyBill } from "./testing/serve-line.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { stillOwedOnIssuedBill } from "./bill-payment-rows.js";
 import { partyOfOrder, readPartyBills } from "./parties.js";
@@ -26,7 +27,7 @@ useVenueDb({
 });
 
 const venue = () => advanceVenue.venue;
-const { seated, advance, payRest } = advanceBills(() => advanceVenue);
+const { seated, advance, payRest, cash } = advanceBills(() => advanceVenue);
 
 async function printBill(billId: string): Promise<void> {
   const v = venue();
@@ -35,11 +36,12 @@ async function printBill(billId: string): Promise<void> {
 }
 
 async function partyBill(billId: string) {
-  return inTx(venue(), async (tx) =>
-    (await readPartyBills(tx, (await partyOfOrder(tx, billId))!)).find(
-      (bill) => bill.workingOrderId === billId,
-    )!,
-  );
+  return (await partyBills(billId)).find((bill) => bill.workingOrderId === billId)!;
+}
+
+/** Every bill of `billId`'s party, as one read of the party's bills answers them. */
+async function partyBills(billId: string) {
+  return inTx(venue(), async (tx) => readPartyBills(tx, (await partyOfOrder(tx, billId))!));
 }
 
 /** What the unpaid departure counts the printed bill as owing ({@link stillOwedOnIssuedBill}). */
@@ -104,6 +106,68 @@ describe("the party bills read of a €72.00 printed bill", () => {
       amountDue: "30.00",
       stillOwed: "-10.00",
     });
+    expect(bill).not.toHaveProperty("overpaid");
+    expect(bill.stillOwed).toBe(await boxStillOwed(billId, bill.amountDue!));
+  });
+
+  it("with a €50.00 deposit taken off its receipt and €10.00 then paid on it, says it still owes 12.00", async () => {
+    const billId = await seated("Grill for two");
+    await advance(billId, "50.00");
+    await printBill(billId);
+    await payRest(billId, "10.00");
+
+    const bill = await partyBill(billId);
+    expect(bill).toMatchObject({
+      total: "72.00",
+      outstanding: "12.00",
+      amountDue: "22.00",
+      stillOwed: "12.00",
+    });
+    expect(bill.stillOwed).toBe(await boxStillOwed(billId, bill.amountDue!));
+  });
+
+  it("read beside another bill of its party holding €10.00 of its own, with a €20.00 deposit taken off its receipt, still says it owes 52.00", async () => {
+    const billId = await seated("Grill for two", "Salad bowl");
+    const { billId: otherId } = await inTx(venue(), (tx) =>
+      splitPartyBill(tx, venue().cfg, billId, [{ lineNo: 2 }]),
+    );
+    await advance(billId, "20.00");
+    await printBill(billId);
+    const paid = await cash(otherId, "10.00");
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+
+    const bills = await partyBills(billId);
+    expect(bills.find((bill) => bill.workingOrderId === otherId)).toMatchObject({
+      total: "20.00",
+      outstanding: "10.00",
+      hasPayments: true,
+    });
+    const bill = bills.find((row) => row.workingOrderId === billId)!;
+    expect(bill).toMatchObject({
+      total: "72.00",
+      outstanding: "52.00",
+      amountDue: "52.00",
+      stillOwed: "52.00",
+    });
+    expect(bill.stillOwed).toBe(await boxStillOwed(billId, bill.amountDue!));
+  });
+
+  it("with a €20.00 deposit, €40.00 paid on its receipt, a €22.00 credit and then a €2.20 charge, says it is 7.80 over, as the departure counts it", async () => {
+    const billId = await seated("Grill for two");
+    await advance(billId, "20.00");
+    await printBill(billId);
+    await payRest(billId, "40.00");
+    await credit(venue(), billId, "20.00", "-22.00");
+    await charge(venue(), billId, "2.00", "2.20");
+
+    const bill = await partyBill(billId);
+    expect(bill).toMatchObject({
+      total: "72.00",
+      outstanding: "12.00",
+      amountDue: "32.20",
+      stillOwed: "-7.80",
+    });
+    expect(bill.correctives).toHaveLength(2);
     expect(bill).not.toHaveProperty("overpaid");
     expect(bill.stillOwed).toBe(await boxStillOwed(billId, bill.amountDue!));
   });
