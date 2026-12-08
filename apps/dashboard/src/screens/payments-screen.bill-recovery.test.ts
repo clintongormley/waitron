@@ -198,6 +198,9 @@ describe("bill payment recovery on the Payments screen", () => {
         "Comprova els pagaments amb targeta",
       );
       expect(q(el, "[data-test=bill-recovery]")!.textContent).toContain("Devolucions");
+      expect(q(el, "[data-test=bill-payment-bp-1]")!.textContent).toContain(
+        "confirma-ho amb el proveïdor",
+      );
       expect(q(el, "[data-test=check-bill-payment-bp-1]")!.textContent).toContain(
         "Comprova amb el proveïdor",
       );

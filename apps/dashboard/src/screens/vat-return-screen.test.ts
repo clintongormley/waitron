@@ -514,7 +514,7 @@ describe("dashboard-vat-return-screen", () => {
     );
     const intro = el.shadowRoot!.querySelector(".intro")!.textContent;
     expect(intro).toContain(file);
-    expect(intro).toContain("mitjançant fitxer");
+    expect(intro).toContain(" fitxer).");
     expect(field(el, "period").options[0]!.label).toBe("1r trimestre (1T)");
     expect(field(el, "declarationType").options[3]!.label).toBe(
       catalanVatReturn["vat_return.type_I"],

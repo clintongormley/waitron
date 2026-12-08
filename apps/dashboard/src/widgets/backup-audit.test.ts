@@ -110,7 +110,21 @@ it.each([
   "labels the SumUp comparison and status picker in %s",
   async (locale, search, matched) => {
     setLocale(locale);
-    const api = new DashboardApi("", async () => Response.json(result));
+    const refund = result.refundAudit.matches[0]!;
+    const refundAudit = {
+      ...result.refundAudit,
+      exceptions: [
+        {
+          ...refund,
+          reason: "missing_reference",
+          processorRef: null,
+          providerRefundRef: null,
+          paymentRef: "missing-reference",
+        },
+        { ...refund, reason: "void", paymentRef: "recorded-void" },
+      ],
+    };
+    const api = new DashboardApi("", async () => Response.json({ ...result, refundAudit }));
     const { el } = await mountWidget<LitElement>("dashboard-backup-audit", { api } as never);
     const status = () => el.shadowRoot!.querySelector("wt-combobox")!;
     await expect.poll(() => status()?.label).toBe("Estat");
@@ -118,7 +132,18 @@ it.each([
       catalanPaymentChecks["payments.backup.title"],
     );
     expect(status().options.find(({ value }) => value === "matched")?.label).toBe(matched);
-    expect(el.shadowRoot!.textContent).toContain("comprova-ho a SumUp");
+    const entry = (ref: string) =>
+      [...el.shadowRoot!.querySelectorAll("li")].find((row) => row.textContent?.includes(ref))!;
+    for (const ref of ["recorded-42", "ambiguous-8", "unknown-9"]) {
+      expect(entry(ref).lastElementChild?.textContent).toContain("comprova-ho a SumUp");
+    }
+    expect(entry("missing-reference").firstElementChild?.textContent).toContain(
+      "Comprova-ho a SumUp",
+    );
+    expect(entry("recorded-void").firstElementChild?.textContent).toContain(
+      "quin resultat consta a SumUp",
+    );
+    expect(el.shadowRoot!.textContent).toContain("Comprova els motius i les hores");
     await userEvent.click(status().shadowRoot!.querySelector('[role="combobox"]')!);
     const input = status().shadowRoot!.querySelector("input")!;
     expect.soft(input.placeholder).toBe(search);
