@@ -78,6 +78,7 @@ export function conflictCase(registroId: string, openedAt: string): FilingCaseVi
 
 /** AEAT's refusal of a record's operation description (code 1100). */
 export const NAMES_DESCRIPTION = "Valor o tipo incorrecto del campo: DescripcionOperacion";
+export const FUTURE_DATE = "Fecha superior a la actual";
 
 /** {@link conflictCase} as a record AEAT refused with `code` and `message`. */
 export function refusedCase(code: number, message: string, tipoFactura = "F2"): FilingCaseView {

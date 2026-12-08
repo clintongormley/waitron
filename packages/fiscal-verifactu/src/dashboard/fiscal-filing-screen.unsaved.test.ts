@@ -2,7 +2,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController, applyTokens } from "@waitron/ui";
-import { currentLocale, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
+import {
+  currentLocale,
+  setLocale,
+  type DashboardPermissionContinuation,
+  type DashboardRequest,
+} from "@waitron/dashboard-kit";
 import { VERIFACTU_DASHBOARD } from "./index.js";
 import type { FiscalFilingScreen } from "./fiscal-filing-screen.js";
 import { conflictCase, deviceToday, overview } from "../../test/fiscal-filing-browser-fixture.js";
@@ -27,11 +32,29 @@ let shown = found;
 const request = vi.fn(async () =>
   overview({ cases: [shown], totalCases: 1, today: deviceToday() }),
 );
+/** What the last sign-in carried to the next page, as the shell hands it over. */
+let carried: unknown;
+const signedIn: DashboardPermissionContinuation = {
+  snapshot: () => ({
+    accountGeneration: 1,
+    authenticated: true,
+    permissions: ["fiscal.view", "fiscal.remedy"],
+  }),
+  subscribe: () => () => {},
+  signIn: async () => "stopped",
+  takeHandOver: (key) => {
+    const value = key === "fiscal-filing.case" ? carried : undefined;
+    carried = undefined;
+    return value;
+  },
+};
+let permissionContinuation: DashboardPermissionContinuation | undefined;
 
 class FilingLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
   readonly screen = VERIFACTU_DASHBOARD.moreScreens![0]!.create({
     request: request as unknown as DashboardRequest,
+    permissionContinuation,
   });
   override render() {
     return html`${this.screen.render()}
@@ -50,6 +73,8 @@ let locale = "";
 beforeEach(() => {
   request.mockClear();
   shown = found;
+  carried = undefined;
+  permissionContinuation = undefined;
   locale = currentLocale();
   setLocale("en");
 });
@@ -71,7 +96,7 @@ async function question() {
   return q;
 }
 
-async function openCase() {
+async function mountPage() {
   app = document.createElement("fiscal-filing-leave-test") as FilingLeaveApp;
   applyTokens(app);
   document.body.append(app);
@@ -80,6 +105,11 @@ async function openCase() {
   await vi.waitFor(() =>
     expect(screen.shadowRoot?.querySelector("[data-state=read]")).not.toBeNull(),
   );
+  return screen;
+}
+
+async function openCase() {
+  const screen = await mountPage();
   const table = screen.shadowRoot!.querySelector("wt-data-table")!;
   const view = () =>
     table.shadowRoot?.querySelector<HTMLElement>("[data-test=view-rec-1]") ??
@@ -159,5 +189,44 @@ it("asks before Escape closes a chosen day, Keep leaves it, and Stop discards it
   await vi.waitFor(() => expect(details).toHaveProperty("open", true));
   await screen.updateComplete;
   expect(field().value).toBe("");
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
+it("asks before Escape closes a description carried over a sign-in, Keep leaves it, and Stop puts back the record's", async () => {
+  carried = {
+    registroId: "rec-1",
+    page: 0,
+    kind: "record-correction",
+    text: "Servicio de restauración",
+  };
+  permissionContinuation = signedIn;
+  const screen = await mountPage();
+  const details = screen.shadowRoot!.querySelector("wt-modal[data-test=case-details]")!;
+  await vi.waitFor(() => expect(details).toHaveProperty("open", true));
+  const description = () => details.querySelector("wt-textarea")!.value;
+  expect(description()).toBe("Servicio de restauración");
+  expect(unload()).toBe(true);
+
+  await userEvent.click(
+    details
+      .querySelector("wt-textarea[name=operationDescription]")!
+      .shadowRoot!.querySelector("textarea")!,
+  );
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(async () => expect((await question()).open).toBe(true));
+  (await question()).shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
+  await vi.waitFor(async () => expect((await question()).open).toBe(false));
+  expect(details).toHaveProperty("open", true);
+  expect(description()).toBe("Servicio de restauración");
+
+  await userEvent.click(details.querySelector("[data-test=stop]")!);
+  await vi.waitFor(() => expect(details).toHaveProperty("open", false));
+  await screen.updateComplete;
+  expect(unload()).toBe(false);
+  const table = screen.shadowRoot!.querySelector("wt-data-table")!;
+  table.shadowRoot!.querySelector<HTMLElement>("[data-test=view-rec-1]")!.click();
+  await vi.waitFor(() => expect(details).toHaveProperty("open", true));
+  await screen.updateComplete;
+  expect(description()).toBe("Venta en establecimiento");
   expect(request).toHaveBeenCalledTimes(1);
 });
