@@ -66,9 +66,20 @@ function withSent(
     : { ...outcome, invoice: { ...outcome.invoice, sent } };
 }
 
-/** Whether `sent` failed because the box had no email to send with, which a resend cannot change. */
+/** Causes a resend meets again until someone changes the box's mail settings. STARTTLS is not
+ * here: its code also covers the server's 454, a temporary refusal (`smtp-failure.ts`). */
+const SETTINGS_FAULTS = new Set([
+  "mail.not_set_up",
+  "mail.no_receipt_contact",
+  "email.test_login_refused",
+  "email.test_login_required",
+  "email.test_certificate_untrusted",
+  "email.test_tls_refused",
+]);
+
+/** Whether `sent` failed for a cause an unchanged resend cannot get past. */
 const emailCannotWork = (sent: InvoiceDeliveryAttempt | null) =>
-  sent?.emailFailure === "mail.not_set_up" || sent?.emailFailure === "mail.no_receipt_contact";
+  sent?.emailFailure !== undefined && SETTINGS_FAULTS.has(sent.emailFailure);
 
 /** Change customer over the past invoice Find a bill shows, opened by its `customer-change-open`. */
 export class CustomerChangeFlow {

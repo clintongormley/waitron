@@ -219,7 +219,13 @@ describe("CustomerChangeFlow", () => {
   for (const [emailFailure, controls] of [
     ["mail.not_set_up", ["data-end-line-print"]],
     ["mail.no_receipt_contact", ["data-end-line-print"]],
+    ["email.test_login_refused", ["data-end-line-print"]],
+    ["email.test_login_required", ["data-end-line-print"]],
+    ["email.test_certificate_untrusted", ["data-end-line-print"]],
+    ["email.test_tls_refused", ["data-end-line-print"]],
+    ["email.test_starttls_refused", ["data-end-line-send-again", "data-end-line-print"]],
     ["email.test_connection_refused", ["data-end-line-send-again", "data-end-line-print"]],
+    ["email.test_timeout", ["data-end-line-send-again", "data-end-line-print"]],
     ["mail.relay_refused", ["data-end-line-send-again", "data-end-line-print"]],
   ] as const)
     it(`offers ${controls.length === 1 ? "only to print" : "to send and print"} a corrective whose email failed with ${emailFailure}, under its cause`, async () => {
