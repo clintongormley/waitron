@@ -467,7 +467,8 @@ describe("Find Bills SQL paging", () => {
   });
   it("a settled counter bill reads as paid what its balance reads as received once Correct invoice gave €5 back, and owes nothing", async () => {
     const id = await parked(venue, "Croquettes");
-    await contribute(id, "10.00");
+    await contribute(id, "8.00");
+    await contribute(id, "2.00", "2.00");
     const [sale] = await inTx(venue, (tx) =>
       tx.select({ id: sales.id }).from(sales).where(eq(sales.workingOrderId, id)),
     );
