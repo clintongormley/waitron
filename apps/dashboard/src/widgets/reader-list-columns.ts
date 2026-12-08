@@ -1,5 +1,5 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { currentLocale, pickLocale, wordsLocale } from "@waitron/dashboard-kit";
+import { pickLocale, wordsLocale } from "@waitron/dashboard-kit";
 import { formatPercent } from "@waitron/shared";
 import { isDayOnlyTime, rowActionTail, type DataTableColumn } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -113,7 +113,7 @@ function phoneSummary(context: ReaderListColumns, reader: ReaderRow): TemplateRe
   return phoneRow({
     title: reader.name,
     end: html`${statusDot(context, reader)}${readerStatusLabel(context.statusKey(reader))}${
-      battery === undefined ? nothing : ` · ${formatPercent(battery, currentLocale())}`
+      battery === undefined ? nothing : ` · ${formatPercent(battery, locale)}`
     }`,
     detail:
       at === undefined
@@ -244,7 +244,9 @@ export function readerListColumns(context: ReaderListColumns): DataTableColumn<R
             battery <= LOW_BATTERY_PERCENT
               ? html`<dashboard-status-dot tone="warning"></dashboard-status-dot>`
               : nothing
-          }<span data-test=${test}>${formatPercent(battery, currentLocale())}</span></span
+          }<span data-test=${test}
+            >${formatPercent(battery, wordsLocale("payments.reader_col_battery"))}</span
+          ></span
         >`;
       },
     },

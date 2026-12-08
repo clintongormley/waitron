@@ -779,7 +779,9 @@ function dashboardCardReaderCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"):
   return localizedCodeText(
     Object.fromEntries(
       Object.entries(dashboardCodes).filter(([code]) =>
-        /^reader\.|^payment\.pairing_(expired|refused)$/.test(code),
+        /^reader\.|^payment\.(pairing_(expired|refused)|provider_(disabled|unknown)|test_providers_prepare_only)$/.test(
+          code,
+        ),
       ),
     ),
     locale,

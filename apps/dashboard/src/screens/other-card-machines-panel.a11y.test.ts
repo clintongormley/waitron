@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import type { DashboardApi } from "../api/client.js";
+import { t } from "../i18n/t.js";
 import type { OtherCardMachinesView } from "../api/payments-api.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import type { OtherCardMachinesPanel } from "./other-card-machines-panel.js";
@@ -47,7 +48,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("textbox", { name: "Name" }).nth(1).fill("Terrace 2");
       await page.getByRole("button", { name: "Save", exact: true }).click();
       await expect
-        .element(page.getByText("Use a name of up to 60 characters that no other machine has."))
+        .element(page.getByText(t("other_card_machines.name_refused"), { exact: true }))
         .toBeVisible();
     }
     await expectNoA11yViolations(host);

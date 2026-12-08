@@ -3434,7 +3434,7 @@ describe("the card readers on a phone", () => {
   });
 
   it("writes the whole summary in English, with British dates, where the screen has no words for the language", async () => {
-    setLocale("gl-ES");
+    setLocale("fr-FR");
     const fiveDaysAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 5, 12);
     const readers = [
       ...PHONE_READERS,
@@ -3463,6 +3463,7 @@ describe("the card readers on a phone", () => {
     expect(words(part(el, "week", "detail"))).toBe("Seen 5 Jun · not used");
     expect(words(part(el, "week", "end"))).toBe("Offline");
     expect(words(part(el, "bar", "detail"))).toBe("Seen yesterday · Waiter 2, Deli till");
+    expect(words(part(el, "bar", "end"))).toBe("Online · 82%");
   });
 
   it.each(["en-GB", "es-ES"])(

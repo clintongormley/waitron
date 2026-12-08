@@ -86,6 +86,10 @@ export const CODE_MESSAGES: Readonly<
   "payment.test_providers_prepare_only": {
     en: "You can use test accounts on a Prepare box only. Your changes were not saved.",
     es: "Solo puedes usar cuentas de prueba en un servidor configurado para Preparar. No se han guardado tus cambios.",
+    "ca-ES":
+      "Els comptes de prova només estan disponibles al servidor de preparació. No s’han desat els canvis.",
+    "ca-ES-valencia":
+      "Els comptes de prova només estan disponibles en el servidor de preparació. No s’han guardat els canvis.",
   },
   "module.providers_enabled": {
     en: "Payments can't be turned off while a card provider is on.",
@@ -2088,6 +2092,8 @@ export const CODE_MESSAGES: Readonly<
   "payment.provider_disabled": {
     en: "This payment provider is switched off.",
     es: "Este proveedor de pagos está desactivado.",
+    "ca-ES": "Aquest proveïdor de pagaments està desactivat.",
+    "ca-ES-valencia": "Este proveïdor de pagaments està desactivat.",
   },
   "payment.provider_in_use": {
     en: "This provider still has card readers switched on.",
@@ -2104,6 +2110,8 @@ export const CODE_MESSAGES: Readonly<
   "payment.provider_unknown": {
     en: "That payment provider is not available",
     es: "Ese proveedor de pagos no está disponible",
+    "ca-ES": "Aquest proveïdor de pagaments no està disponible",
+    "ca-ES-valencia": "Este proveïdor de pagaments no està disponible",
   },
   "payment.provider_duplicate": {
     en: "There is a problem with the payment provider setup",
