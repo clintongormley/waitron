@@ -1,6 +1,7 @@
 import { openSentDish, sentPanelFor } from "./till-table-order-screen.sent.test-helpers.js";
 import { chooseInvoiceFromTableMenu } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { sentFacts } from "../../test/open-sent-row.js";
+import { cardPaymentOf } from "../../test/bill-pay-app.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { decimal, formatMoney } from "@waitron/shared";
@@ -369,11 +370,14 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
     overpaid: "5.00",
     hasPayments: true,
   };
+  /** Paid by card, which Keep as tip can put a tip on. */
+  const byCard = [cardPaymentOf({ applied: "50.00" })];
   const overpaidBalance = balance({
     total: "10.00",
     received: "15.00",
     outstanding: "-5.00",
     overpaid: "5.00",
+    payments: byCard,
   });
   const totalsOf = (el: TillTableOrderScreen) =>
     [...el.shadowRoot!.querySelectorAll("[data-bill-totals] dt, [data-bill-totals] dd")].map(text);
@@ -489,7 +493,10 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
     expect(text(el.shadowRoot!.querySelector("[data-bill-switcher] .bill-switcher-caption"))).toBe(
       `Bill 1 · ${money("5.00")} overpaid`,
     );
-    expect(el.shadowRoot!.querySelector("[data-overpaid] p")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-overpaid] p:not([data-closes-bill])")).toBeNull();
+    expect(text(el.shadowRoot!.querySelector("[data-overpaid] [data-closes-bill]"))).toBe(
+      `Either one closes Bill 1 at ${money("10.00")}.`,
+    );
     expect(text(el.shadowRoot!.querySelector("[data-give-back]"))).toBe(`Refund ${money("5.00")}`);
     expect(text(el.shadowRoot!.querySelector("[data-keep-as-tip]"))).toBe(
       `Keep ${money("5.00")} as tip`,
@@ -566,6 +573,7 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
             received: "20.00",
             outstanding: "-10.00",
             overpaid: "10.00",
+            payments: byCard,
           }),
           handheld: width === 390,
           tipsEnabled: true,

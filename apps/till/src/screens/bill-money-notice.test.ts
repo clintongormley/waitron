@@ -1,13 +1,31 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { render } from "lit";
 import { decimal, formatMoney } from "@waitron/shared";
-import type { BillBalance } from "../api/payments-api.js";
+import type { BillBalance, BillRefundView } from "../api/payments-api.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { beingPaidNotice, billOrderTotals } from "./bill-money-notice.js";
-import { completedBillRefund, paymentOf } from "../../test/bill-pay-app.js";
+import { cardPaymentOf, completedBillRefund, paymentOf } from "../../test/bill-pay-app.js";
 
 const money = (amount: string) => formatMoney(decimal(amount), currentLocale());
 const text = (node: Element | null) => (node?.textContent ?? "").replace(/\s+/g, " ").trim();
+
+function card(applied: string, id = "card-1") {
+  return cardPaymentOf({ id, applied });
+}
+
+function refundOf(paymentId: string): BillRefundView {
+  return {
+    id: `refund-${paymentId}`,
+    paymentId,
+    submissionId: `refund-submission-${paymentId}`,
+    appliedAmount: "0.00",
+    tipAmount: "0.00",
+    reason: "Charged twice",
+    state: "completed",
+    createdAt: "2026-09-30T20:05:00.000Z",
+    completedAt: "2026-09-30T20:05:00.000Z",
+  };
+}
 
 function balance(over: Partial<BillBalance> = {}): BillBalance {
   return {
@@ -20,7 +38,7 @@ function balance(over: Partial<BillBalance> = {}): BillBalance {
     outstanding: "-5.00",
     overpaid: "5.00",
     tips: "0.00",
-    payments: [],
+    payments: [card("15.00")],
     ...over,
   };
 }
@@ -72,6 +90,69 @@ describe("bill money notices", () => {
     host.querySelector<HTMLElement>("[data-give-back]")!.click();
     host.querySelector<HTMLElement>("[data-keep-as-tip]")!.click();
     expect(asked).toEqual(["give back 5.00", "keep 5.00 as tip"]);
+  });
+
+  it("offers only Give back on a bill paid over its total in cash only", () => {
+    overpaid({
+      balance: balance({ payments: [paymentOf({ applied: "15.00", tendered: "15.00" })] }),
+    });
+    expect(text(host.querySelector("[data-give-back]"))).toBe(`Refund ${money("5.00")}`);
+    expect(host.querySelector("[data-keep-as-tip]")).toBeNull();
+  });
+
+  it("offers to keep as a tip only what the card payments can hold, sending the whole extra", () => {
+    const asked = overpaid({
+      balance: balance({
+        payments: [paymentOf({ id: "cash-1", applied: "12.00", tendered: "12.00" }), card("3.00")],
+      }),
+    });
+    expect(text(host.querySelector("[data-give-back]"))).toBe(`Refund ${money("5.00")}`);
+    expect(text(host.querySelector("[data-keep-as-tip]"))).toBe(`Keep ${money("3.00")} as tip`);
+    host.querySelector<HTMLElement>("[data-keep-as-tip]")!.click();
+    expect(asked).toEqual(["keep 5.00 as tip"]);
+  });
+
+  it("counts on a card only what its refunds left, and no card that is pending, paid an advance or has failed", () => {
+    overpaid({
+      balance: balance({
+        payments: [
+          card("4.00", "refunded"),
+          card("9.00", "pending"),
+          card("9.00", "advance"),
+          card("9.00", "failed"),
+        ].map((payment) =>
+          payment.id === "refunded"
+            ? {
+                ...payment,
+                refunds: [
+                  { ...refundOf(payment.id), appliedAmount: "2.00" },
+                  {
+                    ...refundOf(payment.id),
+                    id: "refund-waiting",
+                    appliedAmount: "1.00",
+                    state: "pending" as const,
+                    completedAt: null,
+                  },
+                ],
+              }
+            : payment.id === "pending"
+              ? { ...payment, state: "pending" as const, receivedAt: null }
+              : payment.id === "advance"
+                ? { ...payment, hasTicket: true as const, left: "9.00", tipLeft: "0.00" }
+                : { ...payment, state: "failed" as const, receivedAt: null },
+        ),
+      }),
+    });
+    expect(text(host.querySelector("[data-keep-as-tip]"))).toBe(`Keep ${money("2.00")} as tip`);
+  });
+
+  it("offers the whole extra as a tip when a card payment can hold it, beside a cash payment", () => {
+    overpaid({
+      balance: balance({
+        payments: [paymentOf({ id: "cash-1", applied: "5.00", tendered: "5.00" }), card("10.00")],
+      }),
+    });
+    expect(text(host.querySelector("[data-keep-as-tip]"))).toBe(`Keep ${money("5.00")} as tip`);
   });
 
   it("offers only Give back while the venue takes no tips", () => {

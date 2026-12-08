@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { formatMoney } from "@waitron/shared";
 import { page, userEvent } from "vitest/browser";
 import { currentLocale, setLocale } from "../i18n/t.js";
-import { balanceOf } from "../../test/bill-pay-app.js";
+import { balanceOf, cardPaymentOf } from "../../test/bill-pay-app.js";
 import type { CounterWaitingOrder } from "../api/orders-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { WorkingOrderStore } from "../state/working-order.js";
@@ -154,6 +154,7 @@ it("shows one live Counter balance while hiding settlement through the next bala
       received: "18.60",
       outstanding: "-10.80",
       overpaid: "10.80",
+      payments: [cardPaymentOf({ applied: "18.60" })],
     }),
     keepsTips: true,
   });
@@ -206,6 +207,7 @@ it("shows one live Counter balance while hiding settlement through the next bala
     received: "18.60",
     outstanding: "-3.00",
     overpaid: "3.00",
+    payments: [cardPaymentOf({ applied: "18.60" })],
   });
   await expect.element(visible.getByRole("button", { name: /Devolver 3,00/ })).toBeEnabled();
   await expect.element(tip).toBeEnabled();

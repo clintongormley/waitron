@@ -228,6 +228,11 @@ export function paymentOf(over: Partial<BillPaymentView> = {}): BillPaymentView 
   };
 }
 
+/** A card payment received at the reader: one Keep as tip can put a tip on. */
+export function cardPaymentOf(over: Partial<BillPaymentView> = {}): BillPaymentView {
+  return paymentOf({ method: "card", entry: "reader", tendered: null, change: null, ...over });
+}
+
 export function completedBillRefund(
   over: Partial<BillBalance> = {},
 ): Pick<TillApi, "getBillBalance" | "getTenderRefundAcknowledgment"> {

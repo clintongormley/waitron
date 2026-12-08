@@ -33,6 +33,7 @@ import {
   payDishRow,
   payDishStepper,
   paymentOf,
+  cardPaymentOf,
   press,
   takeBillPaymentFromDialog,
   resetBillPayDrafts,
@@ -2600,6 +2601,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       overrides: Record<string, unknown> = {},
       permissions: string[] = [],
       fromFloor = false,
+      payment = paymentOf({ applied: "95.00", tendered: "95.00" }),
     ): Promise<TillApp> {
       let paid = false;
       const el = await retrieved(
@@ -2616,7 +2618,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
               received: "95.00",
               outstanding: paid ? "0.00" : "25.00",
               overpaid: paid ? "5.00" : "0.00",
-              payments: [paymentOf({ applied: "95.00", tendered: "95.00" })],
+              payments: [payment],
             }),
           ),
           previewItemPayment: vi.fn().mockResolvedValue(itemsPreview()),
@@ -2670,7 +2672,12 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
           tips: "5.00",
         }),
       );
-      const el = await leftOverpaid({ keepOverpaidAsTip }, ["payment.take"]);
+      const el = await leftOverpaid(
+        { keepOverpaidAsTip },
+        ["payment.take"],
+        false,
+        cardPaymentOf({ applied: "95.00" }),
+      );
       vi.mocked(api.printReceipt).mockClear();
 
       counter(el)
@@ -2697,6 +2704,8 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
             .mockRejectedValue({ code: "bill.overpaid_changed", status: 409 }),
         },
         ["payment.take"],
+        false,
+        cardPaymentOf({ applied: "95.00" }),
       );
 
       counter(el)
@@ -2719,7 +2728,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
           received: "95.00",
           outstanding: paid ? "0.00" : "25.00",
           overpaid: paid ? "7.00" : "0.00",
-          payments: [paymentOf({ applied: "95.00", tendered: "95.00" })],
+          payments: [cardPaymentOf({ applied: "95.00" })],
         }),
       );
       const el = await leftOverpaid(
@@ -3505,6 +3514,8 @@ describe("till-app: a bill paid more than it comes to", () => {
     overpaid: "5.00",
     payments: [paymentOf({ applied: "15.00", tendered: "15.00" })],
   });
+  /** {@link overpaidBalance} paid by card, which Keep as tip can put a tip on. */
+  const tippableBalance = { ...overpaidBalance, payments: [cardPaymentOf({ applied: "15.00" })] };
   const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
 
   async function printedGiveBack(payments: BillPaymentView[], settle = false) {
@@ -3654,7 +3665,7 @@ describe("till-app: a bill paid more than it comes to", () => {
     });
     const { el } = await mountApp({
       getPartyBills,
-      getBillBalance: vi.fn().mockResolvedValue(overpaidBalance),
+      getBillBalance: vi.fn().mockResolvedValue(tippableBalance),
       keepOverpaidAsTip,
     });
     const order = await openTable(el, ["payment.take"]);
@@ -3688,7 +3699,7 @@ describe("till-app: a bill paid more than it comes to", () => {
     const keepOverpaidAsTip = vi.fn().mockRejectedValue({ code: "bill.not_overpaid", status: 409 });
     const { el } = await mountApp({
       getPartyBills: vi.fn().mockResolvedValue([overpaidRow]),
-      getBillBalance: vi.fn().mockResolvedValue(overpaidBalance),
+      getBillBalance: vi.fn().mockResolvedValue(tippableBalance),
       keepOverpaidAsTip,
     });
     const order = await openTable(el, ["payment.take"]);
@@ -3708,7 +3719,7 @@ describe("till-app: a bill paid more than it comes to", () => {
     const getPartyBills = vi.fn().mockResolvedValue([overpaidRow]);
     const { el } = await mountApp({
       getPartyBills,
-      getBillBalance: vi.fn().mockResolvedValue(overpaidBalance),
+      getBillBalance: vi.fn().mockResolvedValue(tippableBalance),
       keepOverpaidAsTip: vi.fn().mockRejectedValue({ code: "bill.not_overpaid", status: 409 }),
     });
     const order = await openTable(el, ["payment.take"]);
@@ -3725,14 +3736,14 @@ describe("till-app: a bill paid more than it comes to", () => {
   });
 
   it("Keep as tip refused because the excess changed says so and shows the new amount to confirm", async () => {
-    let balance = overpaidBalance;
+    let balance = tippableBalance;
     const keepOverpaidAsTip = vi.fn<TillApi["keepOverpaidAsTip"]>(async () => {
       balance = balanceOf({
         total: "3.00",
         received: "18.00",
         outstanding: "-15.00",
         overpaid: "15.00",
-        payments: [paymentOf({ applied: "18.00", tendered: "18.00" })],
+        payments: [cardPaymentOf({ applied: "18.00" })],
       });
       throw { code: "bill.overpaid_changed", status: 409 };
     });
@@ -3757,7 +3768,7 @@ describe("till-app: a bill paid more than it comes to", () => {
   it("Keep as tip refused on a bill that comes to nothing says why in its own words", async () => {
     const { el } = await mountApp({
       getPartyBills: vi.fn().mockResolvedValue([overpaidRow]),
-      getBillBalance: vi.fn().mockResolvedValue(overpaidBalance),
+      getBillBalance: vi.fn().mockResolvedValue(tippableBalance),
       keepOverpaidAsTip: vi.fn().mockRejectedValue({ code: "bill.tip_needs_a_sale", status: 409 }),
     });
     const order = await openTable(el, ["payment.take"]);
