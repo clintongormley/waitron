@@ -1172,7 +1172,7 @@ export class FiscalFilingScreen extends LitElement {
         key: "held",
         choosable: "shown",
         label: t("fiscal_filing.column.held"),
-        align: "end",
+        numeric: true,
         cell: (row) => count(row.heldBehind),
       },
       {

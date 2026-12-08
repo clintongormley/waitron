@@ -821,7 +821,7 @@ for (const el of app.querySelectorAll<HTMLElement>(".panel")) {
     {
       key: "price",
       label: "Price",
-      align: "end",
+      numeric: true,
       cell: (row) => `€${row.price.toFixed(2)}`,
       sortValue: (row) => row.price,
     },
