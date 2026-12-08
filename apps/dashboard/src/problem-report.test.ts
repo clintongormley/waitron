@@ -272,11 +272,15 @@ it("downloads exactly the visible file, releases its URL and makes no network or
   expect(storage).not.toHaveBeenCalled();
 });
 
-it("offers a description field and local download in Catalan", async () => {
-  const { dialog } = await fixture(undefined, "ca-ES");
+it.each([
+  ["ca-ES", "No es desa res al servidor"],
+  ["ca-ES-valencia", "No es guarda res en el servidor"],
+])("offers a description field and local download in %s", async (locale, scope) => {
+  const { dialog } = await fixture(undefined, locale);
   const field = dialog.shadowRoot!.querySelector("wt-textarea")!;
   const download = dialog.shadowRoot!.querySelector<WtButton>("[data-download]")!;
   await Promise.all([field.updateComplete, download.updateComplete]);
+  expect(dialog.shadowRoot!.querySelector("wt-modal > p")?.textContent).toContain(scope);
   expect(field.shadowRoot!.querySelector("textarea")!.labels?.[0]?.textContent?.trim()).toBe(
     catalanDiagnostics["problem_report.description"],
   );
@@ -332,6 +336,7 @@ it.each([
 
 it.each([
   ["", "cloud.busy", "en-GB", "Could not send the report."],
+  ["", "cloud.busy", "ca-ES", "No s’ha pogut enviar l’informe."],
   ["Printer jammed", "cloud.not_configured", "es-ES", "No se ha podido enviar el informe."],
   ["Printer jammed", "cloud.busy", "en-GB", "Could not send the report with the description."],
 ] as const)("recovery for %s and %s in %s", async (description, code, locale, message) => {

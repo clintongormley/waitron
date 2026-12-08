@@ -56,15 +56,20 @@ const errorKey = (el: DiagnosticsScreen): string | null =>
 
 describe("diagnostics-screen", () => {
   it.each([
-    ["ca-ES", "Cerca al registre"],
-    ["ca-ES-valencia", "Busca en el registre"],
-  ])("localises the log search in %s", async (locale, search) => {
+    ["ca-ES", "Cerca al registre", "no coincideix amb la cerca"],
+    ["ca-ES-valencia", "Busca en el registre", "no coincidix amb la busca"],
+  ])("localises the log search and its empty result in %s", async (locale, search, noMatches) => {
     setLocale(locale);
     const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
       api: stubApi(),
     });
     await flush(el);
-    expect(q(el, "wt-input[name=log-search]")?.getAttribute("placeholder")).toBe(search);
+    const input = q(el, "wt-input[name=log-search]")!.shadowRoot!.querySelector("input")!;
+    expect(input.placeholder).toBe(search);
+    input.value = "outside this log";
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(q(el, "[data-test=no-matches]")?.textContent).toContain(noMatches);
   });
 
   it.each([

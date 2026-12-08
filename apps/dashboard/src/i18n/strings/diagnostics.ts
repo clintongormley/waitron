@@ -58,10 +58,10 @@ export const catalanDiagnostics = {
 
 export const valencianDiagnostics = {
   "diagnostics.action.resume": "Reprén",
-  "diagnostics.no_matches": "Cap línia del registre coincidix amb la busca",
+  "diagnostics.no_matches": "Cap línia del registre no coincidix amb la busca",
   "diagnostics.filter.search": "Busca en el registre",
   "problem_report.scope":
-    "Guarda només l’activitat d’este navegador en un fitxer que et quedes tu. No es guarda res al servidor ni s’envia enlloc.",
+    "Guarda només l’activitat d’este navegador en un fitxer que et quedes tu. No es guarda res en el servidor ni s’envia enlloc.",
   "problem_report.warning":
     "La descripció pot identificar algú. No hi inclogues contrasenyes, dades de pagament ni informació personal.",
   "problem_report.cloud_scope":
