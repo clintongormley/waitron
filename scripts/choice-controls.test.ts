@@ -6,7 +6,9 @@
  *
  * Weaker than its name: it reads the literal text of templates and strings in product `.ts` files
  * under `apps/` and `packages/`, so markup built at run time is invisible to it, and a group
- * swapped for another in a listed file passes.
+ * swapped for another in a listed file passes. A button template drawn by a helper called from a
+ * list callback also escapes the count. The changed-dish check only looks for the shared bar's
+ * opening tag in the file text. The dialog's browser test checks what each discount renders.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -25,6 +27,11 @@ const LISTED: Readonly<Record<string, number>> = {
 };
 
 const pressedButton = /<(?:button|wt-button)\b[^>]*?\saria-pressed=/g;
+
+it("finds the shared bar's opening tag in the changed-dish file", () => {
+  const file = join(import.meta.dirname, "../apps/till/src/widgets/changed-dish-dialog.ts");
+  expect(readFileSync(file, "utf8")).toContain("<wt-segmented-control");
+});
 
 function insideListCallback(node: ts.Node): boolean {
   for (let at = node.parent; at; at = at.parent) {

@@ -550,9 +550,11 @@ The till keypad's `compact` is set through `apps/till/src/widgets/compact-keys.t
 
 Do not write your own group of `aria-pressed` buttons: use `wt-segmented-control` for one choice and
 round pills (`togglePill`) for several at once. `scripts/choice-controls.test.ts` holds each product
-file that still draws such a group to its number of them and refuses a new file. It is weaker than
-its name: it reads literal template and string text, so markup built at run time passes, and so does
-a group swapped for another in a file it already lists.
+file that still draws such a group to its number of them and refuses a new file. It reads literal
+template and string text. It misses markup built at run time, a group swapped for another in a
+listed file, and a button template in a helper called from a list callback. The changed-dish check
+looks for the shared bar's opening tag in the file. The dialog's Chromium test checks that each
+discount in a several-discount sheet has its own named radio group.
 
 `wt-segmented-control` draws its choices at `--wt-font-size-md`. On rows that stay in view, it
 balances labels that wrap and uses less side padding on a phone to leave longer words room.
