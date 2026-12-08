@@ -861,8 +861,8 @@ block); both guides' Give money back section. Tests `apps/server/src/give-back-c
 _2026-12-08 (as built, PR 7): a refusal says what failed and stops (lane rule 4), so Step 1's
 "naming Change customer as the next step" is not built: `sale.customer_different` reads "This is a
 different customer from the invoice's.", and `sale.customer_fix_after_difference` "An earlier
-refund's corrective invoice lists only the money taken off, so this invoice's customer details
-cannot be corrected.". The give-back
+refund on this invoice lists only the money taken off, so its customer details cannot be
+corrected.". The give-back
 carries a customer only when core would restate the invoice (`correctionRestates`), not whenever it
 stays above zero; otherwise the preview offers no Customer line and a press carrying one is refused
 `give_back.customer_not_correctable`. The press also sends `customerShown`, the customer the preview

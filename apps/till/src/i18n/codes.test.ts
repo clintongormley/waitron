@@ -1806,10 +1806,10 @@ it("words known and unknown refund failures in both languages", () => {
     "Los datos del cliente de esta factura cambiaron desde que se comprobaron.",
   );
   expect(codeMessage("sale.customer_fix_after_difference", "en")).toBe(
-    "An earlier refund's corrective invoice lists only the money taken off, so this invoice's customer details cannot be corrected.",
+    "An earlier refund on this invoice lists only the money taken off, so its customer details cannot be corrected.",
   );
   expect(codeMessage("sale.customer_fix_after_difference", "es")).toBe(
-    "La factura rectificativa de una devolución anterior solo recoge el dinero descontado, así que no se pueden corregir los datos del cliente de esta factura.",
+    "Una devolución anterior de esta factura solo recoge el dinero descontado, así que no se pueden corregir los datos de su cliente.",
   );
   expect(codeMessage("give_back.refund_failed", "en")).toBe(
     "The card company did not make the refund, so that money was not refunded.",
