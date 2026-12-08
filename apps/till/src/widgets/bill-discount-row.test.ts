@@ -276,6 +276,41 @@ describe("under a dish", () => {
     expect(await amounts(["p1", "p2"])).toEqual(["−€0.66"]);
   });
 
+  it("draws nothing under a row whose share of a split discount is zero while the discount takes something, but a discount taking nothing still draws", async () => {
+    const both: PendingDiscountView = {
+      ...burgerShare,
+      id: "d-both",
+      origin: "given",
+      action: "discount_percent",
+      percentBp: 1000,
+      amount: null,
+      target: { kind: "line", lineId: "p1" },
+      lines: [
+        { lineId: "p1", takes: "0.00" },
+        { lineId: "p2", takes: "0.78" },
+      ],
+      takes: "0.78",
+    };
+    const idle: PendingDiscountView = {
+      ...both,
+      id: "d-idle",
+      lines: [
+        { lineId: "p1", takes: "0.00" },
+        { lineId: "p2", takes: "0.00" },
+      ],
+      takes: "0.00",
+    };
+    const amounts = async (discount: PendingDiscountView, lineIds: string[]) =>
+      (await drawn(discountsUnder(view([discount]), lineIds, true))).map((row) =>
+        text(row, "[data-discount-amount]"),
+      );
+
+    expect(await amounts(both, ["p1"])).toEqual([]);
+    expect(await amounts(both, ["p2"])).toEqual(["−€0.78"]);
+    expect(await amounts(both, ["p1", "p2"])).toEqual(["−€0.78"]);
+    expect(await drawn(discountsUnder(view([idle]), ["p1"], true))).toHaveLength(1);
+  });
+
   it("labels a dish's own discount by its value, as the foot labels one, and a moved share Discount; Remove names the dish", async () => {
     const own = (over: Partial<PendingDiscountView>): PendingDiscountView => ({
       ...burgerShare,

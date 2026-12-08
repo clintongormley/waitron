@@ -3,7 +3,13 @@ import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-course-heading.js";
-import { capitaliseFirst, decimal, sumDecimals, type PendingDiscountView } from "@waitron/shared";
+import {
+  capitaliseFirst,
+  decimal,
+  isZeroDecimal,
+  sumDecimals,
+  type PendingDiscountView,
+} from "@waitron/shared";
 import type { QuotedDiscount } from "../api/drafts-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { discountNames, discountValueText, money } from "../state/discount-check-words.js";
@@ -148,8 +154,10 @@ export function dishAndExtraLineIds(
 }
 
 /** The discounts on one of the lines `lineIds` names, each drawn under that line's row: whole when
- * the row holds every line it sits on, otherwise only what it takes on the row's lines. One on a
- * line in `extrasInRow`, an extra the row shows only as words, is labelled with that extra's name. */
+ * the row holds every line it sits on, otherwise only what it takes on the row's lines, and not at
+ * all when that is nothing while the discount takes something, so the row taking it draws it. One
+ * on a line in `extrasInRow`, an extra the row shows only as words, is labelled with that extra's
+ * name. */
 export function discountsUnder(
   view: BillDiscountsView | null,
   lineIds: readonly string[],
@@ -164,6 +172,7 @@ export function discountsUnder(
     if (inRow.length === 0) return lineIds.includes(target) ? [{ discount, lineId: target }] : [];
     if (inRow.length === discount.lines.length) return [{ discount, lineId: target }];
     const share = sumDecimals(inRow.map(({ takes }) => decimal(takes)));
+    if (isZeroDecimal(share) && !isZeroDecimal(decimal(discount.takes))) return [];
     const lineId = inRow.some((line) => line.lineId === target) ? target : inRow[0]!.lineId;
     return [{ discount: { ...discount, takes: share }, lineId }];
   });
