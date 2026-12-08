@@ -14,6 +14,13 @@ class SetMenuVariantsLeaveHost extends LitElement {
   readonly leave = new LeaveController(this);
   readonly api = {
     readSetMenu: vi.fn().mockResolvedValue(wineDetails),
+    listCategories: vi.fn().mockResolvedValue([]),
+    listLibraryProducts: vi
+      .fn()
+      .mockResolvedValue([
+        { id: "coffee", name: "Coffee", active: true, categoryId: null, variants: [] },
+      ]),
+    listMenus: vi.fn().mockResolvedValue([]),
     saveSetMenuVariantChoices: vi.fn(),
     updateMenuItem: vi.fn(),
   };
@@ -73,4 +80,29 @@ it("keeps staged surcharges on request and restores them on Discard", async () =
   expect(await leaving).toBe("proceeded");
   await expect.element(field).toHaveValue("2.00");
   expect(el.api.updateMenuItem).not.toHaveBeenCalled();
+});
+
+it("asks before discarding a product selection to switch to copying dishes", async () => {
+  await mountWidget<SetMenuVariantsLeaveHost>("set-menu-variants-leave-test", {});
+  await page.getByRole("button", { name: "Add products", exact: true }).click();
+  const add = page.getByRole("dialog", { name: "Add products" });
+  const coffee = page.getByRole("checkbox", { name: "Coffee" });
+  const copy = page.getByRole("button", { name: "Copy dishes from another set menu…" });
+  const copyDialog = page.getByRole("dialog", { name: "Copy dishes from another set menu" });
+  const confirmation = page.getByRole("dialog", { name: "Unsaved changes" });
+  await coffee.click();
+  await copy.click();
+  await expect.element(confirmation).toBeVisible();
+  await page.getByRole("button", { name: "Keep editing" }).click();
+  await expect.element(coffee).toBeChecked();
+  await expect.element(copyDialog).not.toBeInTheDocument();
+
+  await copy.click();
+  await page.getByRole("button", { name: "Discard" }).click();
+  await expect.element(copyDialog).toBeVisible();
+  await expect.element(add).not.toBeInTheDocument();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(copyDialog).not.toBeInTheDocument();
+  const addButton = page.getByRole("button", { name: "Add products", exact: true }).element();
+  expect((addButton.getRootNode() as ShadowRoot).activeElement).toBe(addButton);
 });

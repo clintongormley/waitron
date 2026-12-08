@@ -423,9 +423,10 @@ To sell several courses for one price, open **Set menus** under **Products and m
 choose **Add set menu**. Give it a name and price, add customer names in the languages you use,
 then save.
 
-In **Dishes**, add the dishes you want to offer. [Set each dish’s course on its product](products.md#course).
-Keep dishes sold by weight on the full menu, where staff can sell them separately. Use
-**Variants** to choose which versions are included.
+In **Dishes**, choose **Add products** to pick dishes or **Copy dishes from another set menu…**
+to start from another menu’s list. Select a dish row to open its product and
+[set its course](products.md#course). Keep dishes sold by weight on the full menu, where staff
+can sell them separately. Open a dish’s ⋮ menu and choose **Variants…** to pick which versions to include.
 Enter a surcharge beside each dish that costs extra, then choose **Save** under **Dishes**.
 Leave the amount blank for a dish that is included in the set-menu price. In **Variants**,
 leave the surcharge blank to follow the dish's surcharge shown beside the arrow. Enter an
