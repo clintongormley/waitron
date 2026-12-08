@@ -24,7 +24,7 @@ import {
   type BillSetMenuState,
 } from "@waitron/shared";
 import { t } from "../i18n/t.js";
-import { trimQuantity } from "../widgets/dish-format.js";
+import { servedOfText, trimQuantity } from "../widgets/dish-format.js";
 import type { WorkingOrderStore, OrderLine } from "../state/working-order.js";
 import {
   sentChoices,
@@ -33,7 +33,6 @@ import {
   sentDishSheet,
   sentPartStep,
   sentSliceState,
-  servedOfText,
 } from "../widgets/sent-dish-sheet.js";
 import { offeredListsOf, toWireModifiers } from "../state/order-line.js";
 import type {

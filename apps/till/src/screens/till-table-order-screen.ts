@@ -117,7 +117,7 @@ import { quantityText, servableDishes, serveListed, trimQuantity } from "../widg
 import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
 import { LastOrdersRead } from "../state/last-orders-read.js";
 import { lastOrdersClosed, menusOffered, sellsFrom } from "../state/ended-menus.js";
-import { servedOfText } from "../widgets/sent-dish-sheet.js";
+import { servedOfText } from "../widgets/dish-format.js";
 import { toWireLineExtras, toWireModifiers, toWireProductIdentity } from "../state/order-line.js";
 import "../widgets/basket.js";
 import { draftSelectBox, draftSelectLabel } from "../widgets/draft-row.js";

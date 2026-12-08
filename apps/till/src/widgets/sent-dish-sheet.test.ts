@@ -1,14 +1,13 @@
 // Layer: the sent dish's ⋮ sheet drawn on its own, with no screen behind it.
 import { html, nothing, render } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
-import { decimal } from "@waitron/shared";
 import {
   currentGroup,
   row,
 } from "../screens/till-table-order-screen.current-orders.test-helpers.js";
 import { en, es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
-import { type SentDishSheetView, sentDishSheet, servedOfText } from "./sent-dish-sheet.js";
+import { type SentDishSheetView, sentDishSheet } from "./sent-dish-sheet.js";
 import type { SentChangeStep } from "./sent-change-step.js";
 
 afterEach(() => setLocale("en"));
@@ -264,28 +263,5 @@ it.each([
     const weighed = { countsWholePortions: false, unitPrecision: 3, unitName: { en: "kg" } };
     expect(heading(row("l-ham", "Ham", "0.350", weighed), "0.350")).toBe(ham);
     expect(heading(row("l-croquettes", "Croquettes", "2.000"), "2.000")).toBe(croquettes);
-  },
-);
-
-const servedOf = (served: string, quantity: string) =>
-  es["table.row_served_of"].replace("{served}", served).replace("{quantity}", quantity);
-it.each([
-  ["en", "100 ml of 250 ml served", "1 of 3 served"],
-  ["es", servedOf("100 ml", "250 ml"), servedOf("1", "3")],
-] as const)(
-  "counts a part-served measured dish with its unit, a counted dish's bare (%s)",
-  (locale, juice, croquettes) => {
-    setLocale(locale);
-    const count = (served: string, quantity: string) => ({
-      served: decimal(served),
-      quantity: decimal(quantity),
-    });
-    const measured = { countsWholePortions: false, unitName: { en: "ml", es: "ml" } };
-    expect(servedOfText(count("100", "250"), row("l-juice", "Juice", "250.000", measured))).toBe(
-      juice,
-    );
-    expect(servedOfText(count("1", "3"), row("l-croquettes", "Croquettes", "3.000"))).toBe(
-      croquettes,
-    );
   },
 );

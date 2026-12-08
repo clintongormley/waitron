@@ -5,7 +5,7 @@ import {
   resolveSnapshotText,
 } from "@waitron/shared";
 import { currentContentLanguages, formatDecimalInput } from "@waitron/ui";
-import { currentLocale } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 
 /** "2.000" → "2", "0.320" → "0.32"; a bare integer is untouched. */
 export function trimQuantity(quantity: string): string {
@@ -28,6 +28,16 @@ export function sentQuantityText(
   quantity: string,
 ): string {
   return quantityText(quantity, dish.countsWholePortions === false ? dish.unitName : undefined);
+}
+
+/** "{served} of {quantity} served", each with a measured dish's unit. */
+export function servedOfText(
+  { served, quantity }: { served: string; quantity: string },
+  dish: Parameters<typeof sentQuantityText>[0],
+): string {
+  return t("table.row_served_of")
+    .replace("{served}", sentQuantityText(dish, served))
+    .replace("{quantity}", sentQuantityText(dish, quantity));
 }
 
 /** `name` after the count `n`, "2 Croquettes", or bare with no count. */

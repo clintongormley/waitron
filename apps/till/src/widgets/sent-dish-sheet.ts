@@ -7,7 +7,7 @@ import { clockTime, currentLocale, named, t } from "../i18n/t.js";
 import { nutritionDietLabels } from "../diet-labels.js";
 import type { RecallStep } from "../state/recall-offer.js";
 import type { SentSlice } from "../state/sent-panel.js";
-import { type SentWindowCount, sentWindowShare } from "../state/sent-window.js";
+import { sentWindowShare } from "../state/sent-window.js";
 import { countedExtraText, quantityText, sentQuantityText } from "./dish-format.js";
 import { dietLabel } from "./nutrition-icons.js";
 import { optionAnswers } from "./option-snapshot.js";
@@ -288,16 +288,6 @@ export function sentSliceState(
   if (slice.kind === "cancelled_charged") return t("table.cancelled_charged");
   if (slice.kind === "held") return t("table.group_held");
   return rowState(slice.row, now);
-}
-
-/** "{served} of {quantity} served". */
-export function servedOfText(
-  { served, quantity }: SentWindowCount,
-  dish: Parameters<typeof sentQuantityText>[0],
-): string {
-  return t("table.row_served_of")
-    .replace("{served}", sentQuantityText(dish, served))
-    .replace("{quantity}", sentQuantityText(dish, quantity));
 }
 
 /** The which-part step for `action`: `unserved` and `served` are the row's two parts. */
