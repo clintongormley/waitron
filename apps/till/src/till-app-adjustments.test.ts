@@ -233,6 +233,19 @@ const byRefund: AdjustmentApproval = { by: "refund", permission: "sale.refund" }
 let drafts: DraftServer;
 let api: TillApi;
 
+/** What the box answers, read fresh, for wo-4 having taken `received` of its €30.00. */
+const takenBy = (received: string, outstanding: string) => ({
+  workingOrderId: "wo-4",
+  revision: 0,
+  status: "open",
+  total: "30.00",
+  received,
+  reserved: "0.00",
+  outstanding,
+  tips: "0.00",
+  payments: [],
+});
+
 function stubApi(overrides: Record<string, unknown> = {}): TillApi {
   return {
     getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1"])),
@@ -264,6 +277,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     getTablesState: vi.fn().mockResolvedValue([table4]),
     listZones: vi.fn().mockResolvedValue([zone]),
     getPartyBills: vi.fn().mockResolvedValue([bill]),
+    getBillBalance: vi.fn().mockResolvedValue(takenBy("0.00", "30.00")),
     getTabLines: vi.fn().mockResolvedValue({ lines: [wine], revision: 6 }),
     listGroups: vi.fn().mockResolvedValue({ revision: 3, groups: [], printProblems: [] }),
     logout: vi.fn().mockResolvedValue(undefined),
@@ -6014,6 +6028,25 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
       await expect.poll(() => inSheet(el, "[data-discount-confirm]")).not.toBeNull();
       expect(api.previewAdjustment).toHaveBeenCalledTimes(1);
       expect(api.applyAdjustment).not.toHaveBeenCalled();
+      expect(inSheet(el, "[data-discount-fact]")!.textContent).toContain(
+        t("adjust.bill_goes")
+          .replace("{before}", formatMoney("30.00", "en"))
+          .replace("{after}", formatMoney("22.20", "en")),
+      );
+      await tap(el, "[data-discount-confirm]");
+      expect(applied()).toEqual([
+        { orderId: "wo-4", command: { ...houseAsk, submissionId: expect.any(String) } },
+      ]);
+    });
+
+    it("stops a one-tap Free on How much when the box, read again, has taken a payment the party's bills missed that the Free reaches", async () => {
+      const getBillBalance = vi.fn().mockResolvedValue(takenBy("22.20", "7.80"));
+      const el = await openSentDiscount({ getBillBalance, previewAdjustment: toPaid() });
+      await tap(el, '[data-reason="r-house"]');
+      await flush(el, 6);
+      expect(api.applyAdjustment).not.toHaveBeenCalled();
+      expect(getBillBalance).toHaveBeenCalledWith("wo-4", expect.anything());
+      await expect.poll(() => inSheet(el, "[data-discount-confirm]")).not.toBeNull();
       expect(inSheet(el, "[data-discount-fact]")!.textContent).toContain(
         t("adjust.bill_goes")
           .replace("{before}", formatMoney("30.00", "en"))

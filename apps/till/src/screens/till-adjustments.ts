@@ -169,9 +169,11 @@ export class TillAdjustments {
     });
   }
 
-  /** What the bill has already taken, as the sheet weighs a one-tap Free against it: the table's
-   * party bill, or the Counter's order in its held list. */
+  /** What the bill has already taken, as the sheet weighs a one-tap Free against it: what the box
+   * last said while the sheet was open, or else the table's party bill or the Counter's order in its
+   * held list. */
   #received(open: Adjusting): string | undefined {
+    if (open.taken !== undefined) return open.taken;
     const bill =
       open.surface === "counter"
         ? this.host.heldOrders.find((row) => row.id === open.orderId)
@@ -359,13 +361,42 @@ export class TillAdjustments {
         open.orderId,
         this.#adjustAsk(open, choice),
       );
-      const now = this.#adjustingNow(open.id);
+      let now = this.#adjustingNow(open.id);
       if (now === null) return;
-      this.host.adjusting = { ...now, preview, busy: false };
-      if (oneTap === true && appliesAtOnce(choice, preview, this.#received(now)))
-        await this.#onAdjustConfirm();
+      let atOnce = oneTap === true && appliesAtOnce(choice, preview, this.#received(now));
+      let taken: string | undefined;
+      if (atOnce) {
+        taken = await this.#takenNow(now);
+        now = this.#adjustingNow(open.id);
+        if (now === null) return;
+        atOnce = taken !== undefined && appliesAtOnce(choice, preview, taken);
+      }
+      this.host.adjusting = {
+        ...now,
+        preview,
+        busy: false,
+        ...(taken === undefined ? {} : { taken }),
+      };
+      if (atOnce) await this.#onAdjustConfirm();
     } catch (error) {
       if (this.#adjustingNow(open.id) !== null) await this.#onAdjustRefused(error, "preview");
+    }
+  }
+
+  /** What the bill has taken, read from the box: the listed figure can miss a payment, and a Free
+   * that reaches it settles the bill and issues its invoice, which nothing can take back. Undefined
+   * when it cannot be read. */
+  async #takenNow(open: Adjusting): Promise<string | undefined> {
+    const limit = limited(TABLE_REQUEST_LIMIT_MS);
+    try {
+      const balance = await (open.bill?.api ?? this.host.api).getBillBalance(open.orderId, {
+        signal: limit.signal,
+      });
+      return toScale(receivedOf(balance), MONEY_SCALE);
+    } catch {
+      return undefined;
+    } finally {
+      limit.done();
     }
   }
 

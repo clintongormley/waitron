@@ -5030,9 +5030,24 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
     expect(sheet(el)!.backLabel).toBe("");
   });
 
-  it("applies a one-tap Free at once on an order the held list says has taken nothing", async () => {
+  /** What the box answers, read fresh, for wo-9 having taken `received` of its €8.50. */
+  const taken = (received: string, outstanding: string) => ({
+    workingOrderId: "wo-9",
+    revision: 4,
+    status: "open",
+    total: "8.50",
+    received,
+    reserved: "0.00",
+    outstanding,
+    tips: "0.00",
+    payments: [],
+  });
+
+  it("applies a one-tap Free at once on an order the held list, and the box read again, say has taken nothing", async () => {
+    const getBillBalance = vi.fn().mockResolvedValue(taken("0.00", "8.50"));
     const { el } = await opened('[data-comp-line="1"]', {
       listWorkingOrders: vi.fn().mockResolvedValue([parkedCounterRow]),
+      getBillBalance,
       previewAdjustment: vi
         .fn()
         .mockResolvedValue(preview({ billTotal: { before: "8.50", after: "6.00" } })),
@@ -5040,9 +5055,57 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
     expect(counter(el).heldOrders.map((row) => row.id)).toEqual(["wo-9"]);
     await tap(el, '[data-reason="r-house"]');
     await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
+    expect(getBillBalance).toHaveBeenCalledWith("wo-9", expect.anything());
     expect(applied()).toEqual([
       { orderId: "wo-9", command: { ...houseAsk, submissionId: expect.any(String) } },
     ]);
+  });
+
+  it("stops a one-tap Free on How much when the box, read again, has taken a payment the held list missed that the Free reaches, and its button applies", async () => {
+    const getBillBalance = vi.fn().mockResolvedValue(taken("2.50", "6.00"));
+    const { el } = await opened('[data-comp-line="0"]', {
+      listWorkingOrders: vi.fn().mockResolvedValue([parkedCounterRow]),
+      getBillBalance,
+      previewAdjustment: vi.fn().mockResolvedValue(
+        preview({
+          reduction: "6.00",
+          nominalValue: "6.00",
+          billTotal: { before: "8.50", after: "2.50" },
+        }),
+      ),
+    });
+    expect(counter(el).heldOrders[0]!.outstanding).toBe("8.50");
+    await tap(el, '[data-reason="r-house"]');
+    await flush(el, 6);
+    expect(api.applyAdjustment).not.toHaveBeenCalled();
+    expect(getBillBalance).toHaveBeenCalledWith("wo-9", expect.anything());
+    const confirm = await confirmSheet(el);
+    expect(inSheet(el, "[data-discount-fact]")!.textContent).toContain(
+      t("adjust.bill_goes")
+        .replace("{before}", formatMoney("8.50", "en"))
+        .replace("{after}", formatMoney("2.50", "en")),
+    );
+    await userEvent.click(confirm);
+    await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
+    await flush(el, 4);
+    expect(api.applyAdjustment).toHaveBeenCalledOnce();
+  });
+
+  it("stops a one-tap Free on How much when the box cannot be read again for what the order has taken", async () => {
+    const getBillBalance = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const { el } = await opened('[data-comp-line="1"]', {
+      listWorkingOrders: vi.fn().mockResolvedValue([parkedCounterRow]),
+      getBillBalance,
+      previewAdjustment: vi
+        .fn()
+        .mockResolvedValue(preview({ billTotal: { before: "8.50", after: "6.00" } })),
+    });
+    await tap(el, '[data-reason="r-house"]');
+    await flush(el, 6);
+    expect(api.applyAdjustment).not.toHaveBeenCalled();
+    expect(getBillBalance).toHaveBeenCalledOnce();
+    await confirmSheet(el);
+    expect(sheet(el)!.refusal).toBeNull();
   });
 
   it("stops a one-tap Free on How much when the held list does not hold the order, and its button applies", async () => {
@@ -5106,6 +5169,7 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
     };
     const { el } = await opened('[data-comp-line="1"]', {
       listWorkingOrders: vi.fn().mockResolvedValue([parkedCounterRow]),
+      getBillBalance: vi.fn().mockResolvedValue(taken("0.00", "8.50")),
       retrieveWorkingOrder: vi.fn().mockResolvedValue({ ...heldOrder(4), discounts: [held] }),
       previewAdjustment: vi.fn().mockResolvedValue(
         preview({
@@ -5132,6 +5196,7 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
   it("puts focus on the dish's Discount…, drawn again, after a discount that leaves it listed", async () => {
     const { el, opener } = await opened('[data-comp-line="0"]', {
       listWorkingOrders: vi.fn().mockResolvedValue([parkedCounterRow]),
+      getBillBalance: vi.fn().mockResolvedValue(taken("0.00", "8.50")),
       previewAdjustment: vi.fn().mockResolvedValue(
         preview({
           reduction: "6.00",
@@ -5156,6 +5221,7 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
     const order = heldOrder(5);
     const { el } = await opened('[data-comp-line="0"]', {
       listWorkingOrders: vi.fn().mockResolvedValue([parkedCounterRow]),
+      getBillBalance: vi.fn().mockResolvedValue(taken("0.00", "8.50")),
       previewAdjustment: vi.fn().mockResolvedValue(
         preview({
           reduction: "6.00",
