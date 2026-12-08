@@ -109,8 +109,12 @@ it.each([
   expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe(
     catalanUsersAndAccessRoles["staff.title"],
   );
-  await expect.element(page.getByRole("cell", { name: "Desactivat", exact: true })).toBeVisible();
-  await expect.element(page.getByRole("cell", { name: "Responsable", exact: true })).toBeVisible();
+  const bea = page.getByRole("row", { name: /Bea/ });
+  const ada = page.getByRole("row", { name: /Ada/ });
+  await expect
+    .element(bea.getByText(statusName("suspended", locale), { exact: true }))
+    .toBeVisible();
+  await expect.element(ada.getByText(roleName("manager", locale))).toBeVisible();
   await page.getByRole("button", { name: addUser }).click();
   expect(form(el).shadowRoot!.querySelector("wt-modal")!.getAttribute("heading")).toBe(addUser);
   expect(form(el).shadowRoot!.querySelector("wt-combobox")!.placeholder).toBe(
@@ -1019,7 +1023,7 @@ describe("staff-screen — row edit", () => {
       capture: true,
     });
     const { button } = await clickRowBlank(
-      table.shadowRoot!.querySelector('tbody tr[data-row-key="p2"] td:nth-child(2)')!,
+      table.shadowRoot!.querySelector('tbody tr[data-row-key="p2"] td:first-child')!,
     );
     await el.updateComplete;
     expect(editForm(el).open).toBe(true);
@@ -1028,11 +1032,8 @@ describe("staff-screen — row edit", () => {
 
     await editForm(el).updateComplete;
     editForm(el).shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!.click();
-    await vi.waitFor(() => expect(editForm(el).open).toBe(false));
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    await new Promise((resolve) => requestAnimationFrame(resolve));
-    await el.updateComplete;
-    expect(table.shadowRoot!.activeElement).toBe(button);
+    await expect.poll(() => table.shadowRoot!.activeElement).toBe(button);
+    expect(editForm(el).open).toBe(false);
   });
 
   it("ignores an edit-person for an unknown id (no dialog opens)", async () => {
@@ -1886,9 +1887,12 @@ describe("staff-screen filter fields", () => {
         .shadowRoot!.querySelector("wt-data-table")!
         .shadowRoot!.querySelector(selector)) as Field | null;
 
-  it.each([390, 1280])(
-    "keeps search beside Customise and opens usable filters at %ipx",
-    async (width) => {
+  it.each([
+    { width: 390, showChooser: false },
+    { width: 1280, showChooser: true },
+  ])(
+    "keeps Search and Filters on one line and opens usable filters at $width px",
+    async ({ width, showChooser }) => {
       const previous = { width: window.innerWidth, height: window.innerHeight };
       await page.viewport(width, 900);
       try {
@@ -1898,15 +1902,18 @@ describe("staff-screen filter fields", () => {
         await flush(el);
         const table = list(el).shadowRoot!.querySelector("wt-data-table")!;
         const search = field(el, "[data-test=search]")!;
-        const chooser = table.shadowRoot!.querySelector<HTMLElement>(".columns-trigger")!;
-        await vi.waitFor(() => {
-          const searchBox = search.getBoundingClientRect();
-          const chooserBox = chooser.getBoundingClientRect();
-          expect(searchBox.width).toBeGreaterThan(0);
-          expect(chooserBox.top).toBeLessThan(searchBox.bottom);
-          expect(chooserBox.bottom).toBeGreaterThan(searchBox.top);
-        });
         const trigger = table.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!;
+        await vi.waitFor(() => {
+          const chooser = table.shadowRoot!.querySelector<HTMLElement>(".columns-trigger");
+          expect(Boolean(chooser)).toBe(showChooser);
+          const searchBox = search.getBoundingClientRect();
+          expect(searchBox.width).toBeGreaterThan(0);
+          for (const control of chooser ? [trigger, chooser] : [trigger]) {
+            const controlBox = control.getBoundingClientRect();
+            expect(controlBox.top).toBeLessThan(searchBox.bottom);
+            expect(controlBox.bottom).toBeGreaterThan(searchBox.top);
+          }
+        });
         expect(trigger.getAttribute("aria-label")).toBe(`${t("table.filters")} 1`);
         await userEvent.click(trigger);
         const role = field(el, '[data-filter="role"]')!;

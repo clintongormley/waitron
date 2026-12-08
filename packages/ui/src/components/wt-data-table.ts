@@ -243,12 +243,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
         outline-offset: var(--wt-focus-offset);
       }
 
-      :is(.scroll, .empty, .table-loading) {
-        margin-inline: calc(-1 * var(--wt-table-bleed-inline, 0px));
-      }
-
       .scroll {
-        max-width: calc(100% + 2 * var(--wt-table-bleed-inline, 0px));
+        max-inline-size: 100%;
         overflow-x: auto;
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
@@ -452,10 +448,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
       .table-body > :is(.scroll, .empty, .table-loading) {
         flex: 1 1 0;
         min-width: 0;
-      }
-
-      .filters-panel[data-side]:not([hidden]) + * {
-        margin-inline-start: 0;
       }
 
       .filters-panel[data-side] {

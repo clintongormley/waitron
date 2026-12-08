@@ -3554,12 +3554,11 @@ test("returns quiet pointer focus when a dialog closes before the dialog above i
   expect(opener.matches(":focus-visible")).toBe(false);
 });
 
-test("keeps a table inside its own padding where the page lets tables reach past its margin", async () => {
+test("aligns a table with the surrounding dialog content", async () => {
   const el = (await mount(`<wt-dialog heading="Pick a customer">
     <p>Customers</p>
     <wt-data-table aria-label="Customers"></wt-data-table>
   </wt-dialog>`)) as WtDialog;
-  host.style.setProperty("--wt-table-bleed-inline", "4px");
   const table = el.querySelector("wt-data-table")!;
   Object.assign(table, {
     rows: [{ name: "Ada" }],

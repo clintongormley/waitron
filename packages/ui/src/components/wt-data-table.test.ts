@@ -10524,7 +10524,7 @@ test("search text keeps a 16px minimum and follows doubled browser text", async 
   }
 });
 
-test("reaches its rows box past its container's sides by the page's table bleed, keeps its toolbar at the container's edge, and sits flush without one", async () => {
+test("aligns the toolbar, rows, empty and loading states with the container", async () => {
   const box = await mount(
     '<div style="width: 300px; margin-inline: 20px"><wt-data-table aria-label="Users"><h2 slot="toolbar-start">By action</h2></wt-data-table></div>',
   );
@@ -10535,33 +10535,28 @@ test("reaches its rows box past its container's sides by the page's table bleed,
   const heading = () => el.querySelector("h2")!.getBoundingClientRect().left;
   const frame = (selector: string) =>
     el.shadowRoot!.querySelector(selector)!.getBoundingClientRect();
-  expect(frame(".scroll").left).toBe(outer.left);
-  expect(frame(".scroll").width).toBe(300);
+  const expectAligned = (selector: string) => {
+    const { left, right } = frame(selector);
+    expect(left).toBe(outer.left);
+    expect(right).toBe(outer.right);
+  };
   expect(heading()).toBe(outer.left);
-  box.style.setProperty("--wt-table-bleed-inline", "4px");
-  expect(heading()).toBe(outer.left);
-  expect(frame(".table-toolbar").left).toBe(outer.left);
-  expect(frame(".table-toolbar").width).toBe(300);
-  expect(el.getBoundingClientRect().width).toBe(300);
-  expect(frame(".scroll").left).toBe(outer.left - 4);
-  expect(frame(".scroll").width).toBe(308);
+  expectAligned(".table-toolbar");
+  expectAligned(".scroll");
   el.rows = [];
   await el.updateComplete;
-  expect(frame(".empty").left).toBe(outer.left - 4);
-  expect(frame(".empty").width).toBe(308);
+  expectAligned(".empty");
   el.loading = true;
   await el.updateComplete;
-  expect(frame(".table-loading").left).toBe(outer.left - 4);
-  expect(frame(".table-loading").width).toBe(308);
+  expectAligned(".table-loading");
 });
 
-test("keeps the page's table bleed off the side facing a Filters panel beside the rows", async () => {
+test("keeps the rows within the table and spaced from a Filters panel beside them", async () => {
   const previousWidth = innerWidth;
   const previousHeight = innerHeight;
   await page.viewport(1280, 900);
   try {
     const el = await tableS({ columns: withStatus });
-    host.style.setProperty("--wt-table-bleed-inline", "4px");
     const root = el.shadowRoot!;
     await userEvent.click(root.querySelector<HTMLButtonElement>(".filters-trigger")!);
     await el.updateComplete;
@@ -10571,7 +10566,7 @@ test("keeps the page's table bleed off the side facing a Filters panel beside th
     expect(scroll.left - panel.getBoundingClientRect().right).toBe(
       Number.parseFloat(getComputedStyle(root.querySelector(".table-body")!).columnGap),
     );
-    expect(scroll.right).toBe(el.getBoundingClientRect().right + 4);
+    expect(scroll.right).toBe(el.getBoundingClientRect().right);
   } finally {
     await page.viewport(previousWidth, previousHeight);
   }

@@ -84,7 +84,7 @@ export const phoneRowStyles = css`
   }
 
   [part="phone-row-end"] {
-    white-space: nowrap;
+    text-wrap: nowrap;
   }
 
   [part="phone-row-detail"] {
