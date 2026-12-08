@@ -2,7 +2,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
-import type { PartyBill, TableParty } from "../api/floor-api.js";
+import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { UnpaidDepartureRequest } from "../api/payments-api.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -18,6 +18,7 @@ import * as payInvoice from "../state/pay-invoice-choice.js";
 import { isPartyOutOfDate } from "../state/refusal-errors.js";
 import type { ReadBills } from "../till-app-helpers.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
+import { partyTitle } from "../widgets/table-targets.js";
 import "../widgets/unpaid-departure-dialog.js";
 
 export interface UnpaidDepartureHost {
@@ -25,6 +26,7 @@ export interface UnpaidDepartureHost {
   readonly operatorSession: number;
   readonly orderVisit: number;
   readonly orderParty: TableParty | null;
+  readonly tables: readonly TableState[];
   readonly partyBills: readonly PartyBill[];
   readonly activeTabId: string | undefined;
   readonly renderRoot: HTMLElement | DocumentFragment;
@@ -89,7 +91,7 @@ export class UnpaidDeparture {
         workingOrderId,
         name: billName(
           this.host.renderRoot.querySelector("till-table-order-screen")?.billPanelPartyName ??
-            party.displayName,
+            partyTitle(party, this.host.tables),
           bill,
         ),
         outstanding: stillOwed(bill),

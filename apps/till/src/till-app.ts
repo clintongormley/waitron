@@ -10618,6 +10618,9 @@ export class TillApp extends LitElement {
       get root() {
         return app.renderRoot;
       },
+      get tables() {
+        return app.tables;
+      },
       get partyBills() {
         return app.partyBills;
       },
