@@ -325,8 +325,9 @@ export function waitsForEarlierPayments(reason: WaitReason | null): boolean {
 
 /** Each way, and the reason it cannot be used on this device: its own `reason`, else the device's
  * refusal, as the preview checks them in that order. `held` holds a way back by the first of its
- * payments still holding money, which `refundable` lists in the order they are taken. A way's
- * extra is the tips on `ownSaleId`'s payments only, the ones an extra's refund is written on. */
+ * payments still holding money, which `refundable` lists in the order they are taken. A card
+ * way's extra is its payment's tip when that payment is `ownSaleId`'s, the one an extra's refund is
+ * written on; the cash way has none, as no tip is recorded on cash (owner, 2026-12-04). */
 function waysOf(
   refundable: readonly PaymentTender[],
   ownSaleId: string | undefined,
@@ -365,13 +366,10 @@ function waysOf(
       last4: first.last4,
       manual: first.manual,
       moneyLeft: sumDecimals(group.map((tender) => decimal(tender.appliedRemaining))),
-      extraLeft: money(
-        sumDecimals(
-          group
-            .filter((tender) => tender.saleId === ownSaleId)
-            .map((tender) => decimal(tender.tipRemaining)),
-        ),
-      ),
+      extraLeft:
+        first.method === "card" && first.saleId === ownSaleId
+          ? money(decimal(first.tipRemaining))
+          : "0.00",
       pending: pending !== undefined,
       allowedHere: refused === null,
       reason,
