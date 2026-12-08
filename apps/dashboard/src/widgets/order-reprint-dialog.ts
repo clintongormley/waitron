@@ -28,6 +28,7 @@ export class OrderReprintDialog extends LitElement {
   @property({ attribute: false }) row: OrderRowDto | null = null;
   @property({ attribute: false }) opener: HTMLElement | null = null;
   @property({ attribute: false }) mode: "choose" | "receipt" | "invoice" = "receipt";
+  @property({ attribute: false }) canChooseDocument = true;
   @state() private printers: { id: string; name: string; kind?: OfferedPrinter["kind"] }[] | null =
     null;
   @state() private designation: "original" | "duplicate" = "original";
@@ -331,7 +332,7 @@ export class OrderReprintDialog extends LitElement {
       }
       <wt-form-actions slot="footer" .error=${this.error ?? ""}>
         ${
-          invoice && this.mode !== "choose"
+          this.canChooseDocument && invoice && this.mode !== "choose"
             ? html`<wt-button
                 slot="cancel"
                 variant="secondary"

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page as browserPage, userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
 import type { DashboardApi } from "../api/client.js";
+import type { OrderRowDto } from "../api/orders-api.js";
 import type {
   MonthDownloadDto,
   TaxOfficeInvoiceDto,
@@ -621,19 +622,62 @@ it("reads the next page with the listed rows' filter while a new range is half t
   });
 });
 
-it("Open asks the PDF route for the invoice and opens the PDF in a new tab", async () => {
-  const pdf = new Blob(["%PDF"], { type: "application/pdf" });
-  const downloadTaxOfficeInvoicePdf = vi.fn().mockResolvedValue(pdf);
-  const open = vi.spyOn(window, "open").mockReturnValue({} as Window);
-  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:the-pdf");
+const printableOrder: OrderRowDto = {
+  kind: "bill",
+  id: "bill-2",
+  at: twoRates.issuedAt,
+  orderNumber: 8,
+  label: null,
+  partyId: null,
+  partyName: null,
+  tables: [],
+  counter: true,
+  saleId: twoRates.id,
+  invoiceNumber: twoRates.number,
+  invoiceType: "F1",
+  correctives: [],
+  status: "paid",
+  credited: null,
+  total: twoRates.total,
+  stillOwed: null,
+  staff: [],
+  departedAt: null,
+};
+
+const preview = (order: OrderRowDto | null = null) => ({
+  kind: "a4" as const,
+  invoiceNumber: twoRates.number,
+  pages: [],
+  order,
+});
+
+function invoiceWindow(el: TaxOfficeScreen) {
+  return el.shadowRoot!.querySelector("dashboard-invoice-preview-dialog");
+}
+
+async function visiblePreview(el: TaxOfficeScreen) {
+  await vi.waitFor(() =>
+    expect(invoiceWindow(el)?.shadowRoot?.querySelector("wt-modal")?.open).toBe(true),
+  );
+  return invoiceWindow(el)!.shadowRoot!.querySelector("wt-modal")!;
+}
+
+async function previewOpener(el: TaxOfficeScreen, index = 0) {
+  await vi.waitFor(() => expect(table(el).loading).toBe(false));
+  await table(el).updateComplete;
+  return table(el).shadowRoot!.querySelectorAll<HTMLButtonElement>("[data-test=open]")[index]!;
+}
+
+it("opens the invoice number as a preview without requesting a PDF, and Escape returns focus", async () => {
+  const getTaxOfficeInvoicePreview = vi.fn().mockResolvedValue(preview());
+  const downloadTaxOfficeInvoicePdf = vi.fn();
   const el = await mount({
     listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([twoRates])),
+    getTaxOfficeInvoicePreview,
     downloadTaxOfficeInvoicePdf,
   });
-  await vi.waitFor(() => expect(table(el).rows).toHaveLength(1));
-  await table(el).updateComplete;
 
-  const button = table(el).shadowRoot!.querySelector<HTMLElement>("[data-test=open]")!;
+  const button = await previewOpener(el);
   expect(button.localName).toBe("button");
   expect(button.textContent!.trim()).toBe("B/7");
   expect(button.getAttribute("aria-label")).toBe(
@@ -641,67 +685,102 @@ it("Open asks the PDF route for the invoice and opens the PDF in a new tab", asy
   );
   await userEvent.click(button);
 
-  await vi.waitFor(() => expect(open).toHaveBeenCalledWith("blob:the-pdf", "_blank"));
-  expect(downloadTaxOfficeInvoicePdf).toHaveBeenCalledWith("sale-2");
+  const dialog = await visiblePreview(el);
+  expect(dialog.heading).toBe("B/7");
+  expect(getTaxOfficeInvoicePreview).toHaveBeenCalledExactlyOnceWith(
+    "sale-2",
+    expect.any(AbortSignal),
+  );
+  expect(downloadTaxOfficeInvoicePdf).not.toHaveBeenCalled();
   expect(table(el).shadowRoot!.querySelectorAll("[data-test=open]")).toHaveLength(1);
+  const closed = new Promise((resolve) =>
+    dialog.addEventListener("wt-close", resolve, { once: true }),
+  );
+  await userEvent.keyboard("{Escape}");
+  await closed;
+  expect(dialog.open).toBe(false);
+  expect(table(el).shadowRoot!.activeElement).toBe(button);
 });
 
-it("opens the invoice once from a click on a later cell's blank space, and once from its number", async () => {
-  const downloadTaxOfficeInvoicePdf = vi.fn().mockResolvedValue(new Blob(["%PDF"]));
-  const open = vi.spyOn(window, "open").mockReturnValue({} as Window);
-  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:the-pdf");
+it("opens one preview from a later cell's blank space and restores focus to that row", async () => {
+  const getTaxOfficeInvoicePreview = vi.fn().mockResolvedValue(preview());
   const el = await mount({
     listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([twoRates])),
-    downloadTaxOfficeInvoicePdf,
+    getTaxOfficeInvoicePreview,
   });
-  await vi.waitFor(() => expect(table(el).rows).toHaveLength(1));
-  await table(el).updateComplete;
+  await previewOpener(el);
   const found = table(el);
   const row = found.shadowRoot!.querySelector<HTMLElement>('tbody tr[data-row-key="sale-2"]')!;
   const { button: opener, click } = await rowBlankSpot(row.querySelector("td:nth-child(3)")!);
   expect(opener.getAttribute("aria-label")).toBe(
     en["tax_office.open_label"].replace("{number}", "B/7"),
   );
-  const target = found as unknown as { rowClick: (...args: unknown[]) => void };
-  const opens = vi.fn(target.rowClick);
-  target.rowClick = opens;
-  await click();
-  await vi.waitFor(() => expect(open).toHaveBeenCalledOnce());
-  expect(opens).toHaveBeenCalledOnce();
-  expect(downloadTaxOfficeInvoicePdf).toHaveBeenCalledExactlyOnceWith("sale-2");
 
-  opens.mockClear();
-  await vi.waitFor(() => expect(row.querySelector("[aria-busy]")).toBeNull());
-  await userEvent.click(found.shadowRoot!.querySelector<HTMLElement>("[data-test=open]")!);
-  await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(2));
-  expect(opens).not.toHaveBeenCalled();
-  expect(downloadTaxOfficeInvoicePdf).toHaveBeenCalledTimes(2);
+  await click();
+  const dialog = await visiblePreview(el);
+  expect(getTaxOfficeInvoicePreview).toHaveBeenCalledExactlyOnceWith(
+    "sale-2",
+    expect.any(AbortSignal),
+  );
+  const closed = new Promise((resolve) =>
+    dialog.addEventListener("wt-close", resolve, { once: true }),
+  );
+  await userEvent.click(dialog.querySelector<HTMLElement>("[data-test=preview-close]")!);
+  await closed;
+  expect(found.shadowRoot!.activeElement).toBe(opener);
 });
 
-it("lets the opened PDF go a minute after opening it, not before", async () => {
-  vi.spyOn(window, "open").mockReturnValue({} as Window);
-  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:the-pdf");
-  const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+it("leaves a closed invoice's late reply out of the next preview", async () => {
+  let answer!: (value: ReturnType<typeof preview>) => void;
+  const getTaxOfficeInvoicePreview = vi
+    .fn()
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    )
+    .mockResolvedValueOnce({ ...preview(), invoiceNumber: "A/12" });
+  const el = await mount({
+    listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([twoRates, invoice()])),
+    getTaxOfficeInvoicePreview,
+  });
+  await userEvent.click(await previewOpener(el));
+  const first = await visiblePreview(el);
+  const closed = new Promise((resolve) =>
+    first.addEventListener("wt-close", resolve, { once: true }),
+  );
+  await userEvent.click(first.querySelector<HTMLElement>("[data-test=preview-close]")!);
+  await closed;
+  expect(getTaxOfficeInvoicePreview.mock.calls[0]![1].aborted).toBe(true);
+
+  await userEvent.click(await previewOpener(el, 1));
+  const second = await visiblePreview(el);
+  answer(preview(printableOrder));
+  await invoiceWindow(el)!.updateComplete;
+  expect(second.heading).toBe("A/12");
+  expect(second.querySelector("[data-test=preview-print]")).toBeNull();
+});
+
+it("offers Print for the visible bill and opens its invoice printer chooser", async () => {
   const el = await mount({
     listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([twoRates])),
-    downloadTaxOfficeInvoicePdf: vi.fn().mockResolvedValue(new Blob(["%PDF"])),
+    getTaxOfficeInvoicePreview: vi.fn().mockResolvedValue(preview(printableOrder)),
+    getOrder: vi.fn().mockResolvedValue({ row: printableOrder, deliveries: null }),
   });
-  await vi.waitFor(() => expect(table(el).rows).toHaveLength(1));
-  await table(el).updateComplete;
-  // Only the timer the revoke waits on is faked: no animation frame is paused.
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 
-  table(el).shadowRoot!.querySelector<HTMLElement>("[data-test=open]")!.click();
-  await vi.waitFor(() => expect(window.open).toHaveBeenCalled());
-  vi.advanceTimersByTime(59_000);
-  expect(revoke).not.toHaveBeenCalled();
-  vi.advanceTimersByTime(1_000);
-  expect(revoke).toHaveBeenCalledWith("blob:the-pdf");
-  vi.useRealTimers();
+  await userEvent.click(await previewOpener(el));
+  const dialog = await visiblePreview(el);
+  const print = dialog.querySelector<HTMLElement>("[data-test=preview-print]")!;
+  expect(print.textContent?.trim()).toBe("Print…");
+  await userEvent.click(print);
+  const chooser = invoiceWindow(el)!.shadowRoot!.querySelector("dashboard-order-reprint-dialog")!;
+  await vi.waitFor(() => expect(chooser.shadowRoot?.querySelector("wt-dialog")?.open).toBe(true));
+  expect(chooser.row).toEqual(printableOrder);
+  expect(chooser.mode).toBe("invoice");
 });
 
-it("downloads the PDF when the browser refuses a new tab", async () => {
-  vi.spyOn(window, "open").mockReturnValue(null);
+it("hides Print without a visible bill and downloads one PDF on request", async () => {
+  const downloadTaxOfficeInvoicePdf = vi.fn().mockResolvedValue(new Blob(["%PDF"]));
   vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:the-pdf");
   const clicked: { href: string; download: string }[] = [];
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
@@ -711,31 +790,56 @@ it("downloads the PDF when the browser refuses a new tab", async () => {
   });
   const el = await mount({
     listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([twoRates])),
-    downloadTaxOfficeInvoicePdf: vi.fn().mockResolvedValue(new Blob(["%PDF"])),
+    getTaxOfficeInvoicePreview: vi.fn().mockResolvedValue(preview()),
+    downloadTaxOfficeInvoicePdf,
   });
-  await vi.waitFor(() => expect(table(el).rows).toHaveLength(1));
-  await table(el).updateComplete;
 
-  await userEvent.click(table(el).shadowRoot!.querySelector<HTMLElement>("[data-test=open]")!);
-
+  await userEvent.click(await previewOpener(el));
+  const dialog = await visiblePreview(el);
+  expect(dialog.querySelector("[data-test=preview-print]")).toBeNull();
+  const download = dialog.querySelector<HTMLElement>("[data-test=preview-download]")!;
+  await userEvent.click(download);
   await vi.waitFor(() => expect(clicked).toEqual([{ href: "blob:the-pdf", download: "B-7.pdf" }]));
+  expect(downloadTaxOfficeInvoicePdf).toHaveBeenCalledExactlyOnceWith("sale-2");
 });
 
-it("says why an invoice could not be opened, and keeps the list", async () => {
+it("shows a failed preview in its window and tries the read again", async () => {
+  const getTaxOfficeInvoicePreview = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "invoice_delivery.not_found" })
+    .mockResolvedValueOnce(preview());
   const el = await mount({
-    listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([invoice()])),
-    downloadTaxOfficeInvoicePdf: vi.fn().mockRejectedValue({ code: "invoice_delivery.not_found" }),
+    listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([twoRates])),
+    getTaxOfficeInvoicePreview,
   });
-  await vi.waitFor(() => expect(table(el).rows).toHaveLength(1));
-  await table(el).updateComplete;
+  await userEvent.click(await previewOpener(el));
 
-  await userEvent.click(table(el).shadowRoot!.querySelector<HTMLElement>("[data-test=open]")!);
-
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-test=action-error]")?.textContent).toBeTruthy(),
-  );
+  const dialog = await visiblePreview(el);
+  await vi.waitFor(() => expect(dialog.querySelector("[data-first-read-failed]")).not.toBeNull());
   expect(table(el).errorMessage).toBe("");
   expect(table(el).rows).toHaveLength(1);
+  await userEvent.click(dialog.querySelector<HTMLElement>("[data-first-read-retry]")!);
+  await vi.waitFor(() => expect(dialog.querySelector("[data-first-read-failed]")).toBeNull());
+  expect(getTaxOfficeInvoicePreview).toHaveBeenCalledTimes(2);
+});
+
+it("cancels the unanswered preview read when the connection notice is retried", async () => {
+  const getTaxOfficeInvoicePreview = vi
+    .fn()
+    .mockReturnValueOnce(new Promise(() => {}))
+    .mockResolvedValueOnce(preview());
+  const el = await mount({
+    listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([twoRates])),
+    getTaxOfficeInvoicePreview,
+  });
+  const button = await previewOpener(el);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  button.click();
+  const dialog = await visiblePreview(el);
+  await vi.advanceTimersByTimeAsync(15_000);
+  dialog.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await vi.waitFor(() => expect(getTaxOfficeInvoicePreview).toHaveBeenCalledTimes(2));
+  expect(getTaxOfficeInvoicePreview.mock.calls[0]![1].aborted).toBe(true);
 });
 
 const monthButton = (el: TaxOfficeScreen) =>

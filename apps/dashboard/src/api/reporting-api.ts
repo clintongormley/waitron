@@ -1,6 +1,7 @@
 import type { DashboardRequest, DownloadedFile } from "@waitron/dashboard-kit";
 import type { TimingBand } from "@waitron/shared";
-import type { OrderStatus } from "./orders-api.js";
+import type { A4PrintJobPreview } from "./printing-api.js";
+import type { OrderRowDto, OrderStatus } from "./orders-api.js";
 import { DevicesApi } from "./devices-api.js";
 
 export interface HandoverInterval {
@@ -373,6 +374,13 @@ export interface TaxOfficeInvoiceDto {
   cancelledAt: string | null;
 }
 
+export interface TaxOfficeInvoicePreview {
+  kind: "a4" | "ticket";
+  pages: A4PrintJobPreview["pages"];
+  invoiceNumber: string;
+  order: OrderRowDto | null;
+}
+
 export interface TaxOfficeCursor {
   at: string;
   id: string;
@@ -461,6 +469,17 @@ export class ReportingApi extends DevicesApi {
       params.set("afterId", after.id);
     }
     return this.#request<TaxOfficePageDto>(`/management-api/tax-office/invoices?${params}`, "GET");
+  }
+  getTaxOfficeInvoicePreview(
+    saleId: string,
+    signal: AbortSignal,
+  ): Promise<TaxOfficeInvoicePreview> {
+    return this.#request<TaxOfficeInvoicePreview>(
+      `/management-api/tax-office/invoices/${encodeURIComponent(saleId)}/preview`,
+      "GET",
+      undefined,
+      { passive: true, signal },
+    );
   }
   /** Any issued document as a PDF copy; the server records who downloaded it. */
   downloadTaxOfficeInvoicePdf(saleId: string): Promise<Blob> {

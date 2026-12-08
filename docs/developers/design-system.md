@@ -445,6 +445,14 @@ The dashboard routes a plain click through its navigation guard. Put `data-own-c
 or on the `wt-button` that draws it when your screen handles a plain click itself. In that handler,
 use `leftToBrowser` to leave modified clicks to the browser.
 
+### Invoice page images
+
+Use [`invoicePreviewPages`](../../apps/dashboard/src/widgets/invoice-preview-pages.ts) and its
+`invoicePreviewPageStyles` with the ordered PNG pages returned by the box. Each image keeps its
+dimensions and has a numbered alternative text. Invoices fits the images to the window and uses
+`wt-modal` with a fixed heading and `wt-form-actions` so the invoice number and actions stay in
+view. The Printers preview keeps full-width paper inside its keyboard-scrollable viewport.
+
 ### Loading placeholders
 
 `wt-placeholder` is a shape that stands in for content on a first read. Set its size and position

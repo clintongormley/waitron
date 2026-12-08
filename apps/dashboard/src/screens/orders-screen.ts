@@ -51,6 +51,7 @@ import {
 } from "./orders-filter.js";
 import "../widgets/invoice-customer-dialog.js";
 import "../widgets/order-detail-dialog.js";
+import { mayPrintInvoice, mayReprint } from "../widgets/order-print-actions.js";
 import "../widgets/order-reprint-dialog.js";
 import { titleRowStyles } from "../widgets/title-row.js";
 
@@ -324,16 +325,6 @@ export class OrdersScreen extends LitElement {
     this.#watch();
   }
 
-  /** A full invoice is printed again through its own print action instead. */
-  #mayReprint(row: OrderRowDto): boolean {
-    return row.kind === "bill" && row.invoiceNumber !== null && row.invoiceType !== "F1";
-  }
-
-  /** The row carries no delivery status, so its menu cannot tell a copy; the dialog's heading does. */
-  #mayPrintInvoice(row: OrderRowDto): boolean {
-    return row.kind === "bill" && row.invoiceNumber !== null && row.invoiceType === "F1";
-  }
-
   #openPrint(row: OrderRowDto, fromDetail = false): void {
     this.#printingFromDetail = fromDetail;
     this.reprintMode = row.invoiceType === "F1" ? "choose" : "receipt";
@@ -474,7 +465,7 @@ export class OrdersScreen extends LitElement {
               }}
               >${t("orders.view")}</wt-button
             >${
-              this.#mayReprint(row) || this.#mayPrintInvoice(row)
+              mayReprint(row) || mayPrintInvoice(row)
                 ? html`<wt-button
                     icon="menu-print"
                     @click=${(event: Event) => {
@@ -651,7 +642,7 @@ export class OrdersScreen extends LitElement {
         .api=${this.api}
         .orderId=${detailOrderId}
         .opener=${this.#detailOpener}
-        .mayReprint=${(row: OrderRowDto) => this.#mayReprint(row)}
+        .mayReprint=${mayReprint}
         .mayExport=${this.canExport}
         @order-reprint=${(event: CustomEvent<{ row: OrderRowDto }>) => {
           this.#openPrint(event.detail.row, true);

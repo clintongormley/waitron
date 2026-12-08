@@ -3,7 +3,6 @@ import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import {
   ChangeObserver,
-  saveFileUrl,
   FormFeedback,
   UrlStateController,
   baseStyles,
@@ -53,7 +52,7 @@ import {
   type StartDownload,
 } from "../tax-office-download.js";
 import { goToLabel } from "../widgets/alert-format.js";
-import { pdfFileName } from "../widgets/order-detail-dialog.js";
+import "../widgets/invoice-preview-dialog.js";
 import { titleRowStyles } from "../widgets/title-row.js";
 
 type Filter = Omit<TaxOfficeQuery, "after">;
@@ -174,10 +173,6 @@ export class TaxOfficeScreen extends LitElement {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
       }
-      wt-data-table::part(opening) {
-        cursor: progress;
-        opacity: var(--wt-opacity-disabled);
-      }
       wt-data-table::part(mark),
       wt-data-table::part(line) {
         display: block;
@@ -222,7 +217,8 @@ export class TaxOfficeScreen extends LitElement {
   @state() private moreError = "";
   /** A press that failed; kept apart from a read's message so neither clears the other. */
   @state() private actionRefusal: { code: string; message: string } | null = null;
-  @state() private opening: ReadonlySet<string> = new Set();
+  @state() private previewInvoice: TaxOfficeInvoiceDto | null = null;
+  #previewOpener: HTMLElement | null = null;
   /** The `YYYY-MM` being asked for: the month pressed, which a later Issued from change does not move. */
   @state() private requestingMonth: string | null = null;
   #read = 0;
@@ -253,6 +249,8 @@ export class TaxOfficeScreen extends LitElement {
   override disconnectedCallback(): void {
     clearTimeout(this.#textTimer);
     this.#read++;
+    this.previewInvoice = null;
+    this.#previewOpener = null;
     this.#requested = undefined;
     super.disconnectedCallback();
   }
@@ -370,24 +368,9 @@ export class TaxOfficeScreen extends LitElement {
     }
   }
 
-  async #open(invoice: TaxOfficeInvoiceDto): Promise<void> {
-    if (this.opening.has(invoice.id)) return;
-    this.opening = new Set(this.opening).add(invoice.id);
-    this.actionRefusal = null;
-    try {
-      const file = await this.api.downloadTaxOfficeInvoicePdf(invoice.id);
-      const url = URL.createObjectURL(file);
-      if (window.open(url, "_blank") === null) {
-        saveFileUrl(url, pdfFileName(invoice.number));
-      }
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    } catch (error) {
-      this.#refused(error);
-    } finally {
-      const rest = new Set(this.opening);
-      rest.delete(invoice.id);
-      this.opening = rest;
-    }
+  #open(invoice: TaxOfficeInvoiceDto, opener: HTMLElement): void {
+    this.#previewOpener = opener;
+    this.previewInvoice = invoice;
   }
 
   /** The `YYYY-MM` of the issue range's start, or null while that date is not a calendar day. */
@@ -530,16 +513,14 @@ export class TaxOfficeScreen extends LitElement {
         key: "number",
         label: t("tax_office.col.number"),
         cell: (invoice) => {
-          const busy = this.opening.has(invoice.id);
           return html`<button
               type="button"
-              part=${busy ? "open opening" : "open"}
+              part="open"
               data-test="open"
               aria-label=${fill("tax_office.open_label", { number: invoice.number })}
-              aria-busy=${busy ? "true" : nothing}
               @click=${(event: Event) => {
                 event.stopPropagation();
-                void this.#open(invoice);
+                this.#open(invoice, event.currentTarget as HTMLElement);
               }}
             >
               ${invoice.number}</button
@@ -894,7 +875,7 @@ export class TaxOfficeScreen extends LitElement {
         .rows=${this.invoices}
         .columns=${this.#columns()}
         .rowKey=${(invoice: TaxOfficeInvoiceDto) => invoice.id}
-        .rowClick=${(invoice: TaxOfficeInvoiceDto) => void this.#open(invoice)}
+        .rowClick=${(invoice: TaxOfficeInvoiceDto, opener: HTMLElement) => this.#open(invoice, opener)}
         .rowClickLabel=${(invoice: TaxOfficeInvoiceDto) =>
           fill("tax_office.open_label", { number: invoice.number })}
         .loading=${this.loading}
@@ -920,7 +901,16 @@ export class TaxOfficeScreen extends LitElement {
               }
               ${this.moreError === "" ? nothing : html`<span role="alert">${this.moreError}</span>`}
             </div>`
-      }`;
+      }
+      <dashboard-invoice-preview-dialog
+        .api=${this.api}
+        .invoice=${this.previewInvoice}
+        .opener=${this.#previewOpener}
+        @invoice-preview-close=${() => {
+          this.previewInvoice = null;
+          this.#previewOpener = null;
+        }}
+      ></dashboard-invoice-preview-dialog>`;
   }
 }
 
