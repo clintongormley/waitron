@@ -115,6 +115,8 @@ async function issue(lines: RecordSaleLine[], total: string, full = false): Prom
 /** A coffee (2.20 at 10 %) added on a line naming no invoice line, and the same taken off. */
 const COFFEE = line(1, "Coffee", "1", "2.00", "10.00", "2.00", "2.20");
 const COFFEE_OFF = line(1, "Coffee", "-1", "2.00", "10.00", "-2.00", "-2.20");
+const TWO_COFFEES = line(1, "Coffee", "2", "2.00", "10.00", "4.00", "4.40");
+const TWO_COFFEES_OFF = line(1, "Coffee", "-2", "2.00", "10.00", "-4.00", "-4.40");
 
 /** A dish line on a fresh bill, for linking filed rows to in `sale_line_dishes`. */
 async function dishLine(): Promise<string> {
@@ -874,6 +876,111 @@ describe("readRestatedInvoice", () => {
     });
   });
 
+  it("reads no row for a dish added on two reopenings and then taken off in full on one line", async () => {
+    const invoice = await issue(BEER_AND_CHIPS, "9.00");
+    const coffee = await dishLine();
+    const first = await goodwill(invoice, "2.20", [COFFEE]);
+    const second = await goodwill(invoice, "2.20", [COFFEE]);
+    const takenOff = await goodwill(invoice, "-4.40", [TWO_COFFEES_OFF]);
+    await withTransaction(v.db, async (tx) => {
+      for (const version of [first, second, takenOff]) {
+        await linkSaleDishes(tx, version, [{ dishLineIds: [coffee] }]);
+      }
+    });
+    expect(discountsAndReductions(await read(takenOff))).toEqual({
+      rows: [
+        { lineGross: 300, discount: "0.00" },
+        { lineGross: 600, discount: "0.00" },
+      ],
+      reductions: [],
+      total: "9.00",
+    });
+  });
+
+  it("reads no row for two dishes added on two reopenings and taken off on one line linked to both", async () => {
+    const invoice = await issue(BEER_AND_CHIPS, "9.00");
+    const coffee = await dishLine();
+    const another = await dishLine();
+    const first = await goodwill(invoice, "2.20", [COFFEE]);
+    const second = await goodwill(invoice, "2.20", [COFFEE]);
+    const takenOff = await goodwill(invoice, "-4.40", [TWO_COFFEES_OFF]);
+    await withTransaction(v.db, async (tx) => {
+      await linkSaleDishes(tx, first, [{ dishLineIds: [coffee] }]);
+      await linkSaleDishes(tx, second, [{ dishLineIds: [another] }]);
+      await linkSaleDishes(tx, takenOff, [{ dishLineIds: [coffee, another] }]);
+    });
+    expect(discountsAndReductions(await read(takenOff))).toEqual({
+      rows: [
+        { lineGross: 300, discount: "0.00" },
+        { lineGross: 600, discount: "0.00" },
+      ],
+      reductions: [],
+      total: "9.00",
+    });
+  });
+
+  it("takes a removal off the oldest added row first, then what is left of it off the next, base with gross", async () => {
+    const invoice = await issue(BEER_AND_CHIPS, "9.00");
+    const coffee = await dishLine();
+    const first = await goodwill(invoice, "2.20", [COFFEE]);
+    const second = await goodwill(invoice, "4.40", [TWO_COFFEES]);
+    const takenOff = await goodwill(invoice, "-4.40", [TWO_COFFEES_OFF]);
+    await withTransaction(v.db, async (tx) => {
+      for (const version of [first, second, takenOff]) {
+        await linkSaleDishes(tx, version, [{ dishLineIds: [coffee] }]);
+      }
+    });
+    const restated = await read(takenOff);
+    expect(
+      restated!.rows.map(({ line: row, discount, baseTaken }) => ({
+        sale: row.saleId,
+        lineGross: row.lineGross,
+        discount,
+        baseTaken,
+      })),
+    ).toEqual([
+      { sale: invoice, lineGross: 300, discount: "0.00", baseTaken: "0.00" },
+      { sale: invoice, lineGross: 600, discount: "0.00", baseTaken: "0.00" },
+      { sale: second, lineGross: 440, discount: "2.20", baseTaken: "2.00" },
+    ]);
+    expect(restated!.reductions).toEqual([]);
+    expect(restated!.total).toBe("11.20");
+  });
+
+  it("refuses sale.correction_history_unusable when a line takes off more than every added row linked to its dishes", async () => {
+    const invoice = await issue(BEER_AND_CHIPS, "9.00");
+    const coffee = await dishLine();
+    const first = await goodwill(invoice, "2.20", [COFFEE]);
+    const second = await goodwill(invoice, "2.20", [COFFEE]);
+    const takenOff = await goodwill(invoice, "-6.60", [
+      line(1, "Coffee", "-3", "2.00", "10.00", "-6.00", "-6.60"),
+    ]);
+    await withTransaction(v.db, async (tx) => {
+      for (const version of [first, second, takenOff]) {
+        await linkSaleDishes(tx, version, [{ dishLineIds: [coffee] }]);
+      }
+    });
+    expect((await read(second))!.total).toBe("13.40");
+    await expect(read(takenOff)).rejects.toMatchObject({
+      code: "sale.correction_history_unusable",
+    });
+  });
+
+  it("keeps in a reduction a line naming no row that takes money off at a price below zero", async () => {
+    const invoice = await issue(BEER_AND_CHIPS, "9.00");
+    const off = await goodwill(invoice, "-2.20", [
+      line(1, "Goodwill", "1", "-2.00", "10.00", "-2.00", "-2.20"),
+    ]);
+    expect(discountsAndReductions(await read(off))).toEqual({
+      rows: [
+        { lineGross: 300, discount: "0.00" },
+        { lineGross: 600, discount: "0.00" },
+      ],
+      reductions: [{ rate: "10.00", gross: "2.20", base: "2.00", tax: "0.20" }],
+      total: "6.80",
+    });
+  });
+
   it("refuses sale.correction_history_unusable when the stored history does not come to the version's restated total", async () => {
     const invoice = await issue(BEER_AND_CHIPS, "9.00");
     // A restatement filing 3.00 back off the 9.00 invoice, claiming it comes to 5.00.
@@ -1357,6 +1464,57 @@ describe("readTransactionReceipt of a restatement", () => {
         { name: "Beer", quantity: "1", gross: "3.00" },
         { name: "Chips", quantity: "2", gross: "6.00" },
         { name: "Coffee", quantity: "1", gross: "2.20" },
+      ],
+      total: "11.20",
+      vatBreakdown: [{ rate: "10.00", base: "10.18", tax: "1.02" }],
+    });
+  });
+
+  it("prints no line for two dishes added on two reopenings and taken off on one line linked to both", async () => {
+    const invoice = await issue(BEER_AND_CHIPS, "9.00");
+    const coffee = await dishLine();
+    const another = await dishLine();
+    const first = await goodwill(invoice, "2.20", [COFFEE]);
+    const second = await goodwill(invoice, "2.20", [COFFEE]);
+    const takenOff = await goodwill(invoice, "-4.40", [TWO_COFFEES_OFF]);
+    await withTransaction(v.db, async (tx) => {
+      await linkSaleDishes(tx, first, [{ dishLineIds: [coffee] }]);
+      await linkSaleDishes(tx, second, [{ dishLineIds: [another] }]);
+      await linkSaleDishes(tx, takenOff, [{ dishLineIds: [coffee, another] }]);
+    });
+    expect((await receipt(second)).total).toBe("13.40");
+    expect(await receipt(takenOff)).toEqual({
+      lines: [
+        { name: "Beer", quantity: "1", gross: "3.00" },
+        { name: "Chips", quantity: "2", gross: "6.00" },
+      ],
+      total: "9.00",
+      vatBreakdown: [{ rate: "10.00", base: "8.18", tax: "0.82" }],
+    });
+  });
+
+  it("prints what is left of a dish added on two reopenings and taken off in part as a discount on the later row", async () => {
+    const invoice = await issue(BEER_AND_CHIPS, "9.00");
+    const coffee = await dishLine();
+    const first = await goodwill(invoice, "2.20", [COFFEE]);
+    const second = await goodwill(invoice, "4.40", [TWO_COFFEES]);
+    const takenOff = await goodwill(invoice, "-4.40", [TWO_COFFEES_OFF]);
+    await withTransaction(v.db, async (tx) => {
+      for (const version of [first, second, takenOff]) {
+        await linkSaleDishes(tx, version, [{ dishLineIds: [coffee] }]);
+      }
+    });
+    expect(await receipt(takenOff)).toEqual({
+      lines: [
+        { name: "Beer", quantity: "1", gross: "3.00" },
+        { name: "Chips", quantity: "2", gross: "6.00" },
+        {
+          name: "Coffee",
+          quantity: "2",
+          gross: "2.20",
+          listGross: "4.40",
+          adjustments: [{ kind: "discount", amount: "2.20" }],
+        },
       ],
       total: "11.20",
       vatBreakdown: [{ rate: "10.00", base: "10.18", tax: "1.02" }],

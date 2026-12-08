@@ -26,13 +26,14 @@ type StoredLine = typeof saleLines.$inferSelect;
 /** The corrected bill a restatement prints. */
 export interface RestatedInvoice {
   /** Every line of the invoice, at its quantity, then each line a version added naming no line of
-   * it, unless later versions' lines naming no line of the invoice but the same dish line in
-   * `sale_line_dishes` took all of it off. `discount` is what the versions whose give-back named
+   * it, unless later lines naming no line of the invoice, linked in `sale_line_dishes` to one of its
+   * dish lines, took all of it off; such a line comes off those rows oldest first, each down to
+   * nothing before the next. `discount` is what the versions whose give-back named
    * dishes gave back off its own price (its gross less any divided set menu's share it
    * carries), from 0 up to that price; `setMenuPartTaken` is what they gave back off that share,
    * from 0 up to it, which a document prints with the set menu. `baseTaken` is the base those
-   * versions' rows naming it took off. An added line's `discount` and `baseTaken` are what those
-   * later lines took off it. */
+   * versions' rows naming it took off. An added line's `discount` and `baseTaken` are its share of
+   * what those later lines took off. */
   rows: { line: StoredLine; discount: Decimal; setMenuPartTaken: Decimal; baseTaken: Decimal }[];
   /** By rate, what each version filed at that rate, base and VAT, less its rows reversing a
    * deduction line, its rows naming a dish, its added lines and the lines taking them off: its
@@ -55,8 +56,10 @@ type PrintedVersion = Pick<
  * The corrected bill of the restatement `sale`, null when `sale` restates nothing. It counts the
  * versions from the invoice up to `sale`, never a later one. Refused with
  * `sale.correction_history_unusable` when a counted row names a line not on the invoice, a
- * deduction line is reversed other than by one row with its rate and its gross and base negated, or
- * the gross of the lines not reversed, less discounts, set-menu shares taken and reductions, is not
+ * deduction line is reversed other than by one row with its rate and its gross and base negated, a
+ * line naming no line of the invoice that does not add a dish but is linked to added rows' dish
+ * lines takes off more than is left of them, adds money or takes off base with no gross, or the
+ * gross of the lines not reversed, less discounts, set-menu shares taken and reductions, is not
  * `sale`'s restated total.
  */
 export async function readRestatedInvoice(
@@ -169,7 +172,7 @@ export async function readRestatedInvoice(
   const taken = new Map<string, { sold: number; part: number; base: number }>();
   const reduced = new Map<number, { gross: number; base: number }>();
   const added: { line: StoredLine; gross: number; taken: number; baseTaken: number }[] = [];
-  const addedFor = new Map<string, (typeof added)[number]>();
+  const addedFor = new Map<string, number[]>();
   for (const corrective of counted) {
     const own = countedLines.filter((row) => row.saleId === corrective.id);
     const grosses = receiptGrosses(own, corrective.vatBreakdown);
@@ -198,24 +201,40 @@ export async function readRestatedInvoice(
         { rate: row.vatRate, gross, base: row.lineTotal },
       ]);
     }
-    // An added line prints as a row; a negative line naming no row prints off the row a version
-    // added for the same dish line, else stays in the reduction as goodwill.
+    // A line naming no row that adds a dish prints as a row. Any other comes off the rows versions
+    // added for its dish lines, oldest first, each down to nothing before the next; with no such
+    // row it stays in the reduction as goodwill.
     for (const row of own) {
       if (row.correctsLineId !== null) continue;
       const gross = decimalToCents(grosses.get(row.id)!);
       const dishLines = dishLinesOf.get(row.id) ?? [];
-      if (row.quantity > 0) {
+      if (row.quantity > 0 && gross >= 0) {
         reduce(row.vatRate, gross, row.lineTotal);
-        const entry = { line: row, gross, taken: 0, baseTaken: 0 };
-        added.push(entry);
-        for (const dish of dishLines) if (!addedFor.has(dish)) addedFor.set(dish, entry);
+        for (const dish of dishLines)
+          addedFor.set(dish, [...(addedFor.get(dish) ?? []), added.length]);
+        added.push({ line: row, gross, taken: 0, baseTaken: 0 });
         continue;
       }
-      const entry = dishLines.map((dish) => addedFor.get(dish)).find((each) => each !== undefined);
-      if (entry === undefined) continue;
+      const charged = [...new Set(dishLines.flatMap((dish) => addedFor.get(dish) ?? []))]
+        .sort((a, b) => a - b)
+        .map((at) => added[at]!);
+      let left = -gross;
+      let baseLeft = -row.lineTotal;
+      if (charged.length === 0 || (left === 0 && baseLeft === 0)) continue;
       reduce(row.vatRate, gross, row.lineTotal);
-      entry.taken -= gross;
-      entry.baseTaken -= row.lineTotal;
+      let last: (typeof added)[number] | undefined;
+      for (const entry of charged) {
+        const take = Math.min(entry.gross - entry.taken, left);
+        if (take <= 0) continue;
+        entry.taken += take;
+        left -= take;
+        last = entry;
+        if (left === 0) break;
+        baseLeft -= entry.line.lineTotal - entry.baseTaken;
+        entry.baseTaken = entry.line.lineTotal;
+      }
+      if (left !== 0 || last === undefined) unusable();
+      last.baseTaken += baseLeft;
     }
     if (namedNoDish.has(corrective.id)) continue;
     for (const row of own) {
@@ -271,11 +290,10 @@ export async function readRestatedInvoice(
   });
   for (const { line, gross, taken, baseTaken } of added) {
     if (taken !== 0 && taken === gross) continue;
-    const discount = clamp(taken, gross);
-    remaining += gross - discount;
+    remaining += gross - taken;
     rows.push({
       line,
-      discount: centsToDecimal(discount),
+      discount: centsToDecimal(taken),
       setMenuPartTaken: ZERO,
       baseTaken: centsToDecimal(baseTaken),
     });
