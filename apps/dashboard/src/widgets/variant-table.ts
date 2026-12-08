@@ -1,4 +1,5 @@
 import {
+  itemEditLink,
   rowActionTail,
   rowActivate,
   rowActivateStyles,
@@ -18,7 +19,6 @@ import "@waitron/ui/src/components/wt-menu-row.js";
 import type { ProductEditorVariant } from "../api/client.js";
 import { fill, t } from "../i18n/t.js";
 import { priceText } from "./form-fields.js";
-import { structureEditLink } from "./menu-structure-edit-link.js";
 
 interface VariantRow {
   key: string;
@@ -397,7 +397,7 @@ export class VariantTable extends LitElement {
             variant.id === undefined
               ? nothing
               : openHref
-                ? structureEditLink({
+                ? itemEditLink({
                     test: `open-${index}`,
                     href: openHref,
                     disabled: false,
@@ -416,7 +416,7 @@ export class VariantTable extends LitElement {
                   )
           }${
             href
-              ? structureEditLink({
+              ? itemEditLink({
                   test: `edit-${index}`,
                   href,
                   disabled: this.busy,

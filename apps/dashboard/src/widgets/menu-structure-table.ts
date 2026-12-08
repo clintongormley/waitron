@@ -10,6 +10,7 @@ import {
   formatMoney,
 } from "@waitron/shared";
 import {
+  itemEditLink,
   rowActionTail,
   baseStyles,
   reorder,
@@ -61,11 +62,7 @@ import type { CategorySummary } from "../api/catalog-api.js";
 import type { MenuStructureNode, MenuSummary } from "../api/menu-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { setMenuAddress } from "../navigation.js";
-import {
-  structureEditLink,
-  structureProductEditLink,
-  structureSourceLink,
-} from "./menu-structure-edit-link.js";
+import { structureProductEditLink, structureSourceLink } from "./menu-structure-edit-link.js";
 
 /** A section node's own customer-facing presentation, before any include's folder applies. */
 export function ownPresentation(node: MenuStructureNode): Presentation {
@@ -1397,7 +1394,7 @@ export class MenuStructureTable extends LitElement {
     const label = fill(image ? "folders.edit_named" : "folders.edit_color", { name });
     const href = this.sectionEditHref?.(sectionId);
     if (href)
-      return structureEditLink({
+      return itemEditLink({
         test: `color-${key}`,
         href,
         disabled: this.busy,
@@ -1476,7 +1473,7 @@ export class MenuStructureTable extends LitElement {
     const test = `edit-${key}`;
     const content = t("action.edit_dialog");
     return href
-      ? structureEditLink({ test, href, disabled: this.busy, draggable: false, content, open })
+      ? itemEditLink({ test, href, disabled: this.busy, draggable: false, content, open })
       : this.#button(test, content, "secondary", open, "menu-edit");
   }
 

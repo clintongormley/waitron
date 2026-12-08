@@ -11,7 +11,9 @@ import {
   type DeleteImpact,
 } from "@waitron/shared";
 import {
-  rowActionTail,
+  DialogEntryHistory,
+  navigationGuardFor,
+  UrlStateController,
   baseStyles,
   pageTitleStyles,
   ReorderController,
@@ -41,6 +43,7 @@ import type {
 import { firstReadThenPassive } from "./first-read.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
 import { alwaysNeedsApproval, reasonTable, reasonTableStyles } from "./reason-tables.js";
+import { changesReasonAddress, reasonsPath } from "./reasons-address.js";
 import { MAX_REASON_NAME_LENGTH } from "../reason-limits.js";
 import { reasonDeleteCopy } from "./reason-delete-copy.js";
 import { actionChoice, kindName, t, tf, type StringKey } from "./strings.js";
@@ -285,10 +288,58 @@ export class AdjustmentReasonsScreen extends LitElement {
   ];
 
   @property({ attribute: false }) api!: AdjustmentsApi;
+  readonly reasonUrl = new UrlStateController(this, () => this.#restoreAddress(), reasonsPath);
+  @property({ attribute: false }) editHistory = new DialogEntryHistory(this.reasonUrl, "reason");
+  // A list read can finish before Back removes the address of the editor that just closed.
+  #closingReason?: string;
+
+  navigationScopes(next: URL): readonly object[] | undefined {
+    const current = new URL(navigationGuardFor(window)?.href ?? location.href);
+    if (!changesReasonAddress(current, next)) return undefined;
+    return this.editor ? [this.editor] : [];
+  }
+
+  #restoreAddress(): void {
+    if (this.deleting?.busy || this.reasonUrl.read("dashboard") !== "adjustment-reasons") return;
+    const id = this.reasonUrl.read("reason");
+    if (id === this.#closingReason) return;
+    this.#closingReason = undefined;
+    if (id === null) {
+      if (this.editor?.reason) this.#close();
+      return;
+    }
+    if (this.editor?.reason?.id === id || !this.reasons) return;
+    if (this.editor) this.#close();
+    const reason = this.reasons.find((row) => row.id === id);
+    if (reason) this.#open({ reason });
+    else if (!this.loadError) {
+      this.actionError = codeMessage("adjustment_reason.not_found");
+      void this.reasonUrl.write({ reason: null }, true);
+    }
+  }
+
+  async #openSaved(reason: AdjustmentReason, opener: HTMLElement): Promise<void> {
+    if (this.reasonUrl.read("dashboard") !== "adjustment-reasons") {
+      this.#open({ reason }, opener);
+      return;
+    }
+    await this.editHistory.push(reason.id);
+    if (!this.isConnected || this.reasonUrl.read("reason") !== reason.id) return;
+    this.#restoreAddress();
+    if (this.editor?.reason?.id === reason.id) this.#opener = opener;
+  }
+
+  #dismiss(): void {
+    const id = this.editor?.reason?.id;
+    this.#close();
+    if (id === undefined || this.reasonUrl.read("reason") !== id) return;
+    this.#closingReason = id;
+    void Promise.resolve(this.editHistory.close(id)).then(() => this.#restoreAddress());
+  }
+
   @state() private reasons?: AdjustmentReason[];
   @state() private search = "";
   @state() private loadError?: string;
-  /** A refused save of a new order, until the next move or the editor opens. */
   @state() private actionError?: string;
   @state() private editor?: Editor;
   @state() private draft?: Draft;
@@ -391,7 +442,7 @@ export class AdjustmentReasonsScreen extends LitElement {
 
   #cancel(editor: Editor): void {
     if (this.editor !== editor || this.busy || !this.isConnected) return;
-    if (!this.#leave) this.#close();
+    if (!this.#leave) this.#dismiss();
     else void this.renderRoot.querySelector("wt-modal")!.requestClose("cancel");
   }
   readonly #queries = new QueryController(
@@ -440,6 +491,7 @@ export class AdjustmentReasonsScreen extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#closingReason = undefined;
     this.#limitGeneration++;
     this.#limitScope?.dispose();
     this.#limitScope = undefined;
@@ -540,6 +592,7 @@ export class AdjustmentReasonsScreen extends LitElement {
           }
           this.reasons = reasons;
           this.loadError = undefined;
+          this.#restoreAddress();
         },
       );
     } catch {
@@ -601,7 +654,8 @@ export class AdjustmentReasonsScreen extends LitElement {
     void this.#load();
   }
 
-  #open(editor: Editor, opener: HTMLElement): void {
+  #open(editor: Editor, opener?: HTMLElement): void {
+    if (this.deleting) this.#closeDelete();
     this.#reasonScope?.dispose();
     this.#reasonScope = undefined;
     this.#leave = undefined;
@@ -648,6 +702,7 @@ export class AdjustmentReasonsScreen extends LitElement {
     this.#closeGuard = undefined;
     this.editor = undefined;
     this.draft = undefined;
+    this.busy = false;
     this.#restart();
     const opener = this.#opener;
     void this.updateComplete.then(() => {
@@ -782,7 +837,7 @@ export class AdjustmentReasonsScreen extends LitElement {
     scope.commit(submitted);
     if (!scope.isDirty()) {
       this.renderRoot.querySelector("wt-modal")?.closeAfter("saved");
-      this.#close();
+      this.#dismiss();
     }
     await this.#load();
     if (this.editor !== undefined || !this.isConnected) return;
@@ -882,6 +937,7 @@ export class AdjustmentReasonsScreen extends LitElement {
     this.#closeDelete();
     await this.#load();
     await this.updateComplete;
+    if (this.editor) return;
     (
       this.renderRoot.querySelector<HTMLElement>(`tr[data-reason="${focusId}"] wt-row-actions`) ??
       this.#addButton(deletion.kind)
@@ -931,7 +987,9 @@ export class AdjustmentReasonsScreen extends LitElement {
         }}
         @wt-close=${(event: Event) => {
           event.stopPropagation();
-          if (current === this.#deletion && !this.deleting!.busy) this.#closeDelete();
+          if (current !== this.#deletion || this.deleting!.busy) return;
+          this.#closeDelete();
+          this.#restoreAddress();
         }}
         >${
           blocked
@@ -1109,41 +1167,6 @@ export class AdjustmentReasonsScreen extends LitElement {
       }`;
   }
 
-  #rowMenu(reason: AdjustmentReason) {
-    const item = (
-      test: string,
-      icon: "edit" | "delete",
-      label: string,
-      run: (opener: HTMLElement) => void,
-    ) =>
-      html`<wt-button
-        icon=${`menu-${icon}`}
-        variant=${icon === "delete" ? "danger" : "secondary"}
-        data-test=${test}
-        ?disabled=${this.busy}
-        @click=${(event: Event) => {
-          const menu = (event.currentTarget as HTMLElement).closest("wt-row-actions")!;
-          menu.hide();
-          run(menu);
-        }}
-        >${label}</wt-button
-      >`;
-    return html`<wt-row-actions
-      align="end"
-      label=${`${t("adjustments.column.actions")}: ${reason.name}`}
-    >
-      ${item(`edit-${reason.id}`, "edit", t("adjustments.edit_dialog"), (opener) =>
-        this.#open({ reason }, opener),
-      )}
-      ${rowActionTail(true, [
-        item(`delete-${reason.id}`, "delete", t("adjustments.delete_dialog"), (opener) =>
-          this.#openDelete(reason, opener),
-        ),
-      ])}
-    </wt-row-actions>`;
-  }
-
-  /** The rows drawn, in list order; called only once the reasons have loaded. */
   #shown(kind: ReasonKind): AdjustmentReason[] {
     const found = new Set(
       searchBy(this.search, this.reasons!, (reason) => [
@@ -1379,7 +1402,7 @@ export class AdjustmentReasonsScreen extends LitElement {
         .beforeClose=${this.#leave ? this.#closeGuard : undefined}
         @wt-close=${(event: Event) => {
           event.stopPropagation();
-          if (event.target === event.currentTarget && this.editor === editor) this.#close();
+          if (event.target === event.currentTarget && this.editor === editor) this.#dismiss();
         }}
         .dismissible=${!this.busy}
         @keydown=${(event: KeyboardEvent) => {
@@ -1454,8 +1477,8 @@ export class AdjustmentReasonsScreen extends LitElement {
                 searching: this.#searching,
                 reorder: this.#reorder[kind],
                 add: this.#renderAdd(kind),
-                menu: (reason) => this.#rowMenu(reason),
-                open: (reason, opener) => this.#open({ reason }, opener),
+                remove: (reason, opener) => this.#openDelete(reason, opener),
+                open: (reason, opener) => void this.#openSaved(reason, opener),
                 busy: this.busy,
               }),
             )

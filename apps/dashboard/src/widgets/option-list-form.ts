@@ -1,5 +1,6 @@
 import { sameValue } from "./product-editor-model.js";
 import {
+  itemEditLink,
   rowActionTail,
   draftScopeFor,
   FormFeedback,
@@ -29,7 +30,6 @@ import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-notice.js";
-import { structureEditLink } from "./menu-structure-edit-link.js";
 import { optionEditorPath } from "../navigation.js";
 import type { ChildEditorAddress } from "../screens/child-editor-address.js";
 import { optionalTextFields, textField, translations, type FieldContext } from "./form-fields.js";
@@ -640,7 +640,7 @@ export class OptionListForm extends LitElement {
           }}
           >${t("action.edit")}</wt-button
         >`
-      : structureEditLink({
+      : itemEditLink({
           test,
           href,
           disabled: false,

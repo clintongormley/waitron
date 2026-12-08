@@ -1,6 +1,10 @@
-import { DialogEntryHistory, encodePathSegment, type UrlStateController } from "@waitron/ui";
+import {
+  itemEditLink,
+  DialogEntryHistory,
+  encodePathSegment,
+  type UrlStateController,
+} from "@waitron/ui";
 import { t } from "../i18n/t.js";
-import { structureEditLink } from "../widgets/menu-structure-edit-link.js";
 
 export type CourseTarget = { window: "course" | "names"; id: string };
 export type CourseAddressError = "course.not_found" | "courses.address_forbidden";
@@ -59,7 +63,7 @@ export class CoursesAddress {
 }
 
 export function courseMenuLink(window: CourseTarget["window"], id: string, open: () => void) {
-  return structureEditLink({
+  return itemEditLink({
     href: courseAddress(window, id),
     draggable: false,
     disabled: false,

@@ -2686,6 +2686,112 @@ describe("dashboard-app", () => {
     expect(pinned.map((item) => item.dataset.test)).toEqual(["nav-overview", "nav-bookings"]);
   });
 
+  describe("saved adjustment reason links", () => {
+    async function mountReasons(save = deferred<unknown>()) {
+      history.replaceState(null, "", "/adjustment-reasons");
+      const rows = ["Entry error", "Complaint"].map((name, position) => ({
+        id: position ? "comp" : "void",
+        name,
+        names: {},
+        kind: position ? "comp" : "void",
+        actions: position ? ["comp"] : ["cancel"],
+        maxPercentBp: null,
+        maxAmount: null,
+        noteRequired: false,
+        position,
+      }));
+      const update = vi.fn(() => save.promise);
+      const request: DashboardRequest = (path, method, body, options) => {
+        if (path === "/management-api/adjustments/reasons")
+          return Promise.resolve({ reasons: rows } as never);
+        if (path.startsWith("/management-api/adjustments/reasons/") && method === "PUT")
+          return update() as never;
+        return adjustmentsRequest(path, method, body, options);
+      };
+      const { el } = await mountWidget<DashboardApp>("dashboard-app", {
+        api: stubApi({
+          getMe: vi.fn().mockResolvedValue({
+            ...meResponse,
+            modules: ["adjustments"],
+            permissions: ["adjustment.manage", "venue.view"],
+          }),
+          liveData: new LiveData(),
+        }),
+        request,
+      });
+      const root = () =>
+        el.shadowRoot!.querySelector("dashboard-adjustment-reasons-screen")?.shadowRoot;
+      const find = (test: string) => root()?.querySelector<HTMLElement>(`[data-test="${test}"]`);
+      const name = () => root()?.querySelector<WtInput>('wt-input[name="name"]');
+      const type = async (control: HTMLElement, value: string) => {
+        await (control as WtInput).updateComplete;
+        await userEvent.fill(control.shadowRoot!.querySelector("input")!, value);
+      };
+      const decide = async (choice: "keep" | "discard") => {
+        const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+        await expect.poll(() => question.open).toBe(true);
+        await question.updateComplete;
+        question.shadowRoot!.querySelector<HTMLElement>(`[data-choice=${choice}]`)!.click();
+        await expect.poll(() => question.open).toBe(false);
+      };
+      await expect.poll(() => find("open-comp")).toBeTruthy();
+      return { el, root, find, name, type, decide, save, update };
+    }
+
+    it("guards the departing reason, keeps the bill limit, and ignores a late save answer", async () => {
+      const { el, root, find, name, type, decide, save, update } = await mountReasons();
+      const limit =
+        root()!.querySelector<HTMLElementTagNameMap["wt-price-input"]>('[name="maxBillComp"]')!;
+      await type(limit, "12");
+      find("open-comp")!.click();
+      await expect.poll(() => location.pathname).toBe("/adjustment-reasons/reason/comp");
+      await expect.poll(() => name()?.value).toBe("Complaint");
+      await type(name()!, "Edited complaint");
+      history.back();
+      await decide("keep");
+      expect(location.pathname).toBe("/adjustment-reasons/reason/comp");
+      expect(name()?.value).toBe("Edited complaint");
+      find("save-editor")!.click();
+      await expect.poll(() => update).toHaveBeenCalledOnce();
+      history.back();
+      await decide("discard");
+      await expect.poll(() => name()).toBeNull();
+      expect(limit.value).toBe("12");
+      find("open-void")!.click();
+      await expect.poll(() => name()?.value).toBe("Entry error");
+      await type(name()!, "Edited entry error");
+      expect(find("save-editor")?.hasAttribute("disabled")).toBe(false);
+      save.resolve(undefined);
+      await flush(el);
+      expect(name()?.value).toBe("Edited entry error");
+      expect(location.pathname).toBe("/adjustment-reasons/reason/void");
+    });
+
+    it("guards Forward from Add and closes an owned reason entry after returning to the page", async () => {
+      const { root, find, name, type, decide } = await mountReasons();
+      const guard = navigationGuardFor(window)!;
+      const listEntry = guard.position.index;
+      find("open-comp")!.click();
+      await expect.poll(() => location.pathname).toBe("/adjustment-reasons/reason/comp");
+      history.back();
+      await expect.poll(() => name()).toBeNull();
+      find("add-void")!.click();
+      await expect.poll(() => name()?.value).toBe("");
+      await type(name()!, "New reason");
+      history.forward();
+      await decide("discard");
+      await expect.poll(() => name()?.value).toBe("Complaint");
+      await guard.write("/overview");
+      await expect.poll(root).toBeUndefined();
+      history.back();
+      await expect.poll(() => name()?.value).toBe("Complaint");
+      find("cancel-editor")!.click();
+      await expect.poll(() => root()?.querySelector("wt-modal")).toBeNull();
+      await expect.poll(() => guard.position.index).toBe(listEntry);
+      expect(location.pathname).toBe("/adjustment-reasons");
+    });
+  });
+
   it("opens the first visible Venue settings tab at the retired adjustment reasons tab's address", async () => {
     history.replaceState(null, "", "/venue-settings/view/adjustment-reasons");
     const api = stubApi({

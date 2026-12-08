@@ -136,15 +136,30 @@ export function rowActivate(options: RowActivateOptions | RowLinkOptions): Templ
 
 /** A sticky cell covers the row's link and any controls scrolled under it. A pointer can use the
  * same address there while focus stays with the row's named link. */
-export function pinnedRowLink(href: string, open: (event: MouseEvent) => void): TemplateResult {
+export function pinnedRowLink(
+  href: string,
+  open: (opener: HTMLElement) => void,
+  { draggable, disabled = false }: { draggable?: boolean; disabled?: boolean } = {},
+): TemplateResult {
   return html`<a
     class="pinned-row-link"
     href=${href}
     tabindex="-1"
     aria-hidden="true"
+    aria-disabled=${disabled ? "true" : nothing}
+    draggable=${draggable ?? nothing}
     data-own-click
     @mousedown=${(event: MouseEvent) => event.preventDefault()}
-    @click=${(event: MouseEvent) => followRowLink(event, () => open(event))}
+    @auxclick=${disabled ? (event: MouseEvent) => event.preventDefault() : nothing}
+    @click=${(event: MouseEvent) => {
+      if (disabled) event.preventDefault();
+      else
+        followRowLink(event, () => {
+          const opener = rowOpener(event);
+          opener.focus({ preventScroll: true });
+          open(opener);
+        });
+    }}
   ></a>`;
 }
 
@@ -174,22 +189,5 @@ export function tableRowActivator(
       : rowActivate({ href, draggable, label: label(), onClick: open });
   }
   if (href == null || !pinned) return nothing;
-  return pinnedRowLink(href, (event) => {
-    const opener = rowOpener(event);
-    opener.focus({ preventScroll: true });
-    open(opener);
-  });
-}
-
-/**
- * A cell layered above the row's button, such as a sticky one with its own background, catches a
- * click on its blank space; give it `@click=${clickRowFromCell}` so that space opens the row too.
- * A click inside the cell's content is left to that content.
- */
-export function clickRowFromCell(event: Event): void {
-  if (event.target !== event.currentTarget) return;
-  (event.currentTarget as HTMLElement)
-    .closest("tr")
-    ?.querySelector<HTMLButtonElement>(":scope > :is(td, th) > .row-activate")
-    ?.click();
+  return pinnedRowLink(href, open);
 }

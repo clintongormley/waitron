@@ -5,6 +5,7 @@ import {
 import { takesExtras } from "@waitron/menu/src/unit-extras.js";
 import { staffUnitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import {
+  itemEditLink,
   rowActionTail,
   FormFeedback,
   ReorderController,
@@ -101,7 +102,6 @@ import { fill, t, currentLocale } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { guideHref, type GuideLink } from "../help-guide.js";
 import { modifierListPath } from "../navigation.js";
-import { structureEditLink } from "./menu-structure-edit-link.js";
 import { allergenWords } from "../i18n/domain.js";
 import {
   renderTax,
@@ -1740,7 +1740,7 @@ export class ProductEditor extends LitElement {
               ? html`<wt-button icon="menu-edit" data-test=${edit} disabled
                   >${t("action.edit")}</wt-button
                 >`
-              : structureEditLink({
+              : itemEditLink({
                   test: edit,
                   href,
                   disabled: false,

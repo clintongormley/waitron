@@ -22,6 +22,7 @@ import { ADJUSTMENTS_STRINGS, actionChoice, kindName, t, tf } from "./strings.js
 
 const ES = ADJUSTMENTS_STRINGS.es;
 
+const initialUrl = location.href;
 const hosts: HTMLElement[] = [];
 let previousLocale: string;
 beforeEach(() => {
@@ -37,6 +38,7 @@ afterEach(() => {
   setLocale(previousLocale);
   setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
   for (const host of hosts.splice(0)) host.remove();
+  history.replaceState(null, "", initialUrl);
 });
 
 const entryError: AdjustmentReason = {
@@ -501,10 +503,124 @@ describe("the reasons list", () => {
     expect(field(el, "name").value).toBe("Complaint");
   });
 
+  it("opens a saved reason from a row link even if the pointer moves before release", async () => {
+    history.replaceState(null, "", "/adjustment-reasons");
+    const el = await mount(fakeApi());
+    const link = find(el, 'a[data-test="open-c"]')!;
+    expect(link?.getAttribute("href")).toBe("/adjustment-reasons/reason/c");
+    expect(link.tabIndex).toBe(0);
+    expect(find(el, 'a[data-test="edit-c"]')?.getAttribute("href")).toBe(
+      "/adjustment-reasons/reason/c",
+    );
+    await userEvent.dragAndDrop(link, link, {
+      sourcePosition: { x: 60, y: 12 },
+      targetPosition: { x: 72, y: 12 },
+    });
+    await expect.poll(() => location.pathname).toBe("/adjustment-reasons/reason/c");
+    expect(field(el, "name").value).toBe("Complaint");
+    history.back();
+    await expect.poll(() => modal(el)).toBeNull();
+    expect(location.pathname).toBe("/adjustment-reasons");
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(link);
+  });
+
+  it("opens a copied cancel reason once the list arrives and closes it in place", async () => {
+    history.replaceState(null, "", "/adjustment-reasons?previous=1");
+    history.pushState(null, "", "/adjustment-reasons/reason/e?keep=1#keep");
+    let deliver!: (rows: AdjustmentReason[]) => void;
+    const read = new Promise<AdjustmentReason[]>((resolve) => (deliver = resolve));
+    const el = await mount(fakeApi({ listReasons: vi.fn(() => read) }));
+    expect(modal(el)).toBeNull();
+    deliver(reasons);
+    await expect.poll(() => modal(el)?.getAttribute("heading")).toBe("Edit cancel reason");
+    expect(field(el, "name").value).toBe("Entry error");
+    await press(el, "cancel-editor");
+    await expect.poll(() => modal(el)).toBeNull();
+    expect(location.pathname + location.search + location.hash).toBe(
+      "/adjustment-reasons?keep=1#keep",
+    );
+  });
+
+  it("keeps a copied address through a failed read and clears it once the list proves it missing", async () => {
+    history.replaceState(null, "", "/adjustment-reasons/reason/missing");
+    const liveData = new LiveData();
+    const listReasons = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Offline"))
+      .mockResolvedValue(reasons);
+    const el = await mount(fakeApi({ listReasons, liveData }));
+    await expect.poll(() => alert(el)).toBe(t("adjustments.load_error"));
+    expect(location.pathname).toBe("/adjustment-reasons/reason/missing");
+    liveData.invalidate([{ type: "adjustment_reasons" }]);
+    await expect.poll(() => alert(el)).toBe(codeMessage("adjustment_reason.not_found"));
+    expect(location.pathname).toBe("/adjustment-reasons");
+    expect(modal(el)).toBeNull();
+    expect(rowKeys(el)).toContain("e");
+  });
+
+  it("opens a reason still listed after a failed background read", async () => {
+    history.replaceState(null, "", "/adjustment-reasons");
+    const liveData = new LiveData();
+    const listReasons = vi
+      .fn()
+      .mockResolvedValueOnce(reasons)
+      .mockRejectedValue(new Error("Offline"));
+    const el = await mount(fakeApi({ listReasons, liveData }));
+    liveData.invalidate([{ type: "adjustment_reasons" }]);
+    await expect.poll(() => alert(el)).toBe(t("adjustments.load_error"));
+    await press(el, "edit-c");
+    await expect.poll(() => modal(el)?.getAttribute("heading")).toBe("Edit discount reason");
+    expect(field(el, "name").value).toBe("Complaint");
+  });
+
+  it("closes the delete question when Forward opens a saved reason", async () => {
+    history.replaceState(null, "", "/adjustment-reasons");
+    const el = await mount(fakeApi());
+    await press(el, "edit-c");
+    await expect.poll(() => location.pathname).toBe("/adjustment-reasons/reason/c");
+    history.back();
+    await expect.poll(() => modal(el)).toBeNull();
+    await press(el, "delete-d");
+    expect(find(el, '[data-test="delete-reason"]')).not.toBeNull();
+    history.forward();
+    await expect.poll(() => modal(el)?.getAttribute("heading")).toBe("Edit discount reason");
+    expect(find(el, '[data-test="delete-reason"]')).toBeNull();
+    expect(field(el, "name").value).toBe("Complaint");
+  });
+
+  it("returns to the list after saving a linked reason, even if its refresh beats Back", async () => {
+    history.replaceState(null, "", "/adjustment-reasons");
+    const updated = { ...complaint, name: "Written complaint" };
+    const listReasons = vi
+      .fn()
+      .mockResolvedValueOnce(reasons)
+      .mockResolvedValue([entryError, updated, employee, retired]);
+    const el = await mount(
+      fakeApi({ listReasons, updateReason: vi.fn().mockResolvedValue(updated) }),
+    );
+    await press(el, "edit-c");
+    await expect.poll(() => location.pathname).toBe("/adjustment-reasons/reason/c");
+    await type(el, "name", updated.name);
+    const back = vi.spyOn(history, "back").mockImplementation(() => {});
+    try {
+      await press(el, "save-editor");
+      await expect
+        .poll(() => find(el, '[data-test="open-c"]')?.getAttribute("aria-label"))
+        .toBe(`${t("adjustments.edit")}: Written complaint`);
+      expect(back).toHaveBeenCalledOnce();
+      expect(modal(el)).toBeNull();
+    } finally {
+      back.mockRestore();
+    }
+    history.back();
+    await expect.poll(() => location.pathname).toBe("/adjustment-reasons");
+    expect(modal(el)).toBeNull();
+  });
+
   async function clickRowBlank(el: AdjustmentReasonsScreen, id: string): Promise<HTMLElement> {
     const row = el.shadowRoot!.querySelector<HTMLElement>(`tr[data-reason="${id}"]`)!;
     const opener = row.querySelector<HTMLElement>(`[data-test="open-${id}"]`);
-    expect(opener, "the row's button").not.toBeNull();
+    expect(opener, "the row's link").not.toBeNull();
     const { button, click } = await rowBlankSpot(row.querySelector("td.name-cell")!, (box) => ({
       x: box.width - 6,
       y: box.height / 2,
@@ -530,8 +646,11 @@ describe("the reasons list", () => {
     const cell = row.querySelector<HTMLElement>("td.actions-cell")!;
     const rect = cell.getBoundingClientRect();
     const position = { x: rect.width / 2, y: rect.height - 2 };
+    const link = cell.querySelector<HTMLAnchorElement>("a[href]");
+    expect(link?.getAttribute("href")).toBe("/adjustment-reasons/reason/c");
+    expect(link?.tabIndex).toBe(-1);
     expect(el.shadowRoot!.elementFromPoint(rect.left + position.x, rect.top + position.y)).toBe(
-      cell,
+      link,
     );
     await userEvent.click(cell, { position });
     await settle(el);
@@ -2052,6 +2171,54 @@ describe("deleting a reason", () => {
     await settle(el);
   }
 
+  it.each(["saved", "refused"] as const)(
+    "shows the %s delete result after Forward",
+    async (answer) => {
+      history.replaceState(null, "", "/adjustment-reasons");
+      let deliver!: () => void;
+      let refuse!: (error: unknown) => void;
+      const pending = new Promise<void>((resolve, reject) => {
+        deliver = resolve;
+        refuse = reject;
+      });
+      const api = fakeApi({
+        deleteReason: vi.fn(() => pending),
+        listReasons: vi
+          .fn()
+          .mockResolvedValueOnce(reasons)
+          .mockResolvedValue([entryError, employee, retired]),
+      });
+      const el = await mount(api);
+      await press(el, "edit-c");
+      await expect.poll(() => location.pathname).toBe("/adjustment-reasons/reason/c");
+      history.back();
+      await expect.poll(() => modal(el)).toBeNull();
+      await press(el, "delete-c");
+      await confirmed(el);
+      expect(api.deleteReason).toHaveBeenCalledExactlyOnceWith("c");
+      history.forward();
+      await expect.poll(() => location.pathname).toBe("/adjustment-reasons/reason/c");
+      expect(dialog(el)?.submitting).toBe(true);
+      expect(modal(el)).toBeNull();
+
+      if (answer === "refused") {
+        refuse({ code: "server.internal" });
+        await expect
+          .poll(() => dialog(el)?.actionError)
+          .toBe(tf("adjustments.delete_error", { reason: codeMessage("server.internal") }));
+        inDialog(el, '[data-test="delete-cancel"]').click();
+        await expect.poll(() => modal(el)?.getAttribute("heading")).toBe("Edit discount reason");
+        expect(field(el, "name").value).toBe("Complaint");
+      } else {
+        deliver();
+        await expect.poll(() => alert(el)).toBe(codeMessage("adjustment_reason.not_found"));
+        expect(location.pathname).toBe("/adjustment-reasons");
+        expect(rowKeys(el)).not.toContain("c");
+        expect(modal(el)).toBeNull();
+      }
+    },
+  );
+
   it.each([
     { deleted: "c", after: [entryError, employee, retired], focus: "Actions: Employee discount" },
     { deleted: "o", after: [entryError, complaint, employee], focus: "Actions: Employee discount" },
@@ -2307,9 +2474,8 @@ describe("deleting a reason", () => {
   it("offers Delete after Edit in the row menu", async () => {
     const el = await mount(fakeApi());
     const menu = el.shadowRoot!.querySelector('tr[data-reason="c"] wt-row-actions')!;
-    expect([...menu.querySelectorAll("wt-button")].map((item) => item.textContent!.trim())).toEqual(
-      ["Edit…", "Delete…"],
-    );
+    const actions = menu.querySelectorAll(":scope > :is(a[href], wt-button)");
+    expect([...actions].map((item) => item.textContent!.trim())).toEqual(["Edit…", "Delete…"]);
   });
 });
 

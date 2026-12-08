@@ -2,7 +2,14 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { formatMoney } from "@waitron/shared";
-import { clickRowFromCell, rowActivate, type ReorderController } from "@waitron/ui";
+import {
+  pinnedRowLink,
+  itemEditLink,
+  rowActionTail,
+  rowActivate,
+  type ReorderController,
+} from "@waitron/ui";
+import { reasonHref } from "./reasons-address.js";
 import type { AdjustmentReason, ReasonKind } from "./client.js";
 import { perLocale } from "./per-locale.js";
 import { t, tf } from "./strings.js";
@@ -132,13 +139,50 @@ function methods(reason: AdjustmentReason): string {
   return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
 }
 
+function reasonMenu(
+  reason: AdjustmentReason,
+  href: string,
+  busy: boolean,
+  open: (opener: HTMLElement) => void,
+  remove: (opener: HTMLElement) => void,
+) {
+  const run = (action: (opener: HTMLElement) => void, target: HTMLElement) => {
+    const menu = target.closest("wt-row-actions")!;
+    menu.hide();
+    action(menu);
+  };
+  return html`<wt-row-actions
+    align="end"
+    label=${`${t("adjustments.column.actions")}: ${reason.name}`}
+  >
+    ${itemEditLink({
+      test: `edit-${reason.id}`,
+      href,
+      draggable: false,
+      disabled: busy,
+      content: t("adjustments.edit_dialog"),
+      open: (link) => run(open, link),
+    })}
+    ${rowActionTail(true, [
+      html`<wt-button
+        icon="menu-delete"
+        variant="danger"
+        data-test=${`delete-${reason.id}`}
+        ?disabled=${busy}
+        @click=${(event: Event) => run(remove, event.currentTarget as HTMLElement)}
+        >${t("adjustments.delete_dialog")}</wt-button
+      >`,
+    ])}
+  </wt-row-actions>`;
+}
+
 export function reasonTable({
   kind,
   rows,
   searching,
   reorder,
   add,
-  menu,
+  remove,
   open,
   busy,
 }: {
@@ -147,7 +191,7 @@ export function reasonTable({
   searching: boolean;
   reorder: ReorderController;
   add: TemplateResult;
-  menu: (reason: AdjustmentReason) => TemplateResult;
+  remove: (reason: AdjustmentReason, opener: HTMLElement) => void;
   open: (reason: AdjustmentReason, opener: HTMLElement) => void;
   busy: boolean;
 }) {
@@ -155,11 +199,14 @@ export function reasonTable({
   const discount = kind === "comp";
   const row = (reason: AdjustmentReason) => {
     const limits = discount ? approvalLines(reason) : [];
+    const href = reasonHref(reason.id);
     return html`<tr data-reason=${reason.id}>
       <td class="handle-cell">${reorder.handle(reason.id)}</td>
       <td class="name-cell">
         ${rowActivate({
           label: `${t("adjustments.edit")}: ${reason.name}`,
+          href,
+          draggable: false,
           onClick: (opener) => open(reason, opener),
           disabled: busy,
           test: `open-${reason.id}`,
@@ -176,7 +223,16 @@ export function reasonTable({
         }
       </td>
       ${discount ? html`<td class="approval-column">${limits.map((limit) => html`<div>${limit}</div>`)}</td>` : nothing}
-      <td class="actions-cell" @click=${clickRowFromCell}>${menu(reason)}</td>
+      <td class="actions-cell">
+        ${pinnedRowLink(href, (opener) => open(reason, opener), { draggable: false, disabled: busy })}
+        ${reasonMenu(
+          reason,
+          href,
+          busy,
+          (opener) => open(reason, opener),
+          (opener) => remove(reason, opener),
+        )}
+      </td>
     </tr>`;
   };
   return html`<section class="reason-list" data-kind=${kind}>

@@ -435,6 +435,11 @@ and `aria-invalid` on action buttons.
 
 A disabled link keeps its accessible name and withholds its address so the browser menu offers no
 destination. Links passed to `wt-row-actions` keep their address because the caller owns the anchor.
+Use `itemEditLink` from `@waitron/ui` for Edit links in the menu. Pass `href` for the item’s address
+and `open` for the in-place action. The handler receives the anchor on a plain click.
+For the blank space in a sticky cell, use `pinnedRowLink` with the row address. A plain click
+passes the primary row link to the handler. Pass `draggable: false` when the row itself has no drag
+action, and `disabled` when the action is busy.
 The dashboard routes a plain click on its own links through the navigation guard. It stops the
 click before it reaches the `wt-button` host.
 
@@ -753,8 +758,7 @@ opener. Set `rowLinkDraggable` off so a slight pointer movement still opens the 
 
 In a plain table, put `rowActivate({ label, onClick })` from `packages/ui/src/row-activate.ts` (with
 `rowActivateStyles`) in any cell: `onClick` receives the opener to give focus back to; pass `href`
-for a named link. A cell layered above the button, such as a sticky actions cell, takes
-`@click=${clickRowFromCell}`.
+for a named link. Use `pinnedRowLink` to keep the address available in a sticky actions cell.
 
 `wt-button` has no `type` property (see Forms). `wt-button loading` ignores presses and marks itself
 `aria-disabled` but stays focusable; swap the label to what is happening, which is then the one thing
