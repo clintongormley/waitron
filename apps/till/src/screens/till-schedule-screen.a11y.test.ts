@@ -156,7 +156,7 @@ describe.each(["light", "dark"] as const)("till-schedule-screen a11y (%s theme)"
     await expectNoA11yViolations(host);
   });
 
-  it("has no violations rendering the load-failed alert", async () => {
+  it("has no violations rendering the shifts load-failed alert", async () => {
     const api = stubApi();
     vi.mocked(api.listMyShifts).mockRejectedValue(new Error("offline"));
     const { el, host } = await mountWidget<TillScheduleScreen>(
@@ -166,7 +166,7 @@ describe.each(["light", "dark"] as const)("till-schedule-screen a11y (%s theme)"
     );
     await flush(el);
     expect(el.shadowRoot?.querySelector(`[role="alert"]`)?.textContent).toContain(
-      t("schedule.load_failed"),
+      t("schedule.shifts_failed"),
     );
     await expectNoA11yViolations(host);
   });

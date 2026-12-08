@@ -905,6 +905,8 @@ export class TillGiveBackDialog extends LitElement {
     const underWay = this.#underWayOf(null);
     if (underWay !== null) return this.#underWay(underWay);
     if (this.view !== null) return this.#choices(this.view);
+    if (this.loadRefusal === null)
+      return html`<p class="muted" data-loading role="status">${t("give_back.loading")}</p>`;
     return refundReadNotice(this.loadRefusal, this.fullInvoice, () => void this.#load());
   }
   override render() {

@@ -7,13 +7,10 @@ import type { refusalOf } from "../state/bill-payment.js";
 import { recoveryLinkOf, refusalWords } from "./give-back-steps.js";
 
 export function refundReadNotice(
-  refusal: ReturnType<typeof refusalOf> | null,
+  refusal: ReturnType<typeof refusalOf>,
   fullInvoice: boolean,
   readAgain: () => void,
 ) {
-  if (refusal === null)
-    return html`<p class="muted" data-loading role="status">${t("give_back.loading")}</p>`;
-
   const noAnswer = refusal.code === "network";
   const message =
     refusal.code === "sale.not_found"
