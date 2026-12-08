@@ -196,6 +196,12 @@ async function openPhoneTable(el: TillApp) {
   return order;
 }
 
+/** The next guest's button label as `text` reads it, its no-break space read as a space. */
+const nextGuestLabel = (guest: string, amount: string) =>
+  t("split_equally.next_guest")
+    .replace("{guest}", guest)
+    .replace("{amount}", amount)
+    .replace(/\s+/g, " ");
 const inOrder = (order: Element, selector: string) =>
   order.shadowRoot!.querySelector<HTMLElement>(selector);
 
@@ -4723,11 +4729,7 @@ describe("till-app: the next guest on a handheld", () => {
     await takeBillPaymentFromDialog(el);
 
     await vi.waitFor(() =>
-      expect(text(inDialog(el, "[data-pay-next]"))).toBe(
-        t("split_equally.next_guest")
-          .replace("{guest}", "Guest 2")
-          .replace("{amount}", money("40.00")),
-      ),
+      expect(text(inDialog(el, "[data-pay-next]"))).toBe(nextGuestLabel("Guest 2", money("40.00"))),
     );
     expect(paidScreen(el)!.sentence).toBe(t("paid.by_card").replace("{amount}", money("40.00")));
     expect(inDialog(el, "till-pay-equipment")).toBeNull();
@@ -4770,11 +4772,7 @@ describe("till-app: the next guest on a handheld", () => {
         t("bill_pay.uncertain").replace("{amount}", money("40.00")),
       ),
     );
-    expect(text(inDialog(el, "[data-pay-next]"))).toBe(
-      t("split_equally.next_guest")
-        .replace("{guest}", "Guest 2")
-        .replace("{amount}", money("40.00")),
-    );
+    expect(text(inDialog(el, "[data-pay-next]"))).toBe(nextGuestLabel("Guest 2", money("40.00")));
     expect(inDialog(el, "[data-pay-taken-reader]")).toBeNull();
     expect(paymentStart(el)).toBeNull();
   });
@@ -4802,21 +4800,13 @@ describe("till-app: the next guest on a handheld", () => {
     await choosePayMethod(el, "card");
     await takeBillPaymentFromDialog(el);
     await vi.waitFor(() =>
-      expect(text(inDialog(el, "[data-pay-next]"))).toBe(
-        t("split_equally.next_guest")
-          .replace("{guest}", "Guest 2")
-          .replace("{amount}", money("40.00")),
-      ),
+      expect(text(inDialog(el, "[data-pay-next]"))).toBe(nextGuestLabel("Guest 2", money("40.00"))),
     );
 
     await press(el, "[data-pay-next]");
     await takeBillPaymentFromDialog(el);
     await vi.waitFor(() =>
-      expect(text(inDialog(el, "[data-pay-next]"))).toBe(
-        t("split_equally.next_guest")
-          .replace("{guest}", "Guest 3")
-          .replace("{amount}", money("40.00")),
-      ),
+      expect(text(inDialog(el, "[data-pay-next]"))).toBe(nextGuestLabel("Guest 3", money("40.00"))),
     );
 
     await press(el, "[data-pay-next]");
@@ -5400,11 +5390,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
 
     expect(inDialog(el, "[data-pay-uncertain]")).toBeNull();
     expect(paidScreen(el)!.sentence).toBe(t("paid.by_card").replace("{amount}", money("40.00")));
-    expect(text(inDialog(el, "[data-pay-next]"))).toBe(
-      t("split_equally.next_guest")
-        .replace("{guest}", "Guest 2")
-        .replace("{amount}", money("40.00")),
-    );
+    expect(text(inDialog(el, "[data-pay-next]"))).toBe(nextGuestLabel("Guest 2", money("40.00")));
     await tick(el, 3);
     expect(reads()).toBe(1);
   });
@@ -5904,11 +5890,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
       });
       getBillBalance.mockResolvedValue(bothAt("pending", { ...second, state: "received" }));
       await tick(el);
-      expect(text(inDialog(el, "[data-pay-next]"))).toBe(
-        t("split_equally.next_guest")
-          .replace("{guest}", "Guest 3")
-          .replace("{amount}", money("40.00")),
-      );
+      expect(text(inDialog(el, "[data-pay-next]"))).toBe(nextGuestLabel("Guest 3", money("40.00")));
       getBillBalance.mockResolvedValue(
         balanceOf({
           received: "40.00",
@@ -6368,9 +6350,7 @@ describe("the document choice on a handheld", () => {
       await takeBillPaymentFromDialog(el);
       await vi.waitFor(() =>
         expect(text(inDialog(el, "[data-pay-next]"))).toBe(
-          t("split_equally.next_guest")
-            .replace("{guest}", `Guest ${next}`)
-            .replace("{amount}", money("40.00")),
+          nextGuestLabel(`Guest ${next}`, money("40.00")),
         ),
       );
       await press(el, "[data-pay-next]");

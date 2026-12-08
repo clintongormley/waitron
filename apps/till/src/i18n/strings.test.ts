@@ -827,9 +827,15 @@ describe("the till's Spanish uses one word per thing (design §7.18)", () => {
   });
 });
 
-it.each(Object.entries(catalogues))(
-  "keeps the dot of Pay the rest with its word, so a wrap puts the amount on its own line (%s)",
-  (_locale, catalogue) => {
-    expect(catalogue["paid.pay_the_rest"]).toMatch(/\S\u00a0· \{amount\}$/);
+it.each(
+  Object.entries(catalogues).flatMap(([locale, catalogue]) =>
+    (["paid.pay_the_rest", "split_equally.next_guest"] as const).map(
+      (key) => [key, locale, catalogue[key]] as const,
+    ),
+  ),
+)(
+  "keeps the dot of %s with its word, so a wrap puts the amount on its own line (%s)",
+  (_key, _locale, label) => {
+    expect(label).toMatch(/\S\u00a0· \{amount\}$/);
   },
 );
