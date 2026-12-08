@@ -16,6 +16,8 @@ import {
 import { transactionRow } from "../test/find-bill-fixtures.js";
 import { ACME, changeView } from "../test/customer-change-screen.js";
 import { setLocale } from "./i18n/t.js";
+import { equipmentItem, roleOf } from "../test/pay-equipment-fixtures.js";
+import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 
 beforeEach(() => {
   setLocale("en");
@@ -109,6 +111,8 @@ const printedDeliveries = {
   },
   history: [],
 };
+
+const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
 
 const endLine = (el: TillApp) =>
   el
@@ -275,6 +279,7 @@ describe("Change customer from Find a bill", () => {
         .fn()
         .mockResolvedValue({ status: "done", jobId: "job-7", canRetry: false }),
       getTransactionDeliveries: vi.fn().mockResolvedValue(printedDeliveries),
+      getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [roleOf("receipt", bar, [bar])] }),
     });
     await vi.waitFor(() => expect(tile()).not.toBeNull());
     tile()!.click();
@@ -283,22 +288,25 @@ describe("Change customer from Find a bill", () => {
       new CustomEvent("customer-change-done", { detail: failedDetails }),
     );
     await vi.waitFor(() => expect(endLine(el)).toContain("could not be sent"));
-    const control = (test: string) =>
-      ticket().shadowRoot!.querySelector<HTMLElement>(`[data-test="${test}"]`);
-    const press = async (test: string) => {
-      await vi.waitFor(() => expect(control(test)).not.toBeNull());
-      control(test)!.click();
+    const root = () => ticket().shadowRoot!;
+    const printAgainOn = async (printerId: string) => {
+      await vi.waitFor(() => expect(root().querySelector("[data-test=reprint]")).not.toBeNull());
+      await userEvent.click(root().querySelector<HTMLElement>("[data-test=reprint]")!);
+      await flush(el);
+      await chooseOption(root().querySelector("wt-combobox[name=printerId]")!, printerId);
+      await userEvent.click(root().querySelector<HTMLElement>("[data-print-again]")!);
       await flush(el);
     };
-    await press("document-print-toggle");
-    await press("document-invoice");
-    await press("print-invoice");
+    await printAgainOn("office");
     await vi.waitFor(() => expect(printTransactionInvoice).toHaveBeenCalled());
-    expect(printTransactionInvoice.mock.calls.map(([saleId]) => saleId)).toEqual(["invoice-7"]);
-    // The Receipt choice's copy button sends the ticket's `reprint`.
-    ticket().dispatchEvent(new CustomEvent("reprint", { bubbles: true, composed: true }));
+    expect(
+      printTransactionInvoice.mock.calls.map(([saleId, printerId]) => [saleId, printerId]),
+    ).toEqual([["invoice-7", "office"]]);
+    await printAgainOn("bar");
     await vi.waitFor(() => expect(reprintTransaction).toHaveBeenCalled());
-    expect(reprintTransaction.mock.calls.map(([saleId]) => saleId)).toEqual(["invoice-7"]);
+    expect(
+      reprintTransaction.mock.calls.map(([saleId, , printerId]) => [saleId, printerId]),
+    ).toEqual([["invoice-7", "bar"]]);
   });
 
   /**
