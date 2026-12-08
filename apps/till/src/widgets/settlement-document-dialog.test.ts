@@ -1,7 +1,15 @@
 import { INVOICE_SCREEN } from "../../test/invoice-screen.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
-import { cleanupWidgets, mountWidget, pageAt, resetPage, segmentedButton } from "./test-helpers.js";
+import { page, userEvent } from "vitest/browser";
+import {
+  cleanupWidgets,
+  measured,
+  mountWidget,
+  pageAt,
+  resetPage,
+  segmentedButton,
+} from "./test-helpers.js";
+import type { PaymentSlipAction } from "./pay-equipment.js";
 import type { TillSettlementDocumentDialog } from "./settlement-document-dialog.js";
 import { invoiceOf } from "../../test/bill-pay-app.js";
 import "./settlement-document-dialog.js";
@@ -1395,4 +1403,84 @@ it("on a phone on its side, lets the window's last line scroll clear of the Done
   } finally {
     await resetPage();
   }
+});
+
+describe("Print payment slip", () => {
+  async function mountWithSlip(slip: PaymentSlipAction) {
+    const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
+    const { el } = await mountWidget<TillSettlementDocumentDialog>(
+      "till-settlement-document-dialog",
+      {
+        cashChange: "30.00",
+        paymentSlip: slip,
+        result: {
+          ...invoiceOf("120.00"),
+          invoiceType: "F2",
+          tender: { method: "cash", change: "30.00" },
+        },
+        originalReceiptAvailable: true,
+        originalReceiptPrint: { status: "not_queued" },
+        receiptEquipment: { ...roleOf("receipt", bar, [bar]), default: bar },
+      },
+    );
+    return el;
+  }
+  const slipButton = (el: TillSettlementDocumentDialog) =>
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-print-payment-slip]");
+  const focused = () => {
+    let active: Element | null = document.activeElement;
+    while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+    return active;
+  };
+
+  it("keeps keyboard focus on Print payment slip while it sends and after it fails, then on the slip sent line, printing once a press", async () => {
+    const printed: string[] = [];
+    const slip: PaymentSlipAction = { print: () => printed.push("slip") };
+    const el = await mountWithSlip(slip);
+    const onSlip = () => focused()?.getRootNode() === slipButton(el)?.shadowRoot;
+    const show = async (state: PaymentSlipAction["state"]) => {
+      el.paymentSlip = { ...slip, state };
+      await el.updateComplete;
+      await slipButton(el)?.updateComplete;
+      // Chromium moves focus off a control disabled under it only at the next frame.
+      await measured();
+    };
+    await slipButton(el)!.updateComplete;
+    slipButton(el)!.focus();
+    expect(onSlip()).toBe(true);
+
+    await userEvent.keyboard("{Enter}");
+    expect(printed).toEqual(["slip"]);
+    await show("sending");
+    expect(onSlip()).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    expect(printed).toEqual(["slip"]);
+
+    await show("failed");
+    expect(onSlip()).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    expect(printed).toEqual(["slip", "slip"]);
+    await show("sending");
+    expect(onSlip()).toBe(true);
+
+    await show("queued");
+    expect(slipButton(el)).toBeNull();
+    const sent = el.shadowRoot!.querySelector("[data-payment-slip-queued]");
+    expect(sent?.textContent?.trim()).toBe(t("payment_slip.queued"));
+    expect(focused()).toBe(sent);
+  });
+
+  it("leaves focus where it is when the slip is sent while focus is elsewhere", async () => {
+    const slip: PaymentSlipAction = { print: () => {} };
+    const el = await mountWithSlip(slip);
+    const done =
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-settlement-done]")!;
+    await done.updateComplete;
+    done.focus();
+    const before = focused();
+    el.paymentSlip = { ...slip, state: "queued" };
+    await el.updateComplete;
+    await measured();
+    expect(focused()).toBe(before);
+  });
 });

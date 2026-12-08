@@ -212,7 +212,7 @@ it("offers documents to the active editor when changing a line settles its bill"
 });
 
 it.each(["cash", "other card machine"] as const)(
-  "offers a slip after %s and disables the print action while it sends",
+  "offers a slip after %s and ignores a second press while it sends",
   async (method) => {
     const pending = deferred<void>();
     const printPaymentSlip = vi.fn().mockReturnValue(pending.promise);
@@ -242,7 +242,9 @@ it.each(["cash", "other card machine"] as const)(
     expect(button).not.toBeNull();
     button!.click();
     await flush(el);
-    expect(button!.disabled).toBe(true);
+    expect(button!.loading).toBe(true);
+    button!.shadowRoot!.querySelector("button")!.click();
+    await flush(el);
     expect(printPaymentSlip).toHaveBeenCalledExactlyOnceWith("wo-4", "payment-1");
     pending.resolve(undefined);
     await flush(el);

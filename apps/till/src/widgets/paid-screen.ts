@@ -17,14 +17,20 @@ import { largeSuccessMark, largeSuccessMarkStyles } from "@waitron/ui/src/succes
 import { t } from "../i18n/t.js";
 import { LANDSCAPE_PHONE, PHONE_WIDTH } from "./chooser-styles.js";
 import { SidewaysFoot, mainLast } from "./sideways-foot.js";
-import type { PaymentSlipAction } from "./pay-equipment.js";
+import { focusAfterSlip, type PaymentSlipAction } from "./pay-equipment.js";
 
 /** Once queued the slip is plain text, so it cannot print twice. While it sends, `loading` ignores
  * presses yet keeps the link focusable, where native disabled would drop focus to the page. */
 function slipLink(action: PaymentSlipAction | null) {
   if (action === null) return nothing;
   if (action.state === "queued")
-    return html`<p class="slip-printed" role="status" tabindex="-1" data-paid-slip-printed>
+    return html`<p
+      class="slip-printed"
+      role="status"
+      tabindex="-1"
+      data-paid-slip-printed
+      ${focusAfterSlip()}
+    >
       ${t("payment_slip.printed")}
     </p>`;
   return html`<div class="slip">
@@ -200,7 +206,6 @@ export class TillPaidScreen extends LitElement {
   @property({ attribute: false }) refusal: string | TemplateResult | typeof nothing = nothing;
   @state() private resultGiven = false;
   readonly #landscape = new SidewaysFoot(this, "data-pay-");
-  #slipFocused = false;
 
   async focusBack({ preserveFocus = false } = {}): Promise<void> {
     await this.updateComplete;
@@ -210,17 +215,6 @@ export class TillPaidScreen extends LitElement {
     await back?.updateComplete;
     if (preserveFocus && this.matches(":focus-within")) return;
     back?.focus();
-  }
-
-  override willUpdate(): void {
-    this.#slipFocused =
-      this.shadowRoot?.activeElement?.matches("[data-print-payment-slip]") ?? false;
-  }
-
-  override updated(): void {
-    if (!this.#slipFocused) return;
-    this.#slipFocused = false;
-    this.renderRoot.querySelector<HTMLElement>("[data-paid-slip-printed]")?.focus();
   }
 
   #send(name: "paid-next" | "paid-rest" | "paid-back"): void {
