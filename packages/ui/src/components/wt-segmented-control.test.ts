@@ -523,7 +523,8 @@ test("a scrolling choice row fades the trailing edge only while it hides choices
   await expect.poll(edge).toBe("none");
   row.scrollLeft = 0;
   await expect.poll(edge).toContain("linear-gradient");
-  host.style.width = "300px";
+  // Leave room for the longest words in the shared font size while the first label still wraps.
+  host.style.width = "320px";
   await expect.poll(edge).toBe("none");
   expect(row.scrollWidth).toBe(row.clientWidth);
   expect(lineCount(buttons(el)[0]!)).toBeGreaterThan(1);
