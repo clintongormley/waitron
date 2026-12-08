@@ -617,15 +617,16 @@ drawn differently). App bar: "‹ Table 4", "Paid" over the bill and what is lef
 right. A centred column near the top: a 56px filled circle with the check icon (`k` 4 draws 96px in
 a fixed pale and dark green; the build uses `--wt-color-success`), then what was taken as a sentence
 in 30px bold ("€80.52 by card"), and where the receipt went in muted 14px under it ("Receipt printed
-on Bar"). Then the facts as `k` 4's full-width list, a line above and a line under each row, 15px,
-the label muted at the left and the value at the right end: how it was paid ("Card · Reader 2"),
-any tip, and "Still to pay on Table 4" with "Bill 2 · Ana €21.90". On a part payment the bill box of
-§7.10 (`bc` 2) or the share list (`ba` 4) takes the list's place. The foot holds the next step
-(filled: "Pay Bill 2 · Ana", "Next: Guest 3 · €24.43", "Pay the rest · €35.50"), then "Back to Table
-4" (plain) where the next step is not already that, then "Print payment slip" as a centred text link.
-Once printed, the link becomes muted text, "Slip printed", and does nothing. With nothing left
-owed on the table, the foot holds "Back to Table 4" (filled) and the slip link; the table is freed by
-Finish table, never here.
+on Bar"). Under the receipt line, "Print payment slip" is a centred teal link (under the red receipt
+link when the receipt could not print). Once printed, the link becomes muted text, "Slip printed",
+in its place, and does nothing. Then the facts as `k` 4's full-width list, a line above and a line
+under each row, 15px, the label muted at the left and the value at the right end: how it was paid
+("Card · Reader 2"), any tip, and "Still to pay on Table 4" with "Bill 2 · Ana €21.90". On a part
+payment the bill box of §7.10 (`bc` 2) or the share list (`ba` 4) takes the list's place. The foot
+holds the buttons only, with any red line above them: the next step (filled: "Pay Bill 2 · Ana",
+"Next: Guest 3 · €24.43", "Pay the rest · €35.50"), then "Back to Table 4" (plain) where the next
+step is not already that. With nothing left owed on the table, the foot holds "Back to Table 4"
+(filled); the table is freed by Finish table, never here.
 
 The owner asked to remove the guidance under **Print payment slip** on 3 December 2026 at 12:26.
 The request is recorded in [PR #5045](https://github.com/clintongormley/waitron/pull/5045).
@@ -1696,24 +1697,24 @@ How to read it:
   but a small "Cancel payment" link while a SumUp payment is waiting (§7.6; its look in §7.11).
 - **Paid**: one layout for every Paid screen, whole bill or part, given in full in §7.11: a
   `check` in a success-coloured circle, what was taken as a 30 bold sentence ("€80.52 by card"),
-  where the receipt went, `k` 4's rows of facts (muted label at the left, value at the right); the
-  foot: the next step in teal, an outlined "Back to Table 4", and "Print payment slip" as a teal
-  link that becomes muted "Slip printed".
+  where the receipt went with "Print payment slip" as a teal link under it that becomes muted
+  "Slip printed", `k` 4's rows of facts (muted label at the left, value at the right); the foot,
+  buttons only: the next step in teal and an outlined "Back to Table 4".
 - **The full invoice** (`q` 4): today's labelled fields; under "Send the invoice", two joined
   buttons, Print it and Email it, the chosen one dark; teal "Use full invoice".
 - **Split equally** (`ba`): the guests' stepper (§14.2); the guests in a white card, each row with a
   circle at the left (empty: still to pay; filled teal on a light blue row: paying now or next;
   circled tick: paid), "Guest 1" 15 semibold with a muted second line, the share bold at the right.
-  Between guests (`ba` 4): "Guest 2 paid" muted, "€24.43 by card" 30 bold, the receipt line muted;
-  "Change the number of guests" as a teal link under the list; the foot teal "Next: Guest 3 ·
-  €24.43" with "Print payment slip" as a teal link.
+  Between guests (`ba` 4): "Guest 2 paid" muted, "€24.43 by card" 30 bold, the receipt line muted
+  with "Print payment slip" as a teal link under it; "Change the number of guests" as a teal link
+  under the list; the foot teal "Next: Guest 3 · €24.43".
 - **Items** (`bb`): a muted line "Tap the dishes this guest is paying for"; each row starts with a
   checkbox (empty, ticked, or a minus for part of a row), then the quantity, name and price. A row
   paid in part opens a light blue line under it: "Paying for" muted, the small stepper, the amount
   bold at the right. The teal foot "Pay for 2 dishes · €17.70". After paying (`bb` 3): the paid part
-  as a white card ("Bill 2 · paid" and its dishes), "Still on Bill 1 · €55.50", then the rows; the
-  foot teal "Next guest: choose dishes", outlined "Pay the rest · €55.50", and "Print payment slip"
-  as a teal link.
+  as a white card ("Bill 2 · paid" and its dishes), "Still on Bill 1 · €55.50", then the rows,
+  with "Print payment slip" as a teal link under the receipt line; the foot teal "Next guest:
+  choose dishes" and outlined "Pay the rest · €55.50".
 - **An amount** (`bc`): "How much is this guest paying?" muted; the amount in a box with a 2px teal
   border, 40 bold, centred; "Still to pay after this" with the figure bold at the right; a white
   card holding the switch "Their own receipt for €20.00" with a muted second line (2026-12-05: the owner replaced this switch with a "Part payment" | "Separate receipt" choice, starting on Part payment; #5208.); the keypad; the
