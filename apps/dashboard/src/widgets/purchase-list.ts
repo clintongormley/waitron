@@ -23,6 +23,10 @@ export class PurchaseList extends LitElement {
         flex-direction: column;
         gap: var(--wt-space-3);
       }
+      .card-action.accent-primary::part(button):hover {
+        border-color: var(--wt-color-primary);
+        color: var(--wt-color-primary-text);
+      }
       .card-action.accent-danger::part(button):hover {
         border-color: var(--wt-color-danger);
         color: var(--wt-color-danger);
@@ -101,7 +105,8 @@ export class PurchaseList extends LitElement {
                 </div>
                 <div class="controls">
                   <wt-button
-                    variant="ghost"
+                    variant="secondary"
+                    class="card-action accent-primary"
                     data-test=${`edit-${inv.id}`}
                     aria-label=${`${editLabel} ${inv.supplierInvoiceNumber}`}
                     @click=${(e: Event) => this.#onEdit(e, inv.id)}

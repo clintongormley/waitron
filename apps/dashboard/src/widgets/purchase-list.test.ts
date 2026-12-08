@@ -11,13 +11,17 @@ useLocale("es-ES");
 
 afterEach(cleanupWidgets);
 
-function dangerColour(root: ShadowRoot): string {
+function tokenColour(root: ShadowRoot, token: string): string {
   const probe = document.createElement("span");
-  probe.style.color = "var(--wt-color-danger)";
+  probe.style.color = `var(${token})`;
   root.append(probe);
   const colour = getComputedStyle(probe).color;
   probe.remove();
   return colour;
+}
+
+function dangerColour(root: ShadowRoot): string {
+  return tokenColour(root, "--wt-color-danger");
 }
 
 function invoice(overrides: Partial<PurchaseInvoice> = {}): PurchaseInvoice {
@@ -53,6 +57,26 @@ describe("purchase-list", () => {
     await userEvent.hover(inner);
     expect(getComputedStyle(inner).borderTopColor).toBe(red);
     expect(getComputedStyle(inner).color).toBe(red);
+  });
+
+  it("keeps a row's Edit secondary at rest and gives it the primary accent on hover", async () => {
+    const { el } = await mountWidget<PurchaseList>("dashboard-purchase-list", {
+      invoices: [invoice()],
+    });
+    const trigger = el.shadowRoot!.querySelector<HTMLElement & { variant: string }>(
+      "[data-test=edit-pi-1]",
+    )!;
+    expect(trigger.variant).toBe("secondary");
+    const inner = trigger.shadowRoot!.querySelector("button")!;
+    const primary = tokenColour(trigger.shadowRoot!, "--wt-color-primary");
+    const primaryText = tokenColour(trigger.shadowRoot!, "--wt-color-primary-text");
+    const red = dangerColour(trigger.shadowRoot!);
+    expect(getComputedStyle(inner).borderTopColor).not.toBe(primary);
+    await userEvent.hover(inner);
+    expect(getComputedStyle(inner).borderTopColor).toBe(primary);
+    expect(getComputedStyle(inner).color).toBe(primaryText);
+    expect(getComputedStyle(inner).borderTopColor).not.toBe(red);
+    expect(getComputedStyle(inner).color).not.toBe(red);
   });
 
   it("renders one wt-card row per invoice", async () => {
