@@ -812,7 +812,6 @@ export const en = {
   "cloud.restart": "Start again",
   "cloud.not_configured": "This box is not connected to Waitron Cloud",
   "cloud.not_primary": "This box is not the venue’s active main box.",
-  "cloud.loading": "Checking Cloud connection…",
   "cloud.billing": "Plan and prices",
   "cloud.billing_plan": "Plan",
   "cloud.billing_status": "Status",
@@ -1458,7 +1457,6 @@ export const en = {
   "nav.search": "Search pages",
   "nav.destination": "{label} — in {page}",
   "nav.setting_choose": "Choose where to open",
-  "nav.setting_loading": "Finding available windows…",
   "nav.setting_empty": "No available window has this setting. Cancel to return to your search.",
   "nav.setting_failed":
     "The available windows could not be loaded. Retry to check again, or Cancel to return to your search.",
@@ -2357,7 +2355,6 @@ export const en = {
   "devices.requested_as": "Asking as {name}",
   "devices.asked_again": "{name} asked again with new numbers.",
   "devices.name": "Name",
-  "devices.join_loading": "Loading the numbers…",
   "devices.join_pick_profile": "Choose a profile",
   "devices.join_match_prompt": "Tap the number {name} is showing.",
   "devices.join_match_confirmed": "{number} matches.",
@@ -2588,7 +2585,6 @@ export const en = {
   "equipment_profiles.reader_unavailable": "Card payments are off in this profile",
   "equipment_profiles.reader_later": "You can change this later in Device profiles.",
   "equipment_profiles.add_another_reader": "Add another reader",
-  "equipment_profiles.loading": "Loading device profiles…",
   "equipment_profiles.empty": "No device profiles available.",
   "equipment_profiles.leave": "Leave unassigned",
   "equipment_profiles.save": "Save profiles",
@@ -5136,7 +5132,6 @@ export const en = {
   "box_status.network.disconnected": "Not connected",
   "box_status.network.no_address": "Address not reported",
   "box_status.network.not_reported": "Not reported",
-  "box_status.network.loading": "Reading network…",
   "box_status.network.failed": "Couldn't read the network.",
   "box_status.network.guide": "Network guide",
 
@@ -5160,7 +5155,6 @@ export const en = {
   "box_status.upgrade_settings.title": "Automatic upgrades",
   "box_status.upgrade_settings.start": "Start time",
   "box_status.upgrade_settings.end": "End time",
-  "box_status.upgrade_settings.loading": "Reading upgrade settings…",
   "box_status.upgrade_settings.automatic": "Allow automatic installation",
   "box_status.upgrade_settings.hours_help":
     "Use the venue’s local time in HH:MM. The box skips offered installs when both times are empty.",
@@ -6176,7 +6170,6 @@ export const es: Record<StringKey, string> = {
   "cloud.restart": "Empezar de nuevo",
   "cloud.not_configured": "Este servidor no está conectado a Waitron Cloud",
   "cloud.not_primary": "Este servidor no es el servidor principal activo del local.",
-  "cloud.loading": "Comprobando la conexión con Cloud…",
   "cloud.billing": "Plan y precios",
   "cloud.billing_plan": "Plan",
   "cloud.billing_status": "Estado",
@@ -6833,7 +6826,6 @@ export const es: Record<StringKey, string> = {
   "nav.search": "Buscar páginas",
   "nav.destination": "{label} — en {page}",
   "nav.setting_choose": "Elige dónde abrir",
-  "nav.setting_loading": "Buscando ventanas disponibles…",
   "nav.setting_empty":
     "Ninguna ventana disponible tiene este ajuste. Cancela para volver a la búsqueda.",
   "nav.setting_failed":
@@ -7751,7 +7743,6 @@ export const es: Record<StringKey, string> = {
   "devices.requested_as": "Solicitud a nombre de {name}",
   "devices.asked_again": "{name} ha vuelto a solicitar el alta con números nuevos.",
   "devices.name": "Nombre",
-  "devices.join_loading": "Cargando los números…",
   "devices.join_pick_profile": "Elige un perfil",
   "devices.join_match_prompt": "Pulsa el número que muestra {name}.",
   "devices.join_match_confirmed": "El número {number} coincide.",
@@ -7987,7 +7978,6 @@ export const es: Record<StringKey, string> = {
     "Los pagos con tarjeta están desactivados en este perfil",
   "equipment_profiles.reader_later": "Puedes cambiarlo más adelante en Perfiles de dispositivo.",
   "equipment_profiles.add_another_reader": "Añadir otro lector",
-  "equipment_profiles.loading": "Cargando perfiles de dispositivo…",
   "equipment_profiles.empty": "No hay perfiles de dispositivo disponibles.",
   "equipment_profiles.leave": "Dejar sin asignar",
   "equipment_profiles.save": "Guardar perfiles",
@@ -10611,7 +10601,6 @@ export const es: Record<StringKey, string> = {
   "box_status.network.disconnected": "Sin conexión",
   "box_status.network.no_address": "Dirección no indicada",
   "box_status.network.not_reported": "No indicado",
-  "box_status.network.loading": "Leyendo la red…",
   "box_status.network.failed": "No se ha podido leer la red.",
   "box_status.network.guide": "Guía de red",
 
@@ -10636,7 +10625,6 @@ export const es: Record<StringKey, string> = {
   "box_status.upgrade_settings.title": "Actualizaciones automáticas",
   "box_status.upgrade_settings.start": "Hora de inicio",
   "box_status.upgrade_settings.end": "Hora de fin",
-  "box_status.upgrade_settings.loading": "Leyendo los ajustes de actualización…",
   "box_status.upgrade_settings.automatic": "Permitir la instalación automática",
   "box_status.upgrade_settings.hours_help":
     "Usa la hora local del establecimiento en formato HH:MM. El servidor omite la instalación de actualizaciones ofrecidas si dejas ambas horas en blanco.",

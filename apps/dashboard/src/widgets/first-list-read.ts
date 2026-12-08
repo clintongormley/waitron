@@ -9,6 +9,10 @@ export class FirstListRead implements ReactiveController {
   #view: FirstReadView = "quiet";
   #stop?: () => void;
 
+  get view(): FirstReadView {
+    return this.#view;
+  }
+
   constructor(
     private readonly host: LitElement,
     private readonly pending: () => boolean,

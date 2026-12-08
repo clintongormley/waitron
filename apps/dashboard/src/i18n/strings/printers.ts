@@ -488,7 +488,6 @@ export const catalanPrinters = {
     "Els pagaments amb targeta estan desactivats en aquest perfil",
   "equipment_profiles.reader_later": "Pots canviar-ho més endavant a Perfils de dispositiu.",
   "equipment_profiles.add_another_reader": "Afegeix un altre lector",
-  "equipment_profiles.loading": "Carregant els perfils de dispositiu…",
   "equipment_profiles.empty": "No hi ha cap perfil de dispositiu disponible.",
   "equipment_profiles.leave": "Deixa sense assignar",
   "equipment_profiles.save": "Desa els perfils",

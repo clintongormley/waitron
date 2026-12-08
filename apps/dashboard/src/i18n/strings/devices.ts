@@ -62,7 +62,6 @@ export const catalanDevices = {
   "devices.requested_as": "Sol·licitud a nom de {name}",
   "devices.asked_again": "{name} ho ha tornat a demanar amb números nous.",
   "devices.name": "Nom",
-  "devices.join_loading": "Carregant els números…",
   "devices.join_pick_profile": "Tria un perfil",
   "devices.join_match_prompt": "Toca el número que mostra {name}.",
   "devices.join_match_confirmed": "El número {number} coincideix.",

@@ -24,7 +24,6 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-notice.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
-import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import { firstReadNotice, firstReadNoticeBaseStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import "@waitron/ui/src/components/wt-toast.js";
@@ -44,6 +43,7 @@ import { dashboardPath } from "../navigation.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { guideHref } from "../help-guide.js";
+import { FirstListRead } from "../widgets/first-list-read.js";
 
 export const CARD_PROVIDERS_PATH = "/modules/view/card-providers/state/all";
 export const CARD_PROVIDERS_FROM_READERS_PATH = `${CARD_PROVIDERS_PATH}/return-to/card-readers`;
@@ -82,8 +82,8 @@ export class ModulesScreen extends LitElement {
         color: var(--wt-color-danger);
       }
       wt-data-table::part(provider-configuration-loading) {
-        block-size: 0.9em;
-        inline-size: 8ch;
+        block-size: var(--wt-font-size-sm);
+        inline-size: calc(2 * var(--wt-space-6));
       }
       wt-data-table::part(switch-reason) {
         color: var(--wt-color-text-muted);
@@ -112,8 +112,7 @@ export class ModulesScreen extends LitElement {
   @state() private refusedDisconnectId: string | null = null;
   @state() private menuError = "";
   @state() private providersError = "";
-  @state() private providerReadView: FirstReadView = "quiet";
-  #stopProviderRead?: () => void;
+  readonly #providerRead = new FirstListRead(this, () => !this.providers && !this.providersError);
   @state() private category = "all";
   @state() private filter = "enabled";
   @state() private busy = false;
@@ -139,7 +138,6 @@ export class ModulesScreen extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.#finishProviderRead();
       this.providersError = codeOf(error);
     },
   );
@@ -153,22 +151,12 @@ export class ModulesScreen extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     for (const panel of this.panels) registerCatalogue(panel.strings);
-    if (!this.providers && !this.providersError) {
-      this.#stopProviderRead = watchFirstRead((view) => (this.providerReadView = view));
-    }
     void this.#load();
   }
   override disconnectedCallback(): void {
-    this.#finishProviderRead();
     this.#scope?.dispose();
     super.disconnectedCallback();
   }
-  #finishProviderRead(): void {
-    this.#stopProviderRead?.();
-    this.#stopProviderRead = undefined;
-    this.providerReadView = "quiet";
-  }
-
   async #load(): Promise<void> {
     this.armedDisconnectId = null;
     await Promise.all([
@@ -181,7 +169,6 @@ export class ModulesScreen extends LitElement {
         "listPaymentProviders",
         [],
         (rows) => {
-          this.#finishProviderRead();
           this.providers = rows;
           this.providersError = "";
           if (
@@ -405,7 +392,7 @@ export class ModulesScreen extends LitElement {
         choosable: "shown",
         label: text("modules.configuration"),
         cell: (row) =>
-          row.category === "card-provider" && this.providerReadView !== "quiet"
+          row.category === "card-provider" && this.#providerRead.view !== "quiet"
             ? html`<wt-placeholder part="provider-configuration-loading"></wt-placeholder>`
             : this.#configuration(row),
         searchValue: (row) => this.#configuration(row),
@@ -602,7 +589,12 @@ export class ModulesScreen extends LitElement {
         this.providers === undefined &&
         !this.providersError &&
         rows?.some((row) => row.category === "card-provider")
-          ? firstReadNotice(this.providerReadView, readStateCopy(currentLocale()), undefined, true)
+          ? firstReadNotice(
+              this.#providerRead.view,
+              readStateCopy(currentLocale()),
+              undefined,
+              true,
+            )
           : nothing
       }
       <p><a href=${guideHref("modules.set-up")}>${text("modules.guide")}</a></p>

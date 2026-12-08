@@ -131,7 +131,8 @@ export class DiagnosticsScreen extends LitElement {
   @state() private errorKey: string | null = null;
   /** Whether `errorKey` is a read's failure, the only message a later successful read may clear. */
   #readErrorShown = false;
-  readonly #logRead = new FirstListRead(this, () => !this.recent && !this.#readErrorShown);
+  @state() private logReadFailed = false;
+  readonly #logRead = new FirstListRead(this, () => !this.recent && !this.logReadFailed);
 
   /** `#refresh` is driven by both the interval and `#raise()` and awaits two round trips; a call that
    * finds this true returns early, so a slower OLDER response can never overwrite a newer one. */
@@ -285,35 +286,36 @@ export class DiagnosticsScreen extends LitElement {
 
   /** A read's failure never replaces an action's message. */
   #showReadError(error: unknown): void {
+    this.logReadFailed = true;
     if (this.errorKey === null || this.#readErrorShown) this.#showError(codeOf(error), true);
   }
 
-  #renderLog(): TemplateResult | typeof nothing {
-    if (!this.recent) return this.#readErrorShown ? nothing : this.#logRead.render();
+  #renderLog(): TemplateResult {
     const now = new Date();
-    const timeZone = this.recent.timeZone;
+    const timeZone = this.recent?.timeZone ?? "UTC";
     const locale = currentLocale();
     const formatAt = (at: string) => formatLogTimestamp(at, locale, { now, timeZone });
     const query = foldForSearch(this.search.trim());
-    const rows = this.recent.lines.flatMap(({ at, level, event, requestId, ...fields }) => {
-      const localTime = formatAt(at);
-      const request = requestId ? `${t("diagnostics.request_id")} ${requestId}` : "";
-      const details = Object.entries(fields)
-        .map(
-          ([key, value]) => `${key}=${typeof value === "string" ? value : JSON.stringify(value)}`,
-        )
-        .join(" · ");
-      const logText = [localTime, level, event, request, details].join(" ");
-      // Punctuated fragments such as b2-c3 can match inside request IDs.
-      if (query && !foldForSearch(logText).includes(query)) return [];
-      return html`<li class="lvl-${level}">
-        <time datetime=${at}>${localTime}</time> <span class="level">${level}</span>
-        <span class="event">${event}</span>${
-          request ? html` · ${request}` : nothing
-        }${details ? html` · ${details}` : nothing}
-      </li>`;
-    });
-    const oldest = this.recent.oldestScannedAt;
+    const rows =
+      this.recent?.lines.flatMap(({ at, level, event, requestId, ...fields }) => {
+        const localTime = formatAt(at);
+        const request = requestId ? `${t("diagnostics.request_id")} ${requestId}` : "";
+        const details = Object.entries(fields)
+          .map(
+            ([key, value]) => `${key}=${typeof value === "string" ? value : JSON.stringify(value)}`,
+          )
+          .join(" · ");
+        const logText = [localTime, level, event, request, details].join(" ");
+        // Punctuated fragments such as b2-c3 can match inside request IDs.
+        if (query && !foldForSearch(logText).includes(query)) return [];
+        return html`<li class="lvl-${level}">
+          <time datetime=${at}>${localTime}</time> <span class="level">${level}</span>
+          <span class="event">${event}</span>${
+            request ? html` · ${request}` : nothing
+          }${details ? html` · ${details}` : nothing}
+        </li>`;
+      }) ?? [];
+    const oldest = this.recent?.oldestScannedAt;
     const noMatches = query !== "" || Boolean(oldest);
     return html`
       ${
@@ -400,7 +402,7 @@ export class DiagnosticsScreen extends LitElement {
         ></wt-input>
       </div>
 
-      ${this.#renderLog()}
+      ${this.recent ? this.#renderLog() : this.logReadFailed ? nothing : this.#logRead.render()}
       ${
         this.errorKey
           ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>`
