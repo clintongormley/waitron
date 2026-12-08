@@ -215,7 +215,6 @@ export interface TillSaleResult extends ReceiptPresentation {
   /** The payment returned by this action. Ticket reads have no payment from the current action. */
   payment?: BillPaymentView;
   slipPaymentId?: string;
-  slipPrintFailed?: true;
   receiptPreview?: readonly ReceiptElement[];
   simulatedCardPayment?: boolean;
   /** The full invoice the receipt was made into; absent while it was not. */
@@ -477,7 +476,6 @@ export interface WaitingBookingPayment {
 export type BillReaderStopOutcome = "requested" | "unavailable" | "refused" | "unknown";
 
 export interface BillPaymentResult {
-  slipPrintFailed?: true;
   failureReason?: string;
   /** A reader card's own answer is `declined`, `timeout` (still pending) or `network_unavailable`
    * (failed, nothing charged); a resend answers the state it finds. */
@@ -531,7 +529,7 @@ export type PayOutcome = (
   | { outcome: "declined"; failureReason?: string }
   | { outcome: "timeout" }
   | { outcome: "network_unavailable" }
-) & { captureWarning?: CaptureWarning; slipPrintFailed?: true };
+) & { captureWarning?: CaptureWarning };
 
 export class PaymentsApi extends KitchenApi {
   readonly #request: TillRequest;

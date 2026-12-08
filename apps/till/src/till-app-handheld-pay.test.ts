@@ -97,7 +97,6 @@ import {
   splitAmong,
   splitStart,
   paidScreen,
-  paidAlerts,
 } from "../test/bill-pay-app.js";
 import {
   cashFoot,
@@ -1808,34 +1807,6 @@ describe("a presented bill on a handheld", () => {
     },
   );
 
-  it("warns about a slip failure after a presented reader payment", async () => {
-    const { el } = await openPresented({
-      pay: vi.fn().mockResolvedValue({
-        outcome: "captured",
-        ticket: saleOf("120.00"),
-        slipPrintFailed: true,
-      }),
-    });
-    await payFromSheet(el, { method: "card", readerId: "r2" });
-    expect(text(el.shadowRoot!.querySelector('.error[role="alert"]'))).toBe(
-      t("payment_slip.capture_failed"),
-    );
-    expect(vi.mocked(api.pay)).toHaveBeenCalledOnce();
-  });
-
-  it.each([
-    ["cash", { method: "cash", tendered: "150.00" }],
-    ["Other card machine", { method: "manual", externalProvider: "other" }],
-  ] as const)("reports a slip failure after a presented %s payment", async (_, detail) => {
-    const { el } = await openPresented({
-      collectOrder: vi.fn().mockResolvedValue({ ...ticket(), slipPrintFailed: true }),
-    });
-    await payFromSheet(el, detail);
-    expect(text(el.shadowRoot!.querySelector('.error[role="alert"]'))).toBe(
-      t("payment_slip.capture_failed"),
-    );
-  });
-
   it.each([false, true])(
     "offers a slip after a confirmed reader payment only if the reader leaves printing to Waitron (own slip: %s)",
     async (printsOwnSlipAutomatically) => {
@@ -1889,33 +1860,17 @@ describe("a presented bill on a handheld", () => {
     },
   );
 
-  it("says in the Pay window when a short presented capture's slip could not print", async () => {
-    const balance = balanceOf({ status: "placed", received: "110.00", outstanding: "10.00" });
-    const { el } = await openPresented({
-      getBillBalance: vi.fn().mockResolvedValue(balance),
-      pay: vi.fn().mockResolvedValue({ outcome: "partial", balance, slipPrintFailed: true }),
-    });
-    await payFromSheet(el, { method: "card", readerId: "r2" });
-    expect(presented(el)).toBeNull();
-    expect(dialog(el)).not.toBeNull();
-    expect(el.shadowRoot!.querySelector('.error[role="alert"]')).toBeNull();
-    expect(inDialog(el, "wt-form-actions")!.error).toBe(t("payment_slip.capture_failed"));
-  });
-
-  it("keeps a failed balance read in the Pay window and the slip failure on the page", async () => {
+  it("keeps a failed balance read in the Pay window after a short presented capture", async () => {
     const balance = balanceOf({ status: "placed", received: "110.00", outstanding: "10.00" });
     const getBillBalance = vi.fn().mockResolvedValue(balance);
     const { el } = await openPresented({
       getBillBalance,
-      pay: vi.fn().mockResolvedValue({ outcome: "partial", balance, slipPrintFailed: true }),
+      pay: vi.fn().mockResolvedValue({ outcome: "partial", balance }),
     });
     getBillBalance.mockRejectedValue(new Error("offline"));
     await payFromSheet(el, { method: "card", readerId: "r2" });
     expect(dialog(el)).not.toBeNull();
     expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.read_failed"));
-    expect(text(el.shadowRoot!.querySelector('.error[role="alert"]'))).toBe(
-      t("payment_slip.capture_failed"),
-    );
   });
 
   it("a takeaway presented bill is charged on the reader as takeaway (A1522)", async () => {
@@ -4663,72 +4618,6 @@ describe("till-app: the next guest on a handheld", () => {
       expect(api.takeBillPayment).toHaveBeenCalledOnce();
     },
   );
-
-  it("says on the next guest's step when the share just paid could not print its slip", async () => {
-    const { el } = await mountApp(
-      onPhone({
-        previewBillPayment: vi.fn().mockResolvedValue(share),
-        takeBillPayment: vi.fn().mockResolvedValue({
-          ...takenOf(
-            { method: "card", entry: "reader", applied: "40.00", tip: "0.00", change: null },
-            { received: "40.00", outstanding: "80.00" },
-          ),
-          slipPrintFailed: true,
-        }),
-      }),
-    );
-    const order = await openPhoneTable(el);
-    await pressPaySheet(el, order);
-    await choosePayWay(el, "share");
-    await splitAmong(el, 3);
-    await choosePayMethod(el, "card");
-    await takeBillPaymentFromDialog(el);
-
-    await vi.waitFor(() => expect(inDialog(el, "[data-pay-next]")).not.toBeNull());
-    await flush(el);
-    expect(el.shadowRoot!.querySelector('.error[role="alert"]')).toBeNull();
-    expect(paidAlerts(el)).toEqual([t("payment_slip.capture_failed")]);
-  });
-
-  it("leaves the slip warning behind on the next guest's form", async () => {
-    const paid = balanceOf({
-      received: "40.00",
-      outstanding: "80.00",
-      payments: [paymentOf({ method: "card", entry: "reader", applied: "40.00" })],
-    });
-    const getBillBalance = vi.fn().mockResolvedValue(balanceOf());
-    const { el } = await mountApp(
-      onPhone({
-        getBillBalance,
-        previewBillPayment: vi.fn().mockResolvedValue(share),
-        takeBillPayment: vi.fn().mockResolvedValue({
-          ...takenOf(
-            { method: "card", entry: "reader", applied: "40.00", tip: "0.00", change: null },
-            { received: "40.00", outstanding: "80.00" },
-          ),
-          balance: paid,
-          slipPrintFailed: true,
-        }),
-      }),
-    );
-    const order = await openPhoneTable(el);
-    await pressPaySheet(el, order);
-    await choosePayWay(el, "share");
-    await splitAmong(el, 3);
-    await choosePayMethod(el, "card");
-    getBillBalance.mockResolvedValue(paid);
-    await takeBillPaymentFromDialog(el);
-    await vi.waitFor(() => expect(inDialog(el, "[data-pay-next]")).not.toBeNull());
-    await flush(el);
-    expect(paidAlerts(el)).toEqual([t("payment_slip.capture_failed")]);
-
-    await press(el, "[data-pay-next]");
-    await flush(el);
-
-    expect(paymentStart(el)).not.toBeNull();
-    expect(inDialog(el, "wt-form-actions")!.error).toBe("");
-    expect(el.shadowRoot!.querySelector('.error[role="alert"]')).toBeNull();
-  });
 
   it.each([
     ["received", "card"],

@@ -8566,31 +8566,3 @@ describe("A1208 a retrieved counter order's portions", () => {
     });
   });
 });
-
-describe("till-app counter: a payment slip that was asked for", () => {
-  const SLIP_FAILED = () => t("payment_slip.capture_failed");
-  const failed = { ...saleResult, slipPrintFailed: true as const };
-  const alert = (el: TillApp) =>
-    el.shadowRoot!.querySelector<HTMLElement>('.error[role="alert"]')?.textContent?.trim();
-
-  it.each([
-    ["cash", { method: "cash", amount: "5" }],
-    ["Other card machine", { method: "card", amount: "1.50", externalProvider: "other" }],
-  ] as const)("a walk-up %s sale reports an earlier slip request that failed", async (_, pay) => {
-    const { el } = await mountApp({ recordSale: vi.fn().mockResolvedValue(failed) });
-    const c = await toCounter(el);
-    c.store.addProduct(c.products[0]!, "1");
-    emit(c, "confirm-payment", pay);
-    await flush(el);
-    expect(alert(el)).toBe(SLIP_FAILED());
-  });
-
-  it("collecting a placed order in cash reports an earlier slip request that failed", async () => {
-    const { el } = await mountApp({ collectOrder: vi.fn().mockResolvedValue(failed) });
-    const c = await toCounter(el);
-    c.store.addProduct(c.products[0]!, "1");
-    emit(c, "collect-order", { method: "cash", amount: "5" });
-    await flush(el);
-    expect(alert(el)).toBe(SLIP_FAILED());
-  });
-});

@@ -4278,7 +4278,6 @@ export class TillApp extends LitElement {
       if (this.#store.id === id && basketVisit === this.#store.loadGeneration)
         this.#commitBasket(payload);
       this.#showTicket(id, true, settlementForTicket("counter", result));
-      if (result.slipPrintFailed) this.errorKey = "payment_slip.capture_failed";
       paid = true;
     } catch (error) {
       const unknown = reachedFiscal && this.#saleSendEnded(id, error);
@@ -4495,7 +4494,6 @@ export class TillApp extends LitElement {
         this.requestUpdate();
       }
       if (out.outcome !== "captured" && basketVisit !== this.#store.loadGeneration) return;
-      if (out.slipPrintFailed) this.errorKey = "payment_slip.capture_failed";
       if (out.outcome === "partial") {
         await this.#reloadCounterOrder(id, session);
         if (this.#hasLeftCounterOrder(id, session)) return;
@@ -4505,7 +4503,6 @@ export class TillApp extends LitElement {
           out.balance.outstanding,
           { surface: "counter", billId: id, visit: session },
         );
-        this.#moveSlipFailureIntoPay(open);
         if (!readerMakesSlip) this.#offerShortCaptureSlip(open, out.slipPaymentId);
         return;
       }
@@ -5403,7 +5400,6 @@ export class TillApp extends LitElement {
       if (session !== this.#operatorSession) return;
       this.result = result;
       this.#showTicket(id, true, settlementForTicket("counter", result));
-      if (result.slipPrintFailed) this.errorKey = "payment_slip.capture_failed";
       collected = true;
     } catch (error) {
       // No preliminary save, so any network failure may have filed. Collect carries a tender, so a
@@ -6104,7 +6100,6 @@ export class TillApp extends LitElement {
       this.result = result;
       this.findingBill = false;
       this.#showTicket(workingOrderId, !payment.invoiced, settlementForTicket("counter", result));
-      if (result.slipPrintFailed) this.errorKey = "payment_slip.capture_failed";
       collected = true;
     } catch (error) {
       if (
@@ -11512,7 +11507,6 @@ export class TillApp extends LitElement {
         return false;
       this.result = result;
       this.#showTicket(id, !payment.invoiced, settlementForTicket("table", result));
-      if (result.slipPrintFailed) this.errorKey = "payment_slip.capture_failed";
       paid = true;
     } catch (error) {
       if (
@@ -11699,14 +11693,12 @@ export class TillApp extends LitElement {
         billId,
       );
       if (left()) return;
-      if (out.slipPrintFailed) this.errorKey = "payment_slip.capture_failed";
       if (out.outcome === "partial") {
         this.#closePresented(id);
         this.billBalance = out.balance;
         await this.#loadPartyBills();
         if (!left()) {
           const open = await this.#openBillPaying("whole", this.#payLinesOnScreen());
-          this.#moveSlipFailureIntoPay(open);
           if (!readerMakesSlip) this.#offerShortCaptureSlip(open, out.slipPaymentId);
         }
         return;
@@ -12846,10 +12838,6 @@ export class TillApp extends LitElement {
         if (result.payment.state === "received" && asked.card?.entry === "manual")
           tillStorage.rememberOtherCardMachine(this.issuer?.nif, asked.card.otherCardMachineId);
         await this.#onBillPaid(open, result, submission, cancelled);
-        if (result.slipPrintFailed && session === this.#operatorSession) {
-          this.errorKey = "payment_slip.capture_failed";
-          this.#moveSlipFailureIntoPay(open);
-        }
       } catch (error) {
         const notChecked =
           (keyed.request.submissionId === previous?.request.submissionId || noAnswer) &&
@@ -13268,16 +13256,6 @@ export class TillApp extends LitElement {
     this.billPaying = null;
     this.payEquipmentErrors = {};
     this.#closeBillRefunding();
-  }
-
-  /** The Pay window can cover the page's message, so a part payment's failed slip is said inside
-   * it. The message stays on the page when that window has gone or already shows a refusal. */
-  #moveSlipFailureIntoPay(open: BillPaying | null): void {
-    const code = "payment_slip.capture_failed";
-    const now = open === null ? null : this.#billPayingNow(open.id);
-    if (now === null || now.refusal !== null || this.errorKey !== code) return;
-    this.errorKey = undefined;
-    this.billPaying = { ...now, refusal: { code, text: t(code) } };
   }
 
   #onBillRefund(event: Event): void {

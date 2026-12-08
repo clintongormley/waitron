@@ -462,16 +462,6 @@ export async function closeBillPay(el: TillApp): Promise<void> {
 export const paidScreen = (el: TillApp) =>
   dialog(el)?.shadowRoot?.querySelector<TillPaidScreen>("till-paid-screen") ?? null;
 
-/** What the Paid screen alerts, in its own foot and in what Pay puts under its amount. */
-export function paidAlerts(el: TillApp): string[] {
-  const shown = paidScreen(el);
-  if (shown === null) return [];
-  return [
-    ...shown.shadowRoot!.querySelectorAll('[role="alert"]'),
-    ...shown.querySelectorAll('[role="alert"]'),
-  ].map(text);
-}
-
 /** Finds `selector` in Pay, or in the Paid screen that follows a guest's share of Split equally. */
 export const inDialog = (el: TillApp, selector: string) => {
   type Found = HTMLElement & { error: string; disabled: boolean };

@@ -30,7 +30,6 @@ export interface PaidContinuation {
   readonly fullInvoice: boolean;
   /** Above the list: warnings and notices that stay whatever the screen. */
   readonly notices: TemplateResult;
-  /** A refusal other than the slip's, which the screen's link shows itself. */
   readonly refusal: TemplateResult | typeof nothing;
   readonly next: () => void;
   readonly close: () => void;
@@ -52,9 +51,6 @@ export function paidFeedback(
   refusal: PayRefusal | null,
   bottomMessage: () => string,
 ): Pick<PaidContinuation, "slip" | "refusal"> {
-  // The slip link itself shows a print failure.
-  if (slip !== undefined && refusal?.code === "payment_slip.capture_failed")
-    return { slip: { ...slip, state: slip.state ?? "failed" }, refusal: nothing };
   const message = bottomMessage();
   return {
     slip: slip ?? null,

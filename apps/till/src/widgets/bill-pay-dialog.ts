@@ -1930,7 +1930,6 @@ export class TillBillPayDialog extends LitElement {
     this.nextOffered = false;
     this.quietEntry = false;
     this.#leftTaken = true;
-    if (this.refusal?.code === "payment_slip.capture_failed") this.#feedback.dismiss("refusal");
     if (split) this.#openSplit();
   }
 
