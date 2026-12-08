@@ -333,7 +333,12 @@ describe("till-paid-screen", () => {
       undefined,
       (el: TillPaidScreen) => slipButton(el)!.getBoundingClientRect().width,
     ],
-    ["failed", "a third of the row for its alert", "failed", thirdOfFoot],
+    [
+      "failed",
+      "only its print button's width",
+      "failed",
+      (el: TillPaidScreen) => slipButton(el)!.getBoundingClientRect().width,
+    ],
   ] as const)(
     "on a landscape phone, gives the slip link (%s) %s and the buttons the rest",
     async (_, __, state, width) => {
@@ -437,14 +442,31 @@ describe("till-paid-screen", () => {
     );
   });
 
-  it("keeps the slip link and raises the alert when the slip could not print", async () => {
-    const el = await mount({ slip: { print: () => {}, state: "failed" } });
-    expect(text(slipButton(el))).toBe("Print payment slip");
-    expect(slipButton(el)!.disabled).toBe(false);
-    expect(text(root(el).querySelector('[role="alert"]'))).toBe(
-      "Payment received, but the payment slip could not print.",
-    );
-  });
+  it.each([
+    ["en", (): string => "Print payment slip", (): string => "The payment slip could not print."],
+    ["es", (): string => t("payment_slip.request"), (): string => t("payment_slip.print_failed")],
+  ] as const)(
+    "in %s, says the slip could not print on the refusal line above the buttons and keeps the slip link",
+    async (locale, link, refusal) => {
+      setLocale(locale);
+      const printed: string[] = [];
+      const el = await mount({ slip: { print: () => printed.push("slip"), state: "failed" } });
+      const alerts = [...root(el).querySelectorAll('[role="alert"]')];
+      expect(alerts.map(text)).toEqual([refusal()]);
+      const line = alerts[0]!;
+      expect(line.classList.contains("form-message")).toBe(true);
+      expect(line.closest('[slot="link"]')).toBeNull();
+      expect(line.parentElement!.localName).toBe("wt-foot-button-bar");
+      expect(getComputedStyle(line).textAlign).toBe("start");
+      expect(getComputedStyle(line).color).toBe(tokenColour(root(el), "--wt-color-danger"));
+      const next = root(el).querySelector("[data-pay-next]")!;
+      expect(line.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(text(root(el).querySelector('[slot="link"]'))).toBe(link());
+      expect(slipButton(el)!.disabled).toBe(false);
+      slipButton(el)!.shadowRoot!.querySelector("button")!.click();
+      expect(printed).toEqual(["slip"]);
+    },
+  );
 
   it("offers no slip when the host gives none", async () => {
     const el = await mount();

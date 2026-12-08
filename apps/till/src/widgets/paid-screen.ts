@@ -1,6 +1,12 @@
 import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, type WtButton, type WtTopBar } from "@waitron/ui";
+import {
+  baseStyles,
+  formMessage,
+  formMessageStyles,
+  type WtButton,
+  type WtTopBar,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-amount-block.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
@@ -28,11 +34,6 @@ function slipLink(action: PaymentSlipAction | null) {
       @click=${action.print}
       >${t("payment_slip.request")}</wt-button
     >
-    ${
-      action.state === "failed"
-        ? html`<p role="alert">${t("payment_slip.capture_failed")}</p>`
-        : nothing
-    }
   </div>`;
 }
 
@@ -46,6 +47,7 @@ export class TillPaidScreen extends LitElement {
   static override styles = [
     baseStyles,
     largeSuccessMarkStyles,
+    formMessageStyles,
     css`
       .large-success-mark {
         margin: var(--wt-space-6) auto 0;
@@ -142,21 +144,13 @@ export class TillPaidScreen extends LitElement {
         justify-items: center;
       }
 
-      .slip-printed,
-      [role="alert"] {
+      .slip-printed {
         margin: 0;
         text-align: center;
-      }
-
-      .slip-printed {
         display: grid;
         place-items: center;
         min-block-size: var(--wt-tap-min);
         color: var(--wt-color-text-muted);
-      }
-
-      [role="alert"] {
-        color: var(--wt-color-danger);
       }
 
       @media ${unsafeCSS(LANDSCAPE_PHONE)} {
@@ -183,7 +177,8 @@ export class TillPaidScreen extends LitElement {
           flex: 1 1 0;
         }
 
-        slot[name="message"]::slotted(*) {
+        slot[name="message"]::slotted(*),
+        .form-message {
           flex-basis: 100%;
         }
       }
@@ -272,6 +267,7 @@ export class TillPaidScreen extends LitElement {
       </div>
       <wt-foot-button-bar slot="footer" layout=${sideways ? "row" : nothing}>
         <slot name="message"></slot>
+        ${this.slip?.state === "failed" ? formMessage(t("payment_slip.print_failed")) : nothing}
         ${mainLast(
           sideways,
           next,
