@@ -599,6 +599,14 @@ at or above zero with no such reversal (`:115-121`); Task 2a.1 widens it, and th
 beside it, for lines that name no receipt row. What stays: the split must add up to the
 correction's total (`:119`) and the restated split to the restated total.
 
+_2026-12-08, PR 2a-i's review: the sentence above on rounding does not describe the pricing an unpaid
+bill is issued with. `rateLines` (`packages/menu/src/pricing.ts:225-267`) takes each rate's tax as its
+lines' gross less their base, so at each rate fresh minus last equals the change lines' gross: the
+€10.05 + €3.05 case holds with a €3.35 dish (base €3.05, tax €0.30), and core checks a supplied split's
+base and gross against the lines at every rate. `rateLines` moves a cent of base onto the line furthest
+from zero (`:249-259`), which can be a row already on the receipt; Task 2a.4a's tests should cover a
+close where it does._
+
 Then `recordCorrection` (`packages/core/src/record-correction.ts:197`), authorised by the reopening
 (below), decides: above zero → substitution naming the latest version, unless an earlier correction
 was by differences (§6 D1); zero → to zero by differences.
