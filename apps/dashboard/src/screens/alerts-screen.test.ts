@@ -709,7 +709,7 @@ describe("the open alerts at phone width", () => {
 
   // This table's actions column holds a plain button rather than a row menu.
   it.each(["en-GB", "es-ES"])(
-    "keeps every open alert's action button on screen and uncovered while the other columns scroll sideways (390 px, %s)",
+    "keeps every open alert's action button on screen and uncovered while the other columns scroll sideways (320 px, %s)",
     async (locale) => {
       const width = window.innerWidth,
         height = window.innerHeight;
@@ -717,8 +717,8 @@ describe("the open alerts at phone width", () => {
       vi.setSystemTime(new Date("2026-09-15T12:00:00Z"));
       try {
         setLocale(locale);
-        await page.viewport(390, 844);
-        expect(window.innerWidth).toBe(390);
+        await page.viewport(320, 844);
+        expect(window.innerWidth).toBe(320);
         const api = stubApi({
           listAlerts: vi.fn().mockResolvedValue({ visible: true, alerts: [long, open, ongoing] }),
         });
@@ -796,6 +796,7 @@ describe("the open alerts at phone width", () => {
         );
         const box = scroll.getBoundingClientRect();
         const heldRow = rows(el, "open-alerts-table")[1]!;
+        window.scrollBy(0, heldRow.getBoundingClientRect().top - 100);
         const actions = [
           ...heldRow.querySelectorAll("[data-test=alert-handle], [data-test=alert-go-to]"),
         ];
@@ -811,6 +812,7 @@ describe("the open alerts at phone width", () => {
           expect(hit, `${name} is covered`).toBe(action);
         }
       } finally {
+        window.scrollTo(0, 0);
         setLocale(before);
         await page.viewport(width, height);
       }
