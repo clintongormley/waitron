@@ -5936,7 +5936,7 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
   it("is named for the dish, and Back reopens the dish's ⋮ sheet", async () => {
     const el = await openSentDiscount();
     expect(dialog(el)).toBeNull();
-    expect(sheet(el)!.backLabel).toBe("Wine");
+    expect(sheet(el)!.backLabel).toBe("1 Wine");
     expect(sheet(el)!.anchor).toBe(
       sentPanel(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]"),
     );
@@ -5945,6 +5945,26 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
     await flush(el);
     expect(sheet(el)).toBeNull();
     await expect.poll(() => dishSheetOpen(el)).toBe(true);
+    expect(
+      sentPanel(el).shadowRoot!.querySelector("[data-sent-facts]")!.getAttribute("heading"),
+    ).toBe("1 Wine");
+  });
+
+  it("names a weighed dish's Back bare", async () => {
+    const el = await openSentDiscount({
+      getTabLines: vi.fn().mockResolvedValue({
+        lines: [{ ...wine, quantity: "2.000", unitPrecision: 3 }],
+        revision: 6,
+      }),
+      readCurrentOrders: vi.fn().mockResolvedValue(
+        current({
+          groups: [],
+          reminder: null,
+          ungrouped: [row("line-1", "Wine", "2.000", { netAmount: "30.00" })],
+        }),
+      ),
+    });
+    expect(sheet(el)!.backLabel).toBe("Wine");
   });
 
   it("applies a one-tap Free on the preview's return when the preview adds no fact, sending no oneTap", async () => {

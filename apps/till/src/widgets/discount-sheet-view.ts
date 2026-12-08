@@ -2,7 +2,9 @@ import { html, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { Adjusting } from "../state/bill-windows.js";
+import { wholePortions } from "../state/discount-answers.js";
 import "./discount-sheet.js";
+import { quantityText } from "./dish-format.js";
 import { sentDishStep } from "./sent-dish-step.js";
 import { type ApproverRefusal } from "./supervisor-override-dialog.js";
 import "./supervisor-override-dialog.js";
@@ -26,6 +28,13 @@ export interface DiscountSheetView {
   approverCancel: (event: Event) => void;
 }
 
+/** The dish's ⋮ sheet's heading, which Back returns to. */
+function dishSheetHeading({ target }: Adjusting): string {
+  const n =
+    target.extra === true || target.weighed === true ? null : wholePortions(target.quantity);
+  return n === null ? target.name : `${quantityText(n)} ${target.name}`;
+}
+
 /** Discount… for a table's sent dish, as a step sheet where the dish's ⋮ sheet was, whose Back
  * reopens that sheet, with the PIN window over it. */
 export function discountSheetView(view: DiscountSheetView): TemplateResult {
@@ -41,7 +50,7 @@ export function discountSheetView(view: DiscountSheetView): TemplateResult {
       .anchor=${step.anchor}
       .floor=${step.floor}
       .clear=${step.clear}
-      back-label=${open.target.name}
+      back-label=${dishSheetHeading(open)}
       .target=${open.target}
       .reasons=${open.reasons}
       .preview=${open.preview}
