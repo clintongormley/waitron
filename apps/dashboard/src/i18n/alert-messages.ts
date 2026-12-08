@@ -1,6 +1,4 @@
-// The alert catalogue has English and Spanish for every code. `{name}` slots are filled from the alert's
-// params; `AlertMessageTable` in `@waitron/dashboard-kit` lists the slot kinds. Kept free of imports
-// so the root guard (`scripts/alert-codes.test.ts`) can load it.
+// Kept free of imports so the root guard (`scripts/alert-codes.test.ts`) can load it.
 
 // An open payment incident swallows later detections for the same till and code, so its figures
 // are from when it was raised, and a bill payment's alert may stand for more than one payment.
@@ -451,6 +449,7 @@ export const ALERT_MESSAGES: Readonly<
     en: "The card amount differs.",
     es: "El importe de la tarjeta no coincide.",
     "ca-ES": "L’import de la targeta no coincideix.",
+    "ca-ES-valencia": "L’import de la targeta no coincidix.",
     items: {
       param: "payments",
       en: "Order {orderNumber}, {provider:card_provider} {externalRef} (Waitron {paymentRef}): Waitron requested {requestedAmount:money}; the card provider reported {reportedAmount:money}.",
@@ -473,8 +472,8 @@ export const ALERT_MESSAGES: Readonly<
   "payment.bill_settle_failed": {
     en: `A card payment of {amount:money} towards a bill was charged, but Waitron could not record it or issue the bill's invoice. Until it is recorded, the bill cannot be invoiced and what it charges cannot be changed. Waitron tries again by itself; to try now, open Check card payments in Sales and tax and, under Bill payments and refunds awaiting a card provider, press Check with provider. If recording keeps failing, this is a fault in Waitron or this box. Keep the order and payment details. Do not charge the card again.${MORE_EN}`,
     es: `Se cobró con tarjeta un pago de {amount:money} a cuenta de una cuenta, pero Waitron no ha podido registrarlo ni emitir la factura de la cuenta. Hasta que se registre, la cuenta no se puede facturar y no se puede cambiar su importe. Waitron lo vuelve a intentar por sí solo; para intentarlo ya, abre Comprobar pagos con tarjeta en Ventas e impuestos y, en Pagos de cuentas y devoluciones pendientes del proveedor de tarjetas, pulsa Consultar al proveedor. Si el registro sigue fallando, es un fallo de Waitron o de este servidor. Conserva los datos del pedido y del cobro. No vuelvas a cobrar la tarjeta.${MORE_ES}`,
-    "ca-ES": `S’ha fet un cobrament amb targeta de {amount:money} per pagar un compte, però Waitron no ha pogut registrar el pagament ni emetre la factura del compte. Fins que es registri, no es pot facturar el compte ni canviar-ne l’import. Waitron ho torna a intentar automàticament. Per comprovar-ho ara, obre «Comprova els pagaments amb targeta» dins de «Vendes i impostos» i prem «Comprova amb el proveïdor» a «Pagaments i devolucions de comptes pendents del proveïdor». Si el registre continua fallant, hi ha un problema amb Waitron o amb el servidor. Conserva les dades de la comanda i del pagament. No tornis a cobrar la targeta.${MORE_CA}`,
-    "ca-ES-valencia": `S’ha fet un cobrament amb targeta de {amount:money} per pagar un compte, però Waitron no ha pogut registrar el pagament ni emetre la factura del compte. Fins que es registre, no es pot facturar el compte ni canviar-ne l’import. Waitron ho torna a intentar automàticament. Per comprovar-ho ara, obri «Comprova els pagaments amb targeta» dins de «Vendes i impostos» i prem «Comprova amb el proveïdor» a «Pagaments i devolucions de comptes pendents del proveïdor». Si el registre continua fallant, hi ha un problema amb Waitron o amb el servidor. Conserva les dades de la comanda i del pagament. No tornes a cobrar la targeta.${MORE_CA}`,
+    "ca-ES": `S’ha fet un cobrament amb targeta de {amount:money} per pagar un compte, però Waitron no ha pogut registrar el pagament ni emetre la factura del compte. Fins que es registri, no es pot facturar el compte ni canviar-ne l’import. Waitron ho torna a intentar automàticament. Per tornar-ho a intentar ara, obre «Comprova els pagaments amb targeta» dins de «Vendes i impostos» i prem «Comprova amb el proveïdor» a «Pagaments i devolucions de comptes pendents del proveïdor». Si el registre continua fallant, hi ha un problema amb Waitron o amb aquest servidor. Conserva les dades de la comanda i del pagament. No tornis a cobrar la targeta.${MORE_CA}`,
+    "ca-ES-valencia": `S’ha fet un cobrament amb targeta de {amount:money} per pagar un compte, però Waitron no ha pogut registrar el pagament ni emetre la factura del compte. Fins que es registre, no es pot facturar el compte ni canviar-ne l’import. Waitron ho torna a intentar automàticament. Per tornar-ho a intentar ara, obri «Comprova els pagaments amb targeta» dins de «Vendes i impostos» i prem «Comprova amb el proveïdor» a «Pagaments i devolucions de comptes pendents del proveïdor». Si el registre continua fallant, hi ha un problema amb Waitron o amb este servidor. Conserva les dades de la comanda i del pagament. No tornes a cobrar la targeta.${MORE_CA}`,
   },
   "payment.tender_refund_unresolved": {
     en: `A card refund of {amount:money} has been waiting for over an hour for the card provider to show what happened. Check the refund in the provider's own dashboard, and record the outcome it confirms. The original invoice is unchanged.${MORE_EN}`,
@@ -490,7 +489,7 @@ export const ALERT_MESSAGES: Readonly<
   "payment.refund_outcome_conflict": {
     en: `The card provider shows a refund of {amount:money} as made, which Waitron had already recorded as not made. Waitron has changed nothing: the money went back to the payer, so check the bill's payments against the provider's own dashboard.${MORE_EN}`,
     es: `El proveedor de pagos muestra como hecha una devolución de {amount:money} que Waitron ya había registrado como no hecha. Waitron no ha cambiado nada: el dinero se devolvió al cliente, así que revisa los pagos de la cuenta en el panel del proveedor.${MORE_ES}`,
-    "ca-ES": `El proveïdor indica que s’ha fet una devolució de {amount:money} que Waitron havia registrat com a no feta. Waitron no ha canviat el registre. Els diners s’han retornat a qui va pagar. Compara els pagaments del compte amb els del tauler del proveïdor.${MORE_CA}`,
+    "ca-ES": `El proveïdor indica que s’ha fet una devolució de {amount:money} que Waitron havia registrat com a no feta. Waitron no ha canviat res. Els diners s’han retornat a qui va pagar. Compara els pagaments del compte amb els del tauler del proveïdor.${MORE_CA}`,
   },
   "payment.refund_unresolved": {
     en: `A card refund of {amount:money} has been waiting for over an hour for the card provider to show what happened. Until then its bill cannot take payments or be invoiced, and what it charges cannot be changed.${MORE_EN}`,
