@@ -4,10 +4,10 @@ import { equipmentTakeover } from "../widgets/equipment-dialog.js";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
-import { ChangeObserver, baseStyles, subscribeMediaServer } from "@waitron/ui";
+import { ChangeObserver, baseStyles, printerDetail, subscribeMediaServer } from "@waitron/ui";
 import { resolveSnapshotText } from "@waitron/shared";
 import { codeMessage } from "../i18n/codes.js";
-import { fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import {
   deliversAsFullInvoice,
   isCorrectiveFullInvoice,
@@ -382,7 +382,11 @@ export class TillTicketView extends LitElement {
         : null;
     const paperOption = (item: EquipmentItem) => ({
       value: item.id,
-      label: `${item.name} · ${item.kind === "a4" ? "A4" : t("invoice.receipt_paper")}`,
+      label: item.name,
+      trailing: printerDetail(currentLocale(), {
+        paper: item.kind === "a4" ? "a4" : "receipt",
+        state: item.available === false ? "switched_off" : item.heldBy ? "busy" : undefined,
+      }),
     });
     const attempt = this.deliveries?.actions.print ? undefined : this.deliveries?.current;
     const usedA4 =

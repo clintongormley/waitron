@@ -167,6 +167,22 @@ it("prints on the printer and in the language chosen, then closes", async () => 
   });
 });
 
+it("names each printer plainly with its paper in grey, in Spanish too", async () => {
+  setLocale("es-ES");
+  const { box } = await opened({
+    printers: printAgainPrinters(roleOf("receipt", terrace, [terrace, bar]), true, [
+      { id: "office", name: "Office", kind: "a4" },
+    ]),
+    languages: ["es-ES"],
+    defaultLanguage: "es-ES",
+  });
+  expect(box("printerId")!.options.map((option) => [option.label, option.trailing])).toEqual([
+    ["Terrace", "papel de ticket"],
+    ["Bar", "papel de ticket"],
+    ["Office", "A4"],
+  ]);
+});
+
 it("prints a full invoice on an A4 printer whole, with no language", async () => {
   const { print, box, button } = await opened({
     printers: printAgainPrinters(roleOf("receipt", terrace, [terrace]), true, [
@@ -175,9 +191,9 @@ it("prints a full invoice on an A4 printer whole, with no language", async () =>
     languages: ["es-ES", "en-GB"],
     defaultLanguage: "en-GB",
   });
-  expect(box("printerId")!.options.map((option) => option.label)).toEqual([
-    "Terrace",
-    "Office · A4",
+  expect(box("printerId")!.options.map((option) => [option.label, option.trailing])).toEqual([
+    ["Terrace", "receipt paper"],
+    ["Office", "A4"],
   ]);
   await chooseOption(box("printerId")!, "office");
   expect(box("language")).toBeNull();

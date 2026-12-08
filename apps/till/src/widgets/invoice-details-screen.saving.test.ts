@@ -160,8 +160,8 @@ describe("till-invoice-details-screen delivery choice", () => {
   });
 
   it.each([
-    ["en", "Receipt printer", "Office HP (A4)", "Printer", "Send the invoice"],
-    ["es-ES", "Impresora de tickets", "Office HP (A4)", "Impresora", "Enviar la factura"],
+    ["en", "Receipt printer", "Office HP", "Printer", "Send the invoice"],
+    ["es-ES", "Impresora de tickets", "Office HP", "Impresora", "Enviar la factura"],
   ])(
     "offers both printers with A4 selected under Send the invoice in %s",
     async (locale, receipt, a4, label, heading) => {
@@ -174,10 +174,14 @@ describe("till-invoice-details-screen delivery choice", () => {
       const field = printerField(el)!;
       expect(field.label).toBe(label);
       expect(
-        field.options.map((option) => [option.value, option.valueLabel ?? option.label]),
+        field.options.map((option) => [
+          option.value,
+          option.valueLabel ?? option.label,
+          option.trailing,
+        ]),
       ).toEqual([
-        ["a4", a4],
-        ["receipt", receipt],
+        ["a4", a4, "A4"],
+        ["receipt", receipt, undefined],
       ]);
       expect(field.value).toBe("a4");
     },
@@ -274,7 +278,11 @@ describe("till-invoice-details-screen delivery choice", () => {
 
 describe("till-invoice-details-screen keeps a saved delivery it does not offer", () => {
   const optionValues = (el: TillInvoiceDetailsScreen) =>
-    printerField(el)!.options.map((option) => [option.value, option.valueLabel ?? option.label]);
+    printerField(el)!.options.map((option) => [
+      option.value,
+      option.valueLabel ?? option.label,
+      ...(option.trailing === undefined ? [] : [option.trailing]),
+    ]);
 
   it("shows no field and sends a saved receipt printer choice back unchanged", async () => {
     const { el } = await mountWidget<TillInvoiceDetailsScreen>("till-invoice-details-screen", {
@@ -318,7 +326,7 @@ describe("till-invoice-details-screen keeps a saved delivery it does not offer",
     });
     const sent = confirmations(el);
     expect(optionValues(el)).toEqual([
-      ["a4", "Office HP (A4)"],
+      ["a4", "Office HP", "A4"],
       ["receipt", "Receipt printer"],
       ["saved", "Saved choice: email"],
     ]);
@@ -346,7 +354,7 @@ describe("till-invoice-details-screen keeps a saved delivery it does not offer",
     await el.updateComplete;
     expect(invoiceDeliveryShown(el)).toBe("a4");
     expect(optionValues(el)).toEqual([
-      ["a4", "New HP (A4)"],
+      ["a4", "New HP", "A4"],
       ["receipt", "Receipt printer"],
     ]);
     el.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]")!.click();
@@ -426,10 +434,14 @@ describe("till-invoice-details-screen email delivery", () => {
         ["email", option],
       ]);
       expect(
-        printerField(el)!.options.map((entry) => [entry.value, entry.valueLabel ?? entry.label]),
+        printerField(el)!.options.map((entry) => [
+          entry.value,
+          entry.valueLabel ?? entry.label,
+          entry.trailing,
+        ]),
       ).toEqual([
-        ["a4", t("invoice.printer_a4").replace("{printer}", "Office HP")],
-        ["receipt", t("invoice.delivery_receipt")],
+        ["a4", "Office HP", "A4"],
+        ["receipt", t("invoice.delivery_receipt"), undefined],
       ]);
       expect(emailField(el)).toBeNull();
       await chooseInvoiceDelivery(el, "email");

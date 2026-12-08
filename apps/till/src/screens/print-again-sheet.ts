@@ -9,7 +9,7 @@ import {
 } from "lit";
 import { live } from "lit/directives/live.js";
 import { languageDisplayName } from "@waitron/shared";
-import type { WtRowActions } from "@waitron/ui";
+import { printerDetail, type WtRowActions } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -337,7 +337,6 @@ export class PrintAgainSheet {
     if (!view.printers.some((each) => each.id === this.#printerId))
       this.#printerId = view.printers[0]?.id ?? "";
     const printer = view.printers.find((each) => each.id === this.#printerId);
-    const mixed = view.printers.some((each) => each.a4);
     return html`<wt-row-actions
       class="print-again"
       panel
@@ -374,10 +373,8 @@ export class PrintAgainSheet {
                 .value=${live(this.#printerId)}
                 .options=${view.printers.map((each) => ({
                   value: each.id,
-                  label:
-                    mixed && each.a4
-                      ? fill(t("equipment.option_a4"), { item: each.name })
-                      : each.name,
+                  label: each.name,
+                  trailing: printerDetail(currentLocale(), { paper: each.a4 ? "a4" : "receipt" }),
                 }))}
                 @wt-change=${(event: CustomEvent<{ value: string }>) => {
                   event.stopPropagation();

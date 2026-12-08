@@ -417,7 +417,11 @@ describe("Change", () => {
     const { el } = await mount(answering({ ...A4, default: null }));
     await openSheet(el);
     const field = inSheet<WtCombobox>(el, "wt-combobox[name=delivery]")!;
-    expect((await shownOptions(field))[0]).toBe("Receipt printer Bar");
+    expect((await shownOptions(field))[0]).toBe("Bar receipt paper");
+    expect(field.options.slice(0, 2).map((option) => [option.label, option.trailing])).toEqual([
+      ["Bar", "receipt paper"],
+      ["Office", "A4"],
+    ]);
     expect(field.value).toBe("print:bar");
   });
 
@@ -462,9 +466,10 @@ describe("Change", () => {
     await openSheet(el);
     const field = inSheet<WtCombobox>(el, "wt-combobox[name=delivery]")!;
     expect(await shownOptions(field)).toEqual(
-      ["Zeta", "Alley", "beta", "Kitchen"].map((name) =>
-        es["give_back.corrective_receipt_on"].replace("{printer}", name),
-      ),
+      ["Zeta", "Alley", "beta", "Kitchen"].map((name) => `${name} papel de ticket`),
+    );
+    expect(field.options.map((option) => [option.label, option.trailing])).toEqual(
+      ["Zeta", "Alley", "beta", "Kitchen"].map((name) => [name, "papel de ticket"]),
     );
   });
 

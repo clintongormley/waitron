@@ -9,13 +9,19 @@ import {
   saveActionState,
   submitOnEnter,
 } from "@waitron/ui";
-import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
+import {
+  printerDetail,
+  type DraftScope,
+  type LeaveCoordinator,
+  type LeaveReason,
+  type WtDialog,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { trackDialog } from "./track-dialog.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { byDefaultThenName } from "../state/printer-order.js";
 import type {
@@ -414,10 +420,10 @@ export class TillCorrectiveSheet extends LitElement {
     return [
       ...this.#printers().map((printer) => ({
         value: `print:${printer.id}`,
-        label: (printer.kind === "a4"
-          ? t("invoice.delivery_a4_on")
-          : t("give_back.corrective_receipt_on")
-        ).replace("{printer}", () => printer.name),
+        label: printer.name,
+        trailing: printerDetail(currentLocale(), {
+          paper: printer.kind === "a4" ? "a4" : "receipt",
+        }),
       })),
       ...(this.choice.emailAvailable
         ? [{ value: "email", label: t("invoice.delivery_email") }]

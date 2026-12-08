@@ -1846,6 +1846,9 @@ words are English, Spanish and Catalan (Valencian uses the Catalan words): "58 m
 "A4" in every language; "Letter", "receipt paper", "busy" and "switched off" in English.
 An Inherit row for a printer puts the followed printer's `printerDetail` in `trailing` the same
 way, and the closed field shows it after the `valueLabel`.
+On the till, the paid bill's printer choice, Print again, the full invoice's Printer list (closed
+as the name with its paper in grey, not "(A4)") and the corrective invoice's delivery list draw
+their printer rows this way.
 
 #### Hints
 

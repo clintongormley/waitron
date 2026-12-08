@@ -1,4 +1,5 @@
-import { t } from "../i18n/t.js";
+import { printerDetail } from "@waitron/ui";
+import { currentLocale, t } from "../i18n/t.js";
 import type {
   InvoiceDeliveryChoice,
   InvoiceDeliveryOptions,
@@ -38,8 +39,8 @@ export function printerRow(printer: InvoicePrinterChoice): string {
   return printer.own === "invoice" && printer.kind === "a4" ? OWN_A4 : printer.id;
 }
 
-/** Under its heading, each A4 printer by name, closed as "{name} (A4)"; then each receipt
- * printer by name, closed as "{name} (receipt)", or receipt paper. */
+/** Under its heading, each A4 printer by name, then each receipt printer by name, or receipt
+ * paper; each printer's paper follows its name in grey, open and closed. */
 export function invoicePrinterOptions(
   options: InvoiceDeliveryOptions | null,
 ): InvoicePrinterOption[] {
@@ -53,14 +54,14 @@ export function invoicePrinterOptions(
       value: printerRow(printer),
       label: printer.name,
       group: a4,
-      valueLabel: t("invoice.printer_a4").replace("{printer}", () => printer.name),
+      trailing: printerDetail(currentLocale(), { paper: "a4" }),
       ...(printer.own === "invoice" ? { description: own } : {}),
     })),
     ...receiptPrinters(options).map((printer) => ({
       value: printer.id,
       label: printer.name,
       group: receipts,
-      valueLabel: t("invoice.printer_receipt").replace("{printer}", () => printer.name),
+      trailing: printerDetail(currentLocale(), { paper: "receipt" }),
       ...(printer.own === "invoice" ? { description: own } : {}),
       ...(printer.own === "receipt" ? { description: ownReceipt } : {}),
     })),

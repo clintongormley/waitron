@@ -515,8 +515,8 @@ it.each(["receipt", "a4"] as const)(
     const printer = ticket(el).shadowRoot!.querySelector<WtCombobox>(
       "wt-combobox[name=printerId]",
     )!;
-    expect(printer.options.map((option) => option.label)).toEqual([
-      kind === "a4" ? "Invoice desk · A4" : "Invoice desk",
+    expect(printer.options.map((option) => [option.label, option.trailing])).toEqual([
+      ["Invoice desk", kind === "a4" ? "A4" : "receipt paper"],
     ]);
     await userEvent.click(ticket(el).shadowRoot!.querySelector<HTMLElement>("[data-print-again]")!);
     await flush(el);

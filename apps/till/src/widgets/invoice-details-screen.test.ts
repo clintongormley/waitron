@@ -232,6 +232,11 @@ describe("till-invoice-details-screen's printer list", () => {
     named<HTMLElementTagNameMap["wt-combobox"]>(el, "printer")!;
   const closedText = (el: TillInvoiceDetailsScreen) =>
     printerField(el).shadowRoot!.querySelector(".value")!.textContent!.trim();
+  /** The closed field as drawn: the printer's name, then its paper in grey. */
+  const closedLine = (el: TillInvoiceDetailsScreen) => [
+    closedText(el),
+    printerField(el).shadowRoot!.querySelector(".trigger .option-trailing")?.textContent!.trim(),
+  ];
 
   /** Opens Printer and reads it as drawn: each heading with its rows' label and second line. */
   async function openList(el: TillInvoiceDetailsScreen) {
@@ -328,10 +333,10 @@ describe("till-invoice-details-screen's printer list", () => {
     },
   );
 
-  it("starts on its own A4 invoice printer and reads it closed as its name and (A4)", async () => {
+  it("starts on its own A4 invoice printer and reads it closed as its name and its paper", async () => {
     const el = await mount({ deliveryOptions: listed });
     expect(printerField(el).value).toBe("a4");
-    expect(closedText(el)).toBe("Office (A4)");
+    expect(closedLine(el)).toEqual(["Office", "A4"]);
   });
 
   it("starts on the receipt printer when its invoice printer is not an A4, still listing the profile's A4s", async () => {
@@ -351,7 +356,7 @@ describe("till-invoice-details-screen's printer list", () => {
     const sent = confirmations(el);
     await fillValid(el);
     await choose(el, "printer", "pp-annex");
-    expect(closedText(el)).toBe("Annex (A4)");
+    expect(closedLine(el)).toEqual(["Annex", "A4"]);
     saveButton(el).click();
     await el.updateComplete;
     expect(sent.map((detail) => detail.delivery)).toEqual([
@@ -366,7 +371,7 @@ describe("till-invoice-details-screen's printer list", () => {
       savedDelivery: { medium: "a4", pagePrinterId: "pp-cellar" },
     });
     expect(printerField(kept).value).toBe("pp-cellar");
-    expect(closedText(kept)).toBe("Cellar (A4)");
+    expect(closedLine(kept)).toEqual(["Cellar", "A4"]);
     cleanupWidgets();
     const gone = await mount({
       deliveryOptions: listed,
@@ -384,7 +389,7 @@ describe("till-invoice-details-screen's printer list", () => {
       savedDelivery: { medium: "a4", pagePrinterId: "pp-cellar", deviceId: "phone" },
     });
     expect(printerField(elsewhere).value).toBe("a4");
-    expect(closedText(elsewhere)).toBe("Office (A4)");
+    expect(closedLine(elsewhere)).toEqual(["Office", "A4"]);
     cleanupWidgets();
     const here = await mount({
       deliveryOptions: options,
@@ -499,16 +504,16 @@ describe("till-invoice-details-screen's printer list", () => {
         },
       ]);
       expect(printerField(el).value).toBe("p-bar");
-      expect(closedText(el)).toBe("Bar (receipt)");
+      expect(closedLine(el)).toEqual(["Bar", "receipt paper"]);
     });
 
-    it("starts on its own receipt printer with no invoice printer of its own, closed as its name and (ticket) in Spanish", async () => {
+    it("starts on its own receipt printer with no invoice printer of its own, closed as its name and its paper in Spanish", async () => {
       const previous = currentLocale();
       setLocale("es");
       try {
         const el = await mount({ deliveryOptions: receiptOnly });
         expect(printerField(el).value).toBe("p-terrace");
-        expect(closedText(el)).toBe("Terrace (ticket)");
+        expect(closedLine(el)).toEqual(["Terrace", "papel de ticket"]);
       } finally {
         setLocale(previous);
       }
@@ -519,7 +524,7 @@ describe("till-invoice-details-screen's printer list", () => {
       const sent = confirmations(el);
       await fillValid(el);
       await choose(el, "printer", "p-bar");
-      expect(closedText(el)).toBe("Bar (receipt)");
+      expect(closedLine(el)).toEqual(["Bar", "receipt paper"]);
       saveButton(el).click();
       await el.updateComplete;
       await choose(el, "printer", "p-terrace");
@@ -538,7 +543,7 @@ describe("till-invoice-details-screen's printer list", () => {
         savedDelivery: { medium: "receipt", printerId: "p-bar", deviceId: "phone" },
       });
       expect(printerField(el).value).toBe("p-bar");
-      expect(closedText(el)).toBe("Bar (receipt)");
+      expect(closedLine(el)).toEqual(["Bar", "receipt paper"]);
     });
 
     it.each([

@@ -142,6 +142,24 @@ it("keeps the chosen send when given an equal but new printer list", async () =>
   expect(el.check()?.send).toEqual({ by: "email", address: "ana@example.com" });
 });
 
+it("shows each printer's grey paper, and redraws when only the paper changes", async () => {
+  const printerField = (el: WtInvoiceRecipientFields) =>
+    el.querySelector<HTMLElement & { options: { value: string; trailing?: string }[] }>(
+      "[name=printer]",
+    )!;
+  const el = await mount({
+    send: { by: "print", printer: "office" },
+    printers: [{ value: "office", label: "Office HP", trailing: "A4" }],
+  });
+  expect(printerField(el).options[0]).toMatchObject({ label: "Office HP", trailing: "A4" });
+  el.printers = [{ value: "office", label: "Office HP", trailing: "receipt paper" }];
+  await el.updateComplete;
+  expect(printerField(el).options[0]).toMatchObject({
+    label: "Office HP",
+    trailing: "receipt paper",
+  });
+});
+
 it("stays quiet when given a new empty printer list with nothing offered", async () => {
   const el = await mount({ printers: [], emailOffered: false, offerSend: false });
   const changes = vi.fn();
