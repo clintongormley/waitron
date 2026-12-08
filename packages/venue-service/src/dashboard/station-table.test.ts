@@ -72,16 +72,17 @@ it("activates a station row with the station to edit", async () => {
       button.getAttribute("aria-label"),
     ),
   ).toEqual(["Edit station: Bar", "Edit station: Grill"]);
+  const opener = table(el)!.querySelector(".row-activate")!;
   const edits: unknown[] = [];
   el.parentElement!.addEventListener("station-edit", (event) => {
     edits.push((event as CustomEvent).detail);
   });
   await userEvent.click(table(el)!.querySelector("tbody tr td")!);
-  expect(edits).toEqual([{ station: bar }]);
+  expect(edits).toEqual([{ station: bar, opener }]);
   el.disabled = true;
   await el.updateComplete;
   await userEvent.click(table(el)!.querySelector("tbody tr td")!);
-  expect(edits).toEqual([{ station: bar }]);
+  expect(edits).toEqual([{ station: bar, opener }]);
 });
 it("puts the row menu in its own Actions column, pinned to the end, without a grip", async () => {
   const el = await mount();
