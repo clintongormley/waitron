@@ -21,11 +21,10 @@ import type {
   LeaveReason,
   WtDialog,
 } from "@waitron/ui";
-import type { OptionSelection, OptionSnapshot, ProductAllergens } from "@waitron/shared";
+import type { ProductAllergens } from "@waitron/shared";
 import { compareDecimal, decimal, formatMoney, PORTIONS_AT_ONCE } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { lineGross, offeredListsOf, productAsVariant, quantityLabel } from "../state/order-line.js";
-import { optionSnapshotOf } from "../state/held-options.js";
 import { sameExtraSelections } from "../state/held-extras.js";
 import { allergensWithExtras } from "../state/party-allergy.js";
 import {
@@ -56,9 +55,22 @@ import {
   setMenuDishSubtitle,
 } from "./dish-options-panel.js";
 import type { LineSelection, OrderLine, SelectedExtra } from "../state/working-order.js";
-import type { OfferedExtraItem, OfferedExtrasList, OfferedOptionsList } from "../api/client.js";
+import type { OfferedExtraItem, OfferedExtrasList } from "../api/client.js";
 import type { TillCourse } from "../api/device-session-api.js";
 import type { TillProduct } from "../api/menu-api.js";
+import {
+  countOf,
+  filteredPicks,
+  listTotal,
+  listTotals,
+  offered,
+  pickKey,
+  selectedExtras,
+  selectedOptions,
+  selectedSnapshots,
+  stalePicks,
+  type ModifierPickerSelections,
+} from "./modifier-picker-selections.js";
 
 interface ModifierDraft {
   quantity: string;
@@ -85,15 +97,6 @@ export interface ModifierChangeDetail extends Pick<ModifierConfirmDetail, "quant
   changed: boolean;
   /** Whether {@link confirm} would save now. */
   savable: boolean;
-}
-
-/**
- * One pick's identity while the dialog is open. A product can be offered by two of a dish's lists at
- * two prices, so the list has to be part of the key: counting by product alone would make one
- * stepper move both rows.
- */
-function pickKey(listId: string, productId: string): string {
-  return `${listId}\u0000${productId}`;
 }
 
 /**
@@ -199,6 +202,11 @@ export class TillModifierPicker extends LitElement {
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
     (await this.#leave!.request({ scopes: [this], reason, proceed() {} })) === "proceeded";
 
+  get #selections(): ModifierPickerSelections {
+    const { product, initialSelections, inline, filters, picks, answers } = this;
+    return { product, initialSelections, inline, filters, picks, answers };
+  }
+
   #draft(): ModifierDraft {
     return {
       quantity: this.editedQuantity,
@@ -232,14 +240,14 @@ export class TillModifierPicker extends LitElement {
   override willUpdate(): void {
     this.#prepareDraft();
     if (this.initialSelections === undefined && !this.inline) {
-      const hidden = this.#filteredPicks();
+      const hidden = filteredPicks(this.#selections);
       if (hidden.length > 0)
         this.removedDefaults = [
           ...new Set([...this.removedDefaults, ...hidden.map((pick) => pick.name)]),
         ];
     }
-    const stale = this.#stalePicks();
-    const totals = this.#listTotals();
+    const stale = stalePicks(this.#selections);
+    const totals = listTotals(this.#selections);
     this.#checks = {
       stale,
       totals,
@@ -342,7 +350,7 @@ export class TillModifierPicker extends LitElement {
         : [],
     );
     this.variantId = this.#variants.find((variant) => variant.available)?.id ?? "";
-    for (const entry of this.#offered) {
+    for (const entry of offered(this.#selections)) {
       if (entry.kind === "options") {
         if (entry.defaultLabelId !== null) this.answers[entry.id] = entry.defaultLabelId;
         continue;
@@ -351,38 +359,6 @@ export class TillModifierPicker extends LitElement {
         if (item.preselected) this.picks[pickKey(entry.id, item.productId)] = 1;
       }
     }
-  }
-
-  #filteredPicks() {
-    return offeredListsOf(this.product).flatMap((entry) =>
-      entry.kind === "extras"
-        ? entry.items
-            .filter(
-              (item) =>
-                this.#countOf(entry.id, item.productId) > 0 &&
-                !allowsAllergenChoice(item.addAllergens, this.filters),
-            )
-            .map((item) => ({ listId: entry.id, productId: item.productId, name: item.name }))
-        : [],
-    );
-  }
-
-  /** The lists the till offers on this dish (`offeredListsOf`), in offer order. A product the till synthesised (a retrieved line
-   * with no live offer) carries none, and then the dialog has only its variants to ask about. */
-  get #offered() {
-    const entries = offeredListsOf(this.product);
-    return this.initialSelections !== undefined || this.inline
-      ? entries
-      : entries.map((entry) =>
-          entry.kind === "extras"
-            ? {
-                ...entry,
-                items: entry.items.filter((item) =>
-                  allowsAllergenChoice(item.addAllergens, this.filters),
-                ),
-              }
-            : entry,
-        );
   }
 
   get #variants() {
@@ -424,39 +400,6 @@ export class TillModifierPicker extends LitElement {
     ];
   }
 
-  #countOf(listId: string, productId: string): number {
-    return this.picks[pickKey(listId, productId)] ?? 0;
-  }
-
-  #listTotal(list: OfferedExtrasList): number {
-    return list.items.reduce((sum, item) => sum + this.#countOf(list.id, item.productId), 0);
-  }
-
-  /**
-   * Seeded picks the dish no longer offers — the list was withdrawn, or it dropped the product. They
-   * are not silently discarded: the dialog says so and Add stays shut, because dropping one would
-   * un-order something the kitchen may already have been told about.
-   */
-  #stalePicks(): SelectedExtra[] {
-    return (this.initialSelections?.extras ?? []).filter(
-      (extra) =>
-        !this.#offered.some(
-          (entry) =>
-            entry.kind === "extras" &&
-            entry.id === extra.listId &&
-            entry.items.some((item) => item.productId === extra.productId),
-        ),
-    );
-  }
-
-  #listTotals(): Map<string, number> {
-    const totals = new Map<string, number>();
-    for (const entry of this.#offered) {
-      if (entry.kind === "extras") totals.set(entry.id, this.#listTotal(entry));
-    }
-    return totals;
-  }
-
   /**
    * Whether Add may be enabled. Takes the stale picks and the per-list counts rather than deriving
    * them, so one render computes each once and shares it with the groups it draws.
@@ -469,7 +412,7 @@ export class TillModifierPicker extends LitElement {
     )
       return false;
     if (stale.length > 0 || this.removedDefaults.length > 0) return false;
-    return this.#offered.every((entry) => {
+    return offered(this.#selections).every((entry) => {
       if (entry.kind === "options")
         return entry.labels.some((label) => label.id === this.answers[entry.id]);
       const total = totals.get(entry.id) ?? 0;
@@ -479,7 +422,7 @@ export class TillModifierPicker extends LitElement {
         entry.items.every(
           (item) =>
             item.maxQuantity === null ||
-            this.#countOf(entry.id, item.productId) <= item.maxQuantity,
+            countOf(this.#selections, entry.id, item.productId) <= item.maxQuantity,
         )
       );
     });
@@ -496,8 +439,10 @@ export class TillModifierPicker extends LitElement {
       ...(this.readOnly
         ? (this.initialSelections?.extras ?? [])
         : [
-            ...this.#selectedExtras(),
-            ...stale.filter((extra) => this.#countOf(extra.listId, extra.productId) > 0),
+            ...selectedExtras(this.#selections),
+            ...stale.filter(
+              (extra) => countOf(this.#selections, extra.listId, extra.productId) > 0,
+            ),
           ]),
       ...(this.retainedExtras ?? []).flatMap(({ listId, productId, ...rest }) =>
         listId === null || productId === null ? [] : [{ ...rest, listId, productId }],
@@ -519,58 +464,11 @@ export class TillModifierPicker extends LitElement {
     };
   }
 
-  #selectedExtras(): SelectedExtra[] {
-    return this.#offered.flatMap((entry) =>
-      entry.kind === "extras"
-        ? entry.items.flatMap((item): SelectedExtra[] => {
-            const quantity = this.#countOf(entry.id, item.productId);
-            return quantity < 1
-              ? []
-              : [
-                  {
-                    listId: entry.id,
-                    productId: item.productId,
-                    name: item.name,
-                    price: item.price,
-                    quantity,
-                  },
-                ];
-          })
-        : [],
-    );
-  }
-
-  #selectedOptions(): OptionSelection[] {
-    return this.#answeredLists().map(({ list, labelId }) => ({ listId: list.id, labelId }));
-  }
-
-  /** Built here so the basket renders a line the operator has just answered through the same reader
-   * as a line read back from a held order. */
-  #selectedSnapshots(): OptionSnapshot[] {
-    return this.#answeredLists().map(({ list, labelId }) =>
-      optionSnapshotOf(
-        list,
-        list.labels.find((candidate) => candidate.id === labelId)!,
-      ),
-    );
-  }
-
-  /** Each offered options list that holds an answer naming one of its own labels, in offer order. */
-  #answeredLists(): { list: OfferedOptionsList; labelId: string }[] {
-    return this.#offered.flatMap((entry) => {
-      if (entry.kind !== "options") return [];
-      const labelId = this.answers[entry.id];
-      return entry.labels.some((label) => label.id === labelId)
-        ? [{ list: entry, labelId: labelId! }]
-        : [];
-    });
-  }
-
   #previewLine(): OrderLine {
     return {
       product: this.#selectedProduct,
       quantity: this.lineDetails || this.#stepsPortions ? this.editedQuantity : this.quantity,
-      extras: this.#selectedExtras(),
+      extras: selectedExtras(this.#selections),
       notOfferedExtras: this.retainedExtras,
     };
   }
@@ -601,9 +499,9 @@ export class TillModifierPicker extends LitElement {
    * the list does not allow.
    */
   #step(list: OfferedExtrasList, item: OfferedExtraItem, delta: number): void {
-    const current = this.#countOf(list.id, item.productId);
+    const current = countOf(this.#selections, list.id, item.productId);
     const listRoom =
-      list.maxPicks === null ? null : current + list.maxPicks - this.#listTotal(list);
+      list.maxPicks === null ? null : current + list.maxPicks - listTotal(this.#selections, list);
     const room =
       item.maxQuantity === null
         ? listRoom
@@ -626,7 +524,7 @@ export class TillModifierPicker extends LitElement {
       void this.feedback.focus(this.shadowRoot!);
       return;
     }
-    if (!this.#satisfied(this.#stalePicks(), this.#listTotals())) return;
+    if (!this.#satisfied(stalePicks(this.#selections), listTotals(this.#selections))) return;
     const submitted = this.#draft();
     const detail = this.#detail();
     // Consumers can leave during the event; a refused apply must restore this draft's baseline.
@@ -648,14 +546,16 @@ export class TillModifierPicker extends LitElement {
   }
 
   #detail(): ModifierConfirmDetail {
-    const extras = this.#selectedExtras();
-    const options = this.#selectedOptions();
+    const extras = selectedExtras(this.#selections);
+    const options = selectedOptions(this.#selections);
     const detail: ModifierConfirmDetail = {
       product: this.#selectedProduct,
       ...(this.#editsQuantity ? { quantity: this.editedQuantity } : {}),
       ...(this.#hasCourse ? { courseId: this.courseId } : {}),
       ...(extras.length === 0 ? {} : { extras }),
-      ...(options.length === 0 ? {} : { options, optionSnapshots: this.#selectedSnapshots() }),
+      ...(options.length === 0
+        ? {}
+        : { options, optionSnapshots: selectedSnapshots(this.#selections) }),
     };
     const note = this.note.trim();
     if (note !== "") {
@@ -680,7 +580,7 @@ export class TillModifierPicker extends LitElement {
     if (!this.inline || !this.product || !this.#scope) return;
     const { saveAction, satisfied } = this.#checks;
     const quantityRefused = this.#quantityShown() && this.lineDetails && this.#quantityInvalid();
-    const extras = this.#selectedExtras();
+    const extras = selectedExtras(this.#selections);
     const report: ModifierChangeDetail = {
       changed: !saveAction.unchanged,
       savable:
@@ -946,7 +846,7 @@ export class TillModifierPicker extends LitElement {
   }
 
   #renderGroups(totals: ReadonlyMap<string, number>) {
-    return this.#offered.map((entry) =>
+    return offered(this.#selections).map((entry) =>
       entry.kind === "options"
         ? renderOptionChoices({
             list: entry,
@@ -959,12 +859,13 @@ export class TillModifierPicker extends LitElement {
           })
         : renderExtraChoices({
             list: entry,
-            countOf: (productId) => this.#countOf(entry.id, productId),
+            countOf: (productId) => countOf(this.#selections, entry.id, productId),
             atListMax: entry.maxPicks !== null && (totals.get(entry.id) ?? 0) >= entry.maxPicks,
             onToggle: (productId, picked) => this.#toggle(entry, productId, picked),
             onCount: (productId, count) => {
               const item = entry.items.find((candidate) => candidate.productId === productId);
-              if (item) this.#step(entry, item, count - this.#countOf(entry.id, productId));
+              if (item)
+                this.#step(entry, item, count - countOf(this.#selections, entry.id, productId));
             },
           }),
     );
@@ -1015,7 +916,8 @@ export class TillModifierPicker extends LitElement {
 
   #acceptAllergenRemoval(event: Event): void {
     event.stopPropagation();
-    for (const pick of this.#filteredPicks()) this.#setCount(pick.listId, pick.productId, 0);
+    for (const pick of filteredPicks(this.#selections))
+      this.#setCount(pick.listId, pick.productId, 0);
     this.removedDefaults = [];
   }
 

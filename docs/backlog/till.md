@@ -2178,11 +2178,12 @@ was the last timing trial. Size each subsequent move to open within three hours.
 [Floor List cards and Till shell menus extraction plan](../superpowers/plans/2026-12-06-f-split-till-floor-list-shell-layout.md),
 [dish row and editor template extraction plan](../superpowers/plans/2026-12-06-f-split-till-dish-editors.md),
 [Floor map and Table Order panel extraction plan](../superpowers/plans/2026-12-06-f-split-till-floor-order-panels.md),
-[Floor layout edits extraction plan](../superpowers/plans/2026-12-06-f-split-till-floor-layout-edits.md) and
-[Sent dish actions extraction plan](../superpowers/plans/2026-12-06-f-split-till-sent-dishes.md).
-The basket and adjustment dialog now fit within 1,000 lines. The Till app, Table Order screen,
-Floor screen, Bill pay dialog, Tender pay, Till shell and dish options picker still exceed 1,000
-lines. The [file-size limits](../../scripts/product-file-size-limits.json) list their caps.
+[Floor layout edits extraction plan](../superpowers/plans/2026-12-06-f-split-till-floor-layout-edits.md),
+[Sent dish actions extraction plan](../superpowers/plans/2026-12-06-f-split-till-sent-dishes.md) and
+[dish options and extras calculations extraction plan](../superpowers/plans/2026-12-08-f-split-till-modifier-selections.md).
+The basket, adjustment dialog, Till shell and dish options picker now fit within 1,000 lines.
+The Till app, Table Order screen, Floor screen, Bill pay dialog and Tender pay still exceed
+1,000 lines. The [file-size limits](../../scripts/product-file-size-limits.json) list their caps.
 
 ## Check the till above a tablet's own keyboard again (left open by A1563, typing on the till with a keyboard, #3986)
 
