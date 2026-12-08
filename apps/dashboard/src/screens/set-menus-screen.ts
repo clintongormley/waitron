@@ -34,7 +34,11 @@ import { MenuOnlineSave, menuOnlineStyles } from "../widgets/menu-online-save.js
 import "../widgets/menu-copy-dialog.js";
 import "../widgets/menu-delete-dialog.js";
 import "../widgets/set-menu-editor.js";
-import { menuEditorHeading, menuEditorHeadingStyles } from "./menu-editor-heading.js";
+import {
+  menuEditorHeading,
+  menuEditorHeadingStyles,
+  menuEditorNamePlaceholder,
+} from "./menu-editor-heading.js";
 import { MenuListLayout, menuListStyles, type ListLayout } from "./menu-list-layout.js";
 
 @customElement("dashboard-set-menus-screen")
@@ -414,11 +418,15 @@ export class SetMenusScreen extends LitElement {
 
   #renderEditor(id: string) {
     const menu = this.rows.find((row) => row.id === id);
+    const name = menu?.name ?? "";
+    const parent = t("nav.set_menus");
     return html`${menuEditorHeading({
       href: "/set-menus",
-      parent: t("nav.set_menus"),
+      parent,
       trail: t("menus.set_menu_trail"),
-      title: menu?.name ?? "",
+      title: html`<h1 tabindex="-1" aria-label=${name ? nothing : parent}>
+        ${name || menuEditorNamePlaceholder}
+      </h1>`,
       back: () => this.#open(null),
       help: menu
         ? html`<wt-help-tooltip

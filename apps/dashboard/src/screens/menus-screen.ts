@@ -119,7 +119,11 @@ import {
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { guideHref } from "../help-guide.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
-import { menuEditorHeading, menuEditorHeadingStyles } from "./menu-editor-heading.js";
+import {
+  menuEditorHeading,
+  menuEditorHeadingStyles,
+  menuEditorNamePlaceholder,
+} from "./menu-editor-heading.js";
 import { renderCustomerOnlineEditor } from "../widgets/menu-customer-online-editor.js";
 import { MenuOnlineSave, menuOnlineStyles } from "../widgets/menu-online-save.js";
 
@@ -3346,10 +3350,13 @@ export class MenusScreen extends LitElement {
   #renderEditor(menuId: string) {
     const menu = this.#selectedMenu();
     const name = menu?.name ?? "";
+    const parent = t("menus.title");
     return html`${menuEditorHeading({
       href: "/menus",
-      parent: t("menus.title"),
-      title: name,
+      parent,
+      title: html`<h1 tabindex="-1" aria-label=${name ? nothing : parent}>
+        ${name || menuEditorNamePlaceholder}
+      </h1>`,
       back: () => this.#backToList(),
       status: this.#renderLiveWords(),
       actions:

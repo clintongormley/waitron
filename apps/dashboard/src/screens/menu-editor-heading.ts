@@ -1,7 +1,9 @@
-import { css, html, nothing } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-placeholder.js";
 import { t } from "../i18n/t.js";
 import { leftToBrowser } from "../navigation.js";
+
+export const menuEditorNamePlaceholder = html`<wt-placeholder></wt-placeholder>`;
 
 export const menuEditorHeadingStyles = css`
   .heading {
@@ -24,7 +26,7 @@ export const menuEditorHeadingStyles = css`
   }
   .heading wt-placeholder {
     inline-size: min(8ch, 30vw);
-    block-size: 0.75em;
+    block-size: calc(0.75 * var(--wt-font-size-xl));
   }
   .heading nav {
     display: flex;
@@ -87,7 +89,7 @@ export function menuEditorHeading({
   href: string;
   parent: string;
   trail?: string;
-  title: string;
+  title: TemplateResult;
   back: () => void;
   help?: unknown;
   status?: unknown;
@@ -107,10 +109,7 @@ export function menuEditorHeading({
           >${parent}</a
         ><span class="sep" aria-hidden="true">›</span>
       </nav>
-      <h1 tabindex="-1" aria-label=${title ? nothing : parent}>
-        ${title || html`<wt-placeholder></wt-placeholder>`}
-      </h1>
-      ${help ?? nothing}
+      ${title} ${help ?? nothing}
     </div>
     ${status ? html`<div class="heading-status">${status}</div>` : nothing}
     ${actions && actions !== nothing ? html`<div class="heading-actions">${actions}</div>` : nothing}

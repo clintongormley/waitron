@@ -220,18 +220,16 @@ for (const kind of ["extras", "options"] as const) {
           new CustomEvent("wt-create-related", { detail: { kind }, bubbles: true, composed: true }),
         );
       } else {
-        const findTable = () =>
-          screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-data-table"]>(
-            `wt-data-table[data-test="${kind === "extras" ? "extra" : "option"}-lists"]`,
+        const row = kind === "extras" ? "extra" : "option";
+        const edit = await vi.waitFor(() => {
+          const table = screen.shadowRoot!.querySelector(`wt-data-table[data-test="${row}-lists"]`);
+          const button = table?.shadowRoot?.querySelector<HTMLElement>(
+            `[data-test="edit-${row}-${kind}"]`,
           );
-        await vi.waitFor(() => expect(findTable()).not.toBeNull());
-        const table = findTable()!;
-        await table.updateComplete;
-        table
-          .shadowRoot!.querySelector<HTMLElement>(
-            `[data-test="edit-${kind === "extras" ? "extra" : "option"}-${kind}"]`,
-          )!
-          .click();
+          expect(button).toBeTruthy();
+          return button!;
+        });
+        edit.click();
       }
       await screen.updateComplete;
       const form = screen.shadowRoot!.querySelector(

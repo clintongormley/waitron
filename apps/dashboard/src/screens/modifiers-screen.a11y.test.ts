@@ -64,8 +64,14 @@ function api(state: "empty" | "populated" | "failed"): DashboardApi {
 }
 
 async function settle(el: ModifiersScreen): Promise<void> {
-  await vi.waitFor(() => {
-    if (el.shadowRoot!.querySelector('[role="status"]')) throw new Error("loading");
+  await vi.waitFor(async () => {
+    const table = el.shadowRoot!.querySelector("wt-data-table");
+    if (!table) {
+      expect(el.shadowRoot!.querySelector('[data-test="load-error"]')).not.toBeNull();
+      return;
+    }
+    expect(table.loading).toBe(false);
+    await table.updateComplete;
   });
 }
 
