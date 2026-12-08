@@ -188,7 +188,8 @@ export class TillAdjustments {
   }
 
   /** Once the basket shows the Counter's order as it now is, focus goes to the Discount… of what
-   * `open` discounted while it is drawn; otherwise to the first control outward from the page. */
+   * `open` discounted while it is drawn; otherwise to the first control outward from the page.
+   * Focus the person has meanwhile put on a control stays there. */
   async #returnCounterFocus(open: Adjusting): Promise<void> {
     await this.host.updateComplete;
     const screen = this.host.root.querySelector("till-counter-screen");
@@ -196,6 +197,8 @@ export class TillAdjustments {
     const basket = screen?.shadowRoot?.querySelector("till-basket");
     await basket?.updateComplete;
     if (this.host.adjusting !== null) return;
+    const active = deepActiveElement();
+    if (active !== null && active !== document.body && active.isConnected) return;
     const control = basket?.compControl(counterDiscounted(open)) ?? null;
     if (control === null || !takesFocus(control)) focusOutward(this.host.root);
   }

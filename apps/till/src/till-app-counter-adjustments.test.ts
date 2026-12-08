@@ -5215,6 +5215,38 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
     await expect.poll(() => basket(el).shadowRoot!.activeElement).toBe(drawnAgain);
   });
 
+  it("leaves focus on Find bill's search, opened and focused while the order was read again after a bill discount", async () => {
+    const held = deferred<(typeof parkedCounterRow)[]>();
+    const { el } = await opened("[data-discount-bill]", {
+      listWorkingOrders: vi
+        .fn()
+        .mockResolvedValueOnce([parkedCounterRow])
+        .mockReturnValue(held.promise),
+      previewAdjustment: vi
+        .fn()
+        .mockResolvedValue(preview({ billTotal: { before: "8.50", after: "6.00" } })),
+    });
+    await tap(el, '[data-reason="r-complaint"]');
+    await userEvent.click(await confirmSheet(el));
+    await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
+    await expect.poll(() => sheet(el)).toBeNull();
+    emit(shell(el), "find-bill");
+    await flush(el);
+    const screen = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
+      "till-find-bill-screen",
+    )!;
+    await screen.updateComplete;
+    const search = screen
+      .shadowRoot!.querySelector('wt-input[name="search"]')!
+      .shadowRoot!.querySelector("input")!;
+    search.focus();
+    expect(focused()).toBe(search);
+    held.resolve([parkedCounterRow]);
+    await flush(el, 8);
+    await frames();
+    expect(focused()).toBe(search);
+  });
+
   it("puts focus on the first control the page offers once the discounted dish is gone", async () => {
     const gone = listing(5);
     gone.lines = gone.lines.filter((line) => line.id !== "l-1");

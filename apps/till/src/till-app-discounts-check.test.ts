@@ -622,9 +622,13 @@ describe("answering the sheet", () => {
       );
     });
 
-    /** An open Counter order whose Pay is refused over its €10.00 off the bill; then Give a
-     * different discount on it. */
-    async function counterGiveDifferent() {
+    /** A second €5.00 off the Counter order's bill, refused with the first. */
+    const heldFive: PendingDiscountView = { ...heldTooBig, id: "d-five", amount: "5.00" };
+    const tooBigFive = { ...tooBig, discountId: "d-five", amount: "5.00" };
+
+    /** An open Counter order whose Pay is refused over its €10.00 off the bill, and over `held`'s
+     * others; then Give a different discount on the €10.00. */
+    async function counterGiveDifferent(held: PendingDiscountView[] = []) {
       const product = {
         id: "meal",
         menuItemId: "offer-meal",
@@ -648,7 +652,7 @@ describe("answering the sheet", () => {
           revision: 0,
           label: null,
           expectedEdit: null,
-          discounts: [heldTooBig],
+          discounts: [heldTooBig, ...held],
           kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
           lines: [
             { workingOrderLineId: "dish-1", menuItemId: "offer-meal", quantity: "1.000", product },
@@ -661,7 +665,11 @@ describe("answering the sheet", () => {
         getBillBalance: vi.fn(async () =>
           balanceOf({ workingOrderId: id, total: "30.00", outstanding: "30.00" }),
         ),
-        previewBillPayment: vi.fn().mockRejectedValue(refused(tooBig)),
+        previewBillPayment: vi
+          .fn()
+          .mockRejectedValue(
+            refused(tooBig, ...held.map((one) => (one.id === "d-five" ? tooBigFive : one))),
+          ),
         listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
         previewAdjustment: vi.fn().mockResolvedValue({
           reduction: "3.00",
@@ -719,6 +727,39 @@ describe("answering the sheet", () => {
         expect.objectContaining({ lineId: null, replacesDiscountId: "d-eur" }),
         expect.anything(),
       );
+    });
+
+    it("on an open Counter order, a saved Give a different discount leaves the check open on the discount left, with focus in it", async () => {
+      const { api, el, comp } = await counterGiveDifferent([heldFive]);
+      expect(comp, "the Discount sheet").not.toBeNull();
+      let listed!: (rows: unknown[]) => void;
+      vi.mocked(api.listWorkingOrders).mockReturnValue(
+        new Promise((resolve) => (listed = resolve)) as never,
+      );
+      emit(comp!, "adjust-preview", {
+        action: "discount_percent",
+        percentBp: 1000,
+        reasonId: "r-1",
+        note: null,
+      });
+      await flush(el);
+      emit(comp!, "adjust-confirm");
+      await flush(el, 6);
+      expect(api.applyAdjustment).toHaveBeenCalledOnce();
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector("till-discount-sheet")).toBeNull(),
+      );
+      await flush(el, 8);
+      await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
+      expect(inSheet(el, "[data-discount-check]").map((row) => row.dataset.discountCheck)).toEqual([
+        "d-five",
+      ]);
+      await vi.waitFor(() =>
+        expect(composedContains(sheet(el)!, deepActiveElement()), "focus in the check").toBe(true),
+      );
+      listed([]);
+      await flush(el, 8);
+      expect(composedContains(sheet(el)!, deepActiveElement()), "focus in the check").toBe(true);
     });
 
     it("on an open Counter order, Escape closes the Discount sheet, saving nothing, and the check opens again with focus on the Give a different discount used", async () => {
