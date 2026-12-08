@@ -226,10 +226,6 @@ export const sentRowStyles = [
     .sent-row-open > .row-price {
       align-self: baseline;
     }
-    /* Inside the column's least width for a count, so only a wider quantity ("250 ml") moves the name. */
-    .sent-row-open > .row-qty {
-      padding-inline-end: var(--wt-space-1);
-    }
     button.sent-row-open {
       cursor: pointer;
     }

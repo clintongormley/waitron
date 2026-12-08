@@ -46,6 +46,11 @@ describe("New order quantities keep display separate from submission", () => {
           expect(quantity.checkVisibility()).toBe(true);
           expect(lead.textContent).toBe("Jamón 1.5, 2 small");
           expect(quantity.textContent).toBe(locale === "es" ? "0,375 kg" : "0.375 kg");
+          const quantityText = document.createRange();
+          quantityText.selectNodeContents(quantity);
+          expect(
+            lead.getBoundingClientRect().left - quantityText.getBoundingClientRect().right,
+          ).toBeGreaterThanOrEqual(4);
           expect(basket.shadowRoot!.textContent).toContain("Cut 1.5, 2 small");
           expect(draft.lines[0]!.quantity).toBe("0.375");
           expect(basket.shadowRoot!.querySelector(".stepper")).toBeNull();

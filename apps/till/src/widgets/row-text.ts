@@ -31,6 +31,11 @@ export const rowTextStyles = css`
     font-size: var(--wt-font-size-lg);
     font-weight: var(--wt-font-weight-bold);
   }
+  /* Inside the column's least width for a count, so only a wider quantity ("250 ml") moves the name. */
+  .draft-row-open > .row-qty,
+  .sent-row-open > .row-qty {
+    padding-inline-end: var(--wt-space-1);
+  }
   .row-text {
     min-width: 0;
     overflow-wrap: anywhere;
