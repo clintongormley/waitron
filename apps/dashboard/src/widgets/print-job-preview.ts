@@ -13,6 +13,7 @@ import { relativeTime } from "./relative-time.js";
 import { printJobLabel } from "./print-job-label.js";
 import { jobErrorMessage, jobStatus, jobStatusTone, jobWaitMessage } from "./printer-job-status.js";
 import { fill, t } from "../i18n/t.js";
+import { invoicePreviewPages, invoicePreviewPageStyles } from "./invoice-preview-pages.js";
 import { PrintPaper, paperStyles } from "./print-paper.js";
 import "./status-dot.js";
 
@@ -26,6 +27,7 @@ export class PrintJobPreviewDialog extends LitElement {
   static override styles = [
     baseStyles,
     paperStyles,
+    invoicePreviewPageStyles,
     css`
       :host {
         display: block;
@@ -78,13 +80,7 @@ export class PrintJobPreviewDialog extends LitElement {
         margin-inline: auto;
       }
       .invoice-page {
-        inline-size: calc(210 * var(--preview-mm));
-        max-width: none;
-        outline: 1px solid var(--wt-color-border);
-        margin-inline: auto;
-      }
-      .invoice-page + .invoice-page {
-        margin-top: var(--wt-space-4);
+        max-inline-size: none;
       }
       .error {
         color: var(--wt-color-danger);
@@ -224,16 +220,7 @@ export class PrintJobPreviewDialog extends LitElement {
                 role="region"
                 aria-label=${t("printers.preview_invoice_paper")}
               >
-                ${preview.pages.map(
-                  ({ data, width, height }, index) =>
-                    html` <img
-                      class="invoice-page"
-                      src=${`data:image/png;base64,${data}`}
-                      width=${width}
-                      height=${height}
-                      alt=${fill("printers.preview_invoice_page", { page: String(index + 1) })}
-                    />`,
-                )}
+                ${invoicePreviewPages(preview.pages)}
               </div>`
             : preview
               ? html`

@@ -3,8 +3,8 @@ import { and, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm"
 import { formatInvoiceNumber } from "@waitron/core";
 import { correctivesOf, diningTables, partyTables, workingOrderLines } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
-import { persons } from "@waitron/identity";
-import { validatedRangeWindow } from "@waitron/reporting";
+import { holds, persons, type PersonAuthority } from "@waitron/identity";
+import { currentBusinessDay, validatedRangeWindow } from "@waitron/reporting";
 import {
   AppError,
   addDecimal,
@@ -62,6 +62,16 @@ export interface OrderListFilter {
   includeEmptyBills?: true;
   scope: "all" | { today: { from: string; to: string } & BusinessDayClock };
 }
+
+export function orderScope(
+  authority: PersonAuthority,
+  clock: BusinessDayClock,
+): OrderListFilter["scope"] {
+  if (holds(authority, "report.view")) return "all";
+  const today = currentBusinessDay(clock);
+  return { today: { from: today, to: today, ...clock } };
+}
+
 export interface OrderRow {
   kind: "bill" | "sale";
   id: string;

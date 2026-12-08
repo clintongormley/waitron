@@ -396,7 +396,7 @@ export class OrderDetailDialog extends LitElement {
             variant="secondary"
             data-test="print-invoice"
             @click=${() => this.#ask("order-invoice-print", detail.row)}
-            >${t("orders.print_document.title")}</wt-button
+            >${t("orders.print_document.title_dialog")}</wt-button
           >`
         : null,
       delivery && this.mayExport && retryId
@@ -431,7 +431,7 @@ export class OrderDetailDialog extends LitElement {
         : null,
       this.mayReprint(detail.row) && detail.row.invoiceType !== "F1"
         ? html`<wt-button variant="secondary" @click=${() => this.#ask("order-reprint", detail.row)}
-            >${t("orders.print_document.title")}</wt-button
+            >${t("orders.print_document.title_dialog")}</wt-button
           >`
         : null,
     ].filter((button) => button !== null);

@@ -73,6 +73,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-selecting-header` shows the selected count and Cancel. Its dashboard layout keeps the actions above the table while you scroll and moves secondary actions under More actions on a narrow table. See **3 selected** below the course headings.
 - `wt-dialog` opens a modal with a heading, body and footer. Use `form-width` for a short form, as in **Card readers** → **Add reader**. Select **Open dialog** to see **Void sale**.
 - `wt-modal` sizes a dialog for a form. Select **Open form modal** to see **Add printer**.
+- `invoicePreviewPages` draws invoice page images in order. **Invoices** fits the pages inside its window and sizes receipt images by their print area. **Printers** keeps the print scale and lets you pan on a narrow screen. [Source](../../apps/dashboard/src/widgets/invoice-preview-pages.ts)
 - `wt-sheet` gives a sheet its heading, handle and content area. See **Tables** below **Table 4** and **Till menu**.
 - `wt-step-sheet` gives a till sheet a heading, a back action and a swipe to dismiss. The copied-bill
   question uses its modal mode. Select **Step sheet** in the workbench to see **Why?**.

@@ -88,13 +88,7 @@ export async function renderTicketPdf(drawing: TicketDrawing): Promise<Buffer> {
     margin: 0,
   });
 
-  const lefts = images.map((image) =>
-    image.align === "center"
-      ? Math.floor((widthDots - image.width) / 2)
-      : image.align === "right"
-        ? widthDots - image.width
-        : 0,
-  );
+  const lefts = imageOffsets(drawing);
   const drawn = heightDots - 2 * margin;
   // One image for the whole print area, so its compression runs across lines.
   pdf.image(pngOf(images, lefts, widthDots, drawn), margin * dot, margin * dot, {
@@ -127,6 +121,23 @@ export async function renderTicketPdf(drawing: TicketDrawing): Promise<Buffer> {
   pdf.end();
   await ended;
   return Buffer.concat(chunks);
+}
+
+export function previewTicket(drawing: TicketDrawing) {
+  const { images, widthDots: width, heightDots, margin } = drawing;
+  const height = heightDots - 2 * margin;
+  const data = pngOf(images, imageOffsets(drawing), width, height).toString("base64");
+  return { kind: "ticket" as const, pages: [{ data, width, height }] };
+}
+
+function imageOffsets({ images, widthDots }: TicketDrawing): number[] {
+  return images.map((image) =>
+    image.align === "center"
+      ? Math.floor((widthDots - image.width) / 2)
+      : image.align === "right"
+        ? widthDots - image.width
+        : 0,
+  );
 }
 
 /**

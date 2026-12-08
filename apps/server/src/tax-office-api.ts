@@ -2,11 +2,13 @@ import "./errors.js";
 import { open, stat, type FileHandle } from "node:fs/promises";
 import type { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
+import { formatInvoiceNumber } from "@waitron/core";
 import { readTaxpayer, recordActivity, withTransaction, type Database } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
-import { authorizeManager, withInspectorAdmitted } from "@waitron/identity";
+import { authorizeManager, inspectsInvoicesOnly, withInspectorAdmitted } from "@waitron/identity";
 import { resolveVenueClock } from "@waitron/reporting";
 import {
+  codeOf,
   createErrorBoundary,
   requireEnum,
   requireManagementSession,
@@ -24,6 +26,7 @@ import {
 import { errnoOf } from "./errno.js";
 import type { Logger } from "./logger.js";
 import {
+  copyOfSale,
   invoicePdfFileName,
   readSaleCopy,
   renderSaleCopy,
@@ -34,7 +37,10 @@ import { resolveSessionLocale } from "./session-locale.js";
 import { taxOfficeMonthEntries, type TaxOfficeMonth } from "./tax-office-export.js";
 import { TAX_OFFICE_ROOM_BYTES, type TaxOfficeMonthBuilds } from "./tax-office-month-builds.js";
 import { SPACE_LOW_BYTES } from "./free-space-watch.js";
-import { optionalSearch } from "./orders-list.js";
+import { readVisibleOrder } from "./orders-detail.js";
+import { optionalSearch, orderScope } from "./orders-list.js";
+import { previewA4Invoice } from "./print-job-a4.js";
+import { previewTicket } from "./ticket-pdf.js";
 import {
   countTaxOfficeInvoices,
   listTaxOfficeInvoices,
@@ -215,6 +221,42 @@ export function mountTaxOfficeApi(app: Hono, deps: TaxOfficeApiDeps, log: Logger
         "content-type": "application/pdf",
         "content-disposition": `attachment; filename="${invoicePdfFileName(copy.code, copy.number)}"`,
         "cache-control": "no-store",
+      });
+    }),
+  );
+  app.get("/management-api/tax-office/invoices/:saleId/preview", (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const saleId = c.req.param("saleId").toLowerCase();
+      if (!isUuid(saleId)) throw new AppError("invoice_delivery.not_found", {});
+      const { authority } = await authorizeManager(deps.db, {
+        managementSessionId: sessionId,
+        permission: "invoice.inspect",
+        touch: false,
+      });
+      const copy = await copyOfSale(deps.db, deps, saleId);
+      let order = null;
+      if (copy.workingOrderId !== null && !inspectsInvoicesOnly(authority)) {
+        const clock = await resolveVenueClock(deps.db, deps.cfg.nodeId);
+        const row = await readVisibleOrder(
+          deps.db,
+          copy.workingOrderId,
+          orderScope(authority, clock),
+        ).catch((error: unknown) => {
+          if (codeOf(error) === "working_order.not_found") return null;
+          throw error;
+        });
+        if (row?.saleId === saleId) order = row;
+      }
+      const preview =
+        copy.kind === "ticket"
+          ? previewTicket(copy.drawing)
+          : await previewA4Invoice(copy.document);
+      c.header("Cache-Control", "no-store");
+      return c.json({
+        ...preview,
+        invoiceNumber: formatInvoiceNumber(copy.code, copy.number),
+        order,
       });
     }),
   );

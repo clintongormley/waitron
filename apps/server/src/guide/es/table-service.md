@@ -401,7 +401,7 @@ Pulsa una fila para ver el pedido y usa **Atrás** en el navegador para volver a
 Para abrir el pedido en otra pestaña y mantener esta lista abierta, pulsa la fila con Ctrl (Cmd en
 Mac) o con el botón central del ratón, o haz clic derecho y elige **Abrir enlace en una pestaña nueva**.
 
-Para obtener un documento más tarde, abre **Pedidos** en el panel y elige **Imprimir / Reimprimir**
+Para obtener un documento más tarde, abre **Pedidos** en el panel y elige **Imprimir…**
 en la cuenta. Para una factura completa, elige **Ticket** para papel de tickets o **Factura** para
 la lista mixta de impresoras; ambos conservan la factura y el cliente registrados. Una factura
 simplificada abre directamente sus impresoras de tickets. Espera a que termine cualquier original

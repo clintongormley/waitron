@@ -18,6 +18,7 @@ export {
   listAdminHolders,
   holds,
   holdsInCopy,
+  inspectsInvoicesOnly,
   type PersonAuthority,
 } from "./authority.js";
 export { authorize, authorizeApproval, authorizeByPin, signedInPerson } from "./authorize.js";

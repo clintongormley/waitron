@@ -21,9 +21,9 @@ In **Issued**, you see when the venue issued the invoice in its own time zone, f
 **Today 21:30**. A cancelled invoice stays in the list, marked with its cancellation date,
 such as **Yesterday**.
 
-Choose an invoice's row to see it as a PDF, then print or save it from there. An invoice made
-from a receipt shows that receipt's number. If the list ends with
-**Show more invoices**, choose it to see the rest.
+Choose an invoice's row to preview its pages. Choose **Download PDF** for a copy, or
+**Print…** when the window offers it. An invoice made from a receipt shows that receipt's number.
+If the list ends with **Show more invoices**, choose it to see the rest.
 
 To hand over a whole month, choose **Download** above the list. It names the month of the first date in the
 **Issued** range. The box prepares one file with a copy of every invoice issued that month and

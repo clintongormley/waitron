@@ -652,6 +652,7 @@ const INSPECTOR_ROUTES = [
   "GET /management-api/passkey/signals",
   "GET /management-api/me/personal-data/export",
   "GET /management-api/tax-office/invoices",
+  "GET /management-api/tax-office/invoices/:saleId/preview",
   "POST /management-api/tax-office/invoices/:saleId/pdf",
   "POST /management-api/tax-office/months/:month",
   "GET /management-api/tax-office/month-download",
