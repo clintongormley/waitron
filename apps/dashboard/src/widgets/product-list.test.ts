@@ -2018,6 +2018,17 @@ describe("product-list", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("shows a red Unavailable badge in the wide List", async () => {
+    const { root } = await mountTree({
+      view: "list",
+      products: [product({ id: "ham", name: "Cabrales", available: false })],
+    });
+    const label = root.querySelector<HTMLElementTagNameMap["wt-lozenge"]>(
+      "wt-lozenge[data-state=unavailable]",
+    )!;
+    expect(label.tone).toBe("danger");
+  });
+
   it("draws the availability badge as plain text on a phone", async () => {
     await page.viewport(390, 844);
     const { el, root, table } = await mountTree({
@@ -2347,14 +2358,21 @@ describe("the product list at phone width", () => {
     const detail = row.querySelector('[part="phone-row-detail"]')!.getBoundingClientRect();
     expect(detail.top).toBeGreaterThanOrEqual(name.bottom);
     const teaTitle = root.querySelector('tr[data-row-key="tea"] [part="phone-row-title"]')!;
-    expect(teaTitle.getBoundingClientRect().left).toBeCloseTo(name.left, 0);
+    const teaTitleBox = teaTitle.getBoundingClientRect();
+    const teaLine = teaTitle.parentElement!;
+    const teaInset = parseFloat(getComputedStyle(teaLine).paddingInlineStart);
     const teaRow = teaTitle.closest("tr")!;
+    const teaCell = teaTitle.closest("td")!.getBoundingClientRect();
+    expect(teaTitleBox.left - teaCell.left).toBeCloseTo(teaInset, 0);
+    expect(teaTitleBox.left).toBeLessThan(name.left);
     const teaDetail = teaRow.querySelector('[part="phone-row-detail"]')!;
     expect(teaDetail.textContent?.trim()).toBe(`Drinks · ${t("product.unavailable_badge")}`);
     const status = teaDetail.querySelector("wt-lozenge")!;
     expect(status.tone).toBe("danger");
     const teaBounds = teaRow.getBoundingClientRect();
-    expect(teaBounds.height).toBeGreaterThanOrEqual(60);
+    expect(teaBounds.height).toBeGreaterThan(
+      teaTitleBox.height + teaDetail.getBoundingClientRect().height,
+    );
     expect(
       Math.abs(
         teaTitle.getBoundingClientRect().top -

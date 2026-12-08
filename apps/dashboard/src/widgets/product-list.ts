@@ -906,7 +906,10 @@ export class ProductList extends LitElement {
         cell: (row, context) => {
           const { ancestorOnly, searchRoot } = context;
           const { product, variant } = row;
-          const label = unavailableLabel((variant ?? product).available);
+          const label = unavailableLabel(
+            (variant ?? product).available,
+            this.view === "list" ? "danger" : "neutral",
+          );
           const name = html`<span part="name-and-status"
             ><strong part="product-name">${product.name}</strong>${
               this.phone ? nothing : label

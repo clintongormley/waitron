@@ -72,6 +72,10 @@ export const phoneRowStyles = css`
     display: flex;
   }
 
+  :host([phone-rows]) tr[aria-level="1"] .tree-spacer {
+    display: none;
+  }
+
   [part="phone-row"] {
     display: block;
     flex: 1;

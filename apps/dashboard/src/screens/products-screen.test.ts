@@ -1385,9 +1385,16 @@ describe("menu-screen", () => {
     expect(api.listProducts).toHaveBeenCalledTimes(2);
   });
 
-  it.each(["list", "tree"])(
-    "keeps the toolbar and both Add buttons in an empty %s",
-    async (view) => {
+  it.each([
+    { view: "list", width: 390, chooser: false, addCount: 1 },
+    { view: "list", width: 1280, chooser: true, addCount: 1 },
+    { view: "tree", width: 1280, chooser: true, addCount: 2 },
+  ])(
+    "keeps the toolbar and the expected Add actions in an empty $view at $width px",
+    async ({ view, width, chooser, addCount }) => {
+      const previous = [window.innerWidth, window.innerHeight] as const;
+      onTestFinished(() => page.viewport(...previous));
+      await page.viewport(width, 844);
       localStorage.setItem("waitron.products.view", view);
       const api = stubApi({
         listProducts: vi.fn().mockResolvedValue([]),
@@ -1400,7 +1407,9 @@ describe("menu-screen", () => {
       await expect
         .element(page.getByRole("button", { name: "Filters", exact: true }))
         .toBeVisible();
-      await expect.element(page.getByRole("button", { name: "Customise columns" })).toBeVisible();
+      const columns = page.getByRole("button", { name: "Customise columns" });
+      if (chooser) await expect.element(columns).toBeVisible();
+      else await expect.element(columns).not.toBeInTheDocument();
       await expect
         .element(page.getByRole("button", { name: "Select", exact: true }))
         .toBeDisabled();
@@ -1409,14 +1418,19 @@ describe("menu-screen", () => {
       expect(switcher.checkVisibility()).toBe(true);
       expect(switcher.slot).toBe("toolbar-search");
       const addButtons = [...el.shadowRoot!.querySelectorAll('[data-test="add-product"]')];
-      expect(addButtons.filter((button) => button.checkVisibility())).toHaveLength(2);
+      expect(addButtons.filter((button) => button.checkVisibility())).toHaveLength(addCount);
+      if (view === "list") {
+        expect(table.shadowRoot!.querySelector(".message")?.textContent).toBe(
+          "There are no products yet.",
+        );
+      }
     },
   );
 
   it.each(["heading", "empty"] as const)(
-    "adds an unfiled product from the %s and returns focus to the heading",
+    "adds an unfiled product from the %s action and returns focus to the heading",
     async (from) => {
-      localStorage.removeItem("waitron.products.view");
+      localStorage.setItem("waitron.products.view", from === "empty" ? "tree" : "list");
       const api = stubApi({
         listProducts: vi.fn().mockResolvedValue(from === "empty" ? [] : products),
       });
@@ -1431,11 +1445,6 @@ describe("menu-screen", () => {
           : el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
               '[slot="empty-action"] wt-button',
             )!;
-      if (from === "empty") {
-        expect((await productTable(el)).shadowRoot!.querySelector(".message")?.textContent).toBe(
-          "There are no products yet.",
-        );
-      }
       expect(opener?.checkVisibility()).toBe(true);
       await userEvent.click(opener);
       expect(editor(el).open).toBe(true);
