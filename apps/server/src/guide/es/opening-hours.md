@@ -101,7 +101,7 @@ Abre **Color** para ver qué otros periodos del departamento usan cada color. Al
 
 La columna de horario muestra la semana estándar de la temporada actual. Elige una temporada o un día especial en **Abierto en** para consultar su horario. **Ahora** indica el periodo en curso en cada departamento.
 
-Cuando elimines un periodo, revisa las temporadas y los días especiales que lo usan. Para mantener ese horario, elige otro periodo. Se aplicarán sus cartas y sus últimos pedidos. Para cerrar en ese horario, elige la opción que nombra tu departamento, como **Cerrar Restaurante en ese horario**. El cierre también se aplica a los días especiales. Si es el único periodo del departamento, añade otro primero para mantenerlo abierto.
+La confirmación de **Eliminar** muestra las temporadas y los días especiales que usan el periodo. Para mantener ese horario, elige otro periodo. Se aplicarán sus cartas y sus últimos pedidos. Para cerrar en ese horario, elige la opción que nombra tu departamento, como **Cerrar Restaurante en ese horario**. El cierre también se aplica a los días especiales. Si es el único periodo del departamento, **Eliminar** cierra el departamento todos los días del año. Añade otro periodo antes para mantenerlo abierto.
 
 Al guardar un periodo nuevo, el Calendario abre la semana de la temporada actual con ese periodo seleccionado. Arrastra por la semana para marcar su horario y pulsa **Guardar**. Si sales de la semana sin fijar el horario, elige **Poner horario** en la fila del periodo para volver.
 

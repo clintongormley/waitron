@@ -44,7 +44,6 @@ const EXISTING: Readonly<Record<string, number>> = {
   "apps/till/src/widgets/give-back-dialog.ts": 1,
   "packages/media/src/dashboard/image-library.ts": 1,
   "packages/ui/src/components/wt-delete-dialog.ts": 1,
-  "packages/venue-service/src/dashboard/period-delete-dialog.ts": 1,
 };
 const readFailure =
   /\b(?:(?:read|load)[_.-]?(?:error|failed)|could not be loaded|couldn't load)\b/i;

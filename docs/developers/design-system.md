@@ -2119,6 +2119,9 @@ that sends `wt-delete-retry`. Set `copy.nameInHeading` for a question that inclu
 name. The dialog omits the separate name line. Pass text or a Lit template in `copy.irreversible`
 for the closing line. Set `copy.secondary` to offer a secondary choice, handled with
 `wt-delete-secondary`; if the choice depends on the impact, wait for that read before setting it.
+When a failed refresh leaves an impact usable, you can show its refusal with `actionError` and
+wire Try again through the secondary action. Set `confirmDescription` to the visible reason that
+an unfinished choice holds Delete disabled, then clear it once the choice is complete.
 
 The guard in `scripts/shared-delete-dialog.test.ts` reads written modal markup in product
 TypeScript files under `apps/` and `packages/`. It counts button labels of exactly `Delete` or

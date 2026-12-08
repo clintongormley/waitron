@@ -146,6 +146,7 @@ export class WtDeleteDialog extends LitElement {
   @property({ type: Boolean }) loading = false;
   @property({ type: Boolean }) dismissible = true;
   @property({ type: Boolean, attribute: "confirm-disabled" }) confirmDisabled = false;
+  @property({ attribute: false }) confirmDescription = "";
   @property({ attribute: false }) beforeClose?: WtModal["beforeClose"];
   @property({ type: Boolean }) submitting = false;
   @property({ type: Boolean }) submittingSecondary = false;
@@ -414,6 +415,7 @@ export class WtDeleteDialog extends LitElement {
                   data-test="delete-confirm"
                   variant=${this.submitting || ready ? "danger" : "secondary"}
                   ?disabled=${this.busy || !ready}
+                  .ariaDescription=${this.confirmDescription || null}
                   ?loading=${this.submitting}
                   @click=${this.onConfirm}
                   >${alternative?.confirm ?? copy.confirm}</wt-button

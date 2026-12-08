@@ -2,17 +2,15 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { createLabelComparator } from "@waitron/shared";
 import { baseStyles, focusFirstInvalid } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-combobox.js";
-import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-spinner.js";
+import "@waitron/ui/src/components/wt-delete-dialog.js";
 import type { PeriodDeleteImpact } from "./opening-hours-client.js";
 import type { Refusal } from "./refusal.js";
 import { format, formatLocale } from "./hours-view.js";
 import { periodHoursDays, type PeriodHours } from "./period-hours-summary.js";
 import { t } from "./strings.js";
 import { clockChangeConflictText } from "./clock-change-conflict.js";
+import { namedDeleteCopy } from "./service-delete-copy.js";
 
 const hasHours = (impact: PeriodDeleteImpact) => impact.seasons.length + impact.specialDays > 0;
 const offersReplacement = (impact: PeriodDeleteImpact) =>
@@ -30,7 +28,7 @@ export class PeriodDeleteDialog extends LitElement {
       .body {
         display: grid;
         gap: var(--wt-space-3);
-        padding-block: var(--wt-space-3);
+        margin-block-end: var(--wt-space-3);
       }
       p {
         margin: 0;
@@ -104,16 +102,6 @@ export class PeriodDeleteDialog extends LitElement {
           background: revert;
         }
       }
-      .status {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-2);
-        margin: 0;
-        padding-block: var(--wt-space-3);
-      }
-      .status:empty {
-        padding-block: 0;
-      }
     `,
   ];
   @property({ type: Boolean }) open = false;
@@ -179,8 +167,7 @@ export class PeriodDeleteDialog extends LitElement {
   }
   private bottomError(): string {
     const refusal = this.refusal;
-    if (!refusal || (this.readError && !this.impact)) return this.readError;
-    if (this.fieldError()) return this.readError;
+    if (!refusal || this.fieldError()) return this.readError;
     switch (refusal.code) {
       case "hours.clock_changed":
         return t("period.delete_clock_changed");
@@ -328,30 +315,46 @@ export class PeriodDeleteDialog extends LitElement {
       </fieldset>
       ${hint ? html`<p class="hint" id="delete-choice-hint">${hint}</p>` : nothing}`;
   }
+  private retry(event: Event) {
+    event.stopPropagation();
+    this.emit("period-delete-retry");
+  }
+
   override render(): unknown {
     if (!this.open || !this.period) return nothing;
     const period = this.period;
     const impact = this.impact;
     const hint = impact ? this.choiceHint(impact) : "";
-    const disabled = !impact || Boolean(hint) || this.busy;
-    const closesDepartment = impact && hasHours(impact) && !impact.replacements.length;
-    const status =
-      impact || this.readError
-        ? nothing
-        : html`<wt-spinner size="sm" decorative></wt-spinner>${t("period.delete_loading")}`;
-    return html`<wt-modal
+    const readError = impact ? "" : this.readError;
+    const copy = namedDeleteCopy(format("opening.delete_confirm", { name: period.name }));
+    // A failed refresh leaves the displayed impact usable with the list's revision check.
+    if (impact && this.readError) copy.secondary = copy.retry;
+    return html`<wt-delete-dialog
       open
-      size="compact"
-      heading=${format("opening.delete_confirm", { name: period.name })}
-      .dismissible=${!this.busy}
+      .copy=${copy}
+      .impact=${impact ? { target: period, refusals: [], ends: [], removes: [] } : null}
+      .loading=${!impact && !readError}
+      .readError=${readError}
+      .actionError=${readError ? "" : this.bottomError()}
+      .confirmDisabled=${Boolean(hint)}
+      .confirmDescription=${hint}
+      .submitting=${this.busy}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
-        if (this.busy) return;
         this.open = false;
         this.emit("period-delete-close");
       }}
+      @wt-delete-retry=${this.retry}
+      @wt-delete-secondary=${this.retry}
+      @wt-delete-confirm=${(event: Event) => {
+        event.stopPropagation();
+        if (!this.impact || this.choiceHint(this.impact) || this.busy) return;
+        this.emit("period-delete-confirm", {
+          periodId: period.id,
+          replacementPeriodId: this.choice === "replace" ? this.replacement : null,
+        });
+      }}
     >
-      <p class="status" role="status">${status}</p>
       ${
         impact
           ? html`<div class="body" data-test="body">
@@ -359,53 +362,7 @@ export class PeriodDeleteDialog extends LitElement {
             </div>`
           : nothing
       }
-      <wt-form-actions slot="footer" .error=${this.bottomError()}>
-        <wt-button
-          slot="cancel"
-          data-test="cancel-delete"
-          variant="secondary"
-          ?disabled=${this.busy}
-          @click=${() => {
-            if (!this.busy) void this.shadowRoot!.querySelector("wt-modal")?.requestClose("cancel");
-          }}
-          >${t("prep.cancel")}</wt-button
-        >
-        ${
-          this.readError
-            ? html`<wt-button
-                slot="secondary"
-                data-test="retry-delete"
-                variant="secondary"
-                @click=${() => this.emit("period-delete-retry")}
-                >${t("period.delete_retry")}</wt-button
-              >`
-            : nothing
-        }
-        <wt-button
-          data-test="confirm-delete"
-          variant=${impact && !hint ? "danger" : "secondary"}
-          aria-describedby=${hint ? "delete-choice-hint" : nothing}
-          .ariaDescription=${hint || null}
-          ?disabled=${disabled}
-          ?loading=${this.busy}
-          @click=${() => {
-            if (!this.impact || this.choiceHint(this.impact) || this.busy) return;
-            this.emit("period-delete-confirm", {
-              periodId: period.id,
-              replacementPeriodId: this.choice === "replace" ? this.replacement : null,
-            });
-          }}
-          >${
-            closesDepartment
-              ? format("period.delete_only_action", {
-                  department: this.schedule.department,
-                  name: period.name,
-                })
-              : format("period.delete_named", { name: period.name })
-          }</wt-button
-        >
-      </wt-form-actions>
-    </wt-modal>`;
+    </wt-delete-dialog>`;
   }
 }
 declare global {

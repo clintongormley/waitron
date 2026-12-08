@@ -28,8 +28,10 @@ const painted = impactOf({
   specialDays: 2,
   routing: { stations: ["Kitchen"], noPreparation: true },
 });
+const sharedRoot = (el: PeriodDeleteDialog) =>
+  el.shadowRoot!.querySelector("wt-delete-dialog")!.shadowRoot!;
 const confirm = (el: PeriodDeleteDialog) =>
-  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=confirm-delete]")!;
+  sharedRoot(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=delete-confirm]")!;
 
 async function mount(theme: "light" | "dark") {
   const el = (await mountThemed(
@@ -78,12 +80,12 @@ describe.each(["light", "dark"] as const)("Period delete dialog (%s)", (theme) =
     if (state === "refused") {
       el.refusal = { code: "menu_period.invalid", params: { field: "replacementPeriodId" } };
       await el.updateComplete;
-      expect(picker!.error).toBe("Choose another period.");
+      expect(picker!.error).toBe("The selected period cannot be used.");
     }
     if (state === "loading")
-      expect(el.shadowRoot!.querySelector("[role=status] wt-spinner")).not.toBeNull();
+      expect(sharedRoot(el).querySelector("[role=status] wt-spinner")).not.toBeNull();
     if (state === "read-failed")
-      expect(el.shadowRoot!.querySelector("[data-test=retry-delete]")).not.toBeNull();
+      expect(sharedRoot(el).querySelector("[data-test=delete-retry]")).not.toBeNull();
     if (state === "painted") {
       expect(picker).not.toBeNull();
       const radios = Array.from(el.shadowRoot!.querySelectorAll("input[type=radio]"));
