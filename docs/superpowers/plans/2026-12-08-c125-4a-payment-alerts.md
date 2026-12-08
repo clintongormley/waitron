@@ -1,0 +1,22 @@
+# C125-4a · Dashboard payment alerts
+
+A Dashboard preview in Catalan or Valencian shows the payment incident itself in that language, including its amounts, references and the words staff see on Check card payments. Cover the 15 `payment.*` entries together under [rollout group 3](2026-12-01-c125-4a-regional-staff.md#pull-requests) and [C125 stage 4](../specs/2026-11-30-c125-regional-languages.md#staged-implementation-plan). The owner chose “Catalan+Valencian first (Recommended)” on 30 November at 19:28. Other incident families, guide translation and enabling the languages remain later cuts. Group 9 still checks that built-in and custom access roles named Personal and Responsable are distinguishable wherever they appear.
+
+## Current design
+
+- Dashboard shell frames `shots/nav-a1606-1-…` to `-10-…` and [decision 7](../specs/2026-11-26-dashboard-sidebar-and-account-menu-design.md#7-the-banners-buttons) were approved on 26 November. The bell opens Alerts from that shell.
+- The Alerts list, bell panel and individual incident toast use their design on main. [Current drawings](../../../DESIGN.md#current-drawings) has no dedicated frame for them. The owner chose “Yes, until a look change (Recommended)” on 7 December at 12:32. The list uses the shared `option-filters-A.png` pattern approved on 2 December. Keep the existing layout and action destinations.
+
+## Pieces used
+
+- `apps/dashboard/src/screens/alerts-screen.ts` keeps `wt-data-table` and `wt-tabs` for lists, filters, states and actions. `apps/dashboard/src/widgets/alerts-bell.ts` keeps `wt-row-actions`, `wt-count-badge`, `wt-button` and the shared read states. `apps/dashboard/src/dashboard-app.ts` keeps `wt-toast` for a new alert. `apps/dashboard/src/widgets/alert-format.ts` keeps the source, severity, destination and time formatting.
+- `packages/dashboard-kit/src/alert-messages.ts` already renders payment templates, singulars and affected rows, using `pickLocale` and the shared money formatter. Use the existing page and action labels in `apps/dashboard/src/i18n/strings/payment-checks.ts` and `sign-in-shell.ts`. No new renderer or formatter.
+
+## Build and verification
+
+1. In `apps/dashboard/src/i18n/alerts.test.ts`, exercise the registered `alertMessage` for both regional tags. A charged-but-unrecorded bill payment shows the formatted amount and the existing regional page, section and action names. A held payment renders the singular and plural. A capture mismatch keeps both amounts, both references and the provider name in each affected row. Check one genuinely different Valencian sentence and one inherited Catalan sentence. Run this file first and observe the English wording where the regional words are expected.
+2. In `apps/dashboard/src/i18n/alert-messages.ts`, add the Catalan entries and sparse Valencian variants to the existing `Words` shape. Localise the payment-specific suffixes, the capture detail row and the generic card-provider name. Reuse the staged navigation and Check card payments labels for `payment.pending_outcome_unactionable`, `payment.bill_settle_failed` and `payment.reconcile_held`. Keep the incident facts and existing warnings against duplicate charges or refunds. The change is limited to display wording. Preserve the shipped English and Spanish templates.
+3. Register the payment message topic in `scripts/staff-catalogues.test.ts`. Derive the expected keys from the English `payment.*` templates, including their singular and item rows and the provider fallback. Use the existing parity checks for complete Catalan, sparse Valencian and matching tokens, recognising formatted slots such as `{amount:money}` in this topic. In a disposable copy remove one Catalan payment message and observe the parity failure. Update the payment alert entry in `docs/backlog/languages.md`.
+4. Re-run `src/i18n/alerts.test.ts`, `src/screens/alerts-screen.test.ts` and `src/widgets/alerts-bell.test.ts` in Dashboard, plus `scripts/staff-catalogues.test.ts`, `scripts/alert-codes.test.ts`, `scripts/ongoing-alert-codes.test.ts` and `scripts/english-only.test.ts` at the root. Reuse the existing Alerts gallery harness. Show the long bill-payment message, the capture details and the held-payment alert across the list, bell and individual toast in both new languages, with English and Spanish controls, 390/1280 widths and both themes. Inspect the gallery and send it to Lane P before landing.
+
+Estimate 55–85 product lines and 50–90 test lines in one PR. Keep payment processing, the supported locale list and guide changes outside this cut.
