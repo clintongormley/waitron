@@ -30,8 +30,7 @@ export const restoreEn = {
   "restore.environment_preproduction": "Preproduction",
   "restore.preview_node_key": "Master key",
   "restore.preview_node": "Node",
-  "restore.preview_no_master_key":
-    "This backup holds no master key, so it cannot be restored. Choose a newer backup.",
+  "restore.preview_no_master_key": "This backup holds no master key, so it cannot be restored.",
   "restore.preview_older_key": "An older backup brings back its older master key.",
   "restore.preview_keep_keys": "Keep older master keys until no older backup remains.",
   "restore.preview_file_error": "Check the backup file.",
@@ -81,8 +80,7 @@ export const restoreEn = {
   "restore_bucket.show_secret": "Show secret access key",
   "restore_bucket.hide_secret": "Hide secret access key",
   "restore_bucket.endpoint_hint": "For storage other than Amazon S3",
-  "restore_bucket.choose_folder":
-    "This folder holds several copies. Choose the folder the old box used.",
+  "restore_bucket.choose_folder": "This folder holds several copies.",
   "restore_bucket.folder_required":
     "Enter the exact folder the old box used and review the backup again.",
   "restore_bucket.check.bucket": "Check your backup location's details.",
@@ -216,7 +214,7 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.preview_node_key": "Clave maestra",
   "restore.preview_node": "Nodo",
   "restore.preview_no_master_key":
-    "Esta copia no contiene clave maestra, así que no se puede restaurar. Elige una copia más reciente.",
+    "Esta copia no contiene clave maestra, así que no se puede restaurar.",
   "restore.preview_older_key": "Una copia antigua recupera la clave maestra de entonces.",
   "restore.preview_keep_keys":
     "Conserva las claves maestras antiguas mientras queden copias que las necesiten.",
@@ -270,8 +268,7 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.show_secret": "Mostrar clave secreta",
   "restore_bucket.hide_secret": "Ocultar clave secreta",
   "restore_bucket.endpoint_hint": "Para proveedores distintos de Amazon S3",
-  "restore_bucket.choose_folder":
-    "Esta carpeta contiene varias copias. Elige la carpeta que usaba el servidor anterior.",
+  "restore_bucket.choose_folder": "Esta carpeta contiene varias copias.",
   "restore_bucket.folder_required":
     "Introduce la carpeta exacta que usaba el servidor anterior y revisa la copia de nuevo.",
   "restore_bucket.check.bucket": "Revisa los datos de la ubicación de la copia de seguridad.",
@@ -409,8 +406,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.environment_preproduction": "Preproducció",
   "restore.preview_node_key": "Clau mestra",
   "restore.preview_node": "Servidor",
-  "restore.preview_no_master_key":
-    "Aquesta còpia no té clau mestra i no es pot restaurar. Tria una còpia més recent.",
+  "restore.preview_no_master_key": "Aquesta còpia no té clau mestra i no es pot restaurar.",
   "restore.preview_older_key":
     "Si restaures una còpia més antiga, en recuperaràs la clau mestra antiga.",
   "restore.preview_keep_keys":
@@ -465,8 +461,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.show_secret": "Mostra la clau secreta",
   "restore_bucket.hide_secret": "Amaga la clau secreta",
   "restore_bucket.endpoint_hint": "Per a serveis diferents d’Amazon S3",
-  "restore_bucket.choose_folder":
-    "Aquesta carpeta conté diverses còpies. Tria la carpeta que feia servir el servidor antic.",
+  "restore_bucket.choose_folder": "Aquesta carpeta conté diverses còpies.",
   "restore_bucket.folder_required":
     "Introdueix la carpeta exacta que feia servir el servidor antic i torna a revisar la còpia.",
   "restore_bucket.check.bucket": "Comprova les dades de la ubicació de la còpia de seguretat.",
@@ -582,8 +577,7 @@ export const restoreValencia = {
   "restore.allocation_request_warning":
     "Esta sol·licitud no confirma l’activació. Guarda també el registre extern de la incidència que se’n genere.",
   "restore.allocation_download": "Guarda la sol·licitud",
-  "restore.preview_no_master_key":
-    "Esta còpia no té clau mestra i no es pot restaurar. Tria una còpia més recent.",
+  "restore.preview_no_master_key": "Esta còpia no té clau mestra i no es pot restaurar.",
   "restore.replace_warning": "La restauració substituïx la base de dades que ja hi ha al servidor.",
   "restore.preview_keep_keys":
     "Conserva les claus mestres antigues mentres quede alguna còpia que les faça servir.",
@@ -603,8 +597,7 @@ export const restoreValencia = {
     "Prem Revisa la còpia i introduïx les dades de recuperació que et demane abans de restaurar-la.",
   "restore_bucket.intro":
     "Introduïx les dades de la ubicació de la còpia de seguretat i les claus d’accés que t’ha donat el proveïdor d’emmagatzematge. Després introduïx la clau mestra.",
-  "restore_bucket.choose_folder":
-    "Esta carpeta conté diverses còpies. Tria la carpeta que feia servir el servidor antic.",
+  "restore_bucket.choose_folder": "Esta carpeta conté diverses còpies.",
   "restore_bucket.folder_required":
     "Introduïx la carpeta exacta que feia servir el servidor antic i torna a revisar la còpia.",
   "restore_bucket.acknowledge":
