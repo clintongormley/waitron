@@ -14,6 +14,9 @@ import type { CollectCardDetail, ConfirmPaymentDetail, TillTenderPay, View } fro
 import "./reader-picker.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 
+export { tipEntryStyles } from "./tender-pay-tip.js";
+export { typedAmountEntryStyles } from "./till-amount-entry.js";
+
 export type SimulationOutcome = NonNullable<CollectCardDetail["simulationOutcome"]>;
 
 interface TenderPayCardOptions {
@@ -83,7 +86,6 @@ const CARD_FAILURE_MESSAGES = new Map<string, StringKey>([
 
 export class TenderPayCard {
   readonly #options: TenderPayCardOptions;
-  /** Retry can outlive the tip field that supplied the original charge. */
   #lastCollectDetail: CollectCardDetail = {};
   #cardOutcomeOrderId?: string;
 

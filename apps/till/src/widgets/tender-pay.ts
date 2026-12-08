@@ -30,9 +30,12 @@ import {
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { receiptLanguageLabel } from "./receipt-language.js";
-import { typedAmountEntryStyles } from "./till-amount-entry.js";
-import { tipEntryStyles } from "./tender-pay-tip.js";
-import { TenderPayCard, type SimulationOutcome } from "./tender-pay-card.js";
+import {
+  TenderPayCard,
+  tipEntryStyles,
+  typedAmountEntryStyles,
+  type SimulationOutcome,
+} from "./tender-pay-card.js";
 import { TenderPayHold } from "./tender-pay-hold.js";
 import { padInputFor, pressIfEnabled } from "../state/pad-keys.js";
 import { StoreChangeController } from "../state/store-controller.js";

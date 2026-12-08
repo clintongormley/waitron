@@ -52,7 +52,6 @@ export class TenderPayHold {
     this.#options.entryChanged();
   }
 
-  /** Reset before dispatch so a listener sees idle state even if it throws. */
   #park(): void {
     const { host } = this.#options;
     if (!host.isConnected || this.#options.parkDisabled || this.#options.view !== "holding") return;
