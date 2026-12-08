@@ -2804,6 +2804,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       expect.anything(),
     );
     expect(button("[data-finish-settled]")?.disabled).toBe(true);
+    expect(button(`${second} [data-give-back]`)?.disabled).toBe(true);
     expect(button(`${second} [data-keep-as-tip]`)?.disabled).toBe(true);
     expect(sheet()!.textContent).toContain(codeMessage("bill.refund_in_progress"));
 
