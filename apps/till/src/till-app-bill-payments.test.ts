@@ -7143,7 +7143,9 @@ describe("till-app: a bill payment on the card reader", () => {
       .toBeVisible();
     await expect.element(page.getByText("Card · Terraza"), { timeout: 2000 }).toBeVisible();
     await page.getByRole("button", { name: "Print payment slip" }).click({ timeout: 2000 });
-    await expect.element(page.getByText("Slip printed"), { timeout: 2000 }).toBeVisible();
+    await expect
+      .element(page.getByText("Slip sent to the printer"), { timeout: 2000 })
+      .toBeVisible();
     expect(printPaymentSlip).toHaveBeenCalledExactlyOnceWith("wo-4", "original-payment");
     expect(getFiledTicket).toHaveBeenCalledWith("wo-4");
     expect(sent()).toHaveLength(1);

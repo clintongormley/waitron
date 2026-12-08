@@ -74,6 +74,13 @@ export function readerButtonLabel(reader: string, amount: string): string {
     .replace("{reader}", () => reader);
 }
 
+/** The sent slip's line, muted as on the Paid screen. */
+export const paymentSlipStyles = css`
+  .payment-slip-sent {
+    color: var(--wt-color-text-muted);
+  }
+`;
+
 export const payNoticeStyles = css`
   .pay-notice {
     display: flex;
@@ -601,7 +608,13 @@ export function focusAfterSlip(): DirectiveResult {
 export function paymentSlipButton(action: PaymentSlipAction | undefined) {
   if (action === undefined) return nothing;
   if (action.state === "queued")
-    return html`<p role="status" tabindex="-1" data-payment-slip-queued ${focusAfterSlip()}>
+    return html`<p
+      class="payment-slip-sent"
+      role="status"
+      tabindex="-1"
+      data-payment-slip-queued
+      ${focusAfterSlip()}
+    >
       ${t("payment_slip.queued")}
     </p>`;
   return html`<wt-button

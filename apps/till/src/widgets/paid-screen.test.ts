@@ -536,14 +536,16 @@ describe("till-paid-screen", () => {
     await el.updateComplete;
     expect(slipButton(el)).toBeNull();
     expect(root(el).querySelector("[data-paid-slip-printed] button")).toBeNull();
-    expect(text(root(el).querySelector("[data-paid-slip-printed]"))).toBe("Slip printed");
+    expect(text(root(el).querySelector("[data-paid-slip-printed]"))).toBe(
+      "Slip sent to the printer",
+    );
     expect(slipPlacement(el)).toEqual(PLACED);
     expect(getComputedStyle(root(el).querySelector("[data-paid-slip-printed]")!).color).toBe(
       tokenColour(root(el), "--wt-color-text-muted"),
     );
   });
 
-  it("keeps keyboard focus on Print payment slip while it sends and after it fails, then on Slip printed", async () => {
+  it("keeps keyboard focus on Print payment slip while it sends and after it fails, then on Slip sent to the printer", async () => {
     const printed: string[] = [];
     const slip: PaymentSlipAction = { print: () => printed.push("slip") };
     const el = await mount({ slip });

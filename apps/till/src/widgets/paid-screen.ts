@@ -31,7 +31,7 @@ function slipLink(action: PaymentSlipAction | null) {
       data-paid-slip-printed
       ${focusAfterSlip()}
     >
-      ${t("payment_slip.printed")}
+      ${t("payment_slip.queued")}
     </p>`;
   return html`<div class="slip">
     <wt-button

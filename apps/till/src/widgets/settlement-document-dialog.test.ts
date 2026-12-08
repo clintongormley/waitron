@@ -8,6 +8,7 @@ import {
   pageAt,
   resetPage,
   segmentedButton,
+  tokenColour,
 } from "./test-helpers.js";
 import type { PaymentSlipAction } from "./pay-equipment.js";
 import type { TillSettlementDocumentDialog } from "./settlement-document-dialog.js";
@@ -1533,6 +1534,22 @@ describe("Print payment slip", () => {
     expect(sent?.textContent?.trim()).toBe(t("payment_slip.queued"));
     expect(deepActive()).toBe(sent);
   });
+
+  it.each([
+    ["en", "Slip sent to the printer"],
+    ["es", "Justificante enviado a la impresora"],
+  ] as const)(
+    "in %s, says only that the sent slip went to the printer, in the muted colour as on Paid",
+    async (locale, words) => {
+      setLocale(locale);
+      const el = await mountWithSlip({ print: () => {}, state: "queued" });
+      const sent = el.shadowRoot!.querySelector<HTMLElement>("[data-payment-slip-queued]")!;
+      expect([sent.textContent?.trim(), getComputedStyle(sent).color]).toEqual([
+        words,
+        tokenColour(el.shadowRoot!, "--wt-color-text-muted"),
+      ]);
+    },
+  );
 
   it("leaves focus where it is when the slip is sent while focus is elsewhere", async () => {
     const slip: PaymentSlipAction = { print: () => {} };

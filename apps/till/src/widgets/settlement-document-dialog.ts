@@ -7,7 +7,7 @@ import { TillTicketView } from "../screens/till-ticket-view.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { formatMoney } from "@waitron/shared";
 import { shownRecipientAddress } from "@waitron/country-packs";
-import { paymentSlipButton, type PaymentSlipAction } from "./pay-equipment.js";
+import { paymentSlipButton, paymentSlipStyles, type PaymentSlipAction } from "./pay-equipment.js";
 import { billLabel, stillOwed } from "../state/bill-state.js";
 import type { PaidPayment } from "../state/paid-payment.js";
 import type { PaidTable } from "../state/paid-settlement.js";
@@ -29,6 +29,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     ...TillTicketView.styles,
     itemsPaidStyles,
     cashChangePanelStyles,
+    paymentSlipStyles,
     css`
       :host([slot="counter-paid"]) {
         display: block;
