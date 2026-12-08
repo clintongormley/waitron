@@ -983,9 +983,11 @@ are unsent.
 If you choose **Finish table** while a bill is still unpaid, the till says **A bill for this table
 is still unpaid.** above the foot. **Take payment** puts an
 unpaid bill on screen so you can take its payment. **Print the bill**, when offered, puts that bill on
-screen and prints it, or lists dishes not yet served. A bill paid more than it comes to also stops
-**Finish table**: the till names that bill and how much extra it holds, and **Go to** that bill puts
-it on screen to refund the extra or keep it as a tip.
+screen and prints it, or lists dishes not yet served.
+
+If a bill is overpaid, settle it in the **Finish table** window. Choose **Refund**, or **Keep as tip**
+when offered. **Keep as tip** shows what the card payments can hold. Refund any excess that remains.
+When each bill is settled, choose **Finish table** again.
 
 If a guest leaves without paying, select their bill, open **⋮**, then choose **Record unpaid
 departure** under that bill. Check its amount and give a reason. Tap **Back** to return to the bill
@@ -1523,9 +1525,9 @@ digits, you also see them. On a phone the window opens from the bottom. Close it
 cross, **Cancel**, Esc or your browser’s Back button or gesture to return
 to the bill or the payments list beneath the window. Close the list or go Back again to return to
 the bill or Counter order.
-Choose another payment if the guest asks. When none of those payments can refund any of the
-excess, the till opens **Refund** on a payment’s own receipt or invoice if one is available. If you enter
-more than the excess in the bill’s refund window, choose a reason and confirm with refund approval.
+Choose another payment if the guest asks. Once the bill's invoice has been issued, you can refund
+up to the extra and need refund approval. Before it is issued, if you enter more than the excess,
+choose a reason and confirm with refund approval.
 Open **View payments** on the bill or Counter order to see earlier refund acknowledgments.
 After opening the bill’s refund window from **View payments**, use your browser’s Back button or
 gesture to return to the list.

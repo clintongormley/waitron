@@ -152,6 +152,16 @@ describe("bill money notices", () => {
     expect(host.querySelector("[data-keep-as-tip]")).toBeNull();
   });
 
+  it("offers Refund as the only settlement choice when the extra was paid in cash", () => {
+    overpaid({ balance: balance({ payments: [paymentOf({ applied: "15.00" })] }) });
+    expect(text(host.querySelector("[data-give-back]"))).toBe(`Refund ${money("5.00")}`);
+    expect(host.querySelector("[data-keep-as-tip]")).toBeNull();
+    expect(text(host.querySelector("[data-overpaid] [data-last]"))).toBe(
+      `Overpaid ${money("5.00")}`,
+    );
+    expect(host.querySelector("[data-overpaid] [role=status]")).toBeNull();
+  });
+
   it("says when either action closes the bill, and drops the promise with an unsent dish", () => {
     const paid = balance({ payments: [card("15.00")] });
     overpaid({ balance: paid, closeLabel: "Bill 1" });
@@ -184,7 +194,7 @@ describe("bill money notices", () => {
     expect(host.querySelector("[data-closes-bill]")).toBeNull();
   });
 
-  it("offers no Keep as tip while a refund on the bill is waiting for its answer", () => {
+  it("shows a disabled Refund and the waiting message while a card refund is pending", () => {
     const waiting = card("15.00");
     overpaid({
       balance: balance({
@@ -203,16 +213,25 @@ describe("bill money notices", () => {
         ],
       }),
     });
-    expect(host.querySelector("[data-give-back]")).not.toBeNull();
+    const refund = host.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-give-back]");
+    expect(text(refund)).toBe(`Refund ${money("5.00")}`);
+    expect(refund?.disabled).toBe(true);
     expect(host.querySelector("[data-keep-as-tip]")).toBeNull();
+    expect(text(host.querySelector("[data-overpaid] [role=status]"))).toContain(
+      "A card refund on this bill is still waiting for the card provider.",
+    );
   });
 
-  it("offers only Give back on a bill that comes to nothing, as there is no sale to tip on", () => {
+  it("offers only Refund on a bill that comes to nothing", () => {
     const asked = overpaid({
       balance: balance({ total: "0.00", outstanding: "-15.00", overpaid: "15.00" }),
     });
     expect(text(host.querySelector("[data-give-back]"))).toBe(`Refund ${money("15.00")}`);
     expect(host.querySelector("[data-keep-as-tip]")).toBeNull();
+    expect(text(host.querySelector("[data-overpaid] [data-last]"))).toBe(
+      `Overpaid ${money("15.00")}`,
+    );
+    expect(host.querySelector("[data-overpaid] [role=status]")).toBeNull();
     host.querySelector<HTMLElement>("[data-give-back]")!.click();
     expect(asked).toEqual(["give back 15.00"]);
   });

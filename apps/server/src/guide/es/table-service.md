@@ -1051,9 +1051,11 @@ completó; esa ventana no acepta un cobro nuevo mientras haya platos sin enviar.
 Si eliges **Cerrar mesa** con una cuenta aún sin pagar, la caja indica **Hay una cuenta de esta mesa
 sin pagar.** encima del pie. **Cobrar esta cuenta** pone en pantalla
 una cuenta sin pagar para que la cobres. **Imprimir la cuenta**, cuando aparece, pone esa cuenta
-en pantalla y la imprime, o muestra los platos aún sin servir. Una cuenta pagada por encima de lo que
-suma también impide **Cerrar mesa**: la caja indica qué cuenta es y cuánto sobra, e **Ir a la**
-cuenta la pone en pantalla para devolver lo que sobra o dejarlo de propina.
+en pantalla y la imprime, o muestra los platos aún sin servir.
+
+Si una cuenta se ha pagado de más, resuélvela en la ventana **Cerrar mesa**. Elige **Devolver** o, si
+está disponible, **Dejar de propina**. Este botón muestra cuánto admiten los pagos con tarjeta.
+Devuelve el exceso que quede. Cuando hayas resuelto todas las cuentas, elige **Cerrar mesa** de nuevo.
 
 Si un cliente se va sin pagar, selecciona su cuenta, abre **⋮** y elige **Registrar salida sin
 pagar** bajo esa cuenta. Comprueba el importe e indica el motivo. Toca **Atrás** para volver a la
@@ -1624,12 +1626,12 @@ cifras de la tarjeta, también las ves. En un teléfono, la ventana se abre desd
 con la cruz, **Cancelar**, Esc o el botón o gesto Atrás del navegador para
 volver a la cuenta o a la lista de pagos que está debajo. Cierra la lista o vuelve atrás otra vez
 para regresar a la cuenta o al pedido de mostrador.
-Elige otro pago si el cliente te lo pide. Si ningún pago sin documento propio admite la
-devolución, el punto de venta abre la devolución en el ticket o la factura de un pago que tenga uno.
-Si introduces más de lo pagado de más en la ventana de la cuenta, elige un motivo y confirma con
-permiso para hacer devoluciones. Abre **Ver pagos** en la cuenta o en el pedido de mostrador para
-consultar los justificantes de devoluciones anteriores. Si abres la ventana de devolución de la
-cuenta desde **Ver pagos**, usa el botón o el gesto Atrás del navegador para volver a la lista.
+Elige otro pago si el cliente te lo pide. Si ya se ha emitido el ticket o la factura, puedes devolver
+hasta el importe pagado de más y necesitas autorización para la devolución. Antes de que se emita,
+si introduces un importe mayor, elige un motivo y confirma con autorización. Abre **Ver pagos** en
+la cuenta o en el pedido de mostrador para consultar los justificantes de devoluciones anteriores.
+Si abres la ventana de devolución de la cuenta desde **Ver pagos**, usa el botón o el gesto Atrás
+del navegador para volver a la lista.
 Usa el botón o el gesto Atrás del navegador para volver de **Devolver** a **Cobrar**.
 Si un cambio rechazado en la cuenta abre **Devolver** sobre **Cobrar**, Atrás, **Cancelar** o Esc
 te devuelve a **Cobrar**. Vuelve atrás otra vez para regresar a la cuenta.

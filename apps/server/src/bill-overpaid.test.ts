@@ -10,6 +10,7 @@ import { centsToDecimal } from "@waitron/shared";
 import { payments, type RefundAnswer } from "@waitron/payments";
 import { liftPaymentGuard } from "@waitron/payments/src/testing/lift-payment-guard.js";
 import { clockAtIso, closeBillOnNextDay, filedFor } from "./testing/later-sale-date-fixture.js";
+import { printOrderForTest } from "./testing/issue-order.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { readBillEditState, readPartyBillIds } from "./bill-editing.js";
@@ -121,6 +122,20 @@ async function overpaidBill(
   const paymentId = paymentIds[0]!;
   await payForCroquettes(party.partyId, billId);
   return { billId, partyId: party.partyId, paymentId, paymentIds };
+}
+
+async function issueBillWhileOpen(billId: string) {
+  await printOrderForTest(
+    {
+      db: venue.db,
+      backend: venue.backend,
+      clock: venue.clock,
+      admission: testTradingAdmission(),
+    },
+    venue.cfg,
+    billId,
+    venue.operatorId,
+  );
 }
 
 /** One Croquettes of line `lineNo`, 10.00, paid for in cash on a bill of its own. */
@@ -313,8 +328,26 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(await invoicesOf(billId)).toEqual([]);
   });
 
-  it("keeping the excess as a tip issues the bill", async () => {
-    const { billId, paymentId } = await overpaidBill("card");
+  it.each([false, true])(
+    "refuses to record excess cash as a tip (day closed: %s)",
+    async (dayClosed) => {
+      const { billId, paymentId } = await overpaidBill();
+      if (dayClosed) expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("issued");
+
+      const kept = await keepAsTip(billId, "5.00", "5.00");
+
+      expect(kept).toEqual({
+        status: 409,
+        json: { code: "bill.tip_needs_card", params: { workingOrderId: billId } },
+      });
+      expect(await paymentOf(paymentId)).toEqual({ applied: "15.00", tip: "0.00" });
+      expect(await balanceOf(billId)).toMatchObject({ overpaid: "5.00" });
+      expect(await invoicesOf(billId)).toEqual(dayClosed ? ["10.00"] : []);
+    },
+  );
+
+  it("keeping excess card money as a tip issues the bill", async () => {
+    const { billId, paymentId } = await overpaidBill("hand-keyed");
 
     const submissionId = randomUUID();
     const kept = await keepAsTip(billId, "5.00", "5.00", submissionId);
@@ -690,10 +723,6 @@ describe("A1515 a bill left owing less than it was paid", () => {
         giveBack(billId, paymentId, applied!, randomUUID(), { ...manager, tip }),
       ).resolves.toMatchObject({ status: 422, json: { code: "bill.refund_exceeds_payment" } });
     }
-    await expect(keepAsTip(billId, "5.00", "5.00")).resolves.toMatchObject({
-      status: 409,
-      json: { code: "working_order.not_open" },
-    });
     await expect(giveBack(billId, paymentId, "2.00", randomUUID(), manager)).resolves.toMatchObject(
       {
         status: 200,
@@ -718,6 +747,67 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(settledAtOf(billId)).toBe(at);
     expect(await venue.db.$count(printJobs, eq(printJobs.saleId, outcome.saleId))).toBe(0);
   });
+
+  it("refunds an issued bill’s extra while the day is still open", async () => {
+    const { billId, paymentId } = await overpaidBill();
+    await issueBillWhileOpen(billId);
+    const before = await filedFor(venue, billId);
+    const balance = await balanceOf(billId);
+    expect(balance).toMatchObject({ status: "placed", overpaid: "5.00" });
+    expect(balance).not.toHaveProperty("dayClosed");
+
+    const refund = await giveBack(billId, paymentId, "5.00", randomUUID(), { asManager: true });
+
+    expect(refund.status, JSON.stringify(refund.json)).toBe(200);
+    expect(refund.json).toMatchObject({
+      refund: { state: "completed" },
+      balance: { status: "settled", overpaid: "0.00" },
+    });
+    const after = await filedFor(venue, billId);
+    expect(after.ticket.invoiceNumber).toBe(before.ticket.invoiceNumber);
+    expect(after.record).toEqual(before.record);
+    expect(fiscalRecordCount(venue, billId)).toBe(1);
+  });
+
+  it.each([false, true])(
+    "keeps excess card money as a tip on an issued bill (day closed: %s)",
+    async (dayClosed) => {
+      const { billId, partyId, paymentId } = await overpaidBill("hand-keyed");
+      await saveDish(partyId, billId, venue.offerFor("Tarta"));
+      if (dayClosed) {
+        const { outcome } = await closeBillOnNextDay(venue, billId);
+        expect(outcome.kind).toBe("issued");
+      } else await issueBillWhileOpen(billId);
+      const balance = await balanceOf(billId);
+      expect(balance).toMatchObject({ status: "placed", overpaid: "5.00" });
+      expect(balance.dayClosed === true).toBe(dayClosed);
+      const { saleId } = balance;
+      if (typeof saleId !== "string") throw new Error("Expected the issued bill's sale id");
+      const receipt = await filedFor(venue, billId);
+
+      await printingReceipts(true, async () => {
+        const kept = await keepAsTip(billId, "5.00", "5.00");
+        expect(kept.status, JSON.stringify(kept.json)).toBe(200);
+        expect(kept.json).toMatchObject({
+          status: "settled",
+          overpaid: "0.00",
+          saleId,
+        });
+      });
+
+      expect(await paymentOf(paymentId)).toEqual({ applied: "10.00", tip: "5.00" });
+      expect(await tendersOfBill(venue, billId)).toMatchObject([
+        { method: "card", amount: 1500, tip: 500, billPaymentId: paymentId },
+      ]);
+      expect(await invoicesOf(billId)).toEqual(["10.00"]);
+      expect(fiscalRecordCount(venue, billId)).toBe(1);
+      const after = await filedFor(venue, billId);
+      expect(after.ticket.invoiceNumber).toBe(receipt.ticket.invoiceNumber);
+      expect(after.issuedAt).toBe(receipt.issuedAt);
+      expect(after.record).toEqual(receipt.record);
+      expect(await venue.db.$count(printJobs, eq(printJobs.saleId, saleId))).toBe(0);
+    },
+  );
 
   it("keeps the existing refund refusal on an issued day-close bill that still owes money", async () => {
     const { tabId: billId } = await seatedWith(venue, "Croquettes");

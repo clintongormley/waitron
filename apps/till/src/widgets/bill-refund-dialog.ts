@@ -44,6 +44,15 @@ import {
   type RefundAsk,
 } from "../state/bill-payment.js";
 
+export const billRefundSheetTitleStyles = css`
+  .sheet-title {
+    margin: var(--wt-space-2) 0 var(--wt-space-3);
+    color: var(--wt-color-text);
+    font-size: var(--wt-font-size-lg);
+    overflow-wrap: anywhere;
+  }
+`;
+
 type Field = "amount" | "reason" | "note";
 type RefundDraft = {
   howMuch: "whole" | "part";
@@ -69,6 +78,7 @@ export class TillBillRefundDialog extends LitElement {
     baseStyles,
     choiceStackStyles,
     cashPayoutStyles,
+    billRefundSheetTitleStyles,
     css`
       .body {
         display: flex;
@@ -122,13 +132,6 @@ export class TillBillRefundDialog extends LitElement {
         wt-step-sheet .choice input[type="radio"] {
           appearance: auto;
         }
-      }
-
-      .sheet-title {
-        margin: var(--wt-space-2) 0 var(--wt-space-3);
-        color: var(--wt-color-text);
-        font-size: var(--wt-font-size-lg);
-        overflow-wrap: anywhere;
       }
 
       .payment-options {
@@ -206,6 +209,7 @@ export class TillBillRefundDialog extends LitElement {
     excess: string;
     bill: string;
     payments: readonly BillPaymentView[];
+    excessOnly?: boolean;
   };
   /** Up to this much, what the bill was paid over its total, goes back with no approver's PIN. */
   @property() pinFreeUpTo: string | null = null;
@@ -379,6 +383,11 @@ export class TillBillRefundDialog extends LitElement {
 
   #left(): { applied: string; tip: string; total: string } {
     const left = refundableOf(this.payment);
+    if (this.overpaid?.excessOnly) {
+      if (compareDecimal(decimal(left.applied), decimal(this.overpaid.excess)) > 0)
+        left.applied = this.overpaid.excess;
+      left.tip = "0.00";
+    }
     if (
       this.#appliedLimit !== null &&
       compareDecimal(decimal(left.applied), decimal(this.#appliedLimit)) > 0

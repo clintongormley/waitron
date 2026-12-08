@@ -1,11 +1,12 @@
 import { html, type LitElement } from "lit";
 import { compareDecimal, decimal, isZeroDecimal } from "@waitron/shared";
+import type { PartyBill } from "../api/floor-api.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { TillApi } from "../api/client.js";
 import type { BillBalance, BillPaymentView, BillRefundResult } from "../api/payments-api.js";
 import { fill, t } from "../i18n/t.js";
 import { moneyPlus, refundableOf, refundOffered } from "../state/bill-payment.js";
-import { overpaidOf } from "../state/bill-state.js";
+import { billNumberLabel, overpaidOf } from "../state/bill-state.js";
 import type { CounterError } from "../state/counter-error.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
@@ -14,22 +15,75 @@ import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
 import type { ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import "../widgets/bill-refund-dialog.js";
 
-export function liveRefundPayments(balance: BillBalance, onReceipt = false): BillPaymentView[] {
-  if (balance.dayClosed || !isZeroDecimal(decimal(balance.reserved))) return [];
+export interface BillRefundRefusal {
+  excess: string;
+  billId?: string;
+  bill?: string;
+  split?: true;
+}
+
+interface BillRefundRefusalHost {
+  readonly activeTabId: string | undefined;
+  readonly partyBills: readonly PartyBill[];
+  set errorKey(value: CounterError | undefined);
+  requestLeave(proceed: () => void | Promise<void>): void;
+  switchBill(billId: string): Promise<void>;
+  refund(excess: string): Promise<true | void>;
+}
+
+export function refundFromRefusal(
+  host: BillRefundRefusalHost,
+  { excess, billId, bill, split }: BillRefundRefusal,
+): void {
+  if (billId === undefined || billId === host.activeTabId) {
+    void host.refund(excess);
+    return;
+  }
+  if (!host.partyBills.some((listed) => listed.workingOrderId === billId)) {
+    const label = bill ?? billNumberLabel({ billNumber: null });
+    host.errorKey = split === true ? { splitGone: label } : { refundGone: label };
+    return;
+  }
+  host.requestLeave(async () => {
+    await host.switchBill(billId);
+    if (host.activeTabId === billId) await host.refund(excess);
+  });
+}
+
+function refundsApplied(payment: BillPaymentView, status: BillBalance["status"]): boolean {
+  return (
+    refundOffered(payment, status) &&
+    compareDecimal(decimal(refundableOf(payment).applied), decimal("0")) > 0
+  );
+}
+
+export function liveRefundPayments(balance: BillBalance, waiting = false): BillPaymentView[] {
+  if (!waiting && !isZeroDecimal(decimal(balance.reserved))) return [];
   return balance.payments
     .filter(
       (payment) =>
-        (onReceipt
-          ? payment.hasTicket === true && payment.saleId !== undefined
-          : payment.hasTicket !== true) &&
-        refundOffered(payment, balance.status) &&
-        compareDecimal(decimal(refundableOf(payment).applied), decimal("0")) > 0,
+        payment.hasTicket !== true &&
+        (waiting
+          ? payment.state === "received" &&
+            compareDecimal(decimal(refundableOf(payment).applied), decimal("0")) > 0
+          : refundsApplied(payment, balance.status)),
     )
     .sort(
       (a, b) =>
         Number(a.method === "card") - Number(b.method === "card") ||
         (b.receivedAt ?? b.createdAt).localeCompare(a.receivedAt ?? a.createdAt),
     );
+}
+
+export function liveRefundRefusal(balance: BillBalance) {
+  const payments = balance.payments.filter((payment) => refundsApplied(payment, balance.status));
+  return payments.length > 0 && payments.every(({ hasTicket }) => hasTicket === true)
+    ? "bill_refund.excess_on_advance"
+    : "bill_refund.no_eligible_payment";
+}
+
+export function issuedRefund(balance: BillBalance | null): boolean {
+  return balance !== null && (balance.saleId !== undefined || balance.dayClosed === true);
 }
 
 export function refundSuggested(balance: BillBalance, payment: BillPaymentView): string | null {
@@ -135,14 +189,6 @@ export async function focusAfterRefundView(
   target?.focus();
 }
 
-interface ReceiptRefundTarget {
-  saleId: string;
-  workingOrderId: null;
-  refundId: null;
-  returnTo: "origin";
-  paymentOrder?: PayingOrder;
-}
-
 export function refundReceiptOf(open: BillPaying, payment: BillPaymentView): string | undefined {
   if (
     payment.saleId !== undefined &&
@@ -157,7 +203,7 @@ export function directBillRefund(
   pay: BillPaying,
   order: PayingOrder,
   current: () => boolean,
-): BillRefunding | { error: CounterError } | { receipt: ReceiptRefundTarget } | undefined {
+): BillRefunding | { error: CounterError } {
   const { balance, refusal } = pay;
   if (refusal?.code === "network") return { error: "bill_pay.unconfirmed" };
   if (refusal?.code === "unread" || balance === null)
@@ -168,29 +214,8 @@ export function directBillRefund(
   if (balance.payments.some(({ refunds }) => refunds.some(({ state }) => state === "pending")))
     return { error: { code: "bill.refund_in_progress" } };
   if (overpaidOf(balance) === null) return { error: { code: "bill.not_overpaid" } };
-  if (pay.printed || balance.dayClosed) {
-    const offered = balance.payments.filter((payment) => refundOffered(payment, balance.status));
-    const saleId = offered.length === 1 ? refundReceiptOf(pay, offered[0]!) : undefined;
-    return saleId === undefined
-      ? undefined
-      : {
-          receipt: {
-            saleId,
-            workingOrderId: null,
-            refundId: null,
-            returnTo: "origin",
-            paymentOrder: order,
-          },
-        };
-  }
   const payment = liveRefundPayments(balance)[0];
-  if (payment === undefined) {
-    const receipt = liveRefundPayments(balance, true)[0];
-    const saleId = receipt?.fullInvoiceSaleId ?? receipt?.saleId;
-    return saleId === undefined
-      ? { error: "bill_refund.no_eligible_payment" }
-      : { receipt: { saleId, workingOrderId: null, refundId: null, returnTo: "origin" } };
-  }
+  if (payment === undefined) return { error: liveRefundRefusal(balance) };
   return billRefunding(id, order, payment, refundSuggested(balance, payment), { balance, current });
 }
 
@@ -225,6 +250,12 @@ export function renderBillRefunding(view: {
 }) {
   const { open, balance, billLabel } = view;
   const excess = overpaidOf(balance);
+  const excessOnly = issuedRefund(balance);
+  const overpaid = open.live
+    ? { payments: liveRefundPayments(open.live.balance), excess: excess ?? "0.00" }
+    : excessOnly && excess !== null
+      ? { payments: [open.payment], excess }
+      : undefined;
   const bill = billLabel
     ? fill(
         t(open.surface === "table" ? "bill_refund.table_bill" : "bill_refund.named_counter_order"),
@@ -236,9 +267,9 @@ export function renderBillRefunding(view: {
   return html`<till-bill-refund-dialog
       .panelInset=${view.panelInset}
       .payment=${open.payment}
-      .suggested=${open.suggested}
-      .pinFreeUpTo=${balance?.dayClosed ? null : excess}
-      .overpaid=${open.live && { excess: excess ?? "0.00", bill, payments: liveRefundPayments(open.live.balance) }}
+      .suggested=${open.suggested ?? (overpaid && balance ? refundSuggested(balance, open.payment) : null)}
+      .pinFreeUpTo=${excessOnly ? null : excess}
+      .overpaid=${overpaid && { ...overpaid, bill, excessOnly }}
       .takesCash=${view.takesCash}
       .terminal=${open.terminal}
       .refusal=${open.refusal}

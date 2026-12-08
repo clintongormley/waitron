@@ -9,13 +9,13 @@ import {
   subtractDecimal,
   sumDecimals,
 } from "@waitron/shared";
-import type { PartyBill } from "../api/floor-api.js";
-import type { BillBalance } from "../api/payments-api.js";
+import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
+import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { refundableOf } from "../state/bill-payment.js";
 import { billNumberLabel, overpaidOf } from "../state/bill-state.js";
 import { billTotalPair } from "../widgets/bill-total-pair.js";
-import { liveRefundPayments, refundSuggested } from "./till-bill-refund.js";
+import { liveRefundPayments, liveRefundRefusal, refundSuggested } from "./till-bill-refund.js";
 
 /** "Being paid on Bill 3" while the bill's chosen items wait for their card on a bill of their own. */
 export function beingPaidNotice(balance: BillBalance | null): TemplateResult | typeof nothing {
@@ -60,6 +60,13 @@ export function draftBillDue(
   return outstandingAt(balance, draftTotal);
 }
 
+export function overpaidChoiceReason(
+  balance: BillBalance,
+  payments: readonly BillPaymentView[],
+): string {
+  return payments.length === 0 ? t(liveRefundRefusal(balance)) : "";
+}
+
 export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeof nothing {
   const { balance } = notice;
   const outcome =
@@ -97,13 +104,23 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
       : difference < 0
         ? subtractDecimal(decimal("0"), outstanding)
         : null;
-  const first = liveRefundPayments(balance)[0];
-  const tip = excess === null ? null : keptAsTip(notice, balance, excess);
+  const refundPending = balance.payments.some(({ refunds }) =>
+    refunds.some(({ state }) => state === "pending"),
+  );
+  const payments = liveRefundPayments(balance, refundPending);
+  const first = payments[0];
+  const reason = refundPending
+    ? codeMessage("bill.refund_in_progress")
+    : overpaidChoiceReason(balance, payments);
+  const tip =
+    excess !== null && notice.tipsEnabled && !refundPending
+      ? keptAsTip(balance, excess)
+      : undefined;
   const closes =
     notice.closeLabel !== undefined &&
     !notice.busy &&
     excess !== null &&
-    tip !== null &&
+    tip !== undefined &&
     compareDecimal(tip, decimal(excess)) === 0 &&
     first !== undefined &&
     refundSuggested(balance, first) === excess;
@@ -123,7 +140,17 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
     ${outcome}
     ${
       excess !== null && draftTotal === undefined
-        ? html`${overpaidActions(notice, excess, tip)}
+        ? html`${
+            first === undefined
+              ? nothing
+              : overpaidActions(excess, {
+                  busy: notice.busy || refundPending,
+                  onGiveBack: notice.onGiveBack,
+                  onKeepAsTip: notice.onKeepAsTip,
+                  tip,
+                })
+          }
+          ${reason ? html`<p role="status">${reason}</p>` : nothing}
           ${closes ? html`<p data-closes-bill>${fill(t("bill_refund.closes"), { bill: notice.closeLabel!, total: formatMoney(balance.total, currentLocale()) })}</p>` : nothing}`
         : nothing
     }
@@ -140,22 +167,10 @@ export function retryBillBalance(retry: () => void): TemplateResult {
   </div>`;
 }
 
-/** What Keep as tip would keep of `excess`, or null when it is not offered: while a refund waits
- * for its answer the box refuses it. */
-function keptAsTip(notice: BillOrderTotals, balance: BillBalance, excess: string): Decimal | null {
-  if (
-    !notice.tipsEnabled ||
-    isZeroDecimal(decimal(balance.total)) ||
-    balance.payments.some(({ refunds }) => refunds.some(({ state }) => state === "pending"))
-  )
-    return null;
-  const tip = tipCardsHold(balance, excess);
-  return isZeroDecimal(tip) ? null : tip;
-}
-
 /** Up to `excess`, what the received card payments that paid no advance have left of their applied
  * money after their completed refunds. */
-function tipCardsHold(balance: BillBalance, excess: string): Decimal {
+export function keptAsTip(balance: BillBalance, excess: string): Decimal | undefined {
+  if (isZeroDecimal(decimal(balance.total))) return undefined;
   const held = sumDecimals([
     decimal("0"),
     ...balance.payments
@@ -165,54 +180,45 @@ function tipCardsHold(balance: BillBalance, excess: string): Decimal {
       )
       .map((payment) => decimal(refundableOf(payment).applied)),
   ]);
+  if (isZeroDecimal(held)) return undefined;
   return compareDecimal(held, decimal(excess)) < 0 ? held : decimal(excess);
 }
 
-function overpaidActions(
-  notice: BillOrderTotals,
+export function overpaidActions(
   excess: string,
-  tip: Decimal | null,
+  actions: {
+    busy: boolean;
+    onGiveBack?: (excess: string) => void;
+    onKeepAsTip?: (excess: string, tip: string) => void;
+    tip?: string;
+  },
 ): TemplateResult {
   const amount = formatMoney(decimal(excess), currentLocale());
+  const { onKeepAsTip, tip } = actions;
   return html`<div class="bill-money-actions">
-    <wt-button
-      variant="secondary"
-      size="md"
-      data-give-back
-      ?disabled=${notice.busy}
-      @click=${() => notice.onGiveBack(excess)}
-      >${fill(t("table.give_back"), { amount })}</wt-button
-    >
     ${
-      tip !== null
+      actions.onGiveBack === undefined
+        ? nothing
+        : html`<wt-button
+            variant="secondary"
+            size="md"
+            data-give-back
+            ?disabled=${actions.busy}
+            @click=${() => actions.onGiveBack?.(excess)}
+            >${fill(t("table.give_back"), { amount })}</wt-button
+          >`
+    }
+    ${
+      onKeepAsTip !== undefined && tip !== undefined
         ? html`<wt-button
             variant="secondary"
             size="md"
             data-keep-as-tip
-            ?disabled=${notice.busy}
-            @click=${() => notice.onKeepAsTip(excess, tip)}
-            >${fill(t("table.keep_as_tip"), { amount: formatMoney(tip, currentLocale()) })}</wt-button
+            ?disabled=${actions.busy}
+            @click=${() => onKeepAsTip(excess, tip)}
+            >${fill(t("table.keep_as_tip"), { amount: formatMoney(decimal(tip), currentLocale()) })}</wt-button
           >`
         : nothing
-    }
-  </div>`;
-}
-
-/** Omit Go to bill when the overpaid bill is already on screen. */
-export function finishOverpaidRefusal(bill: PartyBill, go?: () => void): TemplateResult {
-  const name = billNumberLabel(bill);
-  const words = t("table.finish_overpaid");
-  const amount = formatMoney(decimal(overpaidOf(bill) ?? "0"), currentLocale());
-  return html`<div class="finish-refusal" role="alert" data-finish-refusal>
-    <span>${fill(words, { bill: name, amount })}</span>
-    ${
-      go === undefined
-        ? nothing
-        : html`<div class="finish-refusal-actions">
-            <wt-button size="sm" variant="primary" data-show-overpaid-bill @click=${go}
-              >${fill(t("table.go_to_bill"), { bill: name })}</wt-button
-            >
-          </div>`
     }
   </div>`;
 }

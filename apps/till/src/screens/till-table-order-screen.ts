@@ -301,7 +301,6 @@ import {
 } from "./table-party-menu.js";
 import {
   beingPaidNotice,
-  finishOverpaidRefusal,
   billOrderTotals,
   draftBillDue,
   retryBillBalance,
@@ -3634,15 +3633,7 @@ export class TillTableOrderScreen extends LitElement {
   #finishRefusal(): TemplateResult | typeof nothing {
     if (this.party === null || !this.finishRefused) return nothing;
     const firstUnpaid = finishBlocker(this.#shownBills(), this.orderId);
-    if (firstUnpaid !== undefined && overpaidOf(firstUnpaid) !== null) {
-      const id = firstUnpaid.workingOrderId;
-      return finishOverpaidRefusal(
-        firstUnpaid,
-        id === this.orderId
-          ? undefined
-          : () => this.#dispatch("take-payment", { workingOrderId: id }),
-      );
-    }
+    if (firstUnpaid !== undefined && overpaidOf(firstUnpaid) !== null) return nothing;
     return html`<div class="finish-refusal" role="alert" data-finish-refusal>
       <span>${codeMessage("party.bill_outstanding")}</span>
       <div class="finish-refusal-actions">

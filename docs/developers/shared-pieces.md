@@ -19,7 +19,7 @@ see [Primitives](design-system.md#primitives).
 - `actionChoiceCheck()` and `actionChoiceStyles` mark the checked menu choice with a tick and keep the labels aligned. See the language and theme choosers. [Source](../../packages/ui/src/components/wt-row-actions.ts)
 - `choiceGroupStyles` lays out a menu row that names a joined bar: the label muted and small at the start, the bar at the end. `themeChoices()` with `layout: "group"` and `wt-language-chooser`'s `group` layout use it; the host of `themeChoices` adopts it. See **Theme** and **Language** in a handheld's More menu. [Source](../../packages/ui/src/components/choice-group-styles.ts)
 - `choiceChip()` draws a rounded trigger for one selected choice. See **Any staff** and **Any kind** in Find a bill, and the guest's language on the guest's bill. [Source](../../packages/ui/src/components/choice-chip.ts)
-- `wt-menu-row` lays out a menu action, its value and its trailing indicator. Open **Table 4** and look for **Allergies**.
+- `wt-menu-row` lays out a menu action, its value and its trailing indicator. Open **Table 4** and look for **Allergies**. When the sheet already supplies side padding, as in Finish table, set the row's start and end padding to zero.
 - `wt-answer-row` offers an answer with optional detail and amount. See **Started**, **Kitchen** and **Not made** below **2 Croquettes**.
 - `wt-help-switch` toggles help mode for the screen. See the Help switch in **Team**.
 - `wt-help-tooltip` adds a short explanation and guide link. Turn on Help in **Team** and open the bubble beside **Selling unit**.

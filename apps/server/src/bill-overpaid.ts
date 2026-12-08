@@ -1,12 +1,23 @@
-import { and, eq, inArray } from "drizzle-orm";
-import { billPayments, recordActivity, tenders, type Transaction } from "@waitron/db";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import {
+  billPayments,
+  recordActivity,
+  sales,
+  saleSettlements,
+  saleVoids,
+  tenders,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import { readPaymentsSettings } from "@waitron/payments";
 import {
   AppError,
+  addDecimal,
   centsToDecimal,
   compareDecimal,
   decimalToCents,
   isZeroDecimal,
+  rawCentsToDecimal,
   subtractDecimal,
   sumDecimals,
 } from "@waitron/shared";
@@ -15,7 +26,9 @@ import { money } from "./bill-allocation.js";
 import { findSubmission, requireRefundableBill } from "./bill-payments.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { readBillBalance, type BillBalance } from "./bill-balance.js";
-import { type PaymentRow, readBillExcess } from "./bill-payment-rows.js";
+import { overpaidBy } from "./bill-payment-money.js";
+import { type PaymentRow, readBillExcess, stillOwedOnIssuedBill } from "./bill-payment-rows.js";
+import { correctionsCents } from "./sale-due.js";
 import { assertStillSignedIn } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
@@ -26,6 +39,26 @@ import {
 } from "./working-order-edit-state.js";
 import { type TillSaleDeps } from "./working-order-context.js";
 import "./errors.js";
+
+export async function excessOnIssuedSale(tx: Transaction, workingOrderId: string) {
+  const [sale] = await tx
+    .select({ total: sales.total, corrections: sql<string>`cast(${correctionsCents} as text)` })
+    .from(sales)
+    .innerJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
+    .leftJoin(saleSettlements, eq(saleSettlements.saleId, sales.id))
+    .leftJoin(saleVoids, eq(saleVoids.saleId, sales.id))
+    .where(
+      and(
+        eq(sales.workingOrderId, workingOrderId),
+        eq(workingOrders.status, "placed"),
+        isNull(saleSettlements.saleId),
+        isNull(saleVoids.id),
+      ),
+    );
+  if (sale === undefined) return undefined;
+  const due = addDecimal(centsToDecimal(sale.total), rawCentsToDecimal(sale.corrections));
+  return overpaidBy(await stillOwedOnIssuedBill(tx, workingOrderId, due));
+}
 
 /**
  * The permission a give-back of `amount` from a bill payment needs, its applied money and tip
@@ -55,6 +88,7 @@ export async function refundPermission(
  * newest first, each giving up no more than its refunds have left of its applied money. A tip is
  * never recorded on cash (owner, 2026-12-04), so what the card payments cannot hold stays overpaid,
  * to be given back. A payment that paid an advance or already has a tender keeps its money as it is.
+ * An issued bill settles against its existing sale.
  *
  * `bill.not_overpaid` when nothing is paid over the total; `bill.tip_needs_a_sale` when the bill
  * comes to nothing, as there is no sale to tip on; `bill.tip_not_allowed_on_excess` while the venue
@@ -81,7 +115,8 @@ export async function keepOverpaidAsTip(
     personId: operator.personId,
     sessionId: operator.sessionId,
   });
-  if ((await requireRefundableBill(tx, workingOrderId)) === "placed") {
+  const issuedExtra = await excessOnIssuedSale(tx, workingOrderId);
+  if (issuedExtra !== undefined || (await requireRefundableBill(tx, workingOrderId)) === "placed") {
     await refuseRefundInProgress(tx, [workingOrderId]);
     await refusePendingPartPayment(tx, [workingOrderId], "any");
   } else {
@@ -90,7 +125,8 @@ export async function keepOverpaidAsTip(
   const earlier = await findSubmission(tx, workingOrderId, submissionId);
   if (earlier.payment !== undefined || earlier.refund !== undefined)
     throw new AppError("submission.id_reused", { submissionId });
-  const { excess, total, held, advances } = await readBillExcess(tx, workingOrderId);
+  const { excess: billExtra, total, held, advances } = await readBillExcess(tx, workingOrderId);
+  const excess = issuedExtra ?? billExtra;
   if (excess === undefined) throw new AppError("bill.not_overpaid", { workingOrderId });
   if (compareDecimal(excess, ask.overpaid) !== 0)
     throw new AppError("bill.overpaid_changed", { workingOrderId, overpaid: money(excess) });
@@ -153,6 +189,8 @@ export async function keepOverpaidAsTip(
       })),
     },
   });
-  await issueIfFullyPaid(tx, deps, cfg, workingOrderId, operator.personId);
+  await issueIfFullyPaid(tx, deps, cfg, workingOrderId, operator.personId, {
+    moneyMoved: issuedExtra !== undefined,
+  });
   return readBillBalance(tx, workingOrderId);
 }

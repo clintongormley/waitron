@@ -2340,9 +2340,10 @@ export const en = {
   "table.being_paid_on": "Being paid on {bill}",
   "table.give_back": "Refund {amount}",
   "table.keep_as_tip": "Keep {amount} as tip",
-  "table.finish_overpaid":
-    "The table cannot be finished because {bill} was paid {amount} more than it comes to.",
-  "table.go_to_bill": "Go to {bill}",
+  "table.finish_title": "Finish {table}",
+  "table.finish_overpaid_question":
+    "{bill} is overpaid by {amount}. Refund it or keep it as a tip to finish the table.",
+  "table.finish_refund_only": "{bill} is overpaid by {amount}.",
   "table.bill_overpaid": "{amount} overpaid",
   "table.finish": "Finish table",
   "table.finish_bill_holds_money": "A bill on this table owes nothing but still holds money.",
@@ -2663,6 +2664,7 @@ export const en = {
   "bill_pay.refund_label": "Refund payment {n}, {amount}",
   "bill_refund.title": "Refund a payment",
   "bill_refund.no_eligible_payment": "No payment on this bill can be refunded.",
+  "bill_refund.excess_on_advance": "The extra was paid as an advance.",
   "bill_refund.overpaid_title": "Refund {amount} overpaid on {bill}",
   "bill_refund.table_bill": "{bill}",
   "bill_refund.choose_payment": "Refund a different payment instead",
@@ -5365,9 +5367,10 @@ export const es: Record<StringKey, string> = {
   "table.being_paid_on": "Se está cobrando en la {bill}",
   "table.give_back": "Devolver {amount}",
   "table.keep_as_tip": "Dejar {amount} de propina",
-  "table.finish_overpaid":
-    "No se puede cerrar la mesa porque se pagaron {amount} de más en la {bill}.",
-  "table.go_to_bill": "Ir a la {bill}",
+  "table.finish_title": "Cerrar la {table}",
+  "table.finish_overpaid_question":
+    "En la {bill} se han pagado {amount} de más. Devuélvelos o déjalos de propina para cerrar la mesa.",
+  "table.finish_refund_only": "En la {bill} se han pagado {amount} de más.",
   "table.bill_overpaid": "{amount} de más",
   "table.finish": "Cerrar mesa",
   "table.finish_bill_holds_money":
@@ -5694,6 +5697,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.refund_label": "Devolver el pago {n}, {amount}",
   "bill_refund.title": "Devolver un pago",
   "bill_refund.no_eligible_payment": "Ningún pago de esta cuenta se puede devolver.",
+  "bill_refund.excess_on_advance": "Lo pagado de más fue un anticipo.",
   "bill_refund.overpaid_title": "Devolver {amount} pagados de más en {bill}",
   "bill_refund.table_bill": "la {bill}",
   "bill_refund.choose_payment": "Devolver otro pago",

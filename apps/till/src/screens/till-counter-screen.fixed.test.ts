@@ -143,6 +143,7 @@ it("keeps Pay available while a partly paid order's balance loads", async () => 
 });
 
 it("shows one live Counter balance while hiding settlement through the next balance read", async () => {
+  const payment = cardPaymentOf({ applied: "18.60" });
   const store = new WorkingOrderStore();
   store.addProduct(dish, "1");
   store.markPersisted();
@@ -154,7 +155,7 @@ it("shows one live Counter balance while hiding settlement through the next bala
       received: "18.60",
       outstanding: "-10.80",
       overpaid: "10.80",
-      payments: [cardPaymentOf({ applied: "18.60" })],
+      payments: [payment],
     }),
     keepsTips: true,
   });
@@ -207,7 +208,7 @@ it("shows one live Counter balance while hiding settlement through the next bala
     received: "18.60",
     outstanding: "-3.00",
     overpaid: "3.00",
-    payments: [cardPaymentOf({ applied: "18.60" })],
+    payments: [payment],
   });
   await expect.element(visible.getByRole("button", { name: /Devolver 3,00/ })).toBeEnabled();
   await expect.element(tip).toBeEnabled();

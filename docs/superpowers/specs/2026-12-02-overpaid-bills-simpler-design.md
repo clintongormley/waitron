@@ -306,8 +306,11 @@ the next day it is a money decision for whoever may refund.
 
 **Keep as tip on a bill with nothing on it.** Today the server refuses it (`bill.tip_needs_a_sale`:
 "there is no sale to tip on"). The builder finds out whether a tip can be recorded and reported with
-no sale. If it can, Keep as tip is offered there like anywhere else. If not, only Refund is offered on
-such a bill, and the bill and list say why in one line.
+no sale. If it can, Keep as tip is offered there like anywhere else. Otherwise only Refund is offered
+on such a bill, and the Find a bill list says why in one line.
+
+**7 December owner decision.** On the bill and in Finish, cash-only excess and a bill whose total
+is zero show the overpayment and Refund. See the [Finish amendment](../plans/2026-12-07-f-overpaid-finish.md#owner-review-amendment-7-december).
 
 ## 9. Words
 

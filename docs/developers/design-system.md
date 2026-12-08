@@ -660,6 +660,9 @@ What each element sends, and what its code does not show at a glance:
 - `wt-help-tooltip`: the guide link needs both `guide-href` and `guide-label`. See "Help mode".
   `wt-guide-open` — `{ href }`, cancelable, so an app can show the guide its own way.
 - `wt-menu-row`: `busy` does not disable the button; also set `disabled` where a tap must do nothing.
+  Use `--wt-menu-row-padding-start` and `--wt-menu-row-padding-end` to fit a row into an inset
+  layout. End padding defaults to `--wt-space-4`. Finish table sets both to zero because its sheet
+  supplies its own inset.
 - `wt-relative-time`: put the words in a sentence of the screen's own ("Updated {time}"). With
   `day-only`, check the time with `isDayOnlyTime` first. `now` (`() => Date`) is for a screen whose
   clock is replaced.

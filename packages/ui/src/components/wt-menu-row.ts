@@ -36,7 +36,8 @@ export class WtMenuRow extends LitElement {
             )
         );
         padding-block: 0;
-        padding-inline: var(--wt-menu-row-padding-start) var(--wt-space-4);
+        padding-inline: var(--wt-menu-row-padding-start)
+          var(--wt-menu-row-padding-end, var(--wt-space-4));
         border: 0;
         background: transparent;
         color: inherit;

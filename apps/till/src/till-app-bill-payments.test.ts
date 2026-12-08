@@ -8181,7 +8181,12 @@ describe("till-app: a bill payment on the card reader", () => {
 
 it("shows Retry for an overpaid table bill only after the balance read fails", async () => {
   const pending = deferred<BillBalance>();
-  const balance = balanceOf({ received: "125.00", outstanding: "-5.00", overpaid: "5.00" });
+  const balance = balanceOf({
+    received: "125.00",
+    outstanding: "-5.00",
+    overpaid: "5.00",
+    payments: [paymentOf({ applied: "125.00", tendered: "125.00" })],
+  });
   const getBillBalance = vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValue(balance);
   const { el } = await mountApp({
     getPartyBills: vi
@@ -8531,6 +8536,86 @@ describe("till-app: giving back a bill payment", () => {
     expect(dialog(el)).toBeNull();
     expect(refundDialog(el)).toBeNull();
   });
+
+  it.each(["Refund", "View payments"])(
+    "refunds day-close excess from %s without opening the receipt",
+    async (entry) => {
+      const balance = balanceOf({
+        status: "placed",
+        dayClosed: true,
+        saleId: "day-close-sale",
+        received: "150.00",
+        outstanding: "-30.00",
+        overpaid: "30.00",
+        payments: [
+          paymentOf({
+            applied: "152.00",
+            tip: "3.00",
+            tendered: "155.00",
+            refunds: [refundOf({ appliedAmount: "2.00" })],
+          }),
+        ],
+      });
+      const { el } = await mountApp({
+        getPartyBills: vi.fn().mockResolvedValue([
+          billOf({
+            status: balance.status,
+            invoiceNumber: "A/45",
+            receiptAvailable: true,
+            hasPayments: true,
+            outstanding: balance.outstanding,
+            overpaid: balance.overpaid,
+          }),
+        ]),
+        getBillBalance: vi.fn().mockResolvedValue(balance),
+        refundBillPayment: vi
+          .fn()
+          .mockResolvedValue(givenBack(balance.payments[0]!, refundOf({ appliedAmount: "30.00" }))),
+        ...refundReasons(),
+      });
+      const order = await openTable(el);
+      const direct = entry === "Refund";
+      const button = () =>
+        order.shadowRoot!.querySelector<HTMLElement>(
+          direct ? "[data-give-back]" : "[data-view-payments]",
+        );
+      await expect.poll(button).not.toBeNull();
+      button()!.click();
+      if (!direct) {
+        await expect.poll(() => dialog(el)).not.toBeNull();
+        await expect.poll(() => inDialog(el, '[data-payment-refund="pay-1"]')).not.toBeNull();
+        await press(el, '[data-payment-refund="pay-1"]');
+      }
+
+      await expect.poll(() => refundDialog(el)?.suggested).toBe("30.00");
+      expect(refundDialog(el)?.pinFreeUpTo).toBeNull();
+      expect(el.shadowRoot!.querySelector("till-ticket-view")).toBeNull();
+      expect(dialog(el) === null).toBe(direct);
+      const amount = () =>
+        refundDialog(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+          'wt-price-input[name="amount"]',
+        )!;
+      const changeAmount = async (value: string) => {
+        const input = amount().shadowRoot!.querySelector("input")!;
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+        await refundDialog(el)!.updateComplete;
+      };
+      await changeAmount("31.00");
+      expect(amount().error).toBe(
+        t("bill_refund.amount_invalid").replace("{amount}", money("30.00")),
+      );
+      await changeAmount("30.00");
+      inRefund(el, "[data-refund-continue]")!.click();
+      await expect
+        .poll(() => vi.mocked(api.refundBillPayment).mock.calls[0]?.slice(0, 3))
+        .toEqual([
+          "wo-4",
+          "pay-1",
+          expect.objectContaining({ appliedAmount: "30.00", tipAmount: "0.00", overpaid: true }),
+        ]);
+    },
+  );
 
   it("updates a direct card refund's notice once the bill read shows it complete", async () => {
     const payment = { ...readerCard, applied: "150.00" };
@@ -9017,7 +9102,9 @@ describe("till-app: giving back a bill payment", () => {
     const order = await openTable(el);
     emit(order, "refund-excess", { excess: "50.00" });
     await flush(el);
-    await chooseRefundReason(el, "Charged twice");
+    expect(text(inRefund(el, "[data-refund-reason]"))).toContain(t("bill_pay.overpaid"));
+    inRefund(el, "[data-refund-continue]")!.click();
+    await flush(el);
     expect(refundDialog(el)!.pinFreeUpTo).toBeNull();
     inRefund(el, "[data-refund-terminal-done]")!.click();
     await flush(el);
@@ -11156,7 +11243,7 @@ describe("till-app: Refund on a payment that has its own ticket", () => {
     };
   }
 
-  it("opens the latest eligible receipt directly when only receipted payments can refund", async () => {
+  it("explains when only advances hold the excess and hides Refund on the bill", async () => {
     const advance = withAdvance({
       total: "55.00",
       outstanding: "0.00",
@@ -11183,13 +11270,11 @@ describe("till-app: Refund on a payment that has its own ticket", () => {
     );
     const { el } = await mountApp(advance);
     const order = await openTable(el);
-    const button = () => order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]");
-    await expect.poll(button).not.toBeNull();
-    button()!.click();
-
     await expect
-      .poll(() => el.shadowRoot!.querySelector("till-give-back-dialog")?.saleId)
-      .toBe("advance-sale");
+      .poll(() => text(order.shadowRoot!.querySelector("[data-overpaid] [role=status]")))
+      .toBe("The extra was paid as an advance.");
+    expect(order.shadowRoot!.querySelector("[data-give-back]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("till-give-back-dialog")).toBeNull();
     expect(dialog(el)).toBeNull();
     expect(api.refundBillPayment).not.toHaveBeenCalled();
   });
