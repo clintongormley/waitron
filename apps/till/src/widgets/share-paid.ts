@@ -141,7 +141,7 @@ export function sharePaidScreen(paid: SharePaid): TemplateResult {
     <div class="share-paid">
       <div class="share-paid-notices">${paid.notices}</div>
       ${shareList(run, run.left, nextShare, balance.outstanding, "split_equally.next")}
-      <wt-button variant="ghost" data-paid-change-count @click=${paid.changeCount}
+      <wt-button variant="link" data-paid-change-count @click=${paid.changeCount}
         >${t("split_equally.change_count")}</wt-button
       >
       ${holdsOtherPayments(balance, run) ? paid.payments : nothing}
@@ -167,7 +167,6 @@ export const sharePaidStyles = [
 
     .share-paid [data-paid-change-count] {
       justify-self: center;
-      --wt-action-text: var(--wt-color-primary-text);
     }
   `,
 ];

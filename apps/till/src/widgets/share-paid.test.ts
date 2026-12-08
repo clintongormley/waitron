@@ -398,6 +398,21 @@ describe("sharePaidScreen", () => {
     );
   });
 
+  it("draws Change the number of guests as a text link, underlined at normal weight and a tap tall", async () => {
+    const shadow = styled();
+    const change = shadow.querySelector<WtButton>("[data-paid-change-count]")!;
+    await change.updateComplete;
+    const button = change.shadowRoot!.querySelector("button")!;
+    const style = getComputedStyle(button);
+    const tapMin = parseFloat(getComputedStyle(change).getPropertyValue("--wt-tap-min"));
+    expect({
+      variant: change.getAttribute("variant"),
+      underline: style.textDecorationLine,
+      weight: style.fontWeight,
+      tall: button.getBoundingClientRect().height >= tapMin,
+    }).toEqual({ variant: "link", underline: "underline", weight: "400", tall: true });
+  });
+
   it.each([
     ["en", "Receipt at the end, with the bill", "Full invoice at the end, with the bill"],
     ["es", es["paid.receipt_at_end"], es["paid.invoice_at_end"]],
