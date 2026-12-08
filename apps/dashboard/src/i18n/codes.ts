@@ -134,14 +134,23 @@ export const CODE_MESSAGES: Readonly<
   "tax_office.export_running": {
     en: "Invoices for a month are already being prepared on the box.",
     es: "Ya se están preparando las facturas de un mes en el servidor.",
+    "ca-ES": "El servidor ja està preparant les factures d’un mes.",
   },
   "tax_office.space_low": {
     en: "The box's disk is nearly full: it has {free} free, and preparing this file needs {needed}.",
     es: "El disco del servidor está casi lleno: tiene {free} libres y preparar este archivo necesita {needed}.",
+    "ca-ES":
+      "El disc del servidor és gairebé ple. Hi ha {free} lliures i el fitxer necessita {needed}.",
+    "ca-ES-valencia":
+      "El disc del servidor està quasi ple. Hi ha {free} lliures i el fitxer necessita {needed}.",
   },
   "tax_office.space_ran_out": {
     en: "The box ran short of disk space while preparing this file, so it stopped and deleted it. The file had already reached {written}.",
     es: "El servidor se quedó sin espacio en disco mientras preparaba este archivo, así que lo detuvo y lo borró. El archivo ya ocupaba {written}.",
+    "ca-ES":
+      "El servidor s’ha quedat sense espai mentre preparava aquest fitxer i l’ha esborrat. El fitxer ja ocupava {written}.",
+    "ca-ES-valencia":
+      "El servidor s’ha quedat sense espai mentre preparava este fitxer i l’ha esborrat. El fitxer ja ocupava {written}.",
   },
   "tax_office.download_missing": {
     en: "This file is no longer on the box.",

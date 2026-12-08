@@ -1,3 +1,4 @@
+import { catalanInvoices, valencianInvoices } from "./strings/invoices.js";
 import { catalanOrders, valencianOrders } from "./strings/orders.js";
 import { catalanOverview, valencianOverview } from "./strings/overview.js";
 import { catalanPaymentChecks, valencianPaymentChecks } from "./strings/payment-checks.js";
@@ -10874,6 +10875,7 @@ export const regionalDashboardCatalogues = {
     ...catalanSales,
     ...catalanVatReturn,
     ...catalanPaymentChecks,
+    ...catalanInvoices,
   },
   "ca-ES-valencia": {
     ...valencianSignInAndShell,
@@ -10898,6 +10900,7 @@ export const regionalDashboardCatalogues = {
     ...valencianSales,
     ...valencianVatReturn,
     ...valencianPaymentChecks,
+    ...valencianInvoices,
   },
 };
 
