@@ -4336,6 +4336,38 @@ the full invoice, or the replacement of either._
 
 ---
 
+### Q70. One correction of a full invoice that both moves dishes to another bill and lowers an amount (added 2026-12-08)
+
+**Why we ask.** Under the [one refund window design](../superpowers/specs/2026-12-08-one-refund-window-design.md)
+(section 2.3), staff reopen a closed bill, make every change, and close it, and Waitron files one
+correction for the whole reopening. For a full invoice (F1) the 28 November decisions already cover
+two cases: amounts changed with no dish moved → an R1 by substitution; dishes moved to another bill (a
+split) → an R4 by differences to zero, then a new F1 for the same customer on each bill. A reopening
+can do both at once: move the guest's dishes to a second bill and discount a dish that was not right.
+Our best guess is an **R1 by differences to zero** (the sale's amount changed, not only the paper),
+then a new F1 for the same customer on each bill, carrying what each bill now holds.
+
+> Al reabrir una cuenta cerrada, el personal hace todos los cambios y la cierra, y Waitron emite una
+> sola rectificación para todos ellos. Para una factura completa (F1) ya tenemos dos casos: si solo
+> cambian importes, una R1 por sustitución; si solo se pasan platos a otra cuenta (una división), una
+> R4 por diferencias a cero y después una F1 nueva al mismo cliente en cada cuenta. Una misma
+> reapertura puede hacer las dos cosas: pasar los platos de un comensal a otra cuenta y descontar un
+> plato que no estaba bien. Proponemos una **R1 por diferencias a cero** (cambió el importe de la
+> venta, no solo el documento) y después una F1 nueva al mismo cliente en cada cuenta, con lo que cada
+> una contiene ahora.
+>
+> **(a)** ¿Es correcta una R1 a cero en ese caso, o debe ser una R4, o dos rectificaciones (una por el
+> descuento y otra por la división)?
+>
+> **(b)** ¿Deben las F1 nuevas llevar la fecha de operación de la factura original?
+
+**Proposed interim treatment:** build the best guess above; the plan for the Reopen pull request
+names it.
+
+This records a question; no enquiry has been sent.
+
+---
+
 ### Sources checked for the 2026-10-04 revision
 
 The recovery-pack and allocation procedures are product proposals. The following external
