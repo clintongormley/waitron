@@ -189,7 +189,7 @@ describe("readOpenAlerts", () => {
     expect("screen" in byCode.get("payment.reconcile_orphan")!).toBe(false);
   });
 
-  it("shows stuck card refund alerts to Refund payments holders, linked to Check card payments, and not to hardware.manage alone", async () => {
+  it("shows stuck card refund alerts to Refund payments holders, the unresolved ones linked to Check card payments, and not to hardware.manage alone", async () => {
     const v = await seedVenueWithTill();
     const stuck = [
       "payment.refund_outcome_conflict",
@@ -204,7 +204,11 @@ describe("readOpenAlerts", () => {
 
     const refunds = await read(["sale.refund"]);
     expect(refunds.map((a) => [a.code, a.area, a.screen]).sort()).toEqual(
-      stuck.map((code) => [code, "payments", "check-card-payments"]),
+      stuck.map((code) => [
+        code,
+        "payments",
+        code.endsWith("_unresolved") ? "check-card-payments" : undefined,
+      ]),
     );
     expect((await read(["hardware.manage"])).map((a) => a.code)).toEqual([
       "payment.bill_settle_failed",

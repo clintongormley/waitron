@@ -252,8 +252,8 @@ describe("alert routes", () => {
   });
 
   it("refuses a session that sees some alerts to handle an incident in an area it does not hold", async () => {
-    // Every real role that sees alerts holds every alert permission today, so this registry puts
-    // fiscal. under an admin-only permission: the manager still sees payments and diagnostics.
+    // This registry puts fiscal. under an admin-only permission, so the manager sees payments and
+    // diagnostics but not fiscal.
     const registry = createAlertRegistry({
       claims: [
         { prefix: "fiscal.", area: "fiscal", permission: "node.manage" },
