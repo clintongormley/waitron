@@ -181,6 +181,18 @@ function line(
   };
 }
 
+/** A dish added as line 3, naming no invoice line. */
+function added(rate: string, base: string, gross: string) {
+  return { ...line(3, undefined, rate, base, gross), quantity: "1" };
+}
+
+/** `passing` with a 10% dish of 1.00 and 1.10 added beside it, the split at 10% taking it in. */
+function besideAdded(d: Draft): void {
+  d.lines.push(added("10.00", "1.00", "1.10"));
+  d.split[0] = ["10.00", "0.14", "0.01"];
+  d.total = "-0.90";
+}
+
 /** Slice 1's mixed-rate split: €2 off line 1 (10%) and line 2 (21%). */
 function passing(): Draft {
   return {
@@ -306,7 +318,30 @@ const REFUSED: Case[] = [
   ["a rate with no lines", (d) => void d.split.push(["4.00", "0.00", "0.00"])],
   ["lines at a rate the split omits", (d) => void ((d.split = [d.split[1]!]), (d.total = "-1.05"))],
   ["no lines", (d) => void (d.lines = [])],
-  ["a line naming no invoice line", (d) => void delete at(d, 0).corrects],
+  [
+    "beside an added line, a line naming an invoice line that adds money",
+    (d) =>
+      void (
+        besideAdded(d),
+        (at(d, 0).quantity = "1"),
+        (at(d, 0).lineTotal = "0.86"),
+        (at(d, 0).lineGross = "0.95"),
+        (d.split[0] = ["10.00", "1.86", "0.19"]),
+        (d.total = "1.00")
+      ),
+  ],
+  [
+    "beside an added line, a line naming an invoice line with a quantity of zero",
+    (d) => void (besideAdded(d), (at(d, 0).quantity = "0")),
+  ],
+  [
+    "beside an added line, a line naming an invoice line with a positive quantity",
+    (d) => void (besideAdded(d), (at(d, 0).quantity = "1")),
+  ],
+  [
+    "beside an added line, a total that is not the split's sum",
+    (d) => void (besideAdded(d), (d.total = "-0.89")),
+  ],
   ["the same invoice line twice, at another rate", (d) => void (at(d, 1).corrects = 0)],
   ["the same invoice line twice, at its rate", twoAt21(1)],
   ["a duplicate line number", (d) => void (at(d, 1).lineNo = 1)],
@@ -341,10 +376,9 @@ const REFUSED: Case[] = [
     "line3Whole",
   ],
   [
-    "a rate an earlier correction took from without naming a line",
+    "a rate's running gross past the invoice's after an earlier correction named no line there",
     () => undefined,
     "unnamedAt10",
-    UNUSABLE,
   ],
   [
     "an earlier correction of the line with no stored gross",
@@ -368,6 +402,28 @@ it.each([
     "line3Whole",
   ],
   ["two lines at one rate, each naming its own invoice line", twoAt21(2), undefined],
+  ["a line naming no invoice line", (d: Draft): void => void delete at(d, 0).corrects, undefined],
+  ["beside an added line naming no invoice line", besideAdded, undefined],
+  [
+    "beside a negative line naming no invoice line",
+    (d: Draft): void =>
+      void (
+        d.lines.push(line(3, undefined, "10.00", "-1.00", "-1.10")),
+        (d.split[0] = ["10.00", "-1.86", "-0.19"]),
+        (d.total = "-3.10")
+      ),
+    undefined,
+  ],
+  [
+    "a total above zero beside an added line at another rate",
+    (d: Draft): void =>
+      void (
+        d.lines.push(added("21.00", "10.00", "12.10")),
+        (d.split[1] = ["21.00", "9.13", "1.92"]),
+        (d.total = "10.10")
+      ),
+    undefined,
+  ],
   [
     "a 21% split after an earlier correction named no line at 10% only",
     (d: Draft): void =>
@@ -405,7 +461,7 @@ const firstWhole = (): Draft => ({
 });
 
 it.each([
-  ["named no line, refuses the first", undefined, 0, UNUSABLE],
+  ["named no line, files the first", undefined, 0, undefined],
   ["named the first, refuses the first", 0, 0, "sale.correction_breakdown_invalid"],
   ["named the first, files the second", 0, 1, undefined],
 ] as const)(

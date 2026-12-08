@@ -3096,11 +3096,11 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
     ]);
   });
 
-  it("files by differences a change adding a rate the receipt does not carry", async () => {
+  it("restates a change adding a rate the receipt does not carry", async () => {
     const backend = new KeepsRequestsBackend(suite.db);
     const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
 
-    // No 10% on the receipt: 1.00 and 0.10 added there would restate it at a rate never sold.
+    // No 10% on the receipt: 1.00 and 0.10 added there.
     const { saleId } = await correct(backend, receiptId, {
       total: "1.10",
       lines: [
@@ -3120,12 +3120,29 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
       total: 110,
       vatBreakdown: [{ rate: "10.00", base: "1.00", tax: "0.10" }],
       correctsSaleId: receiptId,
-      restatesSaleId: null,
-      restatedTotal: null,
-      restatedVatBreakdown: null,
+      restatesSaleId: receiptId,
+      restatedTotal: 1010,
+      restatedVatBreakdown: [
+        { rate: "21.00", base: "7.44", tax: "1.56" },
+        { rate: "10.00", base: "1.00", tax: "0.10" },
+      ],
     });
     expect(backend.requests).toEqual([
-      { correctsSaleId: receiptId, reason: "article_80", rectifiesSaleId: receiptId },
+      {
+        correctsSaleId: receiptId,
+        reason: "article_80",
+        rectifiesSaleId: receiptId,
+        restatement: {
+          replaced: { total: "9.00", vatBreakdown: [{ rate: "21.00", base: "7.44", tax: "1.56" }] },
+          restated: {
+            total: "10.10",
+            vatBreakdown: [
+              { rate: "21.00", base: "7.44", tax: "1.56" },
+              { rate: "10.00", base: "1.00", tax: "0.10" },
+            ],
+          },
+        },
+      },
     ]);
   });
 
@@ -3163,6 +3180,148 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
         { rate: "21.00", base: "10.00", tax: "2.10" },
         { rate: "10.00", base: "2.10", tax: "0.21" },
       ],
+    });
+  });
+
+  describe("a reopened bill's additions, on lines naming no receipt row", () => {
+    /** Paella 10.00 and Wine 5.00, both at 10%: 15.00 and 1.50. */
+    function paellaAndWine(): Partial<RecordSaleInput> {
+      const dish = (lineNo: number, name: string, base: string, gross: string) => ({
+        lineNo,
+        name,
+        descriptions: { "es-ES": name },
+        quantity: "1",
+        unitPrice: base,
+        vatRate: "10.00",
+        lineTotal: base,
+        lineGross: gross,
+      });
+      return nineEuroReceipt({
+        total: "16.50",
+        lines: [dish(1, "Paella", "10.00", "11.00"), dish(2, "Wine", "5.00", "5.50")],
+        settlement: {
+          kind: "immediate",
+          tenders: [{ method: "card", amount: "16.50", tipAmount: "0.00", settledAt: BASE }],
+        },
+      });
+    }
+
+    function row(
+      name: string,
+      quantity: string,
+      vatRate: string,
+      base: string,
+      gross: string,
+      correctsLineId?: string,
+    ): RecordSaleLine {
+      return {
+        lineNo: 1,
+        name,
+        descriptions: { "es-ES": name },
+        quantity,
+        unitPrice: base.replace("-", ""),
+        vatRate,
+        lineTotal: base,
+        lineGross: gross,
+        ...(correctsLineId === undefined ? {} : { correctsLineId }),
+      };
+    }
+
+    async function lineIds(saleId: SaleId): Promise<string[]> {
+      const rows = await suite.db
+        .select({ id: saleLines.id })
+        .from(saleLines)
+        .where(eq(saleLines.saleId, saleId))
+        .orderBy(saleLines.lineNo);
+      return rows.map((line) => line.id);
+    }
+
+    it("restates the receipt with a rate it was not sold at, then restates that version", async () => {
+      const backend = new KeepsRequestsBackend(suite.db);
+      const { saleId: receiptId } = await sell(backend, paellaAndWine());
+      const [, wineId] = await lineIds(receiptId);
+
+      const { saleId: firstId } = await correct(backend, receiptId, {
+        total: "2.42",
+        lines: [row("Coffee", "1", "21.00", "2.00", "2.42")],
+      });
+      const { saleId: secondId } = await correct(backend, receiptId, {
+        total: "-5.50",
+        lines: [row("Wine", "-1", "10.00", "-5.00", "-5.50", wineId)],
+      });
+
+      expect(await stored(firstId)).toMatchObject({
+        restatesSaleId: receiptId,
+        restatedTotal: 1892,
+        restatedVatBreakdown: [
+          { rate: "10.00", base: "15.00", tax: "1.50" },
+          { rate: "21.00", base: "2.00", tax: "0.42" },
+        ],
+      });
+      expect(await stored(secondId)).toMatchObject({
+        restatesSaleId: firstId,
+        restatedTotal: 1342,
+        restatedVatBreakdown: [
+          { rate: "10.00", base: "10.00", tax: "1.00" },
+          { rate: "21.00", base: "2.00", tax: "0.42" },
+        ],
+      });
+    });
+
+    it("restates to the cent a split sent as the fresh pricing less the last version", async () => {
+      const backend = new KeepsRequestsBackend(suite.db);
+      // 10.05 at 10%: 1.005 rounds to 1.01.
+      const { saleId: receiptId } = await sell(
+        backend,
+        nineEuroReceipt({
+          total: "11.06",
+          lines: [row("Paella", "1", "10.00", "10.05", "11.06")],
+          settlement: {
+            kind: "immediate",
+            tenders: [{ method: "card", amount: "11.06", tipAmount: "0.00", settledAt: BASE }],
+          },
+        }),
+      );
+
+      // 13.10 priced fresh is 1.31 tax, 0.30 more than 1.01; the row alone rounds 0.305 to 0.31.
+      const { saleId } = await correct(backend, receiptId, {
+        total: "3.35",
+        lines: [row("Bread", "1", "10.00", "3.05", "3.36")],
+        partialVatBreakdown: [
+          { rate: decimal("10.00"), base: decimal("3.05"), tax: decimal("0.30") },
+        ],
+      });
+
+      expect(await stored(saleId)).toMatchObject({
+        total: 335,
+        vatBreakdown: [{ rate: "10.00", base: "3.05", tax: "0.30" }],
+        restatesSaleId: receiptId,
+        restatedTotal: 1441,
+        restatedVatBreakdown: [{ rate: "10.00", base: "13.10", tax: "1.31" }],
+      });
+    });
+
+    it("checks a split lowering a receipt row after an earlier correction added a dish at its rate", async () => {
+      const backend = new KeepsRequestsBackend(suite.db);
+      const { saleId: receiptId } = await sell(backend, paellaAndWine());
+      const [paellaId] = await lineIds(receiptId);
+      await correct(backend, receiptId, {
+        total: "2.20",
+        lines: [row("Coffee", "1", "10.00", "2.00", "2.20")],
+      });
+
+      const { saleId } = await correct(backend, receiptId, {
+        total: "-1.10",
+        lines: [row("Paella", "-1", "10.00", "-1.00", "-1.10", paellaId)],
+        partialVatBreakdown: [
+          { rate: decimal("10.00"), base: decimal("-1.00"), tax: decimal("-0.10") },
+        ],
+      });
+
+      expect(await stored(saleId)).toMatchObject({
+        total: -110,
+        vatBreakdown: [{ rate: "10.00", base: "-1.00", tax: "-0.10" }],
+      });
     });
   });
 

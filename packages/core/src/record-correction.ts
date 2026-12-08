@@ -184,9 +184,9 @@ export interface RecordCorrectionInput {
  * with the correction's own total or lines, and after `sale.correction_line_not_on_invoice`, before
  * the number, with the same code when it disagrees with the invoice or the corrections already
  * recorded against it, or with `sale.correction_history_unusable` when what is stored about them
- * cannot be checked (`checkPartialCorrectionHistory`). Without `partialVatBreakdown`, a partial
- * correction's lines may name a line or not, and may name the same one; with it, each names a
- * different invoice line. A restatement whose earlier versions already take an invoice line past
+ * cannot be checked (`checkPartialCorrectionHistory`). A partial correction's lines may name a line
+ * or not; without `partialVatBreakdown` they may name the same one, and with it each that names one
+ * names a different invoice line. A restatement whose earlier versions already take an invoice line past
  * its price is refused with `sale.correction_history_unusable` after all of those and before the
  * number; then one whose
  * invoice's corrections do not add up to its latest version's figures is refused with
@@ -345,7 +345,9 @@ export async function recordCorrection(
   // standingCredit's lines name the invoice's own lines.
   const onInvoice =
     standing === null &&
-    (wholeLineRows !== undefined || lines.some((line) => line.correctsLineId != null))
+    (wholeLineRows !== undefined ||
+      partial !== undefined ||
+      lines.some((line) => line.correctsLineId != null))
       ? new Map(
           (
             await tx
@@ -385,7 +387,7 @@ export async function recordCorrection(
   if (partial !== undefined) {
     checkPartialCorrectionHistory(input.lines, partial, {
       invoiceBreakdown: original.vatBreakdown,
-      // Read above: every line of a checked split names an invoice line.
+      // Read above whenever a split is supplied.
       invoiceLines: onInvoice!,
       earlierBreakdowns: earlier.corrections.map((row) => row.vatBreakdown),
       earlierLines: earlier.lines,
@@ -543,8 +545,7 @@ export async function recordCorrection(
  * own plus every correction of it, total and rate by rate, and with
  * `sale.correction_breakdown_invalid` when its split does not add up to the restated total; a
  * plain `Error` when the restated total is not above zero. Null when the record check would refuse
- * the restatement where it would pass the change filed by differences, and when a restated rate
- * is not one `invoice` was sold at.
+ * the restatement where it would pass the change filed by differences.
  */
 async function restatementFigures(
   tx: Transaction,
@@ -571,11 +572,6 @@ async function restatementFigures(
     tax: decimalToCents(group.tax),
     rate: decimalToBasisPoints(group.rate),
   }));
-  // A restatement states only rates the receipt was sold at; a change at another files by
-  // differences.
-  const sold = new Set(
-    invoice.vatBreakdown.map((group) => decimalToBasisPoints(decimal(group.rate))),
-  );
   // The rest mirrors record checks a change filed by differences escapes: `MACRODATO_REQUIRED` (a
   // total of 100,000,000.00 or more, without the flag no record of ours carries),
   // `S1_CUOTA_REPERCUTIDA_SIGN` (VAT on no base, base and VAT of opposite signs, or no VAT on a
@@ -586,7 +582,6 @@ async function restatementFigures(
     restatedCents >= 10_000_000_000 ||
     cents.some(
       ({ base, tax, rate }) =>
-        !sold.has(rate) ||
         base < 0 ||
         tax < 0 ||
         (tax === 0 ? Math.abs(base * rate) >= 5_000 : base === 0) ||
