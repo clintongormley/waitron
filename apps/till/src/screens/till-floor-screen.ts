@@ -309,7 +309,6 @@ export class TillFloorScreen extends LitElement {
   /** The zone on screen, worked out in `willUpdate` when one of `#zoneInputs` changes. */
   #zone!: ZoneOnScreen;
   #zoneInputs?: readonly unknown[];
-  /** The clock the last render was drawn by. */
   #drawnAt = 0;
   #reminderTimer?: ReturnType<typeof setTimeout>;
   @property({ attribute: false }) live?: TillLiveConnection;
