@@ -1451,14 +1451,13 @@ describe("runServiceCommand", () => {
 });
 
 describe("money received against a bill before its invoice", () => {
-  /** A cash contribution of `applied`, with `tip` of the change left as a tip. */
+  /** A contribution of `applied`: cash, or a hand-keyed card when it carries `tip`. */
   async function contribute(
     venue: PartyVenue,
     billId: string,
     applied: string,
     tip = "0.00",
   ): Promise<string> {
-    const tendered = toScale(sumDecimals([decimal(applied), decimal(tip)]), MONEY_SCALE);
     await setTipsForTest(venue.db, true);
     const result = await takeBillPayment(
       {
@@ -1473,9 +1472,9 @@ describe("money received against a bill before its invoice", () => {
         submissionId: randomUUID(),
         kind: "contribution",
         amount: applied,
-        method: "cash",
-        tendered,
-        addedTip: tip,
+        ...(tip === "0.00"
+          ? { method: "cash" as const, tendered: applied }
+          : { method: "card" as const, entry: "manual" as const, addedTip: tip }),
         applied,
         tip,
       },
@@ -1484,7 +1483,7 @@ describe("money received against a bill before its invoice", () => {
     return result.payment.id;
   }
 
-  /** A completed cash refund of `applied` and `tip` cents, as a refund of the payment leaves it. */
+  /** A completed refund of `applied` and `tip` cents, as a refund of the payment leaves it. */
   async function refund(
     cfg: DeviceRequestConfig,
     paymentId: string,
