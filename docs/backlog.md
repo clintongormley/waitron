@@ -747,11 +747,10 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 
 Detail: [backlog/dashboard.md](backlog/dashboard.md).
 
-- **A1912. Shared refusal lines.** Decide where page-level action refusals sit on Devices,
-  Device profiles, Products, Courses and Printers, then use the shared form message in those
-  screens. Continue through the remaining local error styles in Dashboard, Till, Setup and
-  other staff surfaces. Failed reads use the separate A1915 pattern.
-  [First cut](superpowers/plans/2026-12-07-a1912-shared-refusal-lines.md)
+- **A1912. Shared refusal lines.** Use the [floating Dashboard panel](superpowers/plans/2026-12-08-a1912-floating-refusals.md)
+  for row-action refusals on Devices, Device profiles, Products, Courses and Printers, then for
+  saved Dashboard links whose items no longer open. Continue through the remaining local error
+  styles in Dashboard, Till, Setup and other staff surfaces. Failed reads use the A1915 pattern.
 
 - **Form implementation leftovers:** eventual summary retirement. [Detail](backlog/dashboard.md#bundle-form-implementation-leftovers)
 
