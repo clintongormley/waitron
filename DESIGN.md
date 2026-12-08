@@ -557,10 +557,17 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 
 ### Percentages and VAT rates
 
-- **Rule:** the number, up to two decimals, then `%`. English: `21%`, `10.5%`; Spanish: `21 %`,
-  `10,5 %`. Produced by `formatPercent` in `packages/shared/src/percent-format.ts`.
+- **Rule:** the number, up to two decimals, then `%`, on screens and on paper alike. English:
+  `21%`, `10.5%`; Spanish, Catalan and Galician: `21 %`, `10,5 %`, with a no-break space so the
+  number and the sign stay on one line; Basque: `% 21`. Produced by `formatPercent` in
+  `packages/shared/src/percent-format.ts`, which paper reaches through `formatVatRate` and the
+  discount wording.
 - **Owner decision:** 2 Dec 2026, "10%" in English and "10 %" in Spanish through one shared
-  helper, a round 3 call the owner left unchanged. Paper keeps `21%` (`formatVatRate`).
+  helper, a round 3 call the owner left unchanged. Paper follows the same rule: 8 Dec 2026, "no
+  exceptions … on receipts and on the screen"
+  (`~/waitron-campaign-shared/desk/done/20261208-0756-n-percent-spacing.md`). Basque keeps its
+  `% 21` form on paper: 8 Dec 2026, "Land, Basque as built (Recommended)"
+  (`~/waitron-campaign-shared/desk/done/20261208-1410-n-a1943-land-5594.md`).
 
 ### Quantities and weights
 
