@@ -377,13 +377,12 @@ export function mountBillPaymentsApi(
           activeStop = stop;
           readerStops.set(stopKey, { sessionId, deviceId: device.deviceId, stop });
         },
-        settleCapturedReplay: async (tx, paymentId, now, print, guestCount) => {
+        settleCapturedReplay: async (tx, paymentId, now, guestCount) => {
           const settled = await settleFromProviderRow(
             tx,
             { ...fiscal, cfg: saleCfg },
             paymentId,
             now,
-            print,
             guestCount,
           );
           return settled.settled === "received" ? settled.invoice : null;

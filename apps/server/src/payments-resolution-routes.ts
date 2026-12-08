@@ -35,7 +35,6 @@ import { billPaymentIsLive } from "./bill-reader-payment.js";
 import { completeBillPayment, failBillPayment } from "./bill-payment-settlement.js";
 import { readBillBalance } from "./bill-balance.js";
 import { paymentOrderLabelFields, withPaymentOrderLabels } from "./current-order-label.js";
-import { type SettledSlipPrinter, withSettledSlip } from "./payment-slip-print.js";
 import type { PaymentsApiDeps } from "./payments-api-deps.js";
 import { run } from "./payments-api-errors.js";
 import { parseAttestation } from "./payments-request-fields.js";
@@ -60,7 +59,7 @@ export function mountPaymentsResolutionRoutes(
   pinGated: <T>(
     sessionId: string,
     pin: unknown,
-    fn: (tx: Transaction, personId: string, print: SettledSlipPrinter) => Promise<T>,
+    fn: (tx: Transaction, personId: string) => Promise<T>,
   ) => Promise<T>,
   collectionScope: (tx: Transaction) => Promise<ReturnType<typeof or>>,
   refuseUntilRecordable: (tx: Transaction) => Promise<void>,
@@ -321,32 +320,29 @@ export function mountPaymentsResolutionRoutes(
           ? { kind: "unknown" as const }
           : await provider.lookupCompletedRefunds(before.payment.externalRef);
       let changedEvidence: AppError | undefined;
-      const answer = await withSettledSlip((print) =>
-        gated(sessionId, async (tx, personId) => {
-          const current = await read(tx);
-          if (current.replay) return current.allocation;
-          const { payment, bill, allocation, refunds } = current;
-          await acceptRefundEvidence(tx, payment, refunds, evidence, personId, false);
-          const nowFacts = await refundFacts(tx, paymentId, payment.amount);
-          if (compareDecimal(nowFacts.partialRefund.remaining, allocation.remaining) !== 0) {
-            // Keep identified provider refunds visible on refresh; the bill stays held for a new confirmation.
-            changedEvidence = allocationChanged(
-              payment.workingOrderId,
-              await retentionPreview(tx, payment, nowFacts.partialRefund.remaining),
-            );
-            return allocation;
-          }
-          const attestation = { attestedBy: personId, note: "Retained confirmed remaining money" };
-          const receivedAt = new Date(payment.settledAt!);
-          await completeBillPayment(tx, fiscal, deps.cfg, bill.id, receivedAt, {
-            attestation,
-            confirmedNet: { applied: allocation.applied, tip: allocation.tip },
-            datedByLatestAcceptance: true,
-          });
-          await print(tx, bill.id);
+      const answer = await gated(sessionId, async (tx, personId) => {
+        const current = await read(tx);
+        if (current.replay) return current.allocation;
+        const { payment, bill, allocation, refunds } = current;
+        await acceptRefundEvidence(tx, payment, refunds, evidence, personId, false);
+        const nowFacts = await refundFacts(tx, paymentId, payment.amount);
+        if (compareDecimal(nowFacts.partialRefund.remaining, allocation.remaining) !== 0) {
+          // Keep identified provider refunds visible on refresh; the bill stays held for a new confirmation.
+          changedEvidence = allocationChanged(
+            payment.workingOrderId,
+            await retentionPreview(tx, payment, nowFacts.partialRefund.remaining),
+          );
           return allocation;
-        }),
-      );
+        }
+        const attestation = { attestedBy: personId, note: "Retained confirmed remaining money" };
+        const receivedAt = new Date(payment.settledAt!);
+        await completeBillPayment(tx, fiscal, deps.cfg, bill.id, receivedAt, {
+          attestation,
+          confirmedNet: { applied: allocation.applied, tip: allocation.tip },
+          datedByLatestAcceptance: true,
+        });
+        return allocation;
+      });
       if (changedEvidence) throw changedEvidence;
       return c.json({ outcome: "retained", ...answer });
     }),
@@ -394,15 +390,13 @@ export function mountPaymentsResolutionRoutes(
         before.payment.externalRef === null
           ? { kind: "unknown" as const }
           : await provider.lookupCompletedRefunds(before.payment.externalRef);
-      await withSettledSlip((print) =>
-        gated(sessionId, async (tx, personId) => {
-          const { payment, billId, billState, refunds } = await read(tx);
-          if (payment.state === "refunded") return;
-          await acceptRefundEvidence(tx, payment, refunds, evidence, personId, true);
-          if (billState === "pending")
-            await settleFromProviderRow(tx, fiscal, billId, deps.clock.now().instant, print);
-        }),
-      );
+      await gated(sessionId, async (tx, personId) => {
+        const { payment, billId, billState, refunds } = await read(tx);
+        if (payment.state === "refunded") return;
+        await acceptRefundEvidence(tx, payment, refunds, evidence, personId, true);
+        if (billState === "pending")
+          await settleFromProviderRow(tx, fiscal, billId, deps.clock.now().instant);
+      });
       return c.json({ outcome: "released" });
     }),
   );
@@ -504,12 +498,10 @@ export function mountPaymentsResolutionRoutes(
       });
 
       const fromRow = async () => {
-        const settled = await withSettledSlip((print) =>
-          gated(sessionId, async (tx) => {
-            await requireStuckBillPayment(tx, id);
-            return settleFromProviderRow(tx, fiscal, id, deps.clock.now().instant, print);
-          }),
-        );
+        const settled = await gated(sessionId, async (tx) => {
+          await requireStuckBillPayment(tx, id);
+          return settleFromProviderRow(tx, fiscal, id, deps.clock.now().instant);
+        });
         switch (settled.settled) {
           case "received":
             return c.json({
@@ -543,13 +535,10 @@ export function mountPaymentsResolutionRoutes(
       }
       if (resolved.outcome === "failed") {
         // The provider's own record says nothing was charged, so the reservation is released.
-        await withSettledSlip((print) =>
-          gated(sessionId, async (tx) => {
-            await requireStuckBillPayment(tx, id);
-            await failBillPayment(tx, fiscal, deps.cfg, id, now, undefined);
-            await print(tx, id);
-          }),
-        );
+        await gated(sessionId, async (tx) => {
+          await requireStuckBillPayment(tx, id);
+          await failBillPayment(tx, fiscal, deps.cfg, id, now, undefined);
+        });
         return c.json({ outcome: "not_charged" });
       }
       return fromRow();
@@ -566,7 +555,7 @@ export function mountPaymentsResolutionRoutes(
         await readJsonBody<Record<string, unknown>>(c),
         ["received", "failed"] as const,
       );
-      const answer = await pinGated(sessionId, pin, async (tx, personId, print) => {
+      const answer = await pinGated(sessionId, pin, async (tx, personId) => {
         await refuseUntilRecordable(tx);
         await requireStuckBillPayment(tx, id);
         // A provider row still `attempting` can yet be charged, so no outcome is recorded over it;
@@ -588,7 +577,6 @@ export function mountPaymentsResolutionRoutes(
         const now = deps.clock.now().instant;
         if (outcome === "failed") {
           await failBillPayment(tx, fiscal, deps.cfg, id, now, attestation);
-          await print(tx, id);
           return { outcome: "not_charged" as const };
         }
         // Dated when the provider settled it, as the work loop does.
@@ -600,7 +588,6 @@ export function mountPaymentsResolutionRoutes(
           attestation,
           datedByLatestAcceptance: true,
         });
-        await print(tx, id);
         return {
           outcome: "received" as const,
           ...(done.invoice === null ? {} : { invoiceNumber: done.invoice.invoiceNumber }),

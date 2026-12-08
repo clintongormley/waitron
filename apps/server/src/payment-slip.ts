@@ -23,7 +23,6 @@ export interface PaymentSlipInput {
   reference?: string | null;
   machine?: string | null;
   card: CardDetails | null;
-  notTaken?: true;
   invoiceLocale: string;
   /** The receipt printer's settings, which set the image width and the column count. */
   printer: EscSetting;
@@ -41,7 +40,7 @@ export function formatPaymentSlip(input: PaymentSlipInput): Uint8Array {
       b.line(line);
     }
   };
-  text(input.notTaken === true ? labels.paymentNotTakenHeading : labels.paymentHeading);
+  text(labels.paymentHeading);
   text(labels.paymentNotice);
   text(`${input.issuer.venueName} · ${input.issuer.nif}`);
   text(receiptDateTime(input.paidAt, input.invoiceLocale, input.offsetMinutes));
@@ -64,9 +63,7 @@ export function formatPaymentSlip(input: PaymentSlipInput): Uint8Array {
   // a zero tip is "0.00" and nothing else.
   if (input.tip !== "0.00") {
     row(labels.tip, formatMoney(input.tip, input.invoiceLocale));
-    if (input.notTaken !== true) {
-      row(labels.charged, formatMoney(input.charged, input.invoiceLocale));
-    }
+    row(labels.charged, formatMoney(input.charged, input.invoiceLocale));
   }
   if (input.cash !== null && input.cash.change !== "0.00") {
     row(labels.cashTendered, formatMoney(input.cash.tendered, input.invoiceLocale));

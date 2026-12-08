@@ -528,7 +528,7 @@ export async function checkCoveringPayment(
  */
 export async function beginBillPayment(
   tx: Transaction,
-  deps: BillPaymentDeps & { readerId?: string },
+  deps: BillPaymentDeps,
   cfg: DeviceRequestConfig,
   workingOrderId: string,
   req: BillPaymentRequest,

@@ -119,13 +119,12 @@ export async function takeReaderPaymentWithRecovery(
   return reader(
     {
       ...deps,
-      settleCapturedReplay: async (tx, paymentId, now, print, guestCount) => {
+      settleCapturedReplay: async (tx, paymentId, now, guestCount) => {
         const result = await settleFromProviderRow(
           tx,
           { ...deps, cfg },
           paymentId,
           now,
-          print,
           guestCount,
         );
         return result.settled === "received" ? result.invoice : null;

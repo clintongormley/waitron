@@ -163,7 +163,7 @@ it("prints the payment instant on the next date in the venue's time zone", async
 });
 
 it.each(["whole", "short", "presented", "issued"])(
-  "prints the %s card slip on capture and prints nothing on retry",
+  "prints the %s card slip when Print payment slip is pressed, and nothing on a retried payment",
   async (kind) => {
     const id = await tabWith(venue, "Red wine bottle");
     if (kind === "issued")
@@ -893,7 +893,7 @@ describe("a payment after the ticket was issued", () => {
   });
 
   it.each([true, false])(
-    "does not queue a second reader slip when the reader makes its own (%s) or a slip was already requested",
+    "prints one reader slip when Print payment slip is pressed twice, none if the reader prints its own (own slip: %s)",
     async (ownSlip) => {
       await withTransaction(venue.db, (tx) =>
         tx.update(cardReaders).set({ printsOwnSlipAutomatically: ownSlip }),
@@ -1843,7 +1843,7 @@ describe("a payment after the ticket was issued", () => {
       bill.id,
       (paid.json as { payment: { id: string } }).payment.id,
     );
-    expect(printed.json).toMatchObject({ code: "receipt.no_printer" });
+    expect(printed).toMatchObject({ status: 409, json: { code: "receipt.no_printer" } });
     expect(await slipsSince(before)).toHaveLength(0);
   });
 
@@ -1879,7 +1879,10 @@ describe("a payment after the ticket was issued", () => {
       bill.id,
       (paid.json as { payment: { id: string } }).payment.id,
     );
-    expect(printed.status).not.toBe(200);
+    expect(printed).toMatchObject({
+      status: 403,
+      json: { code: "device.forbidden_action", params: { action: "payment_slip" } },
+    });
     expect(await slipsSince(before)).toHaveLength(0);
   });
 });

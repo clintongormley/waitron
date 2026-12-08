@@ -12,14 +12,9 @@ type SaleDocument =
   | "refreshWaitingOriginal"
   | "deliverReissue";
 
-type PaymentSlip = "printSettledPaymentSlip";
-const isPaymentSlip = (operation: SaleDocument | PaymentSlip): operation is PaymentSlip =>
-  operation === "printSettledPaymentSlip";
-
-/** A payment slip can come before the sale exists, so it names the order. */
-export type OptionalDocumentDiagnostic = (
-  { operation: SaleDocument; saleId: string } | { operation: PaymentSlip; workingOrderId: string }
-) & {
+export type OptionalDocumentDiagnostic = {
+  operation: SaleDocument;
+  saleId: string;
   code: AppError["code"] | "receipt.document_failed";
   field?: "operatorId";
 };
@@ -40,7 +35,8 @@ export async function optionalDocument<T>(
 ): Promise<T | undefined> {
   return withRecoverableWrite(tx, body, (error) => {
     reportOptionalDocumentFailure({
-      ...(isPaymentSlip(operation) ? { operation, workingOrderId: id } : { operation, saleId: id }),
+      operation,
+      saleId: id,
       code: error instanceof AppError ? error.code : "receipt.document_failed",
       ...(error instanceof AppError &&
       error.code === "management.request_invalid" &&

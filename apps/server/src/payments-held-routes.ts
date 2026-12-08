@@ -18,7 +18,6 @@ import { AppError, centsToDecimal } from "@waitron/shared";
 import { eq, and, isNotNull, isNull } from "drizzle-orm";
 import type { Hono } from "hono";
 import { paymentOrderLabelFields, withPaymentOrderLabels } from "./current-order-label.js";
-import type { SettledSlipPrinter } from "./payment-slip-print.js";
 import type { PaymentsApiDeps } from "./payments-api-deps.js";
 import { run } from "./payments-api-errors.js";
 
@@ -56,7 +55,7 @@ export function mountPaymentsHeldRoutes(
   pinGated: <T>(
     sessionId: string,
     pin: unknown,
-    fn: (tx: Transaction, personId: string, print: SettledSlipPrinter) => Promise<T>,
+    fn: (tx: Transaction, personId: string) => Promise<T>,
   ) => Promise<T>,
   refuseUntilRecordable: (tx: Transaction) => Promise<void>,
 ): void {

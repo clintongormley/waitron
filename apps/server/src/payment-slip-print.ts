@@ -1,5 +1,4 @@
 import "./errors.js";
-import type { Logger } from "./logger.js";
 import { and, eq } from "drizzle-orm";
 import {
   billPayments,
@@ -13,145 +12,17 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { cardReaders, payments } from "@waitron/payments";
-import {
-  AppError,
-  centsToDecimal,
-  diskFullIn,
-  subtractDecimal,
-  timeZoneOffsetMinutes,
-} from "@waitron/shared";
+import { AppError, centsToDecimal, subtractDecimal, timeZoneOffsetMinutes } from "@waitron/shared";
 import { enqueuePrintJob } from "@waitron/printing";
 import { readReceiptLanguage } from "@waitron/menu";
 import { cashChange } from "./bill-allocation.js";
 import { cardDetailsOf } from "./card-details.js";
-import { optionalDocument, reportOptionalDocumentFailure } from "./optional-document.js";
 import { formatPaymentSlip } from "./payment-slip.js";
 import { movesMoney } from "./bill-payment-method.js";
 import { readReceiptOrder } from "./receipt-order.js";
 import { resolvePaymentSlipPrinter, type DevicePrinter } from "./receipt-print.js";
-import { storedDeviceOrigin } from "./request-config.js";
 import type { OriginConfig } from "./trading-context.js";
 import { knownZone } from "./venue-time-zone.js";
-
-type CardSlipRequest = { printerId: string; locale: string } | null | undefined;
-
-export async function freezeWantedSlip(
-  tx: Transaction,
-  cfg: OriginConfig,
-  workingOrderId: string,
-  wanted: boolean,
-): Promise<CardSlipRequest> {
-  if (!wanted) return;
-  const printer = await resolvePaymentSlipPrinter(tx, cfg.origin);
-  if (printer === undefined) return null;
-  return { printerId: printer.id, locale: await orderSlipLocale(tx, workingOrderId) };
-}
-
-/** Queues, in its caller's transaction, the slip asked for on a reader payment that has left `pending`. */
-export type SettledSlipPrinter = (
-  tx: Transaction,
-  billPaymentId: string,
-) => Promise<{ slipPrintFailed?: true }>;
-
-/**
- * Runs `attempt`, whose one transaction moves a reader payment out of `pending` and hands it to the
- * printer it is given. A full disk can end the whole transaction the slip was queued in
- * (conventions-data.md, "A full disk sometimes ends the whole transaction"), so when the attempt
- * fails after a slip was queued in it, it runs once more with a printer that queues nothing.
- * `frozen` is the printer and language the live path chose before the reader was asked.
- */
-export async function withSettledSlip<T>(
-  attempt: (print: SettledSlipPrinter) => Promise<T>,
-  options: { frozen?: CardSlipRequest; log?: Logger } = {},
-): Promise<T> {
-  let queued: { workingOrderId: string; error?: unknown } | undefined;
-  try {
-    return await attempt((tx, id) =>
-      printSettledPaymentSlip(tx, id, options, (workingOrderId) => {
-        queued = { workingOrderId };
-      }),
-    );
-  } catch (error) {
-    if (queued === undefined) throw error;
-    queued.error = error;
-  }
-  const answer = await attempt(async (tx, id) =>
-    (await slipDue(tx, id)) === undefined ? {} : { slipPrintFailed: true },
-  );
-  const { workingOrderId, error } = queued;
-  options.log?.("warn", "payment.slip_print_failed", { workingOrderId, reason: "enqueue_failed" });
-  reportOptionalDocumentFailure({
-    operation: "printSettledPaymentSlip",
-    workingOrderId,
-    code: diskFullIn(error) ? "storage.disk_full" : "receipt.document_failed",
-  });
-  return answer;
-}
-
-/**
- * The payment and its provider row when its asked-for slip is due: it has left `pending`, and it is
- * not a charge refunded in full, which was neither taken nor declined.
- */
-async function slipDue(tx: Transaction, billPaymentId: string) {
-  const [row] = await tx.select().from(billPayments).where(eq(billPayments.id, billPaymentId));
-  if (row?.slipWanted !== true) return;
-  const settledAt = row.state === "received" ? row.receivedAt : row.failedAt;
-  if (settledAt === null) return;
-  const [provided] = await tx.select().from(payments).where(eq(payments.billPaymentId, row.id));
-  if (row.state === "failed" && provided?.state === "refunded") return;
-  return { row, settledAt, provided };
-}
-
-async function printSettledPaymentSlip(
-  tx: Transaction,
-  billPaymentId: string,
-  options: { frozen?: CardSlipRequest; log?: Logger },
-  onQueue: (workingOrderId: string) => void,
-): Promise<{ slipPrintFailed?: true }> {
-  const due = await slipDue(tx, billPaymentId);
-  if (due === undefined) return {};
-  const { row, settledAt, provided } = due;
-  const { frozen, log } = options;
-  if (frozen === null) return { slipPrintFailed: true };
-  let reason = "enqueue_failed";
-  const printed = await optionalDocument(
-    tx,
-    "printSettledPaymentSlip",
-    row.workingOrderId,
-    async () => {
-      const printer = await resolvePaymentSlipPrinter(tx, storedDeviceOrigin(row));
-      if (printer === undefined) throw new Error("No payment slip printer");
-      if (frozen !== undefined && printer.id !== frozen.printerId) {
-        reason = "printer_changed";
-        throw new Error("Payment slip printer changed");
-      }
-      onQueue(row.workingOrderId);
-      await enqueueSlips(
-        tx,
-        printer,
-        row.workingOrderId,
-        [
-          {
-            charged: row.applied + row.tip,
-            tendered: null,
-            paidAt: settledAt,
-            tip: row.tip,
-            scheme: provided?.cardScheme ?? null,
-            last4: provided?.cardLast4 ?? null,
-            entryMode: provided?.cardEntryMode ?? null,
-            authCode: provided?.cardAuthCode ?? null,
-            ...(row.state === "failed" ? { notTaken: true as const } : {}),
-          },
-        ],
-        frozen?.locale ?? (await orderSlipLocale(tx, row.workingOrderId)),
-      );
-      return true;
-    },
-  );
-  if (printed === true) return {};
-  log?.("warn", "payment.slip_print_failed", { workingOrderId: row.workingOrderId, reason });
-  return { slipPrintFailed: true };
-}
 
 async function orderSlipLocale(tx: Transaction, workingOrderId: string): Promise<string> {
   // `sales_working_order_id_key` allows one sale per order; correctives carry no order id.
@@ -186,7 +57,6 @@ export async function printReceivedPaymentSlip(
   // A booking payment taken off the bill moved no money, so no slip prints for it.
   if (payment?.receivedAt == null || !movesMoney(payment.method))
     throw new AppError("bill.payment_not_found", { paymentId });
-  if (payment.slipWanted) return;
   const [existing] = await tx
     .select({ id: printJobs.id })
     .from(printJobs)
@@ -246,7 +116,6 @@ async function enqueueSlips(
     last4: string | null;
     entryMode: string | null;
     authCode: string | null;
-    notTaken?: true;
   }[],
   locale: string,
   jobId?: string,
@@ -287,7 +156,6 @@ async function enqueueSlips(
       reference: payment.reference ?? null,
       machine: payment.machine ?? null,
       card: cardDetailsOf(payment),
-      ...(payment.notTaken === true ? { notTaken: true as const } : {}),
       invoiceLocale: locale,
       printer: { paperWidth: printer.paperWidth, resolution: printer.resolution },
     });

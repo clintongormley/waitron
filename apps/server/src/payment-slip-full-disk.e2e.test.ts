@@ -1,3 +1,6 @@
+// Pay for items on a full disk: what its preview answers and notes, and that its payment is
+// refused and noted. No payment slip is printed here; the file name is the one CI's tmpfs mount and
+// `scripts/ci-workflow.test.mjs` pin.
 // Needs its own filesystem of 64 MiB or less: the folder WAITRON_FULL_DISK_ROOT/payment-slip names, or
 // on macOS a disk image the harness makes with hdiutil (`./testing/full-disk.ts`). Without one each
 // case is reported SKIPPED; with CI=true or WAITRON_REQUIRE_TEST_TOOLS=1 it FAILS instead

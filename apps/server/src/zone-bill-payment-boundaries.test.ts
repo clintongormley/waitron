@@ -21,7 +21,6 @@ import { zonePaymentVenue } from "./testing/zone-payment-venue.js";
 import { send } from "./testing/bill-venue.js";
 
 /** These payments asked for no slip. */
-const noSlip = async () => ({});
 
 let v: Awaited<ReturnType<typeof zonePaymentVenue>>;
 const suite = useVenueDb({
@@ -74,7 +73,7 @@ describe("bill payment admission and issue clocks", () => {
     await Promise.all([
       settlePendingBillPayments(v.deps),
       withTransaction(v.db, (tx) =>
-        settleFromProviderRow(tx, v.deps, p!.id, new Date("2026-10-14T23:30:00.000Z"), noSlip),
+        settleFromProviderRow(tx, v.deps, p!.id, new Date("2026-10-14T23:30:00.000Z")),
       ),
       takeReaderBillPayment(v.deps, v.cfg, id, request, v.operator),
     ]);
@@ -84,9 +83,7 @@ describe("bill payment admission and issue clocks", () => {
     ]);
     const saved = v.snapshot();
     expect(
-      await withTransaction(v.db, (tx) =>
-        settleFromProviderRow(tx, v.deps, p!.id, new Date(), noSlip),
-      ),
+      await withTransaction(v.db, (tx) => settleFromProviderRow(tx, v.deps, p!.id, new Date())),
     ).toEqual({ settled: "left", providerState: "pending" });
     expect(v.snapshot()).toEqual(saved);
     expect(v.card.collectCalls).toHaveLength(calls);
@@ -371,13 +368,7 @@ describe("bill payment admission and issue clocks", () => {
     const before = v.snapshot();
     await expect(
       withTransaction(v.db, (tx) =>
-        settleFromProviderRow(
-          tx,
-          { ...v.deps, admission: close("invalid") },
-          p.id,
-          new Date(),
-          noSlip,
-        ),
+        settleFromProviderRow(tx, { ...v.deps, admission: close("invalid") }, p.id, new Date()),
       ),
     ).rejects.toMatchObject({ code: "venue.time_zone_not_ready" });
     expect(v.snapshot()).toEqual(before);
@@ -387,13 +378,7 @@ describe("bill payment admission and issue clocks", () => {
     const pending = await v.pending(id, false);
     const before = v.snapshot();
     const result: unknown = await withTransaction(v.db, (tx) =>
-      settleFromProviderRow(
-        tx,
-        { ...v.deps, admission: close("invalid") },
-        pending.id,
-        new Date(),
-        noSlip,
-      ),
+      settleFromProviderRow(tx, { ...v.deps, admission: close("invalid") }, pending.id, new Date()),
     ).catch((error: unknown) => error);
     expect(v.snapshot()).toEqual(before);
     expect(result).toMatchObject({

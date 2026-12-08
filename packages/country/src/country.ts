@@ -148,7 +148,6 @@ export const RECEIPT_LABEL_KEYS = [
   "restaurantService",
   "takeawayGoods",
   "paymentHeading",
-  "paymentNotTakenHeading",
   "paymentNotice",
   "paymentEntry",
   "paymentContactless",

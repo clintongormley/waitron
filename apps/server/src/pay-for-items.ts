@@ -63,7 +63,6 @@ import {
   type DeviceBinding,
 } from "./device-session.js";
 import { outsideCardDetails } from "./outside-card.js";
-import { withSettledSlip } from "./payment-slip-print.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import { fingerprint, partyRevision } from "./parties.js";
 import { lastReopenedBill } from "./reopened-bills.js";
@@ -597,31 +596,29 @@ export async function payForItems(
     let billId = fromBillId;
     let sourceId = fromBillId;
     try {
-      const begun = await withSettledSlip((slip) =>
-        withIssuanceTransaction(
-          deps.db,
-          async (tx) => {
-            const bill = await billFor(tx, true);
-            billId = bill.billId;
-            sourceId = bill.sourceId;
-            const started = await beginReaderBillPayment(
-              tx,
-              deps,
-              cfg,
-              billId,
-              bill.request,
-              operator,
-              { preRead, print: slip, hold, fingerprint: print },
-            );
-            return started.kind === "replay"
-              ? {
-                  ...started,
-                  result: await asFirstAnswered(tx, started.result as BillPaymentResult),
-                }
-              : started;
-          },
-          deps.log,
-        ),
+      const begun = await withIssuanceTransaction(
+        deps.db,
+        async (tx) => {
+          const bill = await billFor(tx, true);
+          billId = bill.billId;
+          sourceId = bill.sourceId;
+          const started = await beginReaderBillPayment(
+            tx,
+            deps,
+            cfg,
+            billId,
+            bill.request,
+            operator,
+            { preRead, hold, fingerprint: print },
+          );
+          return started.kind === "replay"
+            ? {
+                ...started,
+                result: await asFirstAnswered(tx, started.result as BillPaymentResult),
+              }
+            : started;
+        },
+        deps.log,
       );
       const paid =
         begun.kind === "replay" ? begun.result : await collectBegunReaderPayment(deps, cfg, begun);

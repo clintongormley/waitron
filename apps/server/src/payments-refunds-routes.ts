@@ -21,7 +21,6 @@ import { eq, sql, and } from "drizzle-orm";
 import type { Hono } from "hono";
 import { refundProvidersOf } from "./bill-refunds.js";
 import { paymentOrderLabelFields, withPaymentOrderLabels } from "./current-order-label.js";
-import type { SettledSlipPrinter } from "./payment-slip-print.js";
 import { STUCK_REFUND_LIST, type PaymentsApiDeps } from "./payments-api-deps.js";
 import { run } from "./payments-api-errors.js";
 import { parseAttestation } from "./payments-request-fields.js";
@@ -50,7 +49,7 @@ export function mountPaymentsRefundRoutes(
   pinGated: <T>(
     sessionId: string,
     pin: unknown,
-    fn: (tx: Transaction, personId: string, print: SettledSlipPrinter) => Promise<T>,
+    fn: (tx: Transaction, personId: string) => Promise<T>,
     permission?: Permission,
   ) => Promise<T>,
   refuseUntilRecordable: (tx: Transaction) => Promise<void>,
