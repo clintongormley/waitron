@@ -194,7 +194,7 @@ describe("bill money notices", () => {
     expect(host.querySelector("[data-closes-bill]")).toBeNull();
   });
 
-  it("offers no Keep as tip while a refund on the bill is waiting for its answer", () => {
+  it("shows a disabled Refund and the waiting message while a card refund is pending", () => {
     const waiting = card("15.00");
     overpaid({
       balance: balance({
@@ -213,8 +213,13 @@ describe("bill money notices", () => {
         ],
       }),
     });
-    expect(host.querySelector("[data-give-back]")).not.toBeNull();
+    const refund = host.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-give-back]");
+    expect(text(refund)).toBe(`Refund ${money("5.00")}`);
+    expect(refund?.disabled).toBe(true);
     expect(host.querySelector("[data-keep-as-tip]")).toBeNull();
+    expect(text(host.querySelector("[data-overpaid] [role=status]"))).toContain(
+      "A card refund on this bill is still waiting for the card provider.",
+    );
   });
 
   it("offers only Refund on a bill that comes to nothing", () => {
@@ -239,27 +244,6 @@ describe("bill money notices", () => {
     expect(
       host.querySelector<HTMLElement & { disabled: boolean }>("[data-keep-as-tip]")!.disabled,
     ).toBe(true);
-  });
-
-  it("keeps both choices disabled while a card refund waits", async () => {
-    const {
-      payments: [refunded],
-    } = await completedBillRefund().getBillBalance("wo-4");
-    overpaid({
-      balance: balance({
-        payments: [
-          paymentOf({
-            method: "card",
-            applied: "15.00",
-            tendered: null,
-            refunds: [{ ...refunded!.refunds[0]!, state: "pending", completedAt: null }],
-          }),
-        ],
-      }),
-    });
-    for (const selector of ["[data-give-back]", "[data-keep-as-tip]"]) {
-      expect(host.querySelector<HTMLElementTagNameMap["wt-button"]>(selector)?.disabled).toBe(true);
-    }
   });
 
   it("keeps payment history after a full refund without adding new totals", async () => {
