@@ -75,8 +75,8 @@ export class TillProductInfo extends LitElement {
   override render() {
     const product = this.product;
     return html`<wt-dialog
-      data-product-info
       ${trackDialog()}
+      data-product-info
       .open=${true}
       .heading=${productName(product)}
       @wt-close=${(event: Event) => {
