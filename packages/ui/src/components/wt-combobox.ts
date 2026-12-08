@@ -11,6 +11,7 @@ import { subscribePageLanguage } from "../page-language.js";
 import { delegatesFocusShadowRootOptions, dispatchWtChange, uniqueId } from "../interactive.js";
 import { CHEVRON_DOWN_PATH, CHECK_ICON_PATH } from "./wt-icon.js";
 import { PickedValues, pickedValuesStyles } from "./wt-combobox-picked-values.js";
+import { searchOptions } from "./wt-combobox-search.js";
 import {
   cutThroughRow,
   dismissPickerPopup,
@@ -47,7 +48,8 @@ export interface ComboboxOption {
   /** A second, muted line under the label in the open list; the row's name holds both lines.
    * Never shown on the closed trigger. */
   description?: string;
-  /** Short text at the end of the option and its closed trigger. */
+  /** Short text at the end of the option and its closed trigger. A search matches it too, listing
+   * an option after every option in its group whose own text matches. */
   trailing?: string;
   /** Shown, matched by the search and reachable by the arrows, but never chosen or run. */
   disabled?: boolean;
@@ -62,7 +64,7 @@ export interface ComboboxOption {
 
 export type WtComboboxVariant = "filled" | "boxed";
 
-/** What the closed trigger shows for an option, and what a search matches. */
+/** What the closed trigger shows for an option, and the text a search matches first. */
 function closedText(option: ComboboxOption): string {
   return option.valueLabel ?? option.label;
 }
@@ -623,7 +625,7 @@ export class WtCombobox extends LitElement {
       else runs.push([option]);
     }
     const matches = runs.flatMap((run) =>
-      search(run.map((option) => [option, this.foldedText(option)] as const)),
+      searchOptions(search, run, (option) => this.foldedText(option)),
     );
     return [...actions, ...(inherited ? [inherited] : []), ...matches];
   }

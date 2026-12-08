@@ -385,6 +385,38 @@ test("the search finds every word in any order and lists the closest first", asy
   expect(optionLabels(el)).toEqual(["Gin & Tónic", "Tonic Gin"]);
 });
 
+const PRINTERS: ComboboxOption[] = [
+  { value: "bar", label: "Bar", trailing: "80 mm · switched off" },
+  { value: "office", label: "Office", trailing: "A4" },
+  { value: "kitchen", label: "Kitchen", trailing: "80 mm" },
+];
+
+function rowNames(el: WtCombobox): (string | undefined)[] {
+  return [...el.shadowRoot!.querySelectorAll('[role="option"] .option-label')].map((label) =>
+    label.textContent?.trim(),
+  );
+}
+
+test("a search also finds an option by its trailing text, with words split between the two", async () => {
+  const { el, search } = await openSearch(PRINTERS);
+  await userEvent.type(search, "a4");
+  expect(rowNames(el)).toEqual(["Office"]);
+  await userEvent.clear(search);
+  await userEvent.type(search, "office a4");
+  expect(rowNames(el)).toEqual(["Office"]);
+  await userEvent.clear(search);
+  await userEvent.type(search, "80 mm");
+  // Ranked as any search: the shorter text is the closer match.
+  expect(rowNames(el)).toEqual(["Kitchen", "Bar"]);
+});
+
+test("an option whose label matches comes before one matched only by its trailing text", async () => {
+  const { el, search } = await openSearch(PRINTERS);
+  // "Bar"'s trailing holds "off" as a whole word, a closer match than the start of "Office".
+  await userEvent.type(search, "off");
+  expect(rowNames(el)).toEqual(["Office", "Bar"]);
+});
+
 test("a trailing space finishes the word", async () => {
   const { el, search } = await openSearch(DRINKS);
   await userEvent.type(search, "gin ");

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { cleanupWidgets, mountWidget, expectMessageAboveButtons } from "./test-helpers.js";
@@ -942,6 +943,24 @@ describe("printing a full invoice", () => {
     expect(chooser(el)!.value).toBe("page-1");
     expect(api.getOrder).toHaveBeenCalledWith("bill-1");
     expect(api.getOrderPrinters).not.toHaveBeenCalled();
+  });
+
+  it("finds an office printer by typing its paper in the search box of a long list", async () => {
+    setLocale("en-GB");
+    const tills = Array.from({ length: 7 }, (_, index) => ({
+      id: `till-${index}`,
+      name: `Till ${index} printer`,
+      kind: "receipt" as const,
+    }));
+    const el = await openInvoice(invoiceApi(invoiceDetail([...tills, OFFICE_PRINTER], null)));
+    await vi.waitFor(() => expect(chooser(el)?.options).toHaveLength(8));
+    await userEvent.click(chooser(el)!.shadowRoot!.querySelector<HTMLElement>(".trigger")!);
+    const search = chooser(el)!.shadowRoot!.querySelector<HTMLInputElement>(".search")!;
+    await userEvent.type(search, "A4");
+    const rows = [...chooser(el)!.shadowRoot!.querySelectorAll('[role="option"]')];
+    expect(
+      rows.map((option) => option.querySelector(".option-label")?.textContent?.trim()),
+    ).toEqual(["Office printer"]);
   });
 
   it("keeps the person's choice when the list is read again, while it is still listed", async () => {
