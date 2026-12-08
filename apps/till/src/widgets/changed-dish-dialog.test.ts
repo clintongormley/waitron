@@ -9,7 +9,7 @@ import {
 } from "../state/changed-dish-question.js";
 import "./changed-dish-dialog.js";
 import type { TillChangedDishDialog } from "./changed-dish-dialog.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, segmentedButton, segmentedButtons } from "./test-helpers.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
@@ -201,7 +201,7 @@ describe("till-changed-dish-dialog", () => {
     expect(height(one(el, "[data-changed-confirm]"))).toBe(keep);
   });
 
-  it("several: each labelled, nothing teal until chosen, the chosen one marked", async () => {
+  it("several: each discount has its own named choices and checked answer", async () => {
     const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
       view: viewOf({
         heading: "Save blocked by 2 discounts",
@@ -214,17 +214,42 @@ describe("till-changed-dish-dialog", () => {
       "Discount €2.00 · Burger",
       "Discount €3.00 · Soup",
     ]);
-    const variants = (id: string) =>
-      all(el, `[data-changed-dish="${id}"] [data-changed-choice]`).map(
-        (b) => (b as Button).variant,
-      );
-    expect(variants("d-burger")).toEqual(["secondary", "secondary", "primary"]);
-    expect(variants("d-soup")).toEqual(["secondary", "secondary", "secondary"]);
-    expect(
-      one(el, '[data-changed-dish="d-burger"] [data-changed-choice="remove"]').getAttribute(
-        "aria-description",
-      ),
-    ).toBe("Chosen");
+    const burgerChoices = page.getByRole("radiogroup", { name: "Discount €2.00 · Burger" });
+    const soupChoices = page.getByRole("radiogroup", { name: "Discount €3.00 · Soup" });
+    await expect.poll(() => burgerChoices.getByRole("radio").elements()).toHaveLength(3);
+    expect(soupChoices.getByRole("radio").elements()).toHaveLength(3);
+    await expect
+      .element(burgerChoices.getByRole("radio", { name: "Remove: the €2.00 off the Burger" }))
+      .toBeChecked();
+    expect(burgerChoices.getByRole("radio", { checked: true }).elements()).toHaveLength(1);
+    expect(soupChoices.getByRole("radio", { checked: true }).elements()).toHaveLength(0);
+
+    const choice = vi.fn();
+    const rawChange = vi.fn();
+    el.addEventListener("changed-dish-choose", choice);
+    el.addEventListener("wt-change", rawChange);
+    await soupChoices.getByRole("radio", { name: "Keep: the €3.00 off the Soup" }).click();
+    expect(choice).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ detail: { discountId: "d-soup", choice: "keep" } }),
+    );
+    expect(rawChange).not.toHaveBeenCalled();
+  });
+
+  it.each(["en", "es"])("fits all three %s choice labels on one line at 390 px", async (locale) => {
+    const size = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(390, 844);
+    onTestFinished(() => page.viewport(size.width, size.height));
+    setLocale(locale);
+    const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
+      view: viewOf({ items: [item(burger), item(soup)], confirm: true }),
+    });
+    const buttons = segmentedButtons(el.shadowRoot!, "wt-segmented-control");
+    const lineCounts = buttons.map((button) => {
+      const label = document.createRange();
+      label.selectNodeContents(button);
+      return label.getClientRects().length;
+    });
+    expect(lineCounts).toEqual([1, 1, 1]);
   });
 
   it("types each amount on one till keypad, under the amount it is typing into", async () => {
@@ -380,7 +405,11 @@ describe("till-changed-dish-dialog", () => {
       await new Promise((resolve) => requestAnimationFrame(resolve));
       await new Promise((resolve) => requestAnimationFrame(resolve));
       expect(line().borderTopColor, "resting above Back at the end").toBe("rgba(0, 0, 0, 0)");
-      const remove = one(el, '[data-changed-dish="d-soup"] [data-changed-choice="remove"]');
+      const remove = segmentedButton(
+        el.shadowRoot!,
+        '[data-changed-dish="d-soup"] wt-segmented-control',
+        "remove",
+      )!;
       expect(remove.getBoundingClientRect().bottom).toBeLessThanOrEqual(
         foot.getBoundingClientRect().top,
       );

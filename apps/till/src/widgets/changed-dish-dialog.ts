@@ -2,6 +2,7 @@ import { css, html, nothing, type LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-segmented-control.js";
 import { scrollingBox } from "@waitron/ui/src/popup-helpers.js";
 import { t } from "../i18n/t.js";
 import type {
@@ -65,11 +66,11 @@ export class TillChangedDishDialog extends DiscountSheet {
   /** The dish the keypad sat under at the last render. */
   #typed: string | undefined;
 
-  #button(item: ChangedDishItem, choice: ChangedDishChoice, many: boolean) {
+  #action(item: ChangedDishItem, choice: ChangedDishChoice) {
     const chosen = item.choice === choice;
     // With one discount Keep is the way on until Change amount opens; then Change amount is drawn
     // chosen beside Confirm.
-    const primary = many || item.choice === "edit" ? chosen : choice === "keep";
+    const primary = item.choice === "edit" ? chosen : choice === "keep";
     return html`<wt-button
       data-changed-choice=${choice}
       variant=${primary ? "primary" : "secondary"}
@@ -79,6 +80,27 @@ export class TillChangedDishDialog extends DiscountSheet {
       @click=${() => this.emit("changed-dish-choose", { discountId: item.discountId, choice })}
       >${t(SHOWN[choice])}</wt-button
     >`;
+  }
+
+  #choices(item: ChangedDishItem) {
+    return html`<wt-segmented-control
+      hide-label
+      fill
+      .label=${item.label}
+      .value=${item.choice ?? ""}
+      .options=${CHOICES.map((choice) => ({
+        value: choice,
+        label: t(SHOWN[choice]),
+        accessibleLabel: item.names[choice],
+      }))}
+      @wt-change=${(event: CustomEvent<{ value: ChangedDishChoice }>) => {
+        event.stopPropagation();
+        this.emit("changed-dish-choose", {
+          discountId: item.discountId,
+          choice: event.detail.value,
+        });
+      }}
+    ></wt-segmented-control>`;
   }
 
   /** The amount the one keypad types into: the one last focused, else the first being changed. */
@@ -144,14 +166,22 @@ export class TillChangedDishDialog extends DiscountSheet {
           html`<div class="block" data-changed-dish=${item.discountId}>
             ${many ? html`<p class="label" data-check-label>${item.label}</p>` : nothing}
             <p class="sentence" data-check-sentence>${item.sentence}</p>
-            ${CHOICES.map(
-              (choice) =>
-                html`${this.#button(item, choice, many)}${
-                  choice === "edit" && item.choice === "edit"
-                    ? this.#field(item, item.discountId === typing, many)
-                    : nothing
-                }`,
-            )}
+            ${
+              many
+                ? html`${this.#choices(item)}${
+                    item.choice === "edit"
+                      ? this.#field(item, item.discountId === typing, true)
+                      : nothing
+                  }`
+                : CHOICES.map(
+                    (choice) =>
+                      html`${this.#action(item, choice)}${
+                        choice === "edit" && item.choice === "edit"
+                          ? this.#field(item, item.discountId === typing, false)
+                          : nothing
+                      }`,
+                  )
+            }
           </div>`,
       )}
       ${
