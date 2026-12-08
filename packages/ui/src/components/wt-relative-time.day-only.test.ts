@@ -307,3 +307,33 @@ describe("day-only times it cannot read", () => {
     expect(words(el)).toBe("Now");
   });
 });
+
+describe("day-only re-reads part-way through a minute", () => {
+  test("re-reads a count read part-way through a minute as soon as that minute ends", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    vi.setSystemTime(Date.parse(AT) + 5 * MINUTE + 30 * SECOND);
+    const el = (await mount(
+      `<wt-relative-time datetime="${AT}" locale="en-GB" time-zone="UTC" day-only></wt-relative-time>`,
+    )) as WtRelativeTime;
+    expect(words(el)).toBe("5 min ago");
+    await vi.advanceTimersByTimeAsync(30 * SECOND);
+    await el.updateComplete;
+    expect(words(el)).toBe("6 min ago");
+  });
+
+  test("a count read again in a day's last minute still turns to Yesterday at midnight", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const instant = "2026-10-05T23:57:30.000Z";
+    vi.setSystemTime(Date.parse("2026-10-05T23:58:45.000Z"));
+    const el = (await mount(
+      `<wt-relative-time datetime="${instant}" locale="en-GB" time-zone="UTC" day-only></wt-relative-time>`,
+    )) as WtRelativeTime;
+    expect(words(el)).toBe("1 min ago");
+    await vi.advanceTimersByTimeAsync(45 * SECOND);
+    await el.updateComplete;
+    expect(words(el)).toBe("2 min ago");
+    await vi.advanceTimersByTimeAsync(30 * SECOND);
+    await el.updateComplete;
+    expect(words(el)).toBe("Yesterday");
+  });
+});
