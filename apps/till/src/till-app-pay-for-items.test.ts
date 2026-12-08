@@ -1301,7 +1301,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
       expect(text(discount?.querySelector("[data-discount-label]"))).toBe(
         `Discount ${money("1.00")}`,
       );
-      expect(text(discount?.querySelector("[data-discount-amount]"))).toBe(money("-1.00"));
+      expect(text(discount?.querySelector("[data-discount-amount]"))).toBe("−\u2060€1.00");
       expect(discount?.querySelector("[data-discount-remove]")).toBeNull();
     } else {
       expect(menu).toBeNull();
