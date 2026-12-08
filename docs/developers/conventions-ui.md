@@ -692,7 +692,9 @@ a corrective, neither of which staff hold, from the operator or from someone
 holding it who enters their PIN, as an unpaid departure, a bill refund and opening the drawer accept (B33);
 collecting, like every route that takes
 a payment, and Reopen bill need `payment.take` (C128; Reopen bill, A1887, owner 2026-12-06), which
-every built-in role holds by default. Guard:
+every built-in role holds by default. Reopen bill, and Pay for items when it reopens a printed bill,
+on a printed bill paid over its total also need `sale.refund`, from the operator or an approver's
+PIN (Reopen bill only), because a direct refund of that extra needs it (A1946). Guard:
 `apps/server/src/take-payment-permission.test.ts`, weaker than its name — it covers only the
 routes it names, so another payment route that does not ask for the permission is seen by nothing;
 and since the test venue's roles all hold the permission, it makes the refusal by wrapping
