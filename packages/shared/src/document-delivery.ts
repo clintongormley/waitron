@@ -153,37 +153,3 @@ function languageOf(value: unknown): string {
   if (typeof value !== "string" || value.trim().length === 0) throw new TypeError("language");
   return value;
 }
-
-export function parseInvoiceSave(value: unknown): InvoiceSave {
-  const body = record(value, "body");
-  if (
-    typeof body.expectedRevision !== "number" ||
-    !Number.isSafeInteger(body.expectedRevision) ||
-    body.expectedRevision < 0
-  ) {
-    throw new TypeError("expectedRevision");
-  }
-  return {
-    origin: originOf(body.origin),
-    applianceId: uuid(body.applianceId, "applianceId"),
-    saveId: uuid(body.saveId, "saveId"),
-    deviceId: uuid(body.deviceId, "deviceId"),
-    expectedRevision: body.expectedRevision,
-    selection:
-      body.selection === "default"
-        ? "default"
-        : { id: uuid(record(body.selection, "selection").id, "selection.id") },
-  };
-}
-
-export function canonicalDeliveryIntent(
-  intent: DeliveryIntent,
-  resolved: { printerKind: "a4" | "receipt" | null },
-): string {
-  const normalized = parseDeliveryIntent(intent);
-  const kind = resolved.printerKind;
-  if (normalized.medium === "email" ? kind !== null : kind !== "a4" && kind !== "receipt") {
-    throw new TypeError("printerKind");
-  }
-  return JSON.stringify({ version: 1, ...normalized, printerKind: kind });
-}
