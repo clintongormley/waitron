@@ -785,3 +785,44 @@ test("a detail reads the muted token, and the selected choice's own ink once cho
   expect(getComputedStyle(detailOf(waiting!)).color).toBe("rgb(17, 18, 19)");
   expect(getComputedStyle(detailOf(ready!)).color).toBe("rgb(20, 21, 22)");
 });
+
+test("an arrow key moves the choice without scrolling the page or reaching a key handler outside", async () => {
+  const el = await setup();
+  const outside = vi.fn();
+  el.addEventListener("keydown", outside);
+  const arrow = new KeyboardEvent("keydown", {
+    key: "ArrowDown",
+    bubbles: true,
+    composed: true,
+    cancelable: true,
+  });
+  buttons(el)[0]!.dispatchEvent(arrow);
+  await el.updateComplete;
+  expect(el.value).toBe("staff_only");
+  expect(arrow.defaultPrevented, "the page would scroll").toBe(true);
+  expect(outside).not.toHaveBeenCalled();
+});
+
+test("a group with no hint or error is described by nothing, and an error alone describes it", async () => {
+  const el = await setup();
+  const radioGroup = group(el);
+  expect(radioGroup.hasAttribute("aria-describedby")).toBe(false);
+  el.error = "Choose who can order this dish.";
+  await el.updateComplete;
+  expect(radioGroup.getAttribute("aria-describedby")!.split(" ")).toHaveLength(1);
+  await expect
+    .element(page.elementLocator(radioGroup))
+    .toHaveAccessibleDescription("Choose who can order this dish.");
+});
+
+test("every choice is a button part a screen can style, and a choice needing attention also says so", async () => {
+  const el = await setup();
+  el.options = [options[0]!, { ...options[1]!, attention: true }, options[2]!];
+  await el.updateComplete;
+  expect(buttons(el).map((button) => button.part.contains("button"))).toEqual([true, true, true]);
+  expect(buttons(el).map((button) => button.part.contains("attention"))).toEqual([
+    false,
+    true,
+    false,
+  ]);
+});
