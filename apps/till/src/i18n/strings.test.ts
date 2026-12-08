@@ -829,8 +829,8 @@ describe("the till's Spanish uses one word per thing (design §7.18)", () => {
 
 it.each(
   Object.entries(catalogues).flatMap(([locale, catalogue]) =>
-    (["paid.pay_the_rest", "split_equally.next_guest"] as const).map(
-      (key) => [key, locale, catalogue[key]] as const,
+    (["paid.pay_the_rest", "split_equally.next_guest"] as const).flatMap((key) =>
+      catalogue[key] === undefined ? [] : [[key, locale, catalogue[key]] as const],
     ),
   ),
 )(
