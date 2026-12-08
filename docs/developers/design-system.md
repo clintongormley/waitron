@@ -686,7 +686,7 @@ What each element sends, and what its code does not show at a glance:
   `wt-close`. Set `form-width` and wrap a short form in one block in the body slot. The block uses
   `--wt-form-max-width` or the space left inside the dialog, whichever is smaller. `wt-modal` adds
   `size` (unset is `wide`) and `height`. Both send `wt-close`.
-- `largeSuccessMark` and `largeSuccessMarkStyles` draw the green check in an outline ring above
+- `largeSuccessMark` and `largeSuccessMarkStyles` draw a check on a solid green disc above
   a confirmation. Give the confirmation its own text because the mark is decorative.
 - `wt-report-dialog`: give it a stable `beforeClose`. Closing, changing `cloud` or removing the dialog
   cancels its preview or send request. `wt-description-change`, `wt-description-saved`,

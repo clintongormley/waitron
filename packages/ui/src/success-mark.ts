@@ -1,23 +1,24 @@
 import { css, html } from "lit";
+import "./components/wt-icon.js";
 
 export const largeSuccessMarkStyles = css`
   .large-success-mark {
-    display: block;
-    inline-size: calc(2 * var(--wt-space-6));
-    block-size: calc(2 * var(--wt-space-6));
-    color: var(--wt-color-success);
+    display: grid;
+    place-items: center;
+    inline-size: calc(var(--wt-tap-min) + var(--wt-space-3));
+    block-size: calc(var(--wt-tap-min) + var(--wt-space-3));
+    border-radius: var(--wt-radius-full);
+    background: var(--wt-color-success);
+    color: var(--wt-color-on-success);
+  }
+
+  .large-success-mark wt-icon {
+    inline-size: var(--wt-space-6);
+    block-size: var(--wt-space-6);
+    color: inherit;
   }
 `;
 
-export const largeSuccessMark = html`<svg
-  class="large-success-mark"
-  viewBox="0 0 64 64"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="6"
-  aria-hidden="true"
-  focusable="false"
->
-  <circle cx="32" cy="32" r="29" />
-  <path d="M19 34l9 9 18-21" stroke-linecap="round" stroke-linejoin="round" />
-</svg>`;
+export const largeSuccessMark = html`<div class="large-success-mark" aria-hidden="true">
+  <wt-icon name="check"></wt-icon>
+</div>`;
