@@ -597,7 +597,9 @@ trigger's spoken name is `label`, not its text.
 
 The till keypad's `compact` is set through `apps/till/src/widgets/compact-keys.ts` (`CashFit`,
 `DialogKeysFit`). An `amountEntry` field over a compact keypad is no wider than the keypad; pass
-`wideField` to keep it as wide as its form.
+`wideField` to keep it as wide as its form. The keypad's optional `locale` writes its decimal key in
+that language (default: the staff's); the keys' spoken names stay in the staff's language and are
+marked with it.
 
 Do not write your own group of `aria-pressed` buttons: use `wt-segmented-control` for one choice and
 round pills (`togglePill`) for several at once. `scripts/choice-controls.test.ts` holds each product
@@ -1512,7 +1514,10 @@ On the till, use [`amountEntry`](shared-pieces.md#fields-and-forms) to put the k
 amount field. The field uses `inputmode="none"` to keep the device
 keyboard shut and accepts physical keys in the editable text box. A window holding it takes
 compact keys where full-size keys would make its body scroll (`DialogKeysFit` in
-`apps/till/src/widgets/compact-keys.ts`).
+`apps/till/src/widgets/compact-keys.ts`). Pass `locale` to write the amount and the keypad's decimal
+key in another language, such as the guest's; it defaults to the staff's. A screen whose keypad
+types into a field drawn `active` adds `keypadAmountEntryStyles` with the selector of the element
+holding both, as Cash and the guest's custom amount do.
 
 A form says nothing about errors until the operator first presses its primary action (owner rule,
 2026-09-28). A dashboard number field also shows its own error when someone edits it and leaves
