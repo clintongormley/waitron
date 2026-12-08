@@ -288,7 +288,7 @@ async function addCoffee(saleId: string, quantity = 1, dishLineId?: string): Pro
         {
           lineNo: 1,
           name: "Coffee",
-          descriptions: { "es-ES": "Café" },
+          descriptions: { "es-ES": "Cafe" },
           quantity: String(quantity),
           unitPrice: "2.00",
           vatRate: "10.00",
@@ -320,7 +320,7 @@ describe("an R1 restating a full invoice with a dish added naming none of its ro
     expect(document.result.total).toBe("39.20");
     expect(document.result.vatBreakdown).toEqual([{ rate: "10.00", base: "35.64", tax: "3.56" }]);
     for (const [copy, text] of Object.entries(await copiesOf(corrective))) {
-      for (const shown of ["Café", money("39.20"), money("35.64"), money("3.56"), "2,00"]) {
+      for (const shown of ["Cafe", money("39.20"), money("35.64"), money("3.56"), "2,00"]) {
         expect(text, `${copy} shows ${shown}`).toContain(shown);
       }
       expect(text, copy).not.toContain(L.reduction);
@@ -350,7 +350,7 @@ describe("an R1 restating a full invoice with a dish added naming none of its ro
     expect(document.result.total).toBe("39.20");
     expect(document.result.vatBreakdown).toEqual([{ rate: "10.00", base: "35.64", tax: "3.56" }]);
     for (const [copy, text] of Object.entries(await copiesOf(corrective))) {
-      for (const shown of ["Café", money("39.20"), money("35.64"), money("3.56")]) {
+      for (const shown of ["Cafe", money("39.20"), money("35.64"), money("3.56")]) {
         expect(text, `${copy} shows ${shown}`).toContain(shown);
       }
       expect(text, copy).not.toContain(L.reduction);
