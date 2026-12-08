@@ -467,7 +467,8 @@ it("disables the period choices and Cancel while Delete is in flight", async () 
   const transfer = el.shadowRoot!.querySelector<HTMLInputElement>("#transfer-hours")!;
   expect(confirm(el).disabled).toBe(false);
   expect(getComputedStyle(transfer).opacity).toBe("1");
-  const cancel = sharedRoot(el).querySelector<HTMLElementTagNameMap["wt-button"]>(
+  const shared = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+  const cancel = shared.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
     "[data-test=delete-cancel]",
   )!;
   await cancel.updateComplete;
@@ -475,6 +476,7 @@ it("disables the period choices and Cancel while Delete is in flight", async () 
   expect(nativeCancel.disabled).toBe(false);
   el.busy = true;
   await el.updateComplete;
+  await shared.updateComplete;
   await cancel.updateComplete;
   expect(nativeCancel.disabled).toBe(true);
   expect(confirm(el).loading).toBe(true);
