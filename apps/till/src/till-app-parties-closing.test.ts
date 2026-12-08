@@ -1112,6 +1112,24 @@ describe("till-app: reopening a printed bill", () => {
     await expect.poll(() => tableOrder(el)!.orderId).toBe("wo-split");
   });
 
+  it("an approved split refused for the refund permission says the approver may not do it", async () => {
+    const server = billServer(async () => {
+      throw { code: "authorization.not_permitted", status: 403, permission: "sale.refund" };
+    });
+    const listRefundAuthorizers = vi
+      .fn()
+      .mockResolvedValue([{ personId: "ref-1", displayName: "Marta" }]);
+    const { el } = await openSplit({ ...server, listRefundAuthorizers });
+    await confirmSplit(el);
+    emit(approval(el)!, "override-confirm", { personId: "ref-1", pin: "4321" });
+    await flush(el, 8);
+
+    expect(server.splitAfterPrint).toHaveBeenCalledTimes(2);
+    expect(approval(el)).toBeNull();
+    expect(bottom(el)).toBe("The person who approved this cannot do it.");
+    expect(listRefundAuthorizers).toHaveBeenCalledOnce();
+  });
+
   it("a split refused for its unserved dishes, then for the refund permission once they are stopped, sends the approver's PIN with the stop", async () => {
     let sends = 0;
     const server = billServer(async () => {
