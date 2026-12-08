@@ -1094,30 +1094,40 @@ describe("entry addresses", () => {
     },
   );
 
-  it("refuses a copied link when the past range holds no row for that person", async () => {
-    history.replaceState(
-      null,
-      "",
-      `/adjustment-report/entries/${ALEX}/from/2026-08-03/to/2026-08-04`,
-    );
-    const api = fakeApi({
-      getReport: vi.fn((range?: Range) =>
-        Promise.resolve(answer(range?.to === "2026-08-04" ? emptyReport : fixtureReport, range)),
-      ),
-    });
-    const el = await mount(api);
-    expect(part(el, "people")).not.toBeNull();
-    expect(part(el, "entries")).toBeNull();
-    expect(api.listEntries).not.toHaveBeenCalled();
-    expect(text(part(el, "entry-address-notice"))).toBe(
-      "These dates have no entries for this person.",
-    );
-    expect(location.pathname).toBe("/adjustment-report");
-    expect(dateRange(el).from?.value).toBe("2026-08-03");
-    await pick(el, "to", "2026-08-05");
-    expect(row(part(el, "people")!, ALEX).Name).toBe("Alex");
-    expect(part(el, "entry-address-notice")).toBeNull();
-  });
+  it.each(["chosen dates", "current business day"])(
+    "clears a refused person link after switching to %s",
+    async (choice) => {
+      history.replaceState(
+        null,
+        "",
+        `/adjustment-report/entries/${ALEX}/from/2026-08-03/to/2026-08-04`,
+      );
+      const api = fakeApi({
+        getReport: vi.fn((range?: Range) =>
+          Promise.resolve(answer(range?.to === "2026-08-04" ? emptyReport : fixtureReport, range)),
+        ),
+      });
+      const el = await mount(api);
+      expect(part(el, "people")).not.toBeNull();
+      expect(part(el, "entries")).toBeNull();
+      expect(api.listEntries).not.toHaveBeenCalled();
+      expect(text(part(el, "entry-address-notice"))).toBe(
+        "These dates have no entries for this person.",
+      );
+      expect(location.pathname).toBe("/adjustment-report");
+      expect(dateRange(el).from?.value).toBe("2026-08-03");
+      if (choice === "chosen dates") await pick(el, "to", "2026-08-05");
+      else {
+        dateRange(el).dispatchEvent(
+          new CustomEvent("wt-date-preset", { detail: { key: "business-day" } }),
+        );
+        await settle(el);
+        expect(dateRange(el).from?.value).toBe("2026-09-29");
+      }
+      expect(row(part(el, "people")!, ALEX).Name).toBe("Alex");
+      expect(part(el, "entry-address-notice")).toBeNull();
+    },
+  );
 
   it("refuses invalid dates in an entry link before reading the current business day", async () => {
     history.replaceState(

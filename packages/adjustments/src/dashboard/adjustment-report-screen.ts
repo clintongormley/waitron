@@ -320,6 +320,7 @@ export class AdjustmentReportScreen extends LitElement {
   /** Moved on whenever the list starts again from its first page, so a further page asked for
    * before then is dropped. */
   #pagesGeneration = 0;
+  /** The server chooses the current business day until the viewer supplies a range. */
   #rangeChosen = false;
   @state() private customDates = false;
   readonly #reports = new QueryController(
