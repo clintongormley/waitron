@@ -27,10 +27,12 @@ import {
   PREVIOUS,
   REPLY_MISMATCH,
   THEIRS,
+  NAMES_DESCRIPTION,
   TOTALS_WARNING,
   conflictCase,
   deviceToday,
   overview,
+  refusedCase,
 } from "../../test/fiscal-filing-browser-fixture.js";
 
 const hosts: HTMLElement[] = [];
@@ -886,19 +888,6 @@ describe("vf-fiscal-filing-screen", () => {
 });
 
 const REMEDY = "/management-api/fiscal-records/remedy";
-const NAMES_DESCRIPTION = "Valor o tipo incorrecto del campo: DescripcionOperacion";
-
-function refusedCase(code: number, message: string, tipoFactura = "F2"): FilingCaseView {
-  const base = conflictCase("rec-1", "2026-11-03T11:02:00.000Z");
-  return {
-    ...base,
-    cause: "fiscal.registro_rechazado",
-    evidence: { codigo: code, mensaje: message, csv: null },
-    record: { ...base.record, tipoFactura },
-    submission: { ...base.submission!, codigoError: String(code), mensajeError: message },
-    conflicts: [],
-  };
-}
 
 function continuation(permissions: string[]) {
   const signIn = vi.fn<DashboardPermissionContinuation["signIn"]>(async () => "signed-in");

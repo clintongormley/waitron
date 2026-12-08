@@ -10,6 +10,11 @@ import { currentLocale, setLocale } from "./i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import type { PaymentsScreen } from "./screens/payments-screen.js";
 import "./widgets/menu-delete-dialog.js";
+import {
+  NAMES_DESCRIPTION,
+  overview,
+  refusedCase,
+} from "@waitron/dashboard-modules/src/testing/fiscal-filing.js";
 
 const contexts: DashboardModuleContext[] = [];
 /** What the test module draws in place of its empty surface, when a case sets it. */
@@ -724,67 +729,9 @@ it("keeps the fiscal filing administrator sign-in open while its password is che
   const filing = real.DASHBOARD_MODULES.flatMap((module) => module.moreScreens ?? []).find(
     (entry) => entry.screen.id === "fiscal-filing",
   )!;
-  const message = "Valor o tipo incorrecto del campo: DescripcionOperacion";
-  const refused = {
-    registroId: "rec-1",
-    cause: "fiscal.registro_rechazado",
-    openedAt: "2026-11-03T11:02:00.000Z",
-    evidence: { codigo: 1100, mensaje: message, csv: null },
-    record: {
-      tipoRegistro: "alta",
-      idEmisorFactura: "B12345678",
-      numSerieFactura: "T1/41",
-      fechaExpedicionFactura: "2026-11-03",
-      tipoFactura: "F2",
-      importeTotal: "12.10",
-      cuotaTotal: "2.10",
-      descripcionOperacion: "Venta en establecimiento",
-      huella: "a".repeat(64),
-      anteriorHuella: "b".repeat(64),
-      fechaHoraHusoGenRegistro: "2026-11-03T12:00:00+01:00",
-      numeroInstalacion: "BOX-01",
-    },
-    submission: {
-      estado: "rechazado",
-      codigoError: "1100",
-      mensajeError: message,
-      enviadoEn: "2026-11-03T11:01:00.000Z",
-    },
-    conflicts: [],
-    lookups: [],
-    heldBehind: 0,
-    cancelledNeverHeld: false,
-    receiptCredit: false,
-    receiptAndInvoiceHeld: false,
-    everyFilingRefused: true,
-    creditOf: null,
-    madeFromReceipt: null,
-  };
-  const filingRequest = vi.fn(async () => ({
-    readAt: "2026-11-10T09:30:00.000Z",
-    today: { day: "2026-11-10", offsetMinutes: 60 },
-    progress: {
-      counts: {
-        pendiente: 0,
-        enviando: 0,
-        aceptado: 1,
-        aceptado_con_errores: 0,
-        rechazado: 1,
-        detenido: 0,
-        retenido: 0,
-      },
-      oldestWaitingGeneratedAt: null,
-      lastConfirmedAt: "2026-11-10T09:00:00.000Z",
-    },
-    cases: [refused],
-    totalCases: 1,
-    heldWithoutCase: 0,
-    warnings: { replyMismatches: [], recordWarnings: [], total: 0 },
-    activeConflicts: [],
-    missingHistory: { notIssuedHere: [], identityChanges: [] },
-    filing: true,
-    awaitingCertificate: false,
-  }));
+  const filingRequest = vi.fn(async () =>
+    overview({ cases: [refusedCase(1100, NAMES_DESCRIPTION)], totalCases: 1 }),
+  );
   evidenceView = (ctx) =>
     filing
       .create({
