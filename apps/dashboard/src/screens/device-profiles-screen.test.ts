@@ -3740,6 +3740,32 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
       },
     );
 
+    it("keeps a printer's grey paper at least a space-4 gap after its name, or below it on a phone", async () => {
+      const [width, height] = [innerWidth, innerHeight];
+      onTestFinished(() => page.viewport(width, height));
+      await page.viewport(1280, 900);
+      const { el } = await editListed(withOffices, invoiceProfile);
+      await selectProfileTab(el, "equipment");
+      const parts = () => {
+        const cell = profilePrinterTable(el)!.shadowRoot!.querySelector('th[scope="row"]')!;
+        const note = cell.querySelector('[part~="printer-note"]')!;
+        return {
+          name: cell.querySelector('[part~="printer-assignment-name"]')!.getBoundingClientRect(),
+          note: note.getBoundingClientRect(),
+          space4: parseFloat(getComputedStyle(note).getPropertyValue("--wt-space-4")),
+        };
+      };
+      const wide = parts();
+      expect(wide.space4).toBeGreaterThan(0);
+      expect(wide.note.left - wide.name.right).toBeGreaterThanOrEqual(wide.space4);
+      expect(wide.note.top).toBeLessThan(wide.name.bottom);
+      await page.viewport(390, 900);
+      await new Promise(requestAnimationFrame);
+      const phone = parts();
+      expect(phone.note.top).toBeGreaterThanOrEqual(phone.name.bottom);
+      expect(phone.note.left).toBe(phone.name.left);
+    });
+
     it("assigns printers by ticking a job in each printer's row", async () => {
       const { api, el } = await editListed(withOffices, invoiceProfile);
       await selectProfileTab(el, "equipment");

@@ -2,6 +2,7 @@ import type {
   BumpMode,
   ChangesAfterSending,
   DeleteImpact,
+  ReceiptPaperWidth,
   StationColour,
   StationTiming,
   TicketGrouping,
@@ -51,7 +52,7 @@ export interface PrepStationsView {
   categories: { id: string; name: string; parentId: string | null }[];
   zones: { id: string; name: string; active?: boolean }[];
   products: { id: string; name: string }[];
-  printers: { id: string; name: string; active?: boolean; paperWidth: "58mm" | "80mm" }[];
+  printers: { id: string; name: string; active?: boolean; paperWidth: ReceiptPaperWidth }[];
   stationPrinters: { stationId: string; printerId: string }[];
   devices: {
     id: string;

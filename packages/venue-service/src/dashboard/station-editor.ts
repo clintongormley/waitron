@@ -35,6 +35,7 @@ import {
   TICKET_GROUPINGS,
   type BumpMode,
   type ChangesAfterSending,
+  type ReceiptPaperWidth,
   type StationColour,
   type StationTiming,
   type TicketGrouping,
@@ -71,7 +72,7 @@ export interface StationEditorPrinter {
   id: string;
   name: string;
   active?: boolean;
-  paperWidth: "58mm" | "80mm";
+  paperWidth: ReceiptPaperWidth;
 }
 /** Only what changed from the opened values; `printerIds` only when printers may be changed. */
 export type StationEditorSave = {

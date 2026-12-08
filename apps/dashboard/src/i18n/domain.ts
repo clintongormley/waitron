@@ -332,10 +332,10 @@ export function pagePrinterName(name: string, media: PagePrinterRow["media"]): s
   return `${name} · ${printerDetail(currentLocale(), { paper: pagePaper(media) })}`;
 }
 
-/** A printer a device's equipment field lists: its paper, and whether it is switched off. */
+/** A printer as a printer list shows it: its paper, and whether it is switched off. */
 export type ChoicePrinter = { paperWidth: PrinterPaper; active: boolean };
 
-/** The muted text after a printer in a device's equipment field; switched off outranks busy. */
+/** The muted text after a printer's name in a printer list; switched off outranks busy. */
 export function printerChoiceDetail(printer: ChoicePrinter, { busy = false } = {}): string {
   const state = !printer.active ? "switched_off" : busy ? "busy" : undefined;
   return printerDetail(currentLocale(), { paper: printer.paperWidth, state });

@@ -80,6 +80,9 @@ export const profileEquipmentStyles = css`
     wt-data-table[data-test="printer-assignments"]::part(printer-job-cell)::before {
       border-inline-end: 0;
     }
+    wt-data-table[data-test="printer-assignments"]::part(printer-name-note) {
+      margin-inline-start: var(--wt-space-4);
+    }
   }
   wt-data-table[data-test="printer-assignments"]::part(printer-job-cell) {
     padding-block: var(--wt-space-1);
@@ -279,7 +282,7 @@ export function renderDeviceProfilePrinterLists<L extends PrinterList>(
       pinned: "start",
       cell: (printer) =>
         html`<span part="printer-assignment-name">${printer.name}</span>
-          <span part="printer-note">${printerChoiceDetail(printer)}</span>`,
+          <span part="printer-note printer-name-note">${printerChoiceDetail(printer)}</span>`,
       sortValue: (printer) => printer.name,
     },
     ...lists.map((entry) => printerColumn(entry, props)),

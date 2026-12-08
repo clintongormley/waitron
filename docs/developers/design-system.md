@@ -1854,6 +1854,9 @@ again take their rows from `groupedPrinterOptions`
 printers, under the headings "A4 printers" and "Receipt printers". Each group leads with the
 device's own printer, captioned, or in the corrective list with the printer it goes to; the
 corrective list adds Email after the groups.
+In the device profile's printer table, the name and `printerDetail`'s text sit in one cell, the
+text muted and small, at least `--wt-space-4` after the name on a wide screen and on a line of its
+own at 768 px and narrower.
 
 #### Hints
 
