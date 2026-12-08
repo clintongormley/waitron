@@ -20,6 +20,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { setTipsForTest } from "./testing/payment-settings.js";
 import {
   ensureFixtureJobRole,
   seedDeviceProfiles,
@@ -1691,8 +1692,8 @@ describe("a contribution (design §8 test 2)", () => {
     const refused = await pay(billId, {
       kind: "contribution",
       amount: "40.00",
-      method: "cash",
-      tendered: "50.00",
+      method: "card",
+      entry: "manual",
       addedTip: "10.00",
       applied: "40.00",
       tip: "10.00",
@@ -1706,14 +1707,41 @@ describe("a contribution (design §8 test 2)", () => {
     expect(await paymentRows(billId)).toEqual([]);
   });
 
+  it("refuses a tip on a cash payment, storing nothing and opening no drawer, though card takes it", async () => {
+    await setTipsForTest(suite.db, true);
+    onTestFinished(() => setTipsForTest(suite.db, false));
+    const billId = await bill120();
+    const jobsBefore = drawerJobCount();
+    const body = {
+      kind: "contribution",
+      amount: "40.00",
+      addedTip: "1.00",
+      applied: "40.00",
+      tip: "1.00",
+    } as const;
+
+    const refused = await pay(billId, { ...body, method: "cash", tendered: "50.00" });
+
+    expect(refused).toEqual({
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "addedTip" } },
+    });
+    expect(await paymentRows(billId)).toEqual([]);
+    expect(drawerJobCount()).toBe(jobsBefore);
+
+    const card = await pay(billId, { ...body, method: "card", entry: "manual" });
+
+    expect(card.status).toBe(200);
+    expect(await paymentRows(billId)).toMatchObject([{ method: "card", tip: 100 }]);
+  });
+
   it("refuses a tip in the preview with the venue's tips off, showing what can be charged", async () => {
     const billId = await bill120();
 
     const refused = await request("POST", `/api/working-orders/${billId}/payments/preview`, {
       kind: "contribution",
       amount: "40.00",
-      method: "cash",
-      tendered: "50.00",
+      method: "card",
       addedTip: "10.00",
     });
 
@@ -4335,8 +4363,8 @@ describe("retries and reused ids (plan D8, design §5.1)", () => {
       submissionId,
       kind: "contribution" as const,
       amount: "60.00",
-      method: "cash" as const,
-      tendered: "60.00",
+      method: "card" as const,
+      entry: "manual" as const,
       applied: "60.00",
       tip: "0.00",
     };
@@ -4473,6 +4501,10 @@ async function refundDrawerOpens(paymentId: string) {
       .from(drawerOpens)
       .where(and(eq(drawerOpens.billPaymentId, paymentId), eq(drawerOpens.reason, "bill_refund"))),
   );
+}
+
+function billPaymentCount(): number {
+  return suite.db.all<{ n: number }>(sql`select count(*) as n from bill_payments`)[0]!.n;
 }
 
 function drawerJobCount(): number {
@@ -6649,6 +6681,45 @@ describe("A1515 pay for items over HTTP", () => {
     expect(await lineTotals(billId)).toEqual(["24.00", "35.00"]);
     expect(await lineTotals(newBill)).toEqual(["12.00"]);
     expect(await paymentRows(billId)).toEqual([]);
+  });
+
+  it("refuses a tip on a cash payment for items, moving no dish, though card takes it", async () => {
+    await setTipsForTest(suite.db, true);
+    onTestFinished(() => setTipsForTest(suite.db, false));
+    const { billId, partyId } = await threeSaladsAndPaella();
+    const [salad] = await lineIdsOf(billId, [1]);
+    const jobsBefore = drawerJobCount();
+    const paymentsBefore = billPaymentCount();
+    const ask = async () => ({
+      submissionId: randomUUID(),
+      picks: [{ lineId: salad, quantity: "1" }],
+      partyId,
+      expectedPartyRevision: await partyRevisionOf(billId),
+      expectedEdits: [await inTx((tx) => readBillEditState(tx, billId))],
+      addedTip: "1.00",
+      applied: "12.00",
+      tip: "1.00",
+    });
+    const path = `/api/working-orders/${billId}/item-payments`;
+
+    const refused = await request("POST", path, {
+      ...(await ask()),
+      method: "cash",
+      tendered: "20.00",
+    });
+
+    expect(refused).toEqual({
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "addedTip" } },
+    });
+    expect(await lineTotals(billId)).toEqual(["36.00", "35.00"]);
+    expect(billPaymentCount()).toBe(paymentsBefore);
+    expect(drawerJobCount()).toBe(jobsBefore);
+
+    const card = await request("POST", path, { ...(await ask()), method: "card" });
+
+    expect(card.status).toBe(200);
+    expect(card.json.payment).toMatchObject({ payment: { method: "card", tip: "1.00" } });
   });
 
   it("refuses picks that are not a list of line ids by the field it names", async () => {

@@ -134,6 +134,7 @@ function parseAsk(body: Record<string, unknown>): BillPaymentAsk {
   } else if (body.shareOf !== undefined) throw invalid("shareOf");
   if (method === "cash") ask.tendered = moneyField(body.tendered, "tendered");
   else if (body.tendered !== undefined) throw invalid("tendered");
+  if (method === "cash" && body.addedTip !== undefined) throw invalid("addedTip");
   const addedTip = optionalMoney(body.addedTip, "addedTip");
   if (addedTip !== undefined) ask.addedTip = addedTip;
   return ask;
@@ -255,6 +256,7 @@ function parseItemsAsk(body: Record<string, unknown>): PayForItemsAsk {
   const ask: PayForItemsAsk = { picks: parsePicks(body.picks), method };
   if (method === "cash") ask.tendered = moneyField(body.tendered, "tendered");
   else if (body.tendered !== undefined) throw invalid("tendered");
+  if (method === "cash" && body.addedTip !== undefined) throw invalid("addedTip");
   const addedTip = optionalMoney(body.addedTip, "addedTip");
   if (addedTip !== undefined) ask.addedTip = addedTip;
   if (body.entry !== undefined) {
