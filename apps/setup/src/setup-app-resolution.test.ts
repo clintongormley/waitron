@@ -1691,7 +1691,8 @@ const stopReplyFailures = [
     true,
   ],
   ["an unreadable reply", () => new Response("Not Found", { status: 404 }), true],
-  ["an unknown failure", () => refusal("server.internal", 500), false],
+  ["a success reply it cannot read", () => new Response("<html>"), true],
+  ["an unknown failure", () => refusal("setup.provision_failed", 500), false],
 ] as const;
 
 it.each(stopReplyFailures)(
@@ -1710,7 +1711,7 @@ it.each(stopReplyFailures)(
       .poll(() => formErrors(app).filter(Boolean))
       .toEqual([
         unanswered
-          ? "The box gave no readable reply to the stop request. It is unclear whether setup stopped."
+          ? "The box gave no readable reply to the stop request. It is unclear whether the setup stopped."
           : "Request unsuccessful, please try again.",
       ]);
     expect(stopRequests(requests)).toHaveLength(1);

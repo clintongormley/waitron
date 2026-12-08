@@ -2080,7 +2080,7 @@ export class SetupApp extends LitElement {
   }
   #describeStopError(error: unknown, stage: "read" | "stop"): Message {
     const reply = error as Partial<ApiError> | null | undefined;
-    if (stage === "stop" && stopNotAccepted(reply?.code))
+    if (stopNotAccepted(reply?.code))
       return () => initialOwnerWords(currentLocale()).stopNotAccepted;
     const key = repairErrorKey(error);
     if (typeof key === "string") return say(key);

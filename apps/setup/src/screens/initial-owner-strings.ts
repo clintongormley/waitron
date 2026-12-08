@@ -27,7 +27,7 @@ export const initialOwnerStrings = {
     stopNotAccepted:
       "The box did not accept a stop from this page, so nothing changed. It stops a setup only from its own page over a secure connection, so from this page Start again and Recover from backup are refused the same way.",
     stopUnanswered:
-      "The box gave no readable reply to the stop request. It is unclear whether setup stopped.",
+      "The box gave no readable reply to the stop request. It is unclear whether the setup stopped.",
     stopReadUnanswered:
       "The box gave no readable reply when this page checked the setup. No stop was sent.",
     heldLost: "Start again deletes what was entered in the setup that stopped part way.",

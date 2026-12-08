@@ -341,6 +341,7 @@ export interface ApiError {
    * it to tell a box that answered from one it could not reach.
    */
   status?: number;
+  /** The failed response body could not be decoded as JSON. */
   unreadableReply?: true;
 }
 
