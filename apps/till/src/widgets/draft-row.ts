@@ -28,6 +28,7 @@ import {
   openPortionRowStyles,
   openRowBox,
   portionRowStyles,
+  rowLineBleed,
   rowMore,
   rowNote,
   rowTextStyles,
@@ -313,6 +314,10 @@ export const draftRowStyles = css`
     background: var(--wt-color-surface);
     /* Drawn inside the row, so the selection and split targets reach its full height. */
     box-shadow: inset 0 -1px 0 var(--wt-color-border);
+  }
+  /* A menu-ended row keeps its amber edge, which a border image would replace. */
+  :host .order-lines > .entry.draft-row:not(.period-ended-entry) {
+    ${rowLineBleed(css`var(--draft-row-bleed, 0px)`)}
   }
   :host .order-lines > .entry.draft-row[data-last-added] {
     background: var(--wt-color-surface-lifted);
@@ -724,6 +729,7 @@ export const draftRowSlotStyles = css`
     grid-template-columns: ${GRIP_WIDTH} minmax(0, 1fr);
     background: var(--wt-color-surface);
     border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
+    ${rowLineBleed(css`var(--draft-row-bleed, 0px)`, css`var(--wt-field-line-width)`)}
   }
   .draft-family-controls[data-draft-family-latest],
   .draft-family-controls[data-draft-family-latest] > .draft-family-row {

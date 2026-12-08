@@ -29,9 +29,12 @@ export const orderLayoutStyles = css`
     --order-end-reach: calc(var(--screen-inline) + var(--wt-screen-edge, 0px));
   }
 
-  /* The lines between sent rows run to the window's sides. */
+  /* The lines between sent and new rows run to the window's sides. */
   .screen:not(.columns) till-sent-orders {
     --sent-row-bleed: var(--order-end-reach);
+  }
+  .screen:not(.columns) .draft-section > till-basket {
+    --draft-row-bleed: var(--order-end-reach);
   }
 
   @media ${unsafeCSS(PHONE_WIDTH)} {
@@ -46,6 +49,12 @@ export const orderLayoutStyles = css`
     /* Give the draft rows room for their grip without taking the gutter from the headings. */
     .screen:not(.columns) .draft-section > till-basket {
       margin-inline: clamp(calc(-1 * var(--wt-space-2)), (100% - ${DRAFT_GRIP_MIN_WIDTH}) / 2, 0px);
+      /* That margin again, from the window's width: a border image's outset takes no percentage. */
+      --draft-row-bleed: clamp(
+        var(--order-end-reach),
+        (100vw - ${DRAFT_GRIP_MIN_WIDTH}) / 2,
+        var(--order-end-reach) + var(--wt-space-2)
+      );
     }
   }
 

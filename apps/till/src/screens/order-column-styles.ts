@@ -176,6 +176,10 @@ export const orderColumnStyles = css`
     background: var(--wt-color-bg);
   }
 
+  .columns .draft-pane .draft-section > till-basket {
+    --draft-row-bleed: var(--wt-space-3);
+  }
+
   .columns .draft-pane till-sent-orders::part(held-reminder) {
     --sent-reminder-bleed: var(--wt-space-3);
     margin-inline: calc(-1 * var(--sent-reminder-bleed));
