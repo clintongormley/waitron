@@ -402,7 +402,7 @@ async function mountLines(client = api()) {
   return { el, root: lineForm(el)!, client };
 }
 
-it("shows how to cover a variant's missing course and links to its product", async () => {
+it("links a variant with an uncovered course to its product", async () => {
   const client = api();
   client.readSetMenu.mockResolvedValue(draftWithLines);
   await mount(dailyPath, client);
@@ -410,9 +410,9 @@ it("shows how to cover a variant's missing course and links to its product", asy
     expect(
       page.getByText("Bottle (Wine) counts as Desserts, which no line includes.").element(),
     ).toBeDefined();
-    expect(page.getByRole("link", { name: "Edit Wine" }).element().getAttribute("href")).toBe(
-      "/products/product/wine",
-    );
+    expect(
+      page.getByRole("link", { name: "Bottle (Wine)", exact: true }).element().getAttribute("href"),
+    ).toBe("/products/product/wine");
   });
 });
 
@@ -435,7 +435,9 @@ it("adds a second course to a line, saves both and clears the resolved problem",
     expect(client.saveSetMenuLines).toHaveBeenCalledExactlyOnceWith("daily", [
       { count: 1, courseIds: ["starters", "desserts"] },
     ]);
-    expect(page.getByRole("link", { name: "Edit Wine" }).elements()).toHaveLength(0);
+    expect(page.getByRole("link", { name: "Bottle (Wine)", exact: true }).elements()).toHaveLength(
+      0,
+    );
     expect(save.disabled).toBe(true);
   });
   await expect.element(price).toHaveValue("15.00");
@@ -457,8 +459,8 @@ it("marks a number outside 1–99 and blocks it from saving", async () => {
 });
 
 it.each([
-  ["no_dishes", { kind: "no_dishes" }, "Add a dish to this set menu."],
-  ["no_lines", { kind: "no_lines" }, "Add a line to say what one set menu includes."],
+  ["no_dishes", { kind: "no_dishes" }, "This set menu has no dishes."],
+  ["no_lines", { kind: "no_lines" }, "This set menu has no lines."],
   [
     "line_without_course",
     { kind: "line_without_course", lineId: "first" },
@@ -479,7 +481,7 @@ it.each([
     { kind: "dish_sold_by_measure", productId: "wine", name: "Wine" },
     "Wine is now sold by weight or measure.",
   ],
-] as const)("gives staff a next step for %s", async (_kind, problem, wording) => {
+] as const)("names the publishing problem for %s", async (_kind, problem, wording) => {
   const client = api();
   client.readSetMenu.mockResolvedValue({ ...draftWithLines, problems: [problem] });
   const el = await mount(dailyPath, client);
@@ -552,7 +554,7 @@ it("shows a read failure after saving lines without showing the previous problem
   root.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="save"]')!.click();
   const failure = page.getByRole("alert").filter({ hasText: "The set menu could not be loaded." });
   await expect.element(failure).toBeVisible();
-  expect(page.getByRole("link", { name: "Edit Wine" }).elements()).toHaveLength(0);
+  expect(page.getByRole("link", { name: "Bottle (Wine)", exact: true }).elements()).toHaveLength(0);
   expect(count.value).toBe("2");
 
   let answer!: (value: SetMenuDetails) => void;
@@ -565,7 +567,9 @@ it("shows a read failure after saving lines without showing the previous problem
   try {
     await retry.click();
     await vi.waitFor(() => expect(retry.element().getAttribute("aria-busy")).toBe("true"));
-    expect(page.getByRole("link", { name: "Edit Wine" }).elements()).toHaveLength(0);
+    expect(page.getByRole("link", { name: "Bottle (Wine)", exact: true }).elements()).toHaveLength(
+      0,
+    );
   } finally {
     answer({ ...draftWithLines, lines: [{ ...starterLine, count: 2 }], problems: [] });
   }

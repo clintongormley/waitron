@@ -25,7 +25,6 @@ export const catalanSetMenus = {
   "menus.set_menu_dish": "Plat",
   "menus.set_menu_surcharge": "Suplement",
   "menus.set_menu_no_course": "Sense ordre de plat",
-  "menus.set_menu_no_course_help": "Obre el producte per assignar-li un ordre de plat.",
   "menus.set_menu_surcharge_for": "Suplement de {name}",
   "menus.set_menu_included": "Inclòs",
   "menus.set_menu_dish_actions": "Accions per a {name}",
@@ -36,6 +35,7 @@ export const catalanSetMenus = {
   "menus.set_menu_edit_variants": "Edita les variants de {name}",
   "menus.set_menu_include_variant": "Inclou {name}",
   "menus.set_menu_copy_dishes": "Copia plats d’un altre menú tancat",
+  "menus.set_menu_copy_dishes_open": "Copia plats d’un altre menú tancat…",
   "menus.set_menu_copy_confirm": "Copia els plats",
   "menus.set_menu_no_copy_source":
     "No hi ha cap altre menú tancat del qual es puguin copiar plats.",
@@ -60,7 +60,6 @@ export const catalanSetMenus = {
     "{name} compta com a {course}, però cap línia no inclou aquest ordre de plat.",
   "menus.set_menu_dish_without_course": "{name} no té cap ordre de plat.",
   "menus.set_menu_dish_by_measure": "{name} ara es ven a pes o per mesura.",
-  "menus.set_menu_edit_product": "Edita {name}",
   "menus.set_menu_name_required": "Falta el nom del menú tancat.",
   "menus.set_menu_name_taken": "Una altra carta o un altre menú tancat ja té aquest nom.",
   "menus.set_menu_delete_product_count_one": "Aquest menú tancat inclou 1 producte.",
@@ -76,7 +75,6 @@ export const valencianSetMenus = {
   "menus.set_menu_published_by":
     "Els canvis arriben a les caixes quan publiques una carta que inclou este menú tancat.",
   "menus.set_menu_place_to_sell": "Afig-lo a una carta per a vendre’l.",
-  "menus.set_menu_no_course_help": "Obri el producte per a assignar-li un ordre de plat.",
   "menus.set_menu_add_selected": "Afig els seleccionats",
   "menus.set_menu_no_copy_source":
     "No hi ha cap altre menú tancat del qual es puguen copiar plats.",

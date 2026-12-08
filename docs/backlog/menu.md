@@ -767,8 +767,9 @@ The dashboard's management API can now create and edit drafts and place them in 
 Full-menu Preview and publication status refresh when set-menu settings change.
 The dashboard can open an existing set-menu draft, edit its name, price and inclusion
 lines, and show what to fix before publishing. A full menu’s Preview links to its set menus with changes or publication problems.
-Managers can add and copy dishes in a set-menu draft, give a dish a course for that set menu, and
-edit variant choices. The Dishes Save bar stages dish surcharges across courses. The editor
+Managers can add or copy dishes from the set-menu draft’s **Add products** picker and open a dish
+row to set its course on the product. They can edit variant choices in the set menu. The Dishes
+Save bar stages dish surcharges across courses. The editor
 shows the inclusion lines added or removed by a dish change. The dashboard piece lets managers create a set menu, place it in a full menu
 and publish its current version to the tills. The products guide covers setup in both languages.
 Piece 4 ([plan](../superpowers/plans/2026-11-18-a1515-set-menu-bill.md)) lets a set-menu bill

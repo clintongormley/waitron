@@ -48,6 +48,9 @@ export class SetMenuDishChoices extends LitElement {
   static override styles = [
     baseStyles,
     css`
+      .copy-action {
+        margin-block-end: var(--wt-space-4);
+      }
       fieldset {
         border: 0;
         padding: 0;
@@ -85,6 +88,7 @@ export class SetMenuDishChoices extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) details!: SetMenuDetails;
   @property({ attribute: false }) dish: Dish | null = null;
+  @property({ attribute: false }) openCopy?: () => void;
   @state() private products: Product[] | null = null;
   @state() private categories: CategorySummary[] = [];
   @state() private selected: Product[] = [];
@@ -95,6 +99,7 @@ export class SetMenuDishChoices extends LitElement {
   @state() private saving = false;
   @state() private error = "";
   #scope?: DraftScope<VariantChoice[]>;
+  #switchingToCopy = false;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -167,7 +172,19 @@ export class SetMenuDishChoices extends LitElement {
     void this.renderRoot.querySelector("wt-modal")!.requestClose("cancel");
   }
 
+  async #copy(): Promise<void> {
+    if (this.#switchingToCopy) return;
+    this.#switchingToCopy = true;
+    if (!(await this.renderRoot.querySelector("wt-modal")!.requestClose("navigation"))) {
+      this.#switchingToCopy = false;
+    }
+  }
+
   #closed(): void {
+    if (this.#switchingToCopy && this.openCopy) {
+      this.openCopy();
+      return;
+    }
     this.dispatchEvent(
       new CustomEvent("set-menu-dish-dialog-closed", { bubbles: true, composed: true }),
     );
@@ -407,7 +424,18 @@ export class SetMenuDishChoices extends LitElement {
       @wt-close=${(event: Event) => {
         if (event.target === event.currentTarget) this.#closed();
       }}
-      >${dish ? this.#variantFields(dish) : this.#addBody()}
+      >${
+        !dish && this.selected.length === 0 && this.openCopy
+          ? html`<wt-button
+              class="copy-action"
+              variant="secondary"
+              .disabled=${this.saving}
+              @click=${() => void this.#copy()}
+              >${t("menus.set_menu_copy_dishes_open")}</wt-button
+            >`
+          : nothing
+      }
+      ${dish ? this.#variantFields(dish) : this.#addBody()}
       ${dish ? this.#variantFooter(dish) : this.#addFooter()}
     </wt-modal>`;
   }

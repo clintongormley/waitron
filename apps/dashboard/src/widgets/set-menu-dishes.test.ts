@@ -17,7 +17,7 @@ import {
 useLocale("en-GB");
 afterEach(cleanupWidgets);
 
-it("groups dishes in course order and links from No course to the product", async () => {
+it("groups dishes in course order and links each dish row to its product", async () => {
   await mountDishes();
   await expect.element(page.getByRole("region", { name: "No course" })).toBeVisible();
   expect(
@@ -34,13 +34,59 @@ it("groups dishes in course order and links from No course to the product", asyn
     .element(
       page
         .getByRole("region", { name: "Starters" })
-        .getByRole("cell", { name: "Soup", exact: true }),
+        .getByRole("cell", { name: /Soup/ })
+        .getByText("Soup", { exact: true }),
     )
     .toBeVisible();
-  const link = page
-    .getByRole("region", { name: "No course" })
-    .getByRole("link", { name: "Edit Hake" });
-  await expect.element(link).toHaveAttribute("href", "/products/product/hake");
+  for (const [group, name, id] of [
+    ["Starters", "Soup", "soup"],
+    ["Sharing plates", "Bravas", "bravas"],
+    ["No course", "Hake", "hake"],
+  ]) {
+    const region = page.getByRole("region", { name: group });
+    await expect
+      .element(region.getByRole("link", { name, exact: true }))
+      .toHaveAttribute("href", `/products/product/${id}`);
+    expect(region.getByRole("link").elements()).toHaveLength(1);
+  }
+});
+
+it("offers a product link in the dish actions", async () => {
+  await mountDishes();
+  await page.getByRole("button", { name: "Actions for Bravas" }).click();
+  await expect
+    .element(page.getByRole("link", { name: "Edit product" }))
+    .toHaveAttribute("href", "/products/product/bravas");
+});
+
+it("links dish names inside publishing problems, including variants", async () => {
+  await mountDishes({
+    ...wineDetails,
+    dishes: [hake, wine, soup],
+    problems: [
+      { kind: "dish_without_course", productId: "hake", name: "Hake", parentName: null },
+      ...wineDetails.problems,
+      { kind: "dish_sold_by_measure", productId: "soup", name: "Soup" },
+    ],
+  });
+  for (const [message, name, id] of [
+    ["Hake has no course.", "Hake", "hake"],
+    ["Bottle (Wine) counts as Drinks, which no line includes.", "Bottle (Wine)", "wine"],
+    ["Soup is now sold by weight or measure.", "Soup", "soup"],
+  ]) {
+    const problem = page.getByRole("listitem").filter({ hasText: message });
+    await expect
+      .element(problem.getByRole("link", { name, exact: true }))
+      .toHaveAttribute("href", `/products/product/${id}`);
+    expect(problem.getByRole("link").elements()).toHaveLength(1);
+  }
+});
+
+it("says when the Dishes table is empty", async () => {
+  await mountDishes({ ...details, dishes: [] });
+  await expect
+    .element(page.getByText("This set menu has no dishes.", { exact: true }))
+    .toBeVisible();
 });
 
 it("shows Dish and Surcharge without a Course column or chooser", async () => {
@@ -69,7 +115,7 @@ it.each([390, 1280])("aligns Surcharge across course tables at %ipx", async (wid
       { ...hake, name: unbrokenName },
     ],
   });
-  await expect.element(page.getByRole("link", { name: `Edit ${unbrokenName}` })).toBeVisible();
+  await expect.element(page.getByRole("link", { name: unbrokenName })).toBeVisible();
   await document.fonts.ready;
 
   const starts = page
@@ -359,18 +405,23 @@ it("opens variants from a publication problem and saves exclusions with variant 
     .not.toBeInTheDocument();
 });
 
+async function openCopy() {
+  await openAdd();
+  const add = page.getByRole("dialog", { name: "Add products" });
+  await page.getByRole("button", { name: "Copy dishes from another set menu…" }).click();
+  await expect.element(add).not.toBeInTheDocument();
+}
+
 it("copies from another set menu and shows the returned dishes and kept surcharges", async () => {
   const { api } = await mountDishes(wineDetails);
   api.copySetMenuDishes.mockResolvedValue({
     details: { ...wineDetails, dishes: [wine, soup] },
     addedLines: [],
   });
-  await vi.waitFor(() =>
-    expect(
-      page.getByRole("button", { name: "Copy dishes from another set menu" }).element(),
-    ).toBeVisible(),
-  );
-  await page.getByRole("button", { name: "Copy dishes from another set menu" }).click();
+  await expect
+    .element(page.getByRole("button", { name: /^Copy dishes from another set menu/ }))
+    .not.toBeInTheDocument();
+  await openCopy();
   await expect
     .element(page.getByRole("dialog", { name: "Copy dishes from another set menu" }))
     .toBeVisible();
@@ -386,7 +437,8 @@ it("copies from another set menu and shows the returned dishes and kept surcharg
     .element(
       page
         .getByRole("region", { name: "Starters" })
-        .getByRole("cell", { name: "Soup", exact: true }),
+        .getByRole("cell", { name: /Soup/ })
+        .getByText("Soup", { exact: true }),
     )
     .toBeVisible();
 });
@@ -397,7 +449,7 @@ it("names the measured dish when a copy is refused and leaves the source selecte
     code: "set_menu.dish_sold_by_measure",
     params: { productId: "turbot" },
   });
-  await page.getByRole("button", { name: "Copy dishes from another set menu" }).click();
+  await openCopy();
   await page.getByRole("combobox", { name: /^Set menu/ }).click();
   await page.getByRole("option", { name: "Special menu" }).click();
   const copy = page.getByRole("button", { name: "Copy dishes", exact: true });

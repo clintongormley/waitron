@@ -9,6 +9,7 @@ import {
   belongsToComposition,
   draftScopeFor,
   FormFeedback,
+  navigationGuardFor,
   saveActionState,
   submitOnEnter,
   type DataTableColumn,
@@ -20,8 +21,11 @@ import "./set-menu-copy-dishes.js";
 import type { DashboardApi, SetMenuDetails, SetMenuLine } from "../api/client.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import { productAddress } from "../navigation.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { ListWriteQueue } from "./section-writes.js";
+import { structureProductEditLink } from "./menu-structure-edit-link.js";
+import { titleRowStyles } from "./title-row.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-price-input.js";
@@ -44,14 +48,13 @@ const sameSurcharge = (a: string | null, b: string | null) =>
 export class SetMenuDishes extends LitElement {
   static override styles = [
     baseStyles,
+    titleRowStyles,
     css`
       :host {
         display: block;
       }
-      .add-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-3);
+      .heading > h2 {
+        margin: 0;
       }
       wt-data-table {
         isolation: isolate;
@@ -59,16 +62,11 @@ export class SetMenuDishes extends LitElement {
       wt-data-table::part(column-surcharge) {
         inline-size: 0;
       }
-      wt-data-table::part(dish-name),
-      wt-data-table::part(dish-link) {
+      wt-data-table::part(dish-name) {
         overflow-wrap: anywhere;
       }
       wt-data-table::part(dish-surcharge) {
         inline-size: calc(var(--wt-space-6) * 4);
-      }
-      wt-data-table::part(dish-link) {
-        display: block;
-        color: var(--wt-color-primary-text);
       }
     `,
   ];
@@ -316,21 +314,16 @@ export class SetMenuDishes extends LitElement {
     ></wt-price-input>`;
   }
 
+  #openProduct(dish: Dish): void {
+    void navigationGuardFor(window)?.write(productAddress(dish.productId));
+  }
+
   #columns(): DataTableColumn<Dish>[] {
     return [
       {
         key: "dish",
         label: t("menus.set_menu_dish"),
-        cell: (dish) =>
-          html`<span part="dish-name">${dish.name}</span>${
-              dish.courseId === null
-                ? html`<a
-                    part="dish-link"
-                    href=${`/products/product/${encodeURIComponent(dish.productId)}`}
-                    >${fill("menus.set_menu_edit_product", { name: dish.name })}</a
-                  >`
-                : nothing
-            }`,
+        cell: (dish) => html`<span part="dish-name">${dish.name}</span>`,
       },
       {
         key: "surcharge",
@@ -347,6 +340,15 @@ export class SetMenuDishes extends LitElement {
             align="end"
             label=${fill("menus.set_menu_dish_actions", { name: dish.name })}
           >
+            ${structureProductEditLink({
+              key: dish.menuItemId,
+              id: dish.productId,
+              href: productAddress(dish.productId),
+              inPlace: true,
+              busy: false,
+              label: t("product.edit"),
+              open: () => this.#openProduct(dish),
+            })}
             ${
               dish.variants.length
                 ? html`<wt-button
@@ -357,17 +359,34 @@ export class SetMenuDishes extends LitElement {
                   >`
                 : nothing
             }
-            ${rowActionTail(dish.variants.length > 0, [
+            ${rowActionTail(true, [
               html`<wt-button
                 icon="menu-remove"
                 variant="secondary"
                 @click=${() => this.#remove(dish)}
-                >${t("action.remove")}</wt-button
+                >${t("menus.remove_selected_confirm")}</wt-button
               >`,
             ])}
           </wt-row-actions>`,
       },
     ];
+  }
+
+  #dishTable(name: string, viewKey: string, rows: Dish[], columns: DataTableColumn<Dish>[]) {
+    return html`<wt-data-table
+      wrap-to-fit
+      aria-label=${name}
+      viewKey=${viewKey}
+      customiseColumnsLabel=${t("table.customise_columns")}
+      .emptyMessage=${t("menus.set_menu_no_dishes")}
+      .rows=${rows}
+      .columns=${columns}
+      .rowKey=${rowKey}
+      .rowHref=${(dish: Dish) => productAddress(dish.productId)}
+      .rowClick=${(dish: Dish) => this.#openProduct(dish)}
+      .rowLinkDraggable=${false}
+      .rowClickLabel=${(dish: Dish) => dish.name}
+    ></wt-data-table>`;
   }
 
   #dialog() {
@@ -390,6 +409,9 @@ export class SetMenuDishes extends LitElement {
           .api=${this.api}
           .details=${this.details}
           .dish=${this.dialog === "add" ? null : this.dialog}
+          .openCopy=${() => {
+            this.dialog = "copy";
+          }}
           @set-menu-dishes-saved=${saved}
           @set-menu-dish-dialog-closed=${close}
         ></dashboard-set-menu-dish-choices>`;
@@ -410,8 +432,8 @@ export class SetMenuDishes extends LitElement {
         this.#feedback.checksNumber(dish.menuItemId) && this.#invalidPrice(price),
     );
     return html`
-      <h2>${t("menus.set_menu_dishes")}</h2>
-      <div class="add-actions">
+      <div class="heading">
+        <h2>${t("menus.set_menu_dishes")}</h2>
         <wt-button
           variant="secondary"
           @click=${() => {
@@ -419,30 +441,29 @@ export class SetMenuDishes extends LitElement {
           }}
           >${t("sections.add_products")}</wt-button
         >
-        <wt-button
-          variant="secondary"
-          @click=${() => {
-            this.dialog = "copy";
-          }}
-          >${t("menus.set_menu_copy_dishes")}</wt-button
-        >
       </div>
       ${this.#dialog()}
+      ${
+        this.details.dishes.length === 0
+          ? this.#dishTable(
+              t("menus.set_menu_dishes"),
+              "waitron.menus.set-menu.dishes",
+              [],
+              columns,
+            )
+          : nothing
+      }
       ${repeat(
         courses.filter(({ id }) => groups.has(id)),
         ({ id }) => id,
         ({ id, name }) => html`
           <h3>${name}</h3>
-          ${id === null ? html`<p>${t("menus.set_menu_no_course_help")}</p>` : nothing}
-          <wt-data-table
-            wrap-to-fit
-            aria-label=${name}
-            viewKey=${`waitron.menus.set-menu.dishes.${id ?? "no-course"}`}
-            customiseColumnsLabel=${t("table.customise_columns")}
-            .rows=${groups.get(id)!}
-            .columns=${columns}
-            .rowKey=${rowKey}
-          ></wt-data-table>
+          ${this.#dishTable(
+            name,
+            `waitron.menus.set-menu.dishes.${id ?? "no-course"}`,
+            groups.get(id)!,
+            columns,
+          )}
         `,
       )}
       ${this.actionError ? html`<p role="alert">${this.actionError}</p>` : nothing}

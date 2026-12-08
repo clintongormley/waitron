@@ -4,6 +4,7 @@ import { baseStyles, ContentLanguageController, currentContentLanguages } from "
 import type { DashboardApi, SetMenuDetails } from "../api/client.js";
 import { type SetMenuProblem } from "@waitron/shared";
 import { fill, t } from "../i18n/t.js";
+import { productAddress } from "../navigation.js";
 import "./set-menu-terms-form.js";
 import "./set-menu-lines-form.js";
 import type { SetMenuDishesSaved } from "./set-menu-dishes.js";
@@ -107,26 +108,23 @@ export class SetMenuEditor extends LitElement {
           "parentName" in problem && problem.parentName !== null
             ? `${problem.name} (${problem.parentName})`
             : problem.name;
-        const message =
+        const key =
           problem.kind === "dish_not_included"
-            ? fill("menus.set_menu_dish_not_included", {
-                name,
-                course: problem.courseName,
-              })
-            : fill(
-                problem.kind === "dish_without_course"
-                  ? "menus.set_menu_dish_without_course"
-                  : "menus.set_menu_dish_by_measure",
-                { name },
-              );
+            ? "menus.set_menu_dish_not_included"
+            : problem.kind === "dish_without_course"
+              ? "menus.set_menu_dish_without_course"
+              : "menus.set_menu_dish_by_measure";
+        const subject = product
+          ? html`<a href=${productAddress(product.productId)}>${name}</a>`
+          : name;
+        const params = {
+          "{name}": subject,
+          "{course}": problem.kind === "dish_not_included" ? problem.courseName : "",
+        };
+        const message = t(key)
+          .split(/(\{name\}|\{course\})/)
+          .map((part) => (part === "{name}" || part === "{course}" ? params[part] : part));
         return html`${message}
-        ${
-          product
-            ? html`<a href=${`/products/product/${encodeURIComponent(product.productId)}`}
-                >${fill("menus.set_menu_edit_product", { name: product.name })}</a
-              >`
-            : nothing
-        }
         ${
           product?.variants.length && problem.kind === "dish_not_included"
             ? html`<wt-button

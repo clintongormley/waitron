@@ -51,7 +51,8 @@ it.each(["light", "dark"] as const)(
     await cancelChoices();
     await expect.element(variants).not.toBeInTheDocument();
 
-    await page.getByRole("button", { name: "Copy dishes from another set menu" }).click();
+    await page.getByRole("button", { name: "Add products", exact: true }).click();
+    await page.getByRole("button", { name: "Copy dishes from another set menu…" }).click();
     await expect
       .element(page.getByRole("dialog", { name: "Copy dishes from another set menu" }))
       .toBeVisible();

@@ -357,6 +357,7 @@ it("says menú in Spanish only for an on-screen menu or a set menu, never a rest
     "menus.place_set_menu",
     "menus.set_menu_cannot_add_measured",
     "menus.set_menu_copy_dishes",
+    "menus.set_menu_copy_dishes_open",
     "menus.set_menu_delete_product_count",
     "menus.set_menu_delete_product_count_one",
     "menus.set_menu_help",
