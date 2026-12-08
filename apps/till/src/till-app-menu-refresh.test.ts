@@ -3110,18 +3110,26 @@ it.each([
     menu("v2", [offer("offer-lemonade", "Lemonade", "3.00"), next]),
   );
   if (window === "information") {
+    if (kind === "table") await showView(screen as TillTableOrderScreen, "menu", { ifShown: true });
+    else await showCounterMenu(screen);
+    await flush(el);
     dish.dispatchEvent(
       new KeyboardEvent("keydown", { key: "ContextMenu", bubbles: true, composed: true }),
     );
     await browser.updateComplete;
     const info = browser.shadowRoot!.querySelector("till-product-info")!;
     await info.updateComplete;
-    expect(info.shadowRoot!.textContent).not.toContain("Wheat");
+    await expect.element(page.elementLocator(info).getByRole("dialog")).toBeVisible();
+    const wheat = () => page.elementLocator(info).getByRole("button", { name: /Wheat/ });
+    expect(wheat().query()).toBeNull();
     api.menuState.mockResolvedValue(menuState("v2"));
     await poll(el);
     await info.updateComplete;
     expect(browser.shadowRoot!.querySelector("till-product-info")).toBe(info);
-    expect(info.shadowRoot!.textContent).toContain("Wheat");
+    await wheat().click();
+    await expect
+      .element(page.elementLocator(info).getByRole("listitem"))
+      .toHaveTextContent("Cereals containing gluten (Wheat)");
   } else {
     dish.click();
     await browser.updateComplete;
