@@ -256,8 +256,6 @@ export const catalanDevices = {
   "device_profiles.department_disabled_mark": "Eliminat",
   "device_profiles.department_help_label": "Ajuda sobre el departament",
   "device_profiles.starting_zone_help_label": "Ajuda sobre la zona inicial",
-  "device_profiles.kitchen_lead":
-    "Ningú inicia sessió en una pantalla de cuina. Qualsevol persona que hi sigui al davant pot fer servir el que mostra.",
   "device_profiles.err_department_required":
     "Aquest perfil no té cap departament per prendre comandes.",
   "device_profiles.err_department":
@@ -406,8 +404,6 @@ export const valencianDevices = {
   "device_profiles.till.stored_opening": "La pantalla inicial guardada no està disponible.",
   "device_profiles.kitchen_hint.station":
     "Mostra els plats de les seues estacions perquè el personal de cuina els marque com a preparats.",
-  "device_profiles.kitchen_lead":
-    "Ningú inicia sessió en una pantalla de cuina. Qualsevol persona que estiga al davant pot usar el que mostra.",
   "device_profiles.err_department_required":
     "Este perfil no té cap departament per a prendre comandes.",
   "device_profiles.err_department":

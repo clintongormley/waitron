@@ -3763,8 +3763,6 @@ export const en = {
   "device_profiles.department_disabled_mark": "Deleted",
   "device_profiles.department_help_label": "Help with the department",
   "device_profiles.starting_zone_help_label": "Help with the starting zone",
-  "device_profiles.kitchen_lead":
-    "Nobody signs in on a kitchen screen. Anyone in front of it can use what it shows.",
   "device_profiles.err_department_required": "This profile has no department for taking orders.",
   "device_profiles.err_department": "This profile's department is missing or unavailable.",
   "device_profiles.err_zones_required": "This profile has no service zones selected.",
@@ -9199,8 +9197,6 @@ export const es: Record<StringKey, string> = {
   "device_profiles.department_disabled_mark": "Eliminado",
   "device_profiles.department_help_label": "Ayuda sobre el departamento",
   "device_profiles.starting_zone_help_label": "Ayuda sobre la zona inicial",
-  "device_profiles.kitchen_lead":
-    "Nadie inicia sesión en una pantalla de cocina. Cualquiera que esté delante puede usar lo que muestra.",
   "device_profiles.err_department_required":
     "Este perfil no tiene un departamento para tomar pedidos.",
   "device_profiles.err_department":

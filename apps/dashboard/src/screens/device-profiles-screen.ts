@@ -714,9 +714,6 @@ export class DeviceProfilesScreen extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
-      .kitchen-lead {
-        margin-block: var(--wt-space-2) var(--wt-space-4);
-      }
       .toggles {
         display: flex;
         flex-direction: column;
@@ -2388,31 +2385,28 @@ export class DeviceProfilesScreen extends LitElement {
   #renderKitchenScreens(errors: FieldErrors): TemplateResult {
     const selected = kitchenScreenKind(this.draftKitchenScreens);
     const actions = selected === undefined ? [] : KITCHEN_ACTIONS[selected];
-    return html`<p class="hint kitchen-lead" data-test="kitchen-lead">
-        ${t("device_profiles.kitchen_lead")}
-      </p>
-      ${renderSwitchGroup(
-        "profile-kitchen",
-        t("device_profiles.kitchen_question"),
-        undefined,
-        renderTillKitchenChoice({
-          selected,
-          error: errors.kitchenScreens ?? "",
-          lists: selected === undefined ? undefined : this.#kitchenLists(selected, errors),
-          onKind: (kind) => this.#chooseKitchenScreen(kind),
-          kitchenDisplay: true,
-        }),
-      )}
-      ${
-        actions.length === 0
-          ? nothing
-          : renderSwitchGroup(
-              "profile-actions",
-              t("device_profiles.actions"),
-              errors.actions,
-              actions.map(({ flag, label }) => this.#capabilitySwitch(flag, label)),
-            )
-      }`;
+    return html`${renderSwitchGroup(
+      "profile-kitchen",
+      t("device_profiles.kitchen_question"),
+      undefined,
+      renderTillKitchenChoice({
+        selected,
+        error: errors.kitchenScreens ?? "",
+        lists: selected === undefined ? undefined : this.#kitchenLists(selected, errors),
+        onKind: (kind) => this.#chooseKitchenScreen(kind),
+        kitchenDisplay: true,
+      }),
+    )}
+    ${
+      actions.length === 0
+        ? nothing
+        : renderSwitchGroup(
+            "profile-actions",
+            t("device_profiles.actions"),
+            errors.actions,
+            actions.map(({ flag, label }) => this.#capabilitySwitch(flag, label)),
+          )
+    }`;
   }
 
   #renderWhere(errors: FieldErrors): TemplateResult {

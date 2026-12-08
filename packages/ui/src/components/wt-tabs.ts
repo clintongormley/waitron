@@ -112,9 +112,9 @@ export class WtTabs extends LitElement {
         cursor: pointer;
       }
       button[data-has-help] {
-        padding-inline-end: calc(
-          var(--wt-space-4) + var(--wt-space-1) + var(--wt-help-badge-target)
-        );
+        position: relative;
+        --help-space: calc(var(--wt-space-1) + var(--wt-help-badge-target));
+        padding-inline-end: calc(var(--wt-space-4) + var(--help-space));
       }
       /* A hidden bold copy sets every label's width, so selecting a tab moves nothing. */
       .label {
@@ -129,16 +129,28 @@ export class WtTabs extends LitElement {
       }
       button[aria-selected="true"] {
         color: var(--wt-color-text);
-        border-bottom-color: var(--wt-color-primary);
         font-weight: var(--wt-font-weight-bold);
+      }
+      button[aria-selected="true"]:not([data-has-help]) {
+        border-bottom-color: var(--wt-color-primary);
+      }
+      button[data-has-help][aria-selected="true"]::after {
+        content: "";
+        position: absolute;
+        inset-inline: 0 var(--help-space);
+        inset-block-end: calc(-1 * var(--wt-space-1));
+        border-block-end: var(--wt-space-1) solid var(--wt-color-primary);
       }
       /* A contrast theme paints a transparent border in the text colour, underlining every tab. */
       @media (forced-colors: active) {
         button {
           border-bottom-color: Canvas;
         }
-        button[aria-selected="true"] {
+        button[aria-selected="true"]:not([data-has-help]) {
           border-bottom-color: Highlight;
+        }
+        button[data-has-help][aria-selected="true"]::after {
+          border-block-end-color: Highlight;
         }
       }
       button.marked {

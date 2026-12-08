@@ -2909,15 +2909,13 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     expect(extras(api)).toEqual({ startingScreen: null });
   });
 
-  it("explains that anyone at a kitchen screen can use it without signing in", async () => {
+  it("opens the Kitchen screen tab without the sign-in explanation", async () => {
     const previous = currentLocale();
     onTestFinished(() => setLocale(previous));
     setLocale("en-GB");
     const { el } = await openEdit(profiles[1]!);
     await selectProfileTab(el, "kitchen");
-    expect(text(el, "kitchen-lead")).toBe(
-      "Nobody signs in on a kitchen screen. Anyone in front of it can use what it shows.",
-    );
+    expect(el.shadowRoot!.textContent).not.toContain("Nobody signs in on a kitchen screen.");
     expect(
       el.shadowRoot!.querySelector("wt-tabs")?.items.find(({ key }) => key === "kitchen")?.label,
     ).toBe("Kitchen screen");

@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanup, host } from "../test-helpers.js";
+import { cleanup, elementPixels, host } from "../test-helpers.js";
 import { mountThemed } from "../a11y-helpers.js";
 import { setHelpMode } from "../help-mode.js";
 import type { WtHelpTooltip } from "./wt-help-tooltip.js";
@@ -103,6 +103,21 @@ test("turning help on or off leaves the tab strip in place", async () => {
     await turnHelp(on, el);
     expect(layout(el)).toEqual(before);
   }
+});
+
+test("the selected underline stops before the space reserved for help", async () => {
+  const el = await setup();
+  el.value = "menus";
+  await el.updateComplete;
+  const tab = tabs(el)[1]!;
+  const box = tab.getBoundingClientRect();
+  const label = tab.querySelector(".tab-label")!.getBoundingClientRect();
+  const at = await elementPixels(el);
+  const y = box.bottom - 1.5;
+  const gap = box.right - 2;
+  const background = at(gap, box.top + 2);
+  expect(at(label.left + label.width / 2, y)).not.toEqual(background);
+  expect(at(gap, y)).toEqual(background);
 });
 
 test("it follows its tab when the strip scrolls", async () => {
