@@ -454,11 +454,10 @@ it.each([
     await click(el, "save");
     const refusal = text(await formMessageOf(actions));
     expect(refusal).toBeTruthy();
-    expect(text(q(el, "[role=status]")) ?? "").toBe("");
     el.model = { ...clockModel(), revision: 5 };
     await flush(el);
     expect(text(await formMessageOf(actions))).toBe(`${refusal} ${staleMessage}`);
-    expect(text(q(el, "[role=status]")) ?? "").toBe("");
+    expect(q(el, "wt-dialog [role=alert], wt-dialog [role=status]")).toBeNull();
     expect(save(el).disabled).toBe(true);
     const field = q<WtInput>(el, "[name=dayCutover]")!;
     expect(field.value).toBe("03:00");

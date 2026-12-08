@@ -1,6 +1,7 @@
 /**
- * This guard reads simple selectors opening a rule on one line. Renamed classes,
- * split or generated selectors, and exchanges within one file's allowance can pass.
+ * This guard reads literal .error classes in simple selectors, including comma-separated lines.
+ * New uses of a counted rule, exchanges within an allowance, and complex or generated selectors
+ * can pass.
  */
 import { globSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -82,16 +83,19 @@ const existing: Readonly<Record<string, number>> = {
   "apps/till/src/widgets/department-transfers.ts": 1,
   "apps/till/src/widgets/finish-table-dialog.ts": 1,
   "apps/till/src/widgets/give-back-styles.ts": 1,
+  "apps/till/src/widgets/party-allergy-dialog.ts": 1,
   "apps/till/src/widgets/pay-equipment.ts": 2,
   "packages/bookings/src/dashboard/bookings-screen.ts": 1,
   "packages/fiscal-verifactu/src/dashboard/certificate-card.ts": 1,
   "packages/fiscal-verifactu/src/dashboard/conflict-recovery.ts": 1,
-  "packages/fiscal-verifactu/src/dashboard/fiscal-filing-screen.ts": 1,
+  "packages/fiscal-verifactu/src/dashboard/fiscal-filing-screen.ts": 2,
   "packages/fiscal-verifactu/src/setup/first-fiscal-screen.ts": 1,
   "packages/fiscal-verifactu/src/setup/recovery-hour.ts": 1,
   "packages/media/src/dashboard/image-library-styles.ts": 1,
   "packages/media/src/dashboard/photo-framing-dialog.ts": 1,
+  "packages/staffing/src/dashboard/open-slots-menu.ts": 1,
   "packages/staffing/src/dashboard/rota-view.ts": 1,
+  "packages/staffing/src/dashboard/slot-picker.ts": 1,
   "packages/venue-service/src/dashboard/calendar-day-box.ts": 1,
   "packages/venue-service/src/dashboard/department-settings.ts": 1,
   "packages/venue-service/src/dashboard/prep-stations-screen.ts": 1,
@@ -99,7 +103,24 @@ const existing: Readonly<Record<string, number>> = {
   "packages/venue-service/src/dashboard/service-settings-fields.ts": 1,
   "packages/venue-service/src/dashboard/special-day-painter.ts": 1,
 };
-const selector = /^[ \t]*(?=[^{}\n]*\.error(?![\w-]))[.#[\]\w*:~+>, \t-]+\{/;
+const selectorLine = /^[ \t]*(?=[.#[\]\w*:~+>&])([.#[\]\w*:~+>&, \t-]+?)(\{|,[ \t]*$)/;
+const errorClass = /\.error(?![\w-])/;
+
+function errorRuleLines(source: string): number[] {
+  let firstErrorLine: number | undefined;
+  return source.split(/\r?\n/).flatMap((line, index) => {
+    const match = selectorLine.exec(line);
+    if (!match) {
+      firstErrorLine = undefined;
+      return [];
+    }
+    if (errorClass.test(match[1])) firstErrorLine ??= index + 1;
+    if (match[2] !== "{") return [];
+    const errorLine = firstErrorLine;
+    firstErrorLine = undefined;
+    return errorLine === undefined ? [] : [errorLine];
+  });
+}
 
 test("new refusal lines use the shared form message", () => {
   const files = globSync("{apps,packages}/**/*.{css,html,ts,tsx,js,jsx,mts,cts,mjs,cjs}", {
@@ -116,9 +137,7 @@ test("new refusal lines use the shared form message", () => {
     const fullPath = join(file.parentPath, file.name);
     const path = relative(root, fullPath);
     if (shared.has(path)) continue;
-    const lines = readFileSync(fullPath, "utf8")
-      .split("\n")
-      .flatMap((line, index) => (selector.test(line) ? [index + 1] : []));
+    const lines = errorRuleLines(readFileSync(fullPath, "utf8"));
     const limit = existing[path] ?? 0;
     if (lines.length > limit)
       failures.push(
