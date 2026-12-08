@@ -796,8 +796,8 @@ that announces itself, use `wt-spinner decorative`.
 Define a `wt-data-table`'s columns and cell content in the consuming screen so domain actions stay
 outside the primitive. Always supply `aria-label`; use its loading, empty and error properties
 instead of replacing the table. Text sort values use `compareLabels` from `@waitron/shared`. The
-`empty-action` slot shows only while `rows` is empty; a widget that draws a table for a screen passes
-it through (`<slot name="empty-action" slot="empty-action">`). Every dashboard table passes
+`empty-action` slot shows only while `rows` is empty. When a screen supplies an action for an empty
+table, the widget passes it through (`<slot name="empty-action" slot="empty-action">`). Every dashboard table passes
 `tableNoMatches()` from `@waitron/dashboard-kit` as `noMatchesMessage`. A screen that filters its rows
 before handing them over chooses the empty sentence itself, because the table cannot tell nothing
 made from nothing matching.
@@ -903,7 +903,14 @@ and tables with fewer than two movable columns. Browser tests check each added c
 For a dashboard list, give the table a `phoneRow(row)` callback that returns `title` and optional
 `end` and `detail` content. Set `phoneRowLabel` if the summary needs a different heading from the
 first column. At 48 rem wide or less, the table uses the summary in the first column and keeps its
-pinned end columns and row controls. Headings remain accessible and appear when focused. Search,
+pinned end columns and row controls. Top-level rows without an expand control start at the usual
+text inset. Phone rows use the regular vertical padding even if the table sets `dense-rows`.
+Set `disclosure.label` to a short count such as “2 variants” to move a branch’s separate expand button
+under its details. The button uses the cell’s bottom padding for its 44 px tap target. Optional
+`disclosure.detail` stays beside the count. The table keeps the row’s own
+action and uses the same expand and collapse state. When the whole row toggles or the row has no
+children to show, the count is text.
+Headings remain accessible and appear when focused. Search,
 filters, sort and saved column choices still use the table’s regular columns. The column chooser
 appears in the wide view. Use `layoutHiddenColumns` to omit particular columns from the regular
 table while retaining its search, sort, filters and column choices. The fixed phone summary keeps

@@ -1283,7 +1283,10 @@ it.each([
       const probe = new ResizeObserver(([entry]) => {
         if (entry!.contentRect.width === 0) return;
         probe.disconnect();
-        resolve([table.hasAttribute("narrow"), table.hasAttribute("data-phone")]);
+        resolve([
+          table.hasAttribute("narrow"),
+          table.hasAttribute(view === "list" ? "phone-rows" : "data-phone"),
+        ]);
       });
       probe.observe(table.shadowRoot!.querySelector(".scroll")!);
     });
@@ -2339,6 +2342,37 @@ const availabilitySwitch = async (el: ProductBrowser, id: string) =>
   (await tableOf(el)).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-switch"]>(
     `tr[data-row-key="${id}"] wt-switch`,
   )!;
+
+it("keeps a phone row's availability action pending and reports a refusal", async () => {
+  const viewport = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...viewport));
+  await page.viewport(390, 844);
+  localStorage.setItem("waitron.products.view", "list");
+  const api = bulkApi();
+  const saved = pendingAvailability();
+  api.setProductAvailability.mockReturnValueOnce(saved.promise);
+  const el = await mountBrowser({ api: api as unknown as DashboardApi });
+  const trigger = page.getByRole("button", { name: "Actions: Cola", exact: true });
+  const action = page.getByRole("button", { name: t("product.mark_unavailable"), exact: true });
+  await trigger.click();
+  await expect.element(action).toBeVisible();
+  const menu = (await tableOf(el)).shadowRoot!.querySelector('[data-test="actions-cola"]')!;
+  expect([...menu.querySelectorAll("wt-button")].map((item) => item.textContent?.trim())).toEqual([
+    t("action.edit_dialog"),
+    t("product.mark_unavailable"),
+    t("action.delete_dialog"),
+  ]);
+  expect(menu.querySelector('wt-button[icon="menu-disable"]')).not.toBeNull();
+  await action.click();
+  expect(api.setProductAvailability).toHaveBeenCalledExactlyOnceWith("cola", false);
+  await trigger.click();
+  await expect.element(action).toBeDisabled();
+  saved.reject({ code: "authorization.not_permitted" });
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector(".availability-error")?.textContent).toContain("Cola"),
+  );
+  await expect.element(action).toBeEnabled();
+});
 
 it.each(["List", "Tree"] as const)(
   "marks every selected product, including hidden ticks, in %s",

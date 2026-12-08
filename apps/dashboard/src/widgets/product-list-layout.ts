@@ -299,11 +299,6 @@ export const fullRowProductsMediaStyles = css`
     display: table;
     margin-inline-start: 0;
   }
-  wt-data-table::part(phone-category) {
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-    padding-block-start: 0;
-  }
   wt-data-table[data-compact-products]::part(vat-note) {
     white-space: normal;
     overflow-wrap: anywhere;

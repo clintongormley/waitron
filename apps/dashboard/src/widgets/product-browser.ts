@@ -1149,7 +1149,6 @@ export class ProductBrowser extends LitElement {
           this.nameError = "";
         }}
       >
-        ${this.view === "list" ? html`<slot name="empty-action" slot="empty-action"></slot>` : nothing}
         ${productSearchAndSelect(
           this.search,
           (search) => {

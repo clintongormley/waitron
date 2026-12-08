@@ -5533,6 +5533,103 @@ test("draws compact rows on the first frame and keeps their actions and sort hea
   });
 });
 
+test("a phone branch opens from its detail control while the row keeps its own action", async () => {
+  await inWindow(390, 844, async () => {
+    const rowClick = vi.fn();
+    const el = await table({
+      ...phoneList,
+      rowParent: (row) => (row.id === "a" ? "b" : null),
+      initiallyCollapsed: true,
+      rowClick,
+      phoneRow: (row) => ({
+        title: row.name,
+        disclosure: row.id === "b" ? { label: "1 member", detail: "On duty" } : undefined,
+      }),
+    });
+    const root = el.shadowRoot!;
+    const parent = root.querySelector('tr[data-row-key="b"]')!;
+    const toggle = parent.querySelector<HTMLElement>('[part="phone-row-toggle"]')!;
+    expect(toggle).not.toBeNull();
+    const button = toggle.shadowRoot!.querySelector("button")!;
+    expect(getComputedStyle(toggle.querySelector("wt-icon")!).color).toBe(
+      getComputedStyle(button).color,
+    );
+    const child = () => root.querySelector('tr[data-row-key="a"]');
+    expect(child()).toBeNull();
+    const rawClick = vi.fn();
+    el.addEventListener("click", rawClick);
+    await userEvent.click(button);
+    await el.updateComplete;
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(child()?.textContent).toContain("Ada");
+    expect(rowClick).not.toHaveBeenCalled();
+    expect(rawClick).not.toHaveBeenCalled();
+    await userEvent.keyboard("{ArrowLeft}");
+    await el.updateComplete;
+    expect(child()).toBeNull();
+
+    el.rowActivation = () => "toggle";
+    await el.updateComplete;
+    expect(parent.querySelector('[part="phone-row-toggle"]')).toBeNull();
+    expect(parent.querySelector('.row-activate[aria-expanded="false"]')).not.toBeNull();
+    el.rows = rows.filter(({ id }) => id === "b");
+    await el.updateComplete;
+    expect(parent.querySelector('[part="phone-row-toggle"]')).toBeNull();
+    expect(parent.textContent).toContain("1 member");
+    expect(parent.textContent).toContain("On duty");
+  });
+});
+
+test("keeps wrapped phone disclosure details clear of the tap target and row divider", async () => {
+  await inWindow(320, 844, async () => {
+    const el = await table({
+      ...phoneList,
+      rowParent: (row) => (row.id === "a" ? "b" : null),
+      initiallyCollapsed: true,
+      phoneRow: (row) => ({
+        title: row.name,
+        disclosure:
+          row.id === "b"
+            ? { label: "24 variantes", detail: html`<span data-status>· 12 no disponibles</span>` }
+            : undefined,
+      }),
+    });
+    el.style.setProperty("--wt-font-size-sm", "1.5rem");
+    const row = el.shadowRoot!.querySelector('tr[data-row-key="b"]')!;
+    const toggle = row.querySelector('[part="phone-row-toggle"]')!;
+    const button = toggle.shadowRoot!.querySelector("button")!.getBoundingClientRect();
+    const status = row.querySelector("[data-status]")!.getBoundingClientRect();
+    expect(status.top).toBeGreaterThanOrEqual(button.bottom);
+    const padding = parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-2"));
+    expect(row.getBoundingClientRect().bottom - status.bottom).toBeGreaterThanOrEqual(padding);
+  });
+});
+
+test("keeping a single filtered result leaves compact rows at the table's width", async () => {
+  await inWindow(390, 844, async () => {
+    const name = {
+      ...phoneList.columns[0]!,
+      filter: {
+        label: "Name",
+        allLabel: "Any name",
+        value: (row: Row) => row.id,
+        options: [{ value: "b", label: "Bea" }],
+      },
+    };
+    const el = await table({ ...phoneList, columns: [name, ...phoneList.columns.slice(1)] });
+    const root = el.shadowRoot!;
+    const summaryWidth = () =>
+      root.querySelector('[part="phone-row-top"]')!.getBoundingClientRect().width;
+    const before = summaryWidth();
+    await userEvent.click(root.querySelector<HTMLButtonElement>(".filters-trigger")!);
+    await chooseOption(root.querySelector("wt-combobox")!, "b");
+    await userEvent.click(root.querySelector<HTMLButtonElement>(".filters-close")!);
+    await el.updateComplete;
+    expect(rowText(el)).toEqual(["Bea2instockKitchenEdit"]);
+    expect(summaryWidth()).toBeCloseTo(before, 0);
+  });
+});
+
 test("wraps unbroken summary text without covering the row menus", async () => {
   await inWindow(390, 844, async () => {
     const longName = "LemonMintHibiscus".repeat(10);

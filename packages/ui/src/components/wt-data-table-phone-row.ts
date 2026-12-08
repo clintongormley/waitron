@@ -1,6 +1,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { visuallyHiddenStyles } from "../base-styles.js";
 import type { DataTableColumn } from "./wt-data-table.js";
+import "./wt-button.js";
 
 type Content = string | TemplateResult | readonly TemplateResult[] | typeof nothing;
 
@@ -8,7 +9,10 @@ export interface TablePhoneRow {
   title: Content;
   end?: Content;
   detail?: Content;
+  disclosure?: { label: string; detail?: Content };
 }
+
+type PhoneRowToggle = { expanded: boolean; toggle: () => void };
 
 const PHONE_WIDTH_REM = 48;
 
@@ -31,16 +35,45 @@ export function phoneRowColumns<Row>(
   const [first, ...rest] = columns;
   if (!first) return columns;
   return [
-    { ...first, label: label ?? first.label, cell: (row) => phoneRow(summary(row)) },
+    { ...first, label: label ?? first.label, cell: (row) => renderPhoneRow(summary(row)) },
     ...rest.filter((column) => column.pinned === "end"),
   ];
 }
 
-function phoneRow({ title, end, detail }: TablePhoneRow): TemplateResult {
-  return html`<span part="phone-row-top"
+export function renderPhoneRow(
+  { title, end, detail, disclosure }: TablePhoneRow,
+  control?: PhoneRowToggle,
+): TemplateResult {
+  return html`<span part="phone-row">
+    <span part="phone-row-top"
       ><span part="phone-row-title">${title}</span
       >${end ? html`<span part="phone-row-end">${end}</span>` : nothing}</span
-    >${detail && detail !== nothing ? html`<span part="phone-row-detail">${detail}</span>` : nothing}`;
+    >${detail && detail !== nothing ? html`<span part="phone-row-detail">${detail}</span>` : nothing}
+    ${
+      disclosure
+        ? html`<span part="phone-row-disclosure"
+            >${
+              control
+                ? html`<wt-button
+                    part="phone-row-toggle"
+                    variant="link"
+                    aria-expanded=${String(control.expanded)}
+                    @click=${(event: Event) => {
+                      event.stopPropagation();
+                      control.toggle();
+                    }}
+                    >${disclosure.label}<wt-icon
+                      name="chevron-down"
+                      size="sm"
+                      aria-hidden="true"
+                    ></wt-icon
+                  ></wt-button>`
+                : disclosure.label
+            }${disclosure.detail ?? nothing}</span
+          >`
+        : nothing
+    }
+  </span>`;
 }
 
 export const phoneRowStyles = css`
@@ -66,8 +99,27 @@ export const phoneRowStyles = css`
     vertical-align: top;
   }
 
+  :host([phone-rows]) :is(td, th):has([part="phone-row-toggle"]) {
+    padding-block-end: var(--wt-space-2);
+  }
+
+  .tree-cell:has(> [part="phone-row"]) {
+    display: flex;
+  }
+
+  :host([phone-rows]) tr:is([aria-level="1"], .joined) .tree-spacer {
+    display: none;
+  }
+
+  [part="phone-row"] {
+    display: block;
+    flex: 1;
+    min-inline-size: 0;
+  }
+
   [part="phone-row-top"],
-  [part="phone-row-detail"] {
+  [part="phone-row-detail"],
+  [part="phone-row-disclosure"] {
     padding-inline: var(--wt-space-4);
   }
 
@@ -93,5 +145,28 @@ export const phoneRowStyles = css`
     overflow-wrap: anywhere;
     font-size: var(--wt-font-size-sm);
     color: var(--wt-color-text-muted);
+  }
+
+  [part="phone-row-disclosure"] {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    column-gap: var(--wt-space-1);
+    /* A wrapped detail clears the part of the button that uses the cell's padding. */
+    row-gap: var(--wt-space-2);
+    font-size: var(--wt-font-size-sm);
+    color: var(--wt-color-text-muted);
+  }
+
+  [part="phone-row-toggle"] {
+    --wt-action-font-size: var(--wt-font-size-sm);
+    --wt-action-native-icon-color: var(--wt-color-primary-text);
+    --wt-action-gap: var(--wt-space-1);
+    --wt-action-padding: var(--wt-space-3) 0 var(--wt-space-1);
+    margin-block-end: calc(-1 * var(--wt-space-2));
+  }
+
+  [part="phone-row-toggle"][aria-expanded="true"] > wt-icon {
+    rotate: 180deg;
   }
 `;

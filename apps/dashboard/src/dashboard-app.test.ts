@@ -10961,27 +10961,27 @@ describe("the Products screen in the shell", () => {
     [390, 844],
     [375, 667],
   ])(
-    "at %i×%i the page heading can leave and the toolbar and headings stay inside the column with rows scrolled to the end",
+    "at %i×%i the page heading can leave and the compact toolbar stays inside the column with rows scrolled to the end",
     async (w, h) => {
       const width = window.innerWidth,
         height = window.innerHeight;
       try {
-        const { table, main, scroll } = await openProducts(w, h);
+        const { screen, table, main, scroll } = await openProducts(w, h);
+        expect(table.hasAttribute("phone-rows")).toBe(true);
         expect(main.scrollHeight).toBeGreaterThan(main.clientHeight);
+        const title = screen.shadowRoot!.querySelector("h1")!;
+        const titleTop = title.getBoundingClientRect().top;
         main.scrollTop = table.getBoundingClientRect().top - main.getBoundingClientRect().top;
         await frame();
+        expect(title.getBoundingClientRect().top).toBeLessThan(titleTop);
         expect(scroll.scrollHeight).toBeGreaterThan(scroll.clientHeight);
         scroll.scrollTop = scroll.scrollHeight;
         await frame();
         expect(scroll.scrollTop).toBeGreaterThan(0);
         const port = main.getBoundingClientRect();
-        for (const item of [
-          table.shadowRoot!.querySelector(".table-toolbar")!,
-          table.shadowRoot!.querySelector("thead th")!,
-        ]) {
-          expect(item.getBoundingClientRect().top).toBeGreaterThanOrEqual(port.top);
-          expect(item.getBoundingClientRect().bottom).toBeLessThanOrEqual(port.bottom);
-        }
+        const toolbar = table.shadowRoot!.querySelector(".table-toolbar")!.getBoundingClientRect();
+        expect(toolbar.top).toBeGreaterThanOrEqual(port.top);
+        expect(toolbar.bottom).toBeLessThanOrEqual(port.bottom);
       } finally {
         await page.viewport(width, height);
       }

@@ -16,12 +16,12 @@ export const cellControlStyles = css`
     z-index: 1;
   }
 
-  :host([dense-rows]) tbody td {
+  :host([dense-rows]:not([phone-rows])) tbody td {
     --wt-table-cell-padding-block: calc(var(--wt-space-1) / 2);
     padding-block: var(--wt-table-cell-padding-block);
   }
 
-  :host([dense-rows][narrow]) tbody td {
+  :host([dense-rows][narrow]:not([phone-rows])) tbody td {
     --wt-table-cell-padding-block: calc(var(--wt-space-2) / 2);
   }
 `;

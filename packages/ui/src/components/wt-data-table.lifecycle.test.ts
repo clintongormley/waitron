@@ -402,6 +402,13 @@ test.each([
   ["tree", 1280, false, { rowParent: (item: Item) => item.parent }],
   ["dense-row", 390, true, { denseRows: true }],
   ["dense-row", 1280, false, { denseRows: true }],
+  ["phone rows", 390, true, { denseRows: true, phoneRow: (item: Item) => ({ title: item.name }) }],
+  [
+    "phone rows",
+    1280,
+    false,
+    { denseRows: true, phoneRow: (item: Item) => ({ title: item.name }) },
+  ],
 ])(
   "a %s table drawn hidden and measured when shown %i px wide has its phone layout or not from its first visible frame, and follows later resizes",
   async (_kind, width, narrow, props) => {
@@ -423,22 +430,23 @@ test.each([
     expect(el.hasAttribute("narrow")).toBe(false);
     // Made after the table's own watcher, so it hears the first visible width after the table does,
     // in the same rendering step.
-    const shown = new Promise<boolean>((resolve) => {
+    const shown = new Promise<[boolean, boolean]>((resolve) => {
       const probe = new ResizeObserver(([entry]) => {
         if (entry!.contentRect.width === 0) return;
         probe.disconnect();
-        resolve(el.hasAttribute("narrow"));
+        resolve([el.hasAttribute("narrow"), el.hasAttribute("phone-rows")]);
       });
       probe.observe(part(el, ".scroll"));
     });
     place.hidden = false;
     el.measureWidth();
-    expect(await shown).toBe(narrow);
+    expect(await shown).toEqual([narrow, narrow && Boolean(el.phoneRow)]);
     await frames();
     expect(el.hasAttribute("narrow")).toBe(narrow);
     place.style.width = narrow ? "1280px" : "390px";
     await frames();
     expect(el.hasAttribute("narrow")).toBe(!narrow);
+    expect(el.hasAttribute("phone-rows")).toBe(!narrow && Boolean(el.phoneRow));
     expect(errors).toEqual([]);
   },
 );

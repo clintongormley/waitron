@@ -51,6 +51,7 @@ import {
   measurePhoneRows,
   phoneRowColumns,
   phoneRowStyles,
+  renderPhoneRow,
   type TablePhoneRow,
 } from "./wt-data-table-phone-row.js";
 import { tableFilterStyles } from "./wt-data-table-filter-styles.js";
@@ -991,10 +992,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
     this.#resizeFrame = requestAnimationFrame(() => {
       this.#resizeFrame = null;
       if (!this.isConnected) return;
-      if (this.#measurePhoneRows()) {
-        this.#releaseColumnWidths();
-        this.requestUpdate();
-      }
+      this.#refreshPhoneRows();
       this.sideFilters = this.#hostWidth >= SIDE_FILTERS_WIDTH;
       // A hidden table measures 0 wide and is not stacked, so it is not drawn stacked for a frame
       // when shown in a wide window.
@@ -1068,9 +1066,9 @@ export class WtDataTable<Row = unknown> extends LitElement {
       this.#scrollObserver.observe(scroll.firstElementChild!);
   }
 
-  /** Takes the phone layout or not from the scrolling box's whole-pixel width now; a hidden box's 0
-   * changes nothing. A screen showing a table it drew hidden calls this, or it follows a frame later. */
+  /** Measure a newly shown table before its first visible frame. */
   measureWidth(): void {
+    this.#refreshPhoneRows();
     const width = this.#observedScroll?.clientWidth ?? 0;
     if ((this.rowParent || this.denseRows) && width > 0)
       this.toggleAttribute("narrow", width <= NARROW_TABLE_WIDTH);
@@ -1133,6 +1131,12 @@ export class WtDataTable<Row = unknown> extends LitElement {
     return measurePhoneRows(this, this.phoneRow !== undefined && !this.report);
   }
 
+  #refreshPhoneRows(): void {
+    if (!this.#measurePhoneRows()) return;
+    this.#releaseColumnWidths();
+    this.requestUpdate();
+  }
+
   #observeHost(): void {
     const search = this.#hasToolbarSearch();
     // Until the observer reports, measure the untransformed width it will report, to the whole pixel.
@@ -1189,8 +1193,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
     if (inner.some((node) => node instanceof Element && node.matches(KEEPS_ARROWS))) return;
     const open = row.getAttribute("aria-expanded");
     const level = Number(row.getAttribute("aria-level"));
-    const toggle = row.querySelector<HTMLButtonElement>(
-      ".tree-toggle, .row-activate[aria-expanded]",
+    const toggle = row.querySelector<HTMLElement>(
+      '.tree-toggle, .row-activate[aria-expanded], [part="phone-row-toggle"]',
     );
     const adjacent = (
       from: Element,
@@ -1905,6 +1909,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
   }
 
   #currentColumnWidths(): number[] | null {
+    if (this.hasAttribute("phone-rows")) return null;
     const headers = this.shadowRoot?.querySelectorAll("thead th");
     if (headers?.length) this.filterHostWidth = this.getBoundingClientRect().width;
     return headers?.length
@@ -3351,6 +3356,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
                 const branch = hasChildren && collapsible && (!held || this.collapseDescendants);
                 const mode = this.rowActivation?.(row) ?? "click";
                 const toggles = mode === "toggle" && branch;
+                const phone = this.hasAttribute("phone-rows") ? this.phoneRow?.(row) : undefined;
+                const inlineToggle = branch && !toggles && !!phone?.disclosure;
                 const clicks = mode === "click" && this.rowClick !== undefined;
                 const href = clicks ? this.rowHref?.(row) : null;
                 const toggleLabel = this.rowToggleLabel
@@ -3414,8 +3421,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
                                   style=${`--tree-depth: ${joined ? depth - 1 : depth}`}
                                 >
                                   ${
-                                    !branch
-                                      ? this.hideTreeSpacer
+                                    !branch || inlineToggle
+                                      ? this.hideTreeSpacer || inlineToggle
                                         ? nothing
                                         : html`<span class="tree-spacer" part="tree-indent"></span>`
                                       : toggles
@@ -3442,7 +3449,16 @@ export class WtDataTable<Row = unknown> extends LitElement {
                                             ></wt-icon>
                                           </button>`
                                   }
-                                  ${column.cell(row, cellContext)}
+                                  ${
+                                    phone
+                                      ? renderPhoneRow(
+                                          phone,
+                                          inlineToggle
+                                            ? { expanded, toggle: () => this.#toggle(key) }
+                                            : undefined,
+                                        )
+                                      : column.cell(row, cellContext)
+                                  }
                                 </span>`
                               : column.cell(row, cellContext)
                           }

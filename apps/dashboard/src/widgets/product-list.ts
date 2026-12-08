@@ -22,6 +22,7 @@ import {
 } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
+import type { TablePhoneRow } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -64,7 +65,9 @@ import {
 } from "./product-tree-availability.js";
 import {
   productDetailText,
+  productRowLabelItems,
   productRowLabels,
+  productVariantCounts,
   productRowStyles,
   unavailableCount,
   unavailableLabel,
@@ -825,6 +828,51 @@ export class ProductList extends LitElement {
     return fill("product.price_per", { unit: name });
   }
 
+  #priceCell(row: ProductRow) {
+    const takeaway = this.takeawayVat ? row.variant?.effective.takeawayVatRate : undefined;
+    const unit = this.#unitWord(row.product);
+    return html`<span part="price-layout">
+      <span
+        part=${row.variant?.unitPrice === null ? "price-amount inherited-price" : "price-amount"}
+        data-test="price"
+        >${this.#price(row)}</span
+      >
+      ${unit ? html`<span part="price-unit" data-test="price-unit">${unit}</span>` : nothing}
+      ${
+        takeaway === undefined || takeaway === row.product.takeawayVatRate
+          ? nothing
+          : html`<span part="vat-note" data-test="takeaway-vat-note"
+              >${t("editor.takeaway_vat")}: ${vatRateText(takeaway)}</span
+            >`
+      }
+    </span>`;
+  }
+
+  readonly #phoneRow = (row: ListRow): TablePhoneRow => {
+    if (row.kind !== "product") return { title: nothing };
+    const { product, variant } = row;
+    const item = variant ?? product;
+    const variants = variant ? undefined : productVariantCounts(product);
+    const availability = unavailableLabel(item.available, "danger");
+    const details = [
+      variant ? "" : this.#categoryPath(row),
+      ...(variant ? [] : productRowLabelItems(product)),
+      variant && availability !== nothing
+        ? html`<span part="phone-variant-status">${availability}</span>`
+        : availability,
+    ].filter((detail) => detail && detail !== nothing);
+    return {
+      title: variant ? html`<span part="phone-variant-name">${variant.name}</span>` : item.name,
+      end: this.#priceCell(row),
+      disclosure: variants?.label
+        ? { label: variants.label, detail: unavailableCount(variants.unavailable) }
+        : undefined,
+      detail: details.length
+        ? html`${details.map((detail, index) => html`${index === 0 ? nothing : " · "}${detail}`)}`
+        : nothing,
+    };
+  };
+
   #categoryPath(row: ListRow): string {
     const id =
       row.kind === "folder"
@@ -846,9 +894,7 @@ export class ProductList extends LitElement {
     return path === "" ? nothing : html`<span part="search-path">${path}</span>`;
   }
 
-  #productColumns(
-    inlineCategory?: ReturnType<typeof productCategoryColumn>,
-  ): DataTableColumn<ProductRow>[] {
+  #productColumns(): DataTableColumn<ProductRow>[] {
     return [
       {
         key: "name",
@@ -868,9 +914,10 @@ export class ProductList extends LitElement {
         cell: (row, context) => {
           const { ancestorOnly, searchRoot } = context;
           const { product, variant } = row;
-          const category = variant ? undefined : inlineCategory?.categoryName(row);
-          const inlineName = category && !this.#table()?.isColumnShown("category") ? category : "";
-          const label = unavailableLabel((variant ?? product).available);
+          const label = unavailableLabel(
+            (variant ?? product).available,
+            this.view === "list" ? "danger" : "neutral",
+          );
           const name = html`<span part="name-and-status"
             ><strong part="product-name">${product.name}</strong>${
               this.phone ? nothing : label
@@ -918,20 +965,8 @@ export class ProductList extends LitElement {
                       ? html`<span part="search-name-line">${name}${this.#searchPath(row)}</span>`
                       : name
                   }${
-                    this.phone && (inlineName || label !== nothing)
-                      ? html`<span part="phone-row-labels"
-                          >${
-                            inlineName
-                              ? html`<span part="phone-category category-path-name"
-                                  >${inlineName}</span
-                                >`
-                              : nothing
-                          }${
-                            inlineName && label !== nothing
-                              ? html`<span part="phone-category-status">${label}</span>`
-                              : label
-                          }</span
-                        >`
+                    this.phone && label !== nothing
+                      ? html`<span part="phone-row-labels">${label}</span>`
                       : nothing
                   }${productRowLabels(product)}</span
                 >
@@ -973,25 +1008,7 @@ export class ProductList extends LitElement {
         numeric: true,
         // The list has no VAT column; a variant whose takeaway rate differs from its product's notes
         // it under its price, since nothing else on the row would show it.
-        cell: (row) => {
-          const takeaway = this.takeawayVat ? row.variant?.effective.takeawayVatRate : undefined;
-          const unit = this.#unitWord(row.product);
-          return html`<span part="price-layout">
-            <span
-              part=${row.variant?.unitPrice === null ? "price-amount inherited-price" : "price-amount"}
-              data-test="price"
-              >${this.#price(row)}</span
-            >
-            ${unit ? html`<span part="price-unit" data-test="price-unit">${unit}</span>` : nothing}
-            ${
-              takeaway === undefined || takeaway === row.product.takeawayVatRate
-                ? nothing
-                : html`<span part="vat-note" data-test="takeaway-vat-note"
-                    >${t("editor.takeaway_vat")}: ${vatRateText(takeaway)}</span
-                  >`
-            }
-          </span>`;
-        },
+        cell: (row) => this.#priceCell(row),
         sortValue: (row) => this.#prices(row).low,
       },
       {
@@ -1121,6 +1138,7 @@ export class ProductList extends LitElement {
         pinned: "end",
         cell: (row) => {
           const { id, name } = row.variant ?? row.product;
+          const phone = this.view === "list" && this.#table()?.hasAttribute("phone-rows");
           return html`<wt-row-actions
             align="end"
             exportparts="trigger: product-menu-trigger"
@@ -1131,20 +1149,31 @@ export class ProductList extends LitElement {
               icon="menu-edit"
               data-test=${`edit-${id}`}
               @click=${() => this.#send("edit-product", { productId: id })}
-              >${t("action.edit")}</wt-button
-            >${rowActionTail(true, [
+              >${t(phone ? "action.edit_dialog" : "action.edit")}</wt-button
+            >${phone ? this.#phoneAvailability(row) : nothing}${rowActionTail(true, [
               html`<wt-button
                 icon="menu-delete"
                 variant="danger"
                 data-test=${`delete-${id}`}
                 @click=${() => this.#send("delete-product", { productId: id })}
-                >${t("action.delete")}</wt-button
+                >${t(phone ? "action.delete_dialog" : "action.delete")}</wt-button
               >`,
             ])}
           </wt-row-actions>`;
         },
       },
     ];
+  }
+
+  #phoneAvailability({ product, variant }: ProductRow) {
+    const { id, available } = variant ?? product;
+    const name = variant ? `${product.name}, ${variant.name}` : product.name;
+    return html`<wt-button
+      icon=${available ? "menu-disable" : "menu-check"}
+      ?disabled=${this.availabilityPending.has(id)}
+      @click=${() => this.#send("change-availability", { id, name, available: !available })}
+      >${t(available ? "product.mark_unavailable" : "product.mark_available")}</wt-button
+    >`;
   }
 
   #addItems(categoryId: string | null) {
@@ -1211,10 +1240,8 @@ export class ProductList extends LitElement {
 
   #buildColumns(): DataTableColumn<ListRow>[] {
     const category =
-      this.view === "list"
-        ? productCategoryColumn(this.categories, this.defaultColor, this.phone)
-        : undefined;
-    const columns = this.#productColumns(this.phone ? category : undefined);
+      this.view === "list" ? productCategoryColumn(this.categories, this.defaultColor) : undefined;
+    const columns = this.#productColumns();
     if (category) columns.splice(1, 0, category);
     return columns.map((column) => ({
       key: column.key,
@@ -1525,7 +1552,7 @@ export class ProductList extends LitElement {
         wrap-to-fit
         ?data-availability-saving=${this.availabilityPending.size > 0}
         ?data-list=${this.view === "list"}
-        ?data-phone=${this.phone}
+        ?data-phone=${this.phone && this.view === "tree"}
         .filterCandidates=${this.#filterCandidates}
         .filterOpensBranch=${(row: ListRow) => row.kind === "root" || row.kind === "folder"}
         customiseColumnsLabel=${t("table.customise_columns")}
@@ -1600,15 +1627,17 @@ export class ProductList extends LitElement {
             : undefined
         }
         .columns=${this.#columns()}
+        .phoneRow=${this.view === "list" ? this.#phoneRow : undefined}
         .layoutHiddenColumns=${
-          this.phone && this.selecting ? PHONE_SELECTION_HIDDEN_COLUMNS : undefined
+          this.phone && this.view === "tree" && this.selecting
+            ? PHONE_SELECTION_HIDDEN_COLUMNS
+            : undefined
         }
         .rowKey=${(row: ListRow) => row.key}
         .rowParent=${(row: ListRow) => row.parentKey}
         @pointerdown=${this.#pointerDown}
         @click=${this.#clickAvailableCell}
         @wt-expand-change=${this.#expandChange}
-        ><slot name="empty-action" slot="empty-action"></slot
         ><slot name="no-matches-action" slot="no-matches-action"></slot
         ><slot name="toolbar-start" slot="toolbar-start"></slot
         ><slot name="toolbar-search" slot="toolbar-search"></slot
