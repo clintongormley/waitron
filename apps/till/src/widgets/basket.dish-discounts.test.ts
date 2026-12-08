@@ -264,3 +264,25 @@ it.each([
     expect(rows.map((row) => row.discount.id)).toEqual(["d-burger", "d-bacon"]);
   },
 );
+
+it.each([
+  ["read only", { props: { counterTicket: true, readOnly: true } }],
+  ["in a round", { props: { counterTicket: true, counterRound: true, compactRows: true } }],
+  ["with its Discount…", { props: { counterTicket: true, compactRows: true }, lines: unsent }],
+])(
+  "draws a Counter row's discount inside that row, above its divider, %s",
+  async (_case, shape) => {
+    const { rows } = await basketWith([onLine("d-burger", "burger-2")], { extras: [] }, shape);
+
+    expect(rows.map((row) => row.discount.id)).toEqual(["d-burger"]);
+    const entry = rows[0]!.closest(".entry");
+    expect(entry?.querySelector(".product-name")?.textContent).toBe("Burger");
+    expect(entry?.querySelector("[data-draft-row]")).not.toBeNull();
+    // Its words stay where they started before it moved inside the row: four spaces in.
+    const left = (node: Element) => Math.round(node.getBoundingClientRect().left);
+    const space = parseFloat(getComputedStyle(entry!).getPropertyValue("--wt-space-4"));
+    expect(left(rows[0]!.shadowRoot!.querySelector("[data-discount-label]")!)).toBe(
+      left(entry!.parentElement!) + 4 * space,
+    );
+  },
+);

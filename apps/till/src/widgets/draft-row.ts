@@ -137,6 +137,8 @@ export interface DraftRowView {
    * room for them, and a swipe over it scrolls the order. */
   plain?: boolean;
   disabled: boolean;
+  /** The row's discount lines, inside the row under the dish. */
+  discounts?: TemplateResult | typeof nothing;
   below?: TemplateResult | typeof nothing;
   open: () => void;
 }
@@ -259,6 +261,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
       </button>
       <slot class="draft-row-end" name=${`end-${index}`}></slot>
       <slot class="draft-row-opened" name=${`opened-${index}`}></slot>
+      ${view.discounts ?? nothing}
       <div class="line-after draft-row-after">
         <slot name=${`after-${index}`}></slot>${view.below ?? nothing}
       </div>
@@ -459,6 +462,7 @@ export const draftRowStyles = css`
   :host .order-lines > .entry.draft-row[data-plain] {
     grid-template-columns: minmax(0, 1fr) var(--wt-tap-min);
     padding-inline-start: var(--till-row-start);
+    --till-discount-inset: calc(var(--wt-space-4) * 4 - var(--till-row-start));
   }
   :host .order-lines > .entry.draft-row[data-plain][data-open] {
     grid-template-columns: minmax(0, 1fr) auto;
