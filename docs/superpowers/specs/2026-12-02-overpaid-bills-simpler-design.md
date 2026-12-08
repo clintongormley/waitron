@@ -9,6 +9,12 @@ This replaces the separate till group described in §§6, 9 and 11 and drawn in 
 Use the edge-to-edge results in `till/be` from [the current drawings](../../../DESIGN.md#current-drawings)
 and keep the settlement sheet in 6b. See the [plan amendment](../plans/2026-12-03-f-overpaid-bills-simpler.md#find-a-bill-amendment-7-december-2026).
 
+**8 December 2026, Keep as tip on card payments only.** Following the owner's 4 December rule that a
+tip is never recorded on a cash payment, Keep as tip moves the extra into the tips of the bill's card
+payments only. The button offers what those card payments can hold, and is not shown when they can
+hold none; the rest of the extra is given back. With no card payment to hold any of it the box
+refuses `bill.tip_needs_card`.
+
 ## 0. What the owner decided, 2 December 2026
 
 The owner read a critique of the feature as built (its screens on `main` and on PR 4c, #4998). They

@@ -944,6 +944,9 @@ declare module "@waitron/shared" {
     /** Keep as tip on a bill that comes to nothing: there is no sale to tip on, so its excess can
      * only be given back. */
     "bill.tip_needs_a_sale": { workingOrderId: string };
+    /** Keep as tip on a bill none of whose card payments can hold any of its excess: a tip is
+     * never recorded on cash (owner, 2026-12-04). */
+    "bill.tip_needs_card": { workingOrderId: string };
     /** Keep as tip while the venue takes no tips: what the bill is paid over its total can only be
      * given back. */
     "bill.tip_not_allowed_on_excess": { workingOrderId: string };

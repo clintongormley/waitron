@@ -51,14 +51,15 @@ export async function refundPermission(
 
 /**
  * Keep what an open or placed bill was paid over its total as a tip, then issue the bill if that
- * leaves it paid: the excess moves from `applied` to `tip` on its received payments, the newest
- * first, each giving up no more than its refunds have left of its applied money. A payment that
- * paid an advance or already has a tender keeps its money as it is.
+ * leaves it paid: the excess moves from `applied` to `tip` on its received card payments, the
+ * newest first, each giving up no more than its refunds have left of its applied money. A tip is
+ * never recorded on cash (owner, 2026-12-04), so what the card payments cannot hold stays overpaid,
+ * to be given back. A payment that paid an advance or already has a tender keeps its money as it is.
  *
  * `bill.not_overpaid` when nothing is paid over the total; `bill.overpaid_changed` when that is not
  * `overpaid`, the amount the till showed staff; `bill.tip_needs_a_sale` when the bill
  * comes to nothing, as there is no sale to tip on; `bill.tip_not_allowed_on_excess` while the venue
- * takes no tips. Nothing records `submissionId`, so a retry after a lost answer is
+ * takes no tips; `bill.tip_needs_card` when no card payment can hold any of it. Nothing records `submissionId`, so a retry after a lost answer is
  * refused, as the bill is no longer overpaid or open; it may not be one of the bill's payments' or
  * refunds'.
  */
@@ -96,7 +97,8 @@ export async function keepOverpaidAsTip(
     throw new AppError("bill.tip_not_allowed_on_excess", { workingOrderId });
 
   const received = held.filter(
-    ({ row }) => row.state === "received" && !advances.payments.has(row.id),
+    ({ row }) =>
+      row.method === "card" && row.state === "received" && !advances.payments.has(row.id),
   );
   const tendered = new Set(
     (
@@ -127,6 +129,7 @@ export async function keepOverpaidAsTip(
     moved.push({ billPaymentId: row.id, amount: centsToDecimal(cents) });
     left -= cents;
   }
+  if (moved.length === 0) throw new AppError("bill.tip_needs_card", { workingOrderId });
   await recordActivity(tx, {
     kind: "bill.overpaid_kept_as_tip",
     subjectId: workingOrderId,

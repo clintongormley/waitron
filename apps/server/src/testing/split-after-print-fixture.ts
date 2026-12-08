@@ -89,11 +89,31 @@ export async function printed<P extends Party & { tabId: string }>(
 
 /** Pays `amount` of the bill in cash, on the payer's own receipt when `ownReceipt`; the payment's
  * id. */
-export async function payInCash(
+export function payInCash(
   venue: BillVenue,
   billId: string,
   amount: string,
   ownReceipt = false,
+): Promise<string> {
+  return pay(venue, billId, amount, ownReceipt, { method: "cash", tendered: amount });
+}
+
+/** A card payment taken at the reader. */
+export function payByCard(
+  venue: BillVenue,
+  billId: string,
+  amount: string,
+  ownReceipt = false,
+): Promise<string> {
+  return pay(venue, billId, amount, ownReceipt, { method: "card", entry: "reader" });
+}
+
+async function pay(
+  venue: BillVenue,
+  billId: string,
+  amount: string,
+  ownReceipt: boolean,
+  how: Record<string, string>,
 ): Promise<string> {
   const paid = await send(
     venue.app,
@@ -104,8 +124,7 @@ export async function payInCash(
       submissionId: randomUUID(),
       kind: "contribution",
       amount,
-      method: "cash",
-      tendered: amount,
+      ...how,
       applied: amount,
       tip: "0.00",
       ...(ownReceipt ? { ownReceipt: true } : {}),

@@ -239,6 +239,17 @@ async function pendingCard(billId: string, applied: number): Promise<void> {
   });
 }
 
+/** A received card payment of `amount`. */
+async function receivedCard(billId: string, amount: string): Promise<void> {
+  await inTx(venue, async (tx) => {
+    const paymentId = await capturedCardPayment(tx, venue, billId, amount);
+    await tx
+      .update(billPayments)
+      .set({ state: "received", receivedAt: new Date().toISOString() })
+      .where(eq(billPayments.id, paymentId));
+  });
+}
+
 /** A received card payment of `amount` with 1.00 of it being given back at the provider. */
 async function pendingCardRefund(billId: string, amount: string): Promise<void> {
   await inTx(venue, async (tx) => {
@@ -300,7 +311,7 @@ async function keepAsTip(billId: string, amount: string): Promise<void> {
 describe.each(DESTINATIONS)("a Counter order whose dishes make a set menu, seated at %s", (to) => {
   it("carries an existing overpayment that staff can keep as a tip", async () => {
     const id = await counterOrder("Soup", "Hake", "Sea bass");
-    await cashContribution(venue, id, "20.00");
+    await receivedCard(id, "20.00");
     await cancelExtraSeaBass(id);
 
     await expectSeatingToPreserveBill(id, await tableFor(to), "14.00");
@@ -602,7 +613,7 @@ describe("POST /api/bills/:id/move seating a Counter order", () => {
 
   it("replays seating after an existing overpayment is kept as a tip", async () => {
     const id = await counterOrder("Soup", "Hake", "Sea bass");
-    await cashContribution(venue, id, "20.00");
+    await receivedCard(id, "20.00");
     await cancelExtraSeaBass(id);
     const body = await seatBody(id, await tableFor("a free table"));
 

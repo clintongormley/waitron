@@ -650,6 +650,10 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "This bill comes to nothing, so there is no sale to tip on.",
     es: "Esta cuenta no suma nada, así que no hay venta en la que dejar propina.",
   },
+  "bill.tip_needs_card": {
+    en: "Only a card payment can take a tip.",
+    es: "Solo un pago con tarjeta puede llevar propina.",
+  },
   "bill.tip_not_allowed_on_excess": {
     en: "This venue does not take tips.",
     es: "Este local no acepta propinas.",

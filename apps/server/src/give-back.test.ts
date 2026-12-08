@@ -338,8 +338,8 @@ async function tab(
 /** A card's `tip`, when given, is its own extra in place of the first card part's `tip`; a cash part carries none. */
 type Part = { cash: string } | (({ card: string } | { reader: string }) & { tip?: string });
 
-/** Takes `parts` on the bill, the first card part carrying `tip`. */
-async function takeParts(b: Tab, parts: readonly Part[], tip = "0.00") {
+/** Pays the bill in `parts`, the first card part carrying `tip`; answers the sale. */
+async function pay(b: Tab, parts: readonly Part[], tip = "0.00") {
   const firstCard = parts.findIndex((part) => !("cash" in part));
   if (tip !== "0.00" && firstCard === -1) throw new Error("Only a card part can carry a tip");
   for (const [index, part] of parts.entries()) {
@@ -365,37 +365,8 @@ async function takeParts(b: Tab, parts: readonly Part[], tip = "0.00") {
     );
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
   }
-}
-
-async function saleOf(b: Tab) {
   const [sale] = await venue.db.select().from(sales).where(eq(sales.workingOrderId, b.billId));
   return brandSaleId(sale!.id);
-}
-
-/** Pays the bill in `parts`, the first card part carrying `tip`; answers the sale. */
-async function pay(b: Tab, parts: readonly Part[], tip = "0.00") {
-  await takeParts(b, parts, tip);
-  return saleOf(b);
-}
-
-/** Pays the bill in `cash`, gives `comped` free so that the bill holds `overpaid` more than its
- * total, then keeps that as a tip, which puts it on the newest payments first; answers the sale.
- * */
-async function keptAsTip(b: Tab, cash: readonly string[], comped: Dish, overpaid: string) {
-  await takeParts(
-    b,
-    cash.map((amount) => ({ cash: amount })),
-  );
-  await comp(b, comped);
-  const kept = await send(
-    venue.app,
-    venue.cookie,
-    "POST",
-    `/api/working-orders/${b.billId}/overpaid/keep-as-tip`,
-    { submissionId: randomUUID(), overpaid },
-  );
-  expect(kept.status, JSON.stringify(kept.json)).toBe(200);
-  return saleOf(b);
 }
 
 /** A still-charge cancel of `quantity` of the dish; `refundHandoff` is the Refund tick. */
@@ -2384,111 +2355,6 @@ describe("POST …/give-back in cash", () => {
       drawerJobs: before.drawerJobs + 1,
       drawerOpens: before.drawerOpens + 1,
       drawerCents: before.drawerCents - 1850,
-    });
-    expect(await give(saleId, body)).toEqual(first);
-    expect(effects()).toEqual(after);
-  });
-
-  it("gives back in cash the tip Keep as tip left on a cash payment, opening the drawer once, and a resend pays nothing more", async () => {
-    const b = await tab(["Paella", "Cheesecake"]);
-    const saleId = await keptAsTip(b, ["23.50"], "Cheesecake", "5.00");
-    const cash = await tenderOf(saleId, "cash");
-    expect((await read(saleId)).ways).toMatchObject([
-      { way: "cash", moneyLeft: "18.50", extraLeft: "5.00" },
-    ]);
-    const before = effects();
-    const body = await giveBody(saleId, ask("extra", "5.00"));
-    expect(body.expected).toEqual([{ kind: "extra", amount: "5.00", way: "cash" }]);
-
-    const first = await give(saleId, body);
-
-    expect(first.status, JSON.stringify(first.json)).toBe(200);
-    expect(first.json).toMatchObject({
-      parts: [{ kind: "extra", amount: "5.00", state: "completed" }],
-      refusal: null,
-      underWay: null,
-      rest: null,
-    });
-    expect(
-      (await refundRowsOf(saleId)).map((row) => ({
-        tenderId: row.tenderId,
-        applied: row.appliedAmount,
-        tip: row.tipAmount,
-        state: row.state,
-      })),
-    ).toEqual([{ tenderId: cash, applied: 0, tip: 500, state: "completed" }]);
-    const after = effects();
-    expect(after).toEqual({
-      ...before,
-      refunds: before.refunds + 1,
-      drawerJobs: before.drawerJobs + 1,
-      drawerOpens: before.drawerOpens + 1,
-      drawerCents: before.drawerCents - 500,
-    });
-    expect((await read(saleId)).ways).toMatchObject([
-      { way: "cash", moneyLeft: "18.50", extraLeft: "0.00" },
-    ]);
-    expect(await give(saleId, body)).toEqual(first);
-    expect(effects()).toEqual(after);
-  });
-
-  it("splits a tip Keep as tip left on two cash payments oldest first, with the cancelled paella from the first, opening the drawer once", async () => {
-    const b = await tab([...FIVE, "Burger"]);
-    const saleId = await keptAsTip(b, ["35.00", "1.00"], "Burger", "2.00");
-    const [firstCash, secondCash] = [
-      await tenderOf(saleId, "cash"),
-      await tenderOf(saleId, "cash", 1),
-    ];
-    expect(
-      (await inTx(venue, (tx) => readRefundableTenders(tx, saleId))).map((row) => ({
-        tenderId: row.tenderId,
-        appliedRemaining: row.appliedRemaining,
-        tipRemaining: row.tipRemaining,
-      })),
-    ).toEqual([
-      { tenderId: firstCash, appliedRemaining: "34.00", tipRemaining: "1.00" },
-      { tenderId: secondCash, appliedRemaining: "0.00", tipRemaining: "1.00" },
-    ]);
-    const cancelId = await cancel(b, "Paella", "1", true);
-    const paella = [lineOf(await read(saleId), "Paella").id];
-    const before = effects();
-    const body = await giveBody(saleId, ask("dishes", "18.50", { lineIds: paella, extra: "1.50" }));
-    expect(body.expected).toEqual([
-      { kind: "refund", amount: "18.50", way: "cash", cancellationIds: [cancelId] },
-      { kind: "extra", amount: "1.50", way: "cash" },
-    ]);
-
-    const first = await give(saleId, body);
-
-    expect(first.status, JSON.stringify(first.json)).toBe(200);
-    expect(first.json).toMatchObject({
-      parts: [
-        { kind: "refund", amount: "18.50", state: "completed" },
-        { kind: "extra", amount: "1.50", state: "completed" },
-      ],
-      refusal: null,
-    });
-    const moved = (await refundRowsOf(saleId)).map((row) => ({
-      tenderId: row.tenderId,
-      applied: row.appliedAmount,
-      tip: row.tipAmount,
-      state: row.state,
-    }));
-    expect(moved).toEqual(
-      expect.arrayContaining([
-        { tenderId: firstCash, applied: 1850, tip: 0, state: "completed" },
-        { tenderId: firstCash, applied: 0, tip: 100, state: "completed" },
-        { tenderId: secondCash, applied: 0, tip: 50, state: "completed" },
-      ]),
-    );
-    expect(moved).toHaveLength(3);
-    const after = effects();
-    expect(after).toEqual({
-      ...before,
-      refunds: before.refunds + 3,
-      drawerJobs: before.drawerJobs + 1,
-      drawerOpens: before.drawerOpens + 1,
-      drawerCents: before.drawerCents - 2000,
     });
     expect(await give(saleId, body)).toEqual(first);
     expect(effects()).toEqual(after);

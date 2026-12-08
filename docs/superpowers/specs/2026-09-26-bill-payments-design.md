@@ -7,7 +7,8 @@
 > §3.1's cash rule that the operator may mark change as a tip, §3.2's "operator marks it a tip"
 > row, §8 test 1's cash tip and §12's "leave as tip" before cash is confirmed describe the earlier
 > design. Keep as tip on an overpaid bill ([overpaid open bills](2026-11-24-overpaid-open-bills-design.md))
-> still moves a cash payment's excess into its tip.
+> moves the excess into card payments' tips only; what they cannot hold stays to be given back,
+> and with no card payment to hold any of it the box refuses `bill.tip_needs_card`.
 
 > **25 November 2026:** the items kind and `bill_payment_lines` (§2.2) were removed; Pay for items
 > moves the dishes to [a bill of their own](../plans/2026-11-24-a1515-1-pay-for-items-new-bill.md).
