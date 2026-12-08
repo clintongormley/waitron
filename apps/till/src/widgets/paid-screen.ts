@@ -19,17 +19,17 @@ import { LANDSCAPE_PHONE, PHONE_WIDTH } from "./chooser-styles.js";
 import { SidewaysFoot, mainLast } from "./sideways-foot.js";
 import type { PaymentSlipAction } from "./pay-equipment.js";
 
-/** Print payment slip as the foot's link: once queued it is plain text, so it cannot print twice. */
+/** Once queued the slip is plain text, so it cannot print twice. */
 function slipLink(action: PaymentSlipAction | null) {
   if (action === null) return nothing;
   if (action.state === "queued")
-    return html`<p slot="link" class="slip-printed" role="status" data-paid-slip-printed>
+    return html`<p class="slip-printed" role="status" data-paid-slip-printed>
       ${t("payment_slip.printed")}
     </p>`;
-  return html`<div slot="link" class="slip">
+  return html`<div class="slip">
     <wt-button
       data-print-payment-slip
-      variant="ghost"
+      variant="link"
       .loading=${action.state === "sending"}
       ?disabled=${action.state === "sending"}
       @click=${action.print}
@@ -87,10 +87,6 @@ export class TillPaidScreen extends LitElement {
         --wt-foot-padding-bottom: calc(var(--wt-space-4) + var(--wt-space-1));
       }
 
-      :host([data-counter-paid]) [data-print-payment-slip] {
-        --wt-action-border-color: transparent;
-      }
-
       :host([data-counter-paid]) slot:not(.given) + wt-amount-block {
         padding-block-start: var(--wt-space-2);
       }
@@ -145,10 +141,11 @@ export class TillPaidScreen extends LitElement {
       .slip {
         display: grid;
         justify-items: center;
+        margin-block-start: calc(var(--wt-space-1) / 2);
       }
 
       .slip-printed {
-        margin: 0;
+        margin: calc(var(--wt-space-1) / 2) 0 0;
         text-align: center;
         display: grid;
         place-items: center;
@@ -175,12 +172,10 @@ export class TillPaidScreen extends LitElement {
           inset-block-start: 0;
         }
 
-        /* The slip sits beside the buttons, not under them, or the foot leaves the result too little
-           height. The lines above the buttons take whole rows, so the slip centres on the buttons'
-           row alone. */
-        wt-foot-button-bar:has(> [slot="link"])::part(footer) {
-          grid-template-columns: minmax(0, 1fr) fit-content(calc((100% - var(--wt-space-2)) / 3));
-          align-items: center;
+        .slip,
+        .slip-printed {
+          --wt-tap-min: calc(var(--wt-space-6) + var(--wt-space-1));
+          --wt-action-padding: 0;
         }
 
         .form-message,
@@ -273,6 +268,7 @@ export class TillPaidScreen extends LitElement {
             </wt-amount-block>
           </div>
           <slot name="receipt"></slot>
+          ${slipLink(this.slip)}
         </div>
         <slot></slot>
       </div>
@@ -306,7 +302,6 @@ export class TillPaidScreen extends LitElement {
                 >${this.backToTable}</wt-button
               >`,
         )}
-        ${slipLink(this.slip)}
       </wt-foot-button-bar>
     </wt-full-screen-panel>`;
   }

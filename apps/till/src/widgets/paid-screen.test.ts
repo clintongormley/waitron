@@ -103,38 +103,41 @@ async function inPhoneFont(el: TillPaidScreen): Promise<void> {
 const footer = (el: TillPaidScreen) =>
   root(el).querySelector("wt-foot-button-bar")!.shadowRoot!.querySelector("footer")!;
 
-/** A third of the foot's row after the gap: the slip column's widest. */
-function thirdOfFoot(el: TillPaidScreen): number {
-  const style = getComputedStyle(footer(el));
-  const inner =
-    footer(el).getBoundingClientRect().width -
-    parseFloat(style.paddingLeft) -
-    parseFloat(style.paddingRight);
-  return (inner - parseFloat(style.columnGap)) / 3;
-}
-
-/** Where the slip link sits against the foot's buttons and its refusal line, if one shows. */
+/** Where the slip sits: in the result under its receipt line, outside its status, never the foot. */
 function slipPlacement(el: TillPaidScreen) {
-  const slip = root(el).querySelector(".slip, .slip-printed")!.getBoundingClientRect();
-  const buttons = [...root(el).querySelectorAll("wt-foot-button-bar > wt-button")].map((button) =>
-    button.getBoundingClientRect(),
+  const slip = root(el).querySelector<HTMLElement>(".slip, .slip-printed")!;
+  const shown = (slip.querySelector("wt-button") ?? slip).getBoundingClientRect();
+  const result = root(el).querySelector<HTMLElement>(".result")!;
+  const receipt = root(el).querySelector<HTMLSlotElement>('slot[name="receipt"]')!;
+  const above = [status(el), ...receipt.assignedElements()].map(
+    (line) => line.getBoundingClientRect().bottom,
   );
-  const row = {
-    top: Math.min(...buttons.map((box) => box.top)),
-    bottom: Math.max(...buttons.map((box) => box.bottom)),
-  };
-  const refusal = (
-    root(el).querySelector(".form-message") ?? el.querySelector('[slot="message"]')
-  )?.getBoundingClientRect();
-  const middle = (box: { top: number; bottom: number }) => (box.top + box.bottom) / 2;
+  const foot = root(el).querySelector("wt-foot-button-bar")!;
+  const middle = (box: { left: number; right: number }) => (box.left + box.right) / 2;
   return {
-    belowRefusal: refusal === undefined || slip.top >= refusal.bottom,
-    withinRow: slip.top >= row.top && slip.bottom <= row.bottom,
-    centredOnRow: Math.abs(middle(slip) - middle(row)) <= 1,
+    inResult: slip.parentElement === result,
+    afterReceipt: Boolean(receipt.compareDocumentPosition(slip) & Node.DOCUMENT_POSITION_FOLLOWING),
+    outsideStatus: !status(el).contains(slip),
+    underReceipt: shown.top >= Math.max(...above),
+    centred: Math.abs(middle(shown) - middle(result.getBoundingClientRect())) <= 1,
+    aboveFoot: slip.getBoundingClientRect().bottom <= foot.getBoundingClientRect().top,
+    footButtonsOnly: [...foot.children].every((child) =>
+      child.matches(
+        "wt-button[data-pay-next], wt-button[data-pay-rest], wt-button[data-pay-close], .form-message, slot[name='message']",
+      ),
+    ),
   };
 }
 
-const PLACED = { belowRefusal: true, withinRow: true, centredOnRow: true };
+const PLACED = {
+  inResult: true,
+  afterReceipt: true,
+  outsideStatus: true,
+  underReceipt: true,
+  centred: true,
+  aboveFoot: true,
+  footButtonsOnly: true,
+};
 
 function deepActive(): Element | null {
   let focused = document.activeElement;
@@ -290,7 +293,7 @@ describe("till-paid-screen", () => {
       .toEqual(["data-pay-rest", "data-pay-close", "data-pay-next"]);
   });
 
-  it("in the docked Counter pane, keeps the slip link to a third of the foot in Spanish with three actions and a refusal, centred on the buttons below the refusal", async () => {
+  it("in the docked Counter pane in Spanish with three actions and a refusal, puts the slip link in the result under the receipt line, as short as a sideways tap, and the refusal above the buttons", async () => {
     await pageAt(1000, 450);
     onTestFinished(resetPage);
     setLocale("es");
@@ -314,8 +317,14 @@ describe("till-paid-screen", () => {
     await inPhoneFont(el);
     expect(footer(el).getBoundingClientRect().width).toBe(420);
     const box = (selector: string) => root(el).querySelector(selector)!.getBoundingClientRect();
-    await expect.poll(() => box(".slip").top).toBeLessThan(box("[data-pay-next]").bottom);
-    expect(box(".slip").width).toBeLessThanOrEqual(thirdOfFoot(el) + 0.5);
+    await expect.poll(() => box(".slip").bottom).toBeLessThanOrEqual(box("wt-foot-button-bar").top);
+    expect([box(".slip").left >= 0, box(".slip").right <= 420]).toEqual([true, true]);
+    expect(slipButton(el)!.getBoundingClientRect().height).toBe(36);
+    expect(box(".form-message").bottom).toBeLessThanOrEqual(
+      Math.min(
+        ...["[data-pay-next]", "[data-pay-rest]", "[data-pay-close]"].map((at) => box(at).top),
+      ),
+    );
     expect(slipPlacement(el)).toEqual(PLACED);
   });
 
@@ -323,7 +332,7 @@ describe("till-paid-screen", () => {
     ["", false],
     [", with a refusal above them", true],
   ] as const)(
-    "on a landscape phone in Spanish%s, keeps Pay the rest's words together on its first line beside two more actions and the slip, centred on them",
+    "on a landscape phone in Spanish%s, keeps Pay the rest's words together on its first line beside two more actions, with the slip link in the result's column",
     async (_, refused) => {
       await pageAt(844, 390);
       onTestFinished(resetPage);
@@ -353,50 +362,40 @@ describe("till-paid-screen", () => {
       words.setStart(label, label.data.indexOf("Cobrar"));
       words.setEnd(label, label.data.indexOf("·") + 1);
       expect(new Set([...words.getClientRects()].map((line) => Math.round(line.top))).size).toBe(1);
+      const back = root(el).querySelector("[data-pay-close]")!;
+      expect(back.getBoundingClientRect().top).toBe(next.getBoundingClientRect().top);
       const slip = root(el).querySelector(".slip")!.getBoundingClientRect();
-      expect(slip.left).toBeGreaterThanOrEqual(next.getBoundingClientRect().right);
-      expect(slip.top).toBeLessThan(next.getBoundingClientRect().bottom);
+      const list = root(el).querySelector<HTMLSlotElement>("slot:not([name])")!;
+      expect(slip.right).toBeLessThanOrEqual(
+        list.assignedElements()[0]!.getBoundingClientRect().left,
+      );
       expect(root(el).querySelector(".form-message") !== null).toBe(refused);
       expect(slipPlacement(el)).toEqual(PLACED);
     },
   );
 
   it.each([
-    [
-      "not yet printed",
-      "only its print button's width",
-      undefined,
-      (el: TillPaidScreen) => slipButton(el)!.getBoundingClientRect().width,
-    ],
-    [
-      "failed",
-      "only its print button's width",
-      "failed",
-      (el: TillPaidScreen) => slipButton(el)!.getBoundingClientRect().width,
-    ],
+    ["not yet printed", undefined],
+    ["failed", "failed"],
   ] as const)(
-    "on a landscape phone, gives the slip link (%s) %s and the buttons the rest",
-    async (_, __, state, width) => {
+    "on a landscape phone, gives the buttons the whole foot row and the slip link (%s) a shorter tap in the result",
+    async (_, state) => {
       await pageAt(844, 390);
       onTestFinished(resetPage);
       const el = await mount({ payRest: "Pay the rest", slip: { print: () => {}, state } });
       const box = (selector: string) => root(el).querySelector(selector)!.getBoundingClientRect();
       await expect.poll(() => box("[data-pay-next]").top - box("[data-pay-rest]").top).toBe(0);
       const style = getComputedStyle(footer(el));
-      expect(box(".slip").left - box("[data-pay-next]").right).toBeCloseTo(
-        parseFloat(style.columnGap),
-        0,
-      );
-      expect(box(".slip").width).toBeCloseTo(width(el), 0);
-      expect(box(".slip").right).toBeCloseTo(
-        footer(el).getBoundingClientRect().right - parseFloat(style.paddingRight),
-        0,
-      );
+      const inner = footer(el).getBoundingClientRect();
+      const buttons = ["[data-pay-rest]", "[data-pay-close]", "[data-pay-next]"].map(box);
+      expect(buttons[0]!.left).toBeCloseTo(inner.left + parseFloat(style.paddingLeft), 0);
+      expect(buttons[2]!.right).toBeCloseTo(inner.right - parseFloat(style.paddingRight), 0);
+      expect(slipButton(el)!.getBoundingClientRect().height).toBe(36);
       expect(slipPlacement(el)).toEqual(PLACED);
     },
   );
 
-  it("on a landscape phone, gives a host's message its own row above the buttons, and the slip link sits on the buttons", async () => {
+  it("on a landscape phone, gives a host's message its own row above the buttons, and the slip link stays in the result", async () => {
     await pageAt(844, 390);
     onTestFinished(resetPage);
     const el = await mount(
@@ -426,7 +425,7 @@ describe("till-paid-screen", () => {
     ["en", "Bar printer"],
     ["es", "Barra"],
   ] as const)(
-    "on a landscape phone in %s, keeps the result whole below the top bar with a failed slip and a refusal in the foot, however far the list scrolls",
+    "on a landscape phone in %s, keeps the result whole below the top bar with a failed slip in it and a refusal in the foot, however far the list scrolls",
     async (locale, printer) => {
       await pageAt(844, 390);
       onTestFinished(resetPage);
@@ -465,25 +464,26 @@ describe("till-paid-screen", () => {
         }
       };
       expectWhole();
-      const [next, back, slip] = ["[data-pay-next]", "[data-pay-close]", ".slip"].map((selector) =>
+      const [next, back] = ["[data-pay-next]", "[data-pay-close]"].map((selector) =>
         root(el).querySelector(selector)!.getBoundingClientRect(),
       );
       const refusal = root(el).querySelector(".form-message")!.getBoundingClientRect();
-      expect([slip!.left >= back!.right, refusal.bottom <= next!.top]).toEqual([true, true]);
-      const row = {
-        top: Math.min(next!.top, back!.top),
-        bottom: Math.max(next!.bottom, back!.bottom),
-      };
-      const middle = (box: { top: number; bottom: number }) => (box.top + box.bottom) / 2;
-      expect({
-        belowRefusal: slip!.top >= refusal.bottom,
-        withinRow: slip!.top >= row.top && slip!.bottom <= row.bottom,
-        centredOnRow: Math.abs(middle(slip!) - middle(row)) <= 1,
-      }).toEqual({ belowRefusal: true, withinRow: true, centredOnRow: true });
+      expect(refusal.bottom).toBeLessThanOrEqual(Math.min(next!.top, back!.top));
+      expect(slipPlacement(el)).toEqual(PLACED);
       await scrollToEnd(el);
       expectWhole();
     },
   );
+
+  it("puts the slip link under what the host gives as the receipt", async () => {
+    const el = await mount(
+      { slip: { print: () => {} } },
+      `<p slot="receipt" data-receipt>The receipt could not print.</p>`,
+    );
+    const receipt = el.querySelector("[data-receipt]")!.getBoundingClientRect();
+    expect(slipButton(el)!.getBoundingClientRect().top).toBeGreaterThanOrEqual(receipt.bottom);
+    expect(slipPlacement(el)).toEqual(PLACED);
+  });
 
   it("shows no change line and no Next when none is given", async () => {
     const el = await mount({ next: null });
@@ -501,7 +501,10 @@ describe("till-paid-screen", () => {
     const slip: PaymentSlipAction = { print: () => printed.push("slip") };
     const el = await mount({ slip });
     expect(text(slipButton(el))).toBe("Print payment slip");
-    expect(text(root(el).querySelector('[slot="link"]'))).toBe("Print payment slip");
+    expect(slipButton(el)!.variant).toBe("link");
+    expect(slipPlacement(el)).toEqual(PLACED);
+    expect(slipButton(el)!.getBoundingClientRect().height).toBe(44);
+    expect(getComputedStyle(root(el).querySelector(".slip")!).marginTop).toBe("2px");
     slipButton(el)!.shadowRoot!.querySelector("button")!.click();
     expect(printed).toEqual(["slip"]);
 
@@ -510,6 +513,7 @@ describe("till-paid-screen", () => {
     expect(slipButton(el)).toBeNull();
     expect(root(el).querySelector("[data-paid-slip-printed] button")).toBeNull();
     expect(text(root(el).querySelector("[data-paid-slip-printed]"))).toBe("Slip printed");
+    expect(slipPlacement(el)).toEqual(PLACED);
     expect(getComputedStyle(root(el).querySelector("[data-paid-slip-printed]")!).color).toBe(
       tokenColour(root(el), "--wt-color-text-muted"),
     );
@@ -528,13 +532,14 @@ describe("till-paid-screen", () => {
       expect(alerts.map(text)).toEqual([refusal()]);
       const line = alerts[0]!;
       expect(line.classList.contains("form-message")).toBe(true);
-      expect(line.closest('[slot="link"]')).toBeNull();
+      expect(line.closest(".result")).toBeNull();
       expect(line.parentElement!.localName).toBe("wt-foot-button-bar");
       expect(getComputedStyle(line).textAlign).toBe("start");
       expect(getComputedStyle(line).color).toBe(tokenColour(root(el), "--wt-color-danger"));
       const next = root(el).querySelector("[data-pay-next]")!;
       expect(line.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(text(root(el).querySelector('[slot="link"]'))).toBe(link());
+      expect(text(root(el).querySelector(".result > .slip"))).toBe(link());
+      expect(slipPlacement(el)).toEqual(PLACED);
       expect(slipButton(el)!.disabled).toBe(false);
       slipButton(el)!.shadowRoot!.querySelector("button")!.click();
       expect(printed).toEqual(["slip"]);
@@ -562,7 +567,8 @@ describe("till-paid-screen", () => {
       ]);
       expect(alerts[0]!.classList.contains("form-message")).toBe(true);
       expect(alerts[0]!.parentElement!.localName).toBe("wt-foot-button-bar");
-      expect(text(root(el).querySelector('[slot="link"]'))).toBe(t("payment_slip.request"));
+      expect(text(root(el).querySelector(".result > .slip"))).toBe(t("payment_slip.request"));
+      expect(slipPlacement(el)).toEqual(PLACED);
     },
   );
 
@@ -579,7 +585,8 @@ describe("till-paid-screen", () => {
   it("offers no slip when the host gives none", async () => {
     const el = await mount();
     expect(slipButton(el)).toBeNull();
-    expect(root(el).querySelector('[slot="link"]')).toBeNull();
+    expect(root(el).querySelector(".slip, .slip-printed")).toBeNull();
+    expect(root(el).querySelector('wt-foot-button-bar > [slot="link"]')).toBeNull();
   });
 
   it("sends Next once, and back once from the top bar and once from Back to the table", async () => {
