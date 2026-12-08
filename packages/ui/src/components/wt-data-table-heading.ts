@@ -91,6 +91,7 @@ export const tableRefusalStyles = css`
 
   .table-rows {
     display: contents;
+    --wt-refusal-heading-size: 0px;
   }
 
   .table-rows[data-refusal] {
@@ -102,7 +103,7 @@ export const tableRefusalStyles = css`
 
   .table-rows[data-refusal] > slot::slotted(*) {
     align-self: start;
-    padding-block-start: var(--wt-refusal-heading-size, 0px);
+    padding-block-start: var(--wt-refusal-heading-size);
     --wt-floating-refusal-position: relative;
   }
 
@@ -112,6 +113,19 @@ export const tableRefusalStyles = css`
     grid-area: 1 / 1;
   }
 `;
+
+export function padTableScrollForHeading(root: ParentNode): void {
+  const scroll = root.querySelector<HTMLElement>(".scroll");
+  const head = root.querySelector("thead");
+  const headingHeight = head?.getBoundingClientRect().height ?? 0;
+  if (scroll) scroll.style.scrollPaddingBlockStart = head ? `${headingHeight}px` : "";
+  root
+    .querySelector<HTMLElement>(".table-rows")
+    ?.style.setProperty(
+      "--wt-refusal-heading-size",
+      `${headingHeight + (scroll?.clientTop ?? 0)}px`,
+    );
+}
 
 export function placeRowRefusal(event: Event): void {
   const slot = event.currentTarget as HTMLSlotElement;

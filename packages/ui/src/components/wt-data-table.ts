@@ -35,6 +35,7 @@ import {
 import {
   columnGroups,
   headingLabel,
+  padTableScrollForHeading,
   placeRowRefusal,
   tableHeadingStyles,
   tableRefusalStyles,
@@ -1006,7 +1007,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
   #widthsReleased = false;
   #observedScroll: Element | null = null;
   /** Keeps a revealed or focused row clear of the headings held over the top of the box. */
-  readonly #headObserver = new ResizeObserver(() => this.#padScroll());
+  readonly #headObserver = new ResizeObserver(() => padTableScrollForHeading(this.renderRoot));
   #observedHead: Element | null = null;
   #remembered: Set<string> | null = null;
 
@@ -1085,26 +1086,13 @@ export class WtDataTable<Row = unknown> extends LitElement {
     this.#narrowFrame = null;
   }
 
-  #padScroll(): void {
-    const scroll = this.renderRoot.querySelector<HTMLElement>(".scroll");
-    const head = this.renderRoot.querySelector("thead");
-    const headingHeight = head?.getBoundingClientRect().height ?? 0;
-    if (scroll) scroll.style.scrollPaddingBlockStart = head ? `${headingHeight}px` : "";
-    this.renderRoot
-      .querySelector<HTMLElement>(".table-rows")
-      ?.style.setProperty(
-        "--wt-refusal-heading-size",
-        `${headingHeight + (scroll?.clientTop ?? 0)}px`,
-      );
-  }
-
   #observeHead(): void {
     const head = this.renderRoot.querySelector("thead");
     if (head === this.#observedHead) return;
     this.#headObserver.disconnect();
     if (head) this.#headObserver.observe(head);
     this.#observedHead = head;
-    this.#padScroll();
+    padTableScrollForHeading(this.renderRoot);
   }
 
   #hasFilters(): boolean {
@@ -2605,7 +2593,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
     }
     if (closed.length > 0) this.#setOpen(closed, true);
     await this.updateComplete;
-    this.#padScroll();
+    padTableScrollForHeading(this.renderRoot);
     const tr = this.shadowRoot!.querySelector(`tr[data-row-key="${CSS.escape(key)}"]`);
     if (!tr) return;
     tr.scrollIntoView({ block: "nearest" });

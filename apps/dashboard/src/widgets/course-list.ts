@@ -122,6 +122,7 @@ export class CourseList extends LitElement {
     css`
       :host {
         display: block;
+        --wt-floating-refusal-offset: 0px;
       }
       thead th {
         padding: var(--wt-space-3) var(--wt-space-1);
