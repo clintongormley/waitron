@@ -30,7 +30,7 @@ const slips: [string, PaymentSlipAction | null][] = [
   ["with no slip", null],
   ["before the slip prints", { print: () => {} }],
   ["while the slip is sending", { print: () => {}, state: "sending" }],
-  ["once the slip printed", { print: () => {}, state: "queued" }],
+  ["once the slip is sent to the printer", { print: () => {}, state: "queued" }],
   ["when the slip could not print", { print: () => {}, state: "failed" }],
 ];
 

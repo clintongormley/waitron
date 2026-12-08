@@ -317,7 +317,7 @@ afterwards.
 
 What was taken and how, where the receipt went, and what is still owed on the table ("Bill 2 · Ana
 €21.90"), with "Pay Bill 2 · Ana" and "Back to Table 4". **"Print payment slip"** sits under the
-receipt line: only if the guest asks, it prints once and then reads "Slip printed", with no reprint, as decided on
+receipt line: only if the guest asks, it prints once and then reads "Slip sent to the printer", with no reprint, as decided on
 2026-11-19 (owner, 2026-11-26: "we need to be able to optionally 'print payment slip' after
 payments"). Paying never frees the table; Finish table does, from the table's menu.
 
@@ -618,7 +618,7 @@ right. A centred column near the top: a 56px filled circle with the check icon (
 a fixed pale and dark green; the build uses `--wt-color-success`), then what was taken as a sentence
 in 30px bold ("€80.52 by card"), and where the receipt went in muted 14px under it ("Receipt printed
 on Bar"). Under the receipt line, "Print payment slip" is a centred teal link (under the red receipt
-link when the receipt could not print). Once printed, the link becomes muted text, "Slip printed",
+link when the receipt could not print). Once sent, the link becomes muted text, "Slip sent to the printer",
 in its place, and does nothing. Then the facts as `k` 4's full-width list, a line above and a line
 under each row, 15px, the label muted at the left and the value at the right end: how it was paid
 ("Card · Reader 2"), any tip, and "Still to pay on Table 4" with "Bill 2 · Ana €21.90". On a part
@@ -1698,7 +1698,7 @@ How to read it:
 - **Paid**: one layout for every Paid screen, whole bill or part, given in full in §7.11: a
   `check` in a success-coloured circle, what was taken as a 30 bold sentence ("€80.52 by card"),
   where the receipt went with "Print payment slip" as a teal link under it that becomes muted
-  "Slip printed", `k` 4's rows of facts (muted label at the left, value at the right); the foot,
+  "Slip sent to the printer", `k` 4's rows of facts (muted label at the left, value at the right); the foot,
   buttons only: the next step in teal and an outlined "Back to Table 4".
 - **The full invoice** (`q` 4): today's labelled fields; under "Send the invoice", two joined
   buttons, Print it and Email it, the chosen one dark; teal "Use full invoice".
