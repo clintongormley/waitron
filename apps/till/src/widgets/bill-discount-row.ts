@@ -161,8 +161,9 @@ export function discountsUnder(
   const shown = view.discounts.flatMap((whole) => {
     if (whole.target.kind !== "line") return [];
     const share = lineDiscountShare(whole, lineIds);
-    const on = view.nameOf(whole.target.lineId) ?? "";
-    return share === null ? [] : [{ ...share, wholeTakes: whole.takes, on }];
+    if (share === null) return [];
+    const on = view.nameOf(whole.target.lineId) ?? view.nameOf(share.lineId) ?? "";
+    return [{ ...share, wholeTakes: whole.takes, on }];
   });
   if (shown.length === 0) return nothing;
   return html`${shown.map(({ discount, lineId, wholeTakes, on }) => {
@@ -283,8 +284,8 @@ export class TillBillDiscountRow extends LitElement {
   @property({ reflect: true }) form: "foot" | "dish" = "foot";
   /** Under a sent dish, whose words are muted. */
   @property({ type: Boolean, reflect: true }) quiet = false;
-  /** On a dish: the name of the dish or set menu the discount is on, though the row is one of its
-   * extras', which Remove's accessible name and the bar after it say. */
+  /** On a dish: the name of the line or set menu the discount is on, even where this row shows only
+   * part of it; Remove's accessible name and the bar after it say it. */
   @property() dishName = "";
   /** What the whole discount takes off, where the row shows only its share of it: Remove takes
    * the whole off, so its names say this. */
