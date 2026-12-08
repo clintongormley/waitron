@@ -22,9 +22,9 @@ afterEach(() => {
 
 it.each([
   ["en", "€20.80"],
-  ["es", "20,80 €"],
+  ["es", "20,80\u00a0€"],
 ])(
-  "on a handheld in %s, keeps a reader name of several words whole in the line under the payment taken",
+  "on a handheld in %s, words the line under the payment taken with the reader's last two words joined",
   async (locale, amount) => {
     setLocale(locale as "en" | "es");
     const { el } = await mountWidget<HTMLDivElement>("div", {});
@@ -40,7 +40,7 @@ it.each([
     expect(el.querySelector("[data-pay-taken-reader]")!.textContent!.trim()).toBe(
       t("bill_pay.taken_on_reader")
         .replace("{amount}", amount)
-        .replace("{reader}", "Garden Terrace Reader 2"),
+        .replace("{reader}", "Garden Terrace Reader\u00a02"),
     );
   },
 );

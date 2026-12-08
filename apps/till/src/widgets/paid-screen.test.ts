@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { html } from "lit";
 import { userEvent } from "vitest/browser";
+import { deepActive } from "../../test/cash-pay.js";
 import type { WtAmountBlock, WtButton, WtTopBar } from "@waitron/ui";
 import {
   cleanupWidgets,
@@ -139,12 +140,6 @@ const PLACED = {
   aboveFoot: true,
   footButtonsOnly: true,
 };
-
-function deepActive(): Element | null {
-  let focused = document.activeElement;
-  while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
-  return focused;
-}
 
 describe("till-paid-screen", () => {
   it("shows the top bar, the tick, what was paid, what the host places, then the foot", async () => {
@@ -524,12 +519,7 @@ describe("till-paid-screen", () => {
     const printed: string[] = [];
     const slip: PaymentSlipAction = { print: () => printed.push("slip") };
     const el = await mount({ slip });
-    const focused = () => {
-      let active: Element | null = document.activeElement;
-      while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-      return active;
-    };
-    const onSlip = () => focused()?.getRootNode() === slipButton(el)?.shadowRoot;
+    const onSlip = () => deepActive()?.getRootNode() === slipButton(el)?.shadowRoot;
     const show = async (state: PaymentSlipAction["state"]) => {
       el.slip = { ...slip, state };
       await el.updateComplete;
@@ -555,7 +545,7 @@ describe("till-paid-screen", () => {
     expect(onSlip()).toBe(true);
 
     await show("queued");
-    expect(focused()).toBe(root(el).querySelector("[data-paid-slip-printed]"));
+    expect(deepActive()).toBe(root(el).querySelector("[data-paid-slip-printed]"));
   });
 
   it("leaves focus where it is when the slip prints while focus is elsewhere", async () => {

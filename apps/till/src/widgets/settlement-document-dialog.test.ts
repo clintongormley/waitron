@@ -12,6 +12,7 @@ import {
 import type { PaymentSlipAction } from "./pay-equipment.js";
 import type { TillSettlementDocumentDialog } from "./settlement-document-dialog.js";
 import { invoiceOf } from "../../test/bill-pay-app.js";
+import { deepActive } from "../../test/cash-pay.js";
 import "./settlement-document-dialog.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
@@ -1427,17 +1428,12 @@ describe("Print payment slip", () => {
   }
   const slipButton = (el: TillSettlementDocumentDialog) =>
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-print-payment-slip]");
-  const focused = () => {
-    let active: Element | null = document.activeElement;
-    while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-    return active;
-  };
 
   it("keeps keyboard focus on Print payment slip while it sends and after it fails, then on the slip sent line, printing once a press", async () => {
     const printed: string[] = [];
     const slip: PaymentSlipAction = { print: () => printed.push("slip") };
     const el = await mountWithSlip(slip);
-    const onSlip = () => focused()?.getRootNode() === slipButton(el)?.shadowRoot;
+    const onSlip = () => deepActive()?.getRootNode() === slipButton(el)?.shadowRoot;
     const show = async (state: PaymentSlipAction["state"]) => {
       el.paymentSlip = { ...slip, state };
       await el.updateComplete;
@@ -1467,7 +1463,7 @@ describe("Print payment slip", () => {
     expect(slipButton(el)).toBeNull();
     const sent = el.shadowRoot!.querySelector("[data-payment-slip-queued]");
     expect(sent?.textContent?.trim()).toBe(t("payment_slip.queued"));
-    expect(focused()).toBe(sent);
+    expect(deepActive()).toBe(sent);
   });
 
   it("leaves focus where it is when the slip is sent while focus is elsewhere", async () => {
@@ -1477,10 +1473,10 @@ describe("Print payment slip", () => {
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-settlement-done]")!;
     await done.updateComplete;
     done.focus();
-    const before = focused();
+    const before = deepActive();
     el.paymentSlip = { ...slip, state: "queued" };
     await el.updateComplete;
     await measured();
-    expect(focused()).toBe(before);
+    expect(deepActive()).toBe(before);
   });
 });
