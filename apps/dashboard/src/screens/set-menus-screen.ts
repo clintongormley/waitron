@@ -418,7 +418,7 @@ export class SetMenusScreen extends LitElement {
       href: "/set-menus",
       parent: t("nav.set_menus"),
       trail: t("menus.set_menu_trail"),
-      title: html`<h1 tabindex="-1">${menu?.name ?? t("nav.set_menus")}</h1>`,
+      title: menu?.name ?? "",
       back: () => this.#open(null),
       help: menu
         ? html`<wt-help-tooltip

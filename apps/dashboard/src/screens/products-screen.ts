@@ -1,4 +1,3 @@
-import { FirstListRead } from "../widgets/first-list-read.js";
 import type { MenuSettingsAnswer } from "../api/menu-api.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -50,7 +49,6 @@ export class ProductsScreen extends LitElement {
     pageTitleStyles,
     titleRowStyles,
     productsAddActionStyles,
-    FirstListRead.styles,
     css`
       :host {
         display: block;
@@ -104,10 +102,6 @@ export class ProductsScreen extends LitElement {
   #restoreAddFocus: (() => void) | null = null;
   #linkedEditor: ProductsEditorAddress | null = null;
   #loading = false;
-  readonly #listRead = new FirstListRead(
-    this,
-    () => !this.productsLoaded && this.#tableReadError() === null,
-  );
   readonly #resumeInitialLoad = (): void => {
     if (!this.productsLoaded && this.initialLoadError !== null) void this.#load();
   };
@@ -573,12 +567,11 @@ export class ProductsScreen extends LitElement {
       ${
         readError !== null
           ? productsListLoadFeedback(readError, this.retrying, () => void this.#retryTable())
-          : tableHidden
-            ? this.#listRead.render()
-            : nothing
+          : nothing
       }
       <dashboard-product-browser
         .tableHidden=${tableHidden}
+        .tableLoading=${tableHidden && readError === null}
         .api=${this.api}
         .categoryId=${this.categoryId}
         @open-category=${(event: CustomEvent<{ categoryId: string | null }>) => {

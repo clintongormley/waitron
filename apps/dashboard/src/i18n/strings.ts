@@ -899,6 +899,7 @@ export const en = {
   "options.title": "Options",
   "options.description":
     "A choice the customer makes about a dish, such as how a steak is cooked or which milk. It goes to the kitchen with the dish and adds nothing to the bill. To charge for a choice, use",
+  "options.loading": "Loading options…",
   "options.load_error": "Options could not be loaded.",
   "options.help": "Use options for choices the kitchen needs to see that do not change the price.",
   "options.help_label": "About options",
@@ -935,6 +936,7 @@ export const en = {
   "extras.title": "Extras",
   "extras.description":
     "Products a customer can add to a dish, such as a side of chips or an extra shot. Each one goes on the bill as its own line, with its own price and VAT. For a free choice, such as how a steak is cooked, use",
+  "extras.loading": "Loading extras…",
   "extras.load_error": "Extras could not be loaded.",
   "extras.help": "Use extras to offer products that go on the bill with their own price and VAT.",
   "extras.help_label": "About extras",
@@ -2121,6 +2123,7 @@ export const en = {
   "products.view": "Products view",
   "products.view_list": "List",
   "products.view_tree": "Tree",
+  "products.loading": "Loading products…",
   "units.title": "Units",
   "units.description":
     "The units you sell by weight, volume or portion. A product without one is sold each.",
@@ -6258,6 +6261,7 @@ export const es: Record<StringKey, string> = {
   "options.title": "Opciones",
   "options.description":
     "Una elección que el cliente hace sobre un plato, como el punto de la carne o qué leche quiere. Va a cocina con el plato y no añade nada a la cuenta. Para cobrar por una elección, usa",
+  "options.loading": "Cargando opciones…",
   "options.load_error": "No se pudieron cargar las opciones.",
   "options.help":
     "Usa opciones para las elecciones que cocina necesita ver y que no cambian el precio.",
@@ -6294,6 +6298,7 @@ export const es: Record<StringKey, string> = {
   "extras.title": "Extras",
   "extras.description":
     "Productos que el cliente puede añadir a un plato, como una ración de patatas o una carga extra de café. Cada uno va en la cuenta como una línea propia, con su precio y su IVA. Para una elección sin coste, como el punto de la carne, usa",
+  "extras.loading": "Cargando extras…",
   "extras.load_error": "No se pudieron cargar los extras.",
   "extras.help":
     "Usa extras para ofrecer productos que van en la cuenta con su propio precio y su IVA.",
@@ -7512,6 +7517,7 @@ export const es: Record<StringKey, string> = {
   "products.view": "Vista de productos",
   "products.view_list": "Lista",
   "products.view_tree": "Árbol",
+  "products.loading": "Cargando productos…",
   "units.title": "Unidades",
   "units.description":
     "Las unidades que usas para vender por peso, volumen o porciones. Los productos sin unidad se venden de uno en uno.",

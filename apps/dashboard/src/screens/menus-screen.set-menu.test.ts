@@ -524,6 +524,7 @@ it("starts an ordinary menu's structure read while the menus list is still loadi
   try {
     const screen = await mount("/menus/menu/lunch/view/structure", client);
     expect(screen.shadowRoot?.querySelector("wt-tabs")?.value).toBe("structure");
+    expect(screen.shadowRoot?.querySelector("h1 wt-placeholder")).not.toBeNull();
     await vi.waitFor(() => expect(client.getMenuStructure).toHaveBeenCalledWith("lunch"));
     const shapes = () =>
       [...screen.shadowRoot!.querySelectorAll(".read-list-shapes")].filter((element) =>

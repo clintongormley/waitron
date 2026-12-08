@@ -185,7 +185,7 @@ async function mount(
     kind,
   });
   const testId = kind === "extras" ? "extra-lists" : "option-lists";
-  await vi.waitFor(() => expect(table(el, testId)).not.toBeNull());
+  await vi.waitFor(() => expect(table(el, testId)?.loading).toBe(false));
   return el;
 }
 
@@ -199,6 +199,7 @@ type Table = HTMLElement & {
     filter?: unknown;
   }[];
   searchable: boolean;
+  loading: boolean;
   searchLabel: string;
   noMatchesMessage: string;
   filterSearchPlaceholder: string;
@@ -1283,7 +1284,7 @@ async function mountExtrasWithLeaveGuard(client = extraProductApi()) {
   });
   onTestFinished(() => guard.dispose());
   const el = app.shadowRoot!.querySelector("dashboard-modifiers-screen")!;
-  await vi.waitFor(() => expect(table(el, "extra-lists")).not.toBeNull());
+  await vi.waitFor(() => expect(table(el, "extra-lists")?.loading).toBe(false));
   return el;
 }
 
@@ -1858,6 +1859,23 @@ describe("after a retry, while the content languages are still being read", () =
     },
   );
 });
+
+it.each(["extras", "options"] as const)(
+  "keeps %s search and Add visible while the list loads",
+  async (kind) => {
+    const read = kind === "extras" ? "listExtraLists" : "listOptionLists";
+    const { el } = await mountWidget<ModifiersScreen>("dashboard-modifiers-screen", {
+      api: api({ [read]: () => new Promise(() => {}) }),
+      kind,
+    });
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    expect(table.checkVisibility() && table.loading && table.searchable).toBe(true);
+    const add = el.shadowRoot!.querySelector(
+      ".heading wt-button",
+    ) as HTMLElementTagNameMap["wt-button"];
+    expect(add.checkVisibility() && add.disabled).toBe(true);
+  },
+);
 
 describe("after the server comes back", () => {
   const down = { code: "connection.failed" };

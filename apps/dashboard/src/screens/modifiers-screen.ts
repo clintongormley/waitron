@@ -1,4 +1,3 @@
-import { FirstListRead } from "../widgets/first-list-read.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
@@ -73,7 +72,6 @@ type Target = { kind: Kind; id: string; name: string; active: boolean };
 export class ModifiersScreen extends LitElement {
   static override styles = [
     baseStyles,
-    FirstListRead.styles,
     pageTitleStyles,
     titleRowStyles,
     css`
@@ -154,7 +152,6 @@ export class ModifiersScreen extends LitElement {
   @state() private error: string | null = null;
   /** A null `value` is a create. */
   @state() private editing: { kind: Kind; value: ModifierList | null } | null = null;
-  readonly #listRead = new FirstListRead(this, () => this.loading);
   @state() private busy = false;
   @state() private fieldErrors: Record<string, string> = {};
   @state() private deleting: Target | null = null;
@@ -721,7 +718,7 @@ export class ModifiersScreen extends LitElement {
     return html`<wt-button
       data-test=${`add-${row}-list`}
       variant=${this.locales ? "primary" : "secondary"}
-      .disabled=${!this.locales}
+      .disabled=${this.loading || !this.locales}
       @click=${() => this.#edit(kind, null)}
       >${t(`${kind}.add`)}</wt-button
     >`;
@@ -729,6 +726,8 @@ export class ModifiersScreen extends LitElement {
   #renderTable(kind: Kind) {
     const row = kind === "extras" ? "extra" : "option";
     return html`<wt-data-table
+      .loading=${this.loading}
+      loadingMessage=${t(`${kind}.loading`)}
       noMatchesMessage=${tableNoMatches()}
       filterSearchPlaceholder=${t("categories.combobox_search")}
       filterNoResultsLabel=${t("categories.combobox_no_results")}
@@ -766,7 +765,6 @@ export class ModifiersScreen extends LitElement {
     const editing = this.editing;
     const kind = this.kind;
     const other = kind === "extras" ? "options" : "extras";
-    const loaded = !this.loading && !this.loadError;
     return html`<div class="heading">
         <div class="title">
           <h1>${t(`${kind}.title`)}</h1>
@@ -778,13 +776,12 @@ export class ModifiersScreen extends LitElement {
             >${t(`${kind}.help`)}</wt-help-tooltip
           >
         </div>
-        ${loaded ? this.#renderAdd(kind) : nothing}
+        ${this.loadError ? nothing : this.#renderAdd(kind)}
       </div>
       <p class="description">
         ${t(`${kind}.description`)} <a href=${`/${other}`}>${t(`${other}.title`)}</a>.
       </p>
       ${this.unavailableList ? html`<wt-notice duration="0">${t("modifiers.list_unavailable")}</wt-notice>` : nothing}
-      ${this.loading ? this.#listRead.render() : nothing}
       ${
         this.loadError
           ? html`<p class="error" role="alert" data-test="load-error">${t(`${kind}.load_error`)}</p>
@@ -793,7 +790,7 @@ export class ModifiersScreen extends LitElement {
               >`
           : nothing
       }
-      ${loaded ? this.#renderTable(kind) : nothing}
+      ${this.loadError ? nothing : this.#renderTable(kind)}
       <dashboard-extra-list-form
         .open=${editing?.kind === "extras"}
         .value=${editing?.kind === "extras" ? (editing.value as ExtraList | null) : null}
