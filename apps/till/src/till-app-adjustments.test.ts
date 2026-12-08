@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { CancellationRead } from "./api/line-cancel-types.js";
 import type { TillSentOrders } from "./widgets/sent-orders.js";
+import type { TillBillDiscountRow } from "./widgets/bill-discount-row.js";
 import type { TillCancelSheet } from "./widgets/cancel-sheet.js";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import {
@@ -6127,7 +6128,7 @@ describe("A1762 two sent Croquettes, one made free", () => {
   });
   const free: PartyBill["discounts"][number] = {
     id: "d-free",
-    lineIds: ["line-1"],
+    lines: [{ lineId: "line-1", takes: "3.33" }],
     target: { kind: "line", lineId: "line-1" },
     action: "comp",
     percentBp: null,
@@ -6210,6 +6211,37 @@ describe("A1762 two sent Croquettes, one made free", () => {
       submissionId: expect.any(String),
     });
     await expect.poll(() => sheet(el)).toBeNull();
+  });
+
+  it("draws a 10% given to both portions as each row's own share once one is made free", async () => {
+    const tenPercent: PartyBill["discounts"][number] = {
+      ...free,
+      id: "d-ten",
+      lines: [
+        { lineId: "line-1", takes: "0.33" },
+        { lineId: "line-2", takes: "0.34" },
+      ],
+      action: "discount_percent",
+      percentBp: 1000,
+      takes: "0.67",
+      reasonName: "Regular",
+    };
+    const { el } = await openPair({
+      getPartyBills: vi.fn().mockResolvedValue([{ ...halfFree, discounts: [tenPercent, free] }]),
+    });
+    const shares = (lineId: string) =>
+      [
+        ...sentPanel(el)
+          .shadowRoot!.querySelector(`[data-sent-row="${lineId}"]`)!
+          .closest("li")!
+          .querySelectorAll<TillBillDiscountRow>("till-bill-discount-row"),
+      ]
+        .filter((row) => row.discount.id === "d-ten")
+        .map((row) => row.discount.takes);
+
+    expect(drawnRows(el)).toEqual(["line-1", "line-2"]);
+    expect(shares("line-1")).toEqual(["0.33"]);
+    expect(shares("line-2")).toEqual(["0.34"]);
   });
 
   it("Cancel… on the other row asks the box what cancelling that one portion takes", async () => {

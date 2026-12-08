@@ -528,14 +528,24 @@ describe("what the bill loses", () => {
     ).toBeUndefined();
   });
   it("a dish holding a held discount has no amount", () => {
-    const discounts: Pick<PendingDiscountView, "lineIds" | "target" | "percentBp">[] = [
-      { lineIds: ["dish-1"], target: { kind: "line", lineId: "dish-1" }, percentBp: null },
+    const discounts: Pick<PendingDiscountView, "lines" | "target" | "percentBp">[] = [
+      {
+        lines: [{ lineId: "dish-1", takes: "1.00" }],
+        target: { kind: "line", lineId: "dish-1" },
+        percentBp: null,
+      },
     ];
     expect(amount({ discounts }, "3")).toBeUndefined();
   });
   it("a dish holding a discount given on it and another line together, named by the other, has no amount", () => {
-    const discounts: Pick<PendingDiscountView, "lineIds" | "target">[] = [
-      { lineIds: ["dish-0", "dish-1"], target: { kind: "line", lineId: "dish-0" } },
+    const discounts: Pick<PendingDiscountView, "lines" | "target">[] = [
+      {
+        lines: [
+          { lineId: "dish-0", takes: "1.00" },
+          { lineId: "dish-1", takes: "1.00" },
+        ],
+        target: { kind: "line", lineId: "dish-0" },
+      },
     ];
     expect(amount({}, "3")).toBe("€10.00");
     expect(amount({ discounts }, "3")).toBeUndefined();
@@ -544,14 +554,14 @@ describe("what the bill loses", () => {
     expect(amount({ setMenuDishes: new Map([["dish-1", {}]]) }, "3")).toBeUndefined();
   });
   it("a bill with a whole-bill percentage discount has no amount", () => {
-    const discounts: Pick<PendingDiscountView, "lineIds" | "target" | "percentBp">[] = [
-      { lineIds: [], target: { kind: "bill" }, percentBp: 1000 },
+    const discounts: Pick<PendingDiscountView, "lines" | "target" | "percentBp">[] = [
+      { lines: [], target: { kind: "bill" }, percentBp: 1000 },
     ];
     expect(amount({ discounts }, "3")).toBeUndefined();
   });
   it("a bill with a whole-bill fixed-amount discount has no amount", () => {
-    const discounts: Pick<PendingDiscountView, "lineIds" | "target" | "percentBp">[] = [
-      { lineIds: [], target: { kind: "bill" }, percentBp: null },
+    const discounts: Pick<PendingDiscountView, "lines" | "target" | "percentBp">[] = [
+      { lines: [], target: { kind: "bill" }, percentBp: null },
     ];
     expect(amount({ discounts }, "3")).toBeUndefined();
   });

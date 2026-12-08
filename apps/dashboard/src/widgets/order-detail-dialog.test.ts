@@ -687,7 +687,7 @@ it("shows the old unit price only when it differs from the charged price", async
 
 const heldDiscount: OrderDetailDto["discounts"][number] = {
   id: "discount-1",
-  lineIds: [],
+  lines: [],
   target: { kind: "bill" },
   action: "discount_percent",
   percentBp: 1000,
@@ -717,7 +717,7 @@ const heldComp: OrderDetailDto["discounts"][number] = {
   ...heldDiscount,
   id: "discount-2",
   target: { kind: "line", lineId: "line-1" },
-  lineIds: ["line-1"],
+  lines: [{ lineId: "line-1", takes: "4.50" }],
   action: "comp",
   percentBp: null,
   takes: "4.50",

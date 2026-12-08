@@ -381,7 +381,7 @@ describe("A803 portion grouping: sent rows", () => {
   describe("portions holding different discounts (A1762)", () => {
     const free = (id: string, lineIds: string[]): PendingDiscountView => ({
       id,
-      lineIds,
+      lines: lineIds.map((lineId) => ({ lineId, takes: "9.50" })),
       target: { kind: "line", lineId: lineIds[0]! },
       action: "comp",
       percentBp: null,

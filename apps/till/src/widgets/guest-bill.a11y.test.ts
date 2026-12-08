@@ -47,7 +47,7 @@ const source: GuestBillSource = {
   discounts: [
     {
       id: "d1",
-      lineIds: ["b1"],
+      lines: [{ lineId: "b1", takes: "1.45" }],
       target: { kind: "line", lineId: "b1" },
       action: "discount_percent",
       percentBp: 1000,

@@ -199,7 +199,7 @@ export function heldDiscountIds(
 ): string[] {
   const own = new Set([dish.lineId, ...dish.extras.map(({ lineId }) => lineId)]);
   return discounts
-    .filter(({ lineIds }) => lineIds.some((id) => own.has(id)))
+    .filter(({ lines }) => lines.some(({ lineId }) => own.has(lineId)))
     .map(({ id }) => id)
     .sort();
 }

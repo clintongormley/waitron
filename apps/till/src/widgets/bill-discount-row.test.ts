@@ -16,7 +16,7 @@ import { cleanupWidgets, tokenColour } from "./test-helpers.js";
 
 const tenPercent: PendingDiscountView = {
   id: "d-10",
-  lineIds: [],
+  lines: [],
   target: { kind: "bill" },
   action: "discount_percent",
   percentBp: 1000,
@@ -38,7 +38,7 @@ const burgerShare: PendingDiscountView = {
   ...tenEuros,
   id: "d-share",
   target: { kind: "line", lineId: "burger" },
-  lineIds: ["burger"],
+  lines: [{ lineId: "burger", takes: "1.20" }],
   amount: "1.20",
   takes: "1.20",
   origin: "bill_share",
@@ -251,6 +251,31 @@ describe("under a dish", () => {
     });
   });
 
+  it("draws a discount split across rows with only the share on each row's lines, and whole under a row holding all of them", async () => {
+    const both: PendingDiscountView = {
+      ...burgerShare,
+      id: "d-both",
+      origin: "given",
+      action: "discount_percent",
+      percentBp: 1000,
+      amount: null,
+      target: { kind: "line", lineId: "p1" },
+      lines: [
+        { lineId: "p1", takes: "0.33" },
+        { lineId: "p2", takes: "0.34" },
+      ],
+      takes: "0.66",
+    };
+    const amounts = async (lineIds: string[]) =>
+      (await drawn(discountsUnder(view([both]), lineIds, true))).map((row) =>
+        text(row, "[data-discount-amount]"),
+      );
+
+    expect(await amounts(["p1"])).toEqual(["−€0.33"]);
+    expect(await amounts(["p2"])).toEqual(["−€0.34"]);
+    expect(await amounts(["p1", "p2"])).toEqual(["−€0.66"]);
+  });
+
   it("labels a dish's own discount by its value, as the foot labels one, and a moved share Discount; Remove names the dish", async () => {
     const own = (over: Partial<PendingDiscountView>): PendingDiscountView => ({
       ...burgerShare,
@@ -302,7 +327,7 @@ describe("under a dish", () => {
               ...free,
               id: "d-olives",
               target: { kind: "line", lineId: "olives" },
-              lineIds: ["olives"],
+              lines: [{ lineId: "olives", takes: "1.20" }],
             },
           ],
           { nameOf: (lineId) => ({ burger: "Burger", olives: "Olives" })[lineId] },

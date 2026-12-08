@@ -24,7 +24,7 @@ afterEach(cleanupWidgets);
 const onLine = (id: string, lineId: string, over: Partial<PendingDiscountView> = {}) =>
   ({
     id,
-    lineIds: [lineId],
+    lines: [{ lineId, takes: "0.30" }],
     target: { kind: "line", lineId },
     action: "discount_percent",
     percentBp: 1000,

@@ -775,7 +775,7 @@ describe("A1762 Pay for items: two Croquettes, one made free", () => {
   });
   const free = (lineIds: string[]): PendingDiscountView => ({
     id: "d1",
-    lineIds,
+    lines: lineIds.map((lineId) => ({ lineId, takes: "3.33" })),
     target: { kind: "line", lineId: lineIds[0]! },
     action: "comp",
     percentBp: null,

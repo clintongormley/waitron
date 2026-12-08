@@ -1252,7 +1252,7 @@ it("opens a held or served row of several dishes with its dishes under it, its a
 it("takes a tap on Remove of a discount under an opened served row of several dishes as Remove's, leaving the row open", async () => {
   const discount: PendingDiscountView = {
     id: "d-done",
-    lineIds: ["done"],
+    lines: [{ lineId: "done", takes: "1.00" }],
     target: { kind: "line", lineId: "done" },
     action: "discount_amount",
     percentBp: null,

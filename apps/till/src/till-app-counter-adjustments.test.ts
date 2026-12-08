@@ -2987,7 +2987,7 @@ describe("till-app: comping a stored counter order", () => {
     it("shows no amount while the Counter's order holds a whole-bill percentage discount", async () => {
       const discount: PendingDiscountView = {
         id: "d-1",
-        lineIds: [],
+        lines: [],
         target: { kind: "bill" },
         action: "discount_percent",
         percentBp: 1000,

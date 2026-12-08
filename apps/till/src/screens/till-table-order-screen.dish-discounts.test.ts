@@ -33,7 +33,7 @@ const lines: TabLine[] = [
 const onLine = (id: string, lineId: string, over: Partial<PendingDiscountView> = {}) =>
   ({
     id,
-    lineIds: [lineId],
+    lines: [{ lineId, takes: "0.95" }],
     target: { kind: "line", lineId },
     action: "discount_percent",
     percentBp: 1000,
@@ -76,12 +76,20 @@ it("draws a discount on either portion of a row of identical dishes under the di
   // Given on both portions together, so both hold the same discounts and stay one row; each names
   // the second portion as its target.
   const { el, fallback } = await fallbackWith([
-    onLine("d-burger", "burger-2", { lineIds: ["burger-1", "burger-2"] }),
+    onLine("d-burger", "burger-2", {
+      lines: [
+        { lineId: "burger-1", takes: "0.47" },
+        { lineId: "burger-2", takes: "0.48" },
+      ],
+    }),
     onLine("d-bacon", "bacon-2", {
       action: "comp",
       percentBp: null,
       takes: "1.50",
-      lineIds: ["bacon-1", "bacon-2"],
+      lines: [
+        { lineId: "bacon-1", takes: "0.75" },
+        { lineId: "bacon-2", takes: "0.75" },
+      ],
     }),
   ]);
 

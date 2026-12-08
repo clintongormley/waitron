@@ -56,7 +56,7 @@ describe("the question about an amount off a dish whose price changed, in Spanis
 
   const smallTreat: PendingDiscountView = {
     id: "d-half",
-    lineIds: [],
+    lines: [],
     target: { kind: "bill" },
     action: "discount_percent",
     percentBp: 5000,

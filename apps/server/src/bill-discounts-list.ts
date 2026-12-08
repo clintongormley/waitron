@@ -11,7 +11,7 @@ export function discountViewsOf(bill: HeldBill, worked: WorkedBill): PendingDisc
     const sum = (cents: number[]) => centsToDecimal(cents.reduce((all, one) => all + one, 0));
     return {
       id: first.id,
-      lineIds: [...new Set(rows.flatMap(({ lineId }) => (lineId === null ? [] : [lineId])))].sort(),
+      lines: linesOf(group.map(({ id, takes }) => ({ lineId: bill.held.get(id)!.lineId, takes }))),
       target: targetOf(first),
       action: first.action,
       percentBp: first.percentBp,
@@ -22,4 +22,14 @@ export function discountViewsOf(bill: HeldBill, worked: WorkedBill): PendingDisc
       reasonName: first.reasonName,
     };
   });
+}
+
+function linesOf(rows: { lineId: string | null; takes: number }[]): PendingDiscountView["lines"] {
+  const byLine = new Map<string, number>();
+  for (const { lineId, takes } of rows) {
+    if (lineId !== null) byLine.set(lineId, (byLine.get(lineId) ?? 0) + takes);
+  }
+  return [...byLine.keys()]
+    .sort()
+    .map((lineId) => ({ lineId, takes: centsToDecimal(byLine.get(lineId)!) }));
 }

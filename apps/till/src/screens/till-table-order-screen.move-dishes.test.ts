@@ -323,7 +323,7 @@ describe("A803 move dishes panel", () => {
   it("A1762: lists two Cañas, one made free, as two rows, so either can be moved", async () => {
     const free = (lineIds: string[]): PartyBill["discounts"][number] => ({
       id: "d1",
-      lineIds,
+      lines: lineIds.map((lineId) => ({ lineId, takes: "5.00" })),
       target: { kind: "line", lineId: lineIds[0]! },
       action: "comp",
       percentBp: null,
@@ -698,7 +698,7 @@ describe("A803 move dishes refresh:", () => {
     el.bills = twoBeers([
       {
         id: "d1",
-        lineIds: ["c1"],
+        lines: [{ lineId: "c1", takes: "5.00" }],
         target: { kind: "line", lineId: "c1" },
         action: "comp",
         percentBp: null,

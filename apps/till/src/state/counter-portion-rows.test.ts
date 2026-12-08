@@ -163,7 +163,7 @@ describe("A1208 counter rows: folding a retrieved order's portions", () => {
   it("A1762: keeps a portion made free as a row of its own, and two portions both made free as one", () => {
     const free = (id: string, lineIds: string[]): PendingDiscountView => ({
       id,
-      lineIds,
+      lines: lineIds.map((lineId) => ({ lineId, takes: "2.00" })),
       target: { kind: "line", lineId: lineIds[0]! },
       action: "comp",
       percentBp: null,

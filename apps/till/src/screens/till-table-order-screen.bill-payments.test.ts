@@ -203,7 +203,7 @@ describe("till-table-order-screen: the ways to pay part of a bill", () => {
           discounts: [
             {
               id: "d1",
-              lineIds: ["line-1"],
+              lines: [{ lineId: "line-1", takes: "3.33" }],
               target: { kind: "line", lineId: "line-1" },
               action: "comp",
               percentBp: null,

@@ -3,7 +3,7 @@ import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-course-heading.js";
-import type { PendingDiscountView } from "@waitron/shared";
+import { decimal, sumDecimals, type PendingDiscountView } from "@waitron/shared";
 import type { QuotedDiscount } from "../api/drafts-api.js";
 import { fill, t } from "../i18n/t.js";
 import { discountValueText, money } from "../state/discount-check-words.js";
@@ -147,7 +147,8 @@ export function dishAndExtraLineIds(
   return { dish: [...dishIds, ...unclaimed], extras, unclaimed };
 }
 
-/** The discounts on one of the lines `lineIds` names, each drawn under that line's row. One on a
+/** The discounts on one of the lines `lineIds` names, each drawn under that line's row: whole when
+ * the row holds every line it sits on, otherwise only what it takes on the row's lines. One on a
  * line in `extrasInRow`, an extra the row shows only as words, is labelled with that extra's name. */
 export function discountsUnder(
   view: BillDiscountsView | null,
@@ -156,12 +157,18 @@ export function discountsUnder(
   extrasInRow: readonly string[] = [],
 ): TemplateResult | typeof nothing {
   if (view === null) return nothing;
-  const shown = view.discounts.filter(
-    (discount) => discount.target.kind === "line" && lineIds.includes(discount.target.lineId),
-  );
+  const shown = view.discounts.flatMap((discount) => {
+    if (discount.target.kind !== "line") return [];
+    const target = discount.target.lineId;
+    const inRow = discount.lines.filter(({ lineId }) => lineIds.includes(lineId));
+    if (inRow.length === 0) return lineIds.includes(target) ? [{ discount, lineId: target }] : [];
+    if (inRow.length === discount.lines.length) return [{ discount, lineId: target }];
+    const share = sumDecimals(inRow.map(({ takes }) => decimal(takes)));
+    const lineId = inRow.some((line) => line.lineId === target) ? target : inRow[0]!.lineId;
+    return [{ discount: { ...discount, takes: share }, lineId }];
+  });
   if (shown.length === 0) return nothing;
-  return html`${shown.map((discount) => {
-    const lineId = discount.target.kind === "line" ? discount.target.lineId : "";
+  return html`${shown.map(({ discount, lineId }) => {
     const name = view.nameOf(lineId);
     const label =
       discount.origin === "bill_share" ? t("bill_discount.on_dish") : discountValueText(discount);

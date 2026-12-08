@@ -29,7 +29,7 @@ afterEach(cleanupWidgets);
 
 const tenPercent: PendingDiscountView = {
   id: "d-10",
-  lineIds: [],
+  lines: [],
   target: { kind: "bill" },
   action: "discount_percent",
   percentBp: 1000,
@@ -88,7 +88,7 @@ it("Remove under a table's dish sends that dish's own discount, drawn by its val
     ...tenPercent,
     id: "d-paella",
     target: { kind: "line", lineId: "line-1" },
-    lineIds: ["line-1"],
+    lines: [{ lineId: "line-1", takes: "4.00" }],
     takes: "4.00",
   };
   const api = stubApi({

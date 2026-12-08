@@ -226,7 +226,7 @@ function heldReads(bills: () => PartyBill[]) {
 it("keeps the box's discounted figure for the bill left while its own price is still to come", async () => {
   const tenPercent: PendingDiscountView = {
     id: "d-10",
-    lineIds: [],
+    lines: [],
     target: { kind: "bill" },
     action: "discount_percent",
     percentBp: 1000,

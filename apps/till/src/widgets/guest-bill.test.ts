@@ -62,7 +62,7 @@ const view = (over: Partial<GuestBillSource> = {}): GuestBillView =>
     discounts: [
       {
         id: "d-bill",
-        lineIds: [],
+        lines: [],
         target: { kind: "bill" },
         action: "discount_percent",
         percentBp: 1000,

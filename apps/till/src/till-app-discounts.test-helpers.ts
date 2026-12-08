@@ -23,7 +23,7 @@ export const refused = (...discounts: object[]) => ({
 /** `menuGone` as the bill holds it. */
 export const heldMenu: PendingDiscountView = {
   id: "d-50",
-  lineIds: [],
+  lines: [],
   target: { kind: "set_menu", lineId: "line-1" },
   action: "discount_percent",
   percentBp: 5000,

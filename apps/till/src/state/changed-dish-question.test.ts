@@ -17,7 +17,7 @@ const soup: ChangedDish = {
 };
 const smallTreat: PendingDiscountView = {
   id: "d-half",
-  lineIds: [],
+  lines: [],
   target: { kind: "bill" },
   action: "discount_percent",
   percentBp: 5000,
