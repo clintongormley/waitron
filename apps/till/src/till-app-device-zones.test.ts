@@ -21,6 +21,7 @@ import { liveReadFixture } from "../test/live-connection.js";
 import { deferred } from "../test/clock-app.js";
 import { billOptions, listPage } from "../test/find-bill-fixtures.js";
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
+import { NFC_EQUIPMENT } from "../test/equipment-nfc.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { TillApi } from "./api/client.js";
@@ -1429,6 +1430,19 @@ it("empty-scope Settings reaches zones without a selling screen", async () => {
     expect(el.shadowRoot!.querySelector("till-device-zones-dialog")).not.toBeNull(),
   );
   expect(api.getDeviceZones).toHaveBeenCalledTimes(2);
+});
+it("empty-scope Settings opens the device's equipment in its place", async () => {
+  const { el } = await mount(
+    { ...selection([], null), zones: [] },
+    { getDeviceEquipment: vi.fn().mockResolvedValue(NFC_EQUIPMENT) },
+  );
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-open-device-settings]")!);
+  await el.updateComplete;
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-settings-equipment]")!);
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("till-equipment-dialog")).not.toBeNull(),
+  );
+  expect(el.shadowRoot!.querySelector("[data-settings-equipment]")).toBeNull();
 });
 it("keeps the Spanish device Settings buttons apart at phone width", async () => {
   try {

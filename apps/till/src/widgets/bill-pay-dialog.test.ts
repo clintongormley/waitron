@@ -475,6 +475,40 @@ it("uses the venue's last machine on entry and requires a new pick if it disappe
   expect(button(el, "[data-pay-continue]").disabled).toBe(true);
 });
 
+it("records against the card machine picked after the box refused the machine", async () => {
+  const bank = { id: "bar", name: "Bar terminal", paysInto: "other" } as const;
+  const terrace = {
+    id: "terrace",
+    name: "Terrace terminal",
+    paysInto: "connected_account",
+  } as const;
+  const el = await mount({ quiet: true, way: "whole", handheld: true, takesManualCard: true });
+  el.otherCardMachines = [bank, terrace];
+  const confirmed = capture(el, "bill-pay-confirm");
+  await showCardQuote(el, "120.00");
+  await click(el, "[data-quiet-pay-manual]");
+  const picker = () => root(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox")!;
+  await type(el, "externalRef", "OP-18");
+  el.refusal = { code: "management.request_invalid", field: "otherCardMachineId" };
+  el.otherCardMachines = [bank, { ...terrace, id: "garden" }];
+  await el.updateComplete;
+  expect(button(el, "[data-pay-continue]").disabled).toBe(true);
+
+  picker().dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: bank.id }, bubbles: true, composed: true }),
+  );
+  await el.updateComplete;
+
+  expect(picker().value).toBe(bank.id);
+  expect(button(el, "[data-pay-continue]").disabled).toBe(false);
+  await click(el, "[data-pay-continue]");
+  expect(confirmed).toEqual([
+    expect.objectContaining({
+      manualCard: { entry: "manual", externalRef: "OP-18", otherCardMachineId: bank.id },
+    }),
+  ]);
+});
+
 it("explains why recording waits when the bill now needs a receipt choice", async () => {
   const el = await mount({
     quiet: true,

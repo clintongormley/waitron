@@ -715,3 +715,71 @@ it("Escape sends adjust-close, and nothing while a preview is out", async () => 
   await userEvent.keyboard("{Escape}");
   expect(events).toEqual(["adjust-close"]);
 });
+
+it("goes back to the reasons when the reason being used is no longer offered", async () => {
+  const { el } = await mount({ target: single });
+  await tap(el, '[data-reason="Regular"]');
+  expect(find(el, "[data-how-much]")).not.toBeNull();
+  el.reasons = reasons.filter((each) => each !== regular);
+  await settle(el);
+  expect(find(el, "[data-how-much]")).toBeNull();
+  expect(find(el, '[data-reason="Regular"]')).toBeNull();
+  expect(find(el, '[data-reason="Complaint"]')).not.toBeNull();
+});
+
+it("Free after a percentage asks the box about Free again", async () => {
+  const { el, previews } = await mount({ target: single });
+  await tap(el, '[data-reason="Complaint"]');
+  await answer(el, preview());
+  await tap(el, '[data-kind="percent"]');
+  await tap(el, '[data-quick="10"]');
+  await answer(el, preview({ reduction: "1.40" }));
+  await tap(el, '[data-kind="free"]');
+  expect(previews).toEqual([
+    { action: "comp", reasonId: "Complaint", note: null },
+    { action: "discount_percent", reasonId: "Complaint", note: null, percentBp: 1000 },
+    { action: "comp", reasonId: "Complaint", note: null },
+  ]);
+  expect(tile(el, '[data-kind="free"]').selected).toBe(true);
+});
+
+it("a key typed into the € field asks nothing, and Enter routed to its keypad asks", async () => {
+  const { el, previews } = await mount({ target: single });
+  await tap(el, '[data-reason="Regular"]');
+  await tap(el, '[data-kind="amount"]');
+  const field = find(el, 'wt-price-input[name="amount"]')!;
+  field.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "4", bubbles: true, composed: true, cancelable: true }),
+  );
+  await settle(el);
+  expect((field as unknown as { value: string }).value).toBe("4");
+  expect(previews).toEqual([]);
+  const pad = find(el, "till-numeric-pad")!;
+  pad.dispatchEvent(new CustomEvent("pad-enter", { bubbles: true, composed: true }));
+  await settle(el);
+  expect(previews).toEqual([
+    { action: "discount_amount", reasonId: "Regular", note: null, amount: "4" },
+  ]);
+});
+
+it("on a sent dish, Back and Escape do nothing while a one-tap preview is out, and work once it answers", async () => {
+  const { el, events } = await mount({ backLabel: "Croquettes" });
+  await tap(el, '[data-reason="Staff meal"]');
+  el.busy = true;
+  await settle(el);
+  await userEvent.click(page.elementLocator(sheet(el).shadowRoot!.querySelector(".back")!));
+  await userEvent.keyboard("{Escape}");
+  await settle(el);
+  expect(events).toEqual([]);
+  expect(find(el, '[data-reason="Staff meal"]')).not.toBeNull();
+  el.busy = false;
+  el.preview = preview({ billTotal: { before: "7.80", after: "0.00" } });
+  await settle(el);
+  expect(find(el, "[data-how-much]")).not.toBeNull();
+  await userEvent.click(page.elementLocator(sheet(el).shadowRoot!.querySelector(".back")!));
+  await settle(el);
+  expect(find(el, "[data-how-much]")).toBeNull();
+  await userEvent.click(page.elementLocator(sheet(el).shadowRoot!.querySelector(".back")!));
+  await userEvent.keyboard("{Escape}");
+  expect(events).toEqual(["adjust-back", "adjust-close"]);
+});

@@ -4,7 +4,8 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { DEFAULT_TIME_ZONE, newId, nowIso, withTransaction, diningTables } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedVenue, seedZone } from "@waitron/db/testing/seed.js";
+import { seedVenue, seedWorkingOrder, seedZone } from "@waitron/db/testing/seed.js";
+import { getBooking } from "./bookings.js";
 import { BOOKINGS_FLOOR_ANNOTATIONS } from "./floor.js";
 import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
 import "./errors.js";
@@ -34,21 +35,23 @@ async function makeTable(label: string): Promise<string> {
   return row.rows[0]!.id;
 }
 
-/** Insert a booking row directly — this read test only needs rows in the table. */
+/** Insert a booking row directly: Ana, a party of 2, booked unless `status` says otherwise. */
 async function insertBooking(fields: {
   tableId: string | null;
   date: string;
   time: string;
   status?: string;
-}): Promise<void> {
+}): Promise<string> {
+  const id = newId();
   await withTransaction(db, async (tx) => {
     const personId = await seedPerson(tx, { id: "booking-reader" });
     await tx.execute(sql`
       insert into bookings
         (id, created_at, table_id, booking_date, booking_time, party_size, contact_name, created_by, status)
       values
-        (${newId()}, ${nowIso()}, ${fields.tableId}, ${fields.date}, ${fields.time}, 2, 'Ana', ${personId}, ${fields.status ?? "booked"})`);
+        (${id}, ${nowIso()}, ${fields.tableId}, ${fields.date}, ${fields.time}, 2, 'Ana', ${personId}, ${fields.status ?? "booked"})`);
   });
+  return id;
 }
 
 function annotate(
@@ -244,5 +247,73 @@ describe("booking for seating", () => {
       BOOKINGS_FLOOR_ANNOTATIONS.seating?.read(tx, MADRID_NOON, tableId),
     );
     expect(booking === null ? null : booking?.time).toBe(shown);
+  });
+});
+
+describe("seating a booked guest", () => {
+  // 00:30 on 16 September in Madrid, while UTC is still on the 15th.
+  const justAfterMidnight = new Date("2026-09-15T22:30:00Z");
+
+  it("opens the tab with the booking's name and party and marks the booking seated on it", async () => {
+    await setupVenue();
+    const tableId = await makeTable("Window");
+    const bookingId = await insertBooking({ tableId, date: "2026-09-16", time: "00:45" });
+    const parties: { name: string; partySize: number }[] = [];
+
+    const seated = await withTransaction(db, async (tx) =>
+      BOOKINGS_FLOOR_ANNOTATIONS.seating!.open(
+        tx,
+        justAfterMidnight,
+        tableId,
+        bookingId,
+        async (party) => {
+          parties.push(party);
+          const tab = await seedWorkingOrder(tx);
+          return { tabId: tab.id, label: "Window" };
+        },
+      ),
+    );
+
+    expect(parties).toEqual([{ name: "Ana", partySize: 2 }]);
+    expect(seated.label).toBe("Window");
+    expect(await withTransaction(db, (tx) => getBooking(tx, bookingId))).toMatchObject({
+      status: "seated",
+      tableId,
+      tabId: seated.tabId,
+    });
+  });
+
+  it.each([
+    ["another table", { status: "booked", date: "2026-09-16", otherTable: true }],
+    ["another day", { status: "booked", date: "2026-09-15", otherTable: false }],
+    ["a cancelled booking", { status: "cancelled", date: "2026-09-16", otherTable: false }],
+  ])("refuses to seat %s and opens no tab", async (_case, c) => {
+    await setupVenue();
+    const tableId = await makeTable("Window");
+    const elsewhere = await makeTable("Door");
+    const bookingId = await insertBooking({
+      tableId,
+      date: c.date,
+      time: "00:45",
+      status: c.status,
+    });
+    const seat = vi.fn(async () => ({ tabId: "never" }));
+
+    await expect(
+      withTransaction(db, (tx) =>
+        BOOKINGS_FLOOR_ANNOTATIONS.seating!.open(
+          tx,
+          justAfterMidnight,
+          c.otherTable ? elsewhere : tableId,
+          bookingId,
+          seat,
+        ),
+      ),
+    ).rejects.toMatchObject({ code: "booking.invalid_transition", params: { bookingId } });
+    expect(seat).not.toHaveBeenCalled();
+    expect(await withTransaction(db, (tx) => getBooking(tx, bookingId))).toMatchObject({
+      status: c.status,
+      tabId: null,
+    });
   });
 });

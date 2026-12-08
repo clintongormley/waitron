@@ -3779,6 +3779,54 @@ describe("TillApi", () => {
     ]);
   });
 
+  it("sends a delivery move, a booking's seating, a warning's snooze and an empty bill's close to their routes", async () => {
+    const booking = { id: "b1", time: "20:30", name: "Ana", partySize: 4, note: null };
+    const seated = { partyId: "p1", tabId: "wo-1", revision: 1, orderNumber: 12 };
+    const fetchStub = vi.fn(async (path: RequestInfo | URL, init?: RequestInit) =>
+      jsonResponse(
+        init?.method === "GET"
+          ? booking
+          : String(path).endsWith("/seat")
+            ? seated
+            : String(path).endsWith("/close")
+              ? { state: "bill_closed" }
+              : null,
+      ),
+    );
+    const api = new TillApi("", fetchStub);
+
+    await api.moveDelivery("t4", "order-15", "t5");
+    await expect(api.getSeatBooking("t4")).resolves.toEqual(booking);
+    await expect(api.seatBooking("t4", "b1")).resolves.toEqual(seated);
+    await expect(api.seatBooking("t4", "b1", { closedZoneId: "z2" })).resolves.toEqual(seated);
+    await api.snoozeTableWarning("t 4", "quiet_table", "p1", "2026-12-08T20:00:00.000Z");
+    await expect(
+      api.closeBill("wo-2", { partyId: "p1", expectedPartyRevision: 3, expectedEdits: [] }),
+    ).resolves.toEqual({ state: "bill_closed" });
+
+    const sent = fetchStub.mock.calls.map(([path, init]) => [
+      path,
+      init?.method,
+      init?.body === undefined ? undefined : (JSON.parse(String(init.body)) as unknown),
+    ]);
+    expect(sent).toEqual([
+      ["/api/tables/t4/move-delivery", "POST", { orderId: "order-15", targetId: "t5" }],
+      ["/api/tables/t4/seat-booking", "GET", undefined],
+      ["/api/tables/t4/seat", "POST", { bookingId: "b1" }],
+      ["/api/tables/t4/seat", "POST", { bookingId: "b1", closedZoneId: "z2" }],
+      [
+        "/api/tables/t%204/warnings/quiet_table/snooze",
+        "POST",
+        { partyId: "p1", dueAt: "2026-12-08T20:00:00.000Z" },
+      ],
+      [
+        "/api/bills/wo-2/close",
+        "POST",
+        { partyId: "p1", expectedPartyRevision: 3, expectedEdits: [] },
+      ],
+    ]);
+  });
+
   it("sends Update layout's offered set and revision with the room's revision", async () => {
     const answer = { zoneId: "z1", revision: 8 };
     const fetchStub = vi.fn(async () => jsonResponse(answer));
