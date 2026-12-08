@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import {
   codeMessage,
   currentLocale,
@@ -93,6 +93,37 @@ registerCodeMessages({
 });
 
 describe("stripe-add-reader", () => {
+  it("uses the full form width and stays within the phone viewport", async () => {
+    await page.viewport(1280, 900);
+    try {
+      const { el } = await mountWidget<StripeAddReader>("stripe-add-reader", {
+        request: vi.fn() as unknown as DashboardRequest,
+      });
+      const surface = () => q(el, "wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+      await expect.poll(() => surface().getBoundingClientRect().width).toBeGreaterThan(576);
+      await page.viewport(390, 900);
+      const { width, left, right } = surface().getBoundingClientRect();
+      expect(width).toBeGreaterThan(340);
+      expect(left).toBeGreaterThan(0);
+      expect(right).toBeLessThan(390);
+    } finally {
+      await page.viewport(800, 600);
+    }
+  });
+
+  it.each([
+    ["en-GB", "Name"],
+    ["es-ES", "Nombre"],
+    ["ca-ES", "Nom"],
+    ["ca-ES-valencia", "Nom"],
+  ])("uses the pairing form's Name label in %s", async (locale, label) => {
+    setLocale(locale);
+    const { el } = await mountWidget<StripeAddReader>("stripe-add-reader", {
+      request: vi.fn() as unknown as DashboardRequest,
+    });
+    expect(q(el, "[data-test=reader-name]")).toHaveProperty("label", label);
+  });
+
   it("turns off autocorrect, the capital first letter and spellcheck on the reader id", async () => {
     const { el } = await mountWidget<StripeAddReader>("stripe-add-reader", {
       request: vi.fn() as unknown as DashboardRequest,

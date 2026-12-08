@@ -20,6 +20,13 @@ export class StripeAddReader extends LitElement {
       :host {
         display: block;
       }
+      .body {
+        inline-size: min(
+          var(--wt-form-max-width),
+          calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5))
+        );
+        max-inline-size: 100%;
+      }
       .field {
         display: block;
         margin-bottom: var(--wt-space-4);
@@ -201,30 +208,32 @@ export class StripeAddReader extends LitElement {
           if (opening === this.#opening) this.#close();
         }}
       >
-        <wt-input
-          class="field"
-          name="name"
-          data-test="reader-name"
-          label=${t("payments.stripe.reader_name")}
-          required
-          error=${errors.name}
-          .value=${this.name}
-          @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onField(e, "name", opening)}
-        ></wt-input>
-        <wt-input
-          class="field"
-          name="reference"
-          autocapitalize="none"
-          autocorrect="off"
-          spellcheck="false"
-          data-test="reader-id"
-          label=${t("payments.stripe.reader_id")}
-          hint=${t("payments.stripe.reader_id_hint")}
-          required
-          error=${referenceError}
-          .value=${this.reference}
-          @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onField(e, "reference", opening)}
-        ></wt-input>
+        <div class="body">
+          <wt-input
+            class="field"
+            name="name"
+            data-test="reader-name"
+            label=${t("payments.stripe.reader_name")}
+            required
+            error=${errors.name}
+            .value=${this.name}
+            @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onField(e, "name", opening)}
+          ></wt-input>
+          <wt-input
+            class="field"
+            name="reference"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            data-test="reader-id"
+            label=${t("payments.stripe.reader_id")}
+            hint=${t("payments.stripe.reader_id_hint")}
+            required
+            error=${referenceError}
+            .value=${this.reference}
+            @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onField(e, "reference", opening)}
+          ></wt-input>
+        </div>
         <wt-form-actions slot="footer" .error=${this.refusal}>
           <wt-button slot="cancel" data-test="cancel" @click=${() => this.#cancel(opening)}
             >${t("payments.stripe.cancel")}</wt-button

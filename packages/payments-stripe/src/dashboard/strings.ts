@@ -20,7 +20,7 @@ const en = {
   "payments.stripe.secret_key_required": "Enter your Stripe secret key",
   "payments.stripe.connect_failed": "That secret key was not accepted.",
   "payments.stripe.add_reader_heading": "Add a Stripe reader",
-  "payments.stripe.reader_name": "Reader name",
+  "payments.stripe.reader_name": "Name",
   "payments.stripe.reader_id": "Reader ID",
   "payments.stripe.reader_id_hint": "Starts with tmr_",
   "payments.stripe.reader_id_unknown": "Stripe reader ID not found.",
@@ -48,7 +48,7 @@ const es: Record<keyof typeof en, string> = {
   "payments.stripe.secret_key_required": "Introduce tu clave secreta de Stripe",
   "payments.stripe.connect_failed": "No se aceptó esa clave secreta.",
   "payments.stripe.add_reader_heading": "Añadir un lector Stripe",
-  "payments.stripe.reader_name": "Nombre del lector",
+  "payments.stripe.reader_name": "Nombre",
   "payments.stripe.reader_id": "ID del lector",
   "payments.stripe.reader_id_hint": "Empieza por tmr_",
   "payments.stripe.reader_id_unknown": "No se encontró el ID en Stripe.",
@@ -60,7 +60,7 @@ const es: Record<keyof typeof en, string> = {
 
 const ca = {
   "payments.stripe.add_reader_heading": "Afegeix un lector Stripe",
-  "payments.stripe.reader_name": "Nom del lector",
+  "payments.stripe.reader_name": "Nom",
   "payments.stripe.reader_id": "ID del lector",
   "payments.stripe.reader_id_hint": "Comença per tmr_",
   "payments.stripe.reader_id_unknown": "No s’ha trobat l’ID a Stripe.",
