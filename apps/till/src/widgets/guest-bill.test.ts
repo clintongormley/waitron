@@ -529,12 +529,13 @@ describe("till-guest-bill's tip", () => {
     expect(foot(el)[0]!.disabled).toBe(true);
   });
 
-  it("shows no amounts and keeps Done off while the bill's total is unknown", async () => {
+  it("keeps a pressed tile chosen, with no amounts and Done off, while the bill's total is unknown", async () => {
     const el = await mount(view({ total: null }), true);
     const { tips } = heard(el);
     await press(el, "[data-guest-leave-tip]");
     expect(root(el).querySelector("[data-guest-tip-bill]")).toBeNull();
     await press(el, '[data-guest-tip="10"]');
+    expect(tiles(el).map(({ pressed }) => pressed)).toEqual(["false", "true", "false"]);
     expect(tiles(el).map(({ hint }) => hint)).toEqual(["", "", ""]);
     expect(foot(el)[0]!.disabled).toBe(true);
     await press(el, "[data-guest-tip-done]");
