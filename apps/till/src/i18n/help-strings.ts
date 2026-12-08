@@ -116,7 +116,6 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
   },
 };
 
-/** An unknown locale, or one missing the key, degrades to the English text. */
 export function helpText(key: HelpKey, locale: string = currentLocale()): string {
   return staffCatalogueText(locale, (tag) => helpCatalogues[tag]?.[key]) ?? helpEn[key];
 }

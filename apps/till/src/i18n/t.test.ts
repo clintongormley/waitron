@@ -55,6 +55,8 @@ it.each([
   expect(t("pin.invalid", locale)).toBe("PIN incorrecte.");
   expect(t("device.join_submit", locale)).toBe("Demana l’alta");
   expect(t("device.join_dashboard_add", locale)).toBe(add);
+  expect(t("device.join_dashboard_hint", locale).match(/\{\w+\}/g)).toEqual(["{devices}", "{add}"]);
+  expect(t("device.join_waiting_hint", locale).match(/\{\w+\}/g)).toEqual(["{pair}", "{name}"]);
   expect(t("shell.logout", locale)).toBe("Tanca la sessió");
   expect(t("floor.menu_device", locale).toLowerCase()).toBe(device);
   expect(t("floor.zones", locale)).toBe("Zones");
@@ -62,6 +64,16 @@ it.each([
   expect(helpText("help.label", locale)).toBe("Ajuda");
   setLocale(locale);
   expect(helpBadgeLabel("Perfil")).toBe("Ajuda: Perfil");
+});
+
+it("keeps the pending-transfer count grammatical for one transfer", () => {
+  expect(fill(t("department_transfer.open", "ca-ES"), { count: "1" })).toBe(
+    "Traspassos (pendents: 1)",
+  );
+});
+
+it("uses the Valencian search action for Find a bill", () => {
+  expect(t("find_bill.open", "ca-ES-valencia")).toBe("Busca un compte");
 });
 
 it("selects a Valencian name, otherwise the Catalan or English name", () => {
