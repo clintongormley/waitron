@@ -67,10 +67,6 @@ export const billPayments = table(
      * only with the move out of `pending` (the guard trigger). */
     attestedBy: id("attested_by"),
     attestationNote: label("attestation_note"),
-    /** A reader payment whose payer asked for a slip that Waitron, not the reader, prints once its
-     * outcome is known. False for cash and a typed card, whose slip prints as the row is made. Never
-     * changes (the guard trigger). */
-    slipWanted: flag("slip_wanted").notNull().default(false),
     /** The payer asked for their own receipt for this payment. */
     ownReceipt: flag("own_receipt").notNull().default(false),
     /** The payer's own invoice choice, as `working_orders` stages one. Set only with `own_receipt`,

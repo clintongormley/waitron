@@ -1995,11 +1995,6 @@ for (const locale of ["en", "es"] as const) {
         ],
         [
           "bill_payments",
-          { name: "slip_wanted", type: "INTEGER", notnull: 1, dflt_value: "false", pk: 0 },
-          0,
-        ],
-        [
-          "bill_payments",
           { name: "own_receipt", type: "INTEGER", notnull: 1, dflt_value: "false", pk: 0 },
           0,
         ],

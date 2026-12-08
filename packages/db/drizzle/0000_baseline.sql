@@ -1418,7 +1418,6 @@ CREATE TABLE `bill_payments` (
 	`failed_at` text,
 	`attested_by` text,
 	`attestation_note` text,
-	`slip_wanted` integer DEFAULT false NOT NULL,
 	`own_receipt` integer DEFAULT false NOT NULL,
 	`invoice_type` text,
 	`recipient_tax_id` text,
@@ -3172,7 +3171,6 @@ BEGIN
     AND new.source IS old.source
     AND new.device_id IS old.device_id
     AND new.created_at IS old.created_at
-    AND new.slip_wanted IS old.slip_wanted
     AND new.own_receipt IS old.own_receipt
     AND new.recipient_tax_id IS old.recipient_tax_id
     AND new.recipient_legal_name IS old.recipient_legal_name

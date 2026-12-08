@@ -12,7 +12,6 @@ import { afterAll, afterEach, beforeAll, expect, it, onTestFinished } from "vite
 import { deviceProfiles, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { cardReaders } from "@waitron/payments";
 import { validateCapabilities } from "@waitron/layouts";
 import { readBillEditState } from "./bill-editing.js";
 import { venueDiskFullMiddleware } from "./boot-failure.js";
@@ -56,7 +55,6 @@ useVenueDb({
           .update(deviceProfiles)
           .set({ capabilities: [...validateCapabilities(profile.capabilities), "print-receipt"] })
           .where(eq(deviceProfiles.id, profile.id));
-      await tx.update(cardReaders).set({ printsOwnSlipAutomatically: false });
     });
   },
 });

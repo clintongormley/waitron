@@ -20,8 +20,6 @@ import { TradingAdmission } from "./trading-admission.js";
 import { zonePaymentVenue } from "./testing/zone-payment-venue.js";
 import { send } from "./testing/bill-venue.js";
 
-/** These payments asked for no slip. */
-
 let v: Awaited<ReturnType<typeof zonePaymentVenue>>;
 const suite = useVenueDb({
   timeoutMs: 60_000,
