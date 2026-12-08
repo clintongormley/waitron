@@ -132,7 +132,7 @@ it("draws a discount on either burger's bacon under the Bacon row", async () => 
   expect(rows.map((row) => [label(row), drawnUnder(row)])).toEqual([["50%", "Bacon"]]);
   expect(
     rows[0]!.shadowRoot!.querySelector("[data-discount-remove]")!.getAttribute("aria-label"),
-  ).toBe("Remove the Bacon's discount");
+  ).toBe("Remove 50% off the Bacon");
 });
 
 it("draws each discount straight under its own row: the dish's before its extras, the extra's under the extra", async () => {
