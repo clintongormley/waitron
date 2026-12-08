@@ -1948,7 +1948,7 @@ describe("sending", () => {
 
     await vi.waitFor(() => expect(root(el).querySelector("[data-outcome]")).not.toBeNull());
     expect(root(el).querySelector("wt-top-bar")!.heading).toBe(heading);
-    expect(root(el).querySelector("[data-refunded-tick]") !== null).toBe(succeeded);
+    expect(root(el).querySelector(".large-success-mark") !== null).toBe(succeeded);
     if (state === "pending") expect(root(el).querySelector("[data-check-again]")).not.toBeNull();
     if (succeeded)
       expect(text(root(el).querySelector("wt-amount-block"))).toBe("€5.00 refunded on card ··4242");
@@ -1971,6 +1971,19 @@ describe("sending", () => {
     expect(sent(api).override).toBeUndefined();
     expect(api.listApprovers).not.toHaveBeenCalled();
     expect(outcomeText(el)).not.toContain(t("give_back.print_later"));
+  });
+
+  it("draws the done tick as the shared success mark, at the refund's own size", async () => {
+    const el = await press(fakeGiveBackApi());
+    const mark = await vi.waitFor(() => {
+      const found = root(el).querySelector<HTMLElement>(".large-success-mark");
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    const icon = mark.querySelector('wt-icon[name="check"]')!;
+    expect(icon).not.toBeNull();
+    expect(mark.getBoundingClientRect()).toMatchObject({ width: 68, height: 68 });
+    expect(icon.getBoundingClientRect()).toMatchObject({ width: 24, height: 24 });
   });
 
   it("says a card correction's receipt prints from Find a bill, and a cash one's prints itself", async () => {
@@ -2841,7 +2854,7 @@ describe("sending", () => {
     expect(outcomeText(el)).toContain(codeMessage("give_back.refund_failed", "en"));
     expect(root(el).querySelector("[data-check-again]")).toBeNull();
     expect(heading(el)).toBe("Partly refunded");
-    expect(root(el).querySelector("[data-refunded-tick]")).toBeNull();
+    expect(root(el).querySelector(".large-success-mark")).toBeNull();
   });
 
   it.each([
@@ -3371,7 +3384,7 @@ describe("sending", () => {
     root(reopened).querySelector<HTMLElement>("[data-check-again]")!.click();
     await vi.waitFor(() => expect(approval(reopened)).not.toBeNull());
     expect(heading(reopened)).toBe("Refund waiting");
-    expect(root(reopened).querySelector("[data-refunded-tick]")).toBeNull();
+    expect(root(reopened).querySelector(".large-success-mark")).toBeNull();
   });
 
   it("says a rest with nothing waiting goes back at a press, and sends it with fresh ids, also after reopening", async () => {

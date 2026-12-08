@@ -500,7 +500,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
     expect(rows(el)[0]).toEqual(["Guest 1", "card in progress", money("24.44"), "pending"]);
     expect(root(el).querySelector("till-paid-screen [data-pay-uncertain]")).not.toBeNull();
     expect(root(el).querySelector('till-paid-screen [role="status"]')).toBeNull();
-    expect(inPaid(el, "[data-paid-tick]")!.checkVisibility()).toBe(false);
+    expect(inPaid(el, ".large-success-mark")!.checkVisibility()).toBe(false);
     expect(paid(el)!.heading).toBe("Split equally");
 
     el.cardEnded(taken, false);
@@ -774,7 +774,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
     expect(line?.checkVisibility()).toBe(true);
     expect(text(inPaid(el, "wt-amount-block"))).toBe(`Guest 1: card at the reader ${waiting}`);
     expect(paid(el)!.heading).toBe("Split equally");
-    expect(inPaid(el, "[data-paid-tick]")?.checkVisibility() ?? false).toBe(false);
+    expect(inPaid(el, ".large-success-mark")?.checkVisibility() ?? false).toBe(false);
   });
 
   // The box picks the printer when the card goes through, not when it reached the reader.

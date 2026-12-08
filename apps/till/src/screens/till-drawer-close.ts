@@ -14,8 +14,8 @@ import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
-import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
+import { largeSuccessMark, largeSuccessMarkStyles } from "@waitron/ui/src/success-mark.js";
 import { isBoxUnreachable, type TillApi } from "../api/client.js";
 import type { DrawerCloseRead, FinishedDrawerClose, SavedDrawerCount } from "../api/drawer-api.js";
 import { currentLocale, named, t } from "../i18n/t.js";
@@ -59,6 +59,7 @@ export class TillDrawerClose extends LitElement {
     baseStyles,
     firstReadNoticeStyles,
     formMessageStyles,
+    largeSuccessMarkStyles,
     css`
       wt-full-screen-panel::part(body) {
         display: grid;
@@ -162,18 +163,12 @@ export class TillDrawerClose extends LitElement {
         font-size: var(--wt-font-size-xl);
       }
 
-      .closed-mark {
-        display: grid;
-        place-items: center;
+      .large-success-mark {
         inline-size: calc(var(--wt-space-6) * 2);
         block-size: calc(var(--wt-space-6) * 2);
-        border-radius: var(--wt-radius-full);
-        background: var(--wt-color-success);
-        color: var(--wt-color-on-success);
       }
 
-      .closed-mark wt-icon {
-        color: inherit;
+      .large-success-mark wt-icon {
         inline-size: calc(var(--wt-space-6) + var(--wt-space-1));
         block-size: calc(var(--wt-space-6) + var(--wt-space-1));
       }
@@ -565,7 +560,7 @@ export class TillDrawerClose extends LitElement {
           );
     return html`
       <div class="closed">
-        <span class="closed-mark" aria-hidden="true"><wt-icon name="check"></wt-icon></span>
+        ${largeSuccessMark}
         <h2 data-stage-focus tabindex="-1">${t("drawer_close.saved")}</h2>
       </div>
       <wt-card>

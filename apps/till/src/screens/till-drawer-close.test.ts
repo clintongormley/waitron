@@ -740,3 +740,32 @@ it("at 1024 × 768 keeps the amount left, the last close's line and the keypad i
     await page.viewport(size.width, size.height);
   }
 });
+
+it("draws the closed tick as the shared success mark, at the drawer close's own size", async () => {
+  setLocale("en-GB");
+  const requests = api();
+  requests.saveDrawerCount.mockResolvedValue({
+    ...pending,
+    first: { ...first, counted: "0.00", expected: "0.00", difference: "0.00" },
+    available: "0.00",
+  });
+  const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+    api: requests,
+    printerId: "bar",
+    printerName: "Bar",
+    opensDrawer: true,
+  });
+  await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
+  await userEvent.keyboard("0{Enter}");
+  await fill(el, "amountLeft", "0");
+  await press(el, "finish");
+  const mark = await vi.waitFor(() => {
+    const found = el.shadowRoot!.querySelector<HTMLElement>(".large-success-mark");
+    expect(found).not.toBeNull();
+    return found!;
+  });
+  const icon = mark.querySelector('wt-icon[name="check"]')!;
+  expect(icon).not.toBeNull();
+  expect(mark.getBoundingClientRect()).toMatchObject({ width: 64, height: 64 });
+  expect(icon.getBoundingClientRect()).toMatchObject({ width: 36, height: 36 });
+});

@@ -47,7 +47,7 @@ const topBar = (el: TillPaidScreen) => root(el).querySelector<WtTopBar>("wt-top-
 const status = (el: TillPaidScreen) => root(el).querySelector<HTMLElement>('[role="status"]')!;
 const amountBlock = (el: TillPaidScreen) =>
   root(el).querySelector<WtAmountBlock>("wt-amount-block")!;
-const tick = (el: TillPaidScreen) => root(el).querySelector<HTMLElement>("[data-paid-tick]")!;
+const tick = (el: TillPaidScreen) => root(el).querySelector<HTMLElement>(".large-success-mark")!;
 const footButtons = (el: TillPaidScreen) =>
   [...root(el).querySelectorAll<WtButton>("wt-foot-button-bar wt-button")].map((button) =>
     button.textContent!.trim(),
@@ -326,5 +326,22 @@ describe("till-paid-screen", () => {
     await el.focusBack();
     const back = topBar(el).shadowRoot!.querySelector("wt-button")!;
     expect(deepActive()).toBe(back.shadowRoot!.querySelector("button"));
+  });
+
+  it("docked beside the counter's order on a screen under 800 px tall, shrinks the tick to a tap target with a 30 px check", async () => {
+    await pageAt(1280, 799);
+    onTestFinished(resetPage);
+    const el = await mount();
+    el.toggleAttribute("data-counter-paid", true);
+    el.toggleAttribute("data-counter-docked", true);
+    await measured();
+    const circle = tick(el).getBoundingClientRect();
+    expect([circle.width, circle.height]).toEqual([44, 44]);
+    expect(getComputedStyle(tick(el)).marginBlockStart).toBe("8px");
+    const icon = tick(el).querySelector("wt-icon")!.getBoundingClientRect();
+    expect([icon.width, icon.height]).toEqual([30, 30]);
+
+    await pageAt(1280, 800);
+    await expect.poll(() => tick(el).getBoundingClientRect().width).toBe(56);
   });
 });

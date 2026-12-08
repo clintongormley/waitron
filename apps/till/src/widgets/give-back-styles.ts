@@ -1,4 +1,5 @@
 import { css } from "lit";
+import { largeSuccessMarkStyles } from "@waitron/ui/src/success-mark.js";
 import { compactPadWidth } from "./numeric-pad.js";
 import { cashPayoutStyles } from "./refund-payout.js";
 import { choiceStackStyles } from "./choice-styles.js";
@@ -62,6 +63,7 @@ export const giveBackStyles = css`
 
 export const giveBackDialogStyles = css`
   ${giveBackStyles}
+  ${largeSuccessMarkStyles}
   ${cashPayoutStyles}
 
   /* Why, its box, the amount, its keypad and the limit: one column as wide as the compact keypad. */
@@ -145,19 +147,13 @@ export const giveBackDialogStyles = css`
     font-size: calc((var(--wt-font-size-payment-amount) + var(--wt-font-size-lg)) / 2);
   }
 
-  .refund-tick {
-    display: grid;
-    place-items: center;
+  .large-success-mark {
     inline-size: calc(var(--wt-tap-min) + var(--wt-space-5));
     block-size: calc(var(--wt-tap-min) + var(--wt-space-5));
     margin-inline: auto;
-    border-radius: var(--wt-radius-full);
-    background: var(--wt-color-success);
-    color: var(--wt-color-on-success);
   }
 
-  .refund-tick wt-icon {
-    color: inherit;
+  .large-success-mark wt-icon {
     inline-size: var(--wt-space-5);
     block-size: var(--wt-space-5);
   }
