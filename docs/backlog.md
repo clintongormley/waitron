@@ -1204,18 +1204,6 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   Offer Undo for unsent dishes removed from the counter basket.
   Every printer line shows name, paper size and state. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-11--delete-questions-date-filters-a-field-per-language-printer-choosers-a1812).
-- **A1815. One of each, round 12: report tables** (owner, 2026-12-02). Every report table is the
-  shared table's card, with numbers right-aligned in even-width digits and bold totals under a dark line.
-  Tender by device, VAT by rate, By department, Other card machines, Orders taking too long,
-  Top sellers, Sales by category and Planned vs actual use the shared card. So do By action, By stage
-  and By reason in `adjustment-report-screen.ts`. The spec’s `reason-tables.ts` reference points to
-  the reorderable lists in Adjustments settings. Orders uses numeric columns for Total and Still
-  owed. The Adjustment report, Invoices and Find an invoice customer use them for their figures.
-  Products, Set menus and Menu Structure use numeric Price columns. Adopt numeric columns in the
-  other tables, including the product count in Units, the Held count in Fiscal filing and the amount
-  in the backup audit.
-  Lane item;
-  [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-12--report-tables-a1815).
 - **A1817. One of each, round 13: features built twice** (owner, 2026-12-02). On the till a dish's
   allergens are icons only, with a chevron that lists them one per line. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-13--features-built-twice-a1817).

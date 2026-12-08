@@ -350,6 +350,7 @@ export class AccessRolesScreen extends LitElement {
         key: "people",
         choosable: "shown",
         label: t("access_roles.people"),
+        numeric: true,
         cell: (role) => String(role.holderCount),
         sortValue: (role) => role.holderCount,
       },

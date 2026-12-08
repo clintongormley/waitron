@@ -141,7 +141,8 @@ it("shows standalone matches and exceptions, filters paired readers and reads a 
   expect(pairedRows()[0]!.textContent).toContain("Table 6 · bill 41");
   expect(pairedRows()[0]!.textContent).toContain("Refunded at SumUp only");
   expect(pairedRows()[1]!.textContent).toContain("Partly refunded before the check");
-  expect(pairedRows()[1]!.querySelector("td[data-align=end]")!.textContent).toContain("10.00");
+  expect(pairedTable()?.querySelector('th[part="column-amount"][data-numeric]')).not.toBeNull();
+  expect(pairedRows()[1]!.querySelector("td[data-numeric]")?.textContent).toContain("10.00");
   const status = el.shadowRoot!.querySelector("wt-combobox")!;
   await chooseOption(status, "matched");
   await expect.poll(() => pairedRows().length).toBe(2);

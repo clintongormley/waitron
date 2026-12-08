@@ -510,6 +510,12 @@ it.each(["en-GB", "es-ES"])(
     );
     await search("accountant");
     expect(rowKeys()).toEqual(["accounts"]);
+    expect(
+      table.shadowRoot!.querySelector('th[part="column-people"][data-numeric]'),
+    ).not.toBeNull();
+    expect(table.shadowRoot!.querySelector("tbody td[data-numeric]")?.textContent?.trim()).toBe(
+      "2",
+    );
     await search(accessRoleName(roles[1]!));
     expect(rowKeys()).toEqual(["admin"]);
   },

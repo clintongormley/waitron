@@ -633,10 +633,10 @@ describe("vf-fiscal-filing-screen", () => {
     const { screen } = await mount(vi.fn(async () => overview()));
     const table = screen.shadowRoot!.querySelector("wt-data-table[data-test=case-table]")!;
     await vi.waitFor(() => expect(table.shadowRoot?.querySelector("tbody tr")).not.toBeNull());
-    const row = (table.shadowRoot!.querySelector("tbody tr")!.textContent ?? "").replace(
-      /\s+/g,
-      " ",
-    );
+    const cells = table.shadowRoot!.querySelector("tbody tr")!;
+    expect(table.shadowRoot!.querySelector('th[part="column-held"][data-numeric]')).not.toBeNull();
+    expect(cells.querySelector("td[data-numeric]")?.textContent?.trim()).toBe("3");
+    const row = (cells.textContent ?? "").replace(/\s+/g, " ");
     expect(row).toContain("T1/41");
     expect(row).toContain("AEAT holds a different record");
     expect(row).toContain("3000");

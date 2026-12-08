@@ -711,7 +711,7 @@ export class UnitsScreen extends LitElement {
         key: "products",
         label: t("units.products"),
         choosable: "shown",
-        align: "end",
+        numeric: true,
         cell: (unit) => String(unit.productCount),
         sortValue: (unit) => unit.productCount,
       },

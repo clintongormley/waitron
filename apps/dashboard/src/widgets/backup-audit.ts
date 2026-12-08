@@ -120,7 +120,7 @@ export class BackupAudit extends LitElement {
       {
         key: "amount",
         label: t("payments.stuck.amount"),
-        align: "end",
+        numeric: true,
         cell: (row) => formatMoney(decimal(row.amount), locale),
       },
       {

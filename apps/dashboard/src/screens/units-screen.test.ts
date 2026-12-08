@@ -1154,8 +1154,10 @@ describe("units-screen", () => {
     setLocale("en-GB");
     const listUnitProducts = vi.fn().mockResolvedValue(inUseProducts);
     const el = await mount(stubApi({ listUnitProducts }));
-    const row = unitsTable(el).shadowRoot!.querySelector('[data-row-key="u1"]')!;
-    expect(row.querySelector('td[data-align="end"]')?.textContent?.trim()).toBe("15");
+    const table = unitsTable(el).shadowRoot!;
+    const row = table.querySelector('[data-row-key="u1"]')!;
+    expect(table.querySelector('th[part="column-products"][data-numeric]')).not.toBeNull();
+    expect(row.querySelector("td[data-numeric]")?.textContent?.trim()).toBe("15");
     const action = row.querySelector<HTMLElement>("[data-test=products-u1]")!;
     expect(action.textContent?.trim()).toBe("Products (15)");
     expect(action.getAttribute("href")).toBe("/units/view/u1");
