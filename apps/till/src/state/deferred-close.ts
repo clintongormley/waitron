@@ -131,7 +131,7 @@ export function deferredGoneReason(
   return undefined;
 }
 
-/** What a close repeats of the bill it closes. */
+/** The bill a close closes. */
 export type DeferredBill = Pick<
   PartyBill,
   | "workingOrderId"
@@ -142,6 +142,8 @@ export type DeferredBill = Pick<
   | "invoiceNumber"
   | "receiptLanguage"
   | "invoiceDelivery"
+  | "latestCustomer"
+  | "latestCustomerTaxId"
 >;
 
 /** Find a bill's offer, from the bill's single read: a bill whose guests left without paying. */
@@ -290,7 +292,11 @@ export function deferredView(open: DeferredClosing): DeferredCloseBill {
     label: open.label,
     total: bill.total,
     customer:
-      recipient === null ? null : { legalName: recipient.legalName, taxId: recipient.taxId },
+      bill.latestCustomer !== undefined && bill.latestCustomerTaxId !== undefined
+        ? { legalName: bill.latestCustomer, taxId: bill.latestCustomerTaxId }
+        : recipient === null
+          ? null
+          : { legalName: recipient.legalName, taxId: recipient.taxId },
     issued: bill.invoiceNumber !== undefined,
   };
 }

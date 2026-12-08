@@ -354,8 +354,6 @@ export const en = {
   "customer_change.email_failed_cloud_refused":
     "The email could not be sent: Waitron Cloud did not accept it.",
   "customer_change.print_document": "Print {number}",
-  "customer_change.not_fully_paid":
-    "This invoice is not fully paid, so it cannot go to another customer.",
   "customer_change.advance_taken_off":
     "This invoice took an advance off, or was taken off another bill as one, so it cannot go to another customer.",
   "customer_change.is_advance": "This invoice is an advance, so it cannot go to another customer.",
@@ -3433,8 +3431,6 @@ export const es: Record<StringKey, string> = {
   "customer_change.email_failed_cloud_refused":
     "No se ha podido enviar el correo: Waitron Cloud no lo ha aceptado.",
   "customer_change.print_document": "Imprimir {number}",
-  "customer_change.not_fully_paid":
-    "Esta factura no está pagada del todo, así que no puede pasar a otro cliente.",
   "customer_change.advance_taken_off":
     "Esta factura descontó un anticipo, o se descontó en otra cuenta como anticipo, así que no puede pasar a otro cliente.",
   "customer_change.is_advance":

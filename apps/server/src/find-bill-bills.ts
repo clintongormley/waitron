@@ -15,6 +15,7 @@ import { VENUE_SERVICE } from "./modules.js";
 import type { OrderZoneCondition } from "./zone-access.js";
 import { recordedTableNamesSql } from "./orders-list-places.js";
 import { readPendingOff, type PendingOff } from "./bill-discounts-off-sql.js";
+import { newestCustomerJoin } from "./newest-customer.js";
 import "./errors.js";
 
 type RawBill = {
@@ -182,9 +183,6 @@ const selection = sql`r.id, r.opened_at, r.order_number, r.party_id, r.bill_name
   r.order_status, r.collection_status, r.departed_tables, r.invoice_type, r.recipient_tax_id,
   r.recipient_legal_name, r.recipient_identifier_type, r.recipient_identifier_country_code`;
 
-const reissuedToSql = sql`(select fs.counterparty_legal_name from sale_reissues x
-  join sales fs on fs.id = x.invoice_sale_id where x.original_sale_id = r.sale_id)`;
-
 function recipientOf(row: RawBill): BillRow["recipient"] {
   if (row.invoice_type !== "F1" || row.recipient_tax_id === null) return null;
   return {
@@ -279,6 +277,8 @@ export async function readFindBills(
   // The new full invoice a `sale_reissues` row names for the bill's sale, and its replacement,
   // so its holder can find the bill to pay it; the customer as first named and as named on any
   // later document for it.
+  const reissuedTo = sql`(select fs.counterparty_legal_name from sale_reissues x
+    join sales fs on fs.id = x.invoice_sale_id where x.original_sale_id = r.sale_id)`;
   const reissuedNumber = sql`(select fsr.code || '/' || fs.invoice_number from sale_reissues x
     join sales fs on fs.id = x.invoice_sale_id join invoice_series fsr on fsr.id = fs.series_id
     where x.original_sale_id = r.sale_id)`;
@@ -290,7 +290,7 @@ export async function readFindBills(
   const ranked = sql`${relation}, named as materialized (select r.*, ${place} as place from bills r),
     ranked as materialized (
       select r.*, coalesce(${tableText}, r.bill_name, ${partyName}) as table_key,
-        ${query.q === "" ? sql`0` : sql`waitron_search_rank(${query.q}, r.bill_name, ${partyName}, ${searchTables}, cast(r.order_number as text), r.invoice_number, ${reissuedNumber}, ${replacementNumber}, ${reissuedToSql}, ${correctedTo})`} as search_rank
+        ${query.q === "" ? sql`0` : sql`waitron_search_rank(${query.q}, r.bill_name, ${partyName}, ${searchTables}, cast(r.order_number as text), r.invoice_number, ${reissuedNumber}, ${replacementNumber}, ${reissuedTo}, ${correctedTo})`} as search_rank
       from named r
     )`;
   const where = filtered(query);
@@ -315,14 +315,24 @@ export async function readFindBill(
   tx: Transaction,
   workingOrderId: string,
   inZones?: OrderZoneCondition,
-): Promise<BillRow & { partyClosed?: true; reissuedTo?: string }> {
-  const { rows } = await tx.execute<RawBill & { reissued_to: string | null }>(
-    sql`${findBillsRelation(await readPendingOff(tx, { bills: [workingOrderId] }), inZones, workingOrderId)} select ${selection}, r.party_state, ${reissuedToSql} as reissued_to from bills r limit 1`,
+): Promise<
+  BillRow & { partyClosed?: true; latestCustomer?: string; latestCustomerTaxId?: string }
+> {
+  const { rows } = await tx.execute<
+    RawBill & { latest_customer: string | null; latest_customer_tax_id: string | null }
+  >(
+    sql`${findBillsRelation(await readPendingOff(tx, { bills: [workingOrderId] }), inZones, workingOrderId)} select ${selection}, r.party_state,
+      newest_customer.counterparty_legal_name as latest_customer,
+      newest_customer.counterparty_tax_id as latest_customer_tax_id
+    from bills r left join sales own on own.id = r.sale_id ${newestCustomerJoin(sql`own`)} limit 1`,
   );
   if (rows.length === 0) throw new AppError("working_order.not_found", { workingOrderId });
   const projected = (await projectBills(tx, rows))[0]!;
-  const reissuedTo = rows[0]!.reissued_to;
-  const bill = reissuedTo === null ? projected : { ...projected, reissuedTo };
+  const { latest_customer: latestCustomer, latest_customer_tax_id: latestCustomerTaxId } = rows[0]!;
+  const bill =
+    latestCustomer === null || latestCustomerTaxId === null
+      ? projected
+      : { ...projected, latestCustomer, latestCustomerTaxId };
   const partyState = rows[0]!.party_state;
   return bill.collectionStatus === "left_without_paying" &&
     partyState != null &&

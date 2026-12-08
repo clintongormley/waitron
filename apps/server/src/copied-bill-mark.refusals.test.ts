@@ -38,7 +38,9 @@ import { cancelItemHttp } from "./testing/cancel-line.js";
 import { createTable } from "./testing/live-table.js";
 import { lineIdOf } from "./testing/adjustment-venue.js";
 import { observedTableActionBody } from "./testing/table-action-fixture.js";
+import { adminTillCookie, chooseFullInvoice } from "./testing/full-invoice-give-back.js";
 import { printOrderForTest } from "./testing/issue-order.js";
+import { LIGHTHOUSE } from "./testing/moved-deferred-invoice.js";
 import { REISSUE_CUSTOMER } from "./testing/reissued-receipt.js";
 import { serve, split } from "./testing/split-after-print-fixture.js";
 import { tableSnapshot } from "./testing/table-snapshot.js";
@@ -376,6 +378,74 @@ describe("a marked bill refuses money and invoices until it is answered", () => 
     await refusedWithNothingWritten(billId, () =>
       direct(() => printOrderForTest(deps(), venue.cfg, billId, venue.operatorId)),
     );
+  });
+
+  describe("Change customer", () => {
+    /** A full invoice to the bill's chosen customer, printed while the bill was unmarked: the bill
+     * and the invoice's sale. */
+    async function printedFullInvoice(): Promise<{ billId: string; saleId: string }> {
+      const billId = await tab(false);
+      await chooseFullInvoice(venue, billId);
+      const served = await serve(venue, await partyOf(billId), billId);
+      expect(served.status, JSON.stringify(served.json)).toBe(200);
+      await printOrderForTest(deps(), venue.cfg, billId, venue.operatorId);
+      const [sale] = await salesOf(billId);
+      cookie = await inTx(venue, (tx) => adminTillCookie(tx, venue));
+      return { billId, saleId: sale!.id };
+    }
+
+    /** Signed in once per bill: a sign-in writes a session row, which the snapshot would see. */
+    let cookie: string;
+
+    async function readChange(saleId: string): Promise<Record<string, unknown>> {
+      const read = await send(
+        venue.app,
+        cookie,
+        "GET",
+        `/api/transactions/${saleId}/customer-change`,
+      );
+      expect(read.status, JSON.stringify(read.json)).toBe(200);
+      return read.json;
+    }
+
+    function changeTo(saleId: string, recipient: typeof LIGHTHOUSE) {
+      return send(venue.app, cookie, "POST", `/api/transactions/${saleId}/customer-change`, {
+        submissionId: randomUUID(),
+        recipient,
+      });
+    }
+
+    it("on a printed full invoice nobody has paid, its read and its press are refused copied_bill.unanswered with nothing written, and served after a normal answer", async () => {
+      const { billId, saleId } = await printedFullInvoice();
+      await mark(billId);
+
+      expect(await readChange(saleId)).toMatchObject({
+        offered: true,
+        refusal: { code: "copied_bill.unanswered" },
+      });
+      await refusedWithNothingWritten(billId, () => changeTo(saleId, LIGHTHOUSE));
+
+      await answerNormal(billId);
+      expect(await readChange(saleId)).not.toHaveProperty("refusal");
+      const served = await changeTo(saleId, LIGHTHOUSE);
+      expect(served.status, JSON.stringify(served.json)).toBe(200);
+    });
+
+    it("on a moved invoice's new invoice, its read and its press are refused copied_bill.unanswered by the original's bill", async () => {
+      const { billId, saleId } = await printedFullInvoice();
+      const moved = await changeTo(saleId, LIGHTHOUSE);
+      expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+      const invoiceSaleId = (moved.json.invoice as { saleId: string }).saleId;
+      await mark(billId);
+
+      expect(await readChange(invoiceSaleId)).toMatchObject({
+        offered: true,
+        refusal: { code: "copied_bill.unanswered" },
+      });
+      await refusedWithNothingWritten(billId, () =>
+        changeTo(invoiceSaleId, { ...LIGHTHOUSE, legalName: "Lighthouse Supplies Group SA" }),
+      );
+    });
   });
 
   it("does not refuse a settled bill that still carries the mark", async () => {

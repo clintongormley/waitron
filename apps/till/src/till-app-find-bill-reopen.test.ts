@@ -155,7 +155,7 @@ describe("Reopen bill from Find a bill", () => {
   });
 
   it("names the customer a receipt was made a full invoice for, as the bill menu's Reopen bill does", async () => {
-    const reissued = { ...left, reissued: true as const, reissuedTo: "Acme SL" };
+    const reissued = { ...left, reissued: true as const, latestCustomer: "Acme SL" };
     const { el } = await openLeftBill({
       getFindBill: vi.fn().mockResolvedValue(reissued),
       getTablesState: vi.fn().mockResolvedValue([free("t2", "2")]),
@@ -167,6 +167,24 @@ describe("Reopen bill from Find a bill", () => {
     expect(questionRoot(el).textContent).toContain(
       fill(t("split.scope_full"), { customer: "Acme SL" }),
     );
+  });
+
+  it("names the customer a full invoice was moved to, not the one the bill chose", async () => {
+    const moved = {
+      ...left,
+      invoiceType: "F1" as const,
+      recipient: { taxId: "B12345674", legalName: "Harbour Foods SL" },
+      reissued: true as const,
+      latestCustomer: "Lighthouse Supplies SA",
+    };
+    const { el } = await openLeftBill({
+      getFindBill: vi.fn().mockResolvedValue(moved),
+      getTablesState: vi.fn().mockResolvedValue([free("t2", "2")]),
+    });
+    await pressTile(el);
+    await tapTable(el, "t2");
+
+    expect(question(el)!.customer).toBe("Lighthouse Supplies SA");
   });
 
   it("files at once with the table and who was read seated there, then opens that table", async () => {

@@ -12,7 +12,6 @@ import {
   invoiceSeries,
   newId,
   nowIso,
-  saleReissues,
   sales,
   serviceCommands,
   partyFamilies,
@@ -57,6 +56,7 @@ import { refuseTakenOff } from "./floor-today-table.js";
 import { readCorrectiveNumbers } from "./orders-list.js";
 import { itemsStartAsFullInvoice } from "./pay-for-items-invoice.js";
 import { readIssuedSales } from "./sale-due.js";
+import { readNewestCustomers } from "./newest-customer.js";
 import { readBillsSetMenus } from "./set-menu-bill.js";
 import {
   heldTotalCents,
@@ -168,9 +168,11 @@ export interface PartyBill {
   stillOwed?: string;
   /** The bill was closed as a deferred payment: the customer pays outside Waitron. */
   deferred?: true;
-  /** The customer's legal name on the full invoice the bill's sale was reissued as; absent
-   * while it was not. */
-  reissuedTo?: string;
+  /** The customer's legal name on the newest version of the full invoice the bill's sale was
+   * moved to, else of its own full invoice once corrected; absent while neither. */
+  latestCustomer?: string;
+  /** That customer's tax number, beside {@link latestCustomer}. */
+  latestCustomerTaxId?: string;
   /** The printed bill this one was reopened from, by Reopen bill or by Pay for items on a printed bill; absent on any other bill. */
   reopenedFrom?: string;
   /** Pay for items gives the items a full invoice to this bill's customer unless asked otherwise,
@@ -669,20 +671,10 @@ export async function readPartyBills(
     tx,
     filedSales.map((sale) => sale.id),
   );
-  const reissued =
-    filedSales.length === 0
-      ? []
-      : await tx
-          .select({ saleId: saleReissues.originalSaleId, legalName: sales.counterpartyLegalName })
-          .from(saleReissues)
-          .innerJoin(sales, eq(sales.id, saleReissues.invoiceSaleId))
-          .where(
-            inArray(
-              saleReissues.originalSaleId,
-              filedSales.map((sale) => sale.id),
-            ),
-          );
-  const reissuedTo = new Map(reissued.map((row) => [row.saleId, row.legalName]));
+  const reissued = await readNewestCustomers(
+    tx,
+    filedSales.map((sale) => sale.id),
+  );
   const issued = await readIssuedSales(
     tx,
     filedSales.flatMap((sale) => (sale.workingOrderId === null ? [] : [sale.workingOrderId])),
@@ -735,9 +727,7 @@ export async function readPartyBills(
             ...(owing ? { stillOwed: stillOwedOf(money, bill.workingOrderId, due!) } : {}),
           }),
       ...(bill.deferred === undefined ? {} : { deferred: bill.deferred }),
-      ...(sale !== undefined && reissuedTo.get(sale.id) != null
-        ? { reissuedTo: reissuedTo.get(sale.id)! }
-        : {}),
+      ...(sale === undefined ? {} : reissued.get(sale.id)),
       ...(choice.reopenedFrom === null ? {} : { reopenedFrom: choice.reopenedFrom }),
       ...(startFull.has(bill.workingOrderId) ? { itemsStartAsFullInvoice: true as const } : {}),
       ...dinings.get(bill.workingOrderId)!,

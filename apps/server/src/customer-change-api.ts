@@ -47,7 +47,6 @@ export function mountCustomerChangeApi(
       ...STATUS,
       "sale.not_found": 404,
       "customer_change.give_back_open": 409,
-      "customer_change.reopen_first": 409,
       "invoice_correction.refund_pending": 409,
       "sale.reissue_not_admitted": 409,
       "submission.id_reused": 409,

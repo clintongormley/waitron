@@ -28,7 +28,7 @@ type FoundRead = BillRow & {
   edit: BillEditState | null;
   close: FoundBillClose | null;
   partyClosed?: true;
-  reissuedTo?: string;
+  latestCustomer?: string;
 };
 
 /** Find a bill's collection window for the bill `row` read: what it shows and offers. */
@@ -68,7 +68,7 @@ function foundCollectionBill(
         pending === undefined &&
         device.permissions.includes("payment.take") &&
         device.capabilities.includes("take-orders")
-          ? { customer: row.recipient?.legalName ?? row.reissuedTo ?? null }
+          ? { customer: row.latestCustomer ?? row.recipient?.legalName ?? null }
           : undefined,
     }
   );

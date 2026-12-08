@@ -250,7 +250,9 @@ describe("Nothing was served on a printed full invoice", () => {
     const receipt = await saleOf(party.tabId);
     const swap = await makeFullInvoice(venue.app, venue.cookie, receipt.id);
     const bills = await inTx(venue, (tx) => readPartyBills(tx, party.partyId));
-    expect(bills.find((bill) => bill.workingOrderId === party.tabId)?.reissuedTo).toBe("Acme SL");
+    expect(bills.find((bill) => bill.workingOrderId === party.tabId)?.latestCustomer).toBe(
+      "Acme SL",
+    );
 
     expect(await cancel(party.tabId)).toEqual({ status: 200, json: { filed: "corrective" } });
 

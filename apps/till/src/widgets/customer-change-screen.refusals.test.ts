@@ -53,6 +53,13 @@ describe("Change customer's refusals", () => {
     expect(invoiceMessage(screen)).toBe("A refund on this invoice is still under way.");
   });
 
+  it("shows the read's refusal of a bill copied at a restore and not yet answered", async () => {
+    const { screen } = await mount(changeView({ refusal: { code: "copied_bill.unanswered" } }));
+    expect(invoiceMessage(screen)).toBe(
+      "This bill came from the copy this box started from, and “Has this table paid?” has not been answered yet.",
+    );
+  });
+
   it("shows a press's refusal at the bottom, and keeps the screen open", async () => {
     const { screen, api } = await mount();
     api.changeCustomer.mockRejectedValue(refused("sale.customer_unchanged"));

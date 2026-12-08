@@ -149,13 +149,32 @@ describe("till-app: cancelling an invoiced bill", () => {
   }
 
   it("uses the full invoice's words, naming its customer, once the bill's receipt was made one", async () => {
-    const swapped = { ...invoiced, reissuedTo: "Acme SL" };
+    const swapped = { ...invoiced, latestCustomer: "Acme SL" };
     const { el } = await openCancel({
       getPartyBills: vi.fn().mockResolvedValue([tabBill, swapped]),
     });
 
     expect(dialog(el)!.customer).toBe("Acme SL");
     expect(dialog(el)!.shadowRoot!.textContent).toContain("Acme SL");
+  });
+
+  it("names the customer the full invoice was moved to, not the one the bill chose", async () => {
+    const moved: PartyBill = {
+      ...invoiced,
+      invoiceType: "F1",
+      recipient: {
+        taxId: "B12345674",
+        legalName: "Harbour Foods SL",
+        address: "2 Main Street, 28013 Madrid",
+        countryCode: "ES",
+      },
+      latestCustomer: "Lighthouse Supplies SA",
+    };
+    const { el } = await openCancel({
+      getPartyBills: vi.fn().mockResolvedValue([tabBill, moved]),
+    });
+
+    expect(dialog(el)!.customer).toBe("Lighthouse Supplies SA");
   });
 
   it("opens over the table naming the bill's invoice, and sends nothing yet", async () => {
@@ -3709,6 +3728,16 @@ describe("till-app: a printed full invoice naming a customer", () => {
 
     expect(said(el, "[data-cancel-credit-done]")).toBe(
       "Corrective invoice FR/4 for Acme SL issued. The bill is reopened.",
+    );
+  });
+
+  it("Reopen bill on a moved invoice names the customer it was moved to", async () => {
+    const { el } = await openBill({ ...fullInvoice, latestCustomer: "Lighthouse Supplies SA" });
+    menuItem(el, "[data-split-after-print]")!.click();
+    await flush(el);
+
+    expect(said(el, "[data-cancel-credit-scope]")).toBe(
+      "This cancels the invoice to Lighthouse Supplies SA with a corrective invoice and reopens the bill. The reopened bill, and each new bill you move its dishes to, starts as a full invoice to Lighthouse Supplies SA.",
     );
   });
 });

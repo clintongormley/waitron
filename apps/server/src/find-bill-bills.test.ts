@@ -737,9 +737,9 @@ describe("Find Bills SQL paging", () => {
 
     expect(await inTx(venue, (tx) => readFindBill(tx, id))).toMatchObject({
       reissued: true,
-      reissuedTo: REISSUE_CUSTOMER.legalName,
+      latestCustomer: REISSUE_CUSTOMER.legalName,
     });
-    expect(await inTx(venue, (tx) => readFindBill(tx, other))).not.toHaveProperty("reissuedTo");
+    expect(await inTx(venue, (tx) => readFindBill(tx, other))).not.toHaveProperty("latestCustomer");
   });
 
   it("finds a reissued bill by its full invoice's replacement number", async () => {

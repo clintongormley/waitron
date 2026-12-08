@@ -10,7 +10,7 @@ import {
   requireTaxpayerDomicile,
   type CustomerCorrectable,
 } from "@waitron/core";
-import { readLiveSeriesIdTx, saleSettlements, sales, type Transaction } from "@waitron/db";
+import { readLiveSeriesIdTx, sales, type Transaction } from "@waitron/db";
 import { prepareIssueClock, type Counterparty } from "@waitron/fiscal";
 import type { AuthzInput } from "@waitron/identity";
 import { AppError, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
@@ -27,6 +27,8 @@ import {
 import type { DeviceBinding } from "./device-session.js";
 import type { InvoiceDeliveryAttempt } from "./invoice-delivery-status.js";
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
+import { unansweredCopiedBillRefusal } from "./copied-bill-mark.js";
+import { resolveTransactionScope } from "./find-bill-transactions.js";
 import { openCorrectionOf } from "./invoice-correction-legs.js";
 import { moveToCustomer } from "./customer-reissue.js";
 import { withEmailFailure, type EmailFailure } from "./unsent-email-cause.js";
@@ -58,10 +60,10 @@ export interface CustomerChangeView {
   customer: InvoiceRecipient | null;
   /** The latest version's invoice number. */
   latestNumber: string;
-  /** Whether the sale is a paid full invoice whose history admits a change of its customer. */
+  /** Whether the sale is a full invoice whose history admits a change of its customer. */
   offered: boolean;
-  /** A reason the write would refuse a paid invoice: with `offered`, money moving on the invoice
-   * now; without, the invoice's history. */
+  /** A reason the write would refuse the invoice: with `offered`, an unanswered copied bill or
+   * money moving on the invoice now; without, the invoice's history. */
   refusal?: { code: string };
   /** Whether a press keeping the customer's identifier moves the invoice too, as one holding a
    * correction by differences does. */
@@ -96,29 +98,22 @@ const MOVES = new Set(["sale.customer_different", "sale.customer_fix_after_diffe
 
 const moves = (error: unknown) => error instanceof AppError && MOVES.has(error.code);
 
-/** The refusal a change of `ids`' customer meets now while money is moving on it: an open
- * give-back, then a pending card refund; null when none. */
-async function movingMoneyRefusal(
-  tx: Transaction,
-  ids: CustomerChangeIds,
-): Promise<AppError | null> {
+/** The refusal a change of `ids`' customer meets now, whatever its history: a bill of the invoice
+ * copied from the old box whose table's payment is still unanswered, as the old box may already
+ * have credited it; then an open give-back, then a pending card refund; null when none. */
+async function standingRefusal(tx: Transaction, ids: CustomerChangeIds): Promise<AppError | null> {
+  const { workingOrderIds } = await resolveTransactionScope(tx, ids.saleId);
+  const copied = await unansweredCopiedBillRefusal(tx, workingOrderIds);
+  if (copied !== null) return copied;
   const correctionId = await openCorrectionOf(tx, ids.contactId);
   if (correctionId !== undefined)
     return new AppError("customer_change.give_back_open", { saleId: ids.saleId, correctionId });
   return pendingRefundRefusal(ids.saleId, await readRefundableTenders(tx, ids.contactId));
 }
 
-async function isPaid(tx: Transaction, ids: CustomerChangeIds): Promise<boolean> {
-  const [settled] = await tx
-    .select({ id: saleSettlements.id })
-    .from(saleSettlements)
-    .where(eq(saleSettlements.saleId, ids.contactId));
-  return settled !== undefined;
-}
-
 /** Core's `requireCustomerCorrectable` answer for `target`, or the refusal it throws, then a missing
  * business address (`requireTaxpayerDomicile`), which the write also refuses; neither for a
- * corrective other than a replacement or a bill not paid yet. An invoice holding a correction by
+ * corrective other than a replacement. An invoice holding a correction by
  * differences is offered when it could be moved (`previewCustomerReissue`), else refused as that
  * move would be. */
 async function offersChange(
@@ -137,7 +132,6 @@ async function offersChange(
 }> {
   const none = { correctable: null, offered: false, moves: false, refusal: null };
   if (sale.correctsSaleId !== null && !sale.replacesOriginal) return none;
-  if (!(await isPaid(tx, ids))) return none;
   const refused = (error: unknown) => {
     if (error instanceof AppError) return { ...none, refusal: error };
     throw error;
@@ -195,7 +189,7 @@ export async function readCustomerChange(
   const latest = checked.correctable?.latestId ?? (await latestVersionOf(tx, target));
   const latestRow = checked.correctable?.latest ?? (await customerOfVersion(tx, latest));
   const offered = checked.offered;
-  const refusal = offered ? await movingMoneyRefusal(tx, ids) : checked.refusal;
+  const refusal = offered ? await standingRefusal(tx, ids) : checked.refusal;
   return {
     customer: storedInvoiceRecipient(latestRow),
     latestNumber: await readInvoiceNumber(tx, latest),
@@ -212,9 +206,9 @@ export async function readCustomerChange(
  * (`recordCustomerCorrection`), then sends it the way `ask.delivery` names, else the
  * way the give-back form would show (`readShownCorrectiveDelivery`); another customer, or any
  * change to an invoice holding a correction by differences, moves the invoice instead
- * (`moveToCustomer`). Refused before anything is written on a bill not paid yet
- * (`customer_change.reopen_first`), while a give-back is open or a card refund pending on the
- * invoice, or when the way chosen is not offered to `actor.device`; core refuses details that
+ * (`moveToCustomer`). Refused before anything is written on a bill copied from the old box whose
+ * table's payment is unanswered (`copied_bill.unanswered`), while a give-back is open or a card
+ * refund pending on the invoice, or when the way chosen is not offered to `actor.device`; core refuses details that
  * change nothing.
  */
 export async function changeCustomer(
@@ -225,9 +219,7 @@ export async function changeCustomer(
   ask: { recipient: InvoiceRecipient; delivery?: CorrectiveDelivery },
   actor: { device: DeviceBinding; personId: string; authz: AuthzInput },
 ): Promise<CustomerChangeFiled> {
-  if (!(await isPaid(tx, ids)))
-    throw new AppError("customer_change.reopen_first", { saleId: ids.saleId });
-  const refusal = await movingMoneyRefusal(tx, ids);
+  const refusal = await standingRefusal(tx, ids);
   if (refusal !== null) throw refusal;
   await requireEconomicWrite(tx, cfg, deps.admission);
   if (ask.delivery !== undefined)

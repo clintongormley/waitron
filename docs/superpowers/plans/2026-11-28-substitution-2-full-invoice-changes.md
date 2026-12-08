@@ -898,7 +898,8 @@ transfer is asked under. **Simplest alternative:** refuse every case here. For a
 that means adding a refusal PR 5b does not have. A meal whose bill took off an advance then never
 goes to another customer.
 
-**What the branch does today** (read; one run). The route refuses every bill not settled with
+**What the branch does today** (read; one run; 2026-12-08: Task 21, PR 8b, deleted both the route's
+`customer_change.reopen_first` and core's `unpaid` refusal). The route refuses every bill not settled with
 `customer_change.reopen_first` before core is asked (`apps/server/src/customer-change.ts:103-109`,
 `:207-208`). Core's checks are `admitCustomerReissue` (`packages/core/src/record-customer-reissue.ts:170-243`).
 They refuse `unpaid` (no settlement row, `:208-212`), which the route's earlier refusal leaves
@@ -1115,6 +1116,12 @@ bills only, chosen through `billReopenRefusal`, with new tiles in Find a bill's 
 and on Pay) is superseded and stays in this file's git history. Cleared by the watcher on 2026-12-08
 at 18:03 with four changes, and relabelled at 18:07 (P15, P22); folded in below. Its own pull
 request, PR 8b.
+
+_As built (2026-12-08, PR 8b's review): the two reads name the customer as `latestCustomer` and
+`latestCustomerTaxId` (`apps/server/src/newest-customer.ts`), from the newest version of the moved-to
+invoice, or of the bill's own full invoice once corrected without a move; the field `reissuedTo` / `reissuedTaxId` on both reads is now `latestCustomer` /
+`latestCustomerTaxId`; the search variable `reissuedTo` at `find-bill-bills.ts:280` keeps its name.
+On an invoice it offers, Change customer's read answers `copied_bill.unanswered` as its press does._
 
 **Lands now, waiting for nothing outside `main`** (the watcher, 2026-12-08 18:03): nothing on the
 till calls the new Reopen before the refund plan's PR 3-i-a, and Change customer's refusal of a

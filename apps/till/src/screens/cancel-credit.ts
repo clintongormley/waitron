@@ -83,7 +83,7 @@ export class CancelCredit {
       partyId: party.id,
       workingOrderId,
       invoiceNumber: bill.invoiceNumber ?? null,
-      customer: bill.recipient?.legalName ?? bill.reissuedTo ?? null,
+      customer: bill.latestCustomer ?? bill.recipient?.legalName ?? null,
       reason: "",
       refusal: null,
       busy: false,

@@ -9,7 +9,6 @@ import { documentWent } from "./document-went.js";
 /** A move's refusals, by `sale.reissue_not_admitted`'s `reason`. The till's own wording of that code
  * speaks of a receipt becoming a full invoice, so any other reason reads the generic sentence. */
 const MOVE_REFUSALS: Record<string, () => string> = {
-  unpaid: () => t("customer_change.not_fully_paid"),
   advance_taken_off: () => t("customer_change.advance_taken_off"),
   is_advance: () => t("customer_change.is_advance"),
   already_moved: () => t("customer_change.already_moved"),
