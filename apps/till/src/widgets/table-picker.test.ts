@@ -103,7 +103,7 @@ describe("tablePicker", () => {
     ]);
   });
 
-  it("marks a table in a closed zone, and greys a blocked table with its reason", () => {
+  it("marks a table in a closed zone, and greys a blocked table showing only its state", () => {
     const picked: TableState[] = [];
     const root = draw(
       [
@@ -117,9 +117,8 @@ describe("tablePicker", () => {
       expect.objectContaining({ id: "t8", hint: "Free · Closed", disabled: false }),
       expect.objectContaining({ id: "t5", hint: "Needs clearing", disabled: true }),
     ]);
-    expect(root.querySelector('[data-target-reason="t5"]')!.textContent!.trim()).toBe(
-      codeMessage("table.needs_clearing"),
-    );
+    expect(root.querySelector("[data-target-reason]")).toBeNull();
+    expect(root.textContent).not.toContain(codeMessage("table.needs_clearing"));
     root.querySelector<HTMLElement>('[data-target="t5"]')!.click();
     root.querySelector<HTMLElement>('[data-target="t8"]')!.click();
     expect(picked.map((table) => table.id)).toEqual(["t8"]);
