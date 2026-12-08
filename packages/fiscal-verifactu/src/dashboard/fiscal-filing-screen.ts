@@ -881,15 +881,9 @@ export class FiscalFilingScreen extends LitElement {
     if (!this.permissionContinuation || this.#signingIn) return;
     this.#signingIn = true;
     this.requestUpdate();
-    try {
-      const outcome = await signInInPlace(this.permissionContinuation, "fiscal.remedy");
-      if (outcome === "signed-in") this.refusal = "";
-    } catch {
-      // Stopped or failed: the button stays for another try.
-    } finally {
-      this.#signingIn = false;
-      this.requestUpdate();
-    }
+    await signInInPlace(this.permissionContinuation, "fiscal.remedy");
+    this.#signingIn = false;
+    this.requestUpdate();
   }
 
   async #send(found: FilingCaseView): Promise<void> {

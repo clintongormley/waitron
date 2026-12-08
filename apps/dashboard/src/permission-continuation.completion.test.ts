@@ -84,3 +84,46 @@ it.each([false, true])(
     continuation.disconnect();
   },
 );
+
+it("a sign-in whose preparation fails answers stopped, never rejecting", async () => {
+  const continuation = new PermissionContinuation({
+    epoch: () => createSessionEpoch(),
+    identity: () => ({ authenticated: true, permissions: [] }),
+    prepare: async () => {
+      throw new Error("leave coordinator failed");
+    },
+    open() {},
+    close() {},
+    suspend() {},
+    changed() {},
+    reconcile: async () => {},
+  });
+
+  await expect(
+    continuation.signIn({ permission: "fiscal.remedy", signal: new AbortController().signal }),
+  ).resolves.toBe("stopped");
+});
+
+it("a completed sign-in whose session read fails answers rather than rejecting", async () => {
+  const epoch = createSessionEpoch();
+  const continuation = new PermissionContinuation({
+    epoch: () => epoch,
+    identity: () => ({ authenticated: false, permissions: [] }),
+    prepare: async () => true,
+    open() {},
+    close() {},
+    suspend() {},
+    changed() {},
+    reconcile: async () => {
+      throw new Error("session read failed");
+    },
+  });
+  const outcome = continuation.signIn({
+    permission: "fiscal.remedy",
+    signal: new AbortController().signal,
+  });
+  await vi.waitFor(() => expect(continuation.open).toBe(true));
+  continuation.complete();
+
+  await expect(outcome).resolves.toBe("stopped");
+});
