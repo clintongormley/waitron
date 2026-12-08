@@ -54,6 +54,7 @@ export function nutritionWords(language: string): Readonly<Record<string, string
   return namesByLanguage[nutritionLanguages.indexOf(language)] ?? namesByLanguage[0]!;
 }
 
+// Allergen names follow the language part of the Till locale.
 function staffAllergenWords(locale: string): Readonly<Record<string, string>> {
   const dash = locale.indexOf("-");
   const language =
@@ -77,7 +78,7 @@ export function allergenLabel(
     : name;
 }
 
-// Diet names use the Till catalogue’s exact Spanish tags.
+// Match the Till catalogue’s locale keys so diet names agree with its translated strings.
 export function dietName(label: DietaryLabel, locale: string): string {
   return nutritionWords(locale === "es" || locale === "es-ES" ? "es" : "en")[label]!;
 }

@@ -7,7 +7,7 @@ const REPO_ROOT = resolve(import.meta.dirname, "..");
 
 const DASHBOARD_FILE = resolve(REPO_ROOT, "apps/dashboard/src/i18n/domain.ts");
 
-// Pin the Dashboard key set independently of the shared names.
+// Pin the EU-14 code set independently of the wording tables.
 const EU_ALLERGEN_CODES = [
   "gluten",
   "crustaceans",

@@ -12,6 +12,11 @@ describe("staff nutrition names", () => {
     expect(dietName("no_fish", locale)).toBe("Sin pescado");
   });
 
+  it("uses Spanish allergen names and the English diet fallback for an unlisted Spanish locale", () => {
+    expect(allergenName("milk", "es-MX")).toBe("Leche");
+    expect(dietName("no_fish", "es-MX")).toBe("No fish");
+  });
+
   it("keeps unknown kinds as entered in a localised label", () => {
     expect(allergenLabel("nuts", { kinds: ["almonds", "toString"] }, "es-ES")).toBe(
       "Frutos de cáscara (Almendras, toString)",
