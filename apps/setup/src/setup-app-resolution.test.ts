@@ -994,14 +994,14 @@ const refusal = (code: string, status: number) =>
 it.each(["en-GB", "es-ES"])(
   "with the database present, a summary read on pressing Start again refused with a code the page has no words for draws the general error words, in %s",
   async (locale) => {
-    const t = initialOwnerStrings[locale.startsWith("es") ? "es" : "en"];
+    const words = shellText(locale)["shell.provision.failed"];
     const { app, requests } = await presentDatabase({
       summary: (read) => (read === 0 ? refusal("server.internal", 500) : undefined),
     });
     setLocale(locale);
     await app.updateComplete;
     await pressStartAgain(app);
-    await expect.poll(() => formErrors(app).filter(Boolean)).toEqual([t.error]);
+    await expect.poll(() => formErrors(app).filter(Boolean)).toEqual([words]);
     expect(app.shadowRoot!.querySelector("[data-test=confirm-start-again]")).toBeNull();
     expect(startAgainRequests(requests)).toEqual([]);
   },
@@ -1041,7 +1041,9 @@ it("with the database present, Cancel clicked on its outer element while Confirm
   await expect.poll(() => startAgainRequests(requests)).toHaveLength(1);
   q(app, "cancel-start-again").dispatchEvent(new MouseEvent("click"));
   answer(refusal("server.internal", 500));
-  await expect.poll(() => formErrors(app).filter(Boolean)).toEqual([initialOwnerStrings.en.error]);
+  await expect
+    .poll(() => formErrors(app).filter(Boolean))
+    .toEqual([shellEn["shell.provision.failed"]]);
   expect(app.shadowRoot!.querySelector("[data-test=retire-confirmed]")).not.toBeNull();
   expect(app.shadowRoot!.querySelector("[data-test=confirm-start-again]")).not.toBeNull();
   expect(startAgainRequests(requests)).toHaveLength(1);
@@ -1351,7 +1353,7 @@ const failed = () =>
   Response.json({ error: { code: "server.internal", params: {} } }, { status: 500 });
 
 it("a refused Start again draws its message once: the send, with the confirmation open", async () => {
-  const t = initialOwnerStrings.en;
+  const words = shellEn["shell.provision.failed"];
   const { app } = await mount({
     intercept(path) {
       if (path.endsWith("/resolution/start-again")) return failed();
@@ -1360,22 +1362,22 @@ it("a refused Start again draws its message once: the send, with the confirmatio
   await openStartAgain(app);
   await userEvent.click(q<HTMLInputElement>(app, "retire-confirmed"));
   await click(app, "confirm-start-again");
-  await expect.poll(() => timesDrawn(app, t.error)).toBeGreaterThan(0);
+  await expect.poll(() => timesDrawn(app, words)).toBeGreaterThan(0);
   await app.updateComplete;
-  expect(timesDrawn(app, t.error)).toBe(1);
+  expect(timesDrawn(app, words)).toBe(1);
 });
 
 it("a refused Start again draws its message once: the read of what it would delete", async () => {
-  const t = initialOwnerStrings.en;
+  const words = shellEn["shell.provision.failed"];
   const { app } = await mount({
     intercept(path) {
       if (path.endsWith("/start-again/summary")) return failed();
     },
   });
   await click(app, "start-again");
-  await expect.poll(() => timesDrawn(app, t.error)).toBeGreaterThan(0);
+  await expect.poll(() => timesDrawn(app, words)).toBeGreaterThan(0);
   await app.updateComplete;
-  expect(timesDrawn(app, t.error)).toBe(1);
+  expect(timesDrawn(app, words)).toBe(1);
 });
 
 it("a refused Start again draws its message once: the box says the setup finished", async () => {
@@ -1544,7 +1546,9 @@ it("a Start again summary the page cannot read shows the words beside Start agai
     },
   });
   await click(app, "start-again");
-  await expect.poll(() => shownErrors(app)).toEqual([ATTEMPT_INVALID_EN]);
+  await expect
+    .poll(() => shownErrors(app))
+    .toEqual(["This page could not read what would be deleted. No deletion request was sent."]);
   expect(q(app, "confirm-start-again")).toBeNull();
   expect(q<WtButton>(app, "start-again").disabled).toBe(false);
   expect(q<WtButton>(app, "recover-backup").disabled).toBe(false);

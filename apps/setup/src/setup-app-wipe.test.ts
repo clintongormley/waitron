@@ -190,25 +190,38 @@ it("a summary answered after the page has left and been read again draws no conf
   expect(q(app, "retire-confirmed")).toBeNull();
 });
 
-it("a summary read that fails draws the error beside Start again, still offered", async () => {
-  let fail = true;
-  const { app } = await wipeFixture({
-    summary: () =>
-      fail
-        ? Response.json(
-            { error: { code: "storage.disk_full", params: { restartDeletesLogs: true } } },
-            { status: 507 },
-          )
-        : Response.json(namedSummary),
-  });
-  await click(app, "start-again");
-  await expect.poll(() => formErrors(app)).toContain(shellEn["shell.first_setup.disk_full"]);
-  await settled(app);
-  expect(q<WtButton>(app, "start-again")!.disabled).toBe(false);
-  fail = false;
-  await click(app, "start-again");
-  await expect.poll(() => q(app, "retire-confirmed")).not.toBeNull();
-});
+it.each([
+  [
+    "a full disk",
+    () =>
+      Response.json(
+        { error: { code: "storage.disk_full", params: { restartDeletesLogs: true } } },
+        { status: 507 },
+      ),
+    shellEn["shell.first_setup.disk_full"],
+  ],
+  [
+    "an unreadable reply",
+    () => new Response("Bad Gateway", { status: 502 }),
+    "This page could not read what would be deleted. No deletion request was sent.",
+  ],
+])(
+  "a summary read that fails with %s draws the error beside Start again, still offered",
+  async (_failure, reply, words) => {
+    let fail = true;
+    const { app, requests } = await wipeFixture({
+      summary: () => (fail ? reply() : Response.json(namedSummary)),
+    });
+    await click(app, "start-again");
+    await expect.poll(() => formErrors(app)).toContain(words);
+    await settled(app);
+    expect(sends(requests)).toEqual([]);
+    expect(q<WtButton>(app, "start-again")!.disabled).toBe(false);
+    fail = false;
+    await click(app, "start-again");
+    await expect.poll(() => q(app, "retire-confirmed")).not.toBeNull();
+  },
+);
 
 const locales = [
   ["en-GB", "en"],
@@ -448,16 +461,40 @@ it("focus the person moved elsewhere while the summary loads stays there", async
   expect(app.shadowRoot!.activeElement).toBe(chooser);
 });
 
-it("an answer to Start again that does not confirm the restart says to reconnect and check, never that the setup changed", async () => {
-  const { app } = await wipeFixture({ startAgain: () => Response.json({}) });
-  await click(app, "start-again");
-  await expect.poll(() => q(app, "retire-confirmed")).not.toBeNull();
-  await userEvent.click(q<HTMLInputElement>(app, "retire-confirmed")!);
-  await click(app, "confirm-start-again");
-  await expect.poll(() => formErrors(app)).toContain(t.error);
-  expect(formErrors(app)).not.toContain(t.heldChanged);
-  expect(text(app)).not.toContain(t.restarting);
-});
+it.each([
+  [
+    "an unreadable recheck",
+    () => Response.json({}),
+    undefined,
+    "This page could not read what would be deleted. No deletion request was sent.",
+    0,
+  ],
+  [
+    "an answer that does not confirm the restart",
+    undefined,
+    () => Response.json({}),
+    "The box did not confirm the deletion. It is unclear whether the setup was deleted.",
+    1,
+  ],
+] as const)(
+  "Start again shows %s beside the confirmation",
+  async (_failure, recheck, startAgain, words, sent) => {
+    let reads = 0;
+    const { app, requests } = await wipeFixture({
+      summary: () => (reads++ === 0 || !recheck ? Response.json(namedSummary) : recheck()),
+      startAgain,
+    });
+    await click(app, "start-again");
+    await expect.poll(() => q(app, "retire-confirmed")).not.toBeNull();
+    await userEvent.click(q<HTMLInputElement>(app, "retire-confirmed")!);
+    await click(app, "confirm-start-again");
+    await expect.poll(() => formErrors(app)).toContain(words);
+    expect(sends(requests)).toHaveLength(sent);
+    expect(q<WtButton>(app, "cancel-start-again")!.disabled).toBe(false);
+    expect(formErrors(app)).not.toContain(t.heldChanged);
+    expect(text(app)).not.toContain(t.restarting);
+  },
+);
 
 for (const locale of ["en-GB", "es-ES"] as const)
   for (const [press, confirm] of [
