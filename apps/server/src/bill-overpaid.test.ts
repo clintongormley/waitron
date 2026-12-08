@@ -81,28 +81,23 @@ async function take(
   method: "cash" | "card" | "hand-keyed",
   amount: string,
   tip = "0.00",
+  app = venue.app,
 ) {
   if (method === "cash" && tip !== "0.00") throw new Error("Only a card part takes a tip here");
-  const answer = await send(
-    venue.app,
-    venue.cookie,
-    "POST",
-    `/api/working-orders/${billId}/payments`,
-    {
-      submissionId: randomUUID(),
-      kind: "contribution",
-      amount,
-      method: method === "cash" ? "cash" : "card",
-      ...(method === "cash"
-        ? { tendered: amount }
-        : method === "card"
-          ? { entry: "reader" }
-          : { entry: "manual" }),
-      applied: amount,
-      tip,
-      ...(tip === "0.00" ? {} : { addedTip: tip }),
-    },
-  );
+  const answer = await send(app, venue.cookie, "POST", `/api/working-orders/${billId}/payments`, {
+    submissionId: randomUUID(),
+    kind: "contribution",
+    amount,
+    method: method === "cash" ? "cash" : "card",
+    ...(method === "cash"
+      ? { tendered: amount }
+      : method === "card"
+        ? { entry: "reader" }
+        : { entry: "manual" }),
+    applied: amount,
+    tip,
+    ...(tip === "0.00" ? {} : { addedTip: tip }),
+  });
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
   return (answer.json.payment as { id: string }).id;
 }
@@ -495,6 +490,25 @@ describe("A1515 a bill left owing less than it was paid", () => {
       balance: { status: "settled" },
     });
     expect(await invoicesOf(billId)).toEqual(["10.00"]);
+  });
+
+  it("keeps the tip on the later of two card payments received at the same instant", async () => {
+    const party = await seatedWith(venue, "Croquettes", "Croquettes");
+    const billId = party.tabId;
+    const sameInstant = venue.appAt(clockAtIso(new Date().toISOString()));
+    const older = await take(billId, "hand-keyed", "8.00", "0.00", sameInstant);
+    const newer = await take(billId, "hand-keyed", "7.00", "0.00", sameInstant);
+    await payForCroquettes(party.partyId, billId);
+    const received = venue.db.all<{ at: string }>(
+      sql`select received_at as at from bill_payments where id in (${older}, ${newer})`,
+    );
+    expect(new Set(received.map(({ at }) => at)).size).toBe(1);
+
+    const kept = await keepAsTip(billId, "5.00");
+
+    expect(kept.status, JSON.stringify(kept.json)).toBe(200);
+    expect(await paymentOf(newer)).toEqual({ applied: "2.00", tip: "5.00" });
+    expect(await paymentOf(older)).toEqual({ applied: "8.00", tip: "0.00" });
   });
 
   it("giving back the excess in cash issues the bill", async () => {

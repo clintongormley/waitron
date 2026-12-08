@@ -113,8 +113,11 @@ export async function keepOverpaidAsTip(
         )
     ).map(({ id }) => id),
   );
+  // `held` is oldest first, so reversing it before this stable sort puts the later of two payments
+  // received at the same instant first.
   const newestFirst = received
     .filter(({ row }) => !tendered.has(row.id))
+    .reverse()
     .sort((a, b) => b.row.receivedAt!.localeCompare(a.row.receivedAt!));
   let left = decimalToCents(excess);
   const moved: { billPaymentId: string; amount: string }[] = [];
