@@ -391,6 +391,34 @@ describe("till-paid-screen", () => {
     },
   );
 
+  it.each([
+    ["offered", undefined],
+    ["sent", "queued"],
+  ] as const)(
+    "on a landscape phone, draws the %s slip's text about 30 px under the receipt line's, its tap still 44 px and wholly below the receipt line",
+    async (_, state) => {
+      await pageAt(844, 390);
+      onTestFinished(resetPage);
+      const el = await mount({ payRest: "Pay the rest", slip: { print: () => {}, state } });
+      await measured();
+      const slip = root(el).querySelector<HTMLElement>(".slip wt-button, .slip-printed")!;
+      const receipt = [...root(el).querySelectorAll("wt-amount-block [slot='breakdown'] div")].at(
+        -1,
+      )!;
+      const middle = (node: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const box = range.getBoundingClientRect();
+        return (box.top + box.bottom) / 2;
+      };
+      expect({
+        pitch: Math.abs(middle(slip) - middle(receipt) - 30) <= 1,
+        tap: slip.getBoundingClientRect().height,
+        belowReceipt: slip.getBoundingClientRect().top >= receipt.getBoundingClientRect().bottom,
+      }).toEqual({ pitch: true, tap: 44, belowReceipt: true });
+    },
+  );
+
   it("on a landscape phone, gives a host's message its own row above the buttons, and the slip link stays in the result", async () => {
     await pageAt(844, 390);
     onTestFinished(resetPage);

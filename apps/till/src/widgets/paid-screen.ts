@@ -178,8 +178,17 @@ export class TillPaidScreen extends LitElement {
           inset-block-start: 0;
         }
 
+        /* The tap stays 44 px and wholly under the receipt line, with its text at the top of it. */
         .slip {
-          --wt-action-padding: 0;
+          --wt-action-padding: 0 0 var(--wt-space-4);
+        }
+
+        .slip-printed {
+          padding-block-end: var(--wt-space-4);
+        }
+
+        :host([data-items-paid]) slot:not([name])::slotted(.items-paid-remaining) {
+          margin-block-start: 0;
         }
 
         wt-foot-button-bar wt-button {

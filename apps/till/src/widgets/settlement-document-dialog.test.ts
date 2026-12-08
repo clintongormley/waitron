@@ -11,7 +11,7 @@ import {
 } from "./test-helpers.js";
 import type { PaymentSlipAction } from "./pay-equipment.js";
 import type { TillSettlementDocumentDialog } from "./settlement-document-dialog.js";
-import { invoiceOf } from "../../test/bill-pay-app.js";
+import { billOf, invoiceOf, line } from "../../test/bill-pay-app.js";
 import { deepActive } from "../../test/cash-pay.js";
 import "./settlement-document-dialog.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -1405,6 +1405,74 @@ it("on a phone on its side, lets the window's last line scroll clear of the Done
     await resetPage();
   }
 });
+
+/** The box of a node's own text, as drawn, not the tap area around it. */
+function textBox(node: Node) {
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  return range.getBoundingClientRect();
+}
+
+it.each(["offered", "sent"] as const)(
+  "on a phone on its side, Items Paid keeps the %s slip a 44 px tap under the receipt line and its first still-owed dish's name whole above the foot",
+  async (state) => {
+    await pageAt(844, 390);
+    try {
+      const { el } = await mountWidget<TillSettlementDocumentDialog>(
+        "till-settlement-document-dialog",
+        {
+          result: { ...invoiceOf("12.00"), invoiceType: "F2" },
+          paid: { amount: "12.00", method: "card", change: null, tip: "0.00" },
+          paymentSlip: { print: () => {}, state: state === "sent" ? "queued" : undefined },
+          originalReceiptPrint: {
+            status: "done",
+            jobId: "job-1",
+            printerName: "Bar printer",
+            canRetry: false,
+          },
+          paidTable: {
+            table: "Table 4",
+            bill: "Bill 1",
+            checking: false,
+            items: {
+              amount: "12.00",
+              dishes: [{ name: "Paella", quantity: "1", lineNo: 1 }],
+              tip: "0.00",
+              source: billOf({ outstanding: "5.00" }),
+              remaining: {
+                due: "5.00",
+                lines: [
+                  line({ id: "agua", lineNo: 2, name: "Agua con gas", unitPriceGross: "2.50" }),
+                  line({ id: "cana", lineNo: 3, name: "Caña", unitPriceGross: "2.50" }),
+                ],
+              },
+            },
+          },
+        },
+      );
+      const screen = el.shadowRoot!.querySelector("till-paid-screen")!;
+      await screen.updateComplete;
+      await measured();
+      const shadow = screen.shadowRoot!;
+      const receipt = el.shadowRoot!.querySelector('[slot="receipt"] .receipt-status')!;
+      const slip = shadow.querySelector<HTMLElement>(
+        "[data-print-payment-slip], [data-paid-slip-printed]",
+      )!;
+      const row = el.shadowRoot!.querySelector(".items-paid-remaining wt-dish-pick-row")!;
+      const name = textBox(row.shadowRoot!.querySelector("#dish-label")!);
+      const foot = shadow.querySelector("wt-foot-button-bar")!.getBoundingClientRect();
+      const tap = slip.getBoundingClientRect();
+      expect({
+        name: name.width > 0,
+        nameAboveFoot: name.bottom <= foot.top,
+        tap: tap.height,
+        underReceipt: tap.top >= textBox(receipt).bottom,
+      }).toEqual({ name: true, nameAboveFoot: true, tap: 44, underReceipt: true });
+    } finally {
+      await resetPage();
+    }
+  },
+);
 
 describe("Print payment slip", () => {
   async function mountWithSlip(slip: PaymentSlipAction) {
