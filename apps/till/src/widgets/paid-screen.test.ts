@@ -123,7 +123,9 @@ function slipPlacement(el: TillPaidScreen) {
     top: Math.min(...buttons.map((box) => box.top)),
     bottom: Math.max(...buttons.map((box) => box.bottom)),
   };
-  const refusal = root(el).querySelector(".form-message")?.getBoundingClientRect();
+  const refusal = (
+    root(el).querySelector(".form-message") ?? el.querySelector('[slot="message"]')
+  )?.getBoundingClientRect();
   const middle = (box: { top: number; bottom: number }) => (box.top + box.bottom) / 2;
   return {
     belowRefusal: refusal === undefined || slip.top >= refusal.bottom,
@@ -393,6 +395,20 @@ describe("till-paid-screen", () => {
       expect(slipPlacement(el)).toEqual(PLACED);
     },
   );
+
+  it("on a landscape phone, gives a host's message its own row above the buttons, and the slip link sits on the buttons", async () => {
+    await pageAt(844, 390);
+    onTestFinished(resetPage);
+    const el = await mount(
+      { payRest: "Pay the rest", slip: { print: () => {} } },
+      `<div slot="message" class="bill-check"><p role="status">Checking the bills…</p></div>`,
+    );
+    const box = (selector: string) => root(el).querySelector(selector)!.getBoundingClientRect();
+    await expect.poll(() => box("[data-pay-next]").top - box("[data-pay-rest]").top).toBe(0);
+    const message = el.querySelector('[slot="message"]')!.getBoundingClientRect();
+    expect(message.bottom).toBeLessThanOrEqual(box("[data-pay-next]").top);
+    expect(slipPlacement(el)).toEqual(PLACED);
+  });
 
   for (const [turned, from, to] of [
     ["upright to sideways", [390, 844], [844, 390]],
