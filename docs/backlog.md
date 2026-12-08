@@ -714,7 +714,8 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   that item's window open. Each table row becomes one link; item windows without an address get
   one, and Back closes them. In Modules, card provider rows and Configure open from a link.
   In Translations, the language row links to All names and its missing count links to Missing names.
-  Appearance is still open in Lane D. Menus, Set menus, Extras, Options, Orders, Card readers, Devices,
+  In Appearance, saved themes open in the Look card from their row or Edit link.
+  Menus, Set menus, Extras, Options, Orders, Card readers, Devices,
   Device profiles, Printers, Departments and zones, Periods, Products, placed set menus in Menu
   Structure, and Units have row links. A unit’s Edit and Products windows each have an address. Card readers links directly to Card
   providers. Edit and the swatch link to the editor for a saved section in Menu Structure.

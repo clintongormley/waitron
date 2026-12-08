@@ -113,6 +113,11 @@ import {
 const PRIMARY = "--wt-color-primary";
 
 type Editing = { id: string; name: string } | { id: null; from: "in-use" | "new" };
+export interface LookEditing {
+  id: string | null;
+  saved?: true;
+}
+
 type Target = "save" | "save-as-new";
 type LogoRefusal = { field: "logo.light" | "logo.dark"; message: string };
 type LogoErrors = { light?: string; dark?: string };
@@ -429,7 +434,15 @@ export class LookCard extends LitElement {
     }
     return this.#derived!;
   }
-  edit(target: ThemeEdit): void {
+  get editing(): boolean {
+    return this.#editing !== undefined;
+  }
+
+  closeFromAddress(): void {
+    this.#cancel();
+  }
+
+  edit(target: ThemeEdit, opened?: () => void): void {
     if (!this.canEdit || this.submitting) return;
     let open: () => void;
     if ("kind" in target) {
@@ -439,6 +452,7 @@ export class LookCard extends LitElement {
       if (!view) return;
       if (this.draft && this.#editing?.id === view.id) {
         this.#scrollIntoPlace();
+        if (!this.#leave?.isDirty([this])) opened?.();
         return;
       }
       open = () => {
@@ -451,6 +465,7 @@ export class LookCard extends LitElement {
     if (!this.#scope || !leave) {
       open();
       this.#scrollIntoPlace();
+      opened?.();
       return;
     }
     // A Discard closes the editor through the scope's restore before `proceed`; closing it any
@@ -461,6 +476,7 @@ export class LookCard extends LitElement {
       proceed: () => {
         open();
         this.#scrollIntoPlace();
+        opened?.();
       },
     });
   }
@@ -487,12 +503,12 @@ export class LookCard extends LitElement {
     this.handFixed = {};
     this.showKeptNote = false;
     this.#registerDraft();
-    this.#announce(editing.id);
+    this.#announce({ id: editing.id });
   }
-  #announce(id: string | null): void {
+  #announce(detail: LookEditing): void {
     this.dispatchEvent(
-      new CustomEvent<{ id: string | null }>("look-editing", {
-        detail: { id },
+      new CustomEvent<LookEditing>("look-editing", {
+        detail,
         bubbles: true,
         composed: true,
       }),
@@ -549,7 +565,7 @@ export class LookCard extends LitElement {
     this.#scope = scope;
     scope.commit(this.#expected);
   }
-  #cancel(): void {
+  #cancel(saved?: true): void {
     const wasEditing = this.#editing !== undefined;
     this.#nameDialog()?.dismiss();
     this.#scope?.dispose();
@@ -567,7 +583,7 @@ export class LookCard extends LitElement {
     this.asking = false;
     this.handFixed = {};
     this.showKeptNote = false;
-    if (wasEditing) this.#announce(null);
+    if (wasEditing) this.#announce(saved ? { id: null, saved } : { id: null });
   }
   #requestCancel(): void {
     if (this.submitting) return;
@@ -913,7 +929,7 @@ export class LookCard extends LitElement {
       if (generation !== this.#generation) return;
       if (this.list?.inUse === editing.id) repaintVenueTheme(this.api);
       this.#changed({ kind: "saved", theme: answer });
-      if (scope === this.#scope) this.#cancel();
+      if (scope === this.#scope) this.#cancel(true);
     } catch (error) {
       if (generation !== this.#generation || scope !== this.#scope) return;
       const code = codeOf(error);
@@ -977,7 +993,7 @@ export class LookCard extends LitElement {
           if (generation !== this.#generation) return;
           if (inUse) repaintVenueTheme(this.api);
           this.#changed({ kind: "created", theme: created, inUse });
-          if (scope === this.#scope) this.#cancel();
+          if (scope === this.#scope) this.#cancel(true);
         } finally {
           if (generation === this.#generation) this.submitting = false;
         }

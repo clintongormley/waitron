@@ -66,6 +66,7 @@ async function mount(api: DashboardApi, canEdit = true): Promise<Screen> {
 
 afterEach(() => {
   cleanupWidgets();
+  history.replaceState(null, "", "/appearance");
   vi.restoreAllMocks();
   vi.useRealTimers();
   setLocale("en-GB");
@@ -589,6 +590,49 @@ describe("the page opens the Look card's editor from the Themes card", () => {
     await settle(el);
   }
 
+  it("opens a copied theme address, then clears it in place on Cancel", async () => {
+    history.replaceState(null, "", "/appearance/theme/t-xmas");
+    const { el } = await mountBoth();
+    await expect.poll(() => heading(el)).toBe("Edit theme: Christmas");
+    expect(table(el).shadowRoot!.querySelector('[data-test="theme-row-t-xmas"]')).not.toBeNull();
+
+    const back = vi.spyOn(history, "back");
+    await userEvent.click(lookQ(el, "[data-test=cancel]")!);
+    await expect.poll(() => location.pathname).toBe("/appearance");
+    expect(lookQ(el, "form")).toBeNull();
+    expect(back).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { id: "gone", canEdit: true },
+    { id: "t-xmas", canEdit: false },
+  ])(
+    "returns an unavailable theme link to the list ($id, can edit $canEdit)",
+    async ({ id, canEdit }) => {
+      history.replaceState(null, "", "/appearance/theme/" + id);
+      const { api } = stubApi([json(BOTH)]);
+      const el = await mount(api, canEdit);
+      await expect.poll(() => location.pathname).toBe("/appearance");
+      expect(heading(el)).toBe("Look");
+      expect(text(q(el, "wt-notice"))).toBe(
+        canEdit
+          ? "This theme is no longer available."
+          : "You don’t have permission to edit this theme.",
+      );
+      expect(table(el).shadowRoot!.querySelector('[data-test="theme-row-t-xmas"]')).not.toBeNull();
+    },
+  );
+
+  it("keeps a copied theme address on a read failure and opens it after Retry", async () => {
+    history.replaceState(null, "", "/appearance/theme/t-xmas");
+    const { api } = stubApi([json({ error: { code: "permission.denied" } }, 403), json(BOTH)]);
+    const el = await mount(api);
+    await expect.poll(() => q(el, "[data-test=read-error]")).not.toBeNull();
+    expect(location.pathname).toBe("/appearance/theme/t-xmas");
+    await userEvent.click(q(el, "[data-test=retry]") as WtButton);
+    await expect.poll(() => heading(el)).toBe("Edit theme: Christmas");
+  });
+
   async function mountBoth(lists: ThemeList[] = [BOTH]) {
     setLocale("en-GB");
     const stub = routedApi(lists);
@@ -603,6 +647,7 @@ describe("the page opens the Look card's editor from the Themes card", () => {
     const { el, scroll } = await mountBoth();
     await choose(el, "t-xmas", "edit");
     expect(heading(el)).toBe("Edit theme: Christmas");
+    expect(location.pathname).toBe("/appearance/theme/t-xmas");
     expect(scroll).toHaveBeenCalledTimes(1);
     expect(scroll).toHaveBeenLastCalledWith({ block: "start" });
     expect(themesCard(el)!.editingId).toBe("t-xmas");
@@ -611,6 +656,7 @@ describe("the page opens the Look card's editor from the Themes card", () => {
     );
     await settle(el);
     expect(heading(el)).toBe("Add theme");
+    expect(location.pathname).toBe("/appearance");
     expect(themesCard(el)!.editingId).toBeNull();
     expect(scroll).toHaveBeenCalledTimes(2);
   });

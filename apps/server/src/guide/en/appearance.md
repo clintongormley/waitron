@@ -39,8 +39,9 @@ Anyone whose role is **Supervisor** or above can open this page and read both ca
 ## Edit a theme {#edit}
 
 The Look card shows **Edit** to a **Manager** or an **Admin**, whichever theme is in use. It opens
-the theme in use. To edit one of the venue's other themes, or to start a new one, use the
-**Themes** card below it.
+the theme in use. In the **Themes** card below it, select a saved theme’s row or choose **Edit**
+from its menu. You can open either link in a new tab or copy it to return to the same theme later.
+Choose **Add theme** to start a new one.
 
 While Waitron's theme is in use, Edit opens on Waitron's choices. Waitron's own theme never
 changes, so when you save, Save asks for a name and stores your choices as a new theme. That is
