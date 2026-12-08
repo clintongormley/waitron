@@ -10,6 +10,7 @@ import {
   deferredCloseRequest,
   deferredGoneReason,
   deferredOffered,
+  deferredView,
   foundDeferredOffer,
   openedDeferred,
   paymentsHoldMoney,
@@ -396,6 +397,59 @@ describe("foundDeferredOffer", () => {
       ["an unanswered whole payment", found({ unanswered: true })],
     ];
     for (const [name, actual] of hidden) expect([name, actual]).toEqual([name, undefined]);
+  });
+});
+
+describe("deferredView", () => {
+  const harbour = {
+    taxId: "B12345674",
+    legalName: "Harbour Foods SL",
+    address: "2 Main Street, 28013 Madrid",
+    countryCode: "ES",
+  };
+  const moved = { reissuedTo: "Lighthouse Supplies SA", reissuedTaxId: "A58818501" };
+  const lighthouse = { legalName: "Lighthouse Supplies SA", taxId: "A58818501" };
+  const shown = (bill: Parameters<typeof openedDeferred>[0]["bill"], from: "bill" | "found") =>
+    deferredView(openedDeferred({ id: 1, from, visit: 1, label: "Table 7", bill })).customer;
+  const foundBill = (close: Record<string, unknown>) =>
+    foundDeferredOffer({
+      row: {
+        ...billRow({
+          workingOrderId: "wo-7",
+          invoiceNumber: "FF/50",
+          collectionStatus: "left_without_paying",
+          stillOwed: "37.00",
+        }),
+        close: {
+          revision: 3,
+          total: "37.00",
+          invoiceType: "F1",
+          recipient: harbour,
+          receiptLanguage: "es",
+          ...close,
+        },
+      },
+      edit: null,
+      capabilities: ["close-deferred"],
+      unanswered: false,
+    })!.bill;
+
+  it("names the customer a found bill's invoice was moved to, and the bill's own without a move", () => {
+    expect(shown(foundBill(moved), "found")).toEqual(lighthouse);
+    expect(shown(foundBill({}), "found")).toEqual({
+      legalName: harbour.legalName,
+      taxId: harbour.taxId,
+    });
+  });
+
+  it("names the customer a party bill's invoice was moved to", () => {
+    const bill = billOf({
+      invoiceType: "F1",
+      recipient: harbour,
+      invoiceNumber: "FF/50",
+      ...moved,
+    });
+    expect(shown(bill, "bill")).toEqual(lighthouse);
   });
 });
 

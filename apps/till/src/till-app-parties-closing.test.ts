@@ -158,6 +158,25 @@ describe("till-app: cancelling an invoiced bill", () => {
     expect(dialog(el)!.shadowRoot!.textContent).toContain("Acme SL");
   });
 
+  it("names the customer the full invoice was moved to, not the one the bill chose", async () => {
+    const moved: PartyBill = {
+      ...invoiced,
+      invoiceType: "F1",
+      recipient: {
+        taxId: "B12345674",
+        legalName: "Harbour Foods SL",
+        address: "2 Main Street, 28013 Madrid",
+        countryCode: "ES",
+      },
+      reissuedTo: "Lighthouse Supplies SA",
+    };
+    const { el } = await openCancel({
+      getPartyBills: vi.fn().mockResolvedValue([tabBill, moved]),
+    });
+
+    expect(dialog(el)!.customer).toBe("Lighthouse Supplies SA");
+  });
+
   it("opens over the table naming the bill's invoice, and sends nothing yet", async () => {
     const { el } = await openCancel();
 

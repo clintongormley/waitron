@@ -36,7 +36,13 @@ import type { TillRequest, ReadOptions } from "./till-request.js";
  * on the bill itself, to a device whose profile may close bills that way; null otherwise. */
 export type FoundBillClose = Pick<
   PartyBill,
-  "revision" | "total" | "invoiceType" | "recipient" | "invoiceDelivery"
+  | "revision"
+  | "total"
+  | "invoiceType"
+  | "recipient"
+  | "invoiceDelivery"
+  | "reissuedTo"
+  | "reissuedTaxId"
 > & { receiptLanguage: string };
 
 /** Find a bill's close as a deferred payment: what it repeats of the bill, and the edit state the

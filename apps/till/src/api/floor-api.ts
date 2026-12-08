@@ -200,6 +200,8 @@ export interface PartyBill {
   deferred?: true;
   /** The customer's legal name on the full invoice the bill's sale was reissued as. */
   reissuedTo?: string;
+  /** That customer's tax number, beside {@link reissuedTo}. */
+  reissuedTaxId?: string;
   /** The printed bill this one was reopened from, by Reopen bill or by Pay for items on a printed bill; absent on any other bill. */
   reopenedFrom?: string;
   /** Pay for items gives the items a full invoice to {@link recipient} unless asked otherwise, and

@@ -28,6 +28,19 @@ export async function readFindBillOptions(
   return { timeZone, transactionStaff };
 }
 
+/** A bill's close as a deferred payment, naming the customer its invoice was reissued to. */
+async function foundClose(
+  tx: Transaction,
+  id: string,
+  bill: Awaited<ReturnType<typeof readFindBill>>,
+  allowed: boolean,
+) {
+  if (bill.collectionStatus !== "left_without_paying" || !allowed) return null;
+  const offer = await readDeferredCloseOffer(tx, id);
+  if (offer === null || bill.reissuedTo === undefined) return offer;
+  return { ...offer, reissuedTo: bill.reissuedTo, reissuedTaxId: bill.reissuedTaxId };
+}
+
 export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run: Run): void {
   app.get("/api/bills", (c) =>
     run(c, log, async () => {
@@ -55,11 +68,7 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
         return {
           ...bill,
           edit: await readBillEditState(tx, id),
-          close:
-            bill.collectionStatus === "left_without_paying" &&
-            profileAllows(session.device, "close-deferred")
-              ? await readDeferredCloseOffer(tx, id)
-              : null,
+          close: await foundClose(tx, id, bill, profileAllows(session.device, "close-deferred")),
         };
       });
       return c.json(result);

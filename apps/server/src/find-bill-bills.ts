@@ -184,6 +184,8 @@ const selection = sql`r.id, r.opened_at, r.order_number, r.party_id, r.bill_name
 
 const reissuedToSql = sql`(select fs.counterparty_legal_name from sale_reissues x
   join sales fs on fs.id = x.invoice_sale_id where x.original_sale_id = r.sale_id)`;
+const reissuedTaxIdSql = sql`(select fs.counterparty_tax_id from sale_reissues x
+  join sales fs on fs.id = x.invoice_sale_id where x.original_sale_id = r.sale_id)`;
 
 function recipientOf(row: RawBill): BillRow["recipient"] {
   if (row.invoice_type !== "F1" || row.recipient_tax_id === null) return null;
@@ -315,14 +317,19 @@ export async function readFindBill(
   tx: Transaction,
   workingOrderId: string,
   inZones?: OrderZoneCondition,
-): Promise<BillRow & { partyClosed?: true; reissuedTo?: string }> {
-  const { rows } = await tx.execute<RawBill & { reissued_to: string | null }>(
-    sql`${findBillsRelation(await readPendingOff(tx, { bills: [workingOrderId] }), inZones, workingOrderId)} select ${selection}, r.party_state, ${reissuedToSql} as reissued_to from bills r limit 1`,
+): Promise<BillRow & { partyClosed?: true; reissuedTo?: string; reissuedTaxId?: string }> {
+  const { rows } = await tx.execute<
+    RawBill & { reissued_to: string | null; reissued_tax_id: string | null }
+  >(
+    sql`${findBillsRelation(await readPendingOff(tx, { bills: [workingOrderId] }), inZones, workingOrderId)} select ${selection}, r.party_state, ${reissuedToSql} as reissued_to, ${reissuedTaxIdSql} as reissued_tax_id from bills r limit 1`,
   );
   if (rows.length === 0) throw new AppError("working_order.not_found", { workingOrderId });
   const projected = (await projectBills(tx, rows))[0]!;
-  const reissuedTo = rows[0]!.reissued_to;
-  const bill = reissuedTo === null ? projected : { ...projected, reissuedTo };
+  const { reissued_to: reissuedTo, reissued_tax_id: reissuedTaxId } = rows[0]!;
+  const bill =
+    reissuedTo === null || reissuedTaxId === null
+      ? projected
+      : { ...projected, reissuedTo, reissuedTaxId };
   const partyState = rows[0]!.party_state;
   return bill.collectionStatus === "left_without_paying" &&
     partyState != null &&

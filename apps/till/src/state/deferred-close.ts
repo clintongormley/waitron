@@ -142,6 +142,8 @@ export type DeferredBill = Pick<
   | "invoiceNumber"
   | "receiptLanguage"
   | "invoiceDelivery"
+  | "reissuedTo"
+  | "reissuedTaxId"
 >;
 
 /** Find a bill's offer, from the bill's single read: a bill whose guests left without paying. */
@@ -290,7 +292,11 @@ export function deferredView(open: DeferredClosing): DeferredCloseBill {
     label: open.label,
     total: bill.total,
     customer:
-      recipient === null ? null : { legalName: recipient.legalName, taxId: recipient.taxId },
+      bill.reissuedTo !== undefined && bill.reissuedTaxId !== undefined
+        ? { legalName: bill.reissuedTo, taxId: bill.reissuedTaxId }
+        : recipient === null
+          ? null
+          : { legalName: recipient.legalName, taxId: recipient.taxId },
     issued: bill.invoiceNumber !== undefined,
   };
 }
