@@ -4,7 +4,7 @@ import type { StaffMember } from "../api/device-session-api.js";
 import type { Adjusting } from "../state/bill-windows.js";
 import { wholePortions } from "../state/discount-answers.js";
 import "./discount-sheet.js";
-import { quantityText } from "./dish-format.js";
+import { countedName } from "./dish-format.js";
 import { sentDishStep } from "./sent-dish-step.js";
 import { type ApproverRefusal } from "./supervisor-override-dialog.js";
 import "./supervisor-override-dialog.js";
@@ -33,7 +33,7 @@ export interface DiscountSheetView {
 function dishSheetHeading({ target }: Adjusting): string {
   const n =
     target.extra === true || target.weighed === true ? null : wholePortions(target.quantity);
-  return n === null ? target.name : `${quantityText(n)} ${target.name}`;
+  return countedName(n, target.name);
 }
 
 /** Discount… for a table's sent dish, as a step sheet where the dish's ⋮ sheet was, whose Back

@@ -17,6 +17,11 @@ export function quantityText(quantity: string, unitName?: Record<string, string>
   return `${formatDecimalInput(trimQuantity(quantity), currentLocale())}${unit}`;
 }
 
+/** `name` after the count `n`, "2 Croquettes", or bare with no count. */
+export function countedName(n: string | null, name: string): string {
+  return n === null ? name : `${quantityText(n)} ${name}`;
+}
+
 export function dishQuantityText(name: string, quantity: string): string {
   return `${quantityText(quantity)} × ${name}`;
 }
