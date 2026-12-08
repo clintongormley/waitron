@@ -335,8 +335,7 @@ async function tab(
   };
 }
 
-/** A card's `tip`, when given, is its own extra in place of the first card part's `tip`. A cash
- * payment never carries a tip. */
+/** A card's `tip`, when given, is its own extra in place of the first card part's `tip`; a cash part carries none. */
 type Part = { cash: string } | (({ card: string } | { reader: string }) & { tip?: string });
 
 /** Takes `parts` on the bill, the first card part carrying `tip`. */
@@ -381,7 +380,7 @@ async function pay(b: Tab, parts: readonly Part[], tip = "0.00") {
 
 /** Pays the bill in `cash`, gives `comped` free so that the bill holds `overpaid` more than its
  * total, then keeps that as a tip, which puts it on the newest payments first; answers the sale.
- * This is the only way a cash payment comes to hold a tip. */
+ * */
 async function keptAsTip(b: Tab, cash: readonly string[], comped: Dish, overpaid: string) {
   await takeParts(
     b,

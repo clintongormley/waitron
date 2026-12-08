@@ -179,7 +179,7 @@ async function saleOfOrder(id: string) {
 
 /** A counter order of `dish` and a Rice platter paid in `cash`, the platter then given free so that
  * the order holds `overpaid` more than its total, which is kept as a tip on the newest payments
- * first; answers its invoice. This is the only way a cash payment comes to hold a tip. */
+ * first; answers its invoice. */
 async function soldKeepingTip(dish: string, cash: readonly string[], overpaid: string) {
   const id = await parked([dish, "Rice platter"]);
   await payFor(id, cash);

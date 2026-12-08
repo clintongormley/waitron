@@ -82,7 +82,7 @@ async function take(
   amount: string,
   tip = "0.00",
 ) {
-  if (method === "cash" && tip !== "0.00") throw new Error("A cash payment never carries a tip");
+  if (method === "cash" && tip !== "0.00") throw new Error("Only a card part takes a tip here");
   const answer = await send(
     venue.app,
     venue.cookie,
