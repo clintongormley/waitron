@@ -112,8 +112,9 @@ export interface RecordCorrectionInput {
   wholeInvoice?: boolean;
   /**
    * The exact VAT split of a partial correction, signed as filed, stored and filed in place of
-   * one derived from `lines`. Each line must then name a different invoice line it takes from and
-   * state its gross. Refused together with `wholeInvoice`.
+   * one derived from `lines`. Each line must then state its gross, and each that names an invoice
+   * line names a different one, which it takes from; a line naming none adds a dish or takes money
+   * off. Refused together with `wholeInvoice`.
    */
   partialVatBreakdown?: readonly VatBreakdownLine[];
   /**
@@ -159,8 +160,7 @@ export interface RecordCorrectionInput {
  * correction is a restatement correcting the target itself, the invoice stays above zero after it
  * (a `wholeInvoice` credit never does), its lines with the versions before it take off each
  * invoice line between nothing and its price, and each deduction line nothing or all of it
- * (`restatesWithinLines`), which is all the restated bill can print, every restated rate is one the
- * invoice was sold at, and the record check would not refuse the restated figures it would accept
+ * (`restatesWithinLines`), which is all the restated bill can print, and the record check would not refuse the restated figures it would accept
  * filed by differences (`restatementFigures`); otherwise it files by differences.
  *
  * A credit as the sale to correct is refused (`sale.correction_not_admitted`, `credit`), then

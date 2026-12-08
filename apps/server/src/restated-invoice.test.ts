@@ -200,8 +200,8 @@ async function giveBackInCash(saleId: SaleId, gross: string, lineIds: string[]):
   return brandSaleId(given.correction.correctiveSaleId!);
 }
 
-/** A restatement of `saleId` filing `lines` as given, its VAT split derived from them, through
- * core's writer: goodwill when they name no invoice line. */
+/** A correction of `saleId` filing `lines` as given, its VAT split derived from them, through
+ * core's writer. */
 async function goodwill(saleId: SaleId, total: string, lines: RecordSaleLine[]): Promise<SaleId> {
   return withTransaction(v.db, async (tx) => {
     const session = await signedIn(tx);

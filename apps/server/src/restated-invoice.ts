@@ -173,8 +173,9 @@ export async function readRestatedInvoice(
   for (const corrective of counted) {
     const own = countedLines.filter((row) => row.saleId === corrective.id);
     const grosses = receiptGrosses(own, corrective.vatBreakdown);
-    // What a version gave back naming no line, at a rate, is what it filed at that rate less what
-    // its rows naming a line took: a rate's VAT is filed rounded once, not row by row.
+    // What a version gave back naming no line, at a rate, is what it filed at that rate less its
+    // rows naming a line, its added dishes and what it took off them: a rate's VAT is filed rounded
+    // once, not row by row.
     const reduce = (rate: number, gross: number, base: number) => {
       const was = reduced.get(rate) ?? { gross: 0, base: 0 };
       reduced.set(rate, { gross: was.gross + gross, base: was.base + base });

@@ -338,6 +338,8 @@ cent, VAT 10.00 or more from base × rate, where the check refuses more than 10.
 reaches 100,000,000.00, or when its lines would take a line past its price or put back more than was taken. The receipt printer's paper,
 the A4 page, the emailed copy and the PDF download with no ticket drawing print the corrected bill and
 the amount of the correction (0.00 on a Q37 replacement)._
+_2026-12-08 (A1950 PR 2a-i): a correction stating a rate the invoice was never sold at is restated like any
+other, and a dish added on a line naming no receipt row prints as a row of its own._
 _2026-12-03: A1642 PR 2c makes the **Invoices** page (Sales and tax) and its month download show a restatement as
 filed (its corrected total and VAT split, naming the version it replaces) and name the latest version on a
 correction by differences; the accountant sheet keeps the change and labels it a corrective by substitution._
