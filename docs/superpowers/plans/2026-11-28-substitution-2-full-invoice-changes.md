@@ -861,14 +861,15 @@ block); both guides' Give money back section. Tests `apps/server/src/give-back-c
 _2026-12-08 (as built, PR 7): a refusal says what failed and stops (lane rule 4), so Step 1's
 "naming Change customer as the next step" is not built: `sale.customer_different` reads "This is a
 different customer from the invoice's.", and `sale.customer_fix_after_difference` "An earlier
-refund took money off this invoice, so its customer details cannot be corrected.". The give-back
+refund's corrective invoice lists only the money taken off, so this invoice's customer details
+cannot be corrected.". The give-back
 carries a customer only when core would restate the invoice (`correctionRestates`), not whenever it
 stays above zero; otherwise the preview offers no Customer line and a press carrying one is refused
 `give_back.customer_not_correctable`. The press also sends `customerShown`, the customer the preview
-offered, and is refused `give_back.changed` when the invoice's customer has changed since; the
-checks run again where the correction opens. When the money finally given back is not what was
-planned (a card refunds less, or File now files less), the corrective files by differences naming
-the latest customer (core's `counterpartyIfRestating`). Files: `apps/server/src/give-back-customer.ts`
+offered, and is refused `give_back.customer_changed` when the invoice's customer has changed since; the
+checks run again where a card reader's correction opens. When less money goes back than planned
+and that amount can no longer be restated (File now filing 36.95 of a planned 36.99 on 37.00), the
+corrective files by differences naming the latest customer (core's `counterpartyIfRestating`). Files: `apps/server/src/give-back-customer.ts`
 and `correction-change.ts`; the till's `widgets/corrective-customer.ts` and `widgets/change-row.ts`
 (the corrective line and the Customer line); tests in `give-back-dialog.customer.test.ts`. The same
 PR makes Change customer and Make full invoice refuse `left_not_invoiceable` when what is left on

@@ -71,6 +71,7 @@ export function mountGiveBackApi(
       "submission.id_reused": 409,
       "give_back.changed": 409,
       "give_back.customer_not_correctable": 409,
+      "give_back.customer_changed": 409,
       "sale.correction_amount_invalid": 409,
       "sale.correction_scope_invalid": 400,
       "sale.correction_history_unusable": 409,

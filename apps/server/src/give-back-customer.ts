@@ -52,7 +52,7 @@ export async function plannedCorrectionChange(
  * The refusals of a corrected customer (`asked`) riding on a give-back whose correction files
  * `change` off the full invoice `saleId`, checked before any money moves: those of core's
  * `requireCustomerCorrectable` (another customer is `sale.customer_different`);
- * `give_back.changed` when the latest version no longer names exactly the customer the preview
+ * `give_back.customer_changed` when the latest version no longer names exactly the customer the preview
  * showed; and `give_back.customer_not_correctable` when core would file `change` by differences
  * (`correctionRestates`), which names the customer as they were. Answers the latest version's
  * customer.
@@ -69,7 +69,7 @@ export async function checkGiveBackCustomer(
     asked?.customer,
   );
   if (asked !== undefined && !sameStoredCustomer(storedOf(asked.shown), latest))
-    throw new AppError("give_back.changed", { saleId });
+    throw new AppError("give_back.customer_changed", { saleId });
   if (!(await correctionRestates(tx, { correctsSaleId: saleId, ...change })))
     throw new AppError("give_back.customer_not_correctable", { saleId });
   return latest;

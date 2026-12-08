@@ -310,7 +310,11 @@ describe("the Customer row of a give-back on a full invoice", () => {
     ["give_back.customer_not_correctable", "This refund cannot correct the customer's details."],
     [
       "sale.customer_fix_after_difference",
-      "An earlier refund took money off this invoice, so its customer details cannot be corrected.",
+      "An earlier refund's corrective invoice lists only the money taken off, so this invoice's customer details cannot be corrected.",
+    ],
+    [
+      "give_back.customer_changed",
+      "This invoice's customer details changed since they were checked. Nothing has been refunded.",
     ],
   ])("shows the box's refusal %s of a press with a corrected customer", async (code, words) => {
     const api = answering();

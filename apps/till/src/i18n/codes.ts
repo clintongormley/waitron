@@ -543,12 +543,16 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Es un cliente distinto del de la factura.",
   },
   "sale.customer_fix_after_difference": {
-    en: "An earlier refund took money off this invoice, so its customer details cannot be corrected.",
-    es: "Una devolución anterior descontó dinero de esta factura, así que no se pueden corregir los datos de su cliente.",
+    en: "An earlier refund's corrective invoice lists only the money taken off, so this invoice's customer details cannot be corrected.",
+    es: "La factura rectificativa de una devolución anterior solo recoge el dinero descontado, así que no se pueden corregir los datos del cliente de esta factura.",
   },
   "give_back.customer_not_correctable": {
     en: "This refund cannot correct the customer's details.",
     es: "Esta devolución no puede corregir los datos del cliente.",
+  },
+  "give_back.customer_changed": {
+    en: "This invoice's customer details changed since they were checked. Nothing has been refunded.",
+    es: "Los datos del cliente de esta factura cambiaron desde que se comprobaron. No se ha devuelto nada.",
   },
   "sale.customer_unchanged": {
     en: "These details match the invoice, so nothing was issued.",

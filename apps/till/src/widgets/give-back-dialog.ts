@@ -593,7 +593,8 @@ export class TillGiveBackDialog extends LitElement {
     }
     this.step = null;
     this.sendRefusal = refusal;
-    if (refusal.code === "give_back.changed") void this.#preview();
+    if (refusal.code === "give_back.changed" || refusal.code === "give_back.customer_changed")
+      void this.#preview();
   }
   /** A fiscal conflict thrown at a press proves nothing went back (the server checks it before
    * writing, and a reader's later part answers it instead); after a part went back, `moved`, not. */

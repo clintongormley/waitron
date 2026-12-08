@@ -748,6 +748,9 @@ declare module "@waitron/shared" {
     /** A give-back carrying a corrected customer files a correction that would not restate the
      * full invoice, so it could not carry them. */
     "give_back.customer_not_correctable": { saleId: string };
+    /** The full invoice's latest version no longer names exactly the customer a give-back's
+     * preview showed, which its corrected customer corrects. */
+    "give_back.customer_changed": { saleId: string };
     /** A give-back's card refund was not made, so nothing went back on that part. */
     "give_back.refund_failed": { refundId: string; tenderId: string };
     /** Why Give money back shows a dish nothing to give back: the payments on account

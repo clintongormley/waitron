@@ -1601,6 +1601,7 @@ it.each([
   "reader.payment_in_progress",
   "sale.department_missing",
   "clock.unusable",
+  "give_back.customer_changed",
 ])("never sends staff to somebody else for %s, in either language", (code) => {
   expect(codeMessage(code, "en")).not.toMatch(/ask a manager|tell a manager|a manager can/i);
   expect(codeMessage(code, "es")).not.toMatch(/responsable|encargado/i);
@@ -1797,6 +1798,18 @@ it("words known and unknown refund failures in both languages", () => {
   );
   expect(codeMessage("give_back.changed", "es")).toBe(
     "Lo que se puede devolver de este ticket cambió desde que se comprobó. No se ha devuelto nada.",
+  );
+  expect(codeMessage("give_back.customer_changed", "en")).toBe(
+    "This invoice's customer details changed since they were checked. Nothing has been refunded.",
+  );
+  expect(codeMessage("give_back.customer_changed", "es")).toBe(
+    "Los datos del cliente de esta factura cambiaron desde que se comprobaron. No se ha devuelto nada.",
+  );
+  expect(codeMessage("sale.customer_fix_after_difference", "en")).toBe(
+    "An earlier refund's corrective invoice lists only the money taken off, so this invoice's customer details cannot be corrected.",
+  );
+  expect(codeMessage("sale.customer_fix_after_difference", "es")).toBe(
+    "La factura rectificativa de una devolución anterior solo recoge el dinero descontado, así que no se pueden corregir los datos del cliente de esta factura.",
   );
   expect(codeMessage("give_back.refund_failed", "en")).toBe(
     "The card company did not make the refund, so that money was not refunded.",

@@ -2907,21 +2907,24 @@ describe("sending", () => {
     expect(text(root(el).querySelector("[data-under-way]"))).toBe(t("give_back.under_way"));
   });
 
-  it("shows give_back.changed with the new preview, and gives nothing back", async () => {
-    const api = fakeGiveBackApi();
-    api.giveBack.mockRejectedValueOnce({ code: "give_back.changed", status: 409 });
-    const el = await press(api);
-    const updated = { kind: "refund", amount: "4.00", way: "cash" } as const;
-    answering(api, { parts: [updated] });
-    await vi.waitFor(() => expect(bottom(el)).toBe(codeMessage("give_back.changed", "en")));
-    await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
-    expect(root(el).querySelector("[data-outcome]")).toBeNull();
-    expect(new GiveBackSession(SCOPE, api).read("sale-1")).toBeNull();
-    expect(api.giveBack).toHaveBeenCalledOnce();
-    submit(el).click();
-    await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledTimes(2));
-    expect(sent(api, 1).expected).toEqual([updated]);
-  });
+  it.each(["give_back.changed", "give_back.customer_changed"])(
+    "shows %s with the new preview, and gives nothing back",
+    async (code) => {
+      const api = fakeGiveBackApi();
+      api.giveBack.mockRejectedValueOnce({ code, status: 409 });
+      const el = await press(api);
+      const updated = { kind: "refund", amount: "4.00", way: "cash" } as const;
+      answering(api, { parts: [updated] });
+      await vi.waitFor(() => expect(bottom(el)).toBe(codeMessage(code, "en")));
+      await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
+      expect(root(el).querySelector("[data-outcome]")).toBeNull();
+      expect(new GiveBackSession(SCOPE, api).read("sale-1")).toBeNull();
+      expect(api.giveBack).toHaveBeenCalledOnce();
+      submit(el).click();
+      await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledTimes(2));
+      expect(sent(api, 1).expected).toEqual([updated]);
+    },
+  );
 
   it("shows a wait the read did not show at the bottom, and nothing moves", async () => {
     const api = fakeGiveBackApi();
