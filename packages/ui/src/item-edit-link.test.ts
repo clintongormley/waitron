@@ -13,11 +13,18 @@ it("runs Edit for a plain click and leaves new-tab gestures to the browser", () 
   expect(link.getAttribute("href")).toBe("/items/starter");
   expect(link.dispatchEvent(new MouseEvent("click", { cancelable: true }))).toBe(false);
   expect(open).toHaveBeenCalledExactlyOnceWith(link);
-  for (const [type, options] of [
-    ["click", { ctrlKey: true }],
-    ["click", { metaKey: true }],
-  ] as const) {
-    expect(link.dispatchEvent(new MouseEvent(type, { ...options, cancelable: true }))).toBe(true);
+  for (const modifiers of [{ ctrlKey: true }, { metaKey: true }]) {
+    let leftToBrowser = false;
+    host.addEventListener(
+      "click",
+      (event) => {
+        leftToBrowser = !event.defaultPrevented;
+        event.preventDefault();
+      },
+      { once: true },
+    );
+    link.dispatchEvent(new MouseEvent("click", { ...modifiers, bubbles: true, cancelable: true }));
+    expect(leftToBrowser).toBe(true);
   }
   expect(open).toHaveBeenCalledTimes(1);
 });
