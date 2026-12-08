@@ -5,8 +5,7 @@ import { latestVersionIdSql } from "./latest-version-sql.js";
 /**
  * Left-joins `newest_customer`, the newest version (`latestVersionIdSql`) of the invoice the sale
  * `own` (an alias of `sales`) now stands for: the new invoice it was moved to (`sale_reissues`),
- * else its own full invoice once corrected. No row while neither, so a bill whose invoice still
- * names the bill's own customer carries nothing beside it.
+ * else its own full invoice once corrected. No row while neither.
  */
 export function newestCustomerJoin(own: SQL): SQL {
   return sql`left join sale_reissues newest_move on newest_move.original_sale_id = ${own}.id
@@ -21,7 +20,7 @@ export function newestCustomerJoin(own: SQL): SQL {
 export async function readNewestCustomers(
   tx: Transaction,
   saleIds: string[],
-): Promise<Map<string, { reissuedTo: string; reissuedTaxId: string }>> {
+): Promise<Map<string, { latestCustomer: string; latestCustomerTaxId: string }>> {
   if (saleIds.length === 0) return new Map();
   const { rows } = await tx.execute<{
     sale_id: string;
@@ -38,7 +37,7 @@ export async function readNewestCustomers(
     rows.flatMap(({ sale_id: saleId, legal_name: legalName, tax_id: taxId }) =>
       legalName === null || taxId === null
         ? []
-        : [[saleId, { reissuedTo: legalName, reissuedTaxId: taxId }] as const],
+        : [[saleId, { latestCustomer: legalName, latestCustomerTaxId: taxId }] as const],
     ),
   );
 }

@@ -315,22 +315,24 @@ export async function readFindBill(
   tx: Transaction,
   workingOrderId: string,
   inZones?: OrderZoneCondition,
-): Promise<BillRow & { partyClosed?: true; reissuedTo?: string; reissuedTaxId?: string }> {
+): Promise<
+  BillRow & { partyClosed?: true; latestCustomer?: string; latestCustomerTaxId?: string }
+> {
   const { rows } = await tx.execute<
-    RawBill & { reissued_to: string | null; reissued_tax_id: string | null }
+    RawBill & { latest_customer: string | null; latest_customer_tax_id: string | null }
   >(
     sql`${findBillsRelation(await readPendingOff(tx, { bills: [workingOrderId] }), inZones, workingOrderId)} select ${selection}, r.party_state,
-      newest_customer.counterparty_legal_name as reissued_to,
-      newest_customer.counterparty_tax_id as reissued_tax_id
+      newest_customer.counterparty_legal_name as latest_customer,
+      newest_customer.counterparty_tax_id as latest_customer_tax_id
     from bills r left join sales own on own.id = r.sale_id ${newestCustomerJoin(sql`own`)} limit 1`,
   );
   if (rows.length === 0) throw new AppError("working_order.not_found", { workingOrderId });
   const projected = (await projectBills(tx, rows))[0]!;
-  const { reissued_to: reissuedTo, reissued_tax_id: reissuedTaxId } = rows[0]!;
+  const { latest_customer: latestCustomer, latest_customer_tax_id: latestCustomerTaxId } = rows[0]!;
   const bill =
-    reissuedTo === null || reissuedTaxId === null
+    latestCustomer === null || latestCustomerTaxId === null
       ? projected
-      : { ...projected, reissuedTo, reissuedTaxId };
+      : { ...projected, latestCustomer, latestCustomerTaxId };
   const partyState = rows[0]!.party_state;
   return bill.collectionStatus === "left_without_paying" &&
     partyState != null &&

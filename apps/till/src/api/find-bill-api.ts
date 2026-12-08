@@ -41,8 +41,8 @@ export type FoundBillClose = Pick<
   | "invoiceType"
   | "recipient"
   | "invoiceDelivery"
-  | "reissuedTo"
-  | "reissuedTaxId"
+  | "latestCustomer"
+  | "latestCustomerTaxId"
 > & { receiptLanguage: string };
 
 /** Find a bill's close as a deferred payment: what it repeats of the bill, and the edit state the
@@ -134,8 +134,8 @@ export class FindBillApi extends DrawerApi {
       edit: BillEditState | null;
       close: FoundBillClose | null;
       partyClosed?: true;
-      /** As {@link PartyBill.reissuedTo}. */
-      reissuedTo?: string;
+      /** As {@link PartyBill.latestCustomer}. */
+      latestCustomer?: string;
     }
   > {
     return this.#request(

@@ -29,7 +29,7 @@ export async function readFindBillOptions(
 }
 
 /** A bill's close as a deferred payment, naming the customer the bill's read names beside its own
- * (`reissuedTo`). */
+ * (`latestCustomer`). */
 async function foundClose(
   tx: Transaction,
   id: string,
@@ -38,8 +38,12 @@ async function foundClose(
 ) {
   if (bill.collectionStatus !== "left_without_paying" || !allowed) return null;
   const offer = await readDeferredCloseOffer(tx, id);
-  if (offer === null || bill.reissuedTo === undefined) return offer;
-  return { ...offer, reissuedTo: bill.reissuedTo, reissuedTaxId: bill.reissuedTaxId };
+  if (offer === null || bill.latestCustomer === undefined) return offer;
+  return {
+    ...offer,
+    latestCustomer: bill.latestCustomer,
+    latestCustomerTaxId: bill.latestCustomerTaxId,
+  };
 }
 
 export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run: Run): void {

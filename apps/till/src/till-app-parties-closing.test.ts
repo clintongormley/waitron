@@ -149,7 +149,7 @@ describe("till-app: cancelling an invoiced bill", () => {
   }
 
   it("uses the full invoice's words, naming its customer, once the bill's receipt was made one", async () => {
-    const swapped = { ...invoiced, reissuedTo: "Acme SL" };
+    const swapped = { ...invoiced, latestCustomer: "Acme SL" };
     const { el } = await openCancel({
       getPartyBills: vi.fn().mockResolvedValue([tabBill, swapped]),
     });
@@ -168,7 +168,7 @@ describe("till-app: cancelling an invoiced bill", () => {
         address: "2 Main Street, 28013 Madrid",
         countryCode: "ES",
       },
-      reissuedTo: "Lighthouse Supplies SA",
+      latestCustomer: "Lighthouse Supplies SA",
     };
     const { el } = await openCancel({
       getPartyBills: vi.fn().mockResolvedValue([tabBill, moved]),
@@ -3732,7 +3732,7 @@ describe("till-app: a printed full invoice naming a customer", () => {
   });
 
   it("Reopen bill on a moved invoice names the customer it was moved to", async () => {
-    const { el } = await openBill({ ...fullInvoice, reissuedTo: "Lighthouse Supplies SA" });
+    const { el } = await openBill({ ...fullInvoice, latestCustomer: "Lighthouse Supplies SA" });
     menuItem(el, "[data-split-after-print]")!.click();
     await flush(el);
 

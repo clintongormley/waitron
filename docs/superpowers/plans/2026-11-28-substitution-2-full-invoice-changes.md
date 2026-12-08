@@ -1117,6 +1117,11 @@ and on Pay) is superseded and stays in this file's git history. Cleared by the w
 at 18:03 with four changes, and relabelled at 18:07 (P15, P22); folded in below. Its own pull
 request, PR 8b.
 
+_As built (2026-12-08, PR 8b's review): the two reads name the customer as `latestCustomer` and
+`latestCustomerTaxId` (`apps/server/src/newest-customer.ts`), from the newest version of the moved-to
+invoice, or of the bill's own full invoice once corrected without a move; `reissuedTo` is renamed.
+Change customer's read answers `copied_bill.unanswered` as its press does._
+
 **Lands now, waiting for nothing outside `main`** (the watcher, 2026-12-08 18:03): nothing on the
 till calls the new Reopen before the refund plan's PR 3-i-a, and Change customer's refusal of a
 reopened bill is the refund plan's (its Task 2a.5). It needs nothing from this plan's PR 8: Tasks

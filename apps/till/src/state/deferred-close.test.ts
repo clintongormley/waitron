@@ -407,7 +407,7 @@ describe("deferredView", () => {
     address: "2 Main Street, 28013 Madrid",
     countryCode: "ES",
   };
-  const moved = { reissuedTo: "Lighthouse Supplies SA", reissuedTaxId: "A58818501" };
+  const moved = { latestCustomer: "Lighthouse Supplies SA", latestCustomerTaxId: "A58818501" };
   const lighthouse = { legalName: "Lighthouse Supplies SA", taxId: "A58818501" };
   const shown = (bill: Parameters<typeof openedDeferred>[0]["bill"], from: "bill" | "found") =>
     deferredView(openedDeferred({ id: 1, from, visit: 1, label: "Table 7", bill })).customer;

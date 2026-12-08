@@ -155,7 +155,7 @@ describe("Reopen bill from Find a bill", () => {
   });
 
   it("names the customer a receipt was made a full invoice for, as the bill menu's Reopen bill does", async () => {
-    const reissued = { ...left, reissued: true as const, reissuedTo: "Acme SL" };
+    const reissued = { ...left, reissued: true as const, latestCustomer: "Acme SL" };
     const { el } = await openLeftBill({
       getFindBill: vi.fn().mockResolvedValue(reissued),
       getTablesState: vi.fn().mockResolvedValue([free("t2", "2")]),
@@ -175,7 +175,7 @@ describe("Reopen bill from Find a bill", () => {
       invoiceType: "F1" as const,
       recipient: { taxId: "B12345674", legalName: "Harbour Foods SL" },
       reissued: true as const,
-      reissuedTo: "Lighthouse Supplies SA",
+      latestCustomer: "Lighthouse Supplies SA",
     };
     const { el } = await openLeftBill({
       getFindBill: vi.fn().mockResolvedValue(moved),

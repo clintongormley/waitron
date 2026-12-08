@@ -2000,7 +2000,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
       collectionStatus: "left_without_paying",
       partyClosed: true,
       recipient: null,
-      reissuedTo: "Acme SL",
+      latestCustomer: "Acme SL",
     });
     const answer = await reopenAt(party.tabId, party.tableId);
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);

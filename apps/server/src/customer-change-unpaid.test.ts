@@ -175,7 +175,7 @@ describe("Change customer on a full invoice nobody has paid", () => {
     const found = await send(venue.app, adminCookie, "GET", `/api/bills/${party.tabId}`);
     expect(found.status, JSON.stringify(found.json)).toBe(200);
     expect(found.json).toMatchObject({
-      close: { reissuedTo: LIGHTHOUSE.legalName, reissuedTaxId: LIGHTHOUSE.taxId },
+      close: { latestCustomer: LIGHTHOUSE.legalName, latestCustomerTaxId: LIGHTHOUSE.taxId },
     });
 
     const paid = await payCash(party.tabId, "37.00");
@@ -289,15 +289,15 @@ describe("the customer a bill's reads name after Change customer", () => {
     const bill = bills.find((row) => row.workingOrderId === party.tabId)!;
     const found = await send(venue.app, adminCookie, "GET", `/api/bills/${party.tabId}`);
     expect(found.status, JSON.stringify(found.json)).toBe(200);
-    const pick = (row: { reissuedTo?: unknown; reissuedTaxId?: unknown }) => ({
-      reissuedTo: row.reissuedTo,
-      reissuedTaxId: row.reissuedTaxId,
+    const pick = (row: { latestCustomer?: unknown; latestCustomerTaxId?: unknown }) => ({
+      latestCustomer: row.latestCustomer,
+      latestCustomerTaxId: row.latestCustomerTaxId,
     });
     return { partyBills: pick(bill), findBill: pick(found.json) };
   }
 
   const both = (customer: { legalName: string; taxId: string }) => {
-    const named = { reissuedTo: customer.legalName, reissuedTaxId: customer.taxId };
+    const named = { latestCustomer: customer.legalName, latestCustomerTaxId: customer.taxId };
     return { partyBills: named, findBill: named };
   };
 
@@ -324,8 +324,8 @@ describe("the customer a bill's reads name after Change customer", () => {
   it("names nobody beside a bill's own customer until its invoice is corrected, then the corrected name", async () => {
     const { party, saleId } = await printedBill();
     expect(await namedOn(party)).toEqual({
-      partyBills: { reissuedTo: undefined, reissuedTaxId: undefined },
-      findBill: { reissuedTo: undefined, reissuedTaxId: undefined },
+      partyBills: { latestCustomer: undefined, latestCustomerTaxId: undefined },
+      findBill: { latestCustomer: undefined, latestCustomerTaxId: undefined },
     });
     const corrected = { ...HARBOUR, legalName: "Harbour Foods SL" };
 
