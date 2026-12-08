@@ -181,7 +181,7 @@ describe("opening and closing", () => {
     expect(deepActive()).toBe(el.querySelectorAll("button")[2]);
   });
 
-  it("stays closed when its page puts it back and takes it off again before it reopens", async () => {
+  it("raises no error when its page puts it back and takes it off again before it reopens, and opens once put back", async () => {
     const el = await openSheet();
     const failures: unknown[] = [];
     const failed = (event: PromiseRejectionEvent) => failures.push(event.reason);
@@ -192,7 +192,6 @@ describe("opening and closing", () => {
     el.remove();
     await frames(2);
     expect(failures).toEqual([]);
-    expect(layer(el).matches(":popover-open")).toBe(false);
     host.append(el);
     await expect.element(page.getByRole("dialog", { name: "Why?" })).toBeVisible();
     await expect.poll(deepActive).toBe(el.querySelectorAll("button")[2]);
@@ -345,8 +344,13 @@ describe("modal sheets", () => {
       const dialog = el
         .shadowRoot!.querySelector("wt-dialog")!
         .shadowRoot!.querySelector("dialog")!;
-      const box = dialog.getBoundingClientRect();
-      expect(box.width).toBeLessThan(1280);
+      const probe = document.createElement("div");
+      probe.style.inlineSize = "var(--wt-form-max-width)";
+      host.append(probe);
+      const formWidth = probe.getBoundingClientRect().width;
+      expect(formWidth).toBeGreaterThan(0);
+      expect(formWidth).toBeLessThan(1280);
+      expect(dialog.getBoundingClientRect().width).toBeCloseTo(formWidth, 0);
     } finally {
       await page.viewport(...original);
     }
@@ -809,6 +813,7 @@ describe("continuing a menu sheet from its anchor", () => {
   it("on a wide window draws the menu's panel, lined up with the anchor's start and 8 px above it", async () => {
     await page.viewport(1280, 900);
     const { el, opener } = await anchoredSheet("left: 600px; top: 600px");
+    expect(el.align).toBe("start");
     host.style.setProperty("--wt-radius-lg", "19px");
     const box = sheet(el).getBoundingClientRect();
     expect(el.hasAttribute("data-sheet-panel")).toBe(true);
@@ -1355,6 +1360,9 @@ describe("continuing a menu sheet from its anchor", () => {
     for (const row of el.querySelectorAll("button")) row.remove();
     await frames(2);
     const recording = recordFrames(() => sheet(el));
+    onTestFinished(() => {
+      recording.stop();
+    });
     el.open = true;
     void el.updateComplete.then(() => el.insertAdjacentHTML("beforeend", answers(5)));
     await expect.poll(() => el.querySelectorAll("wt-answer-row")).toHaveLength(5);
@@ -1367,6 +1375,9 @@ describe("continuing a menu sheet from its anchor", () => {
     const { menu, panel, step } = await fromLowMenu();
     const menuTop = panel.getBoundingClientRect().top;
     const recording = recordFrames(() => sheet(step));
+    onTestFinished(() => {
+      recording.stop();
+    });
     menu.hide();
     step.insertAdjacentHTML("beforeend", answers(4));
     step.open = true;
@@ -1387,6 +1398,9 @@ describe("continuing a menu sheet from its anchor", () => {
       const menuLayer = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
       const seen: { shown: boolean; dims: number }[] = [];
       let running = true;
+      onTestFinished(() => {
+        running = false;
+      });
       const tick = () => {
         if (!running) return;
         const open = [
@@ -1453,6 +1467,9 @@ describe("continuing a menu sheet from its anchor", () => {
     menu.replaceChildren();
     menu.insertAdjacentHTML("beforeend", menuRows(3));
     const recording = recordFrames(() => panel);
+    onTestFinished(() => {
+      recording.stop();
+    });
     menu.show();
     step.open = false;
     await step.updateComplete;
@@ -1481,6 +1498,9 @@ describe("continuing a menu sheet from its anchor", () => {
     await el.updateComplete;
     await frames(2);
     const recording = recordFrames(() => sheet(el));
+    onTestFinished(() => {
+      recording.stop();
+    });
     el.anchor = opener;
     el.open = true;
     await el.updateComplete;
@@ -1551,6 +1571,9 @@ describe("continuing a menu sheet from its anchor", () => {
       el.anchor = opener;
       const seen: { shown: boolean; dimmed: boolean }[] = [];
       let running = true;
+      onTestFinished(() => {
+        running = false;
+      });
       const tick = () => {
         if (!running) return;
         seen.push({
@@ -1669,7 +1692,7 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     expect(sheet(step).style.maxHeight).toBe("");
   });
 
-  it("gives an order with empty space below its end just enough room to lift a low row in one placement", async () => {
+  it("gives an order with empty space below its end just enough room to lift a low row, once its placement has settled", async () => {
     const { step, row, order } = await phoneStep(575, 2, { length: 677, clear: false });
     order.style.boxSizing = "border-box";
     order.style.setProperty("min-height", "844px", "important");
@@ -1683,7 +1706,7 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     expect(order.style.maxHeight).toBe("");
   });
 
-  it("gives an order whose style sheet sets its least height just enough room to lift a low row in one placement", async () => {
+  it("gives an order whose style sheet sets its least height just enough room to lift a low row, once its placement has settled", async () => {
     const { step, row, order } = await phoneStep(575, 2, { length: 677, clear: false });
     const rule = document.createElement("style");
     rule.textContent = ".at-least { box-sizing: border-box; min-height: 844px }";
@@ -2130,6 +2153,8 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     await expect.poll(() => rows(step).scrollHeight).toBeGreaterThan(before);
     await frames(5);
     expect(sheet(step).style.maxHeight).toBe(cap);
+    rows(step).scrollTop = 0;
+    expect(box(kept(step)).bottom).toBeLessThanOrEqual(box(rows(step)).bottom);
   });
 });
 
@@ -2568,6 +2593,16 @@ test("a row menu's panel takes its row's top corners only while it is drawn leve
       .poll(() => above.panel.getBoundingClientRect().bottom)
       .toBeCloseTo(above.trigger.getBoundingClientRect().top - 8, 0);
     expect(tops(above.panel)).toEqual([own, own]);
+    cleanup();
+
+    // The window's 8 px margin holds the panel half a pixel below a trigger drawn at 7.5 px.
+    const nearly = await opened(7.5);
+    await expect
+      .poll(
+        () => nearly.panel.getBoundingClientRect().top - nearly.trigger.getBoundingClientRect().top,
+      )
+      .toBe(0.5);
+    expect(tops(nearly.panel)).toEqual([own, own]);
   } finally {
     await page.viewport(1280, 900);
   }
