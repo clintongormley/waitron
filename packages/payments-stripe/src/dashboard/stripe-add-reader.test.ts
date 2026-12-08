@@ -94,6 +94,7 @@ registerCodeMessages({
 
 describe("stripe-add-reader", () => {
   it("uses the full form width and stays within the phone viewport", async () => {
+    const { innerWidth, innerHeight } = window;
     await page.viewport(1280, 900);
     try {
       const { el } = await mountWidget<StripeAddReader>("stripe-add-reader", {
@@ -107,7 +108,7 @@ describe("stripe-add-reader", () => {
       expect(left).toBeGreaterThan(0);
       expect(right).toBeLessThan(390);
     } finally {
-      await page.viewport(800, 600);
+      await page.viewport(innerWidth, innerHeight);
     }
   });
 

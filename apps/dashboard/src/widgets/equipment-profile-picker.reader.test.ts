@@ -95,7 +95,8 @@ it("shows full-size checkboxes on undivided touch rows after pairing", async () 
     const checkbox = tick(id);
     const row = checkbox.closest("li")!;
     expect(checkbox.getBoundingClientRect().width).toBe(20);
-    expect(row.getBoundingClientRect().height).toBe(44);
+    expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    expect(getComputedStyle(row).minBlockSize).toBe("44px");
     expect(getComputedStyle(row).borderBlockEndWidth).toBe("0px");
   }
 });

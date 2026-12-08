@@ -132,8 +132,10 @@ export const tickListStyles = css`
   }
   .tick-list-full-size .tick-list-rows li {
     min-block-size: var(--wt-tap-min);
-    align-content: center;
     border-block-end: 0;
+  }
+  .tick-list-full-size .tick-list-rows li:has(> small) {
+    align-content: center;
   }
   .tick-list-full-size .tick-list-rows label {
     padding-block: 0;

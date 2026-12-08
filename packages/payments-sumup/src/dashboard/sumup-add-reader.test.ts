@@ -474,7 +474,8 @@ describe("sumup-add-reader", () => {
           throw { code: "server.internal" };
         },
       });
-      const { el } = await mountWidget<SumUpAddReader>("sumup-add-reader", { request });
+      const onClose = vi.fn();
+      const { el } = await mountWidget<SumUpAddReader>("sumup-add-reader", { request, onClose });
 
       await fillAndPair(el);
       await vi.advanceTimersByTimeAsync(PAIRING_POLL_MS);
@@ -483,6 +484,10 @@ describe("sumup-add-reader", () => {
       expect(polls).toBe(1);
       expect(text(el, "[data-test=pairing-failed]")).toBe(t("payments.sumup.pairing_failed"));
       expect(q(el, "[data-test=try-again]")).not.toBeNull();
+      expect(request.removeCalls()).toBe(1);
+      q(el, "[data-test=back]")!.click();
+      await el.updateComplete;
+      expect(onClose).toHaveBeenCalledOnce();
       expect(request.removeCalls()).toBe(1);
     } finally {
       vi.useRealTimers();
