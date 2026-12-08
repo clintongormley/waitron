@@ -339,6 +339,18 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     overrides: dashboardOverview(regionalDashboardCatalogues["ca-ES-valencia"]),
   },
   {
+    name: "Catalan and Valencian Dashboard Sales and takings",
+    english: dashboardSales(dashboardEnglish),
+    base: dashboardSales(regionalDashboardCatalogues["ca-ES"]),
+    overrides: dashboardSales(regionalDashboardCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian Dashboard Sales refusals",
+    english: dashboardSalesCodeText("en"),
+    base: dashboardSalesCodeText("ca-ES"),
+    overrides: dashboardSalesCodeText("ca-ES-valencia"),
+  },
+  {
     name: "Catalan and Valencian Dashboard Orders and invoice customer refusals",
     english: dashboardOrderCodeText("en"),
     base: dashboardOrderCodeText("ca-ES"),
@@ -686,6 +698,22 @@ function dashboardOverview(strings: Strings): Strings {
   ]);
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) => key.startsWith("overview.") || sharedKeys.has(key)),
+  );
+}
+
+function dashboardSales(strings: Strings): Strings {
+  const keys =
+    /^(sales\.|handover_warning\.)|^(reports\.business_days|source\.(demo_seed|readiness_test|operator_script|business_day_close))$/;
+  return Object.fromEntries(Object.entries(strings).filter(([key]) => keys.test(key)));
+}
+
+function dashboardSalesCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+  return localizedCodeText(
+    {
+      "sale_classification.invalid": dashboardCodes["sale_classification.invalid"],
+      "drawer.close_not_found": dashboardCodes["drawer.close_not_found"],
+    },
+    locale,
   );
 }
 

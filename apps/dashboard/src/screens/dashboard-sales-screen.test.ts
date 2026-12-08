@@ -12,6 +12,7 @@ import type { DashboardApi } from "../api/client.js";
 import type { DailyCloseDto, SalesOverview, SalesPeriodDto } from "../api/reporting-api.js";
 import { setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
+import { catalanSales } from "../i18n/strings/sales.js";
 import { codeMessage } from "../i18n/codes.js";
 import { today } from "../date-utils.js";
 import { SalesScreen } from "./dashboard-sales-screen.js";
@@ -149,6 +150,24 @@ afterEach(() => {
 });
 
 describe("dashboard-sales-screen", () => {
+  it("shows Catalan headings for one trading day and a custom period", async () => {
+    setLocale("ca-ES");
+    const api = stubApi();
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+    await flush(el);
+    const root = el.shadowRoot!;
+    expect(root.querySelector("h1")?.textContent?.trim()).toBe("Vendes i cobraments");
+    expect(root.querySelector("[data-test=tender-table]")?.getAttribute("aria-label")).toBe(
+      "Cobraments per dispositiu",
+    );
+
+    await setDate(el, "to", "2030-06-15");
+    await flush(el);
+    expect(
+      root.querySelector("[data-test=period] [data-test=vat-table]")?.getAttribute("aria-label"),
+    ).toBe(catalanSales["sales.vat_title"]);
+  });
+
   it("sorts outside payments by bill, actual payment time, terminal, reference and refunded amount", async () => {
     const payment = {
       id: "earlier",

@@ -1,13 +1,14 @@
 import { LiveData } from "@waitron/dashboard-kit";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import type { DashboardApi } from "../api/client.js";
 import type { DrawerCloseHistoryDto } from "../api/reporting-api.js";
 import type { SalesScreen } from "../screens/dashboard-sales-screen.js";
 import "../screens/dashboard-sales-screen.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { codeMessage } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import {
   cleanupWidgets,
   dateFilterField,
@@ -89,6 +90,28 @@ function fixture() {
 const body = (el: SalesScreen) =>
   el.shadowRoot!.querySelector("dashboard-drawer-close-history")?.shadowRoot;
 const text = (el: SalesScreen) => body(el)?.textContent ?? "";
+
+it("uses Valencian drawer search and empty-result labels", async () => {
+  setLocale("ca-ES-valencia");
+  const { api, getDrawerCloses } = fixture();
+  getDrawerCloses.mockResolvedValue({
+    ...history,
+    closes: Array.from({ length: 8 }, (_, index) => ({
+      ...history.closes[0]!,
+      id: `close-${index}`,
+      drawerId: `drawer-${index}`,
+      drawerName: `Drawer ${index}`,
+    })),
+  });
+  const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+  await vi.waitFor(() => expect(text(el)).toContain("Drawer 7"));
+  const picker = body(el)!.querySelector('wt-combobox[name="drawerId"]')!.shadowRoot!;
+  await userEvent.click(page.elementLocator(picker.querySelector(".trigger")!));
+  const search = picker.querySelector<HTMLInputElement>("input.search")!;
+  expect(search.placeholder).toBe("Busca");
+  await userEvent.type(page.elementLocator(search), "zz");
+  expect(picker.querySelector(".empty")?.textContent?.trim()).toBe("Cap resultat");
+});
 
 it("uses the Sales dates and preserves the drawer filter on a passive refresh", async () => {
   const { api, getDrawerCloses, liveData } = fixture();
