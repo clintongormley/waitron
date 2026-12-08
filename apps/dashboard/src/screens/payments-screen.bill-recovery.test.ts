@@ -786,7 +786,7 @@ describe("a stuck refund action refused for a missing permission", () => {
       request: vi.fn() as unknown as PaymentsScreen["request"],
       panels: [],
       surface: "checks",
-      permissionContinuation: { signIn },
+      permissionContinuation: { signIn } as unknown as PaymentsScreen["permissionContinuation"],
     });
     await flush(el);
     return { el, signIn };
