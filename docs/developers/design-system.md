@@ -1782,10 +1782,12 @@ A pick-several field shows it closed while exactly one option is picked, or whil
 `show-empty-option` shows the empty option. A search matches the `trailing` text as well as the
 option's text, listing, within its group, an option whose text alone matches before one that
 needs its `trailing`. Where a row or the closed field is too narrow for both, the option's text and
-its `trailing` text each get at least half the width beside the gap, or all they need if less. The
-`trailing` text stays on one line and is cut with an ellipsis; on the closed field the option's text
-is cut the same way, and in an open row it wraps. An open list where any option has `trailing` text
-is exactly as wide as its field, so a row too long for the field shares its line that way.
+its `trailing` text each get at least half the width beside the gap, or all they need if less. On
+the closed field each stays on one line and is cut with an ellipsis, though `trailing` text less than
+a pixel too long for its share takes that pixel from the space before the arrow and is drawn whole.
+In an open row both wrap, the `trailing` text's lines ending at the row's shared edge. An open list
+where any option has `trailing` text is exactly as wide as its field, so a row too long for the field
+shares its line that way.
 
 A printer row puts the printer's name in `label` and `printerDetail(locale, { paper, state })`
 from `@waitron/ui` in `trailing`. `paper` is `58mm`, `80mm`, `a4`, `letter`, or `receipt` where

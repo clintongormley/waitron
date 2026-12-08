@@ -31,11 +31,19 @@ export const trailingStyles = css`
     min-width: 0;
   }
 
-  .value-line .option-trailing,
-  .option-line .option-trailing {
+  /* The width lets text less than a pixel too long for its track take that pixel from the space
+     before the arrow and be drawn whole; max-content keeps text that fits where it was. */
+  .value-line .option-trailing {
     overflow: hidden;
     text-overflow: ellipsis;
     text-wrap: nowrap;
+    width: calc(100% - var(--wt-space-1) + 1px);
+    max-width: max-content;
+  }
+
+  .option-line .option-trailing {
+    text-align: end;
+    overflow-wrap: break-word;
   }
 
   /* An open row is wider than the closed text by its bold chosen name, the panel's two 1px borders,
