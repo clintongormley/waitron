@@ -140,8 +140,8 @@ export function pickRows(bill: PickGroups, picks: Picks): PickRow[] {
   return bill.groups.map((group) => rowOf(bill, group, picks, total));
 }
 
-/** Whether a row of `bill` is free by {@link heldLinesFree}, worked out once for each `bill`,
- * `lines` and `discounts` it is given. */
+/** Whether a row of `bill` is free by {@link heldLinesFree}, worked out again only when `bill`,
+ * `lines` or `discounts` is not the one the last call was given. */
 export function freePickRows(): (
   bill: PickGroups,
   lines: readonly TabLine[],

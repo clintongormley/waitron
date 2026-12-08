@@ -6,7 +6,7 @@ tip and change before taking payment. **Move dishes** with **+ New bill** puts w
 another bill; a part-paid bill's dishes may go too, as long as what stays still covers what it has
 been paid, a card payment in progress included.
 **Items** moves the chosen dishes to a bill of their own, paid at once; it reopens a printed
-bill first. Choosing every dish pays the whole bill.
+bill first. Choosing every dish left to pay pays the whole bill.
 
 These are the current table-payment actions. The separate payment-window and bill/table
 redesigns remain pending until their implementations land.

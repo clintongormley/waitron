@@ -23,7 +23,7 @@ export function quantityText(quantity: string, unitName?: Record<string, string>
 }
 
 /** `name` after the count `n`, "2 Croquettes", or bare with no count. */
-export function countedName(n: string | null, name: string): string {
+export function countedNameText(n: string | null, name: string): string {
   return n === null ? name : `${quantityText(n)} ${name}`;
 }
 

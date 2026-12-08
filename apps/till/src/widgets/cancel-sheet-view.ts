@@ -6,7 +6,7 @@ import type { CancellingItem } from "../state/bill-windows.js";
 import type { CancelBelowPaidView } from "../state/cancel-below-paid.js";
 import type { RemoveDiscountDetail } from "./bill-discount-row.js";
 import "./cancel-sheet.js";
-import { countedName } from "./dish-format.js";
+import { countedNameText } from "./dish-format.js";
 import { counterStep, sentDishStep } from "./sent-dish-step.js";
 import "./supervisor-override-dialog.js";
 
@@ -38,7 +38,7 @@ export interface CancelSheetView {
 function dishSheetHeading(open: CancellingItem): string {
   const { lineId, lineIds, consent, unitPrecision } = open;
   const n = cancelRowPortions({ lineId, lineIds, consent, unitPrecision });
-  return countedName(n, open.name);
+  return countedNameText(n, open.name);
 }
 
 /** Cancel… for a sent dish, as a step sheet with the PIN window over it: a table's where the dish's

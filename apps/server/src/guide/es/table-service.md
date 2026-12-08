@@ -1570,7 +1570,7 @@ fila propia. Los suplementos y los extras de pago aparecen junto a sus platos. E
 platos del menú para cobrarlo junto. Pulsa **Pagar …** cuando muestre el importe de los platos
 elegidos. En **Platos que paga**, comprueba cómo se agrupan y cuánto cuestan en su nueva cuenta.
 Pulsa **Atrás** para cambiar la selección en **Artículos**. Vuelve a pulsarlo para ver todas las opciones de cobro. Si vuelves a **Artículos**,
-los platos que elegiste siguen seleccionados. Si eliges todos los platos, se cobra toda
+los platos que elegiste siguen seleccionados. Si eliges todos los platos que quedan por pagar, se cobra toda
 la cuenta. Cuando se confirma un cobro por artículos en una mesa, **Pagado** muestra
 los platos del comensal y lo que queda. Pulsa **Siguiente comensal: elegir platos** para elegir
 los platos del siguiente comensal, **Pagar el resto** para cobrar lo pendiente o **Volver a Mesa**
