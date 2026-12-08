@@ -720,7 +720,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   Products and Menu Structure. Open links to the full variant editor. You can open attached Extra
   and Option lists in their own library editor in a new tab. Saved option rows and Edit open the
   saved option over its list. Courses rows link to Rename, and Customer-facing names has its own
-  address. Saved cancel and discount reasons open from their rows or Edit links. Other tables and
+  address. Saved cancel and discount reasons and saved Staff roles open from their rows or Edit links. Other tables and
   item mentions are still open. The dashboard's To approve and Hours pages open a
   worker's day, and a finished day, in the editor with no address (left by A1817-2 cut 6). Lane H.
   [spec](superpowers/specs/2026-12-04-items-open-as-links-design.md).

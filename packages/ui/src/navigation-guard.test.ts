@@ -77,6 +77,24 @@ async function idle() {
   await expect.poll(() => guard.write(guard.href)).toBe("proceeded");
 }
 
+it("reports a pending navigation only while its decision is outstanding", async () => {
+  const f = fixture();
+  expect(guard.hasPendingNavigation).toBe(false);
+  f.edit();
+  const kept = guard.write("/guarded/b");
+  expect(guard.hasPendingNavigation).toBe(true);
+  f.answers[0]!("keep");
+  expect(await kept).toBe("kept");
+  expect(guard.hasPendingNavigation).toBe(false);
+
+  const moved = guard.write("/guarded/b");
+  expect(guard.hasPendingNavigation).toBe(true);
+  f.answers[1]!("discard");
+  expect(await moved).toBe("proceeded");
+  expect(guard.hasPendingNavigation).toBe(false);
+  expect(location.pathname).toBe("/guarded/b");
+});
+
 it.each(["back", "forward"] as const)(
   "indexed %s holds the accepted view for Keep and replays only Discard",
   async (direction) => {

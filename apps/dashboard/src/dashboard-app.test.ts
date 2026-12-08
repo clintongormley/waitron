@@ -2708,13 +2708,14 @@ describe("dashboard-app", () => {
           return update() as never;
         return adjustmentsRequest(path, method, body, options);
       };
+      const getMe = vi.fn().mockResolvedValue({
+        ...meResponse,
+        modules: ["adjustments"],
+        permissions: ["adjustment.manage", "venue.view"],
+      });
       const { el } = await mountWidget<DashboardApp>("dashboard-app", {
         api: stubApi({
-          getMe: vi.fn().mockResolvedValue({
-            ...meResponse,
-            modules: ["adjustments"],
-            permissions: ["adjustment.manage", "venue.view"],
-          }),
+          getMe,
           liveData: new LiveData(),
         }),
         request,
@@ -2735,7 +2736,7 @@ describe("dashboard-app", () => {
         await expect.poll(() => question.open).toBe(false);
       };
       await expect.poll(() => find("open-comp")).toBeTruthy();
-      return { el, root, find, name, type, decide, save, update };
+      return { el, root, find, name, type, decide, save, update, getMe };
     }
 
     it("guards the departing reason, keeps the bill limit, and ignores a late save answer", async () => {
@@ -2768,7 +2769,7 @@ describe("dashboard-app", () => {
     });
 
     it("guards Forward from Add and closes an owned reason entry after returning to the page", async () => {
-      const { root, find, name, type, decide } = await mountReasons();
+      const { el, root, find, name, type, decide, getMe } = await mountReasons();
       const guard = navigationGuardFor(window)!;
       const listEntry = guard.position.index;
       find("open-comp")!.click();
@@ -2783,12 +2784,234 @@ describe("dashboard-app", () => {
       await expect.poll(() => name()?.value).toBe("Complaint");
       await guard.write("/overview");
       await expect.poll(root).toBeUndefined();
+      document.dispatchEvent(new Event("visibilitychange"));
+      await expect.poll(() => getMe).toHaveBeenCalledTimes(2);
+      await flush(el);
       history.back();
       await expect.poll(() => name()?.value).toBe("Complaint");
       find("cancel-editor")!.click();
       await expect.poll(() => root()?.querySelector("wt-modal")).toBeNull();
       await expect.poll(() => guard.position.index).toBe(listEntry);
       expect(location.pathname).toBe("/adjustment-reasons");
+    });
+  });
+
+  describe("saved staff role links", () => {
+    async function mountRoles(address = "/staff-roles") {
+      history.replaceState(null, "", address);
+      const base = "/management-api/staffing/staff-roles";
+      const role = {
+        id: "host",
+        name: "Host",
+        colour: "green",
+        worksIn: null,
+        holderIds: [],
+        holderNames: [],
+        places: [],
+      };
+      const me = {
+        ...meResponse,
+        modules: ["staffing"],
+        permissions: ["schedule.manage", "venue.view"],
+      };
+      const getMe = vi.fn().mockResolvedValue(me);
+      const save = deferred<typeof role>();
+      const remove = deferred<{ outcome: "deleted"; removedFrom: number }>();
+      const update = vi.fn(() => save.promise);
+      const destroy = vi.fn(() => remove.promise);
+      const request: DashboardRequest = (path, method, body, options) => {
+        if (path === base) return Promise.resolve({ staffRoles: [role], areas: [] } as never);
+        if (path === `${base}/host` && method === "PUT") return update() as never;
+        if (path === `${base}/host` && method === "DELETE") return destroy() as never;
+        if (path === `${base}/host/empty-devices`)
+          return Promise.resolve({ profiles: [] } as never);
+        if (path === "/management-api/staffing/areas")
+          return Promise.resolve({ areas: [] } as never);
+        if (path === "/management-api/staff") return Promise.resolve([] as never);
+        return adjustmentsRequest(path, method, body, options);
+      };
+      const { el } = await mountWidget<DashboardApp>("dashboard-app", {
+        api: stubApi({ getMe, liveData: new LiveData() }),
+        request,
+      });
+      const root = () => el.shadowRoot!.querySelector("dashboard-staff-roles-screen")?.shadowRoot;
+      const table = () => root()?.querySelector("wt-data-table")?.shadowRoot;
+      const dialog = () => root()?.querySelector("staff-role-dialog");
+      const field = () => dialog()?.shadowRoot!.querySelector<WtInput>('wt-input[name="name"]');
+      const command = (test: string) =>
+        dialog()?.shadowRoot!.querySelector<HTMLElement>(`[data-test=${test}]`);
+      const open = async () => {
+        const row = table()!.querySelector<HTMLElement>('tr[data-row-key="host"] td')!;
+        await userEvent.click(row);
+        await expect.poll(() => location.pathname).toBe("/staff-roles/role/host");
+        await expect.poll(() => field()?.value).toBe("Host");
+      };
+      const edit = async () => {
+        await open();
+        await userEvent.fill(field()!.shadowRoot!.querySelector("input")!, "Head host");
+      };
+      const question = () => el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+      const decide = async (choice: "keep" | "discard") => {
+        await expect.poll(() => question().open).toBe(true);
+        await question().updateComplete;
+        question().shadowRoot!.querySelector<HTMLElement>(`[data-choice=${choice}]`)!.click();
+        await expect.poll(() => question().open).toBe(false);
+      };
+      if (address.startsWith("/staff-roles"))
+        await expect.poll(() => table()?.querySelector('[data-row-key="host"]')).toBeTruthy();
+      return {
+        el,
+        root,
+        table,
+        dialog,
+        field,
+        command,
+        open,
+        edit,
+        question,
+        decide,
+        getMe,
+        me,
+        role,
+        save,
+        remove,
+        update,
+        destroy,
+      };
+    }
+
+    it("protects the dirty role on Back and closes it on discard", async () => {
+      const { edit, decide, field, dialog } = await mountRoles();
+      await edit();
+      history.back();
+      await decide("keep");
+      expect(field()?.value).toBe("Head host");
+      expect(location.pathname).toBe("/staff-roles/role/host");
+      history.back();
+      await decide("discard");
+      await expect.poll(() => location.pathname).toBe("/staff-roles");
+      await expect.poll(() => dialog()?.open).toBe(false);
+    });
+
+    it("waits for a running role save on Back and then returns to the list once", async () => {
+      const { el, dialog, edit, command, save, update, role, question, table } =
+        await mountRoles("/overview");
+      const guard = navigationGuardFor(window)!;
+      await guard.write("/staff-roles");
+      await expect.poll(() => table()?.querySelector('[data-row-key="host"]')).toBeTruthy();
+      const listEntry = guard.position.index;
+      await edit();
+      await userEvent.click(command("save-staff-role")!);
+      await expect.poll(() => update).toHaveBeenCalledOnce();
+      const go = history.go.bind(history);
+      const restored = vi.spyOn(history, "go").mockImplementation((delta) => {
+        if (delta !== -1) go(delta);
+      });
+      const back = history.back.bind(history);
+      const extraBack = vi.spyOn(history, "back").mockImplementation(() => {});
+      try {
+        back();
+        await expect.poll(() => restored).toHaveBeenCalledWith(1);
+        await flush(el);
+        expect(question().open).toBe(false);
+        expect(guard.position.index).toBe(listEntry + 1);
+        save.resolve({ ...role, name: "Head host" });
+        await expect.poll(() => restored).toHaveBeenCalledWith(-1);
+        await expect.poll(() => dialog()?.open).toBe(false);
+        expect(extraBack).not.toHaveBeenCalled();
+        go(-1);
+        await expect.poll(() => location.pathname).toBe("/staff-roles");
+        expect(guard.position.index).toBe(listEntry);
+      } finally {
+        restored.mockRestore();
+        extraBack.mockRestore();
+      }
+    });
+
+    it("closes on a later save when Back during a refused save was declined", async () => {
+      const { el, edit, command, save, update, role, decide, field } = await mountRoles();
+      const failed = deferred<typeof role>();
+      update.mockReturnValueOnce(failed.promise);
+      const guard = navigationGuardFor(window)!;
+      const listEntry = guard.position.index;
+      await edit();
+      await userEvent.click(command("save-staff-role")!);
+      await expect.poll(() => update).toHaveBeenCalledOnce();
+      const restored = vi.spyOn(history, "go");
+      try {
+        history.back();
+        await expect.poll(() => restored).toHaveBeenCalledWith(1);
+        await flush(el);
+        failed.reject({ code: "staff_role.name_taken" });
+      } finally {
+        restored.mockRestore();
+      }
+      await decide("keep");
+      expect(field()?.value).toBe("Head host");
+      await userEvent.click(command("save-staff-role")!);
+      await expect.poll(() => update).toHaveBeenCalledTimes(2);
+      save.resolve({ ...role, name: "Head host" });
+      await expect.poll(() => location.pathname).toBe("/staff-roles");
+      expect(guard.position.index).toBe(listEntry);
+    });
+
+    it("holds the list in place when Back arrives during Delete", async () => {
+      const { el, root, table, remove, destroy } = await mountRoles("/overview");
+      const guard = navigationGuardFor(window)!;
+      await guard.write("/staff-roles");
+      await expect.poll(() => table()?.querySelector('[data-row-key="host"]')).toBeTruthy();
+      const action = table()!.querySelector<HTMLElement>('[data-test="delete-host"]')!;
+      await userEvent.click(action.closest("wt-row-actions")!.shadowRoot!.querySelector("button")!);
+      await userEvent.click(action);
+      const deletion = () => root()?.querySelector("wt-delete-dialog");
+      const confirm = () =>
+        deletion()?.shadowRoot?.querySelector<HTMLElement>("[data-test=delete-confirm]");
+      await expect.poll(confirm).toBeTruthy();
+      await userEvent.click(confirm()!);
+      await expect.poll(() => destroy).toHaveBeenCalledOnce();
+      const restored = vi.spyOn(history, "go");
+      try {
+        history.back();
+        await expect.poll(() => restored).toHaveBeenCalledWith(1);
+        await flush(el);
+        expect(new URL(guard.href).pathname).toBe("/staff-roles");
+        expect(deletion()?.open).toBe(true);
+        remove.resolve({ outcome: "deleted", removedFrom: 0 });
+        await expect.poll(deletion).toBeNull();
+        history.back();
+        await expect.poll(() => location.pathname).toBe("/overview");
+      } finally {
+        restored.mockRestore();
+      }
+    });
+
+    it("closes the same history entry after a screen remount and session probe", async () => {
+      const { el, root, open, field, command, getMe } = await mountRoles();
+      const guard = navigationGuardFor(window)!;
+      const listEntry = guard.position.index;
+      await open();
+      await guard.write("/overview");
+      await expect.poll(root).toBeUndefined();
+      document.dispatchEvent(new Event("visibilitychange"));
+      await expect.poll(() => getMe).toHaveBeenCalledTimes(2);
+      await flush(el);
+      history.back();
+      await expect.poll(() => field()?.value).toBe("Host");
+      await userEvent.click(command("cancel-staff-role")!);
+      await expect.poll(() => location.pathname).toBe("/staff-roles");
+      expect(guard.position.index).toBe(listEntry);
+    });
+
+    it("clears the editor address when the next session permits the list and removes editing", async () => {
+      const { root, field, getMe, me } = await mountRoles("/staff-roles/role/host");
+      await expect.poll(() => field()?.value).toBe("Host");
+      getMe.mockResolvedValue({ ...me, permissions: ["venue.view"] });
+      document.dispatchEvent(new Event("visibilitychange"));
+      await expect.poll(() => location.pathname).toBe("/staff-roles");
+      await expect
+        .poll(() => root()?.querySelector('[data-test="action-alert"]')?.textContent)
+        .toContain("Host");
+      expect(root()?.querySelector("staff-role-dialog")).toBeNull();
     });
   });
 

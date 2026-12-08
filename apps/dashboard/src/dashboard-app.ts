@@ -2957,11 +2957,16 @@ export class DashboardApp extends LitElement {
       ).filter((id) => dashboardPath.children[id] === undefined),
     ],
     leave: {
-      isDirty: () => this.leave.coordinator.isDirty(),
+      isDirty: () =>
+        Boolean(this.#activeScreens.get(this.screen)?.handle.blocksNavigation?.()) ||
+        this.leave.coordinator.isDirty(),
       request: async (proceed, signal, destination) => {
         const menus = this.renderRoot.querySelector("dashboard-menus-screen");
         const pendingSave = menus?.pendingMenuSave;
         if (pendingSave) await pendingSave;
+        const screenWrite = this.#activeScreens.get(this.screen)?.handle.blocksNavigation?.();
+        if (screenWrite === true) return "busy";
+        if (screenWrite) await screenWrite;
         const next = new URL(destination);
         const segment = next.pathname.split("/")[1];
         let requested: string | undefined;

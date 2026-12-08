@@ -111,7 +111,11 @@ function fakeRequest(roles: () => Role[], routes: Routes = {}) {
 let el: StaffRolesScreen;
 let host: HTMLElement;
 let locale: string;
+let originalUrl: string;
+let originalState: unknown;
 beforeEach(() => {
+  originalUrl = location.href;
+  originalState = history.state;
   locale = currentLocale();
   setLocale("en");
   sessionStorage.clear();
@@ -119,6 +123,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   host?.remove();
+  history.replaceState(originalState, "", originalUrl);
   setLocale(locale);
   sessionStorage.clear();
   localStorage.clear();
@@ -160,7 +165,7 @@ const row = (id: string) => rows().find((found) => found.dataset.rowKey === id)!
 const cells = (id: string) =>
   [...row(id).querySelectorAll("td")].map((cell) => cell.textContent!.trim());
 const menuItem = (test: string) =>
-  table()!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-test="${test}"]`);
+  table()!.shadowRoot!.querySelector<HTMLElement>(`[data-test="${test}"]`);
 it("saves Works in and shows a painted-place refusal beside that choice", async () => {
   const request = await mount(
     fakeRequest(() => [cook], {
@@ -237,11 +242,15 @@ it("names the selected places in the Spanish dialog", async () => {
 it("puts Delete under the divider after the ordinary role actions", async () => {
   await mount(fakeRequest(() => [waiter, cook, runner]));
   const menu = menuItem("delete-role-c")!.closest("wt-row-actions")!;
-  expect(Array.from(menu.children, (item) => item.getAttribute("icon") ?? item.localName)).toEqual([
-    "menu-edit",
-    "hr",
-    "menu-delete",
-  ]);
+  expect(
+    Array.from(
+      menu.children,
+      (item) =>
+        item.getAttribute("icon") ??
+        item.querySelector("wt-icon")?.getAttribute("name") ??
+        item.localName,
+    ),
+  ).toEqual(["menu-edit", "hr", "menu-delete"]);
 });
 
 const dialog = () => el.shadowRoot!.querySelector("staff-role-dialog")!;
@@ -258,6 +267,177 @@ const dialogLines = () =>
 const alertText = (test: string) =>
   el.shadowRoot!.querySelector(`[data-test=${test}]`)?.textContent?.trim() ?? "";
 const GONE = "That staff role could not be found. It may have been deleted";
+const roleName = () =>
+  dialog()?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-input"]>('wt-input[name="name"]');
+
+describe("saved staff role links", () => {
+  it("keeps the row and Edit links draggable and opens the saved role on a click", async () => {
+    history.replaceState(null, "", "/staff-roles");
+    await mount(fakeRequest(() => [waiter]));
+    const link = row(waiter.id).querySelector<HTMLAnchorElement>('a[aria-label="Edit Waiter"]')!;
+    expect(link?.getAttribute("href")).toBe("/staff-roles/role/role-w");
+    expect(link.tabIndex).toBe(0);
+    const edit = row(waiter.id).querySelector<HTMLAnchorElement>('a[data-test="edit-role-w"]');
+    expect(edit?.getAttribute("href")).toBe(link.getAttribute("href"));
+    expect(link.draggable).toBe(true);
+    expect(edit?.draggable).toBe(true);
+    await userEvent.click(link);
+    await expect.poll(() => location.pathname).toBe("/staff-roles/role/role-w");
+    await expect.poll(() => roleName()?.value).toBe("Waiter");
+    history.back();
+    await expect.poll(() => dialog().open).toBe(false);
+    expect(location.pathname).toBe("/staff-roles");
+    await expect.poll(() => table()!.shadowRoot!.activeElement).toBe(link);
+  });
+
+  it("opens a copied address after the list answers and returns focus to the list on Cancel", async () => {
+    history.replaceState(null, "", "/staff-roles?previous=1");
+    history.pushState(null, "", "/staff-roles/role/role-w?keep=1#keep");
+    let deliver!: (list: { staffRoles: ListedStaffRole[]; areas: StaffingArea[] }) => void;
+    const pending = new Promise<{ staffRoles: ListedStaffRole[]; areas: StaffingArea[] }>(
+      (resolve) => (deliver = resolve),
+    );
+    await mount(fakeRequest(() => [], { [`GET ${BASE}`]: () => pending }));
+    expect(dialog().open).toBe(false);
+    deliver({ staffRoles: [listed(waiter)], areas: [] });
+    await expect.poll(() => roleName()?.value).toBe("Waiter");
+    await userEvent.click(
+      dialog().shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-staff-role]")!,
+    );
+    await expect.poll(() => location.pathname).toBe("/staff-roles");
+    expect(location.search + location.hash).toBe("?keep=1#keep");
+    await expect.poll(() => el.shadowRoot!.activeElement?.tagName).toBe("H1");
+  });
+
+  it("keeps an unread address and clears it only when a successful read finds no role", async () => {
+    history.replaceState(null, "", "/staff-roles/role/role-w");
+    const liveData = new LiveData();
+    let canRead = false;
+    await mount(
+      fakeRequest(() => [], {
+        [`GET ${BASE}`]: () => {
+          if (!canRead) throw { code: "connection.failed" };
+          return { staffRoles: [], areas: [] };
+        },
+      }),
+      { liveData },
+    );
+    expect(table()!.errorMessage).not.toBe("");
+    expect(location.pathname).toBe("/staff-roles/role/role-w");
+    expect(alertText("action-alert")).toBe("");
+    canRead = true;
+    liveData.invalidate([{ type: "staff_roles" }]);
+    await expect.poll(() => alertText("action-alert")).toContain(GONE);
+    expect(location.pathname).toBe("/staff-roles");
+    expect(dialog().open).toBe(false);
+    liveData.clear();
+  });
+
+  it("can edit a visible role after refreshing the list fails", async () => {
+    history.replaceState(null, "", "/staff-roles");
+    const liveData = new LiveData();
+    let failed = false;
+    await mount(
+      fakeRequest(() => [], {
+        [`GET ${BASE}`]: () => {
+          if (failed) throw { code: "connection.failed" };
+          return { staffRoles: [listed(waiter)], areas: [] };
+        },
+      }),
+      { liveData },
+    );
+    failed = true;
+    liveData.invalidate([{ type: "staff_roles" }]);
+    await expect.poll(() => alertText("load-alert")).not.toBe("");
+    await userEvent.click(row(waiter.id).querySelector("td")!);
+    await expect.poll(() => roleName()?.value).toBe("Waiter");
+    expect(location.pathname).toBe("/staff-roles/role/role-w");
+    liveData.clear();
+  });
+
+  it("keeps an unknown address while the visible list is stale after a failed refresh", async () => {
+    history.replaceState(null, "", "/staff-roles");
+    const liveData = new LiveData();
+    let failed = false;
+    await mount(
+      fakeRequest(() => [], {
+        [`GET ${BASE}`]: () => {
+          if (failed) throw { code: "connection.failed" };
+          return { staffRoles: [listed(waiter)], areas: [] };
+        },
+      }),
+      { liveData },
+    );
+    failed = true;
+    liveData.invalidate([{ type: "staff_roles" }]);
+    await expect.poll(() => alertText("load-alert")).not.toBe("");
+    history.replaceState(null, "", "/staff-roles/role/missing");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await el.updateComplete;
+    expect(location.pathname).toBe("/staff-roles/role/missing");
+    expect(alertText("action-alert")).toBe("");
+    liveData.clear();
+  });
+
+  it("does not reopen a closing editor when a fresh list arrives before Back", async () => {
+    history.replaceState(null, "", "/staff-roles");
+    const liveData = new LiveData();
+    let roles = [waiter];
+    await mount(
+      fakeRequest(() => roles),
+      { liveData },
+    );
+    await userEvent.click(row(waiter.id).querySelector("td")!);
+    await expect.poll(() => roleName()?.value).toBe("Waiter");
+    const goBack = history.back.bind(history);
+    const back = vi.spyOn(history, "back").mockImplementation(() => {});
+    try {
+      await userEvent.click(
+        dialog().shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-staff-role]")!,
+      );
+      await expect.poll(() => back).toHaveBeenCalledOnce();
+      roles = [{ ...waiter, name: "Head waiter" }];
+      liveData.invalidate([{ type: "staff_roles" }]);
+      await expect.poll(() => cells(waiter.id)[0]).toBe("Head waiter");
+      expect(dialog().open).toBe(false);
+    } finally {
+      back.mockRestore();
+      goBack();
+      await expect.poll(() => location.pathname).toBe("/staff-roles");
+      liveData.clear();
+    }
+  });
+
+  it("clears a read-only address and names the role the viewer can see", async () => {
+    history.replaceState(null, "", "/staff-roles/role/role-w");
+    await mount(
+      fakeRequest(() => [waiter]),
+      { readOnly: true },
+    );
+    expect(location.pathname).toBe("/staff-roles");
+    expect(alertText("action-alert")).toContain("Waiter");
+    expect(dialog()).toBeNull();
+    expect(row(waiter.id).querySelector("a.row-activate")).toBeNull();
+  });
+
+  it("keeps a role draft when a live refresh no longer lists its role", async () => {
+    history.replaceState(null, "", "/staff-roles/role/role-w");
+    let roles = [waiter];
+    const liveData = new LiveData();
+    await mount(
+      fakeRequest(() => roles),
+      { liveData },
+    );
+    await expect.poll(() => roleName()?.value).toBe("Waiter");
+    await userEvent.fill(roleName()!.shadowRoot!.querySelector("input")!, "Head waiter");
+    roles = [];
+    liveData.invalidate([{ type: "staff_roles" }]);
+    await expect.poll(rowKeys).toEqual([]);
+    expect(roleName()?.value).toBe("Head waiter");
+    expect(location.pathname).toBe("/staff-roles/role/role-w");
+    liveData.clear();
+  });
+});
 
 async function choose(test: string) {
   const item = menuItem(test);
@@ -376,7 +556,7 @@ describe("the staff roles page", () => {
         { readOnly },
       );
       const waiterRow = row(waiter.id);
-      expect(waiterRow.querySelector('button[aria-label="Edit Waiter"]') !== null).toBe(!readOnly);
+      expect(waiterRow.querySelector('a[aria-label="Edit Waiter"]') !== null).toBe(!readOnly);
       await userEvent.click(waiterRow.querySelector("td")!);
       await settle();
       expect(el.shadowRoot!.querySelector("staff-role-dialog")?.open ?? false).toBe(!readOnly);
