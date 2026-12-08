@@ -853,6 +853,17 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   19:15 (desk `done/20261207-1850-l-a1914-reopen.md`); the Counter, 21:48
   (`done/20261207-1950-l-a1914-counter.md`). Later words win: the tiles read "Defer payment" and
   "Reopen bill", with no hints (owner, 7 Dec 21:47, `done/20261207-1950-l-a1914-reopen-wording.md`).
+- **Find a bill's collection window, paying the bill (one Pay button; the connected reader):**
+  `mockups/2026-12-08-collection-reader/proposed/` P0-window, P0-counter, P1-pay, P2-no-reader,
+  P5-declined, P6-pay-cash, P7-pay-other-card (drawn to the Payment entry's `till/bd`); at the reader
+  C3-at-reader and Paid C4-paid (each `-en`/`-es`, `-390-light`/`-dark`; side by side in its
+  `compare/09`–`12`). Plan: `docs/superpowers/plans/2026-12-08-a1945-collection-window-reader.md`
+  Task 0. Approved 8 Dec, owner's words: "open pay's screen, the back label can just be "Back""
+  (21:12, desk `done/20261208-2108-b-a1957-1-reader-where.md`) and "don't we just have a single Pay
+  button which links to the standard pay window with the three choices? so we don't have all the
+  choices on the find a bill screen" (21:14, `done/20261208-2108-b-a1957-2-three-buttons.md`). Set
+  aside: the window's Cash / Card on the terminal row and its terminal fields in A1914's R1, R1-es
+  and R6; options A and C's other frames.
 - **Overpaid bills:** `mockups/2026-12-02-overpaid-bills-simpler/` `1-bill` to `5b-handed-over`.
   Spec: `2026-12-02-overpaid-bills-simpler-design.md` §12. Approved 2 Dec. Not `7-sales`, which the
   owner asked to change.
