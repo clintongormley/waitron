@@ -433,6 +433,12 @@ picker:
   owner picked "Refund and retake (Recommended)": off a fully paid bill, staff refund the payment
   (frame 4) and take it again on the other bill. Frame 5b hides **Move to another bill** for such a
   payment.
+- **D3. A full invoice splits as a receipt does** (spec O18, added after this plan's first read):
+  bill 1's invoice is corrected down by substitution, R4 "S" for a split alone, R1 "S" when an amount
+  also changed; bill 2 gets a new full invoice or receipt; an emptied bill 1 goes to zero. Asked: "Should
+  full invoices work the same way as tickets?" (they differed only because the spec applied O4 to
+  receipts and left full invoices on the 28 November rule); answer, picker: "Same as tickets
+  (Recommended)".
 
 ## 7. The reopen design (PRs 2a, 2b, 3)
 
@@ -801,13 +807,21 @@ Fiscal: the owner lands it. Branch `feat/one-refund-2b-reopen-rest`, after 2a.
 - Modify: `apps/server/src/bill-reopen-close.ts`: when the latest version is a full invoice
   (`invoicedCustomer`, `apps/server/src/split-after-print.ts:329-346`), amounts changed and no dish
   moved → `recordCorrection` with `fullInvoice: true` (R1 "S", 28 Nov D1); dishes moved to another
-  bill → R4 to zero, then a full invoice for the same customer on each bill (28 Nov D4,
-  `recordCustomerReissue` / `apps/server/src/customer-reissue.ts:32` as the shape); both in one
-  reopening → R1 to zero, then the new full invoices (spec §2.3, best guess, adviser Q70).
+  bill with some left → bill 1's invoice corrected down by substitution to the same customer, R4
+  "S" (spec O18, §6 D3; the R4 "S" shape the refused-invoice replacement already files,
+  `packages/fiscal-verifactu/src/record-remedy-replacement.ts:26`; find how a correction asks for R4
+  with `rg -n 'R4' packages/core/src apps/server/src/customer-reissue.ts`), and the moved dishes'
+  bill issued as a new full invoice to the same customer, which staff may change or make a receipt
+  (28 Nov D4's option "b"); both in one reopening → one R1 "S" on bill 1 (Q70); every dish moved
+  off → R4 to zero by differences, then the new bills (`recordCustomerReissue` /
+  `apps/server/src/customer-reissue.ts:32` as the shape). The split order of Task 2b.1 applies.
 - Test: `apps/server/src/bill-reopen-full-invoice.test.ts`
 
 - [ ] **Step 1: failing tests**: one per row above, asserting record type (`R1`/`R4`), `S`/`I`, the
-  customer on each new invoice, and one document per reopening for the first case.
+  customer on each new invoice, and exactly one document on bill 1 for each of the first three
+  cases (none of them a to-zero correction). PR 2a's AEAT test-service run gains an R4 "S" with
+  lower amounts than the invoice it replaces (not filed there before: question 6 of the adviser
+  email files one with the amounts unchanged).
 - [ ] **Steps 2–5:** run → FAIL; implement; pass; commit `-s`.
 
 ### Task 2b.6: a bill reopened from an earlier day takes no new dishes

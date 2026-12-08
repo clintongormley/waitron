@@ -52,6 +52,7 @@ The owner then set out one model:
 | O15 | **Removing the charge of a dish already sent or served** moves from Refund payments to the **discount permissions** (Approve discounts), as a 100% discount. | picker: "Move it to the discount permissions" |
 | O16 | **A refund keyed by hand on the separate card terminal** needs the cash permission, a holder's PIN only when the person lacks it. | picker: "Treat it like cash (Recommended)" |
 | O17 | **Finish table's "Cancel and refund €X"** for unserved dishes on a paid bill stays one press, done as a Reopen: reopen, take the dishes off, close (print the corrected receipt, one corrective), then frame 4. | picker: "One press, done as a Reopen (Recommended)" |
+| O18 | **A full invoice splits as a receipt does** (O4): bill 1's invoice is corrected down to what stays on it, by substitution to the same customer (R4 "S" for a split alone, R1 "S" when an amount also changed); bill 2 gets a new full invoice or receipt. Emptying bill 1 still takes it to zero (R4 by differences). Added after approval, 8 December evening. | picker: "Same as tickets (Recommended)", to "Should full invoices work the same way as tickets?" |
 
 Unchanged and relied on: corrections by substitution, naming the latest version, and to zero by
 differences ([28 November design](2026-11-28-corrections-by-substitution-design.md) D1–D3, built by
@@ -136,10 +137,13 @@ than one corrective per reopening. A screen built from anything but the drawings
 - **A bill recorded as an unpaid departure** is not reopened (today's `bill.left_unpaid`,
   `apps/server/src/bill-reopen-state.ts:23`) until lane L's queued item that makes it reopenable
   lands; frame 8's ⋮ hides Reopen bill once the departure is recorded.
-- **Full invoices:** reopening one follows the 28 November design: amounts changed with no dish
-  moved → R1 "S" (D1); dishes moved to another bill → R4 to zero, then a full invoice for the same
-  customer on each bill (D4). Both in one reopening → R1 to zero, then the new full invoices: best
-  guess, asked as Q70 in `docs/compliance/asesor-questions.md`. Receipts follow 2.1 and O4.
+- **Full invoices** (O18): reopening one follows the 28 November design for amounts (D1: amounts
+  changed, no dish moved → R1 "S") and splits as a receipt does: dishes moved to another bill → bill
+  1's invoice corrected down by substitution to the same customer, R4 "S" for a split alone and R1
+  "S" when an amount also changed in the same reopening (the adviser has both, 5 December email
+  question 3 as updated 8 December, and Q70); bill 2 gets a new full invoice or receipt. Every dish
+  moved off → R4 to zero by differences, then the new bills (28 Nov D4). A change of customer or a
+  switch to a receipt on bill 1 stays the customer-change path. Receipts follow 2.1 and O4.
 
 ### 2.4 The order
 
@@ -413,7 +417,8 @@ Staff never see "corrective", "rectificativa", "substitution" or "advance" outsi
   this spec is on `main`: PR 4b's sheet is frame `6b-settle` with frame 4 behind it; PR 5's day close
   also files the corrective of any bill still reopened (2.1).
 - **28 November substitution design**: D3's "split after printing … to zero" is replaced by O4 for a
-  split that leaves dishes on bill 1.
+  split that leaves dishes on bill 1, and D4's for a full invoice by O18 (a full invoice emptied by
+  the split still goes to zero).
 - **1 December sent-dish sheets** (lane N, A1762): on a closed bill the Cancel sheet's "Cancel and
   refund" and "Cancel, still charge" answers give way to frame 1b's Reopen row; on an open or
   reopened bill the sheets are unchanged.

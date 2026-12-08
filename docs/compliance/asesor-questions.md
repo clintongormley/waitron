@@ -4344,25 +4344,31 @@ correction for the whole reopening. For a full invoice (F1) the 28 November deci
 two cases: amounts changed with no dish moved → an R1 by substitution; dishes moved to another bill (a
 split) → an R4 by differences to zero, then a new F1 for the same customer on each bill. A reopening
 can do both at once: move the guest's dishes to a second bill and discount a dish that was not right.
-Our best guess is an **R1 by differences to zero** (the sale's amount changed, not only the paper),
-then a new F1 for the same customer on each bill, carrying what each bill now holds.
+Our best guess was an R1 by differences to zero, then a new F1 on each bill. **Revised 2026-12-08
+(owner, spec O18): a full invoice now splits as a receipt does**, so a split alone corrects bill 1's
+invoice down with an **R4 by substitution** and issues a new document for bill 2, and a split with a
+lowered amount is **one R1 by substitution** for what stays on bill 1, then a new document for bill
+2. Emptying bill 1 still takes it to zero. The 5 December email draft carries this as question 3 (d)
+and (e).
 
 > Al reabrir una cuenta cerrada, el personal hace todos los cambios y la cierra, y Waitron emite una
 > sola rectificación para todos ellos. Para una factura completa (F1) ya tenemos dos casos: si solo
 > cambian importes, una R1 por sustitución; si solo se pasan platos a otra cuenta (una división), una
 > R4 por diferencias a cero y después una F1 nueva al mismo cliente en cada cuenta. Una misma
 > reapertura puede hacer las dos cosas: pasar los platos de un comensal a otra cuenta y descontar un
-> plato que no estaba bien. Proponemos una **R1 por diferencias a cero** (cambió el importe de la
-> venta, no solo el documento) y después una F1 nueva al mismo cliente en cada cuenta, con lo que cada
-> una contiene ahora.
+> plato que no estaba bien. Proponemos que una división rectifique la factura de la primera cuenta
+> por sustitución, por lo que queda en ella (una **R4 por sustitución**, o una **R1 por sustitución**
+> si además cambió un importe), y que la segunda cuenta reciba un documento nuevo. Si todos los
+> platos salen de la primera cuenta, esta se deja a cero.
 >
-> **(a)** ¿Es correcta una R1 a cero en ese caso, o debe ser una R4, o dos rectificaciones (una por el
-> descuento y otra por la división)?
+> **(a)** ¿Es correcta una sola R1 por sustitución cuando una misma rectificación divide la cuenta y
+> rebaja un importe, o deben ser dos rectificaciones (una por el descuento y otra por la división)?
+> ¿Y una R4 por sustitución para una división sola?
 >
 > **(b)** ¿Deben las F1 nuevas llevar la fecha de operación de la factura original?
 
-**Proposed interim treatment:** build the best guess above; the plan for the Reopen pull request
-names it.
+**Proposed interim treatment:** build the revised treatment above (plan
+`docs/superpowers/plans/2026-12-08-one-refund-window.md`, Task 2b.5).
 
 This records a question; no enquiry has been sent.
 
