@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
   emit as emitApp,
@@ -1559,7 +1559,12 @@ it("an open pay window refreshes the Items menu name when only the bills read an
   });
 });
 
-it("opens a set menu's Discount… as the Discount sheet with no Back, and Escape gives focus back to what opened it", async () => {
+/** Opens the Discount sheet from the second Daily menu's Discount… on a bill of two at 14.00. */
+async function openSetMenuDiscount(
+  bill_: Partial<ReturnType<typeof partyBillOf>> = {},
+  reasonActions = ["comp", "discount_percent"],
+  overrides: Record<string, unknown> = {},
+) {
   const lines = [
     tabRow({ id: "daily-1", lineNo: 1, name: "Daily menu", unitPriceGross: "14.00" }),
     tabRow({ id: "daily-2", lineNo: 2, name: "Daily menu", unitPriceGross: "14.00" }),
@@ -1568,7 +1573,7 @@ it("opens a set menu's Discount… as the Discount sheet with no Back, and Escap
     getTabLines: vi.fn().mockResolvedValue({ lines, revision: 6 }),
     getPartyBills: vi.fn(async () => [
       {
-        ...partyBillOf("v1", "wo-4", 1, { outstanding: "28.00", revision: 6 }),
+        ...partyBillOf("v1", "wo-4", 1, { outstanding: "28.00", revision: 6, ...bill_ }),
         setMenus: { ...bill, setMenus: bill.setMenus.slice(0, 2), dishes: [] },
         setMenuCopies: [daily],
       },
@@ -1578,12 +1583,13 @@ it("opens a set menu's Discount… as the Discount sheet with no Back, and Escap
         id: "r-1",
         name: "Regular",
         kind: "comp",
-        actions: ["comp", "discount_percent"],
+        actions: reasonActions,
         noteRequired: false,
         maxPercentBp: null,
         maxAmount: null,
       },
     ]),
+    ...overrides,
   });
   await vi.waitFor(() => expect(screen.lines).toHaveLength(2));
   await userEvent.click(
@@ -1599,6 +1605,11 @@ it("opens a set menu's Discount… as the Discount sheet with no Back, and Escap
   await flush(el);
   const sheet = () => el.shadowRoot!.querySelector("till-discount-sheet");
   await expect.poll(sheet).not.toBeNull();
+  return { el, screen, rows, opener, sheet };
+}
+
+it("opens a set menu's Discount… as the Discount sheet with no Back, and Escape gives focus back to what opened it", async () => {
+  const { el, screen, rows, opener, sheet } = await openSetMenuDiscount();
   expect(el.shadowRoot!.querySelector("till-adjustment-dialog")).toBeNull();
   expect(sheet()!.target).toMatchObject({ lineId: "daily-2", total: "14.00" });
   expect(sheet()!.backLabel).toBe("");
@@ -1614,4 +1625,72 @@ it("opens a set menu's Discount… as the Discount sheet with no Back, and Escap
   await userEvent.keyboard("{Escape}");
   await expect.poll(sheet).toBeNull();
   await expect.poll(() => rows.shadowRoot!.activeElement).toBe(opener);
+});
+
+describe("a set menu's one-tap Free, weighed against what the table's bill has already taken", () => {
+  const freeOnTheMenu = () =>
+    vi.fn().mockResolvedValue({
+      reduction: "14.00",
+      nominalValue: "14.00",
+      billTotal: { before: "28.00", after: "14.00" },
+      needsApproval: null,
+      lines: [],
+    });
+  const applies = () =>
+    vi.fn().mockResolvedValue({
+      adjustmentIds: ["a-1"],
+      revision: 7,
+      party: { id: "v1", revision: 2 },
+    });
+  const tapIn = async (el: TillApp, sheet: () => HTMLElement | null, selector: string) => {
+    await expect.poll(() => sheet()?.shadowRoot!.querySelector(selector) ?? null).not.toBeNull();
+    await userEvent.click(sheet()!.shadowRoot!.querySelector<HTMLElement>(selector)!);
+    await flush(el);
+  };
+
+  it("stops on How much when it takes the bill to what it has taken, and its button applies once", async () => {
+    const previewAdjustment = freeOnTheMenu();
+    const applyAdjustment = applies();
+    const { el, sheet } = await openSetMenuDiscount(
+      { total: "28.00", outstanding: "14.00", hasPayments: true },
+      ["comp"],
+      { previewAdjustment, applyAdjustment },
+    );
+
+    await tapIn(el, sheet, '[data-reason="r-1"]');
+    await expect
+      .poll(() => sheet()?.shadowRoot!.querySelector("[data-discount-confirm]") ?? null)
+      .not.toBeNull();
+    expect(previewAdjustment).toHaveBeenCalledOnce();
+    expect(applyAdjustment).not.toHaveBeenCalled();
+    expect(sheet()!.shadowRoot!.querySelector("[data-discount-fact]")!.textContent).toContain(
+      "The bill goes from €28.00 to €14.00",
+    );
+
+    await tapIn(el, sheet, "[data-discount-confirm]");
+    await expect.poll(() => applyAdjustment.mock.calls.length).toBe(1);
+    expect(applyAdjustment).toHaveBeenCalledExactlyOnceWith(
+      "wo-4",
+      expect.objectContaining({ lineId: "daily-2", action: "comp", reasonId: "r-1" }),
+      expect.anything(),
+    );
+  });
+
+  it("applies at once on a bill that has taken nothing", async () => {
+    const previewAdjustment = freeOnTheMenu();
+    const applyAdjustment = applies();
+    const { el, sheet } = await openSetMenuDiscount({}, ["comp"], {
+      previewAdjustment,
+      applyAdjustment,
+    });
+
+    await tapIn(el, sheet, '[data-reason="r-1"]');
+    await expect.poll(() => applyAdjustment.mock.calls.length).toBe(1);
+    expect(applyAdjustment).toHaveBeenCalledExactlyOnceWith(
+      "wo-4",
+      expect.objectContaining({ lineId: "daily-2", action: "comp", reasonId: "r-1" }),
+      expect.anything(),
+    );
+    await expect.poll(sheet).toBeNull();
+  });
 });
