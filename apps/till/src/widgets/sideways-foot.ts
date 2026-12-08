@@ -1,5 +1,6 @@
 import {
   html,
+  nothing,
   type LitElement,
   type ReactiveController,
   type ReactiveControllerHost,
@@ -52,7 +53,10 @@ export class SidewaysFoot implements ReactiveController {
   }
 }
 
-/** A foot's buttons: the main one first when upright, last when sideways. */
+/**
+ * A foot's buttons: the main one first when upright, last when sideways. One template, so a turn
+ * redraws only the main button and the others keep their elements.
+ */
 export function mainLast(sideways: boolean, main: unknown, ...others: unknown[]): TemplateResult {
-  return sideways ? html`${others}${main}` : html`${main}${others}`;
+  return html`${sideways ? nothing : main}${others}${sideways ? main : nothing}`;
 }

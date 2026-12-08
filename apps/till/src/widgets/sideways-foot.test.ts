@@ -6,9 +6,14 @@ import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./test-helpers.j
 import { SidewaysFoot, mainLast } from "./sideways-foot.js";
 
 class SidewaysFootHost extends LitElement {
-  static override properties = { flipped: { type: Boolean }, dropped: { type: Boolean } };
+  static override properties = {
+    flipped: { type: Boolean },
+    dropped: { type: Boolean },
+    bare: { type: Boolean },
+  };
   flipped = false;
   dropped = false;
+  bare = false;
   readonly foot = new SidewaysFoot(this, "data-test-");
   afterUpdate: () => void = () => {};
 
@@ -17,11 +22,13 @@ class SidewaysFootHost extends LitElement {
   }
 
   override render() {
-    const main = this.dropped ? nothing : html`<wt-button data-test-main>Main</wt-button>`;
+    const main = this.dropped
+      ? nothing
+      : html`<wt-button data-main ?data-test-main=${!this.bare}>Main</wt-button>`;
     const plain = html`<wt-button>Plain</wt-button>`;
     return html`<button data-outside>Outside</button>
       <wt-foot-button-bar
-        >${this.flipped ? html`${plain}${main}` : html`${main}${plain}`}<wt-button data-test-kept
+        >${mainLast(this.flipped, main, plain)}<wt-button data-test-kept
           >Kept</wt-button
         ></wt-foot-button-bar
       >`;
@@ -76,9 +83,10 @@ describe("SidewaysFoot", () => {
 
   it("does not follow a foot button without its prefixed attribute", async () => {
     const el = await mount();
-    const plain = "wt-foot-button-bar > wt-button:not([data-test-main], [data-test-kept])";
-    const before = await focusAndRedraw(el, plain, () => (el.flipped = true));
-    expect(button(el, plain)).not.toBe(before);
+    el.bare = true;
+    await el.updateComplete;
+    const before = await focusAndRedraw(el, "[data-main]", () => (el.flipped = true));
+    expect(button(el, "[data-main]")).not.toBe(before);
     expect(root(el).activeElement).toBeNull();
   });
 
@@ -121,5 +129,18 @@ describe("mainLast", () => {
 
   it("puts the main button last when sideways, the others keeping their order", () => {
     expect(order(true)).toEqual(["One", "Two", "Main"]);
+  });
+
+  it("moves only the main button when the phone turns, keeping the others' elements", () => {
+    const box = document.createElement("div");
+    const draw = (sideways: boolean) =>
+      render(mainLast(sideways, html`<b>Main</b>`, html`<i>One</i>`, html`<i>Two</i>`), box);
+    draw(false);
+    const [one, two] = box.querySelectorAll("i");
+    draw(true);
+    expect([...box.children].map((child) => child.textContent)).toEqual(["One", "Two", "Main"]);
+    const [nowOne, nowTwo] = box.querySelectorAll("i");
+    expect(nowOne).toBe(one);
+    expect(nowTwo).toBe(two);
   });
 });
