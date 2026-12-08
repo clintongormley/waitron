@@ -2120,9 +2120,9 @@ export const CODE_MESSAGES: Readonly<
     en: "Waitron cannot ask this card provider about a stuck payment, so the order stays locked.",
     es: "Waitron no puede consultar un cobro pendiente con este proveedor de pagos, así que el pedido sigue bloqueado.",
     "ca-ES":
-      "Waitron no pot consultar aquest pagament pendent amb el proveïdor de targetes. La comanda continua bloquejada.",
+      "Waitron no pot consultar el pagament pendent amb aquest proveïdor de targetes. La comanda continua bloquejada.",
     "ca-ES-valencia":
-      "Waitron no pot consultar este pagament pendent amb el proveïdor de targetes. La comanda continua bloquejada.",
+      "Waitron no pot consultar el pagament pendent amb este proveïdor de targetes. La comanda continua bloquejada.",
   },
   "payment.outcome_unknown": {
     en: "The card provider could not say what happened to this payment. The order stays locked.",

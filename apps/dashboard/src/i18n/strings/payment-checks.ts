@@ -5,13 +5,15 @@ export const catalanPaymentChecks = {
   "payments.reader_col_status": "Estat",
   "payments.abandoned.title": "Devolucions de comandes abandonades",
   "payments.abandoned.confirmed": "Devolució confirmada",
-  "payments.abandoned.unconfirmed": "Devolució sense confirmar.",
+  "payments.abandoned.unconfirmed":
+    "Devolució sense confirmar. Comprova-ho a SumUp abans de retornar els diners.",
   "payments.refunds.title": "Comparació de devolucions",
   "payments.refunds.matches": "Devolucions amb coincidència confirmada",
   "payments.refunds.agreements": "Coincidències sense verificar",
   "payments.refunds.exceptions": "Devolucions per comprovar",
   "payments.refunds.outside": "Registrades fora d’aquesta comparació",
-  "payments.refunds.incomplete": "Les dades de les devolucions són incompletes.",
+  "payments.refunds.incomplete":
+    "Les dades de les devolucions són incompletes. Comprova els motius i les hores de consulta al proveïdor.",
   "payments.refunds.checked": "Comprovat amb el proveïdor",
   "payments.refunds.charge": "Cobrament original",
   "payments.refunds.local": "Registre de Waitron",
@@ -25,13 +27,13 @@ export const catalanPaymentChecks = {
   "payments.refunds.unknown_date": "Data desconeguda",
   "payments.refunds.not_checked": "Devolució encara sense comprovar amb SumUp",
   "payments.refunds.missing_provider": "Cap devolució de SumUp coincideix",
-  "payments.refunds.void": "Anul·lació registrada amb resultat sense verificar a SumUp",
+  "payments.refunds.void": "Anul·lació registrada. Comprova quin resultat consta a SumUp.",
   "payments.refunds.read_failed":
     "Ha fallat la consulta al proveïdor. Hi ha una altra comprovació programada.",
   "payments.refunds.not_found": "No s’han trobat les dades del proveïdor",
   "payments.refunds.missing_events": "Falten els moviments de devolució del proveïdor",
   "payments.refunds.missing_reference":
-    "Falta la referència. Els registres poden correspondre a la mateixa devolució.",
+    "Falta la referència. Comprova-ho a SumUp. Els registres poden correspondre a la mateixa devolució.",
   "payments.refunds.invalid":
     "Les dades de la devolució del proveïdor no són vàlides o es contradiuen",
   "payments.refunds.pending":
@@ -41,10 +43,10 @@ export const catalanPaymentChecks = {
   "payments.backup.incomplete":
     "Comparació incompleta. Encara falten una o dues comprovacions diàries. L’última està prevista a la 01:00 UTC del dia següent.",
   "payments.backup.matched": "Pagaments de terminals independents que coincideixen",
-  "payments.backup.recorded_unmatched": "Cap cobrament de SumUp coincideix",
+  "payments.backup.recorded_unmatched": "Cap cobrament de SumUp coincideix, comprova-ho a SumUp",
   "payments.backup.exceptions": "Pagaments de terminals independents per comprovar",
-  "payments.backup.ambiguous": "Diverses coincidències possibles",
-  "payments.backup.unmatched": "Cap registre coincideix",
+  "payments.backup.ambiguous": "Diverses coincidències possibles, comprova-ho a SumUp",
+  "payments.backup.unmatched": "Cap registre coincideix, comprova-ho a SumUp",
   "payments.backup.empty": "No hi ha pagaments en aquesta comparació.",
   "payments.backup.retry": "Actualitza la comparació",
   "payments.backup.recorded": "Pagament registrat",
@@ -140,7 +142,7 @@ export const catalanPaymentChecks = {
   "payments.bill.provider_unknown": "Proveïdor sense registrar",
   "payments.bill.provider_state": "Registre del pagament",
   "payments.bill.state_attempting": "El lector encara el processa",
-  "payments.bill.state_failed": "Marcat com a fallit, sense confirmar amb el proveïdor",
+  "payments.bill.state_failed": "Marcat com a fallit, confirma-ho amb el proveïdor",
   "payments.bill.state_charged": "Cobrament registrat",
   "payments.bill.state_started": "Iniciat",
   "payments.bill.state_missing": "Cap registre del proveïdor",
@@ -191,13 +193,22 @@ export const catalanPaymentChecks = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianPaymentChecks = {
+  "payments.refunds.confirmed": "Coincidixen la devolució i l’import",
+  "payments.refunds.amount": "Els imports de la devolució no coincidixen",
+  "payments.backup.matched": "Pagaments de terminals independents que coincidixen",
+  "payments.backup.note":
+    "Els pagaments de terminals independents coincidixen si tenen el mateix import, amb la propina inclosa, i es van fer amb un màxim de 30 minuts de diferència. La comparació no modifica els pagaments ni envia devolucions.",
+  "payments.paired.totals": "{matched} coincidixen · {toCheck} per comprovar",
+  "payments.paired.matched": "Coincidixen",
+  "payments.bill.payment_ambiguous":
+    "La resposta del proveïdor no aclarix el resultat del pagament.",
   "payments.refunds.outside": "Registrades fora d’esta comparació",
   "payments.refunds.amount_agreement":
     "L’import coincidix, però no s’ha verificat que siga la mateixa devolució",
   "payments.refunds.missing_local": "Cap devolució registrada coincidix",
   "payments.refunds.missing_provider": "Cap devolució de SumUp coincidix",
-  "payments.backup.recorded_unmatched": "Cap cobrament de SumUp coincidix",
-  "payments.backup.unmatched": "Cap registre coincidix",
+  "payments.backup.recorded_unmatched": "Cap cobrament de SumUp coincidix, comprova-ho a SumUp",
+  "payments.backup.unmatched": "Cap registre coincidix, comprova-ho a SumUp",
   "payments.backup.empty": "No hi ha pagaments en esta comparació.",
   "payments.paired.incomplete":
     "Comprovació incompleta. No s’han pogut comprovar alguns pagaments d’este dia.",
@@ -225,6 +236,5 @@ export const valencianPaymentChecks = {
   "payments.bill.check_heading": "Vols comprovar esta operació del compte amb el proveïdor?",
   "payments.bill.attest_body":
     "Comprova {order} en el tauler del proveïdor o consulta el seu servici d’assistència. Un tauler buit o un total que no ha canviat no confirmen cap resultat. Registra només el que confirme el proveïdor. La nota i el PIN d’encarregat es guarden en el registre d’auditoria.",
-  "payments.bill.note_required": "Escriu què ha confirmat el proveïdor.",
   "payments.bill.pin_required": "Introduïx el teu PIN d’encarregat.",
 } satisfies Partial<Record<keyof typeof catalanPaymentChecks, string>>;

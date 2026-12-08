@@ -3,7 +3,7 @@ import type { StringKey } from "../strings.js";
 export const catalanVatReturn = {
   "vat_return.title": "Declaració de l’IVA (model 303)",
   "vat_return.intro":
-    "Descarrega aquest fitxer per presentar-lo a l’AEAT. Des d’aquí no s’envia res. Demana al teu assessor que el revisi abans de presentar-lo. El fitxer no inclou les rectificacions ni els tiquets emesos després del tancament del període. Descarrega també les correccions abans de presentar la declaració.",
+    "Descarrega aquest fitxer per presentar-lo a l’AEAT (presentació mitjançant fitxer). Des d’aquí no s’envia res. Demana al teu assessor que el revisi abans de presentar-lo. El fitxer no inclou les rectificacions ni els tiquets emesos després del tancament del període. Descarrega també les correccions abans de presentar la declaració.",
   "vat_return.year": "Exercici",
   "vat_return.period": "Període",
   "vat_return.quarters": "Trimestres",
@@ -30,5 +30,5 @@ export const catalanVatReturn = {
 
 export const valencianVatReturn = {
   "vat_return.intro":
-    "Descarrega este fitxer per a presentar-lo a l’AEAT. Des d’ací no s’envia res. Demana al teu assessor que el revise abans de presentar-lo. El fitxer no inclou les rectificacions ni els tiquets emesos després del tancament del període. Descarrega també les correccions abans de presentar la declaració.",
+    "Descarrega este fitxer per a presentar-lo a l’AEAT (presentació mitjançant fitxer). Des d’ací no s’envia res. Demana al teu assessor que el revise abans de presentar-lo. El fitxer no inclou les rectificacions ni els tiquets emesos després del tancament del període. Descarrega també les correccions abans de presentar la declaració.",
 } satisfies Partial<typeof catalanVatReturn>;

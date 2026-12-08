@@ -25,3 +25,5 @@ The watcher cleared this plan at 04:13 on 8 December with these three field refu
 | Year | The tax year is invalid | El ejercicio indicado no es válido |
 | Period | The period is neither a valid month nor a valid quarter | El periodo indicado no corresponde a ningún mes ni trimestre válido |
 | Declaration type | The declaration type is invalid | El tipo de declaración indicado no es válido |
+
+The VAT introduction keeps the filing route name. AEAT’s technical help for the model uses «presentació mitjançant fitxer». This supplies the wording for the existing route description. [Catalan](https://sede.agenciatributaria.gob.es/Sede/ca_es/ayuda/consultas-informaticas/presentacion-declaraciones-ayuda-tecnica/modelo-303/presentacion-electronica-modelo-303-fichero.html), [Valencian](https://sede.agenciatributaria.gob.es/Sede/va_es/ayuda/consultas-informaticas/presentacion-declaraciones-ayuda-tecnica/modelo-303/presentacion-electronica-modelo-303-fichero.html)
