@@ -205,6 +205,10 @@ export class TillLockScreen extends LitElement {
         margin-top: var(--wt-space-4);
       }
 
+      wt-stop-screen > wt-banner {
+        text-wrap: balance;
+      }
+
       .box-check {
         display: grid;
         grid-template-columns: minmax(0, max-content) auto;

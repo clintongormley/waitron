@@ -11,8 +11,6 @@ import {
   type LeaveReason,
   type WtDialog,
 } from "@waitron/ui";
-import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
-import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { trackDialog } from "./track-dialog.js";
 import { giveBackDialogStyles, typedAmountEntryStyles } from "./give-back-styles.js";
@@ -33,6 +31,7 @@ import type {
   GiveBackWay,
 } from "../api/give-back-types.js";
 import { choiceRow, focusFirstControl } from "./give-back-lines.js";
+import { refundReadNotice } from "./give-back-read.js";
 import {
   refundDetails,
   refundDetailsActions,
@@ -123,12 +122,7 @@ export type GiveBackCloseDetail = { destination: "find-bill" };
 
 @customElement("till-give-back-dialog")
 export class TillGiveBackDialog extends LitElement {
-  static override styles = [
-    baseStyles,
-    typedAmountEntryStyles,
-    giveBackDialogStyles,
-    firstReadNoticeStyles,
-  ];
+  static override styles = [baseStyles, typedAmountEntryStyles, giveBackDialogStyles];
   @query("wt-dialog") private refundDialog?: WtDialog;
   @property({ attribute: false }) api!: GiveBackApi;
   @property({ attribute: false }) session!: GiveBackSession;
@@ -911,18 +905,7 @@ export class TillGiveBackDialog extends LitElement {
     const underWay = this.#underWayOf(null);
     if (underWay !== null) return this.#underWay(underWay);
     if (this.view !== null) return this.#choices(this.view);
-    if (this.loadRefusal === null)
-      return html`<p class="muted" data-loading role="status">${t("give_back.loading")}</p>`;
-    const noAnswer = this.loadRefusal.code === "network";
-    return html`<div data-receipt-read-error>
-      ${firstReadNotice(
-        noAnswer ? "unreachable" : { failed: refusalWords(this.loadRefusal, this.fullInvoice) },
-        { ...readStateCopy(currentLocale()), retry: t("server.try_again") },
-        noAnswer ? () => void this.#load() : undefined,
-        true,
-      )}
-      ${recoveryLinkOf(this.loadRefusal)}
-    </div>`;
+    return refundReadNotice(this.loadRefusal, this.fullInvoice, () => void this.#load());
   }
   override render() {
     const purpose = this.step === null && this.#underWayOf(null) === null ? this.purpose : null;

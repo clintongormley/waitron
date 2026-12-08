@@ -50,6 +50,11 @@ function refusalFor(error: unknown, fields: ReadonlySet<string>): Errors {
 const NONE: ComboboxOption = { value: "", label: "—" };
 
 type ScheduleRead = "shifts" | "swaps" | "absences";
+const SCHEDULE_READ_FAILURE = {
+  shifts: "schedule.shifts_failed",
+  swaps: "schedule.swaps_failed",
+  absences: "schedule.absences_failed",
+} as const;
 
 /**
  * `date`'s LOCAL calendar day as `YYYY-MM-DD`. The till sits at the venue, and the server compares the
@@ -118,11 +123,6 @@ export class TillScheduleScreen extends LitElement {
 
       .schedule-read > .first-read-notice.inline {
         margin-block-end: var(--wt-space-3);
-      }
-
-      .list-failed {
-        margin: 0;
-        color: var(--wt-color-danger);
       }
 
       .status {
@@ -341,7 +341,7 @@ export class TillScheduleScreen extends LitElement {
         if (current())
           this.failed = new Map(this.failed).set(
             name,
-            failedTillRead(error, "schedule.load_failed"),
+            failedTillRead(error, SCHEDULE_READ_FAILURE[name]),
           );
       }
     };
@@ -547,19 +547,17 @@ export class TillScheduleScreen extends LitElement {
     ) {
       return html`<p class="status" role="status">${t("schedule.loading")}</p>`;
     }
-    const failure =
-      [...this.failed.values()].find((view) => view !== "box-unreachable") ?? "box-unreachable";
+    const failures = [...this.failed.values()];
+    const replied = failures.find((view) => view !== "box-unreachable");
+    const failure: FailedReadView =
+      replied && failures.length > 1
+        ? { failed: "schedule.load_failed" }
+        : (replied ?? "box-unreachable");
     return html`<div class="schedule-read">
       ${this.failed.size > 0 ? firstReadNotice(failure, () => this.#retry(), true, this.reloading) : nothing}
       ${this.#shiftsSection()} ${this.#swapsSection()} ${this.#coverSection()}
       ${this.#absencesSection()} ${this.#absenceForm()}
     </div>`;
-  }
-
-  #listFailed(read: ScheduleRead, message: string) {
-    return this.failed.has(read)
-      ? html`<p class="list-failed" role="alert">${message}</p>`
-      : nothing;
   }
 
   #listLoading(read: ScheduleRead) {
@@ -572,7 +570,6 @@ export class TillScheduleScreen extends LitElement {
     const shifts = this.shifts;
     return html`<section class="shifts">
       <h2>${t("schedule.shifts_title")}</h2>
-      ${this.#listFailed("shifts", t("schedule.shifts_failed"))}
       ${
         shifts === undefined
           ? this.#listLoading("shifts")
@@ -596,7 +593,6 @@ export class TillScheduleScreen extends LitElement {
     );
     return html`<section class="swaps">
       <h2>${t("schedule.swaps_title")}</h2>
-      ${this.#listFailed("swaps", t("schedule.swaps_failed"))}
       ${
         offered === undefined
           ? this.#listLoading("swaps")
@@ -709,7 +705,6 @@ export class TillScheduleScreen extends LitElement {
     const absences = this.absences;
     return html`<section class="absences">
       <h2>${t("schedule.absences_title")}</h2>
-      ${this.#listFailed("absences", t("schedule.absences_failed"))}
       ${
         absences === undefined
           ? this.#listLoading("absences")

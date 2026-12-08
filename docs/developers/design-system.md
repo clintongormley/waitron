@@ -489,7 +489,8 @@ lists the forms it misses.
 For a shared table, set `loading` while the read is pending and supply a localized
 `loadingMessage` for screen readers. Set `readError` with the failure message and a retry
 callback. Set `unreachable: true` when you know the box could not be reached. The notice floats over
-retained rows or takes the place of the empty message. Use `errorMessage` for a plain error that
+dimmed rows below their sortable headings or takes the place of the empty message.
+Use `errorMessage` for a plain error that
 takes priority over `readError`. Use `emptyReadMessage` for the empty list sentence.
 
 ### Date and time formatting

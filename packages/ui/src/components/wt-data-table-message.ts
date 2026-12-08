@@ -81,6 +81,38 @@ export const tableMessageStyles = css`
   ${emptyReadMessageStyles}
   ${firstReadNoticeStyles}
 
+  .table-body {
+    display: flex;
+    align-items: stretch;
+    flex: 1 1 auto;
+    min-block-size: 0;
+    gap: var(--wt-space-3);
+  }
+
+  .table-rows:has(> [data-first-read-failed]) {
+    position: relative;
+  }
+
+  .table-rows:not([data-refusal]):has(> [data-first-read-failed]) {
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+    min-inline-size: 0;
+    min-block-size: 0;
+  }
+
+  .table-rows:has(> [data-first-read-failed]) > .scroll {
+    isolation: isolate;
+  }
+
+  .table-rows > [data-first-read-failed]:not(.inline) {
+    inset-block-start: var(--wt-refusal-heading-size);
+  }
+
+  .table-rows:has(> [data-first-read-failed]:not(.inline)) > .scroll tbody {
+    opacity: var(--wt-opacity-disabled);
+  }
+
   .table-loading {
     position: relative;
   }

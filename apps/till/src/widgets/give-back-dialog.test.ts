@@ -287,6 +287,20 @@ describe("the choice", () => {
     await vi.waitFor(() => expect(choice(el, "dishes")).not.toBeNull());
   });
 
+  it("offers another receipt read after a generic unsuccessful reply", async () => {
+    const api = fakeGiveBackApi();
+    api.readGiveBack.mockRejectedValueOnce({ code: "server.internal", status: 500 });
+    const { el } = await mount(api);
+    const panel = root(el).querySelector("[data-receipt-read-error]")!;
+    expect(panel.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      codeMessage("server.internal", "en"),
+    );
+    const retry = panel.querySelector<HTMLElement>("[data-first-read-retry]");
+    expect(retry).not.toBeNull();
+    retry!.click();
+    await vi.waitFor(() => expect(choice(el, "dishes")).not.toBeNull());
+  });
+
   it("goes back from a form to the choice", async () => {
     const { el } = await mount();
     await choose(el, "goodwill");
@@ -1943,7 +1957,7 @@ describe("closing", () => {
     const { el } = await mount(api);
     expect(
       root(el).querySelector('[data-receipt-read-error] [role="alert"]')?.textContent?.trim(),
-    ).toBe(codeMessage("sale.not_found", "en"));
+    ).toBe(t("give_back.read_failed"));
     expect(root(el).querySelector("[data-receipt-read-error] [data-first-read-retry]")).toBeNull();
   });
 });

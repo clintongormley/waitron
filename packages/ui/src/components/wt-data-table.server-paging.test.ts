@@ -158,7 +158,9 @@ test("a failed page read offers one retry without resetting the current results 
   const filters = root.querySelector<HTMLButtonElement>(".filters-trigger")!;
   await userEvent.click(filters);
   const firstRow = root.querySelector("tbody tr")!;
+  const body = root.querySelector("tbody")!;
   const rowTop = firstRow.getBoundingClientRect().top;
+  const normalOpacity = Number(getComputedStyle(body).opacity);
   const retry = vi.fn();
   el.readError = { message: "Bills could not be loaded.", retry };
   await el.updateComplete;
@@ -169,6 +171,8 @@ test("a failed page read offers one retry without resetting the current results 
   const notice = root.querySelector<HTMLElement>("[data-first-read-failed]")!;
   expect(getComputedStyle(notice).position).toBe("absolute");
   const headings = root.querySelector("thead")!;
+  expect(Number(getComputedStyle(body).opacity)).toBeLessThan(normalOpacity);
+  expect(getComputedStyle(headings).opacity).toBe("1");
   expect(notice.getBoundingClientRect().top).toBeGreaterThanOrEqual(
     headings.getBoundingClientRect().bottom,
   );
@@ -184,6 +188,9 @@ test("a failed page read offers one retry without resetting the current results 
   const button = page.getByRole("button", { name: "Try again" });
   await userEvent.click(button);
   expect(retry).toHaveBeenCalledOnce();
+  el.readError = undefined;
+  await el.updateComplete;
+  expect(Number(getComputedStyle(body).opacity)).toBe(normalOpacity);
 });
 
 test("a failed first read names the unreachable box in the empty list slot", async () => {

@@ -442,35 +442,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
         border-radius: 0;
       }
 
-      .table-body {
-        display: flex;
-        align-items: stretch;
-        flex: 1 1 auto;
-        min-block-size: 0;
-        gap: var(--wt-space-3);
-      }
-
-      .table-content {
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        flex: 1 1 auto;
-        min-inline-size: 0;
-        min-block-size: 0;
-      }
-
-      .table-body > .table-content {
-        flex-basis: 0;
-      }
-
-      .table-content:has(> [data-first-read-failed]) > .scroll {
-        isolation: isolate;
-      }
-
-      .table-content > [data-first-read-failed]:not(.inline) {
-        inset-block-start: calc(var(--wt-table-heading-height, 0px) + 1px);
-      }
-
       .filters-panel[data-side] {
         position: static;
         flex: none;

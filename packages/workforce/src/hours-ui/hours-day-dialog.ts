@@ -69,6 +69,9 @@ export class HoursDayDialog extends LitElement {
       .first-content-read {
         margin: var(--wt-space-3) var(--wt-space-4);
       }
+      :host([dashboard]) .first-content-read:has(> [data-first-read-failed]) {
+        margin-inline: 0;
+      }
       .time-row {
         display: grid;
         grid-template-columns: calc(4 * var(--wt-space-5)) minmax(0, 1fr);

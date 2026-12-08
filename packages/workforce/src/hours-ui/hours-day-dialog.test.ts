@@ -412,6 +412,8 @@ it.each([
     if (dashboard) {
       const panel = el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-failed]")!;
       expect(getComputedStyle(panel).position).toBe("relative");
+      const body = el.shadowRoot!.querySelector(".body")!;
+      expect(panel.getBoundingClientRect().width).toBeCloseTo(body.getBoundingClientRect().width);
       expect(el.shadowRoot!.querySelector(".first-content-read wt-placeholder")).toBeNull();
     }
     expect(

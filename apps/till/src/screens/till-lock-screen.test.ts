@@ -1139,12 +1139,12 @@ describe("till-lock-screen", () => {
     },
   );
 
-  it("keeps servidor with the preceding word on the Spanish phone cover", async () => {
+  it.each([350, 390])("keeps el servidor together at %i px", async (width) => {
     const before = currentLocale();
     const viewport = [innerWidth, innerHeight] as const;
     onTestFinished(() => setLocale(before));
     setLocale("es-ES");
-    await page.viewport(390, 844);
+    await page.viewport(width, 844);
     try {
       const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
         api: stubApi(),
