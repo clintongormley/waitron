@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { canonicalDeliveryIntent, parseInvoiceSave } from "@waitron/shared";
 import type {
   DeliveryResult,
   DocumentOffers,
@@ -1078,4 +1079,766 @@ it("review L4: save fingerprints use normalized field order even when origin fie
   ).join("");
   const retained = await recovery.recoverOutstanding({ kind: "device", id: deviceId }, api);
   expect(retained[0]?.fingerprint).toBe(expected);
+});
+
+describe("A1940: what the printer form shows and sends", () => {
+  const till = { surface: "till", deviceId, profileId } as const;
+  async function sha256(text: string): Promise<string> {
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  }
+  function saveApi(overrides: Partial<InvoiceChoiceApi> = {}): InvoiceChoiceApi {
+    return {
+      inventory: async () => [],
+      recover: async () => ({ state: "fenced", code: "device.invoice_save_unavailable" }),
+      acknowledge: async () => {},
+      prepare: async () => ({ state: "prepared" }),
+      accept: async (operation) => ({
+        state: "accepted",
+        result: {
+          origin,
+          saveId: operation.key,
+          deviceId,
+          revision: 1,
+          chosenId: b,
+          resolvedId: b,
+        },
+      }),
+      ...overrides,
+    };
+  }
+
+  it("a first read that fails before anything loaded shows the failed read", async () => {
+    const { model } = await form();
+    model.readFailed(model.generation);
+    expect(model.state).toBe("read-failed");
+    expect(model.savedRefreshUnavailable).toBe(false);
+  });
+  it("changing the returned intent does not change what the form froze", async () => {
+    const { model } = await form();
+    model.open(offers(), a);
+    await model.recover(seat());
+    await model.submit(seat());
+    model.intent!.saleId = b;
+    expect(model.intent?.saleId).toBe(saleId);
+  });
+  it("Print waits for recovery and for the sale to offer printing", async () => {
+    const { model } = await form();
+    model.open(offers(), a);
+    expect(model.canPrint).toBe(false);
+    await model.recover(seat());
+    expect(model.canPrint).toBe(true);
+    model.open(offers({ actions: { ...offers().actions, print: false } }), a);
+    await model.recover(seat());
+    expect(model.printerId).toBe(a);
+    expect(model.canPrint).toBe(false);
+  });
+  it("a dashboard Invoice can be printed on any offered printer once recovered", async () => {
+    const { model } = await form("invoice");
+    model.open(offers(), a);
+    await model.recover(seat());
+    expect(model.canPrint).toBe(true);
+    model.selectPrinter(b);
+    expect(model.printerId).toBe(b);
+    expect(model.canPrint).toBe(true);
+  });
+  it("choosing another printer for a Receipt keeps Print available", async () => {
+    const { model } = await form();
+    model.open(offers(), a);
+    await model.recover(seat());
+    model.selectPrinter(b);
+    expect(model.canPrint).toBe(true);
+    model.open(offers({ context: till, chosenPrinterId: a }), null);
+    await model.recover(seat());
+    expect(model.canPrint).toBe(true);
+    model.selectPrinter(b);
+    expect(model.printerId).toBe(b);
+    expect(model.canPrint).toBe(true);
+  });
+  it("choosing the printer a device Invoice already uses needs no new save", async () => {
+    const { model } = await form("invoice");
+    model.open(offers({ context: till, chosenPrinterId: a, invoiceRevision: 0 }), null);
+    await model.recover(seat());
+    model.selectPrinter(a);
+    expect(model.canPrint).toBe(true);
+  });
+  it("a device Receipt switched to another printer before recovery stays printable", async () => {
+    const { model } = await form();
+    model.open(offers({ context: till, chosenPrinterId: a }), null);
+    model.selectPrinter(b);
+    await model.recover(seat());
+    expect(model.state).toBe("ready");
+    expect(model.canPrint).toBe(true);
+  });
+  it("starting a new load clears the open sale and its choice", async () => {
+    const { model } = await form();
+    model.open(offers(), a);
+    await model.recover(seat());
+    const before = model.generation;
+    const token = model.beginLoad();
+    expect(token).not.toBe(before);
+    expect(model.state).toBe("loading");
+    expect(model.saleId).toBeNull();
+    expect(model.printerId).toBeNull();
+    expect(model.canPrint).toBe(false);
+  });
+  it("a device Receipt whose chosen printer is not offered does not fall back to the default", async () => {
+    const { model } = await form();
+    model.open(
+      offers({ context: till, chosenPrinterId: crypto.randomUUID(), defaultPrinterId: b }),
+      null,
+    );
+    expect(model.printerId).toBeNull();
+  });
+  it("a refresh with nothing chosen does not report a withdrawn choice", async () => {
+    const { model } = await form();
+    model.open(offers(), null);
+    model.applyOffers(offers());
+    expect(model.printerId).toBeNull();
+    expect(model.selectionWithdrawn).toBe(false);
+  });
+  it("choosing again after a withdrawn printer clears the withdrawn notice", async () => {
+    const { model } = await form();
+    model.open(offers(), a);
+    model.applyOffers(offers({ printers: [offers().printers[1]!] }));
+    expect(model.selectionWithdrawn).toBe(true);
+    model.selectPrinter(b);
+    expect(model.selectionWithdrawn).toBe(false);
+  });
+  it("a refresh or failed read while printing keeps the printing state", async () => {
+    const { model } = await form();
+    const prepared = deferred<OperationResult<DeliveryResult>>();
+    let sent = false;
+    const api = seat({
+      prepare: async () => {
+        sent = true;
+        return prepared.promise;
+      },
+    });
+    model.open(offers(), a);
+    await model.recover(api);
+    const sending = model.submit(api);
+    expect(model.state).toBe("saving");
+    expect(model.canPrint).toBe(false);
+    await vi.waitFor(() => expect(sent).toBe(true));
+    model.applyOffers(offers());
+    expect(model.state).toBe("saving");
+    model.readFailed(model.generation);
+    expect(model.state).toBe("saving");
+    prepared.resolve({ state: "prepared" });
+    await sending;
+    expect(model.state).toBe("accepted");
+  });
+  it("a refresh or failed read after printing keeps the printed and status-unavailable states", async () => {
+    const { model } = await form();
+    model.open(offers(), a);
+    await model.recover(seat());
+    await model.submit(seat());
+    model.applyOffers(offers());
+    expect(model.state).toBe("accepted");
+    model.readFailed(model.generation);
+    expect(model.state).toBe("accepted");
+    model.statusUnavailable();
+    model.applyOffers(offers());
+    expect(model.state).toBe("status-unavailable");
+    model.readFailed(model.generation);
+    expect(model.state).toBe("status-unavailable");
+  });
+  it("a new sale arriving after a print shows that sale's printers, or none", async () => {
+    const { model } = await form();
+    model.open(offers(), a);
+    await model.recover(seat());
+    await model.submit(seat());
+    model.applyOffers(offers({ saleId: b }));
+    expect(model.state).toBe("ready");
+    model.open(offers(), a);
+    await model.recover(seat());
+    await model.submit(seat());
+    model.applyOffers(offers({ saleId: b, printers: [] }));
+    expect(model.state).toBe("empty");
+  });
+  it("a saved Invoice choice does not carry to the next sale's failed read", async () => {
+    const { model } = await form("invoice");
+    model.open(offers({ context: till, chosenPrinterId: a, invoiceRevision: 0 }), null);
+    await model.recover(seat());
+    await model.saveInvoice(b, saveApi());
+    expect(model.printerId).toBe(b);
+    model.applyOffers(offers({ saleId: b, context: till, chosenPrinterId: a, invoiceRevision: 1 }));
+    model.readFailed(model.generation);
+    expect(model.state).toBe("read-failed");
+    expect(model.savedRefreshUnavailable).toBe(false);
+  });
+  it("a Receipt or dashboard Invoice is printable again after its context changes and recovers", async () => {
+    for (const [document, context] of [
+      ["receipt", till],
+      ["invoice", { surface: "dashboard", deviceId: null, profileId: null }],
+    ] as const) {
+      const { model } = await form(document);
+      model.open(offers({ context, chosenPrinterId: a }), a);
+      await model.recover(seat());
+      model.applyOffers(offers({ saleId: b, context, chosenPrinterId: a }));
+      await model.recover(seat());
+      model.selectPrinter(a);
+      expect(model.state).toBe("ready");
+      expect(model.canPrint).toBe(true);
+      model.close();
+    }
+  });
+  it("another till's unanswered Invoice save shows the device Invoice as unknown", async () => {
+    const { model } = await form("invoice");
+    const other = await DocumentDeliveryRecovery.open(origin.applianceId);
+    stores.push(other);
+    await other.qualifyOrigin(origin);
+    await other.retainOperation({
+      kind: "invoice-save",
+      operation: { origin, key: crypto.randomUUID() },
+      subjectId: deviceId,
+      fingerprint: "a".repeat(64),
+    });
+    const api = seat({ recover: async () => ({ state: "prepared" }) });
+    model.open(offers({ context: till, chosenPrinterId: a, invoiceRevision: 0 }), null);
+    await model.recover(api);
+    expect(model.state).toBe("unknown");
+    expect(model.canPrint).toBe(false);
+    model.applyOffers(offers({ saleId: b, context: till, chosenPrinterId: a, invoiceRevision: 0 }));
+    expect(model.state).toBe("ready");
+    await model.recover(api);
+    expect(model.state).toBe("unknown");
+  });
+  it("another tab's unanswered print of this sale shows the sale as unknown", async () => {
+    const { model } = await form();
+    const other = await DocumentDeliveryRecovery.open(origin.applianceId);
+    stores.push(other);
+    await other.qualifyOrigin(origin);
+    await other.retainOperation({
+      kind: "delivery",
+      operation: { origin, key: crypto.randomUUID() },
+      subjectId: saleId,
+      fingerprint: "a".repeat(64),
+    });
+    model.open(offers(), a);
+    expect(model.state).toBe("ready");
+    await model.recover(seat({ recover: async () => ({ state: "prepared" }) }));
+    expect(model.state).toBe("unknown");
+    expect(model.canPrint).toBe(false);
+  });
+  it("recovering again after a dashboard Invoice printed keeps it printed", async () => {
+    const { model } = await form("invoice");
+    model.open(offers(), a);
+    await model.recover(seat());
+    await model.submit(seat());
+    expect(model.state).toBe("accepted");
+    await model.recover(seat());
+    expect(model.state).toBe("accepted");
+  });
+  it("prints recovered as accepted are acknowledged, and none after the form closes", async () => {
+    const { model } = await form();
+    const first = { origin, key: crypto.randomUUID() };
+    const second = { origin, key: crypto.randomUUID() };
+    const entry = (operation: typeof first) => ({
+      operation,
+      subjectId: saleId,
+      fingerprint: "a".repeat(64),
+      outcome: { state: "accepted" as const, result: result(operation.key) },
+    });
+    const acknowledged: unknown[] = [];
+    model.open(offers(), a);
+    await model.recover(
+      seat({
+        inventory: async () => [entry(first)],
+        acknowledge: async (...args) => {
+          acknowledged.push(args);
+        },
+      }),
+    );
+    expect(acknowledged).toEqual([[first, { kind: "sale", id: saleId }]]);
+    expect(model.state).toBe("accepted");
+
+    const held = deferred<void>();
+    acknowledged.length = 0;
+    const third = { origin, key: crypto.randomUUID() };
+    model.open(offers(), a);
+    const recovering = model.recover(
+      seat({
+        inventory: async () => [entry(second), entry(third)],
+        acknowledge: async (...args) => {
+          acknowledged.push(args);
+          await held.promise;
+        },
+      }),
+    );
+    await vi.waitFor(() => expect(acknowledged).toHaveLength(1));
+    model.open(offers({ saleId: b }), null);
+    held.resolve();
+    await recovering;
+    expect(acknowledged).toEqual([[second, { kind: "sale", id: saleId }]]);
+    expect(model.saleId).toBe(b);
+    expect(model.state).toBe("ready");
+  });
+  it("a recovery that finishes after another device Invoice opened leaves the new one ready", async () => {
+    const { model } = await form("invoice");
+    const inventory = deferred<[]>();
+    const api = seat({ inventory: async () => inventory.promise });
+    model.open(offers({ context: till, chosenPrinterId: a, invoiceRevision: 0 }), null);
+    const recovering = model.recover(api);
+    model.open(offers({ saleId: b, context: till, chosenPrinterId: a, invoiceRevision: 0 }), null);
+    inventory.resolve([]);
+    await recovering;
+    expect(model.saleId).toBe(b);
+    expect(model.state).toBe("ready");
+  });
+  it("a print whose answer was lost is matched by the box's record of it on the chosen printer kind", async () => {
+    const { model } = await form();
+    let operation = { origin, key: "" };
+    model.open(offers(), a);
+    await model.recover(seat());
+    model.selectPrinter(b);
+    await model.submit(
+      seat({
+        accept: async (sent) => {
+          operation = sent;
+          throw new Error("lost response");
+        },
+      }),
+    );
+    expect(model.state).toBe("unknown");
+    const fingerprint = await sha256(canonicalDeliveryIntent(model.intent!, { printerKind: "a4" }));
+    await model.recover(
+      seat({
+        inventory: async () => [
+          {
+            operation,
+            subjectId: saleId,
+            fingerprint,
+            rememberPreference: true,
+            outcome: { state: "accepted", result: result(operation.key, { printerId: b }) },
+          },
+        ],
+      }),
+    );
+    expect(model.state).toBe("accepted");
+  });
+  it("a dashboard print on an enrolled device does not become the dashboard's remembered printer", async () => {
+    const { model, recovery } = await form();
+    model.open(
+      offers({ context: { surface: "dashboard", deviceId, profileId: null }, chosenPrinterId: a }),
+      null,
+    );
+    await model.recover(seat());
+    await model.submit(seat());
+    expect(model.state).toBe("accepted");
+    expect(await recovery.readPreference("receipt")).toBeNull();
+  });
+  it("a print accepted after the form moved to another sale is still remembered", async () => {
+    const { model, recovery } = await form();
+    const prepared = deferred<OperationResult<DeliveryResult>>();
+    let key = "";
+    const api = seat({
+      prepare: async (operation) => {
+        key = operation.key;
+        return prepared.promise;
+      },
+    });
+    model.open(offers(), a);
+    await model.recover(api);
+    const sending = model.submit(api);
+    await vi.waitFor(() => expect(key).not.toBe(""));
+    model.open(offers({ saleId: b }), null);
+    prepared.resolve({ state: "accepted", result: result(key) });
+    await sending;
+    expect(model.state).toBe("ready");
+    expect(await recovery.readPreference("receipt")).toBe(a);
+  });
+  it("a print failure that arrives after the form moved on leaves the new sale ready", async () => {
+    const { model } = await form();
+    const accepted = deferred<OperationResult<DeliveryResult>>();
+    let sent = false;
+    const api = seat({
+      accept: async () => {
+        sent = true;
+        return accepted.promise.then(() => {
+          throw new Error("lost response");
+        });
+      },
+    });
+    model.open(offers(), a);
+    await model.recover(api);
+    const sending = model.submit(api);
+    await vi.waitFor(() => expect(sent).toBe(true));
+    model.open(offers({ saleId: b }), null);
+    accepted.resolve({ state: "prepared" });
+    await sending;
+    expect(model.saleId).toBe(b);
+    expect(model.state).toBe("ready");
+  });
+  it("a refused print after every printer was withdrawn shows no printers and the refusal", async () => {
+    const { model } = await form();
+    const prepared = deferred<OperationResult<DeliveryResult>>();
+    let sent = false;
+    const api = seat({
+      prepare: async () => {
+        sent = true;
+        return prepared.promise;
+      },
+    });
+    model.open(offers(), a);
+    await model.recover(api);
+    const sending = model.submit(api);
+    await vi.waitFor(() => expect(sent).toBe(true));
+    model.applyOffers(offers({ printers: [] }));
+    prepared.resolve({ state: "refused", code: "printer.unavailable" });
+    await sending;
+    expect(model.state).toBe("empty");
+    expect(model.refusal).toBe("printer.unavailable");
+  });
+  it("a refused print keeps the printers on offer and shows the refusal", async () => {
+    const { model } = await form();
+    model.open(offers(), a);
+    await model.recover(seat());
+    await model.submit(
+      seat({ prepare: async () => ({ state: "refused", code: "printer.unavailable" }) }),
+    );
+    expect(model.state).toBe("ready");
+    expect(model.refusal).toBe("printer.unavailable");
+  });
+  it("an unknown Invoice save fenced after every printer was withdrawn shows no printers", async () => {
+    const { model } = await form("invoice");
+    model.open(offers({ context: till, chosenPrinterId: a, invoiceRevision: 0 }), null);
+    await model.recover(seat());
+    await model.saveInvoice(
+      b,
+      saveApi({
+        accept: async () => {
+          throw new Error("lost response");
+        },
+      }),
+    );
+    expect(model.state).toBe("unknown");
+    model.applyOffers(
+      offers({ context: till, chosenPrinterId: a, invoiceRevision: 0, printers: [] }),
+    );
+    expect(model.state).toBe("unknown");
+    await model.recoverInvoice(saveApi());
+    expect(model.printerId).toBeNull();
+    expect(model.state).toBe("empty");
+  });
+  it("a confirmed Invoice save shows the box's resolved printer and allows Print", async () => {
+    const { model } = await form("invoice");
+    model.open(offers({ context: till, chosenPrinterId: a, invoiceRevision: 0 }), null);
+    await model.recover(seat());
+    const prepared = deferred<OperationResult<InvoiceSaveResult>>();
+    let sent = false;
+    const saving = model.saveInvoice(
+      b,
+      saveApi({
+        prepare: async () => {
+          sent = true;
+          return prepared.promise;
+        },
+      }),
+    );
+    expect(model.state).toBe("saving");
+    await vi.waitFor(() => expect(sent).toBe(true));
+    prepared.resolve({ state: "prepared" });
+    await saving;
+    expect(model.state).toBe("ready");
+    expect(model.printerId).toBe(b);
+    expect(model.canPrint).toBe(true);
+  });
+  it("an Invoice save that resolves to a printer not offered here leaves nothing chosen", async () => {
+    const { model } = await form("invoice");
+    model.open(offers({ context: till, chosenPrinterId: a, invoiceRevision: 0 }), null);
+    await model.recover(seat());
+    const elsewhere = crypto.randomUUID();
+    await model.saveInvoice(
+      b,
+      saveApi({
+        accept: async (operation) => ({
+          state: "accepted",
+          result: {
+            origin,
+            saveId: operation.key,
+            deviceId,
+            revision: 1,
+            chosenId: b,
+            resolvedId: elsewhere,
+          },
+        }),
+      }),
+    );
+    expect(model.printerId).toBeNull();
+    expect(model.canPrint).toBe(false);
+  });
+  it("an Invoice save confirmed after every printer was withdrawn shows no printers", async () => {
+    const { model } = await form("invoice");
+    model.open(offers({ context: till, chosenPrinterId: a, invoiceRevision: 0 }), null);
+    await model.recover(seat());
+    const prepared = deferred<OperationResult<InvoiceSaveResult>>();
+    let sent = false;
+    const saving = model.saveInvoice(
+      b,
+      saveApi({
+        prepare: async () => {
+          sent = true;
+          return prepared.promise;
+        },
+      }),
+    );
+    await vi.waitFor(() => expect(sent).toBe(true));
+    model.applyOffers(
+      offers({ context: till, chosenPrinterId: a, invoiceRevision: 0, printers: [] }),
+    );
+    prepared.resolve({ state: "prepared" });
+    await saving;
+    expect(model.printerId).toBeNull();
+    expect(model.state).toBe("empty");
+  });
+  it("an Invoice save is not sent for a Receipt, without a revision, or while another save runs", async () => {
+    let prepares = 0;
+    const held = deferred<OperationResult<InvoiceSaveResult>>();
+    const api = saveApi({
+      prepare: async () => {
+        prepares++;
+        return held.promise;
+      },
+    });
+    const receipt = await form();
+    receipt.model.open(offers({ context: till, chosenPrinterId: a, invoiceRevision: 0 }), null);
+    await receipt.model.recover(seat());
+    await expect(receipt.model.saveInvoice(b, api)).rejects.toThrow("unavailable");
+    expect(receipt.model.printerId).toBe(a);
+    expect(receipt.model.state).toBe("ready");
+
+    const { model } = await form("invoice");
+    model.open(offers({ context: till, chosenPrinterId: a, invoiceRevision: null }), null);
+    await model.recover(seat());
+    await expect(model.saveInvoice(b, api)).rejects.toThrow("unavailable");
+    expect(model.printerId).toBe(a);
+    expect(model.state).toBe("ready");
+    expect(prepares).toBe(0);
+
+    model.open(offers({ context: till, chosenPrinterId: a, invoiceRevision: 0 }), null);
+    await model.recover(seat());
+    const saving = model.saveInvoice(b, api);
+    await vi.waitFor(() => expect(prepares).toBe(1));
+    await expect(model.saveInvoice(a, api)).rejects.toThrow("unavailable");
+    expect(prepares).toBe(1);
+    held.resolve({ state: "prepared" });
+    await saving;
+  });
+  it("an Invoice save whose answer was lost is matched by the box's record of that save", async () => {
+    const { model } = await form("invoice");
+    let sentSave: unknown = null;
+    model.open(offers({ context: till, chosenPrinterId: a, invoiceRevision: 0 }), null);
+    await model.recover(seat());
+    await model.saveInvoice(
+      b,
+      saveApi({
+        prepare: async (save) => {
+          sentSave = save;
+          return { state: "prepared" };
+        },
+        accept: async () => {
+          throw new Error("lost response");
+        },
+      }),
+    );
+    expect(model.state).toBe("unknown");
+    const save = parseInvoiceSave(sentSave);
+    await model.recoverInvoice(
+      saveApi({
+        inventory: async () => [
+          {
+            operation: { origin, key: save.saveId },
+            subjectId: deviceId,
+            fingerprint: await sha256(JSON.stringify(save)),
+            outcome: {
+              state: "accepted",
+              result: {
+                origin,
+                saveId: save.saveId,
+                deviceId,
+                revision: 1,
+                chosenId: b,
+                resolvedId: b,
+              },
+            },
+          },
+        ],
+      }),
+    );
+    expect(model.state).toBe("ready");
+    expect(model.printerId).toBe(b);
+  });
+  it("an Invoice save answered after another device Invoice opened changes nothing there", async () => {
+    const { model } = await form("invoice");
+    const accepted = deferred<OperationResult<InvoiceSaveResult>>();
+    let key = "";
+    let acknowledgements = 0;
+    const api = saveApi({
+      prepare: async (save) => {
+        key = save.saveId;
+        return { state: "prepared" };
+      },
+      accept: async () => accepted.promise,
+      acknowledge: async () => {
+        acknowledgements++;
+      },
+    });
+    model.open(offers({ context: till, chosenPrinterId: a, invoiceRevision: 0 }), null);
+    await model.recover(seat());
+    const saving = model.saveInvoice(b, api);
+    await vi.waitFor(() => expect(key).not.toBe(""));
+    model.open(offers({ saleId: b, context: till, chosenPrinterId: a, invoiceRevision: 0 }), null);
+    accepted.resolve({
+      state: "accepted",
+      result: { origin, saveId: key, deviceId, revision: 1, chosenId: b, resolvedId: b },
+    });
+    await saving;
+    expect(model.printerId).toBe(a);
+    expect(model.state).toBe("ready");
+    expect(acknowledgements).toBe(0);
+  });
+  it("an Invoice save failure that arrives after another device Invoice opened leaves it ready", async () => {
+    const { model } = await form("invoice");
+    const accepted = deferred<void>();
+    let sent = false;
+    const api = saveApi({
+      accept: async () => {
+        sent = true;
+        await accepted.promise;
+        throw new Error("lost response");
+      },
+    });
+    model.open(offers({ context: till, chosenPrinterId: a, invoiceRevision: 0 }), null);
+    await model.recover(seat());
+    const saving = model.saveInvoice(b, api);
+    await vi.waitFor(() => expect(sent).toBe(true));
+    model.open(offers({ saleId: b, context: till, chosenPrinterId: a, invoiceRevision: 0 }), null);
+    accepted.resolve();
+    await saving;
+    expect(model.state).toBe("ready");
+    expect(model.printerId).toBe(a);
+  });
+  it("another till's Invoice save recovered after the form moved on is neither shown nor acknowledged", async () => {
+    const { model } = await form("invoice");
+    const operation = { origin, key: crypto.randomUUID() };
+    const inventory = deferred<void>();
+    let acknowledgements = 0;
+    const api = saveApi({
+      inventory: async () => {
+        await inventory.promise;
+        return [
+          {
+            operation,
+            subjectId: deviceId,
+            fingerprint: "a".repeat(64),
+            outcome: {
+              state: "accepted",
+              result: {
+                origin,
+                saveId: operation.key,
+                deviceId,
+                revision: 1,
+                chosenId: b,
+                resolvedId: b,
+              },
+            },
+          },
+        ];
+      },
+      acknowledge: async () => {
+        acknowledgements++;
+      },
+    });
+    model.open(offers({ context: till, chosenPrinterId: a, invoiceRevision: 0 }), null);
+    const recovering = model.recoverInvoice(api);
+    model.open(offers({ saleId: b, context: till, chosenPrinterId: a, invoiceRevision: 0 }), null);
+    inventory.resolve();
+    await recovering;
+    expect(model.printerId).toBe(a);
+    expect(acknowledgements).toBe(0);
+  });
+  it("an Invoice recovery that fails shows unknown, unless the choice was already saved or the form moved on", async () => {
+    const { model } = await form("invoice");
+    const failing = saveApi({
+      inventory: async () => {
+        throw new Error("offline");
+      },
+    });
+    model.open(offers({ context: till, chosenPrinterId: a, invoiceRevision: 0 }), null);
+    await model.recover(seat());
+    expect(model.state).toBe("ready");
+    await model.recoverInvoice(failing);
+    expect(model.state).toBe("unknown");
+
+    model.open(offers({ context: till, chosenPrinterId: a, invoiceRevision: 0 }), null);
+    await model.recover(seat());
+    await model.saveInvoice(b, saveApi());
+    expect(model.state).toBe("ready");
+    await model.recoverInvoice(failing);
+    expect(model.state).toBe("ready");
+    expect(model.printerId).toBe(b);
+
+    const failed = deferred<void>();
+    let asked = false;
+    model.open(offers({ context: till, chosenPrinterId: a, invoiceRevision: 0 }), null);
+    const recovering = model.recoverInvoice(
+      saveApi({
+        inventory: async () => {
+          asked = true;
+          await failed.promise;
+          throw new Error("offline");
+        },
+      }),
+    );
+    await vi.waitFor(() => expect(asked).toBe(true));
+    model.open(offers({ saleId: b, context: till, chosenPrinterId: a, invoiceRevision: 0 }), null);
+    failed.resolve();
+    await recovering;
+    expect(model.state).toBe("ready");
+  });
+  it("a late read for a sale opened before a context change is ignored by the next opening", async () => {
+    const { model } = await form();
+    const old = model.open(offers(), a);
+    model.applyOffers(offers({ saleId: b }));
+    model.open(offers({ invoiceNumber: "F/1043" }), a);
+    model.applyOffers(offers({ saleId: b, printers: [] }), old);
+    model.readFailed(old);
+    expect(model.saleId).toBe(saleId);
+    expect(model.state).toBe("ready");
+  });
+  it("a second form on a recovered sale still waits for its own recovery", async () => {
+    const { model, recovery } = await form();
+    model.open(offers(), a);
+    await model.recover(seat());
+    expect(model.canPrint).toBe(true);
+    const second = new DocumentPrinterForm(recovery, "receipt");
+    second.open(offers(), a);
+    expect(second.canPrint).toBe(false);
+  });
+  it("reopening clears the previous sale's notices", async () => {
+    const { model } = await form("invoice");
+    model.open(offers({ printers: [offers().printers[0]!] }), b);
+    expect(model.unavailablePreference).toBe(true);
+    model.open(offers({ context: till, chosenPrinterId: a, invoiceRevision: 0 }), null);
+    expect(model.unavailablePreference).toBe(false);
+    model.applyOffers(
+      offers({
+        context: till,
+        chosenPrinterId: a,
+        invoiceRevision: 0,
+        printers: [offers().printers[1]!],
+      }),
+    );
+    expect(model.selectionWithdrawn).toBe(true);
+    model.open(offers({ context: till, chosenPrinterId: a, invoiceRevision: 0 }), null);
+    expect(model.selectionWithdrawn).toBe(false);
+    await model.recover(seat());
+    await model.saveInvoice(b, saveApi());
+    model.readFailed(model.generation);
+    expect(model.savedRefreshUnavailable).toBe(true);
+    model.open(offers({ context: till, chosenPrinterId: a, invoiceRevision: 1 }), null);
+    expect(model.savedRefreshUnavailable).toBe(false);
+  });
 });
