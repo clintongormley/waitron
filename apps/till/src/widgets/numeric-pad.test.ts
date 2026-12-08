@@ -390,3 +390,12 @@ it("shows a given locale's decimal mark, its keys' names staying in the staff la
   await el.updateComplete;
   expect(decimal.querySelector('[aria-hidden="true"]')!.textContent).toBe(".");
 });
+
+it("shows the staff language's decimal mark for an empty locale", async () => {
+  const before = currentLocale();
+  onTestFinished(() => setLocale(before));
+  setLocale("es-ES");
+  const { el } = await mountWidget<TillNumericPad>("till-numeric-pad", { value: "", locale: "" });
+  const decimal = el.shadowRoot!.querySelector('[data-key="."] [aria-hidden="true"]');
+  expect(decimal?.textContent).toBe(",");
+});

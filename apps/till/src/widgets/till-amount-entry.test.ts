@@ -259,7 +259,7 @@ it("leaves no screen drawing a typed amount without its styles", () => {
   expect(missing).toEqual([]);
 });
 
-it("writes the field and the keypad's decimal mark in a given locale, and in the staff's without one", async () => {
+it("writes the field and the keypad's decimal mark in a given locale, and in the staff's without one or with an empty one", async () => {
   setLocale("en");
   const { el } = await mountWidget("div", {});
   const draw = (locale?: string) => {
@@ -285,5 +285,7 @@ it("writes the field and the keypad's decimal mark in a given locale, and in the
   draw("ca");
   expect(await shown()).toEqual(["80,50", ","]);
   draw();
+  expect(await shown()).toEqual(["80.50", "."]);
+  draw("");
   expect(await shown()).toEqual(["80.50", "."]);
 });

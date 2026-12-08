@@ -21,7 +21,7 @@ interface AmountEntryOptions {
   /** Keeps a compact entry's field as wide as the screen's form instead of its keypad's width. */
   wideField?: boolean;
   centered?: boolean;
-  /** The locale the amount and the decimal key are written in, the staff's when unset. */
+  /** The locale the amount and the decimal key are written in, the staff's when unset or empty. */
   locale?: string;
   className?: string;
   /** Draws the field focused while the keypad types into it. */
@@ -102,7 +102,7 @@ export const typedAmountEntryStyles = css`
 /** Keep the field and the keypad paired when quick amounts or other controls sit between them. */
 export function amountEntry(options: AmountEntryOptions) {
   const field = createRef<WtPriceInput>();
-  const locale = options.locale ?? currentLocale();
+  const locale = options.locale || currentLocale();
   const setEditing = (editing: boolean) => {
     if (field.value) field.value.keepEditing = editing;
   };
@@ -150,7 +150,7 @@ export function amountEntry(options: AmountEntryOptions) {
     ></wt-price-input>`,
     pad: html`<till-numeric-pad
       ?compact=${options.compact}
-      .locale=${options.locale}
+      .locale=${locale}
       ?inert=${options.disabled}
       .disabled=${options.disabled ?? false}
       .value=${formatDecimalInput(options.padValue ?? options.value, "en")}
