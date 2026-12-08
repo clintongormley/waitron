@@ -485,7 +485,7 @@ describe("dashboard-sales-screen", () => {
     // VAT-by-rate table with per-rate rows and the base/tax/gross totals.
     expect(root.querySelector("[data-test=vat-table]")).not.toBeNull();
     expect(reportRoot(root, "vat").querySelector('[data-row-key="21.00"]')!.textContent).toContain(
-      "21%",
+      "21\u00a0%",
     );
     expect(reportRoot(root, "vat").querySelector("tfoot td:first-of-type")!.textContent).toContain(
       "150,00\u00a0€",
@@ -583,8 +583,13 @@ describe("dashboard-sales-screen", () => {
     );
   });
 
-  it("shows percent labels and sorts VAT by rate, with every column visible", async () => {
-    setLocale("en-GB");
+  it.each([
+    ["en-GB", "%"],
+    ["es-ES", "\u00a0%"],
+    ["ca-ES", "\u00a0%"],
+    ["ca-ES-valencia", "\u00a0%"],
+  ])("localizes VAT rates and sorts them by percentage (%s)", async (locale, suffix) => {
+    setLocale(locale);
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api: stubApi() });
     await flush(el);
     const vat = el.shadowRoot!.querySelector("wt-data-table[data-test=vat-table]");
@@ -594,7 +599,7 @@ describe("dashboard-sales-screen", () => {
     await userEvent.click(page.elementLocator(root.querySelector('[data-sort="rate"]')!));
     expect(
       [...root.querySelectorAll("tbody th[scope=row]")].map((cell) => cell.textContent!.trim()),
-    ).toEqual(["10%", "21%"]);
+    ).toEqual([`10${suffix}`, `21${suffix}`]);
     expect(root.querySelector('[aria-sort="ascending"]')?.getAttribute("part")).toBe("column-rate");
   });
 

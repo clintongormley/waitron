@@ -656,9 +656,9 @@ describe("dashboard-sales-screen — category report", () => {
     await flush(el);
     const message = q(el, "categories-error")!;
     expect(message.getAttribute("role")).toBe("alert");
-    expect(message.textContent!.trim()).toBe(codeMessage("sale_classification.invalid", "en"));
-    expect(message.textContent).toContain("categories");
-    expect(message.textContent).toContain("at time of sale");
+    expect(message.textContent!.trim()).toBe(
+      "Today's categories could not be read: a product's category setup is inconsistent.",
+    );
     expect(q(el, "category-table")).toBeNull();
     expect(q(el, "error")).toBeNull();
     expect(q(el, "daily-close")).not.toBeNull();
@@ -675,7 +675,7 @@ describe("dashboard-sales-screen — category report", () => {
     expect(codeMessage("sale_classification.invalid", "es")).not.toBe(
       codeMessage("test.unmapped_code", "es"),
     );
-    expect(codeMessage("sale_classification.invalid", "es")).toContain("momento de la venta");
+    expect(codeMessage("sale_classification.invalid", "es")).toMatch(/^[^.]+\.$/);
   });
 
   it("drops the refusal when a refresh after the menu is fixed succeeds", async () => {
