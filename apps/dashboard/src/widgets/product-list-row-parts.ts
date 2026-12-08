@@ -96,7 +96,7 @@ export const productRowStyles = css`
   }
   wt-data-table::part(phone-variant-name) {
     display: block;
-    padding-inline-start: calc(var(--wt-tap-min) + var(--wt-space-2));
+    padding-inline-start: var(--wt-space-2);
     font-weight: var(--wt-font-weight-normal);
   }
   wt-data-table[phone-rows]::part(phone-row-end) {
@@ -105,6 +105,7 @@ export const productRowStyles = css`
   }
   wt-data-table[phone-rows]::part(price-layout) {
     display: block;
+    padding-block-start: 0;
     white-space: normal;
     font-variant-numeric: tabular-nums;
   }
@@ -178,11 +179,12 @@ export function productDetailText(text: string) {
   return text ? html`<span part="product-detail product-detail-text">${text}</span>` : nothing;
 }
 
-export function unavailableLabel(available: boolean) {
+export function unavailableLabel(available: boolean, tone: "neutral" | "danger" = "neutral") {
   return available
     ? nothing
     : html`<wt-lozenge
         part="unavailable-label"
+        tone=${tone}
         data-test="availability-badge"
         data-state="unavailable"
         >${t("product.unavailable_badge")}</wt-lozenge
@@ -199,7 +201,7 @@ export function unavailableCount(count: number) {
     : nothing;
 }
 
-export function productRowLabels(product: Product) {
+export function productRowLabelItems(product: Product) {
   const variants = product.variants.filter(({ active }) => active);
   const unavailable = variants.filter(({ available }) => !available).length;
   const ordering =
@@ -208,16 +210,18 @@ export function productRowLabels(product: Product) {
       : product.ordering === "not_sold_separately"
         ? t("product.not_sold_separately")
         : "";
-  if (!variants.length && !product.modifiers.length && !ordering) return nothing;
-  return html`<span part="row-labels">
-    ${
-      variants.length
-        ? html`<span part="variant-count" data-test="variant-count"
-            >${countOf("product.variant_count", variants.length)}${unavailableCount(unavailable)}</span
-          >`
-        : nothing
-    }
-    ${product.modifiers.length ? html`<span>${t("editor.modifiers")}</span>` : nothing}
-    ${ordering ? html`<span>${ordering}</span>` : nothing}
-  </span>`;
+  return [
+    variants.length
+      ? html`<span part="variant-count" data-test="variant-count"
+          >${countOf("product.variant_count", variants.length)}${unavailableCount(unavailable)}</span
+        >`
+      : nothing,
+    product.modifiers.length ? html`<span>${t("editor.modifiers")}</span>` : nothing,
+    ordering ? html`<span>${ordering}</span>` : nothing,
+  ].filter((label) => label !== nothing);
+}
+
+export function productRowLabels(product: Product) {
+  const labels = productRowLabelItems(product);
+  return labels.length ? html`<span part="row-labels">${labels}</span>` : nothing;
 }

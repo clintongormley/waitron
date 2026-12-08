@@ -2356,6 +2356,13 @@ it("keeps a phone row's availability action pending and reports a refusal", asyn
   const action = page.getByRole("button", { name: t("product.mark_unavailable"), exact: true });
   await trigger.click();
   await expect.element(action).toBeVisible();
+  const menu = (await tableOf(el)).shadowRoot!.querySelector('[data-test="actions-cola"]')!;
+  expect([...menu.querySelectorAll("wt-button")].map((item) => item.textContent?.trim())).toEqual([
+    t("action.edit_dialog"),
+    t("product.mark_unavailable"),
+    t("action.delete_dialog"),
+  ]);
+  expect(menu.querySelector('wt-button[icon="menu-disable"]')).not.toBeNull();
   await action.click();
   expect(api.setProductAvailability).toHaveBeenCalledExactlyOnceWith("cola", false);
   await trigger.click();

@@ -5,6 +5,10 @@ marked **my call** were the session's; they and the Spanish were read out to the
 answered "y". A few small ones were left out of that list: the size of things not named, and wording
 not quoted.
 
+> 8 December 2026: Products → List uses the [shared phone rows](../../../DESIGN.md#list-rows),
+> where you change availability from each product’s ⋮ menu. This follows the 7 December
+> Products List drawing. The sections below record the 24 November design.
+
 ## Why
 
 A critique of the Products page scored it 21 of 40. On arrival it shows categories and five blank

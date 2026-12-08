@@ -65,6 +65,7 @@ import {
 } from "./product-tree-availability.js";
 import {
   productDetailText,
+  productRowLabelItems,
   productRowLabels,
   productRowStyles,
   unavailableCount,
@@ -850,16 +851,17 @@ export class ProductList extends LitElement {
     if (row.kind !== "product") return { title: nothing };
     const { product, variant } = row;
     const item = variant ?? product;
-    const category = this.#categoryPath(row);
-    const labels = variant ? nothing : productRowLabels(product);
-    const unavailable = unavailableLabel(item.available);
+    const details = [
+      variant ? "" : this.#categoryPath(row),
+      ...(variant ? [] : productRowLabelItems(product)),
+      unavailableLabel(item.available, "danger"),
+    ].filter((detail) => detail && detail !== nothing);
     return {
       title: variant ? html`<span part="phone-variant-name">${variant.name}</span>` : item.name,
       end: this.#priceCell(row),
-      detail:
-        category || labels !== nothing || unavailable !== nothing
-          ? html`<span part="row-labels">${category || nothing}${labels}${unavailable}</span>`
-          : nothing,
+      detail: details.length
+        ? html`${details.map((detail, index) => html`${index === 0 ? nothing : " · "}${detail}`)}`
+        : nothing,
     };
   };
 
@@ -1125,6 +1127,7 @@ export class ProductList extends LitElement {
         pinned: "end",
         cell: (row) => {
           const { id, name } = row.variant ?? row.product;
+          const phone = this.view === "list" && this.#table()?.hasAttribute("phone-rows");
           return html`<wt-row-actions
             align="end"
             exportparts="trigger: product-menu-trigger"
@@ -1135,18 +1138,14 @@ export class ProductList extends LitElement {
               icon="menu-edit"
               data-test=${`edit-${id}`}
               @click=${() => this.#send("edit-product", { productId: id })}
-              >${t("action.edit")}</wt-button
-            >${
-              this.view === "list" && this.#table()?.hasAttribute("phone-rows")
-                ? this.#phoneAvailability(row)
-                : nothing
-            }${rowActionTail(true, [
+              >${t(phone ? "action.edit_dialog" : "action.edit")}</wt-button
+            >${phone ? this.#phoneAvailability(row) : nothing}${rowActionTail(true, [
               html`<wt-button
                 icon="menu-delete"
                 variant="danger"
                 data-test=${`delete-${id}`}
                 @click=${() => this.#send("delete-product", { productId: id })}
-                >${t("action.delete")}</wt-button
+                >${t(phone ? "action.delete_dialog" : "action.delete")}</wt-button
               >`,
             ])}
           </wt-row-actions>`;
@@ -1159,6 +1158,7 @@ export class ProductList extends LitElement {
     const { id, available } = variant ?? product;
     const name = variant ? `${product.name}, ${variant.name}` : product.name;
     return html`<wt-button
+      icon=${available ? "menu-disable" : "menu-check"}
       ?disabled=${this.availabilityPending.has(id)}
       @click=${() => this.#send("change-availability", { id, name, available: !available })}
       >${t(available ? "product.mark_unavailable" : "product.mark_available")}</wt-button

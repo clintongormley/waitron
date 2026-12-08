@@ -21,9 +21,10 @@ it contains something you need to fix, it opens itself and stays open until you 
 
 In **List**, search by product or variant name. To find dishes in a category and its subcategories,
 choose a **Category** in **Filters**. Under **Available**, choose **No** to find dishes or variants that are off sale. To remove a filter, choose **✕** on its tag below the toolbar.
-A dish with an unavailable variant can appear under **Yes** and **No**. On a phone, look under
-the product name for its category. In **List**, open its **⋮** menu and choose
-**Mark available** or **Mark unavailable**. In **Tree** or the wide table, use the **Available** switch.
+A dish with an unavailable variant can appear under **Yes** and **No**. To change availability,
+use the **Available** switch when shown. In the compact **List** rows, look under the product name
+for its category, and use its **⋮** menu to **Mark available** or **Mark unavailable**. In **Tree**
+on a phone, exit **Select** to see prices and the switch.
 
 To change several products together, turn on **Select**, tick the products and choose
 **Mark available** or **Mark unavailable**. Where your region taxes takeaway food differently,

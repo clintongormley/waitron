@@ -409,7 +409,12 @@ test.each([
     const el = document.createElement("wt-data-table") as WtDataTable<Item>;
     Object.assign(
       el,
-      { rows: items, columns: [nameColumn], rowKey: (item: Item) => item.id },
+      {
+        rows: items,
+        columns: [nameColumn],
+        rowKey: (item: Item) => item.id,
+        phoneRow: (item: Item) => ({ title: item.name }),
+      },
       props,
     );
     el.setAttribute("aria-label", "Items");
@@ -423,22 +428,23 @@ test.each([
     expect(el.hasAttribute("narrow")).toBe(false);
     // Made after the table's own watcher, so it hears the first visible width after the table does,
     // in the same rendering step.
-    const shown = new Promise<boolean>((resolve) => {
+    const shown = new Promise<[boolean, boolean]>((resolve) => {
       const probe = new ResizeObserver(([entry]) => {
         if (entry!.contentRect.width === 0) return;
         probe.disconnect();
-        resolve(el.hasAttribute("narrow"));
+        resolve([el.hasAttribute("narrow"), el.hasAttribute("phone-rows")]);
       });
       probe.observe(part(el, ".scroll"));
     });
     place.hidden = false;
     el.measureWidth();
-    expect(await shown).toBe(narrow);
+    expect(await shown).toEqual([narrow, narrow]);
     await frames();
     expect(el.hasAttribute("narrow")).toBe(narrow);
     place.style.width = narrow ? "1280px" : "390px";
     await frames();
     expect(el.hasAttribute("narrow")).toBe(!narrow);
+    expect(el.hasAttribute("phone-rows")).toBe(!narrow);
     expect(errors).toEqual([]);
   },
 );

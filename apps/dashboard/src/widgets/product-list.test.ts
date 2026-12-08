@@ -1791,8 +1791,8 @@ describe("product-list", () => {
       el.parentElement!.style.width = "374px";
       await vi.waitFor(() => expect(table.hasAttribute("narrow")).toBe(true));
       const nameCell = (key: string) => cellUnder(root, key, t("product.name"));
-      const ham = nameCell("root");
-      const probe = ham.appendChild(document.createElement("span"));
+      const rootName = nameCell("root");
+      const probe = rootName.appendChild(document.createElement("span"));
       probe.style.color = "var(--wt-color-danger)";
       const danger = getComputedStyle(probe).color;
       probe.remove();
@@ -1814,7 +1814,7 @@ describe("product-list", () => {
           `${view} row menu`,
         );
       };
-      const checkPriceAndSwitch = (view: "tree" | "tree") => {
+      const checkPriceAndSwitch = () => {
         const cell = cellUnder(root, "ham", t("product.price"));
         const amount = cell.querySelector('[data-test="price"]')!.getBoundingClientRect();
         const unit = cell.querySelector('[data-test="price-unit"]')!.getBoundingClientRect();
@@ -1834,10 +1834,10 @@ describe("product-list", () => {
         expect.soft(track.getBoundingClientRect().left - unit.right).toBeGreaterThanOrEqual(12);
         expect.soft(heading.getBoundingClientRect().right).toBeCloseTo(unit.right, 0);
         expect
-          .soft(heading.getBoundingClientRect().top, `${view} Price heading`)
+          .soft(heading.getBoundingClientRect().top, "Tree Price heading")
           .toBeCloseTo(nameHeading.getBoundingClientRect().top, 0);
         expect
-          .soft(divider - track.getBoundingClientRect().right, `${view} switch gap`)
+          .soft(divider - track.getBoundingClientRect().right, "Tree switch gap")
           .toBeCloseTo(8, 0);
       };
       const count = root.querySelector('[data-test="count-d"]')!;
@@ -1854,7 +1854,7 @@ describe("product-list", () => {
         .toBeGreaterThanOrEqual(scroller.getBoundingClientRect().left);
       toggle.click();
       await table.updateComplete;
-      checkPriceAndSwitch("tree");
+      checkPriceAndSwitch();
       checkActions("Tree");
       for (const key of ["coffee", "coffee:single", "coffee:double"]) {
         const cell = nameCell(key);
@@ -1921,7 +1921,7 @@ describe("product-list", () => {
           }),
         ],
       });
-      el.parentElement!.style.width = "374px";
+      el.parentElement!.style.width = "296px";
       await vi.waitFor(() => expect(table.hasAttribute("narrow")).toBe(true));
       const cell = root.querySelector('tr[data-row-key="ham"] [part="phone-row-end"]')!;
       const amount = cell.querySelector('[data-test="price"]')!;
@@ -1941,6 +1941,7 @@ describe("product-list", () => {
       expect(unitText.getClientRects()).toHaveLength(1);
       const lastAmount = second.getBoundingClientRect();
       const unitBounds = unitText.getBoundingClientRect();
+      expect(lastAmount.top).toBeGreaterThanOrEqual(first.getBoundingClientRect().bottom);
       if (unitBounds.top < lastAmount.bottom)
         expect(lastAmount.right).toBeLessThan(unitBounds.left);
       for (const text of [first, second, unitText]) {
@@ -2028,7 +2029,7 @@ describe("product-list", () => {
     const label = root.querySelector<HTMLElement & { tone?: string }>(
       '[data-test="availability-badge"]',
     )!;
-    expect([label.localName, label.tone]).toEqual(["wt-lozenge", "neutral"]);
+    expect([label.localName, label.tone]).toEqual(["wt-lozenge", "danger"]);
     const words = getComputedStyle(label.shadowRoot!.querySelector("span")!);
     expect([words.paddingLeft, words.paddingTop, words.borderTopWidth]).toEqual([
       "0px",
@@ -2331,6 +2332,7 @@ describe("the product list at phone width", () => {
           },
           variants: [bunVariant, { ...bunVariant, id: "large", unitPrice: "2.00" }],
         }),
+        product({ id: "tea", name: "Tea", primaryCategoryId: "d", available: false }),
       ],
     });
     const row = root.querySelector('tr[data-row-key="ham"]')!;
@@ -2344,6 +2346,26 @@ describe("the product list at phone width", () => {
     const name = row.querySelector('[part="phone-row-title"]')!.getBoundingClientRect();
     const detail = row.querySelector('[part="phone-row-detail"]')!.getBoundingClientRect();
     expect(detail.top).toBeGreaterThanOrEqual(name.bottom);
+    const teaTitle = root.querySelector('tr[data-row-key="tea"] [part="phone-row-title"]')!;
+    expect(teaTitle.getBoundingClientRect().left).toBeCloseTo(name.left, 0);
+    const teaRow = teaTitle.closest("tr")!;
+    const teaDetail = teaRow.querySelector('[part="phone-row-detail"]')!;
+    expect(teaDetail.textContent?.trim()).toBe(`Drinks · ${t("product.unavailable_badge")}`);
+    const status = teaDetail.querySelector("wt-lozenge")!;
+    expect(status.tone).toBe("danger");
+    const teaBounds = teaRow.getBoundingClientRect();
+    expect(teaBounds.height).toBeGreaterThanOrEqual(60);
+    expect(
+      Math.abs(
+        teaTitle.getBoundingClientRect().top -
+          teaBounds.top -
+          (teaBounds.bottom - teaDetail.getBoundingClientRect().bottom),
+      ),
+    ).toBeLessThanOrEqual(3);
+    const end = row.querySelector('[part="phone-row-end"]')!;
+    const actions = row.querySelector('td[data-pinned="end"]')!.getBoundingClientRect();
+    const rowInset = parseFloat(getComputedStyle(end.parentElement!).paddingInlineEnd);
+    expect(actions.left - end.getBoundingClientRect().right).toBeCloseTo(rowInset, 0);
     expect(row.querySelector("wt-switch")).toBeNull();
     expect(row.querySelector("wt-row-actions")).toBeVisible();
 
@@ -2354,6 +2376,7 @@ describe("the product list at phone width", () => {
     const title = variant.querySelector('[part="phone-row-title"]')!;
     variantTitle.selectNodeContents(title.firstElementChild ?? title);
     expect(variantTitle.getBoundingClientRect().left).toBeGreaterThan(name.left);
+    expect(variant.querySelector('[part="phone-row-detail"]')).toBeNull();
   });
 
   it.each([

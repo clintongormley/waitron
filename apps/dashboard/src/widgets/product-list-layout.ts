@@ -29,9 +29,6 @@ export const productListLayoutStyles = css`
   }
   /* Cell templates are rendered in wt-data-table's shadow root, so ::part is the one boundary
      crossing used for their presentation. */
-  wt-data-table[phone-rows][data-list]::part(tree-indent) {
-    display: none;
-  }
   wt-data-table::part(folder-frame) {
     display: inline-flex;
     flex: none;
