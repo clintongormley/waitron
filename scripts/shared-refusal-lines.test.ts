@@ -110,7 +110,7 @@ function errorRuleLines(source: string): number[] {
   let firstErrorLine: number | undefined;
   return source.split(/\r?\n/).flatMap((line, index) => {
     const match = selectorLine.exec(line);
-    if (!match) {
+    if (!match || /:\s/.test(match[1])) {
       firstErrorLine = undefined;
       return [];
     }
