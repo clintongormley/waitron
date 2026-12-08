@@ -450,9 +450,9 @@ Sizes are estimates from the file list, not measured.
     typed-name form). The `till-app.ts` lines come out of the same 29 left under its cap (§4), so
     PR 2 has fewer.
   - Docs: the `otherCardPay` entries in `docs/developers/shared-pieces.md` and `design-system.md`.
-    **Open for the watcher:** the English guide's sentence (`table-service.md:142-144`) and the
-    backlog line (`docs/backlog.md:480-481`) also name "a presented order without a receipt",
-    which PR 1 changes; as split, Task 5 updates them only in PR 2.
+    PR 1 also updates the guide sentence (`table-service.md:142-144`, English and Spanish) and the
+    backlog line (`docs/backlog.md:480-481`) that name "a presented order without a receipt",
+    because PR 1 changes Pay for exactly that order; Task 5 keeps only Find a bill's lines.
 - **PR 2, `feat/a1945-2-find-bill-pay`: Tasks 1, 4a, 4b and 5, and Task 2's `dining`.** Tasks 1, 2
   and 4a are built now; 4b and 5 wait for the owner's answer on the drawings (§1), and the PR opens
   after them.
