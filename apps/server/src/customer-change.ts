@@ -101,10 +101,7 @@ const moves = (error: unknown) => error instanceof AppError && MOVES.has(error.c
 /** The refusal a change of `ids`' customer meets now, whatever its history: a bill of the invoice
  * copied from the old box whose table's payment is still unanswered, as the old box may already
  * have credited it; then an open give-back, then a pending card refund; null when none. */
-async function standingRefusal(
-  tx: Transaction,
-  ids: CustomerChangeIds,
-): Promise<AppError | null> {
+async function standingRefusal(tx: Transaction, ids: CustomerChangeIds): Promise<AppError | null> {
   const { workingOrderIds } = await resolveTransactionScope(tx, ids.saleId);
   const copied = await unansweredCopiedBillRefusal(tx, workingOrderIds);
   if (copied !== null) return copied;
