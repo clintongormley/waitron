@@ -5100,6 +5100,28 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
     expect(sheet(el)!.refusal).toBeNull();
   });
 
+  it("applies nothing when the till locks, closing the sheet, while the box is read again for what the order has taken", async () => {
+    let answer!: (value: ReturnType<typeof taken>) => void;
+    const getBillBalance = vi.fn(
+      () => new Promise<ReturnType<typeof taken>>((resolve) => (answer = resolve)),
+    );
+    const { el } = await opened('[data-comp-line="1"]', {
+      listWorkingOrders: vi.fn().mockResolvedValue([parkedCounterRow]),
+      getBillBalance,
+      previewAdjustment: vi
+        .fn()
+        .mockResolvedValue(preview({ billTotal: { before: "8.50", after: "6.00" } })),
+    });
+    await tapSheet(el, '[data-reason="r-house"]');
+    await expect.poll(() => getBillBalance.mock.calls.length).toBe(1);
+    emit(counter(el), "logout");
+    await expect.poll(() => sheet(el)).toBeNull();
+    answer(taken("0.00", "8.50"));
+    await flush(el, 6);
+    expect(api.applyAdjustment).not.toHaveBeenCalled();
+    expect(sheet(el)).toBeNull();
+  });
+
   it("stops a one-tap Free on How much when the held list does not hold the order, and its button applies", async () => {
     const { el } = await opened('[data-comp-line="1"]', {
       previewAdjustment: vi

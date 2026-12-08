@@ -6058,6 +6058,22 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
       ]);
     });
 
+    it("applies nothing when the till locks, closing the sheet, while the box is read again for what the bill has taken", async () => {
+      let answer!: (value: ReturnType<typeof takenBy>) => void;
+      const getBillBalance = vi.fn(
+        () => new Promise<ReturnType<typeof takenBy>>((resolve) => (answer = resolve)),
+      );
+      const el = await openSentDiscount({ getBillBalance, previewAdjustment: toPaid() });
+      await tap(el, '[data-reason="r-house"]');
+      await expect.poll(() => getBillBalance.mock.calls.length).toBe(1);
+      emit(tableOrder(el), "logout");
+      await expect.poll(() => sheet(el)).toBeNull();
+      answer(takenBy("0.00", "30.00"));
+      await flush(el, 6);
+      expect(api.applyAdjustment).not.toHaveBeenCalled();
+      expect(sheet(el)).toBeNull();
+    });
+
     it("applies the same one-tap Free at once on a bill that has taken nothing", async () => {
       const el = await openSentDiscount({ previewAdjustment: toPaid() });
       await tap(el, '[data-reason="r-house"]');
