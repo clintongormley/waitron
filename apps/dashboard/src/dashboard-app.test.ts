@@ -12409,6 +12409,20 @@ describe("Access roles item addresses", () => {
     expect(location.pathname).toBe(rolePath);
   });
 
+  it("keeps an edited Access role draft under Your profile", async () => {
+    const { el, editor, open, changeName } = await mountRoles();
+    await open();
+    await changeName("role-name", "Accounts team");
+    el.shadowRoot!.querySelector<HTMLElement>('[data-test="profile"]')!.click();
+    await expect.poll(() => location.pathname).toBe("/profile");
+    history.back();
+    await expect.poll(() => location.pathname).toBe(rolePath);
+    await expect
+      .poll(() => editor()?.querySelector('wt-input[name="roleName"]')?.value)
+      .toBe("Accounts team");
+    expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+  });
+
   it("keeps a copied Access role address during a failed list read and opens it after Refresh", async () => {
     const listAccessRoles = vi
       .fn()
@@ -12508,7 +12522,7 @@ describe("Access roles item addresses", () => {
     const guard = navigationGuardFor(window)!;
     const opened = guard.position.index;
     const back = history.back.bind(history);
-    const extraBack = vi.spyOn(history, "back");
+    const extraBack = vi.spyOn(history, "back").mockImplementation(() => {});
     try {
       back();
       await expect.poll(() => guard.hasPendingNavigation).toBe(true);
@@ -12539,8 +12553,11 @@ describe("Access roles item addresses", () => {
     await expect.poll(() => rename.mock.calls.length).toBe(1);
     history.back();
     await expect.poll(() => navigationGuardFor(window)!.hasPendingNavigation).toBe(true);
-    pending.reject({ code: "role.name_taken" });
+    await expect.poll(() => location.pathname).toBe(rolePath);
+    await flush(el);
     const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    expect(question.open).toBe(false);
+    pending.reject({ code: "role.name_taken" });
     await expect.poll(() => question.open).toBe(true);
     await question.updateComplete;
     question.shadowRoot!.querySelector<HTMLElement>('[data-choice="keep"]')!.click();
@@ -12549,6 +12566,29 @@ describe("Access roles item addresses", () => {
     expect(editor()).toBeTruthy();
     expect(field.value).toBe("Accounts team");
     expect(field.error).toBe(codeMessage("role.name_taken"));
+  });
+
+  it("does not refresh the role list after losing Access roles permission during Save", async () => {
+    const pending = deferred<void>();
+    const renameAccessRole = vi.fn(() => pending.promise);
+    const listAccessRoles = vi.fn().mockResolvedValue(roles);
+    const { el, control, open, changeName, getMe } = await mountRoles({
+      renameAccessRole,
+      listAccessRoles,
+    });
+    await open();
+    const screen = accessRoles(el)!;
+    await changeName("role-name", "Accounts team");
+    await userEvent.click(control("save")!);
+    await expect.poll(() => renameAccessRole.mock.calls.length).toBe(1);
+    getMe.mockResolvedValue(venueViewer([]));
+    document.dispatchEvent(new Event("visibilitychange"));
+    await expect.poll(() => accessRoles(el)).toBeNull();
+    pending.resolve();
+    await expect.poll(() => screen.blocksNavigation()).toBeUndefined();
+    await expect.poll(() => location.pathname).not.toContain("/role/accounts");
+    await flush(el);
+    expect(listAccessRoles).toHaveBeenCalledOnce();
   });
 
   it.each(["copy", "delete"] as const)(

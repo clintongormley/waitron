@@ -196,6 +196,7 @@ export class AccessRolesScreen extends LitElement {
   }
 
   #restoreAddress(): void {
+    if (!this.address.onList) return;
     const id = this.address.role;
     if (id !== this.#addressId) {
       const previous = this.#addressId;
@@ -204,7 +205,7 @@ export class AccessRolesScreen extends LitElement {
       if (id !== null) this.linkUnavailable = false;
       this.#clearConfirmation();
       this.#clearEditor();
-      if (id === null && previous !== null && this.address.onList) {
+      if (id === null && previous !== null) {
         void this.#focusList(previous, this.#returnToMenu);
         this.#returnToMenu = false;
       }
