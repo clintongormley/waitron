@@ -131,7 +131,7 @@ const en = {
   "special.offer": "A special day called {name} already exists.",
   "special.add_to": "Add to {name}",
   "special.delete": "Delete {name}?",
-  "special.delete_repeat": "Delete {name}? This removes it every year.",
+  "special.delete_repeat": "This removes it every year.",
   "special.load_error": "This special day could not be loaded.",
   "special.replacement_pending": "The replacement hours are not loaded yet. Save will try again.",
   "special.no": "No",
@@ -1242,7 +1242,7 @@ const es: Record<keyof typeof en, string> = {
   "special.offer": "Ya existe un día especial llamado {name}.",
   "special.add_to": "Añadir a {name}",
   "special.delete": "¿Eliminar {name}?",
-  "special.delete_repeat": "¿Eliminar {name}? Se elimina de todos los años.",
+  "special.delete_repeat": "Se elimina de todos los años.",
   "special.load_error": "No se ha podido cargar este día especial.",
   "special.replacement_pending":
     "Aún no se han cargado los horarios de sustitución. Guardar lo intentará de nuevo.",

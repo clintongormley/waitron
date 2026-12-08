@@ -22,6 +22,7 @@ import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-dialog.js";
+import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { AccessRoleAddress, accessRoleHref } from "./access-role-address.js";
@@ -436,11 +437,11 @@ export class AccessRolesScreen extends LitElement {
           copiedFrom: role.id,
         });
         this.#copyScope?.commit({ name: this.copyName.trim(), permissions: [] });
+        this.shadowRoot!.querySelector("wt-dialog")!.closeAfter("saved");
       } else {
         await this.api.deleteAccessRole(role.id);
         this.roles = this.roles.filter((item) => item.id !== role.id);
       }
-      this.shadowRoot!.querySelector("wt-dialog")?.closeAfter("saved");
       this.#clearConfirmation();
     } catch (error) {
       if (this.confirmation === "copy" && this.#isNameFailure(error))
@@ -616,44 +617,75 @@ export class AccessRolesScreen extends LitElement {
       </form>
     </div>`;
   }
+  #renderDeleteConfirmation(role: AccessRole) {
+    const name = accessRoleName(role);
+    return html`<wt-delete-dialog
+      open
+      .impact=${{ target: { id: role.id, name }, ends: [], removes: [], refusals: [] }}
+      .copy=${{
+        heading: fill("access_roles.delete_question", { role: name }),
+        summary: () => ({
+          sentence: fill(
+            role.holderCount === 1
+              ? "access_roles.delete_message_one"
+              : "access_roles.delete_message",
+            { count: String(role.holderCount), role: name },
+          ),
+          ends: [],
+          irreversible: t("action.delete_warning"),
+        }),
+        ends: "",
+        refusals: "",
+        cancel: t("action.cancel"),
+        confirm: t("action.delete"),
+        retry: "",
+        loading: "",
+        refusal: () => "",
+      }}
+      .dismissible=${!this.busy}
+      .submitting=${this.busy}
+      .actionError=${this.copyError}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        this.#clearConfirmation();
+      }}
+      @wt-delete-confirm=${(event: Event) => {
+        event.stopPropagation();
+        void this.#confirm();
+      }}
+    ></wt-delete-dialog>`;
+  }
   #renderConfirmation() {
     if (!this.confirmation) return nothing;
-    const role = this.#role()!;
-    const copy = this.confirmation === "copy";
+    if (this.confirmation === "delete") return this.#renderDeleteConfirmation(this.#role()!);
     const fieldError =
       this.copyNameRefusal ||
       (this.copyAttempted && !this.copyName.trim() ? t("access_roles.name_required") : "");
     const save = saveActionState(this.#copyScope);
     return html`<wt-dialog
       .open=${true}
-      heading=${t(copy ? "access_roles.copy" : "access_roles.delete")}
+      heading=${t("access_roles.copy")}
       .dismissible=${!this.busy}
-      .beforeClose=${copy ? this.#beforeConfirmationClose : undefined}
+      .beforeClose=${this.#beforeConfirmationClose}
       @wt-close=${(e: Event) => {
         if (e.target === e.currentTarget) this.#clearConfirmation();
       }}
     >
-      ${
-        copy
-          ? html`<wt-input
-              data-test="copy-name"
-              @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector("[data-test=copy-confirm]"))}
-              name="newRoleName"
-              required
-              label=${t("access_roles.copy_name")}
-              .value=${this.copyName}
-              .error=${fieldError}
-              ?disabled=${this.busy}
-              @wt-change=${(e: CustomEvent<{ value: string }>) => {
-                this.copyName = e.detail.value;
-                this.copyNameRefusal = "";
-                this.#copyScope?.changed();
-              }}
-            ></wt-input>`
-          : html`<p data-test="delete-message">
-              ${fill(role.holderCount === 1 ? "access_roles.delete_message_one" : "access_roles.delete_message", { count: String(role.holderCount), role: accessRoleName(role) })}
-            </p>`
-      }
+      <wt-input
+        data-test="copy-name"
+        @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector("[data-test=copy-confirm]"))}
+        name="newRoleName"
+        required
+        label=${t("access_roles.copy_name")}
+        .value=${this.copyName}
+        .error=${fieldError}
+        ?disabled=${this.busy}
+        @wt-change=${(e: CustomEvent<{ value: string }>) => {
+          this.copyName = e.detail.value;
+          this.copyNameRefusal = "";
+          this.#copyScope?.changed();
+        }}
+      ></wt-input>
       <wt-form-actions slot="footer" error=${this.copyError}>
         <wt-button
           slot="cancel"
@@ -663,11 +695,11 @@ export class AccessRolesScreen extends LitElement {
           >${t("action.cancel")}</wt-button
         >
         <wt-button
-          data-test=${copy ? "copy-confirm" : "delete-confirm"}
-          variant=${copy ? save.variant : "danger"}
-          ?disabled=${this.busy || (copy && (save.unchanged || (this.copyAttempted && !this.copyName.trim())))}
+          data-test="copy-confirm"
+          variant=${save.variant}
+          ?disabled=${this.busy || save.unchanged || (this.copyAttempted && !this.copyName.trim())}
           @click=${() => void this.#confirm()}
-          >${t(copy ? "action.save" : "action.delete")}</wt-button
+          >${t("action.save")}</wt-button
         >
       </wt-form-actions>
     </wt-dialog>`;

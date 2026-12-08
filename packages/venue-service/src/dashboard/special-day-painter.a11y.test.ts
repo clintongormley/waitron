@@ -116,7 +116,7 @@ describe.each(["light", "dark"] as const)("special-day painter (%s)", (theme) =>
     if (state === "deleting") {
       part(painter, "delete")!.click();
       await settle(painter);
-      await painter.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
+      await painter.shadowRoot!.querySelector("wt-delete-dialog")!.updateComplete;
     }
     if (state === "offering") {
       await expect.poll(() => part(painter, "offer")).not.toBeNull();

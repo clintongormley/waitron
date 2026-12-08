@@ -1056,7 +1056,9 @@ describe("after the painter writes", () => {
     await settle(painter);
     const back = vi.spyOn(history, "back");
     const replaced = vi.spyOn(history, "replaceState");
-    painter.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-delete]")!.click();
+    const asked = painter.shadowRoot!.querySelector("wt-delete-dialog")!;
+    await asked.updateComplete;
+    asked.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-confirm]")!.click();
     await expect.poll(() => painterOf(el)).toBeNull();
     expect(back).toHaveBeenCalledTimes(1);
     expect(replaced).not.toHaveBeenCalled();

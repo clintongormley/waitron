@@ -7,6 +7,9 @@ import type { HolidayFact } from "../hours-types.js";
 import type { SpecialDayDetail } from "../special-days.js";
 import type { SpecialDayPainter } from "./special-day-painter.js";
 import {
+  deleteDialog,
+  deletePart,
+  deleteRefusal,
   frame,
   grid,
   painterModel,
@@ -938,24 +941,32 @@ describe("Every year", () => {
 });
 
 describe("Delete", () => {
-  const dialog = (el: SpecialDayPainter) =>
-    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-dialog"]>(
-      "wt-dialog[data-test=delete-special-day]",
-    );
+  const dialog = deleteDialog;
+  const modal = (el: SpecialDayPainter) => dialog(el)!.shadowRoot!.querySelector("wt-modal")!;
+  const summary = (el: SpecialDayPainter) =>
+    [...dialog(el)!.shadowRoot!.querySelectorAll(".summary")].map((p) => p.textContent);
+  const irreversible = (el: SpecialDayPainter) =>
+    dialog(el)!.shadowRoot!.querySelector("[data-irreversible]")?.textContent;
 
-  it("asks first; Cancel keeps it; confirming deletes it once with the revision, says so, and closes", async () => {
+  it("asks first in the shared delete dialog; Cancel keeps it; confirming deletes it once with the revision, says so, and closes", async () => {
     const { painter, writes, events } = await mount();
     part(painter, "delete")!.click();
     await settle(painter);
+    await dialog(painter)!.updateComplete;
     expect(dialog(painter)!.open).toBe(true);
-    expect(dialog(painter)!.textContent).toContain("Delete Christmas dinners?");
-    part(painter, "cancel-delete")!.click();
+    expect(modal(painter).heading).toBe("Delete Christmas dinners?");
+    expect(summary(painter)).toEqual([]);
+    expect(irreversible(painter)).toBe("This can't be undone.");
+    expect(deletePart(painter, "delete-cancel")!.textContent!.trim()).toBe("Cancel");
+    expect(deletePart(painter, "delete-confirm")!.textContent!.trim()).toBe("Delete");
+    deletePart(painter, "delete-cancel")!.click();
     await settle(painter);
     expect(dialog(painter)).toBeNull();
     expect(writes).toEqual([]);
     part(painter, "delete")!.click();
     await settle(painter);
-    part(painter, "confirm-delete")!.click();
+    await dialog(painter)!.updateComplete;
+    deletePart(painter, "delete-confirm")!.click();
     await expect.poll(() => events.some(({ type }) => type === "painter-close")).toBe(true);
     expect(writes).toEqual([
       {
@@ -970,32 +981,62 @@ describe("Delete", () => {
     expect(painter.open).toBe(false);
   });
 
-  it("in Spanish the bar's button, the heading, the question and the confirm button share one verb", async () => {
+  it("shows the delete as running until the server answers", async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const { painter, writes } = await mount({
+      answer: (write) => (write.method === "DELETE" ? held : undefined),
+    });
+    part(painter, "delete")!.click();
+    await settle(painter);
+    await dialog(painter)!.updateComplete;
+    deletePart(painter, "delete-confirm")!.click();
+    await expect.poll(() => writes.length).toBe(1);
+    await settle(painter);
+    await dialog(painter)!.updateComplete;
+    expect(dialog(painter)!.submitting).toBe(true);
+    expect(deletePart(painter, "delete-confirm")!.loading).toBe(true);
+    expect(deletePart(painter, "delete-cancel")!.disabled).toBe(true);
+    deletePart(painter, "delete-confirm")!.click();
+    release();
+    await expect.poll(() => painter.open).toBe(false);
+    expect(writes).toHaveLength(1);
+  });
+
+  it("in Spanish the bar's button, the heading and the confirm button share one verb", async () => {
     setLocale("es");
     const { painter } = await mount();
     expect(part(painter, "delete")!.textContent!.trim()).toBe("Eliminar");
     part(painter, "delete")!.click();
     await settle(painter);
-    expect(dialog(painter)!.heading).toBe("Eliminar");
-    expect(dialog(painter)!.textContent).toContain("¿Eliminar Christmas dinners?");
-    expect(part(painter, "confirm-delete")!.textContent!.trim()).toBe("Eliminar");
+    await dialog(painter)!.updateComplete;
+    expect(modal(painter).heading).toBe("¿Eliminar Christmas dinners?");
+    expect(irreversible(painter)).toBe(VENUE_SERVICE_STRINGS.es["venue.delete_irreversible"]);
+    expect(deletePart(painter, "delete-cancel")!.textContent!.trim()).toBe("Cancelar");
+    expect(deletePart(painter, "delete-confirm")!.textContent!.trim()).toBe("Eliminar");
   });
 
   it("a repeating day's question says it goes every year", async () => {
     const { painter } = await mount({ days: { sd1: storedDay({ repeatsYearly: true }) } });
     part(painter, "delete")!.click();
     await settle(painter);
-    expect(dialog(painter)!.textContent).toContain("This removes it every year.");
+    await dialog(painter)!.updateComplete;
+    expect(modal(painter).heading).toBe("Delete Christmas dinners?");
+    expect(summary(painter)).toEqual(["This removes it every year."]);
   });
 
-  it("a refused delete says so and keeps the painter open", async () => {
+  it("a refused delete says so inside the dialog and keeps the painter open", async () => {
     const { painter, events } = await mount({ answer: () => ({ code: "hours.clock_changed" }) });
     part(painter, "delete")!.click();
     await settle(painter);
-    part(painter, "confirm-delete")!.click();
-    await expect.poll(() => part(painter, "delete-refusal")?.textContent ?? "").not.toBe("");
+    await dialog(painter)!.updateComplete;
+    deletePart(painter, "delete-confirm")!.click();
+    await expect.poll(() => deleteRefusal(painter)).toBe(t("hours.clock_changed"));
+    expect(dialog(painter)!.open).toBe(true);
     expect(painter.open).toBe(true);
     expect(events).toEqual([]);
+    await dialog(painter)!.updateComplete;
+    expect(deletePart(painter, "delete-confirm")!.disabled).toBe(false);
   });
 });
 
@@ -1478,26 +1519,24 @@ describe("edges", () => {
     const { painter } = await mount({ answer: () => clockChangeConflict });
     part(painter, "delete")!.click();
     await settle(painter);
-    part(painter, "confirm-delete")!.click();
-    await expect
-      .poll(() => part(painter, "delete-refusal")?.textContent?.trim() ?? "")
-      .toBe(clockChangeConflictSentence);
+    await deleteDialog(painter)!.updateComplete;
+    deletePart(painter, "delete-confirm")!.click();
+    await expect.poll(() => deleteRefusal(painter)).toBe(clockChangeConflictSentence);
   });
 
   it("a delete refused for another reason says it could not be saved; Escape leaves the question", async () => {
     const { painter } = await mount({ answer: () => ({ code: "server.internal" }) });
     part(painter, "delete")!.click();
     await settle(painter);
-    part(painter, "confirm-delete")!.click();
-    await expect
-      .poll(() => part(painter, "delete-refusal")?.textContent ?? "")
-      .toBe("The change could not be saved.");
-    const dialog = painter.shadowRoot!.querySelector("wt-dialog")!;
+    await deleteDialog(painter)!.updateComplete;
+    deletePart(painter, "delete-confirm")!.click();
+    await expect.poll(() => deleteRefusal(painter)).toBe("The change could not be saved.");
+    const dialog = deleteDialog(painter)!;
     const closed = new Promise((resolve) => dialog.addEventListener("wt-close", resolve));
-    void dialog.requestClose("escape");
+    void dialog.shadowRoot!.querySelector("wt-modal")!.requestClose("escape");
     await closed;
     await settle(painter);
-    expect(painter.shadowRoot!.querySelector("wt-dialog")).toBeNull();
+    expect(deleteDialog(painter)).toBeNull();
     expect(painter.open).toBe(true);
   });
 });
@@ -1738,12 +1777,13 @@ describe("taken off the page while a request is out, and put back", () => {
     });
     part(painter, "delete")!.click();
     await settle(painter);
-    part(painter, "confirm-delete")!.click();
+    await deleteDialog(painter)!.updateComplete;
+    deletePart(painter, "delete-confirm")!.click();
     await expect.poll(() => writes.length).toBe(1);
     await putBack(painter);
     held.release();
     await settle(painter);
-    expect(painter.shadowRoot!.querySelector("wt-dialog[data-test=delete-special-day]")).toBeNull();
+    expect(deleteDialog(painter)).toBeNull();
     expect(events.filter(({ type }) => type === "special-day-deleted")).toEqual([]);
     expect(dismiss(painter).disabled).toBe(false);
     dismiss(painter).click();

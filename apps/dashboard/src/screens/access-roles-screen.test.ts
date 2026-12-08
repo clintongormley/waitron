@@ -133,6 +133,19 @@ function api(overrides: Partial<DashboardApi> = {}) {
 function q(el: AccessRolesScreen, id: string) {
   return el.shadowRoot!.querySelector<HTMLElement>(`[data-test="${id}"]`)!;
 }
+const deleteDialog = (el: AccessRolesScreen) => el.shadowRoot!.querySelector("wt-delete-dialog")!;
+const inDelete = (el: AccessRolesScreen, id: string) =>
+  deleteDialog(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    `[data-test="${id}"]`,
+  )!;
+const deleteSummary = (el: AccessRolesScreen) =>
+  deleteDialog(el).shadowRoot!.querySelector(".summary")!.textContent;
+async function askToDelete(el: AccessRolesScreen): Promise<void> {
+  q(el, "delete").click();
+  await el.updateComplete;
+  await deleteDialog(el).updateComplete;
+  expect(deleteDialog(el).open).toBe(true);
+}
 function change(el: AccessRolesScreen, id: string, value: string | boolean) {
   q(el, id).dispatchEvent(
     new CustomEvent("wt-change", {
@@ -280,19 +293,73 @@ it("copies the source ticks with a new name in one confirmation", async () => {
   expect(q(el, "editor")).not.toBeNull();
   expect(q(el, "editor").querySelector("h1")!.textContent).toBe("Accountant");
 });
-it("names the affected people in the only delete confirmation", async () => {
+it("names the role and the affected people in the shared delete dialog", async () => {
   const remove = vi.fn().mockResolvedValue({ removedFrom: 2 });
   const { el } = await mount({ deleteAccessRole: remove });
   await edit(el, "accounts");
-  q(el, "delete").click();
-  await el.updateComplete;
-  expect(q(el, "delete-message").textContent?.trim()).toBe(
-    "2 people hold Accountant. Deleting it takes it away from them.",
+  await askToDelete(el);
+  expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull();
+  expect(deleteDialog(el).shadowRoot!.querySelector("wt-modal")!.heading).toBe(
+    "Delete Accountant?",
   );
+  expect(deleteSummary(el)).toBe("2 people hold Accountant. Deleting it takes it away from them.");
+  expect(deleteDialog(el).shadowRoot!.querySelector("[data-irreversible]")!.textContent).toBe(
+    "This can't be undone.",
+  );
+  expect(inDelete(el, "delete-cancel").textContent!.trim()).toBe("Cancel");
+  expect(inDelete(el, "delete-confirm").textContent!.trim()).toBe("Delete");
   expect(remove).not.toHaveBeenCalled();
-  q(el, "delete-confirm").click();
+  inDelete(el, "delete-confirm").click();
   await expect.poll(() => remove.mock.calls).toEqual([["accounts"]]);
   await expect.poll(() => q(el, "editor")).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-delete-dialog")).toBeNull();
+});
+it("sends nothing when the delete dialog's Cancel is pressed", async () => {
+  const remove = vi.fn().mockResolvedValue({ removedFrom: 2 });
+  const { el } = await mount({ deleteAccessRole: remove });
+  await edit(el, "accounts");
+  await askToDelete(el);
+  inDelete(el, "delete-cancel").click();
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("wt-delete-dialog")).toBeNull();
+  expect(remove).not.toHaveBeenCalled();
+  expect(q(el, "editor")).not.toBeNull();
+});
+it("shows the delete as running until the server answers", async () => {
+  let finish!: () => void;
+  const remove = vi.fn(
+    () =>
+      new Promise<{ removedFrom: number }>((resolve) => {
+        finish = () => resolve({ removedFrom: 2 });
+      }),
+  );
+  const { el } = await mount({ deleteAccessRole: remove });
+  await edit(el, "accounts");
+  await askToDelete(el);
+  inDelete(el, "delete-confirm").click();
+  await el.updateComplete;
+  await deleteDialog(el).updateComplete;
+  expect(deleteDialog(el).submitting).toBe(true);
+  expect(inDelete(el, "delete-confirm").loading).toBe(true);
+  expect(inDelete(el, "delete-cancel").disabled).toBe(true);
+  inDelete(el, "delete-confirm").click();
+  finish();
+  await expect.poll(() => q(el, "editor")).toBeNull();
+  expect(remove).toHaveBeenCalledOnce();
+});
+it("shows a refused delete inside the dialog, which stays open", async () => {
+  const remove = vi.fn().mockRejectedValue({ code: "role.changed" });
+  const { el } = await mount({ deleteAccessRole: remove });
+  await edit(el, "accounts");
+  await askToDelete(el);
+  inDelete(el, "delete-confirm").click();
+  await expect
+    .poll(() => deleteDialog(el).shadowRoot!.querySelector("wt-form-actions")!.error)
+    .toBeTruthy();
+  expect(deleteDialog(el).open).toBe(true);
+  expect(q(el, "editor")).not.toBeNull();
+  await deleteDialog(el).updateComplete;
+  expect(inDelete(el, "delete-confirm").disabled).toBe(false);
 });
 it("keeps a refused permission draft and the original expected snapshot", async () => {
   const save = vi.fn().mockRejectedValue({ code: "role.changed" });
@@ -473,12 +540,10 @@ it("returns to the list after a list copy and a cancelled list delete", async ()
   q(el, "copy-confirm").click();
   await expect.poll(() => q(el, "editor")).toBeNull();
   await action("Delete…");
-  const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
-  const closed = new Promise<void>((resolve) =>
-    dialog.addEventListener("wt-close", () => resolve(), { once: true }),
-  );
-  await dialog.requestClose("cancel");
-  await closed;
+  await deleteDialog(el).updateComplete;
+  inDelete(el, "delete-cancel").click();
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("wt-delete-dialog")).toBeNull();
   await expect.poll(() => q(el, "editor")).toBeNull();
 });
 it("allows copying Admin when the viewer holds every current declared permission through other roles", async () => {
@@ -498,11 +563,8 @@ it("uses the singular delete wording for one holder", async () => {
     )!,
   );
   await el.updateComplete;
-  q(el, "delete").click();
-  await el.updateComplete;
-  expect(q(el, "delete-message").textContent?.trim()).toBe(
-    "1 person holds Accountant. Deleting it takes it away from them.",
-  );
+  await askToDelete(el);
+  expect(deleteSummary(el)).toBe("1 person holds Accountant. Deleting it takes it away from them.");
 });
 it.each(["en-GB", "es-ES"])(
   "narrows the roles to those whose shown name matches the search (%s)",
