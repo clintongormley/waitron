@@ -29,7 +29,7 @@ import type { BillEditExpected } from "../api/order-types.js";
 import type { ItemsInvoice } from "../api/item-payment-types.js";
 import { NO_BOX_ANSWERING } from "../api/server-router.js";
 import type { StringKey } from "../i18n/strings.js";
-import { heldLinesOwed, moreThanOneWholeUnit, tabLineGross } from "./adjust-target.js";
+import { heldLinesOwed, moreThanOneWholeUnit, tabLineGross, withExtras } from "./adjust-target.js";
 import { countedExtraText, trimQuantity } from "../widgets/dish-format.js";
 import { savedDishChoices } from "../widgets/option-snapshot.js";
 import type { PayLine, PayRefusal } from "../widgets/bill-pay-dialog.js";
@@ -446,13 +446,7 @@ export function itemsPayLines(
   discounts: readonly PendingDiscountView[],
 ): PayLine[] {
   const owedOn = new Map(
-    lines.map((dish) => [
-      dish.id,
-      heldLinesOwed(
-        lines.filter((line) => line.id === dish.id || line.parentLineNo === dish.lineNo),
-        discounts,
-      ),
-    ]),
+    lines.map((dish) => [dish.id, heldLinesOwed(withExtras([dish], lines), discounts)]),
   );
   // A portion with nothing left on it stands apart, so a part pick never sends it alone.
   const heldKey = (line: TabLine) =>

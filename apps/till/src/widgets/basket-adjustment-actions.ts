@@ -3,7 +3,7 @@ import { html, nothing } from "lit";
 import type { TabLine } from "../api/kitchen-api.js";
 import { fill, t } from "../i18n/t.js";
 import type { AdjustDetail } from "../screens/till-table-order-screen.js";
-import { lineAdjustTarget, rowAdjustTarget } from "../state/adjust-target.js";
+import { lineAdjustTarget, rowAdjustTarget, withExtras } from "../state/adjust-target.js";
 import { discountsTakeTarget, discountsTakeWhole } from "../state/discounted-whole.js";
 import type { OrderLine, SelectedExtra } from "../state/working-order.js";
 import type { AdjustKind, AdjustTarget } from "./adjustment-dialog.js";
@@ -26,10 +26,7 @@ export function basketLineActions(
   const dishes = listedDishes(line, byId);
   if (dishes === null) return nothing;
   const target = () => dishesTarget(dishes, listing, name);
-  const lineNos = new Set(dishes.map((dish) => dish.lineNo));
-  const lineIds = listing.lines
-    .filter((row) => lineNos.has(row.lineNo) || lineNos.has(row.parentLineNo ?? NaN))
-    .map((row) => row.id);
+  const lineIds = withExtras(dishes, listing.lines).map((row) => row.id);
   return adjustActions(
     basket,
     "line",

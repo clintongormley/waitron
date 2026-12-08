@@ -74,6 +74,15 @@ export function billGross(
   return toScale(sumDecimals(lines.map(gross)), MONEY_SCALE);
 }
 
+/** The lines among `lines` that are one of `dishes` or an extra on one, matched by line number. */
+export function withExtras<T extends Pick<TabLine, "lineNo" | "parentLineNo">>(
+  dishes: readonly Pick<TabLine, "lineNo">[],
+  lines: readonly T[],
+): T[] {
+  const lineNos = new Set(dishes.map(({ lineNo }) => lineNo));
+  return lines.filter((line) => lineNos.has(line.lineNo) || lineNos.has(line.parentLineNo ?? NaN));
+}
+
 /** What a dish and its extras (`rowLines`) still cost once the line discounts held on them are
  * taken off, never below zero. Whole-bill and set-menu discounts are not taken off. */
 export function heldLinesOwed(
@@ -97,10 +106,7 @@ export function heldLinesFree(
   lines: readonly TabLine[],
   discounts: readonly PendingDiscountView[],
 ): boolean {
-  const lineNos = new Set(dishes.map(({ lineNo }) => lineNo));
-  const rowLines = lines.filter(
-    (line) => dishes.includes(line) || lineNos.has(line.parentLineNo ?? -1),
-  );
+  const rowLines = withExtras(dishes, lines);
   return discountsTakeWhole(
     discounts,
     rowLines.map(({ id }) => id),
