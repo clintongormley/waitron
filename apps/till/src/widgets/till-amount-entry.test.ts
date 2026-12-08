@@ -258,3 +258,32 @@ it("leaves no screen drawing a typed amount without its styles", () => {
   }
   expect(missing).toEqual([]);
 });
+
+it("writes the field and the keypad's decimal mark in a given locale, and in the staff's without one", async () => {
+  setLocale("en");
+  const { el } = await mountWidget("div", {});
+  const draw = (locale?: string) => {
+    const entry = amountEntry({
+      name: "pays",
+      label: "You pay",
+      value: "80.5",
+      locale,
+      change() {},
+    });
+    render(html`${entry.field}${entry.pad}`, el);
+  };
+  const shown = async () => {
+    const field = el.querySelector("wt-price-input")!;
+    const pad = el.querySelector("till-numeric-pad")!;
+    await field.updateComplete;
+    await pad.updateComplete;
+    return [
+      field.shadowRoot!.querySelector("input")!.value,
+      pad.shadowRoot!.querySelector('[data-key="."] [aria-hidden="true"]')!.textContent,
+    ];
+  };
+  draw("ca");
+  expect(await shown()).toEqual(["80,50", ","]);
+  draw();
+  expect(await shown()).toEqual(["80.50", "."]);
+});
