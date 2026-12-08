@@ -60,6 +60,10 @@ export class TillFinishTableDialog extends LitElement {
       legend {
         font-weight: var(--wt-font-weight-bold);
       }
+      legend {
+        padding-inline: 0;
+        margin-block-end: var(--wt-space-2);
+      }
       fieldset {
         border: none;
         padding: 0;
@@ -348,20 +352,11 @@ export class TillFinishTableDialog extends LitElement {
     const serverField = this.refusalCleared ? null : this.refusalField;
     const invalidReason = this.attempted && this.#reason() === undefined;
     const invalidNote = this.attempted && this.#noteInvalid();
-    const invalidPreparation =
-      this.attempted && this.draft.choices.some((choice) => choice.preparationStarted === null);
     const disabled = this.#busy() || this.reasonsLoading || this.collectPending || !this.#valid();
     const collecting = this.#collecting();
     const cancelling = this.#busy() && !collecting;
     const title = t("finish_table.unserved").replace("{n}", () => quantityText(count));
-    const message = [
-      invalidReason || invalidNote || invalidPreparation || serverField !== null
-        ? t("form.fix_fields")
-        : "",
-      serverField === null && !this.refusalCleared ? this.refusal : "",
-    ]
-      .filter(Boolean)
-      .join(" ");
+    const message = serverField === null && !this.refusalCleared ? this.refusal : "";
     const content = html`<wt-full-screen-panel body-label=${title}>
       <section slot="header">
         <wt-top-bar
@@ -389,7 +384,9 @@ export class TillFinishTableDialog extends LitElement {
                       <span class="required" aria-hidden="true">*</span>
                     </legend>
                     <wt-segmented-control
+                      fill
                       hide-label
+                      required
                       .label=${t("cancel_item.preparation")}
                       .options=${[
                         { value: "yes", label: t("cancel_item.yes") },
@@ -404,7 +401,7 @@ export class TillFinishTableDialog extends LitElement {
                       )}
                       .error=${
                         this.attempted && choice?.preparationStarted === null
-                          ? t("cancel_item.preparation")
+                          ? t("finish_table.preparation_unanswered")
                           : ""
                       }
                       .disabled=${this.#busy() || this.confirmationLocked}

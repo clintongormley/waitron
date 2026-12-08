@@ -116,6 +116,18 @@ test.each([false, true])("paints contrast mode, inherit=%s", async (inherits) =>
   }
 });
 
+test("announces a required answer only when the radio group is required", async () => {
+  const el = await setup();
+  const radioGroup = group(el);
+  expect(radioGroup.getAttribute("aria-required")).toBeNull();
+  el.setAttribute("required", "");
+  await el.updateComplete;
+  expect(radioGroup.getAttribute("aria-required")).toBe("true");
+  el.removeAttribute("required");
+  await el.updateComplete;
+  expect(radioGroup.getAttribute("aria-required")).toBeNull();
+});
+
 test("presents one selected option and a single Tab stop in a named radio group", async () => {
   const el = await setup();
   expect(buttons(el).map((button) => button.textContent!.trim())).toEqual([

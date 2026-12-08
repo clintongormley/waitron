@@ -335,7 +335,7 @@ it("requires Other's note, marks a synthetic invalid submission, and sends the t
   const note = root(el).querySelector("wt-input")!;
   expect(note.required).toBe(true);
   expect(note.error).not.toBe("");
-  expect(root(el).querySelector("wt-form-actions")!.error).not.toBe("");
+  expect(root(el).querySelector("wt-form-actions")!.error).toBe("");
   expect(calls).toEqual([]);
   await note.updateComplete;
   await userEvent.fill(

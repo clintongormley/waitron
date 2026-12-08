@@ -567,6 +567,8 @@ activated again. Set `manual-activation` when opening a choice takes a read or c
 or when a committed choice closes the menu that holds the bar: the arrows only move focus, and the
 bar stops the committing click, so the menu's owner closes it and returns focus to its trigger. Use
 `focusOption(value)` to return focus to a choice after replacing its layout.
+Set `required` to announce that the group needs an answer. The screen supplies the visible
+required mark and decides when the form can submit.
 
 A `wt-row-actions` containing exactly one directly slotted button marked `data-action="delete"`
 uses its trigger as a trash button. Give that action a localized `aria-label` naming the row,

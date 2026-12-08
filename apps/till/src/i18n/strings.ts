@@ -95,6 +95,7 @@ export const en = {
 
   "finish_table.unserved": "{n} dishes not served",
   "finish_table.preparation_known": "Preparation started: {answer}",
+  "finish_table.preparation_unanswered": "Not answered",
   "finish_table.collect": "They'll collect it at the counter",
   "finish_table.free_refunded": "Given free: refunded with the paid dishes",
   "finish_table.free_kept": "Given free: no refund",
@@ -3149,6 +3150,7 @@ export const es: Record<StringKey, string> = {
 
   "finish_table.unserved": "{n} platos sin servir",
   "finish_table.preparation_known": "En preparación: {answer}",
+  "finish_table.preparation_unanswered": "Sin responder",
   "finish_table.collect": "Lo recogerán en el mostrador",
   "finish_table.free_refunded": "Por invitación: se devuelve con los platos pagados",
   "finish_table.free_kept": "Por invitación: no se devuelve dinero",

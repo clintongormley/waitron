@@ -8,6 +8,7 @@ import {
   segmentedButton,
 } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
+import { es } from "../i18n/strings.js";
 import type { UnservedDish } from "../api/finish-table-types.js";
 import "./finish-table-dialog.js";
 import type { TillFinishTableDialog } from "./finish-table-dialog.js";
@@ -90,15 +91,32 @@ for (const locale of ["en-GB", "es-ES"]) {
         );
         await expectNoA11yViolations(host);
         const confirm = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-confirm]")!;
+        await userEvent.keyboard("{Tab}");
         confirm.click();
         await el.updateComplete;
-        expect(root.querySelector("wt-form-actions")!.error).not.toBe("");
+        expect(root.querySelector("wt-form-actions")!.error).toBe("");
         await expectNoA11yViolations(host);
         const preparation = root.querySelector("wt-segmented-control")!;
         const question = page.getByRole("radiogroup", { name: t("cancel_item.preparation") });
+        await expect.element(question).toHaveAttribute("aria-required", "true");
         await expect.element(question).toHaveAttribute("aria-invalid", "true");
         const yes = segmentedButton(root, "wt-segmented-control", "yes")!;
         await expect.poll(() => preparation.shadowRoot!.activeElement).toBe(yes);
+        expect(yes.matches(":focus-visible")).toBe(true);
+        const groupBounds = preparation
+          .shadowRoot!.querySelector('[role="radiogroup"]')!
+          .getBoundingClientRect();
+        const message = preparation.shadowRoot!.querySelector("[data-error]")!;
+        expect(groupBounds.width).toBeCloseTo(preparation.getBoundingClientRect().width);
+        expect(message.getBoundingClientRect().top).toBeGreaterThanOrEqual(groupBounds.bottom);
+        const labelBottom = root.querySelector("legend")!.getBoundingClientRect().bottom;
+        const { outlineOffset, outlineWidth } = getComputedStyle(yes);
+        expect(groupBounds.top - labelBottom).toBeGreaterThan(
+          parseFloat(outlineOffset) + parseFloat(outlineWidth),
+        );
+        expect(message.textContent).toBe(
+          locale === "en-GB" ? "Not answered" : es["finish_table.preparation_unanswered"],
+        );
         await userEvent.click(
           page.elementLocator(segmentedButton(root, "wt-segmented-control", "no")!),
         );
@@ -142,11 +160,13 @@ for (const locale of ["en-GB", "es-ES"]) {
         });
         el.busy = true;
         await el.updateComplete;
+        await expect.element(page.elementLocator(yes)).toBeDisabled();
         await expectNoA11yViolations(host);
         el.busy = false;
         el.collectPending = true;
         el.confirmationLocked = true;
         await el.updateComplete;
+        await expect.element(page.elementLocator(yes)).toBeDisabled();
         expect(confirm.disabled).toBe(true);
         expect(
           root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-collect]")!.disabled,

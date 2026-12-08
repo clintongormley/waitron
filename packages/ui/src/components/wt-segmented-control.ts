@@ -200,6 +200,7 @@ export class WtSegmentedControl extends LitElement {
   @property({ attribute: false }) inheritedValue?: string;
   @property({ attribute: "inherited-suffix" }) inheritedSuffix = "";
   @property({ type: Boolean, reflect: true }) disabled = false;
+  @property({ type: Boolean }) required = false;
   @property() error = "";
   @property() hint = "";
   readonly #hintId = uniqueId("wt-segmented-hint");
@@ -379,6 +380,7 @@ export class WtSegmentedControl extends LitElement {
         aria-label=${this.label}
         aria-describedby=${describedBy || nothing}
         aria-invalid=${this.error ? "true" : nothing}
+        aria-required=${this.required ? "true" : nothing}
         @scroll=${this.scrollOverflow ? () => this.#showScrollCue(this.#group()) : nothing}
       >
         ${repeat(
