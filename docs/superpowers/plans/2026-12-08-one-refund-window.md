@@ -30,7 +30,7 @@ throwaway worktree, reported in §10. Line numbers are main `6b9c21aebf`.
 
 Yes. The owner asked for it after a dead end in #5501's Finish window, reviewed every path money
 takes back to a guest (twelve, two refund windows, different permissions for the same refund) and
-approved one model on 8 December (spec §0, O1–O17). This plan builds that model; it adds nothing
+approved one model on 8 December (spec §0, O1–O18). This plan builds that model; it adds nothing
 the spec does not ask for.
 
 ## 2. Global constraints
@@ -604,8 +604,8 @@ deletes that. An authority change in core: full review path, two Codex run-it se
 reopened. After Finish table, and for every earlier day's bill, that party is closed, and
 `guardParty` (`apps/server/src/parties.ts:483-494`) refuses a closed party: A1914's plan (§4) found
 such a bill "sits in the closed party with no table, where no till screen reaches it". So a new
-`guardBillParty(tx, partyId, command, { billId })` (`apps/server/src/reopened-party-guard.ts`, beside
-`parties.ts`, which has 2 lines spare) accepts a party that is not open when `billId` holds an open
+`guardReopenedBillParty(tx, partyId, command, { billId })` (`apps/server/src/reopened-party-guard.ts`, beside
+`parties.ts`, which has 2 lines spare; named so as not to clash with the existing `guardBillParty` at `apps/server/src/bill-actions.ts:98`) accepts a party that is not open when `billId` holds an open
 reopening, and is used only by the routes a reopened bill's screen calls: cancel a dish, discount,
 move a dish to another bill of the same party or a new bill in it, close, print, email. New dishes
 are refused on such a bill (Task 2b.6). A Counter order has no party and reopens too: the new reopen
@@ -723,7 +723,7 @@ inmutabilidad tests pass unedited; full review wave with two Codex run-it seats.
   `bill.closed_at_zero` when the latest version is a to-zero corrective (§6 D1);
   `authorization.not_permitted {permission: "sale.rectify"}`. Not `bill.not_at_table`: a Counter order
   reopens, and a bill in a closed party reopens in that party (§7).
-- Creates `apps/server/src/reopened-party-guard.ts` (`guardBillParty`, §7) and moves the cancel,
+- Creates `apps/server/src/reopened-party-guard.ts` (`guardReopenedBillParty`, §7) and moves the cancel,
   discount, dish-move, close, print and email routes' `guardParty` calls onto it.
 
 - [ ] **Step 1: failing tests**: reopening a placed bill and a settled bill (both today) by staff with
@@ -965,6 +965,7 @@ after 2a-iii, and 2b-ii (Tasks 2b.3, 2b.4, 2b.6), after 2b-i and 4a-i.
   on that bill, no `sale.refund` asked; Finish on a paid bill whose every dish is unserved → one
   to-zero corrective and the bill is not abandoned.
 - [ ] **Steps 2–5:** run → FAIL; implement; pass; commit `-s`.
+- **The Finish window's look (watcher, 8 Dec 16:40):** the owner asked for the whole cancel-items flow to be redrawn; lane B draws it as A1952, fitting O17 unchanged. This task builds the box side and the till's reading of the new answer as written; the Finish table dialog's look comes from A1952's approved frames, not from today's screen. PR 2b-ii's till part waits for those frames; if they are not approved when the box side is ready, the box side lands first with the till change in a follow-up.
 
 ### Task 2b.5: full invoices
 
@@ -1171,7 +1172,7 @@ Reopen bill on a receipt reopens the bill and opens it at its table when the bil
 current trading day and its party is still open; otherwise on the bill's own screen, by bill id: the
 table screen's bill view exactly as frames 2, 2b and 8 draw it, with the receipt number in place of
 the table name, no bill picker and no New order (Task 2b.6), every edit going through
-`guardBillParty` (§7). It is not A1914's Find a bill screen, which is a table picker. No frame draws
+`guardReopenedBillParty` (§7). It is not A1914's Find a bill screen, which is a table picker. No frame draws
 this header: lane P's frame for it is a dependency of 3-i (§5); the lane builds to that frame.
 
 The same rule decides where a bill recorded as an unpaid departure reopens once Task 3.8a (3-ii) has
