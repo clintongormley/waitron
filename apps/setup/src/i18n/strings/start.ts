@@ -25,10 +25,9 @@ export const startEn = {
   "emergency.use_authenticator": "Use an authenticator code",
   "emergency.sign_in": "Sign in",
   "emergency.invalid": "The email, password or code is incorrect.",
-  "emergency.permission":
-    "Your role does not allow you to start the venue on another machine. Sign in as someone else, or use the owner’s Cloud account.",
-  "emergency.expired": "Your sign-in has expired. Nothing was started. Sign in again.",
-  "emergency.throttled": "Too many sign-in attempts. Wait a minute, then try again.",
+  "emergency.permission": "Your role does not allow you to start the venue on another machine.",
+  "emergency.expired": "Your sign-in has expired. Nothing was started.",
+  "emergency.throttled": "Too many sign-in attempts.",
   "emergency.unavailable":
     "This copy could not be reached. Try again, or open the owner’s Cloud account.",
   "emergency.account": "Sign in to the owner’s Cloud account",
@@ -43,16 +42,11 @@ export const startEn = {
   "emergency.source_contact": "Cloud last heard from the old box at",
   "emergency.source_contact_unknown": "Cloud does not know when it last heard from the old box.",
   "emergency.status_unavailable": "Cloud status is unavailable.",
-  "emergency.status_source_recent":
-    "Cloud reported recent contact with the old box. Reload this page to check again.",
-  "emergency.status_setting_off":
-    "Emergency start is switched off. Open the owner’s Cloud account to turn it on.",
-  "emergency.status_level_inactive":
-    "Emergency start needs an active Connected plan. Check the plan in the Cloud account.",
-  "emergency.status_no_payment_method":
-    "Emergency start needs a payment method. Open the owner’s Cloud account to add one.",
-  "emergency.status_not_provisioned":
-    "Cloud cannot start this venue yet. Check availability in the Cloud account.",
+  "emergency.status_source_recent": "Cloud reported recent contact with the old box.",
+  "emergency.status_setting_off": "Emergency start is switched off.",
+  "emergency.status_level_inactive": "Emergency start needs an active Connected plan.",
+  "emergency.status_no_payment_method": "Emergency start needs a payment method.",
+  "emergency.status_not_provisioned": "Cloud cannot start this venue yet.",
   "emergency.status_state_not_ready": "Cloud could not check whether emergency start is available.",
   "emergency.check_status": "Check again",
 
@@ -253,10 +247,9 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "emergency.use_authenticator": "Usar un código del autenticador",
   "emergency.sign_in": "Iniciar sesión",
   "emergency.invalid": "El correo, la contraseña o el código son incorrectos.",
-  "emergency.permission":
-    "Tu rol no permite iniciar el local en otro servidor. Entra con otra cuenta o usa la cuenta del propietario en Cloud.",
-  "emergency.expired": "Tu sesión ha caducado. No se ha iniciado nada. Vuelve a iniciar sesión.",
-  "emergency.throttled": "Demasiados intentos de acceso. Espera un minuto y vuelve a intentarlo.",
+  "emergency.permission": "Tu rol no permite iniciar el local en otro servidor.",
+  "emergency.expired": "Tu sesión ha caducado. No se ha iniciado nada.",
+  "emergency.throttled": "Demasiados intentos de acceso.",
   "emergency.unavailable":
     "No se ha podido contactar con esta copia. Inténtalo de nuevo o abre la cuenta del propietario en Cloud.",
   "emergency.account": "Entrar en la cuenta del propietario en Cloud",
@@ -271,16 +264,11 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "emergency.source_contact": "Último contacto de Cloud con el servidor anterior:",
   "emergency.source_contact_unknown": "Se desconoce el último contacto con el servidor anterior.",
   "emergency.status_unavailable": "No se pudo consultar el estado en Cloud.",
-  "emergency.status_source_recent":
-    "Cloud detectó contacto reciente con el servidor anterior. Recarga la página para volver a comprobarlo.",
-  "emergency.status_setting_off":
-    "El arranque de emergencia está desactivado. Entra en la cuenta del propietario en Cloud para activarlo.",
-  "emergency.status_level_inactive":
-    "El arranque de emergencia necesita un plan Conectado activo. Consulta el plan en la cuenta de Cloud.",
-  "emergency.status_no_payment_method":
-    "El arranque de emergencia necesita un método de pago. Añádelo en la cuenta del propietario en Cloud.",
-  "emergency.status_not_provisioned":
-    "Cloud aún no puede iniciar este local. Consulta la disponibilidad en la cuenta de Cloud.",
+  "emergency.status_source_recent": "Cloud detectó contacto reciente con el servidor anterior.",
+  "emergency.status_setting_off": "El arranque de emergencia está desactivado.",
+  "emergency.status_level_inactive": "El arranque de emergencia necesita un plan Conectado activo.",
+  "emergency.status_no_payment_method": "El arranque de emergencia necesita un método de pago.",
+  "emergency.status_not_provisioned": "Cloud aún no puede iniciar este local.",
   "emergency.status_state_not_ready":
     "Cloud no pudo comprobar si el arranque de emergencia está disponible.",
   "emergency.check_status": "Volver a comprobar",
@@ -488,10 +476,9 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "emergency.use_authenticator": "Fes servir un codi de l’autenticador",
   "emergency.sign_in": "Inicia sessió",
   "emergency.invalid": "El correu electrònic, la contrasenya o el codi són incorrectes.",
-  "emergency.permission":
-    "El teu rol no et permet iniciar el local en un altre servidor. Inicia sessió amb un altre compte o fes servir el compte del propietari al Cloud.",
-  "emergency.expired": "La sessió ha caducat. No s’ha iniciat res. Torna a iniciar sessió.",
-  "emergency.throttled": "Massa intents d’iniciar sessió. Espera un minut i torna-ho a provar.",
+  "emergency.permission": "El teu rol no et permet iniciar el local en un altre servidor.",
+  "emergency.expired": "La sessió ha caducat. No s’ha iniciat res.",
+  "emergency.throttled": "Massa intents d’iniciar sessió.",
   "emergency.unavailable":
     "No s’ha pogut contactar amb la còpia. Torna-ho a provar o obre el compte del propietari al Cloud.",
   "emergency.account": "Inicia sessió al compte del propietari al Cloud",
@@ -508,15 +495,11 @@ export const startCa: Record<keyof typeof startEn, string> = {
     "El Cloud no sap quan va ser l’últim contacte amb el servidor anterior.",
   "emergency.status_unavailable": "No s’ha pogut consultar l’estat al Cloud.",
   "emergency.status_source_recent":
-    "El Cloud ha detectat un contacte recent amb el servidor anterior. Torna a carregar la pàgina i comprova-ho.",
-  "emergency.status_setting_off":
-    "L’arrencada d’emergència està desactivada. Activa-la des del compte del propietari al Cloud.",
-  "emergency.status_level_inactive":
-    "L’arrencada d’emergència necessita un pla Connectat actiu. Consulta el pla al compte del Cloud.",
-  "emergency.status_no_payment_method":
-    "L’arrencada d’emergència necessita un mètode de pagament. El pots afegir des del compte del propietari al Cloud.",
-  "emergency.status_not_provisioned":
-    "El Cloud encara no pot iniciar el local. Consulta’n la disponibilitat al compte del Cloud.",
+    "El Cloud ha detectat un contacte recent amb el servidor anterior.",
+  "emergency.status_setting_off": "L’arrencada d’emergència està desactivada.",
+  "emergency.status_level_inactive": "L’arrencada d’emergència necessita un pla Connectat actiu.",
+  "emergency.status_no_payment_method": "L’arrencada d’emergència necessita un mètode de pagament.",
+  "emergency.status_not_provisioned": "El Cloud encara no pot iniciar el local.",
   "emergency.status_state_not_ready":
     "El Cloud no ha pogut comprovar si l’arrencada d’emergència està disponible.",
   "emergency.check_status": "Torna-ho a comprovar",
