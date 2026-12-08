@@ -34,8 +34,10 @@ describe("content", () => {
     });
     expect(toggle.query(), "the icon row exposes a named toggle").not.toBeNull();
     await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(toggle.element().textContent?.trim()).toBe("");
+    expect(el.shadowRoot!.querySelector('[slot="heading"]')!.textContent?.trim()).toBe("");
     expect(page.getByRole("listitem").all()).toHaveLength(0);
+    await userEvent.hover(toggle.element());
+    expect(getComputedStyle(toggle.element()).backgroundColor).toBe("rgba(0, 0, 0, 0)");
 
     await toggle.click();
     await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
@@ -50,6 +52,27 @@ describe("content", () => {
     await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
     await userEvent.keyboard(" ");
     await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("retains an unrecognised allergen name after the known names", async () => {
+    const el = (await mount("<wt-dish-facts></wt-dish-facts>")) as WtDishFacts;
+    el.nutrition = {
+      allergens: { "example-allergen": {}, milk: {} },
+      diets: [],
+      locale: "en",
+      contains: "Contains",
+      dietary: "Dietary",
+    };
+    await el.updateComplete;
+    const toggle = page.getByRole("button", { name: "Milk example-allergen" });
+    expect(toggle.query()).not.toBeNull();
+    await toggle.click();
+    expect(
+      page
+        .getByRole("listitem")
+        .all()
+        .map((row) => row.element().textContent?.trim()),
+    ).toEqual(["Milk", "example-allergen"]);
   });
 
   it("keeps the glyph and its round chip at their own sizes when the icon row wraps", async () => {

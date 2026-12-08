@@ -767,7 +767,7 @@ en un plato enviado y aún no servido, marcado para un comensal con esa alergia;
 normal no imprime ninguno.
 
 Para consultar los alérgenos y las etiquetas dietéticas de un plato enviado, toca su fila, pulsa
-**Más** (⋮) y abre la flecha junto a los iconos. Un plato en espera muestra lo que está publicado
+**Más** (⋮) y toca la fila de iconos. Un plato en espera muestra lo que está publicado
 ahora hasta que lo liberas.
 
 Cada plato al peso va en su propia línea y pasa entero a otra cuenta. Para una medida como un
@@ -778,8 +778,8 @@ sirve toda la cantidad.
 
 En una mesa o en el mostrador puedes añadir hasta 99 porciones de un mismo plato cada vez.
 
-En una mesa, toca un plato nuevo del pedido para abrirlo en su sitio. Toca la flecha junto a
-los iconos para leer los nombres de los alérgenos y las etiquetas dietéticas. Usa − y + para
+En una mesa, toca un plato nuevo del pedido para abrirlo en su sitio. Toca la fila de iconos
+para leer los nombres de los alérgenos y las etiquetas dietéticas. Usa − y + para
 cambiar la cantidad. **Opciones** abre la pantalla del plato con lo que se eligió, y **Nota** la abre en su nota. Con 1, − es una papelera que quita el
 plato. Vuelve a tocarlo para cerrarlo. Un plato al peso, o de un menú, no tiene − ni +: usa
 **Opciones**. Para quitar platos, mantén pulsado uno para elegirlo, toca los demás y luego la papelera del pie, o arrastra un plato a la

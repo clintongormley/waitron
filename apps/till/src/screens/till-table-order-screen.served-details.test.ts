@@ -102,6 +102,11 @@ it.each([
 it.each([
   { allergens: { eggs: {} }, status: undefined, names: ["Eggs", "Milk"] },
   { allergens: null, status: "Allergens not yet reviewed", names: ["Milk"] },
+  {
+    allergens: undefined,
+    status: "The declaration was not recorded when this dish was sent.",
+    names: ["Milk"],
+  },
 ] as const)(
   "shows each extra's recorded allergens with dish review wording $status",
   async ({ allergens, status, names }) => {
@@ -122,7 +127,7 @@ it.each([
           {
             ...recorded,
             sentAt: "2026-09-28T20:00:00Z",
-            nutrition: { allergens, dietaryDeclarations: [] },
+            nutrition: allergens === undefined ? undefined : { allergens, dietaryDeclarations: [] },
             servedAt: "2026-09-28T20:05:00Z",
             servedQuantity: "2.000",
           },
@@ -135,7 +140,9 @@ it.each([
     expect(facts.textContent!.replace(/\s+/g, " ")).toContain(
       "Recorded olives ×2 (Note: Extra note)",
     );
-    expect(facts.querySelector('[slot="nutrition-status"]')?.textContent).toBe(status);
+    const message = facts.querySelector('[slot="nutrition-status"]');
+    expect(message?.textContent).toBe(status);
+    if (status !== undefined) expect(message?.checkVisibility()).toBe(true);
     expect(
       [...facts.shadowRoot!.querySelectorAll('wt-icon[role="img"]')].map((icon) =>
         icon.getAttribute("aria-label"),

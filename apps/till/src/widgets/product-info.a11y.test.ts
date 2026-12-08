@@ -23,6 +23,25 @@ const base: TillProduct = {
 };
 
 describe.each(["light", "dark"] as Theme[])("product information in %s", (theme) => {
+  it("keeps the window and chevron the same width and position when names open", async () => {
+    const product: TillProduct = {
+      ...base,
+      allergens: { gluten: { kinds: ["wheat", "barley", "kamut"] }, milk: {} },
+    };
+    const { el } = await mountWidget<TillProductInfo>("till-product-info", { product }, theme);
+    const dialog = el.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+    await vi.waitFor(() => expect(dialog.open).toBe(true));
+    const toggle = page
+      .elementLocator(el)
+      .getByRole("button", { name: /Cereals containing gluten/ });
+    const width = dialog.getBoundingClientRect().width;
+    const edge = toggle.element().getBoundingClientRect().right;
+    await toggle.click();
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(dialog.getBoundingClientRect().width).toBe(width);
+    expect(toggle.element().getBoundingClientRect().right).toBeCloseTo(edge);
+  });
+
   it.each([
     { state: "unreviewed", allergens: null, dietaryDeclarations: [] },
     { state: "reviewed empty", allergens: {}, dietaryDeclarations: [] },

@@ -1,14 +1,8 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import {
-  ALLERGEN_CODES,
-  allergenLabel,
-  dietName,
-  type DietaryLabel,
-  type ProductAllergens,
-} from "@waitron/shared";
+import { dietName, type DietaryLabel, type ProductAllergens } from "@waitron/shared";
 import { baseStyles } from "../base-styles.js";
-import { NUTRITION_ICONS } from "../nutrition-icons.js";
+import { allergenIcons, NUTRITION_ICONS } from "../nutrition-icons.js";
 import { registerIcons } from "./wt-icon.js";
 import "./wt-disclosure.js";
 import {
@@ -111,15 +105,28 @@ export class WtDishFacts extends LitElement {
       }
       ::slotted([slot="nutrition-status"]) {
         margin: 0 var(--wt-menu-row-padding-start) var(--wt-space-2);
-        font-size: var(--wt-font-size-md);
+        font-size: inherit;
       }
       wt-disclosure {
         margin: 0 var(--wt-menu-row-padding-start) var(--wt-space-3);
+        font-size: inherit;
       }
       wt-disclosure::part(section),
       wt-disclosure::part(header),
       wt-disclosure::part(body) {
         padding: 0;
+      }
+      wt-disclosure::part(header) {
+        background: transparent;
+        border-radius: var(--wt-radius-md);
+      }
+      wt-disclosure::part(header):focus-visible {
+        outline-offset: var(--wt-focus-offset);
+      }
+      wt-disclosure::part(chevron) {
+        color: var(--wt-color-text);
+        width: var(--wt-space-4);
+        height: var(--wt-space-4);
       }
       .chips {
         display: flex;
@@ -194,12 +201,7 @@ export class WtDishFacts extends LitElement {
   }
 
   private renderNutrition({ allergens, diets, locale, contains, dietary }: DishNutrition) {
-    const allergenItems = ALLERGEN_CODES.flatMap((code) => {
-      const declaration = allergens[code];
-      return declaration === undefined
-        ? []
-        : [{ icon: `allergen-${code}`, name: allergenLabel(code, declaration, locale) }];
-    });
+    const allergenItems = allergenIcons(allergens, locale);
     const dietItems = diets.map((label) => ({
       icon: `diet-${label}`,
       name: dietName(label, locale),

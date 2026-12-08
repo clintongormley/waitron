@@ -1,6 +1,6 @@
 import { css, html, nothing } from "lit";
-import { NUTRITION_ICONS, registerIcons, type WtIconSize } from "@waitron/ui";
-import { type DietaryLabel, type ProductAllergens, allergenLabel, dietName } from "@waitron/shared";
+import { allergenIcons, NUTRITION_ICONS, registerIcons, type WtIconSize } from "@waitron/ui";
+import { type DietaryLabel, type ProductAllergens, dietName } from "@waitron/shared";
 import { currentLocale } from "../i18n/t.js";
 
 registerIcons(NUTRITION_ICONS);
@@ -16,11 +16,11 @@ export function nutritionIcons(
   { size = "md" }: { size?: WtIconSize } = {},
 ) {
   if (allergens == null) return nothing;
-  const codes = Object.keys(allergens).sort();
-  if (codes.length === 0 && labels.length === 0) return nothing;
   const locale = currentLocale();
+  const items = allergenIcons(allergens, locale);
+  if (items.length === 0 && labels.length === 0) return nothing;
   return html`<span class="nutrition-icons">
-    ${codes.map((code) => namedIcon(`allergen-${code}`, allergenLabel(code, allergens[code]!, locale), size))}
+    ${items.map(({ icon, name }) => namedIcon(icon, name, size))}
     ${labels.map((label) => namedIcon(`diet-${label}`, dietName(label, locale), size))}
   </span>`;
 }

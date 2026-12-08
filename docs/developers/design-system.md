@@ -754,10 +754,12 @@ What each element sends, and what its code does not show at a glance:
   `{ reason: "escape" | "backdrop" | "swipe" | "close" }`; `wt-step-sheet-back` — `{}`; both bubble and
   compose. `name-detail` is read after `heading` in the dialog's name, for a title the page draws in
   the rows.
-- `wt-dish-facts` takes the dish name in `heading`, with optional `caption` and `price`. Set
+- `wt-dish-facts` takes the dish name in `heading`, with optional `caption` and `price`. The built-in
+  `title` attribute draws a browser tooltip. Set
   `nutrition` with `allergens`, `diets`, `locale` and the translated `contains` and `dietary`
   headings. The icon row opens the names. Put review or recording wording in `nutrition-status`
-  and a guest allergy tag in `pills` so they stay visible while the names are closed.
+  and a guest allergy tag in `pills` so they stay visible while the names are closed. Place plain
+  elements directly in `pills` to get the pill styling.
 - `wt-answer-row`: `current` sets `aria-current`, not `aria-pressed`. Native `click`. `opens` is reflected as an attribute and draws the `chevron` on a bordered surface.
 - `wt-count-row`: it shows only the `value` its page sets. `error` marks the host `aria-invalid`, so
   `focusFirstInvalid` finds it. `wt-count-change` — `{ value }`; the stepper's own `wt-change` is

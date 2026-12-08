@@ -747,8 +747,8 @@ Escribe el nombre de un plato en **Buscar en la carta**. Pulsa **✕** o la tecl
 Pulsa el icono **Filtros** junto a **Buscar en la carta** para limitar los platos por dieta o alérgeno. El número
 indica cuántos filtros están activos.
 
-Mantén pulsado el botón de un producto para abrir su ventana de información. Toca la flecha
-junto a los iconos para leer los nombres de los alérgenos y las etiquetas dietéticas, incluidos
+Mantén pulsado el botón de un producto para abrir su ventana de información. Toca la fila de iconos
+para leer los nombres de los alérgenos y las etiquetas dietéticas, incluidos
 los tipos de cereales o frutos de cáscara. La ventana indica si el plato está sin revisar.
 Elige **Añadir al pedido** para seleccionar el plato, o **Cerrar** para volver sin añadirlo.
 
@@ -760,8 +760,8 @@ elegir los extras de un plato, cada extra muestra sus propios alérgenos antes d
 añadirlo. Un extra sin revisar no muestra ninguno, lo que no establece que sea apto. La caja no
 tiene una pantalla de Alérgenos aparte ni una hoja de alérgenos impresa.
 
-Toca un plato enviado, pulsa **Más** (⋮) al final de su fila y abre la flecha junto a los iconos de
-alérgenos y dietas. Esas declaraciones describen el plato cuando lo enviaste, aunque después se
+Toca un plato enviado, pulsa **Más** (⋮) al final de su fila y toca la fila de iconos
+de alérgenos y dietas. Esas declaraciones describen el plato cuando lo enviaste, aunque después se
 publique una corrección. Los platos en espera
 muestran lo que está publicado ahora hasta que los liberas. Usa la información actual de
 la estación para preparar la comida.

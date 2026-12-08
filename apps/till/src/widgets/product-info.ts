@@ -7,13 +7,14 @@ import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { trackDialog } from "./track-dialog.js";
 import { descriptionFor } from "./dish-format.js";
+import { dishDetailsWindowStyles } from "./dish-details-window-styles.js";
 import { lastOrdersNote, lastOrdersNoteStyles } from "./last-orders-line.js";
 import { productName } from "./product-name.js";
 import { hasSomethingToSell } from "./product-pick.js";
 import { type DishNutrition } from "@waitron/ui/src/components/wt-dish-facts.js";
 import "@waitron/ui/src/components/wt-dish-facts.js";
 
-export function dishFacts(product: TillProduct, contains = t("allergens.contains")) {
+export function dishFacts(product: TillProduct) {
   const { allergens } = product;
   const description = descriptionFor(product.description ?? {}, "").trim();
   const status =
@@ -28,7 +29,7 @@ export function dishFacts(product: TillProduct, contains = t("allergens.contains
         allergens: allergens ?? {},
         diets: nutritionDietLabels(product.diet, product.dietaryDeclarations),
         locale: currentLocale(),
-        contains,
+        contains: t("allergens.contains"),
         dietary: t("product_info.dietary"),
       } satisfies DishNutrition
     }
@@ -47,6 +48,7 @@ export class TillProductInfo extends LitElement {
   }
   static override styles = [
     baseStyles,
+    dishDetailsWindowStyles,
     lastOrdersNoteStyles,
     css`
       wt-dish-facts {
@@ -73,6 +75,7 @@ export class TillProductInfo extends LitElement {
   override render() {
     const product = this.product;
     return html`<wt-dialog
+      data-product-info
       ${trackDialog()}
       .open=${true}
       .heading=${productName(product)}
