@@ -203,10 +203,15 @@ export function correctionBaseAtRate(
     subtractDecimal(addDecimal(original.base, original.tax), cumulativeGross),
     leftBase,
   );
-  if (vatSignRefused(leftBase, leftTax, rate))
-    cumulativeBase = isZeroDecimal(leftBase)
+  if (vatSignRefused(leftBase, leftTax, rate)) {
+    const moved = isZeroDecimal(leftBase)
       ? subtractDecimal(cumulativeBase, CENT)
       : addDecimal(cumulativeBase, CENT);
+    // A stored pair with no cent to move keeps the usual split rather than refusing the give-back.
+    const base = subtractDecimal(moved, prior.base);
+    if (compareDecimal(base, ZERO) >= 0 && compareDecimal(base, gross) <= 0)
+      cumulativeBase = moved;
+  }
   return subtractDecimal(cumulativeBase, prior.base);
 }
 

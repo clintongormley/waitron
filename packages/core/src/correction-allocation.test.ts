@@ -654,6 +654,20 @@ describe("what a correction leaves at a rate", () => {
     });
   });
 
+  it("keeps the usual split when the invoice holds no VAT cent to move", () => {
+    expect(leaves(smallBill("4", "0.15", "0.15", 1), "0.01")).toEqual({
+      taken: ["0.01", "0.00"],
+      left: ["0.14", "0.00"],
+    });
+  });
+
+  it("keeps the usual split when the invoice holds no base cent to move", () => {
+    expect(leaves(smallBill("21", "0.02", "0.00", 1), "0.01")).toEqual({
+      taken: ["0.00", "0.01"],
+      left: ["0.00", "0.01"],
+    });
+  });
+
   it("reads what is left after an advance taken off at the same rate", () => {
     const history = smallBill("10", "37.00", "33.64", 1);
     history.consumed.push(part("dish", "10", "10.00", "9.09", "0.91"));
