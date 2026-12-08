@@ -228,8 +228,9 @@ export class WtCombobox extends LitElement {
         box-shadow: var(--wt-shadow-1);
       }
 
-      /* Outside contrast themes, the primary border takes the place of an outer ring. */
-      .search:focus-visible {
+      /* Outside contrast themes, the search's primary border and the list's active row mark focus. */
+      .search:focus-visible,
+      .list:focus-visible {
         outline: none;
       }
 
@@ -242,6 +243,11 @@ export class WtCombobox extends LitElement {
         .search:focus-visible {
           outline: var(--wt-field-line-width-active) solid Highlight;
           outline-offset: var(--wt-focus-offset);
+        }
+
+        .list:focus-visible {
+          outline: var(--wt-focus-ring);
+          outline-offset: calc(-1 * var(--wt-focus-offset));
         }
       }
 
@@ -269,18 +275,6 @@ export class WtCombobox extends LitElement {
         scroll-padding-block: var(--wt-space-1);
         max-height: min(60vh, calc(var(--wt-dropdown-row-height) * 6));
         overflow-y: auto;
-      }
-
-      /* The open field and the active row already mark focus; a ring here doubles the panel's edge. */
-      .list:focus-visible {
-        outline: none;
-      }
-
-      @media (forced-colors: active) {
-        .list:focus-visible {
-          outline: var(--wt-focus-ring);
-          outline-offset: calc(-1 * var(--wt-focus-offset));
-        }
       }
 
       .group-heading {

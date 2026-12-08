@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanup, host, mount, mountInShadowRoot } from "../test-helpers.js";
+import { cleanup, emulateForcedColours, host, mount, mountInShadowRoot } from "../test-helpers.js";
 import "./wt-combobox.js";
 import {
   DROPDOWN_ICONS,
@@ -200,6 +200,23 @@ test("a list opened from the keyboard draws no ring of its own inside the panel'
   expect(getComputedStyle(list).outlineStyle).toBe("none");
   const active = el.shadowRoot!.querySelector<HTMLElement>(".option.active")!;
   expect(getComputedStyle(active).outlineStyle).not.toBe("none");
+});
+
+test("a list opened from the keyboard keeps its ring in a contrast theme", async () => {
+  await emulateForcedColours("active");
+  try {
+    const el = await mountWith('<wt-combobox label="Printer" search="never"></wt-combobox>', [
+      { value: "bar", label: "Bar printer" },
+      { value: "office", label: "Office printer" },
+    ]);
+    el.shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!.focus();
+    await userEvent.keyboard("{ArrowDown}");
+    const list = listbox(el);
+    expect(list.matches(":focus-visible")).toBe(true);
+    expect(getComputedStyle(list).outlineStyle).not.toBe("none");
+  } finally {
+    await emulateForcedColours(null);
+  }
 });
 
 test("closed typeahead and equal-ranked search use the label order", async () => {
