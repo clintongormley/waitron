@@ -621,5 +621,122 @@ describe("answering the sheet", () => {
         expect.anything(),
       );
     });
+
+    /** An open Counter order whose Pay is refused over its €10.00 off the bill; then Give a
+     * different discount on it. */
+    async function counterGiveDifferent() {
+      const product = {
+        id: "meal",
+        menuItemId: "offer-meal",
+        menuId: "cat-default",
+        name: "Lunch",
+        pricingUnit: "each" as const,
+        unitPrice: "30.00",
+        category: null,
+        allergens: null,
+      };
+      let id = "";
+      const api = stubApi({
+        parkOrder: vi.fn(async (request: { id: string }) => {
+          id = request.id;
+          return { id, orderNumber: 7 };
+        }),
+        retrieveWorkingOrder: vi.fn(async () => ({
+          zoneId: null,
+          id,
+          orderNumber: 7,
+          revision: 0,
+          label: null,
+          expectedEdit: null,
+          discounts: [heldTooBig],
+          kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+          lines: [
+            { workingOrderLineId: "dish-1", menuItemId: "offer-meal", quantity: "1.000", product },
+          ],
+        })),
+        getTabLines: vi.fn().mockResolvedValue({
+          revision: 0,
+          lines: [line({ id: "dish-1", lineNo: 1, name: "Lunch", unitPriceGross: "30.00" })],
+        }),
+        getBillBalance: vi.fn(async () =>
+          balanceOf({ workingOrderId: id, total: "30.00", outstanding: "30.00" }),
+        ),
+        previewBillPayment: vi.fn().mockRejectedValue(refused(tooBig)),
+        listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
+        previewAdjustment: vi.fn().mockResolvedValue({
+          reduction: "3.00",
+          nominalValue: "3.00",
+          billTotal: { before: "30.00", after: "27.00" },
+          needsApproval: null,
+          lines: [],
+        }),
+        applyAdjustment: vi.fn().mockResolvedValue({
+          adjustmentIds: ["a-1"],
+          revision: 1,
+          party: { id: "v1", revision: 4 },
+        }),
+      });
+      const { el } = await mountWidget<TillApp>("till-app", { api });
+      await flush(el);
+      emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
+      await flush(el);
+      const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
+      counter.store.addProduct(product, "1");
+      await flush(el);
+      const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
+      await tender.updateComplete;
+      tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
+      await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
+      const replace = () => inSheet(el, '[data-discount-check="d-eur"] [data-check-replace]')[0]!;
+      replace().focus();
+      replace().click();
+      await flush(el);
+      const comp = el.shadowRoot!.querySelector<TillDiscountSheet>("till-discount-sheet");
+      return { api, el, comp, id, replace };
+    }
+
+    it("on an open Counter order: the Discount sheet, with replacesDiscountId in the preview and the save", async () => {
+      const { api, el, comp, id } = await counterGiveDifferent();
+
+      expect(comp, "the Discount sheet").not.toBeNull();
+      expect(el.shadowRoot!.querySelector("till-adjustment-dialog")).toBeNull();
+      expect(comp!.target).toMatchObject({ lineId: null });
+      emit(comp!, "adjust-preview", {
+        action: "discount_percent",
+        percentBp: 1000,
+        reasonId: "r-1",
+        note: null,
+      });
+      await flush(el);
+      expect(api.previewAdjustment).toHaveBeenCalledExactlyOnceWith(
+        id,
+        expect.objectContaining({ lineId: null, replacesDiscountId: "d-eur" }),
+      );
+      emit(comp!, "adjust-confirm");
+      await flush(el, 6);
+      expect(api.applyAdjustment).toHaveBeenCalledExactlyOnceWith(
+        id,
+        expect.objectContaining({ lineId: null, replacesDiscountId: "d-eur" }),
+        expect.anything(),
+      );
+    });
+
+    it("on an open Counter order, Escape closes the Discount sheet, saving nothing, and the check opens again with focus on the Give a different discount used", async () => {
+      const { api, el, comp, replace } = await counterGiveDifferent();
+      expect(comp, "the Discount sheet").not.toBeNull();
+      await comp!.updateComplete;
+      await userEvent.keyboard("{Escape}");
+      await flush(el, 6);
+
+      expect(el.shadowRoot!.querySelector("till-discount-sheet")).toBeNull();
+      expect(api.applyAdjustment).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
+      await vi.waitFor(() =>
+        expect(
+          composedContains(replace(), deepActiveElement()),
+          "the reopened Give a different discount has focus",
+        ).toBe(true),
+      );
+    });
   });
 });

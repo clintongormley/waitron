@@ -224,6 +224,10 @@ PR 6b. The first step, with no Back, is headed Discount over a title naming the 
 names it) or the set menu; a set menu is named without a count; How much draws only the kinds the
 reason allows, and no kinds row when it allows one (DESIGN.md, Choosing one, owner 2026-12-08).
 
+**2026-12-08 (A1762 PR 6b-1):** on the Counter, a basket dish's or extra's Discount…, Discount the
+bill and Give a different discount open this sheet; an extra's Cancel keeps the adjustment window
+until 6b-2.
+
 ### 4. Change… takes the dish back to New order (owner)
 
 Phone 1 dropped "Change dish" for sent dishes. Reading the code afterwards: today's Change dish edits
