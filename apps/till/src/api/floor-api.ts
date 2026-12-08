@@ -326,10 +326,7 @@ export interface TableState {
   /** The oldest dish in `timingBand`, when it is warmer than fresh. */
   waitingSince?: string;
   waitingStationName?: string;
-  /**
-   * The table's next imminent `booked` reservation today, or `null`. Only `time` (venue-local "HH:MM")
-   * is projected, so the party size and contact name are deliberately kept off every till device.
-   */
+  /** The next booked reservation on this table today. The Floor snapshot carries no guest details. */
   nextReservation: { time: string; due?: true } | null;
   /** `null` when the table has no today's row. */
   today: TableToday | null;

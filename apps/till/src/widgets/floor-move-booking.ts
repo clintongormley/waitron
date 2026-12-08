@@ -208,11 +208,15 @@ export class FloorBookingMove {
           const hint =
             reserved === undefined
               ? t("floor.free")
-              : fill(t("floor.booking_target_booked"), {
-                  time: reserved.time,
-                  name: reserved.name,
-                  guests: String(reserved.partySize),
-                });
+              : [
+                  fill(t("seat.booked_for"), { time: reserved.time }),
+                  reserved.name,
+                  countText(
+                    reserved.partySize,
+                    "seat.booking_guests_many",
+                    "seat.booking_guests_one",
+                  ),
+                ].join(" · ");
           return tableChoice(table, hint, () => void this.#read(move, table));
         },
       )}${

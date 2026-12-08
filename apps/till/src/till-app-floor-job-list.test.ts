@@ -698,7 +698,10 @@ it("moves a due booking from Other jobs without opening the order", async () => 
   const picker = page.getByRole("dialog", { name: "Choose a table" });
   await expect.element(picker, { timeout: 2000 }).toBeVisible();
   await expect.element(page.getByText("Garcia · 4 guests"), { timeout: 2000 }).toBeVisible();
-  const target = page.getByRole("button", { name: "9 Booked 18:30 · Miller, 2", exact: true });
+  const target = page.getByRole("button", {
+    name: "9 Booked for 18:30 · Miller · 2 guests",
+    exact: true,
+  });
   await expect.element(target, { timeout: 2000 }).toBeVisible();
   await expect.element(page.getByRole("button", { name: "8 Free", exact: true })).toBeVisible();
   const choice = target.element();
