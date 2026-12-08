@@ -1,0 +1,55 @@
+import type { StringKey } from "../strings.js";
+import { catalanSignInAndShell } from "./sign-in-shell.js";
+
+const taxFiling = "Enviament fiscal";
+
+export const catalanAlerts = {
+  "alerts.title": catalanSignInAndShell["alerts.bell"],
+  "alerts.none": "No hi ha res que requereixi atenció.",
+  "alerts.see_all": "Mostra tots els avisos",
+  "alerts.mark_handled": "Marca com a resolt",
+  "alerts.tab_open": "Oberts",
+  "alerts.tab_handled": "Resolts",
+  "alerts.col_alert": "Avís",
+  "alerts.col_area": "Àrea",
+  "alerts.col_since": "Des de",
+  "alerts.col_handled": "Resolt",
+  "alerts.col_actions": "Accions",
+  "alerts.search_open": "Cerca avisos oberts",
+  "alerts.search_handled": "Cerca avisos resolts",
+  "alerts.filter_area_all": "Qualsevol àrea",
+  "alerts.handled_by": "{time} per {person}",
+  "alerts.someone": "algú",
+  "alerts.loading": "S’estan carregant els avisos…",
+  "alerts.no_handled": "No s’ha resolt cap avís en els últims 30 dies.",
+  "alerts.no_access": "No tens accés a cap avís.",
+  "alerts.load_error": "No s’han pogut carregar els avisos.",
+  "alerts.severity.error": "Problema",
+  "alerts.severity.warning": "Advertiment",
+  "alerts.severity.notice": "Informació",
+  "alerts.area.fiscal": taxFiling,
+  "alerts.area.payments": "Pagaments amb targeta",
+  "alerts.area.bills": "Comptes",
+  "alerts.area.diagnostics": catalanSignInAndShell["nav.group.configuration"],
+  "alerts.area.backup": catalanSignInAndShell["nav.backup"],
+  "alerts.area.printing": "Impressió",
+  "alerts.area.drawers": "Calaixos d’efectiu",
+  "alerts.area.devices": catalanSignInAndShell["nav.devices"],
+  "alerts.area.card_reader": catalanSignInAndShell["nav.payments"],
+  "alerts.area.kitchen": "Estacions",
+  "alerts.area.invoice_delivery": "Enviament de factures",
+  "alerts.area.content": catalanSignInAndShell["nav.translations"],
+  "alerts.area.box": "Servidor",
+  "source.dashboard": catalanSignInAndShell["demo_bar.dashboard"],
+  "source.fiscal_filing": taxFiling,
+  "source.payment_check": "Comprovació de pagaments",
+  "source.kitchen_timer": "Temporitzador d’estació",
+  "source.handover_return": "Retorn del servidor anterior",
+  "source.backup": catalanSignInAndShell["nav.backup"],
+} satisfies Partial<Record<StringKey, string>>;
+
+export const valencianAlerts = {
+  "alerts.none": "No hi ha res que requerisca atenció.",
+  "alerts.search_open": "Busca avisos oberts",
+  "alerts.search_handled": "Busca avisos resolts",
+} satisfies Partial<Record<keyof typeof catalanAlerts, string>>;

@@ -156,6 +156,7 @@ export const catalanSignInAndShell = {
   "about.foot": "Waitron {version} · Declaración responsable",
   "alerts.bell": "Avisos",
   "alerts.bell_count": "Avisos, {count} oberts",
+  "alerts.bell_count_one": "Avisos, 1 obert",
   "alerts.go_to": "Ves a {screen}",
   "alerts.toast_many": "{count} avisos nous",
   "content_languages.load_error": "No s’han pogut carregar els idiomes.",

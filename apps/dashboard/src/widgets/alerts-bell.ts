@@ -243,8 +243,8 @@ export class AlertsBell extends LitElement {
   override render(): TemplateResult {
     const count = this.alerts.length;
     const readError = this.readError;
-    const label =
-      count === 0 ? t("alerts.bell") : t("alerts.bell_count").replace("{count}", String(count));
+    const countKey = count === 1 ? "alerts.bell_count_one" : "alerts.bell_count";
+    const label = count === 0 ? t("alerts.bell") : t(countKey).replace("{count}", String(count));
     return html`<wt-row-actions
       panel
       icon="bell"

@@ -78,6 +78,31 @@ afterEach(() => {
 });
 
 describe("dashboard-alerts-screen", () => {
+  it.each([
+    ["ca-ES", "Cerca avisos oberts"],
+    ["ca-ES-valencia", "Busca avisos oberts"],
+  ])("localises the open Alerts list in %s", async (locale, search) => {
+    setLocale(locale);
+    const alert: AlertView = { ...ongoing, severity: "notice" };
+    const listAlerts = vi.fn().mockResolvedValue({ visible: true, alerts: [alert] });
+    const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {
+      api: stubApi({ listAlerts }),
+    });
+    await flush(el);
+
+    const tabs = el.shadowRoot!.querySelector("wt-tabs")!.shadowRoot!;
+    expect
+      .soft(
+        [...tabs.querySelectorAll<HTMLButtonElement>('[role="tab"]')].map((tab) => tab.innerText),
+      )
+      .toEqual(["Oberts", "Resolts"]);
+    const table = el.shadowRoot!.querySelector("[data-test=open-alerts-table]")!.shadowRoot!;
+    expect.soft(tableSearchInput(table).placeholder).toBe(search);
+    const row = rows(el, "open-alerts-table")[0]!;
+    expect.soft(row.textContent).toContain("Informació");
+    expect(row.querySelector('[part="alert-area"]')!.textContent).toBe("Còpies de seguretat");
+  });
+
   it("shows open alerts on the Open tab, with wording, and records the tab in the URL", async () => {
     const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api: stubApi() });
     await flush(el);

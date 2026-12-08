@@ -7,6 +7,7 @@ export const GENERIC_ERROR = {
 export const GENERIC_ALERT = {
   en: "Something needs attention",
   es: "Algo requiere atención",
+  "ca-ES": "Alguna cosa requereix atenció",
 };
 
 export const TABLE_NO_MATCHES = {

@@ -1,3 +1,4 @@
+import { catalanAlerts, valencianAlerts } from "./strings/alerts.js";
 import { catalanCardReaders, valencianCardReaders } from "./strings/card-readers.js";
 import { catalanDiagnostics, valencianDiagnostics } from "./strings/diagnostics.js";
 import { catalanInvoices, valencianInvoices } from "./strings/invoices.js";
@@ -1467,6 +1468,7 @@ export const en = {
   "nav.no_matches": "No pages match.",
   "alerts.bell": "Alerts",
   "alerts.bell_count": "Alerts, {count} open",
+  "alerts.bell_count_one": "Alerts, 1 open",
   "alerts.title": "Alerts",
   "alerts.none": "Nothing needs attention.",
   "alerts.see_all": "See all alerts",
@@ -7002,6 +7004,7 @@ export const es: Record<StringKey, string> = {
   "venue_privacy.notice_url_help_guide": "Plantillas de avisos de privacidad",
   "alerts.bell": "Avisos",
   "alerts.bell_count": "Avisos, {count} abiertos",
+  "alerts.bell_count_one": "Avisos, 1 abierto",
   "alerts.title": "Avisos",
   "alerts.none": "No hay nada que requiera atención.",
   "alerts.see_all": "Ver todos los avisos",
@@ -10897,6 +10900,7 @@ export const regionalDashboardCatalogues = {
     ...catalanInvoices,
     ...catalanCardReaders,
     ...catalanDiagnostics,
+    ...catalanAlerts,
   },
   "ca-ES-valencia": {
     ...valencianSignInAndShell,
@@ -10924,6 +10928,7 @@ export const regionalDashboardCatalogues = {
     ...valencianInvoices,
     ...valencianCardReaders,
     ...valencianDiagnostics,
+    ...valencianAlerts,
   },
 };
 
