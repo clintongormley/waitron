@@ -342,7 +342,7 @@ describe("Opening hours year", () => {
     expect(weekdayTop("03")).toBe(weekdayTop("02"));
     expect(text(month("03").querySelector("[data-test=current-month]"))).toBe("This month");
     const today = root(el).querySelector(".today-line strong");
-    expect(text(today)).toBe("Today is 10 Mar 2027");
+    expect(text(today)).toBe("Today is 10 Mar");
     expect(getComputedStyle(today!).fontSize).toBe("20px");
     const holidayKey = root(el).querySelector(".key .sample.holiday")!;
     expect(getComputedStyle(holidayKey, "::after").width).toBe("9px");

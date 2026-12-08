@@ -1,12 +1,13 @@
+import { currentLocale } from "@waitron/dashboard-kit";
 import { css, html, nothing, type ReactiveController, type ReactiveControllerHost } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
-import { businessDayAt, formatClockTime, zoneDateFormatter } from "@waitron/shared";
+import { businessDayAt, formatClockTime, formatWeekday, zoneDateFormatter } from "@waitron/shared";
 import { daysBetween } from "../hours-rules.js";
 import type { LocalDate } from "../hours-types.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import type { OpeningHoursMonth } from "../opening-hours-calendar.js";
 import { clockMinutes, rangeInForce, rangeSpanInDay } from "../service-range.js";
-import { format, formatWeekday } from "./hours-view.js";
+import { format } from "./hours-view.js";
 import type { OpeningHoursApi } from "./opening-hours-client.js";
 import { periodColourStyles } from "./period-colour-styles.js";
 import { t } from "./strings.js";
@@ -198,7 +199,7 @@ export class CalendarNow implements ReactiveController {
     return html`<div class="now-line" data-test="calendar-now">
       <strong
         ><span class="now-dot" aria-hidden="true"></span>${format("calendar.now", {
-          day: formatWeekday(moment.civilDate, "short"),
+          day: formatWeekday(moment.civilDate, currentLocale(), "short"),
           time: moment.time,
         })}</strong
       >

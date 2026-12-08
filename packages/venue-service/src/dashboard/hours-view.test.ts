@@ -4,10 +4,8 @@ import {
   format,
   formatDayHeading,
   formatLongDate,
-  formatMonthName,
   formatMonthDay,
   formatShortDate,
-  formatWeekday,
 } from "./hours-view.js";
 
 beforeEach(() => setLocale("en"));
@@ -52,17 +50,9 @@ it.each([
   },
 );
 
-it("names a weekday narrow or in full, and follows a change of language", () => {
-  expect(formatMonthName(9)).toBe("September");
-  expect(formatMonthName(9, "short")).toBe("Sep");
-  expect(formatWeekday("2024-01-01", "narrow")).toBe("M");
-  expect(formatWeekday("2024-01-01", "long")).toBe("Monday");
+it("names a full date in the dashboard’s current language", () => {
   expect(formatLongDate("2026-10-12")).toBe("Monday, 12 October 2026");
   setLocale("es");
-  expect(formatMonthName(9)).toBe("septiembre");
-  expect(formatMonthName(9, "short")).toBe("sep");
-  expect(formatWeekday("2024-01-01", "narrow")).toBe("L");
-  expect(formatWeekday("2024-01-01", "long")).toBe("lunes");
   expect(formatLongDate("2026-10-12")).toBe("lunes, 12 de octubre de 2026");
   setLocale("en");
   expect(formatLongDate("2026-10-12")).toBe("Monday, 12 October 2026");

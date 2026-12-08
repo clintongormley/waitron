@@ -6,7 +6,6 @@ import {
   formatAbsoluteTime,
   formatBusinessDate,
   formatCalendarCellParts,
-  formatCalendarDayTitleParts,
   formatDayNumber,
   formatMonthName,
   formatSpokenDate,
@@ -160,12 +159,8 @@ it("preserves the words around the grid’s day number in spoken labels", () => 
   });
 });
 
-it.each([
-  ["en-US", "Tue 1", "Dec"],
-  ["es", "mar 1", "dic"],
-  ["ca-ES-valencia", "dt. 1", "de des."],
-])("splits the trading-day title after the linked date in %s", (locale, dayLabel, monthLabel) => {
-  expect(formatCalendarDayTitleParts("2026-12-01", locale)).toEqual({ dayLabel, monthLabel });
+it("keeps the Valencian wording in a trading-day heading", () => {
+  expect(formatBusinessDate("2026-12-01", "ca-ES-valencia")).toBe("dt. 1 de des.");
 });
 
 it("reports the browser's own current time zone", () => {

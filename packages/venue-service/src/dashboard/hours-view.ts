@@ -3,9 +3,7 @@ import {
   formatAbsoluteDate,
   formatBusinessDate,
   formatDayAndMonth,
-  formatMonthName as sharedMonthName,
   formatSpokenDate,
-  formatWeekday as sharedWeekday,
 } from "@waitron/shared";
 import type { LocalDate } from "../hours-types.js";
 import type { ClosedRange } from "../service-day.js";
@@ -34,10 +32,6 @@ export function zoneEdgeCaption(
 export const formatLocale = (language = currentLocale()) =>
   language.startsWith("es") ? "es-ES" : "en-GB";
 
-export function formatWeekday(date: LocalDate | Date, style: "narrow" | "short" | "long") {
-  return sharedWeekday(date, currentLocale(), style);
-}
-
 /** A day of the year from its MM-DD, "1 Dec", in the dashboard's language. */
 export function formatMonthDay(monthDay: string): string {
   // A leap year, so a leap year's last day of February, 02-29, reads as itself.
@@ -50,10 +44,6 @@ export function formatShortDate(date: LocalDate, year: boolean): string {
   return year
     ? formatAbsoluteDate(date, currentLocale())
     : formatDayAndMonth(date, currentLocale());
-}
-
-export function formatMonthName(month: number, style: "long" | "short" = "long"): string {
-  return sharedMonthName(month, currentLocale(), style);
 }
 
 export function formatLongDate(date: LocalDate): string {

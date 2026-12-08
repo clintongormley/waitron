@@ -1,5 +1,10 @@
-import { formatCalendarCellParts, formatDayNumber, formatMonthTitle } from "@waitron/shared";
-import { formatDayHeading, formatWeekday } from "@waitron/venue-service/dashboard/hours-view";
+import {
+  formatCalendarCellParts,
+  formatDayNumber,
+  formatMonthTitle,
+  formatWeekday,
+} from "@waitron/shared";
+import { formatDayHeading } from "@waitron/venue-service/dashboard/hours-view";
 import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
@@ -457,8 +462,8 @@ export class StaffingMonthView extends LitElement {
           <tr>
             ${Array.from({ length: 7 }, (_, index) => {
               const date = mondayFirst(index);
-              return html`<th scope="col" abbr=${formatWeekday(date, "long")}>
-                ${formatWeekday(date, "short")}
+              return html`<th scope="col" abbr=${formatWeekday(date, currentLocale(), "long")}>
+                ${formatWeekday(date, currentLocale(), "short")}
               </th>`;
             })}
           </tr>

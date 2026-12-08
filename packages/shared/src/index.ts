@@ -85,7 +85,6 @@ export {
   formatAbsoluteTime,
   formatBusinessDate,
   formatCalendarCellParts,
-  formatCalendarDayTitleParts,
   formatDayNumber,
   formatMonthName,
   formatSpokenDate,

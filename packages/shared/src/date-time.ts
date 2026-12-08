@@ -309,11 +309,6 @@ export function formatChangeoverMoment(iso: string, timeZone: string, locale: st
 }
 
 export function formatBusinessDate(day: string, locale: string): string {
-  const { dayLabel, monthLabel } = formatCalendarDayTitleParts(day, locale);
-  return `${dayLabel} ${monthLabel}`;
-}
-
-export function formatCalendarDayTitleParts(day: string, locale: string) {
   const language = displayLocale(locale);
   const {
     weekday,
@@ -325,10 +320,7 @@ export function formatCalendarDayTitleParts(day: string, locale: string) {
     day: "numeric",
     month: "short",
   });
-  return {
-    dayLabel: `${weekday} ${dayNumber}`,
-    monthLabel: shortMonthPart({ type: "month", value: month! }, language),
-  };
+  return `${weekday} ${dayNumber} ${shortMonthPart({ type: "month", value: month! }, language)}`;
 }
 
 export function formatDayAndMonth(day: string, locale: string): string {

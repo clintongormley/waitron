@@ -515,7 +515,7 @@ describe("Opening hours week on a phone", () => {
   it("the day's name opens the day box", async () => {
     const el = await mount({ date: "2026-12-01" });
     const name = testId(el, "day-name")!;
-    expect(text(name)).toBe("Tue 1");
+    expect(text(name)).toBe("Tue 1 Dec");
     const opened = events<CalendarDayOpen>(el, "calendar-day-open");
     await userEvent.click(name);
     expect(opened).toHaveLength(1);
@@ -555,11 +555,11 @@ describe("Opening hours week on a phone", () => {
     expect(pairs.size).toBe(7 * 12);
   });
 
-  it("the day title starts with a capital", async () => {
+  it("puts the full Spanish date inside the phone day button", async () => {
     try {
       setLocale("es");
       const el = await mount({ model: undefined, date: "2026-12-01" });
-      expect(text(testId(el, "day-name"))).toBe("mar 1");
+      expect(text(testId(el, "day-name"))).toBe("mar 1 dic");
       expect(text(testId(el, "week"))).toBe("mar 1 dic");
     } finally {
       setLocale("en");

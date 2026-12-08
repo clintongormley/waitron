@@ -87,8 +87,7 @@ function inExportedDeclaration(node: ts.Node): boolean {
 // Weaker than its name: a syntax scan of non-test TypeScript. It sees bare Intl.DateTimeFormat,
 // direct toLocaleDateString and toLocaleTimeString, and toLocaleString on new Date or with literal
 // date options. Each named legacy import or re-export counts once, regardless of its call count.
-// It also counts direct calls to the remaining open calendar helpers, including named import
-// aliases. Explicit Intl.DateTimeFormatOptions references are counted outside private shared code.
+// It also detects calls to the retired open calendar helpers, including named import aliases. Explicit Intl.DateTimeFormatOptions references are counted outside private shared code.
 // Inferred or indirect option types, namespace calls and assigned function aliases can escape it.
 function dateFormattingCounts(file: string, source: string) {
   const counts = { calls: 0, options: 0, openCalls: 0 };

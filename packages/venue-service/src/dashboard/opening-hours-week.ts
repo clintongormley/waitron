@@ -1,5 +1,5 @@
 import { currentLocale } from "@waitron/dashboard-kit";
-import { formatCalendarDayTitleParts, formatDateRange } from "@waitron/shared";
+import { formatBusinessDate, formatDateRange } from "@waitron/shared";
 import { nowMark, nowMarkStyles, type NowMark } from "./calendar-now.js";
 import { PHONE_WIDTH } from "./painter-parts.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
@@ -105,12 +105,10 @@ function dayTitleCandidates(): TemplateResult[] {
     const titles = new Map<string, TemplateResult>();
     for (const language of Object.keys(VENUE_SERVICE_STRINGS))
       for (const date of dayTitleCandidateDates()) {
-        const { dayLabel, monthLabel } = formatCalendarDayTitleParts(date, language);
+        const title = formatBusinessDate(date, language);
         titles.set(
-          `${language} ${dayLabel} ${monthLabel}`,
-          html`<span class="day-title"
-            ><span class="day-title-button">${dayLabel}</span> ${monthLabel}</span
-          >`,
+          `${language} ${title}`,
+          html`<span class="day-title"><span class="day-title-button">${title}</span></span>`,
         );
       }
     dayWidthCandidates = [...titles.values()];
@@ -181,10 +179,12 @@ export class OpeningHoursWeekView extends LitElement {
         padding: 0;
         border: 0;
         background: transparent;
-        color: var(--wt-color-primary-text);
+        color: inherit;
         font: inherit;
-        text-decoration: underline;
         cursor: pointer;
+      }
+      .day-title-button:hover {
+        text-decoration: underline;
       }
       .day-title-button:focus-visible {
         outline: var(--wt-field-line-width-active) solid var(--wt-color-focus);
@@ -565,22 +565,21 @@ export class OpeningHoursWeekView extends LitElement {
 
   #dayTitle(day: Day | undefined) {
     const date = this.date;
-    if (this.selection) return this.#tick(date, formatDayHeading(date), true, day);
-    const { dayLabel, monthLabel } = formatCalendarDayTitleParts(date, currentLocale());
+    const title = formatDayHeading(date);
+    if (this.selection) return this.#tick(date, title, true, day);
     return html`<button
-        type="button"
-        class="day-title-button"
-        data-test="day-name"
-        data-date=${date}
-        @click=${() =>
-          this.#emit<CalendarDayOpen>("calendar-day-open", {
-            date,
-            returnTo: () => this.#dayButton(date),
-          })}
-      >
-        ${dayLabel}
-      </button>
-      ${monthLabel}`;
+      type="button"
+      class="day-title-button"
+      data-test="day-name"
+      data-date=${date}
+      @click=${() =>
+        this.#emit<CalendarDayOpen>("calendar-day-open", {
+          date,
+          returnTo: () => this.#dayButton(date),
+        })}
+    >
+      ${title}
+    </button>`;
   }
 
   #body(drawn: Drawn, draw: (body: Body) => unknown) {

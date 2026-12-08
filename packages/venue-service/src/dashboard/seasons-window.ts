@@ -1,3 +1,5 @@
+import { formatMonthName } from "@waitron/shared";
+import { currentLocale } from "@waitron/dashboard-kit";
 import { calendarColourName } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -22,7 +24,7 @@ import type { CalendarColour } from "../hours-types.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import { MONTHS } from "./calendar-grid.js";
 import { rememberedColourChoices, type ColourUser } from "./calendar-colours.js";
-import { format, formatMonthDay, formatMonthName } from "./hours-view.js";
+import { format, formatMonthDay } from "./hours-view.js";
 import type { OpeningHoursApi } from "./opening-hours-client.js";
 import {
   addRow,
@@ -412,8 +414,8 @@ export class SeasonsWindow extends LitElement {
   private readonly monthOptions = () =>
     MONTHS.map((month) => ({
       value: month,
-      label: formatMonthName(Number(month)),
-      valueLabel: formatMonthName(Number(month), "short"),
+      label: formatMonthName(Number(month), currentLocale()),
+      valueLabel: formatMonthName(Number(month), currentLocale(), "short"),
     }));
 
   private editableRow(row: SeasonRow, marks: Marks) {

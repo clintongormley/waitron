@@ -1,5 +1,5 @@
 import { currentLocale } from "@waitron/dashboard-kit";
-import { formatAbsoluteDate } from "@waitron/shared";
+import { formatDayAndMonth, formatMonthName, formatWeekday } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, periodStepper, periodStepperStyles } from "@waitron/ui";
@@ -11,13 +11,7 @@ import { addDays } from "../hours-rules.js";
 import type { OpeningHoursYear, OpeningHoursYearDay } from "../opening-hours-calendar.js";
 import { MONTHS, monthGrid } from "./calendar-grid.js";
 import { areaAddress, nationalCoverage } from "./holiday-coverage-text.js";
-import {
-  format,
-  formatLongDate,
-  formatMonthName,
-  formatShortDate,
-  formatWeekday,
-} from "./hours-view.js";
+import { format, formatLongDate, formatShortDate } from "./hours-view.js";
 import { seasonOn } from "../season-rules.js";
 import { seasonTints, seasonTintStyles } from "./season-tint.js";
 import { DayPicker } from "./day-picking.js";
@@ -668,7 +662,7 @@ export class OpeningHoursYearView extends LitElement {
       data-test="month-name"
       @click=${() => this.#emit("year-month-open", { date: `${key}-01` })}
     >
-      ${formatMonthName(Number(key.slice(5)))}
+      ${formatMonthName(Number(key.slice(5)), currentLocale())}
     </button>`;
   }
 
@@ -683,7 +677,7 @@ export class OpeningHoursYearView extends LitElement {
 
   #todayLine(model: OpeningHoursYear, today: LocalDate) {
     const season = seasonOn(model.seasons, today);
-    const label = formatAbsoluteDate(today, currentLocale());
+    const label = formatDayAndMonth(today, currentLocale());
     return html`<div class="today-line">
       <strong>${format("year.today_is", { date: label })}</strong>
       ${season ? html`<span>· ${season.name}</span>` : nothing}
@@ -696,8 +690,8 @@ export class OpeningHoursYearView extends LitElement {
     const header = html`<tr>
       ${Array.from({ length: 7 }, (_, index) => {
         const date = addDays(A_MONDAY, index);
-        return html`<th scope="col" abbr=${formatWeekday(date, "long")}>
-          ${formatWeekday(date, "narrow")}
+        return html`<th scope="col" abbr=${formatWeekday(date, currentLocale(), "long")}>
+          ${formatWeekday(date, currentLocale(), "narrow")}
         </th>`;
       })}
     </tr>`;
