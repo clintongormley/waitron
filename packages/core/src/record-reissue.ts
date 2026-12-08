@@ -230,8 +230,8 @@ async function admitReissue(
 
   const standing = await receiptStandingOf(tx, standsAs);
   if (compareDecimal(standing.total, decimal("0.00")) <= 0) throw refuse("nothing_left");
-  // The full invoice files what the receipt stands at, and the record check holds its VAT to its
-  // base.
+  // The credit, a negative F2 at the standing negated, and the full invoice both face the record
+  // check's VAT checks, which judge a negated figure as they judge it unnegated.
   if (recordCheckRefuses(standing)) throw refuse("left_not_invoiceable");
 
   const facts = copiedReceiptFacts(receipt);

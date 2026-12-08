@@ -630,6 +630,35 @@ describe("recordCustomerReissue", () => {
     });
   });
 
+  it("moves an F1 whose VAT is exactly 10.00 from base times rate, which the record check passes", async () => {
+    const originalId = await sellFull({
+      total: "120.00",
+      vatBreakdown: [{ rate: decimal("10.00"), base: decimal("100.00"), tax: decimal("20.00") }],
+      lines: [
+        {
+          lineNo: 1,
+          name: "Feast",
+          descriptions: { "es-ES": "Banquete" },
+          quantity: "1",
+          unitPrice: "100.00",
+          vatRate: "10.00",
+          lineTotal: "100.00",
+          lineGross: "120.00",
+        },
+      ],
+      settlement: {
+        kind: "immediate",
+        tenders: [{ method: "cash", amount: "120.00", tipAmount: "0", settledAt: SOLD }],
+      },
+    });
+
+    const { invoiceSaleId } = await move(originalId);
+
+    expect((await stored(invoiceSaleId)).vatBreakdown).toEqual([
+      { rate: decimal("10.00"), base: decimal("100.00"), tax: decimal("20.00") },
+    ]);
+  });
+
   it("refuses with no registered business address before any number is taken", async () => {
     const originalId = await sellFull();
     await suite.db.update(taxpayer).set({ taxpayerDomicile: null });

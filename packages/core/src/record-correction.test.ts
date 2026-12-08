@@ -3409,6 +3409,38 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
       ]);
     });
 
+    it("files by differences a change taking it to exactly 10.00, which the record check passes", async () => {
+      const backend = new KeepsRequestsBackend(suite.db);
+      const { saleId: receiptId } = await sell(backend, farOffReceipt());
+
+      // 0.01 off with no VAT would restate 10.00 and 12.10, exactly 10.00 from 21% of 10.00.
+      const { saleId } = await correct(backend, receiptId, {
+        total: "-0.01",
+        lines: [
+          {
+            lineNo: 1,
+            name: "Coffee",
+            descriptions: { "es-ES": "Coffee" },
+            quantity: "-1",
+            unitPrice: "0.01",
+            vatRate: "21.00",
+            lineTotal: "-0.01",
+          },
+        ],
+      });
+
+      expect(await stored(saleId)).toMatchObject({
+        total: -1,
+        vatBreakdown: [{ rate: "21.00", base: "-0.01", tax: "0.00" }],
+        restatesSaleId: null,
+        restatedTotal: null,
+        restatedVatBreakdown: null,
+      });
+      expect(backend.requests).toEqual([
+        { correctsSaleId: receiptId, reason: "article_80", rectifiesSaleId: receiptId },
+      ]);
+    });
+
     it("restates a change keeping it within 10.00", async () => {
       const backend = new KeepsRequestsBackend(suite.db);
       const { saleId: receiptId } = await sell(backend, farOffReceipt());

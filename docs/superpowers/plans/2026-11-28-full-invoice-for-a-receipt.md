@@ -738,6 +738,12 @@ is a full invoice (`not_simplified`); voided (`voided`); a `sale_reissues` row (
 an open `invoice_corrections` row for it (`correction_open`); a `pending` refund of its payments
 (`refund_pending`); an advance or a deduction line (`advance`, `takes_off_advance`); unpaid: no settlement, or a tender of method
 `deferred` (a bill closed as a deferred payment, `deferred-close.ts:161-173`) (`unpaid`); `creditAdmissionFor` ineligible (its reason); standing total €0.00 (`nothing_left`).
+
+_2026-12-08: after `nothing_left` it also refuses `left_not_invoiceable` when what the receipt
+stands at would fail the record check on the credit or the full invoice (`recordCheckRefuses`,
+`packages/core/src/restatement-figures.ts`); the till words it "What is left of this receipt cannot
+go on a full invoice."_
+
 `recordReissue` runs `previewReissue`, then in this order: the credit through `writeSale` with
 `file = backend.recordCredit`, `creditsSaleId` set, total and breakdown the standing's negated, lines
 `reversedLines`' shape with `correctsLineId` null, `settlement: deferred`, `operationDate` the

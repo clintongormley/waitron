@@ -748,8 +748,9 @@ No till offers either until PR 6.
 
 _2026-12-08 (fix after PR 5b): moving an invoice, and Make full invoice on a receipt, refuse
 `sale.reissue_not_admitted` with reason `left_not_invoiceable` when what is left would fail the
-record check on the new invoice, as a 37.00 invoice at 10% left with 0.05 by a correction by
-differences does (`recordCheckRefuses`, `packages/core/src/restatement-figures.ts`)._
+record check on the new invoice (for Make full invoice, on the credit or the new invoice), as a
+37.00 invoice at 10% left with 0.05 by a correction by differences does (`recordCheckRefuses`,
+`packages/core/src/restatement-figures.ts`)._
 
 ---
 
@@ -823,7 +824,8 @@ are not worded, as the route moves the invoice instead (apps/server/src/customer
 cannot go to another customer." (core gives it for either side of a `sale_reissues` link, a full
 invoice made from a receipt included)
 (`customer_change.already_moved`); reopen_first, not_fully_paid, advance_taken_off and is_advance
-drop "here" and "yet"._
+drop "here" and "yet". The till words `left_not_invoiceable` as `customer_change.left_not_invoiceable`,
+"What is left of this invoice cannot go on a new invoice, so its customer cannot be changed."_
 
 `{sent}` reuses CORRECT-FULL-INVOICE PR 5's "is printing" / "is being emailed to …" / "has been
 emailed to …".

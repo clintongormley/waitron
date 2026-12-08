@@ -41,15 +41,21 @@ export function restate(replaced: Figures, change: Figures): Figures {
 }
 
 /**
- * Whether the record check would refuse `figures` on a record whose VAT it checks against the base,
- * which is every record but a correction by differences, an R2 or an R3: `MACRODATO_REQUIRED` (a
- * total of 100,000,000.00 or more, without the flag no record of ours carries),
- * `S1_CUOTA_REPERCUTIDA_SIGN` (VAT on no base, base and VAT of opposite signs, or no VAT on a base
- * whose VAT rounds to a cent or more) and `S1_CUOTA_REPERCUTIDA_FORMULA` (VAT more than 10.00 from
- * base times rate, compared there in floating-point euros, so exactly 10.00 counts as refused
- * here).
+ * Whether the record check (`validate`, @waitron/verifactu's `dist/validate.js`) would refuse a
+ * record filing `figures` that is not a correction by differences, an R2 or an R3. It checks
+ * `MACRODATO_REQUIRED`, which `validate` applies to every record (a total of 100,000,000.00 or
+ * more, without the flag no record of ours carries), and the two checks `validate` skips on those
+ * three (`formulaExempt`): `S1_CUOTA_REPERCUTIDA_SIGN` (VAT on no base, base and VAT of opposite
+ * signs, or no VAT on a base whose VAT rounds to a cent or more) and
+ * `S1_CUOTA_REPERCUTIDA_FORMULA` (VAT more than 10.00 from base times rate, in floating-point euros
+ * as `validate` computes it). `inclusiveTolerance` also refuses VAT exactly 10.00 off, counted in
+ * whole cents and basis points. Menu's `vatSignRefused` (packages/menu/src/pricing.ts) carries the
+ * same sign rule.
  */
-export function recordCheckRefuses(figures: Figures): boolean {
+export function recordCheckRefuses(
+  figures: Figures,
+  { inclusiveTolerance = false }: { inclusiveTolerance?: boolean } = {},
+): boolean {
   if (Math.abs(decimalToCents(figures.total)) >= 10_000_000_000) return true;
   return figures.vatBreakdown.some((group) => {
     const base = decimalToCents(group.base);
@@ -59,7 +65,9 @@ export function recordCheckRefuses(figures: Figures): boolean {
       (tax === 0 ? Math.abs(base * rate) >= 5_000 : base === 0) ||
       (base < 0 && tax > 0) ||
       (base > 0 && tax < 0) ||
-      absolute(BigInt(tax) * 10_000n - BigInt(base) * BigInt(rate)) >= 10_000_000n
+      (inclusiveTolerance
+        ? absolute(BigInt(tax) * 10_000n - BigInt(base) * BigInt(rate)) >= 10_000_000n
+        : Math.abs(Number(group.tax) - (Number(group.base) * Number(group.rate)) / 100) > 10)
     );
   });
 }

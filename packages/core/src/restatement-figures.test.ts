@@ -97,10 +97,27 @@ describe("recordCheckRefuses", () => {
     expect(refuses("-0.11", [["10.00", "-0.10", "-0.01"]])).toBe(false);
   });
 
-  it("refuses VAT 10.00 or more from base times rate, and passes it just under", () => {
+  it("refuses VAT more than 10.00 from base times rate as the record check computes it in floating point", () => {
+    // exactly 10.00 off, but 10.000000000000007 in floating point
+    expect(refuses("-1913.48", [["4.00", "-1849.50", "-63.98"]])).toBe(true);
     expect(refuses("110.00", [["10.00", "100.00", "10.00"]])).toBe(false);
-    expect(refuses("120.00", [["10.00", "100.00", "20.00"]])).toBe(true);
-    expect(refuses("119.99", [["10.00", "100.00", "19.99"]])).toBe(false);
+    expect(refuses("120.00", [["10.00", "100.00", "20.00"]])).toBe(false);
+    expect(refuses("120.01", [["10.00", "100.00", "20.01"]])).toBe(true);
+    expect(refuses("-120.00", [["10.00", "-100.00", "-20.00"]])).toBe(false);
+    expect(refuses("-120.01", [["10.00", "-100.00", "-20.01"]])).toBe(true);
+    expect(refuses("22.10", [["21.00", "10.00", "12.10"]])).toBe(false);
+    expect(refuses("22.15", [["21.00", "10.04", "12.11"]])).toBe(true);
+  });
+
+  it("with an inclusive tolerance, refuses VAT exactly 10.00 from base times rate too", () => {
+    const inclusive = (total: string, rates: [string, string, string][]) =>
+      recordCheckRefuses(figures(total, rates), { inclusiveTolerance: true });
+    expect(inclusive("120.00", [["10.00", "100.00", "20.00"]])).toBe(true);
+    expect(inclusive("-120.00", [["10.00", "-100.00", "-20.00"]])).toBe(true);
+    expect(inclusive("22.10", [["21.00", "10.00", "12.10"]])).toBe(true);
+    expect(inclusive("119.99", [["10.00", "100.00", "19.99"]])).toBe(false);
+    expect(inclusive("0.05", [["10.00", "0.05", "0.00"]])).toBe(true);
+    expect(inclusive("0.04", [["10.00", "0.04", "0.00"]])).toBe(false);
   });
 
   it("refuses a total of 100,000,000.00 or more either side of zero", () => {

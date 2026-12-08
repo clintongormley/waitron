@@ -569,12 +569,13 @@ async function restatementFigures(
   }
   // A restatement states only rates the receipt was sold at; a change at another files by
   // differences. So does one leaving a base or VAT below zero at a rate, or one the record check
-  // would refuse, since a change filed by differences escapes its VAT checks.
+  // would refuse or would pass only at exactly its 10.00 limit, since a change filed by
+  // differences escapes its VAT checks.
   const sold = new Set(
     invoice.vatBreakdown.map((group) => decimalToBasisPoints(decimal(group.rate))),
   );
   if (
-    recordCheckRefuses(restated) ||
+    recordCheckRefuses(restated, { inclusiveTolerance: true }) ||
     restated.vatBreakdown.some(
       (group) =>
         !sold.has(decimalToBasisPoints(group.rate)) ||

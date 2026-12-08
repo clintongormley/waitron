@@ -1586,6 +1586,21 @@ it("makes a receipt given back to 0.04, whose VAT rounds to none, a full invoice
   expect((await saleRow(invoiceSaleId)).total).toBe(4);
 });
 
+it("makes a full invoice of a receipt whose VAT is exactly 10.00 from base times rate, which the record check passes", async () => {
+  const receipt = await sell({
+    total: "120.00",
+    vatBreakdown: [{ rate: decimal("10.00"), base: decimal("100.00"), tax: decimal("20.00") }],
+    lines: [dish(1, "Feast", "120.00", "100.00")],
+  });
+
+  const { invoiceSaleId } = await swap(receipt);
+
+  expect(await saleRow(invoiceSaleId)).toMatchObject({
+    total: 12000,
+    vatBreakdown: [{ rate: "10.00", base: "100.00", tax: "20.00" }],
+  });
+});
+
 it("refuses a receipt given back whole, on its total", async () => {
   const receipt = await sell();
   await giveBack(seat, receipt, "9.00");
