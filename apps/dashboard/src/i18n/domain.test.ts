@@ -6,6 +6,8 @@ import {
   allergenStateName,
   breachKindName,
   jobStatusName,
+  pagePrinterChoices,
+  printerChoiceDetail,
   regimeName,
   roleName,
   rolesByName,
@@ -186,4 +188,34 @@ it("defaults to the active locale when none is passed", () => {
 it("names unreviewed allergen filters without changing generic Pending status", () => {
   expect(allergenStateName("pending", "en")).toBe("Not reviewed");
   expect(statusName("pending", "en")).toBe("Pending");
+});
+
+it("lists office printers by plain name with their page size, A4 or Letter", () => {
+  const office = { id: "pg1", name: "Office", active: true, media: "iso_a4_210x297mm" } as const;
+  const letter = {
+    id: "pg2",
+    name: "Back office",
+    active: false,
+    media: "na_letter_8.5x11in",
+  } as const;
+  expect(pagePrinterChoices([office, letter])).toEqual([
+    { id: "pg1", name: "Office", active: true, paperWidth: "a4" },
+    { id: "pg2", name: "Back office", active: false, paperWidth: "letter" },
+  ]);
+});
+
+it("words a device's printer choice: its paper, then switched off or busy, then not on this profile", () => {
+  setLocale("en");
+  expect(printerChoiceDetail({ paperWidth: "80mm", active: true })).toBe("80 mm");
+  expect(printerChoiceDetail({ paperWidth: "58mm", active: false })).toBe("58 mm · switched off");
+  expect(printerChoiceDetail({ paperWidth: "80mm", active: true }, { busy: true })).toBe(
+    "80 mm · busy",
+  );
+  expect(printerChoiceDetail({ paperWidth: "letter", active: true }, { offProfile: true })).toBe(
+    "Letter · not on this profile",
+  );
+  setLocale("es-ES");
+  expect(printerChoiceDetail({ paperWidth: "a4", active: false }, { offProfile: true })).toBe(
+    "A4 · desactivada · no está en este perfil",
+  );
 });

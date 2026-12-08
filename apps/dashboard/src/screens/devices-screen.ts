@@ -61,7 +61,8 @@ import {
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { formatRecentMinute } from "../date-utils.js";
-import { a4Choices, a4PrinterName, printerLabel } from "../i18n/domain.js";
+import { a4PrinterName, type ChoicePrinter } from "../i18n/domain.js";
+import { pagePrinterChoices, printerChoiceDetail } from "../i18n/domain.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { DashboardApi } from "../api/client.js";
 import type { ReaderHolderRow, ReaderRow } from "../api/payments-api.js";
@@ -82,7 +83,7 @@ type EditField = PairField | "receipt" | "slip" | "drawer" | "invoice" | "reader
 type IdentityErrors = Record<PairField, string>;
 const SHARED_DISPLAY: FormFactor = "kds";
 /** A printer an equipment choice may offer. */
-type RolePrinter = Pick<Printer, "id" | "name" | "active" | "portable" | "holder">;
+type RolePrinter = Pick<Printer, "id" | "name" | "portable" | "holder"> & ChoicePrinter;
 
 /** `sentence`, when set, is what the field says in place of the code's own message. */
 type FieldRefusal = { field: EditField; code: string; sentence?: string } | null;
@@ -289,13 +290,9 @@ function equipmentName(
   return name;
 }
 
-function inheritEquipment(valueLabel: string): ComboboxOption {
-  return {
-    value: "",
-    label: fill("inherit.value", { value: valueLabel }),
-    valueLabel,
-    inherited: true,
-  };
+function inheritEquipment(valueLabel: string, trailing?: string): ComboboxOption {
+  const label = fill("inherit.value", { value: valueLabel });
+  return { value: "", label, valueLabel, inherited: true, trailing };
 }
 
 /** A battery report older than this is greyed and says when it was taken (add a device design
@@ -1465,11 +1462,9 @@ export class DevicesScreen extends LitElement {
   }
 
   /** Another device holding a portable printer; a cash drawer or an invoice printer is never held. */
-  #printerHolder(printer: RolePrinter, drawer: boolean): string | null {
+  #printerBusy(printer: RolePrinter, drawer: boolean): boolean {
     const holder = printer.holder;
-    if (drawer || !printer.portable || holder === null || holder.deviceId === this.editing?.id)
-      return null;
-    return holder.deviceName;
+    return !drawer && printer.portable && holder !== null && holder.deviceId !== this.editing?.id;
   }
 
   /** The printers a role may name: an invoice may name an A4 printer too, marked. */
@@ -1477,7 +1472,7 @@ export class DevicesScreen extends LitElement {
     if (role.field !== "invoice") return this.printers;
     return [
       ...this.printers,
-      ...a4Choices(this.pagePrinters).map((choice) => ({
+      ...pagePrinterChoices(this.pagePrinters).map((choice) => ({
         ...choice,
         portable: false,
         holder: null,
@@ -1490,11 +1485,10 @@ export class DevicesScreen extends LitElement {
     return role.field === "invoice" ? this.#editInvoiceId : device[role.form];
   }
 
-  #printerChoiceLabel(printer: RolePrinter, drawer: boolean): string {
-    const holder = this.#printerHolder(printer, drawer);
-    return holder === null
-      ? printerLabel(printer)
-      : `${printerLabel(printer)} (${fill("equipment.carried_by", { device: holder })})`;
+  #printerChoice(printer: RolePrinter, drawer: boolean, fixed?: true): ComboboxOption {
+    const busy = this.#printerBusy(printer, drawer);
+    const trailing = printerChoiceDetail(printer, { busy, offProfile: fixed });
+    return { value: printer.id, label: printer.name, trailing, ...(fixed && { fixed }) };
   }
 
   /** Keep a stored printer visible on its profile so a switched-off or unlisted choice can be seen. */
@@ -1514,26 +1508,21 @@ export class DevicesScreen extends LitElement {
     const unlisted =
       keep === null || ids.includes(keep) ? undefined : pool.find((p) => p.id === keep);
     const fallback = pool.find((p) => p.id === profile?.[role.defaultKey]);
-    const resolved =
-      fallback === undefined || this.#printerHolder(fallback, drawer) !== null
-        ? null
-        : printerLabel(fallback);
+    const followed =
+      fallback === undefined || this.#printerBusy(fallback, drawer) ? undefined : fallback;
     const inheritance =
       profile !== undefined || this.editForm.profileId === ""
-        ? [inheritEquipment(resolved ?? noneFor(role.role))]
+        ? [
+            inheritEquipment(
+              followed?.name ?? noneFor(role.role),
+              followed && printerChoiceDetail(followed),
+            ),
+          ]
         : [];
     return [
       ...inheritance,
-      ...listed.map((p) => ({ value: p.id, label: this.#printerChoiceLabel(p, drawer) })),
-      ...(unlisted === undefined
-        ? []
-        : [
-            {
-              value: unlisted.id,
-              fixed: true,
-              label: `${printerLabel(unlisted)} (${t("devices.printer_not_on_profile_mark")})`,
-            },
-          ]),
+      ...listed.map((p) => this.#printerChoice(p, drawer)),
+      ...(unlisted === undefined ? [] : [this.#printerChoice(unlisted, drawer, true)]),
     ];
   }
 

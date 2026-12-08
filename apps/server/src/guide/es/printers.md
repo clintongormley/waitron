@@ -97,7 +97,8 @@ columnas de equipamiento que usa el dispositivo, una celda vacía indica que sig
 Waitron te avisa cuando la batería de un dispositivo está baja; si su lectura de batería en **Dispositivos** está en gris o indica **Sin datos**, comprueba su carga en el propio dispositivo.
 
 En **Dispositivos**, consulta **Impresora de facturas** para ver la elección fijada en cada
-dispositivo. **· A4** tras el nombre identifica una impresora A4.
+dispositivo. Al editar un dispositivo, cada impresora de sus listas muestra su papel en gris tras
+el nombre: **A4**, **Carta**, **58 mm** u **80 mm**.
 
 Si una impresora Bluetooth sigue en Waitron pero ha perdido el emparejamiento, ponla en modo de
 emparejamiento. Abre **Añadir impresora** y elige **Emparejar** junto a ella, o usa **Emparejar de
