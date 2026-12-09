@@ -1,0 +1,315 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { clockApp, clockPage, signIn as keyInPin } from "../test/clock-app.js";
+import { liveReadFixture } from "../test/live-connection.js";
+import {
+  emit,
+  fakeSessionActivity,
+  flush,
+  lock,
+  mountApp,
+  resetDraftServer,
+  shell,
+  till,
+  toCounter,
+} from "../test/till-app-fixture.js";
+import type { SessionPerson } from "./api/client.js";
+import { TillLockScreen } from "./screens/till-lock-screen.js";
+import * as pageSignIn from "./state/page-sign-in.js";
+import type { TillApp } from "./till-app.js";
+import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+
+const ANA = { personId: "p1", displayName: "Ana" };
+const answer = { ...ANA, permissions: [], locale: null };
+
+/** Counts every render of any lock screen, from the app's first render on. */
+function watchLockScreens() {
+  return vi.spyOn(TillLockScreen.prototype, "render");
+}
+
+/** The person the client would name on a request sent now. */
+function personSource() {
+  let source: () => SessionPerson | null = () => null;
+  let refused: (person: SessionPerson) => void = () => {};
+  return {
+    namePersonFrom: (from: typeof source, onRefused: typeof refused) => {
+      source = from;
+      refused = onRefused;
+    },
+    now: () => source()?.personId ?? null,
+    refuse: () => refused(source()!),
+  };
+}
+
+/** Boot has finished: the lock screen has read the staff, or someone is signed in. */
+async function settled(el: TillApp) {
+  await vi.waitFor(() => expect((el as unknown as { booting: boolean }).booting).toBe(false));
+  await flush(el);
+}
+
+beforeEach(() => {
+  resetDraftServer();
+  pageSignIn.clear();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  cleanupWidgets();
+});
+
+describe("a reload keeps the person signed in", () => {
+  it("signs the noted person back in, drawing no staff list or keypad at any point", async () => {
+    pageSignIn.save({ ...ANA, idleBy: null });
+    const lockScreens = watchLockScreens();
+    const resume = vi.fn().mockResolvedValue(answer);
+    const listStaff = vi.fn().mockResolvedValue([ANA]);
+    const { el } = await mountApp({ resume, listStaff });
+
+    await vi.waitFor(() => expect(shell(el)).not.toBeNull());
+    await settled(el);
+    expect(resume).toHaveBeenCalledExactlyOnceWith("p1");
+    // The lock screen's roster read; the signed-in till reads `{ everyone: true }` for itself.
+    expect(listStaff.mock.calls.filter(([options]) => options === undefined)).toEqual([]);
+    expect(lockScreens).not.toHaveBeenCalled();
+    expect(el.shadowRoot!.querySelector("till-shell")).not.toBeNull();
+    expect(lock(el)).toBeNull();
+  });
+
+  it("draws the sign-in loading view, not the lock screen, while the box is asked", async () => {
+    pageSignIn.save({ ...ANA, idleBy: null });
+    let answerResume!: (value: typeof answer) => void;
+    const resume = vi.fn(() => new Promise((resolve) => (answerResume = resolve)));
+    const { el } = await mountApp({ resume });
+
+    expect(lock(el)).toBeNull();
+    await vi.waitFor(() => expect(resume).toHaveBeenCalled());
+    expect(lock(el)).toBeNull();
+    expect(shell(el)).not.toBeNull();
+    answerResume(answer);
+    await settled(el);
+    expect(lock(el)).toBeNull();
+  });
+
+  it("with no note shows the lock screen and never asks the box", async () => {
+    const resume = vi.fn().mockResolvedValue(answer);
+    const { el } = await mountApp({ resume });
+
+    await settled(el);
+    await vi.waitFor(() => expect(lock(el)).not.toBeNull());
+    expect(resume).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [401, "session.required"],
+    [409, "session.person_not_signed_in"],
+    [401, "device.unauthorized"],
+  ])("a box refusing %i %s shows the lock screen and forgets the note", async (status, code) => {
+    pageSignIn.save({ ...ANA, idleBy: null });
+    const resume = vi.fn().mockRejectedValue({ status, code });
+    const { el } = await mountApp({ resume });
+
+    await vi.waitFor(() => expect(lock(el)).not.toBeNull());
+    await settled(el);
+    expect(resume).toHaveBeenCalledOnce();
+    expect(pageSignIn.read()).toBeUndefined();
+    expect(shell(el)).toBeNull();
+  });
+
+  it.each([
+    ["no answer", new TypeError("Failed to fetch")],
+    ["a server failure", { status: 503, code: "server.unavailable" }],
+  ])("%s shows the lock screen and keeps the note for the next reload", async (_, error) => {
+    pageSignIn.save({ ...ANA, idleBy: null });
+    const resume = vi.fn().mockRejectedValue(error);
+    const { el } = await mountApp({ resume });
+
+    await vi.waitFor(() => expect(lock(el)).not.toBeNull());
+    await settled(el);
+    expect(pageSignIn.read()).toEqual({ ...ANA, idleBy: null });
+    expect(shell(el)).toBeNull();
+  });
+
+  it("past the idle sign-out ends the box's session for that person and shows the lock screen", async () => {
+    pageSignIn.save({ ...ANA, idleBy: Date.now() - 1 });
+    const person = personSource();
+    const named: (string | null)[] = [];
+    const logout = vi.fn(async () => void named.push(person.now()));
+    const resume = vi.fn().mockResolvedValue(answer);
+    const { el } = await mountApp({ resume, logout, namePersonFrom: person.namePersonFrom });
+
+    await vi.waitFor(() => expect(lock(el)).not.toBeNull());
+    await settled(el);
+    await vi.waitFor(() => expect(logout).toHaveBeenCalledOnce());
+    expect(named).toEqual(["p1"]);
+    expect(resume).not.toHaveBeenCalled();
+    expect(pageSignIn.read()).toBeUndefined();
+  });
+
+  it("a device with no idle sign-out restores whatever the gap", async () => {
+    pageSignIn.save({ ...ANA, idleBy: null });
+    vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2099, 0, 1));
+    const resume = vi.fn().mockResolvedValue(answer);
+    const { el } = await mountApp({ resume });
+
+    await vi.waitFor(() => expect(shell(el)).not.toBeNull());
+    expect(resume).toHaveBeenCalledOnce();
+  });
+
+  it("a kitchen display with a note restores nothing", async () => {
+    pageSignIn.save({ ...ANA, idleBy: null });
+    const resume = vi.fn().mockResolvedValue(answer);
+    const { el } = await mountApp({
+      resume,
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "kds" }),
+      getDeviceIdentity: vi.fn().mockResolvedValue({
+        deviceId: "kds-1",
+        name: "Kitchen",
+        formFactor: "kds",
+        kitchenScreens: [{ kind: "pass", available: true, stations: [], zones: null }],
+      }),
+    });
+
+    await settled(el);
+    expect(resume).not.toHaveBeenCalled();
+    expect((el as unknown as { operatorName: string }).operatorName).toBe("");
+  });
+
+  it("a device asked to join again restores nothing and forgets the note", async () => {
+    pageSignIn.save({ ...ANA, idleBy: null });
+    const resume = vi.fn().mockResolvedValue(answer);
+    const { el } = await mountApp({
+      resume,
+      getDeviceIdentity: vi.fn().mockRejectedValue({ code: "device.unauthorized", status: 401 }),
+      getDevDevices: vi.fn().mockRejectedValue({ status: 404 }),
+    });
+
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("till-enrol-screen")).not.toBeNull(),
+    );
+    await settled(el);
+    expect(resume).not.toHaveBeenCalled();
+    expect(pageSignIn.read()).toBeUndefined();
+  });
+
+  it("a page taken down before the box answers signs nobody in", async () => {
+    pageSignIn.save({ ...ANA, idleBy: null });
+    let answerResume!: (value: typeof answer) => void;
+    const resume = vi.fn(() => new Promise((resolve) => (answerResume = resolve)));
+    const { el, host } = await mountApp({ resume });
+    await vi.waitFor(() => expect(resume).toHaveBeenCalled());
+
+    host.remove();
+    answerResume(answer);
+    await flush(el);
+    expect((el as unknown as { operatorName: string }).operatorName).toBe("");
+  });
+
+  it("a re-boot while signed in asks the box nothing", async () => {
+    const stream = liveReadFixture();
+    const resume = vi.fn().mockResolvedValue(answer);
+    const getDeviceIdentity = vi.fn().mockResolvedValue({
+      deviceId: "till-dev",
+      name: "Till 1",
+      formFactor: "pos",
+      kitchenScreens: [],
+    });
+    const { el } = await mountApp({ resume, getDeviceIdentity, readLiveEvents: stream.read });
+    await toCounter(el, false);
+    await vi.waitFor(() => expect(stream.reads.length).toBeGreaterThan(0));
+    expect(pageSignIn.read()?.personId).toBe("p1");
+
+    const reads = getDeviceIdentity.mock.calls.length;
+    stream.event("session-invalid", '{"code":"device.unauthorized"}');
+    await vi.waitFor(() => expect(getDeviceIdentity.mock.calls.length).toBeGreaterThan(reads));
+    await settled(el);
+    expect(resume).not.toHaveBeenCalled();
+    expect((el as unknown as { operatorName: string }).operatorName).toBe("Ana");
+  });
+});
+
+describe("the page's note follows the sign-in", () => {
+  it("a PIN sign-in notes the person with the idle sign-out's time", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    const { el } = await mountApp({
+      getTill: vi.fn().mockResolvedValue({ ...till, inactivityTimeoutSeconds: 300 }),
+    });
+    await toCounter(el, false);
+
+    expect(pageSignIn.read()).toEqual({ ...ANA, idleBy: 1_300_000 });
+  });
+
+  it("a device with no idle sign-out notes no time", async () => {
+    const { el } = await mountApp({
+      getTill: vi.fn().mockResolvedValue({ ...till, inactivityTimeoutSeconds: null }),
+    });
+    await toCounter(el, false);
+
+    expect(pageSignIn.read()).toEqual({ ...ANA, idleBy: null });
+  });
+
+  it("hiding the page and leaving it restamp the time from the idle timer", async () => {
+    const { el } = await mountApp();
+    const activity = { ...fakeSessionActivity(), idleDeadline: vi.fn(() => 5_000) };
+    el.sessionActivity = activity as unknown as TillApp["sessionActivity"];
+    await toCounter(el, false);
+
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(pageSignIn.read()?.idleBy).not.toBe(5_000);
+
+    visibility.mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(pageSignIn.read()).toEqual({ ...ANA, idleBy: 5_000 });
+
+    activity.idleDeadline.mockReturnValue(9_000);
+    window.dispatchEvent(new PageTransitionEvent("pagehide"));
+    expect(pageSignIn.read()).toEqual({ ...ANA, idleBy: 9_000 });
+  });
+
+  it("hiding the page with nobody signed in writes no note", async () => {
+    const { el } = await mountApp();
+    await settled(el);
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new PageTransitionEvent("pagehide"));
+
+    expect(pageSignIn.read()).toBeUndefined();
+  });
+
+  it("Log out forgets the note", async () => {
+    const { el } = await mountApp();
+    await toCounter(el, false);
+    expect(pageSignIn.read()).toBeDefined();
+
+    emit(shell(el)!, "logout");
+    await vi.waitFor(() => expect(lock(el)).not.toBeNull());
+    expect(pageSignIn.read()).toBeUndefined();
+  });
+
+  it("a request refused because another person signed in forgets the note", async () => {
+    const person = personSource();
+    const { el } = await mountApp({ namePersonFrom: person.namePersonFrom });
+    await toCounter(el, false);
+    expect(pageSignIn.read()).toBeDefined();
+
+    person.refuse();
+    await vi.waitFor(() => expect(lock(el)).not.toBeNull());
+    expect(pageSignIn.read()).toBeUndefined();
+  });
+
+  it("asks the clock-in question again after a reload when the box says the person is out", async () => {
+    const first = await clockApp();
+    await keyInPin(first.el);
+    await vi.waitFor(() => expect(clockPage(first.el)).not.toBeNull());
+    expect(pageSignIn.read()?.personId).toBe("p1");
+    first.host.remove();
+
+    const resume = vi.fn().mockResolvedValue(answer);
+    const { el } = await mountWidget<TillApp>("till-app", {
+      api: Object.assign(first.api, { resume }) as unknown as TillApp["api"],
+    });
+
+    await vi.waitFor(() => expect(clockPage(el)).not.toBeNull());
+    expect(resume).toHaveBeenCalledExactlyOnceWith("p1");
+    expect(lock(el)).toBeNull();
+  });
+});

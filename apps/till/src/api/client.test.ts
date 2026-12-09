@@ -7369,6 +7369,37 @@ describe("TillApi: the tab's person on every request", () => {
     expectTypeOf(api.logout).parameters.toEqualTypeOf<[]>();
     expect(fetchStub.mock.calls[0]![1]?.body).toBeUndefined();
   });
+
+  it("resume asks the box for the person it names, whoever the source names", async () => {
+    const answer = { personId: "p2", displayName: "Luis", permissions: ["x"], locale: null };
+    const fetchStub = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(answer));
+    const refused = vi.fn();
+    const api = new TillApi("", fetchStub);
+    api.namePersonFrom(() => ({ personId: "p1" }), refused);
+
+    await expect(api.resume("p2")).resolves.toEqual(answer);
+
+    const [path, init] = fetchStub.mock.calls[0]!;
+    expect(path).toBe("/api/session");
+    expect(init?.method).toBe("GET");
+    expect(init?.body).toBeUndefined();
+    expect(personOf(init)).toBe("p2");
+  });
+
+  it("a refused resume is the caller's to handle, not the tab's person listener's", async () => {
+    const fetchStub = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(jsonResponse({ error: { code: SESSION_PERSON_REFUSAL } }, 409));
+    const refused = vi.fn();
+    const api = new TillApi("", fetchStub);
+    api.namePersonFrom(() => ({ personId: "p2" }), refused);
+
+    await expect(api.resume("p2")).rejects.toMatchObject({
+      code: SESSION_PERSON_REFUSAL,
+      status: 409,
+    });
+    expect(refused).not.toHaveBeenCalled();
+  });
 });
 
 describe("TillApi: closing a bill as a deferred payment", () => {

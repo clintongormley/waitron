@@ -1019,7 +1019,7 @@ reuse its id — after no answer, or after a refusal that keeps the id (`#unansw
 `#unansweredRefund`), or a request is held by `#holdingReload`: every request sent again until
 answered (`#resend`, around `resendUnanswered`, and the station screen's dish move and Collect, which it
 announces with a `hold-reload` event), a whole bill payment or refund, a press of Refund in the receipt's Refund window, a step
-or Check again (announced with the same event), and a sign-out's save of the draft. A signed-in person counts because a reload signs them out. The bar's Reload
+or Check again (announced with the same event), and a sign-out's save of the draft. A signed-in person counts because a reload, though it keeps them signed in, drops the Pay, collect and found-document steps (`restoreDestination` in `apps/till/src/till-navigation.ts`), any open dialog, and the sale context held only in the page (`#enterSignedIn` in `apps/till/src/till-app.ts`). The bar's Reload
 waits only for what `#requestsOut()` counts (`submitting`, `parking`, `placing`, a card
 attempt, or a held request), then reloads once, unless the operator touches or types on the till,
 or the box stops serving it, first; then the press is dropped and the bar stays to be pressed

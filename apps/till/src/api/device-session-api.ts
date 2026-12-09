@@ -1,3 +1,4 @@
+import { PERSON_HEADER } from "@waitron/shared";
 import type { CloudAddressOperation, CloudAddressReply } from "@waitron/country-packs";
 import type { DeviceZoneSelection, DeviceZoneSelectionInput } from "@waitron/module";
 import type { ReportDialogCloud } from "@waitron/ui/src/components/wt-report-dialog.js";
@@ -123,6 +124,10 @@ export interface SessionResult {
   permissions: string[];
   /** The operator's stored UI locale, or `null` when they have never set one. */
   locale: string | null;
+}
+/** `GET /api/session` success: the session's person as {@link SessionResult} names them. */
+export interface ResumedSession extends SessionResult {
+  displayName: string;
 }
 /**
  * `POST /api/device/join` success: the pending REQUEST's id and the two-digit number an admin picks out
@@ -318,6 +323,13 @@ export class DeviceSessionApi extends MenuApi {
   }
   login(personId: string, pin: string): Promise<SessionResult> {
     return this.#request<SessionResult>("/api/session", "POST", { personId, pin }, undefined, {
+      namesPerson: false,
+    });
+  }
+  /** `GET /api/session` — whether `personId` still holds this device's session, and as whom. */
+  resume(personId: string): Promise<ResumedSession> {
+    return this.#request<ResumedSession>("/api/session", "GET", undefined, undefined, {
+      headers: { [PERSON_HEADER]: personId },
       namesPerson: false,
     });
   }

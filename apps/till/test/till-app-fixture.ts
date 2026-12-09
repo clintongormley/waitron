@@ -379,11 +379,13 @@ export async function openMore(el: TillApp, layer?: "bills" | "phone" | "time") 
   return openTillMore(shell(el)!, layer);
 }
 
-type SessionActivityMethod = "configure" | "noteInteraction" | "reacquire" | "start" | "stop";
+type SessionActivityMethod =
+  "configure" | "idleDeadline" | "noteInteraction" | "reacquire" | "start" | "stop";
 
 export function fakeSessionActivity(): Record<SessionActivityMethod, Mock> {
   return {
     configure: vi.fn(),
+    idleDeadline: vi.fn(() => null),
     noteInteraction: vi.fn(),
     reacquire: vi.fn(),
     start: vi.fn(),

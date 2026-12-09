@@ -103,6 +103,11 @@ export class SessionActivity {
     if (this.#active) this.#armIdleTimer();
   }
 
+  /** When the running idle timer signs out, the card reader's allowance included; `null` while none runs. */
+  idleDeadline(): number | null {
+    return this.#timer === undefined ? null : this.#deadline;
+  }
+
   /** Re-request the wake lock (wire to `visibilitychange`): the browser drops it when the tab hides. */
   reacquire(): void {
     if (this.#active) void this.#applyWakeLock();

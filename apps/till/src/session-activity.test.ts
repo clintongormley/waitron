@@ -487,4 +487,64 @@ describe("bounded reader-payment idle protection", () => {
     expect(onIdle).not.toHaveBeenCalled();
     void activity.stop();
   });
+
+  describe("idleDeadline", () => {
+    function activity(now: () => number) {
+      return new SessionActivity({
+        wakeLock: { request: async () => ({ released: false, release: async () => {} }) } as never,
+        now,
+        setTimer: () => 1,
+        clearTimer: () => {},
+      });
+    }
+
+    it("is null before the timer starts, while signed out and with no idle timeout", () => {
+      const sa = activity(() => 1_000);
+      sa.configure({ loggedIn: true, kind: "pos", timeoutSeconds: 300, onIdle: () => {} });
+      expect(sa.idleDeadline()).toBeNull();
+      void sa.start();
+      sa.configure({ loggedIn: false, kind: "pos", timeoutSeconds: 300, onIdle: () => {} });
+      expect(sa.idleDeadline()).toBeNull();
+      sa.configure({ loggedIn: true, kind: "pos", timeoutSeconds: null, onIdle: () => {} });
+      expect(sa.idleDeadline()).toBeNull();
+      sa.configure({ loggedIn: true, kind: "kds_station", timeoutSeconds: 300, onIdle: () => {} });
+      expect(sa.idleDeadline()).toBeNull();
+    });
+
+    it("is null once stopped", () => {
+      const sa = activity(() => 1_000);
+      sa.configure({ loggedIn: true, kind: "pos", timeoutSeconds: 300, onIdle: () => {} });
+      void sa.start();
+      void sa.stop();
+      expect(sa.idleDeadline()).toBeNull();
+    });
+
+    it("is the idle deadline, moved on by each interaction", () => {
+      let now = 1_000;
+      const sa = activity(() => now);
+      sa.configure({ loggedIn: true, kind: "pos", timeoutSeconds: 300, onIdle: () => {} });
+      void sa.start();
+      expect(sa.idleDeadline()).toBe(301_000);
+      now = 5_000;
+      sa.noteInteraction();
+      expect(sa.idleDeadline()).toBe(305_000);
+    });
+
+    it("is the card reader's allowance when that ends later than the idle deadline", () => {
+      let now = 1_000;
+      const sa = activity(() => now);
+      sa.configure({
+        loggedIn: true,
+        kind: "pos",
+        timeoutSeconds: 60,
+        onIdle: () => {},
+        readerPaymentPending: true,
+      });
+      void sa.start();
+      expect(sa.idleDeadline()).toBe(601_000);
+      now = 700_000;
+      sa.noteInteraction();
+      expect(sa.idleDeadline()).toBe(760_000);
+    });
+  });
 });

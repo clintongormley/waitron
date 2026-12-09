@@ -16,6 +16,7 @@ import {
   type HistoricalReceiptOpening,
 } from "./screens/till-document-delivery.js";
 import { queuedLiveRefresh } from "./state/live-gate.js";
+import { PageSignInRestore } from "./page-sign-in-restore.js";
 import { watchPendingCard } from "./state/pending-card-watch.js";
 import { TillTableOpening } from "./state/till-table-opening.js";
 import { TillTableSplit } from "./state/till-table-split.js";
@@ -778,7 +779,8 @@ export class TillApp extends LitElement {
     return !(this.router?.waiting ?? false) && this.frontDoor === undefined;
   }
 
-  /** A reload signs the operator out and drops whatever is only in this page's memory. */
+  /** A reload keeps the sign-in but drops the Pay, collect and found-document steps
+   * (`TillNavigation.restoreDestination`) and whatever is only in this page's memory. */
   #busyForReload(): boolean {
     return (
       this.operatorName !== "" ||
@@ -865,6 +867,7 @@ export class TillApp extends LitElement {
   };
   readonly #resumeLive = () => this.#live?.start();
   readonly #onPageHide = () => {
+    this.#restore.stamp();
     this.#invalidateSpareSwitch();
     this.#closeCloudEmergency();
     this.#pauseLive();
@@ -1201,9 +1204,21 @@ export class TillApp extends LitElement {
     void this.#rereadOpenTableOrder();
     this.sessionActivity.reacquire();
     this.#equipmentFlow.syncNfc();
+    this.#restore.stamp();
   };
 
   readonly #onIdle = (): void => void this.#onLogout();
+  readonly #restore = new PageSignInRestore({
+    api: () => this.api,
+    moment: () => [this.api, this.#bootGeneration, this.#signIns, this.#operatorSession],
+    setPerson: (person) => (this.#tabPerson = person),
+    show: (view, read) => ((this.signInReadView = view), (this.#signInRead = read)),
+    refused: () => this.frontDoor !== undefined || this.deviceMode,
+    answered: () => this.deviceId !== undefined && this.isConnected,
+    reboot: () => void this.#boot(),
+    signIn: (detail) => void this.#onLoggedIn(new CustomEvent("logged-in", { detail })),
+    idleBy: () => (this.operatorName === "" ? undefined : this.sessionActivity.idleDeadline()),
+  });
 
   #configureSessionActivity(): void {
     this.sessionActivity.configure({
@@ -3238,6 +3253,7 @@ export class TillApp extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues): void {
+    this.#restore.decide(!this.hasUpdated);
     if (changed.has("activeTabKey") || changed.has("drill") || changed.has("api"))
       this.#kitchenEntryCounts.close();
     if (this.billEditConflicts?.current() === false) this.billEditConflicts = null;
@@ -3378,11 +3394,13 @@ export class TillApp extends LitElement {
     // `#startBoot` advances `#bootGeneration` before its first await.
     const started = this.#startBoot(from, chooseDevice);
     const generation = this.#bootGeneration;
+    const restore = this.#restore.decide(this.operatorName === "" && !this.#loginPending);
     try {
       await started;
     } finally {
       if (generation === this.#bootGeneration) this.booting = false;
     }
+    if (restore) await this.#restore.finish(restore);
   }
 
   async #startBoot(from: KitchenScreenKind | undefined, chooseDevice: boolean): Promise<void> {
@@ -3650,6 +3668,7 @@ export class TillApp extends LitElement {
     setLocale(resolveActiveLocale(locale, this.#preLoginChoice ?? this.#unchosenLocale()));
     this.#preLoginChoice = undefined;
     this.#tabPerson = { personId: signedIn.personId };
+    this.#restore.save(signedIn, this.#inactivityTimeoutSeconds);
     await this.#enterSignedIn(signedIn);
   }
 
@@ -11348,6 +11367,7 @@ export class TillApp extends LitElement {
   }
 
   #endOperatorSession(signingOut = false): void {
+    this.#restore.clear();
     this.#kitchenEntryCounts.close();
     this.floorAllZones = false;
     this.shadowRoot?.querySelector<TillProblemReport>("till-problem-report")?.close();
@@ -15292,41 +15312,43 @@ export class TillApp extends LitElement {
                           ${this.#findBillBody()}${this.#drillBody()}${this.#hoursApprovalBody()}
                         </till-shell>`,
                       )
-                    : keyed(
-                        `${this.#lockLanguagePicks}:${this.#operatorSession}`,
-                        html`<till-lock-screen
-                          .api=${this.api}
-                          .untilSignedOut=${this.#untilSignedOut}
-                          .live=${this.#live}
-                          .deviceName=${this.deviceName}
-                          .kitchenLoading=${this.formFactor === "kds" && this.booting}
-                          .kitchenUnavailable=${this.formFactor === "kds" && !this.booting}
-                          @kitchen-retry=${() => void this.#boot()}
-                          .legalName=${this.issuer?.venueName ?? ""}
-                          .deviceId=${this.deviceId}
-                          .canChooseDevice=${this.devTab || this.devDevices !== undefined}
-                          .serverWaiting=${this.router?.waiting ?? false}
-                          .salesWait=${salesWait}
-                          .noBoxAnswering=${noBoxAnswering}
-                          .bootFailed=${this.errorKey === "boot.error"}
-                          .mainServerSilent=${mainServerStrip !== undefined}
-                          .spareAnswering=${mainServerStrip?.spareAnswering ?? false}
-                          .mainSilentSince=${this.router?.mainSilentSince ?? null}
-                          .mainLastAnsweredAt=${this.router?.mainLastAnsweredAt ?? null}
-                          .mainServerRefused=${this.mainServerRefused}
-                          .spareSwitchBusy=${this.spareSwitchBusy}
-                          .showCloudEmergency=${this.cloudEmergency !== undefined}
-                          .cloudEmergencyBusy=${this.cloudEmergencyBusy}
-                          .cloudEmergencyRefused=${this.cloudEmergencyRefused}
-                          @switch-to-spare=${() => void this.#onSwitchToSpare()}
-                          @start-in-cloud=${() => void this.#onStartInCloud()}
-                          .loggedOutByOther=${this.#lockedForRefusedPerson}
-                          .clockNotice=${this.pinClockNotice}
-                          .notices=${this.pinNotices}
-                          @check-again=${() => void this.router?.checkNow()}
-                          @box-answers-again=${this.#onSalesWait}
-                        ></till-lock-screen>`,
-                      )
+                    : signingIn
+                      ? this.#activeTabBody()
+                      : keyed(
+                          `${this.#lockLanguagePicks}:${this.#operatorSession}`,
+                          html`<till-lock-screen
+                            .api=${this.api}
+                            .untilSignedOut=${this.#untilSignedOut}
+                            .live=${this.#live}
+                            .deviceName=${this.deviceName}
+                            .kitchenLoading=${this.formFactor === "kds" && this.booting}
+                            .kitchenUnavailable=${this.formFactor === "kds" && !this.booting}
+                            @kitchen-retry=${() => void this.#boot()}
+                            .legalName=${this.issuer?.venueName ?? ""}
+                            .deviceId=${this.deviceId}
+                            .canChooseDevice=${this.devTab || this.devDevices !== undefined}
+                            .serverWaiting=${this.router?.waiting ?? false}
+                            .salesWait=${salesWait}
+                            .noBoxAnswering=${noBoxAnswering}
+                            .bootFailed=${this.errorKey === "boot.error"}
+                            .mainServerSilent=${mainServerStrip !== undefined}
+                            .spareAnswering=${mainServerStrip?.spareAnswering ?? false}
+                            .mainSilentSince=${this.router?.mainSilentSince ?? null}
+                            .mainLastAnsweredAt=${this.router?.mainLastAnsweredAt ?? null}
+                            .mainServerRefused=${this.mainServerRefused}
+                            .spareSwitchBusy=${this.spareSwitchBusy}
+                            .showCloudEmergency=${this.cloudEmergency !== undefined}
+                            .cloudEmergencyBusy=${this.cloudEmergencyBusy}
+                            .cloudEmergencyRefused=${this.cloudEmergencyRefused}
+                            @switch-to-spare=${() => void this.#onSwitchToSpare()}
+                            @start-in-cloud=${() => void this.#onStartInCloud()}
+                            .loggedOutByOther=${this.#lockedForRefusedPerson}
+                            .clockNotice=${this.pinClockNotice}
+                            .notices=${this.pinNotices}
+                            @check-again=${() => void this.router?.checkNow()}
+                            @box-answers-again=${this.#onSalesWait}
+                          ></till-lock-screen>`,
+                        )
         }
       </div>
     `;

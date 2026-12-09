@@ -2380,6 +2380,27 @@ describe("A803 opening bill", () => {
     expect(pushes).not.toHaveBeenCalled();
   });
 
+  it("a reload comes back signed in on the same table and bill", async () => {
+    const path = "/pos/tabs/floor/table/t4/bill/wo-4";
+    history.replaceState(null, "", path);
+    const first = await mountApp();
+    await signIn(first.el);
+    await expect.poll(() => tableOrder(first.el)?.orderId).toBe("wo-4");
+    first.host.remove();
+
+    const resume = vi
+      .fn()
+      .mockResolvedValue({ personId: "p1", displayName: "Ana", permissions: [], locale: null });
+    const { el } = await mountApp({ resume });
+
+    await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-4");
+    expect(resume).toHaveBeenCalledExactlyOnceWith("p1");
+    expect(location.pathname).toBe(path);
+    expect(el.shadowRoot!.querySelector("till-lock-screen")).toBeNull();
+    // The lock screen's roster read; the signed-in till reads `{ everyone: true }` for itself.
+    expect(api.listStaff!.mock.calls.filter(([options]) => options === undefined)).toEqual([]);
+  });
+
   it("opens the bill under a Split address after sign-in", async () => {
     const billPath = "/pos/tabs/floor/table/t4/bill/wo-4";
     history.replaceState(null, "", `${billPath}/payment/split`);
