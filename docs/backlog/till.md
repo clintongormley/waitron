@@ -955,7 +955,7 @@ Held, Fire and the table's Send controls retain their own meanings.
 Use the existing modifiers window for line details. (2026-11-29, TILL-REDESIGN-ORDER-MENU 11b: line details now open the full-screen dish options panel, redesign §4 and §14.4 “Options”.) Sent extras and notes remain read-only; moving
 a sent unpaid Counter dish uses its separate current movement facts. A739 owns the payment-window
 redesign. Sent-dish removal uses the Cancel sheet (2026-12-06, A1762 PRs 5b-1 at a table and 5b-2 at the Counter).
-Every way to give a discount, on a table or the Counter (a dish's, extra's or set menu's Discount…, Discount the bill, Give a different discount), uses the Discount sheet; only a Counter extra's Cancel keeps the adjustment window, until A1762 PR 6b-2 (2026-12-07, A1762 PR 6a-1; 2026-12-08, PRs 6a-2 and 6b-1).
+Every way to give a discount, on a table or the Counter (a dish's or set menu's Discount…, whose sheet also offers a dish's extras, Discount the bill, Give a different discount), uses the Discount sheet; only a Counter extra's Cancel keeps the adjustment window, until A1762 PR 6b-2 (2026-12-07, A1762 PR 6a-1; 2026-12-08, PRs 6a-2 and 6b-1).
 
 
 ### Installed modules release removed tables (A894, owner decision 2026-10-19)
