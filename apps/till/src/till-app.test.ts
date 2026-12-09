@@ -4855,9 +4855,8 @@ describe("till-app", () => {
       expect(currentApi.parkOrder).toHaveBeenCalledWith(expect.objectContaining({ id: held }));
       expect(c.store.id).not.toBe(held);
       expect(c.store.lineCount).toBe(0);
-      expect(alert(el)!.textContent).toContain(
-        "Aparcado sin su idioma del ticket: ábrelo y vuelve a elegir",
-      );
+      expect(alert(el)!.textContent).toContain("Aparcado sin su idioma del ticket");
+      expect(alert(el)!.textContent).not.toContain("ábrelo");
     });
 
     it("starts a retrieved order on its stored language, saves a new choice at once, and saves later edits from the revision that answered", async () => {

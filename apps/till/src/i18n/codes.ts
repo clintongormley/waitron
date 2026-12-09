@@ -173,8 +173,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "La estación de un plato ya no admite pedidos.",
   },
   "department_transfer.desk_unavailable": {
-    en: "That department has no usable receiving desk. It can be chosen in the dashboard, under Departments and zones, in the department's Transfers.",
-    es: "Ese departamento no tiene un mostrador receptor disponible. Se puede elegir en el panel, en Departamentos y zonas, en los Traslados del departamento.",
+    en: "That department has no usable receiving desk.",
+    es: "Ese departamento no tiene un mostrador receptor disponible.",
   },
   "copied_bill.unanswered": {
     en: "This bill came from the copy this box started from, and “Has this table paid?” has not been answered yet.",
@@ -311,8 +311,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Esas mesas están en zonas distintas, así que no se pueden unir",
   },
   "service_zone.closed": {
-    en: "That zone is closed now, so nothing new can be ordered there. Bills there can still be paid or moved.",
-    es: "Esa zona está cerrada ahora, así que no se puede pedir nada nuevo. Las cuentas se pueden cobrar o mover.",
+    en: "That zone is closed now, so nothing new can be ordered there.",
+    es: "Esa zona está cerrada ahora, así que no se puede pedir nada nuevo.",
   },
   "service_zone.not_allowed": {
     en: "This device's profile does not work in that area.",
@@ -351,8 +351,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Esos artículos ya no están en esta mesa.",
   },
   "group.held_leaves_party": {
-    en: "Items still on hold cannot move to the counter until their group is fired. They can move to another table.",
-    es: "Los artículos en espera no se pueden pasar al mostrador hasta que se marche su grupo. Sí se pueden pasar a otra mesa.",
+    en: "Items still on hold cannot move to the counter until their group is fired.",
+    es: "Los artículos en espera no se pueden pasar al mostrador hasta que se marche su grupo.",
   },
   "group.line_held": {
     en: "This item is on hold and cannot be sent or served yet",
@@ -395,8 +395,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Se han añadido platos a esta cuenta, así que no se puede cerrar como vacía.",
   },
   "bill.last_bill": {
-    en: "This is now the table's only bill, so it stays open. Choose Finish table when the guests leave.",
-    es: "Ahora es la única cuenta de la mesa, así que sigue abierta. Elige Cerrar mesa cuando se vayan los clientes.",
+    en: "This is now the table's only bill, so it stays open.",
+    es: "Ahora es la única cuenta de la mesa, así que sigue abierta.",
   },
   "bill.merge_invoice_choice_required": {
     en: "The bills' invoice details have changed.",
@@ -716,12 +716,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "La AEAT rechazó este ticket, así que no se puede anular.",
   },
   "meal_end.unserved_dishes": {
-    en: "Mark dishes the guests have had as served. If a dish never arrives, refund its price from the receipt after payment.",
-    es: "Marca como servidos los platos que los clientes ya hayan tomado. Si un plato no llega, devuelve su importe desde el ticket después del cobro.",
+    en: "Some dishes are not marked as served, so the bill was not printed.",
+    es: "Algunos platos no están marcados como servidos, así que no se ha impreso la cuenta.",
   },
   "meal_end.already_issued": {
-    en: "This bill already has its receipt. Take payment, or print a receipt copy.",
-    es: "Esta cuenta ya tiene su ticket. Cóbrala o imprime una copia del ticket.",
+    en: "This bill already has its receipt.",
+    es: "Esta cuenta ya tiene su ticket.",
   },
   "meal_end.no_printer": {
     en: "This device has no receipt printer.",

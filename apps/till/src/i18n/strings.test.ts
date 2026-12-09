@@ -496,17 +496,34 @@ describe("till messages name the problem or the available control", () => {
     expect(catalogues["es-ES"]?.[key]).toBe(spanish);
   });
 
+  it("says trading is stopped until the time zone is confirmed, and names no dashboard", () => {
+    const english = catalogues["en-GB"]?.["venue.time_zone_confirm"];
+    const spanish = catalogues["es-ES"]?.["venue.time_zone_confirm"];
+    expect(english).toBe("Trading is stopped until the venue's time zone is confirmed.");
+    expect(spanish).toBe(
+      "El servicio está detenido hasta que se confirme la zona horaria del local.",
+    );
+    expect(english).not.toMatch(/dashboard/i);
+    expect(spanish).not.toMatch(/panel/i);
+  });
+
   it.each([
-    ["venue.time_zone_confirm", "dashboard", "panel"],
     [
       "station.printer_down",
       "Tickets are still shown here.",
       "Las comandas siguen apareciendo aquí.",
     ],
-    ["card.pending_check", "under Check card payments", "en Comprobar pagos con tarjeta"],
+    [
+      "card.pending_check",
+      "what this order charges cannot be changed.",
+      "no se puede cambiar el importe del pedido.",
+    ],
     ["bill_pay.card_pending", "{amount} is held", "en esta cuenta hasta que termine"],
-    ["bill_pay.pending_where", "under Check card payments", "en Comprobar pagos con tarjeta"],
-    ["bill_refund.pending", "under Check card payments", "en Comprobar pagos con tarjeta"],
+    [
+      "bill_refund.pending",
+      "sending and firing dishes still works.",
+      "enviar y marchar platos sigue funcionando.",
+    ],
   ] as const)(
     "%s names the expected detail and sends nobody elsewhere",
     (key, enPlace, esPlace) => {
@@ -516,8 +533,51 @@ describe("till messages name the problem or the available control", () => {
       expect(spanish).toContain(esPlace);
       expect(english).not.toMatch(sendsElsewhere);
       expect(spanish).not.toMatch(sendsElsewhere);
+      expect(english).not.toContain("Check card payments");
+      expect(spanish).not.toContain("Comprobar pagos con tarjeta");
     },
   );
+
+  it("has no separate sentence pointing a pending card payment to the dashboard", () => {
+    expect(Object.keys(en)).not.toContain("bill_pay.pending_where");
+    expect(Object.keys(es)).not.toContain("bill_pay.pending_where");
+  });
+
+  it.each([
+    ["tender.cash_at_till", "Take cash at a till.", "Cobra en efectivo en una caja."],
+    ["card.pending_check", "dashboard", "panel"],
+    ["card.mobile_authentication", "tap again", "vuelve a acercarlo"],
+    ["copied_bill.body", "Ask the guests.", "Pregunta a los clientes."],
+    ["copied_bill.refused_payments", "Answer Not paid", "Responde No ha pagado"],
+    ["receipt_language.held_unsaved", "open it", "ábrelo"],
+    ["invoice.held_unsaved", "open it", "ábrelo"],
+    ["invoice.held_unsaved_with_receipt_language", "open it", "ábrelo"],
+    ["drawer_close.slip_already_closed", "reprint the slip in Sales", "reimprimir el justificante"],
+    ["table.finish_overpaid", "Refund it or keep it", "Devuélvelos o déjalos"],
+    ["bill_refund.pending", "dashboard", "panel"],
+    ["table.split_updated_elsewhere", "Try to Split again", "Intenta Separar de nuevo"],
+    ["held.extra_blocks_raise", "open the item", "abre el producto"],
+    ["held.extra_blocks_raise", "add the dish from the menu", "añade el plato desde la carta"],
+    ["split.unserved_stop", "Stop these dishes and reopen", "Parar estos platos y reabrir"],
+    ["meal_end.unserved_no_mark", "Choose Back", "Elige Atrás"],
+    ["meal_end.unserved_no_mark", "refund its price", "devuelve su importe"],
+    ["meal_end.unserved_full_invoice", "Choose Back", "Elige Atrás"],
+  ] as const)("%s says what failed without a next step", (key, enGone, esGone) => {
+    expect(catalogues["en-GB"]?.[key as StringKey]).not.toContain(enGone);
+    expect(catalogues["es-ES"]?.[key as StringKey]).not.toContain(esGone);
+  });
+
+  it.each([
+    ["department_transfer.desk_unavailable", "in the dashboard", "en el panel"],
+    ["service_zone.closed", "can still be paid or moved", "se pueden cobrar o mover"],
+    ["group.held_leaves_party", "another table", "otra mesa"],
+    ["bill.last_bill", "Choose Finish table", "Elige Cerrar mesa"],
+    ["meal_end.already_issued", "Take payment", "Cóbrala"],
+    ["meal_end.unserved_dishes", "Mark dishes", "Marca como servidos"],
+  ] as const)("code %s says what failed without a next step", (code, enGone, esGone) => {
+    expect(codeMessage(code, "en")).not.toContain(enGone);
+    expect(codeMessage(code, "es")).not.toContain(esGone);
+  });
 });
 
 it("says what closing the documents window does with the receipt, in both languages", () => {
@@ -576,15 +636,18 @@ describe("Print the bill's own sentences", () => {
   it.each([
     [
       "en-GB",
-      "Choose Back to take off dishes the guests will not have. If a dish never arrives, refund its price from the receipt after payment.",
+      "Some dishes are not marked as served, so the bill was not printed. This device cannot mark dishes served.",
     ],
     [
       "es-ES",
-      "Elige Atrás para quitar los platos que los clientes no vayan a tomar. Si un plato no llega, devuelve su importe desde el ticket después del cobro.",
+      "Algunos platos no están marcados como servidos, así que no se ha impreso la cuenta. Este dispositivo no puede marcar platos como servidos.",
     ],
-  ])("offers no Mark served where none is drawn, in %s", (locale, message) => {
-    expect(catalogues[locale]?.["meal_end.unserved_no_mark"]).toBe(message);
-  });
+  ])(
+    "says the bill was not printed and this device cannot mark dishes served, in %s",
+    (locale, message) => {
+      expect(catalogues[locale]?.["meal_end.unserved_no_mark"]).toBe(message);
+    },
+  );
 
   it.each([
     [
@@ -630,14 +693,14 @@ describe("Print the bill's refused wording", () => {
   it.each([
     [
       "en-GB",
-      "Refunding a dish on a full invoice that names the customer issues a corrective invoice. Choose Back to take off any dish that may not arrive before you print.",
+      "Some dishes are not marked as served, so the bill was not printed. Refunding a dish on a full invoice that names the customer issues a corrective invoice.",
     ],
     [
       "es-ES",
-      "Devolver el importe de un plato en una factura completa a nombre de un cliente emite una factura rectificativa. Elige Atrás para quitar los platos que puedan no llegar antes de imprimir.",
+      "Algunos platos no están marcados como servidos, así que no se ha impreso la cuenta. Devolver el importe de un plato en una factura completa a nombre de un cliente emite una factura rectificativa.",
     ],
   ])(
-    "says in %s that refunding a dish on a full invoice naming a customer issues a corrective invoice",
+    "says in %s that the bill was not printed and that refunding a dish on a full invoice naming a customer issues a corrective invoice",
     (locale, message) => {
       expect(catalogues[locale]?.["meal_end.unserved_full_invoice"]).toBe(message);
     },

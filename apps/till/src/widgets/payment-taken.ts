@@ -107,7 +107,6 @@ export function uncertainPayment(pending: string, announced = true): TemplateRes
     <p class="tone-body" data-pay-taken>
       ${t("bill_pay.uncertain").replace("{amount}", () => money(pending))}
     </p>
-    <p class="tone-body" data-pay-pending-manager>${t("bill_pay.pending_where")}</p>
   </div>`;
 }
 

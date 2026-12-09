@@ -66,7 +66,7 @@ describe("askIfPaid", () => {
 
     expect(text(one("[data-copied-heading]"))).toBe("Has this table paid?");
     expect(text(one("[data-copied-body]"))).toBe(
-      "This bill came from the copy this box started from. It may have been paid on the old box after that. Ask the guests.",
+      "This bill came from the copy this box started from. It may have been paid on the old box after that.",
     );
     expect(text(one("[data-copied-normal]"))).toBe("Not paid: treat as a normal bill");
     expect(one<Button>("[data-copied-normal]").variant).toBe("primary");

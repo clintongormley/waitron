@@ -431,8 +431,8 @@ it("explains each refusal about a table's party, in both languages", () => {
     ["Someone else changed this table.", "Otra persona ha cambiado esta mesa."],
     ["A bill for this table is still unpaid.", "Hay una cuenta de esta mesa sin pagar."],
     [
-      "Items still on hold cannot move to the counter until their group is fired. They can move to another table.",
-      "Los artículos en espera no se pueden pasar al mostrador hasta que se marche su grupo. Sí se pueden pasar a otra mesa.",
+      "Items still on hold cannot move to the counter until their group is fired.",
+      "Los artículos en espera no se pueden pasar al mostrador hasta que se marche su grupo.",
     ],
   ]);
 });
@@ -782,12 +782,12 @@ it.each([
   expect(codeMessage(code, "es")).toMatch(/[^.]\.$/);
 });
 
-it("explains the closed-zone refusal while preserving payment and move choices in both languages", () => {
+it("explains the closed-zone refusal in both languages", () => {
   expect(codeMessage("service_zone.closed", "en")).toBe(
-    "That zone is closed now, so nothing new can be ordered there. Bills there can still be paid or moved.",
+    "That zone is closed now, so nothing new can be ordered there.",
   );
   expect(codeMessage("service_zone.closed", "es")).toBe(
-    "Esa zona está cerrada ahora, así que no se puede pedir nada nuevo. Las cuentas se pueden cobrar o mover.",
+    "Esa zona está cerrada ahora, así que no se puede pedir nada nuevo.",
   );
 });
 
@@ -1631,22 +1631,18 @@ it.each([
   },
 );
 
-it("words Print the bill's not-served refusal as a choice for the whole list, in both languages", () => {
+it("words Print the bill's not-served refusal, in both languages", () => {
   expect(codeMessage("meal_end.unserved_dishes", "en")).toBe(
-    "Mark dishes the guests have had as served. If a dish never arrives, refund its price from the receipt after payment.",
+    "Some dishes are not marked as served, so the bill was not printed.",
   );
   expect(codeMessage("meal_end.unserved_dishes", "es")).toBe(
-    "Marca como servidos los platos que los clientes ya hayan tomado. Si un plato no llega, devuelve su importe desde el ticket después del cobro.",
+    "Algunos platos no están marcados como servidos, así que no se ha impreso la cuenta.",
   );
 });
 
 it("words Print the bill's other refusals, in both languages", () => {
-  expect(codeMessage("meal_end.already_issued", "en")).toBe(
-    "This bill already has its receipt. Take payment, or print a receipt copy.",
-  );
-  expect(codeMessage("meal_end.already_issued", "es")).toBe(
-    "Esta cuenta ya tiene su ticket. Cóbrala o imprime una copia del ticket.",
-  );
+  expect(codeMessage("meal_end.already_issued", "en")).toBe("This bill already has its receipt.");
+  expect(codeMessage("meal_end.already_issued", "es")).toBe("Esta cuenta ya tiene su ticket.");
   expect(codeMessage("meal_end.no_printer", "en")).toBe("This device has no receipt printer.");
   expect(codeMessage("meal_end.no_printer", "es")).toBe(
     "Este dispositivo no tiene impresora de tickets.",

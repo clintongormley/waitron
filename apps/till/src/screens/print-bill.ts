@@ -11,7 +11,7 @@ import type { BillEditExpected } from "../api/order-types.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { BillDiscountsController } from "../state/bill-discounts-controller.js";
-import { owing, printBillOffered, unservedAfterServe } from "../state/bill-state.js";
+import { printBillOffered, unservedAfterServe } from "../state/bill-state.js";
 import type { BillComposition, Sent } from "../state/bill-windows.js";
 import type { CopiedBillQuestion } from "../state/copied-bill-question.js";
 import type { CounterError } from "../state/counter-error.js";
@@ -364,21 +364,15 @@ export class PrintBill {
   }
 
   /** A bill read with an invoice number has its ticket, whichever request issued it, and can get no
-   * other. So it is no longer in doubt, and the refusal, which may tell staff to print it, gives way
-   * if it is still this press's answer. */
+   * other. So it is no longer in doubt, and the refusal gives way if it is still this press's
+   * answer. */
   #onTicketFoundAfterRefusal(asked: PressedBill, bills: readonly PartyBill[] | null): void {
     const bill = bills?.find((row) => row.workingOrderId === asked.billId);
     if (bill?.invoiceNumber === undefined) return;
     this.#mealEndUnanswered.delete(asked.billId);
     const answer = this.host.mealEndAnswers.get(asked.billId);
     if (answer?.press === asked)
-      this.#setMealEndAnswer(asked.billId, {
-        ...answer,
-        // A bill another till has since settled must not be offered payment again.
-        said: {
-          error: owing(bill) ? { code: "meal_end.already_issued" } : "meal_end.ticket_found",
-        },
-      });
+      this.#setMealEndAnswer(asked.billId, { ...answer, said: { error: "meal_end.ticket_found" } });
   }
 
   /** What a refusal says of the sends this bill has out: `sentBefore`, this send may already have

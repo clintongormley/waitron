@@ -109,8 +109,8 @@ describe.each(["en-GB", "es-ES"])("card failure messages in %s", (locale) => {
     if (row.outcome === "timeout") {
       expect(explanation?.textContent?.trim()).toBe(
         locale === "es-ES"
-          ? "Waitron está comprobando el pago. Hasta conocer el resultado, no se puede cambiar el importe del pedido. Si no se resuelve, se puede comprobar en el panel, en Comprobar pagos con tarjeta."
-          : "Waitron is checking the payment. Until the result is known, what this order charges cannot be changed. If it stays unresolved, it can be checked in the dashboard, under Check card payments.",
+          ? "Waitron está comprobando el pago. Hasta conocer el resultado, no se puede cambiar el importe del pedido."
+          : "Waitron is checking the payment. Until the result is known, what this order charges cannot be changed.",
       );
     } else expect(explanation).toBeNull();
     expect(el.shadowRoot!.querySelector(".retry") !== null).toBe(row.retry);
@@ -227,8 +227,8 @@ const moreReasons = [
   },
   {
     codes: ["mobile_device_authentication_required"],
-    en: "Card declined: authenticate on the phone and tap again",
-    es: "Tarjeta rechazada: autentícate en el móvil y vuelve a acercarlo",
+    en: "Card declined: authentication on the phone required",
+    es: "Tarjeta rechazada: autenticación en el móvil necesaria",
   },
   { codes: ["customer_canceled"], en: "Card payment cancelled", es: "Pago con tarjeta cancelado" },
 ];

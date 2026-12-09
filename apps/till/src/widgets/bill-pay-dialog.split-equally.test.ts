@@ -50,6 +50,7 @@ const mount = (over: Partial<TillBillPayDialog> = {}) =>
 
 const root = (el: TillBillPayDialog) => el.shadowRoot!;
 const money = (amount: string) => formatMoney(amount, currentLocale());
+const SENDS_ELSEWHERE = /Check card payments|dashboard/i;
 const screen = (el: TillBillPayDialog) =>
   root(el).querySelector<TillSplitEqually>("till-split-equally");
 const stepper = (el: TillBillPayDialog) =>
@@ -489,7 +490,10 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     ]);
     expect(root(el).querySelector("[data-pay-reserved]")).not.toBeNull();
     const unknown = root(el).querySelector("[data-pay-uncertain]")!;
-    expect(unknown.querySelector("[data-pay-pending-manager]")).not.toBeNull();
+    expect(unknown.querySelector("[data-pay-taken]")!.textContent!.trim()).toBe(
+      t("bill_pay.uncertain").replace("{amount}", money("24.43")),
+    );
+    expect(unknown.textContent).not.toMatch(SENDS_ELSEWHERE);
     expect(
       root(el).querySelector("[data-pay-reserved]")!.getBoundingClientRect().top -
         unknown.getBoundingClientRect().bottom,
@@ -722,14 +726,9 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
   });
 
   const uncertain = (el: TillBillPayDialog) =>
-    [
-      root(el).querySelector("[data-pay-uncertain] [data-pay-taken]"),
-      root(el).querySelector("[data-pay-pending-manager]"),
-    ].map((shown) => shown?.textContent?.trim());
-  const pendingSaid = (amount: string) => [
-    t("bill_pay.uncertain").replace("{amount}", money(amount)),
-    t("bill_pay.pending_where"),
-  ];
+    root(el).querySelector("[data-pay-uncertain]")?.textContent?.replace(/\s+/g, " ").trim();
+  const pendingSaid = (amount: string) =>
+    `${t("bill_pay.uncertain_title")} ${t("bill_pay.uncertain").replace("{amount}", money(amount))}`;
 
   it("on a phone, Take the next after an amount whose card is still at the reader keeps saying so on Pay", async () => {
     const el = await onPhone();
@@ -764,7 +763,7 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
 
     expect(root(el).querySelector("[data-quiet-pay]")).not.toBeNull();
     expect(uncertain(el)).toEqual(pendingSaid("20.00"));
-    expect(root(el).querySelector("[data-payment-pending]")).toBeNull();
+    expect(uncertain(el)).not.toMatch(SENDS_ELSEWHERE);
   });
 
   it("on a phone, the next guest's share keeps saying the earlier card is still at the reader", async () => {

@@ -15,8 +15,6 @@ export interface PaymentsListHost {
   readonly balance: BillBalance | null;
   readonly busy: boolean;
   readonly showHeading: boolean;
-  /** The sheet shows a card at the reader itself, so its row does not say where it waits. */
-  readonly pendingShown: boolean;
   emit(type: string, detail: unknown): void;
 }
 
@@ -221,11 +219,6 @@ function paymentRow(
                 : nothing
             }`,
       )}
-      ${
-        payment.state === "pending" && !host.pendingShown
-          ? html`<p class="muted" data-payment-pending>${t("bill_pay.pending_where")}</p>`
-          : nothing
-      }
     </div>
     ${
       canRefund

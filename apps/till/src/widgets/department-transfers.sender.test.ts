@@ -277,17 +277,13 @@ it.each(["restaurant", "deli"])(
       "[name=destinationDepartmentId]",
     )!;
     if (departmentId === "restaurant")
-      expect(field.error).toBe(
-        "That department has no usable receiving desk. It can be chosen in the dashboard, under Departments and zones, in the department's Transfers.",
-      );
+      expect(field.error).toBe("That department has no usable receiving desk.");
     else {
       expect(field.error).toBe("");
       expect(
         el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[data-transfer-actions]")!
           .error,
-      ).toBe(
-        "That department has no usable receiving desk. It can be chosen in the dashboard, under Departments and zones, in the department's Transfers.",
-      );
+      ).toBe("That department has no usable receiving desk.");
     }
   },
 );

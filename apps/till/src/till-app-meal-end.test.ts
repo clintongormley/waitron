@@ -1121,7 +1121,7 @@ describe("till-app: a refusal after a send that got no answer", () => {
     expect(banner(el)!.textContent).not.toContain(t("meal_end.unconfirmed"));
   });
 
-  it("does not offer payment when the read after a refused resend finds the bill settled by another till", async () => {
+  it("says only that the bill has its receipt, and shows no Pay, when the read after a refused resend finds the bill settled by another till", async () => {
     let paid = false;
     const settled = billOf({
       status: "settled",
@@ -1136,10 +1136,8 @@ describe("till-app: a refusal after a send that got no answer", () => {
 
     await printBill(el);
 
-    const said = banner(el)!.textContent!;
-    expect(said).toContain(t("meal_end.ticket_found"));
-    expect(said).not.toContain(codeMessage("meal_end.already_issued"));
-    expect(said).not.toContain(codeMessage("meal_end.no_printer"));
+    expect(banner(el)!.textContent!.trim()).toBe(t("meal_end.ticket_found"));
+    expect(shadow(el).querySelector("[data-pay-sheet]")).toBeNull();
   });
 
   it("keeps the warning when the read after a press with no answer finds the ticket", async () => {
@@ -2675,10 +2673,9 @@ describe("till-app: Print the bill with dishes not served", () => {
 
       await printBill(el);
 
-      const said = text(warning(el));
-      expect(said).toContain(t("meal_end.unserved_full_invoice"));
-      expect(said).not.toContain(codeMessage("meal_end.unserved_dishes"));
-      expect(said).not.toContain(t("meal_end.unserved_no_mark"));
+      expect(text(warning(el)!.querySelector(".print-explanation"))).toBe(
+        t("meal_end.unserved_full_invoice"),
+      );
       expect(warning(el)!.querySelector("[data-print-anyway]")).not.toBeNull();
       expect(warning(el)!.querySelector("[data-mark-served]") !== null).toBe(marksServed);
     },
@@ -2703,8 +2700,7 @@ describe("till-app: Print the bill with dishes not served", () => {
 
       await printBill(el);
 
-      expect(text(warning(el))).toContain(sentence);
-      expect(text(warning(el))).not.toContain(t("meal_end.unserved_full_invoice"));
+      expect(text(warning(el)!.querySelector(".print-explanation"))).toBe(sentence);
     },
   );
 

@@ -45,8 +45,7 @@ export const en = {
   "trust.explanation": "Install the box's certificate, then open the till again.",
 
   "venue.time_zone_wait": "Trading is starting.",
-  "venue.time_zone_confirm":
-    "Trading is stopped until the venue's time zone is confirmed. The dashboard asks for it on sign-in.",
+  "venue.time_zone_confirm": "Trading is stopped until the venue's time zone is confirmed.",
   "venue.time_zone_restart": "The time zone was saved. Wait for restart, then reload.",
 
   "service.open": "Open",
@@ -619,7 +618,7 @@ export const en = {
   "override.sheet_authorise": "Authorise",
   // Tenders
   "tender.cash": "Cash",
-  "tender.cash_at_till": "This device does not take cash. Take cash at a till.",
+  "tender.cash_at_till": "This device does not take cash.",
   "tender.owed_read_failed": "Could not check what is still owed. Nothing was taken.",
   "tender.nothing_owed":
     "This order is not waiting to be paid here: it may have been paid or changed on another device. Nothing was taken.",
@@ -1140,7 +1139,7 @@ export const en = {
   "card.declined": "Card declined",
   "card.no_answer": "The card reader did not answer",
   "card.pending_check":
-    "Waitron is checking the payment. Until the result is known, what this order charges cannot be changed. If it stays unresolved, it can be checked in the dashboard, under Check card payments.",
+    "Waitron is checking the payment. Until the result is known, what this order charges cannot be changed.",
   "card.insufficient_funds": "Card declined: not enough funds",
   "card.expired": "Card declined: card expired",
   "card.wrong_pin": "Card declined: wrong PIN",
@@ -1162,7 +1161,7 @@ export const en = {
   "card.processing_error": "Card declined: the payment could not be processed",
   "card.not_permitted": "Card declined: this payment is not permitted",
   "card.test_card": "Card declined: a test card was used",
-  "card.mobile_authentication": "Card declined: authenticate on the phone and tap again",
+  "card.mobile_authentication": "Card declined: authentication on the phone required",
   "card.cancelled": "Card payment cancelled",
   "card.retry": "Retry",
   "card.tip": "Tip (optional)",
@@ -1727,7 +1726,7 @@ export const en = {
   "bill_discount.giving_past": "With this discount, {reason} discounts go past its limit.",
   "copied_bill.heading": "Has this table paid?",
   "copied_bill.body":
-    "This bill came from the copy this box started from. It may have been paid on the old box after that. Ask the guests.",
+    "This bill came from the copy this box started from. It may have been paid on the old box after that.",
   "copied_bill.normal": "Not paid: treat as a normal bill",
   "copied_bill.paid": "Paid on the old box",
   "copied_bill.back": "Back to the bill",
@@ -1736,7 +1735,7 @@ export const en = {
   "copied_bill.close": "Close as paid on the old box",
   "copied_bill.unknown": "Not known",
   "copied_bill.refused_payments":
-    "This bill already holds a payment, so it cannot be closed as paid on the old box. Answer Not paid to “Has this table paid?” instead. If the guests paid the rest on the old box, record it in Pay by hand: cash as Cash, a card as Other card machine, or as Card on a device with no card reader. Taking it again charges them twice.",
+    "This bill already holds a payment, so it cannot be closed as paid on the old box.",
   "copied_bill.refused_payment_in_flight": "A card payment on this bill has no outcome yet.",
   "copied_bill.refused_refund_in_progress":
     "A card refund on this bill is still waiting for the card provider.",
@@ -2018,7 +2017,7 @@ export const en = {
   "table.draft_save_failed": "Your last change to an order was not saved.",
   "table.draft_read_failed": "The order on this table could not be read.",
   "table.reread_failed": "The order was updated, but the table could not be read again.",
-  "table.split_updated_elsewhere": "The table was updated by somebody else. Try to Split again.",
+  "table.split_updated_elsewhere": "The table was updated by somebody else.",
   "dining.eat_in": "Eat here",
   "dining.takeaway": "Take away",
   "dining.label": "Eat here or take away",
@@ -2145,12 +2144,11 @@ export const en = {
   "receipt_language.title": "Receipt language",
   "receipt_language.button": "Receipt: {language}",
   "receipt_language.save_error": "Could not save the receipt language.",
-  "receipt_language.held_unsaved": "Parked without its receipt language: open it and choose again",
+  "receipt_language.held_unsaved": "Parked without its receipt language",
   "guest_bill.skip": "Skip ›",
-  "invoice.held_unsaved":
-    "Parked without its full invoice details: open it and choose Full invoice again",
+  "invoice.held_unsaved": "Parked without its full invoice details",
   "invoice.held_unsaved_with_receipt_language":
-    "Parked without its full invoice details or receipt language: open it and choose both again",
+    "Parked without its full invoice details or receipt language",
   "action.choose": "Choose",
   "receipt.error": "Could not print the receipt.",
   "payment_slip.request": "Print payment slip",
@@ -2232,8 +2230,7 @@ export const en = {
   "drawer_close.slip_queued": "Slip queued for the drawer printer.",
   "drawer_close.slip_queued_named": 'Slip sent to "{name}" printer.',
   "drawer_close.slip_unavailable": "No drawer printer was available for the slip.",
-  "drawer_close.slip_already_closed":
-    "This drawer was already closed. You can reprint the slip in Sales.",
+  "drawer_close.slip_already_closed": "This drawer was already closed.",
   "drawer_close.amount": "Enter a cash amount with up to two decimal places.",
   "drawer_close.too_much": "Enter an amount no greater than the cash available.",
   "drawer_close.changed": "The box refused this step of the drawer close.",
@@ -2248,7 +2245,7 @@ export const en = {
   "held.extra_not_offered":
     "An extra on this order is no longer offered. It stays on the order as saved until you save a change in that item's own window, which takes it off; until then + cannot raise that item's count. If it can no longer be sold and has not gone to the station, paying is refused until it is removed.",
   "held.extra_blocks_raise":
-    "This item's count cannot be raised here: it has an extra that is no longer offered. To add more without that extra, open the item and change the count there. To keep this line as it is, add the dish from the menu: it goes on a line of its own.",
+    "This item's count cannot be raised here: it has an extra that is no longer offered.",
   "held.options_changed": "An item has a new choice to make.",
   "held.stale": "That order is no longer available",
   "held.open_failed": "The order could not be opened.",
@@ -2328,9 +2325,7 @@ export const en = {
   "table.give_back": "Refund {amount}",
   "table.keep_as_tip": "Keep {amount} as tip",
   "table.finish_title": "Finish {table}",
-  "table.finish_overpaid_question":
-    "{bill} is overpaid by {amount}. Refund it or keep it as a tip to finish the table.",
-  "table.finish_refund_only": "{bill} is overpaid by {amount}.",
+  "table.finish_overpaid": "{bill} is overpaid by {amount}.",
   "table.bill_overpaid": "{amount} overpaid",
   "table.finish": "Finish table",
   "table.finish_bill_holds_money": "A bill on this table owes nothing but still holds money.",
@@ -2370,7 +2365,7 @@ export const en = {
   "meal_end.not_admitted":
     "This device's profile no longer lets you work on it, so it cannot print the bill for you.",
   "meal_end.unserved_no_mark":
-    "Choose Back to take off dishes the guests will not have. If a dish never arrives, refund its price from the receipt after payment.",
+    "Some dishes are not marked as served, so the bill was not printed. This device cannot mark dishes served.",
   "meal_end.unconfirmed": "Print the bill got no answer, so the bill may have been printed.",
   "meal_end.refused":
     "The bill was not printed and no ticket was issued. Nothing on the bill has changed.",
@@ -2379,7 +2374,7 @@ export const en = {
   "meal_end.cannot_file":
     "This bill's ticket cannot be filed with the tax agency as it stands, so no ticket was issued and nothing was printed. The same request would be refused again.",
   "meal_end.unserved_full_invoice":
-    "Refunding a dish on a full invoice that names the customer issues a corrective invoice. Choose Back to take off any dish that may not arrive before you print.",
+    "Some dishes are not marked as served, so the bill was not printed. Refunding a dish on a full invoice that names the customer issues a corrective invoice.",
   // The confirmation before closing a whole bill as a deferred payment.
   "deferred_close.title": "Defer payment",
   "deferred_close.bill": "Bill",
@@ -2637,8 +2632,6 @@ export const en = {
   "bill_pay.state_pending": "In progress",
   "bill_pay.state_failed": "Failed",
   "bill_pay.state_declined": "Declined",
-  "bill_pay.pending_where":
-    "If it does not finish, it can be cleared in the dashboard, under Check card payments.",
   "bill_pay.refunded": "Refunded: {amount}",
   "bill_pay.payment_ticket": "{kind} {number}, {date}: {total}",
   "bill_pay.kind_ticket": "Receipt",
@@ -2773,7 +2766,7 @@ export const en = {
   "split.unserved_no_mark":
     "Some dishes on this bill are not marked served, so it cannot be reopened yet. This device cannot mark dishes served.",
   "split.unserved_stop":
-    "If they never came, choose Stop these dishes and reopen. A dish the kitchen started or finished stays on the bill, charged.",
+    "Stopping leaves a dish the kitchen started or finished on the bill, charged.",
   "split.stop_unserved": "Stop these dishes and reopen",
   "split.unserved_dish_held": "{dish} — held",
   "split.unconfirmed": "Reopen bill got no answer, so it may have been done.",
@@ -2802,7 +2795,7 @@ export const en = {
   "bill_refund.done_card": "Refunded: {amount} to the card.",
   "bill_refund.done_terminal": "The refund of {amount} on the card terminal is recorded.",
   "bill_refund.pending":
-    "The card refund of {amount} is waiting for the card provider. Until it finishes, this bill cannot take payments or refunds, and what it charges cannot be changed; sending and firing dishes still works. If it does not finish, it can be followed in the dashboard, under Check card payments.",
+    "The card refund of {amount} is waiting for the card provider. Until it finishes, this bill cannot take payments or refunds, and what it charges cannot be changed; sending and firing dishes still works.",
   "bill_refund.failed": "The card refund of {amount} did not go through, so nothing was refunded.",
   // Said after a table action was refused because another device changed the party first.
   "party.changed": "Another device changed {table}, so it has been reloaded.",
@@ -3083,7 +3076,7 @@ export const es: Record<StringKey, string> = {
 
   "venue.time_zone_wait": "El servicio se está iniciando.",
   "venue.time_zone_confirm":
-    "El servicio está detenido hasta que se confirme la zona horaria del local. El panel la pide al iniciar sesión.",
+    "El servicio está detenido hasta que se confirme la zona horaria del local.",
   "venue.time_zone_restart":
     "La zona horaria se ha guardado. Espera al reinicio y vuelve a cargar.",
 
@@ -3667,7 +3660,7 @@ export const es: Record<StringKey, string> = {
   "action.authorize": "Autorizar",
   "override.sheet_authorise": "Autorizar",
   "tender.cash": "Efectivo",
-  "tender.cash_at_till": "Este dispositivo no cobra en efectivo. Cobra en efectivo en una caja.",
+  "tender.cash_at_till": "Este dispositivo no cobra en efectivo.",
   "tender.owed_read_failed": "No se pudo comprobar el importe pendiente. No se ha cobrado nada.",
   "tender.nothing_owed":
     "Este pedido no está pendiente de cobro aquí: puede que se haya cobrado o cambiado en otro dispositivo. No se ha cobrado nada.",
@@ -4178,7 +4171,7 @@ export const es: Record<StringKey, string> = {
   "card.declined": "Tarjeta rechazada",
   "card.no_answer": "El lector de tarjetas no ha respondido",
   "card.pending_check":
-    "Waitron está comprobando el pago. Hasta conocer el resultado, no se puede cambiar el importe del pedido. Si no se resuelve, se puede comprobar en el panel, en Comprobar pagos con tarjeta.",
+    "Waitron está comprobando el pago. Hasta conocer el resultado, no se puede cambiar el importe del pedido.",
   "card.insufficient_funds": "Tarjeta rechazada: fondos insuficientes",
   "card.expired": "Tarjeta rechazada: tarjeta caducada",
   "card.wrong_pin": "Tarjeta rechazada: PIN incorrecto",
@@ -4200,7 +4193,7 @@ export const es: Record<StringKey, string> = {
   "card.processing_error": "Tarjeta rechazada: no se ha podido procesar el pago",
   "card.not_permitted": "Tarjeta rechazada: este pago no está permitido",
   "card.test_card": "Tarjeta rechazada: se ha usado una tarjeta de prueba",
-  "card.mobile_authentication": "Tarjeta rechazada: autentícate en el móvil y vuelve a acercarlo",
+  "card.mobile_authentication": "Tarjeta rechazada: autenticación en el móvil necesaria",
   "card.cancelled": "Pago con tarjeta cancelado",
   "card.retry": "Reintentar",
   "card.tip": "Propina (opcional)",
@@ -4754,7 +4747,7 @@ export const es: Record<StringKey, string> = {
   "bill_discount.giving_past": "Con este descuento, los descuentos «{reason}» pasan de su límite.",
   "copied_bill.heading": "¿Ha pagado esta mesa?",
   "copied_bill.body":
-    "Esta cuenta viene de la copia con la que arrancó este servidor. Puede que la hayan pagado después en el servidor anterior. Pregunta a los clientes.",
+    "Esta cuenta viene de la copia con la que arrancó este servidor. Puede que la hayan pagado después en el servidor anterior.",
   "copied_bill.normal": "No ha pagado: tratar como una cuenta normal",
   "copied_bill.paid": "Pagada en el servidor anterior",
   "copied_bill.back": "Volver a la cuenta",
@@ -4764,7 +4757,7 @@ export const es: Record<StringKey, string> = {
   "copied_bill.close": "Cerrar como pagada en el servidor anterior",
   "copied_bill.unknown": "No se sabe",
   "copied_bill.refused_payments":
-    "Esta cuenta ya tiene un pago, así que no se puede cerrar como pagada en el servidor anterior. Responde No ha pagado a «¿Ha pagado esta mesa?». Si los clientes pagaron el resto en el servidor anterior, regístralo a mano en Cobrar: el efectivo como Efectivo y la tarjeta como Otro datáfono, o como Tarjeta en un dispositivo sin lector de tarjetas. Si lo cobras otra vez, pagarán dos veces.",
+    "Esta cuenta ya tiene un pago, así que no se puede cerrar como pagada en el servidor anterior.",
   "copied_bill.refused_payment_in_flight":
     "Un pago con tarjeta de esta cuenta aún no tiene resultado.",
   "copied_bill.refused_refund_in_progress":
@@ -5053,7 +5046,7 @@ export const es: Record<StringKey, string> = {
   "table.draft_save_failed": "Tu último cambio en un pedido no se ha guardado.",
   "table.draft_read_failed": "No se pudo cargar el pedido de esta mesa.",
   "table.reread_failed": "El pedido se actualizó, pero no se pudo volver a cargar la mesa.",
-  "table.split_updated_elsewhere": "Otra persona ha actualizado la mesa. Intenta Separar de nuevo.",
+  "table.split_updated_elsewhere": "Otra persona ha actualizado la mesa.",
   "dining.eat_in": "Para tomar aquí",
   "dining.takeaway": "Para llevar",
   "dining.label": "Para tomar aquí o para llevar",
@@ -5175,12 +5168,11 @@ export const es: Record<StringKey, string> = {
   "receipt_language.title": "Idioma del ticket",
   "receipt_language.button": "Ticket: {language}",
   "receipt_language.save_error": "No se ha podido guardar el idioma del ticket.",
-  "receipt_language.held_unsaved": "Aparcado sin su idioma del ticket: ábrelo y vuelve a elegir",
+  "receipt_language.held_unsaved": "Aparcado sin su idioma del ticket",
   "guest_bill.skip": "Omitir ›",
-  "invoice.held_unsaved":
-    "Aparcado sin los datos de su factura completa: ábrelo y vuelve a elegir Factura completa",
+  "invoice.held_unsaved": "Aparcado sin los datos de su factura completa",
   "invoice.held_unsaved_with_receipt_language":
-    "Aparcado sin los datos de su factura completa ni su idioma del ticket: ábrelo y vuelve a elegir ambos",
+    "Aparcado sin los datos de su factura completa ni su idioma del ticket",
   "action.choose": "Elegir",
   "receipt.error": "No se ha podido imprimir el ticket.",
   "payment_slip.request": "Imprimir justificante de pago",
@@ -5263,8 +5255,7 @@ export const es: Record<StringKey, string> = {
   "drawer_close.slip_queued_named": "Justificante enviado a la impresora «{name}».",
   "drawer_close.slip_unavailable":
     "No había una impresora de cajón disponible para el justificante.",
-  "drawer_close.slip_already_closed":
-    "El cajón ya estaba cerrado. Puedes reimprimir el justificante en Ventas.",
+  "drawer_close.slip_already_closed": "El cajón ya estaba cerrado.",
   "drawer_close.amount": "Introduce un importe con hasta dos decimales.",
   "drawer_close.too_much": "Introduce un importe que no supere el efectivo disponible.",
   "drawer_close.changed": "El servidor rechazó este paso del cierre de cajón.",
@@ -5279,7 +5270,7 @@ export const es: Record<StringKey, string> = {
   "held.extra_not_offered":
     "Un extra de este pedido ya no se ofrece. Sigue en el pedido tal como se guardó hasta que guardes un cambio en la ventana de ese producto, lo que lo quita; mientras tanto, + no puede aumentar su cantidad. Si ya no se puede vender y no se ha enviado a la estación, no se podrá cobrar hasta que se quite.",
   "held.extra_blocks_raise":
-    "Aquí no se puede aumentar la cantidad de este producto: lleva un extra que ya no se ofrece. Para añadir más sin ese extra, abre el producto y cambia ahí la cantidad. Para dejar esta línea como está, añade el plato desde la carta: va en una línea aparte.",
+    "Aquí no se puede aumentar la cantidad de este producto: lleva un extra que ya no se ofrece.",
   "held.options_changed": "Un artículo tiene una nueva opción pendiente de elegir.",
   "held.stale": "Ese pedido ya no está disponible",
   "held.open_failed": "No se pudo abrir el pedido.",
@@ -5360,9 +5351,7 @@ export const es: Record<StringKey, string> = {
   "table.give_back": "Devolver {amount}",
   "table.keep_as_tip": "Dejar {amount} de propina",
   "table.finish_title": "Cerrar la {table}",
-  "table.finish_overpaid_question":
-    "En la {bill} se han pagado {amount} de más. Devuélvelos o déjalos de propina para cerrar la mesa.",
-  "table.finish_refund_only": "En la {bill} se han pagado {amount} de más.",
+  "table.finish_overpaid": "En la {bill} se han pagado {amount} de más.",
   "table.bill_overpaid": "{amount} de más",
   "table.finish": "Cerrar mesa",
   "table.finish_bill_holds_money":
@@ -5405,7 +5394,7 @@ export const es: Record<StringKey, string> = {
   "meal_end.not_admitted":
     "El perfil de este dispositivo ya no te permite trabajar en él, así que no puede imprimir la cuenta.",
   "meal_end.unserved_no_mark":
-    "Elige Atrás para quitar los platos que los clientes no vayan a tomar. Si un plato no llega, devuelve su importe desde el ticket después del cobro.",
+    "Algunos platos no están marcados como servidos, así que no se ha impreso la cuenta. Este dispositivo no puede marcar platos como servidos.",
   "meal_end.unconfirmed":
     "Imprimir la cuenta no obtuvo respuesta, así que puede que se haya impreso.",
   "meal_end.refused":
@@ -5416,7 +5405,7 @@ export const es: Record<StringKey, string> = {
   "meal_end.cannot_file":
     "El ticket de esta cuenta no se puede registrar en Hacienda tal como está, así que no se ha emitido ningún ticket y no se ha impreso nada. Se volvería a rechazar la misma solicitud.",
   "meal_end.unserved_full_invoice":
-    "Devolver el importe de un plato en una factura completa a nombre de un cliente emite una factura rectificativa. Elige Atrás para quitar los platos que puedan no llegar antes de imprimir.",
+    "Algunos platos no están marcados como servidos, así que no se ha impreso la cuenta. Devolver el importe de un plato en una factura completa a nombre de un cliente emite una factura rectificativa.",
   "deferred_close.title": "Aplazar el pago",
   "deferred_close.bill": "Cuenta",
   "deferred_close.invoice": "Factura",
@@ -5675,8 +5664,6 @@ export const es: Record<StringKey, string> = {
   "bill_pay.state_pending": "En curso",
   "bill_pay.state_failed": "Fallido",
   "bill_pay.state_declined": "Rechazado",
-  "bill_pay.pending_where":
-    "Si no termina, se puede anular en el panel, en Comprobar pagos con tarjeta.",
   "bill_pay.refunded": "Devuelto: {amount}",
   "bill_pay.payment_ticket": "{kind} {number}, {date}: {total}",
   "bill_pay.kind_ticket": "Ticket",
@@ -5814,7 +5801,7 @@ export const es: Record<StringKey, string> = {
   "split.unserved_no_mark":
     "Algunos platos de esta cuenta no están marcados como servidos, así que aún no se puede reabrir. Este dispositivo no puede marcar platos como servidos.",
   "split.unserved_stop":
-    "Si no llegaron, pulsa Parar estos platos y reabrir. Un plato que la cocina empezó o terminó se queda en la cuenta y se cobra.",
+    "Al parar, un plato que la cocina empezó o terminó se queda en la cuenta y se cobra.",
   "split.stop_unserved": "Parar estos platos y reabrir",
   "split.unserved_dish_held": "{dish} — en espera",
   "split.unconfirmed": "Reabrir cuenta no obtuvo respuesta, así que puede que se haya hecho.",
@@ -5843,7 +5830,7 @@ export const es: Record<StringKey, string> = {
   "bill_refund.done_card": "Devuelto: {amount} a la tarjeta.",
   "bill_refund.done_terminal": "La devolución de {amount} en el datáfono queda registrada.",
   "bill_refund.pending":
-    "La devolución de {amount} con tarjeta está esperando al proveedor de pagos. Hasta que termine, esta cuenta no admite cobros ni devoluciones y no se puede cambiar su importe; enviar y marchar platos sigue funcionando. Si no termina, se puede seguir en el panel, en Comprobar pagos con tarjeta.",
+    "La devolución de {amount} con tarjeta está esperando al proveedor de pagos. Hasta que termine, esta cuenta no admite cobros ni devoluciones y no se puede cambiar su importe; enviar y marchar platos sigue funcionando.",
   "bill_refund.failed":
     "La devolución de {amount} con tarjeta no se completó, así que no se ha devuelto nada.",
   "party.changed": "Otro dispositivo ha cambiado {table}, así que se ha vuelto a cargar.",
