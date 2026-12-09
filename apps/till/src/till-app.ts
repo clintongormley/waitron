@@ -19,7 +19,7 @@ import { watchPendingCard } from "./state/pending-card-watch.js";
 import { TillTableOpening } from "./state/till-table-opening.js";
 import { TillTableSplit } from "./state/till-table-split.js";
 import { KitchenEntryCountRead } from "./state/kitchen-entry-counts.js";
-import { billPaymentsText, errorText } from "./widgets/counter-error-message.js";
+import { errorText } from "./widgets/counter-error-message.js";
 import { partyTitle } from "./widgets/table-targets.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import "./widgets/party-allergy-dialog.js";
@@ -276,7 +276,6 @@ import {
   errorNotice,
   makeNowNotice,
   menuChangedNotice,
-  partPaidNotice,
   pendingZonesNotice,
   updateBanner,
 } from "./widgets/page-notices.js";
@@ -4666,9 +4665,9 @@ export class TillApp extends LitElement {
     return true;
   }
 
-  #refusePaidInPart(reportOverpaid = true): boolean {
+  #refusePaidInPart(): boolean {
     const held = this.#basketPaidInPart();
-    if (held !== undefined) this.#sayBillPayments(held.outstanding, reportOverpaid);
+    if (held !== undefined) this.#sayBillPayments(held.outstanding, true);
     return held !== undefined;
   }
 
@@ -5531,7 +5530,6 @@ export class TillApp extends LitElement {
             if (toCounter) await this.#counterListRefresh.refreshHeldUntilNewest(() => !current());
             await this.#loadHeldOrder(row.workingOrderId, () => !current(), controller.signal);
             if (!current() || this.#store.id !== row.workingOrderId) return;
-            if (toCounter) this.#refusePaidInPart(false);
             if (toCounter) return this.#onTabSelect("counter", false, false, true);
             this.#onBackToCounter();
             const unpaid = row.state !== "part-paid";
@@ -6399,7 +6397,6 @@ export class TillApp extends LitElement {
           payload !== this.#basketPayload(),
       );
       if (!this.#counterRetrievals.has(read) || session !== this.#operatorSession) return;
-      this.#refusePaidInPart(false);
     } catch (error) {
       if (!this.#counterRetrievals.has(read) || session !== this.#operatorSession) return;
       this.errorKey = heldOrderLoadRefusal(error);
@@ -14581,9 +14578,7 @@ export class TillApp extends LitElement {
           : undefined,
         this.checkTimeOffered,
       );
-      return typeof error === "object" && "billPayments" in error
-        ? partPaidNotice(billPaymentsText(error.billPayments))
-        : errorNotice(said);
+      return errorNotice(said);
     };
     const conflicts = this.billEditConflicts;
     const transferCopy = this.transferLocalCopies[0];

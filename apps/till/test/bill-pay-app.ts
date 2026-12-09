@@ -585,11 +585,6 @@ export async function typeCash(el: TillApp, value: string, answered = true): Pro
     .toBe(true);
 }
 
-export const billPaymentsBanner = (el: TillApp) =>
-  el.shadowRoot!.querySelector<HTMLElement & { message: string }>(
-    'wt-banner[tone="info"][data-bill-payments]',
-  );
-
 /** What the Cash screen says beside the cash chosen; empty when it says nothing. */
 export const cashError = (el: TillApp) =>
   inDialog(el, '[data-cash-pay] wt-price-input[name="tendered"]')?.error ||

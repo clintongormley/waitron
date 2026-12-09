@@ -50,7 +50,6 @@ import {
   type,
   vino,
   pressPayDish,
-  billPaymentsBanner,
 } from "../test/bill-pay-app.js";
 import { takeCash } from "../test/cash-pay.js";
 import { deferred } from "../test/clock-app.js";
@@ -3366,10 +3365,13 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
           t("table.bill_to_pay").replace("{amount}", money(amount)),
           t("bill.pay_with_bill_payments"),
         ].join(". ");
-      const shown = (el: TillApp) => ({
-        notice: billPaymentsBanner(el)?.message ?? "",
-        refusal: text(el.shadowRoot!.querySelector(".error")),
-      });
+      const banner = (el: TillApp) => text(el.shadowRoot!.querySelector(".error"));
+      /** Opening the order draws no notice; pressing Pay on it is refused with what is left. */
+      async function refusePay(el: TillApp) {
+        expect(banner(el)).toBe("");
+        emit(counter(el), "confirm-payment", { method: "cash", amount: "1.00" });
+        await flush(el);
+      }
 
       /** `wo-1` coming to €120.00 with €50.00 paid, until a payment leaves `left` to pay. */
       async function partPaid(overrides: Record<string, unknown>, left: () => string | null) {
@@ -3400,7 +3402,8 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
           },
           () => left,
         );
-        expect(shown(el)).toEqual({ notice: toPay("70.00"), refusal: "" });
+        await refusePay(el);
+        expect(banner(el)).toBe(toPay("70.00"));
 
         await chooseFirst(el);
         await takeBillPaymentFromDialog(el);
@@ -3408,7 +3411,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         emit(dialog(el)!, "bill-pay-close");
         await flush(el);
 
-        expect(shown(el)).toEqual({ notice: toPay("40.00"), refusal: "" });
+        expect(banner(el)).toBe(toPay("40.00"));
       });
 
       it("at the Counter the banner says what is left to pay once an amount is paid", async () => {
@@ -3426,7 +3429,8 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
           },
           () => left,
         );
-        expect(shown(el)).toEqual({ notice: toPay("70.00"), refusal: "" });
+        await refusePay(el);
+        expect(banner(el)).toBe(toPay("70.00"));
 
         emit(counter(el), "counter-bill-pay", {});
         await flush(el);
@@ -3438,7 +3442,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         await flush(el);
 
         expect(api.takeBillPayment).toHaveBeenCalledOnce();
-        expect(shown(el)).toEqual({ notice: toPay("40.00"), refusal: "" });
+        expect(banner(el)).toBe(toPay("40.00"));
       });
 
       it("at the Counter paying for items clears the remaining-payment banner when the order becomes overpaid", async () => {
@@ -3462,6 +3466,8 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
           },
           () => left,
         );
+        await refusePay(el);
+        expect(banner(el)).toBe(toPay("70.00"));
 
         await chooseFirst(el);
         await takeBillPaymentFromDialog(el);
@@ -3469,7 +3475,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         emit(dialog(el)!, "bill-pay-close");
         await flush(el);
 
-        expect(shown(el)).toEqual({ notice: "", refusal: "" });
+        expect(banner(el)).toBe("");
       });
 
       it("at the Counter a payment leaves another message over the order as it was", async () => {
@@ -3490,8 +3496,8 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         );
         emit(counter(el), "dining-change", { dining: "takeaway" });
         await flush(el);
-        const refused = shown(el);
-        expect(refused).toEqual({ notice: "", refusal: codeMessage("device.forbidden_action") });
+        const refused = banner(el);
+        expect(refused).toBe(codeMessage("device.forbidden_action"));
 
         emit(counter(el), "counter-bill-pay", {});
         await flush(el);
@@ -3503,7 +3509,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         await flush(el);
 
         expect(api.takeBillPayment).toHaveBeenCalledOnce();
-        expect(shown(el)).toEqual(refused);
+        expect(banner(el)).toBe(refused);
       });
 
       it("at the Counter a balance answered for another bill is never shown as the order's to pay", async () => {
@@ -3521,6 +3527,8 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
           },
           () => null,
         );
+        await refusePay(el);
+        expect(banner(el)).toBe(toPay("70.00"));
 
         emit(counter(el), "counter-bill-pay", {});
         await flush(el);
@@ -3532,7 +3540,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         await flush(el);
 
         expect(api.takeBillPayment).toHaveBeenCalledOnce();
-        expect(shown(el)).toEqual({ notice: toPay("70.00"), refusal: "" });
+        expect(banner(el)).toBe(toPay("70.00"));
       });
     });
   });

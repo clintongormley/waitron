@@ -22,10 +22,6 @@ export const updateBanner = (reload: () => void) =>
 export const errorNotice = (said: string | TemplateResult) =>
   html`<p class="error ${PAGE_NOTICE}" role="alert">${said}</p>`;
 
-/** That part of the bill is already paid: information, not a refusal. */
-export const partPaidNotice = (said: string) =>
-  html`<wt-banner class=${PAGE_NOTICE} tone="info" data-bill-payments message=${said}></wt-banner>`;
-
 /** Why the zones just chosen cannot take effect yet. */
 export const pendingZonesNotice = (said: string) =>
   html`<p class=${PAGE_NOTICE} role="status" data-device-zones-pending>${said}</p>`;

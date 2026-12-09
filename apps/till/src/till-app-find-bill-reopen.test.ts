@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  balanceOf,
   dialog,
   emit,
   floor,
@@ -14,7 +15,6 @@ import {
   tableOrder,
   text,
   till,
-  billPaymentsBanner,
 } from "../test/bill-pay-app.js";
 import { counter, defaultMenu, fixtureOffers, tenderPay } from "../test/till-app-fixture.js";
 import { formatMoney } from "@waitron/shared";
@@ -577,6 +577,14 @@ describe("Reopen bill from Find a bill opened on the floor", () => {
           return { billId: "wo-10", correctiveNumber: "R/5" };
         }),
         listWorkingOrders: vi.fn(async () => (filed ? [reopenedSummary] : [])),
+        getBillBalance: vi.fn(async (id: string) =>
+          balanceOf({
+            workingOrderId: id,
+            total: "72.00",
+            received: "20.00",
+            outstanding: "52.00",
+          }),
+        ),
         retrieveWorkingOrder: vi.fn(async (id: string) => ({
           zoneId: null,
           id,
@@ -592,7 +600,7 @@ describe("Reopen bill from Find a bill opened on the floor", () => {
 
     const payLabel = (el: TillApp) =>
       text(tenderPay(el).shadowRoot!.querySelector("[data-counter-pay]"));
-    const notice = (el: TillApp) => billPaymentsBanner(el)?.message ?? "";
+    const notice = (el: TillApp) => text(root(el).querySelector<HTMLElement>('[role="alert"]'));
     const topBar = (el: TillApp) =>
       counter(el)!
         .shadowRoot!.querySelector("till-basket")!
@@ -603,9 +611,19 @@ describe("Reopen bill from Find a bill opened on the floor", () => {
       await vi.waitFor(() => expect(counter(el)?.store.id).toBe("wo-10"));
       await vi.waitFor(() => expect(payLabel(el)).toContain(formatMoney("52.00", currentLocale())));
       expect(payLabel(el)).not.toContain(formatMoney("72.00", currentLocale()));
-      expect(notice(el)).toContain(t("bill.pay_with_bill_payments"));
-      expect(notice(el)).toContain(
-        fill(t("table.bill_to_pay"), { amount: formatMoney("52.00", currentLocale()) }),
+      expect(notice(el)).toBe("");
+      expect(root(el).textContent).not.toContain(t("bill.pay_with_bill_payments"));
+      const totals = () => counter(el)!.shadowRoot!.querySelector("[data-bill-totals]");
+      await vi.waitFor(() =>
+        expect(text(totals()?.querySelector<HTMLElement>("[data-last]") ?? null)).toContain(
+          formatMoney("52.00", currentLocale()),
+        ),
+      );
+      expect(text(totals()!.querySelector<HTMLElement>("[data-last]"))).toContain(
+        t("bill_pay.outstanding"),
+      );
+      expect(text(totals()!.querySelector<HTMLElement>("[data-bill-received]"))).toContain(
+        formatMoney("20.00", currentLocale()),
       );
       expect(backLabel(el)).toBe(t("tab.counter"));
 
@@ -687,7 +705,7 @@ describe("Reopen bill from Find a bill opened on the floor", () => {
       await vi.waitFor(() => expect(counter(el)?.store.id).toBe("wo-10"));
       await flush(el);
       expect(payLabel(el)).toContain(formatMoney("52.00", currentLocale()));
-      expect(notice(el)).toContain(t("bill.pay_with_bill_payments"));
+      expect(notice(el)).toBe("");
       answers[1]!.resolve([reopenedSummary]);
       await expectAsFromList(el);
     });

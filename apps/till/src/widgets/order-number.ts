@@ -22,3 +22,14 @@ export function orderNumber(
   const label = localized ? t("find_page.order_number").replace("{number}", String(n)) : `#${n}`;
   return html`${label}${was === null ? nothing : html` <span class="was">${was}</span>`}`;
 }
+
+/** An open order's number as the held-orders list writes it from the order's `listing` there,
+ * then the order's name; undefined with no number. */
+export function namedOrderNumber(
+  n: number | undefined,
+  name: string | null | undefined,
+  listing: { formerNumbers?: number[] } | undefined,
+): TemplateResult | undefined {
+  if (n === undefined) return undefined;
+  return html`${orderNumber(n, listing?.formerNumbers, true)}${name ? ` · ${name}` : nothing}`;
+}

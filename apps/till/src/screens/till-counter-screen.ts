@@ -38,6 +38,7 @@ import {
 import { memoNewOrderByProduct, newOrderItems } from "../state/new-order-count.js";
 import { draftLinePrice } from "../state/draft-layout.js";
 import { notCheapestText } from "../widgets/set-menu-presentation.js";
+import { namedOrderNumber } from "../widgets/order-number.js";
 import "../widgets/menu-browser.js";
 import { customItemTile } from "../widgets/menu-tiles.js";
 import "../widgets/basket.js";
@@ -732,11 +733,11 @@ export class TillCounterScreen extends LitElement {
       compareDecimal(paymentTotal, decimal("0")) > 0;
     const savedPayAmount = this.payRest === null ? paymentTotal : amountToPay(this.payRest);
     const roundLabel = this.roundNumber === undefined ? undefined : orderLabelFor(this.roundNumber);
-    const heldNumber = this.heldOrderNumber ?? this.roundNumber;
-    const heldTitle =
-      heldNumber === undefined
-        ? undefined
-        : [orderLabelFor(heldNumber), this.heldOrderName].filter(Boolean).join(" · ");
+    const heldTitle = namedOrderNumber(
+      this.heldOrderNumber ?? this.roundNumber,
+      this.heldOrderName,
+      [...this.heldOrders, ...this.counterWaiting].find((o) => o.id === this.store.id),
+    );
     const payAmount =
       draftDue ?? (roundLabel !== undefined && this.store.dirty ? paymentTotal : savedPayAmount);
     const hasPayWindow = opensCounterPay(hasSetMenus, paymentWindow, paymentTotal);
