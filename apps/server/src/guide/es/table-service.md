@@ -1052,8 +1052,8 @@ cuenta ya espera en su mesa. En un terminal de camarero, si se cobra una cuenta 
 
 Waitron no cobra una cuenta con platos sin enviar. Mientras la cuenta en pantalla tiene tus platos
 nuevos, o se muestran platos sin enviar de otra persona para ella con su botón
-**Tomar el pedido**, un toque en **Cobrar** o en cualquier otro botón que empieza un cobro no
-empieza ningún cobro y explica por qué, por ejemplo **Cuenta 1. Esta cuenta no se puede cobrar
+**Tomar el pedido**, **Cobrar** y los demás botones que empiezan un cobro se ven atenuados. Un
+toque en uno no empieza ningún cobro y explica por qué: **Esta cuenta no se puede cobrar
 mientras tenga platos sin enviar.** Envía o quita tus propios platos. Para quitarlos, mantén pulsado uno de tus platos
 nuevos, toca los demás y luego la papelera. Para los de otra persona, toca primero
 **Tomar el pedido** y después envíalos o quítalos. Los platos sin enviar de otra cuenta de la mesa

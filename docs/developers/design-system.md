@@ -1227,7 +1227,7 @@ first that takes focus keeps it, and when none does focus stays where the browse
 hands focus back itself, from `wt-close` or after the update, still has the last word.
 
 Variant- and state-like properties (`variant`, `size`, `align`, `name`, `raised`, `disabled`,
-`loading`, `decorative`, `checked`, `invalid`, `open`) all reflect to attributes, which is what makes
+`loading`, `unavailable`, `decorative`, `checked`, `invalid`, `open`) all reflect to attributes, which is what makes
 `:host([variant="..."])`-style styling possible — see "Adding a primitive" below.
 
 Importing `@waitron/ui` registers the shared icons in `packages/ui/src/components/wt-icon.ts`.
@@ -1642,8 +1642,9 @@ editor, below):
   load, and its own variant once it can act, keeping its own variant while its own action is being
   sent (owner, 2026-10-08, A416). The same holds for a button disabled because its row's own state
   rules the action out (owner, 2026-10-08, A427); which conditions disable it is unchanged.
-  **Exception: quiet Pay with unsent dishes** (A803 slice 3, owner amendment 5): the till's Pay
-  buttons are drawn `secondary` but not `disabled`, and the tap explains (`bill_pay.unsent`). Guards: in `apps/till/src/`, `screens/till-table-order-screen.panel-footer.test.ts`
+  **Exception: quiet Pay with unsent dishes** (A803 slice 3, owner amendment 5; greyed out, A1976):
+  the till's Pay buttons are drawn `unavailable`, painted as `disabled` but still tappable, and the
+  tap explains (`bill_pay.unsent`). Guards: in `apps/till/src/`, `screens/till-table-order-screen.panel-footer.test.ts`
   ("quiet Pay while this bill has unsent dishes"), `widgets/tender-pay.test.ts` ("A803 table pay"),
   `till-app-bill-payments.test.ts` ("A803 quiet Pay …") and
   `screens/till-table-order-screen.bill-controls.a11y.test.ts` ("A803 quiet Pay", both themes).
