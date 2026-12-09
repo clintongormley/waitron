@@ -12,7 +12,7 @@ import { quietPay } from "./quiet-pay.js";
 
 /** The machine Other card machine opens on: the venue's only one, or the one this device last
  * recorded a card on. */
-export function preselectedOtherCardMachine(
+export function openingMachine(
   machines: readonly TillOtherCardMachine[],
   venue: string | undefined,
 ): string | undefined {

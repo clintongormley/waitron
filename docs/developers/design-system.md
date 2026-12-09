@@ -2330,7 +2330,7 @@ and passes it in: `machines`, `machineId`, `reference`, `refused`, `feedback`, `
 pick-up notice, drawn under the fields), `busy` and `ready`. The screen sends no events; it calls
 `choose(id)`, `type(reference)`, `record()` (It went through, and Enter in the operation number
 while It went through is enabled), `decline()` (It was declined) and `back()`. The same file's
-`preselectedOtherCardMachine(machines, venue)` gives the machine the screen opens on, and
+`openingMachine(machines, venue)` gives the machine the screen opens on, and
 `otherCardEntry(machines, machineId, reference, sumUpConnected)` what it records, or `undefined`
 while a listed machine is not chosen. Tests: `bill-pay-dialog.test.ts` and
 `presented-pay-dialog.test.ts`.

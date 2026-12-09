@@ -4,7 +4,7 @@ import {
   otherCardEntry,
   otherCardPay,
   otherCardPayStyles,
-  preselectedOtherCardMachine,
+  openingMachine,
 } from "./other-card-pay.js";
 import { billPayConfirmation } from "./bill-pay-confirmation.js";
 import { BookingTakeOff, type KeepContext, type TakeOff } from "./booking-payments-pay.js";
@@ -1629,10 +1629,7 @@ export class TillBillPayDialog extends LitElement {
       this.#methodBeforeCash = this.method;
     } else {
       this.#beforeManual = this.#draft();
-      this.otherCardMachineId = preselectedOtherCardMachine(
-        this.otherCardMachines,
-        this.otherCardMachineVenue,
-      );
+      this.otherCardMachineId = openingMachine(this.otherCardMachines, this.otherCardMachineVenue);
     }
     this.method = method;
     this.quietEntry = true;

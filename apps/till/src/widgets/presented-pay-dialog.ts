@@ -5,7 +5,7 @@ import {
   otherCardEntry,
   otherCardPay,
   otherCardPayStyles,
-  preselectedOtherCardMachine,
+  openingMachine,
 } from "./other-card-pay.js";
 import { choiceRowStyles } from "./choice-styles.js";
 import { recoveryLink } from "./recovery-refusal.js";
@@ -285,10 +285,7 @@ export class TillPresentedPayDialog extends LitElement {
 
   #openManual(): void {
     if (!this.open || this.busy || !this.takesManualCard) return;
-    this.otherCardMachineId = preselectedOtherCardMachine(
-      this.otherCardMachines,
-      this.otherCardMachineVenue,
-    );
+    this.otherCardMachineId = openingMachine(this.otherCardMachines, this.otherCardMachineVenue);
     this.#entry?.commit({ externalRef: "", otherCardMachineId: this.otherCardMachineId });
     this.manualOpen = true;
   }
