@@ -599,10 +599,14 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   can show, every table in the room shows its short name (`T4`); otherwise every one shows its full
   name (`Terrace 4`). A party at tables pushed together is named in the room's form, joined by a
   spaced `+` with a shared first word written once: `T4 + T5 + T7`, `Terrace 4 + 5 + 7`; at tables
-  linked but not pushed together, each table shows its own name (`wt-floor-map`).
+  linked but not pushed together, each table shows its own name (`wt-floor-map`). The order
+  screen's title, with one bill, is the full form (`Terrace 4`, `Terrace 4 + 5 + 7`); with two or
+  more, the short form, `·`, then the bill's name or number (`T4 · Ana`, `T4 + T5 + T7 · Bill 2`).
+  Too long, it is cut with "…", the bill's part first; the short table name and the ⌄ never are.
 - **Owner decision:** one form per room, 9 Dec 2026, owner's words "One form per room" (A1969,
   recorded in the handheld redesign spec §9.2); a joined party following the room's form and each
-  linked table keeping its own name, the watcher on the owner's words, 9 Dec 2026 (same place);
+  linked table keeping its own name, the watcher on the owner's words, 9 Dec 2026 (same place); the
+  order screen's title, 9 Dec 2026, board `b5` (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §1);
   the rest, none recorded.
 
 ### Device, box and printer names
@@ -697,8 +701,8 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### List rows
 
-- **Use:** dashboard: `wt-data-table` rows, opening from a click anywhere. A row or Edit action that opens an item is a real link to that item's address: a plain click opens it in place, a new tab opens it on its own page; tables outside `wt-data-table` (a product's attached Extras and Options) use the same shared row link. On a phone, every dashboard list is one row per item, drawn by `wt-data-table`'s `phoneRow` option (`packages/ui/src/components/wt-data-table-phone-row.ts`) once the table is 48 rem wide or less: bold name, status at the end (with the wide table's status dot where the list has one), muted details under, ⋮ kept; the hidden headings appear when keyboard focus reaches them. Reports keep their table and scroll sideways inside their card. Users, Card readers and Device profiles use it; the other lists still scroll sideways until later parts of A1920 move them. Till: `wt-menu-row` (label, muted value, › when it opens a step, no leading icon); `wt-answer-row` (answer with detail and amount); `wt-choice-tile size="row"` (found receipt's actions, leading icon).
-- **Owner decision:** click anywhere, 3 Dec 2026 (`.claude/rules/ui.md`); real links, 4 Dec 2026 (`docs/superpowers/specs/2026-12-04-items-open-as-links-design.md`); phone rows, 7 Dec 2026, "Yes, every list (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-phone-rows.md`, frames `mockups/2026-12-07-phone-rows/`), extending Devices and Card readers of 4 Dec 2026 (`docs/superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md` Q9, `…-a1854-card-readers-design.md` Q5); till rows, the till spec §14.2 and §7.13.
+- **Use:** dashboard: `wt-data-table` rows, opening from a click anywhere. A row or Edit action that opens an item is a real link to that item's address: a plain click opens it in place, a new tab opens it on its own page; tables outside `wt-data-table` (a product's attached Extras and Options) use the same shared row link. On a phone, every dashboard list is one row per item, drawn by `wt-data-table`'s `phoneRow` option (`packages/ui/src/components/wt-data-table-phone-row.ts`) once the table is 48 rem wide or less: bold name, status at the end (with the wide table's status dot where the list has one), muted details under, ⋮ kept; the hidden headings appear when keyboard focus reaches them. Reports keep their table and scroll sideways inside their card. Users, Card readers and Device profiles use it; the other lists still scroll sideways until later parts of A1920 move them. Till: `wt-menu-row` (label, muted value, › when it opens a step; a leading icon on every row of a menu about one thing, the bill's, the table's or a dish's, and none in a ☰ menu); `wt-answer-row` (answer with detail and amount); `wt-choice-tile size="row"` (found receipt's actions, leading icon).
+- **Owner decision:** click anywhere, 3 Dec 2026 (`.claude/rules/ui.md`); real links, 4 Dec 2026 (`docs/superpowers/specs/2026-12-04-items-open-as-links-design.md`); phone rows, 7 Dec 2026, "Yes, every list (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-phone-rows.md`, frames `mockups/2026-12-07-phone-rows/`), extending Devices and Card readers of 4 Dec 2026 (`docs/superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md` Q9, `…-a1854-card-readers-design.md` Q5); till rows, the till spec §14.2 and §7.13; icons in the bill's, table's and dish's menus, 9 Dec 2026, the owner asking "could we add icons to this menu, like we have for item menus?" and approving boards `b2` and `b4` (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §3).
 - **On a phone, Products and Floor plans:** a product's row has no Available switch; turning a product off or on is in its ⋮ menu. Floor plans is one row per set, with no line for each zone; a zone's plan opens through its set.
 - **Owner decision:** 7 Dec 2026 14:02, "Its ⋮ menu" ("1. yes") and "Yes, through the set" ("2- yes") (`~/waitron-campaign-shared/desk/done/20261207-1401-p-a1920-products-switch.md`, `…-a1920-floor-zones.md`).
 - **A phone list's toolbar and card:** a list drawn one row per item has no column chooser; Filters and Search share one line, and column choices stay in the wide table. Every list's card lines up with its toolbar's left and right edges.
@@ -708,15 +712,15 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### Button row and pinned footer
 
-- **Use:** `wt-form-actions` for a form or dashboard dialog: Cancel at the left, then any Delete, the main action alone at the right; it stays at the bottom of whatever scrolls and, while held there, draws a line along its top, in Chromium and in WebKit (the till's iPhone and iPad) alike (#5465). Till: `wt-foot-button-bar`: 52 px buttons, the main one teal, side by side on the order screen, stacked on Pay and Paid with the main one on top, a lesser way as a link under the stack. On a phone held sideways, Pay's and Paid's buttons sit side by side with the main one last, at the right, and Pay's "Other card machine" link sits at the right end of that row. A red refusal line sits above the buttons. `wt-full-screen-panel` keeps header and footer in view.
-- **Owner decision:** 16 Oct 2026 and 14 Nov 2026 (`docs/developers/design-system.md` Forms, the `[Cancel] [Delete] … [Save]` and sticky-row paragraphs); till foot, 26 Nov 2026, the till spec §14.2; sideways Paid, 8 Dec 2026 20:41, frame C (below); sideways Pay, the watcher's decision of 8 Dec 2026 01:34, not the owner's (`~/waitron-campaign-o/questions.md`, "WATCHER 2026-12-08 01:34").
+- **Use:** `wt-form-actions` for a form or dashboard dialog: Cancel at the left, then any Delete, the main action alone at the right; it stays at the bottom of whatever scrolls and, while held there, draws a line along its top, in Chromium and in WebKit (the till's iPhone and iPad) alike (#5465). Till: `wt-foot-button-bar`: 52 px buttons, the main one teal, side by side on the order screen (Menu, Pay, Send on a phone; Pay, Send on a tablet or till, where the menu is always on screen), stacked on Pay and Paid with the main one on top, a lesser way as a link under the stack. On a phone held sideways, Pay's and Paid's buttons sit side by side with the main one last, at the right, and Pay's "Other card machine" link sits at the right end of that row. A red refusal line sits above the buttons. `wt-full-screen-panel` keeps header and footer in view.
+- **Owner decision:** 16 Oct 2026 and 14 Nov 2026 (`docs/developers/design-system.md` Forms, the `[Cancel] [Delete] … [Save]` and sticky-row paragraphs); till foot, 26 Nov 2026, the till spec §14.2; the order screen's foot at every width, 9 Dec 2026 (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §10); sideways Paid, 8 Dec 2026 20:41, frame C (below); sideways Pay, the watcher's decision of 8 Dec 2026 01:34, not the owner's (`~/waitron-campaign-o/questions.md`, "WATCHER 2026-12-08 01:34").
 - **Paid's foot is buttons only:** "Print payment slip" is `wt-button variant="link"` in the result, centred under the receipt line (under the red receipt link when the receipt could not print), on Paid, Split equally and Items Paid, at every size: upright, sideways, full screen and in the Counter's docked pane (`apps/till/src/widgets/paid-screen.ts`). Once the slip is sent, the same place shows a muted line in its stead. A slip that could not print is said on the refusal line above the buttons, and the link stays.
 - **Owner decision:** 8 Dec 2026 20:41, "C: in the result" (`~/waitron-campaign-shared/desk/done/20261208-1923-b-a1953-paid-foot.md`, frame C); the failed slip on the refusal line, 8 Dec 2026, "this error message looks like it doesn't fit with our design" (`~/waitron-campaign-shared/watcher-inbox.md`, "FROM owner chat 2026-12-08 10:35").
 
 ### Pop-ups, sheets and dialogs
 
-- **Use:** pop-ups: `wt-row-actions`, `popupSurfaceStyles`, `popupPlacement`; the dashboard uses pop-ups at every width. Till sheets: `wt-step-sheet` (also behind `wt-row-actions bottom-sheet`): white, rows edge to edge, grab bar, scrim; from a bottom bar it joins the bar. Dialogs: `wt-dialog`; `wt-modal` for a form. A saved thing is deleted only after `wt-delete-dialog` asks; an unsaved one goes at once with Undo.
-- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 1 (white sheet; sheets are the till's only; panel continuous with the bar) and Round 11 (delete asks; Undo for unsaved).
+- **Use:** pop-ups: `wt-row-actions`, `popupSurfaceStyles`, `popupPlacement`; the dashboard uses pop-ups at every width. Till sheets: `wt-step-sheet` (also behind `wt-row-actions bottom-sheet`): white, rows edge to edge, grab bar, scrim, no line under the last row, nothing in its header that its rows already say; from a bottom bar it joins the bar; on a tablet or till, a sheet from the order screen opens inside the order column and leaves the menu as it is. Dialogs: `wt-dialog`; `wt-modal` for a form. A saved thing is deleted only after `wt-delete-dialog` asks; an unsaved one goes at once with Undo.
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 1 (white sheet; sheets are the till's only; panel continuous with the bar) and Round 11 (delete asks; Undo for unsaved); the last row, the header and the order column, 9 Dec 2026 (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §3, §10; the owner's "there's a double border at the bottom between join tables and finish table").
 
 ### Tables and their filters
 
@@ -737,6 +741,7 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 - **Use:** `wt-disclosure` (`packages/ui/src/components/wt-disclosure.ts`). The whole heading row opens it; a thin chevron at the row's far end points down closed and up open; an optional summary line under the heading while closed. No `<details>`.
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 5.
+- **UNDECIDED:** the order screen's Done and its folded courses (A1984, approved 9 Dec 2026, boards `b1`, `b6`) draw a filled ▸ at the left of the heading, whose far end holds a count or Serve all, not the chevron at the far end (lane P's OWNER-PICK of 9 Dec 2026).
 
 ### Status badges and count badges
 
@@ -771,8 +776,8 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### Top bar and title row
 
-- **Use:** till: `wt-top-bar` (back as ‹ and a word, title in the centre, one outlined icon button at the right). Dashboard: `titleRowStyles` (`apps/dashboard/src/widgets/title-row.ts`): the page's h1 at the left, its main action at the right.
-- **Owner decision:** till, 26 Nov 2026, the till spec §14.2; dashboard, approved page by page (Card readers, 4 Dec 2026, card-readers spec question 5; Printers, `docs/superpowers/specs/2026-12-01-printers-page-design.md`); no general rule recorded.
+- **Use:** till: `wt-top-bar` (back as ‹ and a word, title in the centre, one outlined icon button at the right). The order screen's top is one line and nothing else: ⌂ at the left (named "Tables"), the title, ⋮ (the bill's menu) at the right; with two or more bills the title ends in ⌄, which only picks a bill. Dashboard: `titleRowStyles` (`apps/dashboard/src/widgets/title-row.ts`): the page's h1 at the left, its main action at the right.
+- **Owner decision:** till, 26 Nov 2026, the till spec §14.2; the order screen, 9 Dec 2026 (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §1, boards `b1`, `b5`); dashboard, approved page by page (Card readers, 4 Dec 2026, card-readers spec question 5; Printers, `docs/superpowers/specs/2026-12-01-printers-page-design.md`); no general rule recorded.
 
 ### Sub-page heading
 
@@ -824,29 +829,48 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   `#top-busy`, `#top-quiet`, `#bills`, `#phone`, `#zone`, `#zones2`, `#wide`. Spec:
   `2026-12-01-till-floor-menu-two-layers-design.md`. Approved 1 Dec. Set aside: `aj` 1's one-layer
   ☰, `floor-menu.html`, `#zones`.
-- **Order screen (basket, new and sent dishes, selection foot):** `till/` `d`, `g`, `af`, `bi`,
-  `u`, `s`, `m` (its layout, not its tabs). Spec: till redesign §4, §14.4. Approved 26 Nov; `bi`
-  27 Nov.
+- **Order screen, phone and wide (one-line top, Done, what needs doing, the new order, the foot,
+  the Send check):** `mockups/2026-12-09-order-screen-quieter/` `b1` frames 1–3, `b3` frames 11–12,
+  `b5`; on a tablet or till, `b6` frame 13 (the phone's screen as the order column, no Menu
+  button). Selecting and dragging new dishes and the selection foot: `till/` `af` 2–3, `bi`; seating
+  a party: `till/u`. Spec: `2026-12-09-phone-order-screen-quieter-design.md` §1, §2, §5, §7, §10.
+  Approved 9 Dec (the spec's status line: the five boards and the owner's "ok" after board 5); the
+  same at every width, 9 Dec, the owner's words "things should be consistent between the two
+  layouts. it shouldn't be like using two different UIs" (spec §10, which `b6` draws). Set aside:
+  `till/` `d`, `g`, `af` 1, and the order column of `m` and `s`.
 - **Menu sheet and period dropdown:** `mockups/2026-11-27-period-line/shots-light/` and
   `shots-dark/` `1400x1300-full.png` (second version); the veil under the open box,
   `~/waitron-campaign-c/a1624-2-shots/round3/`. Spec: `2026-11-27-till-menu-period-dropdown-design.md`
   §4. Approved 27 Nov; veil 30 Nov (desk `approvals/a1624-till-menu-owner-words.md`). Set aside:
   `period-line-light.png`, `-dark.png`.
-- **Dish options sheet:** `till/f` 1. Spec: till redesign §5. Approved 26 Nov.
+- **Dish options sheet:** `mockups/2026-12-09-order-screen-quieter/b3` frame 10: no course field;
+  a required choice starts unpicked unless the venue set a default. Spec:
+  `2026-12-09-phone-order-screen-quieter-design.md` §4. Approved 9 Dec. Set aside: `till/f` 1.
 - **Set menus on the order:** `mockups/2026-11-27-set-menus-on-the-till/` `sm-ab` 2–3, `sm-ac`,
   `sm-ad`. Spec: `2026-11-24-set-menus-automatic-grouping-design.md` §2a. Approved 27 Nov. Set
   aside: `sm-ab` 1.
-- **Sent-dish sheets (details, Cancel, Discount, Move to station):**
-  `mockups/2026-12-01-sent-dish-sheets/` phones 1–5; the dish's allergens and diets,
+- **A dish's sheet, new or sent (a tap on any dish row; nothing opens inside the list):**
+  `mockups/2026-12-09-order-screen-quieter/b4` frames 7–9. Spec:
+  `2026-12-09-phone-order-screen-quieter-design.md` §4. Approved 9 Dec. Set aside:
+  `mockups/2026-12-01-sent-dish-sheets/` phone 1.
+- **Sent-dish sheets (Cancel, Discount, Move to station):**
+  `mockups/2026-12-01-sent-dish-sheets/` phones 2–5; the dish's allergens and diets,
   `mockups/2026-12-02-built-twice/dD-chevron-pair.png`. Spec:
   `2026-12-01-till-sent-dish-sheets-design.md`; one-of-each round 13. Approved 1 Dec; dish facts
   2 Dec. Set aside: `void-approaches.html` B and C.
-- **Table and bill menus, Move dishes:** `till/` `i` 2–3, `j` B (bill dropdown), `h` 3, `v`
-  (sheets only). Spec: till redesign §6. Approved 26 Nov. Set aside: `i` 1.
+- **Table and bill menus, the bill switcher, Move dishes:** `mockups/2026-12-09-order-screen-quieter/`
+  `b2` frames 4–6 (⋮ the bill's menu, its first row opening the table's menu, the title's arrow
+  picking a bill); on a tablet or till, `b6` frame 14 (sheets open inside the order column). Frame 5
+  is also the floor plan's table menu, whose copy may keep the unsent-order line, wrapped. Move
+  dishes: `till/h` 3; a table's long-press sheet on the floor: `till/v` (sheets only). Spec:
+  `2026-12-09-phone-order-screen-quieter-design.md` §3, §10; till redesign §6. Approved 9 Dec
+  (`b2`); 26 Nov (`h`, `v`). Set aside: `till/` `i`, `j`.
 - **Payment (guest's bill, Pay, ways to pay, cash, reader, Paid):** `till/` `o`, `q` 1, 2, 4, `r`,
   `k` 2–4, `ah`, `ba`, `bb`, `bc`, `bd`; sideways Cash `mockups/2026-12-04-o7c-tip-row/png/D-st-844-*`.
   Spec: till redesign §7.1–7.11. Approved 26 Nov; on 4 Dec `ah` 3's tip caption went and the Cash
-  keypad became full size, compact sideways (`mockups/2026-12-04-o7c-tip-row/NOTES.md`).
+  keypad became full size, compact sideways (`mockups/2026-12-04-o7c-tip-row/NOTES.md`). Later
+  words win: Pay's first view is the guest's bill whether or not tips are on, and tips start on
+  for a new venue (owner, 9 Dec, A1984 spec §6).
 - **Paid (after a card or cash payment, Split equally, Items Paid, the Counter's Paid, full screen
   and docked):** the screen as #5508 built it on `main` (`apps/till/src/widgets/paid-screen.ts`),
   drawn to `mockups/2026-12-08-paid-foot/` frame C (`C-*`); its pictures are
