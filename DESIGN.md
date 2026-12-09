@@ -594,8 +594,16 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   first surname (`Alba Ruiz`) and can be changed (`deriveDisplayName`); initials are the first
   letters of the first two words, in capitals (`personInitials`, drawn by `wt-initials`). A guest
   party shows its name, otherwise its tables with a shared first word written once: `Table 4, 5`
-  (`partyDisplayName`); paper adds both, `Ana · Table 4, 5`; the Floor map writes `Terrace 4+5+7`.
-- **Owner decision:** none recorded.
+  (`partyDisplayName`); paper adds both, `Ana · Table 4, 5`. The Floor map draws a room in one name
+  form: if any table's full name would not fit its tile beside the job line, cue or waiting ring it
+  can show, every table in the room shows its short name (`T4`); otherwise every one shows its full
+  name (`Terrace 4`). A party at tables pushed together is named in the room's form, joined by a
+  spaced `+` with a shared first word written once: `T4 + T5 + T7`, `Terrace 4 + 5 + 7`; at tables
+  linked but not pushed together, each table shows its own name (`wt-floor-map`).
+- **Owner decision:** one form per room, 9 Dec 2026, owner's words "One form per room" (A1969,
+  recorded in the handheld redesign spec §9.2); a joined party following the room's form and each
+  linked table keeping its own name, the watcher on the owner's words, 9 Dec 2026 (same place);
+  the rest, none recorded.
 
 ### Device, box and printer names
 
