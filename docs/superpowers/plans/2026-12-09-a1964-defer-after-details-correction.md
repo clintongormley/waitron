@@ -100,6 +100,9 @@ moves and replacements already use: the newest document asks for the transfer.
    gets one case, the offer appearing after a details correction. Then, in `touchedSaleQuery` (`deferred-close.ts`), stop counting a corrective that
    restates with total 0 and an empty VAT split, which means no change of figures
    (`docs/developers/conventions-data.md:1341-1343`). Run `scripts/corrective-sums.test.ts`.
+   Review (9 December): a generic Article 80 correction with no amount and no lines also stores
+   that shape, so the check also requires the stored reason `other`, which on a restatement only
+   `recordCustomerCorrection` writes.
 2. **Open the newest version after Defer** (option A). Failing tests first: `readSettledTicket`
    names the newest version of the invoice the bill now stands for when that is not the bill's own
    invoice. It reuses `latestVersionIdSql` on the moved-to invoice, falling back to the bill's own,
@@ -109,7 +112,10 @@ moves and replacements already use: the newest document asks for the transfer.
    replacement join's allowlist entry in `scripts/corrective-sums.test.ts` goes with it; `readSettledTicket`'s own `invoiceNumber`
    stays the bill's (it has many callers). This also covers a moved invoice whose new invoice was
    then corrected: the till opens the new invoice's newest version. The paper needs no new test:
-   it reads only rows present after either order (`receipt-deferred-payment.test.ts:94`). The
+   it reads only rows present after either order (`receipt-deferred-payment.test.ts:94`). Review
+   (9 December) found otherwise: a print of the original still waiting when Defer ran was laid out
+   again asking for the transfer under the original's number, so a version a later restatement
+   restates now asks for nothing (`readDeferredPayment`). The
    till already opens the document the field names from all three places (Find a bill, a table,
    the Counter go through `#showDeferredTicket`; the Counter never defers a full invoice). Files: `apps/server/src/till-sale.ts`,
    `packages/orders-sales/src/receipt-sale-types.ts`, `apps/till/src/api/payments-api.ts`,
