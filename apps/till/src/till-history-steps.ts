@@ -121,6 +121,22 @@ export function beforeDuplicateSteps(
   return index;
 }
 
+/** The history index Back reaches from `step`, or none. With `route`, none when that index is a
+ * step this history recorded showing another route: an unrecorded one is a screen with no step of
+ * its own, as the floor is. */
+export function backTarget(
+  steps: ReadonlyMap<number, HistoryStep>,
+  step: HistoryStep | undefined,
+  position: Position | undefined,
+  toOpening: boolean,
+  route?: string,
+): number | undefined {
+  if (!step || !position) return undefined;
+  const parent = toOpening ? (step.opening ?? step.parent) : step.parent;
+  const target = route === undefined ? undefined : steps.get(parent);
+  return target?.epoch === position.epoch && target.route !== route ? undefined : parent;
+}
+
 export function historyStepAt<Step extends HistoryStep>(
   steps: ReadonlyMap<number, Step>,
   position: Position,

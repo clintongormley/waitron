@@ -702,8 +702,8 @@ para tomar nota. Si los clientes necesitan más tiempo, toca **Posponer 5 min** 
 pedido para quitar el aviso, incluso si dejas platos para después.
 
 En el móvil, toca **Pedido** al pie de **Carta** para volver a la misma cuenta. También puedes
-usar el botón o el gesto Atrás del navegador. Para volver a la pantalla desde la que abriste
-la cuenta, toca **Mesas** o **Mostrador** en el pedido.
+usar el botón o el gesto Atrás del navegador. **Mesas** en el pedido te lleva siempre a las mesas,
+la abrieras desde donde la abrieras. **Mostrador** vuelve a la pantalla desde la que abriste la cuenta.
 
 En el panel, abre **Mesas** en un departamento que tome pedidos en mesa. Elige el tiempo de espera
 en **Sin pedido** o selecciona **Desactivado** para quitar el aviso. Pulsa **Guardar**.

@@ -615,11 +615,18 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     expect(selected(el)).toEqual(["T9"]);
     const order = tableOrder(el)!;
     await showView(order, "order", { ifShown: true });
+    expect(
+      order.shadowRoot!.querySelector<HTMLElement & { backLabel: string }>(
+        "wt-top-bar[data-order-top-bar]",
+      )!.backLabel,
+    ).toBe("Tables");
     await userEvent.click(orderBackButton(order));
-    await expect.poll(() => location.pathname).toContain("/view/find-bill");
-    await expect
-      .poll(() => el.shadowRoot!.querySelector("till-find-bill-screen")?.checkVisibility())
-      .toBe(true);
+    await expect.poll(() => floor(el)?.checkVisibility() ?? false).toBe(true);
+    expect(location.pathname).not.toContain("/view/find-bill");
+    expect(tableOrder(el)).toBeNull();
+    expect(el.shadowRoot!.querySelector("till-find-bill-screen")?.checkVisibility() ?? false).toBe(
+      false,
+    );
   });
 
   it("clears the unsent mark at once when another device takes the open bill", async () => {

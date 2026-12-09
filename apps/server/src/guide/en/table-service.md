@@ -661,8 +661,8 @@ Open the table to take the order. If the guests need more time, tap **Snooze 5 m
 order to clear the warning, including when you hold dishes for later.
 
 On a phone, tap **Order** at the bottom of **Menu** to return to the same bill. You can also use
-your browser’s Back button or gesture. Use **Tables** or **Counter** on the order to return to the
-screen that opened it.
+your browser’s Back button or gesture. **Tables** on the order always takes you to the tables,
+however you opened the bill. **Counter** returns to the screen that opened it.
 
 In the dashboard, open **Tables** for a department that takes orders at tables. Set a delay under
 **No order yet** or choose **Off** to turn off the warning. Select **Save**.

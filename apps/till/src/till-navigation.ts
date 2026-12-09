@@ -16,6 +16,7 @@ import {
   foundDocumentChanges,
   foundDocumentKey,
   foundDocumentRefund,
+  backTarget,
   historyStepAt,
   isPayChild,
   isRefundPhase,
@@ -714,11 +715,10 @@ export class TillNavigation {
     return true;
   }
 
-  back(toOpening = false): boolean {
-    const step = this.#step();
+  back(toOpening = false, toRoute?: string): boolean {
     const position = this.#position();
-    if (!step || !position) return false;
-    const parent = toOpening ? (step.opening ?? step.parent) : step.parent;
+    const parent = backTarget(this.#steps, this.#step(), position, toOpening, toRoute);
+    if (parent === undefined || !position) return false;
     // The app’s Floor action has already run the leave check.
     if (toOpening && this.#currentPay()) this.#approvedPayTraversal = "floor";
     history.go(parent - position.index);
