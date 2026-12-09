@@ -4,7 +4,7 @@ import "./widgets/customer-change-screen.js";
 import type { TillApi } from "./api/client.js";
 import type { CustomerChangeOpen } from "./screens/till-receipt-customer-change.js";
 import type { CustomerChangeDocument, CustomerChangeOutcome } from "./api/customer-change-api.js";
-import type { InvoiceDeliveryAttempt } from "./api/invoice-delivery-api.js";
+import type { InvoiceDeliveryAttempt, InvoiceDeliveryStatus } from "./api/invoice-delivery-api.js";
 import { customerChangeEnd, customerChangeParts } from "./state/customer-change-words.js";
 import { NO_END_PARTS, type EndLineParts } from "./screens/till-receipt-screen.js";
 import { DELIVERY_REREAD_MS, invoicePrintDestination } from "./screens/ticket-delivery.js";
@@ -40,6 +40,9 @@ export interface CustomerChangeFlowDeps {
   receipt(): object | null;
   /** Whether this till may print receipts, as Find a bill's resend and reprint of a document ask. */
   printsReceipts(): boolean;
+  /** The ticket's own latest read of `saleId`'s deliveries, undefined before its first, while the
+   * ticket reads that sale's deliveries itself; null otherwise. */
+  ticketDeliveries(saleId: string): { status: InvoiceDeliveryStatus | null | undefined } | null;
 }
 
 /** The end line on the ticket the change left, and what it says. */
@@ -148,6 +151,7 @@ export class CustomerChangeFlow {
         const offers =
           this.#deps.printsReceipts() && !(opened && sentDocument(outcome).saleId === shown);
         this.#show({ receipt, outcome, old, offers, resend: null, line: "", parts: NO_END_PARTS });
+        this.ticketDeliveriesRead();
       }
       if (stayed) this.#deps.readOffer();
       this.#deps.focusTicket();
@@ -183,7 +187,26 @@ export class CustomerChangeFlow {
       current = undefined;
     }
     if (!onLine()) return;
-    if (current == null || beingEmailed(current)) return this.#follow(receipt, document);
+    if (!this.#settle(document, current)) this.#follow(receipt, document);
+  }
+
+  /** Has the line take the ticket's latest delivery read while it says the document it shows is
+   * being emailed. */
+  ticketDeliveriesRead(): void {
+    const done = this.#done;
+    if (done === null || this.#deps.receipt() !== done.receipt) return;
+    const document = sentDocument(done.outcome);
+    const ticket = this.#deps.ticketDeliveries(document.saleId);
+    if (ticket !== null && beingEmailed(document.sent))
+      this.#settle(document, ticket.status?.current);
+  }
+
+  /** Redraws the line from `current` once that is no longer being sent; whether it did. */
+  #settle(
+    document: CustomerChangeDocument,
+    current: InvoiceDeliveryAttempt | null | undefined,
+  ): boolean {
+    if (current == null || beingEmailed(current)) return false;
     // The read names the address only to a till that may deliver invoices; the answer named it.
     const email = current.invoiceRecipientEmail ?? document.sent?.invoiceRecipientEmail;
     const sent =
@@ -191,6 +214,7 @@ export class CustomerChangeFlow {
         ? { ...current, invoiceRecipientEmail: email }
         : current;
     this.#show({ ...this.#done!, outcome: withSent(this.#done!.outcome, sent) });
+    return true;
   }
 
   /** Adds what Find a bill's delivery read of the document offers: Send again where the box offers
@@ -239,7 +263,9 @@ export class CustomerChangeFlow {
       },
     };
     const document = sentDocument(outcome);
-    if (beingEmailed(document.sent)) this.#follow(done.receipt, document);
+    // A ticket that reads the document's deliveries itself feeds the line (`ticketDeliveriesRead`).
+    if (beingEmailed(document.sent) && this.#deps.ticketDeliveries(document.saleId) === null)
+      this.#follow(done.receipt, document);
     else clearTimeout(this.#following);
     this.#deps.host.requestUpdate();
   }
