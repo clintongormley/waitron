@@ -570,12 +570,14 @@ Cada pérdida siguiente dice qué expone y qué hacer en Waitron. Después respo
 [Si se pierden o se exponen datos personales](data-protection.md#breach) con lo que encontraste.
 
 **Un dispositivo de caja robado.** El navegador de una caja guarda algunas cosas en el propio
-dispositivo: un identificador de la última persona que inició sesión en él, la lista de platos que
-hay que preparar ahora con las notas escritas en ellos, y las devoluciones sin terminar con el
-motivo escrito en cada una. Eliminar el dispositivo no borra nada en él. La
-aplicación de caja borra las devoluciones sin terminar de una persona cuando esa persona cierra la
-sesión o la caja se bloquea sola, pero conserva las otras dos. Las que quedaron cuando la caja se
-cerró, se recargó o el servidor la rechazó, como ocurre al eliminarla, siguen en el dispositivo.
+dispositivo: un identificador de la última persona que inició sesión en él, el nombre y el
+identificador de la persona con la sesión iniciada en una página de caja, que el navegador puede
+conservar después de cerrarla, la lista de platos que hay que preparar ahora con las notas escritas
+en ellos, y las devoluciones sin terminar con el motivo escrito en cada una. Eliminar el dispositivo
+no borra nada en él. La aplicación de caja borra el nombre y las devoluciones sin terminar de una
+persona cuando esa persona cierra la sesión o la caja se bloquea sola, pero conserva el
+identificador de la última persona y la lista de platos. Las devoluciones que quedaron cuando la
+caja se cerró, se recargó o el servidor la rechazó, como ocurre al eliminarla, siguen en el dispositivo.
 [Anota la fecha y la hora de **Visto por última vez**](data-protection.md#breach-records) en
 **Dispositivos** y después elige **Eliminar** en su fila:
 cierra todas las sesiones del personal en el dispositivo y le impide conectarse. Waitron rechaza

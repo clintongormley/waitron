@@ -524,11 +524,13 @@ Each loss below says what it exposes and what to do in Waitron. Then answer the 
 [If personal data is lost or exposed](data-protection.md#breach) with what you found.
 
 **A stolen till device.** A till's browser keeps a few things on the device itself: an identifier
-for the last person who signed in on it, the list of dishes to make now with any notes typed on
-them, and unfinished refunds with the reason typed for each. Deleting the device clears
-nothing on it. The till app deletes a person's unfinished refunds when that person signs out or the
-till locks itself, but keeps the other two. Refunds left when the till was closed, reloaded or
-refused by the box, as it is once deleted, stay on the device. [Record the date and time in
+for the last person who signed in on it, the name and identifier of the person signed in on a till
+page, which the browser can keep after the page is closed, the list of dishes to make now with any
+notes typed on them, and unfinished refunds with the reason typed for each. Deleting the device
+clears nothing on it. The till app deletes a person's name and unfinished refunds when that person
+signs out or the till locks itself, but keeps the last person's identifier and the list of dishes.
+Refunds left when the till was closed, reloaded or refused by the box, as it is once deleted, stay
+on the device. [Record the date and time in
 **Last seen**](data-protection.md#breach-records) on **Devices**, then choose **Delete** in its row.
 That ends every staff sign-in on the device and stops it connecting. Waitron refuses Delete while
 a payment is in progress on it. Find who used it from

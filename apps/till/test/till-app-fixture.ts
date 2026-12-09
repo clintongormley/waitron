@@ -310,6 +310,9 @@ export function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     mergeBills: vi.fn().mockResolvedValue(undefined),
     moveDishes: vi.fn().mockResolvedValue({ billId: "wo-check" }),
     logout: vi.fn().mockResolvedValue(undefined),
+    // A remounted app finds the note an earlier mount wrote; unless a test says otherwise, the box no
+    // longer holds that sign-in, so the remount shows the lock screen.
+    resume: vi.fn().mockRejectedValue({ code: "session.required", status: 401 }),
     listDrafts: drafts.listDrafts,
     saveDraft: drafts.saveDraft,
     submitDraft: drafts.submitDraft,
@@ -379,11 +382,13 @@ export async function openMore(el: TillApp, layer?: "bills" | "phone" | "time") 
   return openTillMore(shell(el)!, layer);
 }
 
-type SessionActivityMethod = "configure" | "noteInteraction" | "reacquire" | "start" | "stop";
+type SessionActivityMethod =
+  "configure" | "idleDeadline" | "noteInteraction" | "reacquire" | "start" | "stop";
 
 export function fakeSessionActivity(): Record<SessionActivityMethod, Mock> {
   return {
     configure: vi.fn(),
+    idleDeadline: vi.fn(() => null),
     noteInteraction: vi.fn(),
     reacquire: vi.fn(),
     start: vi.fn(),

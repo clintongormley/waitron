@@ -481,9 +481,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   of the greyed-out Send.
   [Detail](backlog/till.md#a1981-a-table-opens-on-its-order-and-a-paid-table-offers-finish-table).
 
-- **A1982. A refresh keeps the person signed in (owner, 2026-12-09).** Today any reload brings back
-  the PIN screen. [Detail](backlog/till.md#a1982-a-refresh-keeps-the-person-signed-in).
-
 - **A1983. A buzz means the press was taken, and no tap is lost (owner, 2026-12-09).** The phone
   buzzes for presses it then drops; PIN digits and dish taps go missing.
   [Detail](backlog/till.md#a1983-a-buzz-means-the-press-was-taken-and-no-tap-is-lost).

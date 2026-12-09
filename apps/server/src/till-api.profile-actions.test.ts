@@ -940,6 +940,13 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
     proof: "matching request (tested)",
     actions: [],
     basis:
+      "Request proof: till-api.session-resume.test.ts. A reloaded page reads its own sign-in and the profile's admission; no selling action applies.",
+    routes: ["GET /api/session"],
+  },
+  {
+    proof: "matching request (tested)",
+    actions: [],
+    basis:
       "Request proof: problem-report-api.test.ts. Any signed-in staff member can report a problem.",
     routes: ["GET /api/problem-reports/preview", "POST /api/problem-reports/:id/send"],
   },

@@ -1,3 +1,4 @@
+import { PERSON_HEADER } from "@waitron/shared";
 import type { CloudAddressOperation, CloudAddressReply } from "@waitron/country-packs";
 import type { DeviceZoneSelection, DeviceZoneSelectionInput } from "@waitron/module";
 import type { ReportDialogCloud } from "@waitron/ui/src/components/wt-report-dialog.js";
@@ -5,6 +6,7 @@ import type { WireFormFactor, CapabilityFlag, NavigationScreen } from "../layout
 import { MenuApi } from "./menu-api.js";
 import type { HeldChart } from "./server-router.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
+import type { SessionPerson } from "./client.js";
 
 export interface TillOtherCardMachine {
   id: string;
@@ -123,6 +125,10 @@ export interface SessionResult {
   permissions: string[];
   /** The operator's stored UI locale, or `null` when they have never set one. */
   locale: string | null;
+}
+/** `GET /api/session` success: the session's person as {@link SessionResult} names them. */
+export interface ResumedSession extends SessionResult {
+  displayName: string;
 }
 /**
  * `POST /api/device/join` success: the pending REQUEST's id and the two-digit number an admin picks out
@@ -321,8 +327,17 @@ export class DeviceSessionApi extends MenuApi {
       namesPerson: false,
     });
   }
-  async logout(): Promise<void> {
-    await this.#request<{ ok: boolean }>("/api/session", "DELETE");
+  /** `GET /api/session` — whether `personId` still holds this device's session, and as whom. */
+  resume(personId: string): Promise<ResumedSession> {
+    return this.#request<ResumedSession>("/api/session", "GET", undefined, undefined, {
+      headers: { [PERSON_HEADER]: personId },
+      namesPerson: false,
+    });
+  }
+  /** `person`: the one to name instead of the tab's, for a page ending a sign-in it has not taken up. */
+  async logout(person?: SessionPerson): Promise<void> {
+    const named = person && { headers: { [PERSON_HEADER]: person.personId }, namesPerson: false };
+    await this.#request<{ ok: boolean }>("/api/session", "DELETE", undefined, undefined, named);
   }
   addressLookup(operation: CloudAddressOperation, signal: AbortSignal): Promise<CloudAddressReply> {
     return this.#request("/api/address-lookup", "POST", operation, signal);

@@ -845,7 +845,9 @@ the server checks each at the route, never trusting the till's copy:
   the person's admission again; that switch, and a manager moving the device onto another profile
   (Devices → edit), end the sessions the new profile does not admit. Reassignment into or out
   of a kitchen display profile ends every session on the device (`endSessionsNotAdmitted`,
-  `apps/server/src/device.ts`).
+  `apps/server/src/device.ts`). A reloaded till asks `GET /api/session`, which checks admission
+  again (`canUseDeviceProfile`) and refuses a person the profile no longer admits as
+  `session.required`; changing a profile's **Who can sign in** ends no session by itself.
 
 ## A successful write followed by a failed refresh is a load failure, not a failed save
 
@@ -1019,7 +1021,7 @@ reuse its id — after no answer, or after a refusal that keeps the id (`#unansw
 `#unansweredRefund`), or a request is held by `#holdingReload`: every request sent again until
 answered (`#resend`, around `resendUnanswered`, and the station screen's dish move and Collect, which it
 announces with a `hold-reload` event), a whole bill payment or refund, a press of Refund in the receipt's Refund window, a step
-or Check again (announced with the same event), and a sign-out's save of the draft. A signed-in person counts because a reload signs them out. The bar's Reload
+or Check again (announced with the same event), and a sign-out's save of the draft. A signed-in person counts because a reload brings them back signed in only once the box confirms them (`apps/till/src/page-sign-in-restore.ts`), and drops the Pay, collect and found-document steps (`restoreDestination` in `apps/till/src/till-navigation.ts`), any open dialog, and the sale context held only in the page (`#enterSignedIn` in `apps/till/src/till-app.ts`). The bar's Reload
 waits only for what `#requestsOut()` counts (`submitting`, `parking`, `placing`, a card
 attempt, or a held request), then reloads once, unless the operator touches or types on the till,
 or the box stops serving it, first; then the press is dropped and the bar stays to be pressed
@@ -1044,7 +1046,7 @@ makes the dashboard send its session read (`/management-api/session/me`); after 
 none; a till on its lock screen with nobody signed
 in loaded again 3711 ms after the swap began, first brought by `/api/node`; a signed-in till showed
 the bar instead, had not reloaded 15 s later, and after Reload came back on the lock screen,
-signed out. The limits kept on purpose are in `docs/backlog/dashboard.md` → "Decisions and
+signed out (before A1982). The limits kept on purpose are in `docs/backlog/dashboard.md` → "Decisions and
 deliberate limits".
 
 ## The dashboard and the till match the browser's `Accept-Language`

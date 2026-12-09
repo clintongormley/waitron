@@ -1,0 +1,65 @@
+import { sessionStorageOrNull } from "./local-storage.js";
+
+/**
+ * Who this tab believes is signed in, kept in `sessionStorage`. A reopened tab, or one this page
+ * opens, can carry it over, so the restore reads it only on a page the browser reports as reloaded
+ * ({@link reloaded}). Not a credential: the box's cookie is, and the box confirms the person first.
+ */
+export interface PageSignIn {
+  personId: string;
+  displayName: string;
+  /** When the idle sign-out falls due, in `Date.now()` milliseconds; `null` for a device with none. */
+  idleBy: number | null;
+}
+
+const KEY = "waitron.pageSignIn";
+
+function isPageSignIn(value: unknown): value is PageSignIn {
+  if (typeof value !== "object" || value === null) return false;
+  const note = value as Record<string, unknown>;
+  return (
+    typeof note.personId === "string" &&
+    note.personId !== "" &&
+    typeof note.displayName === "string" &&
+    (note.idleBy === null || (typeof note.idleBy === "number" && Number.isFinite(note.idleBy)))
+  );
+}
+
+export function read(): PageSignIn | undefined {
+  try {
+    const stored = sessionStorageOrNull()?.getItem(KEY);
+    if (stored == null) return undefined;
+    const value: unknown = JSON.parse(stored);
+    if (!isPageSignIn(value)) return undefined;
+    return { personId: value.personId, displayName: value.displayName, idleBy: value.idleBy };
+  } catch {
+    return undefined;
+  }
+}
+
+/** Whether the browser reports this page's load as a reload. */
+export function reloaded(): boolean {
+  const [load] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+  return load?.type === "reload";
+}
+
+export function save(note: PageSignIn): void {
+  try {
+    sessionStorageOrNull()?.setItem(KEY, JSON.stringify(note));
+  } catch {
+    // Without the note a reload asks for the PIN again.
+  }
+}
+
+export function stampIdleBy(idleBy: number | null): void {
+  const note = read();
+  if (note !== undefined) save({ ...note, idleBy });
+}
+
+export function clear(): void {
+  try {
+    sessionStorageOrNull()?.removeItem(KEY);
+  } catch {
+    // A note left behind still has to pass the box's check before it signs anyone in.
+  }
+}

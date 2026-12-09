@@ -740,6 +740,9 @@ open straight onto the PIN screen. The till's manifest starts at `/pos/` with sc
 start, and whether the till still knows the phone is enrolled when it reopens. The same app also
 shows Chrome's own bar ("Waitron Point of Sale", box-fe29.waitron.local, ⋮) above the till, which
 Chrome draws for a page outside the installed app's scope: find why.
+Since A1982 a reload brings the person back from the tab's own storage (`sessionStorage`), which
+a new tab does not have, and only on a load the browser reports as a reload; whether the installed
+app keeps that storage when swiped away and reopened has not been measured on a phone.
 
 ## A1980. A table's bill on the phone: menus, units, headings and one selection
 
@@ -785,17 +788,6 @@ PR writes a `Design rule change:` line.
   turns it back into Send. Nothing finishes a table by itself: paid guests often stay for a coffee.
   Today the only Finish table is in the sheet behind the table's name. Removing "Basket is empty"
   under sent dishes is A1975's.
-
-## A1982. A refresh keeps the person signed in
-
-The owner, 9 December 2026: "if i refresh the page on an Order screen, it makes me login again".
-The till keeps a sign-in only in the open page, so any reload brings back the PIN screen (stated as
-a fact under `docs/developers/conventions-ui.md`'s "An open page notices a box update from one
-response header"; no recorded decision found behind it). A refresh of the same page keeps the person
-signed in and on the same screen, table and bill. Closing the tab or the app still signs them out,
-and the idle sign-out (`apps/till/src/session-activity.ts`), where the device has one, still
-applies. The Reload bar's wait for unanswered requests is unchanged. A1978 (the installed app
-reopening on the PIN screen) is separate.
 
 ## A1983. A buzz means the press was taken, and no tap is lost
 
