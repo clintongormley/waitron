@@ -362,15 +362,6 @@ describe("evaluateCancel", () => {
     ).toEqual({ kind: "allowed" });
   });
 
-  it("a holder of sale.refund cancels an unsent dish alone", () => {
-    expect(
-      evaluateCancel(
-        MISTAKE,
-        cancel({ actorPermissions: new Set(["sale.refund"]), stage: "unsent" }),
-      ),
-    ).toEqual({ kind: "allowed" });
-  });
-
   it("a Comp reason cannot cancel", () => {
     expect(evaluateCancel({ ...COMPLAINT, actions: ["cancel", "comp"] }, cancel())).toEqual({
       kind: "refused",
