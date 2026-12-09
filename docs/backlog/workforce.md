@@ -138,6 +138,22 @@ mornings, Monday to Thursday" (owner, 2026-10-22). A preference warns as a broke
 words that say it is the person's preference, not their contract. The `availability` table
 exists unused. Shown in A585's picker and warnings. After A586.
 
+## A1979. Check your times and Fix my hours
+
+The owner, 9 December 2026, on the screens approved on 27 November (`till/ca`–`ce`); these answers
+are the go-ahead to change them. Mock-ups go to the owner.
+
+- **"Some times are missing."** shows above a clock-in of 17:10 and a clock-out of 21:20. Say exactly
+  what is missing, or nothing.
+- **"Clocked out 21:20 · added automatically" and "You answered 21:20"** repeat each other, and
+  "answered" does not say what the question was. Show one clear line.
+- **"Fix my hours" opens with every field blank.** Fill in the times the screen already knows.
+- **The button says "Add missing times"; the window is "Fix my hours".** One name for both.
+- **"Answer later" lasts only until the next login**, so it is pressed at every login. After it,
+  login no longer stops on the question; My hours in the ☰ menu carries a reminder mark until the
+  times are checked ("it can be a reminder in the menu for my hours"), and the full screen comes back
+  once at the next clock-in ("it should last until my next shift i think").
+
 ## Decisions and deliberate limits
 
 - Monthly hours close after three working days by default. The grace period is adjustable (owner,

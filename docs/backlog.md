@@ -451,6 +451,30 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 ### The till, devices and table service
 
+- **A1974. One alert per table, in its own zone, naming its bill (owner, 2026-12-09).** One
+  forgotten order shows as three alerts on the table screen and up to four rows in the floor list;
+  the map's notice shows another zone's job; an alert from another bill does not name it. Design
+  first: mock-ups to the owner.
+  [Detail](backlog/till.md#a1974-one-alert-per-table-in-its-own-zone-naming-its-bill).
+
+- **A1975. Calmer phone till screens (owner, 2026-12-09).** Less text, smaller type, more space,
+  menus that slide in on frosted glass, menu sections that say what they hold, and no table-shortcut
+  band. Design first: mock-ups to the owner.
+  [Detail](backlog/till.md#a1975-calmer-phone-till-screens).
+
+- **A1976. Refusals the person notices, and a Send that always answers (owner, 2026-12-09).** A
+  noticeable refusal on every till screen, Pay greyed while dishes are unsent, and a Send that once
+  did nothing. Mock-ups to the owner for the refusal's look.
+  [Detail](backlog/till.md#a1976-refusals-the-person-notices-and-a-send-that-always-answers).
+
+- **A1977. The floor's ways round: Tables and the zone arrows (owner, 2026-12-09).** A bill's Tables
+  button always goes to the tables screen; the floor plan's arrows work and the zones wrap.
+  [Detail](backlog/till.md#a1977-the-floors-ways-round-tables-and-the-zone-arrows).
+
+- **A1978. The installed phone app opens on the device's PIN screen (owner, 2026-12-09).** On
+  Android, reopening it shows the dashboard login, under Chrome's own address bar.
+  [Detail](backlog/till.md#a1978-the-installed-phone-app-opens-on-the-devices-pin-screen).
+
 - **Every way to pay a printed bill on a till that takes payments but not orders** (left open by
   A1887, #5325). The server lets such a till reopen a printed bill and pay for chosen dishes on it,
   but the till's Pay window on a printed bill still offers it only the whole bill
@@ -803,6 +827,10 @@ _Formerly A5, and the logging part of A9._ Detail: [backlog/alerts.md](backlog/a
 ### Working time and staff
 
 _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md).
+
+- **A1979. Check your times and Fix my hours (owner, 2026-12-09).** Confusing lines, a blank Fix my
+  hours window, and an Answer later that lasts only to the next login: a reminder on My hours
+  instead. [Detail](backlog/workforce.md#a1979-check-your-times-and-fix-my-hours).
 
 
 - **Wages / labour cost (SP16).** Gated on the labour advisor; not fiscal.

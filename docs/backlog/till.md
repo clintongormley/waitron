@@ -625,6 +625,141 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
   - W104 (#1225), not acted on: the dialogs were never looked at on a box.
     [Detail](till.md#what-w104-left-open-1225)
 
+## A1974. One alert per table, in its own zone, naming its bill
+
+The owner, trying the till on an Android phone on 9 December 2026: "don't show multiple alerts for the
+same table" and "less is more". Mock-ups go to the owner before anything is built. Check the
+table-screen drawings and the floor jobs-list rule in `DESIGN.md` first (the owner's rule of
+6 December: with one zone chosen, the floor lists that zone's jobs only).
+
+- **One alert per table, everywhere.** One forgotten order on the table screen is announced three
+  times: a red "Forgotten" band, a beige "Check the table · 8 min ago" band with Snooze, and a
+  "Forgotten order" pop-up over the bill (`apps/till/src/widgets/table-status.ts`, its
+  `warningStrip` and `flashMessage`). In the floor list one table takes up to four rows (Chase,
+  Check the table, Not sent, Held). Show each table once with its most urgent job, and the rest as
+  small marks on that row. The same goes for the map view's notices.
+- **A list row says only the table and its job**, with no guests, total, bill number or person's
+  name.
+- **One word and one colour for each lateness state** on the map, the list and the table screen.
+  Today the map says "Late 10′", the list "Running late", the table screen "Forgotten", and a
+  forgotten table on the map is solid red with its time gone.
+- **The table screen's alert appears at late and changes tone at forgotten.** Today nothing shows
+  from 10 to 14 minutes late, then three alerts appear at once.
+- **An alert about another bill at the table names that bill** ("Forgotten · Bill 2") and opens it
+  when tapped. The owner marked every dish on Bill 1 served and "Forgotten" stayed, because it came
+  from another bill.
+- **The map view's notice shows another zone's job.** On the phone the notice under the Terrace plan
+  read "Dining room · Chase the Downstairs bar prep 21 h 2 min ago", and the Dining room's map did not
+  show it. Its list showed it correctly.
+- **On the map, a diamond table's text spills outside its shape** at 390 and 360 px ("Dining 5 /
+  Food on its way / 6 min ago"). Use the short form the redesign specifies for a small table
+  ("Bar 9′").
+
+## A1975. Calmer phone till screens
+
+The owner, 9 December 2026, on an Android phone: "too much text, too many things going on. we need
+to look for things that don't need to be there", "some of the fonts are too big, so it feels
+crowded. more whitespace would make it feel calmer". A design critique at 390 px the same day scored
+the order screen under an alert lowest. Mock-ups go to the owner before anything is built; Pay, Cash
+and Paid stay as approved unless the owner says otherwise. Every point below is the owner's unless
+marked as the critique's.
+
+- **The floor's menu sheet.** Remove the sub-lines "Working since…", "Find a bill, transfers" and
+  "Language, settings, report a problem"; make its row text a little smaller.
+- **The menu's sections say what they hold** (`apps/till/src/widgets/floor-menu-layers.ts`).
+  "Bills and cash" holds Find a bill, cash, close the drawer and Transfers, and a waiter without cash
+  rights sees only Find a bill and Transfers. Transfers is not about bills or cash. Find a bill
+  already finds paid receipts and card payments (its Kind filter and its search by card digits or
+  amount), and nothing in the menu says so. Regroup and rename for every combination of rights.
+- **Every pop-up menu slides in from where it comes from and back out when closed** (no slide with
+  reduced motion), has a shadow along its top edge, and is frosted glass: slightly see-through white
+  with the screen behind blurred, still passing contrast in both themes (the owner chose frosted
+  glass over solid white). Open for the mock-ups: the owner later wondered whether the frosting
+  belongs on the screen behind, with the menu itself solid white or light grey so that it stands out
+  against it ("i'm not sure if the popup menu should be white or grey, to stand out against the
+  frosted background"); draw white and grey over a frosted screen, in both themes, beside the
+  see-through menu, for the owner to choose. Each version has a grey border down its sides as well
+  as the shadow on its top edge ("i think maybe it needs a grey border on the sides too"). `DESIGN.md`'s Motion section gains a line for it, and
+  the change is made in the shared sheet so every menu gets it.
+- **No table-shortcut band.** The "✎ 4" shortcut leaves Find a bill's bottom bar ("it doesn't really
+  fit") and the floor. A table where you have unsent dishes carries the unsent mark on the table
+  itself, in its own zone, so the plan keeps its full height (owner chose this over a labelled band
+  or no mark). A forgotten table with unsent dishes shows both marks; today the red hides the
+  pencil. The band also carries the way back to a bill left part-way through
+  (`apps/till/src/state/bar-tables.ts`): keep that working.
+- **Floor list:** drop the "OTHER JOBS" heading when nothing is above it
+  (`apps/till/src/screens/floor-job-list.ts`); shorten "Clinton Roger Gormley has an unsent order:
+  1 item" to a few words; show a time over an hour as "since yesterday 17:16" instead of
+  "21 h 7 min ago".
+- **Order screen:** remove "Basket is empty" under sent dishes (`apps/till/src/widgets/basket.ts`)
+  and the "Fired: 1 group. Held: 1 group." pop-up after Send ("looks like old design, it just gets
+  in the way"). Critique: show drag handles only while reordering; make "sends now ⇄" a plain grey
+  word, not teal beside the teal Send; drop "+ No course"; "+€14.30" becomes "€14.30".
+- **One bill: no bill box.** A table with one bill shows no "Bill 1 €35.80" box; its ⋮ sits beside
+  the table name, as the approved drawing `till/g` has it (owner chose this, 9 December).
+- **"Still to pay at this table"** sits at the end of the order, seen only by scrolling, and half
+  hidden behind the bottom bar on the phone. Give it a place that is always visible, shown only when
+  the table has more than one bill (with one bill it equals Pay). The cut-off line is fixed whatever
+  is decided.
+- **Demo, never Live.** No mode strip on any screen. A demo venue says "Demo" once, in the ☰ menu's
+  header and on the PIN screen; a live venue never shows "Live" (owner, 9 December;
+  `apps/till/src/till-app.ts`'s mode strip, and the test "keeps the Live label without a Demo bar").
+- **Type sizes (critique, measured).** Dish names, the bill box and the zone box render at 18 px;
+  `till/g` draws about 15. Twelve text sizes are in use, against the few `DESIGN.md` names
+  (13, 15, 17 and 26 px are off the scale; "Hello, Marta" is 26). Bring them back to the scale.
+- **PIN screen (critique).** Report a problem, ⓘ, theme, language, "Not Marta Ruiz?" and "Choose
+  another device" sit round the keypad. The screen has no approved drawing: draw one first.
+- **Device chooser (critique):** "Choose a device" and "Select a device" say the same thing, and five
+  filled teal buttons break the one-teal rule.
+- **Allergy question (critique):** two small answers and Cancel alone on a third row; make the two
+  answers full width.
+- **Edges (critique):** the forgotten band is inset 8 px against the bill's 16; prices stop about
+  60 px short of the right edge; "Finish table" on the table-title sheet runs edge to edge.
+
+## A1976. Refusals the person notices, and a Send that always answers
+
+The owner, 9 December 2026: "that red box isn't very visible. i think we need a more prominent way of
+showing errors, maybe a floating red box?". Mock-ups go to the owner. The house rules on what a
+refusal says (`CLAUDE.md` §3) are unchanged; this is about how it shows.
+
+- **One noticeable way to show a refusal on every till screen**, perhaps a floating red box, in the
+  shared piece. It also drops the coloured stripe down the left edge of today's pop-ups
+  (`packages/ui/src/components/wt-toast.ts`), which the design checker flagged.
+- **Pay greys out while the bill has unsent dishes** (owner chose this over Pay sending them first).
+  Tapped anyway, it says why, the new way, without "Bill 1." in front of "This bill cannot be paid
+  while it has unsent dishes." (`bill_pay.unsent`).
+- **Send sometimes does nothing.** In the critique's demo run, Send on one table did nothing several
+  times: `POST /api/dead-ends/draft` answered 200 `{"sends":true}`, then no allergy question, no send
+  request and no message, and the floor showed the table as both "Take the order" and "Not sent". A
+  fresh table worked; the first table had been seated by an interrupted run. Find the cause; a Send
+  always sends or says why not.
+- **"Sending the order…" shows behind the allergy question** before anything is sent
+  (`apps/till/src/screens/sent-change-flow.ts`). Show no status until the question is answered.
+
+## A1977. The floor's ways round: Tables and the zone arrows
+
+Small behaviour fixes; no mock-ups needed.
+
+- **A bill's "Tables" button always goes to the tables screen** (owner, 9 December, chosen over a back
+  button naming where it returns), however the bill was opened: from the floor, the list, Find a
+  bill or a notice. Today it goes back to the previous screen. Pay's "Back" is unaffected (owner,
+  8 December).
+- **The arrows either side of the floor plan work, and the zones wrap** (owner, 9 December: "the
+  floor plan maps carousel should wrap so i can reach them all through a single arrow"). Tapping one
+  slides to the previous or next zone as a swipe does; from the last zone, next goes to the first and
+  the reverse. Both arrows always show, big enough to tap, and swiping wraps too. Today a tap does
+  nothing (`apps/till/src/screens/floor-zone-paging.ts`).
+
+## A1978. The installed phone app opens on the device's PIN screen
+
+On the owner's Android phone, Chrome, with Waitron installed to the home screen: closing the app and
+opening it again shows the dashboard login, not the device's PIN screen (9 December 2026). It should
+open straight onto the PIN screen. The till's manifest starts at `/pos/` with scope `/pos/`
+(`apps/till/src/manifest.ts`); the dashboard has none. Check which address Chrome saved as the app's
+start, and whether the till still knows the phone is enrolled when it reopens. The same app also
+shows Chrome's own bar ("Waitron Point of Sale", box-fe29.waitron.local, ⋮) above the till, which
+Chrome draws for a page outside the installed app's scope: find why.
+
 ## Decisions and deliberate limits
 
 - **Pay under the Undo bar (watcher, 2026-12-01 10:21, inside the owner's 09:36 choice).** On a venue
