@@ -361,7 +361,14 @@ function touchedSaleQuery(tx: Transaction, saleId: string) {
         tx
           .select({ id: corrections.id })
           .from(corrections)
-          .where(correctivesOf(sql`${corrections}`, sql`${saleId}`)),
+          .where(
+            and(
+              correctivesOf(sql`${corrections}`, sql`${saleId}`),
+              // A restatement storing no change of total or VAT split corrects details alone.
+              sql`not (${corrections.restatesSaleId} is not null and ${corrections.total} = 0
+                and json_array_length(${corrections.vatBreakdown}) = 0)`,
+            ),
+          ),
       ),
       tendered: any(tx.select({ id: tenders.id }).from(tenders).where(eq(tenders.saleId, saleId))),
       settled: any(

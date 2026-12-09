@@ -103,13 +103,6 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
       "finds the documents that correct or replace a receipt's full invoice, to search the customer they name; it sums nothing",
   },
   {
-    file: "apps/server/src/till-sale.ts",
-    fragment: "eq(replacement.correctsSaleId, sales.id), eq(replacement.replacesOriginal, true)",
-    lines: 1,
-    reason:
-      "finds a receipt's full invoice's replacement itself, to name it on the settled ticket; it sums nothing",
-  },
-  {
     file: "apps/server/src/cancel-credit.ts",
     fragment: ".where(eq(sales.correctsSaleId, invoice.id))",
     lines: 1,

@@ -436,7 +436,7 @@ export class TillDeferredClose {
     let ticket: TillSaleResult | undefined;
     try {
       ticket = await api.getFiledTicket(billId);
-      if (send.same() && !ticket.reissuedAs) await this.#showDeferredTicket(ticket, open);
+      if (send.same() && !ticket.newestVersion) await this.#showDeferredTicket(ticket, open);
     } catch {
       // The bill is closed: nothing is sent again.
       unread = live();
@@ -448,7 +448,7 @@ export class TillDeferredClose {
       if (unread && send.same()) this.options.say("deferred_close.ticket_unread");
     } else if (live()) await this.options.loadPartyBills();
     // Opened on the screen the close leaves, which a finished table's return to the floor replaces.
-    if (ticket?.reissuedAs && send.same()) await this.#showDeferredTicket(ticket, open);
+    if (ticket?.newestVersion && send.same()) await this.#showDeferredTicket(ticket, open);
   }
 
   /** As after a Counter bill payment: the documents window opens on the closed order, and the
@@ -472,10 +472,10 @@ export class TillDeferredClose {
     await this.options.refreshAfterWrite("held", "refresh.held_after_sale");
   }
 
-  /** The closed bill's documents window; the full invoice instead once its receipt was made one,
+  /** The closed bill's documents window; the invoice's newest version instead when there is one,
    * since that is the paper that asks for the transfer, its Back returning where staff were. */
   async #showDeferredTicket(ticket: TillSaleResult, open: DeferredClosing): Promise<void> {
-    const [saleId, origin] = [ticket.reissuedAs?.saleId, this.options.drill()];
+    const [saleId, origin] = [ticket.newestVersion?.saleId, this.options.drill()];
     if (saleId !== undefined)
       return this.options.openHistoricalReceipt(
         { saleId, workingOrderId: null, refundId: null, returnTo: "origin", giveBack: false },

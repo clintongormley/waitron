@@ -10,7 +10,6 @@ import { cardOf } from "./card-details.js";
 import { readReceiptPayments } from "./receipt-payments.js";
 import { replayPrepayMadeHere, storePrepayMadeHere } from "./made-here.js";
 import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/sqlite-core";
 import {
   AppError,
   centsToDecimal,
@@ -22,7 +21,6 @@ import {
 import {
   billPayments,
   invoiceSeries,
-  saleReissues,
   saleSettlements,
   sales,
   tenders,
@@ -58,6 +56,7 @@ import { type DiskFullState } from "./disk-full-state.js";
 import { type DishesNotSent } from "./dish-not-sent-alert.js";
 import { readIssuedSales, type IssuedSale } from "./sale-due.js";
 import { VENUE_SERVICE } from "./modules.js";
+import { newestCustomerJoin } from "./newest-customer.js";
 import { readReceiptOrder } from "./receipt-order.js";
 import { receiptLines } from "./receipt-adjustments.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
@@ -272,25 +271,13 @@ export async function readSettledTicket(
   }
 
   const tender = await readTenderBlock(tx, brandSaleId(issued.saleId), workingOrderId);
-  // The full invoice the receipt was made into, or its replacement once AEAT refused it.
-  const replacement = alias(sales, "replacement");
-  const [reissued] = await tx
-    .select({
-      saleId: sql<string>`coalesce(${replacement.id}, ${sales.id})`,
-      code: invoiceSeries.code,
-      number: sql<number>`coalesce(${replacement.invoiceNumber}, ${sales.invoiceNumber})`,
-    })
-    .from(saleReissues)
-    .innerJoin(sales, eq(sales.id, saleReissues.invoiceSaleId))
-    .leftJoin(
-      replacement,
-      and(eq(replacement.correctsSaleId, sales.id), eq(replacement.replacesOriginal, true)),
-    )
-    .innerJoin(
-      invoiceSeries,
-      eq(invoiceSeries.id, sql`coalesce(${replacement.seriesId}, ${sales.seriesId})`),
-    )
-    .where(eq(saleReissues.originalSaleId, issued.saleId));
+  const { rows: newest } = await tx.execute<{ sale_id: string; code: string; number: number }>(
+    sql`select newest_customer.id as sale_id, series.code, newest_customer.invoice_number as number
+      from sales own ${newestCustomerJoin(sql`own`)}
+      join invoice_series series on series.id = newest_customer.series_id
+      where own.id = ${issued.saleId}`,
+  );
+  const newestVersion = newest[0];
 
   return {
     ...(await readReceiptOrder(tx, workingOrderId)),
@@ -317,12 +304,12 @@ export async function readSettledTicket(
     )),
     ...receiptQr(backend, filed?.verificationUrl),
     ...(await readReceiptIssuer(backend, tx, brandSaleId(issued.saleId))),
-    ...(reissued === undefined
+    ...(newestVersion === undefined
       ? {}
       : {
-          reissuedAs: {
-            saleId: reissued.saleId,
-            number: formatInvoiceNumber(reissued.code, reissued.number),
+          newestVersion: {
+            saleId: newestVersion.sale_id,
+            number: formatInvoiceNumber(newestVersion.code, newestVersion.number),
           },
         }),
   };

@@ -30,6 +30,9 @@ import { DEFERRED_PAYMENT_EXPORT_WORDS } from "./i18n/deferred-payment-export.js
 import { deferredPaymentsSheet, listDeferredPaymentInvoices } from "./deferred-payment-export.js";
 import { reissue } from "./testing/reissued-receipt.js";
 import { movedDeferredInvoice } from "./testing/moved-deferred-invoice.js";
+import { correctCustomer } from "./testing/customer-fix.js";
+import { issueOrderInvoice } from "./testing/issue-order.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import { layOutSaleReceipt } from "./receipt-print.js";
 import "./errors.js";
@@ -325,6 +328,49 @@ describe("listDeferredPaymentInvoices", () => {
       recipientName: "Quayside Provisions SL",
       recipientTaxId: RECIPIENT.taxId,
       total: "12.00",
+    });
+  });
+
+  it("keeps a full invoice whose customer's details were corrected before it was deferred under its own number, naming the corrected customer and the correction under Corrected by", async () => {
+    const party = await seatedWith(t.venue, "House salad");
+    await setOrderInvoiceChoice(t.venue.db, t.venue.backend, t.venue.cfg, party.tabId, {
+      revision: await inTx(t.venue, (tx) => readOrderRevision(tx, party.tabId)),
+      invoiceType: "F1",
+      recipient: RECIPIENT,
+    });
+    await issueOrderInvoice(
+      {
+        db: t.venue.db,
+        backend: t.venue.backend,
+        clock: t.venue.clock,
+        admission: testTradingAdmission(),
+      },
+      t.venue.cfg,
+      party.tabId,
+      t.venue.operatorId,
+    );
+    const [sale] = t.venue.db.all<{ id: string }>(
+      sql`select id from sales where working_order_id = ${party.tabId}`,
+    );
+    const correction = await correctCustomer(
+      t.venue,
+      sale!.id,
+      { taxId: RECIPIENT.taxId, legalName: "Quayside Provisions SL", countryCode: "ES" },
+      RECIPIENT.address,
+    );
+    await t.close(await t.requestFor(party.tabId, "12.00", party.partyId));
+    const day = closedDay(party.tabId);
+
+    expect(
+      (await list(day, day)).find((row) => row.invoiceNumber === numberOf(sale!.id)),
+    ).toMatchObject({
+      recipientName: "Quayside Provisions SL",
+      recipientTaxId: RECIPIENT.taxId,
+      total: "12.00",
+      correctedBy: [numberOf(correction)],
+      correctionsTotal: "0.00",
+      replacedBy: null,
+      reissuedAs: null,
     });
   });
 

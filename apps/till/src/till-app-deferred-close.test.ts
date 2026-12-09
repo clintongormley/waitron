@@ -188,7 +188,7 @@ it.each([
       closeDeferred: vi.fn().mockResolvedValue(closedAs(party)),
       getFiledTicket: vi.fn().mockResolvedValue({
         ...invoiceOf("120.00"),
-        reissuedAs: { saleId: "s-ff", number: "F/15" },
+        newestVersion: { saleId: "s-ff", number: "F/15" },
       }),
       getTransactionReceipt: vi
         .fn()

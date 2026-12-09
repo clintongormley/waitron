@@ -105,7 +105,8 @@ moves and replacements already use: the newest document asks for the transfer.
    invoice. It reuses `latestVersionIdSql` on the moved-to invoice, falling back to the bill's own,
    as `newestCustomerJoin` does (`apps/server/src/newest-customer.ts:10-16`), in place of the
    hand-written replacement join (`till-sale.ts:274-293`). The field it fills, `reissuedAs`, is
-   renamed to say it is the newest document to open; `readSettledTicket`'s own `invoiceNumber`
+   renamed `newestVersion`; as built, the read joins through `newestCustomerJoin` itself, and the
+   replacement join's allowlist entry in `scripts/corrective-sums.test.ts` goes with it; `readSettledTicket`'s own `invoiceNumber`
    stays the bill's (it has many callers). This also covers a moved invoice whose new invoice was
    then corrected: the till opens the new invoice's newest version. The paper needs no new test:
    it reads only rows present after either order (`receipt-deferred-payment.test.ts:94`). The
