@@ -105,6 +105,27 @@ describe("renderCaption: which name fits", () => {
     expect([fits.name, tooWide.name]).toEqual(["ABCDEFGHIJ", "T1"]);
   });
 
+  it("keeps an inset clear each side of a free table's full name, or uses the short name", () => {
+    const at = (width: number) =>
+      renderCaption({ ...base, shortLabel: "T1", metrics: fakeMetrics(), width });
+    expect(at(108).name).toBe("ABCDEFGHIJ");
+    expect(at(107).name).toBe("T1");
+    expect(at(100).name).toBe("T1");
+  });
+
+  it("keeps an inset clear each side of a full name beside a cue", () => {
+    const at = (width: number) =>
+      renderCaption({
+        ...base,
+        shortLabel: "T1",
+        cue: { icon: null, text: "Seated" },
+        metrics: fakeMetrics(),
+        width,
+      });
+    expect(at(108).name).toBe("ABCDEFGHIJ");
+    expect(at(107).name).toBe("T1");
+  });
+
   it("keeps the full name when the short one is no narrower", () => {
     const caption = renderCaption({
       ...base,
@@ -138,7 +159,7 @@ describe("renderCaption: which name fits", () => {
       shortLabel: "T1",
       cue: { icon: null, text: "Seated" },
       metrics: fakeMetrics(),
-      width: 100,
+      width: 108,
     });
     expect(caption.name).toBe("ABCDEFGHIJ");
   });
@@ -203,13 +224,13 @@ describe("renderCaption: which name fits", () => {
   });
 
   it("fits the name of a table with a job but no cue in the whole width", () => {
-    // jobSpace would be 105 - 2 × 6 = 93, too narrow for the 100px label; space is 105.
+    // jobSpace would be 108 - 2 × 6 = 96, too narrow for the 100px label; space is 108 - 2 × 4.
     const caption = renderCaption({
       ...base,
       shortLabel: "T1",
       job,
       metrics: fakeMetrics(),
-      width: 105,
+      width: 108,
     });
     expect(caption.name).toBe("ABCDEFGHIJ");
   });
