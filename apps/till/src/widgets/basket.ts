@@ -17,7 +17,7 @@ import { renderBasketDishRow } from "./basket-dish-row.js";
 import { basketStyles } from "./basket-styles.js";
 import { placeOrderSheet, type OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 import type { ModifierConfirmDetail, StagedRemoval } from "./modifier-picker.js";
-import type { DietaryLabel, ProductAllergens } from "@waitron/shared";
+import type { ProductAllergens } from "@waitron/shared";
 import { ContentLanguageController, Gestures, preventTouchContextMenu } from "@waitron/ui";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -25,9 +25,9 @@ import { type Decimal, decimal } from "@waitron/shared";
 import { t } from "../i18n/t.js";
 import type { CoursePrice } from "../state/table-set-menu-bill.js";
 import { nutritionIcons } from "./nutrition-icons.js";
+import { unsentNutrition } from "./unsent-nutrition.js";
 import { nutritionDietLabels } from "../diet-labels.js";
 import { optionAnswers } from "./option-snapshot.js";
-import { asServedAllergens, asServedDiet } from "../state/as-served.js";
 import { StoreChangeController } from "../state/store-controller.js";
 import { extrasKeptForWithdrawnChoice } from "../state/working-order.js";
 import type {
@@ -50,7 +50,7 @@ import {
   basketSavedRowMore,
   emitBasketAdjustment,
 } from "./basket-adjustment-actions.js";
-import type { LineNutrition, Station, TabLine } from "../api/kitchen-api.js";
+import type { Station, TabLine } from "../api/kitchen-api.js";
 import type { TillCourse } from "../api/device-session-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 
@@ -578,7 +578,7 @@ export class TillBasket extends LitElement {
       this.discounts?.discounts ?? [],
       draftLinePrice(line, this.placedPrice),
       this.readSheetFloor?.() ?? null,
-      { dish: this.#unsentNutrition(line), extra: (extra) => this.#extraOwnNutrition(line, extra) },
+      { dish: unsentNutrition(line), extra: (extra) => this.#extraOwnNutrition(line, extra) },
     );
   }
 
@@ -841,7 +841,7 @@ export class TillBasket extends LitElement {
               .recordedWhenSent=${recordedLine !== undefined}
               .nutrition=${
                 recordedLine === undefined
-                  ? this.#unsentNutrition(this.modifierLine)
+                  ? unsentNutrition(this.modifierLine)
                   : (recordedLine.nutrition ?? null)
               }
               .extraAllergens=${(pick: SelectedExtra) =>
@@ -984,20 +984,8 @@ export class TillBasket extends LitElement {
         recorded.nutrition?.allergens,
         nutritionDietLabels(undefined, recorded.nutrition?.dietaryDeclarations),
       );
-    const own = this.#unsentNutrition(line);
+    const own = unsentNutrition(line);
     return nutritionIcons(own.allergens, own.dietaryDeclarations);
-  }
-
-  /** A dish not yet sent: its own allergens and diet, as the menu declares them. */
-  #unsentNutrition(line: OrderLine): LineNutrition & { dietaryDeclarations: DietaryLabel[] } {
-    const served = asServedAllergens(line);
-    return {
-      allergens: served.pending ? null : served.allergens,
-      dietaryDeclarations: nutritionDietLabels(
-        asServedDiet(line),
-        line.product.dietaryDeclarations,
-      ),
-    };
   }
 }
 
