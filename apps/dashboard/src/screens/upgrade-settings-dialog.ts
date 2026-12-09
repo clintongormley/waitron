@@ -64,11 +64,6 @@ export class UpgradeSettingsDialog extends LitElement {
     FirstListRead.styles,
     css`
       .fields {
-        width: min(
-          var(--wt-form-max-width),
-          calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5))
-        );
-        max-width: 100%;
         display: grid;
         gap: var(--wt-space-3);
       }
@@ -202,6 +197,7 @@ export class UpgradeSettingsDialog extends LitElement {
     const invalid = Boolean(errors.start || errors.end);
     const action = saveActionState(this.#scope);
     return html`<wt-dialog
+      form-width
       heading=${t("box_status.upgrade_settings.title")}
       .open=${this.opener !== null}
       .opener=${this.opener}

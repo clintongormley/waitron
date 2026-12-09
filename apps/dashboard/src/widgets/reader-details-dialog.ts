@@ -60,11 +60,6 @@ export class ReaderDetailsDialog extends LitElement {
         overflow-wrap: anywhere;
       }
       .body {
-        width: min(
-          var(--wt-form-max-width),
-          calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5))
-        );
-        max-width: 100%;
         display: grid;
         gap: var(--wt-space-3);
       }
@@ -120,6 +115,7 @@ export class ReaderDetailsDialog extends LitElement {
     const key = this.checking ? "loading" : this.statusKey;
     const why = reason(key, this.provider, this.failure);
     return html`<wt-dialog
+      form-width
       .open=${this.open}
       .opener=${this.opener}
       heading=${this.name}
