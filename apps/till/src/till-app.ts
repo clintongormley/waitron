@@ -291,13 +291,11 @@ import {
   type ApproverRefusal,
   type OverrideConfirmDetail,
 } from "./widgets/supervisor-override-dialog.js";
-import "./widgets/adjustment-dialog.js";
 import "./widgets/finish-table-dialog.js";
 import { FinishTable, type FinishTableHost } from "./screens/finish-table.js";
 import { CancelCredit, type CancelCreditHost } from "./screens/cancel-credit.js";
 import { PrintBill, type PrintBillHost } from "./screens/print-bill.js";
 import { UnpaidDeparture, type UnpaidDepartureHost } from "./screens/unpaid-departure.js";
-import { type TillAdjustmentDialog } from "./widgets/adjustment-dialog.js";
 import "./widgets/bill-pay-dialog.js";
 import { TillDeferredClose } from "./screens/till-deferred-close.js";
 import "./widgets/presented-pay-dialog.js";
@@ -10711,8 +10709,6 @@ export class TillApp extends LitElement {
       counterExpectedEdit: (id) => app.#counterExpectedEdit(id),
       resend: (send, signal, live) => app.#resend(send, signal, live),
       noteBillParty: (party) => app.#noteBillParty(party),
-      closeSaved: () =>
-        app.shadowRoot!.querySelector<TillAdjustmentDialog>("till-adjustment-dialog")?.closeSaved(),
       showTicket: (id, issued, settlement) => app.#showTicket(id, issued, settlement),
       releaseCounterOrder: (id) => app.#releaseCounterOrder(id),
       refreshHeldAfterSale: () => app.#refreshAfterWrite("held", "refresh.held_after_sale"),

@@ -35,7 +35,6 @@ import { es } from "./i18n/strings.js";
 import type { TillLockScreen } from "./screens/till-lock-screen.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillBasket } from "./widgets/basket.js";
-import type { TillAdjustmentDialog } from "./widgets/adjustment-dialog.js";
 import type { TillCancelSheet } from "./widgets/cancel-sheet.js";
 import type { TillDiscountSheet } from "./widgets/discount-sheet.js";
 import type { TillExtraCancelSheet } from "./widgets/extra-cancel-sheet.js";
@@ -359,8 +358,6 @@ const inBasket = (el: TillApp, selector: string) =>
   basket(el).shadowRoot!.querySelector<HTMLElement>(selector);
 const shell = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>("till-shell")!;
 const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
-const dialog = (el: TillApp) =>
-  el.shadowRoot!.querySelector<TillAdjustmentDialog>("till-adjustment-dialog");
 const approval = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillSupervisorOverrideDialog>("till-supervisor-override-dialog");
 
@@ -563,21 +560,14 @@ async function confirmSheet(el: TillApp): Promise<HTMLElement> {
   return inSheet(el, "[data-discount-confirm]")!;
 }
 
-/** Chooses the reason named `name`, in the Discount sheet or else the adjustment window. */
+/** Chooses the reason named `name` in the Discount sheet. */
 async function chooseReason(el: TillApp, name: string): Promise<void> {
-  if (sheet(el) !== null) {
-    await sheet(el)!.updateComplete;
-    const row = [...sheet(el)!.shadowRoot!.querySelectorAll<HTMLElement>("[data-reason]")].find(
-      (candidate) => candidate.getAttribute("label") === name,
-    )!;
-    await press(el, row);
-    await sheet(el)?.updateComplete;
-    return;
-  }
-  const radio = [
-    ...dialog(el)!.shadowRoot!.querySelectorAll<HTMLInputElement>('input[name="reason"]'),
-  ].find((candidate) => candidate.closest("label")!.textContent!.trim().split(" · ")[0] === name)!;
-  await press(el, radio);
+  await sheet(el)!.updateComplete;
+  const row = [...sheet(el)!.shadowRoot!.querySelectorAll<HTMLElement>("[data-reason]")].find(
+    (candidate) => candidate.getAttribute("label") === name,
+  )!;
+  await press(el, row);
+  await sheet(el)?.updateComplete;
 }
 
 /** Opens the Discount sheet on the caña and chooses Complaint, which previews Free. */
@@ -1598,7 +1588,6 @@ describe("till-app: comping a stored counter order", () => {
 
     await press(el, (await openedDiscount(el, 1))!);
     await expect.poll(() => sheet(el)).not.toBeNull();
-    expect(dialog(el)).toBeNull();
     await sheetCount(el, 1);
     await chooseReason(el, "Complaint");
 
@@ -1838,7 +1827,6 @@ describe("till-app: comping a stored counter order", () => {
       expect(getCancellation).not.toHaveBeenCalled();
       expect(api.listAdjustmentReasons).not.toHaveBeenCalled();
       expect(el.shadowRoot!.querySelector("till-cancel-sheet")).toBeNull();
-      expect(dialog(el)).toBeNull();
       expect(sheet(el)).toBeNull();
     },
   );
@@ -4520,7 +4508,6 @@ describe("till-app: no adjustment while the order is being paid, placed or held"
     reasons.resolve([complaint]);
     await flush(el);
 
-    expect(dialog(el)).toBeNull();
     expect(sheet(el)).toBeNull();
     payment.resolve({ outcome: "declined" });
     await flush(el);
@@ -4538,7 +4525,6 @@ describe("till-app: no adjustment while the order is being paid, placed or held"
     reasons.resolve([complaint]);
     await flush(el);
 
-    expect(dialog(el)).toBeNull();
     expect(sheet(el)).toBeNull();
     placing.resolve();
     await flush(el);
@@ -4552,7 +4538,6 @@ describe("till-app: no adjustment while the order is being paid, placed or held"
     reasons.resolve([complaint]);
     await flush(el);
 
-    expect(dialog(el)).toBeNull();
     expect(sheet(el)).toBeNull();
     expect(counter(el).store.lines[1]!.quantity).toBe("2");
   });
@@ -4566,7 +4551,6 @@ describe("till-app: no adjustment while the order is being paid, placed or held"
     reasons.resolve([complaint]);
     await flush(el);
 
-    expect(dialog(el)).toBeNull();
     expect(sheet(el)).toBeNull();
   });
 
@@ -5317,7 +5301,6 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
     await page.viewport(1280, 800);
     try {
       const { el, opener } = await opened('[data-comp-line="0"]');
-      expect(dialog(el)).toBeNull();
       expect(sheet(el)!.anchor).toBe(opener);
       expect(sheet(el)!.clear).toBe(opener.closest(".entry"));
       expect(sheet(el)!.backLabel).toBe("");
@@ -5386,7 +5369,6 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
 
   it("raises Discount the bill from the bottom, with no anchor and no Back", async () => {
     const { el } = await opened("[data-discount-bill]");
-    expect(dialog(el)).toBeNull();
     expect(sheet(el)!.anchor).toBeNull();
     expect(sheet(el)!.backLabel).toBe("");
   });
@@ -5873,7 +5855,6 @@ describe("till-app: an extra's Cancel on the Counter", () => {
     await page.viewport(1280, 800);
     try {
       const { el, opener } = await opened();
-      expect(el.shadowRoot!.querySelector("till-adjustment-dialog")).toBeNull();
       expect(sheet(el)).toBeNull();
       expect(extraSheet(el)!.anchor).toBe(opener);
       expect(extraSheet(el)!.clear).toBe(opener.closest(".entry"));

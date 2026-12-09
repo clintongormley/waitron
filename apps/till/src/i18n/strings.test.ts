@@ -307,7 +307,6 @@ describe("the till's comp words follow the Discount window's (design D10)", () =
   ])("titles the bill's comp with the Discount window's word (%s)", (_, strings) => {
     const word = strings["comp.title"].replace(/…$/, "");
     expect(strings["table.discount_bill"].startsWith(word)).toBe(true);
-    expect(strings["adjust.discount_bill_title"].startsWith(word)).toBe(true);
   });
 
   it.each([
@@ -324,7 +323,8 @@ describe("the till's comp words follow the Discount window's (design D10)", () =
     ["es", es],
   ])("names a free comp with the Free choice's word (%s)", (_, strings) => {
     const free = strings["comp.free"].toLowerCase();
-    expect(strings["comp.make_free"].toLowerCase()).toContain(free);
+    expect(strings["discount.make_free"].toLowerCase()).toContain(free);
+    expect(strings["discount.make_one_free"].toLowerCase()).toContain(free);
   });
 
   it("has no Spanish comp string that says invitar", () => {

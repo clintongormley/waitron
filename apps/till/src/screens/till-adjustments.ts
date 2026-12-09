@@ -1,4 +1,4 @@
-import { html, nothing, type TemplateResult } from "lit";
+import { nothing, type TemplateResult } from "lit";
 import { MONEY_SCALE, compareDecimal, decimal, toScale } from "@waitron/shared";
 import { deepActiveElement, focusOutward, takesFocus } from "@waitron/ui/src/tabbable.js";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
@@ -96,7 +96,6 @@ interface TillAdjustmentsHost {
     live: () => boolean,
   ): Promise<T>;
   noteBillParty(party: BillParty): void;
-  closeSaved(): void;
   showTicket(orderId: string, issued: boolean, settlement: SettlementDocument): void;
   releaseCounterOrder(orderId: string): void;
   refreshHeldAfterSale(): Promise<void>;
@@ -112,42 +111,9 @@ export class TillAdjustments {
 
   constructor(private readonly host: TillAdjustmentsHost) {}
 
-  /** The Discount sheet, or else the adjustment dialog, and over either its approver's PIN prompt,
-   * whose events stop here so the drawer's override handlers on the wrapper never see them. */
   render(): TemplateResult | typeof nothing {
     const open = this.host.adjusting;
-    if (open === null) return nothing;
-    if (this.sheetOpen()) return this.#discountSheet(open);
-    const past = this.host.billDiscounts.givingWords(open.preview, open.surface === "counter");
-    return html`<till-adjustment-dialog
-        .approvalWords=${past}
-        .kind=${open.kind}
-        .target=${open.target}
-        .reasons=${open.reasons}
-        .preview=${open.preview}
-        .choice=${open.choice}
-        .refusal=${open.refusal}
-        .busy=${open.busy}
-        @adjust-preview=${(event: Event) => void this.#onAdjustPreview(event)}
-        @adjust-confirm=${() => void this.#onAdjustConfirm()}
-        @adjust-edit=${() => this.#onAdjustEdit()}
-        @adjust-close=${() => this.closeAdjust()}
-      ></till-adjustment-dialog>
-      ${
-        this.host.adjustApprovers === undefined
-          ? nothing
-          : html`<till-supervisor-override-dialog
-              data-adjust-approval
-              .reason=${past}
-              .authorizers=${this.host.adjustApprovers}
-              .error=${this.host.adjustApproverError}
-              @override-confirm=${(event: Event) => void this.#onAdjustApproverConfirm(event)}
-              @override-cancel=${(event: Event) => {
-                event.stopPropagation();
-                this.#closeApprovers();
-              }}
-            ></till-supervisor-override-dialog>`
-      }`;
+    return open === null ? nothing : this.#discountSheet(open);
   }
 
   #discountSheet(open: Adjusting): TemplateResult {
@@ -189,10 +155,9 @@ export class TillAdjustments {
     return toScale(listed, MONEY_SCALE);
   }
 
-  /** Whether a discount, or a Counter extra's Cancel, is open: each is drawn as a sheet. */
+  /** Whether an adjustment is open: every one is drawn as a sheet. */
   sheetOpen(): boolean {
-    const open = this.host.adjusting;
-    return open !== null && (open.kind !== "cancel" || open.surface === "counter");
+    return this.host.adjusting !== null;
   }
 
   /** The Counter line whose Cancel sheet is open, which its basket row boxes. */
@@ -497,10 +462,7 @@ export class TillAdjustments {
       this.host.noteBillParty(answer.party);
       if (open.replacesDiscountId !== undefined)
         this.host.billDiscounts.replaced(open.replacesDiscountId);
-      if (this.#adjustingNow(open.id) !== null) {
-        this.host.closeSaved();
-        this.closeAdjust();
-      }
+      if (this.#adjustingNow(open.id) !== null) this.closeAdjust();
       if (this.hasLeftAdjusted(open)) return;
       if (answer.invoice !== undefined) {
         this.host.result = answer.invoice;
@@ -623,11 +585,6 @@ export class TillAdjustments {
             ? "adjust.changed_line"
             : "adjust.changed_bill";
     this.host.errorKey = { billChanged: { key, line: open.target.name } };
-  }
-
-  #onAdjustEdit(): void {
-    if (this.host.adjusting !== null)
-      this.host.adjusting = { ...this.host.adjusting, preview: null, refusal: null };
   }
 
   #closeApprovers(): void {

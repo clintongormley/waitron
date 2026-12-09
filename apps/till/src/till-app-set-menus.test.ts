@@ -1610,8 +1610,7 @@ async function openSetMenuDiscount(
 }
 
 it("opens a set menu's Discount… as the Discount sheet with no Back, and Escape gives focus back to what opened it", async () => {
-  const { el, screen, rows, opener, sheet } = await openSetMenuDiscount();
-  expect(el.shadowRoot!.querySelector("till-adjustment-dialog")).toBeNull();
+  const { screen, rows, opener, sheet } = await openSetMenuDiscount();
   expect(sheet()!.target).toMatchObject({ lineId: "daily-2", total: "14.00" });
   expect(sheet()!.backLabel).toBe("");
   expect(sheet()!.anchor).toBeNull();

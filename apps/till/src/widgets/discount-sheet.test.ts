@@ -563,6 +563,17 @@ it("a changed choice after a preview asks again instead of confirming", async ()
   expect(previews[2]).toMatchObject({ action: "discount_percent", percentBp: 1500 });
 });
 
+it("a row whose members change after a preview goes back to the reasons and confirms nothing", async () => {
+  const { el, confirms } = await mount();
+  await tap(el, '[data-reason="Complaint"]');
+  await answer(el, preview());
+  el.target = { ...row, lineIds: ["dish", "dish-2", "dish-4"] };
+  await settle(el);
+  expect(find(el, "[data-discount-confirm]")).toBeNull();
+  expect(find(el, '[data-reason="Complaint"]')).not.toBeNull();
+  expect(confirms).toEqual([]);
+});
+
 it("a typed percentage that fails its check does not confirm the preview of the percentage it rounds to", async () => {
   const { el, previews, confirms } = await mount();
   await tap(el, '[data-reason="Complaint"]');

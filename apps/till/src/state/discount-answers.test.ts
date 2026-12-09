@@ -339,6 +339,29 @@ describe("the typed value's own checks", () => {
     );
   });
 
+  it.each(["00.00", "0000000005.50", "05.555", "-05.50", "05,5.0"])(
+    "refuses the leading-zero amount %s",
+    (typed) => {
+      expect(valueError(state({ reason: staffMeal, target: bill("25.00"), value: typed }))).toBe(
+        t("adjust.amount_invalid"),
+      );
+    },
+  );
+
+  it("keeps the €25.00 bill's limit for a leading-zero amount", () => {
+    const target = bill("25.00");
+    expect(valueError(state({ reason: staffMeal, target, value: "025,01" }))).toBe(
+      t("adjust.amount_too_large").replace("{total}", money("25.00")),
+    );
+    expect(valueError(state({ reason: staffMeal, target, value: "025.00" }))).toBeNull();
+    expect(discountChoice(state({ reason: staffMeal, target, value: "025.00" }))).toEqual({
+      action: "discount_amount",
+      reasonId: "Staff meal",
+      note: null,
+      amount: "25.00",
+    });
+  });
+
   it("asks nothing of Free", () => {
     expect(valueError(state({ reason: free, value: "" }))).toBeNull();
     expect(

@@ -46,7 +46,6 @@ import { codeMessage } from "./i18n/codes.js";
 import type { TillLockScreen } from "./screens/till-lock-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import type { TillFloorScreen } from "./screens/till-floor-screen.js";
-import type { TillAdjustmentDialog } from "./widgets/adjustment-dialog.js";
 import type { TillDiscountSheet } from "./widgets/discount-sheet.js";
 import type { WtStepSheet } from "@waitron/ui";
 import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
@@ -341,8 +340,8 @@ const floor = (el: TillApp) => el.shadowRoot!.querySelector<TillFloorScreen>("ti
 const tableOrder = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen")!;
 const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
-const dialog = (el: TillApp) =>
-  el.shadowRoot!.querySelector<TillAdjustmentDialog>("till-adjustment-dialog");
+const adjustmentSheet = (el: TillApp) =>
+  el.shadowRoot!.querySelector("till-discount-sheet, till-extra-cancel-sheet");
 const approval = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillSupervisorOverrideDialog>("till-supervisor-override-dialog");
 const sheet = (el: TillApp) =>
@@ -381,21 +380,14 @@ async function press(el: TillApp, target: HTMLElement): Promise<void> {
   await flush(el);
 }
 
-/** Chooses the reason named `name`, in a table's Discount sheet or else the adjustment window. */
+/** Chooses the reason named `name` in a table's Discount sheet. */
 async function chooseReason(el: TillApp, name: string): Promise<void> {
-  if (sheet(el) !== null) {
-    await sheet(el)!.updateComplete;
-    const row = [...sheet(el)!.shadowRoot!.querySelectorAll<HTMLElement>("[data-reason]")].find(
-      (candidate) => candidate.getAttribute("label") === name,
-    )!;
-    await press(el, row);
-    await sheet(el)?.updateComplete;
-    return;
-  }
-  const radio = [
-    ...dialog(el)!.shadowRoot!.querySelectorAll<HTMLInputElement>('input[name="reason"]'),
-  ].find((candidate) => candidate.closest("label")!.textContent!.trim().split(" · ")[0] === name)!;
-  await press(el, radio);
+  await sheet(el)!.updateComplete;
+  const row = [...sheet(el)!.shadowRoot!.querySelectorAll<HTMLElement>("[data-reason]")].find(
+    (candidate) => candidate.getAttribute("label") === name,
+  )!;
+  await press(el, row);
+  await sheet(el)?.updateComplete;
 }
 
 /** Steps the Discount sheet's How many to `count` with its − and + buttons. */
@@ -504,7 +496,6 @@ describe("till-app: giving away a dish", () => {
     const order = await openTable4(el);
 
     await requestComp(el, order, 1);
-    expect(dialog(el)).toBeNull();
     expect(sheet(el)!.backLabel).toBe("");
     expect(api.listAdjustmentReasons).toHaveBeenCalledOnce();
     const names = [...sheet(el)!.shadowRoot!.querySelectorAll("[data-reason]")].map((row) =>
@@ -559,7 +550,6 @@ describe("till-app: giving away a dish", () => {
     });
     const order = await openTable4(el);
     await requestComp(el, order, 1);
-    expect(dialog(el)).toBeNull();
     expect(sheet(el)).toBeNull();
     expect(banner(el)!.textContent).toBe(t("adjust.reasons_error"));
   });
@@ -575,7 +565,6 @@ describe("till-app: giving away a dish", () => {
       order.shadowRoot!.querySelector<HTMLElement>("[data-table-menu] [data-discount-bill]")!,
     );
     await expect.poll(() => sheet(el)).not.toBeNull();
-    expect(dialog(el)).toBeNull();
     expect(el.shadowRoot!.querySelector("wt-full-screen-panel")).toBeNull();
     expect(sheet(el)!.target).toMatchObject({ lineId: null, total: "30.00" });
     await sheet(el)!.updateComplete;
@@ -686,7 +675,6 @@ describe("till-app: giving away a dish", () => {
         await userEvent.keyboard("{Escape}");
         await expect.poll(() => sheet(el)).toBeNull();
         await el.updateComplete;
-        expect(dialog(el)).toBeNull();
         await expect
           .poll(() => menu.shadowRoot!.activeElement)
           .toBe(menu.shadowRoot!.querySelector("button"));
@@ -1247,7 +1235,6 @@ describe("till-app: answers that arrive after the flow moved on", () => {
     await flush(el);
     reasons.resolve([complaint]);
     await flush(el);
-    expect(dialog(el)).toBeNull();
     expect(sheet(el)).toBeNull();
   });
 
@@ -1797,7 +1784,7 @@ describe("till-app: service cancellation consent", () => {
       },
       expect.any(Object),
     );
-    expect(dialog(el)).toBeNull();
+    expect(adjustmentSheet(el)).toBeNull();
     expect(cancelDialog(el)).toBeNull();
     expect(api.applyAdjustment).not.toHaveBeenCalled();
   });
@@ -1820,7 +1807,7 @@ describe("till-app: service cancellation consent", () => {
     });
     expect(api.listRefundAuthorizers).not.toHaveBeenCalled();
     expect(methods.cancelItem).not.toHaveBeenCalled();
-    expect(dialog(el)).toBeNull();
+    expect(adjustmentSheet(el)).toBeNull();
     await pinPad(el, "1234");
     expect(approval(el)?.error).toEqual({ code: "pin.invalid", personId: "m-1" });
     emit(approval(el)!, "override-confirm", { personId: "m-1", pin: "5678" });
@@ -1849,7 +1836,7 @@ describe("till-app: service cancellation consent", () => {
     await submitOffBill(el);
     expect(cancelDialog(el)?.refusal).toBe(codeMessage("adjustment.note_required"));
     expect(cancelDialog(el)?.refusalField).toBe("note");
-    expect(dialog(el)).toBeNull();
+    expect(adjustmentSheet(el)).toBeNull();
     expect(methods.cancelItem).not.toHaveBeenCalled();
     await submitOffBill(el);
     expect(methods.cancelItem).toHaveBeenCalledOnce();
@@ -2296,7 +2283,7 @@ describe("till-app: service cancellation consent", () => {
     );
     expect(api.listAdjustmentReasons).not.toHaveBeenCalled();
     expect(api.previewAdjustment).not.toHaveBeenCalled();
-    expect(dialog(el)).toBeNull();
+    expect(adjustmentSheet(el)).toBeNull();
     expect(cancelDialog(el)).toBeNull();
   });
 
@@ -2453,7 +2440,7 @@ describe("till-app: service cancellation consent", () => {
       expectedEdit: billEdit,
       approver: { personId: "m-1", pin: "1234" },
     });
-    expect(dialog(el)).toBeNull();
+    expect(adjustmentSheet(el)).toBeNull();
   });
 
   it.each(["wo-4", "wo-check"])(
@@ -2744,7 +2731,7 @@ describe("till-app: service cancellation consent", () => {
       if (widget.shadowRoot!.querySelector(row) !== null) await clickChoice(el, row);
     await chooseChargedReason(el);
     await clickChoice(el, "[data-few-words-confirm]");
-    expect(dialog(el)).toBeNull();
+    expect(adjustmentSheet(el)).toBeNull();
   }
 
   it("removes the charge through the existing reason and note preview but confirms against the kitchen facts", async () => {
@@ -2783,7 +2770,7 @@ describe("till-app: service cancellation consent", () => {
       expect.any(Object),
     );
     expect(api.applyAdjustment).not.toHaveBeenCalled();
-    expect(dialog(el)).toBeNull();
+    expect(adjustmentSheet(el)).toBeNull();
   });
 
   it("keeps the existing manager PIN retry when off-bill cancellation needs approval", async () => {
@@ -2820,7 +2807,7 @@ describe("till-app: service cancellation consent", () => {
       approver: { personId: "m-1", pin: "5678" },
     });
     expect(approval(el)).toBeNull();
-    expect(dialog(el)).toBeNull();
+    expect(adjustmentSheet(el)).toBeNull();
     expect(lock(el)).toBeNull();
     expect(tableOrder(el)).not.toBeNull();
     expect(api.logout).not.toHaveBeenCalled();
@@ -2839,7 +2826,7 @@ describe("till-app: service cancellation consent", () => {
     await openTable4(el);
     await openCancel(el);
     await removeCharge(el);
-    expect(dialog(el)).toBeNull();
+    expect(adjustmentSheet(el)).toBeNull();
     expect(cancelDialog(el)?.consent).toEqual(fresh);
     expect(cancelDialog(el)!.shadowRoot!.querySelector("[data-few-words-confirm]")).toBeNull();
     expect(cancelDialog(el)!.shadowRoot!.querySelector("[data-answer]")).not.toBeNull();
@@ -2946,7 +2933,6 @@ describe("till-app: service cancellation consent", () => {
       },
     });
     await flush(el);
-    expect(dialog(el)).toBeNull();
     expect(sheet(el)).toBeNull();
     expect(api.listAdjustmentReasons).not.toHaveBeenCalled();
     expect(cancelDialog(el)?.name).toBe("Wine");
@@ -3174,7 +3160,7 @@ describe("till-app: service cancellation consent", () => {
       quantity: "2",
       outcome: "remove_charge",
     });
-    expect(dialog(el)).toBeNull();
+    expect(adjustmentSheet(el)).toBeNull();
   });
 
   it("lets a failed reasons read retry without retaining a busy chooser", async () => {
@@ -3242,7 +3228,7 @@ describe("till-app: service cancellation consent", () => {
     await flush(el);
     resolve(preview());
     await flush(el);
-    expect(dialog(el)).toBeNull();
+    expect(adjustmentSheet(el)).toBeNull();
     expect(cancelDialog(el)).toBeNull();
     expect(methods.cancelItem).not.toHaveBeenCalled();
     expect(replacement.cancelItem).not.toHaveBeenCalled();
@@ -5085,7 +5071,6 @@ describe("table adjustments retain bill editing authority", () => {
     });
     const order = await openTable4(el);
     await requestComp(el, order, 1);
-    expect(dialog(el)).toBeNull();
     expect(sheet(el)).toBeNull();
     expect(api.listAdjustmentReasons).not.toHaveBeenCalled();
     expect(api.previewAdjustment).not.toHaveBeenCalled();
@@ -5104,7 +5089,6 @@ describe("table adjustments retain bill editing authority", () => {
     await flush(el);
     resolve([complaint]);
     await flush(el);
-    expect(dialog(el)).toBeNull();
     expect(sheet(el)).toBeNull();
     expect(el.api.previewAdjustment).not.toHaveBeenCalled();
   });
@@ -5246,7 +5230,6 @@ describe("table adjustment reason-read identity", () => {
     reject(new TypeError("Old server offline"));
     await flush(el);
     expect(banner(el)).toBeNull();
-    expect(dialog(el)).toBeNull();
     expect(sheet(el)).toBeNull();
     expect(replacement.listAdjustmentReasons).not.toHaveBeenCalled();
   });
@@ -5353,7 +5336,6 @@ it.each([
     await order.updateComplete;
     await userEvent.click(sentAction(order, "comp")!);
     await flush(el);
-    expect(dialog(el)).toBeNull();
     await expect.poll(() => sheet(el)).not.toBeNull();
     await sheet(el)!.updateComplete;
     await userEvent.click(inSheet(el, '[data-reason="r-complaint"]')!);
@@ -5740,7 +5722,6 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
 
   it("is named for the dish, and Back reopens the dish's ⋮ sheet", async () => {
     const el = await openSentDiscount();
-    expect(dialog(el)).toBeNull();
     expect(sheet(el)!.backLabel).toBe("1 Wine");
     expect(sheet(el)!.anchor).toBe(
       sentPanel(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]"),

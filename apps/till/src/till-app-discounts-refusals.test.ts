@@ -507,7 +507,6 @@ it("a blocked comp names the existing discount and closes the Discount sheet", a
   });
   await flush(el);
   const comp = () => el.shadowRoot!.querySelector("till-discount-sheet");
-  expect(el.shadowRoot!.querySelector("till-adjustment-dialog")).toBeNull();
   expect(comp()).not.toBeNull();
 
   emit(comp()!, "adjust-preview", { action: "comp", reasonId: "r-1", note: null });
