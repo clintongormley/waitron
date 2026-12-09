@@ -156,6 +156,13 @@ async function knock(
   };
 }
 
+function withdraw(app: Hono, ask: { joinId: string; jar: string }): Promise<Response> {
+  return send(app, "POST", "/api/device/join/withdraw", {
+    cookie: ask.jar,
+    body: { joinId: ask.joinId },
+  });
+}
+
 /** The ask the dashboard is showing under `id`, named as its actions name it: the createdAt the
  *  pending list gives it. */
 async function shownAsk(app: Hono, venue: Venue, id: string): Promise<string> {
@@ -187,6 +194,38 @@ async function pendingCount(): Promise<number> {
 }
 
 describe("device join and accept, end to end (both surfaces, one window)", () => {
+  it("withdrawing a checked ask takes it off the dashboard and prevents Pair", async () => {
+    const venue = await setupVenue(suite.db);
+    const app = mountBoth(venue.cfg);
+    const profileId = await seedProfile("pos");
+    const holdId = await openWindow(app, venue);
+    const ask = await knock(app, "Bar till");
+    const requestUrl = `/management-api/device-join-requests/${ask.joinId}`;
+    const checked = await send(app, "POST", `${requestUrl}/check`, {
+      cookie: venue.managerCookie,
+      body: {
+        choice: ask.verificationNumber,
+        holdId,
+        createdAt: await shownAsk(app, venue, ask.joinId),
+      },
+    });
+    expect(checked.status).toBe(204);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const answer = await withdraw(app, ask);
+      expect(answer.status).toBe(200);
+      expect(await answer.json()).toEqual({ status: "ended" });
+    }
+    const list = await send(app, "GET", "/management-api/join-requests?kind=device", {
+      cookie: venue.managerCookie,
+    });
+    expect(await list.json()).toEqual([]);
+    const pair = await send(app, "POST", `${requestUrl}/accept`, {
+      cookie: venue.managerCookie,
+      body: { name: "Bar till", profileId },
+    });
+    expect((await errorOf(pair)).code).toBe("join_request.unclaimed");
+  });
+
   it("open the window, knock, match the number, and the device is in", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountBoth(venue.cfg);
@@ -257,6 +296,10 @@ describe("device join and accept, end to end (both surfaces, one window)", () =>
       formFactor: "pos",
     });
     expect(await pendingCount()).toBe(0);
+
+    const withdrawal = await withdraw(app, { joinId, jar });
+    expect(withdrawal.status).toBe(200);
+    expect(await withdrawal.json()).toEqual({ status: "approved" });
 
     // 6. The device polls status on its ORIGINAL cookie and is approved; the cookie is never re-issued.
     const statusRes = await send(app, "GET", "/api/device/join/status", { cookie: jar });
@@ -1245,6 +1288,40 @@ describe("a deleted device comes back as the same device", () => {
     expect(await pendingCount()).toBe(0);
     expect(await deviceRow(deviceId)).toEqual(stored);
   });
+
+  it.each([false, true])(
+    "keeps a returning device's proof after withdrawal (status read: %s)",
+    async (polled) => {
+      const { app, venue, deviceId, profileId, holdId, jar } = await disabledTill();
+      const ask = await joined(await knockWith(app, "Bar till", jar));
+      if (polled) {
+        const status = await send(app, "GET", "/api/device/join/status", { cookie: ask.jar });
+        expect(await status.json()).toEqual({ status: "pending" });
+      }
+      const res = await withdraw(app, ask);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("set-cookie")).toBeNull();
+      expect((await deviceRow(deviceId))?.active).toBe(false);
+      const replacement = await joined(await knockWith(app, "Bar till", ask.jar));
+      expect(replacement.joinId).toBe(deviceId);
+      const requestUrl = `/management-api/device-join-requests/${deviceId}`;
+      const checked = await send(app, "POST", `${requestUrl}/check`, {
+        cookie: venue.managerCookie,
+        body: {
+          choice: replacement.verificationNumber,
+          holdId,
+          createdAt: await shownAsk(app, venue, deviceId),
+        },
+      });
+      expect(checked.status).toBe(204);
+      expect(await (await withdraw(app, ask)).json()).toEqual({ status: "ended" });
+      const accepted = await send(app, "POST", `${requestUrl}/accept`, {
+        cookie: venue.managerCookie,
+        body: { name: "Bar till", profileId },
+      });
+      expect(accepted.status).toBe(200);
+    },
+  );
 
   it("reuses the device row when the browser loses a returning ask's reply", async () => {
     const { venue, app, profileId, holdId, deviceId, jar } = await disabledTill();

@@ -216,6 +216,46 @@ it("join success commits the captured name while retaining later delivered input
   expect(api.join).toHaveBeenCalledExactlyOnceWith("Front counter");
   expect(screen.shadowRoot!.querySelector("[data-number]")?.textContent?.trim()).toBe("47");
 });
+it.each(["discard", "depart"])(
+  "a name draft does not strand a withdrawal after %s",
+  async (action) => {
+    let finishKnock!: (value: { joinId: string; verificationNumber: string }) => void;
+    let finishWithdrawal!: (value: { status: "ended" }) => void;
+    const knock = new Promise((resolve: typeof finishKnock) => {
+      finishKnock = resolve;
+    });
+    const withdrawal = new Promise((resolve: typeof finishWithdrawal) => {
+      finishWithdrawal = resolve;
+    });
+    const { app, screen } = await mount({
+      join: () => knock,
+      withdrawJoin: () => withdrawal,
+    });
+    await fill(screen, "Front counter");
+    submit(screen);
+    change(screen, "New counter");
+    finishKnock({ joinId: "join-1", verificationNumber: "47" });
+    const start = () => screen.shadowRoot!.querySelector<HTMLElement>("[data-start-over]");
+    await expect.poll(start).toBeTruthy();
+    start()!.click();
+    if (action === "discard") {
+      const discarded = leave(app);
+      await choice(app, "discard");
+      expect(await discarded).toBe("proceeded");
+    } else {
+      screen.remove();
+      app.shadowRoot!.appendChild(screen);
+      await screen.updateComplete;
+      await fill(screen, "New counter");
+    }
+    finishWithdrawal({ status: "ended" });
+    await withdrawal;
+    await screen.updateComplete;
+    const name = action === "discard" ? "Front counter" : "New counter";
+    await expect.poll(() => nameField(screen)?.value).toBe(name);
+    expect(unload()).toBe(action === "depart");
+  },
+);
 it("departure aborts an unanswered question and clears a reconnected name", async () => {
   const { app, screen } = await mount();
   await fill(screen, "Private name");

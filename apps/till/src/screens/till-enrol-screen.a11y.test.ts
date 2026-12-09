@@ -61,6 +61,25 @@ describe.each(["light", "dark"] as const)("till-enrol-screen a11y (%s theme)", (
     await expectNoA11yViolations(host);
   });
 
+  it("focuses the ended heading and Start over keeps the name", async () => {
+    const { el, host } = await mountWidget<TillEnrolScreen>(
+      "till-enrol-screen",
+      {
+        api: stubApi({ joinStatus: async () => ({ status: "not_approved" }) }),
+      },
+      theme,
+    );
+    await knock(el);
+    const root = el.shadowRoot!;
+    await expect
+      .poll(() => root.activeElement?.textContent?.trim(), { timeout: 4_000 })
+      .toBe("This request has ended");
+    await expectNoA11yViolations(host);
+    root.querySelector<HTMLElement>("[data-start-over]")!.click();
+    await flush(el);
+    expect(root.querySelector("wt-input")?.value).toBe("Front counter");
+  });
+
   it("has no violations while waiting for the dashboard", async () => {
     const { el, host } = await mountWidget<TillEnrolScreen>(
       "till-enrol-screen",

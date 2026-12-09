@@ -4378,6 +4378,23 @@ describe("TillApi", () => {
     expect(fetchStub.mock.calls[0]![1].body).toBeUndefined();
   });
 
+  it("withdraws the named pairing request with the device cookie and caller's signal", async () => {
+    const fetchStub = vi.fn().mockResolvedValue(jsonResponse({ status: "ended" }));
+    const { signal } = new AbortController();
+    await expect(new TillApi("", fetchStub).withdrawJoin("jr-1", { signal })).resolves.toEqual({
+      status: "ended",
+    });
+    expect(fetchStub).toHaveBeenCalledExactlyOnceWith(
+      "/api/device/join/withdraw",
+      expect.objectContaining({
+        method: "POST",
+        credentials: "include",
+        body: '{"joinId":"jr-1"}',
+        signal,
+      }),
+    );
+  });
+
   it("joinStatus GETs /api/device/join/status with no body and returns the status", async () => {
     const fetchStub = vi.fn().mockResolvedValue(jsonResponse({ status: "approved" }));
 

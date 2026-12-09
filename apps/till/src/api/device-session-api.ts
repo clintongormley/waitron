@@ -392,6 +392,12 @@ export class DeviceSessionApi extends MenuApi {
   join(name: string): Promise<DeviceJoinResult> {
     return this.#request<DeviceJoinResult>("/api/device/join", "POST", { name });
   }
+  withdrawJoin(
+    joinId: string,
+    options: ReadOptions = {},
+  ): Promise<{ status: "ended" | "approved" }> {
+    return this.#request("/api/device/join/withdraw", "POST", { joinId }, options.signal);
+  }
   pairingWindow(options: ReadOptions = {}): Promise<{ open: boolean }> {
     return this.#request("/api/device/join/window", "GET", undefined, options.signal);
   }

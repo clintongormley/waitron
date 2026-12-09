@@ -7,7 +7,8 @@ import { expectChooserFaces, cleanupWidgets, mountWidget } from "../widgets/test
 import { TillEnrolScreen } from "./till-enrol-screen.js";
 import type { TillApi } from "../api/client.js";
 
-type JoinVerbs = "join" | "joinStatus" | "pairingWindow" | "getLocales" | "getDeviceIdentity";
+type JoinVerbs =
+  "join" | "withdrawJoin" | "joinStatus" | "pairingWindow" | "getLocales" | "getDeviceIdentity";
 function stubApi(overrides: Partial<Record<JoinVerbs, unknown>> = {}): TillApi {
   return {
     join: vi.fn().mockResolvedValue({ joinId: "jr-1", verificationNumber: "47" }),
@@ -77,7 +78,8 @@ it("shows a plain Devices path before asking and names the device beside the pai
     expect(query(el, "h1")?.textContent).toBe("Waiting to be paired");
     expect(query(el, ".hint")?.textContent).toContain("press Pair next to Front counter");
     expect(query(el, "[data-number]")?.textContent?.trim()).toBe("47");
-    expect(guidance()?.href).toContain("/devices");
+    expect(guidance()).toBeNull();
+    expect(query(el, "[data-start-over]")?.textContent?.trim()).toBe("Start over");
   } finally {
     setLocale(previousLocale);
   }
@@ -336,7 +338,7 @@ it("explains an ended request and gives Try again a new pairing number", async (
     await flushFake(el);
     await vi.advanceTimersByTimeAsync(2_000);
     await el.updateComplete;
-    expect(query(el, "h1")?.textContent).toBe("This request has ended");
+    expect(query(el, "h1")?.textContent?.trim()).toBe("This request has ended");
     expect(query(el, ".hint")?.textContent).toBe("It ran out of time, or a manager stopped it.");
     expect(query(el, "[data-number]")).toBeNull();
     // The refusal stops the poll — the answer is final until the operator knocks again.
@@ -376,6 +378,7 @@ it("waits after an early ask and shows the number when the dashboard opens pairi
     expect(el.shadowRoot!.textContent).toContain("Bar tablet");
     expect(el.shadowRoot!.textContent).toContain("Add a device");
     expect(query(el, "a")).toBeNull();
+    expect(query(el, "[role=alert]")).toBeNull();
 
     await vi.advanceTimersByTimeAsync(2_000);
     expect(join).toHaveBeenCalledExactlyOnceWith("Bar tablet");
@@ -447,7 +450,7 @@ it("Start over stops waiting, and a late answer cannot pair a new draft", async 
     query(el, "[data-start-over]")!.click();
     await vi.advanceTimersByTimeAsync(2_000);
     expect(joinStatus).not.toHaveBeenCalled();
-    expect((query(el, "[data-name]") as HTMLElement & { value: string }).value).toBe("");
+    expect((query(el, "[data-name]") as HTMLElement & { value: string }).value).toBe("Bar tablet");
     expect(pairingWindow).toHaveBeenCalledTimes(1);
 
     typeName(el, "New tablet");
@@ -462,6 +465,60 @@ it("Start over stops waiting, and a late answer cannot pair a new draft", async 
     vi.useRealTimers();
   }
 });
+
+it.each(["ended", "unauthorized", "lost reply", "approved"])(
+  "Start over handles %s",
+  async (result) => {
+    vi.useFakeTimers();
+    try {
+      const join = vi.fn().mockResolvedValue({ joinId: "jr-1", verificationNumber: "47" });
+      const joinStatus = vi.fn().mockResolvedValue({ status: "not_approved" });
+      const withdrawJoin = vi.fn(async () => {
+        if (result === "unauthorized") throw { code: "device.unauthorized" };
+        if (result === "lost reply") throw new Error("offline");
+        return { status: result };
+      });
+      const { el } = await mountWidget<TillEnrolScreen>("till-enrol-screen", {
+        api: stubApi({
+          join,
+          joinStatus,
+          withdrawJoin,
+          getDeviceIdentity: vi.fn().mockResolvedValue(undefined),
+        }),
+      });
+      typeName(el, "Bar tablet");
+      await flushFake(el);
+      query(el, "[data-submit]")!.click();
+      await flushFake(el);
+      const start = query(el, "[data-start-over]");
+      expect(start?.textContent?.trim()).toBe("Start over");
+      start!.click();
+      await flushFake(el);
+      expect(withdrawJoin).toHaveBeenCalledExactlyOnceWith("jr-1", {
+        signal: expect.any(AbortSignal),
+      });
+      if (result === "approved") {
+        expect(query(el, "h1")?.textContent?.trim()).toBe("Bar tablet is paired");
+        return;
+      }
+      if (result === "lost reply") {
+        expect(query(el, "[role=alert]")?.textContent?.trim()).toBe(codeMessage("server.internal"));
+        expect(query(el, "[data-start-over]")?.hasAttribute("disabled")).toBe(false);
+        await vi.advanceTimersByTimeAsync(2_000);
+      }
+      const field = el.shadowRoot!.querySelector("wt-input")!;
+      expect(field?.value).toBe("Bar tablet");
+      expect(field.shadowRoot?.activeElement).toBe(field.shadowRoot?.querySelector("input"));
+      typeName(el, "Patio");
+      await flushFake(el);
+      query(el, "[data-submit]")!.click();
+      await flushFake(el);
+      expect(join.mock.calls).toEqual([["Bar tablet"], ["Patio"]]);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
 
 it("Try again waits for the dashboard if the previous request ended and pairing is closed", async () => {
   vi.useFakeTimers();

@@ -55,6 +55,11 @@ const BLIND: readonly { route: string; class: Class; reason: string }[] = [
   { route: "POST /api/device/join", class: "public", reason: "a device asking to join" },
   { route: "GET /api/device/join/window", class: "public", reason: "whether pairing is open" },
   { route: "GET /api/device/join/status", class: "public", reason: "a joining device's own wait" },
+  {
+    route: "POST /api/device/join/withdraw",
+    class: "public",
+    reason: "the pending device cookie proves its own ask",
+  },
   { route: "GET /api/dev/devices", class: "public", reason: "development mode's device picker" },
   {
     route: "GET /api/device/me",
