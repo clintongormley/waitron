@@ -1645,8 +1645,7 @@ editor, below):
   **Exception: quiet Pay with unsent dishes** (A803 slice 3, owner amendment 5; greyed out, A1976):
   the till's Pay buttons are drawn `unavailable`, painted as `disabled` but still tappable, and the
   tap explains (`bill_pay.unsent`). On the order screen, Pay and Pay the rest are `secondary`, since
-  Send is then the main action; inside Pay, Cash, Card, Confirm payment, a declined card's Retry and
-  the Cash screen's take-cash button keep `primary`, as that window's main actions. Guards: in `apps/till/src/`, `screens/till-table-order-screen.panel-footer.test.ts`
+  Send is then the main action. Guards: in `apps/till/src/`, `screens/till-table-order-screen.panel-footer.test.ts`
   ("quiet Pay while this bill has unsent dishes"), `widgets/tender-pay.test.ts` ("A803 table pay"),
   `till-app-bill-payments.test.ts` ("A803 quiet Pay …") and
   `screens/till-table-order-screen.bill-controls.a11y.test.ts` ("A803 quiet Pay", both themes).

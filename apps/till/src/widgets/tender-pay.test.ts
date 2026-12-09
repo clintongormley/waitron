@@ -2323,20 +2323,17 @@ describe("A803 table pay", () => {
 
   describe("on a new bill whose only dishes are unsent", () => {
     const tenders = [".pay", ".pay-card", ".pay-manual-card"];
-    async function mountEmpty(over: Partial<TillTenderPay> = {}) {
-      return (
-        await mountWidget<TillTenderPay>("till-tender-pay", {
-          store: new WorkingOrderStore(),
-          cardProvider: "sumup_cloud",
-          sumUpConnected: true,
-          takesManualCard: true,
-          ...over,
-        })
-      ).el;
-    }
+    const mountEmpty = (over: Partial<TillTenderPay> = {}) =>
+      mountTable({
+        store: new WorkingOrderStore(),
+        cardProvider: "sumup_cloud",
+        sumUpConnected: true,
+        takesManualCard: true,
+        ...over,
+      });
 
     it.each(tenders)(
-      "while quiet draws %s faded but enabled, and a tap on it says so and starts nothing",
+      "while quiet draws %s greyed out but enabled, and a tap on it says so and starts nothing",
       async (selector) => {
         const el = await mountEmpty({ payQuiet: true });
         const quiet = vi.fn();
