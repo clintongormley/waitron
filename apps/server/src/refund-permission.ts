@@ -1,5 +1,11 @@
 import type { Transaction } from "@waitron/db";
-import { authorize, type Authorization, type PinAttempts } from "@waitron/identity";
+import {
+  authorize,
+  holds,
+  readPersonAuthority,
+  type Authorization,
+  type PinAttempts,
+} from "@waitron/identity";
 import type { withCheck } from "./pin-check-ahead.js";
 
 export type RefundOf = {
@@ -35,6 +41,17 @@ export function authorizeRefund(
     { sessionId: operator.sessionId, permission: refundPermission(of), override },
     operator.attempts,
   );
+}
+
+/** Whether `personId` may repeat their own refund, to recover a lost answer, with no approver: while
+ * they hold `permission`, the one its first request needed, or `payment.take`. */
+export async function admitsOwnRepeat(
+  tx: Transaction,
+  personId: string,
+  permission: RefundPermission,
+): Promise<boolean> {
+  const authority = await readPersonAuthority(tx, personId);
+  return holds(authority, permission) || holds(authority, "payment.take");
 }
 
 export type RefundNeeds = { toCard?: RefundPermission; inCash: RefundPermission };

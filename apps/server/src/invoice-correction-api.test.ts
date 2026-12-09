@@ -831,6 +831,26 @@ describe("POST /api/invoice-corrections/:id/cash: who may give it (one refund ru
     expect(counts()).toEqual(after);
   });
 
+  it("asks a person who holds neither right for a holder's PIN again when they repeat cash given on one", async () => {
+    const { id, card } = await cardCorrection();
+    const nobody = await personHolding(venue.db, [], { pinHash: fixturePinHash("9753") });
+    const cookie = await cookieFor({ personId: nobody, pin: "9753" });
+    const ask = cashBody({ tenderId: card });
+    const first = await giveCash(id, ask, cookie);
+    expect(first).toMatchObject({ status: 200, json: { replayed: false } });
+    const after = counts();
+
+    expect(await giveCash(id, { ...ask, override: undefined }, cookie)).toEqual({
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+    });
+    expect(await giveCash(id, ask, cookie)).toEqual({
+      status: 200,
+      json: { ...first.json, replayed: true },
+    });
+    expect(counts()).toEqual(after);
+  });
+
   it("gives cash for a card payment to a holder of sale.refund with no PIN, recording them", async () => {
     const { id, card } = await cardCorrection();
     const answer = await giveCash(

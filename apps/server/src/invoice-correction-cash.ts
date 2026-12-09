@@ -30,7 +30,12 @@ import {
 } from "./invoice-corrections.js";
 import { enqueueRefundDrawer } from "./receipt-print.js";
 import { readCorrectionPayments } from "./correction-payments.js";
-import { refundPermission, type RefundOf, type RefundPermission } from "./refund-permission.js";
+import {
+  admitsOwnRepeat,
+  refundPermission,
+  type RefundOf,
+  type RefundPermission,
+} from "./refund-permission.js";
 import { carryNewTenderRefund } from "./tender-refund-completion.js";
 import { reserveTenderRefund } from "./tender-refund-reservation.js";
 import { toTenderRefundView } from "./tender-refunds.js";
@@ -182,15 +187,18 @@ export async function giveCorrectionCash(
     ask,
     reading.instant,
   );
-  // Whoever gave the cash may repeat it to recover a lost answer; anyone else needs the permission
-  // it needed at its first request.
-  const ownRepeat =
-    earlier.length > 0 && earlier.every((refund) => refund.requestedBy === actor.personId);
-  const authorization = !("authorize" in actor)
-    ? actor.authorization
-    : ownRepeat
-      ? await actor.admit()
-      : await actor.authorize(await refundOf());
+  let authorization: Authorization | undefined;
+  if (!("authorize" in actor)) authorization = actor.authorization;
+  else {
+    const of = await refundOf();
+    if (
+      earlier.length > 0 &&
+      earlier.every((refund) => refund.requestedBy === actor.personId) &&
+      (await admitsOwnRepeat(tx, actor.personId, refundPermission(of)))
+    )
+      await actor.admit();
+    else authorization = await actor.authorize(of);
+  }
   const cashInstead = ask.tenderId !== undefined;
   if (earlier.length > 0) {
     const given = earlier.reduce((sum, refund) => sum + refund.appliedAmount, 0);

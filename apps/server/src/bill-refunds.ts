@@ -25,7 +25,7 @@ import {
 } from "./tender-refund-sends.js";
 import { withCheck } from "./pin-check-ahead.js";
 import { withRefundPinCheck } from "./tender-refund-authorization.js";
-import { refundNeedsOf, type RefundPermission } from "./refund-permission.js";
+import { admitsOwnRepeat, refundNeedsOf, type RefundPermission } from "./refund-permission.js";
 import { receivedOnEarlierDay } from "./trading-day.js";
 import { completeRefundReservation, refuseUntilRefundable } from "./tender-refund-completion.js";
 import { billCardRefundRemaining } from "./tender-refund-balance.js";
@@ -273,10 +273,10 @@ export async function refundBillPayment(
         if (found === undefined || permission === undefined)
           throw new AppError("bill.payment_not_found", { paymentId });
         const { payment, advanceSaleId } = found;
-        // Whoever made a refund may repeat it to recover a lost answer; anyone else needs the
-        // permission it needed at its first request.
         const ownRepeat =
-          earlier.refund?.fingerprint === print && earlier.refund.requestedBy === operator.personId;
+          earlier.refund?.fingerprint === print &&
+          earlier.refund.requestedBy === operator.personId &&
+          (await admitsOwnRepeat(tx, operator.personId, permission));
         const approver = ownRepeat
           ? undefined
           : await authorize(

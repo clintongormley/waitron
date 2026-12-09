@@ -415,23 +415,22 @@ export async function giveBack(
     const manual = rows.some((row) => row.manual);
     if (manual && !ask.manualConfirmed) throw invalid("manualConfirmed");
     const written = [...rows, ...(earlier.correction === undefined ? [] : [earlier.correction])];
-    // Whoever made a press may repeat it to recover a lost answer, unless the repeat drops a cancel's
-    // approval the first press may have used, which the rows do not record. Anyone else needs the
-    // rights it needed at the first press, so whoever could make it can repeat it after the trading
-    // day changes.
+    // As of the first press, so whoever could make it can repeat it after the trading day changes.
+    const of = await giveBackRefundOf(
+      tx,
+      ask.request,
+      manual,
+      rows.flatMap((row) => (row.tenderId === null ? [] : [row.tenderId])),
+      new Date(Math.min(...written.map((row) => Date.parse(row.createdAt)))),
+    );
+    // The rows do not record whether the first press used a cancel's approval, so a repeat that
+    // drops one it could have used is judged without it.
     const ownRepeat =
       written.every((row) => row.requestedBy === who.personId) &&
-      (ask.request.fromCancel !== undefined || coverableRefund(ask, manual) === undefined);
-    if (!ownRepeat) {
-      const of = await giveBackRefundOf(
-        tx,
-        ask.request,
-        manual,
-        rows.flatMap((row) => (row.tenderId === null ? [] : [row.tenderId])),
-        new Date(Math.min(...written.map((row) => Date.parse(row.createdAt)))),
-      );
+      (ask.request.fromCancel !== undefined || coverableRefund(ask, manual) === undefined) &&
+      (holds(who.authority, refundPermission(of)) || holds(who.authority, "payment.take"));
+    if (!ownRepeat)
       await authorizeRights(tx, who, await resendRights(tx, ask, earlier, legs, manual, of), of);
-    }
     await checkResend(tx, deps, cfg, reading, saleId, ask, earlier, legs, who.personId);
     const fileAfter = manual && earlier.correction?.state === "open" ? earlier.correction.id : null;
     return {

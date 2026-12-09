@@ -147,6 +147,16 @@ function managerApp(clock: TrustedClock = systemClock()): Hono {
 
 const bill = (...names: string[]) => tabWith(venue, ...names);
 
+/** A till sign-in on the venue's device for a new person holding `permissions`. */
+async function tillCookieHolding(permissions: string[], pin: string) {
+  const personId = await personHolding(venue.db, permissions, { pinHash: fixturePinHash(pin) });
+  const session = await inTx(venue, (tx) =>
+    loginWithPin(tx, { deviceId: venue.deviceId, personId, pin }),
+  );
+  const device = venue.cookie.split("; ").find((part) => part.startsWith(`${DEVICE_COOKIE}=`));
+  return `${SESSION_COOKIE}=${session.token}; ${device}`;
+}
+
 async function pay(
   billId: string,
   method: "cash" | "card" | "manual-card",
@@ -441,6 +451,26 @@ describe("who may refund a bill payment (one refund window §2.6)", () => {
     const app = venue.appAt(clockAtIso(new Date(Date.parse(nextDay) + 60_000).toISOString()));
     // The balance beside it is read again, on the clock of the repeat.
     expect((await first.again(app)).answer).toMatchObject({
+      status: 200,
+      json: { refund: first.answer.json.refund },
+    });
+    expect(await refundRowsOf(cash.id)).toHaveLength(1);
+  });
+
+  it("asks a person who holds neither right for a holder's PIN again when they repeat a refund made on one", async () => {
+    const billId = await bill("Octopus", "Croquettes", "Croquettes");
+    const cash = await pay(billId, "cash", "10.00");
+    expect(cash.answer.status).toBe(200);
+    const cookie = await tillCookieHolding([], "9753");
+    const first = await refund(billId, cash.id, { applied: "10.00", cookie });
+    expect(first.answer).toMatchObject({ status: 200, json: { refund: { state: "completed" } } });
+    const again = { applied: "10.00", submissionId: first.submissionId, cookie };
+
+    expect((await refund(billId, cash.id, { ...again, withoutPin: true })).answer).toEqual({
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "payment.take" } },
+    });
+    expect((await refund(billId, cash.id, again)).answer).toMatchObject({
       status: 200,
       json: { refund: first.answer.json.refund },
     });
