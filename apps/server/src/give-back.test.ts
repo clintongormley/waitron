@@ -2615,6 +2615,22 @@ describe("POST …/give-back on a separate terminal", () => {
     });
   });
 
+  it("refuses a resend of a terminal's give-back without its confirmation, writing nothing", async () => {
+    const b = await tab(FIVE);
+    const saleId = await pay(b, [{ card: "34.00" }]);
+    const card = await tenderOf(saleId, "card");
+    const body = await giveBody(saleId, ask("goodwill", "10.00", { way: card }));
+    const given = await give(saleId, { ...body, manualConfirmed: true, override: supervisor() });
+    expect(given.status, JSON.stringify(given.json)).toBe(200);
+    const before = effects();
+    const answer = await give(saleId, { ...body, override: supervisor() });
+    expectRefusedUnwritten(answer, "management.request_invalid", before);
+    expect(answer.json).toEqual({
+      code: "management.request_invalid",
+      params: { field: "manualConfirmed" },
+    });
+  });
+
   it("refuses a profile that may not take hand-keyed cards, writing nothing", async () => {
     const b = await tab(FIVE);
     const saleId = await pay(b, [{ card: "34.00" }]);
@@ -2773,6 +2789,11 @@ describe("POST …/give-back: who may give money back (one refund rule)", () => 
     expect(await refundRowsOf(saleId)).toMatchObject([
       { appliedAmount: 1850, state: "completed", authorizedBy: holder.personId },
     ]);
+    expect(
+      venue.db.all(
+        sql`select person_id, authorized_by, via_override from drawer_opens where sale_id = ${saleId}`,
+      ),
+    ).toEqual([{ person_id: holder.personId, authorized_by: holder.personId, via_override: 0 }]);
   });
 
   it("asks sale.refund for cash given back from a cash payment received on an earlier trading day by the box's trusted clock", async () => {

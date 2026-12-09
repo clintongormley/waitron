@@ -404,7 +404,7 @@ export async function giveBack(
     if (!(await matchesPayout(tx, saleId, ask.request, rows)))
       throw new AppError("submission.id_reused", { submissionId: ask.ids.refund });
     const manual = rows.some((row) => row.manual);
-    manualFor(manual);
+    if (manual && !ask.manualConfirmed) throw invalid("manualConfirmed");
     const of = await giveBackRefundOf(
       tx,
       ask.request,
