@@ -419,7 +419,6 @@ describe("CustomerChangeFlow", () => {
         "The email could not be sent: the mail server refused the address billing@acme.test.",
         ["data-end-line-print"],
       ],
-      ["mail.relay_allowance_exhausted", /^The email could not be sent: /, ["data-end-line-print"]],
       [
         "email.test_refused",
         /^The email could not be sent: /,

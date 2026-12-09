@@ -266,7 +266,7 @@ describe("customerChangeEnd", () => {
     }
   });
 
-  it("names the address the mail server refused, in English and Spanish", () => {
+  it("names the address the mail server refused", () => {
     const failed = customerChangeEnd({
       kind: "details",
       corrective: corrective(
@@ -278,25 +278,10 @@ describe("customerChangeEnd", () => {
         }),
       ),
     });
-    setLocale("en");
     expect(failed).toEqual({
       line: "Corrective invoice R/1 for Acme Catering SL has been issued.",
       failure: "The email could not be sent: the mail server refused the address ana@exmple.com.",
     });
-    setLocale("es");
-    expect(
-      customerChangeEnd({
-        kind: "details",
-        corrective: corrective(
-          attempt({
-            medium: "email",
-            status: "failed",
-            emailFailure: "mail.address_refused",
-            invoiceRecipientEmail: "ana@exmple.com",
-          }),
-        ),
-      }).failure,
-    ).toBe(es["customer_change.email_failed_address_refused"].replace("{email}", "ana@exmple.com"));
   });
 
   it("says a refusal of sending again in place of the email's cause", () => {

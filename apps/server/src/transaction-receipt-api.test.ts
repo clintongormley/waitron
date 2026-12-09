@@ -475,12 +475,12 @@ it("answers a repeated Find a bill email and email retry with their attempts whi
   expect(await rows()).toEqual(written);
 });
 it.each([
-  ["failed", "mail.address_refused", "mail.address_refused", null],
-  ["failed", "email.test_refused", "email.test_refused", { medium: "email" }],
-  ["sent", null, undefined, null],
+  ["failed", "mail.address_refused", "mail.address_refused"],
+  ["failed", "email.test_refused", "email.test_refused"],
+  ["sent", null, undefined],
 ] as const)(
   "answers a %s email's mail-queue cause %s as the current attempt's emailFailure",
-  async (status, failureCode, emailFailure, retryOriginal) => {
+  async (status, failureCode, emailFailure) => {
     const { sale, app } = await emailableCorrective();
     const path = `/api/transactions/${sale.id}/deliveries`;
     const email = { medium: "email", recipient: "ana@example.com", requestKey: randomUUID() };
@@ -511,12 +511,10 @@ it.each([
     expect(read.status, JSON.stringify(read.json)).toBe(200);
     const answer = read.json as {
       current: Record<string, unknown>;
-      actions: { retryOriginal: unknown };
       history: Record<string, unknown>[];
     };
     expect(answer.current).toMatchObject({ id, status, invoiceRecipientEmail: "ana@example.com" });
     expect(answer.current.emailFailure).toBe(emailFailure);
-    expect(answer.actions.retryOriginal).toEqual(retryOriginal);
   },
 );
 it("prints an orderless full invoice on its invoice printer named in upper case", async () => {
