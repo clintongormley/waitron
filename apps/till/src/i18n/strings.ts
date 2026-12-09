@@ -2784,7 +2784,8 @@ export const en = {
     "Some dishes on this bill are still on hold, so the bill cannot be reopened yet.",
   "split.unserved_no_mark":
     "Some dishes on this bill are not marked served, so it cannot be reopened yet. This device cannot mark dishes served.",
-  "split.unserved_stop": "A dish the kitchen started or finished stays on the bill, charged.",
+  "split.unserved_stop":
+    "Stopping leaves a dish the kitchen started or finished on the bill, charged.",
   "split.stop_unserved": "Stop these dishes and reopen",
   "split.unserved_dish_held": "{dish} — held",
   "split.unconfirmed": "Reopen bill got no answer, so it may have been done.",
@@ -5838,7 +5839,7 @@ export const es: Record<StringKey, string> = {
   "split.unserved_no_mark":
     "Algunos platos de esta cuenta no están marcados como servidos, así que aún no se puede reabrir. Este dispositivo no puede marcar platos como servidos.",
   "split.unserved_stop":
-    "Un plato que la cocina empezó o terminó se queda en la cuenta y se cobra.",
+    "Al parar, un plato que la cocina empezó o terminó se queda en la cuenta y se cobra.",
   "split.stop_unserved": "Parar estos platos y reabrir",
   "split.unserved_dish_held": "{dish} — en espera",
   "split.unconfirmed": "Reabrir cuenta no obtuvo respuesta, así que puede que se haya hecho.",

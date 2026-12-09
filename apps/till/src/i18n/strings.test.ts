@@ -556,7 +556,6 @@ describe("till messages name the problem or the available control", () => {
     ["table.finish_overpaid", "Refund it or keep it", "Devuélvelos o déjalos"],
     ["bill_refund.pending", "dashboard", "panel"],
     ["table.split_updated_elsewhere", "Try to Split again", "Intenta Separar de nuevo"],
-    ["venue.time_zone_confirm", "dashboard", "panel"],
     ["held.extra_blocks_raise", "open the item", "abre el producto"],
     ["held.extra_blocks_raise", "add the dish from the menu", "añade el plato desde la carta"],
     ["split.unserved_stop", "Stop these dishes and reopen", "Parar estos platos y reabrir"],

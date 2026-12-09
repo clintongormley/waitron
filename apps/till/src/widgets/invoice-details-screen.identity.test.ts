@@ -104,7 +104,7 @@ it("never copies postal country into a newly chosen document's issuer", async ()
   await edit(el, "identifierCountryCode", "FR");
   expect(issuer.error).toBe("");
 });
-it("requires an explicit identifier and says only how to give one", async () => {
+it("requires an explicit identifier and says one is needed and how to give it", async () => {
   const el = await mount();
   await address(el);
   await edit(el, "countryCode", "FR");
