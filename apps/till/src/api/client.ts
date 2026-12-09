@@ -382,7 +382,7 @@ export class TillApi extends FindBillApi {
       id: string;
       lines: SaleLine[];
       /** The way the screen showed the order; refused `working_order.out_of_date` when it differs. */
-      dining: Dining;
+      dining?: Dining;
       shownInvoice: ShownInvoice;
       invoiceType?: "F1" | "F2";
       recipient?: {
