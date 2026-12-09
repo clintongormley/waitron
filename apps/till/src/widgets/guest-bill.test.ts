@@ -997,18 +997,23 @@ describe("till-guest-bill on a sideways phone", () => {
     fits();
   });
 
-  it("puts the main foot button on top where the two labels cannot share the row on one line each at 620 px wide or more", async () => {
+  it("keeps the foot's two buttons side by side in equal halves, a label wrapping in its half, where the two cannot share the row on one line each at 620 px wide or more", async () => {
     const face = await loadPhoneFont();
     onTestFinished(() => void document.fonts.delete(face));
     const el = await mountAt(640, 360, { ...fiveDishes, language: "ca-ES" }, 130);
     el.style.setProperty("--wt-font-family", PHONE_FONT);
     await measured();
     expect(footOrder(el)).toEqual(["data-guest-done", "data-guest-leave-tip"]);
-    const [noTip, leaveTip] = [...footBar(el).querySelectorAll("wt-button")].map((button) =>
+    const [noTip, leaveTip] = [...footBar(el).querySelectorAll("wt-button")];
+    const [noTipBox, leaveTipBox] = [noTip!, leaveTip!].map((button) =>
       button.shadowRoot!.querySelector("button")!.getBoundingClientRect(),
     );
-    expect(leaveTip!.bottom).toBeLessThanOrEqual(noTip!.top);
-    expect([noTip!.height, leaveTip!.height]).toEqual([52, 52]);
+    expect(leaveTipBox!.top).toBe(noTipBox!.top);
+    expect(leaveTipBox!.left).toBeGreaterThanOrEqual(noTipBox!.right);
+    expect(leaveTipBox!.height).toBe(noTipBox!.height);
+    expect(noTipBox!.height).toBeGreaterThan(52);
+    expect(Math.abs(noTipBox!.width - leaveTipBox!.width)).toBeLessThan(1);
+    expect(Math.max(lineCount(noTip!), lineCount(leaveTip!))).toBeGreaterThan(1);
   });
 
   it("shows every tip tile whole, three across, without scrolling", async () => {
@@ -1279,6 +1284,7 @@ describe("till-guest-bill on a sideways phone", () => {
     [844, 390, 100, true],
     [844, 390, 130, true],
     [640, 360, 100, true],
+    [640, 360, 130, false],
   ] as const) {
     for (const language of ["en-GB", "es-ES", "ca-ES"]) {
       it(`keeps every key${clearOfFoot ? " above the foot and" : ""} still, and the Bill and Tip row still under a one-line message, as the amount falls below the bill and back, at ${width}×${height} with text at ${textScale}%${width > height || textScale !== 100 ? " and a phone's font" : ""} in ${language}`, async () => {

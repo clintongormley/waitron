@@ -1,4 +1,12 @@
-import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
+import {
+  LitElement,
+  css,
+  html,
+  nothing,
+  unsafeCSS,
+  type PropertyValues,
+  type ReactiveController,
+} from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -146,14 +154,11 @@ export class TillGuestBill extends LitElement {
         }
       }
       /* From 620 px wide, a label too long for its half keeps one line and takes its width, the
-         other button the rest; where the two cannot share the row, the main button, last, goes on
-         top. Narrower, each label wraps in its half so the two never stack: a stacked foot is
-         taller and covers keys. */
+         other button the rest. Where the two cannot share the row that way (FootHalves), and
+         always when narrower, each label wraps in its half so the two never stack: a stacked foot
+         is taller and covers keys. */
       @media ${unsafeCSS(LANDSCAPE_PHONE)} and (min-width: 620px) {
-        wt-foot-button-bar {
-          --wt-foot-actions-wrap: wrap-reverse;
-        }
-        wt-foot-button-bar wt-button {
+        wt-foot-button-bar:not([data-guest-foot-halves]) wt-button {
           min-inline-size: fit-content;
         }
       }
@@ -180,6 +185,11 @@ export class TillGuestBill extends LitElement {
     panel: "[data-guest-custom-step]",
     content: ".custom",
   });
+
+  constructor() {
+    super();
+    new FootHalves(this);
+  }
 
   get #tipShown(): boolean {
     return guestTipShown(this.view, this.tipOffered);
@@ -443,6 +453,77 @@ export class TillGuestBill extends LitElement {
         >${this.#foot(labels, sideways, customDone)}</wt-foot-button-bar
       >
     </wt-full-screen-panel>`;
+  }
+}
+
+/**
+ * Measures whether a row foot's buttons, each label on one line, share the row; where they would
+ * wrap onto a second row, marks the bar `data-guest-foot-halves` so each takes an equal half.
+ */
+class FootHalves implements ReactiveController {
+  readonly #host: LitElement;
+  readonly #observed = new Set<Element>();
+  #frame = 0;
+  readonly #scheduleFit = () => {
+    // In the next frame: a foot redrawn inside this observation is a ResizeObserver loop.
+    cancelAnimationFrame(this.#frame);
+    this.#frame = requestAnimationFrame(() => this.#fit());
+  };
+  readonly #observer = new ResizeObserver(this.#scheduleFit);
+
+  constructor(host: LitElement) {
+    this.#host = host;
+    host.addController(this);
+  }
+
+  hostConnected(): void {
+    if (this.#bar() !== null) this.#watch();
+  }
+
+  hostDisconnected(): void {
+    this.#observer.disconnect();
+    this.#observed.clear();
+    cancelAnimationFrame(this.#frame);
+  }
+
+  hostUpdated(): void {
+    const bar = this.#watch();
+    // A new label can need the other layout at the same size.
+    void Promise.all(
+      [...bar.querySelectorAll<LitElement>("wt-button")].map((button) => button.updateComplete),
+    ).then(() => this.#fit());
+  }
+
+  #bar(): HTMLElement | null {
+    return this.#host.renderRoot.querySelector("wt-foot-button-bar");
+  }
+
+  #watch(): HTMLElement {
+    const bar = this.#bar()!;
+    const parts = new Set<Element>([bar, ...bar.querySelectorAll("wt-button")]);
+    for (const part of this.#observed) {
+      if (parts.has(part)) continue;
+      this.#observer.unobserve(part);
+      this.#observed.delete(part);
+    }
+    for (const part of parts) {
+      if (this.#observed.has(part)) continue;
+      this.#observed.add(part);
+      this.#observer.observe(part);
+    }
+    return bar;
+  }
+
+  // The mark comes off and goes back within one task, so the foot measured without it never paints.
+  #fit(): void {
+    const bar = this.#bar();
+    if (bar === null) return;
+    bar.removeAttribute("data-guest-foot-halves");
+    if (bar.getAttribute("layout") !== "row") return;
+    const tops = [...bar.querySelectorAll("wt-button:not([hidden])")].map(
+      (button) => button.getBoundingClientRect().top,
+    );
+    if (tops.some((top) => top !== tops[0])) bar.toggleAttribute("data-guest-foot-halves", true);
   }
 }
 
