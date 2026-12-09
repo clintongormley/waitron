@@ -1356,6 +1356,40 @@ describe("a table's dish cancel the box says would close the bill", () => {
     expect(banner(el)).toBeNull();
   });
 
+  it("a held Enter sends the cancel once and never presses the stop's red button; a fresh Enter does", async () => {
+    const cancelItem = vi
+      .fn()
+      .mockRejectedValueOnce(wouldClose)
+      .mockResolvedValue({ revision: 2, invoice: saleResult });
+    const el = await tableWithSentWine({ getCancellation: vi.fn(unfiredReads()), cancelItem });
+    await openCancelSheet(el);
+    await cancelSheet(el)!.updateComplete;
+    let heldOnConfirm = 0;
+    const countHeld = (event: KeyboardEvent) => {
+      const confirm = confirmButton(el);
+      if (event.repeat && confirm !== null && confirm.matches(":focus-within")) heldOnConfirm += 1;
+    };
+    window.addEventListener("keydown", countHeld, true);
+    try {
+      cancelSheet(el)!
+        .shadowRoot!.querySelector<HTMLElement>('[data-answer="cancel.off_bill"]')!
+        .focus();
+      await userEvent.keyboard("{Enter>40/}");
+      await flush(el);
+    } finally {
+      window.removeEventListener("keydown", countHeld, true);
+    }
+    expect(heldOnConfirm).toBeGreaterThan(0);
+    expect(cancelItem).toHaveBeenCalledTimes(1);
+    expect(sentBody(cancelItem, 0)).not.toHaveProperty("closeConfirmed");
+    expect(stopFacts(el)).toEqual(["The bill goes from €8.50 to €2.50"]);
+
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => cancelItem.mock.calls.length).toBe(2);
+    expect(sentBody(cancelItem, 1)).toEqual({ ...sentBody(cancelItem, 0), closeConfirmed: true });
+    await expect.poll(() => cancelSheet(el)).toBeNull();
+  });
+
   it("sends once and shows no stop when the box takes the cancel", async () => {
     const cancelItem = vi.fn().mockResolvedValue({ revision: 2 });
     const el = await tableWithSentWine({ getCancellation: vi.fn(unfiredReads()), cancelItem });
