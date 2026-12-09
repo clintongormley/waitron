@@ -648,8 +648,7 @@ on the terminal: Waitron cannot record the refund while the stop holds.
 For a card payment keyed from a separate terminal, refund on that terminal only when the window
 asks you to, and complete that refund before confirming it in the window. If you do not have
 **Give cash refunds**, a supervisor or manager then approves recording it in Waitron with their
-PIN. In a **Refund under way** window, a supervisor or manager approves recording it with their PIN
-every time.
+PIN.
 
 If a refund gets no answer, check the bill's payments before trying again. The first request may
 already have succeeded.

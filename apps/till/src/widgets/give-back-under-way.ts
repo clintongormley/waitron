@@ -287,7 +287,7 @@ export class TillGiveBackUnderWay extends LitElement {
   }
   /** Runs `step`, asking for an approver when the person signed in may not, and running it again
    * with their PIN; the PIN lasts for that one step. */
-  async #run(step: Step, lost: StringKey): Promise<void> {
+  async #run(step: Step, lost: StringKey, cashInstead?: true): Promise<void> {
     if (this.busy) return;
     this.busy = true;
     this.message = "";
@@ -299,7 +299,7 @@ export class TillGiveBackUnderWay extends LitElement {
       await holdingReload(this, step);
       this.#settle();
     } catch (error) {
-      await this.#failed(error, { step, lost }, approverId);
+      await this.#failed(error, { step, lost, ...(cashInstead && { cashInstead }) }, approverId);
     } finally {
       this.busy = false;
     }
@@ -333,7 +333,9 @@ export class TillGiveBackUnderWay extends LitElement {
     if (approverId === undefined && NEEDS_APPROVER.has(refusal.code)) {
       this.#retry = retry;
       await this.#askApprover(
-        refusal.permission === "sale.rectify" ? "sale.rectify" : "sale.refund",
+        refusal.permission === "sale.rectify" || refusal.permission === "payment.take"
+          ? refusal.permission
+          : "sale.refund",
       );
       return;
     }
@@ -378,7 +380,7 @@ export class TillGiveBackUnderWay extends LitElement {
     const retry = this.#retry;
     if (this.approvers === null || this.busy || retry === undefined) return;
     this.#override = { personId: event.detail.personId, pin: event.detail.pin };
-    void this.#run(retry.step, retry.lost);
+    void this.#run(retry.step, retry.lost, retry.cashInstead);
   }
   /** What a lost cash answer was sent with, which the next cash press sends again. */
   #savedCash() {
@@ -466,17 +468,12 @@ export class TillGiveBackUnderWay extends LitElement {
           ? `${t("tender_refund.failed")} ${t("refund.provider_balance_unavailable")}`
           : t("give_back.uw_card_failed");
   }
-  /** The separate terminal's refund is always confirmed with a PIN (plan 5.4). */
   async #record(step: Terminal): Promise<void> {
     if (!step.confirmed) {
       this.terminal = { ...step, attempted: true };
       return;
     }
-    this.#retry = {
-      step: this.#sendCard(step.row, step.target, true),
-      lost: "give_back.uw_unknown",
-    };
-    await this.#askApprover("sale.refund");
+    await this.#run(this.#sendCard(step.row, step.target, true), "give_back.uw_unknown");
   }
   #resendCard(): void {
     void this.#run(async () => {
@@ -524,19 +521,6 @@ export class TillGiveBackUnderWay extends LitElement {
     if (this.fullInvoice && this.refused?.code === "invoice_correction.chain_unsound") return true;
     return fileNow !== null && "refusal" in fileNow && !fileNow.closable;
   }
-  async #approveCashForCard(amount: string, tenderId: string): Promise<void> {
-    this.busy = true;
-    this.#retry = {
-      step: this.#giveCash(amount, tenderId),
-      lost: "give_back.uw_unknown",
-      cashInstead: true,
-    };
-    try {
-      await this.#askApprover("sale.refund");
-    } finally {
-      this.busy = false;
-    }
-  }
   #cashForCards(left: string) {
     const saved = this.#savedCash();
     const cards =
@@ -563,7 +547,7 @@ export class TillGiveBackUnderWay extends LitElement {
           "cash-for-card",
           [t("refund_payout.cash"), refundCardDigits(last4)].filter(Boolean).join(" · "),
           [cashPayoutAmountText(amount), t("refund_payout.drawer")].join(" "),
-          () => void this.#approveCashForCard(amount, tenderId),
+          () => void this.#run(this.#giveCash(amount, tenderId), "give_back.uw_unknown", true),
           "secondary",
           saved === null && this.#barred(),
         )}

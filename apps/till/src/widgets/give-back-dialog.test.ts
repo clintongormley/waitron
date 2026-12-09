@@ -3726,11 +3726,16 @@ describe("a give-back still under way", () => {
         manual: false,
       },
     ]);
-    api.giveInvoiceCorrectionCash.mockResolvedValue({
-      correction: { ...UNDER_WAY, moneyBack: "6.00", left: "0.00" },
-      refunds: [],
-      replayed: false,
-    });
+    api.giveInvoiceCorrectionCash
+      .mockResolvedValue({
+        correction: { ...UNDER_WAY, moneyBack: "6.00", left: "0.00" },
+        refunds: [],
+        replayed: false,
+      })
+      .mockRejectedValueOnce({
+        code: "authorization.not_permitted",
+        params: { permission: "sale.refund" },
+      });
     const { el } = await mount(api);
     el.corrections = new InvoiceCorrectionSession(SCOPE, api);
     const under = underWay(el)!.shadowRoot!;
@@ -3752,7 +3757,7 @@ describe("a give-back still under way", () => {
     expect(text(under.querySelector('[data-hint="cash-for-card"]'))).toContain(
       "The cash drawer opens.",
     );
-    expect(api.giveInvoiceCorrectionCash).not.toHaveBeenCalled();
+    expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledOnce();
     under.querySelector("till-supervisor-override-dialog")!.dispatchEvent(
       new CustomEvent("override-confirm", {
         detail: { personId: "boss", pin: "1234" },

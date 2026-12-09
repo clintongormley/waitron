@@ -689,8 +689,7 @@ antes de devolver el dinero en el datáfono: Waitron no puede registrar la devol
 Para un pago con tarjeta registrado desde un datáfono aparte, devuélvelo en ese datáfono solo
 cuando la ventana te lo pida, y completa allí la devolución antes de confirmarlo en la ventana.
 Si no tienes **Dar devoluciones en efectivo**, un responsable o encargado aprueba después su
-registro en Waitron con su PIN. En una ventana **Devolución en curso**, un responsable o encargado
-aprueba su registro con su PIN cada vez.
+registro en Waitron con su PIN.
 
 Si una devolución no recibe respuesta, revisa los pagos de la cuenta antes de intentarla otra vez.
 La primera petición puede haberse completado.
