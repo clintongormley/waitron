@@ -1,12 +1,15 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
+import { recordCorrection } from "@waitron/core";
 import { receiptLabelsFor } from "@waitron/country-packs";
-import { sales, taxpayer } from "@waitron/db";
+import { invoiceSeries, sales, taxpayer, withTransaction, workingOrderLines } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { correctiveRecordsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { centsToDecimal, saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
 import type { GiveBackView } from "./give-back-read.js";
 import { readReceiptEmailDocument } from "./invoice-document.js";
 import { composeInvoiceEmail } from "./invoice-email.js";
@@ -14,8 +17,9 @@ import { layoutA4Invoice } from "./invoice-layout.js";
 import { copyOfSale, renderSaleCopy } from "./orders-invoice-pdf.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
 import { formatMoney } from "./receipt-money.js";
+import { linkSaleDishes } from "./order-portions.js";
 import { layOutSaleReceipt } from "./receipt-print.js";
-import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
+import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { ask, r1, restatedR1 } from "./testing/full-invoice-give-back.js";
@@ -249,6 +253,107 @@ describe("an R1 giving a full invoice back to zero", () => {
       expect(text, copy).toContain(money("-37.00"));
       expect(text, copy).not.toContain(L.replacesInvoiceInFull);
       expect(text, copy).not.toContain(L.rectificationAmount);
+    }
+  });
+});
+
+/** Adds `quantity` coffees (2.20 each at 10%) to the full invoice `saleId` on a line naming none of
+ * its rows, or takes them off for a quantity below zero, as a reopened bill's close files it; with
+ * `dishLineId`, linked to that dish line. */
+async function addCoffee(saleId: string, quantity = 1, dishLineId?: string): Promise<string> {
+  return withTransaction(venue.db, async (tx) => {
+    const session = await loginWithPin(tx, {
+      deviceId: venue.deviceId,
+      personId: venue.adminId,
+      pin: "1234",
+    });
+    const [series] = await tx
+      .select({ id: invoiceSeries.id })
+      .from(invoiceSeries)
+      .where(
+        and(
+          eq(invoiceSeries.nodeId, venue.cfg.nodeId),
+          eq(invoiceSeries.purpose, "full_corrective"),
+        ),
+      );
+    const { saleId: corrective } = await recordCorrection(tx, venue.backend, {
+      operationDescription: "Restaurant service",
+      origin: venue.cfg.origin,
+      nodeId: venue.cfg.nodeId,
+      seriesId: brandSeriesId(series!.id),
+      fullInvoice: true,
+      correctsSaleId: brandSaleId(saleId),
+      total: centsToDecimal(220 * quantity),
+      lines: [
+        {
+          lineNo: 1,
+          name: "Coffee",
+          descriptions: { "es-ES": "Cafe" },
+          quantity: String(quantity),
+          unitPrice: "2.00",
+          vatRate: "10.00",
+          lineTotal: centsToDecimal(200 * quantity),
+          lineGross: centsToDecimal(220 * quantity),
+        },
+      ],
+      clock: venue.clock,
+      authz: { sessionId: session.id },
+    });
+    if (dishLineId !== undefined)
+      await linkSaleDishes(tx, corrective, [{ dishLineIds: [dishLineId] }]);
+    return corrective;
+  });
+}
+
+describe("an R1 restating a full invoice with a dish added naming none of its rows", () => {
+  // 37.00 at 10% is 33.64 and 3.36; the coffee's 2.00 and 0.20 restate it at 39.20.
+  it("prints the dish as a row of its own on every copy, with no reduction", async () => {
+    const { saleId } = await steakAndSalad();
+    const corrective = await addCoffee(saleId);
+    const document = await emailDocument(corrective);
+    expect(linesOf(document)).toEqual([
+      { gross: "25.00", listGross: undefined, adjustments: undefined },
+      { gross: "12.00", listGross: undefined, adjustments: undefined },
+      { gross: "2.20", listGross: undefined, adjustments: undefined },
+    ]);
+    expect(document.result.reductions).toBeUndefined();
+    expect(document.result.total).toBe("39.20");
+    expect(document.result.vatBreakdown).toEqual([{ rate: "10.00", base: "35.64", tax: "3.56" }]);
+    for (const [copy, text] of Object.entries(await copiesOf(corrective))) {
+      for (const shown of ["Cafe", money("39.20"), money("35.64"), money("3.56"), "2,00"]) {
+        expect(text, `${copy} shows ${shown}`).toContain(shown);
+      }
+      expect(text, copy).not.toContain(L.reduction);
+    }
+  });
+
+  // Coffees added on two reopenings, one and then two, and two taken off: the first row is gone and
+  // the second keeps one coffee, 2.00 and 0.20, so the bill restates at 39.20 as above.
+  it("prints what is left of a dish added on two reopenings and taken off in part, base and VAT with it", async () => {
+    const { saleId } = await steakAndSalad();
+    const orderId = await tabWith(venue, "Small beer");
+    const [dish] = await venue.db
+      .select({ id: workingOrderLines.id })
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.workingOrderId, orderId));
+    await addCoffee(saleId, 1, dish!.id);
+    await addCoffee(saleId, 2, dish!.id);
+    const corrective = await addCoffee(saleId, -2, dish!.id);
+    const document = await emailDocument(corrective);
+    expect(linesOf(document)).toEqual([
+      { gross: "25.00", listGross: undefined, adjustments: undefined },
+      { gross: "12.00", listGross: undefined, adjustments: undefined },
+      { gross: "2.20", listGross: "4.40", adjustments: [{ kind: "discount", amount: "2.20" }] },
+    ]);
+    expect(document.result.lines[2]!.net).toMatchObject({ base: "2.00", tax: "0.20" });
+    expect(document.result.reductions).toBeUndefined();
+    expect(document.result.total).toBe("39.20");
+    expect(document.result.vatBreakdown).toEqual([{ rate: "10.00", base: "35.64", tax: "3.56" }]);
+    for (const [copy, text] of Object.entries(await copiesOf(corrective))) {
+      for (const shown of ["Cafe", money("39.20"), money("35.64"), money("3.56")]) {
+        expect(text, `${copy} shows ${shown}`).toContain(shown);
+      }
+      expect(text, copy).not.toContain(L.reduction);
     }
   });
 });

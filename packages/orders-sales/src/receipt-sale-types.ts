@@ -83,8 +83,9 @@ export interface TillSaleResult extends ReceiptPresentation, ReceiptIssuerFacts 
   reissuedAs?: { saleId: string; number: string };
   /** Discounts on the whole bill, printed after the goods; absent when there are none. */
   billAdjustments?: ReceiptAdjustment[];
-  /** A restatement's corrected bill: by rate, what its versions filed less what they took off named
-   * lines, with its base and VAT; absent when there is none. */
+  /** A restatement's corrected bill: by rate, what its versions filed less their rows naming a line,
+   * the dishes they added and what they took off those dishes, with its base and VAT; absent when
+   * there is none. */
   reductions?: { rate: string; gross: string; base: string; tax: string }[];
   /** Where a customer can verify the record, or "" when the regime offers none. */
   qr: string;
