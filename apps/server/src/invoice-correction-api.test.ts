@@ -34,6 +34,7 @@ import { readBillEditState } from "./bill-editing.js";
 import { creditWholeInvoice } from "./cancel-credit.js";
 import { listOpenInvoiceCorrections } from "./invoice-corrections.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
+import { clockAt } from "./testing/deferred-close-fixture.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { personHolding } from "./testing/session-holding.js";
 import { parkOrder } from "./working-order-open.js";
@@ -723,6 +724,29 @@ describe("POST /api/invoice-corrections/:id/cash: who may give it (one refund ru
     expect(authorizersOf(cash!.tenderId)).toEqual([
       { authorized_by: corrector, requested_by: corrector },
     ]);
+  });
+
+  it("refuses cash from a cash payment received two days earlier, with no PIN, to a person who takes payments and corrects but lacks sale.refund, writing nothing", async () => {
+    const corrector = await personHolding(venue.db, ["payment.take", "sale.rectify"], {
+      pinHash: fixturePinHash("3579"),
+    });
+    const saleId = await sold(["10.00"]);
+    const id = await opened(saleId);
+    const twoDaysLater = venue.appWith({ clock: clockAt(Date.now() + 2 * 86_400_000) });
+    const before = counts();
+    expect(
+      await send(
+        twoDaysLater,
+        await cookieFor({ personId: corrector, pin: "3579" }),
+        "POST",
+        `/api/invoice-corrections/${id}/cash`,
+        cashBody({ override: undefined }),
+      ),
+    ).toEqual({
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+    });
+    expect(counts()).toEqual(before);
   });
 
   it("refuses cash for a card payment to a person who only takes payments, naming sale.refund, writing nothing", async () => {

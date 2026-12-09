@@ -79,26 +79,32 @@ async function cashSources(tx: Transaction, saleId: string, tenderId: string | u
   return { paying, payments: [card] };
 }
 
-/** The one refund rule's facts for cash given back on the correction of `saleId`: cash for the card
- * `tenderId`, or from the cash payments `cashSources` names. */
+/** `amount` cents from `payments` in order, each up to its money left; short when they hold less. */
+function takenFrom<T extends { appliedRemaining: string }>(amount: number, payments: readonly T[]) {
+  const planned: { payment: T; cents: number }[] = [];
+  for (let rest = amount, i = 0; rest > 0 && i < payments.length; i++) {
+    const cents = Math.min(rest, decimalToCents(decimal(payments[i]!.appliedRemaining)));
+    planned.push({ payment: payments[i]!, cents });
+    rest -= cents;
+  }
+  return planned;
+}
+
+/** The one refund rule's facts for cash given back on a correction: for the card the request
+ * names, or from the cash payments `drawnFrom`. */
 async function cashRefundOf(
   tx: Transaction,
-  saleId: string,
-  tenderId: string | undefined,
+  ask: CorrectionCashRequest,
+  drawnFrom: readonly string[],
   now: Date,
 ): Promise<RefundOf> {
-  if (tenderId !== undefined)
+  if (ask.tenderId !== undefined)
     return { payout: "cash", paidBy: "card", manual: false, receivedOnEarlierDay: false };
-  const { payments } = await cashSources(tx, saleId, undefined);
   return {
     payout: "cash",
     paidBy: "cash",
     manual: false,
-    receivedOnEarlierDay: await anyReceivedOnEarlierDay(
-      tx,
-      payments.map((payment) => payment.tenderId),
-      now,
-    ),
+    receivedOnEarlierDay: await anyReceivedOnEarlierDay(tx, drawnFrom, now),
   };
 }
 
@@ -123,11 +129,18 @@ export async function giveCorrectionCash(
   // One request's links share one time, so these stay in payment order.
   const earlier = legs.refunds.filter((_, i) => legs.requestIds[i] === ask.submissionId);
   const reading = deps.clock.now();
+  const amount = decimalToCents(ask.amount);
+  const sources =
+    ask.tenderId === undefined && earlier.length === 0
+      ? await cashSources(tx, correction.originalSaleId, undefined)
+      : undefined;
+  const drawnFrom =
+    sources === undefined
+      ? earlier.flatMap((refund) => (refund.tenderId === null ? [] : [refund.tenderId]))
+      : takenFrom(amount, sources.payments).map(({ payment }) => payment.tenderId);
   const authorization =
     "authorize" in actor
-      ? await actor.authorize(
-          await cashRefundOf(tx, correction.originalSaleId, ask.tenderId, reading.instant),
-        )
+      ? await actor.authorize(await cashRefundOf(tx, ask, drawnFrom, reading.instant))
       : actor.authorization;
   const cashInstead = ask.tenderId !== undefined;
   if (earlier.length > 0) {
@@ -153,7 +166,7 @@ export async function giveCorrectionCash(
               : original.method === "cash"),
         ),
     );
-    if (given !== decimalToCents(ask.amount) || !samePayment)
+    if (given !== amount || !samePayment)
       throw new AppError("submission.id_reused", { submissionId: ask.submissionId });
     return {
       correction: await readInvoiceCorrection(tx, deps.backend, cfg, correctionId),
@@ -164,8 +177,8 @@ export async function giveCorrectionCash(
   if (correction.state !== "open")
     throw new AppError("invoice_correction.not_open", { correctionId, state: correction.state });
 
-  const amount = decimalToCents(ask.amount);
-  const { paying, payments } = await cashSources(tx, correction.originalSaleId, ask.tenderId);
+  const { paying, payments } =
+    sources ?? (await cashSources(tx, correction.originalSaleId, ask.tenderId));
   const cashLeft = decimalToCents(appliedRemainingOf(payments));
   if (cashLeft < amount)
     throw new AppError("invoice_correction.cash_short", {
@@ -180,12 +193,7 @@ export async function giveCorrectionCash(
       left: centsToDecimal(unclaimed),
     });
 
-  const planned: { payment: (typeof payments)[number]; cents: number }[] = [];
-  for (let rest = amount, i = 0; rest > 0; i++) {
-    const cents = Math.min(rest, decimalToCents(decimal(payments[i]!.appliedRemaining)));
-    planned.push({ payment: payments[i]!, cents });
-    rest -= cents;
-  }
+  const planned = takenFrom(amount, payments);
   await checkLegFileable(
     tx,
     { backend: deps.backend, nodeId: cfg.nodeId },

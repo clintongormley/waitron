@@ -34,6 +34,7 @@ import {
   type GiveBackLine,
   type GiveBackPurpose,
   type GiveBackWay,
+  type PaymentTender,
   type WaitReason,
 } from "./give-back-read.js";
 import {
@@ -277,6 +278,43 @@ export function rightsFor(parts: {
   ];
 }
 
+/** Fills `amount` cents from `payments` in order, each up to what `left` says it holds; `short` is
+ * what they could not hold. */
+export function fillFrom<T extends { tenderId: string }>(
+  amount: number,
+  payments: readonly T[],
+  left: (payment: T) => number,
+): { legs: { tenderId: string; cents: number }[]; short: number } {
+  const legs: { tenderId: string; cents: number }[] = [];
+  let rest = amount;
+  for (const payment of payments) {
+    if (rest === 0) break;
+    const share = Math.min(rest, left(payment));
+    if (share > 0) legs.push({ tenderId: payment.tenderId, cents: share });
+    rest -= share;
+  }
+  return { legs, short: rest };
+}
+
+/** The cash payments a give-back on the cash way takes its money from, in the order the write takes
+ * it: the plain refund's and the extra's from the receipt's own cash, then the correction's leg
+ * from every paying sale's cash, its own first, after the plain refund. */
+function cashDrawnFrom(
+  saleId: string,
+  cash: readonly PaymentTender[],
+  { refund, extra, leg }: { refund: number; extra: number; leg: number },
+): string[] {
+  const own = cash.filter((row) => row.saleId === saleId);
+  const refunded = fillFrom(refund, own, (row) => cents(row.appliedRemaining)).legs;
+  const taken = (tenderId: string) =>
+    refunded.find((share) => share.tenderId === tenderId)?.cents ?? 0;
+  return [
+    ...refunded,
+    ...fillFrom(extra, own, (row) => cents(row.tipRemaining)).legs,
+    ...fillFrom(leg, cash, (row) => cents(row.appliedRemaining) - taken(row.tenderId)).legs,
+  ].map((share) => share.tenderId);
+}
+
 /** The money a give-back by `way` sends: out in cash for the cash way or cash instead of a card;
  * `cashTenderIds` are the cash payments it is taken from. */
 export async function giveBackRefundOf(
@@ -498,7 +536,13 @@ export async function planWithRights(
     tx,
     request,
     way.manual,
-    way.way === "cash" ? tenders.map((row) => row.tenderId) : [],
+    way.way === "cash"
+      ? cashDrawnFrom(saleId, tenders, {
+          refund,
+          extra,
+          leg: correction === undefined ? 0 : rest - leftUnderWay,
+        })
+      : [],
     reading.instant,
   );
   const rights = rightsFor({

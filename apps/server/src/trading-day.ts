@@ -1,6 +1,6 @@
 import { eq, inArray } from "drizzle-orm";
 import { billPayments, readVenueClock, tenders, type Transaction } from "@waitron/db";
-import { beforeCurrentBusinessDay } from "@waitron/shared";
+import { beforeCurrentBusinessDay, earlierBusinessDayCheck } from "@waitron/shared";
 
 export async function receivedOnEarlierDay(
   tx: Transaction,
@@ -23,6 +23,6 @@ export async function anyReceivedOnEarlierDay(
     .from(tenders)
     .leftJoin(billPayments, eq(billPayments.id, tenders.billPaymentId))
     .where(inArray(tenders.id, [...tenderIds]));
-  const clock = await readVenueClock(tx);
-  return rows.some((row) => beforeCurrentBusinessDay(clock, row.receivedAt ?? row.settledAt, now));
+  const earlier = earlierBusinessDayCheck(await readVenueClock(tx), now);
+  return rows.some((row) => earlier(row.receivedAt ?? row.settledAt));
 }

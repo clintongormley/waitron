@@ -16,8 +16,15 @@ import {
   type AdvanceVenue,
 } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
+import { clockAt } from "./testing/deferred-close-fixture.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
-import { adminSessionOf, fileBackOut, fileCorrectiveOf } from "./testing/invoice-correction.js";
+import {
+  adminSessionOf,
+  fileBackOut,
+  fileCorrectiveOf,
+  openedCorrection,
+  previewedSplit,
+} from "./testing/invoice-correction.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -354,6 +361,89 @@ describe("Give money back on the table's ticket that took a deposit off", () => 
     ).toEqual(["5.50"]);
     expect(await refundsOf(depositId)).toEqual([{ appliedAmount: 550, state: "completed" }]);
     expect(await refundsOf(saleId)).toEqual([{ appliedAmount: 4950, state: "completed" }]);
+  });
+});
+
+describe("Give money back in cash when the cash deposit was taken on an earlier day", () => {
+  /** §1's table, its €22.00 cash deposit taken three days before tonight's €49.50 in cash. */
+  async function depositThreeDaysEarlier() {
+    const billId = await seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+    await advance(billId, "22.00", venue().appAt(clockAt(Date.now() - 3 * 86_400_000)));
+    await payRest(billId, "49.50");
+    return restId(billId);
+  }
+
+  it("asks a person who takes payments only for sale.rectify when tonight's cash holds the €5.00", async () => {
+    const saleId = await depositThreeDaysEarlier();
+
+    expect(await previewGiveBack(saleId, { purpose: "goodwill", amount: "5.00" })).toEqual({
+      status: 200,
+      json: {
+        parts: [{ kind: "correction", amount: "5.00", way: "cash", lineIds: [] }],
+        leftUnderWay: "0.00",
+        needs: ["sale.rectify"],
+        manual: false,
+      },
+    });
+  });
+
+  /** Gives `amount` of a correction of `gross` opened on `saleId` in cash through Correct invoice,
+   * as the venue's person who takes payments, with no PIN. */
+  async function correctionCash(saleId: string, gross: string, amount: string) {
+    const [reason] = await inTx(venue(), (tx) => listAdjustmentReasons(tx));
+    const correctionId = await openedCorrection(
+      venue(),
+      saleId,
+      {
+        submissionId: randomUUID(),
+        gross,
+        reasonId: reason!.id,
+        note: "Cold",
+        expectedSplit: await previewedSplit(venue(), saleId, { gross }),
+        override: { personId: venue().adminId, pin: "1234" },
+      },
+      venue().cookie,
+    );
+    return send(
+      venue().app,
+      venue().cookie,
+      "POST",
+      `/api/invoice-corrections/${correctionId}/cash`,
+      { submissionId: randomUUID(), amount },
+    );
+  }
+
+  it("gives a correction's €5.00 from tonight's cash to a person who takes payments, with no PIN", async () => {
+    const saleId = await depositThreeDaysEarlier();
+
+    const given = await correctionCash(saleId, "10.00", "5.00");
+
+    expect(given.status, JSON.stringify(given.json)).toBe(200);
+    expect(await refundsOf(saleId)).toEqual([{ appliedAmount: 500, state: "completed" }]);
+  });
+
+  it("refuses a correction's €50.00, €0.50 of it from the earlier day's deposit, to that person, naming sale.refund", async () => {
+    const saleId = await depositThreeDaysEarlier();
+
+    expect(await correctionCash(saleId, "55.00", "50.00")).toEqual({
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+    });
+    expect(await refundsOf(saleId)).toEqual([]);
+  });
+
+  it("asks for sale.refund too when €5.50 of the €55.00 comes from the earlier day's deposit", async () => {
+    const saleId = await depositThreeDaysEarlier();
+
+    expect(await previewGiveBack(saleId, { purpose: "goodwill", amount: "55.00" })).toEqual({
+      status: 200,
+      json: {
+        parts: [{ kind: "correction", amount: "55.00", way: "cash", lineIds: [] }],
+        leftUnderWay: "0.00",
+        needs: ["sale.refund", "sale.rectify"],
+        manual: false,
+      },
+    });
   });
 });
 

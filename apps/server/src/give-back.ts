@@ -22,6 +22,7 @@ import { sameCorrectiveDelivery } from "./corrective-delivery.js";
 import type { DeviceBinding } from "./device-session.js";
 import {
   cents,
+  fillFrom,
   giveBackRefundOf,
   orderedEntries,
   planWithRights,
@@ -269,21 +270,14 @@ async function matchesPayout(
   return rows.every((row) => originals.some(({ id }) => id === row.tenderId));
 }
 
-/** Fills `amount` cents from `payments` in order, each up to what `left` says it holds. */
+/** {@link fillFrom}, refused when `payments` hold less than `amount`. */
 function fromPayments(
   amount: number,
   payments: readonly RefundableTender[],
   left: (payment: RefundableTender) => number,
 ): { tenderId: string; cents: number }[] {
-  const legs: { tenderId: string; cents: number }[] = [];
-  let rest = amount;
-  for (const payment of payments) {
-    if (rest === 0) break;
-    const share = Math.min(rest, left(payment));
-    if (share > 0) legs.push({ tenderId: payment.tenderId, cents: share });
-    rest -= share;
-  }
-  if (rest > 0) throw invalid("amount");
+  const { legs, short } = fillFrom(amount, payments, left);
+  if (short > 0) throw invalid("amount");
   return legs;
 }
 
