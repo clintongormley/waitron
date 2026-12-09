@@ -1100,7 +1100,10 @@ and Decline) and the booking clash of §9.7. They are proposals for the same rev
   watcher's: a joined party counts toward the room's choice as one table, measured on its joined
   box; a table with no short name, or one no narrower than the name it shows, keeps that name and
   never makes the room short; while a drag has shrunk the view, the room keeps its form until the map refits after the
-  release.
+  release. **2026-12-09, watcher (design read of #5652):** each table of a linked party (not pushed
+  together) shows its own name, the party's job line on the first; a turned (diamond) table keeps
+  every caption line inside its shape, using the compact job or dropping the line where the full one
+  does not fit.
 - The handheld's "Ready" strip at the foot of today's floor goes. The owner: "that ready strip is
   pretty much unintelligible, too much info compressed into too little space without a hint as to
   what it means".

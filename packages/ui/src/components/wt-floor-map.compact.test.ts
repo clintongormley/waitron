@@ -329,6 +329,34 @@ it("names a joined party by its tables' short names in a short-name room, and co
   expect(nameOf(map, "other")).toBe("B2");
 });
 
+it("names each table of a linked party by its own short name in a short-name room, its job on the first", async () => {
+  await page.viewport(390, 700);
+  const busy = {
+    fill: "seated",
+    cue: { icon: "floor-timer", text: "1 min ago" },
+    job: { text: "Take the order", time: "1 min ago", compact: "Order", compactTime: "1′" },
+  } as const;
+  const linked = (id: string, x: number, y: number): FloorMapTable => ({
+    ...table(id, x, y, 5),
+    ...busy,
+    label: `Terrace ${id}`,
+    shortName: `T${id}`,
+    linkId: "party",
+  });
+  const { map } = await compactMap(
+    340,
+    320,
+    [linked("3", 1, 1), linked("4", 8, 1), linked("5", 8, 8)],
+    PHONE_FONT,
+  );
+  expect(["3", "4", "5"].map((id) => nameOf(map, id))).toEqual(["T3", "T4", "T5"]);
+  expect(button(map, "3").querySelector('[part="caption"]')).not.toBeNull();
+  for (const id of ["4", "5"]) {
+    expect(button(map, id).querySelector('[part="caption"]')).toBeNull();
+    expect(button(map, id).getAttribute("aria-label")).toBe(`Terrace ${id} (T${id}), Free`);
+  }
+});
+
 it("keeps a short-name room short when a cue gives a round table room for its full name", async () => {
   await page.viewport(390, 700);
   const at = (cue: FloorMapTable["cue"]): FloorMapTable[] => [

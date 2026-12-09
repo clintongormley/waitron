@@ -841,6 +841,10 @@ joined box) beside the job line, cue or waiting ring it can show. Once any one d
 joined party with a narrower short name shows it; otherwise every one shows its full name. Rings,
 cues and job lines appearing during service do not change the room's names. While a drag has shrunk the view, the
 room keeps its form until the map refits after the release.
+Tables sharing a `linkId` (one party at tables not pushed together) are drawn linked by a line, each
+with its own name in the room's form; the party's job line and cue are drawn on the first in number
+order only. A table turned by other than a right angle fits each caption line inside its turned
+shape: the job wraps onto as few lines as fit there, else the compact job, else the name alone.
 Set `tableActionsDisabled` to keep named table buttons focusable with `aria-disabled`, while
 blocking table taps, details and drops. Pan and zoom remain available. The host has no `delegatesFocus`
 and uses `overflow: clip`: in headless Chromium 153 a click on empty space in a `delegatesFocus` host

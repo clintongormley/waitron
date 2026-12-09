@@ -171,12 +171,16 @@ describe("narrowestNameSpace: the least room a table's name can have", () => {
     ] as const;
     for (const width of [30, 44, 60, 75, 101, 160])
       for (const height of [20, 29, 30, 39, 40, 52, 80])
-        for (const round of [false, true])
+        for (const [round, turned] of [
+          [false, undefined],
+          [true, undefined],
+          [false, { width: width * 0.7, height: height * 0.7, rotation: 45 }],
+        ] as const)
           for (const fill of [undefined, "seated"] as const)
             for (const cueInset of [0, 12])
               for (const cueShown of [false, true]) {
                 const metrics = fakeMetrics({ cueInset });
-                const at = { width, height, round, fill, metrics, cueShown };
+                const at = { width, height, round, turned, fill, metrics, cueShown };
                 const narrowest = narrowestNameSpace(at);
                 for (const outlined of [false, true])
                   for (const allergy of [false, true])
@@ -185,6 +189,104 @@ describe("narrowestNameSpace: the least room a table's name can have", () => {
                       if (space !== null) expect(space).toBeGreaterThanOrEqual(narrowest);
                     }
               }
+  });
+});
+
+describe("a turned table: every line inside its shape", () => {
+  // A 100 px square turned 45° is 141.42 px across a band h px tall through its middle: 141.42 - h.
+  // Fake lines: name 12, job 10 a line, time 8; compact caption 30; inset 4, job inset 6.
+  const turned = { width: 100, height: 100, rotation: 45 };
+  const box = {
+    width: 141.42,
+    height: 141.42,
+    turned,
+    metrics: fakeMetrics(),
+    outlined: false,
+    allergy: false,
+    cueShown: true,
+  };
+
+  it("gives the name the width across each caption's band", () => {
+    expect(nameSpace(box, "nothing")).toBeCloseTo(121.42, 2);
+    expect(nameSpace(box, "cue")).toBeCloseTo(111.42, 2);
+    expect(nameSpace({ ...box, timed: true }, "job")).toBeCloseTo(99.42, 2);
+    expect(nameSpace({ ...box, timed: true }, "one-word job")).toBeCloseTo(103.42, 2);
+    expect(nameSpace(box, "compact job")).toBeCloseTo(103.42, 2);
+  });
+
+  it("leaves the allergy badge's space in the band, as the caption moves down by half of it", () => {
+    expect(nameSpace({ ...box, allergy: true }, "nothing")).toBeCloseTo(109.42, 2);
+  });
+
+  it("measures a turned rectangle against whichever pair of its sides comes closer", () => {
+    const at = (width: number, height: number, rotation: number) =>
+      nameSpace({ ...box, turned: { width, height, rotation } }, "nothing");
+    expect(at(100, 50, 30)).toBeCloseTo(71.22, 2);
+    expect(at(100, 50, -30)).toBeCloseTo(71.22, 2);
+    expect(at(50, 100, 30)).toBeCloseTo(42.81, 2);
+  });
+
+  it("finds the narrowest name space over every state: the job's, with its time line and the allergy badge", () => {
+    expect(narrowestNameSpace(box)).toBeCloseTo(141.42 - (12 + 10 + 8 + 12) - 2 * 6, 2);
+  });
+
+  const caption = (part: string, props: Partial<Parameters<typeof renderCaption>[0]> = {}) =>
+    shown(
+      renderCaption({
+        ...base,
+        label: "D5",
+        cue,
+        job: { ...job, time: "4 min ago" },
+        width: 141.42,
+        height: 141.42,
+        turned,
+        metrics: fakeMetrics(),
+        ...props,
+      }),
+    ).querySelector<HTMLElement>(`[part="${part}"]`);
+
+  it("wraps the job onto as few lines as fit, and draws the caption no wider than they leave", () => {
+    const twoLines = fakeMetrics({ fitsJob: (_text, width, lines) => lines === 2 && width > 0 });
+    const drawn = caption("caption", { metrics: twoLines });
+    expect(drawn?.querySelector('[part="job"]')?.textContent).toBe("Take order");
+    expect(drawn?.querySelector('[part="time"]')?.textContent).toBe("4 min ago");
+    expect(Number.parseFloat(drawn!.style.maxWidth)).toBeCloseTo(89.42, 2);
+    const threeLines = fakeMetrics({ fitsJob: (_text, _width, lines) => lines === 3 });
+    expect(
+      Number.parseFloat(caption("caption", { metrics: threeLines })!.style.maxWidth),
+    ).toBeCloseTo(79.42, 2);
+  });
+
+  it("falls back to the compact job, as wide as its band, when the job fits on no number of lines", () => {
+    const never = fakeMetrics({ fitsJob: () => false });
+    const drawn = caption("caption", { metrics: never });
+    expect(drawn?.querySelector('[part="job"]')).toBeNull();
+    expect(drawn?.querySelector('[part="cue"]')?.textContent).toBe("Order 4m");
+    expect(Number.parseFloat(drawn!.style.maxWidth)).toBeCloseTo(103.42, 2);
+  });
+
+  it("draws the cue caption as wide as its band, less the compact cue's inset", () => {
+    expect(Number.parseFloat(caption("caption", { job: null })!.style.maxWidth)).toBeCloseTo(
+      119.42,
+      2,
+    );
+    const inset = fakeMetrics({ cueInset: 12 });
+    expect(
+      Number.parseFloat(caption("caption", { job: null, metrics: inset })!.style.maxWidth),
+    ).toBeCloseTo(95.42, 2);
+  });
+
+  it("draws the name alone, unwrapped and as wide as its line's band, where the compact job does not fit", () => {
+    const small = { width: 30, height: 30, rotation: 45 };
+    const name = caption("name", { width: 42.43, height: 42.43, turned: small });
+    expect(name?.closest('[part="caption"]')).toBeNull();
+    expect(name?.hasAttribute("data-wrap")).toBe(false);
+    expect(Number.parseFloat(name!.style.maxWidth)).toBeCloseTo(22.43, 2);
+  });
+
+  it("puts no width on the caption of a table that is not turned", () => {
+    expect(caption("caption", { turned: undefined })?.hasAttribute("style")).toBe(false);
+    expect(caption("name", { cue: null, turned: undefined })?.hasAttribute("style")).toBe(false);
   });
 });
 

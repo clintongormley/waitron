@@ -35,7 +35,7 @@ function group(
     description: "Free",
     ...state,
   };
-  return { members: [table], box: placement, label, shortLabel, drawsName: true };
+  return { members: [table], box: placement, label, shortLabel, drawsStatus: true };
 }
 
 /** Every group's shown name once the room has decided its form, as the map draws them. */
@@ -93,16 +93,26 @@ describe("the room's one name form, chosen from its tables at their busiest", ()
       box: { x: 0, y: 0, width, height: 3 },
       label: "Terrace 4+5",
       shortLabel: "T4+T5",
-      drawsName: true,
+      drawsStatus: true,
     });
     // Inside the ring and the fill's inset the 110px name has the width less 2 × 9.
     expect(namesIn([joined(12.8), neighbour])).toEqual(["Terrace 4+5", "Bar 2"]);
     expect(namesIn([joined(12.7), neighbour])).toEqual(["T4+T5", "B2"]);
   });
 
-  it("ignores a table that draws no name", () => {
-    const linked = { ...group("Terrace 4", "T4", { width: 9.9, height: 3 }), drawsName: false };
-    expect(namesIn([linked, neighbour])).toEqual([undefined, "Bar 2"]);
+  it("judges a linked table whose party's job and cue are drawn elsewhere by its name alone", () => {
+    // 38px high shows a cue: beside the compact cue the name has 113 - 2 × 12 = 89px, alone inside the ring 103px.
+    const busy = { fill: "seated", cue: deliveryCue, job } as const;
+    const linked = {
+      ...group("Terrace 4", "T4", { width: 11.3, height: 3.8 }, busy),
+      drawsStatus: false,
+    };
+    expect(namesIn([linked, neighbour])).toEqual(["Terrace 4", "Bar 2"]);
+    expect(captionOf(linked, SCALE, undefined, metrics, false, false)).toMatchObject({
+      cue: null,
+      job: null,
+    });
+    expect(namesIn([{ ...linked, drawsStatus: true }, neighbour])).toEqual(["T4", "B2"]);
   });
 
   it("ignores a table whose short name is no narrower", () => {

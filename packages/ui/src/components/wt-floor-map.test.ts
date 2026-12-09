@@ -603,40 +603,40 @@ it("speaks a job that has no time without an empty part", async () => {
   );
 });
 
-it("names a linked party with no names by all its tables in number order", async () => {
+it("names each group of a linked party with no names by its own tables", async () => {
   const el = await map([
     t("m10", "Bar 10", { x: 0 }, { linkId: "p", joinId: "j" }),
     t("m4", "Bar 4", { x: 8 }, { linkId: "p", joinId: "j" }),
     t("b5", "Bar 5", { x: 16 }, { linkId: "p" }),
   ]);
-  expect(shownNames(el)).toEqual(["Bar 4+5+10"]);
+  expect(shownNames(el)).toEqual(["Bar 4+10", "Bar 5"]);
 });
 
-it("names a linked party with names by its groups' names in the groups' order", async () => {
+it("names each group of a linked party by its own name", async () => {
   const el = await map([
     t("m10", "Bar 10", { x: 0 }, { linkId: "p", joinId: "j", groupName: "Taylor birthday" }),
     t("m4", "Bar 4", { x: 8 }, { linkId: "p", joinId: "j", groupName: "Taylor birthday" }),
     t("b5", "Bar 5", { x: 16 }, { linkId: "p" }),
   ]);
-  expect(shownNames(el)).toEqual(["Taylor birthday+Bar 5"]);
-  expect(button(el, "b5").getAttribute("aria-label")).toBe("Taylor birthday+Bar 5, Free");
+  expect(shownNames(el)).toEqual(["Taylor birthday", "Bar 5"]);
+  expect(button(el, "b5").getAttribute("aria-label")).toBe("Bar 5, Free");
 });
 
-it("names a linked party by a lone table's own name in the groups' order", async () => {
-  const el = await map([
-    t("b2", "Bar 2", { x: 0 }, { linkId: "p", name: "Window" }),
-    t("b1", "Bar 1", { x: 8 }, { linkId: "p" }),
-  ]);
-  expect(shownNames(el)).toEqual(["Bar 1+Window"]);
-});
-
-it("names a linked party by its groups' names when only one table in a merge has a name", async () => {
+it("names a linked merge by its own tables when only one of them has a name", async () => {
   const el = await map([
     t("m4", "Bar 4", { x: 0 }, { linkId: "p", joinId: "j", name: "Window" }),
     t("m5", "Bar 5", { x: 8 }, { linkId: "p", joinId: "j" }),
     t("b2", "Bar 2", { x: 16 }, { linkId: "p" }),
   ]);
-  expect(shownNames(el)).toEqual(["Bar 2+5+Window"]);
+  expect(shownNames(el)).toEqual(["Bar 5+Window", "Bar 2"]);
+});
+
+it("names a linked table by its own name for today", async () => {
+  const el = await map([
+    t("b2", "Bar 2", { x: 0 }, { linkId: "p", name: "Window" }),
+    t("b1", "Bar 1", { x: 8 }, { linkId: "p" }),
+  ]);
+  expect(shownNames(el)).toEqual(["Window", "Bar 1"]);
 });
 
 describe("the whole table shows its state", () => {
@@ -880,14 +880,14 @@ describe("the whole table shows its state", () => {
     expect(within(el, "name", "t")!.textContent).toBe("T7");
   });
 
-  it("draws a linked party's cue once, under its one name", async () => {
+  it("draws a linked party's cue once, on its first table", async () => {
     const el = await map([
       t("b1", "Bar 1", { x: 0 }, { linkId: "p", cue: timerCue }),
       t("b2", "Bar 2", { x: 12 }, { linkId: "p", cue: timerCue }),
     ]);
     expect(within(el, "cue", "b1")).not.toBeNull();
     expect(within(el, "cue", "b2")).toBeNull();
-    expect(within(el, "name", "b2")).toBeNull();
+    expect(within(el, "name", "b2")?.textContent).toBe("Bar 2");
   });
 
   it("says a drawn cue's words straight after the name", async () => {

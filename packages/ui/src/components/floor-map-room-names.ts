@@ -8,7 +8,8 @@ export interface CaptionedGroup {
   box: PlanRect;
   label: string;
   shortLabel?: string | undefined;
-  drawsName: boolean;
+  /** False where a linked party's job and cue are drawn on another of its groups. */
+  drawsStatus: boolean;
 }
 
 export interface GroupCaption {
@@ -23,12 +24,17 @@ function placeOf(group: CaptionedGroup, scale: number, target: PlanRect | undefi
   const [first] = group.members as [FloorMapTable, ...FloorMapTable[]];
   const merged = group.members.length > 1;
   const drawn = merged ? box : first.placement;
+  const shape = { ...first.placement, ...target };
   return {
     box,
     first,
     merged,
-    named: group.drawsName && showsName(target ?? drawn, scale),
-    cueShown: showsCue(drawn, scale),
+    named: showsName(target ?? drawn, scale),
+    cueShown: group.drawsStatus && showsCue(drawn, scale),
+    turned:
+      merged || shape.shape !== "rect" || shape.rotation % 90 === 0
+        ? undefined
+        : { width: shape.width * scale, height: shape.height * scale, rotation: shape.rotation },
   };
 }
 
@@ -40,9 +46,9 @@ export function captionOf(
   fitRoundCaptions: boolean,
   useShortLabel: boolean,
 ): GroupCaption {
-  const { box, first, merged, named, cueShown } = placeOf(group, scale, target);
+  const { box, first, merged, named, cueShown, turned } = placeOf(group, scale, target);
   const cue = named && cueShown ? first.cue : null;
-  const job = first.job ?? null;
+  const job = group.drawsStatus ? (first.job ?? null) : null;
   const caption = named
     ? renderCaption({
         label: group.label,
@@ -54,6 +60,7 @@ export function captionOf(
         width: box.width * scale,
         height: box.height * scale,
         round: fitRoundCaptions && !merged && first.placement.shape === "round",
+        turned,
         allergy: group.members.some((member) => member.allergy),
         outlined: group.members.some((member) => member.outline !== null),
         fill: merged ? first.fill : undefined,
@@ -73,7 +80,7 @@ export function needsShortName(
 ): boolean {
   const { shortLabel, label } = group;
   if (shortLabel === undefined || metrics === undefined) return false;
-  const { box, first, merged, named, cueShown } = placeOf(group, scale, target);
+  const { box, first, merged, named, cueShown, turned } = placeOf(group, scale, target);
   if (!named) return false;
   const fullWidth = metrics.widthOf(label);
   return (
@@ -83,6 +90,7 @@ export function needsShortName(
         width: box.width * scale,
         height: box.height * scale,
         round: fitRoundCaptions && !merged && first.placement.shape === "round",
+        turned,
         fill: merged ? first.fill : undefined,
         metrics,
         cueShown,

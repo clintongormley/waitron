@@ -566,6 +566,7 @@ export function fakeCaptionMetrics(overrides: Partial<CaptionMetrics> = {}): Cap
     jobWidthOf: (text) => text.length * 8,
     fitsJob: () => true,
     nameSize: 10,
+    lineHeight: { name: 12, job: 10, time: 8 },
     compactHeight: 30,
     threeLineHeight: 60,
     badgeSpace: 12,

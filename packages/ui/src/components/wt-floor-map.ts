@@ -62,7 +62,7 @@ export interface FloorMapTable {
   /** A fixed table is not drawn moved by a drag: a copy follows the finger. Unset is movable. */
   fixed?: boolean;
   canUseDragBin?: boolean;
-  /** Groups sharing one are drawn linked by a line and named once: one party at several groups. */
+  /** Groups sharing one are drawn linked by a line, the party's job and cue on the first: one party at several groups. */
   linkId?: string | null;
   /** Read after the name: "Seated, 2 ready". */
   description: string;
@@ -149,11 +149,10 @@ interface Group {
   key: string;
   members: FloorMapTable[];
   box: PlanRect;
-  /** Its tables' name, or its linked party's. */
   label: string;
   shortLabel?: string;
-  /** False on a linked group after the first. */
-  drawsName: boolean;
+  /** False on a linked group after the first, which draws only its own name. */
+  drawsStatus: boolean;
   fixed: boolean;
 }
 
@@ -193,7 +192,7 @@ function groupsOf(tables: readonly FloorMapTable[], separator: string): Group[] 
           separator,
         ),
       shortLabel: shortLabelOf(members, separator),
-      drawsName: true,
+      drawsStatus: true,
       fixed: members.some((m) => m.fixed === true),
     };
   });
@@ -210,8 +209,8 @@ function shortLabelOf(members: readonly FloorMapTable[], separator: string): str
   );
 }
 
-/** Names each linked party's groups once, on the first; its groups in their first labels' order. */
-function linksOf(groups: readonly Group[], separator: string): Group[][] {
+/** Each linked party's groups in their first labels' order; the first draws the party's status. */
+function linksOf(groups: readonly Group[]): Group[][] {
   const byLink = new Map<string, Group[]>();
   for (const group of groups) {
     const linkId = group.members[0]!.linkId;
@@ -223,26 +222,7 @@ function linksOf(groups: readonly Group[], separator: string): Group[][] {
   const links = [...byLink.values()].filter((linked) => linked.length > 1);
   for (const linked of links) {
     linked.sort((a, b) => inNumberOrder(a.members[0]!.label, b.members[0]!.label));
-    const named = linked.some((g) =>
-      g.members.some((m) => m.name !== undefined || m.groupName !== undefined),
-    );
-    const label = named
-      ? mapLabel(
-          linked.map((g) => g.label),
-          separator,
-        )
-      : mergeLabel(
-          linked.flatMap((g) => g.members.map((m) => m.label)),
-          separator,
-        );
-    for (const group of linked) {
-      group.label = label;
-      group.shortLabel = shortLabelOf(
-        linked.flatMap((g) => g.members),
-        separator,
-      );
-      group.drawsName = group === linked[0];
-    }
+    for (const group of linked) group.drawsStatus = group === linked[0];
   }
   return links;
 }
@@ -923,7 +903,7 @@ export class WtFloorMap extends LitElement {
     ) {
       const separator = this.copy.joinSeparator ?? MAP_SEPARATOR;
       this.#groups = groupsOf(this.tables, separator);
-      this.#links = linksOf(this.#groups, separator);
+      this.#links = linksOf(this.#groups);
       this.#readingOrder = readingOrder(this.#groups);
       this.#groupOf = new Map(this.#groups.flatMap((g) => g.members.map((m) => [m.id, g])));
       if (this.#held !== null && !this.#groupOf.has(this.#held.dataset["tableId"]!))
