@@ -24,8 +24,9 @@ export function closeHiddenDialogs(
   void (async () => {
     await screen.updateComplete;
     for (const dialog of open) {
-      if (!unseen(dialog) || (await dialog.requestClose("navigation"))) continue;
-      if (unseen(dialog)) show(left);
+      if (!screen.isConnected) return;
+      if (!unseen(dialog) || (await dialog.requestClose("navigation")) || !unseen(dialog)) continue;
+      show(left);
       return;
     }
   })();
