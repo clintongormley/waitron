@@ -338,7 +338,7 @@ describe("till-paid-screen", () => {
           next: fill(t("paid.pay_the_rest"), { amount: "43,20\u00a0€" }),
           payRest: t("paid.another_amount"),
           backToTable: fill(t("paid.back_to"), {
-            place: fill(t("floor.table_title"), { table: "4" }),
+            place: "4",
           }),
           slip: { print: () => {} },
           ...(refused ? { refusal: t("deferred_close.unanswered") } : {}),
@@ -473,7 +473,7 @@ describe("till-paid-screen", () => {
             ? { next: fill(t("paid.pay_the_rest"), { amount: "24,43\u00a0€" }) }
             : {}),
           backToTable: fill(t("paid.back_to"), {
-            place: fill(t("floor.table_title"), { table: "4" }),
+            place: "4",
           }),
           slip: { print: () => {}, state: "failed" },
           refusal: t("deferred_close.unanswered"),
