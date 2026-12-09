@@ -85,7 +85,9 @@ choose. The choice is which existing document the guest's paper and the accounta
 does today: that flow prints the corrective with the transfer quoting the corrective's own number
 (`apps/server/src/receipt-deferred-payment.ts:34-57`, which follows a restatement back to the
 deferred sale), and its export row keeps the original number (`deferred-payment-export.test.ts:297-329`).
-A only makes both orders give the same result, so it is no new decision. It also follows the rule
+A only makes both orders give the same result, so it is no new decision. (Review, 9 December:
+that stopped holding once an original a restatement restates no longer asks for the transfer, Task
+2; the watcher kept that at 12:30.) It also follows the rule
 moves and replacements already use: the newest document asks for the transfer.
 
 ## 4. Tasks (test first in each)

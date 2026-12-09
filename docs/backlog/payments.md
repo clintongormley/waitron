@@ -284,6 +284,11 @@ Remaining Stripe qualification and maintenance.
   (the last since TILL-REDESIGN-FISCAL PR 9), never on a paid invoice or one that merely
   shows an amount owed. Changing or clearing the account needs a fresh sign-in and emails the venue's
   administrators through the venue's own mail server (Waitron Cloud does not relay it yet). [Design](../superpowers/specs/2026-11-22-a4-invoice-layout-design.md#bank-transfer-instructions).
+  Since A1964 (watcher, 2026-12-09 12:30, for the owner to confirm when landing #5656), an invoice
+  that a later restatement restates prints no bank details, as one moved to another customer
+  already did: only the newest version asks for the transfer, under its own number. A reprint of
+  an original whose customer's details were corrected says the payment was deferred, with no bank
+  details.
 
 - **Silent-provider qualification, 2026-11-16:** two real Chromium Payments tabs over loopback
   HTTP/1.1 retained two live streams and two silent-provider reads; an unrelated authenticated
