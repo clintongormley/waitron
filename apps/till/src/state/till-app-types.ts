@@ -189,6 +189,8 @@ export interface PresentedPaying {
   visit: number;
   session: number;
   refusal: PayRefusal | null;
+  /** Opened over Find a bill's window for its bill, rather than for the open table's. */
+  found?: true;
 }
 
 export interface WholePayment {
