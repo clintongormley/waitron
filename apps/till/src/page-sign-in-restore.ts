@@ -26,9 +26,12 @@ export interface PageSignInHost {
   timeoutSeconds(): number | null;
 }
 
+type Asked = { answer: ResumedSession } | { error: unknown };
+
 interface Decision {
   note: pageSignIn.PageSignIn;
   before: readonly unknown[];
+  asked?: Promise<Asked>;
 }
 
 const idlePassed = (note: pageSignIn.PageSignIn) =>
@@ -43,6 +46,7 @@ export class PageSignInRestore {
   readonly #host: PageSignInHost;
   /** `undefined` until the first render reads the note; `null` once the restore has ended. */
   #restoring: pageSignIn.PageSignIn | null | undefined;
+  #decision?: Decision;
   #view: FirstReadView = "quiet";
   #stopStages = () => {};
 
@@ -78,30 +82,53 @@ export class PageSignInRestore {
     if (!restoring) return undefined;
     if (this.#restoring === undefined) this.#restoring = this.#begin();
     if (this.#restoring === null) return undefined;
-    return { note: this.#restoring, before: this.#host.moment() };
+    if (this.#decision === undefined || this.#moved(this.#decision.before))
+      this.#decision = { note: this.#restoring, before: this.#host.moment() };
+    return this.#decision;
+  }
+
+  /** The boot calls this once it has read the device's settings, so the box is asked beside the
+   * device read; {@link finish} still judges the answer after the boot. */
+  ask(): void {
+    const decision = this.#restoring ? this.#decision : undefined;
+    if (!decision || decision.asked || this.#moved(decision.before)) return;
+    if (!idleEnded(decision.note, this.#host.timeoutSeconds()))
+      decision.asked = this.#ask(decision);
   }
 
   /** Runs once the boot that {@link decide}d has finished; a newer boot's decision replaces it. */
-  async finish({ note, before }: Decision): Promise<void> {
+  async finish(decision: Decision): Promise<void> {
+    const { note, before } = decision;
     const host = this.#host;
-    const moved = () => host.moment().some((value, index) => value !== before[index]);
+    const moved = () => this.#moved(before);
     if (moved()) return;
     if (host.refused()) pageSignIn.clear();
     if (host.refused() || !host.answered()) return this.#end();
     if (idleEnded(note, host.timeoutSeconds())) return this.#endIdle(note);
-    let answer: ResumedSession;
-    try {
-      answer = await host.api().resume(note.personId);
-    } catch (error) {
-      if (moved() || !host.answered()) return;
-      const { status, code } = (error ?? {}) as { status?: unknown; code?: unknown };
+    const asked = await (decision.asked ?? this.#ask(decision));
+    if (moved() || !host.answered()) return;
+    if ("error" in asked) {
+      const { status, code } = (asked.error ?? {}) as { status?: unknown; code?: unknown };
       if (status === 401 || status === 409 || code === "device.unauthorized") pageSignIn.clear();
       return this.#end();
     }
-    if (moved() || !host.answered()) return;
     if (idleEnded(note, host.timeoutSeconds())) return this.#endIdle(note);
     this.#over();
-    host.signIn(answer);
+    host.signIn(asked.answer);
+  }
+
+  #ask({ note }: Decision): Promise<Asked> {
+    return this.#host
+      .api()
+      .resume(note.personId)
+      .then(
+        (answer) => ({ answer }),
+        (error: unknown) => ({ error }),
+      );
+  }
+
+  #moved(before: readonly unknown[]): boolean {
+    return this.#host.moment().some((value, index) => value !== before[index]);
   }
 
   #begin(): pageSignIn.PageSignIn | null {

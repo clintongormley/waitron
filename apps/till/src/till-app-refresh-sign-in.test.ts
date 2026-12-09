@@ -90,6 +90,26 @@ describe("a reload keeps the person signed in", () => {
     expect(lock(el)).toBeNull();
   });
 
+  it("asks the box alongside the device read, and signs in only once that read answers", async () => {
+    pageSignIn.save({ ...ANA, idleBy: null });
+    let answerIdentity!: (value: unknown) => void;
+    const getDeviceIdentity = vi.fn(() => new Promise((resolve) => (answerIdentity = resolve)));
+    const resume = vi.fn().mockResolvedValue(answer);
+    const { el } = await mountApp({ resume, getDeviceIdentity });
+
+    await vi.waitFor(() => expect(resume).toHaveBeenCalledExactlyOnceWith("p1"));
+    expect(getDeviceIdentity).toHaveBeenCalledOnce();
+    await flush(el);
+    expect((el as unknown as { operatorName: string }).operatorName).toBe("");
+    answerIdentity({ deviceId: "till-dev", name: "Till 1", formFactor: "pos", kitchenScreens: [] });
+    await vi.waitFor(() =>
+      expect((el as unknown as { operatorName: string }).operatorName).toBe("Ana"),
+    );
+    await settled(el);
+    expect(resume).toHaveBeenCalledOnce();
+    expect(lock(el)).toBeNull();
+  });
+
   it("with no note shows the lock screen and never asks the box", async () => {
     const resume = vi.fn().mockResolvedValue(answer);
     const { el } = await mountApp({ resume });
@@ -195,7 +215,7 @@ describe("a reload keeps the person signed in", () => {
     expect((el as unknown as { operatorName: string }).operatorName).toBe("");
   });
 
-  it("a device asked to join again restores nothing and forgets the note", async () => {
+  it("a device asked to join again signs nobody in, even on the box's yes, and forgets the note", async () => {
     pageSignIn.save({ ...ANA, idleBy: null });
     const resume = vi.fn().mockResolvedValue(answer);
     const { el } = await mountApp({
@@ -208,7 +228,11 @@ describe("a reload keeps the person signed in", () => {
       expect(el.shadowRoot!.querySelector("till-enrol-screen")).not.toBeNull(),
     );
     await settled(el);
-    expect(resume).not.toHaveBeenCalled();
+    // The box is asked beside the device read, before the device is known to be refused.
+    await vi.waitFor(() => expect(resume).toHaveBeenCalledOnce());
+    await flush(el);
+    expect((el as unknown as { operatorName: string }).operatorName).toBe("");
+    expect(el.shadowRoot!.querySelector("till-enrol-screen")).not.toBeNull();
     expect(pageSignIn.read()).toBeUndefined();
   });
 

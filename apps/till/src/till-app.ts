@@ -3486,6 +3486,7 @@ export class TillApp extends LitElement {
     if (!chooseDevice && this.#makeNow.source === undefined) this.#makeNow.selectDevice(Symbol());
     this.#setScreen("lock");
     if (chooseDevice && (await this.#openDevChooser(overtaken))) return;
+    if (this.formFactor !== "kds") this.#restore.ask();
     try {
       const identity = await this.api.getDeviceIdentity();
       if (overtaken()) return;
