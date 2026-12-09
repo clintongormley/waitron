@@ -24,6 +24,7 @@ export interface OrderFoot {
    * Send. */
   readonly sendCount: number | null;
   readonly sendDisabled?: boolean;
+  readonly sendLoading?: boolean;
   /** A help badge drawn after the buttons, for the screen to hang where it wants. */
   readonly help?: TemplateResult;
   readonly busy?: boolean;
@@ -200,7 +201,8 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
             class="send"
             data-foot="send"
             data-draft-action="send-all"
-            variant=${sendOff ? "secondary" : "primary"}
+            variant=${sendOff && !foot.sendLoading ? "secondary" : "primary"}
+            .loading=${foot.sendLoading === true}
             .disabled=${busy || sendOff}
             @click=${run(foot.onSend, sendOff)}
             >${

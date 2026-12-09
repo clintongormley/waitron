@@ -635,6 +635,8 @@ export class TillTableOrderScreen extends LitElement {
   @property({ attribute: false }) sendingTender: "cash" | "card" | "pay" | null = null;
   /** The shown draft's order is not going out yet, so it is not said to be sending. */
   @property({ type: Boolean }) sendPending = false;
+  /** The allergy question for the shown draft's send is open. */
+  @property({ type: Boolean }) allergyAsking = false;
   @property({ type: Boolean }) loading = false;
   @property({ attribute: false }) openingTable?: TableState;
   @property({ attribute: false }) menuFirstRead?: FirstReadView;
@@ -2384,6 +2386,7 @@ export class TillTableOrderScreen extends LitElement {
       removeDisabled: off || counts.remove === 0,
       moveDisabled: off || !this.#canDragDraft(store),
       sendDisabled: off || counts.send === 0,
+      sendLoading: this.#sendLoading(store),
       onRemove: () => {
         const lines = this.#selected
           .ticked(store.lines)
@@ -2449,6 +2452,7 @@ export class TillTableOrderScreen extends LitElement {
           ? null
           : newOrderItems(store.lines.filter((line) => this.#draftSendable(line))),
       sendDisabled: store !== null && this.#sendAllDisabled(store),
+      sendLoading: store !== null && this.#sendLoading(store),
       onMenu: () => this.#requestPane("menu"),
       onPay: () => {
         if (payAndSend) {
@@ -3331,6 +3335,11 @@ export class TillTableOrderScreen extends LitElement {
       this.groupCommandBusy ||
       !(this.draftActionsAllowed ?? this.orderingAllowed)
     );
+  }
+
+  /** The send is saving the draft or reading the allergy question, with no question open. */
+  #sendLoading(store: WorkingOrderStore): boolean {
+    return store.sending && this.sendPending && !this.allergyAsking;
   }
 
   #sendAllDisabled(store: WorkingOrderStore): boolean {

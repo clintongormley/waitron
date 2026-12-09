@@ -9,6 +9,7 @@ export interface SelectionFoot {
   readonly removeDisabled: boolean;
   readonly moveDisabled: boolean;
   readonly sendDisabled: boolean;
+  readonly sendLoading?: boolean;
   readonly onRemove: () => void;
   readonly onMove: () => void;
   readonly onSend: () => void;
@@ -40,7 +41,8 @@ export function renderSelectionFoot(foot: SelectionFoot): TemplateResult {
     <wt-button
       class="send"
       data-draft-action="fire-selected"
-      variant=${foot.sendDisabled ? "secondary" : "primary"}
+      variant=${foot.sendDisabled && !foot.sendLoading ? "secondary" : "primary"}
+      .loading=${foot.sendLoading === true}
       .disabled=${foot.sendDisabled}
       @click=${run(foot.onSend, foot.sendDisabled)}
       >${countText(foot.sendCount, "table.send_these", "table.send_these_one")}</wt-button
