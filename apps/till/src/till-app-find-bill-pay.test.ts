@@ -776,13 +776,13 @@ it("Pay names a bill that has a name by that name", async () => {
     [],
     {},
     {
-      getFindBill: vi.fn().mockResolvedValue({ ...found, label: "Lucía" }),
+      getFindBill: vi.fn().mockResolvedValue({ ...found, label: "Lucy" }),
     },
   );
 
   const shown = await openPay(el);
 
-  expect(shown.shadowRoot!.querySelector("wt-top-bar")!.subtitle).toBe("Lucía");
+  expect(shown.shadowRoot!.querySelector("wt-top-bar")!.subtitle).toBe("Lucy");
 });
 
 it("a reader timeout answered once another bill's window is open marks S/101, and the other bill's window says nothing about it", async () => {

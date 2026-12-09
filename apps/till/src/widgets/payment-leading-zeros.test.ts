@@ -3,7 +3,6 @@ import { userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
-import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { AdjustmentReason, BillBalance, BillPaymentView } from "../api/payments-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { WorkingOrderStore } from "../state/working-order.js";
@@ -13,10 +12,7 @@ import type { TillBillRefundDialog } from "./bill-refund-dialog.js";
 import "./bill-pay-dialog.js";
 import "./bill-refund-dialog.js";
 import "./tender-pay.js";
-import "./find-bill-dialog.js";
 import type { TillTenderPay } from "./tender-pay.js";
-import type { FindBillPayDetail, TillFindBillDialog } from "./find-bill-dialog.js";
-import { pressCollect, pressCashFoot, typeCash } from "../../test/cash-pay.js";
 
 afterEach(() => {
   cleanupWidgets();
@@ -62,7 +58,7 @@ const chargedTooMuch: AdjustmentReason = {
   maxAmount: null,
 };
 
-type Dialog = TillBillPayDialog | TillBillRefundDialog | TillTenderPay | TillFindBillDialog;
+type Dialog = TillBillPayDialog | TillBillRefundDialog | TillTenderPay;
 
 async function type(dialog: Dialog, name: string, value: string): Promise<void> {
   const field = dialog.shadowRoot!.querySelector(`[name="${name}"]`)!;
@@ -239,36 +235,6 @@ describe.each(["en", "es"] as const)("leading-zero amounts in %s", (locale) => {
       await type(el, "tip", tip);
       await click(el, ".pay-card");
       expect(asked).toEqual([{ tip: "5.50" }]);
-    },
-  );
-
-  it.each(["05,50", "05.50"])(
-    "sends %s as canonical cash when collecting a found bill",
-    async (amount) => {
-      setLocale(locale);
-      const bill = {
-        workingOrderId: "order-1",
-        orderNumber: 1,
-        label: "Order",
-        partyName: "Guest",
-        tables: [],
-        invoiceNumber: null,
-        openedAt: "2026-10-13T09:00:00.000Z",
-        departedAt: "2026-10-13T10:00:00.000Z",
-        status: "left_without_paying",
-        stillOwed: "5.00",
-      } satisfies BillLookupRow;
-      const { el } = await mountWidget<TillFindBillDialog>("till-find-bill-dialog", {
-        bill,
-        takesCash: true,
-      });
-      const asked = capture<FindBillPayDetail>(el, "find-bill-pay");
-      await pressCollect(el);
-      await typeCash(el, amount);
-      await pressCashFoot(el);
-      expect(asked).toEqual([
-        { workingOrderId: "order-1", tender: { method: "cash", amount: "5.50" }, invoiced: false },
-      ]);
     },
   );
 });

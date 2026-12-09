@@ -113,14 +113,14 @@ describe("Find a bill's Reopen bill", () => {
     expect(
       [...root(el).querySelectorAll<WtChoiceTile>("[data-target]")].map((row) => row.label),
     ).toEqual(["Table 1", "Table 2"]);
-    expect(root(el).querySelector("[data-collect]")).toBeNull();
+    expect(root(el).querySelector("[data-pay]")).toBeNull();
     expect(root(el).textContent).not.toContain("S/101");
 
     await press(el, "[data-reopen-back]");
 
     expect(dialog(el).heading).toBe(t("find_bill.title"));
     expect(root(el).querySelector("[data-target]")).toBeNull();
-    expect(root(el).querySelector("[data-collect]")).not.toBeNull();
+    expect(root(el).querySelector("[data-pay]")).not.toBeNull();
   });
 
   it("sends the table tapped, and says so centred when there is no table", async () => {

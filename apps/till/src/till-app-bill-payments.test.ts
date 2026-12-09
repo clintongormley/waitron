@@ -2070,13 +2070,15 @@ describe("till-app: a bill payment's refusals and retries", () => {
       expect(recovery!.unconfirmed).toBe(true);
       expect(recovery!.error).toBe("sale.unconfirmed");
       expect(recovery!.bill!.stillOwed).toBe("120.00");
-      expect(recovery!.confirmationTender).toEqual({ method: "cash", amount: "150.00" });
-      expect(send).toHaveBeenCalledOnce();
-      emit(recovery!, "find-bill-pay", {
-        workingOrderId: "wo-4",
-        tender: { method: "card", amount: "30.00", externalRef: "new" },
-        invoiced: true,
+      emit(recovery!, "find-bill-open-pay", { workingOrderId: "wo-4" });
+      await flush(el);
+      const locked = el.shadowRoot!.querySelector("till-presented-pay-dialog")!;
+      expect((locked.confirmation as { tender?: unknown } | undefined)?.tender).toEqual({
+        method: "cash",
+        amount: "150.00",
       });
+      expect(send).toHaveBeenCalledOnce();
+      emit(locked, "presented-pay-resend");
       await flush(el);
       expect(send.mock.calls).toEqual([original, original]);
       expect(status === "open" ? api.collectOrder : api.recordSale).not.toHaveBeenCalled();

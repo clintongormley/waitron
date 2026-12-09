@@ -1,6 +1,8 @@
 import type { LitElement } from "lit";
+import { expect, vi } from "vitest";
 import type { TillApp } from "../src/till-app.js";
 import type { TillFindBillDialog } from "../src/widgets/find-bill-dialog.js";
+import type { TillPresentedPayDialog } from "../src/widgets/presented-pay-dialog.js";
 import { t } from "../src/i18n/t.js";
 
 /** Takes cash in the open Pay window: `tendered` is what the guest hands over. */
@@ -94,15 +96,27 @@ export async function backFromCash(host: LitElement): Promise<void> {
   await settle(host);
 }
 
-/** Clicks Find a bill's Collect: with Cash chosen and money owed, it opens the Cash screen. */
-export async function pressCollect(form: TillFindBillDialog): Promise<void> {
-  root(form).querySelector<HTMLElement>("[data-collect]")!.click();
-  await settle(form);
+/** Presses Find a bill's Pay: returns the Pay it opens. */
+export async function openFoundPay(form: TillFindBillDialog): Promise<TillPresentedPayDialog> {
+  root(form).querySelector<HTMLElement>("[data-pay]")!.click();
+  const app = form.getRootNode() as ShadowRoot;
+  await vi.waitFor(() => expect(app.querySelector("till-presented-pay-dialog")).not.toBeNull());
+  const pay = app.querySelector("till-presented-pay-dialog")!;
+  await settle(pay);
+  return pay;
 }
 
-/** Collect, Exact, and the foot: the whole amount owed, in cash. */
+/** Presses Find a bill's Pay, then Cash on the Pay it opens: returns that Pay, on its Cash screen. */
+export async function openFoundCash(form: TillFindBillDialog): Promise<TillPresentedPayDialog> {
+  const pay = await openFoundPay(form);
+  root(pay).querySelector<HTMLElement>("[data-quiet-pay-cash]")!.click();
+  await settle(pay);
+  return pay;
+}
+
+/** Find a bill's Pay, Cash, Exact and the foot: the whole amount owed, in cash. */
 export async function collectFindBillCashExact(form: TillFindBillDialog): Promise<void> {
-  await pressCollect(form);
-  await chooseCash(form, t("bill_pay.cash_exact"));
-  await pressCashFoot(form);
+  const pay = await openFoundCash(form);
+  await chooseCash(pay, t("bill_pay.cash_exact"));
+  await pressCashFoot(pay);
 }

@@ -1,4 +1,5 @@
 import { moneyPlus } from "./state/bill-payment.js";
+import { refusalText } from "./widgets/pay-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { formatEquipmentCode } from "@waitron/shared";
@@ -10098,7 +10099,7 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
           ? { ...presentedCounter, collectionStatus: "waiting_for_payment" as const }
           : presentedCounter;
       const el = await openRow(row, device, {}, fromCounter);
-      await vi.waitFor(() => expect(inFind(el, "[data-collect]")).not.toBeNull());
+      await vi.waitFor(() => expect(inFind(el, "[data-pay]")).not.toBeNull());
       expect(text(findDialog(el)!.shadowRoot!.querySelector("strong"))).toContain(money("9.90"));
       expect(el.shadowRoot!.querySelector("till-find-bill-screen")!.checkVisibility()).toBe(true);
       expect(api.retrievePlacedOrder).not.toHaveBeenCalled();
@@ -10250,37 +10251,6 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
     expect(api.collectOrder).not.toHaveBeenCalled();
   });
 
-  it("a handheld that takes no cash offers only the card on the terminal", async () => {
-    const el = await openRow(
-      presentedCounter,
-      {},
-      {
-        ...onPhone({}, { capabilities: ["print-receipt", "hand-keyed-card-payment"] }),
-      },
-    );
-    await vi.waitFor(() => expect(inFind(el, "[data-collect]")).not.toBeNull());
-    expect(inFind(el, "[data-cash]")).toBeNull();
-    expect(inFind(el, "[data-card]")).not.toBeNull();
-  });
-
-  it("a departed bill on a handheld that takes no card on a terminal offers only cash", async () => {
-    const departed = billRow({
-      workingOrderId: "wo-departed",
-      collectionStatus: "left_without_paying",
-      departedAt: "2026-10-15T14:00:00Z",
-    });
-    const el = await openRow(
-      departed,
-      {},
-      {
-        ...onPhone({}, { capabilities: ["print-receipt", "take-cash"] }),
-      },
-    );
-    await vi.waitFor(() => expect(inFind(el, "[data-collect]")).not.toBeNull());
-    expect(inFind(el, "[data-cash]")).not.toBeNull();
-    expect(inFind(el, "[data-card]")).toBeNull();
-  });
-
   it.each([
     ["device.cash_not_allowed", "en"],
     ["device.cash_not_allowed", "es"],
@@ -10293,15 +10263,13 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
       const el = await openRow(presentedCounter, onPhone(), {
         collectOrder: vi.fn().mockRejectedValue({ code, action: "hand-keyed-card-payment" }),
       });
-      await vi.waitFor(() => expect(inFind(el, "[data-collect]")).not.toBeNull());
+      await vi.waitFor(() => expect(inFind(el, "[data-pay]")).not.toBeNull());
       await collectFindBillCashExact(findDialog(el)!);
       await vi.waitFor(() => expect(api.collectOrder).toHaveBeenCalledTimes(1));
       await flush(el);
-      const actions = inFind(el, "wt-form-actions") as HTMLElement & {
-        updateComplete: Promise<unknown>;
-      };
-      await actions.updateComplete;
-      const shown = actions.shadowRoot!.querySelector("[data-error]")!.textContent!.trim();
+      const pay = el.shadowRoot!.querySelector("till-presented-pay-dialog")!;
+      await vi.waitFor(() => expect(pay.refusal).not.toBeNull());
+      const shown = refusalText(pay.refusal!);
       expect(shown).toBe(codeMessage(code));
       expect(shown).not.toBe(t("sale.error"));
     },

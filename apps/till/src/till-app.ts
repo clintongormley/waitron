@@ -5648,6 +5648,7 @@ export class TillApp extends LitElement {
     copiedRefused: (error, billId) => this.#copiedBills.refused(error, billId, "found"),
     refreshAfterWrite: (session) =>
       void this.#refreshListsAfterWrite(session, [["waiting", "refresh.waiting_after_sale"]]),
+    rendered: () => this.updateComplete,
     payOpen: (id) => this.#presentedNow(id) !== null,
     closePay: (id) => this.#closePresented(id),
     showRefusal: (id, refusal) => this.#showPresentedRefusal(id, refusal),
@@ -13166,12 +13167,11 @@ export class TillApp extends LitElement {
         ${
           this.findingBill
             ? html`<till-find-bill-dialog
-                  .sumUpConnected=${this.sumUpConnected}
                   .bill=${this.collectionBill}
-                  .confirmationTender=${this.collectionBill === null ? undefined : this.#unansweredWholePayments.get(this.collectionBill.workingOrderId)?.tender}
                   .unconfirmed=${this.collectionBill !== null && this.#unansweredWholePayments.has(this.collectionBill.workingOrderId)}
                   .takesCash=${this.#takesCash()}
                   .takesManualCard=${this.capabilities.includes("hand-keyed-card-payment")}
+                  .takesReaderCard=${this.capabilities.includes("integrated-card-payment")}
                   .busy=${this.findBillBusy}
                   .error=${this.findBillError}
                   .reopen=${this.#foundReopen.view(this.tables, this.zones)}

@@ -151,7 +151,7 @@ ticket, vuelve a Cobrar y responde antes de registrar el cobro.
 Si el local acepta propinas, introduce la propina en **Cobrar** en la mesa o en el mostrador
 antes de elegir el datáfono para incluirla en el importe.
 
-En un cobro directo en el mostrador o **Buscar cuenta**, escribe el nombre del datáfono. Si el
+En un cobro directo en el mostrador, escribe el nombre del datáfono. Si el
 local tiene SumUp conectado, indica en **Tarjeta cobrada en** en qué cuenta recibiste el pago.
 
 Puedes consultar estos datos en **Ventas y recaudación** al seleccionar un solo día. **Otros terminales**
@@ -1776,9 +1776,9 @@ Atrás del navegador o Esc te devuelven al momento, sin preguntar, a la revisió
 **Otro datáfono**, si cambiaste los datos del cobro, elige **Descartar cambios** para volver y
 conservar la selección anterior. En una cuenta ya presentada, **Efectivo** abre la misma pantalla
 para toda la cuenta, y esa sola pulsación cobra el pago. **Atrás** vuelve allí a la pantalla
-anterior al momento y no cobra nada. En **Buscar cuenta**, **Efectivo** o **Cobrar** en una cuenta
-con importe pendiente abre la misma pantalla con lo que queda por pagar. **Atrás** o Esc vuelve al
-momento y no cobra nada. En el **Mostrador**, al cobrar un pedido cuyo ticket ya se emitió,
+anterior al momento y no cobra nada. En **Buscar cuenta**, **Cobrar** en una cuenta con importe
+pendiente abre **Cobrar** con lo que queda por pagar, con las mismas formas de pago que una cuenta
+ya presentada. **Atrás** vuelve allí a la cuenta y no cobra nada. En el **Mostrador**, al cobrar un pedido cuyo ticket ya se emitió,
 **Efectivo** abre la misma pantalla con lo que queda por pagar del pedido. **Atrás** o Esc vuelve al
 pedido al momento y no cobra nada.
 

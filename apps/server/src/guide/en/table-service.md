@@ -142,8 +142,8 @@ receipt, go back to Pay and answer that question before recording the charge.
 If your venue takes tips, enter the tip in Table or Counter **Pay** before choosing the machine
 so the amount you type includes it.
 
-For an ordinary Counter payment or **Find a bill**, enter the machine name by hand. Use **Card
-taken on** to record which account received the payment when the venue has SumUp connected.
+For an ordinary Counter payment, enter the machine name by hand. Use **Card taken on** to record
+which account received the payment when the venue has SumUp connected.
 
 You can check these details in **Sales & takings** when you select a single day. **Other card
 machines** shows the current payment state and successful refunds, even if they changed later.
@@ -1673,9 +1673,9 @@ review, **Pay** or the same guest's share, wherever you chose the method, and ta
 **Other card machine**, if you edited the payment details, choose **Discard changes** to go back and
 keep the choices you made before choosing the method. On a bill already presented, **Cash** opens
 the same screen for the whole bill, and its one press takes the payment. **Back** there returns to
-the previous screen at once and takes nothing. In **Find a bill**, **Cash** or **Collect** on a
-bill still owed opens the same screen for what it still owes. **Back** or Escape returns at once and
-takes nothing. At the **Counter**, collecting an order whose receipt was already issued, **Cash**
+the previous screen at once and takes nothing. In **Find a bill**, **Pay** on a bill
+still owed opens **Pay** for what it still owes, with the same ways to pay as a bill already
+presented. **Back** there returns to the bill and takes nothing. At the **Counter**, collecting an order whose receipt was already issued, **Cash**
 opens the same screen for what the order still owes. **Back** or Escape returns to the order at once
 and takes nothing.
 
