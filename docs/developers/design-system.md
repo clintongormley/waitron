@@ -1822,7 +1822,10 @@ line. Where an open row is too narrow
 for both, the option's text and its `trailing` text each get at least half the width beside the
 gap, or all they need if less. In an open row both wrap, the `trailing` text's lines ending at the row's shared edge; where its share
 would break one of its words, each part gets at least its longest word instead, so the name wraps
-between its words first, unless the two longest words do not fit side by side. An open list
+between its words first, unless the two longest words do not fit side by side. Wherever the
+`trailing` text wraps, closed or open, it breaks between its parts (the pieces between ` · `
+separators) before inside one, and a separator shows only between two parts on the same line,
+never at a line's start or end; its text stays the `trailing` string. An open list
 grows past its field to fit its longest row, up to the window's width less 8 px a side, so only a row
 too long for the window shares its line that way.
 

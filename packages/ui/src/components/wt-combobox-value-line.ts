@@ -1,4 +1,5 @@
 import { type TemplateResult, css, html } from "lit";
+import { trailingParts } from "./wt-combobox-trailing.js";
 
 /** The closed field's line of a choice with trailing text: the name, then the trailing text. */
 export const valueLineStyles = css`
@@ -67,6 +68,6 @@ export function valueLine(value: TemplateResult, name: string, trailing: string,
   return html`<span class="value-line"
     ><span class="value-name"
       >${value}<span class="name-least" aria-hidden="true">${leastName(name)}</span></span
-    ><span id=${id} class="option-trailing">${trailing}</span></span
+    ><span id=${id} class="option-trailing">${trailingParts(trailing)}</span></span
   >`;
 }

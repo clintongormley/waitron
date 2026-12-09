@@ -12,7 +12,13 @@ import { delegatesFocusShadowRootOptions, dispatchWtChange, uniqueId } from "../
 import { CHEVRON_DOWN_PATH, CHECK_ICON_PATH } from "./wt-icon.js";
 import { PickedValues, pickedValuesStyles } from "./wt-combobox-picked-values.js";
 import { searchOptions } from "./wt-combobox-search.js";
-import { keepWordsWhole, tick, trailingStyles, widthOption } from "./wt-combobox-trailing.js";
+import {
+  keepWordsWhole,
+  tick,
+  trailingParts,
+  trailingStyles,
+  widthOption,
+} from "./wt-combobox-trailing.js";
 import { valueLine, valueLineStyles } from "./wt-combobox-value-line.js";
 import {
   cutThroughRow,
@@ -1207,7 +1213,7 @@ export class WtCombobox extends LitElement {
             : nothing
         }
         ${this.renderIcon(option, false)}
-        ${option.trailing ? html`<span class="option-line">${this.renderOptionText(option)}<span class="option-trailing">${option.trailing}</span></span>` : this.renderOptionText(option)}
+        ${option.trailing ? html`<span class="option-line">${this.renderOptionText(option)}<span class="option-trailing">${trailingParts(option.trailing, true)}</span></span>` : this.renderOptionText(option)}
         ${this.renderIcon(option, true)}
         ${this.multiple ? nothing : tick(selected, this.hasTrailing)}
       </li>

@@ -1,12 +1,39 @@
 import { css, html, nothing } from "lit";
 
+const SEPARATOR = " · ";
+
 /** An option's `trailing` text: muted after its label in the open row and on the closed field. */
 export const trailingStyles = css`
+  /* A line breaks only between parts, or inside a part wider than the line. A separator is drawn
+     in the gap between two parts, held by the part on the side the lines are aligned to, so where
+     no part follows on its line it falls outside the box and is clipped; the gap is about as wide
+     as " · " in the system font. */
   .option-trailing {
     flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.86em;
+    overflow-x: clip;
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
     font-weight: var(--wt-font-weight-medium);
+  }
+
+  .trailing-part {
+    position: relative;
+    min-width: 0;
+  }
+
+  .trailing-separator {
+    position: absolute;
+    inset-inline-end: 100%;
+    width: 0.86em;
+    text-align: center;
+  }
+
+  .trailing-separator.after {
+    inset-inline-end: auto;
+    inset-inline-start: 100%;
   }
 
   .trigger .option-trailing {
@@ -31,6 +58,7 @@ export const trailingStyles = css`
   }
 
   .option-line .option-trailing {
+    justify-content: flex-end;
     text-align: end;
     overflow-wrap: break-word;
   }
@@ -65,12 +93,31 @@ export const trailingStyles = css`
   }
 `;
 
+/** `trailing` text as its parts split at " · ", for an `.option-trailing` element; its text stays
+ * exactly `trailing`. Each separator is held by the part after it, or, where the lines are aligned
+ * to the end, by the part before it. */
+export function trailingParts(trailing: string, alignedToEnd = false) {
+  const parts = trailing.split(SEPARATOR);
+  const last = parts.length - 1;
+  return parts.map((part, index) => {
+    if (alignedToEnd)
+      return html`<span class="trailing-part"
+        >${part}${
+          index < last ? html`<span class="trailing-separator after">${SEPARATOR}</span>` : nothing
+        }</span
+      >`;
+    return html`<span class="trailing-part"
+      >${index > 0 ? html`<span class="trailing-separator">${SEPARATOR}</span>` : nothing}${part}</span
+    >`;
+  });
+}
+
 /** A hidden span the closed field reserves the width of: the option's closed text and its
  * `trailing` text together, spaced as the field draws them. */
 export function widthOption(text: string, trailing: string | undefined) {
   return html`<span class="width-option" aria-hidden="true"
     ><span>${text}</span>${
-      trailing ? html`<span class="option-trailing">${trailing}</span>` : nothing
+      trailing ? html`<span class="option-trailing">${trailingParts(trailing)}</span>` : nothing
     }</span
   >`;
 }
