@@ -1362,7 +1362,9 @@ describe("till-app: comping a stored counter order", () => {
     expect(counter(el).store.revision).toBe(5);
   });
 
-  it("puts focus on the Remove under a free dish's extra the dish's Discount… made free, the Discount… gone", async () => {
+  /** Retrieves wo-9 with its Croquetas free and their €1.00 Cheese extra charged; giving the
+   * Cheese away in the Croquetas' Discount sheet makes the whole dish free. */
+  async function freeDishWithCheese() {
     const held = heldOrder(4);
     const listed = listing(4);
     withCheese(held, listed);
@@ -1399,21 +1401,48 @@ describe("till-app: comping a stored counter order", () => {
         return { adjustmentIds: [], revision: 5, party: null };
       }),
     });
-    await userEvent.click(page.elementLocator(inBasket(el, '[data-comp-line="0"]')!));
-    await expect.poll(() => sheet(el)).not.toBeNull();
-    await chooseReason(el, "Complaint");
-    await tapSheet(el, '[data-discount-target="l-extra"]');
-    await press(el, await confirmSheet(el));
-    await flush(el, 8);
-    expect(saved).toBe(true);
-    expect(sheet(el)).toBeNull();
-    expect(inBasket(el, '[data-comp-dish~="l-1"]')).toBeNull();
     const remove = () =>
       [...basket(el).shadowRoot!.querySelectorAll("till-bill-discount-row")]
         .map((row) => row.shadowRoot!.querySelector('[data-discount-remove="d-extra-free"]'))
         .find((control) => control !== null) ?? null;
+    const giveCheeseAway = async () => {
+      await userEvent.click(page.elementLocator(inBasket(el, '[data-comp-line="0"]')!));
+      await expect.poll(() => sheet(el)).not.toBeNull();
+      await chooseReason(el, "Complaint");
+      await tapSheet(el, '[data-discount-target="l-extra"]');
+      await press(el, await confirmSheet(el));
+      await flush(el, 8);
+      expect(saved).toBe(true);
+      expect(sheet(el)).toBeNull();
+      expect(inBasket(el, '[data-comp-dish~="l-1"]')).toBeNull();
+    };
+    return { el, remove, giveCheeseAway };
+  }
+
+  it("puts focus on the Remove under a free dish's extra the dish's Discount… made free, the Discount… gone", async () => {
+    const { remove, giveCheeseAway } = await freeDishWithCheese();
+    await giveCheeseAway();
     await expect.poll(remove).not.toBeNull();
     await expect.poll(() => holds(remove()!, focused())).toBe(true);
+  });
+
+  it("leaves focus on a control the person moved to while the basket looked for that Remove", async () => {
+    const { el, remove, giveCheeseAway } = await freeDishWithCheese();
+    const discountBill = () => inBasket(el, "[data-discount-bill]")!;
+    const looked = basket(el).discountedControl.bind(basket(el));
+    const looking = vi
+      .spyOn(basket(el), "discountedControl")
+      .mockImplementation(async (given, row) => {
+        const control = await looked(given, row);
+        discountBill().focus();
+        return control;
+      });
+    await giveCheeseAway();
+    await expect.poll(() => looking.mock.settledResults.at(-1)?.type).toBe("fulfilled");
+    await expect.poll(remove).not.toBeNull();
+    await flush(el);
+    await frames();
+    expect(holds(discountBill(), focused())).toBe(true);
   });
 
   it("tells two Cheese extras of a dish apart in its Discount sheet by their prices, and sends each one's line", async () => {
