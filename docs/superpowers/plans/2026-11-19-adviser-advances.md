@@ -201,7 +201,8 @@ What each answer means for the build:
   correctives by differences and R2/R3 correctives (`dist/validate.js:950-960`, READ). So it
   applies to every invoice, not only tickets.
   _Removed 2026-12-09 (A1970): AEAT's test service accepted base 0.05 with VAT 0.00 at 10%. Owner:
-  "that sounds like a bad rule - remove that constraint", and on moving the cent, "drop the rule".
+  "that sounds like a bad rule - remove that constraint"; the watcher cleared removing D11 under that
+  answer (9 December 14:35).
   No cent moves, so example 6 files 0.05 + 0.00 with its deduction line at −27.27; only a base and
   VAT of opposite signs are still worked out from the gross (`deductAdvances`)._
 

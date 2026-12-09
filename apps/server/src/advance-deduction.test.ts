@@ -227,7 +227,7 @@ describe("deductAdvances — the rules", () => {
       ],
       [meal([["30.05", "10.00"]]), [advance("12", "30.00")]],
       [meal(times(7, "1.05", "10.00")), [advance("12", "3.00")]],
-      [meal([["30.05", "10.00"]]), [advance("12", "20.00"), advance("13", "10.00")]],
+      [meal(times(7, "1.05", "10.00")), [advance("12", "4.00"), advance("13", "3.34")]],
     ];
     for (const [given, advances] of cases) {
       const { priced, deductionLines } = deduct(given, advances);

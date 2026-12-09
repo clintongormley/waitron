@@ -212,17 +212,17 @@ const receiptPrinterId = () =>
   )[0]!.id;
 
 /** A receipt sold through core on a fresh bill with these lines, settlement and total, carrying
- * the receipt facts a till sale stores. */
+ * the receipt facts of a till sale made first. */
 async function soldThroughCore(
   lines: Parameters<typeof recordSale>[2]["lines"],
   settlement: Parameters<typeof recordSale>[2]["settlement"],
   total = "3.00",
 ): Promise<SaleId> {
+  const tillSale = await receipt();
   const billId = await tabWith(venue, "Small beer");
   const facts = venue.db.all<{ departmentId: string; tradingName: string; prints: number }>(
     sql`select receipt_department_id as departmentId, receipt_trading_name as tradingName,
-        receipt_prints_trading_name as prints from sales
-        where receipt_trading_name is not null limit 1`,
+        receipt_prints_trading_name as prints from sales where id = ${tillSale.saleId}`,
   )[0]!;
   return inTx(venue, async (tx) => {
     const { saleId } = await recordSale(tx, venue.backend, {

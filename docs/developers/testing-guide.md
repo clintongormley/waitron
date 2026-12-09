@@ -199,7 +199,7 @@ a real certificate; its code is kept off `main`, on the branch `feat/a1270-aeat-
 (the probe script and its test are on that branch only).
 `@waitron/verifactu` 0.2.1's fake compared with midnight UTC, so between 22:00 or 23:00
 and midnight UTC it refused a record dated today in Madrid that AEAT accepts. 0.3.0, which Waitron
-uses since 9 December 2026 (A1970), compares the invoice date with today's date in Madrid
+uses since A1970, compares the invoice date with today's date in Madrid
 (`madridDateNumber` in its `dist/testing/fake-aeat.js`;
 [waitron-io/verifactu#157](https://github.com/waitron-io/verifactu/pull/157)). The fixtures above
 keep their noon clocks.
@@ -3471,9 +3471,9 @@ click runs them after each listener.
 
 ## An offline-drain fixture advances the fake AEAT clock when it reconnects
 
-The library fake compares an invoice date, parsed at UTC midnight, with its `serverNow`.
-An invoice issued after local midnight can therefore look future-dated to a fake still on
-the previous UTC day. Keep the fake's clock consistent with the fixture's reconnect time.
+`@waitron/verifactu` 0.2.1's fake compared an invoice date, parsed at UTC midnight, with its
+`serverNow`, so an invoice issued after local midnight could look future-dated. 0.3.0 compares it
+with the date in Madrid. Keep the fake's clock consistent with the fixture's reconnect time.
 This describes the fake's check, not a measured AEAT server rule.
 
 Measured for A693 on 2026-10-15, Node v26.11.1 and Vitest 4.1.11: the offline-drain

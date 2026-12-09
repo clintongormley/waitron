@@ -340,7 +340,8 @@ the amount of the correction (0.00 on a Q37 replacement)._
 _2026-12-08 (A1950 PR 2a-i): a correction stating a rate the invoice was never sold at is restated like any
 other, and a dish added on a line naming no receipt row prints as a row of its own._
 _2026-12-09 (A1970): a rate left with no VAT on its base, or VAT on no base, is restated like any other, and a
-sale files such a rate as it works out, with no cent moved from base to VAT (owner: "drop the rule")._
+sale files such a rate as it works out, with no cent moved from base to VAT (owner, on the library's
+check: "that sounds like a bad rule - remove that constraint"; the watcher cleared dropping D11 under it)._
 _2026-12-03: A1642 PR 2c makes the **Invoices** page (Sales and tax) and its month download show a restatement as
 filed (its corrected total and VAT split, naming the version it replaces) and name the latest version on a
 correction by differences; the accountant sheet keeps the change and labels it a corrective by substitution._
