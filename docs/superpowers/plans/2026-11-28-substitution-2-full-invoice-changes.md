@@ -993,6 +993,10 @@ and FF/41. Give money back on either finds no payment to give back, as before. T
 - [ ] **Step 1:** add the guides' sentence above to both guides' Change customer paragraph; commit.
   Its tests are in Task 20b.
 
+_As built (2026-12-09, PR 8's review): both guides keep only "A deferred payment invoice can go to
+another customer too." The clause about the transfer was cut under `.claude/rules/ui.md`: the code
+does it by itself._
+
 ### Task 20a: core admits it and files the credit (P16–P19)
 
 **Files:**

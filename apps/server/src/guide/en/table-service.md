@@ -1737,8 +1737,7 @@ to be paid later** in that profile, under **Device profiles** on the dashboard.
 The receipt and the invoice ask the customer to pay by bank transfer, quoting the invoice
 number, and print your bank account. Without a bank account in **Venue settings → Business**
 ([how to set it](table-service.md#business-details)), they say only **Deferred payment**. If
-the customer later asks for a full invoice, make the receipt a full invoice from **Find a bill**:
-it asks for the transfer quoting the full invoice's number.
+the customer later asks for a full invoice, make the receipt a full invoice from **Find a bill**.
 
 In **Sales & takings** on the dashboard, select the trading days you want and choose **Download
 for accountant (XLSX)**. The deferred payments sheet lists the bills closed on those days.

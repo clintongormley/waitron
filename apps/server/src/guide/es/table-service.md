@@ -1852,7 +1852,7 @@ El ticket y la factura piden al cliente que pague por transferencia bancaria, co
 factura como referencia, e imprimen tu cuenta bancaria. Sin cuenta bancaria en **Ajustes del local →
 Negocio** ([cómo indicarla](table-service.md#business-details)), dicen solo **Pago aplazado**.
 Si el cliente pide después una factura completa, pasa el ticket a factura completa desde **Buscar
-cuenta**: pide la transferencia con el número de la factura completa como referencia.
+cuenta**.
 
 En **Ventas y recaudación** del panel, selecciona las jornadas que quieras y elige **Descargar
 para tu gestor (XLSX)**. La hoja de pagos aplazados recoge las cuentas cerradas en esas jornadas.
