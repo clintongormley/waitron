@@ -463,7 +463,7 @@ it("opens Admin before Cloud sign-in in Prepare and keeps the administrator afte
   expect(field("password").required).toBe(true);
   expect(field("pin").required).toBe(true);
   expect(screen("admin")!.shadowRoot!.querySelector("wt-form-actions")?.error).toContain(
-    es["admin.cloud_expired"],
+    "El servidor ya no conserva tus credenciales de administrador.",
   );
   for (const name of ["password", "pin"] as const)
     field(name).dispatchEvent(

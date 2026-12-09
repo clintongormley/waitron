@@ -13,7 +13,7 @@ export const shellEn = {
   "shell.problem_report.description_invalid":
     "Use up to 2,000 characters and remove unsupported characters.",
   "shell.problem_report.download": "Download report",
-  "shell.problem_report.download_failed": "Could not create the download. Try again.",
+  "shell.problem_report.download_failed": "Could not create the download.",
 
   "shell.first_setup.owner_required": "The box no longer lets this page carry this setup on.",
   "shell.first_setup.attempt_conflict": "Another setup attempt owns this venue.",
@@ -209,7 +209,7 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.problem_report.description_invalid":
     "Usa hasta 2000 caracteres y elimina los caracteres no admitidos.",
   "shell.problem_report.download": "Descargar informe",
-  "shell.problem_report.download_failed": "No se ha podido crear la descarga. Inténtalo de nuevo.",
+  "shell.problem_report.download_failed": "No se ha podido crear la descarga.",
 
   "shell.first_setup.owner_required":
     "El servidor ya no deja que esta página continúe esta configuración.",
@@ -420,7 +420,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.problem_report.description_invalid":
     "Fes servir un màxim de 2.000 caràcters i treu els caràcters no admesos.",
   "shell.problem_report.download": "Baixa l’informe",
-  "shell.problem_report.download_failed": "No s’ha pogut preparar la baixada. Torna-ho a provar.",
+  "shell.problem_report.download_failed": "No s’ha pogut preparar la baixada.",
 
   "shell.first_setup.owner_required":
     "El servidor ja no permet continuar la configuració des d’aquesta pàgina.",
@@ -622,8 +622,7 @@ export const shellValencia = {
   "shell.problem_report.warning":
     "La descripció pot identificar algú. No hi inclogues contrasenyes, dades de pagament ni informació personal.",
   "shell.problem_report.download": "Descarrega l’informe",
-  "shell.problem_report.download_failed":
-    "No s’ha pogut preparar la descàrrega. Torna-ho a provar.",
+  "shell.problem_report.download_failed": "No s’ha pogut preparar la descàrrega.",
   "shell.first_setup.owner_required":
     "El servidor ja no permet continuar la configuració des d’esta pàgina.",
   "shell.provisioning.first_setup_held":

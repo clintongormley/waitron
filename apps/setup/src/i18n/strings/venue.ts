@@ -228,25 +228,24 @@ export const venueEn = {
   "cert.passphrase_hint": "The passphrase set when exporting",
   "cert.show_passphrase": "Show certificate passphrase",
   "cert.hide_passphrase": "Hide certificate passphrase",
-  "cert.file_unreadable": "We couldn't read that file. Please choose the certificate file again.",
+  "cert.file_unreadable": "The certificate file could not be read.",
   "cert.refusal.passphrase_wrong": "The certificate passphrase is incorrect.",
   "cert.refusal.unreadable": "Choose a valid .pfx or .p12 certificate file.",
   "cert.refusal.too_large": "This file is too large to be a certificate.",
-  "cert.refusal.unavailable": "The box could not check this certificate. Try again.",
-  "cert.refusal.busy": "The box is checking another certificate. Try again in a moment.",
+  "cert.refusal.unavailable": "The box could not check this certificate.",
+  "cert.refusal.busy": "The box is checking another certificate.",
   "cert.checking": "Checking the certificate…",
   "venue.hint.certificate_tax_id": "This tax ID comes from your certificate.",
   "cert.refusal.setup_stopped":
-    "Setup stopped after the invoice series were made. No invoice was issued. Select Reconnect, then Start again. Start again clears this unfinished setup so you can enter it again.",
-  "cert.refusal.old_encryption": "Export the certificate again with modern encryption.",
-  "cert.refusal.no_private_key": "Export the certificate again, including its private key.",
-  "cert.refusal.expired": "This certificate has expired. Choose its replacement.",
-  "cert.refusal.invalid_tax_id":
-    "This certificate contains an invalid tax ID. Choose another certificate.",
-  "cert.refusal.not_yet_valid":
-    "This certificate is not valid yet. Check the date or choose another file.",
+    "Setup stopped after the invoice series were made. No invoice was issued.",
+  "cert.refusal.old_encryption":
+    "The box does not support the encryption used in this certificate file.",
+  "cert.refusal.no_private_key": "This certificate file has no usable private key.",
+  "cert.refusal.expired": "This certificate has expired.",
+  "cert.refusal.invalid_tax_id": "This certificate contains an invalid tax ID.",
+  "cert.refusal.not_yet_valid": "This certificate is not valid yet.",
   "cert.refusal.other_taxpayer":
-    "This certificate is for tax ID {certificateTaxId}, not the venue's {taxId}. Choose the certificate for {taxId}, or, if the venue's tax ID is wrong, select Back to enter the setup details again.",
+    "This certificate is for tax ID {certificateTaxId}, but the venue's tax ID is {taxId}.",
   "cert.guide": "Certificate help",
   "cert.back": "Back",
   "cert.next": "Next",
@@ -519,25 +518,22 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "cert.refusal.passphrase_wrong": "La contraseña del certificado es incorrecta.",
   "cert.refusal.unreadable": "Elige un archivo de certificado .pfx o .p12 válido.",
   "cert.refusal.too_large": "Este archivo es demasiado grande para ser un certificado.",
-  "cert.refusal.unavailable": "El servidor no pudo comprobar este certificado. Inténtalo de nuevo.",
-  "cert.refusal.busy":
-    "El servidor está comprobando otro certificado. Inténtalo de nuevo en un momento.",
+  "cert.refusal.unavailable": "El servidor no pudo comprobar este certificado.",
+  "cert.refusal.busy": "El servidor está comprobando otro certificado.",
   "cert.checking": "Comprobando el certificado…",
   "venue.hint.certificate_tax_id": "Este NIF procede de tu certificado.",
   "cert.refusal.setup_stopped":
-    "La configuración se detuvo después de crear las series de facturas. No se emitió ninguna factura. Pulsa Reconectar y después Empezar de nuevo. Empezar de nuevo borra esta configuración incompleta para que puedas introducirla otra vez.",
-  "cert.refusal.old_encryption": "Exporta el certificado de nuevo con un cifrado moderno.",
-  "cert.refusal.no_private_key": "Exporta el certificado de nuevo, incluida su clave privada.",
-  "cert.refusal.expired": "Este certificado ha caducado. Elige su sustituto.",
-  "cert.refusal.invalid_tax_id":
-    "Este certificado contiene un NIF no válido. Elige otro certificado.",
-  "cert.refusal.not_yet_valid":
-    "Este certificado aún no es válido. Revisa la fecha o elige otro archivo.",
+    "La configuración se detuvo después de crear las series de facturas. No se emitió ninguna factura.",
+  "cert.refusal.old_encryption": "El servidor no admite el cifrado de este archivo de certificado.",
+  "cert.refusal.no_private_key":
+    "Este archivo de certificado no contiene una clave privada utilizable.",
+  "cert.refusal.expired": "Este certificado ha caducado.",
+  "cert.refusal.invalid_tax_id": "Este certificado contiene un NIF no válido.",
+  "cert.refusal.not_yet_valid": "Este certificado aún no es válido.",
   "cert.refusal.other_taxpayer":
-    "Este certificado es del NIF {certificateTaxId}, no del {taxId} del local. Elige el certificado del {taxId} o, si el NIF del local es incorrecto, pulsa Volver para introducir de nuevo los datos.",
+    "Este certificado corresponde al NIF {certificateTaxId}, pero el NIF del local es {taxId}.",
   "cert.guide": "Ayuda con el certificado",
-  "cert.file_unreadable":
-    "No hemos podido leer ese archivo. Vuelve a elegir el archivo del certificado.",
+  "cert.file_unreadable": "No se ha podido leer el archivo del certificado.",
   "cert.back": "Volver",
   "cert.next": "Siguiente",
 
@@ -805,26 +801,24 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "cert.passphrase_hint": "La contrasenya que vas triar en exportar-lo",
   "cert.show_passphrase": "Mostra la contrasenya del certificat",
   "cert.hide_passphrase": "Amaga la contrasenya del certificat",
-  "cert.file_unreadable": "No s’ha pogut llegir el fitxer. Torna a triar el fitxer del certificat.",
+  "cert.file_unreadable": "No s’ha pogut llegir el fitxer del certificat.",
   "cert.refusal.passphrase_wrong": "La contrasenya del certificat és incorrecta.",
   "cert.refusal.unreadable": "Tria un fitxer de certificat .pfx o .p12 vàlid.",
   "cert.refusal.too_large": "El fitxer és massa gran per ser un certificat.",
-  "cert.refusal.unavailable": "El servidor no ha pogut comprovar el certificat. Torna-ho a provar.",
-  "cert.refusal.busy":
-    "El servidor està comprovant un altre certificat. Espera un moment i torna-ho a provar.",
+  "cert.refusal.unavailable": "El servidor no ha pogut comprovar el certificat.",
+  "cert.refusal.busy": "El servidor està comprovant un altre certificat.",
   "cert.checking": "S’està comprovant el certificat…",
   "venue.hint.certificate_tax_id": "El NIF prové del certificat.",
   "cert.refusal.setup_stopped":
-    "La configuració s’ha aturat després de crear les sèries de facturació. No s’ha emès cap factura. Tria «Torna a connectar» i després «Torna a començar». Aquesta opció esborra la configuració incompleta perquè puguis tornar a introduir les dades.",
-  "cert.refusal.old_encryption": "Torna a exportar el certificat amb un xifratge modern.",
-  "cert.refusal.no_private_key": "Torna a exportar el certificat amb la clau privada inclosa.",
-  "cert.refusal.expired": "El certificat ha caducat. Tria el certificat que el substitueix.",
-  "cert.refusal.invalid_tax_id":
-    "El certificat conté un NIF que no és vàlid. Tria un altre certificat.",
-  "cert.refusal.not_yet_valid":
-    "El certificat encara no és vàlid. Comprova la data o tria un altre fitxer.",
+    "La configuració s’ha aturat després de crear les sèries de facturació. No s’ha emès cap factura.",
+  "cert.refusal.old_encryption": "El servidor no admet el xifratge d’aquest fitxer de certificat.",
+  "cert.refusal.no_private_key":
+    "Aquest fitxer de certificat no conté cap clau privada que es pugui fer servir.",
+  "cert.refusal.expired": "El certificat ha caducat.",
+  "cert.refusal.invalid_tax_id": "El certificat conté un NIF que no és vàlid.",
+  "cert.refusal.not_yet_valid": "El certificat encara no és vàlid.",
   "cert.refusal.other_taxpayer":
-    "El certificat correspon al NIF {certificateTaxId} però el NIF del local és {taxId}. Tria el certificat corresponent al NIF {taxId}. Si el NIF del local és incorrecte, prem «Enrere» i torna a indicar les dades de configuració.",
+    "El certificat correspon al NIF {certificateTaxId}, però el NIF del local és {taxId}.",
   "cert.guide": "Ajuda amb el certificat",
   "cert.back": "Enrere",
   "cert.next": "Següent",
@@ -879,8 +873,8 @@ export const venueValencia = {
   "review.provision": "Activa este servidor",
   "cert.refusal.too_large": "El fitxer és massa gran per a ser un certificat.",
   "cert.refusal.setup_stopped":
-    "La configuració s’ha parat després de crear les sèries de facturació. No s’ha emés cap factura. Tria «Torna a connectar» i després «Torna a començar». Esta opció esborra la configuració incompleta perquè pugues tornar a introduir les dades.",
-  "cert.refusal.expired": "El certificat ha caducat. Tria el certificat que el substituïx.",
+    "La configuració s’ha parat després de crear les sèries de facturació. No s’ha emés cap factura.",
+  "cert.refusal.expired": "El certificat ha caducat.",
   "cert_help.heading": "Obtín el fitxer del certificat",
   "cert_help.windows.step1":
     "A la configuració de Chrome, ves a «Privadesa i seguretat», «Seguretat» i «Gestiona els certificats». Obri l’opció de gestió dels certificats importats des de Windows.",

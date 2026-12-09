@@ -313,7 +313,7 @@ describe("setup-cert-screen", () => {
       q(el, "[data-test=next]")!.click();
       await el.updateComplete;
       expect(events).toEqual([]);
-      expect(pfxError(el)!.textContent).toContain("couldn't read that file");
+      expect(pfxError(el)!.textContent).toBe("The certificate file could not be read.");
     } finally {
       globalThis.FileReader = RealFileReader;
       window.removeEventListener("unhandledrejection", onReject);
@@ -401,7 +401,7 @@ describe("setup-cert-screen form errors", () => {
     await chooseUnreadableFile(el);
     next(el).click();
     await el.updateComplete;
-    expect(pfxError(el)!.textContent).toContain("couldn't read that file");
+    expect(pfxError(el)!.textContent).toBe("The certificate file could not be read.");
     expect(await bottomOf(el)).toBe("");
     expect(next(el).hasAttribute("disabled")).toBe(true);
 
@@ -572,7 +572,7 @@ it("keeps a temporary certificate check refusal off the fields and allows Next a
     draft: { aeatCert: { pfxBase64: EXPECTED_BASE64, passphrase: "pw" } },
     refusal: { field: "body", reason: "unavailable" },
   });
-  expect(await bottomOf(el)).toBe("The box could not check this certificate. Try again.");
+  expect(await bottomOf(el)).toBe("The box could not check this certificate.");
   expect(pfxError(el)).toBeNull();
   expect(q(el, "[data-test=passphrase]")!.getAttribute("error") ?? "").toBe("");
   expect(q(el, "[data-test=next]")!.hasAttribute("disabled")).toBe(false);
