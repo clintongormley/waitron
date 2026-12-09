@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { readStateCopy } from "./read-state-strings.js";
 
-it.each(["ca-ES", "ca-ES-valencia"])("uses Catalan read labels for %s", (locale) => {
+it.each(["ca-ES", "ca-ES-valencia", "CA-ES"])("uses Catalan read labels for %s", (locale) => {
   expect(readStateCopy(locale)).toEqual({
     waiting: "Esperant el servidor…",
     retry: "Torna-ho a provar",
