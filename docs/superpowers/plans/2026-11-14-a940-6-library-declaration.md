@@ -13,6 +13,7 @@ open and nothing is built until it is answered. Lane A, 2026-11-14.
 > **2026-12-09:** 0.3.0 was published without a declaration (owner: "publish without a declaration,
 > like we did for 0.2.1"), and A1970 moved Waitron to it. The Waitron-side pull request below, with
 > its clause and its release check, waits for the first library release that carries one.
+> waitron-io/verifactu#177 took Task 2's release steps out; that release must put them back.
 
 **What someone can do when it lands.** Anyone who installs a release of `@waitron/verifactu` from
 npm finds that release's declaración responsable (the producer's signed-off statement that the
