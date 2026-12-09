@@ -146,7 +146,7 @@ it("offers distinct Issued and Operation preset menus before showing custom date
   const subject = table(el);
   await subject.updateComplete;
   const filters = subject.shadowRoot!.querySelector(".filters-trigger")!;
-  const issuedBox = issued.getBoundingClientRect();
+  const issuedBox = issued.shadowRoot!.querySelector("wt-row-actions")!.getBoundingClientRect();
   expect(issuedBox.width).toBeGreaterThan(0);
   expect(issuedBox.right).toBeLessThan(filters.getBoundingClientRect().left);
   await setFiltersOpen(el, true);

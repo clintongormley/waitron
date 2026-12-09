@@ -61,8 +61,8 @@ const money = (value: string) => formatMoney(value, currentLocale());
 const PANEL_FIELDS = ["status", "credited", "staff", "table"] as const;
 const FIELD_OF: Record<string, { control: string; message: StringKey }> = {
   status: { control: "status", message: "orders.refused.status" },
-  from: { control: "from", message: "orders.refused.date" },
-  to: { control: "to", message: "orders.refused.date" },
+  from: { control: "from", message: "tax_office.refused.date" },
+  to: { control: "to", message: "tax_office.refused.date" },
   range: { control: "to", message: "reports.range_backwards" },
   anyDate: { control: "anyDate", message: "orders.refused.any_date" },
   credited: { control: "credited", message: "orders.refused.credited" },

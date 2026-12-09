@@ -27,6 +27,17 @@ export class WtDateRangeFilter extends LitElement {
         display: block;
         min-inline-size: 0;
       }
+      :host([slot="toolbar-date"]) {
+        display: contents;
+      }
+      :host([slot="toolbar-date"]) .date-fields {
+        flex: 0 0 100%;
+        min-inline-size: 0;
+        order: 1;
+      }
+      :host([slot="toolbar-date"]) .dates {
+        margin-block-start: 0;
+      }
       .chips {
         display: flex;
         flex-wrap: wrap;
@@ -131,8 +142,10 @@ export class WtDateRangeFilter extends LitElement {
       </div>
       ${
         this.chosen === "custom" && this.from && this.to
-          ? html`<div class="dates">${this.#field(this.from)}${this.#field(this.to)}</div>
-              <slot name="error"></slot>`
+          ? html`<div class="date-fields">
+              <div class="dates">${this.#field(this.from)}${this.#field(this.to)}</div>
+              <slot name="error"></slot>
+            </div>`
           : nothing
       }`;
   }

@@ -282,13 +282,23 @@ describe("dashboard Orders", () => {
     },
   );
 
-  it("keeps the date chip in place when custom fields open below it", async () => {
+  it.each([390, 1280])("keeps Filters beside the date chip at %i px", async (width) => {
+    const viewport = [innerWidth, innerHeight] as const;
+    await page.viewport(width, 800);
+    onTestFinished(() => page.viewport(...viewport));
     const { el } = await loaded();
     const trigger = page.getByRole("button", { name: /^Opened:/ });
     const before = trigger.element().getBoundingClientRect();
     await openCustomDates(el);
     const after = trigger.element().getBoundingClientRect();
     const from = dateFilterField(el, "from").getBoundingClientRect();
+    const filters = page.getByRole("button", { name: "Filters", exact: true });
+    const filterBox = filters.element().getBoundingClientRect();
+    const search = el.shadowRoot!.querySelector("wt-input[name=q]")!.getBoundingClientRect();
+    expect(filterBox.top).toBeCloseTo(after.top);
+    expect(filterBox.left).toBeGreaterThan(after.right);
+    if (width === 390) expect(search.top).toBeGreaterThan(from.bottom);
+    else expect(search.top).toBeCloseTo(after.top);
     expect(after.top).toBeCloseTo(before.top);
     expect(after.left).toBeCloseTo(before.left);
     expect(from.top).toBeGreaterThan(after.bottom);
@@ -663,7 +673,7 @@ describe("dashboard Orders", () => {
     await vi.waitFor(() => expect(dateFilterField(el, "to").error).toBe(""));
   });
 
-  it.each(["en-GB", "es-ES"])(
+  it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])(
     "keeps the full search hint visible on a phone in %s",
     async (locale) => {
       const viewport = [innerWidth, innerHeight] as const;
@@ -671,6 +681,7 @@ describe("dashboard Orders", () => {
       try {
         setLocale(locale);
         const { el } = await loaded();
+        el.style.marginInline = "12px";
         const field = el.shadowRoot!.querySelector("wt-input[name=q]")!;
         const input = field.shadowRoot!.querySelector("input")!;
         await document.fonts.ready;
@@ -1034,7 +1045,7 @@ describe("dashboard Orders", () => {
     const field = root.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=table]")!;
     await vi.waitFor(() => expect(field.error).toContain("100"));
     const refusal = page.elementLocator(table.shadowRoot!.querySelector(".message[role=alert]")!);
-    await expect.element(refusal, { timeout: 2000 }).toHaveTextContent(t("orders.refused.table"));
+    await expect.element(refusal).toHaveTextContent(/^The table name is longer than 100/);
     await page.getByRole("button", { name: "Filters", exact: true }).click({ timeout: 2000 });
     await expect.element(page.elementLocator(field), { timeout: 2000 }).toBeVisible();
     await page.getByRole("button", { name: "Close filters" }).click({ timeout: 2000 });

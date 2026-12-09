@@ -1079,9 +1079,10 @@ rows' leading side; narrower, it opens as a full-screen popover, with Tab kept i
 breakpoint is fixed: [Filters sizing decision and test](../backlog/menu.md#filters-keeps-a-fixed-breakpoint).
 A press outside does not close it: its Close button, Escape inside it, or the Filters button do, and
 the first two return focus to the button.
-Put the `wt-date-range-filter` that filters this table in `toolbar-date`. Toolbar controls follow
-their markup order at every width: `toolbar-date`, Filters, `toolbar-start`, Expand all,
-`toolbar-end`, search, then Customise. Put a screen-owned search field in `toolbar-search` to fill
+Put the `wt-date-range-filter` that filters this table in `toolbar-date`. The date chip leads the
+toolbar, followed by Filters, `toolbar-start`, Expand all, `toolbar-end`, Search and Customise.
+Custom date fields open on their own row below the chip and Filters. At stacked-search widths,
+that row sits above Search and Customise. Put a screen-owned search field in `toolbar-search` to fill
 the available width like the built-in Search. The table groups Search and Customise at 640 px or less (`STACKED_SEARCH_WIDTH`). When the narrow
 toolbar offers Filters, the built-in Search shares its line with Filters and Customise wherever
 they fit. A slotted Search shares the Filters line when there is no column chooser. When a table

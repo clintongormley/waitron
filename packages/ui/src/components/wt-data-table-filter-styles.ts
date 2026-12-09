@@ -109,6 +109,10 @@ export const tableFilterStyles = css`
     }
   }
 
+  .table-toolbar {
+    reading-flow: flex-visual;
+  }
+
   .table-search-end {
     --compact-search-basis: calc(var(--wt-tap-min) * 3);
     display: flex;
@@ -136,6 +140,7 @@ export const tableFilterStyles = css`
 
   :host([stacked-search]) .table-search-end[data-search] {
     flex-basis: 100%;
+    order: 2;
   }
 
   :host([stacked-search])
