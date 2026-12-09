@@ -413,7 +413,6 @@ export interface TaxOfficeQuery {
   operationFrom?: string;
   operationTo?: string;
   kind?: TaxOfficeKind;
-  saleId?: string;
   after?: TaxOfficeCursor;
 }
 /** `period` is the server's own token: `01`..`12` for a month, `1T`..`4T` for a quarter. */

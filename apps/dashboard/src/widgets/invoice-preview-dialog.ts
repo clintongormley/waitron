@@ -16,7 +16,7 @@ import { startFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.j
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { DashboardApi } from "../api/client.js";
 import type { OrderRowDto } from "../api/orders-api.js";
-import type { TaxOfficeInvoiceDto, TaxOfficeInvoicePreview } from "../api/reporting-api.js";
+import type { TaxOfficeInvoicePreview } from "../api/reporting-api.js";
 import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { invoicePreviewPages, invoicePreviewPageStyles } from "./invoice-preview-pages.js";
@@ -38,8 +38,9 @@ export class InvoicePreviewDialog extends LitElement {
   ];
 
   @property({ attribute: false }) api!: DashboardApi;
-  @property({ attribute: false }) invoice: Pick<TaxOfficeInvoiceDto, "id" | "number"> | null = null;
-  @property({ attribute: false }) opener: HTMLElement | null = null;
+  @property({ attribute: false }) invoiceId: string | null = null;
+  @property({ attribute: false }) invoiceNumber?: string;
+  @property({ attribute: false }) opener?: () => HTMLElement | null;
 
   @state() private preview: TaxOfficeInvoicePreview | null = null;
   @state() private readView: FirstReadView | { failed: string } = "quiet";
@@ -52,9 +53,9 @@ export class InvoicePreviewDialog extends LitElement {
   #read?: ReturnType<typeof startFirstRead<TaxOfficeInvoicePreview>>;
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if (!changed.has("invoice")) return;
+    if (!changed.has("invoiceId")) return;
     this.#reset();
-    if (this.invoice !== null) this.#load(this.invoice.id);
+    if (this.invoiceId !== null) this.#load(this.invoiceId);
   }
 
   override disconnectedCallback(): void {
@@ -93,25 +94,32 @@ export class InvoicePreviewDialog extends LitElement {
       },
       (error: unknown) => {
         if (this.#read !== read) return;
-        this.readView = { failed: codeMessage(codeOf(error), currentLocale(), paramsOf(error)) };
+        const code = codeOf(error);
+        if (code === "invoice_delivery.not_found") {
+          this.dispatchEvent(new CustomEvent("invoice-preview-unavailable", { detail: id }));
+        } else {
+          this.readView = { failed: codeMessage(code, currentLocale(), paramsOf(error)) };
+        }
       },
     );
   }
 
   #close(): void {
+    if (this.invoiceId === null) return;
     this.#reset();
-    this.dispatchEvent(new CustomEvent("invoice-preview-close"));
+    this.dispatchEvent(new CustomEvent("invoice-preview-close", { detail: this.invoiceId }));
   }
 
   async #download(): Promise<void> {
-    const invoice = this.invoice;
+    const id = this.invoiceId;
+    const number = this.preview?.invoiceNumber ?? this.invoiceNumber;
     const opening = this.#opening;
-    if (invoice === null || this.downloading) return;
+    if (id === null || number === undefined || this.downloading) return;
     this.downloading = true;
     this.downloadError = "";
     try {
-      const file = await this.api.downloadTaxOfficeInvoicePdf(invoice.id);
-      saveFile(file, pdfFileName(invoice.number));
+      const file = await this.api.downloadTaxOfficeInvoicePdf(id);
+      saveFile(file, pdfFileName(number));
     } catch (error) {
       if (this.#opening === opening)
         this.downloadError = codeMessage(codeOf(error), currentLocale(), paramsOf(error));
@@ -121,8 +129,9 @@ export class InvoicePreviewDialog extends LitElement {
   }
 
   override render() {
-    const invoice = this.invoice;
+    const id = this.invoiceId;
     const preview = this.preview;
+    const number = preview?.invoiceNumber ?? this.invoiceNumber;
     const order = preview?.order;
     const ticket =
       preview?.kind === "ticket"
@@ -135,10 +144,10 @@ export class InvoicePreviewDialog extends LitElement {
     const copy = readStateCopy(currentLocale());
     return html`<wt-modal
         size="standard"
-        .open=${invoice !== null}
-        heading=${preview?.invoiceNumber ?? invoice?.number ?? ""}
+        .open=${id !== null}
+        heading=${number ?? t("orders.print_document.invoice")}
         fixed-heading
-        .opener=${this.opener}
+        .opener=${this.opener?.() ?? null}
         @wt-close=${this.#close}
       >
         ${
@@ -150,9 +159,9 @@ export class InvoicePreviewDialog extends LitElement {
         }
         ${this.readView === "placeholder" ? listReadShapes() : nothing}
         ${
-          this.readView === "quiet" || invoice === null
+          this.readView === "quiet" || id === null
             ? nothing
-            : firstReadNotice(this.readView, copy, () => this.#load(invoice.id), true)
+            : firstReadNotice(this.readView, copy, () => this.#load(id), true)
         }
         <wt-form-actions slot="footer" .error=${this.downloadError}>
           <wt-button
@@ -180,6 +189,7 @@ export class InvoicePreviewDialog extends LitElement {
             variant="primary"
             data-test="preview-download"
             ?loading=${this.downloading}
+            ?disabled=${number === undefined}
             @click=${() => void this.#download()}
             >${t("orders.download_pdf")}</wt-button
           >

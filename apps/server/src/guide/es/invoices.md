@@ -21,10 +21,11 @@ En **Emitida**, ves cuándo se emitió la factura en la zona horaria del local, 
 **Hoy 21:30**. Una factura anulada sigue en la lista, marcada con la fecha de anulación,
 como **Ayer**.
 
-Elige la fila de una factura para ver sus páginas. Elige **Descargar PDF** para guardar
-una copia, o **Imprimir…** si la ventana ofrece esa opción. Una factura emitida a partir de un
-ticket muestra el número de ese ticket. Si la lista termina con **Mostrar más facturas**,
-elígelo para ver el resto.
+Elige la fila de una factura para ver sus páginas. Haz clic con Ctrl (Cmd en Mac) para abrir la vista
+previa en otra pestaña. Puedes copiar esa dirección para abrir la misma factura más tarde. Elige
+**Descargar PDF** para guardar una copia o **Imprimir…** si la ventana ofrece esa opción. Una
+factura emitida a partir de un ticket muestra el número de ese ticket. Si la lista termina con
+**Mostrar más facturas**, elígelo para ver el resto.
 
 Para entregar un mes entero, elige **Descargar** encima de la lista. El botón indica el mes de la primera fecha del
 intervalo de **Emisión**. El servidor prepara un archivo con una copia de cada factura emitida
