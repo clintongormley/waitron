@@ -34,7 +34,7 @@ import type { LateSendConfirmation } from "./late-send.js";
 import { captureSentLineNutrition } from "./line-nutrition.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { type OrderPreviewItem, readOrderPreviewItems } from "./order-preview.js";
-import { type OrderStateCounts, readOrderStateCounts } from "./order-state-counts.js";
+import { type OrderStateCounts, readOrderProgress } from "./order-state-counts.js";
 import {
   runServiceCommand,
   ensureFamilyBill,
@@ -540,6 +540,7 @@ export interface CounterWaitingOrder {
   openedAt: string;
   settledAt: string | null;
   readyAt: string | null;
+  sentAt: string | null;
   /** When it was handed over; set on a placed order handed over before payment. */
   collectedAt: string | null;
   /** What collecting a placed order charges: the sale already issued for it, net of its credit
@@ -647,7 +648,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
       tx,
       rows.map((row) => row.id),
     );
-    const counts = await readOrderStateCounts(
+    const progress = await readOrderProgress(
       tx,
       rows.map((row) => row.id),
     );
@@ -668,9 +669,10 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         Boolean(row.fired) &&
         row.collectedAt === null &&
         (!placed || paysAfterSending(modes.get(row.id)));
+      const { counts, sentAt } = progress.get(row.id)!;
       waiting.push({
         items: items.get(row.id)!,
-        counts: counts.get(row.id)!,
+        counts,
         id: row.id,
         orderNumber: row.orderNumber,
         label: place.billName,
@@ -683,6 +685,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         openedAt: row.openedAt,
         settledAt: row.settledAt,
         readyAt: row.readyAt,
+        sentAt,
         collectedAt: row.collectedAt,
         total: sale?.amountDue ?? rawCentsToDecimal(row.total),
         canHandOver: eligible,

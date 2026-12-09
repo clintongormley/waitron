@@ -1,4 +1,10 @@
-import { withTransaction, products, workingOrderLines, workingOrders } from "@waitron/db";
+import {
+  withTransaction,
+  products,
+  ticketItems,
+  workingOrderLines,
+  workingOrders,
+} from "@waitron/db";
 import { createProduct, updateProduct } from "@waitron/menu";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
@@ -103,6 +109,8 @@ describe("listHeldOrders", () => {
         billNumber: null,
         billName: null,
         openedAt: a.openedAt,
+        sentAt: null,
+        readyAt: null,
         signals: [],
         zoneId,
       },
@@ -120,6 +128,8 @@ describe("listHeldOrders", () => {
         billNumber: null,
         billName: null,
         openedAt: b.openedAt,
+        sentAt: null,
+        readyAt: null,
         signals: [],
         zoneId,
       },
@@ -149,6 +159,39 @@ describe("listHeldOrders", () => {
     const row = (await listHeldOrders({ db })).find((order) => order.id === tabId)!;
     expect(row.counts).toEqual({ ordered: 4, unsent: 0, held: 2, waiting: 1, ready: 1 });
     expect(row).not.toHaveProperty("itemCount");
+  });
+
+  it("reports when the last dish became ready on an open bill with sent dishes", async () => {
+    const { cfg } = await setupVenue();
+    const readyAt = "2026-12-09T12:08:00.000Z";
+    const sentAt = "2026-12-09T12:00:00.000Z";
+    const tabId = await withTransaction(db, async (tx) => {
+      await createStation(tx, { name: "Kitchen", isDefault: true });
+      const first = await makeProduct(tx, {});
+      const second = await makeProduct(tx, {});
+      const { tabId } = await openPartyTab(tx, cfg, { tableId: await makeTable(tx) });
+      await addRound(tx, cfg, tabId, [line(first), line(second)]);
+      await tx
+        .update(workingOrderLines)
+        .set({ sentAt })
+        .where(eq(workingOrderLines.workingOrderId, tabId));
+      const items = await courseItemsFor(tx, tabId);
+      for (const [product, at] of [
+        [first, readyAt],
+        [second, "2026-12-09T12:04:00.000Z"],
+      ] as const) {
+        const { id } = byLine(items, product);
+        await advanceTicketItem(tx, id, "preparing");
+        await advanceTicketItem(tx, id, "ready");
+        await tx.update(ticketItems).set({ readyAt: at }).where(eq(ticketItems.id, id));
+      }
+      return tabId;
+    });
+
+    expect((await listHeldOrders({ db })).find(({ id }) => id === tabId)).toMatchObject({
+      sentAt,
+      readyAt,
+    });
   });
 
   it("reads every order's counts in the same statements for three orders as for one", async () => {
