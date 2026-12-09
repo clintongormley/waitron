@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { literal } from "lit/static-html.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
@@ -9,7 +10,7 @@ import type { AdjustTarget, AdjustmentChoice } from "../state/adjust-target.js";
 import { cancelStopLines, refusalStep, type RefusalStep } from "../state/discount-answers.js";
 import type { DiscountPreviewDetail } from "./discount-sheet.js";
 import { voidReasons } from "./reason-picker.js";
-import { fewWordsStep, fewWordsStyles, reasonStep } from "./reason-steps.js";
+import { fewWordsStep, fewWordsStyles, goStep, goStyles, reasonStep } from "./reason-steps.js";
 
 type Step = "reasons" | "few-words" | "stop";
 
@@ -24,19 +25,11 @@ export class TillExtraCancelSheet extends LitElement {
   static override styles = [
     baseStyles,
     fewWordsStyles,
+    goStyles,
     css`
       p {
         margin: 0;
         overflow-wrap: anywhere;
-      }
-      [data-cancel-fact] {
-        color: var(--wt-color-text-muted);
-      }
-      .go {
-        padding: var(--wt-space-1) var(--wt-menu-row-padding-start) 0;
-      }
-      .go wt-button {
-        display: block;
       }
     `,
   ];
@@ -144,18 +137,18 @@ export class TillExtraCancelSheet extends LitElement {
   }
 
   #stopStep() {
-    const facts = cancelStopLines(this.#asked!, this.preview!, this.received);
-    return html`${facts.map((line) => html`<p data-sheet-message data-cancel-fact>${line}</p>`)}
-      <div class="go" data-sheet-keep>
-        <wt-button
-          data-cancel-confirm
-          variant="danger"
-          size="lg"
-          .loading=${this.busy}
-          @click=${() => this.#confirm()}
-          >${this.#cancelWords()}</wt-button
-        >
-      </div>`;
+    return goStep({
+      facts: cancelStopLines(this.#asked!, this.preview!, this.received),
+      mark: literal`data-cancel-fact`,
+      button: html`<wt-button
+        data-cancel-confirm
+        variant="danger"
+        size="lg"
+        .loading=${this.busy}
+        @click=${() => this.#confirm()}
+        >${this.#cancelWords()}</wt-button
+      >`,
+    });
   }
 
   override render() {
