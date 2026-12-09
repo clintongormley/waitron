@@ -408,7 +408,7 @@ Unless an example names the document it starts from, it starts from one ticket, 
     1. S/96, F2, issued 25 March, date of operation 19 March: −€90.00 (base −€81.82, VAT −€8.18), the credit. Its printed copy and its A4 copy both list the dishes at −€120.00 and the payment-on-account line at +€30.00.
     2. F/14, F1, issued 25 March, date of operation 19 March, to the company: €90.00 (base €81.82, VAT €8.18). Its printed copy gives prices without VAT, under «Precios sin IVA»: the dishes at €109.09 and «Pago a cuenta n.º S/90», with S/90's date, at −€27.27, coming to €90.00. Its A4 copy gives each line its base, rate and total: the dishes €109.09, 10 %, €120.00; the payment on account −€27.27, 10 %, −€30.00.
 
-    The payment on account stays S/90's, and S/95 keeps the bill's money; wherever staff see which document took the payment off, they see F/14. Money given back on the bill afterwards goes on F/14, as an R1 whose lines are dishes only, and is paid from the money S/95 holds; S/95 itself, once credited, can no longer be corrected. A refund of S/90's payment is refused while S/95 still holds money an R1 of F/14 could give back. Where taking off S/90's own figures would have left the bill's record with a VAT of 0.00 or of the opposite sign, and the bill worked out what was left on its own (question 12's rounding point), the payment-on-account line's base on both of F/14's copies can differ from S/90's own: a €30.05 meal less a €30.00 payment prints a base of −€27.28, against S/90's €27.27.
+    The payment on account stays S/90's, and S/95 keeps the bill's money; wherever staff see which document took the payment off, they see F/14. Money given back on the bill afterwards goes on F/14, as an R1 whose lines are dishes only, and is paid from the money S/95 holds; S/95 itself, once credited, can no longer be corrected. A refund of S/90's payment is refused while S/95 still holds money an R1 of F/14 could give back. Where taking off S/90's own figures would have left the bill's record with a VAT of the opposite sign to its base, and the bill worked out what was left on its own (question 12's rounding point), the payment-on-account line's base on both of F/14's copies can differ from S/90's own: seven dishes at €1.05 less a €7.34 payment print a base of −€6.64, against S/90's €6.67.
   - A ticket closed as a deferred payment (added 4 December). On 30 November a driver from Acme SL takes a beer and two portions of chips at the counter, €9.00 (base €8.18, VAT €0.82), and the bill is closed as a deferred payment: S/123, F2, whose paper asks for a bank transfer quoting S/123. On 2 December Acme asks for a full invoice before it pays:
     1. S/140, F2, issued 2 December, date of operation 30 November: −€9.00 (base −€8.18, VAT −€0.82), the credit. Its paper says nothing about payment.
     2. F/15, F1, issued 2 December, date of operation 30 November, to Acme SL (NIF B12345674): €9.00 (base €8.18, VAT €0.82). Its paper asks for the transfer quoting F/15.
@@ -748,7 +748,7 @@ Salvo que un ejemplo indique el documento del que parte, parte de un mismo tique
     1. S/96, F2, expedida el 25 de marzo, fecha de operación 19 de marzo: −90,00 € (base −81,82 €, cuota −8,18 €), el abono. Su copia impresa y su copia en A4 recogen los platos por −120,00 € y la línea del pago a cuenta por +30,00 €.
     2. F/14, F1, expedida el 25 de marzo, fecha de operación 19 de marzo, a la empresa: 90,00 € (base 81,82 €, cuota 8,18 €). Su copia impresa da los precios sin IVA, bajo «Precios sin IVA»: los platos por 109,09 € y «Pago a cuenta n.º S/90», con la fecha de S/90, por −27,27 €, y termina en 90,00 €. Su copia en A4 da en cada línea la base, el tipo y el total: los platos 109,09 €, 10 %, 120,00 €; el pago a cuenta −27,27 €, 10 %, −30,00 €.
 
-    El pago a cuenta sigue siendo de S/90, y S/95 conserva el dinero de la cuenta; dondequiera que el personal vea qué documento descontó el pago, ve F/14. El dinero que se devuelva después sobre la cuenta va sobre F/14, con una R1 cuyas líneas son solo platos, y sale del dinero que conserva S/95; S/95, una vez abonado, ya no se puede rectificar. Se rechaza devolver el pago de S/90 mientras S/95 tenga dinero que una R1 de F/14 pueda devolver. Cuando descontar las cifras propias de S/90 habría dejado en el registro de la cuenta una cuota de 0,00 € o de signo contrario, y la cuenta calculó lo restante por sí sola (el punto sobre el redondeo de la pregunta 12), la base de la línea del pago a cuenta en las dos copias de F/14 puede apartarse de la de S/90: una comida de 30,05 € menos un pago de 30,00 € muestra una base de −27,28 €, frente a los 27,27 € de S/90.
+    El pago a cuenta sigue siendo de S/90, y S/95 conserva el dinero de la cuenta; dondequiera que el personal vea qué documento descontó el pago, ve F/14. El dinero que se devuelva después sobre la cuenta va sobre F/14, con una R1 cuyas líneas son solo platos, y sale del dinero que conserva S/95; S/95, una vez abonado, ya no se puede rectificar. Se rechaza devolver el pago de S/90 mientras S/95 tenga dinero que una R1 de F/14 pueda devolver. Cuando descontar las cifras propias de S/90 habría dejado en el registro de la cuenta una cuota de signo contrario a la base, y la cuenta calculó lo restante por sí sola (el punto sobre el redondeo de la pregunta 12), la base de la línea del pago a cuenta en las dos copias de F/14 puede apartarse de la de S/90: siete platos a 1,05 € menos un pago de 7,34 € muestran una base de −6,64 €, frente a los 6,67 € de S/90.
   - Un tique cerrado como pago aplazado (añadido el 4 de diciembre). El 30 de noviembre un repartidor de Acme SL toma una cerveza y dos raciones de patatas en el mostrador, 9,00 € (base 8,18 €, cuota 0,82 €), y la cuenta se cierra como pago aplazado: S/123, F2, cuyo papel pide una transferencia con S/123 como referencia. El 2 de diciembre Acme pide una factura completa antes de pagar:
     1. S/140, F2, expedida el 2 de diciembre, fecha de operación 30 de noviembre: −9,00 € (base −8,18 €, cuota −0,82 €), el abono. Su papel no dice nada del pago.
     2. F/15, F1, expedida el 2 de diciembre, fecha de operación 30 de noviembre, a Acme SL (NIF B12345674): 9,00 € (base 8,18 €, cuota 0,82 €). Su papel pide la transferencia con F/15 como referencia.
@@ -1028,8 +1028,9 @@ the owner's decision D8 of 28 November ([design](../superpowers/specs/2026-11-28
 [the plan](../superpowers/plans/2026-11-28-full-invoice-for-a-receipt.md)) is lane A's, cleared by
 the watcher (lane A `questions.md`, "WATCHER 2026-12-02 16:01"), not the owner's. The printed
 figures of S/96 and F/14 are those `apps/server/src/advance-full-invoice.test.ts` prints; the
-−27.28 base of the €30.05 meal is the stored base `packages/core/src/record-reissue.test.ts`
-repeats on F/14; no test prints it.
+−6.64 base of the seven dishes is the base `apps/server/src/receipt-advances.test.ts` reads on the
+bill's ticket (until 9 December the example was −27.28, for a €30.05 meal);
+`packages/core/src/record-reissue.test.ts` checks that F/14 repeats such a base; no test prints it.
 Copy it into the shared Google Doc before sending.
 
 Question 18, in both parts, was added on 5 December from the watcher's request of 4 December
@@ -1048,3 +1049,10 @@ began correcting tickets by substitution. Its test-service answers are from veri
 [the plan](../superpowers/plans/2026-11-28-substitution-1-correctives.md)); the run for its line on a replaced ticket
 is verifactu live run [47515572009](https://github.com/waitron-io/verifactu/actions/runs/47515572009) (case J, verifactu #168).
 Copy it into the shared Google Doc before sending.
+
+Question 12's rounding point and question 15's points on a correction by differences and on a full
+invoice for a ticket that took an advance off were changed in both parts on 9 December, when A1970
+stopped moving a cent from base to VAT (owner: "drop the rule"). AEAT's test service accepted a base
+of 0.05 with a VAT of 0.00 at 10% in verifactu run
+[48279123349](https://github.com/waitron-io/verifactu/actions/runs/48279123349) (case D). Copy it into
+the shared Google Doc before sending.
