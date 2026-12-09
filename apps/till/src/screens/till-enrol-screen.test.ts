@@ -36,7 +36,7 @@ function query(el: TillEnrolScreen, selector: string): HTMLElement | null {
 }
 
 function bottomMessage(el: TillEnrolScreen): string {
-  return (query(el, "wt-form-actions") as HTMLElement & { error: string }).error;
+  return query(el, "[data-error]")?.textContent?.trim() ?? "";
 }
 
 function submitButton(el: TillEnrolScreen): HTMLElement & { disabled: boolean } {
@@ -75,7 +75,7 @@ it("shows a plain Devices path before asking and names the device beside the pai
     expect(guidance()).toBeNull();
     await knock(el);
     expect(query(el, ".device-name")?.textContent).toBe("Front counter");
-    expect(query(el, "h1")?.textContent).toBe("Waiting to be paired");
+    expect(query(el, "h1")?.textContent?.trim()).toBe("Waiting to be paired");
     expect(query(el, ".hint")?.textContent).toContain("press Pair next to Front counter");
     expect(query(el, "[data-number]")?.textContent?.trim()).toBe("47");
     expect(guidance()).toBeNull();
@@ -85,7 +85,7 @@ it("shows a plain Devices path before asking and names the device beside the pai
   }
 });
 
-it("centres the width-constrained enrolment form", async () => {
+it("centres the enrolment form and gives Ask to pair its full width", async () => {
   const { el, host } = await mountWidget<TillEnrolScreen>("till-enrol-screen", {
     api: stubApi(),
   });
@@ -94,6 +94,13 @@ it("centres the width-constrained enrolment form", async () => {
   const screen = el.shadowRoot!.querySelector<HTMLElement>(".screen")!;
   const screenBounds = screen.getBoundingClientRect();
   const hostBounds = host.getBoundingClientRect();
+  const heading = query(el, "h1")!;
+  const field = query(el, "[data-name]")!.getBoundingClientRect();
+  const button = submitButton(el).shadowRoot!.querySelector("button")!.getBoundingClientRect();
+  expect(getComputedStyle(heading).fontSize).toBe("22px");
+  expect(button.x).toBe(field.x);
+  expect(button.width).toBe(field.width);
+  expect(button.height).toBe(52);
   expect(screenBounds.left - hostBounds.left).toBeCloseTo(hostBounds.right - screenBounds.right, 0);
 });
 
@@ -472,10 +479,15 @@ it.each(["ended", "unauthorized", "lost reply", "approved"])(
     vi.useFakeTimers();
     try {
       const join = vi.fn().mockResolvedValue({ joinId: "jr-1", verificationNumber: "47" });
+      let finishPoll!: (status: { status: "not_approved" }) => void;
+      let refuseWithdrawal!: (error: Error) => void;
       const joinStatus = vi.fn().mockResolvedValue({ status: "not_approved" });
+      if (result === "lost reply") {
+        joinStatus.mockImplementationOnce(() => new Promise((resolve) => (finishPoll = resolve)));
+      }
       const withdrawJoin = vi.fn(async () => {
         if (result === "unauthorized") throw { code: "device.unauthorized" };
-        if (result === "lost reply") throw new Error("offline");
+        if (result === "lost reply") return new Promise((_, reject) => (refuseWithdrawal = reject));
         return { status: result };
       });
       const { el } = await mountWidget<TillEnrolScreen>("till-enrol-screen", {
@@ -492,6 +504,8 @@ it.each(["ended", "unauthorized", "lost reply", "approved"])(
       await flushFake(el);
       const start = query(el, "[data-start-over]");
       expect(start?.textContent?.trim()).toBe("Start over");
+      if (result === "lost reply") await vi.advanceTimersByTimeAsync(2_000);
+      start!.focus();
       start!.click();
       await flushFake(el);
       expect(withdrawJoin).toHaveBeenCalledExactlyOnceWith("jr-1", {
@@ -502,8 +516,16 @@ it.each(["ended", "unauthorized", "lost reply", "approved"])(
         return;
       }
       if (result === "lost reply") {
+        finishPoll({ status: "not_approved" });
+        await flushFake(el);
+        expect(query(el, "[data-number]")?.textContent?.trim()).toBe("47");
+        expect(start!.hasAttribute("loading")).toBe(true);
+        expect(el.shadowRoot!.activeElement).toBe(start);
+        refuseWithdrawal(new Error("offline"));
+        await flushFake(el);
         expect(query(el, "[role=alert]")?.textContent?.trim()).toBe(codeMessage("server.internal"));
-        expect(query(el, "[data-start-over]")?.hasAttribute("disabled")).toBe(false);
+        expect(start!.hasAttribute("loading")).toBe(false);
+        expect(el.shadowRoot!.activeElement).toBe(start);
         await vi.advanceTimersByTimeAsync(2_000);
       }
       const field = el.shadowRoot!.querySelector("wt-input")!;

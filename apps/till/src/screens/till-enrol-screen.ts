@@ -12,7 +12,6 @@ import {
   TickingClock,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-language-chooser.js";
-import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-spinner.js";
 import { largeSuccessMark, largeSuccessMarkStyles } from "@waitron/ui/src/success-mark.js";
@@ -77,7 +76,8 @@ export class TillEnrolScreen extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-bold);
-        letter-spacing: var(--wt-letter-spacing-wide);
+        letter-spacing: var(--wt-letter-spacing-caps);
+        margin-block-end: calc(-1 * var(--wt-space-1));
         text-transform: uppercase;
         overflow-wrap: anywhere;
       }
@@ -91,6 +91,13 @@ export class TillEnrolScreen extends LitElement {
       .pairing-step .title {
         width: fit-content;
         font-size: var(--wt-font-size-xl);
+      }
+
+      .pairing-step .hint {
+        font-size: var(--wt-space-4);
+        line-height: 1.375;
+        text-wrap: balance;
+        overflow-wrap: anywhere;
       }
 
       .pairing-step .hint:not(.dashboard-status) {
@@ -144,8 +151,16 @@ export class TillEnrolScreen extends LitElement {
         background: transparent;
       }
 
+      [data-submit] {
+        flex: 1;
+      }
+
+      slot[name="actions-before"] {
+        display: contents;
+      }
+
       .number {
-        margin: var(--wt-space-5) 0 0;
+        margin: calc(var(--wt-space-6) + var(--wt-space-2)) 0 0;
         line-height: 1;
         font-size: var(--wt-till-enrol-number-size);
         font-weight: var(--wt-font-weight-bold);
@@ -252,6 +267,10 @@ export class TillEnrolScreen extends LitElement {
       this.#clock.stop();
       this.phase = "waiting";
       this.#clock.start();
+      await this.updateComplete;
+      if (this.phase === "waiting" && generation === this.#requestGeneration) {
+        this.shadowRoot!.querySelector<HTMLElement>("#pairing-heading")?.focus();
+      }
     } catch (cause) {
       if (!this.isConnected || generation !== this.#requestGeneration) return;
       this.errorCode = (cause as { code?: string }).code ?? "server.internal";
@@ -326,10 +345,6 @@ export class TillEnrolScreen extends LitElement {
   }
 
   async #returnToName(): Promise<void> {
-    if (this.phase !== "dashboard") {
-      this.name = this.#pairingName;
-      this.#scope?.commit(this.name);
-    }
     this.#leavePairingWait();
     await this.updateComplete;
     this.shadowRoot!.querySelector<HTMLElement>("[data-name]")?.focus();
@@ -404,9 +419,7 @@ export class TillEnrolScreen extends LitElement {
           .loadLocales=${() => this.api.getLocales().then((r) => r.locales)}
         ></wt-language-chooser>
       </div>
-      <section
-        class=${this.phase === "name" ? "screen" : this.phase === "paired" ? "screen paired" : "screen pairing-step"}
-      >
+      <section class=${this.phase === "paired" ? "screen paired" : "screen pairing-step"}>
         ${
           this.phase === "waiting"
             ? this.#renderWaiting()
@@ -430,10 +443,10 @@ export class TillEnrolScreen extends LitElement {
         ${t("device.join_dashboard_title")}
       </h1>
       <p class="hint" id="pairing-directions">
-        ${before}<strong>${t("device.join_approval_link")}</strong>${between}<strong>${t("device.join_dashboard_add")}</strong>${after}
+        ${before}<strong>${t("device.join_approval_link").replace(" →", "\u00a0→")}</strong>${between}<strong>${t("device.join_dashboard_add")}</strong>${after}
       </p>
       <p class="hint dashboard-status" role="status">
-        <wt-spinner decorative></wt-spinner>${t("device.join_dashboard_status")}
+        <wt-spinner size="lg" decorative></wt-spinner>${t("device.join_dashboard_status")}
       </p>
       ${this.#renderPairingFoot()}
     `;
@@ -448,7 +461,7 @@ export class TillEnrolScreen extends LitElement {
             ? html` <wt-button
                 data-retry
                 variant="primary"
-                ?disabled=${this.busy}
+                ?loading=${this.busy}
                 @click=${() => void this.#join(this.#pairingName)}
               >
                 ${t("device.join_retry")}
@@ -458,7 +471,8 @@ export class TillEnrolScreen extends LitElement {
         <wt-button
           data-start-over
           variant="secondary"
-          ?disabled=${this.busy}
+          ?disabled=${this.phase !== "waiting" && this.busy}
+          ?loading=${this.phase === "waiting" && this.busy}
           @click=${this.#startOver}
         >
           ${t("device.join_start_over")}
@@ -493,17 +507,19 @@ export class TillEnrolScreen extends LitElement {
           this.#onName(e);
         }}
       ></wt-input>
-      <wt-form-actions .error=${bottom}>
-        <slot name="actions-before" slot="cancel"></slot>
+      <wt-foot-button-bar layout="row">
+        ${formMessage(bottom, "message")}
+        <slot name="actions-before"></slot>
         <wt-button
           data-submit
           variant="primary"
-          ?disabled=${this.busy || nameError !== ""}
+          ?disabled=${nameError !== ""}
+          ?loading=${this.busy}
           @click=${() => void this.#join()}
         >
           ${t("device.join_submit")}
         </wt-button>
-      </wt-form-actions>
+      </wt-foot-button-bar>
     `;
   }
 
@@ -511,8 +527,10 @@ export class TillEnrolScreen extends LitElement {
     const [before, after] = t("device.join_waiting_hint").split("{pair}");
     return html`
       <p class="device-name">${this.#pairingName}</p>
-      <h1 class="title">${t("device.join_waiting_title")}</h1>
-      <p class="hint">
+      <h1 class="title" id="pairing-heading" tabindex="-1" aria-describedby="pairing-directions">
+        ${t("device.join_waiting_title")}
+      </h1>
+      <p class="hint" id="pairing-directions">
         ${before}<strong>${t("device.join_waiting_pair")}</strong>${after?.replace("{name}", () => this.#pairingName)}
       </p>
       <p

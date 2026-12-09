@@ -4,6 +4,7 @@ import "./till-enrol-screen.js";
 import type { TillEnrolScreen } from "./till-enrol-screen.js";
 import type { TillApi } from "../api/client.js";
 import type { ReadOptions } from "../api/till-request.js";
+import { t } from "../i18n/t.js";
 
 type JoinVerbs = "join" | "joinStatus" | "pairingWindow" | "getLocales" | "getDeviceIdentity";
 function stubApi(overrides: Partial<Record<JoinVerbs, unknown>> = {}): TillApi {
@@ -58,6 +59,7 @@ describe.each(["light", "dark"] as const)("till-enrol-screen a11y (%s theme)", (
     await flush(el);
     await knock(el);
     expect(el.shadowRoot!.querySelector("[data-number]")).not.toBeNull();
+    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1"));
     await expectNoA11yViolations(host);
   });
 
@@ -137,7 +139,9 @@ describe.each(["light", "dark"] as const)("till-enrol-screen a11y (%s theme)", (
     await flush(el);
     el.shadowRoot!.querySelector<HTMLElement>("[data-submit]")!.click();
     await flush(el);
-    expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).not.toBe("");
+    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
+      t("form.fix_fields"),
+    );
     await expectNoA11yViolations(host);
   });
 });

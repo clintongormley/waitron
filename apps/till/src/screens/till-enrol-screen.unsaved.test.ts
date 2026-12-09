@@ -216,7 +216,7 @@ it("join success commits the captured name while retaining later delivered input
   expect(api.join).toHaveBeenCalledExactlyOnceWith("Front counter");
   expect(screen.shadowRoot!.querySelector("[data-number]")?.textContent?.trim()).toBe("47");
 });
-it.each(["discard", "depart"])(
+it.each(["discard", "depart", "keep editing"])(
   "a name draft does not strand a withdrawal after %s",
   async (action) => {
     let finishKnock!: (value: { joinId: string; verificationNumber: string }) => void;
@@ -242,7 +242,7 @@ it.each(["discard", "depart"])(
       const discarded = leave(app);
       await choice(app, "discard");
       expect(await discarded).toBe("proceeded");
-    } else {
+    } else if (action === "depart") {
       screen.remove();
       app.shadowRoot!.appendChild(screen);
       await screen.updateComplete;
@@ -253,7 +253,7 @@ it.each(["discard", "depart"])(
     await screen.updateComplete;
     const name = action === "discard" ? "Front counter" : "New counter";
     await expect.poll(() => nameField(screen)?.value).toBe(name);
-    expect(unload()).toBe(action === "depart");
+    expect(unload()).toBe(action !== "discard");
   },
 );
 it("departure aborts an unanswered question and clears a reconnected name", async () => {
