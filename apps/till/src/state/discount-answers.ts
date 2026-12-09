@@ -13,7 +13,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { money, replacesSentence } from "./discount-check-words.js";
 import { wholePortions } from "../widgets/dish-format.js";
 import type { StringKey } from "../i18n/strings.js";
-import type { AdjustmentChoice, AdjustTarget } from "../widgets/adjustment-dialog.js";
+import type { AdjustmentChoice, AdjustTarget } from "./adjust-target.js";
 import type {
   AdjustmentAction,
   AdjustmentApproval,

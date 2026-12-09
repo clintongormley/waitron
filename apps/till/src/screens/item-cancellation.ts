@@ -32,7 +32,7 @@ import type { TenderRefundSession } from "../state/tender-refund.js";
 import type { Reread, SettlementDocument } from "../state/till-app-types.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
 import { cancelRefundFill, REASON_REFUSALS } from "../till-app-helpers.js";
-import { refusalField } from "../widgets/adjustment-dialog.js";
+import { refusalField } from "../state/adjustment-refusal-field.js";
 import { cancelLeft, type CancelAmounts, type CancelItemChoice } from "../state/cancel-answers.js";
 import type { GiveBackFill } from "../widgets/give-back-draft.js";
 import { approverRefusal } from "../widgets/supervisor-override-dialog.js";

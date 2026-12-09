@@ -38,50 +38,8 @@ import {
 } from "../state/discount-answers.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { AdjustmentAction, AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
-
-export type AdjustKind = "cancel" | "comp" | "discount";
-
-/** What an adjustment acts on, as the dialog names it before anything is done. */
-export interface AdjustTarget {
-  /** The dish or the extra; null for the whole bill. */
-  lineId: string | null;
-  /** Every portion line of a row the till shows as one, or that row's lines of one extra product;
-   * `lineId` first. Absent on a single line. */
-  lineIds?: string[];
-  name: string;
-  /** An extra's own name, without its dish's, where words already name the dish. */
-  ownName?: string;
-  /** Its quantity as shown; null for the bill. */
-  quantity: string | null;
-  /** What the action can take off: the dish with its extras, the extra, or the whole bill. */
-  total: string;
-  /** One unit's price, with its share of any extras, when the dish is several whole units the
-   * action may take part of (a cancel one or all, the Discount window a count); null when only the
-   * whole of it can be adjusted (a weighed dish, or an extra). */
-  unitTotal: string | null;
-  extras?: AdjustTarget[];
-  started?: boolean;
-  /** Sold by weight, which the server refuses to comp in part. */
-  weighed?: boolean;
-  /** An extra of a dish, adjusted on its own. */
-  extra?: boolean;
-  /** A set menu, which its words name without a count. */
-  setMenu?: boolean;
-  /** An extra of a dish the kitchen has been sent, so cancelling it tells the kitchen. */
-  kitchenTold?: boolean;
-}
-
-/** The person's choices, which the app asks the server about and then applies. */
-export interface AdjustmentChoice {
-  action: AdjustmentAction;
-  lineId?: string;
-  lineIds?: string[];
-  reasonId: string;
-  note: string | null;
-  quantity?: string;
-  percentBp?: number;
-  amount?: string;
-}
+import type { AdjustKind, AdjustmentChoice, AdjustTarget } from "../state/adjust-target.js";
+import { refusalField } from "../state/adjustment-refusal-field.js";
 
 type ValueChangeEvent = CustomEvent<{ value: string }>;
 interface AdjustmentDraft {
@@ -93,26 +51,6 @@ interface AdjustmentDraft {
   reasonId: string;
   note: string;
   value: string;
-}
-
-/** The field of the form a refusal is about, or null when it is about none the form shows. */
-export function refusalField(code: string, kind: AdjustKind, partial: boolean): Field | null {
-  switch (code) {
-    case "adjustment.note_required":
-      return "note";
-    case "adjustment.exceeds_amount":
-    case "adjustment.no_reduction":
-    case "adjustment.free_not_allowed":
-      return kind === "discount" ? "value" : null;
-    case "adjustment.action_not_allowed":
-    case "adjustment_reason.not_found":
-      return "reason";
-    case "adjustment.quantity_invalid":
-    case "adjustment.weighed_partial":
-      return partial ? "quantity" : null;
-    default:
-      return null;
-  }
 }
 
 const DO: Record<Exclude<AdjustKind, "comp">, StringKey> = {

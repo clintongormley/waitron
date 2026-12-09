@@ -28,7 +28,7 @@ import {
   type RefusalStep,
   type DiscountState,
 } from "../state/discount-answers.js";
-import type { AdjustTarget, AdjustmentChoice } from "./adjustment-dialog.js";
+import type { AdjustTarget, AdjustmentChoice } from "../state/adjust-target.js";
 import { decreaseLabel, increaseLabel } from "./count-row.js";
 import { quantityText } from "./dish-format.js";
 import "./numeric-pad.js";

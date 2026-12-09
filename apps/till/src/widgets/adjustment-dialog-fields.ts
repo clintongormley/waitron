@@ -3,7 +3,7 @@ import { live } from "lit/directives/live.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
-import type { AdjustKind, AdjustTarget } from "./adjustment-dialog.js";
+import type { AdjustKind, AdjustTarget } from "../state/adjust-target.js";
 import { amountEntry } from "./till-amount-entry.js";
 
 export type CompKind = "free" | "percent" | "amount";

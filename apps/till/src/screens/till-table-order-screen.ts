@@ -241,7 +241,7 @@ import {
 import { billRequestOf } from "../state/table-signals.js";
 import { detailsHeading, shownName as shownTableName } from "../state/floor-today.js";
 import { pickableTables } from "../widgets/table-picker.js";
-import type { AdjustKind, AdjustTarget } from "../widgets/adjustment-dialog.js";
+import type { AdjustKind, AdjustTarget } from "../state/adjust-target.js";
 import type { PayLine, PayWay } from "../widgets/bill-pay-dialog.js";
 import "../widgets/dead-ends-section.js";
 import { itemsPayLines } from "../state/bill-payment.js";

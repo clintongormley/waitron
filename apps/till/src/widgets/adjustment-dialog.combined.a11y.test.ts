@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
-import type { AdjustmentChoice, TillAdjustmentDialog } from "./adjustment-dialog.js";
+import type { AdjustmentChoice } from "../state/adjust-target.js";
+import type { TillAdjustmentDialog } from "./adjustment-dialog.js";
 import "../till-app.js";
 
 afterEach(async () => {

@@ -6,7 +6,7 @@ import { page, userEvent } from "vitest/browser";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
-import type { AdjustTarget, AdjustmentChoice } from "./adjustment-dialog.js";
+import type { AdjustTarget, AdjustmentChoice } from "../state/adjust-target.js";
 import { cleanupWidgets, loadPhoneFont, mountWidget, PHONE_FONT } from "./test-helpers.js";
 import type { DiscountPreviewDetail, TillDiscountSheet } from "./discount-sheet.js";
 import "./discount-sheet.js";

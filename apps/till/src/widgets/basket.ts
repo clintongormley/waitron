@@ -42,7 +42,7 @@ import { revealAddedRow } from "./row-text.js";
 import { lineProductName } from "./product-name.js";
 import { dishesTarget, lineIdsOf, listedDishes } from "./basket-listed-lines.js";
 import { adjustableListing, billGross, storedListing } from "../state/adjust-target.js";
-import type { AdjustKind, AdjustTarget } from "./adjustment-dialog.js";
+import type { AdjustKind, AdjustTarget } from "../state/adjust-target.js";
 import {
   basketBillAdjust,
   basketExtraActions,

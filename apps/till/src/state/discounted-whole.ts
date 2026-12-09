@@ -10,7 +10,7 @@ import {
   type PendingDiscountView,
 } from "@waitron/shared";
 import type { TabLine } from "../api/kitchen-api.js";
-import type { AdjustTarget } from "../widgets/adjustment-dialog.js";
+import type { AdjustTarget } from "./adjust-target.js";
 import { billGross, lineAdjustTarget, rowAdjustTarget, withExtras } from "./adjust-target.js";
 
 /** What each line discount held on the lines `lineIds` takes off them. The bill's and set menus'

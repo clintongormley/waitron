@@ -12,7 +12,7 @@ import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import type { BuiltInScreen } from "../built-in-screens.js";
 import type { GiveBackFill } from "../widgets/give-back-dialog.js";
-import type { AdjustKind, AdjustmentChoice, AdjustTarget } from "../widgets/adjustment-dialog.js";
+import type { AdjustKind, AdjustmentChoice, AdjustTarget } from "./adjust-target.js";
 import type { CancelAmounts, CancelItemChoice } from "./cancel-answers.js";
 import type { ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import type { DepartingBill } from "../widgets/unpaid-departure-dialog.js";

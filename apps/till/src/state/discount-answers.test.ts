@@ -5,7 +5,7 @@ import { formatMoney } from "@waitron/shared";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import { codeMessage } from "../i18n/codes.js";
-import type { AdjustTarget } from "../widgets/adjustment-dialog.js";
+import type { AdjustTarget } from "./adjust-target.js";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import {
   appliesAtOnce,

@@ -5,12 +5,9 @@ import { cleanupWidgets, measured, mountWidget, pageAt, resetPage } from "./test
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import { codeMessage } from "../i18n/codes.js";
-import {
-  refusalField,
-  type AdjustmentChoice,
-  type AdjustTarget,
-  type TillAdjustmentDialog,
-} from "./adjustment-dialog.js";
+import type { AdjustmentChoice, AdjustTarget } from "../state/adjust-target.js";
+import "./adjustment-dialog.js";
+import type { TillAdjustmentDialog } from "./adjustment-dialog.js";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 
 afterEach(cleanupWidgets);
@@ -1019,23 +1016,6 @@ describe("till-adjustment-dialog: a refusal from the server", () => {
     await el.updateComplete;
     expect(actions(el).error).toBe(codeMessage("order.payment_in_flight"));
     expect(confirmButton(el).disabled).toBe(false);
-  });
-
-  it("names the field each refusal belongs to", () => {
-    expect(refusalField("adjustment.note_required", "comp", false)).toBe("note");
-    expect(refusalField("adjustment.exceeds_amount", "discount", false)).toBe("value");
-    expect(refusalField("adjustment.over_limit", "comp", false)).toBeNull();
-    expect(refusalField("adjustment.action_not_allowed", "comp", false)).toBe("reason");
-    expect(refusalField("adjustment_reason.not_found", "comp", false)).toBe("reason");
-    expect(refusalField("adjustment.weighed_partial", "discount", true)).toBe("quantity");
-    expect(refusalField("adjustment.quantity_invalid", "comp", true)).toBe("quantity");
-    expect(refusalField("adjustment.quantity_invalid", "comp", false)).toBeNull();
-    expect(refusalField("adjustment.exceeds_amount", "comp", false)).toBeNull();
-    expect(refusalField("adjustment.no_reduction", "discount", false)).toBe("value");
-    expect(refusalField("adjustment.no_reduction", "comp", true)).toBeNull();
-    expect(refusalField("adjustment.free_not_allowed", "discount", false)).toBe("value");
-    expect(refusalField("adjustment.free_not_allowed", "comp", false)).toBeNull();
-    expect(refusalField("bill.received_exceeds_total", "comp", false)).toBeNull();
   });
 });
 

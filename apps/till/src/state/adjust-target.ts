@@ -13,12 +13,56 @@ import {
 import { trimQuantity } from "../widgets/dish-format.js";
 import { portionLineFacts } from "./portion-groups.js";
 import type { TabLine } from "../api/kitchen-api.js";
-import type { AdjustTarget } from "../widgets/adjustment-dialog.js";
+import type { AdjustmentAction } from "../api/payments-api.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CancelAmounts, CancelPrice } from "./cancel-answers.js";
 import { sentMenuDishes } from "./set-menus.js";
 import type { StoredLines } from "../widgets/basket.js";
 import type { WorkingOrderStore } from "./working-order.js";
+
+export type AdjustKind = "cancel" | "comp" | "discount";
+
+/** What an adjustment acts on, as the dialog names it before anything is done. */
+export interface AdjustTarget {
+  /** The dish or the extra; null for the whole bill. */
+  lineId: string | null;
+  /** Every portion line of a row the till shows as one, or that row's lines of one extra product;
+   * `lineId` first. Absent on a single line. */
+  lineIds?: string[];
+  name: string;
+  /** An extra's own name, without its dish's, where words already name the dish. */
+  ownName?: string;
+  /** Its quantity as shown; null for the bill. */
+  quantity: string | null;
+  /** What the action can take off: the dish with its extras, the extra, or the whole bill. */
+  total: string;
+  /** One unit's price, with its share of any extras, when the dish is several whole units the
+   * action may take part of (a cancel one or all, the Discount window a count); null when only the
+   * whole of it can be adjusted (a weighed dish, or an extra). */
+  unitTotal: string | null;
+  extras?: AdjustTarget[];
+  started?: boolean;
+  /** Sold by weight, which the server refuses to comp in part. */
+  weighed?: boolean;
+  /** An extra of a dish, adjusted on its own. */
+  extra?: boolean;
+  /** A set menu, which its words name without a count. */
+  setMenu?: boolean;
+  /** An extra of a dish the kitchen has been sent, so cancelling it tells the kitchen. */
+  kitchenTold?: boolean;
+}
+
+/** The person's choices, which the app asks the server about and then applies. */
+export interface AdjustmentChoice {
+  action: AdjustmentAction;
+  lineId?: string;
+  lineIds?: string[];
+  reasonId: string;
+  note: string | null;
+  quantity?: string;
+  percentBp?: number;
+  amount?: string;
+}
 
 export function storedListing(
   store: WorkingOrderStore,

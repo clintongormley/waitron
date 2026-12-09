@@ -4,7 +4,8 @@ import { LitElement, html } from "lit";
 import { LeaveController } from "@waitron/ui";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
-import type { AdjustmentChoice, TillAdjustmentDialog } from "./adjustment-dialog.js";
+import type { AdjustmentChoice } from "../state/adjust-target.js";
+import type { TillAdjustmentDialog } from "./adjustment-dialog.js";
 import "../till-app.js";
 class CompLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);

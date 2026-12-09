@@ -3,7 +3,7 @@ import type { TabLine } from "../api/kitchen-api.js";
 import { lineAdjustTarget, rowAdjustTarget } from "../state/adjust-target.js";
 import { dishGross, extraGross } from "../state/order-line.js";
 import type { OrderLine, SelectedExtra } from "../state/working-order.js";
-import type { AdjustTarget } from "./adjustment-dialog.js";
+import type { AdjustTarget } from "../state/adjust-target.js";
 import { lineTotal } from "./price-was.js";
 
 /** The stored dishes a basket line stands for: every member of a retrieved row of identical

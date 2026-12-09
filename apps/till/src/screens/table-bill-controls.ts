@@ -16,7 +16,7 @@ import {
 } from "../state/bill-state.js";
 import { dropdownBoxChevron, dropdownBoxStyles } from "../widgets/dropdown-box-styles.js";
 import { checkColumnRowStyles } from "./check-column-rows.js";
-import type { AdjustTarget } from "../widgets/adjustment-dialog.js";
+import type { AdjustTarget } from "../state/adjust-target.js";
 
 function owes(
   bill: PartyBill,

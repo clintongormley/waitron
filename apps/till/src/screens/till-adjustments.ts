@@ -28,11 +28,8 @@ import {
 import { APPROVER_REFUSALS } from "../state/late-send.js";
 import type { Reread, SettlementDocument } from "../state/till-app-types.js";
 import { REASON_REFUSALS } from "../till-app-helpers.js";
-import {
-  refusalField,
-  type AdjustmentChoice,
-  type AdjustTarget,
-} from "../widgets/adjustment-dialog.js";
+import type { AdjustmentChoice, AdjustTarget } from "../state/adjust-target.js";
+import { refusalField } from "../state/adjustment-refusal-field.js";
 import type { StoredLines } from "../widgets/basket.js";
 import { billName, receivedOf } from "../state/bill-state.js";
 import { approvalText, appliesAtOnce } from "../state/discount-answers.js";
