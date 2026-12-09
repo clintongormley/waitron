@@ -192,3 +192,13 @@ it("keeps the original Close destination after a tab step is refused", async () 
   await expect.poll(() => location.pathname).toBe("/orders");
   expect(guard.position.index).toBe(0);
 });
+
+it("leaves the address alone when asked to close an item that is not open", async () => {
+  const { entries, guard } = setup();
+  await entries.push("first");
+  const index = guard.position.index;
+  entries.close("second");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(location.pathname).toBe("/orders/order/first");
+  expect(guard.position.index).toBe(index);
+});

@@ -30,6 +30,7 @@ import type { OrderGroup } from "./api/kitchen-api.js";
 import type { CapabilityFlag } from "./layout.js";
 import { pageAt, panelBackButton, resetPage } from "./widgets/test-helpers.js";
 import { codeMessage } from "./i18n/codes.js";
+import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
 
 const items = [{ lineId: "lager", quantity: "1.500" }];
 const ready: TableSignal = {
@@ -999,4 +1000,54 @@ it("names the move when a due booking has already gone", async () => {
   await page.getByRole("button", { name: "Move the booking · 4", exact: true }).click();
   await expect.element(page.getByRole("dialog", { name: "Move the booking" })).toBeVisible();
   await expect.element(page.getByText(codeMessage("booking.invalid_transition"))).toBeVisible();
+});
+
+it("asks a manager's PIN when moving a booking is not permitted, keeps a wrong PIN in the prompt and moves with the approval", async () => {
+  const booking = { id: "booking-4", time: "13:45", name: "Garcia", partySize: 4 };
+  const authorizers = [{ personId: "m1", displayName: "Ana" }];
+  const moveBooking = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "authorization.not_permitted", status: 403 })
+    .mockRejectedValueOnce({ code: "authorization.not_permitted", status: 403 })
+    .mockRejectedValueOnce({ code: "pin.invalid", status: 401 })
+    .mockResolvedValue(undefined);
+  const el = await phone({
+    getTablesState: vi.fn(async () => [
+      seated({ nextReservation: { time: "13:45", due: true } }),
+      table9,
+    ]),
+    getDueBookingWarnings: vi.fn(async () => []),
+    getMoveBooking: vi.fn(async () => ({ booking, authorizers, destinationBookings: [] })),
+    moveBooking,
+  });
+  const approval = () =>
+    floor(el)!.shadowRoot!.querySelector<TillSupervisorOverrideDialog>(
+      "till-supervisor-override-dialog",
+    );
+  await page.getByRole("button", { name: "Move the booking · 4", exact: true }).click();
+  await page.getByRole("button", { name: "9 Free", exact: true }).click();
+  await page.getByRole("button", { name: "Move the booking", exact: true }).click();
+  await vi.waitFor(() => expect(approval()?.authorizers).toEqual(authorizers));
+
+  emit(approval()!, "override-cancel");
+  await flush(el);
+  expect(approval()).toBeNull();
+  await expect.element(page.getByRole("dialog", { name: "Move to another table" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Move the booking", exact: true }).click();
+  await vi.waitFor(() => expect(approval()).not.toBeNull());
+  emit(approval()!, "override-confirm", { personId: "m1", pin: "0000" });
+  await vi.waitFor(() =>
+    expect(approval()?.error).toEqual({ code: "pin.invalid", personId: "m1" }),
+  );
+
+  emit(approval()!, "override-confirm", { personId: "m1", pin: "1234" });
+  await vi.waitFor(() => expect(approval()).toBeNull());
+  expect(floor(el)!.shadowRoot!.querySelector("[data-booking-move]")).toBeNull();
+  expect(moveBooking.mock.calls).toEqual([
+    ["t4", "booking-4", "13:45", "t9", undefined],
+    ["t4", "booking-4", "13:45", "t9", undefined],
+    ["t4", "booking-4", "13:45", "t9", { personId: "m1", pin: "0000" }],
+    ["t4", "booking-4", "13:45", "t9", { personId: "m1", pin: "1234" }],
+  ]);
 });

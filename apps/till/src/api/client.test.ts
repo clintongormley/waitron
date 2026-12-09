@@ -3840,6 +3840,44 @@ describe("TillApi", () => {
     ]);
   });
 
+  it("reads a booking's move with or without a target, reads due booking warnings and sends a move with its override", async () => {
+    const fetchStub = vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) =>
+      jsonResponse(init?.method === "GET" ? [] : null),
+    );
+    const api = new TillApi("", fetchStub);
+
+    await api.getMoveBooking("t4", "20:30");
+    await api.getMoveBooking("t4", "20:30", "t 5");
+    await api.getDueBookingWarnings([
+      { tableId: "t4", time: "20:30" },
+      { tableId: "t6", time: "21:00" },
+    ]);
+    await api.moveBooking("t4", "b1", "20:30", "t5");
+    await api.moveBooking("t4", "b1", "20:30", "t5", { personId: "m1", pin: "1234" });
+
+    const sent = fetchStub.mock.calls.map(([path, init]) => [
+      path,
+      init?.method,
+      init?.body === undefined ? undefined : (JSON.parse(String(init.body)) as unknown),
+    ]);
+    expect(sent).toEqual([
+      ["/api/tables/t4/move-booking?time=20%3A30", "GET", undefined],
+      ["/api/tables/t4/move-booking?time=20%3A30&targetId=t+5", "GET", undefined],
+      ["/api/tables/booking-warnings?row=t4%3A20%3A30&row=t6%3A21%3A00", "GET", undefined],
+      ["/api/tables/t4/move-booking", "POST", { bookingId: "b1", time: "20:30", targetId: "t5" }],
+      [
+        "/api/tables/t4/move-booking",
+        "POST",
+        {
+          bookingId: "b1",
+          time: "20:30",
+          targetId: "t5",
+          override: { personId: "m1", pin: "1234" },
+        },
+      ],
+    ]);
+  });
+
   it("sends Update layout's offered set and revision with the room's revision", async () => {
     const answer = { zoneId: "z1", revision: 8 };
     const fetchStub = vi.fn(async () => jsonResponse(answer));

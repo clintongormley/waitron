@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { currentLocale, setLocale } from "@waitron/dashboard-kit";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -304,5 +304,139 @@ describe("Record a payment", () => {
     const received = q<HTMLElementTagNameMap["wt-input"]>(el, "wt-input[name=received-on]")!;
     expect(received.error).toBe("The date is after today.");
     expect(await bottomMessage(el)).toBeNull();
+  });
+});
+
+describe("Record a payment: its own fields and keys", () => {
+  const receivedOn = (el: BookingPaymentDialog) =>
+    q<HTMLElementTagNameMap["wt-input"]>(el, "wt-input[name=received-on]")!;
+  const amountField = (el: BookingPaymentDialog) =>
+    q<HTMLElementTagNameMap["wt-price-input"]>(el, "wt-price-input[name=amount]")!;
+
+  async function setReceivedOn(el: BookingPaymentDialog, value: string): Promise<void> {
+    receivedOn(el).dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
+    );
+    await settle(el);
+  }
+
+  it("names a party of one as one guest", async () => {
+    const { el } = await mountWidget<BookingPaymentDialog>("dashboard-booking-payment-dialog", {
+      booking: { ...ACME, partySize: 1 },
+      open: true,
+    });
+    await settle(el);
+    expect(q<HTMLElementTagNameMap["wt-modal"]>(el, "wt-modal")!.description).toBe(
+      "Acme SL · 14 Dec 2026 · 1 guest",
+    );
+  });
+
+  it("sends the day the person chose as the day the money arrived", async () => {
+    const { el, sent } = await open();
+    await typeAmount(el, "1000.00");
+    await setReceivedOn(el, "2026-12-01");
+    await confirm(el);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.body.receivedOn).toBe("2026-12-01");
+  });
+
+  it("asks for the day the money arrived when it is cleared, and sends nothing", async () => {
+    const { el, sent } = await open();
+    await typeAmount(el, "1000.00");
+    await setReceivedOn(el, "");
+    await confirm(el);
+    expect(sent).toEqual([]);
+    expect(receivedOn(el).error).toBe("Enter the day the money arrived.");
+  });
+
+  it("puts a refused amount beside Amount, gone once the amount is edited", async () => {
+    const { el } = await open();
+    await typeAmount(el, "1000.00");
+    await confirm(el);
+    el.refusal = { code: "management.request_invalid", params: { field: "amount" } };
+    await settle(el);
+    expect(amountField(el).error).toBe("Enter an amount over zero, such as 1000.00.");
+    expect(await bottomMessage(el)).toBeNull();
+
+    await typeAmount(el, "1200.00");
+    expect(amountField(el).error).toBe("");
+  });
+
+  it("keeps a refused date beside Received on while only the amount is edited", async () => {
+    const { el } = await open();
+    await typeAmount(el, "1000.00");
+    await confirm(el);
+    el.refusal = { code: "management.request_invalid", params: { field: "receivedOn" } };
+    await settle(el);
+    await typeAmount(el, "1200.00");
+    expect(receivedOn(el).error).toBe("The date is after today.");
+  });
+
+  it("shows a refused request naming none of its own fields as the bottom message", async () => {
+    const { el } = await open();
+    await typeAmount(el, "1000.00");
+    await confirm(el);
+    el.refusal = { code: "management.request_invalid", params: { field: "invoice" } };
+    await settle(el);
+    expect(amountField(el).error).toBe("");
+    expect(receivedOn(el).error).toBe("");
+    expect(await bottomMessage(el)).toBe("Request unsuccessful, please try again.");
+  });
+
+  it("shows refused invoice details naming no field as the bottom message", async () => {
+    const { el } = await open();
+    await typeAmount(el, "1000.00");
+    await choose(el, "full");
+    el.refusal = { code: "invoice.recipient_invalid" };
+    await settle(el);
+    expect(await bottomMessage(el)).toBe("The customer's invoice details are invalid.");
+  });
+
+  it("records the payment when the person presses Enter in the amount", async () => {
+    const { el, sent } = await open();
+    await typeAmount(el, "1000.00");
+    amountField(el).shadowRoot!.querySelector("input")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await settle(el);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.body.amount).toBe("1000.00");
+  });
+
+  it("records a full invoice when the person presses Enter in a company field", async () => {
+    const { el, sent } = await open();
+    await typeAmount(el, "1000.00");
+    await choose(el, "full");
+    const fill = async (name: string, value: string) => {
+      el.shadowRoot!.querySelector(`[name=${name}]`)!.dispatchEvent(
+        new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
+      );
+      await settle(el);
+    };
+    await fill("taxId", "B12345674");
+    await fill("legalName", "Acme SL");
+    await fill("address", "Calle Mayor 12");
+    await fill("postalCode", "46001");
+    await fill("locality", "Valencia");
+    await fill("province", "Valencia");
+    q(el, "wt-input[name=legalName]")!.shadowRoot!.querySelector("input")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await settle(el);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.body.invoice).toMatchObject({
+      kind: "full",
+      recipient: { taxId: "B12345674" },
+    });
+  });
+
+  it("does not report a recording as done once the dialog it was taken from has closed", async () => {
+    const { el, sent } = await open();
+    await typeAmount(el, "1000.00");
+    await confirm(el);
+    expect(sent).toHaveLength(1);
+    const completion = el.writeCompletion();
+    el.open = false;
+    await settle(el);
+    expect(completion.isCurrent()).toBe(false);
+    expect(completion.succeeded()).toBe(false);
   });
 });

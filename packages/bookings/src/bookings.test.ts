@@ -1190,3 +1190,62 @@ describe("recordBookingAdvance", () => {
     });
   });
 });
+
+describe("a table off the layout in force on the booking's day", () => {
+  it("refuses a booking at a table its day's layout leaves out, naming that layout, and stores nothing", async () => {
+    const { createdBy } = await setupVenue();
+    const tableId = await makeTable();
+    const slots: unknown[] = [];
+    const offLayout: CoreServices["bookingTableOffLayout"] = async (_tx, slot) => {
+      slots.push(slot);
+      return "Summer terrace";
+    };
+    await expect(
+      scoped((tx) =>
+        createBooking(
+          tx,
+          {
+            bookingDate: "2026-08-20",
+            bookingTime: "20:00",
+            partySize: 2,
+            contactName: "Taylor",
+            tableId,
+            createdBy,
+          },
+          offLayout,
+        ),
+      ),
+    ).rejects.toMatchObject({
+      code: "booking.table_off_layout",
+      params: { field: "tableId", layoutName: "Summer terrace" },
+    });
+    expect(slots).toEqual([{ tableId, date: "2026-08-20", time: "20:00:00" }]);
+    const count = await db.execute<{ n: number }>(sql`select count(*) as n from bookings`);
+    expect(count.rows[0]!.n).toBe(0);
+  });
+
+  it("moves a booking without a table to another day without asking about any layout", async () => {
+    const { createdBy } = await setupVenue();
+    const { id } = await scoped((tx) =>
+      createBooking(tx, {
+        bookingDate: "2026-08-20",
+        bookingTime: "20:00",
+        partySize: 2,
+        contactName: "Taylor",
+        createdBy,
+      }),
+    );
+    const asked: unknown[] = [];
+    await scoped((tx) =>
+      updateBooking(tx, id, { bookingDate: "2026-08-21" }, async (_tx, slot) => {
+        asked.push(slot);
+        return "Summer terrace";
+      }),
+    );
+    expect(asked).toEqual([]);
+    expect((await scoped((tx) => getBooking(tx, id)))!).toMatchObject({
+      bookingDate: "2026-08-21",
+      tableId: null,
+    });
+  });
+});

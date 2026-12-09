@@ -683,6 +683,52 @@ describe("Bookings API: a booking's payments", () => {
     expect(core.issued).toEqual([]);
   });
 
+  it.each([
+    ["a simplified invoice", { kind: "ticket" }],
+    [
+      "a full invoice to a foreign recipient",
+      {
+        kind: "full",
+        recipient: {
+          ...ACME,
+          identifierType: "02",
+          identifierCountryCode: "FR",
+          countryCode: "FR",
+        },
+      },
+    ],
+  ])("issues %s as requested", async (_case, invoice) => {
+    const { ctx, core, managerCookie } = await setupVenue();
+    const app = mountApp(ctx);
+    const id = await acmeBooking(app, managerCookie);
+    const res = await send(app, "POST", `/management-api/bookings/${id}/payments`, managerCookie, {
+      ...e1(),
+      invoice,
+    });
+    expect(res.status).toBe(201);
+    expect(core.issued).toEqual([expect.objectContaining({ bookingId: id, invoice })]);
+  });
+
+  it.each([
+    ["invoice", { invoice: "full" }],
+    ["invoice.recipient", { invoice: { kind: "full", recipient: "Acme SL" } }],
+    ["invoice.recipient", { invoice: { kind: "full", recipient: { ...ACME, legalName: 7 } } }],
+    ["invoice.recipient", { invoice: { kind: "full", recipient: { ...ACME, identifierType: 2 } } }],
+  ] as const)("refuses a malformed %s and issues nothing", async (field, change) => {
+    const { ctx, core, managerCookie } = await setupVenue();
+    const app = mountApp(ctx);
+    const id = await acmeBooking(app, managerCookie);
+    const res = await send(app, "POST", `/management-api/bookings/${id}/payments`, managerCookie, {
+      ...e1(),
+      ...change,
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: { code: "management.request_invalid", params: { field } },
+    });
+    expect(core.issued).toEqual([]);
+  });
+
   it("emails a booking's own payment as the signed-in manager, and refuses another booking's sale", async () => {
     const { ctx, core, managerId, managerCookie } = await setupVenue();
     const app = mountApp(ctx);

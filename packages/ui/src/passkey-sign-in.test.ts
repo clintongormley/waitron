@@ -101,6 +101,11 @@ describe("wrongAddressOr", () => {
     const other = new DOMException("x", "NotAllowedError");
     expect(wrongAddressOr(other, "waitron.local", "https://waitron.local")).toBe(other);
   });
+
+  it("passes the error on when the server names no web address to go to", () => {
+    for (const origin of [undefined, "not an address", "javascript:alert(1)"])
+      expect(wrongAddressOr(refusal, "waitron.local", origin)).toBe(refusal);
+  });
 });
 
 describe("linkAddress", () => {
@@ -128,5 +133,10 @@ describe("linkAddress", () => {
     expect(linkAddress("Open the box to use one.", { address: "https://waitron.local" })).toBe(
       "Open the box to use one.",
     );
+  });
+
+  it("leaves the words unlinked when no address is named", () => {
+    expect(linkAddress("Use the box's address.", undefined)).toBe("Use the box's address.");
+    expect(linkAddress("Use the box's address.", { address: 42 })).toBe("Use the box's address.");
   });
 });

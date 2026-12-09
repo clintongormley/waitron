@@ -3,6 +3,7 @@ import { userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController, applyTokens } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
+import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { BookingApi, type Booking } from "./client.js";
 import "./bookings-screen.js";
 
@@ -112,4 +113,41 @@ it("forgets the draft once the payment is recorded", async () => {
   const event = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(false);
+});
+
+it("asks before Escape discards a full invoice's company details, and Discard empties them again and closes", async () => {
+  const { dialog, writes } = await openDialog();
+  await chooseOption(
+    dialog.shadowRoot!.querySelector("wt-segmented-control[name=invoice-kind]")!,
+    "full",
+  );
+  await dialog.updateComplete;
+  const fields = dialog.shadowRoot!.querySelector("wt-invoice-recipient-fields")!;
+  const legalName = fields.querySelector<HTMLElement & { value: string }>(
+    "wt-input[name=legalName]",
+  )!;
+  legalName.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "Acme SL" }, bubbles: true, composed: true }),
+  );
+  await fields.updateComplete;
+  expect(legalName.value).toBe("Acme SL");
+  expect(fields.changed).toBe(true);
+  await userEvent.keyboard("{Escape}");
+  const q = await question();
+  await expect.poll(() => q.open).toBe(true);
+  q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+  await expect.poll(() => dialog.open).toBe(false);
+  await fields.updateComplete;
+  expect(legalName.value).toBe("");
+  expect(writes).toEqual([]);
+});
+
+it("refuses a close asked for in the moment the payment starts recording", async () => {
+  const { dialog } = await openDialog();
+  const modal = dialog.shadowRoot!.querySelector("wt-modal")!;
+  dialog.busy = true;
+  expect(await modal.requestClose("escape")).toBe(false);
+  await dialog.updateComplete;
+  expect(dialog.open).toBe(true);
+  expect(modal.open).toBe(true);
 });

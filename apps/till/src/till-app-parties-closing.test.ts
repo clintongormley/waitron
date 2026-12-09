@@ -2611,6 +2611,24 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(tableOrder(el)).toBeNull();
   });
 
+  it("says a draft refusal in the Finish window and reads the table's drafts again", async () => {
+    const finish = vi
+      .fn()
+      .mockRejectedValueOnce(refusal())
+      .mockRejectedValueOnce({ code: "draft.taken_over" });
+    const { el } = await mountFinish({ finishTable: finish });
+    await openFinish(el);
+    const reads = drafts.listDrafts.mock.calls.length;
+    await choose(el);
+
+    const dialog = finishDialog(el)!;
+    expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
+      codeMessage("draft.taken_over"),
+    );
+    await vi.waitFor(() => expect(drafts.listDrafts.mock.calls.length).toBeGreaterThan(reads));
+    expect(finish).toHaveBeenCalledTimes(2);
+  });
+
   it("places a refused reason under its field and clears it when another reason is selected", async () => {
     const { el } = await mountFinish({
       finishTable: vi
