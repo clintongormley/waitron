@@ -5891,6 +5891,7 @@ describe("till-app: an extra's Cancel on the Counter", () => {
       await userEvent.keyboard("{Escape}");
       await flush(el);
       expect(extraSheet(el)).toBeNull();
+      expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
       expect(api.previewAdjustment).not.toHaveBeenCalled();
       expect(api.applyAdjustment).not.toHaveBeenCalled();
       expect(
@@ -5936,6 +5937,11 @@ describe("till-app: an extra's Cancel on the Counter", () => {
     const { el } = await opened({
       listAdjustmentReasons: vi.fn().mockResolvedValue([defaultReason]),
     });
+    expect(
+      [...extraSheet(el)!.shadowRoot!.querySelectorAll("[data-reason]")].map((row) =>
+        row.getAttribute("label"),
+      ),
+    ).toEqual(["Entry error"]);
     await tapExtra(el, '[data-reason="r-default"]');
     await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
     await flush(el, 4);
