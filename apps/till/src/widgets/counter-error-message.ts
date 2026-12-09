@@ -28,6 +28,12 @@ const chooseFullInvoice = (event: Event): void => {
   );
 };
 
+export const billPaymentsText = (outstanding: string): string =>
+  [
+    t("table.bill_to_pay").replace("{amount}", () => formatMoney(outstanding, currentLocale())),
+    t("bill.pay_with_bill_payments"),
+  ].join(". ");
+
 export function errorText(
   error: CounterError,
   menus: readonly TillZoneMenu[],
@@ -145,13 +151,7 @@ export function errorText(
       error.clockUnusable.offsetMinutes,
       checkTime,
     );
-  if ("billPayments" in error)
-    return [
-      t("table.bill_to_pay").replace("{amount}", () =>
-        formatMoney(error.billPayments, currentLocale()),
-      ),
-      t("bill.pay_with_bill_payments"),
-    ].join(". ");
+  if ("billPayments" in error) return billPaymentsText(error.billPayments);
   const late = lateChangeMessage(error.lateChange);
   return error.also === undefined
     ? late

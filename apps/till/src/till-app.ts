@@ -19,7 +19,7 @@ import { watchPendingCard } from "./state/pending-card-watch.js";
 import { TillTableOpening } from "./state/till-table-opening.js";
 import { TillTableSplit } from "./state/till-table-split.js";
 import { KitchenEntryCountRead } from "./state/kitchen-entry-counts.js";
-import { errorText } from "./widgets/counter-error-message.js";
+import { billPaymentsText, errorText } from "./widgets/counter-error-message.js";
 import { partyTitle } from "./widgets/table-targets.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import "./widgets/party-allergy-dialog.js";
@@ -14582,7 +14582,7 @@ export class TillApp extends LitElement {
         this.checkTimeOffered,
       );
       return typeof error === "object" && "billPayments" in error
-        ? partPaidNotice(said)
+        ? partPaidNotice(billPaymentsText(error.billPayments))
         : errorNotice(said);
     };
     const conflicts = this.billEditConflicts;

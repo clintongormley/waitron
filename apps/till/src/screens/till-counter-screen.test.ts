@@ -336,7 +336,7 @@ describe("the Counter's heading", () => {
   const heading = (el: TillCounterScreen) => {
     const title = el.shadowRoot!.querySelector("#counter-title")!;
     return {
-      title: title.querySelector(".round-title")?.textContent?.trim() ?? null,
+      title: title.querySelector(".order-title")?.textContent?.trim() ?? null,
       line:
         title
           .querySelector("p:not([data-service-open])")
@@ -351,6 +351,7 @@ describe("the Counter's heading", () => {
     ["an empty name", { heldOrderNumber: 428, heldOrderName: "" }, "No. 428"],
     ["no name", { heldOrderNumber: 428 }, "No. 428"],
     ["a round", { heldOrderNumber: 41, heldOrderName: "Lucía", roundNumber: 41 }, "No. 41 · Lucía"],
+    ["only a round number", { roundNumber: 41 }, "No. 41"],
   ])(
     "names the held order it has open, with %s",
     async (_case, over: Partial<TillCounterScreen>, title) => {

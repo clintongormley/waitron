@@ -21174,7 +21174,7 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
         lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
       })),
     });
-    const title = () => c.shadowRoot!.querySelector("#counter-title .round-title");
+    const title = () => c.shadowRoot!.querySelector("#counter-title .order-title");
 
     expect(title()).toBeNull();
     emit(c, "retrieve-order", { id: "wo-1" });
@@ -22472,6 +22472,9 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
     expect(c.store.lineCount).toBe(1);
     expect(c.store.total).toBe("3.00");
     expect(tenderPay(el).stage).toBe("collect");
+    expect(c.shadowRoot!.querySelector("#counter-title .order-title")?.textContent?.trim()).toBe(
+      t("find_page.order_number").replace("{number}", "12"),
+    );
 
     emit(counter(el)!, "collect-order", { method: "cash", amount: "5" });
     await flush(el);

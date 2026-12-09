@@ -93,7 +93,7 @@ export const counterScreenStyles = [
     .basket-cell[data-counter-round] .total-cell {
       background: var(--wt-color-bg);
     }
-    .round-title {
+    .order-title {
       font-size: var(--wt-font-size-lg);
     }
     till-basket::part(sent-entry) {

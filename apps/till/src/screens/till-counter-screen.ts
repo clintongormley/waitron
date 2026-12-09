@@ -869,7 +869,7 @@ export class TillCounterScreen extends LitElement {
                 heldTitle === undefined
                   ? html`${t("tab.counter")}${this.zoneName === "" ? nothing : html` · <span data-service-zone>${this.zoneName}</span>`}
                     ${serviceStatus(this.service, this.departmentName, this.zoneName)}`
-                  : html`<span class="round-title">${heldTitle}</span>
+                  : html`<span class="order-title">${heldTitle}</span>
                       <p>
                         ${t("tab.counter")}${this.zoneName === "" ? nothing : html` · <span data-service-zone>${this.zoneName}</span>`}
                       </p>`
