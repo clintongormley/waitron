@@ -49,7 +49,7 @@ export type AdjustmentApproval =
       permission: "adjustment.approve";
       limit: { kind: "reason" | "bill"; amount: string | null; percentBp: number | null };
     }
-  | { by: "refund"; permission: "sale.refund" };
+  | { by: "served"; permission: "adjustment.approve" };
 /** An adjustment of one bill, as a preview and an apply share it. `lineId` names the dish or the
  * extra; null is a discount on the whole bill. `quantity` absent covers the whole line; an extra is
  * taken only whole. */

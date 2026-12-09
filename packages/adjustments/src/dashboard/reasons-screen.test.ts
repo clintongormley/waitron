@@ -740,7 +740,7 @@ describe("the reasons list", () => {
     expect(el.shadowRoot!.querySelector(".toolbar")!.firstElementChild).toBe(search);
     const hint = () => text(el.shadowRoot!.querySelector("p.hint")!);
     expect(hint()).toBe(
-      "Drag ⋮⋮ to set the order the till lists them in. Who may cancel is set by the Refund permission.",
+      "Drag ⋮⋮ to set the order the till lists them in. Removing the charge of a dish the kitchen has started or served needs Approve discounts.",
     );
 
     await type(el, "search", "compl");
@@ -764,7 +764,7 @@ describe("the reasons list", () => {
     expect(rowKeys(el)).toEqual(["k", "e", "c", "b"]);
     expect(el.shadowRoot!.querySelector('[data-test="no-matches"]')).toBeNull();
     expect(hint()).toBe(
-      "Drag ⋮⋮ to set the order the till lists them in. Who may cancel is set by the Refund permission.",
+      "Drag ⋮⋮ to set the order the till lists them in. Removing the charge of a dish the kitchen has started or served needs Approve discounts.",
     );
   });
 
@@ -1125,7 +1125,7 @@ describe("setting the order", () => {
     const el = await mount(orderedApi());
     expect(grips(el).map((button) => button.disabled)).toEqual([false, false, false, false]);
     expect(hint(el)).toBe(
-      "Drag ⋮⋮ to set the order the till lists them in. Who may cancel is set by the Refund permission.",
+      "Drag ⋮⋮ to set the order the till lists them in. Removing the charge of a dish the kitchen has started or served needs Approve discounts.",
     );
 
     await type(el, "search", "o");
@@ -1136,13 +1136,13 @@ describe("setting the order", () => {
     await type(el, "search", "   ");
     expect(grips(el).map((button) => button.disabled)).toEqual([false, false, false, false]);
     expect(hint(el)).toBe(
-      "Drag ⋮⋮ to set the order the till lists them in. Who may cancel is set by the Refund permission.",
+      "Drag ⋮⋮ to set the order the till lists them in. Removing the charge of a dish the kitchen has started or served needs Approve discounts.",
     );
 
     await type(el, "search", "");
     expect(grips(el).map((button) => button.disabled)).toEqual([false, false, false, false]);
     expect(hint(el)).toBe(
-      "Drag ⋮⋮ to set the order the till lists them in. Who may cancel is set by the Refund permission.",
+      "Drag ⋮⋮ to set the order the till lists them in. Removing the charge of a dish the kitchen has started or served needs Approve discounts.",
     );
   });
 
@@ -1266,7 +1266,7 @@ describe("the editor", () => {
     },
   );
 
-  it("shows only Kind, Name and Note required for a Void reason, with the refund-permission line", async () => {
+  it("shows only Kind, Name and Note required for a Void reason, with the Approve discounts line", async () => {
     const el = await mount(fakeApi());
     await press(el, "edit-e");
     expect(field(el, "kind").value).toBe("void");
@@ -1283,7 +1283,7 @@ describe("the editor", () => {
     ).toBe("The till asks for the note with “Say why”.");
     expect(modal(el)!.querySelector('[data-test="note-hint"]')).toBeNull();
     expect(modal(el)!.querySelector('[data-test="void-rule"]')!.textContent!.trim()).toBe(
-      "Who may cancel is set by the Refund permission.",
+      "Removing the charge of a dish the kitchen has started or served needs Approve discounts.",
     );
   });
 
@@ -1296,7 +1296,7 @@ describe("the editor", () => {
       field(el, "noteRequired").shadowRoot!.getElementById(describedBy)?.textContent?.trim(),
     ).toBe(ES["adjustments.field.note_required_void_hint"]);
     expect(modal(el)!.querySelector('[data-test="void-rule"]')!.textContent!.trim()).toBe(
-      ES["adjustments.void_rule"],
+      "Quitar el cargo de un plato que la cocina ya ha empezado o servido requiere Aprobar descuentos.",
     );
   });
 

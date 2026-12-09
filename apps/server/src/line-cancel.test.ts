@@ -456,7 +456,7 @@ describe("Cancel item service command", () => {
     expect(preview).toMatchObject({
       reduction: "60.00",
       nominalValue: "60.00",
-      needsApproval: { by: "refund" },
+      needsApproval: { by: "served", permission: "adjustment.approve" },
     });
     expect(await snapshot(order)).toEqual(before);
     await cancel(order, ask);
@@ -1435,7 +1435,7 @@ describe("Cancel item service command", () => {
     const before = await snapshot(order);
     await expect(cancel(order, ask)).rejects.toMatchObject({
       code: "adjustment.approval_required",
-      params: { approval: "refund" },
+      params: { approval: "served" },
     });
     expect(await snapshot(order)).toEqual(before);
     await cancel(order, { ...ask, approver: approverPin(venue.managerId, PINS.manager) });

@@ -183,7 +183,7 @@ async function revisionOf(tx: Transaction, billId: string): Promise<number> {
 type Command = Parameters<typeof applyAdjustment>[2];
 
 /** Cancelling the gherkins, line 4 of the bill (the dish is 1, its extras 2 to 4 in the order picked),
- * by default as a supervisor, who holds the refund permission a sent dish's cancel needs. */
+ * by default as a supervisor, who holds Approve discounts, which a sent dish's cancel needs. */
 async function gherkinsCancel(
   billId: string,
   operatorId: string = venue.supervisorId,

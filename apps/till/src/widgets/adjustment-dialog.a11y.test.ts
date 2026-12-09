@@ -162,7 +162,7 @@ describe.each(["light", "dark"] as const)("till-adjustment-dialog a11y (%s theme
     await expectNoA11yViolations(host);
   });
 
-  it("has no violations saying a cancel needs someone who can give refunds", async () => {
+  it("has no violations saying a cancel needs someone who can approve discounts", async () => {
     const { el, host } = await mount({ kind: "cancel", target: { ...steaks, started: true } });
     await pressed(el, 'input[name="reason"]');
     const note = el
@@ -175,7 +175,7 @@ describe.each(["light", "dark"] as const)("till-adjustment-dialog a11y (%s theme
       reduction: "50.00",
       nominalValue: "50.00",
       billTotal: { before: "50.00", after: "0.00" },
-      needsApproval: { by: "refund", permission: "sale.refund" },
+      needsApproval: { by: "served", permission: "adjustment.approve" },
       lines: [],
     });
     expect(el.shadowRoot!.querySelector("[data-needs-approval]")).not.toBeNull();

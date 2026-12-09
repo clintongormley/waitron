@@ -354,7 +354,7 @@ export type WireApproval =
       permission: "adjustment.approve";
       limit: { kind: "reason" | "bill"; amount: string | null; percentBp: number | null };
     }
-  | { by: "refund"; permission: "sale.refund" };
+  | { by: "served"; permission: "adjustment.approve" };
 
 export function wireApproval(approval: Approval): WireApproval {
   return approval.by === "limit"

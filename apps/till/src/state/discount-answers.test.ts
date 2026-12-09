@@ -449,7 +449,7 @@ describe("the approval words", () => {
     permission: "adjustment.approve",
     limit: { kind: "bill", amount: "50.00", percentBp: null },
   } as const;
-  const byRefund = { by: "refund", permission: "sale.refund" } as const;
+  const byServed = { by: "served", permission: "adjustment.approve" } as const;
 
   it("names the reason past its limit", () => {
     expect(approvalText(byReason, complaint)).toBe("Complaint needs an approver's PIN.");
@@ -469,13 +469,13 @@ describe("the approval words", () => {
     );
   });
 
-  it("names refunds", () => {
-    expect(approvalText(byRefund, voiding)).toBe(
-      "This needs the PIN of someone who can give refunds.",
+  it("names Approve discounts for a sent dish's cancel", () => {
+    expect(approvalText(byServed, voiding)).toBe(
+      "This needs the PIN of someone who can approve discounts.",
     );
     setLocale("es");
-    expect(approvalText(byRefund, voiding)).toBe(
-      "Esto necesita el PIN de alguien que pueda hacer devoluciones.",
+    expect(approvalText(byServed, voiding)).toBe(
+      "Esto necesita el PIN de alguien que pueda aprobar descuentos.",
     );
   });
 

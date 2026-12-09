@@ -1352,13 +1352,13 @@ describe("a cancel's approval (A758 D12, D13)", () => {
     }
   });
 
-  it("staff are refused a fired dish without a PIN, naming refunds", async () => {
+  it("staff are refused a fired dish without a PIN, naming Approve discounts", async () => {
     const { billId } = await bill([{ name: "Burger" }]);
     expect(await preview(billId, await cancel(billId))).toMatchObject({
-      needsApproval: { by: "refund" },
+      needsApproval: { by: "served", permission: "adjustment.approve" },
     });
     await refusedWith(billId, await cancel(billId), "adjustment.approval_required", {
-      approval: "refund",
+      approval: "served",
     });
   });
 
@@ -1387,7 +1387,7 @@ describe("a cancel's approval (A758 D12, D13)", () => {
       billId,
       await cancel(billId, { approver: approverPin(venue.staffId, PINS.staff) }),
       "adjustment.approval_required",
-      { approval: "refund" },
+      { approval: "served" },
     );
   });
 
@@ -1408,7 +1408,7 @@ describe("a cancel's approval (A758 D12, D13)", () => {
     const { billId } = await bill([{ name: "Burger" }]);
     await inTx(venue, (tx) => serveLine(tx, venue.cfg, billId, 1));
     await refusedWith(billId, await cancel(billId), "adjustment.approval_required", {
-      approval: "refund",
+      approval: "served",
     });
   });
 
@@ -2855,7 +2855,7 @@ describe("the bill's comp limit", () => {
     // With the €30.00 bottle given away, €10.01 more is past the limit.
     expect(await preview(billId, billOff("10.01"))).toMatchObject(askedOfBill());
 
-    // A supervisor holds the refund permission a sent dish's cancel needs.
+    // A supervisor holds Approve discounts, which a sent dish's cancel needs.
     await adjust(billId, {
       ...(await todayLine(venue, billId, 2)),
       action: "cancel",
@@ -2872,7 +2872,7 @@ describe("the bill's comp limit", () => {
 
   it("a cancel never asks for the bill's approvers", async () => {
     await setLimit("40.00");
-    // Held, so a staff member's cancel needs nobody's refund permission.
+    // Held, so a staff member's cancel needs nobody's approval.
     const { billId } = await bill([{ name: "Salad", quantity: "10" }, { name: "Bread" }], {
       release: "hold",
     });

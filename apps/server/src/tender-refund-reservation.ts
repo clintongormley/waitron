@@ -20,7 +20,7 @@ import {
 } from "@waitron/db";
 import { refusePlainRefundOfAdvance, refuseTakenOffAdvance } from "./advance-taken-off.js";
 import type { FiscalBackend, TrustedReading } from "@waitron/fiscal";
-import type { Authorization } from "@waitron/identity";
+import { authorizeApproval, type Authorization } from "@waitron/identity";
 import { assertReversible, payments } from "@waitron/payments";
 import {
   AppError,
@@ -92,6 +92,23 @@ async function cancelsForSale(tx: Transaction, saleId: string, ids: readonly str
   });
 }
 
+/** The cancels' one authoriser, who stands in for a covered refund only while they still hold
+ * `sale.refund`: their roles may have changed since they authorised the cancel. */
+async function refundAuthoriserOf(
+  tx: Transaction,
+  authorisers: ReadonlySet<string>,
+): Promise<string | undefined> {
+  const [personId] = authorisers;
+  if (authorisers.size !== 1 || personId === undefined) return undefined;
+  try {
+    await authorizeApproval(tx, { personId, permission: "sale.refund" });
+    return personId;
+  } catch (error) {
+    if (error instanceof AppError && error.code === "authorization.not_permitted") return undefined;
+    throw error;
+  }
+}
+
 export async function allocateToCancels(
   tx: Transaction,
   saleId: string,
@@ -115,7 +132,7 @@ export async function allocateToCancels(
   return {
     links,
     canStillTake,
-    cancelledBy: authorisers.size === 1 ? [...authorisers][0] : undefined,
+    cancelledBy: await refundAuthoriserOf(tx, authorisers),
   };
 }
 
@@ -256,8 +273,7 @@ export async function authorizeStoredTenderRefund(
     !namedNoCancels(refund) &&
     refund.tipAmount === 0 &&
     links.reduce((total, row) => total + row.amount, 0) === refund.appliedAmount &&
-    authorisers.size === 1 &&
-    authorisers.has(refund.authorizedBy);
+    (await refundAuthoriserOf(tx, authorisers)) === refund.authorizedBy;
   await authorize(covered ? refund.authorizedBy : undefined);
 }
 

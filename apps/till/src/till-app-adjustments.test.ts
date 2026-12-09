@@ -228,7 +228,7 @@ const byReason: AdjustmentApproval = {
   permission: "adjustment.approve",
   limit: { kind: "reason", amount: "30.00", percentBp: null },
 };
-const byRefund: AdjustmentApproval = { by: "refund", permission: "sale.refund" };
+const byServed: AdjustmentApproval = { by: "served", permission: "adjustment.approve" };
 
 let drafts: DraftServer;
 let api: TillApi;
@@ -1757,28 +1757,28 @@ describe("till-app: cancelling a dish", () => {
     });
   });
 
-  it("asks for the refund authorizers for a cancel, and cancels under one's PIN", async () => {
+  it("asks for the discount approvers for a cancel, and cancels under one's PIN", async () => {
     const { el } = await mountApp({
-      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byRefund })),
+      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byServed })),
       listApprovers: vi
         .fn()
-        .mockResolvedValue([{ personId: "m-1", displayName: "Marta, who refunds" }]),
+        .mockResolvedValue([{ personId: "m-1", displayName: "Marta, who approves" }]),
     });
     const order = await openTable4(el);
     await requestCancel(el, order, 1);
     await previewCancel(el);
     expect(inDialog(el, "[data-needs-approval]").textContent!.trim()).toBe(
-      "This needs the PIN of someone who can give refunds.",
+      "This needs the PIN of someone who can approve discounts.",
     );
 
     await press(el, inDialog(el, "[data-adjust-confirm]"));
-    expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("sale.refund", {
+    expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("adjustment.approve", {
       signal: expect.any(AbortSignal),
     });
     expect(api.listRefundAuthorizers).not.toHaveBeenCalled();
     expect(api.applyAdjustment).not.toHaveBeenCalled();
     expect(approval(el)!.authorizers).toEqual([
-      { personId: "m-1", displayName: "Marta, who refunds" },
+      { personId: "m-1", displayName: "Marta, who approves" },
     ]);
     await pinPad(el, "7777");
 
@@ -2013,8 +2013,8 @@ describe("till-app: service cancellation consent", () => {
   });
   it("opens approval from the cancellation action and retains its reason through a PIN retry", async () => {
     const methods = apiFor(consent(), {
-      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byRefund })),
-      listRefundAuthorizers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
+      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byServed })),
+      listApprovers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
       cancelItem: vi
         .fn()
         .mockRejectedValueOnce({ code: "pin.invalid" })
@@ -2025,7 +2025,10 @@ describe("till-app: service cancellation consent", () => {
     await openCancel(el);
     await submitOffBill(el);
     expect(approval(el)?.authorizers).toEqual([{ personId: "m-1", displayName: "Marta" }]);
-    expect(api.listRefundAuthorizers).toHaveBeenCalledOnce();
+    expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("adjustment.approve", {
+      signal: expect.any(AbortSignal),
+    });
+    expect(api.listRefundAuthorizers).not.toHaveBeenCalled();
     expect(methods.cancelItem).not.toHaveBeenCalled();
     expect(dialog(el)).toBeNull();
     await pinPad(el, "1234");
@@ -2085,10 +2088,10 @@ describe("till-app: service cancellation consent", () => {
     expect(approval(el)).toBeNull();
   });
   it("returning from cancellation approval keeps the inline draft and does not cancel food", async () => {
-    const previewAdjustment = vi.fn().mockResolvedValue(preview({ needsApproval: byRefund }));
+    const previewAdjustment = vi.fn().mockResolvedValue(preview({ needsApproval: byServed }));
     const methods = apiFor(consent(), {
       previewAdjustment,
-      listRefundAuthorizers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
+      listApprovers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
     });
     const { el } = await mountApp(methods);
     await openTable4(el);
@@ -2136,9 +2139,9 @@ describe("till-app: service cancellation consent", () => {
   });
   it("gives up reading who can approve a cancellation at the time limit, and keeps it retryable", async () => {
     const methods = apiFor(consent(), {
-      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byRefund })),
-      listRefundAuthorizers: vi.fn(
-        (options?: { signal?: AbortSignal }) =>
+      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byServed })),
+      listApprovers: vi.fn(
+        (_permission: unknown, options?: { signal?: AbortSignal }) =>
           new Promise((_resolve, reject) =>
             options?.signal?.addEventListener("abort", () =>
               reject(new DOMException("aborted", "AbortError")),
@@ -2154,7 +2157,9 @@ describe("till-app: service cancellation consent", () => {
       emit(cancelDialog(el)!, "cancel-item-choice", offBillChoice());
       await vi.advanceTimersByTimeAsync(TABLE_REQUEST_LIMIT_MS - 1);
       await el.updateComplete;
-      expect(api.listRefundAuthorizers).toHaveBeenCalledOnce();
+      expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("adjustment.approve", {
+        signal: expect.any(AbortSignal),
+      });
       expect(cancelDialog(el)?.busy).toBe(true);
 
       await vi.advanceTimersByTimeAsync(1);
@@ -2171,8 +2176,8 @@ describe("till-app: service cancellation consent", () => {
   it("does not open old cancellation approval after its authorizer read completes for a new dialog", async () => {
     let answer!: (rows: { personId: string; displayName: string }[]) => void;
     const methods = apiFor(consent(), {
-      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byRefund })),
-      listRefundAuthorizers: vi.fn().mockImplementation(
+      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byServed })),
+      listApprovers: vi.fn().mockImplementation(
         () =>
           new Promise((resolve) => {
             answer = resolve;
@@ -2183,7 +2188,9 @@ describe("till-app: service cancellation consent", () => {
     await openTable4(el);
     await openCancel(el);
     await submitOffBill(el);
-    expect(api.listRefundAuthorizers).toHaveBeenCalledOnce();
+    expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("adjustment.approve", {
+      signal: expect.any(AbortSignal),
+    });
     emit(cancelDialog(el)!, "cancel-item-close");
     await flush(el);
     await openCancel(el);
@@ -2198,8 +2205,8 @@ describe("till-app: service cancellation consent", () => {
 
   it("rejects a detached cancellation PIN prompt after a new approval opens for the same dish", async () => {
     const methods = apiFor(consent(), {
-      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byRefund })),
-      listRefundAuthorizers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
+      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byServed })),
+      listApprovers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
     });
     const { el } = await mountApp(methods);
     await openTable4(el);
@@ -2635,8 +2642,8 @@ describe("till-app: service cancellation consent", () => {
 
   it("keeps the cancellation observation through the reason preview and manager approval", async () => {
     const methods = apiFor(consent("open", "not_started"), {
-      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byRefund })),
-      listRefundAuthorizers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
+      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byServed })),
+      listApprovers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
     });
     const { el } = await mountApp(methods);
     await openTable4(el);
@@ -2762,8 +2769,8 @@ describe("till-app: service cancellation consent", () => {
     });
     const methods = apiFor(consent("open", "not_started"), {
       listDrafts,
-      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byRefund })),
-      listRefundAuthorizers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
+      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byServed })),
+      listApprovers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
     });
     const { el } = await mountApp(methods);
     await openTable4(el);
@@ -2991,8 +2998,8 @@ describe("till-app: service cancellation consent", () => {
 
   it("keeps the existing manager PIN retry when off-bill cancellation needs approval", async () => {
     const methods = apiFor(consent("open", "not_started"), {
-      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byRefund })),
-      listRefundAuthorizers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
+      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byServed })),
+      listApprovers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
       cancelItem: vi
         .fn()
         .mockRejectedValueOnce({ code: "pin.invalid" })
@@ -5345,8 +5352,8 @@ describe("table adjustment editing recovery", () => {
 
   it("retains the shown observation through manager approval", async () => {
     const { el } = await mountApp({
-      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byRefund })),
-      listRefundAuthorizers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
+      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byServed })),
+      listApprovers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
     });
     const order = await openTable4(el);
     await previewComp(el, order);

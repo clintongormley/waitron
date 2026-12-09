@@ -237,8 +237,8 @@ export function approvalText(
         : reason === undefined
           ? t("adjust.approval_any")
           : fill(t("adjust.approval_reason"), { reason: reason.name });
-    case "refund":
-      return t("adjust.approval_refund");
+    case "served":
+      return t("adjust.approval_served");
   }
 }
 

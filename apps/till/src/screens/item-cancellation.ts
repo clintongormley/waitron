@@ -355,7 +355,9 @@ export class ItemCancellation {
       const limit = limited(TABLE_REQUEST_LIMIT_MS);
       let authorizers: StaffMember[];
       try {
-        authorizers = await open.api.listRefundAuthorizers({ signal: limit.signal });
+        authorizers = await open.api.listApprovers(preview.needsApproval.permission, {
+          signal: limit.signal,
+        });
       } finally {
         limit.done();
       }

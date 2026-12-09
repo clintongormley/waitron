@@ -329,21 +329,36 @@ describe("evaluateCancel", () => {
     expect(evaluateCancel(MISTAKE, cancel({ stage: "unsent" }))).toEqual({ kind: "allowed" });
   });
 
-  it("staff cancelling a fired or served dish need the refund permission", () => {
-    const refund = {
+  it("staff cancelling a fired or served dish need Approve discounts", () => {
+    const served = {
       kind: "needs_approval",
-      approval: { by: "refund", permission: "sale.refund" },
+      approval: { by: "served", permission: "adjustment.approve" },
     };
-    expect(evaluateCancel(MISTAKE, cancel({ stage: "fired" }))).toEqual(refund);
-    expect(evaluateCancel(MISTAKE, cancel({ stage: "served" }))).toEqual(refund);
+    expect(evaluateCancel(MISTAKE, cancel({ stage: "fired" }))).toEqual(served);
+    expect(evaluateCancel(MISTAKE, cancel({ stage: "served" }))).toEqual(served);
   });
 
-  it("a holder of sale.refund cancels a fired dish alone", () => {
+  it("a holder of sale.refund without adjustment.approve still needs Approve discounts", () => {
+    const served = {
+      kind: "needs_approval",
+      approval: { by: "served", permission: "adjustment.approve" },
+    };
+    const refunder = new Set(["sale.refund"]);
+    expect(evaluateCancel(MISTAKE, cancel({ actorPermissions: refunder, stage: "fired" }))).toEqual(
+      served,
+    );
     expect(
-      evaluateCancel(
-        MISTAKE,
-        cancel({ actorPermissions: new Set(["sale.refund"]), stage: "fired" }),
-      ),
+      evaluateCancel(MISTAKE, cancel({ actorPermissions: refunder, stage: "served" })),
+    ).toEqual(served);
+  });
+
+  it("a holder of adjustment.approve cancels a fired or served dish alone", () => {
+    const approver = new Set(["adjustment.approve"]);
+    expect(evaluateCancel(MISTAKE, cancel({ actorPermissions: approver, stage: "fired" }))).toEqual(
+      { kind: "allowed" },
+    );
+    expect(
+      evaluateCancel(MISTAKE, cancel({ actorPermissions: approver, stage: "served" })),
     ).toEqual({ kind: "allowed" });
   });
 
@@ -374,7 +389,7 @@ describe("evaluateCancel", () => {
 
 describe("approves", () => {
   it.each<Approval>([
-    { by: "refund", permission: "sale.refund" },
+    { by: "served", permission: "adjustment.approve" },
     {
       by: "limit",
       permission: "adjustment.approve",
