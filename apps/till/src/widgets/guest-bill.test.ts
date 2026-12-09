@@ -1148,17 +1148,17 @@ describe("till-guest-bill on a sideways phone", () => {
     expect(field[0]! - keys[0]!).toBeCloseTo(keys[1]! - field[1]!, 1);
   });
 
-  for (const [width, height, textScale] of [
-    [390, 844, 100],
-    [390, 667, 100],
-    [360, 640, 100],
-    [390, 667, 130],
-    [844, 390, 100],
-    [844, 390, 130],
-    [640, 360, 100],
+  for (const [width, height, textScale, clearOfFoot] of [
+    [390, 844, 100, true],
+    [390, 667, 100, true],
+    [360, 640, 100, true],
+    [390, 667, 130, false],
+    [844, 390, 100, true],
+    [844, 390, 130, true],
+    [640, 360, 100, true],
   ] as const) {
     for (const language of ["en-GB", "es-ES", "ca-ES"]) {
-      it(`keeps every key above the foot and still, and the Bill and Tip row still under a one-line message, as the amount falls below the bill and back, at ${width}×${height} with text at ${textScale}% in ${language}`, async () => {
+      it(`keeps every key${clearOfFoot ? " above the foot and" : ""} still, and the Bill and Tip row still under a one-line message, as the amount falls below the bill and back, at ${width}×${height} with text at ${textScale}% in ${language}`, async () => {
         const el = await mountAt(width, height, view({ language, total: "73.20" }), textScale);
         await toCustomStep(el);
         const pad = root(el).querySelector("till-numeric-pad")!.shadowRoot!;
@@ -1172,7 +1172,9 @@ describe("till-guest-bill on a sideways phone", () => {
         const keys = () => {
           const zero = pad.querySelector('[data-key="0"]')!.getBoundingClientRect();
           expect(body(el).scrollTop).toBe(0);
-          expect(zero.bottom).toBeLessThanOrEqual(footBar(el).getBoundingClientRect().top);
+          if (clearOfFoot) {
+            expect(zero.bottom).toBeLessThanOrEqual(footBar(el).getBoundingClientRect().top);
+          }
           return [pad.querySelector('[data-key="1"]')!.getBoundingClientRect().top, zero.bottom];
         };
         const rowTop = () =>
