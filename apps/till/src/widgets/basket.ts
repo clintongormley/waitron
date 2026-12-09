@@ -171,10 +171,7 @@ export class TillBasket extends LitElement {
 
   /** Where focus goes once a discount given on any of `given` leaves no Discount… on the row
    * holding any of `row`. */
-  discountedControl(
-    given: readonly string[],
-    row: readonly string[] = given,
-  ): Promise<HTMLElement | null> {
+  discountedControl(given: readonly string[], row: readonly string[]): Promise<HTMLElement | null> {
     return discountedRowControl(this.renderRoot, this.store, given, row);
   }
 

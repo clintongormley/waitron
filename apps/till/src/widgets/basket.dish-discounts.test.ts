@@ -345,18 +345,20 @@ it("finds, for a Counter row whose Discount… is gone, the Remove of the last d
   const { el } = await basketWith(given, undefined, { props, lines: unsent });
   const removeOf = (control: HTMLElement | null) => control?.getAttribute("data-discount-remove");
 
-  expect(removeOf(await el.discountedControl(["burger-1", "burger-2"]))).toBe("d-2");
-  expect(removeOf(await el.discountedControl(["burger-1"]))).toBe("d-1");
-  expect(await el.discountedControl(["nothing"])).toBeNull();
+  expect(
+    removeOf(await el.discountedControl(["burger-1", "burger-2"], ["burger-1", "burger-2"])),
+  ).toBe("d-2");
+  expect(removeOf(await el.discountedControl(["burger-1"], ["burger-1"]))).toBe("d-1");
+  expect(await el.discountedControl(["nothing"], ["nothing"])).toBeNull();
 
   const { el: plain } = await basketWith([share], undefined, { props, lines: unsent });
-  expect(await plain.discountedControl(["burger-2"])).toBe(
+  expect(await plain.discountedControl(["burger-2"], ["burger-2"])).toBe(
     plain.shadowRoot!.querySelector('[data-draft-row="0"]'),
   );
 
   el.discounts = { ...el.discounts!, readOnly: true };
   await el.updateComplete;
-  expect(await el.discountedControl(["burger-1"])).toBe(
+  expect(await el.discountedControl(["burger-1"], ["burger-1"])).toBe(
     el.shadowRoot!.querySelector('[data-draft-row="0"]'),
   );
 });
@@ -388,7 +390,7 @@ it("finds, for a full sent Counter row with no Remove, the row's details button"
   await rows[0]!.updateComplete;
   expect(rows[0]!.shadowRoot!.querySelector("[data-discount-remove]")).toBeNull();
 
-  expect(await el.discountedControl(["burger-1"])).toBe(
+  expect(await el.discountedControl(["burger-1"], ["burger-1"])).toBe(
     el.shadowRoot!.querySelector('[data-line-detail="0"]'),
   );
 });
@@ -406,7 +408,7 @@ it("passes over a Remove disabled while a discount is being removed for the row'
   )!;
   expect(remove.disabled).toBe(true);
 
-  expect(await el.discountedControl(["burger-1"])).toBe(
+  expect(await el.discountedControl(["burger-1"], ["burger-1"])).toBe(
     el.shadowRoot!.querySelector('[data-draft-row="0"]'),
   );
 });
