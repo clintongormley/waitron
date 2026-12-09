@@ -17,6 +17,7 @@ import {
 } from "@waitron/ui/src/components/menu-sheet-styles.js";
 import {
   GRIP_WIDTH,
+  OPEN_BORDER,
   OPEN_INSET,
   OPEN_MARGIN,
   endColumnMore,
@@ -245,7 +246,7 @@ export function sentOpenControls(view: SentOpenView): TemplateResult {
       focus-sheet
       .floor=${view.floor ?? null}
       ${ref((more) => {
-        if (more) (more as WtRowActions).clear = more.closest("li");
+        if (more) (more as WtRowActions).clear = openRowClear(more);
       })}
       label=${t("table.sent_more").replace("{name}", name)}
       sheet-label=${`${sentQuantityText(row.lead.row, row.quantity)} ${name}`}
@@ -257,6 +258,12 @@ export function sentOpenControls(view: SentOpenView): TemplateResult {
       >${view.sheet}</wt-row-actions
     >
   </div>`;
+}
+
+/** What a step raised from the open row holding `element` keeps clear of. */
+export function openRowClear(element: Element): Element | null {
+  const row = element.closest("li");
+  return row?.querySelector(":scope > [data-row-clear]") ?? row;
 }
 
 /** The open row's More, when the open row in `root` is `lineId`'s. */
@@ -319,6 +326,13 @@ export const sentOpenStyles = css`
       );
     color: var(--wt-color-text);
     container-type: inline-size;
+    position: relative;
+  }
+  .sent-row[data-open] > [data-row-clear] {
+    position: absolute;
+    inset-block: calc(-1 * ${OPEN_BORDER});
+    inset-inline: calc(-1 * (${OPEN_INSET} + var(--sent-row-bleed, 0px))) calc(-1 * ${OPEN_BORDER});
+    pointer-events: none;
   }
   .sent-row[data-open] > .sent-row-open {
     min-height: calc(var(--wt-tap-min) + var(--wt-space-2));
@@ -360,9 +374,6 @@ export const sentOpenStyles = css`
      pixels, below --wt-tap-min by the watcher's decision (design-system.md → The order's sent rows
      (till)); the arrow keeps the rest of its box, and the row's button everywhere else from its
      start to the box's end. */
-  .sent-row[data-open]:has(> .sent-open[data-state-only]) {
-    position: relative;
-  }
   .sent-row[data-open]:has(> .sent-open[data-state-only]) > .sent-row-open {
     min-height: 0;
     padding-block-end: 0;

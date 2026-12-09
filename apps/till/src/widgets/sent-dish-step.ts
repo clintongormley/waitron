@@ -1,6 +1,7 @@
 import type { StyleInfo } from "lit/directives/style-map.js";
 import { orderSheetPlacement } from "../screens/table-action-panel-placement.js";
 import type { TillBasket } from "./basket.js";
+import { openRowClear } from "./sent-row-open.js";
 
 export interface SentDishStepState {
   /** Whether the step is still the one being shown. */
@@ -15,7 +16,7 @@ export interface SentDishStep {
   anchor: Element | null;
   /** The order's Pay and Send, which a tall step stays above. */
   floor: Element | null;
-  /** The dish's row, passed to the step as `wt-step-sheet`'s `clear`. */
+  /** As `wt-step-sheet`'s. */
   clear: Element | null;
   /** None where the step has no Back. */
   back?: () => void;
@@ -36,7 +37,7 @@ export function sentDishStep(
     style: orderSheetPlacement(screen()?.orderSheetInsets ?? { start: 0, end: 0 }),
     anchor,
     floor: screen()?.footBar ?? null,
-    clear: anchor?.closest("li") ?? null,
+    clear: anchor ? openRowClear(anchor) : null,
     back: () => {
       if (!step.showing() || step.busy) return;
       step.close();

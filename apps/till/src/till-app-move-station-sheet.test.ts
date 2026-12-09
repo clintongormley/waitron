@@ -50,7 +50,10 @@ const orders = {
   ],
 };
 
-async function tableWithSentWine(overrides: Record<string, unknown> = {}, width = 1280) {
+async function tableWithSentWine(
+  overrides: Record<string, unknown> = {},
+  width: number | null = 1280,
+) {
   const moveDishStation = vi.fn().mockResolvedValue({
     revision: 2,
     stationId: "bar",
@@ -64,7 +67,7 @@ async function tableWithSentWine(overrides: Record<string, unknown> = {}, width 
     ...overrides,
   });
   const screen = await openPartyTable(el);
-  screen.style.width = `${width}px`;
+  if (width !== null) screen.style.width = `${width}px`;
   await flush(el);
   return { el, screen, moveDishStation };
 }
@@ -149,6 +152,21 @@ describe("a table's sent dish moves station in a step sheet", () => {
     expect(Math.abs(step.left - dish.left)).toBeLessThanOrEqual(1);
     expect(Math.abs(step.right - dish.right)).toBeLessThanOrEqual(1);
     expect(Math.abs(step.width - dish.width)).toBeLessThanOrEqual(1);
+  });
+
+  it("comes back under the order column when the window narrows from 1280 × 800 to 390 × 844", async () => {
+    await page.viewport(1280, 800);
+    const { el, screen } = await tableWithSentWine({}, null);
+    const sheet = await openStationSheet(el);
+    const inset = () => sheet.style.getPropertyValue("--wt-row-actions-sheet-inline-inset").trim();
+    const orderLeft = Math.round(
+      screen.shadowRoot!.querySelector("[data-draft-pane]")!.getBoundingClientRect().left,
+    );
+    expect(orderLeft).toBeGreaterThan(0);
+    expect(inset()).toMatch(new RegExp(`^${orderLeft}(\\.\\d+)?px 0px$`));
+
+    await page.viewport(390, 844);
+    await expect.poll(inset).toBe("0px 0px");
   });
 
   it.each([390, 1280])(

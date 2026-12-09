@@ -14759,6 +14759,8 @@ export class TillApp extends LitElement {
             this.departing ||
             this.#tableAllergy.editing ||
             this.#tillAdjustments.sheetOpen() ||
+            this.cancellingItem !== null ||
+            this.#stationChoices.moveOpen ||
             this.#paySheetOpen() ||
             this.settlementDocument?.surface === "counter" ||
             this.#deferredClose.isOpen
