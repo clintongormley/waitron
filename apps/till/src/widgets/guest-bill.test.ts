@@ -529,7 +529,7 @@ describe("till-guest-bill's tip", () => {
     expect(tiles(el).map(({ pressed }) => pressed)).toEqual(["false", "true", "false"]);
     expect(foot(el)[0]).toMatchObject({ variant: "primary", disabled: false });
     await press(el, "[data-guest-tip-done]");
-    expect(tips).toEqual([{ amount: "3.92" }]);
+    expect(tips).toEqual([{ amount: "3.92", percent: 10 }]);
     expect(handBacks).toEqual([]);
   });
 
@@ -638,7 +638,7 @@ describe("till-guest-bill's tip", () => {
     await el.updateComplete;
     expect(tiles(el).map(({ pressed }) => pressed)).toEqual(["false", "true", "false"]);
     await press(el, "[data-guest-tip-done]");
-    expect(tips).toEqual([{ amount: "0.10" }]);
+    expect(tips).toEqual([{ amount: "0.10", percent: 10 }]);
   });
 
   it("moves focus from 5% to the tip's heading when the bill shrinks and 5% is left out, so Enter picks nothing", async () => {
@@ -1812,7 +1812,7 @@ describe("till-guest-bill's custom amount", () => {
     expect(root(el).querySelector("[data-guest-custom-row] b")!.textContent!.trim()).toBe("€5.85");
     expect(foot(el)[0]).toMatchObject({ variant: "primary", disabled: false });
     await press(el, "[data-guest-tip-done]");
-    expect(tips).toEqual([{ amount: "5.85" }]);
+    expect(tips).toEqual([{ amount: "5.85", percent: null }]);
     expect(handBacks).toEqual([]);
   });
 
@@ -1907,7 +1907,7 @@ describe("till-guest-bill's custom amount", () => {
     await el.updateComplete;
     expect(foot(el)[0]).toMatchObject({ disabled: false });
     await press(el, "[data-guest-tip-done]");
-    expect(tips).toEqual([{ amount: "6.35" }]);
+    expect(tips).toEqual([{ amount: "6.35", percent: null }]);
   });
 
   it("does on Enter at a keypad key what Done does, and nothing while Done is off", async () => {
@@ -1923,7 +1923,7 @@ describe("till-guest-bill's custom amount", () => {
     await type(el, "5");
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
-    expect(tips).toEqual([{ amount: "355.85" }]);
+    expect(tips).toEqual([{ amount: "355.85", percent: null }]);
     expect(handBacks).toEqual([]);
   });
 

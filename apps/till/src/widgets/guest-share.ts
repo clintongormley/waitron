@@ -1,0 +1,172 @@
+import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
+import type { GuestBillLabels } from "@waitron/country";
+import { formatMoney } from "@waitron/shared";
+import "@waitron/ui/src/components/wt-amount-block.js";
+import "@waitron/ui/src/components/wt-placeholder.js";
+import { fill } from "../i18n/t.js";
+import type { GuestTipPart } from "../state/agreed-tip.js";
+import { moneyPlus } from "../state/bill-payment.js";
+import type { GuestBillView } from "../state/guest-bill.js";
+import { chosenGuestTip, customGuestTip, type GuestTipPercent } from "../state/guest-tip.js";
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
+import { COMPACT_KEYS } from "./compact-keys.js";
+
+/** One guest's share of a bill split equally. */
+export interface GuestShare {
+  /** Null while the share is not known. */
+  amount: string | null;
+  guest: number;
+  guests: number;
+  /** The tip the screen opens with already chosen, and the one Skip hands back. */
+  opens: GuestTipPart | null;
+}
+
+/** A choice of tip: a percentage, or `custom`, what `typed` is above the bill or share. */
+export interface GuestTipChoice {
+  tip: GuestTipPercent | "custom" | null;
+  typed: string;
+}
+
+/** The tip handed back, with the percentage it was chosen as, or null for a typed amount. */
+export interface GuestTipDone {
+  amount: string;
+  percent: GuestTipPercent | null;
+}
+
+export function openingChoice({ amount, opens }: GuestShare): GuestTipChoice {
+  if (opens === null) return { tip: null, typed: "" };
+  if ("percent" in opens) return { tip: opens.percent, typed: "" };
+  return { tip: "custom", typed: amount === null ? "" : moneyPlus(amount, opens.tip) };
+}
+
+/** What a choice on `total` hands back, null while it comes to no tip or `total` is unknown. */
+export function choiceDone(
+  total: string | null,
+  { tip, typed }: GuestTipChoice,
+): GuestTipDone | null {
+  const percent = tip === "custom" ? null : tip;
+  const amount =
+    tip === "custom" ? (customGuestTip(total, typed)?.tip ?? null) : chosenGuestTip(total, percent);
+  return amount === null ? null : { amount, percent };
+}
+
+/** The custom amount's words, said of the guest's share in place of the bill. */
+export function shareLabels(labels: GuestBillLabels): GuestBillLabels {
+  return {
+    ...labels,
+    customOnBill: labels.customOnShare,
+    customBill: labels.customShareBill,
+    customShort: labels.customShareShort,
+  };
+}
+
+export const guestShareStyles = css`
+  h2.share-heading {
+    font-size: calc(var(--wt-font-size-xl) + var(--wt-space-1) / 2);
+  }
+  .share wt-amount-block {
+    padding-block-start: calc(var(--wt-space-5) + var(--wt-space-1) / 2);
+  }
+  .share wt-placeholder {
+    inline-size: calc(var(--wt-space-6) * 4);
+    block-size: 1lh;
+    margin-inline: auto;
+  }
+  .share-tip {
+    margin: 0;
+    padding: calc(var(--wt-space-4) + var(--wt-space-1) / 2) var(--wt-space-4)
+      calc(var(--wt-space-1) / 2);
+    text-align: center;
+    font-size: var(--wt-font-size-md);
+    color: var(--wt-color-text-muted);
+  }
+  /* A short upright screen gives up space, never a size of type, so that every tile ends above the
+     foot; a phone held sideways has the room. */
+  @media ${unsafeCSS(COMPACT_KEYS)} and (min-height: 480.02px) {
+    .heading:has(.share-heading) {
+      padding-block: calc(var(--wt-space-1) + var(--wt-space-1) / 2) var(--wt-space-1);
+    }
+    h2.share-heading {
+      line-height: 1.2;
+    }
+    .share wt-amount-block {
+      padding-block: var(--wt-space-1);
+    }
+    .share-tip {
+      padding-block-start: var(--wt-space-1);
+    }
+    .share .tips {
+      gap: calc(var(--wt-space-1) + var(--wt-space-1) / 2);
+      padding-block: calc(var(--wt-space-1) * 3 / 4);
+    }
+    .share wt-choice-tile::part(button) {
+      min-block-size: calc(var(--wt-tap-min) + var(--wt-space-3));
+    }
+  }
+  /* Sideways, the share sits beside its tips, two and two, so that no tile needs scrolling to. */
+  @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+    .share {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+    .share-tips {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+      padding-inline: var(--wt-space-4);
+    }
+    .share-tips .tips {
+      display: contents;
+    }
+    .share-tip {
+      grid-column: 1 / -1;
+    }
+  }
+`;
+
+export function guestShareHeading(
+  labels: GuestBillLabels,
+  view: Pick<GuestBillView, "venueName" | "table" | "total">,
+  { guest, guests }: GuestShare,
+  language: string,
+): TemplateResult {
+  // While the bill's total is unknown, its part of the line is left out.
+  const line = labels.shareLine
+    .split(" · ")
+    .filter((part) => view.total !== null || !part.includes("{amount}"))
+    .join(" · ");
+  return html`<p class="venue" data-guest-venue>${view.venueName}</p>
+    <h2 id="guest-bill-heading" class="share-heading" tabindex="-1">${labels.shareHeading}</h2>
+    <p class="when" data-guest-when>
+      ${fill(line, {
+        table: view.table,
+        guest: String(guest),
+        guests: String(guests),
+        amount: view.total === null ? "" : formatMoney(view.total, language),
+      })}
+    </p>`;
+}
+
+/** The share, large, over its tips. `heading` is drawn above it on a phone held sideways. */
+export function guestShareBody(
+  labels: GuestBillLabels,
+  amount: string | null,
+  language: string,
+  heading: TemplateResult | typeof nothing,
+  tips: TemplateResult,
+): TemplateResult {
+  return html`<div class="share" lang=${language}>
+    <div>
+      ${heading}
+      <wt-amount-block
+        >${
+          amount === null ? html`<wt-placeholder></wt-placeholder>` : formatMoney(amount, language)
+        }</wt-amount-block
+      >
+    </div>
+    <div class="share-tips">
+      <p class="share-tip" data-guest-share-tip>${labels.leaveTip}</p>
+      ${tips}
+    </div>
+  </div>`;
+}

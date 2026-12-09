@@ -280,3 +280,73 @@ it("gives every control on the custom amount's step at least 44 px tall", async 
     await page.viewport(1280, 900);
   }
 });
+
+const share = { amount: "24.44", guest: 1, guests: 3, opens: null };
+const splitBill = guestBillView({ ...source, total: "73.30" });
+
+describe.each(["light", "dark"] as const)("a guest's share a11y (%s theme)", (theme) => {
+  it.each([
+    ["nothing chosen", null, ["false", "false", "false", null]],
+    ["10% chosen", { percent: 10 }, ["false", "true", "false", null]],
+    ["a typed tip chosen", { tip: "2.24" }, ["false", "false", "false", "true"]],
+  ] as const)(
+    "has no violations with %s, the chosen tile reading as pressed",
+    async (_, opens, pressed) => {
+      const { el, host } = await mountWidget<TillGuestBill>(
+        "till-guest-bill",
+        { view: splitBill, share: { ...share, opens } },
+        theme,
+      );
+      await expectNoA11yViolations(host);
+      expect(
+        ["[data-guest-tip='5']", "[data-guest-tip='10']", "[data-guest-tip='15']"]
+          .concat("[data-guest-custom]")
+          .map((tile) => inner(el, tile).getAttribute("aria-pressed")),
+      ).toEqual(pressed);
+    },
+  );
+
+  it("has no violations while the share is unknown, and on its custom amount below the share", async () => {
+    const { el, host } = await mountWidget<TillGuestBill>(
+      "till-guest-bill",
+      { view: splitBill, share: { ...share, amount: null } },
+      theme,
+    );
+    await expectNoA11yViolations(host);
+    el.share = share;
+    el.customStep = true;
+    await el.updateComplete;
+    el.shadowRoot!.querySelector("till-numeric-pad")!
+      .shadowRoot!.querySelector<HTMLElement>('[data-key="5"]')!
+      .click();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("wt-price-input")!.error).not.toBe("");
+    await expectNoA11yViolations(host);
+  });
+});
+
+it.each([
+  [390, 844],
+  [360, 640],
+  [844, 390],
+])("gives every control on a guest's share at least 44 px tall at %i×%i", async (...size) => {
+  await page.viewport(...size);
+  try {
+    const { el } = await mountWidget<TillGuestBill>("till-guest-bill", { view: splitBill, share });
+    const chip = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
+      'wt-row-actions[data-sheet="guest-language"]',
+    )!;
+    await chip.updateComplete;
+    const tiles = [...el.shadowRoot!.querySelectorAll("wt-choice-tile")];
+    expect(tiles).toHaveLength(4);
+    const controls = [
+      chip.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!,
+      ...tiles.map((tile) => tile.shadowRoot!.querySelector("button")!),
+      ...["skip", "tip-done", "done"].map((name) => inner(el, `[data-guest-${name}]`)),
+    ];
+    for (const control of controls)
+      expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  } finally {
+    await page.viewport(1280, 900);
+  }
+});

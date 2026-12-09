@@ -1,6 +1,8 @@
 import { html, type TemplateResult } from "lit";
 import { guestBillLabelsFor } from "@waitron/country-packs";
 import { guestLanguage, type GuestBillView } from "../state/guest-bill.js";
+import type { GuestTipPercent } from "../state/guest-tip.js";
+import type { GuestShare, GuestTipDone } from "./guest-share.js";
 import type { PayHistory } from "./split-equally-pay.js";
 import "./guest-bill.js";
 
@@ -13,28 +15,34 @@ export interface GuestPayState {
 
 export const GUEST_START: GuestPayState = { picked: null, step: null };
 
-export function guestBillHeading(view: GuestBillView, state: GuestPayState): string {
+export function guestBillHeading(
+  view: GuestBillView,
+  state: GuestPayState,
+  share: GuestShare | null = null,
+): string {
   const labels = guestBillLabelsFor(guestLanguage(view, state.picked));
   if (state.step === "guest-custom") return labels.customHeading;
+  if (share !== null) return labels.shareHeading;
   return state.step === "guest-tip" ? labels.tipHeading : labels.heading;
 }
 
 /** What Pay does for the guest's bill. The tip's step and the custom amount's over it are steps of
- * Pay's history, each opened here and left by `back`; `done` hands back to the waiter with the guest's card tip, or with null when the
- * guest leaves none. */
+ * Pay's history, each opened here and left by `back`; `done` hands back to the waiter with the guest's card tip and the percentage it was chosen as,
+ * null for a typed amount, or with two nulls when the guest leaves none. */
 export interface GuestBillActions {
   history?: Pick<PayHistory, "enterPayChild">;
   change(state: GuestPayState): void;
   back(step: "guest-tip" | "guest-custom"): void;
-  done(tip: string | null): void;
+  done(tip: string | null, percent: GuestTipPercent | null): void;
 }
 
-/** The guest's bill inside Pay. */
+/** The guest's bill inside Pay, or with `share` one guest's share of it. */
 export function guestBillPanel(
   view: GuestBillView,
   state: GuestPayState,
   tipOffered: boolean,
   actions: GuestBillActions,
+  share: GuestShare | null = null,
 ): TemplateResult {
   return html`<till-guest-bill
     .view=${view}
@@ -42,6 +50,7 @@ export function guestBillPanel(
     .tipOffered=${tipOffered}
     .tipStep=${state.step !== null}
     .customStep=${state.step === "guest-custom"}
+    .share=${share}
     @guest-bill-language=${(event: CustomEvent<{ code: string }>) =>
       actions.change({ ...state, picked: event.detail.code })}
     @guest-bill-tip-step=${(event: CustomEvent<{ tip: boolean }>) => {
@@ -56,11 +65,11 @@ export function guestBillPanel(
     }}
     @guest-bill-done=${(event: Event) => {
       event.stopPropagation();
-      actions.done(null);
+      actions.done(null, null);
     }}
-    @guest-bill-tip-done=${(event: CustomEvent<{ amount: string }>) => {
+    @guest-bill-tip-done=${(event: CustomEvent<GuestTipDone>) => {
       event.stopPropagation();
-      actions.done(event.detail.amount);
+      actions.done(event.detail.amount, event.detail.percent);
     }}
   ></till-guest-bill>`;
 }
