@@ -1003,6 +1003,34 @@ describe("till-guest-bill on a sideways phone", () => {
     expect(ten!.top).toBeGreaterThanOrEqual(five!.bottom);
   });
 
+  for (const [width, height, size] of [
+    [390, 844, "26px"],
+    [1024, 768, "26px"],
+    [360, 640, "22px"],
+    [640, 360, "22px"],
+  ] as const) {
+    it(`draws the tip steps' headings at ${size}, the bill's at 22 px, each balanced, the line under them pretty, the tiles' labels at 20 px and Bill and Tip at 16 px at ${width}×${height}`, async () => {
+      const el = await mountAt(width, height);
+      const style = (selector: string) => getComputedStyle(root(el).querySelector(selector)!);
+      const heading = () => [style("h2").fontSize, style("h2").textWrap, style(".when").textWrap];
+      expect(heading()).toEqual(["22px", "balance", "pretty"]);
+      await toCustomStep(el);
+      expect(heading()).toEqual([size, "balance", "pretty"]);
+      expect(style("[data-guest-custom-row]").fontSize).toBe("16px");
+      root(el)
+        .querySelector("[data-guest-custom-back]")!
+        .shadowRoot!.querySelector("button")!
+        .click();
+      await el.updateComplete;
+      expect(heading()).toEqual([size, "balance", "pretty"]);
+      const label = (tile: Element) =>
+        getComputedStyle(tile.shadowRoot!.querySelector('[part="label"]')!).fontSize;
+      expect(
+        [...root(el).querySelectorAll("[data-guest-tip], [data-guest-custom]")].map(label),
+      ).toEqual(["20px", "20px", "20px", "20px"]);
+    });
+  }
+
   async function toCustomStep(el: TillGuestBill) {
     el.addEventListener("guest-bill-custom-step", (event) => {
       el.customStep = (event as CustomEvent<{ custom: boolean }>).detail.custom;

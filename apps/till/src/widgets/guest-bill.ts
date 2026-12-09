@@ -87,11 +87,13 @@ export class TillGuestBill extends LitElement {
         margin: 0;
         font-size: var(--wt-font-size-xl);
         font-weight: var(--wt-font-weight-bold);
+        text-wrap: balance;
       }
       .when {
         margin: 0;
         font-size: var(--wt-font-size-md);
         color: var(--wt-color-text-muted);
+        text-wrap: pretty;
       }
       .row,
       .discount {

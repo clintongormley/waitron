@@ -7,6 +7,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import { fill } from "../i18n/t.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
+import { COMPACT_KEYS } from "./compact-keys.js";
 import { mainLast } from "./sideways-foot.js";
 import { cashTyped } from "../state/cash-amounts.js";
 import {
@@ -23,6 +24,16 @@ import {
 } from "./till-amount-entry.js";
 
 export const guestTipStyles = css`
+  /* Only where the keys are full size: on a shorter screen a 26 px heading pushes a tile below
+     the body at 640×360 and the last keys under the foot in Basque at 360×640. */
+  @media not all and ${unsafeCSS(COMPACT_KEYS)} {
+    h2.tip-heading {
+      font-size: calc(var(--wt-font-size-xl) + var(--wt-space-1));
+    }
+  }
+  .tips wt-choice-tile::part(label) {
+    font-size: calc(var(--wt-font-size-xl) - var(--wt-space-1) / 2);
+  }
   .tips {
     display: grid;
     gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
@@ -47,7 +58,7 @@ export const guestTipStyles = css`
     justify-content: space-between;
     gap: var(--wt-space-2);
     padding: var(--wt-space-2) calc(var(--wt-space-4) + var(--wt-space-1));
-    font-size: var(--wt-font-size-md);
+    font-size: var(--wt-menu-row-label-size);
     color: var(--wt-color-text-muted);
     font-variant-numeric: tabular-nums;
   }
@@ -123,7 +134,7 @@ export function guestTipHeading(
   custom: boolean,
 ): TemplateResult {
   const heading = custom ? labels.customHeading : labels.tipHeading;
-  return html`<h2 id="guest-bill-heading" tabindex="-1">${heading}</h2>
+  return html`<h2 id="guest-bill-heading" class="tip-heading" tabindex="-1">${heading}</h2>
     ${
       total === null
         ? nothing
