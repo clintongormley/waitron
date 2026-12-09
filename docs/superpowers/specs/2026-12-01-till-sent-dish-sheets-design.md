@@ -225,7 +225,7 @@ names it) or the set menu; a set menu is named without a count; How much draws o
 reason allows, and no kinds row when it allows one (DESIGN.md, Choosing one, owner 2026-12-08).
 
 **2026-12-08 (A1762 PR 6b-1):** on the Counter, a basket dish's Discount… (its sheet's What row
-also offers the dish's priced extras, as a table's does), Discount the bill and Give a different
+also offers the dish's extras still charged and not already free, as a table's does), Discount the bill and Give a different
 discount open this sheet; an extra has no Discount… of its own, and its Cancel keeps the adjustment
 window until 6b-2.
 

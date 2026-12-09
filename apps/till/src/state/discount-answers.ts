@@ -281,8 +281,9 @@ export function whatTiles(target: AdjustTarget): { label: string; hint: string }
   }));
 }
 
-/** A reason that finishes on the tap: it allows only Free, needs no note, and the dish has no
- * priced extras to choose between. Never the bill. */
+/** A reason that finishes on the tap: it allows only Free, needs no note, and the dish offers no
+ * extras to choose between (`target.extras`: those still charged and not already made free). Never
+ * the bill. */
 export function finishesOnTap(reason: AdjustmentReason, target: AdjustTarget): boolean {
   if (isBill(target) || reason.noteRequired || (target.extras ?? []).length > 0) return false;
   const kinds = reasonKinds(reason, target);
