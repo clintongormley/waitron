@@ -215,6 +215,13 @@ marks?"):
   key's list against the fills and outlines the map can draw.
 - English and Spanish words; the guide's floor section names the Key button.
 
+9 December 2026, as built (A1985): where a row names a job it uses the map's words: "Not sent", with
+"Or dishes to deliver" below it; "Wants to pay"; and "Collect ready dishes". "Needs you" stays as drawn;
+its second line also names taking the order. Overdue also shows the map's outer pulsing ring. The dashed
+edge reads "Needs clearing or moving". On All zones the
+Key has its own row above the room cards. A room's map hides the Key while "Can't reach the box" or a
+booking refusal is over it.
+
 ### 10. The table sheet, aligned (owner)
 
 The owner, on table 3's sheet: "the alignment here is a bit messy". In the owner's screenshot the

@@ -1,4 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
+import { ref } from "lit/directives/ref.js";
 import { repeat } from "lit/directives/repeat.js";
 import type { FloorMapTable, WtFloorMap } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-banner.js";
@@ -6,6 +7,7 @@ import type { TableState } from "../api/floor-api.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { fireBadgeWords } from "../state/floor-look.js";
 import "../widgets/drag-bin.js";
+import "../widgets/floor-key.js";
 import { helpBadge } from "../widgets/help-badge.js";
 import { floorTableToken } from "./floor-table-indicators.js";
 
@@ -32,6 +34,12 @@ interface FloorMapPanel {
   onBinDrop: (event: Event) => void;
 }
 
+/** Makes the Key the `corner` of the map drawn just before it. */
+const overMapCorner = (key: Element | undefined): void => {
+  const map = key?.previousElementSibling as WtFloorMap | undefined;
+  if (map) map.corner = key as HTMLElement;
+};
+
 /** `fitKey` and `tables` change in one update, so a new zone is fitted to its own tables. */
 export function floorMapPanel({
   onMap,
@@ -55,6 +63,7 @@ export function floorMapPanel({
   onDragEnd,
   onBinDrop,
 }: FloorMapPanel): TemplateResult {
+  const overMap = offline ? notice : floorBookingRefusal(refusal);
   return html`
     <div class="map">
       ${transfers}
@@ -78,7 +87,11 @@ export function floorMapPanel({
                 @wt-table-drag-end=${onDragEnd}
                 @wt-table-bin-drop=${onBinDrop}
                 >${canDrag && !offline ? html`<till-drag-bin slot="drag-bin" kind="floor" .label=${t("floor.menu_take_off")}></till-drag-bin>` : nothing}</wt-floor-map
-              >${offline ? notice : floorBookingRefusal(refusal)}
+              ><till-floor-key
+                ?covered=${overMap !== nothing}
+                ${ref(overMapCorner)}
+              ></till-floor-key
+              >${overMap}
             </div>`
           : nothing
       }

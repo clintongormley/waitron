@@ -715,6 +715,8 @@ for (const [width, height] of [
         }),
       ],
     });
+    // Tall enough that the centred table is clear of the Key.
+    el.style.height = "600px";
     const map = mapOf(el);
     await vi.waitFor(() => {
       const area = map.getBoundingClientRect();

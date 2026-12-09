@@ -26,6 +26,7 @@ import {
   mapLabel,
   mergeLabel,
 } from "./floor-map-labels.js";
+import { type Fit, FloorMapCorner } from "../floor-map-corner.js";
 import { renderFloorPlaceholders } from "./floor-map-placeholders.js";
 import { type PageArrowCopy, renderPageArrows } from "./floor-map-paging.js";
 import {
@@ -105,13 +106,6 @@ interface SwipeRoom {
 }
 
 interface View {
-  scale: number;
-  x: number;
-  y: number;
-}
-
-/** The last fit: its scale, and the crop's centre in grid squares. */
-interface Fit {
   scale: number;
   x: number;
   y: number;
@@ -295,6 +289,15 @@ export class WtFloorMap extends LitElement {
   @property({ attribute: false }) canDrag = true;
 
   @property({ attribute: false }) tableActionsDisabled = false;
+
+  /** An element the page draws over the top right corner. A fitted view keeps its tables clear of
+   * it, reading its size and margins but not where it is. */
+  @property({ attribute: false }) corner: HTMLElement | null = null;
+
+  #corner = new FloorMapCorner(this, () => {
+    this.#refreshFit();
+    this.requestUpdate();
+  });
 
   #size: { width: number; height: number } | null = null;
 
@@ -641,7 +644,8 @@ export class WtFloorMap extends LitElement {
 
   /**
    * Scales the view by `ratio` about (mx, my), host px, then moves it by (dx, dy); the scale stays
-   * between the fitted scale and MAX_ZOOM times it, and the crop's centre within the host. Does nothing while
+   * between the fitted scale and MAX_ZOOM times it and, unless `compact`, the point the fit draws at
+   * the map's centre within the host. Does nothing while
    * the view's scale is not above 0, as on a hidden host the map has refitted, so showing it refits.
    */
   #moveView(ratio: number, mx: number, my: number, dx: number, dy: number): void {
@@ -665,7 +669,7 @@ export class WtFloorMap extends LitElement {
     const reachY = fit.y * scale;
     this.#view =
       this.compact && crop
-        ? compactFloor.clampView({ x, y, scale }, crop, size)
+        ? compactFloor.clampView({ x, y, scale }, crop, size, this.#corner.size())
         : {
             scale,
             x: Math.min(size.width, Math.max(0, x + reachX)) - reachX,
@@ -712,6 +716,7 @@ export class WtFloorMap extends LitElement {
               .copy=${this.copy}
               .compact=${this.compact}
               .reducedMotion=${true}
+              .corner=${this.corner}
               exportparts="name,name-probe,job"
             ></wt-floor-map>`
       }
@@ -908,7 +913,9 @@ export class WtFloorMap extends LitElement {
           ? this.tables.map((table) => table.placement)
           : this.placeholders.map((rect) => ({ ...rect, shape: "rect" as const, rotation: 0 }));
       const crop = cropToTables(placements, this.compact ? 0 : undefined);
-      if (!this.#touched && !sameRect(crop, this.#tablesCrop)) this.#needsFit = true;
+      // With a corner, a table moved inside the same crop can change the fit.
+      if (!this.#touched && (this.corner || !sameRect(crop, this.#tablesCrop)))
+        this.#needsFit = true;
       this.#tablesCrop = crop;
     }
     const priorCopy = changed.get("copy") as Partial<FloorMapCopy> | undefined;
@@ -945,12 +952,12 @@ export class WtFloorMap extends LitElement {
     const crop = this.#crop();
     if (!this.#touched) this.#needsFit = true;
     else if (crop && this.#fit && this.#size) {
-      this.#fit.scale = this.#fitScale(crop, this.#size);
+      this.#fit.scale = this.#fitTo(crop, this.#size).scale;
       if (this.#view!.scale <= this.#fit.scale) this.#needsFit = true;
     }
   }
 
-  #fitScale(crop: PlanRect, { width, height }: { width: number; height: number }): number {
+  #fitTo(crop: PlanRect, size: { width: number; height: number }): Fit {
     const styles = getComputedStyle(this);
     const inset = this.compact ? compactFloor.inset(styles) : 0;
     const pageGap = parseFloat(styles.getPropertyValue("--wt-floor-map-page-gap"));
@@ -960,16 +967,11 @@ export class WtFloorMap extends LitElement {
         parseFloat(styles.getPropertyValue("--wt-space-4"))
       : 0;
     const sideInset = Math.max(inset, pageInset);
-    return Math.max(
-      0,
-      Math.min(
-        MAX_FIT_SCALE,
-        fitScale(crop, {
-          width: width - 2 * sideInset,
-          height: height - 2 * inset,
-        }),
-      ),
-    );
+    const room = { width: size.width - 2 * sideInset, height: size.height - 2 * inset };
+    const scale = Math.max(0, Math.min(MAX_FIT_SCALE, fitScale(crop, room)));
+    const centred = { scale, x: crop.x + crop.width / 2, y: crop.y + crop.height / 2 };
+    const placements = this.tables.map((table) => table.placement);
+    return this.#corner.clear(centred, size, crop, inset, placements);
   }
 
   #fitView(): void {
@@ -982,8 +984,8 @@ export class WtFloorMap extends LitElement {
       return;
     }
     const { width, height } = this.#size;
-    const scale = this.#fitScale(crop, this.#size);
-    this.#fit = { scale, x: crop.x + crop.width / 2, y: crop.y + crop.height / 2 };
+    this.#fit = this.#fitTo(crop, this.#size);
+    const { scale } = this.#fit;
     this.#view = {
       scale,
       x: width / 2 - this.#fit.x * scale,

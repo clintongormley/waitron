@@ -150,7 +150,7 @@ export {
   startHoldTimer,
 } from "./gestures.js";
 export type { GestureHandlers, GesturePoint } from "./gestures.js";
-export { FLOOR_MAP_FILLS, floorMapFillStyles } from "./floor-map-fills.js";
+export { FLOOR_MAP_FILLS, FLOOR_MAP_OUTLINES, floorMapFillStyles } from "./floor-map-fills.js";
 export type {
   FloorMapCue,
   FloorMapJob,

@@ -69,7 +69,7 @@ export interface MapLook {
 }
 
 /** The kinds above Reserved that bring a fill of their own; any other kind takes the next one's. */
-const FILL_OF: Partial<Record<MapKind, FloorMapFill>> = {
+export const FILL_OF: Partial<Record<MapKind, FloorMapFill>> = {
   forgotten: "danger",
   unavailable: "warning",
   fire: "warning",

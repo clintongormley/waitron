@@ -20,6 +20,14 @@ export const floorMapStyles = css`
     min-inline-size: 0;
   }
 
+  .map-card > till-floor-key {
+    position: absolute;
+    z-index: 1;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    margin: var(--wt-space-1);
+  }
+
   .map-card > [data-floor-refusal] {
     inset-block-start: 1px;
     inset-inline: 1px;

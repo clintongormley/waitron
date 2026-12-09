@@ -442,14 +442,12 @@ A508. Show the owner, on the running till:
   started flush against the left edge — seen inside a test frame only, so check the running till
   first.
 
-Two owner suggestions are open; settle them here:
+One owner suggestion is open; settle it here:
 
 - "Dashes should maybe be used for any table which is unoccupied" (owner, 2026-10-18, Q42 notes) —
   Free, Reserved and Needs clearing all dashed, told apart by colour and cue. Weighed in A797's
   revision (2026-10-21, pictures `08-unoccupied-dashes`), asked as Q51 (e); a small slice in
   A757's area if approved.
-- "It feels like we need a key of the different states when we click the ?" (owner, 2026-10-18).
-  Settled by A1985: a Key button on the map, shown whether help is on or not.
 
 ## A937. Measure the owner's real floor plan once it is drawn
 
@@ -839,27 +837,6 @@ are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design
 - **Risk:** the Counter's allergies need storage for an order with no party (a migration, spec §5);
   the joined receipt is new printing work (one job, a partial cut, spec §8) but the receipt's content
   does not change. Removed behaviour: added rounds on a paid order, handing over an unpaid order.
-
-## A1985. A colour key on every floor map
-
-The owner, 9 December 2026: "we're missing a key as to what the colours etc mean on each floor map
-screen". The key was designed and approved on 1 December (owner: "looks good", and "should we call
-them borders instead of marks?") as section 9 of
-`docs/superpowers/specs/2026-12-01-till-floor-plan-fit-swipe-design.md`, with drawings in
-`~/waitron-campaign-shared/mockups/2026-12-01-floor-menu/key.html` (`#closed`, `#open`). Neither
-A1771 PR 4's plan nor a later one built it. Build it from that section:
-
-- A small **Key** button in the map's top corner opens a sheet (a panel on a wide screen) headed
-  **Key**, with **Colours** (every fill a table can show, each a small table in its real fill) and
-  **Borders** (Waiting, Overdue, To clear or move).
-- On every screen that draws tables in their state colours: a room's map at every width, and All
-  zones' small maps (one Key for the screen). The same button and sheet on phone and wide (A1984
-  §10's one design at every width).
-- Each swatch reads the map's own tokens, and a test pins the key's list against every fill and
-  border the map can draw, so a state added later cannot be missing from the key. Check the list
-  against today's map, not the 1 December words: A1942 and A1984 have changed some names since.
-- Shown whether help is on or not; it replaces A893's "What the colours mean" help badge.
-- Both themes; English and Spanish words; the guide's floor section names the Key button.
 
 ## Decisions and deliberate limits
 

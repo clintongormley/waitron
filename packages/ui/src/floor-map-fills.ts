@@ -14,7 +14,8 @@ export const FLOOR_MAP_FILLS = [
   "plain",
 ] as const;
 export type FloorMapFill = (typeof FLOOR_MAP_FILLS)[number];
-export type FloorMapOutline = "overdue" | "waiting" | "clearing";
+export const FLOOR_MAP_OUTLINES = ["overdue", "waiting", "clearing"] as const;
+export type FloorMapOutline = (typeof FLOOR_MAP_OUTLINES)[number];
 export type FloorMapPulse = FloorPulse;
 export interface FloorMapJob {
   text: string;
