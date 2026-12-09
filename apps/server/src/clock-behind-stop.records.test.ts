@@ -1,4 +1,4 @@
-import { cancelItemRequest } from "./testing/cancel-line.js";
+import { cancelItemHttp, cancelItemRequest } from "./testing/cancel-line.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
@@ -191,22 +191,23 @@ describe("a kitchen send", () => {
       cashPart("3.00"),
     );
     expect(paid.status).toBe(200);
-    const ask = await cancelItemRequest(venue.db, party.tabId, 1);
-    const body = { ...ask.body, closeConfirmed: true };
+    const ask = await cancelItemRequest(venue.db, party.tabId, 1, undefined, {
+      closeConfirmed: true,
+    });
     const before = settlingSnapshot();
     await venue.db
       .execute(sql`create trigger refuse_completed_submit before insert on service_commands
       when new.kind = 'line.cancel-item' and exists (select 1 from sales where working_order_id = ${sql.raw(quoteLiteral(party.tabId))})
       begin select raise(abort, 'completed submit probe'); end`);
     try {
-      const answer = await send(at(now), venue.cookie, "POST", ask.path, body);
+      const answer = await send(at(now), venue.cookie, "POST", ask.path, ask.body);
       expect(answer.status).toBe(500);
       expect(answer.json).toMatchObject({ code: "server.internal" });
       expect(settlingSnapshot()).toEqual(before);
     } finally {
       await venue.db.execute(sql`drop trigger refuse_completed_submit`);
     }
-    expect((await send(at(now), venue.cookie, "POST", ask.path, body)).status).toBe(200);
+    expect((await send(at(now), venue.cookie, "POST", ask.path, ask.body)).status).toBe(200);
     expect(allRecords()).toBe(before.records + 1);
   });
 
@@ -225,10 +226,8 @@ describe("a kitchen send", () => {
 
 describe("a partial Cancel item", () => {
   async function setQuantity(app: Hono, billId: string, quantity: string) {
-    if (quantity === "1") {
-      const ask = await cancelItemRequest(venue.db, billId, 1, "1");
-      return send(app, venue.cookie, "POST", ask.path, { ...ask.body, closeConfirmed: true });
-    }
+    if (quantity === "1")
+      return cancelItemHttp(venue.db, app, venue.cookie, billId, 1, "1", { closeConfirmed: true });
     const [row] = venue.db.all<{ revision: number }>(
       sql`select revision from working_orders where id = ${billId}`,
     );
