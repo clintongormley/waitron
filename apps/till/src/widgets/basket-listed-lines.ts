@@ -46,3 +46,17 @@ export function extraTotal(line: OrderLine, extra: SelectedExtra, listed: TabLin
     unit === undefined ? now : extraGross(line, { price: unit, quantity: extra.quantity });
   return lineTotal(before, now, "option-total");
 }
+
+/** Whether `cancellingId`, the line a Cancel sheet is open for, is the basket line's dish, one of
+ * its portions, or one of its listed `extras`. */
+export function rowCancelling(
+  cancellingId: string | undefined,
+  line: OrderLine,
+  extras: readonly TabLine[] | undefined,
+): boolean {
+  if (cancellingId === undefined) return false;
+  return (
+    (line.portionLineIds ?? [line.workingOrderLineId]).includes(cancellingId) ||
+    !!extras?.some((row) => row.id === cancellingId)
+  );
+}

@@ -6143,7 +6143,7 @@ describe("till-app: an extra's Cancel on the Counter", () => {
       emit(counter(el), "retrieve-order", { id: "wo-9" });
       await flush(el);
       expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(2);
-      await press(el, inBasket(el, '[data-comp-line="1"]')!);
+      await press(el, (await openedDiscount(el, 1))!);
       await expect.poll(() => sheet(el)).not.toBeNull();
       read.resolve(dishRead("queued"));
       await flush(el);

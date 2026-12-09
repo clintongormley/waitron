@@ -40,7 +40,7 @@ import { draftRow, draftRowTap, offeredExtraNutrition } from "./draft-row.js";
 import { draftLinePrice } from "../state/draft-layout.js";
 import { revealAddedRow } from "./row-text.js";
 import { lineProductName } from "./product-name.js";
-import { dishesTarget, lineIdsOf, listedDishes } from "./basket-listed-lines.js";
+import { dishesTarget, lineIdsOf, listedDishes, rowCancelling } from "./basket-listed-lines.js";
 import { adjustableListing, billGross, storedListing } from "../state/adjust-target.js";
 import type { AdjustKind, AdjustTarget } from "../state/adjust-target.js";
 import {
@@ -175,16 +175,6 @@ export class TillBasket extends LitElement {
    * holding any of `row`. */
   discountedControl(given: readonly string[], row: readonly string[]): Promise<HTMLElement | null> {
     return discountedRowControl(this.renderRoot, this.store, given, row);
-  }
-
-  /** Whether the line being cancelled is this row's dish, or one of its listed extras. */
-  #cancelling(line: OrderLine, listed: TabLine | undefined): boolean {
-    const id = this.cancellingLineId;
-    if (id === undefined) return false;
-    if ((line.portionLineIds ?? [line.workingOrderLineId]).includes(id)) return true;
-    return (
-      listed !== undefined && !!this.#listedExtras.get(listed.lineNo)?.some((row) => row.id === id)
-    );
   }
 
   openLineDetails(line: OrderLine, { note = false }: { note?: boolean } = {}): void {
@@ -740,7 +730,11 @@ export class TillBasket extends LitElement {
             discounts: this.discounts,
             discountIds,
             adjustable: adjustable !== null,
-            cancelling: this.#cancelling(line, listed),
+            cancelling: rowCancelling(
+              this.cancellingLineId,
+              line,
+              listed && this.#listedExtras.get(listed.lineNo),
+            ),
             lineActions:
               adjustable !== null && listed !== undefined
                 ? () => this.#lineActions(line, index, listed, sent, adjustable)
