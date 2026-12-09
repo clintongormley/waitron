@@ -49,7 +49,7 @@ export async function run(args: string[], options: { timeout: number; env?: Node
 }
 const familyCases = [
   ["saved-zone-payment", 6, "till-sale-integrated.test.ts"],
-  ["bill-payment", 35, "zone-bill-payment-boundaries.test.ts"],
+  ["bill-payment", 38, "zone-bill-payment-boundaries.test.ts"],
   ["auto-issue", 8, "zone-economic-boundaries.test.ts"],
   ["core-only", 9, "zone-core-capabilities.test.ts"],
   ["readiness", 1, "fiscal-readiness-runner.verifactu.test.ts"],

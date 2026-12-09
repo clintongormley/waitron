@@ -97,10 +97,13 @@ export async function takeOffBookingAdvance(
     personId: operator.personId,
   });
   const earlier = await findSubmission(tx, workingOrderId, submissionId);
-  if (earlier.payment?.fingerprint === fingerprintOf(req))
+  if (earlier.payment?.fingerprint === fingerprintOf(req)) {
+    const now = deps.clock.now().instant;
     return readBillBalance(tx, workingOrderId, {
-      waiting: { seats: deps.bookingPayments, now: deps.clock.now().instant },
+      waiting: { seats: deps.bookingPayments, now },
+      now,
     });
+  }
   if (earlier.payment !== undefined || earlier.refund !== undefined)
     throw new AppError("submission.id_reused", { submissionId });
   const reading = deps.clock.now();
@@ -189,5 +192,6 @@ export async function takeOffBookingAdvance(
   );
   return readBillBalance(tx, workingOrderId, {
     waiting: { seats: deps.bookingPayments, now: reading.instant },
+    now: reading.instant,
   });
 }

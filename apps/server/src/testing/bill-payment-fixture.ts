@@ -218,7 +218,7 @@ export async function paySavedBillInCash(
   tendered: string,
   guestCount?: number | null,
 ) {
-  const { outstanding } = await getBillBalance(deps, id);
+  const { outstanding } = await getBillBalance(deps, id, { now: new Date() });
   const result = await takeBillPayment(
     deps,
     cfg,

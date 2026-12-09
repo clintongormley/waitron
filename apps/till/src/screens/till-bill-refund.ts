@@ -6,7 +6,12 @@ import type { TillApi } from "../api/client.js";
 import type { BillBalance, BillPaymentView, BillRefundResult } from "../api/payments-api.js";
 import { fill, t } from "../i18n/t.js";
 import { moneyPlus, refundableOf, refundOffered } from "../state/bill-payment.js";
-import { billNumberLabel, overpaidOf } from "../state/bill-state.js";
+import {
+  billNumberLabel,
+  overpaidOf,
+  refundNeedsApproval,
+  type RefundRight,
+} from "../state/bill-state.js";
 import type { CounterError } from "../state/counter-error.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
@@ -105,10 +110,16 @@ export async function readRefundBalance(
   return balance?.workingOrderId === billId ? balance : undefined;
 }
 
-export async function readRefundAuthorizers(api: TillApi): Promise<StaffMember[] | undefined> {
+/** The holders of `permission`, the right the refund needs; unnamed, of `sale.refund`. */
+export async function readRefundAuthorizers(
+  api: TillApi,
+  permission: RefundRight | undefined,
+): Promise<StaffMember[] | undefined> {
   const limit = limited(TABLE_REQUEST_LIMIT_MS);
   try {
-    return await api.listRefundAuthorizers({ signal: limit.signal });
+    return await (permission === undefined
+      ? api.listRefundAuthorizers({ signal: limit.signal })
+      : api.listApprovers(permission, { signal: limit.signal }));
   } catch {
     return undefined;
   } finally {
@@ -239,6 +250,7 @@ export function renderBillRefunding(view: {
   billLabel: string | undefined;
   panelInset: number;
   takesCash: boolean;
+  permissions: readonly string[];
   approvers?: StaffMember[];
   approverError: ApproverRefusal | null;
   choose: (payment: BillPaymentView) => void;
@@ -268,7 +280,10 @@ export function renderBillRefunding(view: {
       .panelInset=${view.panelInset}
       .payment=${open.payment}
       .suggested=${open.suggested ?? (overpaid && balance ? refundSuggested(balance, open.payment) : null)}
-      .pinFreeUpTo=${excessOnly ? null : excess}
+      .needsApproval=${{
+        card: refundNeedsApproval(open.payment, false, view.permissions),
+        cash: refundNeedsApproval(open.payment, true, view.permissions),
+      }}
       .overpaid=${overpaid && { ...overpaid, bill, excessOnly }}
       .takesCash=${view.takesCash}
       .terminal=${open.terminal}

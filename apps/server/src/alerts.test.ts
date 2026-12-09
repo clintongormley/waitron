@@ -189,7 +189,7 @@ describe("readOpenAlerts", () => {
     expect("screen" in byCode.get("payment.reconcile_orphan")!).toBe(false);
   });
 
-  it("shows stuck card refund alerts to Refund payments holders, the unresolved ones linked to Check card payments, and not to hardware.manage alone", async () => {
+  it("shows stuck card refund alerts to Give cash refunds holders, the unresolved ones linked to Check card payments, and not to hardware.manage alone", async () => {
     const v = await seedVenueWithTill();
     const stuck = [
       "payment.refund_outcome_conflict",

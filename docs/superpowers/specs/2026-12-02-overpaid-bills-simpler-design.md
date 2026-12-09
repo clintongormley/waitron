@@ -16,6 +16,11 @@ hold none; the rest stays overpaid, to be given back. With no card payment to ho
 refuses `bill.tip_needs_card`. "Either one closes Bill N" shows only when Keep as tip would keep the
 whole extra.
 
+**8 December 2026, who may refund.** §8 is replaced by §2.6 of
+[the one refund window design](2026-12-08-one-refund-window-design.md): cash back for a card payment
+needs **Give cash refunds**, the renamed **Refund payments**, and a holder's PIN only when the person
+lacks it.
+
 ## 0. What the owner decided, 2 December 2026
 
 The owner read a critique of the feature as built (its screens on `main` and on PR 4c, #4998). They

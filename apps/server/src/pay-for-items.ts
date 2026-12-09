@@ -1,5 +1,6 @@
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { withIssuanceTransaction } from "@waitron/core";
+import type { TrustedReading } from "@waitron/fiscal";
 import {
   billPayments,
   withTransaction,
@@ -563,7 +564,7 @@ export async function payForItems(
    * `fromBillId`, which on a printed bill names the abandoned bill (PR4-D10). */
   const billFor = async (tx: Transaction, holdSourceInvoice: boolean) => {
     const earlier = await earlierItemsBill(tx, fromBillId, req.submissionId);
-    if (earlier !== undefined) return { ...earlier, request: payment(null) };
+    if (earlier !== undefined) return { ...earlier, request: payment(null), replay: true };
     if (emailUnreadable !== undefined) throw emailUnreadable.error;
     await refuseChangedInvoice(tx, fromBillId, req.shownInvoice);
     const { sourceId, move } = await itemsMove(
@@ -587,7 +588,12 @@ export async function payForItems(
       { choice: req.invoice, emailAvailable },
     );
     const { billId } = await move();
-    return { billId, sourceId, request: payment(await readBillEditState(tx, billId)) };
+    return {
+      billId,
+      sourceId,
+      request: payment(await readBillEditState(tx, billId)),
+      replay: false,
+    };
   };
   const pending = diskFullBeforePayment(deps);
   const preRead = pending !== false && (await pending);
@@ -595,6 +601,7 @@ export async function payForItems(
     const hold: ReaderPaymentHold = { release: () => {}, capturedReplay: false };
     let billId = fromBillId;
     let sourceId = fromBillId;
+    let replay = false;
     try {
       const begun = await withIssuanceTransaction(
         deps.db,
@@ -602,6 +609,7 @@ export async function payForItems(
           const bill = await billFor(tx, true);
           billId = bill.billId;
           sourceId = bill.sourceId;
+          replay = bill.replay;
           const started = await beginReaderBillPayment(
             tx,
             deps,
@@ -622,7 +630,13 @@ export async function payForItems(
       );
       const paid =
         begun.kind === "replay" ? begun.result : await collectBegunReaderPayment(deps, cfg, begun);
-      return { billId, payment: paid, sourceBalance: await getBillBalance(deps, sourceId) };
+      return {
+        billId,
+        payment: paid,
+        sourceBalance: await getBillBalance(deps, sourceId, {
+          now: replay ? null : deps.clock.now().instant,
+        }),
+      };
     } catch (error) {
       if (!hold.capturedReplay) throw error;
       return afterCardCharged(deps, billId, () => Promise.reject(error));
@@ -634,11 +648,20 @@ export async function payForItems(
     deps.db,
     async (tx) => {
       const { billId, sourceId, request } = await billFor(tx, false);
+      let reading: TrustedReading | undefined;
       const paid = await takeBillPaymentIn(tx, deps, cfg, billId, request, operator, {
         preRead,
         print,
+        read: () => (reading = deps.clock.now()),
       });
-      return { billId, payment: paid, sourceBalance: await readBillBalance(tx, sourceId) };
+      return {
+        billId,
+        payment: paid,
+        sourceBalance: await readBillBalance(tx, sourceId, {
+          // A replayed payment takes no reading, so its source's balance answers no refund advice.
+          now: reading?.instant ?? null,
+        }),
+      };
     },
     deps.log,
   );

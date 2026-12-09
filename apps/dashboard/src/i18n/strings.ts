@@ -35,11 +35,11 @@ export const en = {
   "permission.payments.providers.manage.help":
     "Turn a card provider on or off on Modules. To open Modules, you also need Manage devices and printers; that permission covers connecting and disconnecting providers.",
   "permission.payment.take.help":
-    "Take payments and collect bills on the till, reopen a printed bill, or close a bill for later payment. The device must also allow the payment method.",
+    "Take payments and refund them to the card, collect bills on the till, reopen a printed bill, or close a bill for later payment. The device must also allow the payment method.",
   "permission.sale.void.help":
     "Void a recorded sale, cancel the receipt of a printed bill nothing was served on, or authorise recording that a party left without paying. Other staff can ask for your PIN approval.",
   "permission.sale.refund.help":
-    "Refund payments. Refund on a till's receipt needs it too, except when a window opened by Cancel and refund or Finish table refunds only the cancelled dishes' money with no corrective invoice, and not on a separate card terminal. Also needed to check or record a card refund awaiting the card provider on Check card payments.",
+    "Cash back for a card payment, cash refunds of a payment taken on an earlier day, and refunds keyed on the separate card terminal. Also needed to check or record a card refund awaiting the card provider on Check card payments.",
   "permission.sale.rectify.help":
     "Authorise issuing a corrective receipt or invoice. Refund on a till's receipt may need it when a refund for dishes or goodwill goes beyond what is owed for cancelled dishes, and on a full invoice naming a customer, for any dish or goodwill. Refunding the payment is a separate permission.",
   "permission.order.custom_item.help":
@@ -123,7 +123,7 @@ export const en = {
   "access_roles.actions": "Role actions",
   "permission.payment.take": "Take payments",
   "permission.sale.void": "Void sales",
-  "permission.sale.refund": "Refund payments",
+  "permission.sale.refund": "Give cash refunds",
   "permission.sale.rectify": "Issue corrective receipts and invoices",
   "permission.order.custom_item": "Add custom items",
   "permission.cash.drawer": "Open cash drawers",
@@ -5373,11 +5373,11 @@ export const es: Record<StringKey, string> = {
   "permission.payments.providers.manage.help":
     "Activa o desactiva un proveedor de tarjetas en Módulos. Para abrir Módulos también necesitas Gestionar dispositivos e impresoras; ese permiso permite conectar y desconectar proveedores.",
   "permission.payment.take.help":
-    "Cobra ventas y cuentas en la caja, reabre una cuenta impresa o cierra una cuenta para cobrarla más tarde. El dispositivo también debe permitir la forma de pago.",
+    "Cobra ventas y cuentas en la caja, devuelve los pagos a la tarjeta, reabre una cuenta impresa o cierra una cuenta para cobrarla más tarde. El dispositivo también debe permitir la forma de pago.",
   "permission.sale.void.help":
     "Anula una venta registrada o el ticket de una cuenta impresa en la que no se sirvió nada, o autoriza registrar que un grupo se ha ido sin pagar. Otros empleados pueden pedir tu autorización con PIN.",
   "permission.sale.refund.help":
-    "Devuelve pagos. Devolución en el recibo de una caja también lo necesita, salvo cuando una ventana abierta desde Cancelar y devolver o Cerrar mesa devuelve solo el dinero de los platos cancelados sin factura rectificativa, y no en un datáfono aparte. También lo necesitas para consultar o registrar en Comprobar pagos con tarjeta una devolución con tarjeta pendiente del proveedor.",
+    "Efectivo por un pago con tarjeta, devoluciones en efectivo de un pago cobrado otro día y devoluciones hechas en un datáfono aparte. También lo necesitas para consultar o registrar en Comprobar pagos con tarjeta una devolución con tarjeta pendiente del proveedor.",
   "permission.sale.rectify.help":
     "Autoriza emitir un ticket rectificativo o una factura rectificativa. Devolución en el recibo de una caja puede necesitarlo cuando se devuelve dinero de platos o por cortesía por encima de lo que se debe por platos cancelados, y en una factura completa a nombre de un cliente, para cualquier plato o cortesía. Devolver el pago requiere un permiso aparte.",
   "permission.order.custom_item.help":
@@ -5460,7 +5460,7 @@ export const es: Record<StringKey, string> = {
   "access_roles.actions": "Acciones del rol",
   "permission.payment.take": "Cobrar pagos",
   "permission.sale.void": "Anular ventas",
-  "permission.sale.refund": "Devolver pagos",
+  "permission.sale.refund": "Dar devoluciones en efectivo",
   "permission.sale.rectify": "Emitir tickets y facturas rectificativos",
   "permission.order.custom_item": "Añadir artículos libres",
   "permission.cash.drawer": "Abrir cajones",

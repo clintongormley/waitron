@@ -103,15 +103,7 @@ it.each(["first send", "retry"] as const)(
   async (attempt) => {
     const bill = await billRefund();
     const submit = () =>
-      refundBillPayment(
-        v.deps,
-        v.cfg,
-        bill.id,
-        bill.paymentId,
-        bill.request,
-        v.operator,
-        "reader-card",
-      );
+      refundBillPayment(v.deps, v.cfg, bill.id, bill.paymentId, bill.request, v.operator);
     if (attempt === "retry") {
       vi.spyOn(v.card, "sendRefund").mockResolvedValueOnce({
         kind: "uncertain",
@@ -165,7 +157,6 @@ it("recovers bill and receipt refunds in one pass and saves the retry time", asy
     bill.paymentId,
     bill.request,
     v.operator,
-    "reader-card",
   );
   const { refund: pendingSale } = await retained(true);
   const read = (id: string) => v.db.select().from(refunds).where(eq(refunds.id, id)).get();
@@ -463,7 +454,6 @@ describe("bill refund admission", () => {
         t.paymentId,
         t.request,
         v.operator,
-        "reader-card",
       ),
     ).rejects.toMatchObject({ code: "venue.time_zone_not_ready" });
     expect(v.snapshot()).toEqual(before);
@@ -488,7 +478,6 @@ describe("bill refund admission", () => {
           t.paymentId,
           t.request,
           v.operator,
-          "reader-card",
         ),
       ).rejects.toMatchObject({ code: "venue.time_zone_not_ready" });
     } finally {
@@ -570,7 +559,7 @@ describe("refund recovery under a clock before 28-10-2024", () => {
     const send = vi
       .spyOn(v.card, "sendRefund")
       .mockResolvedValue({ kind: "uncertain", reason: "network" });
-    await refundBillPayment(v.deps, v.cfg, t.id, t.paymentId, t.request, v.operator, "reader-card");
+    await refundBillPayment(v.deps, v.cfg, t.id, t.paymentId, t.request, v.operator);
     send.mockRestore();
     const [refund] = await v.db
       .select()

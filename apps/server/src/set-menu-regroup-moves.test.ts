@@ -778,7 +778,9 @@ it("moves Water onto a part-paid bill that regroups below the plain contribution
 
   expect(await idOf(target.tabId, "Water")).toBe(water);
   expect(await grouping(source.tabId)).toMatchObject({ total: 0 });
-  expect(await inTx(venue, (tx) => readBillBalance(tx, target.tabId))).toMatchObject({
+  expect(
+    await inTx(venue, (tx) => readBillBalance(tx, target.tabId, { now: new Date() })),
+  ).toMatchObject({
     status: "open",
     total: "16.00",
     overpaid: "2.00",

@@ -1,6 +1,6 @@
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
-import { compareDecimal, decimal, formatMoney, sumDecimals } from "@waitron/shared";
+import { compareDecimal, decimal, sumDecimals } from "@waitron/shared";
 import {
   baseStyles,
   draftScopeFor,
@@ -14,7 +14,7 @@ import {
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { trackDialog } from "./track-dialog.js";
 import { giveBackDialogStyles, typedAmountEntryStyles } from "./give-back-styles.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { t } from "../i18n/t.js";
 import type { TillApi } from "../api/client.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import type { StaffMember } from "../api/device-session-api.js";
@@ -84,6 +84,7 @@ import {
 import {
   NEEDS_APPROVER,
   afterCheck,
+  approvalPrompt,
   approverRights,
   checkReceipt,
   checkRefusalText,
@@ -92,6 +93,7 @@ import {
   lostAfter,
   lostFor,
   lostStep,
+  money,
   readApprovers,
   recoveryLinkOf,
   recoveryText,
@@ -125,6 +127,7 @@ export class TillGiveBackDialog extends LitElement {
   @property({ attribute: false }) corrections!: InvoiceCorrectionSession;
   @property({ attribute: false }) refunds!: TenderRefundSession;
   @property({ attribute: false }) capabilities: readonly string[] = [];
+  @property({ attribute: false }) permissions: readonly string[] = [];
   @property() saleId = "";
   @property() invoiceNumber = "";
   @property() orderLabel = "";
@@ -251,9 +254,6 @@ export class TillGiveBackDialog extends LitElement {
     }
     this.reasonsLoading = false;
   }
-  #money(value: string): string {
-    return formatMoney(value, currentLocale());
-  }
   #offered(purpose: GiveBackPurpose): GiveBackWay[] {
     return this.view!.ways.filter((way) =>
       positive(purpose === "extra" ? way.extraLeft : way.moneyLeft),
@@ -368,7 +368,7 @@ export class TillGiveBackDialog extends LitElement {
       errors.set(
         "amount",
         t(forDishes ? "give_back.dish_limit" : "give_back.amount_invalid").replace("{amount}", () =>
-          this.#money(limit),
+          money(limit),
         ),
       );
     const reason = this.reasons?.find((row) => row.id === this.draft.reasonId);
@@ -502,10 +502,7 @@ export class TillGiveBackDialog extends LitElement {
       this.step = { ...step, attempted: true };
       return;
     }
-    const ask = { ...step.ask, manualConfirmed: true };
-    // Recording a separate-terminal refund always requires a PIN.
-    const rights = [...new Set<GiveBackRight>([...step.needs, "sale.refund"])];
-    await this.#askApprover(this.#submitting(ask, rights));
+    await this.#authorized(this.#submitting({ ...step.ask, manualConfirmed: true }, step.needs));
   }
   async #authorized(sending: Sending): Promise<void> {
     if (sending.rights.length === 0) await this.#send(sending);
@@ -666,7 +663,7 @@ export class TillGiveBackDialog extends LitElement {
   #choiceRow(purpose: GiveBackPurpose) {
     const hint =
       purpose === "extra"
-        ? t("give_back.extra_hint").replace("{amount}", () => this.#money(this.#extraPaid()))
+        ? t("give_back.extra_hint").replace("{amount}", () => money(this.#extraPaid()))
         : t(`give_back.${purpose}_hint`);
     return choiceRow(
       purpose,
@@ -731,7 +728,7 @@ export class TillGiveBackDialog extends LitElement {
         amountTyped: this.amountTyped,
         namesLocale: this.namesLocale,
         allocation: this.#answer()?.parts.find((part) => part.kind === "correction")?.allocation,
-        limit: this.#money(this.#limit(true).amount),
+        limit: money(this.#limit(true).amount),
         reasons: this.reasons,
         reasonsLoading: this.reasonsLoading,
         errors,
@@ -789,6 +786,7 @@ export class TillGiveBackDialog extends LitElement {
         answer?.leftUnderWay,
         (cashInstead) => this.#set({ cashInstead }),
         this.confirming || this.sending,
+        answer?.needs.includes("sale.refund") === true,
       )}
       ${refundTip(purpose, this.#way(), this.draft.extraOn, (extraOn) => this.#set({ extraOn }))}
       ${correctiveLine(
@@ -807,7 +805,7 @@ export class TillGiveBackDialog extends LitElement {
           .filter(Boolean)
           .join(" "),
         recoveryLinkOf(sent ?? refusal),
-        total === null ? null : this.#money(total),
+        total === null ? null : money(total),
         answer !== null,
         this.confirming || this.sending,
         !this.#chosen() || invalidAmount,
@@ -886,6 +884,7 @@ export class TillGiveBackDialog extends LitElement {
       .refunds=${this.refunds}
       .coverUnderlay=${this.#coverRefund}
       .capabilities=${this.capabilities}
+      .permissions=${this.permissions}
       .close=${this.#close}
       @give-back-busy=${(event: CustomEvent<{ busy: boolean; held: boolean }>) => {
         event.stopPropagation();
@@ -967,7 +966,7 @@ export class TillGiveBackDialog extends LitElement {
         this.approvers === null
           ? nothing
           : html`<till-supervisor-override-dialog
-              .sheet=${{ heading: t("give_back.approval_title"), prompt: t(this.draft.cashInstead || this.#lost()?.cashInstead ? "refund_payout.pin" : "give_back.approval_prompt") }}
+              .sheet=${{ heading: t("give_back.approval_title"), prompt: t(approvalPrompt(this.draft.cashInstead || this.#lost()?.cashInstead === true, this.approval?.rights)) }}
               .authorizers=${this.approvers}
               .error=${this.pinError}
               .coverUnderlay=${this.#coverRefund}

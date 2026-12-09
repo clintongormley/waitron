@@ -255,6 +255,7 @@ export function mountTenderRefundApi(
       try {
         const authorized = await withTenderRefundAuthorization(
           deps.db,
+          deps.clock,
           cfg,
           row.saleId,
           req,

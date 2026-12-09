@@ -1964,7 +1964,8 @@ describe("provider-confirmed partial-refund release", () => {
       attestedBy: v.managerId,
     });
     expect(
-      (await withTransaction(suite.db, (tx) => readBillBalance(tx, orderId))).outstanding,
+      (await withTransaction(suite.db, (tx) => readBillBalance(tx, orderId, { now: new Date() })))
+        .outstanding,
     ).toBe("0.40");
     expect(await orderOf(orderId)).toEqual({ status: "open" });
     expect(await post(v, retainPath(payment.id), allocation).then((r) => r.status)).toBe(200);
@@ -2034,6 +2035,18 @@ describe("provider-confirmed partial-refund release", () => {
         .where(eq(tenders.saleId, saved!.saleId!)),
     ).toEqual([{ amount: 160, tip: 10 }]);
     expect(await orderOf(orderId)).toEqual({ status: "settled" });
+  });
+
+  it("lists a retention preview without reading the clock", async () => {
+    const { v } = await partial({ bill: "pending" });
+    const now = vi.spyOn(clock, "now");
+    try {
+      const list = await send(v, "GET", "/management-api/payments/bill-payments");
+      expect(await list.json()).toMatchObject([{ retention: { remaining: "1.10" } }]);
+      expect(now).not.toHaveBeenCalled();
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it("keeps failed-linked money on the full-refund route", async () => {

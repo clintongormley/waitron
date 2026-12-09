@@ -27,6 +27,11 @@ import { writeGroupedLines } from "./testing/grouped-counter-order.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { ask, restatedR1, type Part } from "./testing/full-invoice-give-back.js";
 import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
+import { loginWithPin } from "@waitron/identity";
+import { DEVICE_COOKIE } from "./device-session.js";
+import { fixturePinHash } from "./testing/known-secret-hashes.js";
+import { personHolding } from "./testing/session-holding.js";
+import { SESSION_COOKIE } from "./till-session.js";
 
 let venue: BillVenue;
 let reasonId: string;
@@ -400,10 +405,16 @@ describe("links of a corrective given back over two payments", () => {
       { cancel: cancelId, method: "cash", refund: 1000, amount: 1000 },
       { cancel: cancelId, method: "card", refund: 800, amount: 800 },
     ]);
-    // The cancel's approval never covers a leg: its links are the corrective's.
+    // The cancel's approval never covers a leg: its links are the corrective's. A card leg needs
+    // only payment.take, so the resend comes from a person holding nothing.
+    const clerk = await personHolding(venue.db, [], { pinHash: fixturePinHash("4826") });
+    const session = await inTx(venue, (tx) =>
+      loginWithPin(tx, { deviceId: venue.deviceId, personId: clerk, pin: "4826" }),
+    );
+    const proof = venue.cookie.split("; ").find((part) => part.startsWith(`${DEVICE_COOKIE}=`));
     const resent = await send(
       venue.app,
-      venue.cookie,
+      `${SESSION_COOKIE}=${session.token}; ${proof}`,
       "POST",
       `/api/transactions/${saleId}/refunds`,
       {
@@ -415,7 +426,10 @@ describe("links of a corrective given back over two payments", () => {
         invoiceCorrectionId: correctionId,
       },
     );
-    expect(resent).toMatchObject({ status: 403, json: { code: "authorization.not_permitted" } });
+    expect(resent).toMatchObject({
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "payment.take" } },
+    });
   });
 
   it("Stop here after the cash leg links only its amount; a filing that then waits still shows the dish less its links", async () => {

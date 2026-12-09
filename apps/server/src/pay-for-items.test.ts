@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   billPayments,
   readVenueSettings,
@@ -35,6 +35,7 @@ import {
   type PayForItemsRequest,
 } from "./pay-for-items.js";
 import "./errors.js";
+import { withoutRefundNeeds } from "./testing/refund-advice.js";
 
 let v: PartyVenue;
 let offers: ZoneOffers;
@@ -271,10 +272,54 @@ describe("A1515 pay for items: cash and hand-keyed card", () => {
     const first = await payForItems(deps(), v.cfg, billId, req, v.operator, null);
     const second = await payForItems(deps(), v.cfg, billId, req, v.operator, null);
 
-    expect(second).toEqual(first);
+    expect(second).toEqual(withoutRefundNeeds(first));
     expect(await billsNaming(billId)).toEqual([{ id: first.billId, status: "settled" }]);
     expect(await invoicesOf(first.billId)).toEqual(["15.00"]);
     expect(await paymentsOf(first.billId)).toHaveLength(1);
+  });
+
+  it("answers the same submission again without reading the clock", async () => {
+    const { partyId, billId } = await seatedBill({ product: "soup" }, { product: "hake" });
+    const req = await request(partyId, billId, [{ lineId: await lineOf(billId, "hake") }], {
+      method: "cash",
+      applied: "15.00",
+      tip: "0.00",
+      tendered: "20.00",
+    });
+    const first = await payForItems(deps(), v.cfg, billId, req, v.operator, null);
+    const clock = {
+      ...v.clock,
+      now: () => {
+        throw new Error("a replay must not read the clock");
+      },
+    };
+
+    const second = await payForItems({ ...deps(), clock }, v.cfg, billId, req, v.operator, null);
+
+    expect(second).toEqual(withoutRefundNeeds(first));
+  });
+
+  it("answers the payment and the source's balance on the payment's one clock reading", async () => {
+    const { partyId, billId } = await seatedBill({ product: "soup" }, { product: "hake" });
+    const req = await request(partyId, billId, [{ lineId: await lineOf(billId, "hake") }], {
+      method: "cash",
+      applied: "15.00",
+      tip: "0.00",
+      tendered: "20.00",
+    });
+    const now = vi.fn(() => v.clock.now());
+
+    const paid = await payForItems(
+      { ...deps(), clock: { ...v.clock, now } },
+      v.cfg,
+      billId,
+      req,
+      v.operator,
+      null,
+    );
+
+    expect(paid.payment.outcome).toBe("received");
+    expect(now).toHaveBeenCalledTimes(1);
   });
 
   it("the same submission id for another request is refused", async () => {
@@ -424,7 +469,7 @@ describe("A1515 pay for items: what the new bill keeps", () => {
       externalMachine: "Bar terminal",
     };
     expect(paid.payment.payment).toMatchObject(details);
-    expect((await getBillBalance(deps(), paid.billId)).payments).toEqual([
+    expect((await getBillBalance(deps(), paid.billId, { now: new Date() })).payments).toEqual([
       expect.objectContaining({ method: "card", entry: "manual", ...details }),
     ]);
   });

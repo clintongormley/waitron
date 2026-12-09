@@ -406,7 +406,8 @@ describe("POST /api/parties/:id/bills/:billId/recall", () => {
       );
       return {
         dining: row!.dining,
-        total: (await inTx(venue, (tx) => readBillBalance(tx, bill.billId))).total,
+        total: (await inTx(venue, (tx) => readBillBalance(tx, bill.billId, { now: new Date() })))
+          .total,
         lines: rows
           .map(({ parent, ...line }) => ({ ...line, extra: parent !== null }))
           .sort((a, b) => a.name.localeCompare(b.name)),

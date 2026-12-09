@@ -120,7 +120,11 @@ async function mount(
   api: Api = fakeApi(),
   capabilities = EVERY_METHOD,
   refunds = new TenderRefundSession(SCOPE, api),
-  { saleId = "sale-1", fullInvoice = false }: { saleId?: string; fullInvoice?: boolean } = {},
+  {
+    saleId = "sale-1",
+    fullInvoice = false,
+    permissions = [] as string[],
+  }: { saleId?: string; fullInvoice?: boolean; permissions?: string[] } = {},
 ) {
   const close = vi.fn();
   const { el } = await mountWidget<TillGiveBackUnderWay>("till-give-back-under-way", {
@@ -131,6 +135,7 @@ async function mount(
     corrections: new InvoiceCorrectionSession(SCOPE, api),
     refunds,
     capabilities,
+    permissions,
     close,
   });
   await vi.waitFor(() => expect(api.getRefundableTenders).toHaveBeenCalled());
@@ -921,6 +926,9 @@ describe("a card", () => {
   it("takes a hand-keyed card through the terminal step and an approver's PIN", async () => {
     const api = fakeApi();
     api.getRefundableTenders.mockResolvedValue([CASH_ROW, { ...CARD_ROW, manual: true }]);
+    api.refundTransaction.mockRejectedValueOnce(
+      refused("authorization.not_permitted", { permission: "sale.refund" }),
+    );
     const { el } = await mount(OPEN, api);
     expect(hint(el, "card")).toBe(t("give_back.uw_terminal_hint"));
 
@@ -941,10 +949,10 @@ describe("a card", () => {
     expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("sale.refund", {
       signal: expect.any(AbortSignal),
     });
-    expect(api.refundTransaction).not.toHaveBeenCalled();
+    expect(api.refundTransaction).toHaveBeenCalledOnce();
     signIn(pin);
-    await vi.waitFor(() => expect(api.refundTransaction).toHaveBeenCalledOnce());
-    expect(api.refundTransaction.mock.calls[0]![1]).toMatchObject({
+    await vi.waitFor(() => expect(api.refundTransaction).toHaveBeenCalledTimes(2));
+    expect(api.refundTransaction.mock.calls[1]![1]).toMatchObject({
       tenderId: "card-1",
       appliedAmount: "6.05",
       manualConfirmed: true,
@@ -952,6 +960,34 @@ describe("a card", () => {
       override: MANAGER,
     });
     await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).toBeNull());
+  });
+
+  it("tells a holder of Give cash refunds of no PIN to record a hand-keyed card", async () => {
+    const api = fakeApi();
+    api.getRefundableTenders.mockResolvedValue([CASH_ROW, { ...CARD_ROW, manual: true }]);
+    const { el } = await mount(OPEN, api, EVERY_METHOD, undefined, {
+      permissions: ["payment.take", "sale.refund"],
+    });
+    expect(hint(el, "card")).toBe(t("give_back.uw_terminal_hint_no_pin"));
+
+    press(el, "card");
+    await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).not.toBeNull());
+    expect(text(root(el).querySelector("[data-terminal]"))).not.toContain(
+      t("give_back.terminal_pin"),
+    );
+  });
+
+  it("tells someone without Give cash refunds that an approver's PIN records a hand-keyed card", async () => {
+    const api = fakeApi();
+    api.getRefundableTenders.mockResolvedValue([CASH_ROW, { ...CARD_ROW, manual: true }]);
+    const { el } = await mount(OPEN, api, EVERY_METHOD, undefined, {
+      permissions: ["payment.take"],
+    });
+    expect(hint(el, "card")).toBe(t("give_back.uw_terminal_hint"));
+
+    press(el, "card");
+    await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).not.toBeNull());
+    expect(text(root(el).querySelector("[data-terminal]"))).toContain(t("give_back.terminal_pin"));
   });
 
   it("goes back from the terminal step sending nothing", async () => {
@@ -1237,7 +1273,9 @@ describe("a hand-keyed card's refusal is shown", () => {
   it("shows the box's refusal after the PIN, leaving the terminal step", async () => {
     const api = fakeApi();
     api.getRefundableTenders.mockResolvedValue(HAND_KEYED);
-    api.refundTransaction.mockRejectedValueOnce(refused("invoice_correction.leg_too_large"));
+    api.refundTransaction
+      .mockRejectedValueOnce(refused("authorization.not_permitted", { permission: "sale.refund" }))
+      .mockRejectedValueOnce(refused("invoice_correction.leg_too_large"));
     const { el } = await mount(OPEN, api);
 
     await recordOnTerminal(el);
@@ -1251,13 +1289,16 @@ describe("a hand-keyed card's refusal is shown", () => {
   it("says the approvers could not be read, leaving the terminal step", async () => {
     const api = fakeApi();
     api.getRefundableTenders.mockResolvedValue(HAND_KEYED);
+    api.refundTransaction.mockRejectedValueOnce(
+      refused("authorization.not_permitted", { permission: "sale.refund" }),
+    );
     api.listApprovers.mockRejectedValueOnce(lost());
     const { el } = await mount(OPEN, api);
 
     await recordOnTerminal(el);
     await vi.waitFor(() => expect(bottom(el)).toBe(t("give_back.uw_approvers_failed")));
     expect(root(el).querySelector("[data-terminal]")).toBeNull();
-    expect(api.refundTransaction).not.toHaveBeenCalled();
+    expect(api.refundTransaction).toHaveBeenCalledOnce();
   });
 
   it("says this device could not save the card's part, leaving the terminal step", async () => {
@@ -1267,7 +1308,6 @@ describe("a hand-keyed card's refusal is shown", () => {
     const { el } = await mount(OPEN, api);
 
     await recordOnTerminal(el);
-    signIn(await pinDialog(el));
     await vi.waitFor(() => expect(bottom(el)).toBe(t("give_back.storage")));
     expect(root(el).querySelector("[data-terminal]")).toBeNull();
     expect(api.refundTransaction).not.toHaveBeenCalled();
@@ -1276,7 +1316,9 @@ describe("a hand-keyed card's refusal is shown", () => {
   it("keeps the terminal step under a wrong PIN, which shows in the sign-in", async () => {
     const api = fakeApi();
     api.getRefundableTenders.mockResolvedValue(HAND_KEYED);
-    api.refundTransaction.mockRejectedValueOnce({ code: "pin.invalid", status: 401 });
+    api.refundTransaction
+      .mockRejectedValueOnce(refused("authorization.not_permitted", { permission: "sale.refund" }))
+      .mockRejectedValueOnce({ code: "pin.invalid", status: 401 });
     const { el } = await mount(OPEN, api);
 
     await recordOnTerminal(el);
@@ -1284,6 +1326,112 @@ describe("a hand-keyed card's refusal is shown", () => {
     signIn(pin);
     await vi.waitFor(() => expect(pin.error?.code).toBe("pin.invalid"));
     expect(root(el).querySelector("[data-terminal]")).not.toBeNull();
+  });
+});
+
+describe("an approver is asked only once the box refuses the person", () => {
+  it("records a separate terminal's refund with no PIN step and no approver in the request", async () => {
+    const api = fakeApi();
+    api.getRefundableTenders.mockResolvedValue(HAND_KEYED);
+    const { el } = await mount(OPEN, api);
+
+    await recordOnTerminal(el);
+
+    await vi.waitFor(() => expect(api.refundTransaction).toHaveBeenCalledOnce());
+    const sent = api.refundTransaction.mock.calls[0]![1];
+    expect(sent).toMatchObject({ tenderId: "card-1", manualConfirmed: true });
+    expect(sent).not.toHaveProperty("override");
+    expect(api.listApprovers).not.toHaveBeenCalled();
+    expect(root(el).querySelector("till-supervisor-override-dialog")).toBeNull();
+  });
+
+  it("gives cash for a card with no PIN step and no approver in the request", async () => {
+    const { el, api } = await mount();
+
+    press(el, "cash-for-card");
+
+    await vi.waitFor(() => expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledOnce());
+    expect(api.giveInvoiceCorrectionCash.mock.calls[0]).toEqual([
+      "correction-1",
+      { submissionId: expect.any(String), tenderId: "card-1", amount: "6.05" },
+    ]);
+    expect(api.listApprovers).not.toHaveBeenCalled();
+    expect(root(el).querySelector("till-supervisor-override-dialog")).toBeNull();
+  });
+
+  it("asks a Give cash refunds holder's PIN for cash for a card once the box refuses the person", async () => {
+    const api = fakeApi();
+    api.giveInvoiceCorrectionCash.mockRejectedValueOnce(
+      refused("authorization.not_permitted", { permission: "sale.refund" }),
+    );
+    const { el } = await mount(OPEN, api);
+
+    press(el, "cash-for-card");
+    const pin = await pinDialog(el);
+
+    expect(pin.sheet?.prompt).toBe(t("refund_payout.pin"));
+    expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("sale.refund", {
+      signal: expect.any(AbortSignal),
+    });
+    signIn(pin);
+    await vi.waitFor(() => expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledTimes(2));
+    expect(api.giveInvoiceCorrectionCash.mock.calls[1]).toEqual([
+      "correction-1",
+      { submissionId: expect.any(String), tenderId: "card-1", amount: "6.05", override: MANAGER },
+    ]);
+  });
+
+  it("asks for a correction approver, not a Give cash refunds one, when cash for a card is refused for sale.rectify", async () => {
+    const api = fakeApi();
+    api.giveInvoiceCorrectionCash.mockRejectedValueOnce(
+      refused("authorization.not_permitted", { permission: "sale.rectify" }),
+    );
+    const rectifiers = [{ personId: "rectifier", displayName: "Rosa" }];
+    api.listApprovers.mockResolvedValueOnce(rectifiers);
+    const { el } = await mount(OPEN, api);
+
+    press(el, "cash-for-card");
+    const pin = await pinDialog(el);
+
+    expect(pin.sheet?.prompt).toBe(t("give_back.approval_prompt"));
+    expect(t("give_back.approval_prompt")).not.toBe(t("refund_payout.pin"));
+    expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("sale.rectify", {
+      signal: expect.any(AbortSignal),
+    });
+    expect(pin.authorizers).toEqual(rectifiers);
+  });
+
+  it("asks for a refund approver, not a Give cash refunds one, when a separate terminal's refund is refused for sale.refund", async () => {
+    const api = fakeApi();
+    api.getRefundableTenders.mockResolvedValue(HAND_KEYED);
+    api.refundTransaction.mockRejectedValueOnce(
+      refused("authorization.not_permitted", { permission: "sale.refund" }),
+    );
+    const { el } = await mount(OPEN, api);
+
+    await recordOnTerminal(el);
+    const pin = await pinDialog(el);
+
+    expect(pin.sheet?.prompt).toBe(t("give_back.approval_prompt"));
+    expect(t("give_back.approval_prompt")).not.toBe(t("refund_payout.pin"));
+    expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("sale.refund", {
+      signal: expect.any(AbortSignal),
+    });
+  });
+
+  it("offers the holders of payment.take when the box refuses the person for it", async () => {
+    const api = fakeApi();
+    api.refundTransaction.mockRejectedValueOnce(
+      refused("authorization.not_permitted", { permission: "payment.take" }),
+    );
+    const { el } = await mount(OPEN, api);
+
+    press(el, "card");
+    await pinDialog(el);
+
+    expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("payment.take", {
+      signal: expect.any(AbortSignal),
+    });
   });
 });
 
@@ -2463,6 +2611,9 @@ describe("a deposit's card the ticket took off", () => {
 
   it("takes the deposit's hand-keyed card through the terminal step and an approver's PIN", async () => {
     const api = depositApi({ ...DEPOSIT_ROW, manual: true, last4: null });
+    api.refundTransaction.mockRejectedValueOnce(
+      refused("authorization.not_permitted", { permission: "sale.refund" }),
+    );
     const { el } = await mount(LEFT, api);
 
     press(el, "card");
@@ -2473,8 +2624,8 @@ describe("a deposit's card the ticket took off", () => {
     await el.updateComplete;
     root(el).querySelector<HTMLElement>("[data-record]")!.click();
     signIn(await pinDialog(el));
-    await vi.waitFor(() => expect(api.refundTransaction).toHaveBeenCalledOnce());
-    expect(api.refundTransaction.mock.calls[0]).toEqual([
+    await vi.waitFor(() => expect(api.refundTransaction).toHaveBeenCalledTimes(2));
+    expect(api.refundTransaction.mock.calls[1]).toEqual([
       "deposit-sale",
       expect.objectContaining({
         tenderId: "deposit-card",

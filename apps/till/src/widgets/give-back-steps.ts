@@ -111,10 +111,7 @@ export const APPROVER_OR_RIGHT_REFUSALS = new Set([
   ...APPROVER_REFUSALS,
   "authorization.not_permitted",
 ]);
-export const NEEDS_APPROVER = new Set([
-  "authorization.not_permitted",
-  "tender.manual_refund_pin_required",
-]);
+export const NEEDS_APPROVER = new Set(["authorization.not_permitted"]);
 
 /** Where the window is once Give back is pressed. */
 export type Step =
@@ -139,7 +136,7 @@ export type Step =
     }
   | { kind: "done"; outcome: GiveBackOutcome; way: string; notice: string | null };
 
-const money = (value: string) => formatMoney(value, currentLocale());
+export const money = (value: string) => formatMoney(value, currentLocale());
 const sumOf = (amounts: readonly string[]) => sumDecimals(amounts.map((amount) => decimal(amount)));
 const positive = (value: string) => compareDecimal(decimal(value), decimal("0")) > 0;
 
@@ -160,7 +157,12 @@ export const recoveryLinkOf = (refused: Refused) => recoveryLink(recoveryOf(refu
 /** The separate terminal's step (picture g): staff give the money back there, then confirm. */
 export function terminalStep(
   ask: Pick<GiveBackAsk, "expected">,
-  state: { confirmed: boolean; attempted: boolean; sending: boolean },
+  state: {
+    confirmed: boolean;
+    attempted: boolean;
+    sending: boolean;
+    needs: readonly GiveBackRight[];
+  },
   on: { confirm: (checked: boolean) => void; back: () => void; record: () => void },
 ) {
   const total = money(sumOf(ask.expected.map((part) => part.amount)));
@@ -186,7 +188,7 @@ export function terminalStep(
             </p>`
           : nothing
       }
-      <p class="muted">${t("give_back.terminal_pin")}</p>
+      ${state.needs.length > 0 ? html`<p class="muted">${t("give_back.terminal_pin")}</p>` : nothing}
     </div>
     <wt-form-actions
       ><wt-button slot="cancel" variant="secondary" data-terminal-back @click=${on.back}
@@ -636,6 +638,13 @@ export const stillStarting = (outcome: GiveBackOutcome) =>
   outcome.refusal === null &&
   outcome.parts.every((part) => part.state === "not_started");
 
+export const approvalPrompt = (
+  cashInstead: boolean,
+  rights: readonly GiveBackRight[] = [],
+): StringKey =>
+  cashInstead && rights.length === 1 && rights[0] === "sale.refund"
+    ? "refund_payout.pin"
+    : "give_back.approval_prompt";
 /** The rights an approver must hold for a send refused for one: those the preview named, and the
  * one the refusal names. */
 export function approverRights(
@@ -643,7 +652,9 @@ export function approverRights(
   permission: unknown,
 ): GiveBackRight[] {
   const named: GiveBackRight[] =
-    permission === "sale.refund" || permission === "sale.rectify" ? [permission] : [];
+    permission === "payment.take" || permission === "sale.refund" || permission === "sale.rectify"
+      ? [permission]
+      : [];
   const rights = [...new Set([...needs, ...named])];
   return rights.length > 0 ? rights : ["sale.refund"];
 }

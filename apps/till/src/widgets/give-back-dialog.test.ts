@@ -12,6 +12,7 @@ import type {
   GiveBackOutcome,
   GiveBackPreview,
   GiveBackRequest,
+  GiveBackRight,
   GiveBackView,
   GiveBackWrite,
 } from "../api/give-back-types.js";
@@ -1172,7 +1173,7 @@ describe("How it goes back", () => {
     );
     expect(api.giveBack).not.toHaveBeenCalled();
     const pin = root(el).querySelector("till-supervisor-override-dialog")!;
-    expect(pin.sheet?.prompt).toBe("Enter a PIN with Refund payments permission");
+    expect(pin.sheet?.prompt).toBe("Enter a PIN with Give cash refunds permission");
     pin.dispatchEvent(
       new CustomEvent("override-confirm", {
         detail: { personId: "boss", pin: "1234" },
@@ -1198,6 +1199,70 @@ describe("How it goes back", () => {
       ),
     );
   });
+
+  it("asks for a correction approver, not a Give cash refunds one, when cash for a card needs sale.rectify", async () => {
+    const api = withView({
+      ways: [
+        { ...CARD, allowedHere: false, cashInstead: { available: true, reason: null } },
+        { ...CARD, way: "card-2", last4: "1928" },
+      ],
+    });
+    api.previewGiveBack.mockImplementation(async (_saleId, request) => ({
+      ...previewFor(request),
+      needs: ["sale.rectify"],
+    }));
+    const { el } = await mount(api);
+    await choose(el, "goodwill");
+    await reason(el, "complaint");
+    await type(el, "5");
+    await openRefundMethod(el);
+    way(el, "card-1")!.click();
+    await vi.waitFor(() =>
+      expect(api.previewGiveBack.mock.lastCall?.[1]).toMatchObject({ cashInstead: true }),
+    );
+    await vi.waitFor(() => expect(submit(el).disabled).toBe(false));
+    submit(el).click();
+    await vi.waitFor(() =>
+      expect(root(el).querySelector("till-supervisor-override-dialog")).not.toBeNull(),
+    );
+    const pin = root(el).querySelector("till-supervisor-override-dialog")!;
+
+    expect(pin.sheet?.prompt).toBe(t("give_back.approval_prompt"));
+    expect(t("give_back.approval_prompt")).not.toBe(t("refund_payout.pin"));
+    expect(api.listApprovers).toHaveBeenCalledWith(["sale.rectify"], {
+      signal: expect.any(AbortSignal),
+    });
+  });
+
+  it.each([
+    [["sale.refund"] as GiveBackRight[], true],
+    [[] as GiveBackRight[], false],
+  ])(
+    "under cash for a card, says a PIN is needed only when the preview names %j",
+    async (needs, said) => {
+      const api = withView({
+        ways: [
+          { ...CARD, allowedHere: false, cashInstead: { available: true, reason: null } },
+          { ...CARD, way: "card-2", last4: "1928" },
+        ],
+      });
+      api.previewGiveBack.mockImplementation(async (_saleId, request) => ({
+        ...previewFor(request),
+        needs,
+      }));
+      const { el } = await mount(api);
+      await choose(el, "goodwill");
+      await reason(el, "complaint");
+      await type(el, "5");
+      await openRefundMethod(el);
+      way(el, "card-1")!.click();
+      await vi.waitFor(() =>
+        expect(api.previewGiveBack.mock.lastCall?.[1]).toMatchObject({ cashInstead: true }),
+      );
+      await el.updateComplete;
+      await expect.poll(() => text(root(el)).includes(t("refund_payout.pin"))).toBe(said);
+    },
+  );
 
   it("fits the Spanish back label at phone width", async () => {
     const viewport = { width: innerWidth, height: innerHeight };
@@ -2195,7 +2260,8 @@ describe("sending", () => {
 
   it.each([
     [{ code: "authorization.not_permitted", permission: "sale.rectify" }, "sale.rectify"],
-    [{ code: "tender.manual_refund_pin_required" }, "sale.refund"],
+    [{ code: "authorization.not_permitted", permission: "sale.refund" }, "sale.refund"],
+    [{ code: "authorization.not_permitted", permission: "payment.take" }, "payment.take"],
   ])(
     "asks for an approver when the write refuses %o, which the preview did not name",
     async (refusal, right) => {
@@ -2299,6 +2365,7 @@ describe("sending", () => {
     answer({
       ...previewFor({ purpose: "goodwill", amount: "10.00", extra: "0.00", way: "card-1" }),
       manual: true,
+      needs: ["sale.refund"],
     });
     await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).not.toBeNull());
     expect(root(el).querySelector("wt-top-bar")!.backLabel).toBe("");
@@ -2343,6 +2410,38 @@ describe("sending", () => {
       manualConfirmed: true,
       override: { personId: "boss", pin: "1234" },
     });
+  });
+
+  it("records the separate terminal's refund with no PIN when the preview names no right the person lacks", async () => {
+    const api = fakeGiveBackApi({ ...VIEW, ways: [CASH, { ...CARD, manual: true }] });
+    answering(api, { manual: true, needs: [] });
+    const { el } = await mount(api);
+    await choose(el, "goodwill");
+    await reason(el, "complaint");
+    await type(el, "10");
+    await openRefundMethod(el);
+    way(el, "card-1")!.click();
+    await el.updateComplete;
+    submit(el).click();
+    await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).not.toBeNull());
+    expect(text(root(el).querySelector("[data-terminal]"))).not.toContain(
+      t("give_back.terminal_pin"),
+    );
+    const done = root(el).querySelector<HTMLElementTagNameMap["wt-switch"]>(
+      "wt-switch[name=terminal-done]",
+    )!;
+    done.shadowRoot!.querySelector("input")!.click();
+    await el.updateComplete;
+    root(el).querySelector<HTMLElement>("[data-record]")!.click();
+    await vi.waitFor(() =>
+      expect(outcomeText(el)).toContain(
+        "€10.00 refunded on the separate card terminal is recorded.",
+      ),
+    );
+    expect(api.listApprovers).not.toHaveBeenCalled();
+    expect(approval(el)).toBeNull();
+    expect(sent(api)).toMatchObject({ manualConfirmed: true });
+    expect(sent(api).override).toBeUndefined();
   });
 
   it("shows a saved card refund and its Check again when the receipt cannot be read", async () => {
@@ -3661,11 +3760,16 @@ describe("a give-back still under way", () => {
         manual: false,
       },
     ]);
-    api.giveInvoiceCorrectionCash.mockResolvedValue({
-      correction: { ...UNDER_WAY, moneyBack: "6.00", left: "0.00" },
-      refunds: [],
-      replayed: false,
-    });
+    api.giveInvoiceCorrectionCash
+      .mockResolvedValue({
+        correction: { ...UNDER_WAY, moneyBack: "6.00", left: "0.00" },
+        refunds: [],
+        replayed: false,
+      })
+      .mockRejectedValueOnce({
+        code: "authorization.not_permitted",
+        params: { permission: "sale.refund" },
+      });
     const { el } = await mount(api);
     el.corrections = new InvoiceCorrectionSession(SCOPE, api);
     const under = underWay(el)!.shadowRoot!;
@@ -3681,13 +3785,13 @@ describe("a give-back still under way", () => {
     cash()!.click();
     await vi.waitFor(() =>
       expect(under.querySelector("till-supervisor-override-dialog")?.sheet?.prompt).toBe(
-        "Enter a PIN with Refund payments permission",
+        "Enter a PIN with Give cash refunds permission",
       ),
     );
     expect(text(under.querySelector('[data-hint="cash-for-card"]'))).toContain(
       "The cash drawer opens.",
     );
-    expect(api.giveInvoiceCorrectionCash).not.toHaveBeenCalled();
+    expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledOnce();
     under.querySelector("till-supervisor-override-dialog")!.dispatchEvent(
       new CustomEvent("override-confirm", {
         detail: { personId: "boss", pin: "1234" },

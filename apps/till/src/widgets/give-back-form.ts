@@ -207,6 +207,7 @@ export function refundWays(
   leftUnderWay: string | undefined,
   change: (cash: boolean) => void,
   disabled: boolean,
+  pinNeeded: boolean,
 ) {
   const way = ways.find((row) => row.way === options.chosen);
   const cash = options.takesCash ? way?.cashInstead : undefined;
@@ -230,7 +231,7 @@ export function refundWays(
   ${
     cashInstead
       ? html`${cashPayoutNote(cashNow)}
-          <p class="muted">${t("refund_payout.pin")}</p>`
+        ${pinNeeded ? html`<p class="muted">${t("refund_payout.pin")}</p>` : nothing}`
       : nothing
   }`;
 }

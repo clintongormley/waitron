@@ -25,6 +25,7 @@ import { takeOver } from "./testing/taken-over.js";
 import { placeGrouped } from "./testing/adjustment-venue.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import "./errors.js";
+import { withoutRefundNeeds } from "./testing/refund-advice.js";
 
 // Pay for items on a printed bill (A1515-1 PR4-D7): the bill is reopened, the chosen
 // dishes move to a bill of their own and the payment is taken there, in one step.
@@ -302,7 +303,7 @@ describe("Pay for items on a printed bill", () => {
 
     expect(first.status, JSON.stringify(first.json)).toBe(200);
     expect(again.status, JSON.stringify(again.json)).toBe(200);
-    expect(again.json).toEqual(first.json);
+    expect(again.json).toEqual(withoutRefundNeeds(first.json));
     expect(await fixture.creditsOf(venue, original.id)).toHaveLength(1);
     const reopened = await reopenedFrom(party.tabId);
     expect(reopened).toHaveLength(1);
@@ -352,7 +353,7 @@ describe("Pay for items on a printed bill", () => {
 
     expect(replay.status, JSON.stringify(replay.json)).toBe(200);
     expect(replay.json.billId).toBe(first.json.billId);
-    expect(replay.json.payment).toEqual(first.json.payment);
+    expect(replay.json.payment).toEqual(withoutRefundNeeds(first.json.payment));
     expect(replay.json.sourceBalance).toMatchObject({
       workingOrderId: current,
       status: "open",

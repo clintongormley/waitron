@@ -16,6 +16,7 @@ import { openTillSession } from "./testing/session-device.js";
 import { parkOrder } from "./working-order-open.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
+import { withoutRefundNeeds } from "./testing/refund-advice.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const emergency = "A-E00000000000000000000000001";
@@ -233,7 +234,7 @@ describe("transactional active series qualification", () => {
     const [sale] = await v.db.select().from(sales).where(eq(sales.workingOrderId, id));
     expect(sale!.invoiceNumber).toBe(1);
     const replay = await request();
-    expect(replay).toEqual(result);
+    expect(replay).toEqual(withoutRefundNeeds(result));
     expect(await snapshot(v)).toEqual(committed);
   });
 

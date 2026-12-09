@@ -522,7 +522,9 @@ describe("a part-paid bill with held discounts", () => {
           json: { billTotal: { before: "15.00", after: "3.00" }, reduction: "12.00" },
         });
         await cancel();
-        expect(await inTx(venue, (tx) => readBillBalance(tx, billId))).toMatchObject({
+        expect(
+          await inTx(venue, (tx) => readBillBalance(tx, billId, { now: new Date() })),
+        ).toMatchObject({
           status: "open",
           total: "3.00",
           received: "5.00",
@@ -585,7 +587,9 @@ describe("a part-paid bill with held discounts", () => {
       lines: [{ workingOrderLineId: water.id, menuItemId: venue.item("Water"), quantity: "4" }],
     });
 
-    expect(await inTx(venue, (tx) => readBillBalance(tx, billId))).toMatchObject({
+    expect(
+      await inTx(venue, (tx) => readBillBalance(tx, billId, { now: new Date() })),
+    ).toMatchObject({
       status: "open",
       total: "7.00",
       overpaid: "8.00",

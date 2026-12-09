@@ -34,6 +34,7 @@ import { openPartyTab, fireAll, splitPartyBill } from "./testing/serve-line.js";
 import { readBillEditState } from "./bill-editing.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { withoutRefundNeeds } from "./testing/refund-advice.js";
 
 let venue: BillVenue;
 let offer: string;
@@ -426,7 +427,7 @@ it("returns an authenticated settled replay without reading a current issue cloc
       request,
       actor,
     ),
-  ).toEqual(original);
+  ).toEqual(withoutRefundNeeds(original));
   await expect(
     takeBillPayment(deps, { ...venue.cfg, origin: deviceOrigin(venue.deviceId) }, id, request, {
       ...actor,

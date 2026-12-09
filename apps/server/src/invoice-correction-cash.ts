@@ -11,6 +11,7 @@ import {
   type Decimal,
 } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
+import { fillFrom } from "./give-back-plan.js";
 import {
   checkLegFileable,
   correctionLeft,
@@ -29,11 +30,18 @@ import {
 } from "./invoice-corrections.js";
 import { enqueueRefundDrawer } from "./receipt-print.js";
 import { readCorrectionPayments } from "./correction-payments.js";
+import {
+  admitsOwnRepeat,
+  refundPermission,
+  type RefundOf,
+  type RefundPermission,
+} from "./refund-permission.js";
 import { carryNewTenderRefund } from "./tender-refund-completion.js";
 import { reserveTenderRefund } from "./tender-refund-reservation.js";
 import { toTenderRefundView } from "./tender-refunds.js";
 import type { TenderRefundView } from "./tender-refund-types.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
+import { anyReceivedOnEarlierDay } from "./trading-day.js";
 import "./errors.js";
 
 const ZERO = decimal("0.00");
@@ -77,6 +85,79 @@ async function cashSources(tx: Transaction, saleId: string, tenderId: string | u
   return { paying, payments: [card] };
 }
 
+/** `amount` cents from `payments` in order, each up to its money left; short when they hold less. */
+function takenFrom<T extends { tenderId: string; appliedRemaining: string }>(
+  amount: number,
+  payments: readonly T[],
+) {
+  const byTender = new Map(payments.map((payment) => [payment.tenderId, payment]));
+  return fillFrom(amount, payments, (payment) =>
+    decimalToCents(decimal(payment.appliedRemaining)),
+  ).legs.map((leg) => ({ payment: byTender.get(leg.tenderId)!, cents: leg.cents }));
+}
+
+/** The one refund rule's facts for cash given back on a correction: for the card the request
+ * names, or from the cash payments `drawnFrom`. */
+async function cashRefundOf(
+  tx: Transaction,
+  ask: CorrectionCashRequest,
+  drawnFrom: readonly string[],
+  now: Date,
+): Promise<RefundOf> {
+  if (ask.tenderId !== undefined)
+    return { payout: "cash", paidBy: "card", manual: false, receivedOnEarlierDay: false };
+  return {
+    payout: "cash",
+    paidBy: "cash",
+    manual: false,
+    receivedOnEarlierDay: await anyReceivedOnEarlierDay(tx, drawnFrom, now),
+  };
+}
+
+/** The correction, its legs, the legs a repeat of `ask` wrote, the cash payments a first request
+ * would take from, and the one refund rule's facts for the payout: as of `now`, or for a repeat as
+ * of its first request, so whoever could make it can repeat it after the trading day changes. */
+async function readCashPayout(
+  tx: Transaction,
+  correctionId: string,
+  ask: CorrectionCashRequest,
+  now: Date,
+) {
+  const correction = await readCorrectionRow(tx, correctionId);
+  const legs = await readCorrectionLegs(tx, correctionId);
+  // One request's links share one time, so these stay in payment order.
+  const earlier = legs.refunds.filter((_, i) => legs.requestIds[i] === ask.submissionId);
+  const sources =
+    ask.tenderId === undefined && earlier.length === 0
+      ? await cashSources(tx, correction.originalSaleId, undefined)
+      : undefined;
+  const drawnFrom =
+    sources === undefined
+      ? earlier.flatMap((refund) => (refund.tenderId === null ? [] : [refund.tenderId]))
+      : takenFrom(decimalToCents(ask.amount), sources.payments).map(
+          ({ payment }) => payment.tenderId,
+        );
+  const at = earlier.length > 0 ? new Date(earlier[0]!.createdAt) : now;
+  return {
+    correction,
+    legs,
+    earlier,
+    sources,
+    refundOf: () => cashRefundOf(tx, ask, drawnFrom, at),
+  };
+}
+
+/** The permission {@link giveCorrectionCash} asks for `ask` at `now`, read ahead of its write so an
+ * approver's PIN is checked outside the write lock; the write asks again. */
+export async function correctionCashPermission(
+  tx: Transaction,
+  correctionId: string,
+  ask: CorrectionCashRequest,
+  now: Date,
+): Promise<RefundPermission> {
+  return refundPermission(await (await readCashPayout(tx, correctionId, ask, now)).refundOf());
+}
+
 /**
  * Gives `request.amount` of the open correction `correctionId` back in cash with one drawer
  * opening, and, once the money back reaches the correction's gross, files its corrective in the
@@ -90,15 +171,34 @@ export async function giveCorrectionCash(
   correctionId: string,
   ask: CorrectionCashRequest,
   actor: { personId: string; authz: AuthzInput } & (
-    { authorization: Authorization } | { authorize: (replayed: boolean) => Promise<Authorization> }
+    | { authorization: Authorization }
+    | {
+        authorize: (of: RefundOf) => Promise<Authorization>;
+        /** What `authorize` checks besides the person's right. */
+        admit: () => Promise<void>;
+      }
   ),
 ): Promise<{ correction: InvoiceCorrectionView; refunds: TenderRefundView[]; replayed: boolean }> {
-  const correction = await readCorrectionRow(tx, correctionId);
-  const legs = await readCorrectionLegs(tx, correctionId);
-  // One request's links share one time, so these stay in payment order.
-  const earlier = legs.refunds.filter((_, i) => legs.requestIds[i] === ask.submissionId);
-  const authorization =
-    "authorize" in actor ? await actor.authorize(earlier.length > 0) : actor.authorization;
+  const reading = deps.clock.now();
+  const amount = decimalToCents(ask.amount);
+  const { correction, legs, earlier, sources, refundOf } = await readCashPayout(
+    tx,
+    correctionId,
+    ask,
+    reading.instant,
+  );
+  let authorization: Authorization | undefined;
+  if (!("authorize" in actor)) authorization = actor.authorization;
+  else {
+    const of = await refundOf();
+    if (
+      earlier.length > 0 &&
+      earlier.every((refund) => refund.requestedBy === actor.personId) &&
+      (await admitsOwnRepeat(tx, actor.personId, refundPermission(of)))
+    )
+      await actor.admit();
+    else authorization = await actor.authorize(of);
+  }
   const cashInstead = ask.tenderId !== undefined;
   if (earlier.length > 0) {
     const given = earlier.reduce((sum, refund) => sum + refund.appliedAmount, 0);
@@ -123,7 +223,7 @@ export async function giveCorrectionCash(
               : original.method === "cash"),
         ),
     );
-    if (given !== decimalToCents(ask.amount) || !samePayment)
+    if (given !== amount || !samePayment)
       throw new AppError("submission.id_reused", { submissionId: ask.submissionId });
     return {
       correction: await readInvoiceCorrection(tx, deps.backend, cfg, correctionId),
@@ -134,8 +234,8 @@ export async function giveCorrectionCash(
   if (correction.state !== "open")
     throw new AppError("invoice_correction.not_open", { correctionId, state: correction.state });
 
-  const amount = decimalToCents(ask.amount);
-  const { paying, payments } = await cashSources(tx, correction.originalSaleId, ask.tenderId);
+  const { paying, payments } =
+    sources ?? (await cashSources(tx, correction.originalSaleId, ask.tenderId));
   const cashLeft = decimalToCents(appliedRemainingOf(payments));
   if (cashLeft < amount)
     throw new AppError("invoice_correction.cash_short", {
@@ -150,12 +250,7 @@ export async function giveCorrectionCash(
       left: centsToDecimal(unclaimed),
     });
 
-  const planned: { payment: (typeof payments)[number]; cents: number }[] = [];
-  for (let rest = amount, i = 0; rest > 0; i++) {
-    const cents = Math.min(rest, decimalToCents(decimal(payments[i]!.appliedRemaining)));
-    planned.push({ payment: payments[i]!, cents });
-    rest -= cents;
-  }
+  const planned = takenFrom(amount, payments);
   await checkLegFileable(
     tx,
     { backend: deps.backend, nodeId: cfg.nodeId },
@@ -165,7 +260,6 @@ export async function giveCorrectionCash(
     paying,
   );
 
-  const reading = deps.clock.now();
   const createdAt = reading.instant.toISOString();
   const refunds: TenderRefundView[] = [];
   for (const { payment, cents: leg } of planned) {
@@ -184,7 +278,7 @@ export async function giveCorrectionCash(
       },
       {
         requestedBy: actor.personId,
-        authorizedBy: authorization.authorizedBy,
+        authorizedBy: authorization!.authorizedBy,
       },
       createdAt,
       { backend: deps.backend, reading },
@@ -205,7 +299,7 @@ export async function giveCorrectionCash(
                 cfg,
                 done.id,
                 actor.personId,
-                authorization,
+                authorization!,
                 printers,
                 cashInstead,
               ),

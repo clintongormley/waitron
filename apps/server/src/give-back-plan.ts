@@ -34,6 +34,7 @@ import {
   type GiveBackLine,
   type GiveBackPurpose,
   type GiveBackWay,
+  type PaymentTender,
   type WaitReason,
 } from "./give-back-read.js";
 import {
@@ -42,7 +43,9 @@ import {
   isPartPayment,
   moneyCents,
 } from "./tender-refund-reservation.js";
+import { refundPermission, type RefundOf, type RefundPermission } from "./refund-permission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
+import { anyReceivedOnEarlierDay } from "./trading-day.js";
 import "./errors.js";
 
 export interface GiveBackRequest {
@@ -77,14 +80,15 @@ export type GiveBackPart =
       allocation?: InvoiceCorrectionAllocation;
     };
 
-export type GiveBackRight = "sale.refund" | "sale.rectify";
+/** A right a give-back needs: the one refund rule's answer for its money, and `sale.rectify`. */
+export type NeededRight = RefundPermission | "sale.rectify";
 
 export interface GiveBackPlan {
   parts: GiveBackPart[];
   /** What the chosen way cannot hold of the correction, left on it for the other payments. */
   leftUnderWay: string;
-  /** Missing rights, plus Refund payments for a cash payout against a card. */
-  needs: GiveBackRight[];
+  /** The rights the give-back needs that the person lacks. */
+  needs: NeededRight[];
   manual: boolean;
   /** Present only when the give-back files a corrective full invoice: where it would go. */
   corrective?: CorrectiveChoice;
@@ -246,16 +250,14 @@ export async function planGiveBack(
   );
   return {
     ...plan,
-    needs: rights.filter(
-      (right) => (right === "sale.refund" && request.cashInstead) || !holds(who.authority, right),
-    ),
+    needs: rights.filter((right) => !holds(who.authority, right)),
     ...(filesFullCorrective && who.device !== null
       ? { corrective: await readCorrectiveChoice(tx, deps, cfg, who.device, saleId) }
       : {}),
   };
 }
 
-/** The rights a give-back's parts need, whoever holds them (5.4, D9): `sale.refund` for a plain
+/** The rights a give-back's parts need, whoever holds them (5.4, D9): `refundRight` for a plain
  * refund the cancel's approval does not cover, for an extra and for a correction's leg on this way;
  * `sale.rectify` for a correction. */
 export function rightsFor(parts: {
@@ -264,12 +266,69 @@ export function rightsFor(parts: {
   extra: boolean;
   correction: boolean;
   leg: boolean;
-}): GiveBackRight[] {
+  refundRight: RefundPermission;
+}): NeededRight[] {
   const refund = (parts.refund && !parts.refundCovered) || parts.extra || parts.leg;
   return [
-    ...(refund ? ["sale.refund" as const] : []),
+    ...(refund ? [parts.refundRight] : []),
     ...(parts.correction ? ["sale.rectify" as const] : []),
   ];
+}
+
+/** Fills `amount` cents from `payments` in order, each up to what `left` says it holds; `short` is
+ * what they could not hold. */
+export function fillFrom<T extends { tenderId: string }>(
+  amount: number,
+  payments: readonly T[],
+  left: (payment: T) => number,
+): { legs: { tenderId: string; cents: number }[]; short: number } {
+  const legs: { tenderId: string; cents: number }[] = [];
+  let rest = amount;
+  for (const payment of payments) {
+    if (rest === 0) break;
+    const share = Math.min(rest, left(payment));
+    if (share > 0) legs.push({ tenderId: payment.tenderId, cents: share });
+    rest -= share;
+  }
+  return { legs, short: rest };
+}
+
+/** The cash payments a give-back on the cash way takes its money from, in the order the write takes
+ * it: the plain refund's and the extra's from the receipt's own cash, then the correction's leg
+ * from every paying sale's cash, its own first, after the plain refund. */
+function cashDrawnFrom(
+  saleId: string,
+  cash: readonly PaymentTender[],
+  { refund, extra, leg }: { refund: number; extra: number; leg: number },
+): string[] {
+  const own = cash.filter((row) => row.saleId === saleId);
+  const refunded = fillFrom(refund, own, (row) => cents(row.appliedRemaining)).legs;
+  const taken = (tenderId: string) =>
+    refunded.find((share) => share.tenderId === tenderId)?.cents ?? 0;
+  return [
+    ...refunded,
+    ...fillFrom(extra, own, (row) => cents(row.tipRemaining)).legs,
+    ...fillFrom(leg, cash, (row) => cents(row.appliedRemaining) - taken(row.tenderId)).legs,
+  ].map((share) => share.tenderId);
+}
+
+/** The money a give-back by `way` sends: out in cash for the cash way or cash instead of a card;
+ * `cashTenderIds` are the cash payments it is taken from. */
+export async function giveBackRefundOf(
+  tx: Transaction,
+  request: { way: string; cashInstead?: boolean },
+  manual: boolean,
+  cashTenderIds: readonly string[],
+  now: Date,
+): Promise<RefundOf> {
+  const paidBy = request.way === "cash" ? "cash" : "card";
+  return {
+    payout: paidBy === "cash" || request.cashInstead === true ? "cash" : "card",
+    paidBy,
+    manual,
+    receivedOnEarlierDay:
+      paidBy === "cash" && (await anyReceivedOnEarlierDay(tx, cashTenderIds, now)),
+  };
 }
 
 export function pickedValue(line: GiveBackLine, count: number): number | undefined {
@@ -289,7 +348,8 @@ export async function planWithRights(
   request: GiveBackRequest,
 ): Promise<{
   plan: Omit<GiveBackPlan, "needs" | "corrective">;
-  rights: GiveBackRight[];
+  rights: NeededRight[];
+  refundOf: RefundOf;
   /** The give-back files a corrective full invoice. */
   filesFullCorrective: boolean;
   /** The sale of the way's first payment: for a card, the sale its refund is recorded on. */
@@ -469,6 +529,19 @@ export async function planWithRights(
     if (!filesFullCorrective || device === null) throw invalid("correctiveDelivery");
     await checkCorrectiveDelivery(tx, deps, cfg, device, saleId, request.correctiveDelivery);
   }
+  const refundOf = await giveBackRefundOf(
+    tx,
+    request,
+    way.manual,
+    way.way === "cash"
+      ? cashDrawnFrom(saleId, tenders, {
+          refund,
+          extra,
+          leg: correction === undefined ? 0 : rest - leftUnderWay,
+        })
+      : [],
+    reading.instant,
+  );
   const rights = rightsFor({
     refund: refund > 0,
     refundCovered:
@@ -478,10 +551,12 @@ export async function planWithRights(
     extra: extra > 0,
     correction: correction !== undefined,
     leg: correction !== undefined && rest - leftUnderWay > 0,
+    refundRight: refundPermission(refundOf),
   });
   return {
     plan: { parts, leftUnderWay: centsToDecimal(leftUnderWay), manual: way.manual },
     rights,
+    refundOf,
     filesFullCorrective,
     paidOn: tenders[0]!.saleId,
   };

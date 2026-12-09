@@ -797,7 +797,7 @@ describe("a cancelled dish's money on a full invoice goes on its corrective (D5)
     expect(drawerCents()).toBe(drawer);
   });
 
-  it("after Cancel and refund, asks a person holding neither right for both, and moves nothing without the PIN (D4)", async () => {
+  it("after Cancel and refund, asks a person who only takes payments for sale.rectify alone on cash paid today, and moves nothing without the PIN (D4)", async () => {
     const { billId, saleId } = await fullInvoice({ cash: "37.00" });
     const cancelId = await cancelSteak(billId);
     const { steak } = await steakOf(saleId, venue.cookie);
@@ -810,7 +810,7 @@ describe("a cancelled dish's money on a full invoice goes on its corrective (D5)
       request,
     );
     expect(previewed.status, JSON.stringify(previewed.json)).toBe(200);
-    expect(previewed.json).toMatchObject({ needs: ["sale.refund", "sale.rectify"] });
+    expect(previewed.json).toMatchObject({ needs: ["sale.rectify"] });
     const body = await fixture.giveBackBody(venue, venue.cookie, saleId, request, reasonId);
     const drawer = drawerCents();
     const refused = await send(
@@ -821,7 +821,10 @@ describe("a cancelled dish's money on a full invoice goes on its corrective (D5)
       body,
     );
     expect(refused.status, JSON.stringify(refused.json)).toBe(403);
-    expect(refused.json).toMatchObject({ code: "authorization.not_permitted" });
+    expect(refused.json).toMatchObject({
+      code: "authorization.not_permitted",
+      params: { permission: "sale.rectify" },
+    });
     expect(moneyOf(saleId)).toEqual([]);
     expect(correctivesOf(saleId)).toEqual([]);
     expect(drawerCents()).toBe(drawer);

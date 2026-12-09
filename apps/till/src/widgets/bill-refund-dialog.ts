@@ -34,7 +34,6 @@ import {
   refundPayout,
 } from "./refund-payout.js";
 import { reasonPicker, voidReasons } from "./reason-picker.js";
-import { givesBackOverpaid } from "../state/bill-state.js";
 import {
   REASON_MAX,
   moneyPlus,
@@ -211,8 +210,11 @@ export class TillBillRefundDialog extends LitElement {
     payments: readonly BillPaymentView[];
     excessOnly?: boolean;
   };
-  /** Up to this much, what the bill was paid over its total, goes back with no approver's PIN. */
-  @property() pinFreeUpTo: string | null = null;
+  /** Whether giving back to the card, or in cash, asks an approver's PIN next. */
+  @property({ attribute: false }) needsApproval: { card: boolean; cash: boolean } = {
+    card: true,
+    cash: true,
+  };
   @property({ attribute: false }) reasons: AdjustmentReason[] | null = null;
   @property({ type: Boolean }) reasonsLoading = false;
 
@@ -444,24 +446,24 @@ export class TillBillRefundDialog extends LitElement {
     return this.cashInstead && this.takesCash && this.payment.method === "card";
   }
 
-  /** Whether the amount asked is within {@link pinFreeUpTo}. */
-  #pinFree(): boolean {
-    if (this.pinFreeUpTo === null || (this.#part() && this.#partAmount() === null)) return false;
-    return givesBackOverpaid({ overpaid: this.pinFreeUpTo }, this.#ask());
+  #approval(): boolean {
+    const cash = this.payment.method !== "card" || this.#cashPayout();
+    return this.needsApproval[cash ? "cash" : "card"];
   }
 
   #nextStep(): TemplateResult | typeof nothing {
+    const approval = this.#approval();
     if (this.#cashPayout())
-      return this.overpaid
+      return this.overpaid || !approval
         ? nothing
         : html`<p class="muted" data-refund-next>${t("refund_payout.pin")}</p>`;
     const keyed = this.payment.entry === "manual";
-    if (this.#pinFree() && !keyed) return nothing;
+    if (!approval && !keyed) return nothing;
     const key = !keyed
       ? "bill_refund.approval_next"
-      : this.#pinFree()
-        ? "bill_refund.terminal_next_no_pin"
-        : "bill_refund.terminal_next";
+      : approval
+        ? "bill_refund.terminal_next"
+        : "bill_refund.terminal_next_no_pin";
     return html`<p class="muted" data-refund-next>${t(key)}</p>`;
   }
 
@@ -714,7 +716,10 @@ export class TillBillRefundDialog extends LitElement {
               this.shownRefusal = null;
               this.#scope?.changed();
             },
-            { disabled: this.busy, cashHint: this.overpaid ? t("refund_payout.pin_hint") : "" },
+            {
+              disabled: this.busy,
+              cashHint: this.overpaid && this.needsApproval.cash ? t("refund_payout.pin_hint") : "",
+            },
           )
         : nothing
     }
@@ -810,7 +815,7 @@ export class TillBillRefundDialog extends LitElement {
     const ask = this.#ask();
     const amount = moneyPlus(ask.appliedAmount, ask.tipAmount);
     const fields = html`<p class="instruction" data-refund-terminal>
-      ${t(this.#pinFree() ? "bill_refund.terminal_no_pin" : "bill_refund.terminal").replace(
+      ${t(this.#approval() ? "bill_refund.terminal" : "bill_refund.terminal_no_pin").replace(
         "{amount}",
         () => this.#money(amount),
       )}

@@ -34,6 +34,10 @@ import { readBillEditState } from "./bill-editing.js";
 import { creditWholeInvoice } from "./cancel-credit.js";
 import { listOpenInvoiceCorrections } from "./invoice-corrections.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
+import { correctionCashPermission } from "./invoice-correction-cash.js";
+import { clockAt } from "./testing/deferred-close-fixture.js";
+import { fixturePinHash } from "./testing/known-secret-hashes.js";
+import { personHolding } from "./testing/session-holding.js";
 import { parkOrder } from "./working-order-open.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
@@ -57,6 +61,10 @@ import {
 vi.mock("node:crypto", async (importOriginal) =>
   (await import("./testing/watched-scrypt.js")).watchedCrypto(await importOriginal()),
 );
+vi.mock("./invoice-correction-cash.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./invoice-correction-cash.js")>();
+  return { ...actual, correctionCashPermission: vi.fn(actual.correctionCashPermission) };
+});
 
 let venue: BillVenue;
 let reasonId: string;
@@ -369,7 +377,22 @@ describe("POST /api/transactions/:saleId/give-back", () => {
   it("checks the supervisor's PIN once, before the write lock, as a correction's cash does", async () => {
     const saleId = await sold(["10.00"]);
     const correctionId = await opened(await sold(["10.00"]));
-    for (const act of [() => press(saleId), () => giveCash(correctionId, cashBody())]) {
+    // Holds the rights a correction's cash usually asks, but not payment.take, which same-day cash
+    // from a cash payment needs.
+    const refunder = await personHolding(venue.db, ["sale.refund", "sale.rectify"], {
+      pinHash: fixturePinHash("8642"),
+    });
+    const session = await inTx(venue, (tx) =>
+      loginWithPin(tx, { deviceId: venue.deviceId, personId: refunder, pin: "8642" }),
+    );
+    const device = venue.cookie.split("; ").find((part) => part.startsWith(`${DEVICE_COOKIE}=`));
+    const refunderCookie = `${SESSION_COOKIE}=${session.token}; ${device}`;
+    const sameDayCash = await opened(await sold(["10.00"]));
+    for (const act of [
+      () => press(saleId),
+      () => giveCash(correctionId, cashBody()),
+      () => giveCash(sameDayCash, cashBody(), refunderCookie),
+    ]) {
       watchDerivationsAndLock(venue.db, supervisor().pin, () =>
         withTransaction(venue.db, (tx) => tx.execute(sql`select 1`)),
       );
@@ -679,14 +702,202 @@ describe("a replaced bill is corrected through its replacement", () => {
   });
 });
 
+describe("POST /api/invoice-corrections/:id/cash: who may give it (one refund rule)", () => {
+  const authorizersOf = (tenderId: string) =>
+    venue.db.all(
+      sql`select authorized_by, requested_by from refunds where tender_id = ${tenderId}`,
+    );
+  async function cardCorrection() {
+    const saleId = await sold([{ reader: "10.00" }]);
+    const id = await opened(saleId);
+    const tenders = await inTx(venue, (tx) => readRefundableTenders(tx, saleId));
+    return { id, card: tenders.find((tender) => tender.method === "card")!.tenderId };
+  }
+  async function cookieFor(login: { personId: string; pin: string }) {
+    const session = await inTx(venue, (tx) =>
+      loginWithPin(tx, { deviceId: venue.deviceId, ...login }),
+    );
+    const deviceProof = venue.cookie
+      .split("; ")
+      .find((part) => part.startsWith(`${DEVICE_COOKIE}=`));
+    return `${SESSION_COOKIE}=${session.token}; ${deviceProof}`;
+  }
+  const adminCookie = () => cookieFor(supervisor());
+
+  // Filing the corrective the last cash completes asks sale.rectify, so the person holds it.
+  it("gives cash from a cash payment received today for a person who takes payments but lacks sale.refund, with no PIN", async () => {
+    const corrector = await personHolding(venue.db, ["payment.take", "sale.rectify"], {
+      pinHash: fixturePinHash("3579"),
+    });
+    const saleId = await sold(["10.00"]);
+    const id = await opened(saleId);
+    const [cash] = await inTx(venue, (tx) => readRefundableTenders(tx, saleId));
+    const answer = await giveCash(
+      id,
+      cashBody({ override: undefined }),
+      await cookieFor({ personId: corrector, pin: "3579" }),
+    );
+    expect(answer).toMatchObject({
+      status: 200,
+      json: { refunds: [{ state: "completed", appliedAmount: "5.00" }] },
+    });
+    expect(authorizersOf(cash!.tenderId)).toEqual([
+      { authorized_by: corrector, requested_by: corrector },
+    ]);
+  });
+
+  it("works out the permission a correction's cash needs ahead of the write only when an approver's PIN is sent", async () => {
+    const corrector = await personHolding(venue.db, ["payment.take", "sale.rectify"], {
+      pinHash: fixturePinHash("3579"),
+    });
+    const id = await opened(await sold(["10.00"]));
+    vi.mocked(correctionCashPermission).mockClear();
+
+    const answer = await giveCash(
+      id,
+      cashBody({ override: undefined }),
+      await cookieFor({ personId: corrector, pin: "3579" }),
+    );
+
+    expect(answer).toMatchObject({ status: 200 });
+    expect(correctionCashPermission).not.toHaveBeenCalled();
+    const onPin = await opened(await sold(["10.00"]));
+    expect(await giveCash(onPin, cashBody())).toMatchObject({ status: 200 });
+    expect(correctionCashPermission).toHaveBeenCalledOnce();
+  });
+
+  it("refuses cash from a cash payment received two days earlier, with no PIN, to a person who takes payments and corrects but lacks sale.refund, writing nothing", async () => {
+    const corrector = await personHolding(venue.db, ["payment.take", "sale.rectify"], {
+      pinHash: fixturePinHash("3579"),
+    });
+    const saleId = await sold(["10.00"]);
+    const id = await opened(saleId);
+    const twoDaysLater = venue.appWith({ clock: clockAt(Date.now() + 2 * 86_400_000) });
+    const before = counts();
+    expect(
+      await send(
+        twoDaysLater,
+        await cookieFor({ personId: corrector, pin: "3579" }),
+        "POST",
+        `/api/invoice-corrections/${id}/cash`,
+        cashBody({ override: undefined }),
+      ),
+    ).toEqual({
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+    });
+    expect(counts()).toEqual(before);
+  });
+
+  it("answers a repeat of a same-day cash payout after the trading day changes, as of the first request, and refuses it to a person holding neither right", async () => {
+    const corrector = await personHolding(venue.db, ["payment.take", "sale.rectify"], {
+      pinHash: fixturePinHash("3579"),
+    });
+    const id = await opened(await sold(["10.00"]));
+    const ask = cashBody({ override: undefined });
+    const first = await giveCash(id, ask, await cookieFor({ personId: corrector, pin: "3579" }));
+    expect(first).toMatchObject({ status: 200, json: { replayed: false } });
+    const after = counts();
+
+    const twoDaysLater = venue.appWith({ clock: clockAt(Date.now() + 2 * 86_400_000) });
+    const again = (cookie: string) =>
+      send(twoDaysLater, cookie, "POST", `/api/invoice-corrections/${id}/cash`, ask);
+    expect(await again(await cookieFor({ personId: corrector, pin: "3579" }))).toEqual({
+      status: 200,
+      json: { ...first.json, replayed: true },
+    });
+    const neither = await personHolding(venue.db, ["sale.rectify"], {
+      pinHash: fixturePinHash("9753"),
+    });
+    expect(await again(await cookieFor({ personId: neither, pin: "9753" }))).toEqual({
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "payment.take" } },
+    });
+    expect(counts()).toEqual(after);
+  });
+
+  it("refuses cash for a card payment to a person who only takes payments, naming sale.refund, writing nothing", async () => {
+    const { id, card } = await cardCorrection();
+    const before = counts();
+    expect(await giveCash(id, cashBody({ tenderId: card, override: undefined }))).toEqual({
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+    });
+    expect(counts()).toEqual(before);
+  });
+
+  it("gives cash for a card payment on a holder's PIN, recording the holder", async () => {
+    const { id, card } = await cardCorrection();
+    expect(await giveCash(id, cashBody({ tenderId: card }))).toMatchObject({ status: 200 });
+    expect(authorizersOf(card)).toEqual([
+      { authorized_by: venue.adminId, requested_by: venue.operatorId },
+    ]);
+  });
+
+  it("answers the person's own repeat of cash for a card given on a holder's PIN without the PIN, and refuses it to another person lacking sale.refund", async () => {
+    const { id, card } = await cardCorrection();
+    const ask = cashBody({ tenderId: card });
+    const first = await giveCash(id, ask);
+    expect(first).toMatchObject({ status: 200, json: { replayed: false } });
+    const after = counts();
+
+    const resend = { ...ask, override: undefined };
+    expect(await giveCash(id, resend)).toEqual({
+      status: 200,
+      json: { ...first.json, replayed: true },
+    });
+    const other = await personHolding(venue.db, ["payment.take", "sale.rectify"], {
+      pinHash: fixturePinHash("9753"),
+    });
+    expect(await giveCash(id, resend, await cookieFor({ personId: other, pin: "9753" }))).toEqual({
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+    });
+    expect(counts()).toEqual(after);
+  });
+
+  it("asks a person who holds neither right for a holder's PIN again when they repeat cash given on one", async () => {
+    const { id, card } = await cardCorrection();
+    const nobody = await personHolding(venue.db, [], { pinHash: fixturePinHash("9753") });
+    const cookie = await cookieFor({ personId: nobody, pin: "9753" });
+    const ask = cashBody({ tenderId: card });
+    const first = await giveCash(id, ask, cookie);
+    expect(first).toMatchObject({ status: 200, json: { replayed: false } });
+    const after = counts();
+
+    expect(await giveCash(id, { ...ask, override: undefined }, cookie)).toEqual({
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+    });
+    expect(await giveCash(id, ask, cookie)).toEqual({
+      status: 200,
+      json: { ...first.json, replayed: true },
+    });
+    expect(counts()).toEqual(after);
+  });
+
+  it("gives cash for a card payment to a holder of sale.refund with no PIN, recording them", async () => {
+    const { id, card } = await cardCorrection();
+    const answer = await giveCash(
+      id,
+      cashBody({ tenderId: card, override: undefined }),
+      await adminCookie(),
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(authorizersOf(card)).toEqual([
+      { authorized_by: venue.adminId, requested_by: venue.adminId },
+    ]);
+  });
+});
+
 describe("POST /api/invoice-corrections/:id/cash", () => {
-  it("refuses staff without sale.refund, then gives the cash with a supervisor's PIN and files the corrective", async () => {
+  it("refuses staff without sale.rectify the filing its last cash makes, then gives the cash with a supervisor's PIN and files the corrective", async () => {
     const saleId = await sold(["10.00"]);
     const id = await opened(saleId);
     const before = counts();
     expect(await giveCash(id, cashBody({ override: undefined }))).toEqual({
       status: 403,
-      json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+      json: { code: "authorization.not_permitted", params: { permission: "sale.rectify" } },
     });
     expect(counts()).toEqual(before);
 
@@ -714,7 +925,7 @@ describe("POST /api/invoice-corrections/:id/cash", () => {
     expect(counts()).toEqual(after);
   });
 
-  it("requires a fresh PIN for cash against a selected card and finishes the same correction", async () => {
+  it("asks staff for a sale.refund holder's PIN for cash against a selected card and finishes the same correction", async () => {
     const saleId = await sold(["3.00", { reader: "7.00" }]);
     const id = await opened(saleId);
     const tenders = await inTx(venue, (tx) => readRefundableTenders(tx, saleId));
@@ -725,14 +936,7 @@ describe("POST /api/invoice-corrections/:id/cash", () => {
     });
     const ask = cashBody({ amount: "3.00", tenderId: card });
     const before = counts();
-    const admin = await inTx(venue, (tx) =>
-      loginWithPin(tx, { deviceId: venue.deviceId, ...supervisor() }),
-    );
-    const deviceProof = venue.cookie
-      .split("; ")
-      .find((part) => part.startsWith(`${DEVICE_COOKIE}=`));
-    const adminCookie = `${SESSION_COOKIE}=${admin.token}; ${deviceProof}`;
-    expect(await giveCash(id, { ...ask, override: undefined }, adminCookie)).toMatchObject({
+    expect(await giveCash(id, { ...ask, override: undefined })).toMatchObject({
       status: 403,
       json: {
         code: "authorization.not_permitted",

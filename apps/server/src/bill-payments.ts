@@ -209,16 +209,18 @@ export async function previewBillPayment(
 }
 
 /** `total` is the bill's total when the caller has priced its current lines in this transaction
- * already. */
+ * already; `now` is {@link readBillBalance}'s, null for a replay, which answers without reading the
+ * clock. */
 export async function resultOf(
   tx: Transaction,
   deps: TillSaleDeps,
   cfg: TradingContext,
   payment: PaymentRow,
   invoice: TillSaleResult | null,
+  now: Date | null,
   total?: Decimal,
 ): Promise<BillPaymentResult> {
-  const balance = await readBillBalance(tx, payment.workingOrderId, { total });
+  const balance = await readBillBalance(tx, payment.workingOrderId, { total, now });
   const view = balance.payments.find((candidate) => candidate.id === payment.id)!;
   const ticket =
     invoice ??
@@ -302,7 +304,8 @@ export async function closeZeroBill(
         throw new AppError("submission.id_reused", { submissionId: req.submissionId });
       }
       await refuseChangedInvoice(tx, workingOrderId, req.shownInvoice);
-      const balance = await readBillBalance(tx, workingOrderId);
+      // A repeat close answers from this balance before any clock check, so it reads no clock.
+      const balance = await readBillBalance(tx, workingOrderId, { now: null });
       if (compareDecimal(balance.total, ZERO) !== 0) throw invalid("amount");
       if (compareDecimal(decimal(req.applied), ZERO) !== 0) throw invalid("applied");
       if (
@@ -366,7 +369,7 @@ async function closeZeroBillIn(
     operator.personId,
     reading.instant,
   );
-  return settledBill(await readBillBalance(tx, workingOrderId), invoice);
+  return settledBill(await readBillBalance(tx, workingOrderId, { now: reading.instant }), invoice);
 }
 
 async function saveCounterBasket(
@@ -574,7 +577,7 @@ export async function beginBillPayment(
         throw new AppError("working_order.not_open", { workingOrderId });
       return {
         settled: settledBill(
-          await readBillBalance(tx, workingOrderId),
+          await readBillBalance(tx, workingOrderId, { now: null }),
           await readSettledTicket(deps.backend, tx, cfg, workingOrderId),
         ),
       };
@@ -620,7 +623,10 @@ export async function beginBillPayment(
       );
       if (invoice !== null) {
         return {
-          settled: settledBill(await readBillBalance(tx, workingOrderId, { total }), invoice),
+          settled: settledBill(
+            await readBillBalance(tx, workingOrderId, { total, now: reading.instant }),
+            invoice,
+          ),
         };
       }
     }
@@ -637,7 +643,7 @@ export async function beginBillPayment(
         workingOrderId,
         req,
         operator,
-        await readBillBalance(tx, workingOrderId, { total }),
+        await readBillBalance(tx, workingOrderId, { total, now: reading.instant }),
         refusals.diskFull(),
       ),
     };
@@ -780,6 +786,8 @@ export interface TakeBillPaymentOptions {
   preRead?: boolean;
   /** The retry fingerprint to store and compare in place of the request's own. */
   print?: string;
+  /** Takes the payment's one clock reading, for a caller that answers beside it on the same one. */
+  read?: () => TrustedReading;
 }
 
 /** {@link takeBillPayment} of a bill with no counter basket, in the caller's issuance transaction. */
@@ -810,7 +818,12 @@ async function takeBillPaymentWithin(
   workingOrderId: string,
   req: BillPaymentRequest,
   operator: { personId: string; sessionId: string },
-  { preRead = false, print, basket }: TakeBillPaymentOptions & { basket?: CounterPayment },
+  {
+    preRead = false,
+    print,
+    basket,
+    read = () => deps.clock.now(),
+  }: TakeBillPaymentOptions & { basket?: CounterPayment },
 ): Promise<BillPaymentResult | SettledBill> {
   const begun = await beginBillPayment(
     tx,
@@ -820,14 +833,14 @@ async function takeBillPaymentWithin(
     req,
     operator,
     "received",
-    () => deps.clock.now(),
+    read,
     { diskFull: () => preRead || (deps.disk?.noted() ?? false), log: deps.log },
     deps.attendance,
     basket,
     print,
   );
   if ("settled" in begun) return begun.settled;
-  if ("replay" in begun) return resultOf(tx, deps, cfg, begun.replay, null);
+  if ("replay" in begun) return resultOf(tx, deps, cfg, begun.replay, null, null);
   const { payment, reading } = begun;
   const receivedAt = new Date(payment.receivedAt!);
   const printers = printerLookup(tx, cfg.origin);
@@ -863,5 +876,5 @@ async function takeBillPaymentWithin(
   );
   // An invoice issued or settled is answered, so with none `figures` still stand.
   if (invoice === null) await issueAdvanceIfOwed(tx, paidAt, cfg, payment, printers, figures);
-  return resultOf(tx, deps, cfg, payment, invoice, figures?.meal);
+  return resultOf(tx, deps, cfg, payment, invoice, reading.instant, figures?.meal);
 }

@@ -128,6 +128,9 @@ export class TillGiveBackUnderWay extends LitElement {
   @property({ attribute: false }) corrections!: InvoiceCorrectionSession;
   @property({ attribute: false }) refunds!: TenderRefundSession;
   @property({ attribute: false }) capabilities: readonly string[] = [];
+  /** The signed-in person's; the box still decides whether recording a terminal's refund asks a
+   * PIN, so this only words the steps. */
+  @property({ attribute: false }) permissions: readonly string[] = [];
   @property({ attribute: false }) close!: () => void;
   @property({ attribute: false }) coverUnderlay?: (covered: boolean) => void;
   /** The correction as last read or changed here. The window sets `correction` again each time it
@@ -154,6 +157,7 @@ export class TillGiveBackUnderWay extends LitElement {
   readonly #outcomes = new Map<string, TenderRefundView>();
   #override?: Override;
   #retry?: Retry;
+  #approverRight?: GiveBackRight;
   #lastHeld = false;
   #focused = false;
 
@@ -287,7 +291,7 @@ export class TillGiveBackUnderWay extends LitElement {
   }
   /** Runs `step`, asking for an approver when the person signed in may not, and running it again
    * with their PIN; the PIN lasts for that one step. */
-  async #run(step: Step, lost: StringKey): Promise<void> {
+  async #run(step: Step, lost: StringKey, cashInstead?: true): Promise<void> {
     if (this.busy) return;
     this.busy = true;
     this.message = "";
@@ -299,7 +303,7 @@ export class TillGiveBackUnderWay extends LitElement {
       await holdingReload(this, step);
       this.#settle();
     } catch (error) {
-      await this.#failed(error, { step, lost }, approverId);
+      await this.#failed(error, { step, lost, ...(cashInstead && { cashInstead }) }, approverId);
     } finally {
       this.busy = false;
     }
@@ -308,6 +312,7 @@ export class TillGiveBackUnderWay extends LitElement {
     this.approvers = null;
     this.#override = undefined;
     this.#retry = undefined;
+    this.#approverRight = undefined;
   }
   async #failed(error: unknown, retry: Retry, approverId: string | undefined): Promise<void> {
     if (error instanceof TenderRefundAttemptError) {
@@ -333,7 +338,9 @@ export class TillGiveBackUnderWay extends LitElement {
     if (approverId === undefined && NEEDS_APPROVER.has(refusal.code)) {
       this.#retry = retry;
       await this.#askApprover(
-        refusal.permission === "sale.rectify" ? "sale.rectify" : "sale.refund",
+        refusal.permission === "sale.rectify" || refusal.permission === "payment.take"
+          ? refusal.permission
+          : "sale.refund",
       );
       return;
     }
@@ -359,6 +366,7 @@ export class TillGiveBackUnderWay extends LitElement {
   }
   async #askApprover(right: GiveBackRight): Promise<void> {
     this.#override = undefined;
+    this.#approverRight = right;
     try {
       this.approvers = await readApprovers(this.api, right);
       this.pinError = null;
@@ -378,7 +386,7 @@ export class TillGiveBackUnderWay extends LitElement {
     const retry = this.#retry;
     if (this.approvers === null || this.busy || retry === undefined) return;
     this.#override = { personId: event.detail.personId, pin: event.detail.pin };
-    void this.#run(retry.step, retry.lost);
+    void this.#run(retry.step, retry.lost, retry.cashInstead);
   }
   /** What a lost cash answer was sent with, which the next cash press sends again. */
   #savedCash() {
@@ -466,17 +474,12 @@ export class TillGiveBackUnderWay extends LitElement {
           ? `${t("tender_refund.failed")} ${t("refund.provider_balance_unavailable")}`
           : t("give_back.uw_card_failed");
   }
-  /** The separate terminal's refund is always confirmed with a PIN (plan 5.4). */
   async #record(step: Terminal): Promise<void> {
     if (!step.confirmed) {
       this.terminal = { ...step, attempted: true };
       return;
     }
-    this.#retry = {
-      step: this.#sendCard(step.row, step.target, true),
-      lost: "give_back.uw_unknown",
-    };
-    await this.#askApprover("sale.refund");
+    await this.#run(this.#sendCard(step.row, step.target, true), "give_back.uw_unknown");
   }
   #resendCard(): void {
     void this.#run(async () => {
@@ -524,19 +527,6 @@ export class TillGiveBackUnderWay extends LitElement {
     if (this.fullInvoice && this.refused?.code === "invoice_correction.chain_unsound") return true;
     return fileNow !== null && "refusal" in fileNow && !fileNow.closable;
   }
-  async #approveCashForCard(amount: string, tenderId: string): Promise<void> {
-    this.busy = true;
-    this.#retry = {
-      step: this.#giveCash(amount, tenderId),
-      lost: "give_back.uw_unknown",
-      cashInstead: true,
-    };
-    try {
-      await this.#askApprover("sale.refund");
-    } finally {
-      this.busy = false;
-    }
-  }
   #cashForCards(left: string) {
     const saved = this.#savedCash();
     const cards =
@@ -563,7 +553,7 @@ export class TillGiveBackUnderWay extends LitElement {
           "cash-for-card",
           [t("refund_payout.cash"), refundCardDigits(last4)].filter(Boolean).join(" · "),
           [cashPayoutAmountText(amount), t("refund_payout.drawer")].join(" "),
-          () => void this.#approveCashForCard(amount, tenderId),
+          () => void this.#run(this.#giveCash(amount, tenderId), "give_back.uw_unknown", true),
           "secondary",
           saved === null && this.#barred(),
         )}
@@ -610,7 +600,13 @@ export class TillGiveBackUnderWay extends LitElement {
         : t("give_back.uw_card_any").replace("{amount}", () => amount),
       row.waiting
         ? codeMessage(row.waiting.code, currentLocale(), row.waiting.params)
-        : t(row.manual ? "give_back.uw_terminal_hint" : "give_back.uw_card_hint"),
+        : t(
+            !row.manual
+              ? "give_back.uw_card_hint"
+              : this.#terminalNeeds().length > 0
+                ? "give_back.uw_terminal_hint"
+                : "give_back.uw_terminal_hint_no_pin",
+          ),
       () => void this.#card(row),
       "secondary",
       this.#barred() || Boolean(row.waiting),
@@ -763,12 +759,15 @@ export class TillGiveBackUnderWay extends LitElement {
         ></wt-form-actions
       >`;
   }
+  #terminalNeeds(): GiveBackRight[] {
+    return this.permissions.includes("sale.refund") ? [] : ["sale.refund"];
+  }
   #body() {
     const step = this.terminal;
     if (step !== null)
       return terminalStep(
         { expected: [{ kind: "refund", amount: step.target, way: step.row.tenderId }] },
-        { ...step, sending: this.busy },
+        { ...step, sending: this.busy, needs: this.#terminalNeeds() },
         {
           confirm: (confirmed) => {
             this.terminal = { ...step, confirmed };
@@ -787,7 +786,7 @@ export class TillGiveBackUnderWay extends LitElement {
         this.approvers === null
           ? nothing
           : html`<till-supervisor-override-dialog
-              .sheet=${{ heading: t("give_back.approval_title"), prompt: t(this.#retry?.cashInstead ? "refund_payout.pin" : "give_back.approval_prompt") }}
+              .sheet=${{ heading: t("give_back.approval_title"), prompt: t(this.#approverRight === "sale.refund" && this.#retry?.cashInstead ? "refund_payout.pin" : "give_back.approval_prompt") }}
               .authorizers=${this.approvers}
               .error=${this.pinError}
               .coverUnderlay=${this.coverUnderlay}

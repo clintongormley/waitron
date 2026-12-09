@@ -900,7 +900,9 @@ it("previews and cancels Hake on a part-paid Daily, leaving Soup and excess (D25
   await adjustmentCancel(bill.tabId, [hake!.id]);
 
   expect(await charged(bill.tabId)).toEqual([{ what: "Soup", role: null, price: 600 }]);
-  expect(await inTx(venue, (tx) => readBillBalance(tx, bill.tabId))).toMatchObject({
+  expect(
+    await inTx(venue, (tx) => readBillBalance(tx, bill.tabId, { now: new Date() })),
+  ).toMatchObject({
     status: "open",
     total: "6.00",
     overpaid: "4.00",

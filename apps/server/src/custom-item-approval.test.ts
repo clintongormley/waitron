@@ -32,6 +32,7 @@ import { readBillEditState } from "./bill-editing.js";
 import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import "./errors.js";
+import { withoutRefundNeeds } from "./testing/refund-advice.js";
 
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -309,7 +310,7 @@ describe("a supervisor's PIN for a custom item", () => {
     for (const retry of [{ customItemApproval: approval(v.manager) }, {}]) {
       const again = await payWalkUp(v, id, submissionId, { lines: [custom()], ...retry });
       expect(again.status, JSON.stringify(again.json)).toBe(200);
-      expect(again.json).toEqual(first.json);
+      expect(again.json).toEqual(withoutRefundNeeds(first.json));
     }
     expect(await activities(v)).toHaveLength(1);
   });
@@ -324,7 +325,7 @@ describe("a supervisor's PIN for a custom item", () => {
     await inTx(v.venue, (tx) => setBuiltInRoleForTest(tx, v.supervisor, "staff"));
 
     const again = await payWalkUp(v, id, submissionId, basket);
-    expect([again.status, again.json]).toEqual([200, first.json]);
+    expect([again.status, again.json]).toEqual([200, withoutRefundNeeds(first.json)]);
     expect(await activities(v)).toHaveLength(1);
 
     const before = orderCount(v);
@@ -348,7 +349,7 @@ describe("a supervisor's PIN for a custom item", () => {
         lines: [custom()],
         customItemApproval: approval(v.supervisor, "9999"),
       });
-      expect([again.status, again.json]).toEqual([200, first.json]);
+      expect([again.status, again.json]).toEqual([200, withoutRefundNeeds(first.json)]);
     }
     expect(await activities(v)).toHaveLength(1);
     const asked = await approve(v, v.supervisor);

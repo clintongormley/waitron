@@ -3108,7 +3108,6 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       const refund = () => el.shadowRoot!.querySelector("till-bill-refund-dialog");
       await expect.poll(() => refund()?.suggested).toBe("2.00");
       expect(refund()!.payment.id).toBe("pay-1");
-      expect(refund()!.pinFreeUpTo).toBeNull();
       expect(el.shadowRoot!.querySelector("till-ticket-view")).toBeNull();
     },
   );

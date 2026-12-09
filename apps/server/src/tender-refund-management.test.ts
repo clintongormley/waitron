@@ -631,7 +631,7 @@ it("gives a manager the original invoice and provider reference to identify the 
   ]);
 });
 
-it("refuses resolving or recording a stuck refund to a person holding Manage devices and printers without Refund payments, who can still list it", async () => {
+it("refuses resolving or recording a stuck refund to a person holding Manage devices and printers without Give cash refunds, who can still list it", async () => {
   const t = await pending();
   const { cookie } = await sessionHolding(store.db, ["hardware.manage"], {
     pinHash: fixturePinHash("4321"),
@@ -652,7 +652,7 @@ it("refuses resolving or recording a stuck refund to a person holding Manage dev
   expect((listed.json as unknown as { id: string }[]).map((r) => r.id)).toContain(t.id);
 });
 
-it("lets a person holding Refund payments but not Manage devices and printers resolve and record a stuck refund", async () => {
+it("lets a person holding Give cash refunds but not Manage devices and printers resolve and record a stuck refund", async () => {
   const checked = await pending(),
     recorded = await pending();
   const { cookie, personId } = await sessionHolding(store.db, ["sale.refund"], {

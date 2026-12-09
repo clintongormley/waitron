@@ -654,7 +654,7 @@ describe("A1515 pay for items: moving the chosen items to a new bill", () => {
     const moved = await inTx(v, (tx) => moveDishes(tx, v.cfg, billId, null, [salad], command));
 
     expect((await rowsOf(moved.billId)).map((row) => row.id)).toEqual([salad]);
-    expect(await inTx(v, (tx) => readBillBalance(tx, billId))).toMatchObject({
+    expect(await inTx(v, (tx) => readBillBalance(tx, billId, { now: new Date() }))).toMatchObject({
       status: "open",
       total: "10.00",
       received: "15.00",

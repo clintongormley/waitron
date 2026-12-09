@@ -123,6 +123,7 @@ export async function beginSettledTenderRefund(
 ): Promise<TenderRefundView> {
   return withTenderRefundAuthorization(
     deps.db,
+    deps.clock,
     cfg,
     saleId,
     request,

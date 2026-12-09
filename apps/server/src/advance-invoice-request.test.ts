@@ -9,6 +9,7 @@ import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testin
 import { ACME } from "./testing/bill-invoice-fixture.js";
 import { inTx, paymentRows, send, withSimplifiedInvoiceLimit } from "./testing/bill-venue.js";
 import { chooseFullInvoice, setReceiptContact } from "./testing/full-invoice-give-back.js";
+import { withoutRefundNeeds } from "./testing/refund-advice.js";
 import "./errors.js";
 
 // A payer's own receipt may name its own invoice: a receipt, or a full invoice to a customer of
@@ -193,7 +194,7 @@ describe("a payer's own receipt naming its own invoice", () => {
     );
 
     expect(again.status, JSON.stringify(again.json)).toBe(200);
-    expect(again.json).toEqual(first.json);
+    expect(again.json).toEqual(withoutRefundNeeds(first.json));
     expect(unreadable).not.toHaveBeenCalled();
     expect(await paymentRows(venue(), billId)).toHaveLength(1);
   });
@@ -379,7 +380,7 @@ describe("a payer's own receipt naming its own invoice", () => {
     expect(await paymentRows(venue(), billId)).toHaveLength(1);
     const answer = await resend;
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(answer.json).toEqual(first.json);
+    expect(answer.json).toEqual(withoutRefundNeeds(first.json));
   });
 
   // Last in the file: it retires the venue's full series, which cannot be brought back.

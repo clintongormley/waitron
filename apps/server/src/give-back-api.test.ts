@@ -116,7 +116,7 @@ describe("GET /api/transactions/:saleId/give-back and its preview", () => {
       json: {
         parts: [{ kind: "correction", amount: "5.00", way: "cash", lineIds: [] }],
         leftUnderWay: "0.00",
-        needs: ["sale.refund", "sale.rectify"],
+        needs: ["sale.rectify"],
         manual: false,
       },
     });

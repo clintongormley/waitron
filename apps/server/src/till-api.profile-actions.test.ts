@@ -670,7 +670,7 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
     proof: "matching request (source)",
     actions: ["take-cash", "print-receipt"],
     basis:
-      'Cash only: withCorrectionAuthorization asks for sale.refund and a profile that takes cash, as POST /api/transactions/:saleId/refunds does for a cash payment; invoice-correction-api.test.ts: "refuses a till whose profile cannot take cash, writing nothing, and gives cash once it can". print-receipt never refuses: the leg that files the corrective queues its receipt only when the profile allows print-receipt; invoice-correction-api.test.ts: "files the corrective on the last cash leg but prints nothing on a till that cannot print receipts"',
+      'Cash only: withCorrectionAccess asks for a profile that takes cash, as POST /api/transactions/:saleId/refunds does for a cash payment; invoice-correction-api.test.ts: "refuses a till whose profile cannot take cash, writing nothing, and gives cash once it can". print-receipt never refuses: the leg that files the corrective queues its receipt only when the profile allows print-receipt; invoice-correction-api.test.ts: "files the corrective on the last cash leg but prints nothing on a till that cannot print receipts"',
     routes: ["POST /api/invoice-corrections/:id/cash"],
   },
   {
@@ -1950,7 +1950,7 @@ describe("a refund checks the action its payment was taken with", () => {
     const withoutCash = await signIn(allBut("take-cash"));
     const refused = await send(withoutCash.cookie, "POST", path, body);
     expect(refused.body.error?.code).toBe("device.cash_not_allowed");
-    const withoutReader = await signIn(allBut("integrated-card-payment"));
+    const withoutReader = await signIn(allBut("integrated-card-payment"), "staff");
     const needsPin = await send(withoutReader.cookie, "POST", path, body);
     expect(needsPin.body.error).toEqual({
       code: "authorization.not_permitted",

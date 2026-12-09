@@ -60,6 +60,7 @@ import { giveCorrectionCash, parseCorrectionCash } from "./invoice-correction-ca
 import { mountReportApi, resolveVenueClock } from "./report-api.js";
 import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { personHolding } from "./testing/session-holding.js";
 import { takeOver } from "./testing/taken-over.js";
 import { filedInvoiceOf, onOpenChainOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import {
@@ -1640,9 +1641,22 @@ async function paymentBy(saleId: string, method: "cash" | "card") {
 }
 
 /** `amount` back on the sale's hand-keyed card payment through Refund a payment, as a leg of
- * `correctionId`, confirmed returned with the manager's PIN. */
-async function handKeyedLeg(saleId: string, correctionId: string, amount: string) {
-  const submissionId = randomUUID();
+ * `correctionId`, sent by `by` and confirmed returned with `override` (the manager's PIN unless
+ * named). */
+async function handKeyedLeg(
+  saleId: string,
+  correctionId: string,
+  amount: string,
+  {
+    submissionId = randomUUID(),
+    by = { personId: managerId, sessionId: managerSessionId },
+    override = { personId: managerId, pin: "8888" },
+  }: {
+    submissionId?: string;
+    by?: { personId: string; sessionId: string };
+    override?: { personId: string; pin: string } | null;
+  } = {},
+) {
   const cfg = { ...venue.cfg, origin: deviceOrigin(venue.deviceId) };
   return refundSettledTender(
     {
@@ -1662,12 +1676,11 @@ async function handKeyedLeg(saleId: string, correctionId: string, amount: string
       tipAmount: "0.00",
       reason: "Goodwill",
       manualConfirmed: true,
-      override: { personId: managerId, pin: "8888" },
+      ...(override === null ? {} : { override }),
       invoiceCorrection: { id: correctionId, requestId: submissionId },
     },
     {
-      personId: managerId,
-      sessionId: managerSessionId,
+      ...by,
       attempts: overridePinAttempts(createPinThrottle(), venue.deviceId),
     },
   );
@@ -1722,6 +1735,46 @@ describe("a correction's hand-keyed card legs", () => {
       correctiveSaleId: row.correctiveSaleId,
       fileNow: null,
     });
+  });
+
+  it("refuses a hand-keyed last part to a person without sale.refund, writing nothing, and records it with a holder's PIN", async () => {
+    const saleId = await soldForCash("Set menu", ["20.00", { card: "20.00" }]);
+    const [holder] = await inTx(venue, (tx) =>
+      seedPersons(tx, {
+        displayName: "Valentina Keyed-Refunds",
+        pinHash: hashPin("6464"),
+        role: "manager",
+      }),
+    );
+    const { correction } = await open(saleId, { submissionId: randomUUID(), gross: "25.00" });
+    await cash(correction.id, "15.00");
+    const corrector = await personHolding(venue.db, ["payment.take", "sale.rectify"], {
+      pinHash: hashPin("3579"),
+    });
+    const by = {
+      personId: corrector,
+      sessionId: (
+        await inTx(venue, (tx) =>
+          loginWithPin(tx, { deviceId: venue.deviceId, personId: corrector, pin: "3579" }),
+        )
+      ).id,
+    };
+    const submissionId = randomUUID();
+    const was = counts();
+
+    await refusedWithNothingWritten(
+      () => handKeyedLeg(saleId, correction.id, "10.00", { submissionId, by, override: null }),
+      { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+    );
+    const leg = await handKeyedLeg(saleId, correction.id, "10.00", {
+      submissionId,
+      by,
+      override: { personId: holder!.id, pin: "6464" },
+    });
+
+    expect(leg).toMatchObject({ state: "completed", appliedAmount: "10.00" });
+    expect(counts()).toEqual({ ...was, refunds: was.refunds + 1, invoices: was.invoices + 1 });
+    expect(await correctionRow(correction.id)).toMatchObject({ state: "filed" });
   });
 
   it("refuses a cash payment joining a correction through Refund a payment", async () => {

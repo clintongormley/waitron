@@ -19,6 +19,7 @@ import {
   type BillPaymentAsk,
 } from "./testing/bill-payment-fixture.js";
 import { createOpenOrder } from "./working-order-open.js";
+import { withoutRefundNeeds } from "./testing/refund-advice.js";
 import {
   inTx,
   paymentRows,
@@ -80,7 +81,7 @@ describe("payment reservations and previously received money", () => {
       await unsent(billId);
       const calls = venue.card.collectCalls.length;
       const replay = await send(venue.app, venue.cookie, "POST", path, body);
-      expect(replay).toEqual(first);
+      expect(replay).toEqual(withoutRefundNeeds(first));
       expect(await paymentRows(venue, billId)).toHaveLength(1);
       expect(venue.card.collectCalls.length).toBe(calls);
     },

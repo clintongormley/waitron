@@ -421,7 +421,7 @@ async function payDelivery(
   const personId = "cccccccc-0000-4000-8000-0000000000f1";
   await withTransaction(deps.db, (tx) => ensureOperator(tx, personId));
   const sessionId = await openTillSession(deps.db, { deviceId: cfg.origin.deviceId, personId });
-  const { outstanding } = await getBillBalance(deps, id);
+  const { outstanding } = await getBillBalance(deps, id, { now: new Date() });
   return takeBillPayment(
     { ...deps, admission: testTradingAdmission() },
     cfg,

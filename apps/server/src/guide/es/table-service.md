@@ -553,8 +553,8 @@ sus propias respuestas. **Cuántos** llega hasta los que aún no se han servido.
 a la estación pero nadie lo ha marcado como empezado, responde primero a **¿La cocina ya lo ha
 empezado?**. Después toca **Cancelar, se cobra**, que mantiene el cobro en la cuenta, o **Cancelar y
 devolver** con el importe. Las dos preguntan **¿Por qué? (opcional)**: toca un motivo, o **Sin
-motivo**. Si no puedes hacer devoluciones, alguien que pueda
-introduce su PIN.
+motivo**. Si no tienes **Dar devoluciones en efectivo**,
+alguien que lo tenga introduce su PIN.
 
 Un plato por invitación puede volver con el último plato pagado de la cuenta: la respuesta
 **Cancelar y devolver** de ese plato lo muestra entonces en **Vuelve con él, por invitación** y el
@@ -580,8 +580,8 @@ ese motivo. Un plato con **Por invitación** no tiene marca propia: su dinero vu
 pagados de la cuenta cuando los marcas todos.
 
 Elige **Cancelar y devolver** con el total de los platos marcados, o **Cancelar** si no hay ninguno
-marcado. **Atrás** deja la mesa abierta. Si marcas **Devolución** y no puedes hacer devoluciones,
-alguien que pueda introduce su PIN. Si un pago se cobró de una forma que este dispositivo no
+marcado. **Atrás** deja la mesa abierta. Si marcas **Devolución** y no tienes **Dar devoluciones en
+efectivo**, alguien que lo tenga introduce su PIN. Si un pago se cobró de una forma que este dispositivo no
 acepta, la ventana dice **Este dispositivo no puede devolver este pago.**
 
 Cuando la mesa se cierra, una ventana **Devolución** muestra cada ticket con platos marcados. Elige
@@ -642,15 +642,15 @@ devolución, elige **Volver al ticket** o **Buscar cuenta**.
 
 En una tarjeta tecleada en un datáfono aparte, la ventana te pide que la devuelvas antes en ese
 datáfono. Hazlo, marca **He devuelto … en el datáfono aparte** y elige **Registrar la
-devolución**; un responsable o encargado aprueba registrarla con su PIN. Consulta
+devolución**. Si no tienes **Dar devoluciones en efectivo**, un responsable o encargado aprueba
+registrarla con su PIN. Consulta
 [Devolver una tarjeta en un datáfono aparte](table-service.md#separate-terminal).
 
 Después de **Cancelar y devolver**, o de **Cerrar mesa** con platos marcados, la ventana se abre en
 **Platos**, rellenada con los platos cancelados, su importe y el motivo de la cancelación, si se dio uno. En un
 ticket, la aprobación de la cancelación cubre ese dinero. En una factura completa a nombre de un cliente, la aprobación de la cancelación no
-cubre el dinero que va en una factura rectificativa: salvo que tengas
-**Devolver pagos** y también **Emitir tickets y facturas rectificativos**, un responsable o
-encargado lo aprueba con su PIN.
+cubre el dinero que va en una factura rectificativa, que necesita **Emitir tickets y facturas
+rectificativos**.
 Mantén la ventana abierta para aprovecharla: una que abras después desde el ticket no viene
 rellenada.
 
@@ -688,8 +688,8 @@ antes de devolver el dinero en el datáfono: Waitron no puede registrar la devol
 
 Para un pago con tarjeta registrado desde un datáfono aparte, devuélvelo en ese datáfono solo
 cuando la ventana te lo pida, y completa allí la devolución antes de confirmarlo en la ventana.
-Después, un responsable o encargado aprueba su registro en Waitron con su PIN, salvo que devuelva
-como mucho lo que la cuenta se pagó de más.
+Si no tienes **Dar devoluciones en efectivo**, un responsable o encargado aprueba después su
+registro en Waitron con su PIN.
 
 Si una devolución no recibe respuesta, revisa los pagos de la cuenta antes de intentarla otra vez.
 La primera petición puede haberse completado.
@@ -1198,7 +1198,7 @@ pagaron en el servidor anterior. No lo cobres otra vez: pagarían dos veces.
 
 ## Falló la comprobación de un cobro con tarjeta {#card-check-failed}
 
-Con solo **Devolver pagos**, **Comprobar pagos con tarjeta** muestra las devoluciones con tarjeta
+Con solo **Dar devoluciones en efectivo**, **Comprobar pagos con tarjeta** muestra las devoluciones con tarjeta
 pendientes del proveedor y las **Devoluciones de pedidos abandonados**; los pagos de cuentas, los
 pagos retenidos y la **Comparación de SumUp** necesitan **Gestionar dispositivos e impresoras**.
 
@@ -1668,8 +1668,8 @@ con la cruz, **Cancelar**, Esc o el botón o gesto Atrás del navegador para
 volver a la cuenta o a la lista de pagos que está debajo. Cierra la lista o vuelve atrás otra vez
 para regresar a la cuenta o al pedido de mostrador.
 Elige otro pago si el cliente te lo pide. Si ya se ha emitido el ticket o la factura, puedes devolver
-hasta el importe pagado de más y necesitas autorización para la devolución. Antes de que se emita,
-si introduces un importe mayor, elige un motivo y confirma con autorización. Abre **Ver pagos** en
+hasta el importe pagado de más. Antes de que se emita, si introduces un importe mayor, elige un
+motivo. Abre **Ver pagos** en
 la cuenta o en el pedido de mostrador para consultar los justificantes de devoluciones anteriores.
 Si abres la ventana de devolución de la cuenta desde **Ver pagos**, usa el botón o el gesto Atrás
 del navegador para volver a la lista.

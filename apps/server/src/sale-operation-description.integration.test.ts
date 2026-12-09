@@ -29,6 +29,7 @@ import { createOpenOrder } from "./working-order-open.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { provisionBillVenue, tabWith, send, type BillVenue } from "./testing/bill-venue.js";
 import { offerProducts } from "./testing/zone-offers.js";
+import { withoutRefundNeeds } from "./testing/refund-advice.js";
 
 let venue: BillVenue;
 let departmentId: string;
@@ -137,7 +138,7 @@ it("integrated capture files the department description and replay keeps its fil
   expect(records(input.id)).toEqual([{ description: "Dining meals" }]);
   const before = facts();
   await authored("New dining menu");
-  expect(await pay()).toEqual(first);
+  expect(await pay()).toEqual(withoutRefundNeeds(first));
   expect(facts()).toEqual(before);
   expect(records(input.id)).toEqual([{ description: "Dining meals" }]);
 });
@@ -390,7 +391,7 @@ it("replays a card receipt after its department description is cleared", async (
   expect(first.outcome).toBe("received");
   const winningFacts = facts();
   await authored();
-  expect(await pay()).toEqual(first);
+  expect(await pay()).toEqual(withoutRefundNeeds(first));
   expect(charged).toHaveBeenCalledTimes(1);
   expect(records(id)).toEqual([{ description: "Dining meals" }]);
   expect(facts()).toEqual(winningFacts);

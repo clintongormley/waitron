@@ -141,7 +141,7 @@ describe("Take off a booking's payment", () => {
     const { received, holdingMoney } = await inTx(venue, (tx) => readPaymentsByBill(tx, [billId]));
     expect(received.get(billId)).toBe("1000.00");
     expect(holdingMoney.has(billId)).toBe(true);
-    expect(await getBillBalance(venue, billId)).toMatchObject({
+    expect(await getBillBalance(venue, billId, { now: new Date() })).toMatchObject({
       total: "1400.00",
       received: "1000.00",
       outstanding: "400.00",

@@ -10,11 +10,10 @@ import {
   type Decimal,
 } from "@waitron/shared";
 import type { MealEndUnservedDish, PartyBill } from "../api/floor-api.js";
-import type { BillBalance } from "../api/payments-api.js";
+import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import type { DeviceEquipment } from "../api/device-session-api.js";
 import { ownInvoicePrinter, savedElsewhere } from "./invoice-printer-here.js";
 import { fill, t } from "../i18n/t.js";
-import { moneyPlus, type RefundAsk } from "./bill-payment.js";
 import { paymentsHoldMoney } from "./deferred-close.js";
 import type { BillPaying } from "./table-pay-quote.js";
 
@@ -32,18 +31,31 @@ export function reservedOf(balance: Pick<BillBalance, "reserved"> | null): strin
     : reserved;
 }
 
-/** Whether `asked` gives back no more than `balance` was paid over its total, which the server
- * gives back with no approver's PIN unless tips it gave back earlier used up the excess
- * (`refundPermission`, apps/server/src/bill-overpaid.ts). */
-export function givesBackOverpaid(
-  balance: Pick<BillBalance, "overpaid"> | null,
-  asked: Pick<RefundAsk, "appliedAmount" | "tipAmount">,
+export type RefundRight = NonNullable<BillPaymentView["refundNeeds"]>["inCash"];
+
+/** The right the box says this refund of `payment` needs: to its card, or in cash when
+ * `cashInstead` or the payment was cash; undefined when the box names none. */
+export function refundNeed(
+  payment: Pick<BillPaymentView, "method" | "refundNeeds">,
+  cashInstead: boolean,
+): RefundRight | undefined {
+  return payment.refundNeeds?.[payment.method === "card" && !cashInstead ? "toCard" : "inCash"];
+}
+
+/** The refund right a refusal names, when it names one. */
+export function refusedRight(error: unknown): RefundRight | undefined {
+  const { permission } = error as { permission?: unknown };
+  return permission === "payment.take" || permission === "sale.refund" ? permission : undefined;
+}
+
+/** Whether `permissions` lack {@link refundNeed}'s right. False when the box names none. */
+export function refundNeedsApproval(
+  payment: Pick<BillPaymentView, "method" | "refundNeeds">,
+  cashInstead: boolean,
+  permissions: readonly string[],
 ): boolean {
-  const over = overpaidOf(balance);
-  return (
-    over !== null &&
-    compareDecimal(moneyPlus(asked.appliedAmount, asked.tipAmount), decimal(over)) <= 0
-  );
+  const needed = refundNeed(payment, cashInstead);
+  return needed !== undefined && !permissions.includes(needed);
 }
 
 /** Open or placed; unlike `stillToPay`, counts an open bill with nothing outstanding. */

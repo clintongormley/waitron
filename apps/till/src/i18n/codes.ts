@@ -823,17 +823,9 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "A card refund of this payment is still waiting for the card company's answer.",
     es: "Una devolución a tarjeta de este pago aún espera la respuesta de la compañía de la tarjeta.",
   },
-  "tender.manual_refund_pin_required": {
-    en: "A manager must enter their PIN to confirm this terminal refund",
-    es: "Un responsable debe introducir su PIN para confirmar esta devolución en el datáfono",
-  },
   "bill.refund_unsupported": {
     en: "This card payment can't be refunded automatically.",
     es: "Este pago con tarjeta no se puede devolver automáticamente.",
-  },
-  "bill.manual_refund_pin_required": {
-    en: "A manager must enter their PIN to confirm this terminal refund",
-    es: "Un responsable debe introducir su PIN para confirmar esta devolución en el datáfono",
   },
   "payment.not_refundable": {
     en: "This card payment can no longer be refunded.",

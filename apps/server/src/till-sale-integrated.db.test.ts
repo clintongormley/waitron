@@ -91,6 +91,7 @@ import {
   openTillSession,
   deviceRequestCfg,
 } from "./testing/session-device.js";
+import { withoutRefundNeeds } from "./testing/refund-advice.js";
 
 /** `quantity` of one offer as request lines of at most {@link PORTIONS_AT_ONCE}, the most
  * `refuseTooManyPortions` lets one line expand into. */
@@ -1090,7 +1091,7 @@ describe("invoice series during reader payment", () => {
         .values({ nodeId: cfg.nodeId, code: "A-P000043", purpose: "standard" });
     });
     const retry = await payReader(deps, cfg, input);
-    expect(retry).toEqual(first);
+    expect(retry).toEqual(withoutRefundNeeds(first));
     expect(await saleCount(id)).toBe(1);
     expect(await fiscalRecordCount(id)).toBe(1);
     const [unchanged] = await suite.db.select().from(sales).where(eq(sales.workingOrderId, id));

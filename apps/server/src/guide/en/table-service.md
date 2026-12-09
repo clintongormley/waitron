@@ -524,7 +524,7 @@ own answers. **How many** goes up to the number not yet served. If the dish has 
 but nobody has marked it started, answer **Has the kitchen started it?** first. Then tap **Cancel,
 still charge**, which keeps the charge on the bill, or **Cancel and refund** with the amount. Both
 ask **Why? (optional)**: tap a reason, or **No reason**. If you
-cannot give refunds yourself, someone who can enters their PIN.
+do not have **Give cash refunds**, someone who has it enters their PIN.
 
 A dish given free can come back with the last paid dish on the bill: that dish's **Cancel and
 refund** answer then lists it under **Comes back with it, given free**, and the amount includes it.
@@ -550,8 +550,8 @@ free** has no tick of its own: its money is refunded with the bill's paid dishes
 all.
 
 Choose **Cancel and refund** with the ticked dishes' total, or **Cancel** when nothing is ticked.
-**Back** leaves the table open. If you tick **Refund** and cannot give refunds yourself, someone who
-can enters their PIN. When a payment was taken in a way this device does not take, the window says
+**Back** leaves the table open. If you tick **Refund** and do not have **Give cash refunds**, someone
+who has it enters their PIN. When a payment was taken in a way this device does not take, the window says
 **This device cannot refund this payment.**
 
 Once the table is finished, a **Refund** window lists each receipt with ticked dishes. Choose one to
@@ -604,14 +604,14 @@ choose **Back to the receipt** or **Find a bill**.
 
 For a card keyed on a separate card terminal, the window asks you to refund it on that terminal
 first. Do so, tick **I have refunded … on the separate card terminal**, then choose **Record the
-refund**; a supervisor or manager approves recording it with their PIN. See
+refund**. If you do not have **Give cash refunds**, a supervisor or manager approves recording it
+with their PIN. See
 [Refund a card payment on a separate terminal](table-service.md#separate-terminal).
 
 After **Cancel and refund**, or **Finish table** with dishes ticked, the window opens on **Dishes**, filled in with the cancelled dishes, their amount and the cancel's reason, if one was given. On a receipt, the
 cancel's approval covers that money. On a full
 invoice naming a customer, the cancel's approval does not cover money that goes on a corrective
-invoice: unless you have both **Refund payments** and **Issue
-corrective receipts and invoices**, a supervisor or manager approves it with their PIN. Keep the window open to use it: one
+invoice, which needs **Issue corrective receipts and invoices**. Keep the window open to use it: one
 opened later from the receipt is not filled in.
 
 When a card refund waits for the card company, choose **Check again** to ask it about that refund,
@@ -646,9 +646,9 @@ If the till says the box is out of disk space, wait until a manager clears the s
 on the terminal: Waitron cannot record the refund while the stop holds.
 
 For a card payment keyed from a separate terminal, refund on that terminal only when the window
-asks you to, and complete that refund before confirming it in the window. A supervisor
-or manager then approves recording it in Waitron with their PIN, unless it refunds no more than
-the bill was paid over its total.
+asks you to, and complete that refund before confirming it in the window. If you do not have
+**Give cash refunds**, a supervisor or manager then approves recording it in Waitron with their
+PIN.
 
 If a refund gets no answer, check the bill's payments before trying again. The first request may
 already have succeeded.
@@ -1126,7 +1126,7 @@ Do not take it again: that charges them twice.
 
 ## A card-payment check failed {#card-check-failed}
 
-With **Refund payments** alone, **Check card payments** shows card refunds awaiting a card
+With **Give cash refunds** alone, **Check card payments** shows card refunds awaiting a card
 provider and **Abandoned-order refunds**; bill payments, held payments and **SumUp comparison**
 need **Manage devices and printers**.
 
@@ -1567,8 +1567,7 @@ cross, **Cancel**, Esc or your browser’s Back button or gesture to return
 to the bill or the payments list beneath the window. Close the list or go Back again to return to
 the bill or Counter order.
 Choose another payment if the guest asks. Once the bill's invoice has been issued, you can refund
-up to the extra and need refund approval. Before it is issued, if you enter more than the excess,
-choose a reason and confirm with refund approval.
+up to the extra. Before it is issued, if you enter more than the excess, choose a reason.
 Open **View payments** on the bill or Counter order to see earlier refund acknowledgments.
 After opening the bill’s refund window from **View payments**, use your browser’s Back button or
 gesture to return to the list.

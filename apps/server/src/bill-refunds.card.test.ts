@@ -1,5 +1,5 @@
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
-import { sessionHolding } from "./testing/session-holding.js";
+import { personHolding, sessionHolding } from "./testing/session-holding.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { readBillBalance } from "./bill-balance.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
@@ -11,10 +11,11 @@ import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { and, eq, sql } from "drizzle-orm";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
+  readVenueClock,
   refunds,
   sales,
   devices,
@@ -33,6 +34,7 @@ import {
 import type { TrustedClock } from "@waitron/fiscal";
 import {
   hashPin,
+  loginWithPin,
   persons,
   PIN_THROTTLE_FREE_ATTEMPTS,
   startManagementSession,
@@ -42,7 +44,7 @@ import type { PaymentProvider, RefundAnswer, RefundLookup } from "@waitron/payme
 import { findPaymentByBillPayment, payments, recordRefund } from "@waitron/payments";
 import { SumUpCloudProvider } from "@waitron/payments-sumup";
 import type { SumUpClient, SumUpTransaction } from "@waitron/payments-sumup";
-import { AppError, decimal, jobOrigin } from "@waitron/shared";
+import { AppError, businessDayAt, businessDayBounds, decimal, jobOrigin } from "@waitron/shared";
 import type { RefundScript } from "@waitron/payments/src/testing/fake-provider.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
@@ -72,7 +74,13 @@ import { parkOrder } from "./working-order-open.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { printedLines, withoutRules } from "./testing/decode-ticket.js";
 import "./errors.js";
-import { watchDerivationsAndLock, watchedOrder } from "./testing/watched-scrypt.js";
+import {
+  watchDerivationsAndLock,
+  watchedDerivationCount,
+  watchedOrder,
+} from "./testing/watched-scrypt.js";
+import { DEVICE_COOKIE } from "./device-session.js";
+import { SESSION_COOKIE } from "./till-session.js";
 vi.mock("node:crypto", async (importOriginal) =>
   (await import("./testing/watched-scrypt.js")).watchedCrypto(await importOriginal()),
 );
@@ -138,6 +146,16 @@ function managerApp(clock: TrustedClock = systemClock()): Hono {
 }
 
 const bill = (...names: string[]) => tabWith(venue, ...names);
+
+/** A till sign-in on the venue's device for a new person holding `permissions`. */
+async function tillCookieHolding(permissions: string[], pin: string) {
+  const personId = await personHolding(venue.db, permissions, { pinHash: fixturePinHash(pin) });
+  const session = await inTx(venue, (tx) =>
+    loginWithPin(tx, { deviceId: venue.deviceId, personId, pin }),
+  );
+  const device = venue.cookie.split("; ").find((part) => part.startsWith(`${DEVICE_COOKIE}=`));
+  return `${SESSION_COOKIE}=${session.token}; ${device}`;
+}
 
 async function pay(
   billId: string,
@@ -334,7 +352,228 @@ function expectRefusedInProgress(answers: Record<string, Answer>, billId: string
   }
 }
 
-it("requires a PIN to give cash back even when the operator can refund the excess", async () => {
+describe("who may refund a bill payment (one refund window §2.6)", () => {
+  /** A cash payment taken `minutes` from the start of the venue's current trading day. */
+  async function cashReceivedAtDayStartPlus(billId: string, minutes: number) {
+    const start = await withTransaction(venue.db, async (tx) => {
+      const clock = await readVenueClock(tx);
+      return businessDayBounds(clock, businessDayAt(clock, new Date())).startAt;
+    });
+    const at = new Date(Date.parse(start) + minutes * 60_000).toISOString();
+    const answer = await send(
+      venue.appAt(clockAtIso(at)),
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${billId}/payments`,
+      {
+        submissionId: randomUUID(),
+        kind: "contribution",
+        amount: "10.00",
+        method: "cash",
+        tendered: "10.00",
+        applied: "10.00",
+        tip: "0.00",
+      },
+    );
+    expect(answer.status).toBe(200);
+    const payment = answer.json.payment as { id: string; receivedAt: string };
+    expect(payment.receivedAt).toBe(at);
+    return payment.id;
+  }
+
+  it("lets a person who takes payments refund a whole card payment to the card, with no PIN", async () => {
+    const billId = await bill("Octopus", "Croquettes", "Croquettes");
+    const card = await pay(billId, "card", "30.00");
+    expect(card.answer.status).toBe(200);
+
+    const { answer } = await refund(billId, card.id, { applied: "30.00", withoutPin: true });
+
+    expect(answer.json).toMatchObject({ refund: { state: "completed", appliedAmount: "30.00" } });
+    expect(await onlyRefundOf(card.id)).toMatchObject({
+      requestedBy: venue.operatorId,
+      authorizedBy: venue.operatorId,
+    });
+  });
+
+  it("refuses a cash refund of a cash payment received before today's changeover without the cash permission", async () => {
+    const billId = await bill("Octopus", "Croquettes", "Croquettes");
+    const cash = { id: await cashReceivedAtDayStartPlus(billId, -1) };
+
+    const { answer } = await refund(billId, cash.id, { applied: "10.00", withoutPin: true });
+
+    expect(answer).toMatchObject({
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+    });
+    expect(await refundRowsOf(cash.id)).toEqual([]);
+  });
+
+  it("lets a person who takes payments refund in cash a cash payment received at today's changeover", async () => {
+    const billId = await bill("Octopus", "Croquettes", "Croquettes");
+    const cash = { id: await cashReceivedAtDayStartPlus(billId, 0) };
+
+    const { answer } = await refund(billId, cash.id, { applied: "10.00", withoutPin: true });
+
+    expect(answer.json).toMatchObject({ refund: { state: "completed" } });
+    expect(await onlyRefundOf(cash.id)).toMatchObject({ authorizedBy: venue.operatorId });
+  });
+
+  it("judges a cash payment's trading day on the box's trusted clock, not the computer's", async () => {
+    const billId = await bill("Octopus", "Croquettes", "Croquettes");
+    const cash = await pay(billId, "cash", "10.00");
+    expect(cash.answer.status).toBe(200);
+    const nextDay = await withTransaction(venue.db, async (tx) => {
+      const clock = await readVenueClock(tx);
+      return businessDayBounds(clock, businessDayAt(clock, new Date())).endAt;
+    });
+    const app = venue.appAt(clockAtIso(new Date(Date.parse(nextDay) + 60_000).toISOString()));
+
+    const { answer } = await refund(billId, cash.id, { applied: "10.00", withoutPin: true, app });
+
+    expect(answer).toMatchObject({
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+    });
+    expect(await refundRowsOf(cash.id)).toEqual([]);
+  });
+
+  it("answers a repeat of a same-day cash refund after the trading day changes, as of the first request", async () => {
+    const billId = await bill("Octopus", "Croquettes", "Croquettes");
+    const cash = await pay(billId, "cash", "10.00");
+    expect(cash.answer.status).toBe(200);
+    const nextDay = await withTransaction(venue.db, async (tx) => {
+      const clock = await readVenueClock(tx);
+      return businessDayBounds(clock, businessDayAt(clock, new Date())).endAt;
+    });
+    const first = await refund(billId, cash.id, { applied: "10.00", withoutPin: true });
+    expect(first.answer).toMatchObject({ status: 200, json: { refund: { state: "completed" } } });
+
+    const app = venue.appAt(clockAtIso(new Date(Date.parse(nextDay) + 60_000).toISOString()));
+    // The balance beside it is read again, on the clock of the repeat.
+    expect((await first.again(app)).answer).toMatchObject({
+      status: 200,
+      json: { refund: first.answer.json.refund },
+    });
+    const other = await tillCookieHolding(["payment.take"], "8642");
+    expect(
+      (
+        await refund(billId, cash.id, {
+          applied: "10.00",
+          submissionId: first.submissionId,
+          withoutPin: true,
+          app,
+          cookie: other,
+        })
+      ).answer,
+    ).toMatchObject({ status: 200, json: { refund: first.answer.json.refund } });
+    expect(await refundRowsOf(cash.id)).toHaveLength(1);
+  });
+
+  it("asks a person who holds neither right for a holder's PIN again when they repeat a refund made on one", async () => {
+    const billId = await bill("Octopus", "Croquettes", "Croquettes");
+    const cash = await pay(billId, "cash", "10.00");
+    expect(cash.answer.status).toBe(200);
+    const cookie = await tillCookieHolding([], "9753");
+    const first = await refund(billId, cash.id, { applied: "10.00", cookie });
+    expect(first.answer).toMatchObject({ status: 200, json: { refund: { state: "completed" } } });
+    const again = { applied: "10.00", submissionId: first.submissionId, cookie };
+
+    expect((await refund(billId, cash.id, { ...again, withoutPin: true })).answer).toEqual({
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "payment.take" } },
+    });
+    expect((await refund(billId, cash.id, again)).answer).toMatchObject({
+      status: 200,
+      json: { refund: first.answer.json.refund },
+    });
+    expect(await refundRowsOf(cash.id)).toHaveLength(1);
+  });
+
+  it("answers a refund with the same refund advice as the balance, both on the box's trusted clock", async () => {
+    const billId = await bill("Octopus", "Croquettes", "Croquettes");
+    const cash = await pay(billId, "cash", "10.00");
+    expect(cash.answer.status).toBe(200);
+    const app = venue.appAt(clockPlus(48 * HOUR));
+    const needsIn = (balance: unknown) =>
+      (balance as { payments: { id: string; refundNeeds?: unknown }[] }).payments.find(
+        (payment) => payment.id === cash.id,
+      )!.refundNeeds;
+    const read = await send(app, venue.cookie, "GET", `/api/working-orders/${billId}/payments`);
+    expect(needsIn(read.json)).toEqual({ inCash: "sale.refund" });
+    const paid = await send(app, venue.cookie, "POST", `/api/working-orders/${billId}/payments`, {
+      submissionId: randomUUID(),
+      kind: "contribution",
+      amount: "2.00",
+      method: "cash",
+      tendered: "2.00",
+      applied: "2.00",
+      tip: "0.00",
+    });
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(needsIn(paid.json.balance)).toEqual({ inCash: "sale.refund" });
+
+    const { answer } = await refund(billId, cash.id, { applied: "5.00", app });
+
+    expect(answer).toMatchObject({ status: 200, json: { refund: { state: "completed" } } });
+    expect(needsIn(answer.json.balance)).toEqual({ inCash: "sale.refund" });
+  });
+
+  it("derives no key for an approver's PIN sent with a card refund the person may make themselves", async () => {
+    const billId = await bill("Octopus", "Croquettes", "Croquettes");
+    const card = await pay(billId, "card", "30.00");
+    expect(card.answer.status).toBe(200);
+    watchDerivationsAndLock(venue.db, "1234");
+    onTestFinished(async () => void (await watchedOrder()));
+
+    const { answer } = await refund(billId, card.id, { applied: "30.00" });
+
+    expect(answer.json).toMatchObject({ refund: { state: "completed" } });
+    expect(watchedDerivationCount()).toBe(0);
+    expect(await onlyRefundOf(card.id)).toMatchObject({ authorizedBy: venue.operatorId });
+  });
+
+  it("checks an approver's PIN ahead of the write lock for a person holding sale.refund but not payment.take", async () => {
+    const billId = await bill("Octopus", "Croquettes", "Croquettes");
+    const card = await pay(billId, "card", "30.00");
+    expect(card.answer.status).toBe(200);
+    const personId = await personHolding(venue.db, ["sale.refund"], {
+      pinHash: fixturePinHash("8642"),
+    });
+    const session = await inTx(venue, (tx) =>
+      loginWithPin(tx, { deviceId: venue.deviceId, personId, pin: "8642" }),
+    );
+    const device = venue.cookie.split("; ").find((part) => part.startsWith(`${DEVICE_COOKIE}=`));
+    const cookie = `${SESSION_COOKIE}=${session.token}; ${device}`;
+    watchDerivationsAndLock(venue.db, "1234", () =>
+      withTransaction(venue.db, (tx) => tx.execute(sql`select 1`)),
+    );
+    onTestFinished(async () => void (await watchedOrder()));
+
+    const { answer } = await refund(billId, card.id, { applied: "30.00", cookie });
+
+    expect(answer.json).toMatchObject({ refund: { state: "completed" } });
+    expect(await watchedOrder()).toEqual(["writer", "derived"]);
+    expect(await onlyRefundOf(card.id)).toMatchObject({
+      requestedBy: personId,
+      authorizedBy: venue.adminId,
+    });
+  });
+
+  it("refunds in cash an earlier day's cash payment on a holder's PIN, naming the holder", async () => {
+    const billId = await bill("Octopus", "Croquettes", "Croquettes");
+    const cash = { id: await cashReceivedAtDayStartPlus(billId, -1) };
+
+    const { answer } = await refund(billId, cash.id, { applied: "10.00" });
+
+    expect(answer.json).toMatchObject({ refund: { state: "completed" } });
+    expect(await onlyRefundOf(cash.id)).toMatchObject({
+      requestedBy: venue.operatorId,
+      authorizedBy: venue.adminId,
+    });
+  });
+});
+
+it("refuses cash back for a card payment, with no PIN, to a person without the cash permission, opening no drawer", async () => {
   const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
   const card = await pay(billId, "card", "15.00");
   expect(card.answer.status).toBe(200);
@@ -356,7 +595,7 @@ it("requires a PIN to give cash back even when the operator can refund the exces
   expect(await drawers()).toBe(before);
 });
 
-it("accepts the existing refund permission in a fresh PIN even for the open-bill excess", async () => {
+it("gives cash back for a card payment to a holder of the cash permission with no PIN, and not on a non-holder's own PIN", async () => {
   const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
   const card = await pay(billId, "card", "15.00");
   expect(card.answer.status).toBe(200);
@@ -378,15 +617,7 @@ it("accepts the existing refund permission in a fresh PIN even for the open-bill
     .set({ permissions: [...staff!.permissions, "sale.refund"] })
     .where(eq(roles.id, staff!.id));
   try {
-    expect((await refund(billId, card.id, { ...cash, withoutPin: true })).answer).toMatchObject(
-      denied,
-    );
-    expect(await refundRowsOf(card.id)).toEqual([]);
-    watchDerivationsAndLock(venue.db, "5555", () =>
-      withTransaction(venue.db, (tx) => tx.execute(sql`select 1`)),
-    );
-    const { answer } = await refund(billId, card.id, { ...cash, override });
-    expect(await watchedOrder()).toEqual(["writer", "derived"]);
+    const { answer } = await refund(billId, card.id, { ...cash, withoutPin: true });
     expect(answer).toMatchObject({
       status: 200,
       json: { refund: { method: "cash", state: "completed" } },
@@ -401,6 +632,47 @@ it("accepts the existing refund permission in a fresh PIN even for the open-bill
       .set({ permissions: staff!.permissions })
       .where(eq(roles.id, staff!.id));
   }
+});
+
+it("answers a repeat of cash back for a card to the sale.refund holder who gave it, opening no second drawer, and refuses it to anyone who could not have given it", async () => {
+  const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
+  const card = await pay(billId, "card", "15.00");
+  expect(card.answer.status).toBe(200);
+  expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).toMatchObject({
+    status: 200,
+  });
+  const device = venue.cookie.split("; ").find((part) => part.startsWith(`${DEVICE_COOKIE}=`));
+  const tillCookie = async (permissions: string[], pin: string) => {
+    const personId = await personHolding(venue.db, permissions, { pinHash: fixturePinHash(pin) });
+    const session = await inTx(venue, (tx) =>
+      loginWithPin(tx, { deviceId: venue.deviceId, personId, pin }),
+    );
+    return `${SESSION_COOKIE}=${session.token}; ${device}`;
+  };
+  const drawers = () => venue.db.$count(printJobs, eq(printJobs.kind, "drawer"));
+  const ask = { applied: "5.00", cashInstead: true, withoutPin: true };
+  const first = await refund(billId, card.id, {
+    ...ask,
+    cookie: await tillCookie(["sale.refund"], "8642"),
+  });
+  expect(first.answer).toMatchObject({
+    status: 200,
+    json: { refund: { method: "cash", state: "completed" } },
+  });
+  const opened = await drawers();
+
+  expect((await first.again()).answer).toEqual(first.answer);
+  expect(await drawers()).toBe(opened);
+  const denied = {
+    status: 403,
+    json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+  };
+  for (const cookie of [venue.cookie, await tillCookie([], "9753")])
+    expect(
+      (await refund(billId, card.id, { ...ask, submissionId: first.submissionId, cookie })).answer,
+    ).toEqual(denied);
+  expect(await refundRowsOf(card.id)).toHaveLength(1);
+  expect(await drawers()).toBe(opened);
 });
 
 it.each(["cash", "manual-card"] as const)(
@@ -525,13 +797,17 @@ it("pays the day-close excess in cash once, without affecting the card or issuin
   expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).toMatchObject({
     status: 200,
   });
-  expect(await inTx(venue, (tx) => readBillBalance(tx, billId))).not.toHaveProperty("dayClosed");
+  expect(
+    await inTx(venue, (tx) => readBillBalance(tx, billId, { now: new Date() })),
+  ).not.toHaveProperty("dayClosed");
   const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
-  expect(await inTx(venue, (tx) => readBillBalance(tx, billId))).toMatchObject({
-    dayClosed: true,
-    status: "placed",
-    overpaid: "5.00",
-  });
+  expect(await inTx(venue, (tx) => readBillBalance(tx, billId, { now: new Date() }))).toMatchObject(
+    {
+      dayClosed: true,
+      status: "placed",
+      overpaid: "5.00",
+    },
+  );
   expect(outcome).toMatchObject({ kind: "issued" });
   const drawers = () => venue.db.$count(printJobs, eq(printJobs.kind, "drawer"));
   const before = await drawers();
@@ -2586,12 +2862,12 @@ describe("the refund attestation checks the manager's PIN before the write lock 
 
 const send = observedOrderSender(() => venue.db, rawSend);
 
-describe("a stuck refund's outcome is a Refund payments decision", () => {
+describe("a stuck refund's outcome is a Give cash refunds decision", () => {
   const NOTE = "El panel de SumUp muestra la devolución como REFUNDED";
   const holding = (permissions: string[]) =>
     sessionHolding(venue.db, permissions, { pinHash: fixturePinHash("4321") });
 
-  it("refuses a person holding Manage devices and printers without Refund payments, and still lists the refund for them", async () => {
+  it("refuses a person holding Manage devices and printers without Give cash refunds, and still lists the refund for them", async () => {
     const { paymentId, refundId } = await pendingRefund();
     const { cookie } = await holding(["hardware.manage"]);
     const before = await onlyRefundOf(paymentId);
@@ -2623,7 +2899,7 @@ describe("a stuck refund's outcome is a Refund payments decision", () => {
     );
   });
 
-  it("lets a person holding Refund payments but not Manage devices and printers resolve and record one", async () => {
+  it("lets a person holding Give cash refunds but not Manage devices and printers resolve and record one", async () => {
     const resolvedRefund = await pendingRefund();
     const attestedRefund = await pendingRefund();
     const { cookie, personId } = await holding(["sale.refund"]);
@@ -2651,7 +2927,7 @@ describe("a stuck refund's outcome is a Refund payments decision", () => {
     });
   });
 
-  it("lists the stuck refunds to a person holding Refund payments alone, but not the stuck payments", async () => {
+  it("lists the stuck refunds to a person holding Give cash refunds alone, but not the stuck payments", async () => {
     const { refundId } = await pendingRefund();
     const { cookie } = await holding(["sale.refund"]);
     const get = (path: string) =>

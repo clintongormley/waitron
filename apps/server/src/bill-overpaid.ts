@@ -18,8 +18,6 @@ import {
   decimalToCents,
   isZeroDecimal,
   rawCentsToDecimal,
-  subtractDecimal,
-  sumDecimals,
 } from "@waitron/shared";
 import type { Decimal } from "@waitron/shared";
 import { money } from "./bill-allocation.js";
@@ -58,28 +56,6 @@ export async function excessOnIssuedSale(tx: Transaction, workingOrderId: string
   if (sale === undefined) return undefined;
   const due = addDecimal(centsToDecimal(sale.total), rawCentsToDecimal(sale.corrections));
   return overpaidBy(await stillOwedOnIssuedBill(tx, workingOrderId, due));
-}
-
-/**
- * The permission a give-back of `amount` from a bill payment needs, its applied money and tip
- * together (owner, 2026-11-24): handing back no more than what an open bill holds above its total
- * needs `payment.take`; any other refund `sale.refund`. The excess counts applied money only, so
- * applied money given back lowers it and a tip given back does not: every tip the bill's payments
- * have given back is counted against it too, or give-backs in turn could hand back more than it.
- */
-export async function refundPermission(
-  tx: Transaction,
-  workingOrderId: string,
-  amount: Decimal,
-): Promise<"payment.take" | "sale.refund"> {
-  const { excess, held } = await readBillExcess(tx, workingOrderId);
-  if (excess === undefined) return "sale.refund";
-  const tipsGivenBack = held.map(({ row, netTip }) =>
-    subtractDecimal(centsToDecimal(row.tip), netTip),
-  );
-  return compareDecimal(sumDecimals([amount, ...tipsGivenBack]), excess) <= 0
-    ? "payment.take"
-    : "sale.refund";
 }
 
 /**
@@ -192,5 +168,5 @@ export async function keepOverpaidAsTip(
   await issueIfFullyPaid(tx, deps, cfg, workingOrderId, operator.personId, {
     moneyMoved: issuedExtra !== undefined,
   });
-  return readBillBalance(tx, workingOrderId);
+  return readBillBalance(tx, workingOrderId, { now: deps.clock.now().instant });
 }

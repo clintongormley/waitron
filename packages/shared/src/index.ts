@@ -271,6 +271,8 @@ export { CUSTOM_ITEMS_CLASSIFICATION_ID } from "./sale-line-classification.js";
 export type { ClassificationEntry, SaleLineClassification } from "./sale-line-classification.js";
 export { compareLabels, compareNamedLabels, createLabelComparator } from "./compare-labels.js";
 export {
+  beforeCurrentBusinessDay,
+  earlierBusinessDayCheck,
   businessDayAt,
   businessDayBoundaryAt,
   businessDayBounds,

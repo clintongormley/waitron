@@ -23,6 +23,7 @@ import {
   type BillVenue,
 } from "./testing/bill-venue.js";
 import "./errors.js";
+import { withoutRefundNeeds } from "./testing/refund-advice.js";
 
 let venue: BillVenue;
 
@@ -280,7 +281,7 @@ describe("the full-disk gate on the till's routes", () => {
     const after = counts();
 
     const resent = await payItems(notedState(), sent);
-    expect(resent).toEqual(paid);
+    expect(resent).toEqual(withoutRefundNeeds(paid));
     expect(counts()).toEqual(after);
 
     const refused = await payItems(notedState(), await body(second!.id));

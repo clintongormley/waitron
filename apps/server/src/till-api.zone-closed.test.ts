@@ -35,6 +35,7 @@ import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { createOpenOrder } from "./working-order-open.js";
 import { tableSnapshot } from "./testing/table-snapshot.js";
 import { provisionBillVenue, send as rawGroupSend, type BillVenue } from "./testing/bill-venue.js";
+import { withoutRefundNeeds } from "./testing/refund-advice.js";
 
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -400,7 +401,7 @@ describe("closed zones take no new service", () => {
         },
       });
       expect(confirmed).toMatchObject({ status: 200, json: { outcome: "received" } });
-      expect(await request(v, "POST", route, payment)).toEqual(confirmed);
+      expect(await request(v, "POST", route, payment)).toEqual(withoutRefundNeeds(confirmed));
       expect(await closedZoneActivity()).toEqual([
         { subjectId: v.zoneId, personId: v.operatorId, data: { closesAt: "23:30" } },
       ]);
@@ -1009,7 +1010,9 @@ describe("existing service in a closed zone", () => {
       expect(await closedZoneActivity()).toEqual([]);
       const confirmed = await request(v, "POST", route, { ...withPeriod, closedZoneId: v.zoneId });
       expect(confirmed, JSON.stringify(confirmed.json)).toMatchObject({ status: 200 });
-      expect((await getBillBalance(v, seated.tabId)).total).toBe(preview.json.total);
+      expect((await getBillBalance(v, seated.tabId, { now: new Date() })).total).toBe(
+        preview.json.total,
+      );
       expect(await request(v, "POST", route, body)).toEqual(confirmed);
       expect(await closedZoneActivity()).toEqual([
         { subjectId: v.zoneId, personId: v.operatorId, data: { closesAt: "23:30" } },

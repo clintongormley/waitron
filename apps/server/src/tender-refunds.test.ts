@@ -147,6 +147,16 @@ beforeEach(async () => {
   };
   counter = 0;
 });
+/** Moves the box's clock to the trading day after the tender's money, where a cash refund needs
+ * sale.refund. */
+const nextTradingDay = () => {
+  deps.clock = createTrustedClock({
+    deviceId: cfg.origin.deviceId,
+    monotonic: () => 0,
+    wallClock: () => Date.parse(AT) + 24 * 60 * 60_000,
+    degradedAfterSeconds: 300,
+  });
+};
 async function target(
   method: "cash" | "card" = "cash",
   provider = "manual",
@@ -347,6 +357,7 @@ describe("settled-tender refund command local transaction", () => {
   });
   it("records the actual approving manager in the cash audit", async () => {
     const t = await target();
+    nextTradingDay();
     await setBuiltInRoleForTest(store.db, personId, "staff");
     const result = await run(t, request(t, { override: override() }));
     expect(await store.db.select().from(drawerOpens)).toMatchObject([
@@ -370,7 +381,10 @@ describe("settled-tender refund command local transaction", () => {
     "does not complete cash after %s is revoked",
     async (part) => {
       const t = await target();
-      if (part === "permission") await setBuiltInRoleForTest(store.db, personId, "staff");
+      if (part === "permission") {
+        nextTradingDay();
+        await setBuiltInRoleForTest(store.db, personId, "staff");
+      }
       if (part === "session")
         await store.db
           .update(tillSessions)
@@ -439,6 +453,7 @@ describe("settled-tender refund command local transaction", () => {
   });
   it("completes a confirmed manual-terminal return with one local evidence row and no provider or drawer call", async () => {
     const t = await target("card", "manual", 100);
+    await setBuiltInRoleForTest(store.db, personId, "staff");
     const before = await originalFacts();
     const req = request(t, {
       appliedAmount: "10.00",
@@ -490,14 +505,18 @@ describe("settled-tender refund command local transaction", () => {
     expect(await run(t, req, localDeps)).toEqual(result);
     expect(await store.db.select().from(paymentRefunds)).toHaveLength(1);
   });
-  it.each(["pin", "confirmation"] as const)(
+  it.each(["permission", "confirmation"] as const)(
     "a manual-terminal command requires %s before writing money",
     async (part) => {
       const t = await target("card");
+      if (part === "permission") await setBuiltInRoleForTest(store.db, personId, "staff");
       await expect(
-        run(t, request(t, part === "pin" ? { manualConfirmed: true } : { override: override() })),
+        run(
+          t,
+          request(t, part === "permission" ? { manualConfirmed: true } : { override: override() }),
+        ),
       ).rejects.toMatchObject({
-        code: part === "pin" ? "tender.manual_refund_pin_required" : "management.request_invalid",
+        code: part === "permission" ? "authorization.not_permitted" : "management.request_invalid",
       });
       await noEffects();
     },

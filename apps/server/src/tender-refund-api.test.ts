@@ -69,7 +69,13 @@ async function profile() {
   return (await store.db.select().from(devices).where(eq(devices.id, venue.deviceId)))[0]!
     .deviceProfileId;
 }
-async function target(method: "cash" | "card" = "cash", manual = false) {
+// Two days back is an earlier trading day whatever the venue's changeover.
+const EARLIER_DAY = () => new Date(Date.now() - 2 * 24 * 60 * 60_000).toISOString();
+async function target(
+  method: "cash" | "card" = "cash",
+  manual = false,
+  settledAt = new Date().toISOString(),
+) {
   const saleId = randomUUID(),
     tenderId = randomUUID(),
     orderId = randomUUID();
@@ -98,10 +104,8 @@ async function target(method: "cash" | "card" = "cash", manual = false) {
       fiscalState: "not_applicable",
       workingOrderId: orderId,
     });
-    await tx
-      .insert(tenders)
-      .values({ id: tenderId, saleId, method, amount: 1000, settledAt: new Date().toISOString() });
-    await tx.insert(saleSettlements).values({ saleId, settledAt: new Date().toISOString() });
+    await tx.insert(tenders).values({ id: tenderId, saleId, method, amount: 1000, settledAt });
+    await tx.insert(saleSettlements).values({ saleId, settledAt });
     if (method === "card")
       await tx.insert(payments).values({
         saleId,
@@ -201,7 +205,7 @@ it("reads refundable money for admitted staff, completes cash once and preserves
 });
 
 it("requires sale.refund or a valid approving PIN without restricting staff reads", async () => {
-  const t = await target();
+  const t = await target("cash", false, EARLIER_DAY());
   const req = ask(t.tenderId);
   expect((await list(t.saleId)).status).toBe(200);
   expect(await create(t.saleId, req, venue.cookie)).toMatchObject({
@@ -233,11 +237,6 @@ it("connected retries keep the original reservation and key and look up before s
     json: [{ pendingRefundId: t.refundId, appliedRemaining: "8.00" }],
   });
   expect(venue.card.refundCalls).toHaveLength(1);
-  expect(await retry(t.refundId, {}, venue.cookie)).toMatchObject({
-    status: 403,
-    json: { code: "authorization.not_permitted" },
-  });
-  expect(venue.card.lookupCalls).toHaveLength(0);
   venue.card.scriptLookups({ kind: "none" });
   expect(await retry(t.refundId.toUpperCase())).toMatchObject({
     status: 200,
@@ -483,10 +482,12 @@ it("requires manual-terminal confirmation and an approving PIN without asking a 
     .where(eq(deviceProfiles.id, profileId));
   const t = await target("card", true),
     req = ask(t.tenderId, { manualConfirmed: true });
-  expect(await create(t.saleId, req)).toMatchObject({
-    status: 400,
-    json: { code: "tender.manual_refund_pin_required" },
+  const unrefused = await effects();
+  expect(await create(t.saleId, req, venue.cookie)).toMatchObject({
+    status: 403,
+    json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
   });
+  expect(await effects()).toEqual(unrefused);
   const result = await create(t.saleId, {
     ...req,
     override: { personId: venue.adminId, pin: "1234" },
@@ -785,7 +786,7 @@ it.each(["bad", 42, null])("refuses a malformed invoiceCorrectionId %j", async (
   expect((await effects()).refunds).toHaveLength(0);
 });
 it("records the requesting session's device, including when it differs from the invoice's device", async () => {
-  const t = await target();
+  const t = await target("cash", false, EARLIER_DAY());
   const result = await create(
     t.saleId,
     ask(t.tenderId, { override: { personId: venue.adminId, pin: "1234" } }),

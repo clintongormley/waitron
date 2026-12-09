@@ -246,7 +246,9 @@ it.each(["handoff", "held", "stopped"])("applies Lunch last orders (%s)", async 
         latePeriodName: "Lunch",
         lateConfirmedBy: venue.operator.personId,
       });
-      expect((await getBillBalance(venue, draft.billId)).total).toBe(quote.json.total);
+      expect((await getBillBalance(venue, draft.billId, { now: new Date() })).total).toBe(
+        quote.json.total,
+      );
       expect(
         await venue.db
           .select()
@@ -319,7 +321,9 @@ it("asks before sending from an ended unrecorded copy and records the confirmed 
     latePeriodName: "Dinner",
     lateConfirmedBy: venue.operator.personId,
   });
-  expect((await getBillBalance(venue, draft.billId)).total).toBe(quote.json.total);
+  expect((await getBillBalance(venue, draft.billId, { now: new Date() })).total).toBe(
+    quote.json.total,
+  );
   expect(
     await venue.db
       .select()

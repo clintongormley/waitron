@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { activityLog, billPayments, printJobs, sales, workingOrders } from "@waitron/db";
+import { activityLog, billPayments, printJobs, refunds, sales, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -692,48 +692,30 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(await invoicesOf(billId)).toEqual(["10.00"]);
   });
 
-  it("giving back more than the excess still needs the refund permission", async () => {
-    const { billId, paymentId } = await overpaidBill();
-
-    const given = await giveBack(billId, paymentId, "6.00");
-
-    expect(given).toEqual({
-      status: 403,
-      json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
-    });
-    expect(await balanceOf(billId)).toMatchObject({ overpaid: "5.00" });
-  });
-
-  it("only lets a manager give back the extra on an issued day-close bill", async () => {
+  it("lets a waiter give back the extra on an issued day-close bill to the card with no approver's PIN", async () => {
     const { partyId, billId, paymentId } = await overpaidBill("card", false, ["15.00"], "1.00");
     await saveDish(partyId, billId, venue.offerFor("Tarta"));
     const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
     if (outcome.kind !== "issued") throw new Error(`Expected to issue, got ${outcome.kind}`);
     const at = new Date(closedAt.getTime() + 60_000).toISOString();
-    const manager = { asManager: true, at } as const;
-    await expect(giveBack(billId, paymentId, "5.00")).resolves.toEqual({
-      status: 403,
-      json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
-    });
+    const later = { at } as const;
     for (const [applied, tip] of [
       ["5.01", "0.00"],
       ["5.00", "1.00"],
     ]) {
       await expect(
-        giveBack(billId, paymentId, applied!, randomUUID(), { ...manager, tip }),
+        giveBack(billId, paymentId, applied!, randomUUID(), { ...later, tip }),
       ).resolves.toMatchObject({ status: 422, json: { code: "bill.refund_exceeds_payment" } });
     }
-    await expect(giveBack(billId, paymentId, "2.00", randomUUID(), manager)).resolves.toMatchObject(
-      {
-        status: 200,
-        json: { balance: { status: "placed", overpaid: "3.00" } },
-      },
-    );
+    await expect(giveBack(billId, paymentId, "2.00", randomUUID(), later)).resolves.toMatchObject({
+      status: 200,
+      json: { balance: { status: "placed", overpaid: "3.00" } },
+    });
     const submissionId = randomUUID();
     const drawers = () => venue.db.$count(printJobs, eq(printJobs.kind, "drawer"));
     const before = await drawers();
     await printingReceipts(true, async () => {
-      const done = await giveBack(billId, paymentId, "3.00", submissionId, manager);
+      const done = await giveBack(billId, paymentId, "3.00", submissionId, later);
       expect(done).toMatchObject({
         status: 200,
         json: { refund: { state: "completed", completedAt: at }, balance: { status: "settled" } },
@@ -844,11 +826,18 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(settledAtOf(billId)).toBe(at);
   });
 
-  it("a waiter gives back the excess of a card keyed on a separate terminal with no approver's PIN", async () => {
+  it("a waiter gives back the excess of a card keyed on a separate terminal only on an approver's PIN", async () => {
     const { billId, paymentId } = await overpaidBill("hand-keyed");
+    expect(
+      await giveBack(billId, paymentId, "5.00", randomUUID(), { manualConfirmed: true }),
+    ).toEqual({
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+    });
 
     const given = await giveBack(billId, paymentId, "5.00", randomUUID(), {
       manualConfirmed: true,
+      asManager: true,
     });
 
     expect(given.status, JSON.stringify(given.json)).toBe(200);
@@ -857,23 +846,16 @@ describe("A1515 a bill left owing less than it was paid", () => {
       balance: { status: "settled" },
     });
     expect(await invoicesOf(billId)).toEqual(["10.00"]);
+    const [row] = await inTx(venue, (tx) =>
+      tx
+        .select({ requestedBy: refunds.requestedBy, authorizedBy: refunds.authorizedBy })
+        .from(refunds)
+        .where(eq(refunds.billPaymentId, paymentId)),
+    );
+    expect(row).toEqual({ requestedBy: venue.operatorId, authorizedBy: venue.adminId });
   });
 
-  it("giving back more than the excess of a card keyed on a separate terminal still needs the refund permission", async () => {
-    const { billId, paymentId } = await overpaidBill("hand-keyed");
-
-    const given = await giveBack(billId, paymentId, "6.00", randomUUID(), {
-      manualConfirmed: true,
-    });
-
-    expect(given).toEqual({
-      status: 403,
-      json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
-    });
-    expect(await balanceOf(billId)).toMatchObject({ overpaid: "5.00" });
-  });
-
-  it("gives back a payment's tip with its applied money, needing no refund permission when both together are within the excess", async () => {
+  it("a waiter gives back a card payment's tip with its applied money to the card with no approver's PIN", async () => {
     const party = await seatedWith(venue, "Croquettes", "Croquettes");
     const billId = party.tabId;
     await take(billId, "cash", "12.00");
@@ -886,25 +868,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(await balanceOf(billId)).toMatchObject({ overpaid: "2.00" });
   });
 
-  it("a tip given back with no refund permission uses up the excess for the next give-back", async () => {
-    const party = await seatedWith(venue, "Croquettes", "Croquettes");
-    const billId = party.tabId;
-    const first = await take(billId, "cash", "12.00");
-    const tipped = await take(billId, "card", "3.00", "2.00");
-    await payForCroquettes(party.partyId, billId);
-    const given = await giveBack(billId, tipped, "3.00", randomUUID(), { tip: "2.00" });
-    expect(given.status, JSON.stringify(given.json)).toBe(200);
-
-    const more = await giveBack(billId, first, "2.00");
-
-    expect(more).toEqual({
-      status: 403,
-      json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
-    });
-    expect(await paymentOf(first)).toEqual({ applied: "12.00", tip: "0.00" });
-  });
-
-  it("what a given-back tip leaves of the excess can still go back with no refund permission", async () => {
+  it("a waiter gives back in cash part of a cash payment taken today, after a card's tip went back, with no approver's PIN", async () => {
     const party = await seatedWith(venue, "Croquettes", "Croquettes");
     const billId = party.tabId;
     const first = await take(billId, "cash", "13.00");
@@ -917,22 +881,6 @@ describe("A1515 a bill left owing less than it was paid", () => {
 
     expect(rest.status, JSON.stringify(rest.json)).toBe(200);
     expect(await balanceOf(billId)).toMatchObject({ overpaid: "2.00" });
-  });
-
-  it("giving back a payment's tip with applied money that together exceed the excess needs the refund permission", async () => {
-    const party = await seatedWith(venue, "Croquettes", "Croquettes");
-    const billId = party.tabId;
-    await take(billId, "cash", "11.00");
-    const tipped = await take(billId, "card", "4.00", "2.00");
-    await payForCroquettes(party.partyId, billId);
-
-    const given = await giveBack(billId, tipped, "4.00", randomUUID(), { tip: "2.00" });
-
-    expect(given).toEqual({
-      status: 403,
-      json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
-    });
-    expect(await balanceOf(billId)).toMatchObject({ overpaid: "5.00" });
   });
 
   it("adding a dish uses up the excess", async () => {

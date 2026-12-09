@@ -9,6 +9,7 @@ import {
 import type { DeviceId } from "@waitron/shared";
 import { assertTakesTender, type TenderKind } from "./device-session.js";
 import { overrideToCheck, withCheck, withPinCheckAhead } from "./pin-check-ahead.js";
+import type { RefundPermission } from "./refund-permission.js";
 import { checkAccess } from "./tender-refund-authorization.js";
 import "./errors.js";
 
@@ -18,23 +19,21 @@ type CorrectionOperator = {
   deviceId: DeviceId;
   attempts: PinAttempts;
 };
-type CorrectionAccess = { permission: "sale.rectify" | "sale.refund"; tender?: TenderKind };
+type CorrectionPermission = "sale.rectify" | RefundPermission;
 
+/** Runs `body` once the device and zones admit the operator, with an approver's PIN checked ahead
+ * of the write lock when the operator lacks any of `need.permissions`. */
 export async function withCorrectionAccess<T>(
   db: Database,
   saleId: string,
   override: Override | undefined,
   operator: CorrectionOperator,
   body: (tx: Transaction, checked: SecretCheck | undefined) => Promise<T>,
-  need: CorrectionAccess,
-  checkAnyPin = false,
+  need: { permissions: readonly CorrectionPermission[]; tender?: TenderKind },
 ): Promise<T> {
-  const toCheck = await overrideToCheck(
-    db,
-    { sessionId: operator.sessionId, permission: need.permission },
-    override,
-    checkAnyPin,
-  );
+  let toCheck: Override | undefined;
+  for (const permission of need.permissions)
+    toCheck ??= await overrideToCheck(db, { sessionId: operator.sessionId, permission }, override);
   return withPinCheckAhead(db, toCheck, operator.attempts, (checked) =>
     withTransaction(db, async (tx) => {
       const device = await checkAccess(tx, operator, saleId);
@@ -54,7 +53,7 @@ export async function withCorrectionAuthorization<T>(
     authorization: Authorization,
     checked: SecretCheck | undefined,
   ) => Promise<T>,
-  need: CorrectionAccess = { permission: "sale.rectify" },
+  need: { permission: CorrectionPermission; tender?: TenderKind } = { permission: "sale.rectify" },
 ): Promise<T> {
   return withCorrectionAccess(
     db,
@@ -73,6 +72,6 @@ export async function withCorrectionAuthorization<T>(
       );
       return body(tx, authorization, checked);
     },
-    need,
+    { permissions: [need.permission], tender: need.tender },
   );
 }

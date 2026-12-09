@@ -482,12 +482,15 @@ import {
   billName,
   billToShow,
   canCloseRefundedZeroBill,
-  givesBackOverpaid,
   issuedTableBill,
   outstandingAmountsSeen,
   overpaidOf,
   owing,
   paidInPart,
+  refundNeed,
+  refundNeedsApproval,
+  refusedRight,
+  type RefundRight,
   shownBills,
   stillToPay,
   storedInvoiceOf,
@@ -584,7 +587,6 @@ import {
   billRefunding,
   chooseRefundPayment,
   directBillRefund,
-  issuedRefund,
   focusAfterRefundApproval,
   focusAfterRefundView,
   refundNoticeOf,
@@ -5800,6 +5802,7 @@ export class TillApp extends LitElement {
       .refunds=${open.refunds}
       .fill=${open.fill}
       .capabilities=${this.capabilities}
+      .permissions=${this.permissions}
       @give-back-close=${(event: CustomEvent<GiveBackCloseDetail>) => {
         event.stopPropagation();
         if (this.givingBack !== open) return;
@@ -7816,6 +7819,7 @@ export class TillApp extends LitElement {
           : this.#shownBill(open.billId, open.surface).label,
       panelInset: this.#payOrderPanePlacement(open).start,
       takesCash: this.#takesCash(),
+      permissions: this.permissions,
       approvers: this.refundApprovers,
       approverError: this.refundApproverError,
       choose: (payment) => {
@@ -13370,15 +13374,13 @@ export class TillApp extends LitElement {
     }
     const sending: BillRefunding = { ...open, asked, refusal: null, busy: true };
     this.billRefunding = sending;
-    const balance = refundBalance(open, this.billPaying);
-    const pinFree = !issuedRefund(balance) && givesBackOverpaid(balance, asked);
-    if (asked.cashInstead || (asked.manualConfirmed === true && !pinFree))
-      await this.#askRefundApprover(open.id);
+    if (refundNeedsApproval(open.payment, asked.cashInstead === true, this.permissions))
+      await this.#askRefundApprover(open.id, refundNeed(open.payment, asked.cashInstead === true));
     else await this.#sendRefund(sending);
   }
 
-  async #askRefundApprover(id: number): Promise<void> {
-    const approvers = await readRefundAuthorizers(this.api);
+  async #askRefundApprover(id: number, permission: RefundRight | undefined): Promise<void> {
+    const approvers = await readRefundAuthorizers(this.api, permission);
     const now = this.#billRefundingNow(id);
     if (now === null) return;
     this.billRefunding = {
@@ -13446,12 +13448,10 @@ export class TillApp extends LitElement {
         const unconfirmed = settle(error);
         if (
           override === undefined &&
-          ["authorization.not_permitted", "bill.manual_refund_pin_required"].includes(
-            (error as { code?: string }).code ?? "",
-          ) &&
+          (error as { code?: string }).code === "authorization.not_permitted" &&
           this.#billRefundingNow(open.id) !== null
         )
-          await this.#askRefundApprover(open.id);
+          await this.#askRefundApprover(open.id, refusedRight(error));
         else
           await this.#onRefundRefused(
             open,

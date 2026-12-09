@@ -309,7 +309,6 @@ export class TenderRefundSession {
         else if (
           code === "authorization.not_permitted" ||
           code === "tender.refund_exceeds_cancelled" ||
-          code === "tender.manual_refund_pin_required" ||
           code === "pin.invalid"
         )
           this.#refused.add(id);

@@ -34,13 +34,13 @@ export const catalanUsersAndAccessRoles = {
     "Activa o desactiva un proveïdor de pagaments amb targeta a Mòduls. Per obrir Mòduls també et cal el permís «Gestiona els dispositius i les impressores», que permet connectar i desconnectar els proveïdors.",
   "permission.payment.take": "Cobra pagaments",
   "permission.payment.take.help":
-    "Accepta pagaments i cobra els comptes a la caixa, reobre un compte imprès o tanca un compte per cobrar-lo més tard. El dispositiu també ha de permetre el mètode de pagament.",
+    "Accepta pagaments i retorna’ls a la targeta, cobra els comptes a la caixa, reobre un compte imprès o tanca un compte per cobrar-lo més tard. El dispositiu també ha de permetre el mètode de pagament.",
   "permission.sale.void": "Anul·la vendes",
   "permission.sale.void.help":
     "Anul·la una venda registrada o el rebut d’un compte imprès si no s’hi ha servit res. També pots autoritzar que es registri que un grup ha marxat sense pagar. Altres membres del personal et poden demanar que ho aprovis amb el PIN.",
-  "permission.sale.refund": "Retorna pagaments",
+  "permission.sale.refund": "Fes devolucions en efectiu",
   "permission.sale.refund.help":
-    "Retorna pagaments. A la caixa, l’acció de retorn del rebut també necessita aquest permís. L’excepció és quan una finestra oberta des de Cancel·la i retorna o Tanca la taula només torna l’import dels plats cancel·lats, sense factura rectificativa i sense fer servir un terminal de targetes independent. També cal per consultar o registrar a Comprova els pagaments amb targeta una devolució amb targeta pendent del proveïdor.",
+    "Efectiu per un pagament amb targeta, devolucions en efectiu d’un pagament cobrat un altre dia i devolucions fetes en un terminal de targetes independent. També cal per consultar o registrar a Comprova els pagaments amb targeta una devolució amb targeta pendent del proveïdor.",
   "permission.sale.rectify": "Emet rebuts i factures rectificatius",
   "permission.sale.rectify.help":
     "Autoritza a emetre un rebut o una factura rectificatius. En un rebut de caixa, pot caldre aquest permís si el retorn per plats o per cortesia supera l’import que correspon als plats cancel·lats. Si la factura és completa i identifica el client, pot caldre per qualsevol retorn per plats o per cortesia. Retornar el pagament requereix un altre permís.",
@@ -227,11 +227,11 @@ export const valencianUsersAndAccessRoles = {
   "permission.payments.providers.manage.help":
     "Activa o desactiva un proveïdor de pagaments amb targeta en Mòduls. Per a obrir Mòduls també et cal el permís «Gestiona els dispositius i les impressores», que permet connectar i desconnectar els proveïdors.",
   "permission.payment.take.help":
-    "Accepta pagaments i cobra els comptes a la caixa, reobri un compte imprés o tanca un compte per a cobrar-lo més tard. El dispositiu també ha de permetre el mètode de pagament.",
+    "Accepta pagaments i retorna’ls a la targeta, cobra els comptes a la caixa, reobri un compte imprés o tanca un compte per a cobrar-lo més tard. El dispositiu també ha de permetre el mètode de pagament.",
   "permission.sale.void.help":
     "Anul·la una venda registrada o el rebut d’un compte imprés si no s’hi ha servit res. També pots autoritzar que es registre que un grup se n’ha anat sense pagar. Altres membres del personal et poden demanar que ho aproves amb el PIN.",
   "permission.sale.refund.help":
-    "Retorna pagaments. A la caixa, l’acció de retorn del rebut també necessita este permís. L’excepció és quan una finestra oberta des de Cancel·la i retorna o Tanca la taula només torna l’import dels plats cancel·lats, sense factura rectificativa i sense usar un terminal de targetes independent. També cal per a consultar o registrar en Comprova els pagaments amb targeta una devolució amb targeta pendent del proveïdor.",
+    "Efectiu per un pagament amb targeta, devolucions en efectiu d’un pagament cobrat un altre dia i devolucions fetes en un terminal de targetes independent. També cal per a consultar o registrar en Comprova els pagaments amb targeta una devolució amb targeta pendent del proveïdor.",
   "permission.sale.rectify.help":
     "Autoritza a emetre un rebut o una factura rectificatius. En un rebut de caixa, pot caldre este permís si el retorn per plats o per cortesia supera l’import que correspon als plats cancel·lats. Si la factura és completa i identifica el client, pot caldre per qualsevol retorn per plats o per cortesia. Retornar el pagament requerix un altre permís.",
   "permission.order.custom_item": "Afig articles personalitzats",

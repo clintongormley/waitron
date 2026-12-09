@@ -89,7 +89,6 @@ const refusesChosenWay = (refusal: { code: string; params: Record<string, unknow
  * checked before anything is written. */
 const FIRST_SEND_REFUSALS = new Set([
   "authorization.not_permitted",
-  "tender.manual_refund_pin_required",
   "pin.invalid",
   "pin.throttled",
 ]);
@@ -335,8 +334,7 @@ export class GiveBackSession {
   }
 
   /** The refund's state. While it waits and the window is still `open`, the box asks the card
-   * company again under the refund's own id, so nothing goes back twice; that needs `sale.refund`,
-   * which reading its state does not. */
+   * company again under the refund's own id, so nothing goes back twice. */
   async #askAgain(
     refundId: string,
     override: GiveBackWrite["override"],

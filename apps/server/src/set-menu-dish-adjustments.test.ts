@@ -597,7 +597,7 @@ it("a comp that releases a dish from a part-paid set menu leaves the extra on th
   expect((await preview(tabId, hake!, FREE)).billTotal).toEqual({ before: "14.00", after: "6.00" });
   expect(await rows(tabId)).toEqual(before);
   await adjust(tabId, hake!, FREE);
-  expect(await inTx(venue, (tx) => readBillBalance(tx, tabId))).toMatchObject({
+  expect(await inTx(venue, (tx) => readBillBalance(tx, tabId, { now: new Date() }))).toMatchObject({
     status: "open",
     total: "6.00",
     overpaid: "4.00",

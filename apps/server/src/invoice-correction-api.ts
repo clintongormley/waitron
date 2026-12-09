@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 import { withTransaction, type Transaction } from "@waitron/db";
-import { authorize, type AuthzInput, type PinThrottle } from "@waitron/identity";
+import type { AuthzInput, PinThrottle } from "@waitron/identity";
 import { createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
 import { AppError, isUuid } from "@waitron/shared";
 import { asObject } from "./bill-payments-api.js";
@@ -9,7 +9,11 @@ import {
   withCorrectionAuthorization,
 } from "./invoice-correction-authorization.js";
 import { readCorrectionRow } from "./invoice-correction-legs.js";
-import { giveCorrectionCash, parseCorrectionCash } from "./invoice-correction-cash.js";
+import {
+  correctionCashPermission,
+  giveCorrectionCash,
+  parseCorrectionCash,
+} from "./invoice-correction-cash.js";
 import {
   closeInvoiceCorrection,
   expectedSplitOf,
@@ -23,8 +27,9 @@ import {
 import type { Logger } from "./logger.js";
 import { withCheck } from "./pin-check-ahead.js";
 import { requestCfg } from "./request-config.js";
+import { authorizeRefund } from "./refund-permission.js";
 import { overrideOf } from "./tender-refund-api.js";
-import { authorizeCashForCard, checkAccess } from "./tender-refund-authorization.js";
+import { checkAccess } from "./tender-refund-authorization.js";
 import { overridePinAttempts } from "./till-request-fields.js";
 import { STATUS } from "./till-api-errors.js";
 import { type TillApiDeps } from "./till-api-deps.js";
@@ -87,9 +92,16 @@ export function mountInvoiceCorrectionApi(
         tenderId: body.tenderId,
       });
       const override = overrideOf(body);
-      // Read apart only to name the invoice whose zones authorization checks; the write
-      // transaction reads the correction again.
-      const saleId = await withTransaction(deps.db, (tx) => saleOfCorrection(tx, correctionId));
+      // Read apart to name the invoice whose zones authorization checks, and, when an approver's
+      // PIN was sent, the permission it is checked against before the write lock; the write reads
+      // both again.
+      const { saleId, permission } = await withTransaction(deps.db, async (tx) => ({
+        saleId: await saleOfCorrection(tx, correctionId),
+        permission:
+          override === undefined
+            ? undefined
+            : await correctionCashPermission(tx, correctionId, ask, deps.clock.now().instant),
+      }));
       const operator = {
         personId: session.personId,
         sessionId: session.sessionId,
@@ -103,21 +115,23 @@ export function mountInvoiceCorrectionApi(
         operator,
         async (tx, checked) => {
           const authz = { sessionId: session.sessionId, override: withCheck(override, checked) };
+          const admit = () => requireEconomicWrite(tx, cfg, deps.admission);
           return giveCorrectionCash(tx, correctionDeps, cfg, correctionId, ask, {
             personId: session.personId,
             authz,
-            authorize: async (replayed) => {
-              const authorization =
-                ask.tenderId !== undefined && !replayed
-                  ? await authorizeCashForCard(tx, operator, authz.override)
-                  : await authorize(tx, { ...authz, permission: "sale.refund" }, operator.attempts);
-              await requireEconomicWrite(tx, cfg, deps.admission);
+            authorize: async (of) => {
+              const authorization = await authorizeRefund(tx, operator, authz.override, of);
+              await admit();
               return authorization;
             },
+            admit,
           });
         },
-        { permission: "sale.refund", tender: "cash" },
-        ask.tenderId !== undefined,
+        // The last cash files the corrective, which asks sale.rectify.
+        {
+          permissions: permission === undefined ? ["sale.rectify"] : [permission, "sale.rectify"],
+          tender: "cash",
+        },
       );
       return c.json(result);
     }),

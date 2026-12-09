@@ -22,7 +22,12 @@ export interface VatBreakdownEntry {
   tax: string;
 }
 type ApproverRight =
-  "adjustment.approve" | "sale.refund" | "sale.rectify" | "node.manage" | "order.custom_item";
+  | "adjustment.approve"
+  | "payment.take"
+  | "sale.refund"
+  | "sale.rectify"
+  | "node.manage"
+  | "order.custom_item";
 /** The party a bill belongs to, at its revision after a void or line edit on the bill; null for a
  * bill with no party. */
 export type BillParty = { id: string; revision: number } | null;
@@ -405,6 +410,12 @@ export interface BillPaymentView extends OutsideCardDetails {
   state: "pending" | "received" | "failed" | "declined";
   createdAt: string;
   receivedAt: string | null;
+  /** What a refund of it to its card and one in cash need; absent for a payment that moves no
+   * money. */
+  refundNeeds?: {
+    toCard?: "payment.take" | "sale.refund";
+    inCash: "payment.take" | "sale.refund";
+  };
   refunds: BillRefundView[];
 }
 
@@ -545,8 +556,8 @@ export class PaymentsApi extends KitchenApi {
   printPaymentSlip(orderId: string, paymentId: string): Promise<{ slip: "queued" | "reader" }> {
     return this.#request(`/api/working-orders/${orderId}/payment-slip`, "POST", { paymentId });
   }
-  /** Who may approve a bill refund → `GET /api/refund-authorizers`: the active holders of the refund
-   * permission, by id and name. */
+  /** Who may approve a bill refund → `GET /api/refund-authorizers`: the active holders of
+   * `sale.refund`, by id and name. */
   listRefundAuthorizers(options: ReadOptions = {}): Promise<StaffMember[]> {
     return this.#request<StaffMember[]>(
       "/api/refund-authorizers",
@@ -735,8 +746,8 @@ export class PaymentsApi extends KitchenApi {
   }
   /** Gives money back from one payment of the bill →
    * `POST /api/working-orders/:id/payments/:paymentId/refunds`. Refuses, among others,
-   * `authorization.not_permitted`, `pin.invalid`, `bill.refund_exceeds_payment`,
-   * `bill.refund_unsupported` and `bill.manual_refund_pin_required`. */
+   * `authorization.not_permitted`, `pin.invalid`, `bill.refund_exceeds_payment` and
+   * `bill.refund_unsupported`. */
   refundBillPayment(
     billId: string,
     paymentId: string,
