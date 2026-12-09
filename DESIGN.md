@@ -603,11 +603,16 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   screen's title, with one bill, is the full form (`Terrace 4`, `Terrace 4 + 5 + 7`); with two or
   more, the short form, `·`, then the bill's name or number (`T4 · Ana`, `T4 + T5 + T7 · Bill 2`).
   Too long, it is cut with "…", the bill's part first; the short table name and the ⌄ never are.
+  A Counter order is its number, then `·` and its name if it has one: `No. 43`, `No. 43 · Lucía`,
+  on its list's row and as its order screen's title (`New order` until it has a number); a long
+  name is cut with "…", the number never is.
 - **Owner decision:** one form per room, 9 Dec 2026, owner's words "One form per room" (A1969,
   recorded in the handheld redesign spec §9.2); a joined party following the room's form and each
   linked table keeping its own name, the watcher on the owner's words, 9 Dec 2026 (same place); the
   order screen's title, 9 Dec 2026, board `b5` (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §1);
-  the rest, none recorded.
+  a Counter order, 9 Dec 2026, A1944 (#5655) and A1988 boards `c1`, `c3`
+  (`docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md` §3, §4.1); the
+  rest, none recorded.
 
 ### Device, box and printer names
 
@@ -697,7 +702,8 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 ### Nothing here
 
 - **Use:** `emptyReadMessage` (`packages/ui/src/empty-read-message.ts`); `wt-data-table`'s `emptyMessage`. One muted sentence, body size, centred in the list's own frame with room above and below. No icon, and no Add button when the page already shows one.
-- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 2 decision 3.
+- **Exception:** a section of the Counter's list with nothing in it has no sentence: on a till its column keeps its heading and stays blank; on a phone it is not shown.
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 2 decision 3; the exception, 9 Dec 2026, A1988 board `c1` (`docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md` §3).
 
 ### List rows
 
@@ -712,8 +718,8 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### Button row and pinned footer
 
-- **Use:** `wt-form-actions` for a form or dashboard dialog: Cancel at the left, then any Delete, the main action alone at the right; it stays at the bottom of whatever scrolls and, while held there, draws a line along its top, in Chromium and in WebKit (the till's iPhone and iPad) alike (#5465). Till: `wt-foot-button-bar`: 52 px buttons, the main one teal, side by side on the order screen (Menu, Pay, Send on a phone; Pay, Send on a tablet or till, where the menu is always on screen), stacked on Pay and Paid with the main one on top, a lesser way as a link under the stack. On a phone held sideways, Pay's and Paid's buttons sit side by side with the main one last, at the right, and Pay's "Other card machine" link sits at the right end of that row. A red refusal line sits above the buttons. `wt-full-screen-panel` keeps header and footer in view.
-- **Owner decision:** 16 Oct 2026 and 14 Nov 2026 (`docs/developers/design-system.md` Forms, the `[Cancel] [Delete] … [Save]` and sticky-row paragraphs); till foot, 26 Nov 2026, the till spec §14.2; the order screen's foot at every width, 9 Dec 2026 (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §10); sideways Paid, 8 Dec 2026 20:41, frame C (below); sideways Pay, the watcher's decision of 8 Dec 2026 01:34, not the owner's (`~/waitron-campaign-o/questions.md`, "WATCHER 2026-12-08 01:34").
+- **Use:** `wt-form-actions` for a form or dashboard dialog: Cancel at the left, then any Delete, the main action alone at the right; it stays at the bottom of whatever scrolls and, while held there, draws a line along its top, in Chromium and in WebKit (the till's iPhone and iPad) alike (#5465). Till: `wt-foot-button-bar`: 52 px buttons, the main one teal, side by side on the order screen (Menu, Pay, Send on a phone; Pay, Send on a tablet or till, where the menu is always on screen; a Counter order not yet paid or sent puts a full-size Park before Pay on a counter paid first, or before Send on one paid afterwards; the Counter's list has New order alone, where Pay sits), stacked on Pay and Paid with the main one on top, a lesser way as a link under the stack. On a phone held sideways, Pay's and Paid's buttons sit side by side with the main one last, at the right, and Pay's "Other card machine" link sits at the right end of that row. A red refusal line sits above the buttons. `wt-full-screen-panel` keeps header and footer in view.
+- **Owner decision:** 16 Oct 2026 and 14 Nov 2026 (`docs/developers/design-system.md` Forms, the `[Cancel] [Delete] … [Save]` and sticky-row paragraphs); till foot, 26 Nov 2026, the till spec §14.2; the order screen's foot at every width, 9 Dec 2026 (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §10); the Counter's foot, 9 Dec 2026, A1988 boards `c1`, `c2`, `c6` (`docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md` §3, §4.2); sideways Paid, 8 Dec 2026 20:41, frame C (below); sideways Pay, the watcher's decision of 8 Dec 2026 01:34, not the owner's (`~/waitron-campaign-o/questions.md`, "WATCHER 2026-12-08 01:34").
 - **Paid's foot is buttons only:** "Print payment slip" is `wt-button variant="link"` in the result, centred under the receipt line (under the red receipt link when the receipt could not print), on Paid, Split equally and Items Paid, at every size: upright, sideways, full screen and in the Counter's docked pane (`apps/till/src/widgets/paid-screen.ts`). Once the slip is sent, the same place shows a muted line in its stead. A slip that could not print is said on the refusal line above the buttons, and the link stays.
 - **Owner decision:** 8 Dec 2026 20:41, "C: in the result" (`~/waitron-campaign-shared/desk/done/20261208-1923-b-a1953-paid-foot.md`, frame C); the failed slip on the refusal line, 8 Dec 2026, "this error message looks like it doesn't fit with our design" (`~/waitron-campaign-shared/watcher-inbox.md`, "FROM owner chat 2026-12-08 10:35").
 
@@ -776,8 +782,8 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### Top bar and title row
 
-- **Use:** till: `wt-top-bar` (back as ‹ and a word, title in the centre, one outlined icon button at the right). The order screen's top is one line and nothing else: ⌂ at the left (named "Tables"), the title, ⋮ (the bill's menu) at the right; with two or more bills the title ends in ⌄, which only picks a bill. Dashboard: `titleRowStyles` (`apps/dashboard/src/widgets/title-row.ts`): the page's h1 at the left, its main action at the right.
-- **Owner decision:** till, 26 Nov 2026, the till spec §14.2; the order screen, 9 Dec 2026 (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §1, boards `b1`, `b5`); dashboard, approved page by page (Card readers, 4 Dec 2026, card-readers spec question 5; Printers, `docs/superpowers/specs/2026-12-01-printers-page-design.md`); no general rule recorded.
+- **Use:** till: `wt-top-bar` (back as ‹ and a word, title in the centre, one outlined icon button at the right). The order screen's top is one line and nothing else: ⌂ at the left (named "Tables"), the title, ⋮ (the bill's menu) at the right; with two or more bills the title ends in ⌄, which only picks a bill. On a Counter order, ⌂ is named after the counter and goes back to its list, and the title has no ⌄. Dashboard: `titleRowStyles` (`apps/dashboard/src/widgets/title-row.ts`): the page's h1 at the left, its main action at the right.
+- **Owner decision:** till, 26 Nov 2026, the till spec §14.2; the order screen, 9 Dec 2026 (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §1, boards `b1`, `b5`); the Counter's, 9 Dec 2026, A1988 §4.1; dashboard, approved page by page (Card readers, 4 Dec 2026, card-readers spec question 5; Printers, `docs/superpowers/specs/2026-12-01-printers-page-design.md`); no general rule recorded.
 
 ### Sub-page heading
 
@@ -820,15 +826,18 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   `ak`; `mockups/2026-12-01-floor-menu/` `floor-plan.html#phone`, `key.html`,
   `join-seats.html#phone`, `split.html`, `table-sheet.html`. Spec: till redesign §9, §14.3;
   `2026-12-01-till-floor-plan-fit-swipe-design.md`. Approved 26 Nov; 1 Dec (spec status lines).
+  Later words win for the zone sheet: the Counter entry, board `c4`.
 - **Floor, wide, and the till's bar:** `till/ai` (bar at the bottom); `floor-plan.html#wide`,
   `#overview`, `join-seats.html#wide`; `till/cf` panel 1 for the opening state. Spec: till redesign
   §9.10, §14.1. Approved 26 Nov; `ai` again 6 Dec (desk `done/20261206-1609-h-floor-station-summary.md`);
   opening look 7 Dec (desk `done/20261207-0043-h-a1761-3-startup.md`). Set aside: frame `m`'s
-  top tabs.
+  top tabs. Later words win: All zones gives every counter the device can use a card after the
+  room maps, busy or quiet (the Counter entry, board `c4`).
 - **Floor ☰ menu and zone sheet:** `mockups/2026-12-01-floor-menu/floor-menu-two-layers.html`
   `#top-busy`, `#top-quiet`, `#bills`, `#phone`, `#zone`, `#zones2`, `#wide`. Spec:
   `2026-12-01-till-floor-menu-two-layers-design.md`. Approved 1 Dec. Set aside: `aj` 1's one-layer
-  ☰, `floor-menu.html`, `#zones`.
+  ☰, `floor-menu.html`, `#zones`. Later words win for the zone list: Seating and Counters groups,
+  a seating area's alert as a dot, a counter's "2 ready" (the Counter entry, board `c4`).
 - **Order screen, phone and wide (one-line top, Done, what needs doing, the new order, the foot,
   the Send check):** `mockups/2026-12-09-order-screen-quieter/` `b1` frames 1–3, `b3` frames 11–12,
   `b5`; on a tablet or till, `b6` frame 13 (the phone's screen as the order column, no Menu
@@ -888,9 +897,55 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
 - **Discounts on the bill:** `mockups/2026-11-29-discounts-on-the-till/` `dt-a` to `dt-e`. Spec:
   `2026-11-27-discounts-as-bill-lines-design.md`. Approved 29 Nov (desk
   `done/20261129-0715-B-a1621-6b-frames.md`).
+- **Counter (its list, its order screen, the one check at Pay or Send, the zone list and All
+  zones, the number slip joined to the receipt):** `mockups/2026-12-09-counter/` `c1` to `c6`
+  (`-dark` alike, rendered but not reviewed by the owner). Spec:
+  `2026-12-09-counter-on-the-new-order-column-design.md` (A1988). Approved 9 Dec (the spec's status
+  line: the six boards and the owner's "go"), the owner's words: "it needs to be update completely
+  to match the handheld design". The order column is the Order screen entry's, piece for piece;
+  only what follows is the Counter's own.
+  - **The list** (`c1`): the counter opens on Ready to hand over, Preparing and Parked, each headed
+    by its name and count; three columns side by side on a till, where an empty one keeps its
+    heading and stays blank; stacked on a phone, where an empty one is not shown. A row is the
+    number and name, then muted dishes and minutes (no minutes on a parked row), the amount at the
+    right unless it has a button: Handed over on a paid ready order, Pay €x on an unpaid one,
+    which also hands it over. No ⋮ on a row. New order is the main button at the foot, where Pay
+    sits on the order screen. The bottom bar stays on the list at every width.
+  - **The order screen** (`c2`, `c3` frame 5, `c6` frame 11): ⌂ goes back to the list, the title
+    is "New order" until the order has a number, ⋮ at the right, and nothing else above the
+    dishes. The foot adds Park as a full button (see Button row and pinned footer). ⌂ with an
+    order not yet paid or sent asks "Leave this order?" with Park, Discard (red) and Keep ordering
+    (a link). ⋮ is the bill menu's sheet with the rows Full invoice, Name this order, Kitchen
+    note, Discount the bill, Move to a table, then Discard in red, last (A1972's payment left for
+    later joins it, under the word A1972 settles); the discount words are the table's, never
+    "Comp" (owner: "we need the same discount terminology we use in table orders").
+  - **The one check** (`c3` frames 6–7, `c6` frames 12–13): the order screen entry's Send check,
+    at Pay on a counter paid first and at Send on one paid afterwards, and only when the order
+    sends something to a preparation station; a drink poured on the spot goes straight to
+    payment. Its parts, each only where it applies: Name for collection (a counter without
+    numbered tickets; required), Eat here or take away? (a counter whose dining the till
+    chooses), Allergies?; then Pay €x or Send n, and Cancel. With numbered tickets, Send's sheet
+    says "A number slip prints for the customer." The owner: "I think this is like allergies - we
+    need to ask once, whether it be before parking or before sending or paying".
+  - **Zone list and All zones** (`c4`): All zones first, then the seating areas under Seating and
+    the counters under Counters (the labels only when the device has both). A seating area's
+    alert is only a dot in its most urgent alert's colour; a counter row says only "2 ready",
+    muted. All zones gives each counter a card (name with ›, its alert's dot, Ready with the
+    ready orders' numbers and names, Preparing, Parked, a zero muted). The swipe and arrow loop
+    starts at All zones, then the rooms; counters are not in it. The owner: "the alert in the
+    dropdown is very long - we should just signal the colour of the alert".
+  - **Paper** (`c5`): on a counter paid first with numbered tickets, one piece of paper: the
+    number slip, a partial cut, then the receipt, unchanged, its Veri\*Factu QR at its top. The
+    owner: "the verifactu qr has to be at the top, but i think it can go under the order number
+    (we can treat it as two joined tickets)". The slip prints alone at Send on a counter paid
+    afterwards, and when the receipt is emailed.
+  - **Set aside:** the till redesign's Counter screen (§9.8: New order in the middle of the page, "Open
+    orders", `ad` 1's To do section) and today's Counter column (its "‹ Counter" bar, service line,
+    printer line, Take away chip, "Receipt: Catalan" bar, 44 px Park, row ⋮ and Discount buttons).
 - **Counter after part of an order is paid:** `mockups/2026-12-04-counter-part-payment/png/` `B-*`,
   `s4a-*`. No spec. Approved 4 Dec (its `NOTES.md`); on 5 Dec `s4a`'s muted "… was paid as No. 42."
   line went: the order shows only its rows and total (desk `done/20261205-0506-h-o10d-till-rounds.md`).
+  Later words win: `s4a`'s order screen is the Counter entry's (`c2`, `c3`).
 - **After payment (Find a bill, receipt, refund, change how paid):** `till/` `be`, `bf`, `bg`,
   `bh`; overpaid bills' settle view `mockups/2026-12-02-overpaid-bills-simpler/6b-settle-*`. Find
   a bill is one results list, `be`'s rows; there is no separate Overpaid section, and overpaid bills
@@ -931,7 +986,10 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   to collect from each station, then the other jobs (taking an order, clearing a table); with All
   zones, the most urgent items by station across every zone, then the other jobs; with one station
   chosen, what to collect from that station as one list ordered by lateness, not grouped by zone.
-  Owner, 6 Dec 16:19 (desk `done/20261206-1609-h-floor-all-zones-grouping.md`).
+  Owner, 6 Dec 16:19 (desk `done/20261206-1609-h-floor-all-zones-grouping.md`). A counter shows
+  only its own alerts, on the late order's row (its minutes in amber or red) and as its dot in the
+  zone list and on its All zones card; the line of other zones' jobs does not show on a counter
+  (A1988 §3, approved 9 Dec; the owner: "the counters show alerts from table areas").
 - **Bills left from before an emergency switch:**
   `mockups/2026-11-30-a1660-bills-after-switch/a1660-light.png`. Spec:
   `2026-11-30-a1660-bills-after-emergency-switch-design.md` (its "not approved yet" is about the
