@@ -1,20 +1,40 @@
 # A1844 · Open an issued invoice from its row link
 
-**9 December update.** The watcher split the work at 21:01. First, give each row a link and
-show the matching invoice in the dated list when the link opens in another tab. Click and Enter
-open the page preview that landed in #5600. The next pull request opens that same preview from
-the address and uses the shared missing-item panel from #5386.
+The owner agreed to standard browser links and an item window over the list on 4 December.
+On 8 December at 11:55 the owner asked for a page preview with download and print actions, then
+approved the drawing at 14:02. The preview landed in #5600. The watcher’s 9 December 21:01
+instruction splits the invoice link from opening the preview directly from that address.
+[A1844 §2 and §5](../specs/2026-12-04-items-open-as-links-design.md).
 
-Ctrl-click, Cmd-click, middle-click or Copy link on an Invoices row opens a small window over the matching invoice. **Download PDF** saves the file. **Close** returns to the ordinary dated list. Plain click and Enter keep today's audited PDF open and save fallback. The owner agreed to links and to windows opening over the list on 4 December. On 8 December at 09:35 the owner chose “Keep it a download (Recommended)” for the PDF action in the linked tab. Order invoice mentions, filing cases and month files have their own scope. [A1844 §2 and §5](../specs/2026-12-04-items-open-as-links-design.md) · Owner record `desk/done/20261207-2248-h-a1844-invoice-pdf-link.md`.
+**Current design.** Use the Reports frames `option-report-A.png`, `option-filters-A.png` and
+`option-dates-A.png` in `DESIGN.md`, approved on 2 December in Rounds 11 and 12. Keep the approved
+#5600 preview. For an address that cannot open, the owner’s 8 December 10:41 answer was “we have
+just had a design come through for situations like this, with the floating red bar. use the same
+answer” (`desk/done/20261208-0607-p-gone-item-notice.md`).
 
-**Current design.** Use the Reports frames `option-report-A.png`, `option-filters-A.png` and `option-dates-A.png` in `DESIGN.md`, approved 2 December with one-of-each Rounds 11 and 12. Propose the shared Dashboard dialog with the formatted invoice number as title and Close and Download PDF as its two controls. The watcher cleared the lookup and link on 8 December at 11:00. The proposed window requires the owner’s drawing decision. Show the real shared dialog over the matching row at 1440 and 390 pixels in light and dark. For a saved link that cannot open, the owner's 8 December 10:41 answer was “we have just had a design come through for situations like this, with the floating red bar. use the same answer” (`desk/done/20261208-0607-p-gone-item-notice.md`). Build the missing-item panel after the shared panel in #5386 lands. Lane P owns the rulebook.
+**Pieces used.** Keep the same table, date range filter, toolbar and page preview. Use `rowHref`
+in `packages/ui/src/components/wt-data-table.ts` for normal browser link gestures. Reuse
+`apps/dashboard/src/widgets/invoice-preview-dialog.ts` for the preview and #5386’s shared panel
+for the later unavailable-invoice notice.
 
-**Pieces used.** Keep `title-row.ts`, `help-guide.ts`, `wt-data-table.ts`, `wt-date-range-filter.ts`, shared filter tags, `wt-input.ts`, `wt-price-input.ts`, `wt-combobox.ts`, `form-feedback.ts`, `wt-button.ts` and the existing shared formats. Use `rowHref` with native browser gestures. Use `wt-dialog.ts`, `wt-form-actions.ts` and `wt-button.ts` in the window and `wt-banner.ts`'s warning panel for the existing localized missing-invoice sentence. Keep the table's existing loading and error states. Reuse Orders' `saveFile` and `pdfFileName`, and the four-language Close and Download PDF labels.
+1. **Row addresses.** In `tax-office-api.ts` and `tax-office-list.ts`, accept a `saleId` in the
+   existing authorised Invoices read, within the same issue-date range. Send it through
+   `api/reporting-api.ts`. In `navigation.ts` and `tax-office-screen.ts`, give each row a dated
+   address carrying its ID. The dashboard path check rejects a slash encoded in an invoice number.
+   A new tab shows just the matching invoice within the dates. Click and Enter open the existing
+   preview, Escape returns focus to the row, and changing a filter clears the invoice address.
+2. **Preview on arrival.** In the next PR, open the #5600 preview from that same address. Keep the
+   same actions and use the shared #5386 panel for links that cannot open. Closing the preview or
+   going Back leaves the dated list. Order invoice mentions, filing cases and month files have
+   their own scope.
+3. **Checks for the row addresses.** Use the changed client, screen and server list suites to
+   check exact reads, date boundaries, invalid input and keyboard behaviour. Run the existing
+   accessibility, download, menu and unchanged fiscal checks. In the demo, middle-click into a
+   second tab and check the matching row and the existing preview in both themes at phone and
+   desktop widths. The two branch reviews cover the exact read and the Dashboard–Server contract.
 
-1. In `tax-office-list.test.ts`, first prove an `invoice.inspect` session can select one sale from several in range. Pin empty results for unknown and out-of-range ids, and refusals for malformed ids. Keep the existing permission test. In `tax-office-api.ts` validate optional `saleId` with `isUuid`. In `tax-office-list.ts` add the predicate inside the existing issue range. Declare it in `api/reporting-api.ts` and check its serialization in `api/client-routes.test.ts`. The normal invoice-list route and audited PDF POST serve both tabs. `isDashboardPath` rejects `/invoices/q/B%2F7`, so the link carries an id.
-2. In `tax-office-screen.test.ts`, retarget the existing PDF open, blank-cell, timed revoke and save fallback cases to the named row link, and pin the busy cue and Enter. Add a pasted link outside the ordinary first page, exact read, zero PDF requests on entry, one on Download, Close to the dated list, malformed and empty results, and a delayed response ignored after leaving. Extend `navigation.ts` with the invoice word. In `tax-office-screen.ts` form `/invoices/from/<from>/to/<to>/invoice/<saleId>` from `#shown`. Keep `saleId` separate from editable filters and in the read key. The linked read shows one row behind the window. Clear malformed or missing targets with the panel. Keep transient errors in the usual list treatment with the address available for reload. Close replaces the address and focuses the Invoices heading. Draw the dialog in `widgets/tax-office-invoice-dialog.ts` and keep the busy cue on the plain number while its PDF loads.
-3. Run red then green, the changed files, `tax-office-screen.a11y.test.ts` (linked window and Close focus), `dashboard-app.tax-office-download.test.ts`, `orders-invoice-pdf.test.ts`, both typechecks and the unchanged menu and fiscal gates. In the demo, middle-click and verify zero PDF requests before Download and one audit record after. Show the window and panel in both themes at phone and desktop widths with the four staff catalogues. Update both Invoices guides, `design-system.md`'s plain-click convention and the A1844 backlog. Two branch reviews cover the exact-id read and Dashboard–Server contract.
+**Design rule change:** Invoices uses the standard row-link rule. A regular click opens the page
+preview, and the address opens the matching invoice in its dates.
 
-**Design rule change:** An invoice row’s plain click opens the audited PDF. A separate tab shows its invoice over the dated list, with Download PDF and Close, subject to the owner’s drawing decision.
-
-Estimate 110–170 product lines added and 25–45 removed, and 160–230 test lines added and 20–40 removed. Keep `tax-office-screen.ts` within 1,000 lines (931 at the base).
+Keep `tax-office-screen.ts` within 1,000 lines. The row address cut estimates 30–55 product lines
+added and 15–35 removed, and 80–115 test lines added and 5–20 removed.

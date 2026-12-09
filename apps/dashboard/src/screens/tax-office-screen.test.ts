@@ -754,6 +754,22 @@ it("reads the named invoice without downloading a PDF when opening its address",
   expect(downloadTaxOfficeInvoicePdf).not.toHaveBeenCalled();
 });
 
+it("keeps the filtered address shareable after starting from an invoice link", async () => {
+  history.replaceState(null, "", invoiceAddress);
+  const listTaxOfficeInvoices = vi.fn((query: TaxOfficeQuery) =>
+    Promise.resolve(query.saleId === linkedInvoice.id ? page([linkedInvoice]) : page([invoice()])),
+  );
+  const el = await mount({ listTaxOfficeInvoices });
+  await vi.waitFor(() => expect(table(el).rows).toEqual([linkedInvoice]));
+
+  changeField(el, "q", "Ruiz");
+  await el.updateComplete;
+  field(el, "q").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+
+  await vi.waitFor(() => expect(table(el).rows).toEqual([invoice()]));
+  expect(location.pathname).toBe(`${issuedList}/q/Ruiz`);
+});
+
 it("ignores an invoice's delayed reply after returning to the dated list", async () => {
   history.replaceState(null, "", invoiceAddress);
   let answer!: (result: TaxOfficePageDto) => void;
