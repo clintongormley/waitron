@@ -150,9 +150,11 @@ One PR, one implementer. Test first in each step: write the case, watch it fail,
 `packages/fiscal-verifactu/src/inmutabilidad.test.ts`. `scripts/alert-codes.test.ts` does not apply (no
 incident code) and nor does `scripts/errors-reachable.test.ts` (no error registry changes).
 
-**Size:** the
+**Size:** small. About 6 product files, roughly 80 lines, and 5 test files, roughly 150 lines; the
 regenerated starting-setup files (baseline SQL, snapshot, epoch) count as generated. The PR's first line says every venue is reset. Risk trigger: a
 migration, so the full review applies. **Lands:** the owner.
+
+Came in at about 860 added lines (about 200 product, about 600 tests), because of the review's fixes the watcher kept on 2026-12-09 14:35: the red line follows the email to its result, no automatic resend and no Send the email again after either cause.
 
 ## 6. Decisions
 
