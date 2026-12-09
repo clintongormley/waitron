@@ -45,8 +45,7 @@ export const en = {
   "trust.explanation": "Install the box's certificate, then open the till again.",
 
   "venue.time_zone_wait": "Trading is starting.",
-  "venue.time_zone_confirm":
-    "Trading is stopped until the venue's time zone is confirmed. The dashboard asks for it on sign-in.",
+  "venue.time_zone_confirm": "Trading is stopped until the venue's time zone is confirmed.",
   "venue.time_zone_restart": "The time zone was saved. Wait for restart, then reload.",
 
   "service.open": "Open",
@@ -707,7 +706,8 @@ export const en = {
   "invoice.identifier_type": "Identifier type",
   "invoice.identifier_country": "Issuing country",
   "invoice.document_number": "Document number",
-  "invoice.identifier_required": "A full invoice needs an identifier.",
+  "invoice.identifier_required":
+    "A full invoice needs an identifier. Enter a Spanish tax ID, or choose a document type and issuing country and enter its number.",
   "invoice.document_number_invalid":
     "Enter the document number as written, using at most 20 characters.",
   "invoice.document_type_invalid":
@@ -2035,7 +2035,7 @@ export const en = {
   "table.draft_save_failed": "Your last change to an order was not saved.",
   "table.draft_read_failed": "The order on this table could not be read.",
   "table.reread_failed": "The order was updated, but the table could not be read again.",
-  "table.split_updated_elsewhere": "The table was updated by somebody else. Try to Split again.",
+  "table.split_updated_elsewhere": "The table was updated by somebody else.",
   "dining.eat_in": "Eat here",
   "dining.takeaway": "Take away",
   "dining.label": "Eat here or take away",
@@ -2263,7 +2263,7 @@ export const en = {
   "held.extra_not_offered":
     "An extra on this order is no longer offered. It stays on the order as saved until you save a change in that item's own window, which takes it off; until then + cannot raise that item's count. If it can no longer be sold and has not gone to the station, paying is refused until it is removed.",
   "held.extra_blocks_raise":
-    "This item's count cannot be raised here: it has an extra that is no longer offered. To add more without that extra, open the item and change the count there. To keep this line as it is, add the dish from the menu: it goes on a line of its own.",
+    "This item's count cannot be raised here: it has an extra that is no longer offered.",
   "held.options_changed": "An item has a new choice to make.",
   "held.stale": "That order is no longer available",
   "held.open_failed": "The order could not be opened.",
@@ -2343,8 +2343,7 @@ export const en = {
   "table.give_back": "Refund {amount}",
   "table.keep_as_tip": "Keep {amount} as tip",
   "table.finish_title": "Finish {table}",
-  "table.finish_overpaid_question": "{bill} is overpaid by {amount}.",
-  "table.finish_refund_only": "{bill} is overpaid by {amount}.",
+  "table.finish_overpaid": "{bill} is overpaid by {amount}.",
   "table.bill_overpaid": "{amount} overpaid",
   "table.finish": "Finish table",
   "table.finish_bill_holds_money": "A bill on this table owes nothing but still holds money.",
@@ -2384,7 +2383,7 @@ export const en = {
   "meal_end.not_admitted":
     "This device's profile no longer lets you work on it, so it cannot print the bill for you.",
   "meal_end.unserved_no_mark":
-    "Choose Back to take off dishes the guests will not have. If a dish never arrives, refund its price from the receipt after payment.",
+    "Some dishes are not marked as served, so the bill was not printed. This device cannot mark dishes served.",
   "meal_end.unconfirmed": "Print the bill got no answer, so the bill may have been printed.",
   "meal_end.refused":
     "The bill was not printed and no ticket was issued. Nothing on the bill has changed.",
@@ -2393,7 +2392,7 @@ export const en = {
   "meal_end.cannot_file":
     "This bill's ticket cannot be filed with the tax agency as it stands, so no ticket was issued and nothing was printed. The same request would be refused again.",
   "meal_end.unserved_full_invoice":
-    "Refunding a dish on a full invoice that names the customer issues a corrective invoice. Choose Back to take off any dish that may not arrive before you print.",
+    "Some dishes are not marked as served, so the bill was not printed. Refunding a dish on a full invoice that names the customer issues a corrective invoice.",
   // The confirmation before closing a whole bill as a deferred payment.
   "deferred_close.title": "Defer payment",
   "deferred_close.bill": "Bill",
@@ -2785,8 +2784,7 @@ export const en = {
     "Some dishes on this bill are still on hold, so the bill cannot be reopened yet.",
   "split.unserved_no_mark":
     "Some dishes on this bill are not marked served, so it cannot be reopened yet. This device cannot mark dishes served.",
-  "split.unserved_stop":
-    "If they never came, choose Stop these dishes and reopen. A dish the kitchen started or finished stays on the bill, charged.",
+  "split.unserved_stop": "A dish the kitchen started or finished stays on the bill, charged.",
   "split.stop_unserved": "Stop these dishes and reopen",
   "split.unserved_dish_held": "{dish} — held",
   "split.unconfirmed": "Reopen bill got no answer, so it may have been done.",
@@ -3096,7 +3094,7 @@ export const es: Record<StringKey, string> = {
 
   "venue.time_zone_wait": "El servicio se está iniciando.",
   "venue.time_zone_confirm":
-    "El servicio está detenido hasta que se confirme la zona horaria del local. El panel la pide al iniciar sesión.",
+    "El servicio está detenido hasta que se confirme la zona horaria del local.",
   "venue.time_zone_restart":
     "La zona horaria se ha guardado. Espera al reinicio y vuelve a cargar.",
 
@@ -3776,7 +3774,8 @@ export const es: Record<StringKey, string> = {
   "invoice.identifier_type": "Tipo de identificador",
   "invoice.identifier_country": "País emisor",
   "invoice.document_number": "Número de documento",
-  "invoice.identifier_required": "La factura completa necesita un identificador.",
+  "invoice.identifier_required":
+    "La factura completa necesita un identificador. Introduce un NIF español o elige el tipo de documento y el país emisor e introduce su número.",
   "invoice.document_number_invalid":
     "Introduce el número tal como aparece en el documento, con un máximo de 20 caracteres.",
   "invoice.document_type_invalid":
@@ -5083,7 +5082,7 @@ export const es: Record<StringKey, string> = {
   "table.draft_save_failed": "Tu último cambio en un pedido no se ha guardado.",
   "table.draft_read_failed": "No se pudo cargar el pedido de esta mesa.",
   "table.reread_failed": "El pedido se actualizó, pero no se pudo volver a cargar la mesa.",
-  "table.split_updated_elsewhere": "Otra persona ha actualizado la mesa. Intenta Separar de nuevo.",
+  "table.split_updated_elsewhere": "Otra persona ha actualizado la mesa.",
   "dining.eat_in": "Para tomar aquí",
   "dining.takeaway": "Para llevar",
   "dining.label": "Para tomar aquí o para llevar",
@@ -5307,7 +5306,7 @@ export const es: Record<StringKey, string> = {
   "held.extra_not_offered":
     "Un extra de este pedido ya no se ofrece. Sigue en el pedido tal como se guardó hasta que guardes un cambio en la ventana de ese producto, lo que lo quita; mientras tanto, + no puede aumentar su cantidad. Si ya no se puede vender y no se ha enviado a la estación, no se podrá cobrar hasta que se quite.",
   "held.extra_blocks_raise":
-    "Aquí no se puede aumentar la cantidad de este producto: lleva un extra que ya no se ofrece. Para añadir más sin ese extra, abre el producto y cambia ahí la cantidad. Para dejar esta línea como está, añade el plato desde la carta: va en una línea aparte.",
+    "Aquí no se puede aumentar la cantidad de este producto: lleva un extra que ya no se ofrece.",
   "held.options_changed": "Un artículo tiene una nueva opción pendiente de elegir.",
   "held.stale": "Ese pedido ya no está disponible",
   "held.open_failed": "No se pudo abrir el pedido.",
@@ -5388,8 +5387,7 @@ export const es: Record<StringKey, string> = {
   "table.give_back": "Devolver {amount}",
   "table.keep_as_tip": "Dejar {amount} de propina",
   "table.finish_title": "Cerrar la {table}",
-  "table.finish_overpaid_question": "En la {bill} se han pagado {amount} de más.",
-  "table.finish_refund_only": "En la {bill} se han pagado {amount} de más.",
+  "table.finish_overpaid": "En la {bill} se han pagado {amount} de más.",
   "table.bill_overpaid": "{amount} de más",
   "table.finish": "Cerrar mesa",
   "table.finish_bill_holds_money":
@@ -5432,7 +5430,7 @@ export const es: Record<StringKey, string> = {
   "meal_end.not_admitted":
     "El perfil de este dispositivo ya no te permite trabajar en él, así que no puede imprimir la cuenta.",
   "meal_end.unserved_no_mark":
-    "Elige Atrás para quitar los platos que los clientes no vayan a tomar. Si un plato no llega, devuelve su importe desde el ticket después del cobro.",
+    "Algunos platos no están marcados como servidos, así que no se ha impreso la cuenta. Este dispositivo no puede marcar platos como servidos.",
   "meal_end.unconfirmed":
     "Imprimir la cuenta no obtuvo respuesta, así que puede que se haya impreso.",
   "meal_end.refused":
@@ -5443,7 +5441,7 @@ export const es: Record<StringKey, string> = {
   "meal_end.cannot_file":
     "El ticket de esta cuenta no se puede registrar en Hacienda tal como está, así que no se ha emitido ningún ticket y no se ha impreso nada. Se volvería a rechazar la misma solicitud.",
   "meal_end.unserved_full_invoice":
-    "Devolver el importe de un plato en una factura completa a nombre de un cliente emite una factura rectificativa. Elige Atrás para quitar los platos que puedan no llegar antes de imprimir.",
+    "Algunos platos no están marcados como servidos, así que no se ha impreso la cuenta. Devolver el importe de un plato en una factura completa a nombre de un cliente emite una factura rectificativa.",
   "deferred_close.title": "Aplazar el pago",
   "deferred_close.bill": "Cuenta",
   "deferred_close.invoice": "Factura",
@@ -5840,7 +5838,7 @@ export const es: Record<StringKey, string> = {
   "split.unserved_no_mark":
     "Algunos platos de esta cuenta no están marcados como servidos, así que aún no se puede reabrir. Este dispositivo no puede marcar platos como servidos.",
   "split.unserved_stop":
-    "Si no llegaron, pulsa Parar estos platos y reabrir. Un plato que la cocina empezó o terminó se queda en la cuenta y se cobra.",
+    "Un plato que la cocina empezó o terminó se queda en la cuenta y se cobra.",
   "split.stop_unserved": "Parar estos platos y reabrir",
   "split.unserved_dish_held": "{dish} — en espera",
   "split.unconfirmed": "Reabrir cuenta no obtuvo respuesta, así que puede que se haya hecho.",

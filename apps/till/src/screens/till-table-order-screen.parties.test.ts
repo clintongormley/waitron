@@ -726,8 +726,9 @@ describe("till-table-order-screen: Print the bill's outcome", () => {
 
     const block = warning(el)!;
     const alert = block.querySelector('[role="alert"]')!;
-    expect(alert.textContent).toContain(codeMessage("meal_end.unserved_dishes"));
-    expect(block.textContent).not.toContain(t("meal_end.unserved_no_mark"));
+    expect(block.querySelector(".print-explanation")!.textContent!.trim()).toBe(
+      codeMessage("meal_end.unserved_dishes"),
+    );
     expect(block.textContent).toContain(t("meal_end.unserved_heading"));
     const dishes = [...alert.querySelectorAll<HTMLElement>("[data-unserved-dish]")];
     expect(
@@ -788,8 +789,9 @@ describe("till-table-order-screen: Print the bill's outcome", () => {
 
     expect(warning(el)!.querySelector("[data-mark-served]")).toBeNull();
     expect(warning(el)!.querySelector("[data-print-anyway]")).not.toBeNull();
-    expect(warning(el)!.textContent).toContain(t("meal_end.unserved_no_mark"));
-    expect(warning(el)!.textContent).not.toContain(codeMessage("meal_end.unserved_dishes"));
+    expect(warning(el)!.querySelector(".print-explanation")!.textContent!.trim()).toBe(
+      t("meal_end.unserved_no_mark"),
+    );
   });
 
   it("offers no Mark served when the kitchen has none of the dishes", async () => {
@@ -799,8 +801,9 @@ describe("till-table-order-screen: Print the bill's outcome", () => {
     });
 
     expect(warning(el)!.querySelector("[data-mark-served]")).toBeNull();
-    expect(warning(el)!.textContent).toContain(t("meal_end.unserved_no_mark"));
-    expect(warning(el)!.textContent).not.toContain(codeMessage("meal_end.unserved_dishes"));
+    expect(warning(el)!.querySelector(".print-explanation")!.textContent!.trim()).toBe(
+      t("meal_end.unserved_no_mark"),
+    );
   });
 
   it("Print anyway sends end-meal for the bill with printAnyway", async () => {

@@ -900,23 +900,26 @@ describe("a refusal's own reads have a time limit", () => {
   });
 });
 
-describe("the sentence when party.out_of_date's table could not be read again (the owner's words, 2026-11-05)", () => {
+describe("the sentence when party.out_of_date's table could not be read again", () => {
   const WORDS = [
-    ["en", "The table was updated by somebody else. Try to Split again."],
-    ["es-ES", "Otra persona ha actualizado la mesa. Intenta Separar de nuevo."],
+    ["en", "The table was updated by somebody else."],
+    ["es-ES", "Otra persona ha actualizado la mesa."],
   ] as const;
 
-  it.each(WORDS)("in %s the foot says the owner's words", async (language, words) => {
-    const el = await billTwoTicked({
-      splitTable: vi.fn().mockRejectedValue({ code: "party.out_of_date" }),
-    });
-    setLocale(language);
-    api.getTablesState!.mockResolvedValue(atFloor(9));
-    api.getSplitSources!.mockReset().mockRejectedValue(lost());
-    await press(el, "[data-split-confirm]");
-    await flush(el);
-    expect(said(el)).toBe(words);
-  });
+  it.each(WORDS)(
+    "in %s the foot says only that somebody else updated the table",
+    async (language, words) => {
+      const el = await billTwoTicked({
+        splitTable: vi.fn().mockRejectedValue({ code: "party.out_of_date" }),
+      });
+      setLocale(language);
+      api.getTablesState!.mockResolvedValue(atFloor(9));
+      api.getSplitSources!.mockReset().mockRejectedValue(lost());
+      await press(el, "[data-split-confirm]");
+      await flush(el);
+      expect(said(el)).toBe(words);
+    },
+  );
 
   it.each(WORDS)(
     "in %s, with the table read again, the foot keeps party.changed's words",

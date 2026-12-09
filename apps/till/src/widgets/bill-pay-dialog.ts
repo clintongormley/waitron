@@ -229,8 +229,7 @@ export class TillBillPayDialog extends LitElement {
   /** The provider of this device's card reader, which a card is charged on; `none` takes a card on
    * a separate terminal, keyed by hand. */
   @property() cardReader: CardProvider = "none";
-  /** False on a device whose profile does not take cash: card is the only method, with a line
-   * saying where to take cash. */
+  /** False on a device whose profile does not take cash: card is the only method. */
   @property({ type: Boolean }) takesCash = true;
   /** The party's count, which Split equally starts from; null when there is none. */
   @property({ attribute: false }) receiptGuests: number | null = null;

@@ -166,8 +166,7 @@ export class TillTenderPay extends LitElement {
   @property() stage: "order" | "collect" = "order";
   @property() cardProvider: CardProvider = "none";
   @property({ type: Boolean }) tipsEnabled = false;
-  /** False on a device whose profile does not take cash: no Cash button, and a line saying where to
-   * take it. */
+  /** False on a device whose profile does not take cash: no Cash button. */
   @property({ type: Boolean }) takesCash = true;
   @property({ type: Boolean }) takesManualCard = false;
   @property({ attribute: false }) cardOutcome?: CardOutcome;

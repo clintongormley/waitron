@@ -1,5 +1,5 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
+import { decimal, formatMoney } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
@@ -117,15 +117,14 @@ export function finishOverpaidBlocks(
     const refund = payments.length > 0;
     const tip =
       options.tipsEnabled && balance !== undefined ? keptAsTip(balance, excess) : undefined;
-    const tipCoversExcess = tip !== undefined && compareDecimal(tip, decimal(excess)) === 0;
     const label = billNumberLabel(bill);
     return [
       {
         billId: id,
-        sentence: fill(
-          t(tipCoversExcess ? "table.finish_overpaid_question" : "table.finish_refund_only"),
-          { bill: label, amount: formatMoney(decimal(excess), currentLocale()) },
-        ),
+        sentence: fill(t("table.finish_overpaid"), {
+          bill: label,
+          amount: formatMoney(decimal(excess), currentLocale()),
+        }),
         excess,
         status: balance === undefined ? "" : waiting || overpaidChoiceReason(balance, payments),
         waiting: waiting !== "",

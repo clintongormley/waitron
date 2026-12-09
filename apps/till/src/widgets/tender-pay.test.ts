@@ -873,7 +873,7 @@ describe("till-tender-pay", () => {
   });
 
   it.each(["order", "collect"] as const)(
-    "offers no cash at the %s stage on a device that does not take cash, and says to take it at a till",
+    "offers no cash at the %s stage on a device that does not take cash, and says the device takes no cash",
     async (stage) => {
       const store = new WorkingOrderStore();
       store.addProduct(coffee, "2");
@@ -889,7 +889,7 @@ describe("till-tender-pay", () => {
     },
   );
 
-  it("offers cash by default, with no line about taking it at a till", async () => {
+  it("offers cash by default, with no line saying the device takes no cash", async () => {
     const store = new WorkingOrderStore();
     store.addProduct(coffee, "2");
     const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });

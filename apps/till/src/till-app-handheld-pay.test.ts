@@ -5260,14 +5260,16 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     expect(inDialog(el, "[data-pay-card-ask]")).toBeNull();
   });
 
-  it("warns and reads the bill again every 5 seconds", async () => {
+  it("warns, sending staff nowhere else, and reads the bill again every 5 seconds", async () => {
     const { el, reads } = await pendingShare();
 
     expect(text(inDialog(el, "[data-pay-uncertain-title]"))).toBe(t("bill_pay.uncertain_title"));
     expect(text(inDialog(el, "[data-pay-taken]"))).toBe(
       t("bill_pay.uncertain").replace("{amount}", money("40.00")),
     );
-    expect(inDialog(el, "[data-pay-pending-manager]")).toBeNull();
+    expect(text(inDialog(el, "[data-pay-uncertain]"))).toBe(
+      `${t("bill_pay.uncertain_title")} ${t("bill_pay.uncertain").replace("{amount}", money("40.00"))}`,
+    );
     expect(reads()).toBe(0);
     await tick(el);
     expect(reads()).toBe(1);

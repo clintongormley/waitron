@@ -7572,7 +7572,7 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.card_unreachable"));
   });
 
-  it("shows a card still at the reader as in progress, its amount held on the bill, and where a manager clears it", async () => {
+  it("shows a card still at the reader as in progress with its amount held on the bill, prints no slip, and reads the bill again", async () => {
     const getTabLines = vi.fn().mockResolvedValue({ lines: bill120, revision: 0 });
     const readsAtTake: number[] = [];
     const takeBillPayment = vi.fn(async () => {
