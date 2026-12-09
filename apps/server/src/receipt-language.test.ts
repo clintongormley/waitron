@@ -82,6 +82,7 @@ import {
   deviceRequestCfg,
   sessionCookieForTest,
 } from "./testing/session-device.js";
+import { withoutRefundNeeds } from "./testing/refund-advice.js";
 import "./errors.js";
 
 const suite = useVenueDb({
@@ -2530,7 +2531,7 @@ describe("a sale files in the receipt language saved on its order", () => {
         });
 
         expect(retry.status).toBe(200);
-        expect(retry.json).toEqual(first.json);
+        expect(retry.json).toEqual(withoutRefundNeeds(first.json));
         expect(await orderRow(venue, id)).toEqual(settled);
         expect(settled?.receiptLocale).toBe("es-ES");
         expect(saleCount(venue, id)).toBe(1);

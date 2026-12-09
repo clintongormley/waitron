@@ -40,6 +40,7 @@ import { send } from "./testing/bill-venue.js";
 import { confineTo } from "./testing/session-holding.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
+import { withoutRefundNeeds } from "./testing/refund-advice.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { parkOrder } from "./working-order-open.js";
 import { saveHeldOrderIn, updateHeldOrder } from "./working-order-held-write.js";
@@ -1202,9 +1203,9 @@ it("pays a counter basket changing a Burger with 2.00 off to a Half burger when 
     status: 200,
     json: { outcome: "received" },
   });
-  expect(again).toEqual(paid);
-  expect(reordered).toEqual(paid);
-  expect(respelled).toEqual(paid);
+  expect(again).toEqual(withoutRefundNeeds(paid));
+  expect(reordered).toEqual(withoutRefundNeeds(paid));
+  expect(respelled).toEqual(withoutRefundNeeds(paid));
   expect(
     await inTx(venue, (tx) =>
       tx.select().from(billPayments).where(eq(billPayments.workingOrderId, billId)),
@@ -2102,8 +2103,10 @@ it("answers a recorded counter payment's retry as the same payment after its app
     });
     await setManagerPin("8294");
     try {
-      expect(await postPayment(counter.billId, paying)).toEqual(paid);
-      expect(await postPayment(counter.billId, lowering(counter))).toEqual(paid);
+      expect(await postPayment(counter.billId, paying)).toEqual(withoutRefundNeeds(paid));
+      expect(await postPayment(counter.billId, lowering(counter))).toEqual(
+        withoutRefundNeeds(paid),
+      );
       expect(await paymentsOf(counter.billId)).toHaveLength(1);
 
       const other = await payCounterAsHalf();
@@ -2134,7 +2137,7 @@ it("answers a recorded counter payment's retry with a wrong discount-approver PI
     });
     for (let i = 0; i < 4; i++) {
       const again = await postPayment(counter.billId, lowering(counter, managerSignsIn("9999")));
-      expect(again).toEqual(paid);
+      expect(again).toEqual(withoutRefundNeeds(paid));
     }
     expect(await paymentsOf(counter.billId)).toHaveLength(1);
 

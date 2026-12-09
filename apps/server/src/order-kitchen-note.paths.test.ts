@@ -1,6 +1,7 @@
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { sessionCookieForTest } from "./testing/session-device.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { withoutRefundNeeds } from "./testing/refund-advice.js";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
@@ -172,7 +173,7 @@ describe("initial kitchen notes on ordering paths", () => {
     expect(result).toMatchObject({ outcome: "received", invoice: { total: "12.00" } });
     expect(await note(id)).toMatchObject({ note: "All together before the train", revision: 1 });
     await inTx(v, (tx) => writeKitchenNote(tx, { workingOrderId: id }, 1, "Later update"));
-    expect(await pay()).toEqual(result);
+    expect(await pay()).toEqual(withoutRefundNeeds(result));
     expect(await note(id)).toMatchObject({ note: "Later update", revision: 2 });
   });
 

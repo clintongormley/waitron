@@ -40,6 +40,7 @@ import {
 import { SESSION_COOKIE } from "./till-session.js";
 import "./errors.js";
 import { splitBill } from "./testing/bill-action-fixture.js";
+import { withoutRefundNeeds } from "./testing/refund-advice.js";
 
 // The HTTP layer of the draft routes: body parsing, the operator taken from the session, the draft
 // scoped to the party in the path, and the status each refusal maps to. What the commands do is
@@ -1222,7 +1223,7 @@ describe("POST /api/parties/:id/drafts/:did/submit", () => {
       }
       const paid = await payCash();
       expect(paid.json).toMatchObject({ outcome: "received", invoice: { total: "30.00" } });
-      expect(await payCash()).toEqual(paid);
+      expect(await payCash()).toEqual(withoutRefundNeeds(paid));
       const sent = { sentAt: expect.any(String), ticket: expect.any(String) };
       expect(savedLines().map(({ sentAt, ticket }) => ({ sentAt, ticket }))).toEqual([sent, sent]);
       expect(venue.db.all(sql`select state from parties where id = ${party.partyId}`)).toEqual([

@@ -79,6 +79,7 @@ import {
   sendAsTill as rawSendAsTill,
   SIGNED_IN_TILL_LOCALE,
 } from "./testing/signed-in-till.js";
+import { withoutRefundNeeds } from "./testing/refund-advice.js";
 import type { TradingContext } from "./trading-context.js";
 
 registerModulePermissions(VENUE_SERVICE_PERMISSIONS);
@@ -1705,7 +1706,7 @@ describe("a dish whose period ended earlier today", () => {
         const taken = await footprint();
         expect(taken.sales).toBe(before.sales + 1);
         expect(taken.records).toBeGreaterThan(before.records);
-        expect(await pay(v, id, tender)).toEqual(first);
+        expect(await pay(v, id, tender)).toEqual(withoutRefundNeeds(first));
         expect(await footprint()).toEqual(taken);
       },
     );

@@ -29,6 +29,7 @@ import { exportConfigurationTables } from "@waitron/provisioning";
 import { seedFinishedDrawer } from "./testing/drawer-history-fixture.js";
 import { ALL_MODULES } from "./modules.js";
 import { zonePaymentVenue } from "./testing/zone-payment-venue.js";
+import { withoutRefundNeeds } from "./testing/refund-advice.js";
 import { takeBillPayment } from "./bill-payments.js";
 import { takeReaderBillPayment } from "./bill-reader-payment.js";
 import { TradingAdmission } from "./trading-admission.js";
@@ -186,7 +187,9 @@ it.each(["cash", "reader"] as const)(
     });
     const deps = { ...v.deps, admission, clock: { ...v.clock, now } };
     await breakCurrentZone();
-    await expect(take(deps, v.cfg, id, request, v.operator)).resolves.toEqual(original);
+    await expect(take(deps, v.cfg, id, request, v.operator)).resolves.toEqual(
+      withoutRefundNeeds(original),
+    );
     await expect(
       take(deps, v.cfg, id, request, { ...v.operator, sessionId: randomUUID() }),
     ).rejects.toMatchObject({ code: "session.required" });
