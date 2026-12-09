@@ -106,8 +106,10 @@ describe("the guest's custom amount", () => {
     expect(customGuestTip(null, "80.00")).toBeNull();
   });
 
-  it("sets no upper limit: €1,000,000.00 on a €73.20 bill tips €999,926.80", () => {
+  it("takes any total the till's amount field holds, nine whole digits, and none longer", () => {
     expect(customGuestTip("73.20", "1000000.00")).toEqual({ tip: "999926.80" });
+    expect(customGuestTip("73.20", "999999999.99")).toEqual({ tip: "999999926.79" });
+    expect(customGuestTip("73.20", "1000000000.00")).toBeNull();
   });
 
   it("calls a typed amount short only when it is an amount below a known bill", () => {
