@@ -536,9 +536,9 @@ respuestas lo quitan de la cuenta.
 no se cobra** pregunta **¿Por qué?** y necesita un motivo. **Empezado, se cobra** pregunta **¿Por
 qué? (opcional)**: toca un motivo, o **Sin motivo** al final de la lista. Un motivo que necesita una
 nota pasa a **Añade unas palabras**: escríbelas y envíalas con el botón. Cualquier otro motivo envía la
-cancelación con un toque. Quitar el cobro de un plato empezado puede requerir el PIN de alguien
-con **Aprobar descuentos**. Si la hoja se detiene y muestra el total de la
-cuenta antes y después, pulsa el botón para enviar la cancelación.
+cancelación con un toque. Si la hoja se detiene y muestra el total de la cuenta antes y después,
+pulsa el botón para enviar la cancelación. Quitar el cobro de un plato empezado puede requerir el
+PIN de alguien con **Aprobar descuentos**.
 
 **Atrás**, con el nombre del plato, vuelve a la hoja **Más** (⋮) del plato; desde **¿Por qué?**
 vuelve a las respuestas. Esc o un toque fuera de la hoja la cierra y deja el plato como estaba.
