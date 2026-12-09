@@ -11016,6 +11016,8 @@ export class TillApp extends LitElement {
       release();
     };
     const card = asked.pay.method === "card";
+    // A mark Pay left keeps its submission id, and with it Pay's offer of only Charge.
+    const markUnknown = () => this.#unknownCardOutcome.set(key, this.#unknownCardOutcome.get(key));
     const stripeReader = this.#cardReader() === "stripe_terminal";
     const readerStop: BillReaderStop | undefined =
       asked.card?.entry === "reader" && this.#canStopReaderPayment()
@@ -11037,7 +11039,7 @@ export class TillApp extends LitElement {
             },
           ),
         );
-        if (card && result.outcome === "timeout") this.#unknownCardOutcome.set(key, undefined);
+        if (card && result.outcome === "timeout") markUnknown();
         const stopOutcome =
           result.payment.state === "failed" && NOT_CHARGED_OUTCOMES.has(result.outcome)
             ? await readerStop?.answer
@@ -11052,8 +11054,7 @@ export class TillApp extends LitElement {
         const notChecked =
           (keyed.request.submissionId === previous?.request.submissionId || noAnswer) &&
           READER_REFUSED_BEFORE_LOOKUP.has((error as { code?: unknown } | null)?.code);
-        if (card && (noAnswer || previous?.unconfirmed === true))
-          this.#unknownCardOutcome.set(key, undefined);
+        if (card && (noAnswer || previous?.unconfirmed === true)) markUnknown();
         settle(error);
         await this.#onBillPayRefused(
           open.id,
@@ -11203,7 +11204,10 @@ export class TillApp extends LitElement {
     const now = this.#billPayingNow(open.id);
     if (now !== null) this.billPaying = movedToBill(now, reopened);
     if (this.#unknownCardOutcome.has(open.billId))
-      this.#unknownCardOutcome.set(reopened.workingOrderId, undefined);
+      this.#unknownCardOutcome.set(
+        reopened.workingOrderId,
+        this.#unknownCardOutcome.get(open.billId),
+      );
     if (this.#hasLeftOrder(open.billId, open.visit)) return;
     if (!(await this.#switchToBill(reopened.workingOrderId))) return;
     this.billBalance = reopened;
