@@ -6,6 +6,7 @@ import type { WtAmountBlock, WtButton, WtTopBar } from "@waitron/ui";
 import {
   cleanupWidgets,
   focusThroughTurns,
+  linesOf,
   loadPhoneFont,
   measured,
   mountWidget,
@@ -601,19 +602,25 @@ describe("till-paid-screen", () => {
   });
 
   it.each([
-    ["en", (): string => "No slip sent: this card reader is set to print its own"],
+    ["en", (): string => "The card reader prints the slip"],
     ["es", (): string => t("payment_slip.reader_prints")],
   ] as const)(
-    "in %s, says no slip was sent when the box answers that the reader is set to print its own",
+    "in %s, says the reader prints the slip, on one line of a 390 px phone, when the box answers that the reader is set to print its own",
     async (locale, words) => {
+      await pageAt(390, 844);
+      onTestFinished(resetPage);
       setLocale(locale);
       const slip: PaymentSlipAction = { print: () => {} };
       const el = await mount({ slip });
+      await inPhoneFont(el);
       slipButton(el)!.focus();
       el.slip = { ...slip, state: "reader" };
       await el.updateComplete;
       await measured();
       const line = root(el).querySelector<HTMLElement>("[data-payment-slip-reader]")!;
+      const drawn = document.createRange();
+      drawn.selectNodeContents(line);
+      expect(linesOf(drawn)).toBe(1);
       expect(slipButton(el)).toBeNull();
       expect(root(el).querySelector("[data-payment-slip-queued]")).toBeNull();
       expect([text(line), line.getAttribute("role"), getComputedStyle(line).color]).toEqual([

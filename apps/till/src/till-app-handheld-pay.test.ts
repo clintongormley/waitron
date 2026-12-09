@@ -1898,7 +1898,7 @@ describe("a presented bill on a handheld", () => {
     },
   );
 
-  it("says no slip was sent on the receipt choice when the box answers that the reader is set to print its own", async () => {
+  it("says the reader prints the slip on the receipt choice when the box answers that the reader is set to print its own", async () => {
     const reader = roleOf("card_terminal", SECOND_READER, [SECOND_READER]);
     reader.resolved = { ...reader.resolved!, printsOwnSlipAutomatically: false };
     const { el } = await openPresented({
@@ -1924,7 +1924,7 @@ describe("a presented bill on a handheld", () => {
     expect(choice.querySelector("[data-print-payment-slip]")).toBeNull();
   });
 
-  it("says no slip was sent in the Pay window's payment-taken block when the box answers that the reader is set to print its own", async () => {
+  it("says the reader prints the slip in the Pay window's payment-taken block when the box answers that the reader is set to print its own", async () => {
     const balance = balanceOf({ status: "placed", received: "110.00", outstanding: "10.00" });
     const { el } = await openPresented({
       getDeviceEquipment: vi.fn().mockResolvedValue({

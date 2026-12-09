@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
+  linesOf,
   loadPhoneFont,
   measured,
   mountWidget,
@@ -1886,19 +1887,31 @@ describe("Print payment slip", () => {
   });
 
   it.each([
-    ["en", (): string => "No slip sent: this card reader is set to print its own"],
+    ["en", (): string => "The card reader prints the slip"],
     ["es", (): string => t("payment_slip.reader_prints")],
   ] as const)(
-    "in %s, says no slip was sent when the box answers that the reader is set to print its own",
+    "in %s, says the reader prints the slip, on one line of a 390 px phone, when the box answers that the reader is set to print its own",
     async (locale, words) => {
+      await pageAt(390, 844);
+      const face = await loadPhoneFont();
+      onTestFinished(async () => {
+        document.fonts.delete(face);
+        await resetPage();
+      });
       setLocale(locale);
       const slip: PaymentSlipAction = { print: () => {} };
       const el = await mountWithSlip(slip);
+      el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
       el.shadowRoot!.querySelector<HTMLElement>("[data-print-payment-slip]")!.focus();
       el.paymentSlip = { ...slip, state: "reader" };
       await el.updateComplete;
       await measured();
       const line = el.shadowRoot!.querySelector<HTMLElement>("[data-payment-slip-reader]")!;
+      placeGlyphsFractionally(el.shadowRoot!);
+      await measured();
+      const drawn = document.createRange();
+      drawn.selectNodeContents(line);
+      expect([getComputedStyle(line).fontFamily, linesOf(drawn)]).toEqual([PHONE_FONT, 1]);
       expect(el.shadowRoot!.querySelector("[data-print-payment-slip]")).toBeNull();
       expect(el.shadowRoot!.querySelector("[data-payment-slip-queued]")).toBeNull();
       expect([

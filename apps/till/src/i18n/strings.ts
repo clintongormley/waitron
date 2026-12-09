@@ -2176,7 +2176,7 @@ export const en = {
   "receipt.error": "Could not print the receipt.",
   "payment_slip.request": "Print payment slip",
   "payment_slip.queued": "Slip sent to the printer",
-  "payment_slip.reader_prints": "No slip sent: this card reader is set to print its own",
+  "payment_slip.reader_prints": "The card reader prints the slip",
   "payment_slip.capture_failed": "Payment received, but the payment slip could not print.",
   "payment_slip.print_failed": "The payment slip could not print.",
   "drawer_entry.title": "Cash in or out",
@@ -5228,8 +5228,7 @@ export const es: Record<StringKey, string> = {
   "receipt.error": "No se ha podido imprimir el ticket.",
   "payment_slip.request": "Imprimir justificante de pago",
   "payment_slip.queued": "Justificante enviado a la impresora",
-  "payment_slip.reader_prints":
-    "Justificante no enviado: este lector está configurado para imprimir el suyo",
+  "payment_slip.reader_prints": "El lector imprime el justificante",
   "payment_slip.capture_failed": "Pago recibido, pero no se pudo imprimir el justificante de pago.",
   "payment_slip.print_failed": "No se pudo imprimir el justificante de pago.",
   "drawer_entry.title": "Entrada o salida de efectivo",
