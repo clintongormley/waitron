@@ -17,7 +17,16 @@ import { stagedLocaleLabels } from "@waitron/ui/src/i18n/language-chooser.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { guestBillView, type GuestBillSource, type GuestBillView } from "../state/guest-bill.js";
-import { cleanupWidgets, measured, mountWidget, pageAt, resetPage } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  loadPhoneFont,
+  measured,
+  mountWidget,
+  pageAt,
+  PHONE_FONT,
+  resetPage,
+  textRects,
+} from "./test-helpers.js";
 import "./guest-bill.js";
 import type { TillGuestBill } from "./guest-bill.js";
 
@@ -1193,6 +1202,44 @@ describe("till-guest-bill on a sideways phone", () => {
         await type("0");
         expect(field.error).toBe("");
         expect([keys(), rowTop()]).toEqual([validKeys, validRow]);
+      });
+    }
+  }
+
+  for (const [width, height] of [
+    [844, 390],
+    [740, 360],
+    [640, 360],
+    [667, 375],
+  ] as const) {
+    for (const language of ["en-GB", "es-ES", "ca-ES"]) {
+      it(`keeps every key of the custom amount above the foot, however many lines the foot takes, with a phone's font at ${width}×${height} in ${language}`, async () => {
+        const face = await loadPhoneFont();
+        onTestFinished(() => void document.fonts.delete(face));
+        const el = await mountAt(width, height, view({ language, total: "73.20" }));
+        el.style.setProperty("--wt-font-family", PHONE_FONT);
+        await toCustomStep(el);
+        if (language === "en-GB" && width === 640) {
+          const done = root(el).querySelector("[data-guest-tip-done]")!;
+          const lines = new Set(textRects(done).map((rect) => Math.round(rect.top)));
+          expect(lines.size).toBe(2);
+        }
+        const pad = root(el).querySelector("till-numeric-pad")!.shadowRoot!;
+        const fits = () => {
+          expect(body(el).scrollTop).toBe(0);
+          expect(body(el).scrollHeight).toBeLessThanOrEqual(body(el).clientHeight);
+          expect(
+            pad.querySelector('[data-key="0"]')!.getBoundingClientRect().bottom,
+          ).toBeLessThanOrEqual(footBar(el).getBoundingClientRect().top);
+        };
+        fits();
+        pad.querySelector<HTMLElement>('[data-key="5"]')!.click();
+        await el.updateComplete;
+        await measured();
+        expect(root(el).querySelector("wt-price-input")!.error).toBe(
+          guestBillLabelsFor(language).customShort,
+        );
+        fits();
       });
     }
   }

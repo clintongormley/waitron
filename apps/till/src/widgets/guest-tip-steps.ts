@@ -76,8 +76,11 @@ export const guestTipStyles = css`
   /* Bill over Tip under the field, in its column, in every language; a figure too long for its
      line wraps to the line's end. */
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+    /* No space above the field and keys: with it, a foot whose label wraps to two lines covers the
+       last row of keys at 640×360. */
     .custom-entry {
       grid-template-rows: auto 1fr;
+      padding-block-start: 0;
     }
     .custom .custom-entry wt-price-input {
       margin-block-start: 0;
