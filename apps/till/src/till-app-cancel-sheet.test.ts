@@ -294,6 +294,44 @@ describe("a table's sent dish cancels in a step sheet", () => {
     },
   );
 
+  it("ends the dish's ⋮ sheet and every Cancel step left of the order column's dividing line at 1280 × 800", async () => {
+    await page.viewport(1280, 800);
+    const reasons = ["Entry error", "Sold out", "Guest changed", "Not served", "Other"].map(
+      (name, i) => ({ ...cancelReason, id: `reason-${i}`, name }),
+    );
+    const el = await tableWithSentWine({
+      listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
+    });
+    const column = el
+      .shadowRoot!.querySelector("till-table-order-screen")!
+      .shadowRoot!.querySelector("[data-draft-pane]")!;
+    const expectLeftOfLine = async (step: string, panel: Element) => {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const box = panel.getBoundingClientRect();
+      const line = column.getBoundingClientRect().left;
+      expect(box.width, step).toBeGreaterThan(0);
+      expect(box.right, `${step}: ${JSON.stringify({ box, line })}`).toBeLessThanOrEqual(line);
+    };
+    const more = (await openSentDetails(panelOf(el), "line-1")) as WtRowActions;
+    await expectLeftOfLine(
+      "menu",
+      more.shadowRoot!.querySelector("wt-step-sheet")!.shadowRoot!.querySelector(".sheet")!,
+    );
+    await userEvent.click(
+      panelOf(el).shadowRoot!.querySelector<HTMLElement>("li[data-open] [data-sent-line-void]")!,
+    );
+    await expect.poll(() => cancelSheet(el)).not.toBeNull();
+    await cancelSheet(el)!.updateComplete;
+    const panel = stepSheet(el).shadowRoot!.querySelector(".sheet")!;
+    await expectLeftOfLine("answers", panel);
+    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+    await expect
+      .poll(() => cancelSheet(el)!.shadowRoot!.querySelectorAll("[data-reason]").length)
+      .toBe(5);
+    await expectLeftOfLine("why", panel);
+  });
+
   // line-3 is a middle row, line-9 a low row whose every step would also fit above it.
   it.each(["line-3", "line-9"])(
     "opens the ⋮ sheet and every Cancel step of %s to its left, at one left edge, at 1280 × 800",
