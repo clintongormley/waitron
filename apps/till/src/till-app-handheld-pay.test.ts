@@ -915,6 +915,40 @@ describe("till-app: paying a table from a handheld", () => {
     expect(JSON.stringify(takeBillPayment.mock.calls)).not.toContain("Terrace terminal");
   });
 
+  it("a refused card machine send does not name its machine on a later cash confirmation", async () => {
+    const takeBillPayment = vi.fn().mockRejectedValue({ code: "probe.refused", status: 409 });
+    const previewBillPayment = vi.fn(async (_id: string, request: BillPaymentAsk) =>
+      request.method === "cash" ? cash("40.00", "10.00") : wholeCard,
+    );
+    const { el } = await mountApp(
+      onPhone(
+        { takeBillPayment, previewBillPayment },
+        {
+          otherCardMachines: [
+            { id: "terrace", name: "Terrace terminal", paysInto: "other" },
+            { id: "bar", name: "Bar terminal", paysInto: "other" },
+          ],
+        },
+      ),
+    );
+    await pressPaySheet(el, await openPhoneTable(el));
+    await press(el, "[data-quiet-pay-manual]");
+    emit(inDialog(el, "wt-combobox")!, "wt-change", { value: "terrace" });
+    await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
+    await press(el, "[data-pay-continue]");
+    await expect.poll(() => takeBillPayment.mock.calls.length).toBe(1);
+    await expect.poll(() => dialog(el)?.busy).toBe(false);
+    await press(el, "[data-other-card-declined]");
+    await choosePayWay(el, "share");
+    await splitAmong(el, 3);
+    await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
+    await type(el, "tendered", "50");
+    await press(el, "[data-pay-continue]");
+    await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+    expect(dialog(el)!.confirmationLocked).toBe(false);
+    expect(inDialog(el, "[data-outside-card-details]")).toBeNull();
+  });
+
   it("browser Back from Other card machine returns to the same share", async () => {
     const { el } = await mountApp(
       onPhone({
