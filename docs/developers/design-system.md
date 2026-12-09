@@ -792,6 +792,8 @@ checks the destination, handles refusals and closes the sheet.
 `wt-row-actions` draws its bottom sheets through `wt-step-sheet`; use `bottom-sheet` on it for the
 till's menu sheet, a panel above `--wt-menu-sheet-panel-breakpoint`. A `wt-step-sheet`'s `floor` and
 `clear` elements are placed again when they change size or are replaced, not when they only move.
+Set `--wt-step-sheet-panel-top` to a window y, such as the top of the column the sheet is beside, to
+keep a `wt-step-sheet`'s wide panel's top a gap below it; the till's `orderSheetPlacement` sets it.
 Use `menuSheetBackStyles` for a Back button you put in the rows so it lines up with a step's Back.
 Change the space under the last row on the `rows` part, not the `sheet` part. A sheet without
 `sheet-heading` takes its name from `sheet-label`, or from the trigger's `label`. To stop the sheet

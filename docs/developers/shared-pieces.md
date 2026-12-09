@@ -77,7 +77,8 @@ see [Primitives](design-system.md#primitives).
 - `invoicePreviewPages` draws invoice page images in order. **Invoices** fits the pages inside its window and sizes receipt images by their print area. **Printers** keeps the print scale and lets you pan on a narrow screen. [Source](../../apps/dashboard/src/widgets/invoice-preview-pages.ts)
 - `wt-sheet` gives a sheet its heading, handle and content area. See **Tables** below **Table 4** and **Till menu**.
 - `wt-step-sheet` gives a till sheet a heading, a back action and a swipe to dismiss. The copied-bill
-  question uses its modal mode. Select **Step sheet** in the workbench to see **Why?**.
+  question uses its modal mode. Beside an order column, its wide panel stays below the column's top.
+  Select **Step sheet** in the workbench to see **Why?**.
 - `floorMoveTargets` and `floorMoveConfirm` give the till’s delivery and booking moves the same table
   tiles and confirmation layout inside `wt-step-sheet`. Supply the picker’s empty state and table
   renderer. The booking move shows a destination’s next booking in the tile’s hint.

@@ -5021,6 +5021,35 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
     }
   });
 
+  it("keeps a dish's Discount… panel below the screen's top band at 1280 × 800, however many reasons it lists", async () => {
+    await page.viewport(1280, 800);
+    try {
+      const reasons = Array.from({ length: 12 }, (_, i) => ({
+        ...complaint,
+        id: `r-${i}`,
+        name: `Reason ${i}`,
+      }));
+      const { el } = await opened('[data-comp-line="0"]', {
+        getTill: vi.fn().mockResolvedValue({ ...till, onboardingIntent: "demo" }),
+        listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
+      });
+      const band = el.shadowRoot!.querySelector("[data-test=mode-indicator]")!;
+      const step = sheet(el)!.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!;
+      await expect
+        .poll(() => sheet(el)!.shadowRoot!.querySelectorAll("[data-reason]").length)
+        .toBe(12);
+      await frames();
+      expect(step.hasAttribute("data-sheet-panel")).toBe(true);
+      const box = step.shadowRoot!.querySelector(".sheet")!.getBoundingClientRect();
+      const column = counter(el).shadowRoot!.querySelector(".basket-cell")!.getBoundingClientRect();
+      const where = JSON.stringify({ box, column, band: band.getBoundingClientRect() });
+      expect(column.top, where).toBeGreaterThanOrEqual(band.getBoundingClientRect().bottom);
+      expect(box.top, where).toBeGreaterThanOrEqual(column.top);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
   it("anchors on the Discount… of a saved dish not yet sent, which has no Cancel", async () => {
     const { el, opener } = await opened('[data-comp-line="1"]');
     expect(inBasket(el, '[data-cancel-line="1"]')).toBeNull();

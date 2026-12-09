@@ -87,6 +87,10 @@ export class WtStepSheet extends LitElement {
       :host([data-sheet-panel]) [popover]:is(:popover-open, .\\:popover-open) {
         place-items: center;
       }
+      /* The panel's placement reads this padding as the highest its top may go, less a gap. */
+      :host([data-sheet-panel]) [popover] {
+        padding-block-start: max(var(--wt-keyboard-top), var(--wt-step-sheet-panel-top, 0px));
+      }
       /* The menu it continues still dims the page. */
       :host([data-over-menu]) [popover] {
         background: transparent;
