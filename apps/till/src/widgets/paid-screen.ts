@@ -203,6 +203,14 @@ export class TillPaidScreen extends LitElement {
           margin-block-start: 0;
         }
 
+        :host([data-items-paid]:not([data-counter-paid])) .large-success-mark {
+          margin-block-start: var(--wt-space-1);
+        }
+
+        :host([data-items-paid]:not([data-counter-paid])) slot:not(.given) + wt-amount-block {
+          padding-block-start: var(--wt-space-2);
+        }
+
         wt-foot-button-bar wt-button {
           flex: 1 1 0;
         }

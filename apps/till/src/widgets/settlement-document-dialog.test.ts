@@ -1494,13 +1494,13 @@ async function mountItemsPaidSideways(
 }
 
 it.each([
-  ["en", "offered", "row"],
-  ["en", "sent", "row"],
-  ["es", "offered", "text"],
-  ["es", "sent", "text"],
+  ["en", "offered"],
+  ["en", "sent"],
+  ["es", "offered"],
+  ["es", "sent"],
 ] as const)(
-  "on a phone on its side in %s, Items Paid keeps the %s slip a 44 px tap under the receipt line and the first still-owed %s whole above the foot",
-  async (locale, state, whole) => {
+  "on a phone on its side in %s, Items Paid keeps the %s slip a 44 px tap under the receipt line and the first still-owed row whole above the foot",
+  async (locale, state) => {
     const { slip, row, receipt, foot, scrolled, font, tappedAtFoot } = await mountItemsPaidSideways(
       locale,
       state,
@@ -1521,10 +1521,7 @@ it.each([
       font,
       scrolled,
       rowTextShown: rowText.every((box) => box.width > 0),
-      wholeAboveFoot:
-        (whole === "row"
-          ? row.getBoundingClientRect().bottom
-          : Math.max(...rowText.map((box) => box.bottom))) <= foot.top,
+      wholeAboveFoot: row.getBoundingClientRect().bottom <= foot.top,
       tap: tap.height,
       underReceipt: tap.top >= textBox(receipt).bottom,
       tapReachesSlip: tappedAtFoot() === slip,
