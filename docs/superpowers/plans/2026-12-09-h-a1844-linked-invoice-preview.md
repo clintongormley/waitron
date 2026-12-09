@@ -21,11 +21,13 @@ with the table's `row-refusal` slot for the red notice. Reuse the localized Invo
 1. In `tax-office-screen.test.ts`, extend the saved-link, late-reply, row keyboard and retry cases.
    Prove an off-page invoice opens over the regular paginated list with no PDF download, and
    Close clears a pasted link, including uppercase IDs. Cover Back and Forward, retained pages
-   and focus, and a pending search when opening from a row. Check malformed IDs and missing replies
-   clear the item and expose the dismissible notice. Keep the retry case for a failed read.
+   and focus, and pending search and incomplete dates when opening from a row. Check malformed IDs
+   and missing replies clear the item and expose the dismissible notice. Keep retry assertions for
+   a recoverable read failure and give the preview row fixtures valid IDs.
 2. In `tax-office-screen.ts`, key list reads by filters. Row clicks commit a pending search and
-   preserve an incomplete date, following Orders. Push the invoice with the displayed issue dates
-   through `DialogEntryHistory.writeStep`; keep the current filters on a plain click. Row links
+   preserve an incomplete date on invoice-only navigation, following Orders. Push the invoice with
+   the displayed issue dates through `DialogEntryHistory.writeStep` with `start: true`. Keep the
+   current filters on a plain click. Row links
    for new tabs keep the issued date range. Use the original address word for Close. Let history
    restore the list on Back and reopen on Forward. Ignore a close report after the address changed.
 3. In `invoice-preview-dialog.ts`, open the existing preview GET directly with the addressed ID.
