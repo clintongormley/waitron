@@ -199,7 +199,7 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     });
   });
 
-  it("names itself by the guest's step: Leave a tip on step 2, the bill's heading again on Back", async () => {
+  it("names itself by the guest's step: Leave a tip on step 2, the custom amount's heading on step 3, each step before it again on Back", async () => {
     const el = await mount(true, { guestBill, tipsEnabled: true });
     await settle(el);
     const press = async (selector: string) => {
@@ -214,6 +214,10 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
 
     await press("[data-guest-leave-tip]");
     expect(name()).toBe("Leave a tip");
+    await press("[data-guest-custom]");
+    expect(name()).toBe("How much would you like to pay?");
+    await press("[data-guest-custom-back]");
+    expect(name()).toBe("Leave a tip");
     await press("[data-guest-tip-back]");
     expect(name()).toBe("Here is your bill");
     await press("[data-guest-leave-tip]");
@@ -227,7 +231,7 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
   it("keeps the tip's step in Pay's history: entered on Leave a tip?, left by Back, retired by Done, a withdrawn tip or a withdrawn bill", async () => {
     const calls: string[] = [];
     const log = (call: string, phase: string) => {
-      if (phase === "guest-tip") calls.push(`${call} ${phase}`);
+      if (phase.startsWith("guest-")) calls.push(`${call} ${phase}`);
     };
     const payHistory = {
       enterSplit: () => false,
@@ -279,6 +283,53 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     await press('[data-guest-tip="10"]');
     await press("[data-guest-tip-done]");
     expect(calls).toEqual(["enter guest-tip", "retire guest-tip"]);
+  });
+
+  it("keeps the custom amount's step in Pay's history: entered on Custom amount, left by Back with the typed total kept", async () => {
+    const calls: string[] = [];
+    const log = (call: string, phase: string) => {
+      if (phase.startsWith("guest-")) calls.push(`${call} ${phase}`);
+    };
+    const payHistory = {
+      enterSplit: () => false,
+      leaveSplit: () => false,
+      startShare: () => {},
+      enterPayChild: (phase: string) => (log("enter", phase), true),
+      backFromPayChild: (phase: string) => (log("back", phase), true),
+      retirePayChild: (phase: string) => log("retire", phase),
+    };
+    const el = await mount(true, { guestBill, tipsEnabled: true, payHistory });
+    await settle(el);
+    const guest = () => shown(el)!.shadowRoot!;
+    const press = async (selector: string) => {
+      await shown(el)!.updateComplete;
+      guest().querySelector(selector)!.shadowRoot!.querySelector<HTMLElement>("button")!.click();
+      await settle(el);
+    };
+    const key = async (name: string) => {
+      guest()
+        .querySelector("till-numeric-pad")!
+        .shadowRoot!.querySelector<HTMLElement>(`[data-key="${name}"]`)!
+        .click();
+      await settle(el);
+    };
+    const typed = () =>
+      guest().querySelector("wt-price-input")!.shadowRoot!.querySelector("input")!.value;
+    const name = () => root(el).querySelector("wt-dialog")!.ariaLabel;
+
+    await press("[data-guest-leave-tip]");
+    await press("[data-guest-custom]");
+    await key("8");
+    await key("0");
+    await press("[data-guest-custom-back]");
+    expect(calls).toEqual(["enter guest-tip", "enter guest-custom", "back guest-custom"]);
+    expect(name()).toBe("How much would you like to pay?");
+    el.leavePayChild("guest-custom");
+    await settle(el);
+    expect(name()).toBe("Leave a tip");
+    expect(guest().querySelectorAll("[data-guest-tip]")).toHaveLength(3);
+    await press("[data-guest-custom]");
+    expect(typed()).toBe("80.00");
   });
 
   it("goes back to the guest's bill when the tip can no longer be taken, and stays there when it can again", async () => {
@@ -341,38 +392,44 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     expect(guest().querySelector("[data-guest-leave-tip]")).not.toBeNull();
   });
 
-  it("retires the tip's step and goes back to the guest's bill when the bill's read fails", async () => {
-    const calls: string[] = [];
-    const log = (call: string, phase: string) => {
-      if (phase === "guest-tip") calls.push(`${call} ${phase}`);
-    };
-    const payHistory = {
-      enterSplit: () => false,
-      leaveSplit: () => false,
-      startShare: () => {},
-      enterPayChild: (phase: string) => (log("enter", phase), true),
-      backFromPayChild: (phase: string) => (log("back", phase), true),
-      retirePayChild: (phase: string) => log("retire", phase),
-    };
-    const el = await mount(true, { guestBill, tipsEnabled: true, payHistory });
-    await settle(el);
-    const guest = () => shown(el)!.shadowRoot!;
-    const press = async (selector: string) => {
-      await shown(el)!.updateComplete;
-      guest().querySelector(selector)!.shadowRoot!.querySelector<HTMLElement>("button")!.click();
+  for (const [step, steps] of [
+    ["the tip's step", ["[data-guest-leave-tip]"]],
+    ["the custom amount's step", ["[data-guest-leave-tip]", "[data-guest-custom]"]],
+  ] as const)
+    it(`retires the guest's steps and goes back to the guest's bill when the bill's read fails on ${step}`, async () => {
+      const calls: string[] = [];
+      const log = (call: string, phase: string) => {
+        if (phase.startsWith("guest-")) calls.push(`${call} ${phase}`);
+      };
+      const payHistory = {
+        enterSplit: () => false,
+        leaveSplit: () => false,
+        startShare: () => {},
+        enterPayChild: (phase: string) => (log("enter", phase), true),
+        backFromPayChild: (phase: string) => (log("back", phase), true),
+        retirePayChild: (phase: string) => log("retire", phase),
+      };
+      const el = await mount(true, { guestBill, tipsEnabled: true, payHistory });
       await settle(el);
-    };
-    const name = () => root(el).querySelector("wt-dialog")!.ariaLabel;
-    await press("[data-guest-leave-tip]");
+      const guest = () => shown(el)!.shadowRoot!;
+      const press = async (selector: string) => {
+        await shown(el)!.updateComplete;
+        guest().querySelector(selector)!.shadowRoot!.querySelector<HTMLElement>("button")!.click();
+        await settle(el);
+      };
+      const name = () => root(el).querySelector("wt-dialog")!.ariaLabel;
+      for (const selector of steps) await press(selector);
+      calls.length = 0;
 
-    el.guestBill = { ...guestBill, rows: [], billDiscounts: [], total: null, failed: true };
-    await settle(el);
-    expect(calls).toEqual(["enter guest-tip", "retire guest-tip"]);
-    expect(name()).toBe("Here is your bill");
-    expect(guest().querySelector("[data-guest-tip]")).toBeNull();
-    expect(guest().querySelector("[data-guest-leave-tip]")).toBeNull();
-    expect(guest().querySelector("[data-guest-failed]")).not.toBeNull();
-  });
+      el.guestBill = { ...guestBill, rows: [], billDiscounts: [], total: null, failed: true };
+      await settle(el);
+      expect(calls).toEqual(["retire guest-tip"]);
+      expect(guest().querySelector("till-numeric-pad")).toBeNull();
+      expect(name()).toBe("Here is your bill");
+      expect(guest().querySelector("[data-guest-tip]")).toBeNull();
+      expect(guest().querySelector("[data-guest-leave-tip]")).toBeNull();
+      expect(guest().querySelector("[data-guest-failed]")).not.toBeNull();
+    });
 
   it("re-sends the guest's done as Pay's own event", async () => {
     const el = await mount(true, { guestBill });

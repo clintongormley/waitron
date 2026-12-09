@@ -749,6 +749,48 @@ describe("till-guest-bill's tip", () => {
     }
   });
 
+  async function mountCustom() {
+    const el = await mount(view(), true);
+    el.addEventListener("guest-bill-custom-step", (event) => {
+      el.customStep = (event as CustomEvent<{ custom: boolean }>).detail.custom;
+    });
+    await press(el, "[data-guest-leave-tip]");
+    return el;
+  }
+
+  it("moves focus to the new step's heading after Custom amount and after Back to the percentages", async () => {
+    const el = await mountCustom();
+    const focused = () => root(el).activeElement;
+    // From nowhere, as after a tap that focuses nothing, not from the heading focus already follows.
+    const blur = () => (focused() as HTMLElement | null)?.blur();
+    blur();
+    await press(el, "[data-guest-custom]");
+    await expect.poll(() => focused()?.textContent?.trim()).toBe(english.customHeading);
+    expect(focused()?.localName).toBe("h2");
+    blur();
+    await press(el, "[data-guest-custom-back]");
+    await expect.poll(() => focused()?.textContent?.trim()).toBe(english.tipHeading);
+    expect(focused()?.localName).toBe("h2");
+  });
+
+  it("moves keyboard focus from Custom amount and Back to the percentages to the new step's heading", async () => {
+    const el = await mountCustom();
+    const focused = () => root(el).activeElement;
+    for (const [part, title] of [
+      ["data-guest-custom", english.customHeading],
+      ["data-guest-custom-back", english.tipHeading],
+    ] as const) {
+      root(el)
+        .querySelector(`[${part}]`)!
+        .shadowRoot!.querySelector<HTMLElement>("button")!
+        .focus();
+      expect(focused()?.hasAttribute(part)).toBe(true);
+      await userEvent.keyboard("{Enter}");
+      await expect.poll(() => focused()?.textContent?.trim()).toBe(title);
+      expect(focused()?.localName).toBe("h2");
+    }
+  });
+
   it("returns focus to the bill's heading when the tip is withdrawn while a tile has focus", async () => {
     const el = await mount(view(), true);
     await press(el, "[data-guest-leave-tip]");
@@ -986,6 +1028,56 @@ describe("till-guest-bill on a sideways phone", () => {
     });
   }
 
+  /** Opens `step`, with Done on where the step has one. */
+  async function toStep(el: TillGuestBill, step: "the bill" | "the tip" | "the custom amount") {
+    if (step === "the tip") {
+      await toTipStep(el);
+      root(el)
+        .querySelector('[data-guest-tip="10"]')!
+        .shadowRoot!.querySelector<HTMLElement>("button")!
+        .click();
+      await el.updateComplete;
+    }
+    if (step === "the custom amount") {
+      await toCustomStep(el);
+      const pad = root(el).querySelector("till-numeric-pad")!.shadowRoot!;
+      for (const key of "45") {
+        pad.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+        await el.updateComplete;
+      }
+    }
+  }
+
+  it("draws the custom amount's heading, field and keypad across and its foot side by side, Back first, on a sideways phone", async () => {
+    const el = await mountAt(844, 390);
+    await toCustomStep(el);
+    expect(root(el).querySelector("#guest-bill-heading")!.closest("header")).toBeNull();
+    const box = (selector: string) => root(el).querySelector(selector)!.getBoundingClientRect();
+    expect(box("wt-price-input").left).toBeGreaterThanOrEqual(box(".heading").right);
+    expect(box("till-numeric-pad").left).toBeGreaterThanOrEqual(box("wt-price-input").right);
+    expect(box("[data-guest-custom-row]").top).toBeGreaterThanOrEqual(box(".heading").bottom);
+    expect(box("[data-guest-custom-row]").right).toBeLessThanOrEqual(box("wt-price-input").left);
+    expect(footBar(el).getAttribute("layout")).toBe("row");
+    expect(footOrder(el)).toEqual(["data-guest-custom-back", "data-guest-tip-done"]);
+    const [back, done] = footButtons(el);
+    expect([done!.top, done!.left >= back!.right]).toEqual([back!.top, true]);
+  });
+
+  it("keeps the custom amount's heading in the header, the field above the keypad and its foot stacked, Done first, on an upright phone", async () => {
+    const el = await mountAt(390, 844);
+    await toCustomStep(el);
+    expect(root(el).querySelector("#guest-bill-heading")!.closest("header")).not.toBeNull();
+    const box = (selector: string) => root(el).querySelector(selector)!.getBoundingClientRect();
+    expect(box("[data-guest-custom-row]").top).toBeGreaterThanOrEqual(box("wt-price-input").bottom);
+    expect(box("till-numeric-pad").top).toBeGreaterThanOrEqual(
+      box("[data-guest-custom-row]").bottom,
+    );
+    expect(footBar(el).hasAttribute("layout")).toBe(false);
+    expect(footOrder(el)).toEqual(["data-guest-tip-done", "data-guest-custom-back"]);
+    const [done, back] = footButtons(el);
+    expect(back!.top).toBeGreaterThanOrEqual(done!.bottom);
+  });
+
   const upright = [390, 844] as const;
   const sideways = [844, 390] as const;
   const heading = (el: TillGuestBill) =>
@@ -1002,13 +1094,10 @@ describe("till-guest-bill on a sideways phone", () => {
     ["upright to sideways", upright, sideways],
     ["sideways to upright", sideways, upright],
   ] as const) {
-    for (const [step, tipStep] of [
-      ["the bill", false],
-      ["the tip", true],
-    ] as const) {
+    for (const step of ["the bill", "the tip", "the custom amount"] as const) {
       it(`keeps focus on ${step}'s heading when the phone turns ${turned} and back`, async () => {
         const el = await mountAt(from[0], from[1]);
-        if (tipStep) await toTipStep(el);
+        await toStep(el, step);
         heading(el).focus();
         expect(root(el).activeElement).toBe(heading(el));
 
@@ -1019,21 +1108,15 @@ describe("till-guest-bill on a sideways phone", () => {
       });
     }
 
-    for (const [step, tipStep, buttons] of [
-      ["the bill", false, ["data-guest-leave-tip", "data-guest-done"]],
-      ["the tip", true, ["data-guest-tip-done", "data-guest-tip-back"]],
+    for (const [step, buttons] of [
+      ["the bill", ["data-guest-leave-tip", "data-guest-done"]],
+      ["the tip", ["data-guest-tip-done", "data-guest-tip-back"]],
+      ["the custom amount", ["data-guest-tip-done", "data-guest-custom-back"]],
     ] as const) {
       for (const button of buttons) {
         it(`keeps focus on ${step}'s ${button} button when the phone turns ${turned} and back`, async () => {
           const el = await mountAt(from[0], from[1]);
-          if (tipStep) {
-            await toTipStep(el);
-            root(el)
-              .querySelector('[data-guest-tip="10"]')!
-              .shadowRoot!.querySelector<HTMLElement>("button")!
-              .click();
-            await el.updateComplete;
-          }
+          await toStep(el, step);
           const focused = () => root(el).activeElement?.hasAttribute(button) ?? false;
           footBar(el)
             .querySelector(`[${button}]`)!
