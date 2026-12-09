@@ -193,10 +193,15 @@ export function correctionBaseAtRate(
     2,
   );
   // Stored line rounding sets the rate's total budgets, including before its final return. Earlier
-  // takings need not follow the rate (an advance's deduction re-split by the invoice), so this one
-  // is also kept within what they left: neither its base nor its VAT below zero.
+  // takings need not follow the rate (an advance's deduction the invoice re-split), so this
+  // correction's own base and VAT are also each kept at or above zero.
   const highest = lesser(original.base, addDecimal(prior.base, gross));
   const lowest = greater(subtractDecimal(cumulativeGross, original.tax), prior.base);
+  if (
+    compareDecimal(prior.base, original.base) > 0 ||
+    compareDecimal(subtractDecimal(prior.gross, prior.base), original.tax) > 0
+  )
+    unusable();
   if (compareDecimal(cumulativeBase, highest) > 0) cumulativeBase = highest;
   if (compareDecimal(cumulativeBase, lowest) < 0) cumulativeBase = lowest;
   // What is left must stay a pair AEAT accepts on a new invoice, so one cent moves between base
