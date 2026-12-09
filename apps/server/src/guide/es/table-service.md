@@ -604,8 +604,9 @@ mostrador**. Aparece cuando al menos uno de los platos tiene comanda de estació
 devuelve nada. Los platos en espera pasan ahora a la estación, cada cuenta cuyos platos por llegar
 tienen comanda de estación pasa a ser un pedido pagado que espera en el mostrador, y la mesa se
 cierra. Abre el primer mostrador activo del departamento de la venta.
-Busca **Mostrador** en el pase y el pedido en **Listos para entregar** en **Mostrador**.
-Elige **Entregado** cuando lo recojan. Desde la caja de la mesa, puedes encontrar su ticket en
+Busca **Mostrador** en el pase. En **Mostrador**, encontrarás el pedido en **En preparación**
+mientras la cocina lo prepara. Cuando esté listo, pasará a **Listos para entregar**. Elige
+**Entregado** cuando lo recojan. Desde la caja de la mesa, puedes encontrar su ticket en
 **Buscar cuenta**. Si el departamento no tiene mostrador activo, elige **Entregar** en
 el pedido en **Estaciones**.
 

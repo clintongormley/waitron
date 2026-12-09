@@ -201,7 +201,7 @@ async function signedIn(
   await flush(el);
   emit(lock(el)!, "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
   await flush(el);
-  waitingList(el)?.shadowRoot?.querySelector<HTMLButtonElement>(".summary")?.click();
+  waitingList(el)?.shadowRoot?.querySelector<HTMLButtonElement>(".summary[aria-expanded]")?.click();
   await flush(el);
   return el;
 }

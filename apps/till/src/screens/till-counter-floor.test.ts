@@ -3,6 +3,8 @@ import { userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import { heldTable } from "../../test/bill-pay-app.js";
 import type { CounterWaitingOrder, HeldOrderSummary } from "../api/orders-api.js";
+import type { TillCounterWaiting } from "../widgets/counter-waiting.js";
+import type { TillHeldOrders } from "../widgets/held-orders.js";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
 import type { TillCounterFloor } from "./till-counter-floor.js";
 import "./till-counter-floor.js";
@@ -253,7 +255,11 @@ it("shows time from Send for Ready drinks that needed no preparation", async () 
     ],
     parked: [{ ...movedReady, ...noPreparation }],
   });
-  const lists = [...el.shadowRoot!.querySelectorAll("till-held-orders, till-counter-waiting")];
+  const lists = [
+    ...el.shadowRoot!.querySelectorAll<TillHeldOrders | TillCounterWaiting>(
+      "till-held-orders, till-counter-waiting",
+    ),
+  ];
   expect(lists.map(({ ready }) => ready)).toEqual([true, true]);
   for (const list of lists) {
     await list.updateComplete;

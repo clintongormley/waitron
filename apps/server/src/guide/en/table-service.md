@@ -572,9 +572,12 @@ open its **Refund** window, filled in. When there is only one receipt, it opens 
 When the guests will wait and take their food from the counter, choose **They'll collect it at the
 counter** instead. It is offered when at least one of the dishes has a station ticket. Nothing is
 cancelled or refunded. Dishes held back go to the station now, each bill whose food still to come
-has a station ticket becomes a paid order waiting at the counter, and the table finishes. Open the first active counter in the sale's department. Look for **Counter** on
-the pass and find the order under **Ready to hand over** on **Counter**. Choose **Handed over**
-when the guests collect it. From the table till you can still find its receipt in **Find a bill**. If the department has no active counter, use **Collect** on the order in **Stations**.
+has a station ticket becomes a paid order waiting at the counter, and the table finishes. Open the
+first active counter in the sale's department. Look for **Counter** on the pass. On **Counter**,
+find the order under **Preparing** while the kitchen is still making it. It moves to **Ready to
+hand over** when it is ready. Choose **Handed over** when the guests collect it. From the table
+till you can still find its receipt in **Find a bill**. If the department has no active counter, use
+**Collect** on the order in **Stations**.
 
 If you move a presented bill to the counter by hand, take payment in the table's zone. After
 payment, check the first active counter in zone order, even if you used a
