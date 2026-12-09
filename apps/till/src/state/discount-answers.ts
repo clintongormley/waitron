@@ -60,17 +60,6 @@ export function reasonKinds(reason: AdjustmentReason, target: AdjustTarget): Dis
   ];
 }
 
-/** The bill's kinds that some reason allows. */
-export function discountKinds(reasons: readonly AdjustmentReason[]): DiscountKind[] {
-  const allows = (...actions: AdjustmentAction[]) =>
-    reasons.some((reason) => actions.every((action) => reason.actions.includes(action)));
-  return [
-    ...(allows("comp", "discount_percent") ? (["free"] as const) : []),
-    ...(allows("discount_percent") ? (["percent"] as const) : []),
-    ...(allows("discount_amount") ? (["amount"] as const) : []),
-  ];
-}
-
 /** The reasons offered on `target`: on a dish any reason that is not only a cancel, on the bill
  * any reason allowing one of its kinds. */
 export function offeredReasons(

@@ -14,7 +14,6 @@ import {
   countError,
   coveredAmount,
   discountChoice,
-  discountKinds,
   factLines,
   finishesOnTap,
   namedCount,
@@ -134,12 +133,6 @@ describe("the reasons and kinds offered", () => {
       offeredReasons([complaint, mistake, regular, staffMeal], bill("50.00")).map((r) => r.id),
     ).toEqual(["Complaint", "Regular", "Staff meal"]);
     expect(offeredReasons([free], bill("50.00"))).toEqual([]);
-  });
-
-  it("offers on the bill only the kinds some reason allows, Free needing a percentage too", () => {
-    expect(discountKinds([staffMeal])).toEqual(["amount"]);
-    expect(discountKinds([mistake])).toEqual([]);
-    expect(discountKinds([complaint, regular, staffMeal])).toEqual(["free", "percent", "amount"]);
   });
 
   it("allows on a dish exactly the reason's kinds, Free before % before €", () => {
