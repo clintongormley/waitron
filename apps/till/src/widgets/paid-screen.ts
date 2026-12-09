@@ -224,8 +224,8 @@ export class TillPaidScreen extends LitElement {
         }
 
         /* The tap hangs below the slip without lengthening the result's column. On Items Paid it
-           lies over the top of what follows there; the positioned result paints above it, so a
-           press there reaches the slip. */
+           lies over the owed list's heading; the positioned result paints above that heading,
+           though not above a dish row, so a press there reaches the slip. */
         :host([data-items-paid]) :is(.slip, .result > .payment-slip-answer) {
           margin-block-end: calc(-1 * var(--slip-tap-below));
         }

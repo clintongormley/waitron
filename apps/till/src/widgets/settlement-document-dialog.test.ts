@@ -1618,18 +1618,24 @@ it.each([
   },
 );
 
-it.each([
-  ["en", "offered", "full screen", 844, 390],
-  ["en", "sent", "full screen", 844, 390],
-  ["es", "offered", "full screen", 844, 390],
-  ["es", "sent", "full screen", 844, 390],
-  ["en", "offered", "docked", 1000, 450],
-  ["en", "sent", "docked", 1000, 450],
-  ["es", "offered", "docked", 1000, 450],
-  ["es", "sent", "docked", 1000, 450],
-] as const)(
-  "sideways in %s, Counter Paid's %s slip tap (%s) covers none of the screen's other controls after cash with change and a hand-over",
-  async (locale, state, where, width, height) => {
+it.each(
+  (
+    [
+      ["en", "offered", "full screen", 844, 390],
+      ["en", "sent", "full screen", 844, 390],
+      ["es", "offered", "full screen", 844, 390],
+      ["es", "sent", "full screen", 844, 390],
+      ["en", "offered", "docked", 1000, 450],
+      ["en", "sent", "docked", 1000, 450],
+      ["es", "offered", "docked", 1000, 450],
+      ["es", "sent", "docked", 1000, 450],
+    ] as const
+  ).flatMap((place) =>
+    (["settled", "owed"] as const).map((balance) => [...place, balance] as const),
+  ),
+)(
+  "sideways in %s, Counter Paid's %s slip tap (%s, %ix%i, balance %s) covers none of the screen's other controls after cash with change and a hand-over",
+  async (locale, state, where, width, height, balance) => {
     await pageInPhoneFont(locale, width, height);
     const { el } = await mountWidget<TillSettlementDocumentDialog>(
       "till-settlement-document-dialog",
@@ -1656,7 +1662,20 @@ it.each([
             dishes: [{ name: "Paella", quantity: "1", lineNo: 1 }],
             tip: "0.00",
           },
-          remaining: { due: null, lines: [] },
+          remaining:
+            balance === "owed"
+              ? {
+                  due: "5.00",
+                  lines: [
+                    line({
+                      id: "water",
+                      lineNo: 2,
+                      name: "Sparkling water",
+                      unitPriceGross: "5.00",
+                    }),
+                  ],
+                }
+              : { due: null, lines: [] },
           retry: () => {},
         },
       },
@@ -1869,7 +1888,8 @@ it.each(
       owed: balance === "owed",
       scrollTop: 0,
       // Known limit: the foot's refusal line, after a slip fails, takes the room under the change
-      // panel and the card at 640 by 360, and in the docked column in Spanish with a dish owed.
+      // panel and the card at 640 by 360, and in the docked column in Spanish with a dish owed
+      // (and with none owed it clears by under a pixel).
       handOverClearOfFoot:
         state === "slip failed" &&
         payment === "cash with change" &&
