@@ -34,6 +34,7 @@ import { inTx } from "./testing/bill-venue.js";
 import { adminTillCookie, makeFullInvoice } from "./testing/full-invoice-give-back.js";
 import { splitOfLines } from "./testing/invoice-correction.js";
 import { AS_ADMITTED } from "./invoice-correction-legs.js";
+import { creditToZero } from "./cancel-credit.js";
 import { readRestatedInvoice } from "./restated-invoice.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import "./errors.js";
@@ -257,6 +258,35 @@ describe("a restatement of a full invoice that took a payment on account off", (
       ["31.81", "3.19"],
       ["-27.27", "-2.73"],
     ]);
+  });
+
+  it("Reopen bill's and Nothing was served's credit of it after 10.00 given back leaves the payment-on-account line out: -80.00, all off the tasting menu", async () => {
+    const invoice = await fullInvoiceTakingAnAdvanceOff();
+    const [menu] = await linesOf(invoice);
+    await restateFromPreview(invoice, "10.00", menu!.id);
+
+    const credit = await withTransaction(venue().db, async (tx) => {
+      const session = await loginWithPin(tx, {
+        deviceId: venue().deviceId,
+        personId: venue().adminId,
+        pin: "1234",
+      });
+      const [sale] = await tx.select().from(sales).where(eq(sales.id, invoice));
+      return creditToZero(
+        tx,
+        { backend: venue().backend, clock: venue().clock },
+        venue().cfg,
+        { id: invoice, total: sale!.total },
+        { sessionId: session.id },
+        { reason: "other", personId: venue().adminId },
+      );
+    });
+
+    const [stored] = await venue().db.select().from(sales).where(eq(sales.id, credit));
+    expect(stored!.total).toBe(-8000);
+    expect(
+      (await linesOf(credit)).map(({ lineGross, advanceRole }) => ({ lineGross, advanceRole })),
+    ).toEqual([{ lineGross: -8000, advanceRole: null }]);
   });
 });
 

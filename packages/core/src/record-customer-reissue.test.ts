@@ -29,11 +29,13 @@ import { seedDevice, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { hashPin, loginWithPin } from "@waitron/identity";
 import { previewCorrectionAmounts } from "./correction-history.js";
 import { recordCorrection } from "./record-correction.js";
+import { standingCredit } from "./standing-credit.js";
 import {
   previewCustomerReissue,
   recordCustomerReissue,
   type RecordCustomerReissueInput,
 } from "./record-customer-reissue.js";
+import { recordReissue } from "./record-reissue.js";
 import { recordSale, type RecordSaleInput } from "./record-sale.js";
 import { seedReceiptCorrectionByDifferences } from "../test/seeded-corrections.js";
 import { clockAt, seedSeries, seedTaxpayer } from "../test/fixtures.js";
@@ -430,7 +432,7 @@ describe("recordCustomerReissue", () => {
     ).toEqual([]);
   });
 
-  it("refuses an F1 that took an advance off, and an advance another invoice took off, with nothing written", async () => {
+  it("refuses an F1 that took off an advance invoiced to a customer (advance_taken_off), and that advance, which another invoice took off (is_advance), with nothing written", async () => {
     const advanceId = await sellFull();
     const finalId = await sellFull({
       total: "26.30",
@@ -474,11 +476,14 @@ describe("recordCustomerReissue", () => {
       },
     });
 
-    for (const saleId of [finalId, advanceId])
-      await expectRefused(saleId, {
-        code: "sale.reissue_not_admitted",
-        params: { saleId, reason: "advance_taken_off" },
-      });
+    await expectRefused(finalId, {
+      code: "sale.reissue_not_admitted",
+      params: { saleId: finalId, reason: "advance_taken_off" },
+    });
+    await expectRefused(advanceId, {
+      code: "sale.reissue_not_admitted",
+      params: { saleId: advanceId, reason: "is_advance" },
+    });
   });
 
   it("refuses an F1 issued as an advance, though no invoice has taken it off yet, with nothing written", async () => {
@@ -600,5 +605,365 @@ describe("recordCustomerReissue", () => {
         withTransaction(suite.db, (tx) => previewCustomerReissue(tx, backend, originalId, nodeId)),
       ),
     ).toMatchObject({ code: "fiscal.taxpayer_domicile_missing" });
+  });
+});
+
+/** A payment on account of `gross` at `rate` on a receipt naming nobody (FS/12's shape). */
+async function sellAdvanceReceipt(base: string, gross: string, rate = "10.00"): Promise<SaleId> {
+  return sellFull({
+    seriesId: receiptSeriesId,
+    counterparty: undefined,
+    recipientAddress: undefined,
+    total: gross,
+    lines: [
+      {
+        lineNo: 1,
+        name: "Payment on account",
+        descriptions: { "es-ES": "Payment on account" },
+        quantity: "1",
+        unitPrice: base,
+        vatRate: rate,
+        lineTotal: base,
+        lineGross: gross,
+        advanceRole: "payment_on_account",
+      },
+    ],
+    settlement: {
+      kind: "immediate",
+      tenders: [{ method: "cash", amount: gross, tipAmount: "0", settledAt: SOLD }],
+    },
+  });
+}
+
+interface TakenOff {
+  advanceId: SaleId;
+  base: string;
+  gross: string;
+  rate?: string;
+}
+
+/** FF/20's shape: dishes of 120.00 at `dishRate` (109.09 base at 10%), each advance taken off on a
+ * line of its own, paid what is left in cash, to Ana. */
+async function sellTakingOff(
+  total: string,
+  advances: TakenOff[],
+  dishes = { base: "109.09", gross: "120.00", rate: "10.00" },
+): Promise<SaleId> {
+  return sellFull({
+    total,
+    lines: [
+      {
+        lineNo: 1,
+        name: "Set lunches",
+        descriptions: { "es-ES": "Set lunches" },
+        quantity: "1",
+        unitPrice: dishes.base,
+        vatRate: dishes.rate,
+        lineTotal: dishes.base,
+        lineGross: dishes.gross,
+      },
+      ...advances.map((advance, index) => ({
+        lineNo: index + 2,
+        name: "Payment on account",
+        descriptions: { "es-ES": "Payment on account" },
+        quantity: "1",
+        unitPrice: `-${advance.base}`,
+        vatRate: advance.rate ?? "10.00",
+        lineTotal: `-${advance.base}`,
+        lineGross: `-${advance.gross}`,
+        advanceRole: "deduction" as const,
+        deductsSaleId: advance.advanceId,
+      })),
+    ],
+    settlement: {
+      kind: "immediate",
+      tenders: [{ method: "cash", amount: total, tipAmount: "0", settledAt: SOLD }],
+    },
+  });
+}
+
+async function linesWithRole(saleId: SaleId) {
+  return suite.db
+    .select({
+      lineTotal: saleLines.lineTotal,
+      lineGross: saleLines.lineGross,
+      vatRate: saleLines.vatRate,
+      advanceRole: saleLines.advanceRole,
+      deductsSaleId: saleLines.deductsSaleId,
+    })
+    .from(saleLines)
+    .where(eq(saleLines.saleId, saleId))
+    .orderBy(saleLines.lineNo);
+}
+
+/** Each stored line base, summed per rate in cents, against the stored split's bases. */
+async function expectLinesAddUpToBase(saleId: SaleId): Promise<void> {
+  const sale = await stored(saleId);
+  const byRate = new Map<string, number>();
+  for (const line of await linesWithRole(saleId)) {
+    const rate = (line.vatRate / 100).toFixed(2);
+    byRate.set(rate, (byRate.get(rate) ?? 0) + line.lineTotal);
+  }
+  expect(Object.fromEntries(byRate)).toEqual(
+    Object.fromEntries(
+      sale.vatBreakdown.map((group) => [group.rate, Math.round(Number(group.base) * 100)]),
+    ),
+  );
+}
+
+describe("recordCustomerReissue of a full invoice that took an advance off (P16-P19)", () => {
+  it("FF/20, 120.00 of dishes with FS/12's 30.00 taken off: the credit reverses the deduction at +30.00, the new invoice takes FS/12 off again, and no money moves", async () => {
+    const fs12 = await sellAdvanceReceipt("27.27", "30.00");
+    const ff20 = await sellTakingOff("90.00", [{ advanceId: fs12, base: "27.27", gross: "30.00" }]);
+
+    const { creditSaleId, invoiceSaleId } = await move(ff20);
+
+    expect(await stored(creditSaleId)).toMatchObject({
+      correctsSaleId: ff20,
+      total: -9000,
+      counterpartyTaxId: ANA.taxId,
+      vatBreakdown: [{ rate: decimal("10.00"), base: decimal("-81.82"), tax: decimal("-8.18") }],
+    });
+    expect(await linesWithRole(creditSaleId)).toEqual([
+      {
+        lineTotal: -10909,
+        lineGross: -12000,
+        vatRate: 1000,
+        advanceRole: null,
+        deductsSaleId: null,
+      },
+      {
+        lineTotal: 2727,
+        lineGross: 3000,
+        vatRate: 1000,
+        advanceRole: "deduction",
+        deductsSaleId: fs12,
+      },
+    ]);
+    expect(await stored(invoiceSaleId)).toMatchObject({
+      counterpartyTaxId: BOB.taxId,
+      total: 9000,
+      supplyDay: "2026-03-01",
+      vatBreakdown: [{ rate: decimal("10.00"), base: decimal("81.82"), tax: decimal("8.18") }],
+    });
+    expect(await linesWithRole(invoiceSaleId)).toEqual([
+      { lineTotal: 10909, lineGross: 12000, vatRate: 1000, advanceRole: null, deductsSaleId: null },
+      {
+        lineTotal: -2727,
+        lineGross: -3000,
+        vatRate: 1000,
+        advanceRole: "deduction",
+        deductsSaleId: fs12,
+      },
+    ]);
+    for (const saleId of [creditSaleId, invoiceSaleId]) await expectLinesAddUpToBase(saleId);
+    const paid = await suite.db
+      .select({ saleId: tenders.saleId, amount: tenders.amount })
+      .from(tenders)
+      .orderBy(tenders.amount);
+    expect(paid).toEqual([
+      { saleId: fs12, amount: 3000 },
+      { saleId: ff20, amount: 9000 },
+    ]);
+  });
+
+  it("after 20.00 given back on the dishes, the credit is -70.00 with the deduction at +30.00 and the new invoice 70.00 with it once at -30.00", async () => {
+    const fs12 = await sellAdvanceReceipt("27.27", "30.00");
+    const ff20 = await sellTakingOff("90.00", [{ advanceId: fs12, base: "27.27", gross: "30.00" }]);
+    await takeOff(ff20, "20.00");
+
+    const { creditSaleId, invoiceSaleId } = await move(ff20);
+
+    expect((await stored(creditSaleId)).total).toBe(-7000);
+    expect(await linesWithRole(creditSaleId)).toEqual([
+      {
+        lineTotal: -9091,
+        lineGross: -10000,
+        vatRate: 1000,
+        advanceRole: null,
+        deductsSaleId: null,
+      },
+      {
+        lineTotal: 2727,
+        lineGross: 3000,
+        vatRate: 1000,
+        advanceRole: "deduction",
+        deductsSaleId: fs12,
+      },
+    ]);
+    expect((await stored(invoiceSaleId)).total).toBe(7000);
+    expect(await linesWithRole(invoiceSaleId)).toEqual([
+      { lineTotal: 9091, lineGross: 10000, vatRate: 1000, advanceRole: null, deductsSaleId: null },
+      {
+        lineTotal: -2727,
+        lineGross: -3000,
+        vatRate: 1000,
+        advanceRole: "deduction",
+        deductsSaleId: fs12,
+      },
+    ]);
+    for (const saleId of [creditSaleId, invoiceSaleId]) await expectLinesAddUpToBase(saleId);
+  });
+
+  it("copies both lines of an invoice that took two advances off", async () => {
+    const first = await sellAdvanceReceipt("27.27", "30.00");
+    const second = await sellAdvanceReceipt("18.18", "20.00");
+    const finalId = await sellTakingOff("70.00", [
+      { advanceId: first, base: "27.27", gross: "30.00" },
+      { advanceId: second, base: "18.18", gross: "20.00" },
+    ]);
+
+    const { creditSaleId, invoiceSaleId } = await move(finalId);
+
+    expect((await stored(invoiceSaleId)).total).toBe(7000);
+    expect(await linesWithRole(invoiceSaleId)).toEqual([
+      { lineTotal: 10909, lineGross: 12000, vatRate: 1000, advanceRole: null, deductsSaleId: null },
+      {
+        lineTotal: -2727,
+        lineGross: -3000,
+        vatRate: 1000,
+        advanceRole: "deduction",
+        deductsSaleId: first,
+      },
+      {
+        lineTotal: -1818,
+        lineGross: -2000,
+        vatRate: 1000,
+        advanceRole: "deduction",
+        deductsSaleId: second,
+      },
+    ]);
+    expect(
+      (await linesWithRole(creditSaleId)).filter((line) => line.advanceRole === "deduction"),
+    ).toEqual([
+      {
+        lineTotal: 2727,
+        lineGross: 3000,
+        vatRate: 1000,
+        advanceRole: "deduction",
+        deductsSaleId: first,
+      },
+      {
+        lineTotal: 1818,
+        lineGross: 2000,
+        vatRate: 1000,
+        advanceRole: "deduction",
+        deductsSaleId: second,
+      },
+    ]);
+    for (const saleId of [creditSaleId, invoiceSaleId]) await expectLinesAddUpToBase(saleId);
+  });
+
+  it("P19: an advance at 21% on dishes at 10% files B6's shape: the credit's 21% group is +30.00 and the new invoice's -30.00", async () => {
+    const advance = await sellAdvanceReceipt("24.79", "30.00", "21.00");
+    const finalId = await sellTakingOff("90.00", [
+      { advanceId: advance, base: "24.79", gross: "30.00", rate: "21.00" },
+    ]);
+
+    const { creditSaleId, invoiceSaleId } = await move(finalId);
+
+    expect((await stored(creditSaleId)).vatBreakdown).toEqual([
+      { rate: decimal("10.00"), base: decimal("-109.09"), tax: decimal("-10.91") },
+      { rate: decimal("21.00"), base: decimal("24.79"), tax: decimal("5.21") },
+    ]);
+    expect((await stored(invoiceSaleId)).vatBreakdown).toEqual([
+      { rate: decimal("10.00"), base: decimal("109.09"), tax: decimal("10.91") },
+      { rate: decimal("21.00"), base: decimal("-24.79"), tax: decimal("-5.21") },
+    ]);
+    for (const saleId of [creditSaleId, invoiceSaleId]) await expectLinesAddUpToBase(saleId);
+  });
+
+  it("controls after a give-back: a further give-back takes nothing from the deduction line, and Reopen bill's credit leaves it out, as before", async () => {
+    const fs12 = await sellAdvanceReceipt("27.27", "30.00");
+    const ff20 = await sellTakingOff("90.00", [{ advanceId: fs12, base: "27.27", gross: "30.00" }]);
+    await takeOff(ff20, "20.00");
+
+    const further = await takeOff(ff20, "10.00");
+    expect(await linesWithRole(further.saleId)).toEqual([
+      { lineTotal: -910, lineGross: -1000, vatRate: 1000, advanceRole: null, deductsSaleId: null },
+    ]);
+
+    const reopen = await withTransaction(suite.db, async (tx) => {
+      const credit = await standingCredit(tx, ff20);
+      return recordCorrection(tx, backend, {
+        origin: deviceOrigin(deviceId),
+        operationDescription: "Sale on premises",
+        nodeId,
+        seriesId: fullRectSeriesId,
+        correctsSaleId: ff20,
+        total: credit.total,
+        lines: credit.lines,
+        wholeInvoice: true,
+        fullInvoice: true,
+        reason: "other",
+        authz: { sessionId },
+        clock: clockAt(MOVED.toISOString(), 120),
+      });
+    });
+    expect((await stored(reopen.saleId)).total).toBe(-6000);
+    expect(await linesWithRole(reopen.saleId)).toEqual([
+      { lineTotal: -5454, lineGross: -6000, vatRate: 1000, advanceRole: null, deductsSaleId: null },
+    ]);
+  });
+
+  it("a whole credit of a corrected invoice that keeps the deduction line is refused unless keepDeductions is passed", async () => {
+    const fs12 = await sellAdvanceReceipt("27.27", "30.00");
+    const ff20 = await sellTakingOff("90.00", [{ advanceId: fs12, base: "27.27", gross: "30.00" }]);
+    await takeOff(ff20, "20.00");
+    const credit = (keepDeductions?: true) =>
+      withTransaction(suite.db, async (tx) => {
+        const read = await standingCredit(tx, ff20, undefined, { keepDeductions: true });
+        return recordCorrection(tx, backend, {
+          origin: deviceOrigin(deviceId),
+          operationDescription: "Sale on premises",
+          nodeId,
+          seriesId: fullRectSeriesId,
+          correctsSaleId: ff20,
+          total: read.total,
+          lines: read.lines,
+          wholeInvoice: true,
+          fullInvoice: true,
+          reason: "other",
+          authz: { sessionId },
+          clock: clockAt(MOVED.toISOString(), 120),
+          ...(keepDeductions && { keepDeductions }),
+        });
+      });
+    const before = await written();
+
+    expect(await captureError(() => credit())).toMatchObject({
+      code: "sale.correction_not_whole",
+    });
+    expect(await written()).toEqual(before);
+    const { saleId } = await credit(true);
+    expect((await stored(saleId)).total).toBe(-7000);
+  });
+
+  it("P17: refuses advance_taken_off when the advance taken off is a receipt since made a full invoice, with nothing written", async () => {
+    const madeFull = await sellAdvanceReceipt("27.27", "30.00");
+    await withTransaction(suite.db, (tx) =>
+      recordReissue(tx, backend, {
+        origin: deviceOrigin(deviceId),
+        nodeId,
+        receiptSaleId: madeFull,
+        receiptSeriesId,
+        fullSeriesId,
+        counterparty: ANA,
+        recipientAddress: ANA_ADDRESS,
+        operatorId: personId,
+        clock: clockAt(SOLD.toISOString(), 60),
+        locale: "es-ES",
+        invoiceLocales: ["es-ES"],
+        operationDescription: "Sale on premises",
+      }),
+    );
+    const takingMadeFull = await sellTakingOff("90.00", [
+      { advanceId: madeFull, base: "27.27", gross: "30.00" },
+    ]);
+
+    await expectRefused(takingMadeFull, {
+      code: "sale.reissue_not_admitted",
+      params: { saleId: takingMadeFull, reason: "advance_taken_off" },
+    });
   });
 });

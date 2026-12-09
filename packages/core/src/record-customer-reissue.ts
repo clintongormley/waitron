@@ -105,6 +105,7 @@ export async function recordCustomerReissue(
     total: admitted.credit.total,
     lines: admitted.credit.lines,
     wholeInvoice: true,
+    keepDeductions: true,
     fullInvoice: true,
     reason: "other",
     authz: input.authz,
@@ -162,8 +163,9 @@ export async function previewCustomerReissue(
  * session that does not hold `sale.rectify` (`authorization.not_permitted`); a sale naming nobody
  * (`sale.correction_unsupported`); a corrective other than a replacement (`is_corrective`); a full
  * invoice that is a link's new invoice, its original's included (`already_moved`); a voided one;
- * one with a give-back open; one with a card refund pending; one that took an
- * advance off or was taken off as one; one issued as an advance, taken off or not (`is_advance`);
+ * one with a give-back open; one with a card refund pending; one that took off an advance
+ * naming a customer, or a receipt since made a full invoice (`advance_taken_off`); one issued as an
+ * advance, taken off or not (`is_advance`);
  * what the regime does not admit a correction of; one standing at zero (`nothing_left`); no
  * registered business address (`fiscal.taxpayer_domicile_missing`).
  */
@@ -208,28 +210,36 @@ async function admitCustomerReissue(
   const moving = await moneyMoving(tx, either, originalId);
   if (moving !== null) throw refusal(saleId, moving);
 
-  const [advance] = await tx
+  // P16: an advance made as a receipt, never made a full invoice, is taken off the new invoice
+  // again; one naming a customer would put customer A's advance on customer B's invoice (P17).
+  const [invoicedAdvance] = await tx
     .select({ id: saleLines.id })
     .from(saleLines)
+    .innerJoin(sales, eq(sales.id, saleLines.deductsSaleId))
+    .leftJoin(saleReissues, eq(saleReissues.originalSaleId, saleLines.deductsSaleId))
     .where(
-      or(
-        and(inArray(saleLines.saleId, either), isNotNull(saleLines.deductsSaleId)),
-        inArray(saleLines.deductsSaleId, either),
+      and(
+        inArray(saleLines.saleId, either),
+        or(isNotNull(sales.counterpartyTaxId), isNotNull(saleReissues.id)),
       ),
     );
-  if (advance !== undefined) throw refusal(saleId, "advance_taken_off");
+  if (invoicedAdvance !== undefined) throw refusal(saleId, "advance_taken_off");
 
+  const [takenOff] = await tx
+    .select({ id: saleLines.id })
+    .from(saleLines)
+    .where(inArray(saleLines.deductsSaleId, either));
   const [asAdvance] = await tx
     .select({ id: billAdvances.id })
     .from(billAdvances)
     .where(inArray(billAdvances.advanceSaleId, either));
-  if (asAdvance !== undefined) throw refusal(saleId, "is_advance");
+  if (takenOff !== undefined || asAdvance !== undefined) throw refusal(saleId, "is_advance");
 
   const admission = await readCorrectionAdmission(tx, backend, target, nodeId);
   if (!admission.eligible)
     throw new AppError("sale.correction_not_admitted", { reason: admission.reason });
 
-  const read = await standingCreditAndLines(tx, target);
+  const read = await standingCreditAndLines(tx, target, undefined, { keepDeductions: true });
   if (compareDecimal(read.credit.total, decimal("0.00")) >= 0)
     throw refusal(saleId, "nothing_left");
   await requireTaxpayerDomicile(tx);

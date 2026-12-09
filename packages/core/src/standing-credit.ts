@@ -11,8 +11,8 @@ import "./errors.js";
 export interface StandingCredit {
   total: Decimal;
   vatBreakdown: VatBreakdownLine[];
-  /** Each invoice line refunds did not take to nothing, a line taking an advance off left out,
-   * reversed by what is left of it and naming it in
+  /** Each invoice line refunds did not take to nothing, a line taking an advance off left out
+   * unless `keepDeductions`, reversed by what is left of it and naming it in
    * `correctsLineId`, numbered from 1 in the invoice's order. */
   lines: RecordSaleLine[];
 }
@@ -21,7 +21,8 @@ export interface StandingCredit {
  * The credit that takes the correction target `targetId` (`correctionTargetFor`) to zero: minus its
  * stored figures and every corrective's change (`correctivesOf`), per rate in whole cents, and its
  * lines, a line taking an advance off or one refunds took to nothing left out
- * (`receiptStandingAndLines` without `keepDeductions` or `keepGivenBack`). Refused as that read
+ * (`receiptStandingAndLines` without `keepGivenBack`, and without `keepDeductions` unless
+ * `options` asks for it, as only a move to another customer does). Refused as that read
  * refuses, and
  * as `latestVersionFigures` refuses the history. `known`, when given, stands for what `readStored`
  * and `latestVersionOf` would read of `targetId` in this transaction.
@@ -30,8 +31,9 @@ export async function standingCredit(
   tx: Transaction,
   targetId: SaleId,
   known?: { stored: StoredHistory; latest: SaleId },
+  options?: { keepDeductions?: boolean },
 ): Promise<StandingCredit> {
-  return (await standingCreditAndLines(tx, targetId, known)).credit;
+  return (await standingCreditAndLines(tx, targetId, known, options)).credit;
 }
 
 /** {@link standingCredit}'s answer with what it was read from. */
@@ -48,9 +50,12 @@ export async function standingCreditAndLines(
   tx: Transaction,
   targetId: SaleId,
   known?: { stored: StoredHistory; latest: SaleId },
+  { keepDeductions = false }: { keepDeductions?: boolean } = {},
 ): Promise<StandingCreditRead> {
   const stored = known?.stored ?? (await readStored(tx, targetId));
-  const { standing, invoiceLines } = await receiptStandingAndLines(tx, targetId, stored);
+  const { standing, invoiceLines } = await receiptStandingAndLines(tx, targetId, stored, {
+    keepDeductions,
+  });
   const latest = known?.latest ?? (await latestVersionOf(tx, targetId));
   await latestVersionFigures(tx, latest, stored.sale, stored.corrections);
 

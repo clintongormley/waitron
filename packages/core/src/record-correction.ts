@@ -111,6 +111,12 @@ export interface RecordCorrectionInput {
    */
   wholeInvoice?: boolean;
   /**
+   * With `wholeInvoice`, an invoice corrections already correct is credited at `standingCredit`'s
+   * reading that keeps each line taking an advance off as filed. Only a move to another customer
+   * passes it; every other credit reads the invoice without those lines.
+   */
+  keepDeductions?: true;
+  /**
    * The exact VAT split of a partial correction, signed as filed, stored and filed in place of
    * one derived from `lines`. Each line must then state its gross, and each that names an invoice
    * line names a different one, which it takes from; a line naming none adds a dish or takes money
@@ -324,6 +330,7 @@ export async function recordCorrection(
           standsAt,
           totalCents,
           lines: input.lines,
+          keepDeductions: input.keepDeductions === true,
         })
       : null;
   const lines = standing?.lines ?? input.lines;
@@ -663,6 +670,7 @@ async function standingFor(
     standsAt: number;
     totalCents: number;
     lines: readonly RecordSaleLine[];
+    keepDeductions: boolean;
   },
 ): Promise<StandingCredit | null> {
   const { stored, standsAt, totalCents } = read;
@@ -676,7 +684,12 @@ async function standingFor(
       correction: centsToDecimal(totalCents),
     });
   if (totalCents !== -standsAt || standsAt === 0) throw notWhole();
-  const standing = await standingCredit(tx, saleId, { stored, latest: read.latest });
+  const standing = await standingCredit(
+    tx,
+    saleId,
+    { stored, latest: read.latest },
+    { keepDeductions: read.keepDeductions },
+  );
   await refuseMovedFigures(tx, backend, [stored.sale, ...stored.corrections]);
   const facts = (rows: readonly RecordSaleLine[]) =>
     saleLineRows("", rows, { corrective: true })
