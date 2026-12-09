@@ -9,9 +9,23 @@ const lockupMarkup = lockupSource.slice(
   lockupSource.lastIndexOf("</svg>"),
 );
 const lockupViewBox = /viewBox="([^"]+)"/.exec(lockupSource)![1]!;
-const [, , lockupWidth, lockupHeight] = lockupViewBox.split(/\s+/);
+const [, lockupTop, lockupWidth, lockupHeight] = lockupViewBox.split(/\s+/);
 /** Where the word's letters sit, in the drawing's units: the bottom of its "I", less the viewBox's top. */
-const WORD_BASELINE = 51.6;
+const WORD_BASELINE = bottomOfWordI(lockupSource) - Number(lockupTop);
+
+/** The bottom of the word's "I", the first `<rect>` in the lockup's `ink` group, in the drawing's units. */
+export function bottomOfWordI(svg: string): number {
+  const ink = /<g\b[^>]*\bclass="ink"[^>]*>([\s\S]*?)<\/g>/.exec(svg)?.[1] ?? "";
+  const rect = /<rect\b[^>]*>/.exec(ink)?.[0] ?? "";
+  const y = /\by="([^"]+)"/.exec(rect)?.[1];
+  const height = /\bheight="([^"]+)"/.exec(rect)?.[1];
+  if (y === undefined || height === undefined) {
+    throw new Error(
+      'packages/ui/brand/waitron-lockup.svg: the first <rect> in its <g class="ink"> group, the I, needs y and height',
+    );
+  }
+  return Number(y) + Number(height);
+}
 
 /**
  * Waitron's lockup drawn inline, so it reads the theme it sits in: its near-black pieces (`.ink`)
