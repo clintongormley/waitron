@@ -24,7 +24,8 @@ import { readTransactionReceipt } from "./transaction-receipt.js";
 
 /**
  * Files the corrective of `saleId` for the amounts `preview` worked out, in the series its kind
- * takes. Answers the corrective's id and the clock it was dated by.
+ * takes. Answers the corrective's id and the clock it was dated by. The caller has checked any
+ * override under a wrong-PIN limit and decided what a failed integrity check does.
  */
 export async function filePartialCorrective(
   tx: Transaction,

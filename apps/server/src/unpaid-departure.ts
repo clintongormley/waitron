@@ -11,7 +11,7 @@ import {
   workingOrderLines,
   workingOrders,
 } from "@waitron/db";
-import type { Database, Transaction } from "@waitron/db";
+import type { Transaction } from "@waitron/db";
 import type { TrustedClock, TrustedReading, FiscalBackend } from "@waitron/fiscal";
 import { authorize } from "@waitron/identity";
 import type { Override, PinAttempts } from "@waitron/identity";
@@ -20,6 +20,7 @@ import type { Decimal, DeviceId, SaleId } from "@waitron/shared";
 import {
   checkAndBumpParty,
   checkPartyRevision,
+  partyRevision,
   readBillsOfParties,
   type FamilyBill,
 } from "./parties.js";
@@ -70,7 +71,6 @@ export interface RecordedDeparture {
 
 export interface UnpaidDepartureDeps {
   admission: TradingAdmission;
-  db: Database;
   backend: FiscalBackend;
   clock: TrustedClock;
   log?: Logger;
@@ -128,7 +128,7 @@ export async function recordUnpaidDeparture(
     saleId,
     due,
     owed,
-    party: { id: partyId, revision: req.expectedPartyRevision + 1 },
+    partyId,
     expectedEdits,
     reason: req.reason,
     operatorId: operator.personId,
@@ -169,7 +169,7 @@ export async function issueOwing(
 }
 
 /**
- * Records the issued `bill` left unpaid for `owed`, or settles it when its invoice is for 0.00;
+ * Records the issued `bill` left unpaid for `owed`, or settles it when `due` is 0.00;
  * stops its kitchen work, and closes the party when nothing else keeps it open.
  */
 export async function leaveUnpaid(
@@ -184,8 +184,7 @@ export async function leaveUnpaid(
     saleId: SaleId;
     due: Decimal;
     owed: Decimal;
-    /** `revision` is the party's current one. */
-    party: { id: string; revision: number };
+    partyId: string;
     expectedEdits: BillEditExpected[];
     reason: string;
     operatorId: string;
@@ -194,14 +193,14 @@ export async function leaveUnpaid(
     activityKey: string;
   },
 ): Promise<{ state: "open" | "closed"; departures: RecordedDeparture[] }> {
-  const { bill, saleId, due, party, expectedEdits, operatorId } = left;
+  const { bill, saleId, due, partyId, expectedEdits, operatorId } = left;
   const billId = bill.workingOrderId;
   // Written before the kitchen stop's cancellations: `servedOrCharged` compares the two times.
   const departures =
     decimalToCents(due) === 0
       ? []
       : await insertDeparture(tx, billId, saleId, left.owed, {
-          partyId: party.id,
+          partyId,
           reason: left.reason,
           recordedBy: operatorId,
           authorizedBy: left.authorizedBy,
@@ -228,15 +227,15 @@ export async function leaveUnpaid(
     );
   await clearBillRequestIfPaid(tx, billId, deps.log);
   const readiness = await readPartyFinishReadiness(tx, {
-    partyId: party.id,
-    expectedPartyRevision: party.revision,
+    partyId,
+    expectedPartyRevision: await partyRevision(tx, partyId),
     operatorId,
     expectedEdits,
   });
   if (!readiness.ready) return { state: "open", departures };
   const closed = await closeParty(
     tx,
-    party.id,
+    partyId,
     left.bills
       .filter((row) => row.status === "open" && row.lines === 0)
       .map((row) => row.workingOrderId),
@@ -244,7 +243,7 @@ export async function leaveUnpaid(
     deps.attendance === undefined ? undefined : { recorder: deps.attendance },
     expectedEdits,
   );
-  await handOverFinishedBills(tx, party.id);
+  await handOverFinishedBills(tx, partyId);
   return { ...closed, departures };
 }
 

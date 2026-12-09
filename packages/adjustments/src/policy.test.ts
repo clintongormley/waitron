@@ -408,6 +408,15 @@ describe("approves", () => {
   });
 });
 
+describe("LEFT_WITHOUT_PAYING_REASON", () => {
+  it("is named in English and Spanish only", () => {
+    expect(LEFT_WITHOUT_PAYING_REASON.names).toEqual({
+      en: "Left without paying",
+      es: "Se fueron sin pagar",
+    });
+  });
+});
+
 describe("policySnapshotOf", () => {
   it("snapshots Left without paying as a cancel reason with no limit and no note", () => {
     expect(policySnapshotOf(LEFT_WITHOUT_PAYING_REASON, { maxBillComp: null })).toEqual({

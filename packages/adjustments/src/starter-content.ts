@@ -62,11 +62,7 @@ export const STARTER_REASON_NAMES = {
   },
 } as const satisfies StarterTranslations<StarterContentLanguage>;
 
-/** The names in other languages of the fixed reason `fixed-reasons.ts` declares. */
+/** The Spanish name of the fixed reason `fixed-reasons.ts` declares. */
 export const LEFT_WITHOUT_PAYING_NAMES = {
   es: "Se fueron sin pagar",
-  ca: "Han marxat sense pagar",
-  "ca-ES-valencia": "Se n’han anat sense pagar",
-  gl: "Marcharon sen pagar",
-  eu: "Ordaindu gabe joan dira",
-} as const satisfies Record<StarterContentLanguage, string>;
+} as const satisfies Partial<Record<StarterContentLanguage, string>>;
