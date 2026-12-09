@@ -544,7 +544,7 @@ it("keeps unread Counter counts out of the three placeholder columns", async () 
   const floor = el
     .shadowRoot!.querySelector("till-counter-screen")!
     .shadowRoot!.querySelector("till-counter-floor")!;
-  const root = floor.shadowRoot!;
+  const root = floor.shadowRoot!.querySelector("till-counter-sections")!.shadowRoot!;
   expect(root.querySelectorAll("h2")).toHaveLength(3);
   expect(root.querySelectorAll("h2 span")).toHaveLength(0);
   for (const section of root.querySelectorAll("section")) {

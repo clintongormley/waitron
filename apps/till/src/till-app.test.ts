@@ -2714,15 +2714,17 @@ describe("till-app", () => {
           await openCounterFloor(el);
           const list = counterFloor(el)!;
           expect(list.querySelector('[role="status"]')).toBeNull();
-          expect(list.querySelectorAll("h2 span")).toHaveLength(0);
+          const sections = list.querySelector("till-counter-sections")!.shadowRoot!;
+          expect(sections.querySelectorAll("h2 span")).toHaveLength(0);
         } finally {
           held.resolve([]);
         }
         await flush(el);
         const list = counterFloor(el)!;
         expect(list.querySelector('[role="status"]')).toBeNull();
-        expect(list.querySelectorAll("section[data-empty]")).toHaveLength(3);
-        expect([...list.querySelectorAll("h2 span")].map((span) => span.textContent)).toEqual([
+        const sections = list.querySelector("till-counter-sections")!.shadowRoot!;
+        expect(sections.querySelectorAll("section[data-empty]")).toHaveLength(3);
+        expect([...sections.querySelectorAll("h2 span")].map((span) => span.textContent)).toEqual([
           "0",
           "0",
           "0",

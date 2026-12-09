@@ -1,3 +1,4 @@
+import { compareDecimal, decimal } from "@waitron/shared";
 import type { TillLiveConnection } from "../api/live-connection.js";
 import type { CounterWaitingOrder, HeldOrderSummary, OrderStateCounts } from "../api/orders-api.js";
 import { countText } from "../i18n/t.js";
@@ -10,9 +11,14 @@ function preparationFinished({ ordered, waiting, held, unsent }: OrderStateCount
 }
 
 export function readyToHandOver(order: CounterWaitingOrder | HeldOrderSummary): boolean {
-  if (!preparationFinished(order.counts)) return false;
-  if ("partyId" in order) return order.partyId === null && order.sentAt != null;
-  return order.collectedAt === null && (order.status === "placed" || order.canHandOver);
+  const prepared = preparationFinished(order.counts);
+  if ("partyId" in order) {
+    if (order.partyId !== null || order.sentAt == null) return false;
+    const chargeKept =
+      order.counts.ordered === 0 && compareDecimal(decimal(order.outstanding), decimal("0")) > 0;
+    return prepared || chargeKept;
+  }
+  return prepared && order.collectedAt === null && (order.status === "placed" || order.canHandOver);
 }
 
 export interface CounterReadyZone {

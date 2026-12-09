@@ -412,6 +412,15 @@ describe("A738 order item previews", () => {
     expect(buttons(row)).toEqual(["Handed over"]);
   });
 
+  it("marks deferred payment as unpaid in the Counter's Preparing row", async () => {
+    const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
+      floor: true,
+      orders: [{ ...paid, closedDeferred: true }],
+    });
+    const row = rowOf(el, paid.id);
+    expect(row.querySelector(".state")?.textContent?.trim()).toBe(t("counter.floor_not_paid"));
+  });
+
   it("shows unpaid Preparing details and opens the order from the keyboard", async () => {
     const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
       floor: true,

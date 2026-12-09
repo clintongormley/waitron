@@ -137,6 +137,7 @@ export const counterListRowStyles = css`
     min-inline-size: 0;
     white-space: pre;
   }
+  .counter-list-row .was,
   .counter-list-row .order-name,
   .counter-list-row .dishes {
     overflow: hidden;

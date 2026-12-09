@@ -195,7 +195,7 @@ export class TillCounterWaiting extends LitElement {
           ? {
               action: pay ? counterListPayButton(order.total, scope, () => payOrder()) : handOver,
             }
-          : { amount: order.total, unpaid: pay }),
+          : { amount: order.total, unpaid: pay || order.closedDeferred }),
         ...(pay
           ? {}
           : { preview: { expanded, content: html`${orderPreview(order.items)}${actions}` } }),

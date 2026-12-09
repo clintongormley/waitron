@@ -28,6 +28,78 @@ const headings = {
   parked: "counter.floor_parked_heading",
 } satisfies Record<CounterSection, StringKey>;
 
+@customElement("till-counter-sections")
+class TillCounterSections extends LitElement {
+  static override styles = [
+    baseStyles,
+    firstReadNoticeBaseStyles,
+    css`
+      :host {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        flex: 1;
+        align-content: start;
+      }
+      section[data-empty],
+      .first-content-read {
+        display: none;
+      }
+      @media ${unsafeCSS(POS_WIDE)} {
+        :host {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          align-content: stretch;
+        }
+        section + section {
+          border-inline-start: var(--wt-field-line-width) solid var(--wt-color-border);
+        }
+        section[data-empty],
+        .first-content-read {
+          display: block;
+        }
+      }
+      h2 {
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+        min-block-size: var(--wt-dropdown-row-height);
+        padding-inline: var(--wt-space-4);
+        font-size: var(--wt-font-size-sm);
+        font-weight: var(--wt-font-weight-bold);
+        letter-spacing: var(--wt-letter-spacing-caps);
+        text-transform: uppercase;
+      }
+      h2 span {
+        color: var(--wt-color-text-muted);
+      }
+      .first-content-read {
+        margin-inline: var(--wt-space-3);
+      }
+    `,
+  ];
+
+  @property({ attribute: false }) orders: Record<CounterSection, FloorOrder[]> = {
+    ready: [],
+    preparing: [],
+    parked: [],
+  };
+  @property({ type: Boolean }) ordersUnread = false;
+  @property({ type: Boolean }) showShapes = false;
+
+  override render() {
+    return (["ready", "preparing", "parked"] as const).map((kind) => {
+      const orders = this.orders[kind];
+      return html`<section aria-labelledby=${kind} ?data-empty=${orders.length === 0}>
+        <h2 id=${kind}>
+          ${t(headings[kind])}${this.ordersUnread ? nothing : html` <span>${orders.length}</span>`}
+        </h2>
+        ${this.showShapes ? html`<div class="first-content-read">${listReadShapes()}</div>` : nothing}
+        ${orders.map(({ id }) => html`<slot name=${id}></slot>`)}
+      </section>`;
+    });
+  }
+}
+
 function isHeld(order: FloorOrder): order is HeldOrderSummary {
   return "partyId" in order;
 }
@@ -56,7 +128,8 @@ export class TillCounterFloor extends LitElement {
         flex-direction: column;
         block-size: 100%;
       }
-      :is(till-counter-waiting, till-held-orders)[inert] {
+      :is(till-counter-waiting, till-held-orders)[inert],
+      .list[data-offline] > .transfer-jobs {
         opacity: 0.55;
       }
       .list {
@@ -66,54 +139,18 @@ export class TillCounterFloor extends LitElement {
         min-block-size: 0;
         overflow: auto;
       }
-      .sections {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        flex: 1;
-        align-content: start;
-      }
-      section[data-empty] {
-        display: none;
-      }
-      .column-read-shapes {
-        display: none;
+      .list > .first-read-notice {
+        margin-block-start: var(--wt-space-3);
+        margin-inline: var(--wt-space-3);
       }
       @media ${unsafeCSS(POS_WIDE)} {
         .list > .first-content-read {
           display: none;
         }
-        .column-read-shapes {
-          display: block;
-        }
-        .sections {
-          grid-template-columns: repeat(3, minmax(0, 1fr));
-          align-content: stretch;
-        }
-        section + section {
-          border-inline-start: var(--wt-field-line-width) solid var(--wt-color-border);
-        }
-        section[data-empty] {
-          display: block;
-        }
         .new-order wt-button {
           inline-size: min(100%, var(--order-column-width) - 2 * var(--wt-space-3));
           justify-self: end;
         }
-      }
-      h2 {
-        margin: 0;
-        display: flex;
-        align-items: center;
-        gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
-        min-block-size: var(--wt-dropdown-row-height);
-        padding-inline: var(--wt-space-4);
-        font-size: var(--wt-font-size-sm);
-        font-weight: var(--wt-font-weight-bold);
-        letter-spacing: var(--wt-letter-spacing-caps);
-        text-transform: uppercase;
-      }
-      h2 span {
-        color: var(--wt-color-text-muted);
       }
       .new-order {
         display: var(--wt-counter-new-order-display, block);
@@ -179,12 +216,24 @@ export class TillCounterFloor extends LitElement {
     if (!this.live?.up) run();
   }
 
-  #waitingRows(orders: CounterWaitingOrder[], ready: boolean) {
+  #row(order: FloorOrder, kind: CounterSection) {
+    if (isHeld(order))
+      return html`<till-held-orders
+        slot=${order.id}
+        floor
+        ?inert=${this.ordersUnreachable}
+        ?ready=${kind === "ready"}
+        .now=${this.#clock.now}
+        .orders=${[order]}
+        .tables=${this.tables}
+        .zones=${this.zones}
+      ></till-held-orders>`;
     return html`<till-counter-waiting
+      slot=${order.id}
       floor
       ?inert=${this.ordersUnreachable}
-      ?ready=${ready}
-      .orders=${orders}
+      ?ready=${kind === "ready"}
+      .orders=${[order]}
       .now=${this.#clock.now}
       .canEditKitchenNote=${this.canEditKitchenNote}
       .canMoveStation=${this.canMoveStation}
@@ -195,53 +244,27 @@ export class TillCounterFloor extends LitElement {
     ></till-counter-waiting>`;
   }
 
-  #section(kind: CounterSection, orders: FloorOrder[], showShapes: boolean) {
-    const groups: { held: HeldOrderSummary[]; waiting: CounterWaitingOrder[] }[] = [];
-    for (const order of orders) {
-      const held = isHeld(order);
-      let group = groups.at(-1);
-      if (group === undefined || held !== group.held.length > 0) {
-        group = { held: [], waiting: [] };
-        groups.push(group);
-      }
-      if (held) group.held.push(order);
-      else group.waiting.push(order);
-    }
-    return html`<section aria-labelledby=${kind} ?data-empty=${orders.length === 0}>
-      <h2 id=${kind}>
-        ${t(headings[kind])}${this.ordersUnread ? nothing : html` <span>${orders.length}</span>`}
-      </h2>
-      ${showShapes ? html`<div class="first-content-read column-read-shapes">${listReadShapes()}</div>` : nothing}
-      ${repeat(
-        groups,
-        ({ held, waiting }) => held[0]?.id ?? waiting[0]!.id,
-        ({ held, waiting }) =>
-          held.length > 0
-            ? html`<till-held-orders
-                floor
-                ?inert=${this.ordersUnreachable}
-                ?ready=${kind === "ready"}
-                .now=${this.#clock.now}
-                .orders=${held}
-                .tables=${this.tables}
-                .zones=${this.zones}
-              ></till-held-orders>`
-            : this.#waitingRows(waiting, kind === "ready"),
-      )}
-    </section>`;
-  }
-
   override render() {
-    const orders = [
-      ...this.waiting.filter(
-        ({ zoneId, collectedAt }) => zoneId === this.zoneId && collectedAt === null,
-      ),
-      ...this.parked.filter(({ zoneId, partyId }) => zoneId === this.zoneId && partyId === null),
-    ];
+    const orders = new Map<string, FloorOrder>();
+    for (const order of this.parked) {
+      if (order.zoneId === this.zoneId && order.partyId === null) orders.set(order.id, order);
+    }
+    for (const order of this.waiting) {
+      if (order.zoneId === this.zoneId && order.collectedAt === null) orders.set(order.id, order);
+    }
+    const rows = [...orders.values()].map((order) => ({ order, kind: sectionFor(order) }));
     const sections: Record<CounterSection, FloorOrder[]> = { ready: [], preparing: [], parked: [] };
-    for (const order of orders) sections[sectionFor(order)].push(order);
+    for (const { order, kind } of rows) sections[kind].push(order);
+    for (const kind of ["ready", "preparing", "parked"] as const) {
+      sections[kind].sort((left, right) => {
+        const time = sectionTime(left, kind).localeCompare(sectionTime(right, kind));
+        return (kind === "ready" ? -time : time) || left.orderNumber - right.orderNumber;
+      });
+    }
+    // Moving a slot keeps the order's dialog and preview in the same connected widget.
+    rows.sort((left, right) => left.order.id.localeCompare(right.order.id));
     const showShapes =
-      orders.length === 0 &&
+      orders.size === 0 &&
       this.ordersUnread &&
       (this.ordersUnreachable || this.firstRead !== "quiet");
     const showWaiting =
@@ -250,22 +273,22 @@ export class TillCounterFloor extends LitElement {
       !this.ordersUnreachable &&
       !this.ordersReadFailed;
     return html`
-      <div class="list">
-        ${transferJobs(this.incomingTransfers, this.#clock.now, this.zoneId)}
+      <div class="list" ?data-offline=${this.ordersUnreachable}>
+        ${transferJobs(this.incomingTransfers, this.#clock.now, this.zoneId, this.ordersUnreachable)}
         ${showWaiting ? firstReadNotice("waiting", undefined, true) : nothing}
         ${showShapes ? html`<div class="first-content-read">${listReadShapes()}</div>` : nothing}
-        <div class="sections">
-          ${(["ready", "preparing", "parked"] as const).map((kind) =>
-            this.#section(
-              kind,
-              sections[kind].sort((left, right) => {
-                const time = sectionTime(left, kind).localeCompare(sectionTime(right, kind));
-                return (kind === "ready" ? -time : time) || left.orderNumber - right.orderNumber;
-              }),
-              showShapes,
-            ),
+        <till-counter-sections
+          class="sections"
+          .orders=${sections}
+          .ordersUnread=${this.ordersUnread}
+          .showShapes=${showShapes}
+        >
+          ${repeat(
+            rows,
+            ({ order }) => order.id,
+            ({ order, kind }) => this.#row(order, kind),
           )}
-        </div>
+        </till-counter-sections>
       </div>
       <wt-foot-button-bar class="new-order">
         <wt-button
@@ -281,5 +304,6 @@ export class TillCounterFloor extends LitElement {
 declare global {
   interface HTMLElementTagNameMap {
     "till-counter-floor": TillCounterFloor;
+    "till-counter-sections": TillCounterSections;
   }
 }

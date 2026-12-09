@@ -517,9 +517,7 @@ hoja **Cancelar**, con el nombre del plato en el título. Ofrece las mismas resp
 mesa, descritas en [Cancelar un plato enviado en una mesa](table-service.md#cancel-sent-dish). Sus
 respuestas no tienen **Atrás**: Esc o un toque fuera de la hoja la cierra y deja el plato como estaba. Tras
 cancelar, la cesta se actualiza desde la cuenta guardada.
-Si eliges **Descartar** en un pedido aparcado con platos enviados, la caja abre primero ese
-pedido. Cancela sus platos enviados antes de descartarlo. Si conservas el cobro de un plato
-cancelado, cobra la cuenta.
+Si conservas el cobro de un plato cancelado, cobra la cuenta.
 
 ## Pasar un pedido aparcado a una mesa {#move-parked-order}
 
@@ -606,9 +604,9 @@ mostrador**. Aparece cuando al menos uno de los platos tiene comanda de estació
 devuelve nada. Los platos en espera pasan ahora a la estación, cada cuenta cuyos platos por llegar
 tienen comanda de estación pasa a ser un pedido pagado que espera en el mostrador, y la mesa se
 cierra. Abre el primer mostrador activo del departamento de la venta.
-Busca **Mostrador** en el pase y el pedido en **Mostrador**. Elige **Entregado** en el pedido
-marcado **Pagado, sin entregar** cuando lo recojan. Desde la caja de la mesa, puedes encontrar su
-ticket en **Buscar cuenta**. Si el departamento no tiene mostrador activo, elige **Entregar** en
+Busca **Mostrador** en el pase y el pedido en **Listos para entregar** en **Mostrador**.
+Elige **Entregado** cuando lo recojan. Desde la caja de la mesa, puedes encontrar su ticket en
+**Buscar cuenta**. Si el departamento no tiene mostrador activo, elige **Entregar** en
 el pedido en **Estaciones**.
 
 Si mueves manualmente al mostrador una cuenta que ya has presentado, cobra en la zona de la mesa.
