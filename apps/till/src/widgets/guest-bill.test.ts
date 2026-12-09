@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { adjustmentLabel, guestBillLabelsFor, receiptLabelsFor } from "@waitron/country-packs";
+import {
+  COUNTRY_PACKS,
+  adjustmentLabel,
+  guestBillLabelsFor,
+  receiptLabelsFor,
+} from "@waitron/country-packs";
 import {
   SUPPORTED_LOCALES,
   formatAbsoluteDate,
@@ -1164,25 +1169,64 @@ describe("till-guest-bill on a sideways phone", () => {
     }
   }
 
+  const guestLanguages = [
+    ...new Set(COUNTRY_PACKS.flatMap((pack) => Object.keys(pack.guestBillLabels ?? {}))),
+  ];
+
   for (const [width, height] of [
     [844, 390],
     [640, 360],
   ] as const) {
-    for (const language of ["en-GB", "es-ES", "ca-ES"]) {
-      it(`keeps Bill and Tip on one line, whole, beside the keypad at ${width}×${height} in ${language}`, async () => {
-        const el = await mountAt(width, height, view({ language }));
+    for (const language of guestLanguages) {
+      it(`draws Bill over Tip beside the keypad, each whole on a line of its own, at ${width}×${height} in ${language}`, async () => {
+        const el = await mountAt(width, height, view({ language, total: "73.20" }));
         await toCustomStep(el);
         const row = root(el).querySelector<HTMLElement>("[data-guest-custom-row]")!;
-        const [bill, tip] = [...row.children].map((half) => half.getBoundingClientRect());
-        const field = root(el).querySelector("wt-price-input")!.getBoundingClientRect();
-        expect(tip!.top).toBe(bill!.top);
-        expect(tip!.left).toBeGreaterThan(bill!.right);
-        expect(bill!.left).toBeGreaterThanOrEqual(field.left);
-        expect(tip!.right).toBeLessThanOrEqual(field.right);
-        expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+        const pad = root(el).querySelector("till-numeric-pad")!.shadowRoot!;
+        const lines = () => {
+          const field = root(el).querySelector("wt-price-input")!.getBoundingClientRect();
+          const [bill, tip] = [...row.children].map((half) => {
+            const box = half.getBoundingClientRect();
+            const [label, figure] = [...half.children].map((part) => part.getBoundingClientRect());
+            expect(figure!.top, half.textContent!).toBe(label!.top);
+            expect(label!.left).toBeCloseTo(box.left, 0);
+            expect(figure!.right).toBeCloseTo(box.right, 0);
+            expect(box.left).toBeCloseTo(field.left, 0);
+            expect(box.right).toBeCloseTo(field.right, 0);
+            expect(half.scrollWidth).toBeLessThanOrEqual(half.clientWidth);
+            return box;
+          });
+          expect(tip!.top).toBeGreaterThanOrEqual(bill!.bottom);
+          expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+        };
+        lines();
+        for (const key of "99") {
+          pad.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+          await el.updateComplete;
+        }
+        await measured();
+        expect(row.querySelector("b")!.textContent).toBe(formatMoney("25.80", language));
+        lines();
       });
     }
   }
+
+  it("wraps a tip too long for its line beside the keypad, its figure at the line's end, rather than cutting it off", async () => {
+    const el = await mountAt(844, 390, view({ language: "eu-ES", total: "73.20" }));
+    await toCustomStep(el);
+    const pad = root(el).querySelector("till-numeric-pad")!.shadowRoot!;
+    for (const key of "999999999") {
+      pad.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+      await el.updateComplete;
+    }
+    await measured();
+    const tip = root(el).querySelector<HTMLElement>("[data-guest-custom-row] > :last-child")!;
+    const [label, figure] = [...tip.children].map((part) => part.getBoundingClientRect());
+    expect(tip.querySelector("b")!.textContent).toBe(formatMoney("999999925.80", "eu-ES"));
+    expect(figure!.top).toBeGreaterThanOrEqual(label!.bottom);
+    expect(figure!.right).toBeCloseTo(tip.getBoundingClientRect().right, 0);
+    expect(tip.scrollWidth).toBeLessThanOrEqual(tip.clientWidth);
+  });
 
   const upright = [390, 844] as const;
   const sideways = [844, 390] as const;

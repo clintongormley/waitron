@@ -62,12 +62,9 @@ export const guestTipStyles = css`
     max-inline-size: none;
   }
   ${sidewaysAmountEntryStyles(".custom", ".custom-entry")}
-  /* Bill and Tip under the field, in its column: wide enough, with their gap at its smallest, for
-     both halves on one line in Spanish and Catalan at a two-figure bill. Longer ones still wrap. */
+  /* Bill over Tip under the field, in its column, in every language; a figure too long for its
+     line wraps to the line's end. */
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {
-    .custom {
-      --wt-amount-entry-field-column: 208px;
-    }
     .custom-entry {
       grid-template-rows: auto 1fr;
     }
@@ -76,9 +73,17 @@ export const guestTipStyles = css`
     }
     .custom-row {
       grid-column: 1;
-      flex-wrap: wrap;
-      column-gap: var(--wt-space-1);
+      flex-direction: column;
+      gap: var(--wt-space-1);
       padding-inline: 0;
+    }
+    .custom-row > span {
+      display: flex;
+      flex-wrap: wrap;
+      column-gap: var(--wt-space-2);
+    }
+    .custom-row > span > :last-child {
+      margin-inline-start: auto;
     }
     .custom .custom-entry till-numeric-pad {
       grid-column: 2;
@@ -167,6 +172,13 @@ export interface GuestCustomEntry {
   type: (typed: string) => void;
 }
 
+/** Half of step 3's Bill and Tip row: the words before `{amount}`, then the figure and the words
+ * after it, each in an element of its own so that a line can set the figure at its end. */
+function rowHalf(words: string, figure: TemplateResult | string): TemplateResult {
+  const [before, after = ""] = words.split("{amount}");
+  return html`<span><span>${before}</span><span>${figure}${after}</span></span>`;
+}
+
 /** Step 3's field, Bill and Tip row and keypad. */
 export function guestCustomEntry({
   labels,
@@ -210,16 +222,13 @@ export function guestCustomEntry({
     },
     enter: () => done?.(),
   });
-  const [before, after = ""] = labels.customTip.split("{amount}");
   return html`<div class="custom" lang=${language}>
     ${heading}
     <div class="custom-entry">
       ${entry.field}
       <p class="custom-row" data-guest-custom-row>
-        <span
-          >${total === null ? nothing : fill(labels.customBill, { amount: formatMoney(total, language) })}</span
-        >
-        <span>${before}<b>${formatMoney(tip ?? "0.00", language)}</b>${after}</span>
+        ${total === null ? html`<span></span>` : rowHalf(labels.customBill, formatMoney(total, language))}
+        ${rowHalf(labels.customTip, html`<b>${formatMoney(tip ?? "0.00", language)}</b>`)}
       </p>
       ${entry.pad}
     </div>
