@@ -2,7 +2,7 @@ import { css, unsafeCSS } from "lit";
 import { WIDE_ORDER_INLINE } from "../widgets/row-text.js";
 
 /** `--order-column-width`, 420 px (400 upright), for the boxes `column` names. */
-export function orderColumnWidth(column: string) {
+function orderColumnWidth(column: string) {
   return css`
     ${unsafeCSS(column)} {
       --order-column-width: 420px;
