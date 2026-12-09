@@ -1348,6 +1348,26 @@ describe("an approver is asked only once the box refuses the person", () => {
     ]);
   });
 
+  it("asks for a correction approver, not a Give cash refunds one, when cash for a card is refused for sale.rectify", async () => {
+    const api = fakeApi();
+    api.giveInvoiceCorrectionCash.mockRejectedValueOnce(
+      refused("authorization.not_permitted", { permission: "sale.rectify" }),
+    );
+    const rectifiers = [{ personId: "rectifier", displayName: "Rosa" }];
+    api.listApprovers.mockResolvedValueOnce(rectifiers);
+    const { el } = await mount(OPEN, api);
+
+    press(el, "cash-for-card");
+    const pin = await pinDialog(el);
+
+    expect(pin.sheet?.prompt).toBe(t("give_back.approval_prompt"));
+    expect(t("give_back.approval_prompt")).not.toBe(t("refund_payout.pin"));
+    expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("sale.rectify", {
+      signal: expect.any(AbortSignal),
+    });
+    expect(pin.authorizers).toEqual(rectifiers);
+  });
+
   it("offers the holders of payment.take when the box refuses the person for it", async () => {
     const api = fakeApi();
     api.refundTransaction.mockRejectedValueOnce(

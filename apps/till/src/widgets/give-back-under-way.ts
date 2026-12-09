@@ -154,6 +154,7 @@ export class TillGiveBackUnderWay extends LitElement {
   readonly #outcomes = new Map<string, TenderRefundView>();
   #override?: Override;
   #retry?: Retry;
+  #approverRight?: GiveBackRight;
   #lastHeld = false;
   #focused = false;
 
@@ -308,6 +309,7 @@ export class TillGiveBackUnderWay extends LitElement {
     this.approvers = null;
     this.#override = undefined;
     this.#retry = undefined;
+    this.#approverRight = undefined;
   }
   async #failed(error: unknown, retry: Retry, approverId: string | undefined): Promise<void> {
     if (error instanceof TenderRefundAttemptError) {
@@ -361,6 +363,7 @@ export class TillGiveBackUnderWay extends LitElement {
   }
   async #askApprover(right: GiveBackRight): Promise<void> {
     this.#override = undefined;
+    this.#approverRight = right;
     try {
       this.approvers = await readApprovers(this.api, right);
       this.pinError = null;
@@ -771,7 +774,7 @@ export class TillGiveBackUnderWay extends LitElement {
         this.approvers === null
           ? nothing
           : html`<till-supervisor-override-dialog
-              .sheet=${{ heading: t("give_back.approval_title"), prompt: t(this.#retry?.cashInstead ? "refund_payout.pin" : "give_back.approval_prompt") }}
+              .sheet=${{ heading: t("give_back.approval_title"), prompt: t(this.#approverRight === "sale.refund" && this.#retry?.cashInstead ? "refund_payout.pin" : "give_back.approval_prompt") }}
               .authorizers=${this.approvers}
               .error=${this.pinError}
               .coverUnderlay=${this.coverUnderlay}
