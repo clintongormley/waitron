@@ -26,7 +26,7 @@ docker build --platform linux/amd64 --target runtime \
   -f deploy/Dockerfile -t "$app" .
 agent=ghcr.io/clintongormley/waitron-print-agent@sha256:650a9d69b217cb2f713cb6209539e3799f42bf4fb107d13f5d2798bb79ef37d9
 docker pull --platform linux/amd64 "$agent"
-mailpit=$(awk '$1 == "image:" && $2 ~ /^axllent\/mailpit:/ {print $2}' deploy/compose.yml)
+mailpit=$(docker compose -f deploy/compose.yml config --images mailpit)
 docker pull --platform linux/amd64 "$mailpit"
 docker tag "$agent" waitron-b3-agent:rehearsal
 tunnel=waitron-b3-tunnel:rehearsal
