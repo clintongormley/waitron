@@ -227,6 +227,8 @@ describe("CustomerChangeFlow", () => {
     ["email.test_connection_refused", ["data-end-line-send-again", "data-end-line-print"]],
     ["email.test_timeout", ["data-end-line-send-again", "data-end-line-print"]],
     ["mail.relay_refused", ["data-end-line-send-again", "data-end-line-print"]],
+    ["mail.address_refused", ["data-end-line-print"]],
+    ["mail.relay_allowance_exhausted", ["data-end-line-print"]],
   ] as const)
     it(`offers ${controls.length === 1 ? "only to print" : "to send and print"} a corrective whose email failed with ${emailFailure}, under its cause`, async () => {
       const getTransactionDeliveries = vi.fn().mockResolvedValue(deliveries([], true));

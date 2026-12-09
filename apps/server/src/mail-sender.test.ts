@@ -394,6 +394,21 @@ describe("one mail sender", () => {
       );
     },
   );
+  it("stores a refused address as its own cause", async () => {
+    await queue();
+    deps.send = async () => ({
+      status: "rejected",
+      reason: "email.test_refused",
+      serverRefused: true,
+      addressRefused: true,
+    });
+    await runMailPass(deps);
+    expect(await row()).toMatchObject({
+      status: "rejected",
+      attempts: 1,
+      failureCode: "mail.address_refused",
+    });
+  });
   it("backs off a throwing claim without blocking the next row or keeping its writes", async () => {
     await queue();
     await queue("two");

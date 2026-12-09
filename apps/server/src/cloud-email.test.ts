@@ -892,6 +892,7 @@ it.each([
 
 it.each([
   "refused",
+  "allowance",
   "unavailable",
   "lost",
   "bad_identity",
@@ -905,11 +906,16 @@ it.each([
   const f = await installationFixture(undefined, {
     emailConfiguration: true,
     email: async (v, _s, req, res) => {
-      if (failure === "refused" || failure === "unavailable") {
-        res.writeHead(failure === "refused" ? 429 : 503);
+      if (failure === "refused" || failure === "allowance" || failure === "unavailable") {
+        res.writeHead(failure === "unavailable" ? 503 : 429);
         res.end(
           JSON.stringify({
-            error: failure === "refused" ? "allowance_exhausted" : "relay_unavailable",
+            error:
+              failure === "refused"
+                ? "rate_limited"
+                : failure === "allowance"
+                  ? "allowance_exhausted"
+                  : "relay_unavailable",
           }),
         );
         return;
@@ -939,9 +945,11 @@ it.each([
   });
   try {
     expect(await f.client.sendEmail(grant(), id, payload, controller.signal)).toEqual(
-      failure === "refused" || failure === "unavailable"
-        ? { status: "rejected", failureCode: "mail.relay_refused", serverRefused: true }
-        : { status: "unknown", failureCode: "mail.relay_unknown" },
+      failure === "allowance"
+        ? { status: "rejected", failureCode: "mail.relay_allowance_exhausted", serverRefused: true }
+        : failure === "refused" || failure === "unavailable"
+          ? { status: "rejected", failureCode: "mail.relay_refused", serverRefused: true }
+          : { status: "unknown", failureCode: "mail.relay_unknown" },
     );
     expect(f.requests.filter((v) => v[2] === "email-submit")).toHaveLength(1);
   } finally {

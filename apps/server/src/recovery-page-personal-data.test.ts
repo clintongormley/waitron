@@ -768,7 +768,7 @@ describe("the recovery page, the log file and stdout carry no person's details",
             mailId: suite.db.get<{ id: string }>(
               sql`select id from outgoing_mail where person_id=${personId}`,
             )!.id,
-            errorCode: "email.test_refused",
+            errorCode: at === "rcpt" ? "mail.address_refused" : "email.test_refused",
           },
           [GEORGE_EMAIL, GEORGE_NAME],
           "error",
@@ -820,12 +820,12 @@ describe("the recovery page, the log file and stdout carry no person's details",
           mailId: suite.db.get<{ id: string }>(
             sql`select id from outgoing_mail where person_id=${clerkId}`,
           )!.id,
-          errorCode: "email.test_refused",
+          errorCode: "mail.address_refused",
         },
         [GEORGE_EMAIL],
         "error",
       );
-      expect(await r.page()).toContain("&quot;errorCode&quot;:&quot;email.test_refused&quot;");
+      expect(await r.page()).toContain("&quot;errorCode&quot;:&quot;mail.address_refused&quot;");
     } finally {
       await relay.close();
     }

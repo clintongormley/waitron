@@ -51,6 +51,8 @@ export const outgoingMailFailureCodes = [
   "mail.claim_abandoned",
   "mail.relay_refused",
   "mail.relay_unknown",
+  "mail.address_refused",
+  "mail.relay_allowance_exhausted",
 ] as const;
 export type OutgoingMailKind = (typeof outgoingMailKinds)[number];
 export type OutgoingMailStatus = (typeof outgoingMailStatuses)[number];

@@ -441,7 +441,11 @@ export type CloudEmail = CloudAccountEmail | (CloudStaffNotice & { recipient: st
 export type CloudEmailOutcome =
   | { status: "sent" }
   | { status: "paused" }
-  | { status: "rejected"; failureCode: "mail.relay_refused"; serverRefused: true }
+  | {
+      status: "rejected";
+      failureCode: "mail.relay_refused" | "mail.relay_allowance_exhausted";
+      serverRefused: true;
+    }
   | { status: "unknown"; failureCode: "mail.relay_unknown" };
 export type PaidMailRetryOutcome =
   | {
@@ -564,6 +568,12 @@ export async function sendCloudEmail(
   const { status } = await sendCloudMail(state, grant, messageId, message, false, signal);
   if (status === "queued") return { status: "sent" };
   if (status === "paused") return { status };
+  if (status === "allowance_exhausted")
+    return {
+      status: "rejected",
+      failureCode: "mail.relay_allowance_exhausted",
+      serverRefused: true,
+    };
   return status === "refused" ? refused() : unknown();
 }
 
@@ -652,6 +662,8 @@ async function sendCloudMail(
         if (!submit || !record(value)) return { status: "unknown" };
         if (paid && response.status === 403 && value.error === PAID_MAIL_PAUSED)
           return { status: "paused" };
+        if (response.status === 429 && value.error === "allowance_exhausted")
+          return { status: "allowance_exhausted" };
         return {
           status: REFUSALS[response.status]?.includes(String(value.error)) ? "refused" : "unknown",
         };

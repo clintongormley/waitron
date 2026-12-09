@@ -14,7 +14,12 @@ describe("owned SMTP send", () => {
     ["accepted", { status: "sent" }],
     [
       "recipient-refused",
-      { status: "rejected", reason: "email.test_refused", serverRefused: true },
+      {
+        status: "rejected",
+        reason: "email.test_refused",
+        serverRefused: true,
+        addressRefused: true,
+      },
     ],
     ["data-refused", { status: "rejected", reason: "email.test_refused", serverRefused: true }],
     ["lost-ack", { status: "unknown", reason: "email.test_refused" }],
@@ -455,6 +460,28 @@ describe("SMTP hand-over", () => {
       await rig.close();
     }
   });
+});
+
+it.each([
+  ["550 5.1.1 <admin@example.test>: User unknown", true],
+  ["553 5.1.3 Bad recipient address syntax", true],
+  ["550 No such user here", true],
+  ["550 5.7.1 Relaying denied", false],
+  ["550 relay not permitted", false],
+  ["450 4.2.1 Mailbox busy", false],
+] as const)("marks a refused address only for %j", async (reply, addressRefused) => {
+  const rig = await smtpRig("accepted", false, { recipientReply: reply });
+  try {
+    expect(await sendSmtpMessage(rig.config, message, { timeoutMs: 2000 })).toEqual({
+      status: "rejected",
+      serverRefused: true,
+      reason: "email.test_refused",
+      ...(addressRefused ? { addressRefused: true } : {}),
+    });
+    expect(rig.messages).toEqual([]);
+  } finally {
+    await rig.close();
+  }
 });
 
 it("preserves existing caller statuses", () => {

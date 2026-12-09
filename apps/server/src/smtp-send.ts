@@ -12,13 +12,23 @@ export type SmtpTransport = {
 };
 export type SmtpSendOutcome =
   | { status: "sent" }
-  | { status: "rejected"; reason: SmtpTestCode; serverRefused: boolean }
+  | { status: "rejected"; reason: SmtpTestCode; serverRefused: boolean; addressRefused?: true }
   | { status: "unknown"; reason: SmtpTestCode };
 
 type SmtpSendOptions = { timeoutMs?: number; ca?: string } & (
   | { transport?: SmtpTransport; requireLogin?: never }
   | { transport?: never; requireLogin?: boolean }
 );
+
+// A bare 550 or 553 is read as an address refusal unless it mentions relaying, so a server's relay
+// policy never blames, or prints, the recipient's address.
+function refusesAddress(error: object, reply: number): boolean {
+  if (!("command" in error) || error.command !== "RCPT TO" || reply < 500) return false;
+  const text = "response" in error && typeof error.response === "string" ? error.response : "";
+  const extended = /^\d{3}[ -](\d)\.(\d{1,3})\.\d{1,3}\b/.exec(text);
+  if (extended) return extended[1] === "5" && extended[2] === "1";
+  return (reply === 550 || reply === 553) && !/relay/i.test(text);
+}
 
 export function statusAsBefore(outcome: SmtpSendOutcome): "sent" | "rejected" | "unknown" {
   return outcome.status === "rejected" && !outcome.serverRefused ? "unknown" : outcome.status;
@@ -43,7 +53,9 @@ export async function sendSmtpMessage(
         : undefined;
     const reason = classifySmtpFailure(error, { ...context, timedOut });
     if (typeof reply === "number" && reply >= 400 && reply <= 599) {
-      return { status: "rejected", reason, serverRefused: true };
+      return refusesAddress(error as object, reply)
+        ? { status: "rejected", reason, serverRefused: true, addressRefused: true }
+        : { status: "rejected", reason, serverRefused: true };
     }
     return handedOver
       ? { status: "unknown", reason }

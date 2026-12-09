@@ -353,6 +353,12 @@ export const en = {
     "The email could not be sent: the mail server refused it.",
   "customer_change.email_failed_cloud_refused":
     "The email could not be sent: Waitron Cloud did not accept it.",
+  "customer_change.email_failed_address_refused":
+    "The email could not be sent: the mail server refused the address {email}.",
+  "customer_change.email_failed_address_refused_unnamed":
+    "The email could not be sent: the mail server refused the address.",
+  "customer_change.email_failed_allowance":
+    "The email could not be sent: this venue has used its email allowance in Waitron Cloud.",
   "customer_change.print_document": "Print {number}",
   "customer_change.advance_taken_off":
     "This invoice took an advance off, or was taken off another bill as one, so it cannot go to another customer.",
@@ -3393,6 +3399,12 @@ export const es: Record<StringKey, string> = {
     "No se ha podido enviar el correo: el servidor de correo lo ha rechazado.",
   "customer_change.email_failed_cloud_refused":
     "No se ha podido enviar el correo: Waitron Cloud no lo ha aceptado.",
+  "customer_change.email_failed_address_refused":
+    "No se ha podido enviar el correo: el servidor de correo ha rechazado la dirección {email}.",
+  "customer_change.email_failed_address_refused_unnamed":
+    "No se ha podido enviar el correo: el servidor de correo ha rechazado la dirección.",
+  "customer_change.email_failed_allowance":
+    "No se ha podido enviar el correo: este local ha agotado su cupo de correos de Waitron Cloud.",
   "customer_change.print_document": "Imprimir {number}",
   "customer_change.advance_taken_off":
     "Esta factura descontó un anticipo, o se descontó en otra cuenta como anticipo, así que no puede pasar a otro cliente.",

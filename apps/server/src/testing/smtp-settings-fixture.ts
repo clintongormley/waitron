@@ -37,6 +37,7 @@ export async function smtpRig(
     wrongHostname?: boolean;
     pipelining?: boolean;
     echoRecipient?: boolean;
+    recipientReply?: string;
   } = {},
 ) {
   const material = options.wrongHostname ? smtpWrongHostTls : smtpTestTls;
@@ -110,6 +111,10 @@ export async function smtpRig(
           if (reply === "dropped-before-data") {
             socket.destroy();
             return;
+          }
+          if (options.recipientReply !== undefined) {
+            socket.write(`${options.recipientReply}\r\n`);
+            continue;
           }
           socket.write(
             reply === "recipient-refused"
