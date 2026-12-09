@@ -29,6 +29,7 @@ import { compactPadWidth } from "./numeric-pad.js";
 import {
   amountEntry,
   keypadAmountEntryStyles,
+  sidewaysAmountEntryStyles,
   typedAmountEntryStyles,
 } from "./till-amount-entry.js";
 import { CashFit, compactKeys } from "./compact-keys.js";
@@ -210,45 +211,12 @@ export const cashPayStyles = css`
     padding-block: calc(var(--wt-space-2) - var(--wt-space-1) / 2);
   }
 
-  /* Cash handed over in a 170 px column left of the keypad, both at the top. Below
-     844 px the keypad's half keeps room for three 56 px keys and the figures take the rest. */
+  ${sidewaysAmountEntryStyles(".cash-pay", ".cash-entry")}
+
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {
     .cash-pay {
-      --wt-cash-field-column: 170px;
-      --wt-cash-entry-gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
       --wt-cash-sideways-amount: calc(var(--wt-font-size-payment-amount) - var(--wt-space-2));
       max-inline-size: none;
-      display: grid;
-      grid-template-columns:
-        minmax(0, 1fr)
-        minmax(
-          calc(
-            var(--wt-cash-field-column) + var(--wt-cash-entry-gap) + 3 *
-              (var(--wt-tap-min) + var(--wt-space-3)) + 2 *
-              (var(--wt-space-2) - var(--wt-space-1) / 2) + 2 * var(--wt-space-3)
-          ),
-          1fr
-        );
-      align-items: start;
-    }
-
-    .cash-entry {
-      display: grid;
-      grid-template-columns: var(--wt-cash-field-column) minmax(0, 1fr);
-      column-gap: var(--wt-cash-entry-gap);
-      align-items: start;
-      padding: calc(var(--wt-space-2) - var(--wt-space-1) / 2) var(--wt-space-3) 0;
-    }
-
-    .cash-entry wt-price-input {
-      margin-inline: 0;
-    }
-
-    .cash-pay .cash-entry till-numeric-pad {
-      inline-size: 100%;
-      max-inline-size: none;
-      margin-inline: 0;
-      padding-block: 0;
     }
 
     .cash-tiles {

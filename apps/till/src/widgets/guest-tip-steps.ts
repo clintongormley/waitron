@@ -18,6 +18,7 @@ import {
 import {
   amountEntry,
   keypadAmountEntryStyles,
+  sidewaysAmountEntryStyles,
   typedAmountEntryStyles,
 } from "./till-amount-entry.js";
 
@@ -47,45 +48,24 @@ export const guestTipStyles = css`
   .custom till-numeric-pad {
     padding: calc(var(--wt-space-2) - var(--wt-space-1) / 2) var(--wt-space-3);
   }
-  /* Cash's sideways arrangement: the words and figures in one half, the field in a 170 px column
-     left of the keypad in the other, all at the top. */
+  ${sidewaysAmountEntryStyles(".custom", ".custom-entry")}
+  /* Bill and Tip under the field, in its column. */
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {
-    .custom {
-      --wt-guest-field-column: 170px;
-      --wt-guest-entry-gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
-      display: grid;
-      grid-template-columns:
-        minmax(0, 1fr) var(--wt-guest-field-column)
-        minmax(
-          calc(
-            3 * (var(--wt-tap-min) + var(--wt-space-3)) + 2 *
-              (var(--wt-space-2) - var(--wt-space-1) / 2)
-          ),
-          calc(50% - var(--wt-guest-field-column) - var(--wt-guest-entry-gap))
-        );
-      grid-template-rows: auto minmax(0, 1fr);
-      grid-template-areas:
-        "heading field pad"
-        "row field pad";
-      column-gap: var(--wt-guest-entry-gap);
-      align-items: start;
-      padding-inline-end: var(--wt-space-3);
+    .custom-entry {
+      grid-template-rows: auto 1fr;
     }
-    .custom > .heading {
-      grid-area: heading;
-    }
-    .custom wt-price-input {
-      grid-area: field;
-      margin: calc(var(--wt-space-2) - var(--wt-space-1) / 2) 0 0;
+    .custom .custom-entry wt-price-input {
+      margin-block-start: 0;
     }
     .custom-row {
-      grid-area: row;
+      grid-column: 1;
+      flex-wrap: wrap;
+      padding-inline: 0;
     }
-    .custom till-numeric-pad {
-      grid-area: pad;
-      inline-size: 100%;
-      max-inline-size: none;
-      padding: calc(var(--wt-space-2) - var(--wt-space-1) / 2) 0 0;
+    .custom .custom-entry till-numeric-pad {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      padding-inline: 0;
     }
   }
   /* Custom amount sits under the percentages, a row of its own when they go across. */
@@ -162,7 +142,7 @@ export interface GuestCustomEntry {
   tip: string | null;
   language: string;
   compact: boolean;
-  /** The step's heading when it sits beside the field and keypad, on a phone held sideways. */
+  /** The step's heading, in the half beside the field and keypad on a phone held sideways. */
   heading: TemplateResult | typeof nothing;
   /** Done's action, which Enter also takes; null while Done stays off. */
   done: (() => void) | null;
@@ -213,14 +193,17 @@ export function guestCustomEntry({
   });
   const [before, after = ""] = labels.customTip.split("{amount}");
   return html`<div class="custom" lang=${language}>
-    ${heading} ${entry.field}
-    <p class="custom-row" data-guest-custom-row>
-      <span
-        >${total === null ? nothing : fill(labels.customBill, { amount: formatMoney(total, language) })}</span
-      >
-      <span>${before}<b>${formatMoney(tip ?? "0.00", language)}</b>${after}</span>
-    </p>
-    ${entry.pad}
+    ${heading}
+    <div class="custom-entry">
+      ${entry.field}
+      <p class="custom-row" data-guest-custom-row>
+        <span
+          >${total === null ? nothing : fill(labels.customBill, { amount: formatMoney(total, language) })}</span
+        >
+        <span>${before}<b>${formatMoney(tip ?? "0.00", language)}</b>${after}</span>
+      </p>
+      ${entry.pad}
+    </div>
   </div>`;
 }
 

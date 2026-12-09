@@ -1048,15 +1048,18 @@ describe("till-guest-bill on a sideways phone", () => {
     }
   }
 
-  it("draws the custom amount's heading, field and keypad across and its foot side by side, Back first, on a sideways phone", async () => {
+  it("draws the custom amount's heading, field and keypad across, Bill and Tip under the field, and its foot side by side, Back first, on a sideways phone", async () => {
     const el = await mountAt(844, 390);
     await toCustomStep(el);
     expect(root(el).querySelector("#guest-bill-heading")!.closest("header")).toBeNull();
     const box = (selector: string) => root(el).querySelector(selector)!.getBoundingClientRect();
     expect(box("wt-price-input").left).toBeGreaterThanOrEqual(box(".heading").right);
     expect(box("till-numeric-pad").left).toBeGreaterThanOrEqual(box("wt-price-input").right);
-    expect(box("[data-guest-custom-row]").top).toBeGreaterThanOrEqual(box(".heading").bottom);
-    expect(box("[data-guest-custom-row]").right).toBeLessThanOrEqual(box("wt-price-input").left);
+    expect(box("[data-guest-custom-row]").top).toBeGreaterThanOrEqual(box("wt-price-input").bottom);
+    // Straight under the field, not pushed down beside the keypad's lower rows.
+    expect(box("[data-guest-custom-row]").top - box("wt-price-input").bottom).toBeLessThan(24);
+    expect(box("[data-guest-custom-row]").left).toBeGreaterThanOrEqual(box("wt-price-input").left);
+    expect(box("[data-guest-custom-row]").right).toBeLessThanOrEqual(box("wt-price-input").right);
     expect(footBar(el).getAttribute("layout")).toBe("row");
     expect(footOrder(el)).toEqual(["data-guest-custom-back", "data-guest-tip-done"]);
     const [back, done] = footButtons(el);

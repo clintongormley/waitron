@@ -4,6 +4,7 @@ import { createRef, ref } from "lit/directives/ref.js";
 import { formatDecimalInput, type WtPriceInput } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-price-input.js";
 import { currentLocale } from "../i18n/t.js";
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { compactPadWidth } from "./numeric-pad.js";
 
 interface AmountEntryOptions {
@@ -116,6 +117,54 @@ export function keypadAmountEntryStyles(container: string) {
 
     ${scope} till-numeric-pad {
       --wt-till-keypad-gap: calc(var(--wt-space-2) - var(--wt-space-1) / 2);
+    }
+  `;
+}
+
+/** On a phone held sideways, for a screen whose `layout` holds its words and figures and then
+ * `entry`, which holds an {@link amountEntry}'s field and keypad: the figures take one half, and the
+ * field sits in a 170 px column left of the keypad in the other, both at the top. The keypad's half
+ * keeps room for three 56 px keys. Add it after the screen's own rules for the field and keypad. */
+export function sidewaysAmountEntryStyles(layout: string, entry: string) {
+  const outer = unsafeCSS(layout);
+  const inner = unsafeCSS(entry);
+  return css`
+    @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+      ${outer} {
+        --wt-amount-entry-field-column: 170px;
+        --wt-amount-entry-gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+        display: grid;
+        grid-template-columns:
+          minmax(0, 1fr)
+          minmax(
+            calc(
+              var(--wt-amount-entry-field-column) + var(--wt-amount-entry-gap) + 3 *
+                (var(--wt-tap-min) + var(--wt-space-3)) + 2 *
+                (var(--wt-space-2) - var(--wt-space-1) / 2) + 2 * var(--wt-space-3)
+            ),
+            1fr
+          );
+        align-items: start;
+      }
+
+      ${inner} {
+        display: grid;
+        grid-template-columns: var(--wt-amount-entry-field-column) minmax(0, 1fr);
+        column-gap: var(--wt-amount-entry-gap);
+        align-items: start;
+        padding: calc(var(--wt-space-2) - var(--wt-space-1) / 2) var(--wt-space-3) 0;
+      }
+
+      ${inner} wt-price-input {
+        margin-inline: 0;
+      }
+
+      ${outer} ${inner} till-numeric-pad {
+        inline-size: 100%;
+        max-inline-size: none;
+        margin-inline: 0;
+        padding-block: 0;
+      }
     }
   `;
 }
