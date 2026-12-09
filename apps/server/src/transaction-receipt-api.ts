@@ -53,6 +53,7 @@ import { tillReceiptPreview } from "./till-receipt-preview.js";
 import { correctionSaleOf } from "./sale-payments.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { readOfferedReceiptLanguages } from "./venue-locale.js";
+import { withEmailFailure } from "./unsent-email-cause.js";
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
 /**
@@ -167,7 +168,10 @@ export function mountTransactionReceiptApi(
       withEmail: await emailsFromFindABill(tx, sale),
       includeInvoiceRecipientEmail: canDeliverInvoice,
     });
-    return state.status;
+    const { current } = state.status;
+    // Only a failed attempt gains its cause; one that ended unknown stays unknown here.
+    if (current?.status !== "failed") return state.status;
+    return { ...state.status, current: await withEmailFailure(tx, deps, sale.id, current) };
   }
 
   app.get("/api/transactions/:saleId/receipt-print", (c) =>

@@ -84,8 +84,9 @@ export interface InvoiceDeliveryAttempt {
   printerName?: string;
   invoiceRecipientEmail?: string;
   lateSuccess: boolean;
-  /** Only in Change customer's answer, on a failed email whose cause the box knows (`EmailFailure`,
-   * `apps/server/src/unsent-email-cause.ts`). */
+  /** On a failed email whose cause the box knows (`EmailFailure`,
+   * `apps/server/src/unsent-email-cause.ts`): in Change customer's answer, and on the current
+   * attempt of `getTransactionDeliveries`. */
   emailFailure?: string;
 }
 /** A printer the status offers to print the full invoice on (`OfferedPrinter`, `apps/server/src/invoice-delivery-status.ts`). */
