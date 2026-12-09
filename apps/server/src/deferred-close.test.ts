@@ -440,19 +440,91 @@ describe("closeBillDeferredTx, new work", () => {
     expect(await inTx(t.venue, (tx) => readReceiptOrder(tx, billId))).toEqual(atIssuance);
   });
 
-  it("refuses a Counter bill's new F1 through the full-invoice gate, writing nothing", async () => {
+  it("issues a Counter bill's new F1 to its recipient, reserves its delivery and settles it as one deferred tender", async () => {
     const billId = await t.counterOrder("open");
     await setOrderInvoiceChoice(t.venue.db, t.venue.backend, t.venue.cfg, billId, {
       revision: await inTx(t.venue, (tx) => readOrderRevision(tx, billId)),
       invoiceType: "F1",
       recipient: RECIPIENT,
     });
-    const before = await t.ledger();
+    await inTx(t.venue, (tx) =>
+      tx
+        .update(workingOrders)
+        .set({
+          invoiceDelivery: {
+            medium: "email",
+            recipient: "customer@example.com",
+            personId: t.venue.operatorId,
+          },
+        })
+        .where(eq(workingOrders.id, billId)),
+    );
 
-    const error = await refusal(t.close(await t.requestFor(billId, "18.00", null)));
+    const result = await t.close(
+      await t.requestFor(billId, "18.00", null, {
+        delivery: { medium: "email", recipient: "customer@example.com" },
+      }),
+    );
 
-    expect(error.code).toBe("sale.full_invoice_unavailable");
-    expect(await t.ledger()).toEqual(before);
+    const [sale] = await inTx(t.venue, (tx) =>
+      tx.select().from(sales).where(eq(sales.workingOrderId, billId)),
+    );
+    expect(result.saleId).toBe(sale!.id);
+    expect(fiscalRecordCount(t.venue, billId)).toBe(1);
+    expect(
+      t.venue.db.all(sql`select tipo_factura from verifactu_records where sale_id = ${sale!.id}`),
+    ).toEqual([{ tipo_factura: "F1" }]);
+    expect({ taxId: sale!.counterpartyTaxId, legalName: sale!.counterpartyLegalName }).toEqual({
+      taxId: RECIPIENT.taxId,
+      legalName: RECIPIENT.legalName,
+    });
+    expect(
+      await inTx(t.venue, (tx) =>
+        tx
+          .select({ medium: invoiceDeliveries.medium })
+          .from(invoiceDeliveries)
+          .where(eq(invoiceDeliveries.saleId, sale!.id)),
+      ),
+    ).toEqual([{ medium: "email" }]);
+    expect(await tendersOfBill(t.venue, billId)).toEqual([
+      {
+        method: "deferred",
+        amount: 1800,
+        tip: 0,
+        billPaymentId: null,
+        saleDeviceId: t.venue.cfg.origin.deviceId,
+      },
+    ]);
+    expect(t.venue.db.all(sql`select status from working_orders where id = ${billId}`)).toEqual([
+      { status: "settled" },
+    ]);
+    expect(effects(billId)).toEqual({ billPayments: [], payments: [], unpaid: [], drawers: [] });
+  });
+
+  it("closes a seated bill with a dish sent but not served, filing the dish and keeping the party open for service", async () => {
+    const party = await seatedWith(t.venue, "House salad");
+    expect(
+      t.venue.db.all(
+        sql`select served_quantity, served_at from working_order_lines where working_order_id = ${party.tabId}`,
+      ),
+    ).toEqual([{ served_quantity: 0, served_at: null }]);
+
+    const result = await t.close(await t.requestFor(party.tabId, "12.00", party.partyId));
+
+    expect(result.total).toBe("12.00");
+    expect(
+      t.venue.db.all(
+        sql`select l.name, l.quantity, s.total from sale_lines l join sales s on s.id = l.sale_id
+            where s.working_order_id = ${party.tabId}`,
+      ),
+    ).toEqual([{ name: "House salad", quantity: 1000, total: 1200 }]);
+    expect(await tendersOfBill(t.venue, party.tabId)).toEqual([
+      expect.objectContaining({ method: "deferred", amount: 1200 }),
+    ]);
+    expect(result.party).toEqual({ state: "open", blockers: ["service"] });
+    expect(t.venue.db.all(sql`select state from parties where id = ${party.partyId}`)).toEqual([
+      { state: "open" },
+    ]);
   });
 
   it("refuses party data on a Counter bill and a bill outside the named party's family", async () => {

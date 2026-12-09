@@ -10,6 +10,7 @@ import {
   till,
 } from "../test/bill-pay-app.js";
 import { billOptions, billRow, listPage, transactionRow } from "../test/find-bill-fixtures.js";
+import { deviceZonesFixture } from "../test/device-zones.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
@@ -94,15 +95,17 @@ const closing = (el: TillApp) =>
 
 /** Opens the bill in Find a bill's collection window and presses Defer payment there,
  * waiting until the collection window has closed and Pay's history step has gone back. */
-async function closeFromFindBill(over: Record<string, unknown> = {}) {
+type FoundRow = Omit<typeof left, "edit"> & { edit: typeof edit | null };
+
+async function closeFromFindBill(over: Record<string, unknown> = {}, row: FoundRow = left) {
   const api = stubApi({
     getTill: vi.fn().mockResolvedValue({
       ...till,
       capabilities: [...till.capabilities, "close-deferred"] as CapabilityFlag[],
     }),
-    getFindBill: vi.fn().mockResolvedValue(left),
+    getFindBill: vi.fn().mockResolvedValue(row),
     findBillOptions: vi.fn().mockResolvedValue(billOptions),
-    listBills: vi.fn().mockResolvedValue(listPage([left])),
+    listBills: vi.fn().mockResolvedValue(listPage([row])),
     closeDeferred: vi.fn().mockResolvedValue(closed),
     getFiledTicket: vi.fn().mockResolvedValue(invoiceOf("120.00")),
     getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
@@ -112,7 +115,7 @@ async function closeFromFindBill(over: Record<string, unknown> = {}) {
   await openTable(el);
   emit(shell(el), "find-bill");
   await flush(el);
-  emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row: left });
+  emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
   await vi.waitFor(() =>
     expect(collection(el)?.querySelector("[data-close-deferred]")).toBeTruthy(),
   );
@@ -177,6 +180,42 @@ it("a confirm sends the close as the read gave it, then the documents window ope
     expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).not.toBeNull(),
   );
   expect(closing(el)).toBeNull();
+});
+
+it("offers the close on a placed Counter bill not yet invoiced that a device without the Counter collects", async () => {
+  const placedCounter = {
+    ...left,
+    ...billRow({
+      workingOrderId: "wo-9",
+      partyId: null,
+      orderStatus: "placed",
+      collectionStatus: null,
+      invoiceNumber: null,
+      saleId: undefined,
+      state: "unpaid",
+      paid: "0.00",
+      stillOwed: "120.00",
+      total: "120.00",
+    }),
+  };
+  const { el, api } = await closeFromFindBill(
+    {
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        receiptLanguages: ["es", "ca"],
+        capabilities: [...till.capabilities, "close-deferred"] as CapabilityFlag[],
+      }),
+      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["z1"])),
+    },
+    { ...placedCounter, edit: null },
+  );
+  expect(closing(el)!.bill).toMatchObject({ total: "120.00", issued: false });
+  await confirm(el);
+  expect(api.closeDeferred).toHaveBeenCalledExactlyOnceWith("wo-9", {
+    submissionId: expect.any(String),
+    ...sent,
+    expectedEdit: null,
+  });
 });
 
 it("a confirm on a bill whose invoice has a newer version opens that version, not the bill's documents", async () => {

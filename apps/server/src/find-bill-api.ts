@@ -29,14 +29,17 @@ export async function readFindBillOptions(
 }
 
 /** A bill's close as a deferred payment, naming the customer the bill's read names beside its own
- * (`latestCustomer`). */
+ * (`latestCustomer`): for a bill shown for collection, and for a placed Counter bill, which a
+ * device without the Counter collects from Find a bill before it is invoiced. */
 async function foundClose(
   tx: Transaction,
   id: string,
   bill: Awaited<ReturnType<typeof readFindBill>>,
   allowed: boolean,
 ) {
-  if (bill.collectionStatus !== "left_without_paying" || !allowed) return null;
+  const collected =
+    bill.collectionStatus !== null || (bill.partyId === null && bill.orderStatus === "placed");
+  if (!collected || !allowed) return null;
   const offer = await readDeferredCloseOffer(tx, id);
   if (offer === null || bill.latestCustomer === undefined) return offer;
   return {

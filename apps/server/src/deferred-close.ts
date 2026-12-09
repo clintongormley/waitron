@@ -29,7 +29,8 @@ import {
 import type { Decimal, ErrorParams, SaleId } from "@waitron/shared";
 import { captureKitchenActivity, type AttendanceRecorder } from "./attendance-capture.js";
 import { invalid } from "./bill-allocation.js";
-import { billsHoldingMoney } from "./bill-payment-rows.js";
+import { readBillAdvances } from "./bill-advances.js";
+import { billsHoldingMoney, readBillFigures } from "./bill-payment-rows.js";
 import { checkedInvoiceRecipient, storedRecipientIdentifier } from "./invoice-selection.js";
 import { requireOrderBillEditor } from "./bill-editing.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
@@ -59,7 +60,6 @@ import {
   issueUnpaidInvoice,
   type PricedInvoice,
   priceForIssuance,
-  refuseUnavailableFullInvoice,
 } from "./working-order-invoice.js";
 import { refuseRefundInProgress, refusePendingPartPayment } from "./working-order-edit-state.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
@@ -136,7 +136,6 @@ export async function closeBillDeferredTx(
   if (issued !== undefined) {
     total = centsToDecimal(issued.total);
   } else {
-    if (order.partyId === null) await refuseUnavailableFullInvoice(tx, billId);
     invoice = await priceForIssuance(
       tx,
       clock,
@@ -223,7 +222,7 @@ export async function closeBillDeferredTx(
   return result;
 }
 
-/** The close facts of an invoiced bill that passes the close's checks on the bill itself; null otherwise. */
+/** The close facts of a bill that passes the close's checks on the bill itself; null otherwise. */
 export async function readDeferredCloseOffer(tx: Transaction, workingOrderId: string) {
   const [order] = await tx.select().from(workingOrders).where(eq(workingOrders.id, workingOrderId));
   if (order === undefined) return null;
@@ -235,7 +234,7 @@ export async function readDeferredCloseOffer(tx: Transaction, workingOrderId: st
     if (error instanceof AppError) return null;
     throw error;
   }
-  return issued === undefined ? null : closeFacts(tx, order, issued);
+  return closeFacts(tx, order, issued);
 }
 
 function ineligibleBill(workingOrderId: string, reason: IneligibleReason): AppError {
@@ -564,15 +563,20 @@ async function deferredCloseChoice(
   };
 }
 
+/** What a close of the bill sends: an unissued bill's total is what its invoice would issue, its
+ * advances taken off. */
 async function closeFacts(
   tx: Transaction,
   order: typeof workingOrders.$inferSelect,
-  issued: typeof sales.$inferSelect,
+  issued: typeof sales.$inferSelect | undefined,
 ) {
   const choice = await deferredCloseChoice(tx, order, issued);
   return {
     revision: order.revision,
-    total: centsToDecimal(issued.total),
+    total:
+      issued === undefined
+        ? (await readBillFigures(tx, order.id, await readBillAdvances(tx, [order.id]))).due
+        : centsToDecimal(issued.total),
     invoiceType: choice.invoiceType,
     recipient: choice.recipient,
     receiptLanguage: choice.language,

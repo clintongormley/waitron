@@ -4060,17 +4060,19 @@ describe("till-bill-pay-dialog: Defer payment", () => {
     expect(pressed).toEqual([{}]);
   });
 
-  it("shows it switched off with the reason when dishes are unserved", async () => {
+  it("shows it switched off with the reason when a payment is unconfirmed", async () => {
     const el = await mount({
       way: "whole",
-      deferredOffered: { state: "off", reason: "deferred_close.unserved" },
+      deferredOffered: { state: "off", reason: "deferred_close.payment_unconfirmed" },
     });
     const pressed = capture<unknown>(el, "bill-pay-deferred");
 
     expect(deferred(el)!.disabled).toBe(true);
-    expect(reason(el)).toBe("Some dishes on this bill are not marked served.");
+    expect(reason(el)).toBe(
+      "A payment on this bill could not be confirmed and may have gone through.",
+    );
     expect(deferred(el)!.getAttribute("aria-description")).toBe(
-      "Some dishes on this bill are not marked served.",
+      "A payment on this bill could not be confirmed and may have gone through.",
     );
     deferred(el)!.click();
     await el.updateComplete;

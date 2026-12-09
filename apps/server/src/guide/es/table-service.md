@@ -1839,14 +1839,13 @@ la cuenta y elige **Aplazar el pago** (donde se ofrezca **Toda la cuenta**, elí
 antes). Comprueba la cuenta, la factura y el total, y confirma. Waitron emite la factura si aún no se ha emitido y cierra la cuenta
 definitivamente. No registra ningún pago de la cuenta, ni ahora ni después, y la cuenta muestra
 **Pago aplazado** desde entonces.
-Para una cuenta cuyos clientes se fueron sin pagar, ábrela en **Buscar cuenta** y elige **Aplazar el
-pago** allí.
+Una cuenta pendiente de pago, o una cuyos clientes se fueron sin pagar, también puedes abrirla en
+**Buscar cuenta** y elegir **Aplazar el pago** allí.
 
-En la cuenta de una mesa, todos los platos tienen que estar servidos o cancelados antes; en el
-mostrador, la cuenta tiene que llevar factura simplificada. El perfil **Mostrador** con el que
-empieza un local nuevo permite aplazar el pago, y también un perfil que añadas como **Caja de
-mostrador**. Si el perfil de un dispositivo no lo permite, un responsable activa **Permite dejar una
-cuenta pendiente de pago** en ese perfil, en **Perfiles de dispositivo** del panel.
+El perfil **Mostrador** con el que empieza un local nuevo permite aplazar el pago, y también un
+perfil que añadas como **Caja de mostrador**. Si el perfil de un dispositivo no lo permite, un
+responsable activa **Permite dejar una cuenta pendiente de pago** en ese perfil, en **Perfiles de
+dispositivo** del panel.
 
 El ticket y la factura piden al cliente que pague por transferencia bancaria, con el número de
 factura como referencia, e imprimen tu cuenta bancaria. Sin cuenta bancaria en **Ajustes del local →

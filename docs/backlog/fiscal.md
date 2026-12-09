@@ -383,7 +383,7 @@ with no backward-compatibility implementation.
 
 The till offers **Full invoice**. A saved recipient can be invoiced through table bill
 payments or an unpaid departure, and, since #2725, a Counter bill paid through the shared Pay
-window. Closing a counter bill by transfer still refuses F1 with `sale.full_invoice_unavailable`.
+window, or, since A1972, a Counter bill closed as a deferred payment.
 The shared Full invoice control is visible at the counter; the
 till saves that choice on the order before the Pay window opens. Pay itself also offers **Full invoice instead**, and **Receipt instead** under a saved full invoice's line. Placing a ticket-then-pay order saves it without issuing an invoice. The retired invoice-first
 zone setting creates no separate public issuance route. A payment that carries the Counter basket
@@ -407,7 +407,7 @@ Future structured B2B integration has its own entry above. F3 conversion is deci
 (2026-11-28, [design](../superpowers/specs/2026-11-28-corrections-by-substitution-design.md), D6): a full invoice for a past ticket credits the ticket with a negative
 F2 and issues an F1, in the design's lane A plan. F1's correction path is CORRECT-FULL-INVOICE ([plan](../superpowers/plans/2026-11-25-correct-full-invoice.md)).
 
-**A231/A948. Full invoices at the till** — table bill payments, per-bill unpaid departures and, since #2725, Counter bills paid through the shared Pay window issue F1. A payment that carries the Counter basket and closing a counter bill by transfer still refuse it. The till offers no full invoice on a Counter bill that comes to €0.00 (A1697). **Open, for the owner:** a Counter bill closed at €0.00 without its basket issues a saved F1, although A555's note says zero-total counter bills refuse it. **Next action:** complete physical paper/QR qualification, the asesor's manual-remedy confirmation and current business-invoice delivery qualification as separate work. The owner removed these as switch prerequisites on 2026-10-27. An unpaid departure, Print the bill or the close of the business day that issues the invoice of a presented bill loses the table name on it: `issueUnpaidInvoice` saves it only on an open bill (`apps/server/src/working-order-invoice.ts`), and neither `settleIssuedOwingNothing` nor the later collection sets it. A deferred-payment close (`closeBillDeferredTx`, `apps/server/src/deferred-close.ts`) now passes it to `settleIssuedOrder` (A275); a bill that leaves owing needs a decision on when to save it.
+**A231/A948. Full invoices at the till** — table bill payments, per-bill unpaid departures and, since #2725, Counter bills paid through the shared Pay window issue F1. A payment that carries the Counter basket still refuses it; since A1972 a Counter bill closed as a deferred payment issues its F1. The till offers no full invoice on a Counter bill that comes to €0.00 (A1697). **Open, for the owner:** a Counter bill closed at €0.00 without its basket issues a saved F1, although A555's note says zero-total counter bills refuse it. **Next action:** complete physical paper/QR qualification, the asesor's manual-remedy confirmation and current business-invoice delivery qualification as separate work. The owner removed these as switch prerequisites on 2026-10-27. An unpaid departure, Print the bill or the close of the business day that issues the invoice of a presented bill loses the table name on it: `issueUnpaidInvoice` saves it only on an open bill (`apps/server/src/working-order-invoice.ts`), and neither `settleIssuedOwingNothing` nor the later collection sets it. A deferred-payment close (`closeBillDeferredTx`, `apps/server/src/deferred-close.ts`) now passes it to `settleIssuedOrder` (A275); a bill that leaves owing needs a decision on when to save it.
 
 ## When the business e-invoicing regime starts
 
@@ -1353,6 +1353,9 @@ closing that window also prints the receipt unless an original was emailed or se
 
 _2026-12-01, A1697: a €0.00 Counter bill closed without its basket issues a saved F1; see
 [Full invoices at the till](#a231-full-invoices-at-the-till)._
+
+_2026-12-09, A1972: a Counter bill closed as a deferred payment issues its saved F1 (owner: "there
+should be no distinction between a counter and a table bill")._
 
 21 November 2026. [#3917](https://github.com/clintongormley/waitron/pull/3917) retired the
 separate counter Collect payment route. See [Full invoices at the till](#a231-full-invoices-at-the-till)

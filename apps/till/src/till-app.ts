@@ -2609,12 +2609,10 @@ export class TillApp extends LitElement {
     billPaying: () => this.billPaying,
     orderParty: () => this.orderParty,
     partyBills: () => this.partyBills,
-    currentOrders: () => this.currentOrders,
-    currentOrdersUnread: () => this.currentOrdersUnread,
     counterWaiting: () => this.counterWaiting,
     counterRevision: () => this.#store.revision,
     receiptLanguages: () => this.receiptLanguages,
-    counterFullInvoice: (...args) => this.#counterFullInvoice(...args),
+    counterInvoice: (billId) => payInvoice.counterHeldInvoice(billId, this.#payInvoiceFacts()),
     counterBillName: () => this.#counterBillName(),
     chosenReceiptLanguage: (...args) => this.#chosenReceiptLanguage(...args),
     paymentBillLabel: (...args) => this.#paymentBillLabel(...args),
@@ -7523,14 +7521,6 @@ export class TillApp extends LitElement {
           ? placed
           : this.partyBills.find((bill) => bill.workingOrderId === open.billId)?.status),
     });
-  }
-
-  #counterFullInvoice(billId: string): boolean {
-    return (
-      this.invoiceChoice?.orderId === billId ||
-      (this.#counterStoredInvoice?.orderId === billId &&
-        this.#counterStoredInvoice.invoiceType === "F1")
-    );
   }
 
   #payInvoiceChoice(open: BillPaying) {

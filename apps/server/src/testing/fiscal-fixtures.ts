@@ -242,6 +242,19 @@ export function filedTotalsOf(db: Database | Transaction, workingOrderId: string
     .map(({ total }) => total);
 }
 
+/** The invoice type of each record filed for an order's own sale, in the order they were filed. */
+export function filedInvoiceTypesOf(db: Database, workingOrderId: string): string[] {
+  return db
+    .all<{ kind: string }>(
+      sql`
+    select r.tipo_factura as kind from verifactu_records r
+    join sales s on s.id = r.sale_id
+    where s.working_order_id = ${workingOrderId}
+    order by r.rowid`,
+    )
+    .map(({ kind }) => kind);
+}
+
 /** The producer the latest record filed names. */
 export function lastFiledProducer(db: Database): string {
   return db.all<{ producer: string }>(sql`

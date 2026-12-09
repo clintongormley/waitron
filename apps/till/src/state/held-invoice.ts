@@ -15,18 +15,20 @@ export interface StoredInvoice {
   invoiceDelivery?: InvoiceDeliveryChoice;
 }
 
-/** A full invoice this till holds for a bill. */
-export interface HeldInvoice {
-  recipient: NonNullable<StoredInvoice["recipient"]>;
+type HeldRecipient = NonNullable<StoredInvoice["recipient"]>;
+
+/** A full invoice this till holds for a bill, its customer as fully as the till read it. */
+export interface HeldInvoice<R extends HeldRecipient = HeldRecipient> {
+  recipient: R;
   delivery?: InvoiceDeliveryChoice | undefined;
 }
 
 /** The choice this till holds for a bill: its unsaved or just-saved choice first, then the stored
  * one as last read. Null is a receipt. Pay draws it and every payment names it as `shownInvoice`. */
-export function heldInvoiceOf(
-  chosen: InvoiceRecipientDetail | undefined,
-  stored: StoredInvoice | undefined,
-): HeldInvoice | null {
+export function heldInvoiceOf<R extends HeldRecipient = HeldRecipient>(
+  chosen: (Omit<InvoiceRecipientDetail, "recipient"> & { recipient: R }) | undefined,
+  stored: (Omit<StoredInvoice, "recipient"> & { recipient?: R | null }) | undefined,
+): HeldInvoice<R> | null {
   if (chosen !== undefined) return { recipient: chosen.recipient, delivery: chosen.delivery };
   if (stored?.invoiceType !== "F1" || !stored.recipient) return null;
   return { recipient: stored.recipient, delivery: stored.invoiceDelivery };

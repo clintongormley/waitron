@@ -4,7 +4,6 @@ import { billRow } from "../../test/find-bill-fixtures.js";
 import type { BillRefundView } from "../api/payments-api.js";
 import type { CloseDeferredResult } from "../api/deferred-close-types.js";
 import {
-  type DeferredDishRow,
   type DeferredOfferInput,
   counterDeferredOffered,
   deferredCloseRequest,
@@ -17,21 +16,11 @@ import {
   sentClosure,
 } from "./deferred-close.js";
 
-const dish = (over: Partial<DeferredDishRow> = {}): DeferredDishRow => ({
-  workingOrderId: "wo-4",
-  quantity: "2",
-  servedQuantity: "2",
-  servedAt: "2026-11-12T13:00:00.000Z",
-  ...over,
-});
-
 function input(over: Partial<DeferredOfferInput> = {}): DeferredOfferInput {
   return {
     capabilities: ["take-orders", "close-deferred"],
     bill: billOf({ outstanding: "120.00", total: "120.00" }),
     paymentUnconfirmed: false,
-    currentOrdersUnread: false,
-    currentOrders: { groups: [{ rows: [dish()] }], ungrouped: [dish({ quantity: "1" })] },
     ...over,
   };
 }
@@ -41,28 +30,6 @@ describe("deferredOffered", () => {
     const cases: [string, Partial<DeferredOfferInput>, ReturnType<typeof deferredOffered>][] = [
       ["every condition holds", {}, { state: "offered" }],
       ["a presented bill", { bill: billOf({ status: "placed" }) }, { state: "offered" }],
-      [
-        "a part served and the rest cancelled",
-        {
-          currentOrders: {
-            groups: [],
-            ungrouped: [
-              dish({ quantity: "3", servedQuantity: "1", cancelledQuantity: "2", servedAt: null }),
-            ],
-          },
-        },
-        { state: "offered" },
-      ],
-      [
-        "another bill's dish unserved",
-        {
-          currentOrders: {
-            groups: [{ rows: [dish(), dish({ workingOrderId: "wo-9", servedAt: null })] }],
-            ungrouped: [],
-          },
-        },
-        { state: "offered" },
-      ],
       ["the profile lacks close-deferred", { capabilities: ["take-orders"] }, { state: "hidden" }],
       [
         "the bill holds money",
@@ -81,56 +48,6 @@ describe("deferredOffered", () => {
         "a payment's outcome is unknown",
         { paymentUnconfirmed: true },
         { state: "off", reason: "deferred_close.payment_unconfirmed" },
-      ],
-      [
-        "a dish of the bill is not served",
-        {
-          currentOrders: {
-            groups: [{ rows: [dish({ servedQuantity: "1", servedAt: null })] }],
-            ungrouped: [],
-          },
-        },
-        { state: "off", reason: "deferred_close.unserved" },
-      ],
-      [
-        "an ungrouped dish of the bill is not served",
-        {
-          currentOrders: {
-            groups: [],
-            ungrouped: [dish({ servedQuantity: "0", servedAt: null })],
-          },
-        },
-        { state: "off", reason: "deferred_close.unserved" },
-      ],
-      [
-        "Current orders are still being read",
-        { currentOrders: null },
-        { state: "off", reason: "table.loading" },
-      ],
-      [
-        "Current orders could not be read",
-        { currentOrders: null, currentOrdersUnread: true },
-        { state: "off", reason: "deferred_close.orders_unread" },
-      ],
-      [
-        "a Counter bill, whose dishes are not checked",
-        { counter: { fullInvoice: false }, currentOrders: null, currentOrdersUnread: true },
-        { state: "offered" },
-      ],
-      [
-        "a Counter bill staged for a full invoice",
-        { counter: { fullInvoice: true }, currentOrders: null },
-        { state: "off", reason: "deferred_close.counter_full_invoice" },
-      ],
-      [
-        "a Counter bill whose payment's outcome is unknown",
-        { counter: { fullInvoice: false }, currentOrders: null, paymentUnconfirmed: true },
-        { state: "off", reason: "deferred_close.payment_unconfirmed" },
-      ],
-      [
-        "a Counter bill holding money",
-        { counter: { fullInvoice: true }, bill: billOf({ hasPayments: true, holdsMoney: true }) },
-        { state: "hidden" },
       ],
     ];
     for (const [name, over, expected] of cases)
@@ -295,7 +212,6 @@ describe("counterDeferredOffered", () => {
         billId: "wo-4",
         balance: balanceOf(),
         paymentUnconfirmed: false,
-        fullInvoice: false,
         ...over,
       });
     const cases: [string, ReturnType<typeof counterDeferredOffered>, unknown][] = [
@@ -316,11 +232,6 @@ describe("counterDeferredOffered", () => {
         "a payment unconfirmed",
         counter({ paymentUnconfirmed: true }),
         { state: "off", reason: "deferred_close.payment_unconfirmed" },
-      ],
-      [
-        "a full invoice chosen",
-        counter({ fullInvoice: true }),
-        { state: "off", reason: "deferred_close.counter_full_invoice" },
       ],
     ];
     for (const [name, actual, expected] of cases) expect([name, actual]).toEqual([name, expected]);
@@ -346,7 +257,7 @@ describe("openedDeferred", () => {
 });
 
 describe("foundDeferredOffer", () => {
-  it("offers a left-unpaid issued bill from its single read, and each condition hides it", () => {
+  it("offers a bill for collection, or a placed Counter bill, from its single read, and each condition hides it", () => {
     const close = {
       revision: 8,
       total: "120.00",
@@ -384,13 +295,21 @@ describe("foundDeferredOffer", () => {
       bill: { workingOrderId: "wo-4", invoiceNumber: "FS/160", ...close },
       expectedEdit: edit,
     });
+    expect(found({}, { collectionStatus: "waiting_for_payment" })).toEqual(found());
+    expect(
+      found({ edit: null }, { collectionStatus: null, orderStatus: "placed", invoiceNumber: null }),
+    ).toEqual({ bill: { workingOrderId: "wo-4", ...close }, expectedEdit: null });
     expect(found({ edit: null }, { invoiceNumber: null })).toEqual({
       bill: { workingOrderId: "wo-4", ...close },
       expectedEdit: null,
     });
     const hidden: [string, ReturnType<typeof foundDeferredOffer>][] = [
       ["a table bill read with no edit state", found({ edit: undefined })],
-      ["waiting for payment", found({}, { collectionStatus: "waiting_for_payment" })],
+      ["not for collection", found({}, { collectionStatus: null })],
+      [
+        "a placed table bill not for collection",
+        found({}, { collectionStatus: null, orderStatus: "placed", partyId: "party-4" }),
+      ],
       ["no close facts", found({}, { close: null })],
       ["no capability", found({ capabilities: [] })],
       ["nothing owed", found({}, { stillOwed: "0.00" })],

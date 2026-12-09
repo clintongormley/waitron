@@ -3,7 +3,6 @@ import type { PartyBill } from "../api/floor-api.js";
 import type { FoundBillClose, FoundDeferredOffer } from "../api/find-bill-api.js";
 import type { BillRow } from "../api/find-bill-types.js";
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
-import type { CurrentOrderRow } from "../api/kitchen-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { CloseDeferredRequest, CloseDeferredResult } from "../api/deferred-close-types.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -16,29 +15,11 @@ import { shownReceiptLanguage } from "../widgets/receipt-language.js";
 export type DeferredOffer =
   { state: "hidden" } | { state: "off"; reason: StringKey } | { state: "offered" };
 
-export type DeferredDishRow = Pick<
-  CurrentOrderRow,
-  "workingOrderId" | "quantity" | "cancelledQuantity" | "servedQuantity" | "servedAt"
->;
-
 export interface DeferredOfferInput {
   capabilities: readonly CapabilityFlag[];
   bill: Pick<PartyBill, "workingOrderId" | "status" | "outstanding" | "holdsMoney">;
   /** A bill payment held or out, a card answer still unknown, or an unanswered whole payment. */
   paymentUnconfirmed: boolean;
-  /** The party's Current orders; null while they are being read, or when they could not be. */
-  currentOrders: { groups: { rows: DeferredDishRow[] }[]; ungrouped: DeferredDishRow[] } | null;
-  /** The last read of Current orders failed. */
-  currentOrdersUnread: boolean;
-  /** A Counter bill, which skips the served check (its food is handed over after paying) and can
-   * close only with a simplified invoice. */
-  counter?: { fullInvoice: boolean };
-}
-
-function servedOrCancelled(row: DeferredDishRow): boolean {
-  if (row.servedAt !== null) return true;
-  const done = addDecimal(decimal(row.servedQuantity), decimal(row.cancelledQuantity ?? "0"));
-  return compareDecimal(done, decimal(row.quantity)) >= 0;
 }
 
 /** Whether these payments hold money as the server's close reads them (`billsHoldingMoney` in
@@ -62,7 +43,7 @@ export function paymentsHoldMoney(
 }
 
 export function deferredOffered(input: DeferredOfferInput): DeferredOffer {
-  const { bill, currentOrders } = input;
+  const { bill } = input;
   if (
     !input.capabilities.includes("close-deferred") ||
     bill.holdsMoney === true ||
@@ -72,32 +53,15 @@ export function deferredOffered(input: DeferredOfferInput): DeferredOffer {
     return { state: "hidden" };
   if (input.paymentUnconfirmed)
     return { state: "off", reason: "deferred_close.payment_unconfirmed" };
-  if (input.counter !== undefined)
-    return input.counter.fullInvoice
-      ? { state: "off", reason: "deferred_close.counter_full_invoice" }
-      : { state: "offered" };
-  if (currentOrders === null)
-    return {
-      state: "off",
-      reason: input.currentOrdersUnread ? "deferred_close.orders_unread" : "table.loading",
-    };
-  if (
-    [...currentOrders.groups.flatMap((group) => group.rows), ...currentOrders.ungrouped].some(
-      (row) => row.workingOrderId === bill.workingOrderId && !servedOrCancelled(row),
-    )
-  )
-    return { state: "off", reason: "deferred_close.unserved" };
   return { state: "offered" };
 }
 
-/** A Counter bill, offered from the balance its Pay window read: no served check, and only a
- * simplified invoice, as the server issues no full invoice for a bill with no party. */
+/** A Counter bill, offered from the balance its Pay window read. */
 export function counterDeferredOffered(input: {
   capabilities: readonly CapabilityFlag[];
   billId: string;
   balance: Pick<BillBalance, "workingOrderId" | "status" | "outstanding" | "payments"> | null;
   paymentUnconfirmed: boolean;
-  fullInvoice: boolean;
 }): DeferredOffer {
   const { balance, billId } = input;
   if (balance === null || balance.workingOrderId !== billId) return { state: "hidden" };
@@ -110,9 +74,6 @@ export function counterDeferredOffered(input: {
       ...(paymentsHoldMoney(balance.payments) ? { holdsMoney: true as const } : {}),
     },
     paymentUnconfirmed: input.paymentUnconfirmed,
-    currentOrders: null,
-    currentOrdersUnread: false,
-    counter: { fullInvoice: input.fullInvoice },
   });
 }
 
@@ -146,7 +107,8 @@ export type DeferredBill = Pick<
   | "latestCustomerTaxId"
 >;
 
-/** Find a bill's offer, from the bill's single read: a bill whose guests left without paying. */
+/** Find a bill's offer, from the bill's single read of a bill it shows for collection or a placed
+ * Counter bill it collects. */
 export function foundDeferredOffer(input: {
   row: BillRow & { close: FoundBillClose | null };
   /** `foundBillEdit` of the read. */
@@ -157,7 +119,7 @@ export function foundDeferredOffer(input: {
 }): FoundDeferredOffer | undefined {
   const { row, edit } = input;
   if (
-    row.collectionStatus !== "left_without_paying" ||
+    (row.collectionStatus === null && (row.partyId !== null || row.orderStatus !== "placed")) ||
     row.close === null ||
     edit === undefined ||
     !input.capabilities.includes("close-deferred") ||

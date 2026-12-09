@@ -552,6 +552,8 @@ export interface CounterWaitingOrder {
   serviceMode: ServiceMode | null;
   /** Only on a placed order whose invoice is issued: its number. */
   invoiceNumber?: string;
+  /** Only beside `invoiceNumber`: the language that invoice was issued in. */
+  invoiceLanguage?: string;
   /** A settled order's top-level dishes that `stillMovable` accepts, in line order; empty on a
    * placed one. */
   movableDishes: { lineId: string; stationId: string }[];
@@ -685,7 +687,9 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         total: sale?.amountDue ?? rawCentsToDecimal(row.total),
         canHandOver: eligible,
         serviceMode: placed ? (modes.get(row.id) ?? "prepay") : null,
-        ...(sale === undefined ? {} : { invoiceNumber: numbers.get(sale.saleId)! }),
+        ...(sale === undefined
+          ? {}
+          : { invoiceNumber: numbers.get(sale.saleId)!, invoiceLanguage: sale.locale }),
         movableDishes: movable.get(row.id) ?? [],
         ...optional("formerNumbers", former.get(row.id)),
         ...(deferredIds.has(row.id) ? { closedDeferred: true as const } : {}),

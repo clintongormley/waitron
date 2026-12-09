@@ -1124,12 +1124,16 @@ describe("GET /api/orders/counter-waiting", () => {
     return `${row!.code}/${row!.number}`;
   }
 
-  it("names the unpaid invoice already issued for a placed order", async () => {
+  it("names the unpaid invoice already issued for a placed order, and the language it was issued in", async () => {
     const id = await placed("issued", "Tarta");
+    const [sale] = venue.db.all<{ locale: string }>(
+      sql`select locale from sales where working_order_id = ${id}`,
+    );
 
     expect(await waitingRow(id)).toMatchObject({
       status: "placed",
       invoiceNumber: invoiceNumberOf(id),
+      invoiceLanguage: sale!.locale,
     });
   });
 
@@ -1143,6 +1147,7 @@ describe("GET /api/orders/counter-waiting", () => {
       const row = await waitingRow(id);
       expect(row).toBeDefined();
       expect(row).not.toHaveProperty("invoiceNumber");
+      expect(row).not.toHaveProperty("invoiceLanguage");
     }
   });
 
