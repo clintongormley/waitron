@@ -20,7 +20,8 @@ import { revealOpenBox } from "./row-text.js";
  * Which new dish's row is open in place, one at a time. A tap on a row opens it and a second tap
  * closes it. The row closes for good once its dish leaves the order, the order is swapped or read
  * again, or it is sending, locked or has an order in flight, or the screen closes it, as holding a
- * row does.
+ * row does. Beside a list of sent dishes, the open row is the only one of both: opening either
+ * kind closes the other.
  */
 export class OpenDraftRow implements ReactiveController {
   #opened?: { store: WorkingOrderStore; line: OrderLine; generation: number };
@@ -46,11 +47,18 @@ export class OpenDraftRow implements ReactiveController {
 
   hostConnected(): void {
     this.#host.addEventListener("draft-row-tap", this.#tap);
+    this.#host.addEventListener("sent-row-opened", this.#sentOpened);
   }
 
   hostDisconnected(): void {
     this.#host.removeEventListener("draft-row-tap", this.#tap);
+    this.#host.removeEventListener("sent-row-opened", this.#sentOpened);
   }
+
+  readonly #sentOpened = (event: Event): void => {
+    event.stopPropagation();
+    if (this.#opened !== undefined) this.close();
+  };
 
   readonly #tap = (event: Event): void => {
     const { store, line } = (event as CustomEvent<DraftRowTap>).detail;
@@ -64,6 +72,8 @@ export class OpenDraftRow implements ReactiveController {
     this.#opened = this.#blocked(store)
       ? undefined
       : { store, line, generation: store.loadGeneration };
+    if (this.#opened !== undefined)
+      this.#host.shadowRoot?.querySelector("till-sent-orders")?.closeOpen();
     this.#host.requestUpdate();
     if (this.#opened === undefined) return;
     void this.reveal().then(() => {

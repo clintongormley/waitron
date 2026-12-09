@@ -685,7 +685,15 @@ export class TillSentOrders extends LitElement {
       this.requestUpdate();
     }
     this.#releasePointer();
-    if (this.#open.is(this.#opening, row.id)) void this.revealOpen();
+    if (!this.#open.is(this.#opening, row.id)) return;
+    this.#dispatch("sent-row-opened", null);
+    void this.revealOpen();
+  }
+  /** Closes the open row and folds the unfolded one, as opening another sent row does. */
+  closeOpen(): void {
+    this.#open.close();
+    this.#unfolded = undefined;
+    this.requestUpdate();
   }
   /** The open row's More while the open row is `lineId`'s. */
   openMore(lineId: string): WtRowActions | null {
