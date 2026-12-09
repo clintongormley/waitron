@@ -171,7 +171,7 @@ export const floorTableMenuStyles = css`
   .floor-table-menu::part(trigger) {
     display: none;
   }
-  .floor-table-menu::part(rows) {
+  :is(.floor-table-menu, .party-menu)::part(rows) {
     padding-inline: var(--wt-space-4);
   }
   .table-menu-header {
@@ -186,6 +186,7 @@ export const floorTableMenuStyles = css`
   }
   .table-menu-header h2 {
     font-size: var(--wt-font-size-lg);
+    overflow-wrap: anywhere;
   }
   .table-menu-header p {
     color: var(--wt-color-text-muted);

@@ -821,9 +821,10 @@ think: less is more". Approved drawings and every decision are in the spec
   Options without a course field. Nothing opens inside the list.
 - **One check at Send** in place of two dialogs.
 - **Tips default to on, and Pay shows the guest's bill whether or not tips are on.**
-- **Faults:** Back from a dish's Options leaves the order and leaves an invisible modal that blocks
-  the menu page; the table sheet runs off the screen; counts and totals that disagree. Causes are in
-  the spec, §8.
+- **Faults:** on a phone, Back with a window open on the order screen should close that window and
+  stay on the order (spec §8.1, fix 1); today Back shows the menu and asks each window the menu
+  hides to close; one that will not close brings the order back. Also counts and totals that
+  disagree, and the other smaller faults in the spec, §8.3.
 
 ## A1988. The Counter on the new order column
 

@@ -76,6 +76,7 @@ import {
   moveDishesStep,
 } from "./till-table-order-move-panel.js";
 import { tableActionPanel } from "./table-action-panel.js";
+import { closeHiddenDialogs } from "./close-hidden-dialogs.js";
 import { orderSheetInsets, placeOrderPanels } from "./table-action-panel-placement.js";
 import { tableBillPrintPanel } from "./table-bill-print-panel.js";
 import { keyed } from "lit/directives/keyed.js";
@@ -1666,6 +1667,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
+    closeHiddenDialogs(this, changed, (pane) => this.#requestPane(pane));
     if (changed.has("printProblems"))
       this.#unprintedLineIds = new Set(this.printProblems.flatMap(({ lineIds }) => lineIds));
     if (changed.has("loading") || changed.has("serviceVisit")) this.#watchOrderRead();

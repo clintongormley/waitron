@@ -45,6 +45,18 @@ export function underModal(node: Node): boolean {
   return true;
 }
 
+/** The open modal windows drawn inside `host`, not counting `host` itself, the latest first. */
+export function openModalsInside(host: Node): Element[] {
+  const inside: [Element, number][] = [];
+  for (const [modal, order] of openModals)
+    for (let at = renderedParent(modal); at; at = renderedParent(at))
+      if (at === host) {
+        inside.push([modal, order]);
+        break;
+      }
+  return inside.sort((a, b) => b[1] - a[1]).map(([modal]) => modal);
+}
+
 /** Open popovers and modal dialogs in `root` and in every open shadow root inside it. */
 export function* openSurfaces(root: Document | ShadowRoot): Generator<HTMLElement> {
   yield* root.querySelectorAll<HTMLElement>(":popover-open, dialog:modal");

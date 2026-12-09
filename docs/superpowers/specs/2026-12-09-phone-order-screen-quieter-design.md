@@ -218,6 +218,8 @@ closes it through its guard; (2) a sheet or dialog closes whenever its pane is h
 is left. Check every modal on the order screen, not only Options, and test it with Back, not Escape
 (Escape works today and hides the fault).
 
+Added 2026-12-09: branch `fix/a1984-order-screen-faults` built fix (2) for a change of pane on a phone: a window the new pane hides is asked to close, and one that will not close brings its pane back. Fix (1) stays open in `docs/backlog/till.md`, A1984.
+
 ### 8.2 The table sheet runs off the screen and has no side margins
 
 The order screen's table sheet sits inside `wt-top-bar`'s title slot (`apps/till/src/screens/table-party-menu.ts:133`)

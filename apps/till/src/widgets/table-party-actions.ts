@@ -84,6 +84,14 @@ export function finishTableButton(finish: () => void, disabled = false) {
 }
 
 export const tablePartyActionStyles = css`
+  /* The value takes nearly all the room the label leaves, and never less than a third of the row,
+     so the label wraps only when it does not fit beside that third. */
+  [data-row-choice] wt-menu-row::part(trailing) {
+    flex: 1000 1 0;
+    justify-content: end;
+    min-inline-size: calc(100% / 3);
+    overflow-wrap: anywhere;
+  }
   .bill-request-row[data-actionable] {
     cursor: pointer;
   }
