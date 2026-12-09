@@ -3369,6 +3369,12 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
           t("bill.pay_with_bill_payments"),
         ].join(". ");
       const banner = (el: TillApp) => text(el.shadowRoot!.querySelector(".error"));
+      /** Opening the order draws no notice; pressing Pay on it is refused with what is left. */
+      async function refusePay(el: TillApp) {
+        expect(banner(el)).toBe("");
+        emit(counter(el), "confirm-payment", { method: "cash", amount: "1.00" });
+        await flush(el);
+      }
 
       /** `wo-1` coming to €120.00 with €50.00 paid, until a payment leaves `left` to pay. */
       async function partPaid(overrides: Record<string, unknown>, left: () => string | null) {
@@ -3399,6 +3405,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
           },
           () => left,
         );
+        await refusePay(el);
         expect(banner(el)).toBe(toPay("70.00"));
 
         await chooseFirst(el);
@@ -3425,6 +3432,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
           },
           () => left,
         );
+        await refusePay(el);
         expect(banner(el)).toBe(toPay("70.00"));
 
         emit(counter(el), "counter-bill-pay", {});
@@ -3461,6 +3469,8 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
           },
           () => left,
         );
+        await refusePay(el);
+        expect(banner(el)).toBe(toPay("70.00"));
 
         await chooseFirst(el);
         await takeBillPaymentFromDialog(el);
@@ -3520,6 +3530,8 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
           },
           () => null,
         );
+        await refusePay(el);
+        expect(banner(el)).toBe(toPay("70.00"));
 
         emit(counter(el), "counter-bill-pay", {});
         await flush(el);

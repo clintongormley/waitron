@@ -7,6 +7,7 @@ import { customItemTileStyles } from "../widgets/menu-tiles.js";
 import { draftSlotStyles } from "../widgets/draft-row-open.js";
 import { orderColumnShared } from "./order-column-styles.js";
 import { receiptStatusStyles } from "../widgets/service-period.js";
+import { orderNumberStyles } from "../widgets/order-number.js";
 import {
   ORDER_END,
   PHONE_ORDER_END,
@@ -25,6 +26,7 @@ export const counterScreenStyles = [
   menuTileStyles,
   customItemTileStyles,
   receiptStatusStyles,
+  orderNumberStyles,
   orderColumnShared(
     ":host([wide]) .sale-grid",
     ":host([wide]) till-tender-pay::part(order-foot)",
@@ -93,7 +95,12 @@ export const counterScreenStyles = [
     .basket-cell[data-counter-round] .total-cell {
       background: var(--wt-color-bg);
     }
-    .round-title {
+    .order-title {
+      display: block;
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       font-size: var(--wt-font-size-lg);
     }
     till-basket::part(sent-entry) {

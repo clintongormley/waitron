@@ -38,6 +38,7 @@ import {
 import { memoNewOrderByProduct, newOrderItems } from "../state/new-order-count.js";
 import { draftLinePrice } from "../state/draft-layout.js";
 import { notCheapestText } from "../widgets/set-menu-presentation.js";
+import { namedOrderNumber } from "../widgets/order-number.js";
 import "../widgets/menu-browser.js";
 import { customItemTile } from "../widgets/menu-tiles.js";
 import "../widgets/basket.js";
@@ -186,6 +187,8 @@ export class TillCounterScreen extends LitElement {
   @property() orderFlow: OrderFlow = "prepay";
   @property({ type: Boolean }) paidPane = false;
   @property({ attribute: false }) roundNumber?: number;
+  @property({ attribute: false }) heldOrderNumber?: number;
+  @property({ attribute: false }) heldOrderName?: string | null;
 
   get #editsDraft(): boolean {
     return this.stage === "order" || this.roundNumber !== undefined;
@@ -730,6 +733,11 @@ export class TillCounterScreen extends LitElement {
       compareDecimal(paymentTotal, decimal("0")) > 0;
     const savedPayAmount = this.payRest === null ? paymentTotal : amountToPay(this.payRest);
     const roundLabel = this.roundNumber === undefined ? undefined : orderLabelFor(this.roundNumber);
+    const heldTitle = namedOrderNumber(
+      this.heldOrderNumber ?? this.roundNumber,
+      this.heldOrderName,
+      [...this.heldOrders, ...this.counterWaiting].find((o) => o.id === this.store.id),
+    );
     const payAmount =
       draftDue ?? (roundLabel !== undefined && this.store.dirty ? paymentTotal : savedPayAmount);
     const hasPayWindow = opensCounterPay(hasSetMenus, paymentWindow, paymentTotal);
@@ -859,10 +867,10 @@ export class TillCounterScreen extends LitElement {
           >
             <div slot="counter-title" class="counter-heading" id="counter-title" tabindex="-1">
               ${
-                roundLabel === undefined
+                heldTitle === undefined
                   ? html`${t("tab.counter")}${this.zoneName === "" ? nothing : html` · <span data-service-zone>${this.zoneName}</span>`}
                     ${serviceStatus(this.service, this.departmentName, this.zoneName)}`
-                  : html`<span class="round-title">${roundLabel}</span>
+                  : html`<span class="order-title">${heldTitle}</span>
                       <p>
                         ${t("tab.counter")}${this.zoneName === "" ? nothing : html` · <span data-service-zone>${this.zoneName}</span>`}
                       </p>`

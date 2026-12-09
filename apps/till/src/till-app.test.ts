@@ -21134,9 +21134,10 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
 
     emit(c, "retrieve-order", { id: "wo-1" });
     await flush(el);
-    const said = alert(el)!.textContent!;
+    expect(alert(el)).toBeNull();
     emit(c, "confirm-payment", { method: "cash", amount: "1.00" });
     await flush(el);
+    const said = alert(el)!.textContent!;
     emit(c, "collect-card", {});
     await flush(el);
 
@@ -21152,7 +21153,97 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
     expect(currentApi.recordSale).not.toHaveBeenCalled();
     expect(currentApi.pay).not.toHaveBeenCalled();
     expect(alert(el)!.textContent).toContain(t("bill.pay_with_bill_payments"));
+    expect(alert(el)!.classList.contains("error")).toBe(true);
+    expect(el.shadowRoot!.querySelector("wt-banner[data-bill-payments]")).toBeNull();
     expect(c.store.id).toBe("wo-1");
+  });
+
+  it("names the held order it opens in the Counter's heading", async () => {
+    const lucia: HeldOrderSummary = { ...heldSummary, orderNumber: 428, label: "Lucía" };
+    const { el, c } = await counterWith({
+      getTill: vi.fn().mockResolvedValue({ ...till, locale: "en-GB" }),
+      listWorkingOrders: vi.fn().mockResolvedValue([lucia]),
+      retrieveWorkingOrder: vi.fn(async (id: string) => ({
+        zoneId: null,
+        kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 3 },
+        id,
+        orderNumber: 428,
+        label: "Lucía",
+        billName: "Lucía",
+        revision: 3,
+        discounts: [],
+        lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
+      })),
+    });
+    const title = () => c.shadowRoot!.querySelector("#counter-title .order-title");
+
+    expect(title()).toBeNull();
+    emit(c, "retrieve-order", { id: "wo-1" });
+    await flush(el);
+
+    expect(c.store.id).toBe("wo-1");
+    expect(title()?.textContent?.trim()).toBe("No. 428 · Lucía");
+    expect(c.shadowRoot!.querySelector("#counter-title [data-service-open]")).toBeNull();
+  });
+
+  it("names a renumbered held order in the heading as the held-orders list does", async () => {
+    const lucia: HeldOrderSummary = {
+      ...heldSummary,
+      orderNumber: 428,
+      label: "Lucía",
+      formerNumbers: [412],
+    };
+    const { el, c } = await counterWith({
+      getTill: vi.fn().mockResolvedValue({ ...till, locale: "en-GB" }),
+      listWorkingOrders: vi.fn().mockResolvedValue([lucia]),
+      retrieveWorkingOrder: vi.fn(async (id: string) => ({
+        zoneId: null,
+        kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 3 },
+        id,
+        orderNumber: 428,
+        label: "Lucía",
+        billName: "Lucía",
+        revision: 3,
+        discounts: [],
+        lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
+      })),
+    });
+
+    emit(c, "retrieve-order", { id: "wo-1" });
+    await flush(el);
+
+    const title = c.shadowRoot!.querySelector("#counter-title .order-title")!;
+    expect(title.textContent!.replace(/\s+/g, " ").trim()).toBe("No. 428 (was 412) · Lucía");
+    expect(title.querySelector(".was")?.textContent).toBe("(was 412)");
+  });
+
+  it("draws no notice when a part-paid held order opens: its totals say what is paid and left", async () => {
+    const partly: HeldOrderSummary = { ...heldSummary, outstanding: "1.00", hasPayments: true };
+    const { el, c } = await counterWith({
+      getTill: vi.fn().mockResolvedValue({ ...till, locale: "en-GB" }),
+      listWorkingOrders: vi.fn().mockResolvedValue([partly]),
+      getBillBalance: vi.fn().mockResolvedValue(
+        balanceOf({
+          workingOrderId: "wo-1",
+          total: "3.00",
+          received: "2.00",
+          outstanding: "1.00",
+        }),
+      ),
+    });
+
+    emit(c, "retrieve-order", { id: "wo-1" });
+    await flush(el);
+
+    expect(c.store.id).toBe("wo-1");
+    expect(el.shadowRoot!.querySelector("wt-banner[data-bill-payments]")).toBeNull();
+    expect(alert(el)).toBeNull();
+    expect(el.shadowRoot!.textContent).not.toContain(t("bill.pay_with_bill_payments"));
+    const totals = c.shadowRoot!.querySelector("[data-bill-totals]")!;
+    expect(totals.querySelector("[data-bill-received]")!.textContent).toContain(t("paid.title"));
+    expect(totals.querySelector("[data-bill-received]")!.textContent).toContain("€2.00");
+    expect(totals.querySelector("[data-last]")!.textContent).toContain(t("bill_pay.outstanding"));
+    expect(totals.querySelector("[data-last]")!.textContent).toContain("€1.00");
   });
 
   it("treats a card payment still at the reader as a payment on the bill", async () => {
@@ -22422,6 +22513,9 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
     expect(c.store.lineCount).toBe(1);
     expect(c.store.total).toBe("3.00");
     expect(tenderPay(el).stage).toBe("collect");
+    expect(c.shadowRoot!.querySelector("#counter-title .order-title")?.textContent?.trim()).toBe(
+      t("find_page.order_number").replace("{number}", "12"),
+    );
 
     emit(counter(el)!, "collect-order", { method: "cash", amount: "5" });
     await flush(el);

@@ -2283,6 +2283,7 @@ export class TillApp extends LitElement {
     name?: string;
     fromCopy?: true;
     roundNumber?: number;
+    orderNumber: number;
   };
 
   #canAddCounterRound(): boolean {
@@ -2295,11 +2296,15 @@ export class TillApp extends LitElement {
     );
   }
 
-  #counterBillName(): string | undefined {
+  #shownCounterBill() {
     const order = this.#counterBillEdit;
     return order?.id === this.#store.id && order.visit === this.#store.loadGeneration
-      ? order.name
+      ? order
       : undefined;
+  }
+
+  #counterBillName(): string | undefined {
+    return this.#shownCounterBill()?.name;
   }
 
   #counterExpectedEdit(id: string): BillEditExpected | null {
@@ -4669,9 +4674,9 @@ export class TillApp extends LitElement {
     return true;
   }
 
-  #refusePaidInPart(reportOverpaid = true): boolean {
+  #refusePaidInPart(): boolean {
     const held = this.#basketPaidInPart();
-    if (held !== undefined) this.#sayBillPayments(held.outstanding, reportOverpaid);
+    if (held !== undefined) this.#sayBillPayments(held.outstanding, true);
     return held !== undefined;
   }
 
@@ -5534,7 +5539,6 @@ export class TillApp extends LitElement {
             if (toCounter) await this.#counterListRefresh.refreshHeldUntilNewest(() => !current());
             await this.#loadHeldOrder(row.workingOrderId, () => !current(), controller.signal);
             if (!current() || this.#store.id !== row.workingOrderId) return;
-            if (toCounter) this.#refusePaidInPart(false);
             if (toCounter) return this.#onTabSelect("counter", false, false, true);
             this.#onBackToCounter();
             const unpaid = row.state !== "part-paid";
@@ -6403,7 +6407,6 @@ export class TillApp extends LitElement {
           payload !== this.#basketPayload(),
       );
       if (!this.#counterRetrievals.has(read) || session !== this.#operatorSession) return;
-      this.#refusePaidInPart(false);
     } catch (error) {
       if (!this.#counterRetrievals.has(read) || session !== this.#operatorSession) return;
       this.errorKey = heldOrderLoadRefusal(error);
@@ -6501,6 +6504,7 @@ export class TillApp extends LitElement {
       name: order.billName,
       fromCopy: order.fromCopy,
       roundNumber: listed !== null && order.canAddRound ? order.orderNumber : undefined,
+      orderNumber: order.orderNumber,
     };
     this.#counterStoredInvoice = storedInvoiceOf(order.id, order);
     this.counterDiningChoice = { orderId: order.id, choice: order.diningChoice };
@@ -13844,6 +13848,8 @@ export class TillApp extends LitElement {
         .paidPane=${counterPaid !== undefined}
         .cancellingLineId=${this.cancellingItem?.counter === undefined ? this.#tillAdjustments.cancellingLineId() : this.cancellingItem.lineId}
         .roundNumber=${this.#canAddCounterRound() ? this.#counterBillEdit?.roundNumber : undefined}
+        .heldOrderNumber=${this.#shownCounterBill()?.orderNumber}
+        .heldOrderName=${this.#shownCounterBill() && (this.#counterBillName() ?? this.#store.label)}
         .sumUpConnected=${this.sumUpConnected}
         .setMenuBill=${bill?.setMenus}
         .setMenuCopies=${copies}

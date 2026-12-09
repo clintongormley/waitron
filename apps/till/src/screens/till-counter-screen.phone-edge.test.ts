@@ -390,3 +390,21 @@ it("draws the mode strip against the phone Counter's top bar, as against the tab
   expect(counterStrip.getBoundingClientRect().top, "first on the page").toBe(0);
   expect(counterBar(basket).top - counterStrip.getBoundingClientRect().bottom).toBe(0);
 });
+
+it("keeps a held order's long name to the heading's one line at 390 px, cut at its end", async () => {
+  const { screen } = await counterAt(390);
+  const title = () => screen.shadowRoot!.querySelector<HTMLElement>("#counter-title .order-title")!;
+  Object.assign(screen, { heldOrderNumber: 428, heldOrderName: "Lucy" });
+  await screen.updateComplete;
+  await frame();
+  const short = title().getBoundingClientRect().height;
+  expect(title().scrollWidth, "a short name is not cut").toBeLessThanOrEqual(title().clientWidth);
+
+  const name = "Birthday table for Mary Josephine Fernandes";
+  screen.heldOrderName = name;
+  await screen.updateComplete;
+  await frame();
+  expect(title().getBoundingClientRect().height, "one line, as a short name").toBe(short);
+  expect(title().scrollWidth, "the name is cut").toBeGreaterThan(title().clientWidth);
+  expect(title().textContent?.trim(), "the whole heading is still read").toBe(`No. 428 · ${name}`);
+});
