@@ -7,6 +7,7 @@ import {
   UrlStateController,
   baseStyles,
   belongsToComposition,
+  encodePathSegment,
   pageTitleStyles,
   type DataTableColumn,
   type TableFilterTag,
@@ -20,6 +21,7 @@ import {
   formatRecentDate,
   formatRecentMinute,
   isCalendarDate,
+  isUuid,
   subscribeLocalDay,
   TAX_OFFICE_NUMBER_PATTERNS,
 } from "@waitron/shared";
@@ -55,7 +57,7 @@ import { goToLabel } from "../widgets/alert-format.js";
 import "../widgets/invoice-preview-dialog.js";
 import { titleRowStyles } from "../widgets/title-row.js";
 
-type Filter = Omit<TaxOfficeQuery, "after">;
+type Filter = Omit<TaxOfficeQuery, "after" | "saleId">;
 const TEXT_FIELDS = ["q", "rate", "amount"] as const;
 type TextField = (typeof TEXT_FIELDS)[number];
 type NumericFilter = Exclude<TextField, "q">;
@@ -90,7 +92,8 @@ const FIELD_OF: Record<string, { control: string; message: StringKey }> = {
   kind: { control: "kind", message: "tax_office.refused.kind" },
 };
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const keyOf = (filter: Filter) => JSON.stringify(FILTER_KEYS.map((name) => filter[name] ?? null));
+const keyOf = (filter: Filter, saleId?: string) =>
+  JSON.stringify([...FILTER_KEYS.map((name) => filter[name] ?? null), saleId ?? null]);
 
 /** The current month on the browser's own calendar. */
 function monthRange(offset = 0): { from: string; to: string } {
@@ -169,10 +172,6 @@ export class TaxOfficeScreen extends LitElement {
         text-decoration: underline;
         cursor: pointer;
       }
-      wt-data-table::part(open):focus-visible {
-        outline: var(--wt-focus-ring);
-        outline-offset: var(--wt-focus-offset);
-      }
       wt-data-table::part(mark),
       wt-data-table::part(line) {
         display: block;
@@ -241,7 +240,9 @@ export class TaxOfficeScreen extends LitElement {
         this.filter = address;
         this.customRanges = {};
       }
-      void this.#load(address);
+      const invoice = this.#url.read("invoice");
+      const saleId = invoice !== null && isUuid(invoice) ? invoice.toLowerCase() : undefined;
+      void this.#load(address, { saleId });
     },
     dashboardPath,
   );
@@ -302,8 +303,11 @@ export class TaxOfficeScreen extends LitElement {
     const query = this.#query(this.filter);
     if (query === null) return;
     // Read first: the address change that follows then finds this read already sent.
-    void this.#load(query, force);
-    this.#url.write(Object.fromEntries(FILTER_KEYS.map((key) => [key, query[key] ?? null])));
+    void this.#load(query, { force });
+    this.#url.write({
+      ...Object.fromEntries(FILTER_KEYS.map((key) => [key, query[key] ?? null])),
+      invoice: null,
+    });
   }
 
   #text(key: TextField, value: string, immediate = false): void {
@@ -325,8 +329,11 @@ export class TaxOfficeScreen extends LitElement {
       : { field: field.control, message: t(field.message) };
   }
 
-  async #load(filter: Filter, force = false): Promise<void> {
-    const key = keyOf(filter);
+  async #load(
+    filter: Filter,
+    { force = false, saleId }: { force?: boolean; saleId?: string } = {},
+  ): Promise<void> {
+    const key = keyOf(filter, saleId);
     if (!force && key === this.#requested) return;
     this.#requested = key;
     const read = ++this.#read;
@@ -334,7 +341,8 @@ export class TaxOfficeScreen extends LitElement {
     this.loadingMore = false;
     this.moreError = "";
     try {
-      const page = await this.api.listTaxOfficeInvoices(filter);
+      const query = saleId === undefined ? filter : { ...filter, saleId };
+      const page = await this.api.listTaxOfficeInvoices(query);
       if (read !== this.#read) return;
       this.invoices = page.rows;
       this.next = page.next;
@@ -366,6 +374,12 @@ export class TaxOfficeScreen extends LitElement {
     } finally {
       if (read === this.#read) this.loadingMore = false;
     }
+  }
+
+  #invoicePath(id: string): string | null {
+    if (this.#shown === undefined) return null;
+    const { from, to } = this.#shown;
+    return `/invoices/from/${encodePathSegment(from)}/to/${encodePathSegment(to)}/invoice/${encodePathSegment(id)}`;
   }
 
   #open(invoice: TaxOfficeInvoiceDto, opener: HTMLElement): void {
@@ -513,18 +527,7 @@ export class TaxOfficeScreen extends LitElement {
         key: "number",
         label: t("tax_office.col.number"),
         cell: (invoice) => {
-          return html`<button
-              type="button"
-              part="open"
-              data-test="open"
-              aria-label=${fill("tax_office.open_label", { number: invoice.number })}
-              @click=${(event: Event) => {
-                event.stopPropagation();
-                this.#open(invoice, event.currentTarget as HTMLElement);
-              }}
-            >
-              ${invoice.number}</button
-            >${
+          return html`<span part="open">${invoice.number}</span>${
               invoice.corrects.length === 0
                 ? nothing
                 : html`<span part="mark refs"
@@ -875,6 +878,7 @@ export class TaxOfficeScreen extends LitElement {
         .rows=${this.invoices}
         .columns=${this.#columns()}
         .rowKey=${(invoice: TaxOfficeInvoiceDto) => invoice.id}
+        .rowHref=${(invoice: TaxOfficeInvoiceDto) => this.#invoicePath(invoice.id)}
         .rowClick=${(invoice: TaxOfficeInvoiceDto, opener: HTMLElement) => this.#open(invoice, opener)}
         .rowClickLabel=${(invoice: TaxOfficeInvoiceDto) =>
           fill("tax_office.open_label", { number: invoice.number })}

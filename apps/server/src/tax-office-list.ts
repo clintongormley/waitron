@@ -27,6 +27,7 @@ export interface TaxOfficeFilter {
   /** Calendar days, each inclusive; a sale's operation day is its supply day, else its issue day. */
   operation?: { from?: string; to?: string };
   kind?: TaxOfficeKind;
+  saleId?: string;
   after?: TaxOfficeCursor;
   limit: number;
 }
@@ -96,6 +97,7 @@ function filterClauses(filter: TaxOfficeFilter): SQL[] {
       cutoverChanges: [],
     })(sql`s.issued_at`),
   ];
+  if (filter.saleId !== undefined) clauses.push(sql`s.id = ${filter.saleId}`);
   if (filter.search !== undefined) clauses.push(searchClause(filter.search));
   if (filter.rate !== undefined)
     clauses.push(sql`exists (select 1 from json_each(${FILED_SPLIT}) b

@@ -292,6 +292,7 @@ describe("the tax office's invoice list", () => {
     ["a malformed amount", `${NOVEMBER}&amount=1.234`, "amount"],
     ["a rate with an extra zero at the start", `${NOVEMBER}&rate=07`, "rate"],
     ["an amount with an extra zero at the start", `${NOVEMBER}&amount=07`, "amount"],
+    ["a malformed sale id", `${NOVEMBER}&saleId=A%2F2`, "saleId"],
     ["an unknown kind", `${NOVEMBER}&kind=F9`, "kind"],
     ["a malformed operation day", `${NOVEMBER}&operationFrom=2026-13-01`, "operationFrom"],
     [
@@ -307,6 +308,17 @@ describe("the tax office's invoice list", () => {
       status: 400,
       json: { error: { code: "management.request_invalid", params: { field } } },
     });
+  });
+
+  it("finds exactly the named invoice in the requested issue range", async () => {
+    const { status, json } = await list(`${NOVEMBER}&saleId=${ids.f2a!.toUpperCase()}`);
+    expect(status).toBe(200);
+    expect(json).toMatchObject({ rows: [{ id: ids.f2a, number: "A/2" }], next: null });
+  });
+
+  it("returns an empty page for an invoice outside the range or an unknown id", async () => {
+    expect(await numbers(`${NOVEMBER}&saleId=${ids.october}`)).toEqual([]);
+    expect(await numbers(`${NOVEMBER}&saleId=${randomUUID()}`)).toEqual([]);
   });
 
   it("accepts a range of exactly 366 days", async () => {
