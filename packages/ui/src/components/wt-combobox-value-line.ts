@@ -3,7 +3,7 @@ import { type TemplateResult, css, html } from "lit";
 /** The closed field's line of a choice with trailing text: the name, then the trailing text. */
 export const valueLineStyles = css`
   /* The closed field cuts the name first, down to its least (see leastName); below that the
-     trailing text wraps onto a line of its own, cut only if it is wider than that line. */
+     trailing text moves onto a line of its own, wrapping between its words where it is wider. */
   .value-line {
     display: flex;
     flex-wrap: wrap;
@@ -37,9 +37,7 @@ export const valueLineStyles = css`
 
   .value-line .option-trailing {
     max-width: calc(100% - var(--wt-space-1));
-    overflow: hidden;
-    text-overflow: ellipsis;
-    text-wrap: nowrap;
+    overflow-wrap: break-word;
   }
 
   .field[data-boxed] .name-least {

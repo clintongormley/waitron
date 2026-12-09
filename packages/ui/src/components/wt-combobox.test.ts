@@ -5150,18 +5150,48 @@ test("at the Hardware dialog's phone width, a long name is cut on its own line w
   expect(drawnWhole(trailing)).toBe(true);
 });
 
-test("a closed field too narrow for its trailing text on a line of its own cuts it there", async () => {
-  const el = await mountWith('<wt-combobox label="Printer" value="bar"></wt-combobox>', [
-    { value: "bar", label: "Back bar", trailing: "papel de ticket · desactivada" },
+/** Whether trailing text is drawn whole, its lines breaking only between its words. */
+function wrappedWhole(trailing: HTMLElement, text: string): boolean {
+  const lines = textLines(trailing);
+  const box = trailing.getBoundingClientRect().right + 0.01;
+  return (
+    lines.map((line) => line.text).join(" ") === text &&
+    lines.every((line) => line.right <= box) &&
+    !cutShort(trailing)
+  );
+}
+
+test("at the Hardware dialog's phone width, Spanish trailing text too wide for its own line wraps between words, every word shown", async () => {
+  const status = "papel de ticket · desactivada";
+  const el = await mountWith('<wt-combobox label="Impresora" value="bar"></wt-combobox>', [
+    { value: "bar", label: "Back bar", trailing: status },
   ]);
-  await setLineWidth(el, 110);
+  await setLineWidth(el, 147);
   const { value, trailing, chevron } = closedParts(el);
   expect(cutShort(value)).toBe(false);
   expect(underName(trailing, value)).toBe(true);
-  expect(cutShort(trailing)).toBe(true);
-  expect(getComputedStyle(trailing).textOverflow).toBe("ellipsis");
+  expect(textLines(trailing)).toHaveLength(2);
+  expect(wrappedWhole(trailing, status)).toBe(true);
   expect(trailing.getBoundingClientRect().right).toBeLessThanOrEqual(
     chevron.getBoundingClientRect().left,
+  );
+});
+
+test("a closed field breaks a trailing word only where that word alone is wider than its line", async () => {
+  const el = await mountWith('<wt-combobox label="Printer" value="bar"></wt-combobox>', [
+    { value: "bar", label: "Bar", trailing: "desactivada" },
+  ]);
+  await setLineWidth(el, 40);
+  const { trailing, line } = closedParts(el);
+  expect(textLines(trailing).length).toBeGreaterThan(1);
+  expect(
+    textLines(trailing)
+      .map((each) => each.text)
+      .join(""),
+  ).toBe("desactivada");
+  expect(cutShort(trailing)).toBe(false);
+  expect(trailing.getBoundingClientRect().right).toBeLessThanOrEqual(
+    line.getBoundingClientRect().right,
   );
 });
 
@@ -5174,7 +5204,8 @@ test("a narrow closed field moves long trailing text under the chosen name, keep
   expect(value.clientWidth).toBeGreaterThan(0);
   expect(cutShort(value)).toBe(false);
   expect(underName(trailing, value)).toBe(true);
-  expect(getComputedStyle(trailing).textOverflow).toBe("ellipsis");
+  expect(textLines(trailing).length).toBeGreaterThan(1);
+  expect(wrappedWhole(trailing, LONG_STATUS)).toBe(true);
   expect(trailing.getBoundingClientRect().right).toBeLessThanOrEqual(
     chevron.getBoundingClientRect().left,
   );
@@ -5208,7 +5239,7 @@ test("a narrow closed field keeps short trailing text whole beside a name too lo
   expect(trailing.scrollWidth).toBeLessThanOrEqual(trailing.clientWidth);
 });
 
-test("a narrow closed field with a long name and long trailing text gives each its own line, cutting only the one too wide for it", async () => {
+test("a narrow closed field with a long name and long trailing text gives the name its own line and wraps the trailing text under it between words", async () => {
   const el = await mountWith(
     '<wt-combobox label="Printer" value="long" style="width: 300px"></wt-combobox>',
     [{ value: "long", label: "Downstairs terrace receipt printer", trailing: LONG_STATUS }],
@@ -5216,8 +5247,8 @@ test("a narrow closed field with a long name and long trailing text gives each i
   const { value, trailing, chevron } = closedParts(el);
   expect(cutShort(value)).toBe(false);
   expect(underName(trailing, value)).toBe(true);
-  expect(cutShort(trailing)).toBe(true);
-  expect(getComputedStyle(trailing).textOverflow).toBe("ellipsis");
+  expect(textLines(trailing).length).toBeGreaterThan(1);
+  expect(wrappedWhole(trailing, LONG_STATUS)).toBe(true);
   expect(trailing.getBoundingClientRect().right).toBeLessThanOrEqual(
     chevron.getBoundingClientRect().left - 7,
   );

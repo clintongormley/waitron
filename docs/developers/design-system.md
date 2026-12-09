@@ -1815,8 +1815,10 @@ A pick-several field shows it closed while exactly one option is picked, or whil
 option's text, listing, within its group, an option whose text alone matches before one that
 needs its `trailing`. Where the closed field is too narrow for both on one line, the name is cut
 with an ellipsis first, down to its first word (or first six characters, where that word is longer)
-and an ellipsis; narrower still, the `trailing` text moves to a line of its own under the name, and
-either line is cut with an ellipsis only if it still does not fit. Where an open row is too narrow
+and an ellipsis; narrower still, the `trailing` text moves to a line of its own under the name, the
+name's line cut with an ellipsis if it still does not fit and the `trailing` text wrapping between
+its words onto further lines, breaking inside a word only where that word alone is wider than the
+line. Where an open row is too narrow
 for both, the option's text and its `trailing` text each get at least half the width beside the
 gap, or all they need if less. In an open row both wrap, the `trailing` text's lines ending at the row's shared edge; where its share
 would break one of its words, each part gets at least its longest word instead, so the name wraps
