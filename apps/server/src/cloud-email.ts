@@ -464,7 +464,7 @@ const REFUSALS: Record<number, readonly string[]> = {
   401: ["invalid_proof"],
   403: ["relay_disabled", "grant_unavailable"],
   409: ["message_conflict"],
-  429: ["rate_limited", "allowance_exhausted"],
+  429: ["rate_limited"],
   503: ["relay_unavailable"],
 };
 function requiresPaidGrant(message: CloudEmail): boolean {

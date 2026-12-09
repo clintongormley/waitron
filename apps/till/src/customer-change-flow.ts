@@ -66,9 +66,8 @@ function withSent(
     : { ...outcome, invoice: { ...outcome.invoice, sent } };
 }
 
-/** Causes an unchanged resend meets again: the box's mail settings, the address, or a used-up
- * Cloud allowance. STARTTLS is not here: its code also covers the server's 454, a temporary
- * refusal (`smtp-failure.ts`). */
+/** Causes an unchanged resend meets again. STARTTLS is not here: its code also covers the server's
+ * 454, a temporary refusal (`smtp-failure.ts`). */
 const UNCHANGED_RESEND_FAILS = new Set([
   "mail.not_set_up",
   "mail.no_receipt_contact",
