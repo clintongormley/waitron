@@ -228,6 +228,7 @@ describe("DEFAULT_PROFILE_CAPABILITIES", () => {
       "hand-over-orders",
       "run-the-pass",
       "clock-in",
+      "close-deferred",
     ]);
     expect(DEFAULT_PROFILE_CAPABILITIES.kds).toEqual([
       "act-as-kds",
@@ -327,11 +328,15 @@ describe("DEFAULT_DEVICE_PROFILES", () => {
 });
 
 describe("close-deferred profile action", () => {
-  it("is in no default profile", () => {
-    for (const ff of FORM_FACTORS)
-      expect(DEFAULT_PROFILE_CAPABILITIES[ff], ff).not.toContain("close-deferred");
-    for (const profile of DEFAULT_DEVICE_PROFILES)
-      expect(profile.capabilities, profile.name).not.toContain("close-deferred");
+  it("is in the Counter starter only, not the Waiter starter or the kitchen display", () => {
+    expect(DEFAULT_PROFILE_CAPABILITIES.pos).toContain("close-deferred");
+    expect(DEFAULT_PROFILE_CAPABILITIES.kds).not.toContain("close-deferred");
+    expect(
+      DEFAULT_DEVICE_PROFILES.find(({ starter }) => starter === "counter")?.capabilities,
+    ).toContain("close-deferred");
+    expect(
+      DEFAULT_DEVICE_PROFILES.find(({ starter }) => starter === "waiter")?.capabilities,
+    ).not.toContain("close-deferred");
   });
 
   it("is accepted on a till and refused on a shared display", () => {

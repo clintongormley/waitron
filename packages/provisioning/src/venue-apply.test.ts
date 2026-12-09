@@ -791,6 +791,7 @@ describe("applyVenue", () => {
           "hand-over-orders",
           "run-the-pass",
           "clock-in",
+          "close-deferred",
         ],
         inactivity_timeout_seconds: 300,
       },

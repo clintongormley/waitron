@@ -350,7 +350,7 @@ describe("devSetup against a real venue directory", () => {
     expect(statSync(path).mtimeMs).toBe(before);
   });
 
-  it("provisioning seeds the starter profiles", async () => {
+  it("provisioning and the demo seed leave these profiles", async () => {
     // Read through the table definition, so the JSON capability list is decoded as product readers
     // get it.
     const profiles = await readVenue(async (db) =>
@@ -379,6 +379,7 @@ describe("devSetup against a real venue directory", () => {
           "hand-over-orders",
           "run-the-pass",
           "clock-in",
+          "close-deferred",
         ],
       },
       {
@@ -422,6 +423,7 @@ describe("devSetup against a real venue directory", () => {
           "prepare-orders",
           "hand-over-orders",
           "clock-in",
+          "close-deferred",
         ],
       },
     ]);

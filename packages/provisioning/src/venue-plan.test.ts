@@ -109,6 +109,7 @@ describe("planVenue", () => {
             "hand-over-orders",
             "run-the-pass",
             "clock-in",
+            "close-deferred",
           ],
           inactivityTimeoutSeconds: 300,
         },
