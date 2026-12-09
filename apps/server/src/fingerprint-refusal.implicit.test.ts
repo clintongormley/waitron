@@ -271,6 +271,7 @@ describe("late issuance rolls back its initiating command", () => {
           expectedBillRevision: bill!.revision,
           expectedContext: await readCancellationContext(suite.db, partyId, lines[1]!.id),
           submissionId: randomUUID(),
+          closeConfirmed: true,
         };
       } else {
         path = `/api/working-orders/${billId}/adjustments`;

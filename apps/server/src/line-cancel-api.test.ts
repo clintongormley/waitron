@@ -1173,10 +1173,10 @@ describe("the public cancellation read and command", () => {
         },
       );
       expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-      const body = await bodyFor(
-        p,
-        started ? { approver: { personId: venue.managerId, pin: PINS.manager } } : {},
-      );
+      const body = await bodyFor(p, {
+        closeConfirmed: true,
+        ...(started ? { approver: { personId: venue.managerId, pin: PINS.manager } } : {}),
+      });
       const before = await frozen();
       const answer = await post(p, body);
       expect(answer.status, JSON.stringify(answer.json)).toBe(200);
@@ -1226,7 +1226,7 @@ describe("the public cancellation read and command", () => {
         },
       );
       expect(payment.status).toBe(200);
-      const body = await bodyFor(p);
+      const body = await bodyFor(p, { closeConfirmed: true });
       const first = await post(p, body, venue.cookie.supervisor);
       expect(first.status).toBe(200);
       expect(first.json).toMatchObject({
@@ -1260,7 +1260,7 @@ describe("the public cancellation read and command", () => {
       },
     );
     expect(paid.status).toBe(200);
-    const body = await bodyFor(p);
+    const body = await bodyFor(p, { closeConfirmed: true });
     const before = await frozen();
     vi.spyOn(venue.backend, "recordSale").mockRejectedValueOnce(
       new AppError("series.not_found", { seriesId: venue.seriesId }),
@@ -1711,6 +1711,175 @@ describe("the public cancellation read and command", () => {
       expect(await frozen()).toEqual(before);
     },
   );
+});
+
+describe("a cancel that would close the bill", () => {
+  async function contribute(billId: string, amount: string) {
+    const paid = await send(
+      venue.app,
+      venue.cookie.staff,
+      "POST",
+      `/api/working-orders/${billId}/payments`,
+      {
+        submissionId: randomUUID(),
+        kind: "contribution",
+        amount,
+        method: "cash",
+        tendered: amount,
+        applied: amount,
+        tip: "0.00",
+      },
+    );
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+  }
+  async function everything() {
+    return {
+      ...(await frozen()),
+      events: await venue.db.select().from(orderEvents).orderBy(orderEvents.id),
+      records: fiscalRecordCount(venue),
+    };
+  }
+
+  it("refuses a not-started dish's closing cancel without the flag, then closes and replays with it", async () => {
+    const p = await fixture("fire");
+    await contribute(p.billId, "2.00");
+    const body = await bodyFor(p);
+    const before = await everything();
+    const refused = await post(p, body);
+    expect(refused.status, JSON.stringify(refused.json)).toBe(409);
+    expect(refused.json).toEqual({
+      code: "bill.cancel_would_close",
+      params: { workingOrderId: p.billId, billTotal: { before: "26.00", after: "2.00" } },
+    });
+    expect(await everything()).toEqual(before);
+
+    const confirmed = { ...body, closeConfirmed: true };
+    const closed = await post(p, confirmed);
+    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+    expect(closed.json).toHaveProperty("invoice.total", "2.00");
+    const after = await everything();
+    // What the refusal's unchanged snapshot would have shown: a kitchen slip and the sale.
+    expect(after.jobs.length).toBeGreaterThan(before.jobs.length);
+    expect(after.sales.filter((s) => s.workingOrderId === p.billId)).toHaveLength(1);
+    expect(after.bills.find((b) => b.id === p.billId)?.status).toBe("settled");
+    expect((await post(p, confirmed)).json).toEqual(closed.json);
+    expect(await everything()).toEqual(after);
+  });
+
+  it("refuses a Counter order's closing cancel without the flag and closes it with the flag", async () => {
+    const offers = await inTx(venue, (tx) => offerProducts(tx));
+    const table = await fixture("fire");
+    const id = randomUUID();
+    const productOf = async (lineId: string) =>
+      (await venue.db.select().from(workingOrderLines).where(eq(workingOrderLines.id, lineId)))[0]!
+        .productId!;
+    const pizza = await productOf(table.parent.id);
+    await parkOrder({ db: venue.db }, venue.cfg, {
+      id,
+      zoneId: offers.zoneId,
+      lines: [
+        { menuItemId: offers.offerFor(pizza), quantity: "1" },
+        { menuItemId: offers.offerFor(await productOf(table.water.id)), quantity: "1" },
+      ],
+    });
+    await inTx(venue, async (tx) => fireLines(tx, venue.cfg, id, await unsentDishLines(tx, id)));
+    const lines = await venue.db
+      .select()
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.workingOrderId, id));
+    const dish = lines.find((line) => line.productId === pizza)!;
+    await contribute(id, "2.00");
+    const base = `/api/working-orders/${id}/lines/${dish.id}`;
+    const read = await send(venue.app, venue.cookie.staff, "GET", `${base}/cancellation`);
+    const observation = read.json as unknown as {
+      billRevision: number;
+      context: Awaited<ReturnType<typeof readCancellationContext>>;
+    };
+    const command = {
+      expectedEdit: null,
+      quantity: "1",
+      outcome: "remove_charge",
+      expectedBillRevision: observation.billRevision,
+      expectedContext: observation.context,
+      submissionId: randomUUID(),
+    };
+    const before = await everything();
+    const refused = await send(
+      venue.app,
+      venue.cookie.staff,
+      "POST",
+      `${base}/cancel-item`,
+      command,
+    );
+    expect(refused.status, JSON.stringify(refused.json)).toBe(409);
+    expect(refused.json).toMatchObject({
+      code: "bill.cancel_would_close",
+      params: { workingOrderId: id, billTotal: { after: "2.00" } },
+    });
+    expect(await everything()).toEqual(before);
+    const closed = await send(venue.app, venue.cookie.staff, "POST", `${base}/cancel-item`, {
+      ...command,
+      closeConfirmed: true,
+    });
+    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+    expect(closed.json).toHaveProperty("invoice.total", "2.00");
+  });
+
+  it("applies a cancel that leaves the bill not fully paid without the flag", async () => {
+    const p = await fixture("fire");
+    await contribute(p.billId, "1.00");
+    const answer = await post(p, await bodyFor(p));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).not.toHaveProperty("invoice");
+    expect((await frozen()).bills.find((b) => b.id === p.billId)?.status).toBe("open");
+  });
+
+  it("applies an unpaid bill's cancel without the flag", async () => {
+    const p = await fixture("fire");
+    const answer = await post(p, await bodyFor(p));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).not.toHaveProperty("invoice");
+  });
+
+  it("refuses a started don't-charge closing cancel without the flag and applies it with the same approver", async () => {
+    const p = await startedFixture();
+    await contribute(p.billId, "2.00");
+    const body = await bodyFor(p, { approver: { personId: venue.managerId, pin: PINS.manager } });
+    const before = await everything();
+    const refused = await post(p, body);
+    expect(refused.status, JSON.stringify(refused.json)).toBe(409);
+    expect(refused.json).toMatchObject({
+      code: "bill.cancel_would_close",
+      params: { billTotal: { before: "26.00", after: "2.00" } },
+    });
+    expect(await everything()).toEqual(before);
+    const closed = await post(p, { ...body, closeConfirmed: true });
+    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+    expect(closed.json).toHaveProperty("invoice.total", "2.00");
+    expect((await frozen()).adjustments.filter((a) => a.workingOrderId === p.billId)).toMatchObject(
+      [{ approvedBy: venue.managerId }],
+    );
+  });
+
+  it("never refuses a kept-charge cancel on a part-paid bill", async () => {
+    const p = await startedFixture();
+    await contribute(p.billId, "2.00");
+    const answer = await post(p, await bodyFor(p, { outcome: "keep_charge" }));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).not.toHaveProperty("invoice");
+  });
+
+  it.each([1, "true", null])("refuses closeConfirmed %j", async (value) => {
+    const p = await fixture("fire");
+    const before = await frozen();
+    const answer = await post(p, await bodyFor(p, { closeConfirmed: value }));
+    expect(answer.status).toBe(400);
+    expect(answer.json).toEqual({
+      code: "management.request_invalid",
+      params: { field: "closeConfirmed" },
+    });
+    expect(await frozen()).toEqual(before);
+  });
 });
 
 const send = observedPaymentSender(() => venue.db, rawPaymentSend);

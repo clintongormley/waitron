@@ -303,6 +303,14 @@ async function readyToIssue(
   };
 }
 
+/** Whether {@link issueIfFullyPaid} would now issue or settle `workingOrderId`. */
+export async function wouldIssueOrSettle(
+  tx: Transaction,
+  workingOrderId: string,
+): Promise<boolean> {
+  return "ready" in (await readyToIssue(tx, workingOrderId, {}));
+}
+
 /** {@link issueIfFullyPaid}, answering also the bill's figures when it knows them. A `null`
  * invoice means it issued and settled nothing. `datedByLatestAcceptance` is for a bill completed
  * after its payments were taken: the moment the last of those still holding money was accepted is

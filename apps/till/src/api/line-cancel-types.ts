@@ -72,4 +72,14 @@ export interface CancelItemRequest {
   reasonId?: string;
   note?: string;
   approver?: { personId: string; pin: string };
+  /** Lets a cancel that would close the bill go ahead; without it the box refuses such a cancel
+   * with `bill.cancel_would_close`. */
+  closeConfirmed?: true;
+}
+
+/** The box's `bill.cancel_would_close` refusal: the bill's total before and after the cancel. */
+export interface CancelWouldClose {
+  code: "bill.cancel_would_close";
+  workingOrderId: string;
+  billTotal: { before: string; after: string };
 }

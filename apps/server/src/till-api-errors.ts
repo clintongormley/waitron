@@ -237,6 +237,7 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "bill.tip_not_allowed": 422,
   "bill.allocation_changed": 409,
   "bill.received_exceeds_total": 409,
+  "bill.cancel_would_close": 409,
   "bill.below_advances": 409,
   "bill.all_items_chosen": 409,
   "bill.not_overpaid": 409,

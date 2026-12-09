@@ -17,7 +17,8 @@ import { parseCancellationContext, parseWithFree } from "./line-cancel-input.js"
 import { parseBillEditExpected } from "./bill-editing.js";
 import { approverToCheck } from "./adjustments-api.js";
 import { invalid } from "./bill-allocation.js";
-import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { issueIfFullyPaid, wouldIssueOrSettle } from "./bill-payment-settlement.js";
+import { storedOrderTotal } from "./stored-order-lines.js";
 import { asObject, submissionIdOf } from "./bill-payments-api.js";
 import { assertDeviceStillProven, assertProfileAction } from "./device-session.js";
 import { readCancellationContext } from "./line-cancel-context.js";
@@ -342,7 +343,11 @@ export function mountLineCancelApi(
       ).toLowerCase();
       const target = counter ? { billId: id } : id;
       const lineId = requireBodyUuid(c.req.param("lineId"), "lineId").toLowerCase();
-      const ask = parseAsk(asObject(await readRawJsonBody<unknown>(c)), counter);
+      const body = asObject(await readRawJsonBody<unknown>(c));
+      const ask = parseAsk(body, counter);
+      if (body.closeConfirmed !== undefined && typeof body.closeConfirmed !== "boolean")
+        throw invalid("closeConfirmed");
+      const closeConfirmed = body.closeConfirmed === true;
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
       const [line] = await deps.db
         .select({ billId: workingOrderLines.workingOrderId })
@@ -383,6 +388,14 @@ export function mountLineCancelApi(
             const current = await admittedSession(tx, session);
             const cfg = sendingCfg(requestCfg(deps.cfg, current), c, current.device);
             await checkZones(tx, current, [counter ? { orderId: id } : { partyId: id }]);
+            const [held] =
+              closeConfirmed || ask.outcome !== "remove_charge"
+                ? []
+                : await tx
+                    .select({ billId: workingOrderLines.workingOrderId })
+                    .from(workingOrderLines)
+                    .where(eq(workingOrderLines.id, lineId));
+            const before = held === undefined ? undefined : await storedOrderTotal(tx, held.billId);
             const refund =
               ask.refundHandoff === true
                 ? await authorize(
@@ -413,6 +426,11 @@ export function mountLineCancelApi(
               {
                 venueLocale: deps.venueLocale,
                 completeAdjustment: async (billId) => {
+                  if (before !== undefined && (await wouldIssueOrSettle(tx, billId)))
+                    throw new AppError("bill.cancel_would_close", {
+                      workingOrderId: billId,
+                      billTotal: { before, after: await storedOrderTotal(tx, billId) },
+                    });
                   const invoice = await issueIfFullyPaid(tx, fiscal, cfg, billId, session.personId);
                   await replayPrepayMadeHere(tx, { madeHereSink: madeHereSinkFor(c) }, billId);
                   return invoice;
