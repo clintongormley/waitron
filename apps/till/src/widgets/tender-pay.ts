@@ -739,7 +739,9 @@ export class TillTenderPay extends LitElement {
 
   #tenderVariant(action: "cash" | "card" | "pay"): "primary" | "secondary" {
     if (this.busy && this.sendingTender !== action) return "secondary";
-    return this.payQuiet || this.held || (!this.busy && this.store.lineCount === 0)
+    return (this.payQuiet && action === "pay") ||
+      this.held ||
+      (!this.busy && this.store.lineCount === 0)
       ? "secondary"
       : "primary";
   }
@@ -813,6 +815,7 @@ export class TillTenderPay extends LitElement {
         <wt-button
           class="pay"
           variant=${this.#tenderVariant("cash")}
+          .unavailable=${this.payQuiet}
           .loading=${(this.busy && this.sendingTender === "cash") || this.#reading === "cash"}
           size="md"
           ?disabled=${disabled}
@@ -956,7 +959,8 @@ export class TillTenderPay extends LitElement {
       <div class="actions" @keydown=${(event: KeyboardEvent) => this.#onFormKey(event)}>
         <wt-button
           class="confirm"
-          variant=${this.payQuiet ? "secondary" : "primary"}
+          variant="primary"
+          .unavailable=${this.payQuiet}
           size="lg"
           ?disabled=${this.busy}
           @click=${() => {

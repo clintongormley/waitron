@@ -2259,7 +2259,7 @@ describe("A803 table pay", () => {
   });
 
   it.each([".pay", ".pay-card"])(
-    "while quiet draws %s secondary and enabled, and a tap on it says so and starts nothing",
+    "while quiet draws %s greyed out but enabled, and a tap on it says so and starts nothing",
     async (selector) => {
       const el = await mountTable({ payQuiet: true });
       const quiet = vi.fn();
@@ -2268,7 +2268,8 @@ describe("A803 table pay", () => {
       for (const name of ["collect-card", "confirm-payment", "place-order", "park-order"])
         el.addEventListener(name, started);
       const button = query(el, selector)!;
-      expect(button.getAttribute("variant")).toBe("secondary");
+      expect(button.getAttribute("variant")).toBe("primary");
+      expect(button.hasAttribute("unavailable")).toBe(true);
       expect(button.hasAttribute("disabled")).toBe(false);
 
       await userEvent.click(button);
@@ -2302,7 +2303,8 @@ describe("A803 table pay", () => {
     await el.updateComplete;
 
     const confirm = query(el, ".confirm")!;
-    expect(confirm.getAttribute("variant")).toBe("secondary");
+    expect(confirm.getAttribute("variant")).toBe("primary");
+    expect(confirm.hasAttribute("unavailable")).toBe(true);
     expect(confirm.hasAttribute("disabled")).toBe(false);
     await userEvent.click(confirm);
     await el.updateComplete;
@@ -2315,6 +2317,7 @@ describe("A803 table pay", () => {
     el.payQuiet = false;
     await el.updateComplete;
     expect(query(el, ".confirm")!.getAttribute("variant")).toBe("primary");
+    expect(query(el, ".confirm")!.hasAttribute("unavailable")).toBe(false);
     await userEvent.click(query(el, ".confirm")!);
     expect(confirmed).toHaveBeenCalledOnce();
     expect((confirmed.mock.calls[0]![0] as CustomEvent).detail).toMatchObject({

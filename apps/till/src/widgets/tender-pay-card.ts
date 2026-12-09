@@ -288,6 +288,7 @@ export class TenderPayCard {
       <wt-button
         class="pay-card"
         variant=${this.#options.cardVariant()}
+        .unavailable=${host.payQuiet}
         .loading=${(host.busy && host.sendingTender === "card") || (this.#options.reading === "card" && host.cardProvider === "none")}
         size="md"
         ?disabled=${disabled || this.tipInvalid()}
@@ -500,7 +501,8 @@ export class TenderPayCard {
       <div class="actions">
         <wt-button
           class="confirm"
-          variant=${host.payQuiet ? "secondary" : "primary"}
+          variant="primary"
+          .unavailable=${host.payQuiet}
           size="lg"
           ?disabled=${host.busy || this.tipInvalid()}
           @click=${() => {

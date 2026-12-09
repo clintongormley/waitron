@@ -245,7 +245,7 @@ import type { AdjustKind, AdjustTarget } from "../state/adjust-target.js";
 import type { PayLine, PayWay } from "../widgets/bill-pay-dialog.js";
 import "../widgets/dead-ends-section.js";
 import { itemsPayLines } from "../state/bill-payment.js";
-import { billHasUnsent, billUnsentText } from "../state/bill-unsent.js";
+import { billHasUnsent } from "../state/bill-unsent.js";
 import { apartInSetMenus } from "../state/portion-groups.js";
 import { type SentRow } from "../state/sent-sections.js";
 import {
@@ -2435,6 +2435,7 @@ export class TillTableOrderScreen extends LitElement {
           : null,
       payAmountPending: this.#payQuoteOut(store),
       payPrimary: !this.#billHasUnsent(),
+      payUnavailable: !payAndSend && this.#payQuiet("sheet"),
       payDisabled:
         this.busy ||
         (payAndSend &&
@@ -3504,10 +3505,7 @@ export class TillTableOrderScreen extends LitElement {
 
   #payUnsent(): TemplateResult | typeof nothing {
     if (this.payUnsentFor === null) return nothing;
-    const shown = this.#shownBill;
-    return html`<p class="pay-unsent" role="alert" data-pay-unsent>
-      ${billUnsentText(shown === undefined ? undefined : billLabel(shown))}
-    </p>`;
+    return html`<p class="pay-unsent" role="alert" data-pay-unsent>${t("bill_pay.unsent")}</p>`;
   }
 
   /** What the pay section holds besides the foot's Pay; the quiet-Pay sentence is drawn in the
@@ -3560,7 +3558,8 @@ export class TillTableOrderScreen extends LitElement {
         sheet
           ? nothing
           : html`<wt-button
-              variant=${this.#payQuiet("bill-pay") ? "secondary" : "primary"}
+              variant="primary"
+              .unavailable=${this.#payQuiet("bill-pay")}
               data-pay-rest
               .disabled=${this.busy}
               @click=${() => {

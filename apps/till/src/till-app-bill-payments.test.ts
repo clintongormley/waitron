@@ -3386,7 +3386,8 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     const order = await openTable(el);
     await showBillFooter(order);
     expect(order.draftStore!.lineCount).toBe(1);
-    expect((await payButton(order)).getAttribute("variant")).toBe("secondary");
+    expect((await payButton(order)).getAttribute("variant")).toBe("primary");
+    expect((await payButton(order)).hasAttribute("unavailable")).toBe(true);
     const floorReads = vi.mocked(api.getTablesState).mock.calls.length;
 
     order.draftStore!.removeLine(0);
@@ -3394,6 +3395,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
 
     expect(order.party!.unsentDrafts).toHaveLength(1);
     expect((await payButton(order)).getAttribute("variant")).toBe("primary");
+    expect((await payButton(order)).hasAttribute("unavailable")).toBe(false);
     await openDialog(el, "items");
     expect(dialog(el)).not.toBeNull();
     expect(order.shadowRoot!.querySelector("[data-pay-unsent]")).toBeNull();
@@ -3479,7 +3481,8 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     const order = await openTable(el);
     await showBillFooter(order);
     expect(order.shadowRoot!.querySelector('[data-take-over="draft-p2"]')).not.toBeNull();
-    expect((await payButton(order)).getAttribute("variant")).toBe("secondary");
+    expect((await payButton(order)).getAttribute("variant")).toBe("primary");
+    expect((await payButton(order)).hasAttribute("unavailable")).toBe(true);
     const floorReads = vi.mocked(api.getTablesState).mock.calls.length;
 
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -3497,6 +3500,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
 
     expect(tableOrder(el).shadowRoot!.querySelector("[data-take-over]")).toBeNull();
     expect((await payButton(tableOrder(el))).getAttribute("variant")).toBe("primary");
+    expect((await payButton(tableOrder(el))).hasAttribute("unavailable")).toBe(false);
     expect(vi.mocked(api.getTablesState).mock.calls.length).toBe(floorReads);
     await userEvent.click(await payButton(tableOrder(el)));
     await flush(el);
@@ -3758,13 +3762,13 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     await showBillFooter(shown);
     expect(shown.orderId).toBe("wo-5");
     expect(shown.billPaymentHeld).toBe(false);
-    expect((await payButton(shown)).getAttribute("variant")).toBe("secondary");
+    expect((await payButton(shown)).getAttribute("variant")).toBe("primary");
+    expect((await payButton(shown)).hasAttribute("unavailable")).toBe(true);
+    expect((await payButton(shown)).hasAttribute("disabled")).toBe(false);
     await userEvent.click(shown.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!);
     await flush(el);
     expect(dialog(el)).toBeNull();
-    expect(text(shown.shadowRoot!.querySelector("[data-pay-unsent]"))).toBe(
-      `Bill 2. ${t("bill_pay.unsent")}`,
-    );
+    expect(text(shown.shadowRoot!.querySelector("[data-pay-unsent]"))).toBe(t("bill_pay.unsent"));
   });
 
   const banner = (el: TillApp) => el.shadowRoot!.querySelector(".error");
@@ -3796,9 +3800,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
       const saves = vi.mocked(api.saveDraft).mock.calls.length;
       await userEvent.click(await payButton(order));
       await order.updateComplete;
-      expect(text(order.shadowRoot!.querySelector("[data-pay-unsent]"))).toBe(
-        `Bill 1. ${t("bill_pay.unsent")}`,
-      );
+      expect(text(order.shadowRoot!.querySelector("[data-pay-unsent]"))).toBe(t("bill_pay.unsent"));
 
       if (way === "back") orderBackButton(order).click();
       else emit(shell(el), "screen-select", { screen: "floor" });

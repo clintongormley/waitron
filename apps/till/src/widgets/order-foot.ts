@@ -13,6 +13,8 @@ export interface OrderFoot {
   readonly payAmountPending?: boolean;
   readonly payDisabled?: boolean;
   readonly payPrimary?: boolean;
+  /** Draws Pay greyed out but still tappable, so the screen can say why it cannot be paid now. */
+  readonly payUnavailable?: boolean;
   readonly payLoading?: boolean;
   readonly counter?: boolean;
   readonly counterRound?: boolean;
@@ -173,10 +175,12 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
             ?data-counter-pay=${foot.counter}
             ?data-pay-and-send=${foot.payAndSend}
             variant=${
-              (foot.payPrimary || foot.payAndSend) && (!payOff || foot.payLoading)
+              (foot.payPrimary || foot.payAndSend || foot.payUnavailable) &&
+              (!payOff || foot.payLoading)
                 ? "primary"
                 : "secondary"
             }
+            .unavailable=${foot.payUnavailable === true}
             .loading=${foot.payLoading === true}
             .disabled=${busy || payOff}
             @click=${run(() => foot.onPay?.(), payOff)}
