@@ -12,6 +12,7 @@ import {
   quantityButton,
   PHONE_FONT,
   resetPage,
+  tokenColour,
 } from "./test-helpers.js";
 import { es } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
@@ -4233,6 +4234,26 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
       await el.updateComplete;
       await click(el, slip);
       expect(print).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each([
+    ["en", "Slip sent to the printer"],
+    ["es", "Justificante enviado a la impresora"],
+  ] as const)(
+    "in %s, says only that the taken payment's slip went to the printer, in the muted colour",
+    async (locale, words) => {
+      setLocale(locale);
+      const el = await mount({
+        way: "contribution",
+        paymentSlip: { print: () => {}, state: "queued" },
+        taken: { change: null },
+      });
+      const sent = root(el).querySelector<HTMLElement>("[data-payment-slip-queued]")!;
+      expect([text(sent), getComputedStyle(sent).color]).toEqual([
+        words,
+        tokenColour(root(el), "--wt-color-text-muted"),
+      ]);
     },
   );
 
