@@ -453,8 +453,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 - **A1974. One alert per table, in its own zone, naming its bill (owner, 2026-12-09).** One
   forgotten order shows as three alerts on the table screen and up to four rows in the floor list;
-  the map's notice shows another zone's job; an alert from another bill does not name it. Design
-  first: mock-ups to the owner.
+  the map's notice shows another zone's job; an alert from another bill does not name it; "Check the
+  table" gets a Checked answer that restarts its countdown. Design first: mock-ups to the owner.
   [Detail](backlog/till.md#a1974-one-alert-per-table-in-its-own-zone-naming-its-bill).
 
 - **A1975. Calmer phone till screens (owner, 2026-12-09).** Less text, smaller type, more space,
@@ -474,6 +474,24 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 - **A1978. The installed phone app opens on the device's PIN screen (owner, 2026-12-09).** On
   Android, reopening it shows the dashboard login, under Chrome's own address bar.
   [Detail](backlog/till.md#a1978-the-installed-phone-app-opens-on-the-devices-pin-screen).
+
+- **A1980. A table's bill on the phone: menus, units, headings and one selection (owner,
+  2026-12-09).** A menu of the day's dishes fill its courses; a portion's short name keeps the till's
+  language after Send and sits with the quantity; course headings line up; a reopened dish names the
+  group it joins; one dish selected at a time.
+  [Detail](backlog/till.md#a1980-a-tables-bill-on-the-phone-menus-units-headings-and-one-selection).
+
+- **A1981. A table opens on its order, and a paid table offers Finish table (owner, 2026-12-09).**
+  The menu comes first only while a bill is empty; a table paid in full shows Finish table in place
+  of the greyed-out Send.
+  [Detail](backlog/till.md#a1981-a-table-opens-on-its-order-and-a-paid-table-offers-finish-table).
+
+- **A1982. A refresh keeps the person signed in (owner, 2026-12-09).** Today any reload brings back
+  the PIN screen. [Detail](backlog/till.md#a1982-a-refresh-keeps-the-person-signed-in).
+
+- **A1983. A buzz means the press was taken, and no tap is lost (owner, 2026-12-09).** The phone
+  buzzes for presses it then drops; PIN digits and dish taps go missing.
+  [Detail](backlog/till.md#a1983-a-buzz-means-the-press-was-taken-and-no-tap-is-lost).
 
 - **Every way to pay a printed bill on a till that takes payments but not orders** (left open by
   A1887, #5325). The server lets such a till reopen a printed bill and pay for chosen dishes on it,

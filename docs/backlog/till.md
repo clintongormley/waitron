@@ -654,6 +654,11 @@ table-screen drawings and the floor jobs-list rule in `DESIGN.md` first (the own
 - **On the map, a diamond table's text spills outside its shape** at 390 and 360 px ("Dining 5 /
   Food on its way / 6 min ago"). Use the short form the redesign specifies for a small table
   ("Bar 9′").
+- **"Check the table" gets a "Checked" answer beside Snooze** (owner, 9 December: "if you check and
+  they don't want anything, there is nothing to say 'ok, reset the countdown'"). Today its only
+  answer is "Snooze 5 min" (`floor.snooze_warning`), so after a check it returns five minutes later.
+  Checked clears the warning and restarts the department's full quiet-table countdown
+  (`quietWarnMinutes`, 10 to 60 minutes), as if the table had just ordered.
 
 ## A1975. Calmer phone till screens
 
@@ -759,6 +764,74 @@ open straight onto the PIN screen. The till's manifest starts at `/pos/` with sc
 start, and whether the till still knows the phone is enrolled when it reopens. The same app also
 shows Chrome's own bar ("Waitron Point of Sale", box-fe29.waitron.local, ⋮) above the till, which
 Chrome draws for a page outside the installed app's scope: find why.
+
+## A1980. A table's bill on the phone: menus, units, headings and one selection
+
+The owner, on an Android phone, 9 December 2026, Table 3 of the demo venue. No mock-ups needed; a
+change to a look writes a `Design rule change:` line in its PR.
+
+- **A menu of the day's dishes fill its courses.** Table 3 had two "Menu of the day" at €14.00. Both
+  still said "still to order" under Starters, Mains, Desserts or Coffee and Drinks, while a rac Salad
+  and Lentils, ordered and served as the menus' starters, showed as loose €0.00 lines under the
+  table's starters. A dish chosen for a menu shows inside that menu, in its course.
+- **A portion's short name stays in the till's language after Send.** On a till in English the
+  salad's portion read "srv" while ordering and "rac" once sent (the demo's unit in
+  `packages/country-es/src/demo/menu.ts`: `abbreviation` `en: "srv"`, `es: "rac"`). A sent line
+  shows its saved copy of the unit's words (`snapshotDescriptionFor` in
+  `apps/till/src/widgets/dish-format.ts`), which falls back to the venue's main menu language when
+  that copy has no English; find why the English is missing.
+- **The unit sits with the quantity, not the name.** "1 rac Salad" starts "rac" in the name's column,
+  so "Salad" and its "Served" sit out of line with the dishes above and below.
+- **Course headings line up.** "Menu of the day" and the "Mains · Joins group 2" heading of a reopened
+  dish sit pushed right of the other headings, with a wide gap on their left.
+- **A reopened dish names the group it joins** (owner: "probably 'Mains' should just replace
+  'group 2'"). "Joins Group {n}" (`table.draft_joins_group`) points at a number shown nowhere on the
+  screen; it names the group's courses instead. Where that would repeat the heading ("Mains · Joins
+  Mains"), the name shows once.
+- **One dish selected at a time.** A sent dish (Cheese and honey, held) and a dish waiting to be sent
+  (Catalan sausage) were both framed in teal at once. Selecting one lets go of the other.
+
+## A1981. A table opens on its order, and a paid table offers Finish table
+
+The owner, 9 December 2026. No mock-ups: the owner chose the footer's shape in the conversation; the
+PR writes a `Design rule change:` line.
+
+- **The menu comes first only while the bill is empty** (owner: "after first being seated, the menu
+  is the right place. after that it should be the order"). Today, on the phone, opening a table from
+  the floor plan, or switching to another bill, always shows the menu. The rule is per bill: an empty
+  bill opens on the menu, one with dishes (sent or not) on its order. The phone screen already means
+  to do this (`opensOnOrder` in `apps/till/src/screens/till-table-order-screen.ts`), but a bill switch
+  first sets the menu and the check seems to run before the bill's dishes have loaded; find why
+  both ways in miss it.
+- **A table paid in full shows Finish table in the footer.** When every bill on the table is paid in
+  full and nothing waits to be sent, the footer's greyed-out Send becomes **Finish table**, which does
+  what the table-title sheet's Finish table does; Menu stays beside it. Anything added to the basket
+  turns it back into Send. Nothing finishes a table by itself: paid guests often stay for a coffee.
+  Today the only Finish table is in the sheet behind the table's name. Removing "Basket is empty"
+  under sent dishes is A1975's.
+
+## A1982. A refresh keeps the person signed in
+
+The owner, 9 December 2026: "if i refresh the page on an Order screen, it makes me login again".
+The till keeps a sign-in only in the open page, so any reload brings back the PIN screen (stated as
+a fact under `docs/developers/conventions-ui.md`'s "An open page notices a box update from one
+response header"; no recorded decision found behind it). A refresh of the same page keeps the person
+signed in and on the same screen, table and bill. Closing the tab or the app still signs them out,
+and the idle sign-out (`apps/till/src/session-activity.ts`), where the device has one, still
+applies. The Reload bar's wait for unanswered requests is unchanged. A1978 (the installed app
+reopening on the PIN screen) is separate.
+
+## A1983. A buzz means the press was taken, and no tap is lost
+
+The owner, 9 December 2026: "i click 4 numbers for my pin but it only reads 3, but i get 4 buzzes.
+or I click a menu item to order it and it buzzes, but it hasn't accepted what i've clicked".
+
+- **Buzz only for a press the till took.** Today it buzzes as a finger touches any enabled button
+  (`pointerdown` in `apps/till/src/press-buzz.ts`), before the phone has decided it was a tap; a
+  press the phone then drops as a scroll, or a quick second tap it swallows, has already buzzed.
+- **Find and fix the lost presses themselves**: a PIN digit that does not register and a dish tap on
+  the menu that adds nothing. Ordinary quick tapping, and a press with a slight slide, always count.
+  Check on a real Android phone as well as in tests.
 
 ## Decisions and deliberate limits
 
