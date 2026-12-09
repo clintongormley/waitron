@@ -615,6 +615,11 @@ export class TillTicketView extends LitElement {
       this.canPrintReceipt && status?.actions.retryOriginal?.medium === "email"
         ? status.current?.id
         : null;
+    // Not from the resend offer, which the server withholds after some refusals (`RESEND_REFUSALS`).
+    const emailEnded =
+      status?.originalCompleted === false &&
+      status.current?.medium === "email" &&
+      (currentStatus === "failed" || currentStatus === "unknown");
     const lastEmail = this.lastInvoiceEmailAttempt();
     const emailAddress = lastEmail?.invoiceRecipientEmail;
     const emailOutcome =
@@ -684,7 +689,7 @@ export class TillTicketView extends LitElement {
               data-test="email-invoice"
               ?disabled=${busy}
               @click=${() => this.dispatchEvent(new CustomEvent("email-invoice", { bubbles: true, composed: true }))}
-              >${t(emailAgainId ? "invoice.email_other" : email.designation === "duplicate" ? "invoice.email_copy" : "invoice.email_send")}</wt-button
+              >${t(emailEnded ? "invoice.email_other" : email.designation === "duplicate" ? "invoice.email_copy" : "invoice.email_send")}</wt-button
             >`
           : nothing
       }

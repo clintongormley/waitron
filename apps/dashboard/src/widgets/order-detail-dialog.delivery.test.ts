@@ -930,6 +930,30 @@ describe("sending the invoice by email", () => {
     },
   );
 
+  it("keeps Send to another address when the server offers no resend of a refused email", async () => {
+    setLocale("en-GB");
+    const el = await open(stubApi(emailOffered("original", failedEmail(), null)));
+    expect(text(el, "email-invoice")).toBe("Send to another address");
+    expect(find(el, "email-again")).toBeNull();
+  });
+
+  it("keeps Send to another address for an unknown email the server offers to send again", async () => {
+    setLocale("en-GB");
+    const unknown = attempt({ id: "delivery-9", medium: "email", status: "unknown" });
+    const el = await open(stubApi(emailOffered("original", unknown, "email")));
+    expect(text(el, "email-invoice")).toBe("Send to another address");
+    expect(text(el, "email-again")).toBe("Send the email again");
+  });
+
+  it("labels a copy after a copy's email failed once the invoice was delivered", async () => {
+    setLocale("en-GB");
+    const detail = emailOffered("duplicate", { ...failedEmail(), designation: "duplicate" }, null);
+    detail.deliveries!.originalCompleted = true;
+    const el = await open(stubApi(detail));
+    expect(text(el, "email-invoice")).toBe("Send a copy by email");
+    expect(find(el, "email-again")).toBeNull();
+  });
+
   it("offers Send the email again before Send to another address", async () => {
     setLocale("en-GB");
     const el = await open(stubApi(emailOffered("original", failedEmail(), "email")));
