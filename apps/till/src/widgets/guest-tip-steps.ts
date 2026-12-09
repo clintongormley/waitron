@@ -48,6 +48,10 @@ export const guestTipStyles = css`
   .custom till-numeric-pad {
     padding: calc(var(--wt-space-2) - var(--wt-space-1) / 2) var(--wt-space-3);
   }
+  /* A compact keypad already centres its own column of full-width keys. */
+  .custom till-numeric-pad[compact] {
+    padding-inline: 0;
+  }
   ${sidewaysAmountEntryStyles(".custom", ".custom-entry")}
   /* Bill and Tip under the field, in its column. */
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {
@@ -173,6 +177,7 @@ export function guestCustomEntry({
         : "",
     locale: language,
     compact,
+    wideField: true,
     active: true,
     change: (event) => {
       event.stopPropagation();

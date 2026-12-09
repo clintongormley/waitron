@@ -1102,6 +1102,28 @@ describe("till-guest-bill on a sideways phone", () => {
     expect(back!.top).toBeGreaterThanOrEqual(done!.bottom);
   });
 
+  it("lines the custom amount's field up with its keypad's outer keys the same on a short phone as on a tall one", async () => {
+    const edges = async (width: number, height: number) => {
+      const el = await mountAt(width, height);
+      await toCustomStep(el);
+      const field = root(el).querySelector("wt-price-input")!.getBoundingClientRect();
+      const pad = root(el).querySelector("till-numeric-pad")!.shadowRoot!;
+      const first = pad.querySelector('[data-key="1"]')!.getBoundingClientRect();
+      const last = pad.querySelector('[data-key="3"]')!.getBoundingClientRect();
+      return {
+        compact: root(el).querySelector("till-numeric-pad")!.compact,
+        field: [field.left, field.right],
+        keys: [first.left, last.right],
+      };
+    };
+    const tall = await edges(390, 844);
+    const short = await edges(390, 667);
+    expect([tall.compact, short.compact]).toEqual([false, true]);
+    expect(tall.field[0]! - tall.keys[0]!).toBeCloseTo(tall.keys[1]! - tall.field[1]!, 1);
+    expect(short.field).toEqual(tall.field);
+    expect(short.keys).toEqual(tall.keys);
+  });
+
   const upright = [390, 844] as const;
   const sideways = [844, 390] as const;
   const heading = (el: TillGuestBill) =>
