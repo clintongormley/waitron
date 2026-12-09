@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { sales, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { listAccountantExport } from "./accountant-export.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import { adminTillCookie, chooseFullInvoice } from "./testing/full-invoice-give-back.js";
@@ -29,7 +30,9 @@ useVenueDb({
 });
 
 const venue = () => advanceVenue.venue;
-const { seated, advance, cash, restId } = advanceBills(() => advanceVenue);
+const { seated, advance, advanceFacts, advancesOf, cash, restId } = advanceBills(
+  () => advanceVenue,
+);
 
 /** The tasting menu's bill with `deposit` paid on account on a plain receipt, then set to be
  * invoiced to Harbour Foods. */
@@ -119,6 +122,43 @@ describe("the paper of a full invoice that took a payment on account off, moved 
       total: "90.00",
       payments: [["cash", "90.00", []]],
     });
+  });
+});
+
+describe("what staff and the accountant see of a payment on account once the invoice that took it off is moved", () => {
+  it("the payment on account's receipt names the new invoice as taking it off, and the workbook marks the moved invoice and the new invoice as taking it off", async () => {
+    const billId = await tastingMenuBill("30.00");
+    const paid = await cash(billId, "90.00");
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const saleId = await restId(billId);
+    const [advanceId] = await advancesOf(billId);
+
+    const invoiceSaleId = await moved(saleId);
+
+    const { invoiceNumber } = await advanceFacts(invoiceSaleId);
+    const read = await send(
+      venue().app,
+      venue().cookie,
+      "GET",
+      `/api/transactions/${advanceId!}/receipt`,
+    );
+    expect(read.status, JSON.stringify(read.json)).toBe(200);
+    expect(read.json.takenOffBy).toMatchObject({ invoiceNumber });
+
+    const exported = await inTx(venue(), (tx) =>
+      listAccountantExport(tx, { from: "2000-01-01", to: "2999-12-31" }),
+    );
+    const byId = new Map(exported.invoices.map((invoice) => [invoice.id, invoice]));
+    const advanceNumber = (await advanceFacts(advanceId!)).invoiceNumber;
+    for (const taker of [saleId, invoiceSaleId])
+      expect(byId.get(taker)?.takesOff, taker).toEqual([advanceNumber]);
+    expect(byId.get(advanceId!)?.advance).toEqual({ paidBy: "cash", takenOffBy: invoiceNumber });
+    const [link] = venue().db.all<{ creditSaleId: string }>(
+      sql`select credit_sale_id as creditSaleId from sale_reissues where original_sale_id = ${saleId}`,
+    );
+    expect(byId.get(link!.creditSaleId)).toBeDefined();
+    expect(byId.get(link!.creditSaleId)).not.toHaveProperty("advance");
+    expect(byId.get(link!.creditSaleId)).not.toHaveProperty("takesOff");
   });
 });
 
