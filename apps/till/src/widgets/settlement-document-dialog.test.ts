@@ -1502,8 +1502,8 @@ async function mountItemsPaidSideways(
           remaining: {
             due: "5.00",
             lines: [
-              line({ id: "agua", lineNo: 2, name: "Agua con gas", unitPriceGross: "2.50" }),
-              line({ id: "cana", lineNo: 3, name: "Caña", unitPriceGross: "2.50" }),
+              line({ id: "water", lineNo: 2, name: "Sparkling water", unitPriceGross: "2.50" }),
+              line({ id: "beer", lineNo: 3, name: "Beer", unitPriceGross: "2.50" }),
             ],
           },
         },
