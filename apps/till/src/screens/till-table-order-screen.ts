@@ -38,7 +38,7 @@ import {
 import type { PartyAllergyRead } from "@waitron/module";
 import { allergyGuestWho, allergyMark } from "../widgets/party-allergy-mark.js";
 import { type RetainedDraftCandidate } from "../state/draft-sync.js";
-import { asServedAllergens, asServedDiet } from "../state/as-served.js";
+import { unsentNutrition } from "../widgets/unsent-nutrition.js";
 import { nutritionIcons } from "../widgets/nutrition-icons.js";
 import { nutritionDietLabels } from "../diet-labels.js";
 import type { LineNutrition } from "../api/kitchen-api.js";
@@ -3747,11 +3747,8 @@ export class TillTableOrderScreen extends LitElement {
 
   #nutrition(line: OrderLine | { nutrition?: LineNutrition }) {
     if ("product" in line) {
-      const served = asServedAllergens(line);
-      return nutritionIcons(
-        served.pending ? null : served.allergens,
-        nutritionDietLabels(asServedDiet(line), line.product.dietaryDeclarations),
-      );
+      const own = unsentNutrition(line);
+      return nutritionIcons(own.allergens, own.dietaryDeclarations);
     }
     return nutritionIcons(
       line.nutrition?.allergens,

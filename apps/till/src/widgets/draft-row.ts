@@ -25,6 +25,9 @@ import {
   OPEN_INSET,
   OPEN_LEAD,
   OPEN_MARGIN,
+  endColumnMore,
+  endColumnMoreReach,
+  moreRingInside,
   openPortionRowStyles,
   openRowBox,
   portionRowStyles,
@@ -140,7 +143,8 @@ export interface DraftRowView {
   disabled: boolean;
   /** The row's discount lines, inside the row under the dish. */
   discounts?: TemplateResult | typeof nothing;
-  below?: TemplateResult | typeof nothing;
+  /** Drawn at the end of the opened row's controls line, after the screen's `opened-<n>`. */
+  openedEnd?: TemplateResult | typeof nothing;
   open: () => void;
 }
 
@@ -261,10 +265,17 @@ export function draftRow(view: DraftRowView): TemplateResult {
         }
       </button>
       <slot class="draft-row-end" name=${`end-${index}`}></slot>
-      <slot class="draft-row-opened" name=${`opened-${index}`}></slot>
+      ${
+        view.openedEnd === undefined || view.openedEnd === nothing
+          ? html`<slot class="draft-row-opened" name=${`opened-${index}`}></slot>`
+          : html`<div class="draft-row-opened-line">
+              <slot class="draft-row-opened" name=${`opened-${index}`}></slot>
+              <div class="draft-row-opened-end">${view.openedEnd}</div>
+            </div>`
+      }
       ${view.discounts ?? nothing}
       <div class="line-after draft-row-after">
-        <slot name=${`after-${index}`}></slot>${view.below ?? nothing}
+        <slot name=${`after-${index}`}></slot>
       </div>
     </div>`;
 }
@@ -399,9 +410,6 @@ export const draftRowStyles = css`
   :host .draft-row[data-last-added] .diet-badge {
     color: var(--wt-color-text);
   }
-  /* Without a split arrow the price ends --wt-space-2 in from the box's edge, as frame g 3 draws
-     it; with one, the end column reaches out over the box's margin and border, so the price and
-     arrow keep the closed rows' column. */
   :host .order-lines > .entry.draft-row[data-open] {
     grid-template-columns: calc(${GRIP_WIDTH} - ${OPEN_MARGIN}) ${LEAD_WIDTH} minmax(0, 1fr) auto;
     grid-template-rows: minmax(calc(var(--wt-tap-min) + var(--wt-space-2)), auto) auto;
@@ -502,11 +510,14 @@ export const draftRowStyles = css`
     grid-column: 4;
     align-self: stretch;
   }
-  /* The negative margin takes OPEN_INSET off the column, so an arrow's column ends with the
-     closed rows' and an empty one is --wt-space-2 wide. */
+  /* The end column reaches out over the box's margin and border, so an opened row's price ends
+     where the closed row's did, with or without a split arrow. */
   :host .draft-row[data-open] > .draft-row-end {
-    min-width: calc(var(--wt-space-2) + ${OPEN_INSET});
+    min-width: var(--wt-tap-min);
     margin-inline-end: calc(-1 * ${OPEN_INSET});
+  }
+  :host([counter-round]) .draft-row[data-plain][data-single][data-open] > .draft-row-end {
+    min-width: var(--wt-space-4);
   }
   :host .draft-row > .draft-row-opened {
     display: block;
@@ -514,6 +525,35 @@ export const draftRowStyles = css`
   }
   :host .draft-row > .draft-row-after {
     grid-column: 1 / -1;
+  }
+  /* The controls' info and line join the row's columns, so what is drawn at the end sits in the
+     end column on the controls' line. Its tap area
+     keeps the room around its dots, so the controls run up to it. */
+  :host .draft-row > .draft-row-opened-line {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    --draft-open-acts-end: 0px;
+  }
+  :host .draft-row-opened-line > .draft-row-opened,
+  :host .draft-row-opened-line > .draft-row-opened::slotted(*) {
+    display: contents;
+  }
+  /* Padded as the controls' own line, so the row is no taller for it. */
+  :host .draft-row-opened-end {
+    grid-column: -2;
+    display: flex;
+    align-items: center;
+    padding: var(--wt-space-1) 0 var(--wt-space-2);
+  }
+  :host .draft-row-opened-end > wt-row-actions::part(trigger) {
+    ${endColumnMore}
+  }
+  :host .draft-row-opened-end > wt-row-actions::part(trigger)::after {
+    ${endColumnMoreReach}
+  }
+  :host .draft-row-opened-end > wt-row-actions::part(trigger):focus-visible {
+    ${moreRingInside}
   }
   /* The quantity starts --till-row-start in (basket-styles.ts); opened, it keeps that place inside
      the box's margin and border. */

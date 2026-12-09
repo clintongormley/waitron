@@ -199,7 +199,7 @@ export class TillAdjustments {
   }
 
   /** Once the basket shows the Counter's order as it now is, focus goes to the Discount… of what
-   * `open` discounted while it is drawn; otherwise to the enabled Remove of the discount it saved,
+   * `open` discounted, or the ⋮ holding it, while it is drawn; otherwise to the enabled Remove of the discount it saved,
    * or a control of its row; otherwise to the first control outward from the page. Focus the person has meanwhile
    * put on a control stays there. */
   async #returnCounterFocus(open: Adjusting): Promise<void> {

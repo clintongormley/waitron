@@ -45,6 +45,16 @@ export async function openTillMore(shell: HTMLElement, layer?: "bills" | "phone"
   return menu;
 }
 
+/** Opens the ⋮ of the opened saved row inside `row`, whose sheet holds its Discount…. */
+export async function openUnsentMore(row: ParentNode) {
+  const more = row.querySelector<HTMLElementTagNameMap["wt-row-actions"]>("[data-unsent-more]")!;
+  await more.updateComplete;
+  if (!more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open"))
+    more.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!.click();
+  await more.updateComplete;
+  return more;
+}
+
 export async function showCounterMenu(screen: HTMLElement): Promise<void> {
   const tender = screen.shadowRoot!.querySelector("till-tender-pay")!;
   await tender.updateComplete;
@@ -1330,10 +1340,11 @@ export function tokenColour(host: HTMLElement | ShadowRoot, token: string): stri
   return colour;
 }
 
-/** The width in px a `--wt-*` length token resolves to inside `host`, read through a probe. */
+/** The width in px a length resolves to inside `host`, read through a probe: a custom property
+ * named `--…`, or any CSS length. */
 export function tokenLength(host: HTMLElement | ShadowRoot, token: string): number {
   const probe = document.createElement("div");
-  probe.style.width = `var(${token})`;
+  probe.style.width = token.startsWith("--") ? `var(${token})` : token;
   host.append(probe);
   const width = probe.getBoundingClientRect().width;
   probe.remove();

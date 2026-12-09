@@ -1,6 +1,7 @@
 import { css, unsafeCSS } from "lit";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { DRAFT_GRIP_MIN_WIDTH } from "../widgets/draft-row.js";
+import { PHONE_ORDER_INLINE } from "../widgets/row-text.js";
 
 export const orderLayoutStyles = css`
   .ordering {
@@ -40,17 +41,17 @@ export const orderLayoutStyles = css`
 
   @media ${unsafeCSS(PHONE_WIDTH)} {
     .screen:not(.columns) :is(.head-actions, .allergy-heading, .draft-pane) {
-      padding-inline: var(--wt-space-2);
+      padding-inline: ${PHONE_ORDER_INLINE};
     }
 
     .screen:not(.columns) till-sent-orders {
-      --sent-row-bleed: calc(var(--order-end-reach) + var(--wt-space-2));
+      --sent-row-bleed: calc(var(--order-end-reach) + ${PHONE_ORDER_INLINE});
     }
 
     /* The pane's narrow-screen padding too, as for the sent rows: the heading has no negative margin,
        unlike the draft rows below. */
     .screen:not(.columns) .draft-course-header {
-      --draft-row-bleed: calc(var(--order-end-reach) + var(--wt-space-2));
+      --draft-row-bleed: calc(var(--order-end-reach) + ${PHONE_ORDER_INLINE});
     }
 
     /* Give the draft rows room for their grip without taking the gutter from the headings. */

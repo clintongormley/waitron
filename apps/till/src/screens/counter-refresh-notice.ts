@@ -2,6 +2,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { dangerPanelIcon } from "@waitron/ui/src/danger-panel.js";
 import { t } from "../i18n/t.js";
 import type { RefreshList, RefreshRetry } from "../state/till-app-types.js";
+import { PAGE_NOTICE } from "../widgets/page-notices.js";
 
 export function renderRefreshNotice(
   list: RefreshList | "both",
@@ -12,7 +13,7 @@ export function renderRefreshNotice(
   // change what it announces.
   const message = retry === undefined ? "" : t(retry.messageKey);
   return html`<div
-    class="refresh-notice"
+    class="refresh-notice ${retry === undefined ? "" : PAGE_NOTICE}"
     data-refresh-notice=${list}
     ?data-active=${retry !== undefined}
   >

@@ -11,8 +11,11 @@ export class TillMakeNow extends LitElement {
   static override styles = [
     baseStyles,
     css`
+      /* The card's own margin already leaves the room the app's page-notice rule adds below a
+         notice (till-app-styles.ts). */
       :host {
         display: block;
+        --till-notice-room: 0px;
       }
       section {
         margin: var(--wt-space-3);

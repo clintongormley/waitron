@@ -98,6 +98,30 @@ export const rowTextStyles = css`
  * start their quantity on one line. */
 export const GRIP_WIDTH = css`calc(var(--wt-space-6) + var(--wt-space-1))`;
 
+/** The table order's room between the screen's edge and its rows: the screen's own padding
+ * (table-order-screen-styles.ts), or on a phone the order pane's instead (table-order-layout.ts). */
+export const ORDER_INLINE = css`var(--wt-space-4)`;
+export const PHONE_ORDER_INLINE = css`var(--wt-space-2)`;
+
+/** Where the table screen's sent row starts its quantity below a wide till, from the window's
+ * edge: past the page's padding, the order's inline room and the grip column. */
+const sentQuantityStart = (inline: CSSResult) =>
+  css`calc(var(--wt-page-padding, 0px) + ${inline} + ${GRIP_WIDTH})`;
+export const SENT_QUANTITY_START = sentQuantityStart(ORDER_INLINE);
+export const PHONE_SENT_QUANTITY_START = sentQuantityStart(PHONE_ORDER_INLINE);
+
+/** The wide table order's room between the order column's edges and its head and rows
+ * (order-column-styles.ts). */
+export const WIDE_ORDER_INLINE = css`var(--wt-space-3)`;
+/** Where the wide table screen's sent row starts its quantity, from inside the order column's
+ * border. */
+export const WIDE_SENT_QUANTITY_START = css`calc(${WIDE_ORDER_INLINE} + ${GRIP_WIDTH})`;
+
+/** How far the table order's bill ⋮ ends from the window's edge below a wide till. */
+const orderEnd = (inline: CSSResult) => css`calc(var(--wt-page-padding, 0px) + ${inline})`;
+export const ORDER_END = orderEnd(ORDER_INLINE);
+export const PHONE_ORDER_END = orderEnd(PHONE_ORDER_INLINE);
+
 export const OPEN_BORDER = css`2px`;
 /** How far an opened row's box sits in from the row's edges. */
 export const OPEN_MARGIN = css`var(--wt-space-2)`;
@@ -132,6 +156,26 @@ export const rowLineBleed = (
 ) => css`
   border-image: linear-gradient(to top, var(--wt-color-border) 0 ${width}, ${fill} 0) 0 1 1 1 / 0
     ${right} ${width} ${left} / 0 ${right} 0 ${left};
+`;
+
+/** An opened row's ⋮ drawn in its narrowed end column, so its dots stay inside the box: the
+ * declarations for its `::part(trigger)`, then for that part's `::after`, its tap area reaching on
+ * over the border and margin to a closed row's full end column. */
+export const endColumnMore = css`
+  min-width: 0;
+  width: calc(var(--wt-tap-min) - ${OPEN_INSET});
+`;
+export const endColumnMoreReach = css`
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inset-inline-end: calc(-1 * ${OPEN_INSET});
+`;
+/** For a ⋮ ending on the box's border: its ring drawn inside, a gap clear of the border so the two
+ * do not read as one band. */
+export const moreRingInside = css`
+  outline-offset: calc(-1 * (var(--wt-focus-offset) + var(--wt-space-1)));
 `;
 
 /** An opened order row's box, new or sent: the declarations for the rule that opens it. */

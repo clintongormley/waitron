@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { startVenueTheme, VENUE_THEME_STORAGE_KEY } from "@waitron/ui";
 import { FIXTURE_ANSWER } from "@waitron/ui/test/venue-theme-fixture.js";
@@ -7,6 +7,7 @@ import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
 import type { FormFactor } from "../layout.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { watchKeyboardInsets, type VisibleArea } from "../state/keyboard-inset.js";
+import { tillAppStyles } from "../till-app-styles.js";
 import type { TillShell } from "../widgets/till-shell.js";
 import "../widgets/till-shell.js";
 import "../widgets/notice-strip.js";
@@ -396,28 +397,17 @@ function textLeft(node: Element): number {
   return range.getClientRects()[0]!.left;
 }
 
-const openService = {
-  service: {
-    open: true,
-    zoneOpen: true,
-    periodName: null,
-    periodOccurrenceKey: null,
-    keepOpen: null,
-    closedZoneName: null,
-  } as unknown as TillCounterScreen["service"],
-};
-
 describe("Counter's order column drawn as the table's (frame m)", () => {
-  it("starts a row's quantity in line with the receipt printer's line, closed and opened", async () => {
-    const { el } = await inCounterShell(1280, 800, "till", { ...sending, ...openService });
+  // Where it starts, against the table screen's sent rows: till-counter-screen.phone-edge.test.ts.
+  it("keeps a row's quantity where it was when a tap opens the row", async () => {
+    const { el } = await inCounterShell(1280, 800, "till", sending);
     const basket = inShadow(el, "till-basket")!;
-    const status = el.shadowRoot!.querySelector("[data-receipt-status]")!;
     const quantity = () => basket.shadowRoot!.querySelector(".row-qty")!;
-    expect(textLeft(quantity()) - textLeft(status)).toBe(0);
+    const closed = textLeft(quantity());
     await userEvent.click(inShadow(basket, '[data-draft-row="0"]')!);
     await expect.poll(() => basket.querySelector("[data-draft-open]")).not.toBeNull();
     await settled(el);
-    expect(textLeft(quantity()) - textLeft(status), "opened").toBe(0);
+    expect(textLeft(quantity())).toBe(closed);
   });
 
   it.each([
@@ -680,13 +670,23 @@ describe.each([
     expect(hitsCentre(footButton(el, "send")), "a tap on Send's centre").toBe(true);
   });
 
-  // As the app draws it: a line in the page's column above the shell, which takes the rest.
+  // As the app draws it: the app's strip, in the page's column above the shell, which takes the
+  // rest.
   it("at 1280 × 640 with 256 px showing keeps the mode line the app draws above the shell in view", async () => {
     const { el, shell, host } = await mount(sending);
     Object.assign(host.style, { display: "flex", flexDirection: "column" });
     Object.assign(shell.style, { height: "auto", flex: "1", minHeight: "0" });
-    const mode = Object.assign(document.createElement("p"), { textContent: "Demo" });
-    mode.style.margin = "0";
+    const appSheet = tillAppStyles.styleSheet!;
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, appSheet];
+    onTestFinished(() => {
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
+        (sheet) => sheet !== appSheet,
+      );
+    });
+    const mode = Object.assign(document.createElement("p"), {
+      className: "mode-indicator",
+      textContent: "Demo",
+    });
     host.insertBefore(mode, shell);
     await settled(el);
     searchField(el).focus();
@@ -702,12 +702,16 @@ describe.each([
     else expect(header(shell), "no header").toBeNull();
   });
 
-  it("at 1280 × 640 with 256 px showing moves the sale below a staff notice that comes while the keyboard is up, and back to the shell's top when it goes", async () => {
+  it("at 1280 × 640 with 256 px showing moves the sale below a staff notice that comes while the keyboard is up, and back to the top of the box the shell draws when it goes", async () => {
     const { el, shell, host } = await mount(sending);
+    const resting = rect(saleGrid(el)).top;
+    // With no header the shell's box rises over the page's padding, above the shell's own top.
+    expect(shell.hasAttribute("data-counter-rises"), "the shell's box raised").toBe(!logo);
+    const top = rect(shell.shadowRoot!.querySelector(".shell")!).top;
+    if (!logo) expect(top, "the raised box's top, where the sale rests").toBe(resting);
     searchField(el).focus();
     await keyboardShows(host, 256);
     await settled(el);
-    const top = rect(shell).top;
     expect(rect(saleGrid(el)).top, "the sale's top before the notice").toBe(top);
     const notice = await staffNoticeAbove(el, shell);
     await expect.poll(() => rect(saleGrid(el)).top).toBeGreaterThan(top);

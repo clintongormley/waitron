@@ -19,6 +19,9 @@ descuenta. En un plato sin extras, un motivo que solo permite Gratis, y que no p
 palabras, se aplica en cuanto lo pulsas. Si la hoja se detiene y muestra lo que va a cambiar, pulsa
 el botón para aplicarlo.
 
+En un pedido aparcado del **Mostrador**, si un plato no tiene **Descuento…** a su lado, tócalo para
+abrir su línea, pulsa **Más** (⋮) al final de su fila y elige **Descuento…**.
+
 Un descuento en toda la cuenta aparece en su propia línea, en **Descuentos**, al pie de la cuenta,
 el de un menú aparece bajo el menú en **Cuenta**, y el Gratis, el 10 % o los 2,00 de descuento de
 un plato aparecen bajo el plato. Gratis o un porcentaje en un plato cubren también los extras que se

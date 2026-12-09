@@ -267,7 +267,7 @@ describe.each(["light", "dark"] as const)("compact draft rows a11y (%s theme)", 
     }
   });
 
-  it("an opened row keeps a closed row's height; its price and arrow keep the closed rows' column, or its price sits near the box's edge without an arrow", async () => {
+  it("an opened row keeps a closed row's height; its price and arrow keep the closed rows' column, and its price does without an arrow", async () => {
     const store = new WorkingOrderStore();
     store.loadFrom("draft", [
       { product: croquettes, quantity: "2" },
@@ -289,7 +289,6 @@ describe.each(["light", "dark"] as const)("compact draft rows a11y (%s theme)", 
       return {
         entry,
         inner: entry.getBoundingClientRect().right - Number.parseFloat(style.borderRightWidth),
-        space: Number.parseFloat(style.getPropertyValue("--wt-space-2")),
         lead: entry.querySelector(".draft-row-lead")!.getBoundingClientRect(),
         price: row.querySelector(".row-price")!.getBoundingClientRect(),
         split: el
@@ -314,8 +313,7 @@ describe.each(["light", "dark"] as const)("compact draft rows a11y (%s theme)", 
     const one = await measure(2);
     expect(one.entry.hasAttribute("data-open")).toBe(true);
     expect(one.split).toBeUndefined();
-    expect(one.space).toBeGreaterThan(0);
-    expect(Math.abs(one.price.right - (one.inner - one.space))).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(one.price.right - closed.price.right)).toBeLessThanOrEqual(0.5);
   });
 
   it("an opened row whose period ended keeps an opened row's tick inset and shows the amber stripe inside its box", async () => {
