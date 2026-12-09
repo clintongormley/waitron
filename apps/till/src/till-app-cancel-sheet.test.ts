@@ -1370,15 +1370,13 @@ describe("a table's dish cancel the box says would close the bill", () => {
     const previewAdjustment = vi.fn().mockResolvedValue({
       reduction: "1.00",
       nominalValue: "1.00",
-      needsApproval: { by: "refund", permission: "sale.refund" },
+      needsApproval: { by: "served", permission: "adjustment.approve" },
       billTotal: { before: "8.50", after: "7.50" },
       lines: [],
     });
-    const listRefundAuthorizers = vi
-      .fn()
-      .mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]);
+    const listApprovers = vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]);
     const cancelItem = vi.fn().mockRejectedValueOnce(wouldClose).mockResolvedValue({ revision: 2 });
-    const el = await tableWithSentWine({ previewAdjustment, listRefundAuthorizers, cancelItem });
+    const el = await tableWithSentWine({ previewAdjustment, listApprovers, cancelItem });
     await openCancelSheet(el);
     await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
     await tapInSheet(el, `[data-reason="${cancelReason.id}"]`);
@@ -1397,7 +1395,7 @@ describe("a table's dish cancel the box says would close the bill", () => {
     expect(sentBody(cancelItem, 1)).toEqual({ ...sentBody(cancelItem, 0), closeConfirmed: true });
     await expect.poll(() => cancelSheet(el)).toBeNull();
     expect(previewAdjustment).toHaveBeenCalledOnce();
-    expect(listRefundAuthorizers).toHaveBeenCalledOnce();
+    expect(listApprovers).toHaveBeenCalledOnce();
     expect(approval(el)).toBeNull();
   });
 
