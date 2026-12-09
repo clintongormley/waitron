@@ -80,6 +80,24 @@ export const guestTipStyles = css`
   .custom[data-compact] till-numeric-pad {
     padding-block-start: 0;
   }
+  /* Crowded (CashFit): with compact keys, the keys still end under the foot. The line under the
+     heading goes, the Bill row still showing the bill. */
+  [data-crowded] .heading {
+    padding-block-start: calc(var(--wt-space-1) + var(--wt-space-1) / 2);
+  }
+  [data-crowded] h2.tip-heading {
+    line-height: 1.2;
+  }
+  [data-crowded] .when[data-guest-custom-bill] {
+    display: none;
+  }
+  [data-crowded] .custom-row {
+    padding-block: calc(var(--wt-space-1) / 2);
+  }
+  [data-crowded] .custom till-numeric-pad {
+    --wt-till-keypad-row-height: var(--wt-tap-min);
+    --wt-till-keypad-gap: var(--wt-space-1);
+  }
   ${sidewaysAmountEntryStyles(".custom", ".custom-entry")}
   /* Bill over Tip under the field, in its column, in every language; a figure too long for its
      line wraps to the line's end. */

@@ -1274,15 +1274,16 @@ describe("till-guest-bill on a sideways phone", () => {
     [390, 844, 100, true],
     [390, 667, 100, true],
     [360, 640, 100, true],
-    [390, 667, 130, false],
+    [390, 667, 130, true],
+    [360, 640, 130, true],
     [844, 390, 100, true],
     [844, 390, 130, true],
     [640, 360, 100, true],
   ] as const) {
     for (const language of ["en-GB", "es-ES", "ca-ES"]) {
-      it(`keeps every key${clearOfFoot ? " above the foot and" : ""} still, and the Bill and Tip row still under a one-line message, as the amount falls below the bill and back, at ${width}×${height} with text at ${textScale}%${width > height ? " and a phone's font" : ""} in ${language}`, async () => {
+      it(`keeps every key${clearOfFoot ? " above the foot and" : ""} still, and the Bill and Tip row still under a one-line message, as the amount falls below the bill and back, at ${width}×${height} with text at ${textScale}%${width > height || textScale !== 100 ? " and a phone's font" : ""} in ${language}`, async () => {
         const el = await mountAt(width, height, view({ language, total: "73.20" }), textScale);
-        if (width > height) await usePhoneFont(el);
+        if (width > height || textScale !== 100) await usePhoneFont(el);
         await toCustomStep(el);
         const pad = root(el).querySelector("till-numeric-pad")!.shadowRoot!;
         const type = async (keys: Iterable<string>) => {
@@ -1318,6 +1319,23 @@ describe("till-guest-bill on a sideways phone", () => {
         expect([keys(), rowTop()]).toEqual([validKeys, validRow]);
       });
     }
+  }
+
+  for (const [width, height, textScale, crowded] of [
+    [390, 667, 100, false],
+    [360, 640, 100, false],
+    [360, 640, 130, true],
+  ] as const) {
+    it(`${crowded ? "drops" : "keeps"} the line under the custom amount's heading at ${width}×${height} with text at ${textScale}%`, async () => {
+      const el = await mountAt(width, height, view({ total: "73.20" }), textScale);
+      if (textScale !== 100) await usePhoneFont(el);
+      await toCustomStep(el);
+      const line = root(el).querySelector("[data-guest-custom-bill]")!;
+      expect([line.checkVisibility(), root(el).querySelector("[data-crowded]") !== null]).toEqual([
+        !crowded,
+        crowded,
+      ]);
+    });
   }
 
   for (const [width, height] of [

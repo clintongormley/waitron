@@ -198,11 +198,12 @@ function errorRoom(field: WtPriceInput, text: string): number {
 }
 
 /**
- * Cash's keypad and figures, fitted above the foot one step a frame: while anything in Cash's body
- * ends under the foot, full-size keys turn compact, and then compact keys take the tighter figures
- * (`crowded`). It measures only when the panel, its body or its content changes size. Neither step
- * goes back while the screen keeps its size, so a notice clearing never resizes the keys under a
- * finger; a new screen size, such as the phone turning, takes the steps again from the start.
+ * A full-screen panel's keypad and figures, fitted above the foot one step a frame: while anything
+ * in the panel's body ends under the foot, full-size keys turn compact, and then compact keys take
+ * the tighter figures (`crowded`). It measures only when the panel, its body or its content changes
+ * size. Neither step goes back while the screen keeps its size, so a notice clearing never resizes
+ * the keys under a finger; a new screen size, such as the phone turning, takes the steps again from
+ * the start, as does the panel leaving `panel`'s selector. Cash's by default.
  */
 export class CashFit implements ReactiveController {
   readonly #host: LitElement;
@@ -212,10 +213,19 @@ export class CashFit implements ReactiveController {
   #panel: HTMLElement | null = null;
   #frame = 0;
   readonly #observer = new ResizeObserver((entries) => this.#resized(entries));
+  readonly #panelSelector: string;
+  readonly #contentSelector: string;
 
-  constructor(host: LitElement, screen: MediaQueryController) {
+  /** `panel` selects the `wt-full-screen-panel` to fit while it is shown, `content` what it holds. */
+  constructor(
+    host: LitElement,
+    screen: MediaQueryController,
+    { panel = "[data-cash-pay]", content = ".cash-pay" } = {},
+  ) {
     this.#host = host;
     this.#screen = screen;
+    this.#panelSelector = panel;
+    this.#contentSelector = content;
     host.addController(this);
   }
 
@@ -232,7 +242,7 @@ export class CashFit implements ReactiveController {
   }
 
   hostUpdated(): void {
-    this.#watch(this.#host.renderRoot.querySelector<HTMLElement>("[data-cash-pay]"));
+    this.#watch(this.#host.renderRoot.querySelector<HTMLElement>(this.#panelSelector));
   }
 
   #watch(panel: HTMLElement | null): void {
@@ -246,7 +256,7 @@ export class CashFit implements ReactiveController {
     void (panel as LitElement).updateComplete.then(() => {
       this.#observer.observe(panel);
       this.#observer.observe(panel.shadowRoot!.querySelector("[part=body]")!);
-      this.#observer.observe(panel.querySelector(".cash-pay")!);
+      this.#observer.observe(panel.querySelector(this.#contentSelector)!);
     });
   }
 

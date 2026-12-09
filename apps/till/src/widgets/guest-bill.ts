@@ -32,7 +32,7 @@ import {
   type CustomGuestTip,
   type GuestTipPercent,
 } from "../state/guest-tip.js";
-import { compactKeys } from "./compact-keys.js";
+import { CashFit, compactKeys } from "./compact-keys.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { SidewaysFoot, mainLast } from "./sideways-foot.js";
 import {
@@ -176,7 +176,10 @@ export class TillGuestBill extends LitElement {
   #headingFocus = false;
   #focusedPart: Element | null = null;
   readonly #landscape = new SidewaysFoot(this, "data-guest-");
-  readonly #compactKeys = compactKeys(this);
+  readonly #fit = new CashFit(this, compactKeys(this), {
+    panel: "[data-guest-custom-step]",
+    content: ".custom",
+  });
 
   get #tipShown(): boolean {
     return guestTipShown(this.view, this.tipOffered);
@@ -393,7 +396,11 @@ export class TillGuestBill extends LitElement {
       tip: labels.tipHeading,
       custom: labels.customHeading,
     };
-    return html`<wt-full-screen-panel .bodyLabel=${bodyLabel[step]}>
+    return html`<wt-full-screen-panel
+      .bodyLabel=${bodyLabel[step]}
+      ?data-guest-custom-step=${step === "custom"}
+      ?data-crowded=${step === "custom" && this.#fit.crowded}
+    >
       <header slot="header">
         <div class="top">
           ${view.languages.length > 1 ? this.#languageChip(language, labels.language) : nothing}
@@ -416,7 +423,7 @@ export class TillGuestBill extends LitElement {
               typed: this.typed,
               tip: custom?.tip ?? null,
               language,
-              compact: this.#compactKeys.matches,
+              compact: this.#fit.compactKeys,
               heading: sideways ? heading : nothing,
               done: customDone,
               type: (typed) => (this.typed = typed),
