@@ -180,6 +180,36 @@ for (const language of ["en-GB", "es-ES"])
         await expectNoA11yViolations(host);
       });
 
+for (const language of ["en-GB", "es-ES"])
+  for (const theme of ["light", "dark"] as const)
+    it(`document choice is accessible once the slip is sent, in ${language} ${theme}`, async () => {
+      setLocale(language);
+      const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
+      const { el, host } = await mountWidget<TillSettlementDocumentDialog>(
+        "till-settlement-document-dialog",
+        {
+          cashChange: "30.00",
+          paymentSlip: { print: () => {}, state: "queued" },
+          result: {
+            ...invoiceOf("120.00"),
+            invoiceType: "F2",
+            tender: { method: "cash", change: "30.00" },
+          },
+          invoicePrintersEnabled: true,
+          originalReceiptAvailable: true,
+          originalReceiptPrint: { status: "not_queued" },
+          receiptEquipment: { ...roleOf("receipt", bar, [bar]), default: bar },
+        },
+        theme,
+      );
+      await el.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
+      await document.fonts.ready;
+      expect(el.shadowRoot!.querySelector("[data-payment-slip-queued]")?.textContent?.trim()).toBe(
+        t("payment_slip.queued"),
+      );
+      await expectNoA11yViolations(host);
+    });
+
 for (const theme of ["light", "dark"] as const)
   it(`Paid and its delivery screen are accessible in ${theme}`, async () => {
     setLocale("en-GB");
