@@ -232,7 +232,7 @@ says where the corrective invoice goes, or the new invoice when one is issued; c
 send it elsewhere. You need **Issue corrective receipts and invoices**; if you do not have it,
 choose someone who does and ask them to enter their PIN. An invoice not paid yet keeps what it
 owes: the bill is then paid as usual. A [deferred payment](table-service.md#deferred-payment) invoice can go to
-another customer too: the new invoice asks for the transfer under its own number.
+another customer too.
 
 A printed bill not yet paid, or one whose guests left without paying, can be made a full invoice
 too: choose **Full invoice instead** on **Pay**, or in the window **Find a bill** opens for that

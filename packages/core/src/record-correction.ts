@@ -113,7 +113,8 @@ export interface RecordCorrectionInput {
   /**
    * With `wholeInvoice`, an invoice corrections already correct is credited at `standingCredit`'s
    * reading that keeps each line taking an advance off that no corrective reversed as filed. Only
-   * `recordCustomerReissue` passes it; every other credit reads the invoice without those lines.
+   * `recordCustomerReissue` passes it; every other whole credit of an invoice that corrections already
+   * correct reads it without those lines.
    */
   keepDeductions?: true;
   /**

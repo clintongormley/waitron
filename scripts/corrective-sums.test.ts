@@ -212,7 +212,7 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
     fragment: "ownCorrectivesOf(",
     lines: 2,
     reason:
-      "a receipt's full invoice lists the refunds filed before it, and the deposits the receipt backed out before it was made; later ones print on its own correctives",
+      "a link's full invoice lists the refunds filed against its original before it, and the deposits the original backed out before the link; later ones print on its own correctives",
   },
 ];
 

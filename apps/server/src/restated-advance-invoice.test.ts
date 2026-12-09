@@ -260,7 +260,7 @@ describe("a restatement of a full invoice that took a payment on account off", (
     ]);
   });
 
-  it("Reopen bill's and Nothing was served's credit of it after 10.00 given back leaves the payment-on-account line out: -80.00, all off the tasting menu", async () => {
+  it("creditToZero of it after 10.00 given back leaves the payment-on-account line out: -80.00, all off the tasting menu", async () => {
     const invoice = await fullInvoiceTakingAnAdvanceOff();
     const [menu] = await linesOf(invoice);
     await restateFromPreview(invoice, "10.00", menu!.id);

@@ -91,9 +91,10 @@ async function refundsListedOnReissue(
     .orderBy(refunds.completedAt, sql`${refunds}.rowid`);
 }
 
-/** The advances the receipt `receiptId` took off whose deduction line a filed corrective of it, or
- * of its replacement, reversed: the receipt no longer takes them off. A link's credit is left out,
- * as `correctivesOf` leaves it out: the link's new invoice takes the advance off again. */
+/** The advances the sale `receiptId` (a receipt made a full invoice, or a full invoice Change
+ * customer moved) took off whose deduction line a filed corrective of it, or of its replacement,
+ * reversed: it no longer takes them off. A link's credit is left out, as `correctivesOf` leaves it
+ * out: the link's new invoice takes the advance off again. */
 async function advancesBackedOut(tx: Transaction, receiptId: SaleId): Promise<SaleId[]> {
   const rows = await tx
     .selectDistinct({ advanceId: saleLines.deductsSaleId })
@@ -116,11 +117,12 @@ async function advancesBackedOut(tx: Transaction, receiptId: SaleId): Promise<Sa
 }
 
 /**
- * The payments a sale's paper lists, and what it still owes. A full invoice a receipt was made into
- * (`sale_reissues`) moved no money: it lists the receipt's payments, settled as the receipt is,
- * then the payments of each advance a correction of the receipt backed out, each less the refunds
- * its own total already has taken off and those of every filed correction of the advance. The credit
- * cancelling that receipt has none of its own and lists nothing.
+ * The payments a sale's paper lists, and what it still owes. A full invoice a link made
+ * (`sale_reissues`: a receipt made a full invoice, or Change customer's new invoice) moved no money:
+ * it lists its original's payments, settled as the original is, then the payments of each advance
+ * that a correction of the original other than the link's credit backed out, each less the refunds
+ * its own total already has taken off and those of every filed correction of the advance. The
+ * link's credit has none of its own and lists nothing.
  */
 export async function readSalePayments(
   tx: Transaction,
