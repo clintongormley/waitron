@@ -1820,6 +1820,11 @@ describe("product-list", () => {
       const unavailable = document.createRange();
       unavailable.selectNodeContents(suffix);
       expect(unavailable.getClientRects()).toHaveLength(1);
+      const countRange = document.createRange();
+      countRange.selectNodeContents(count("coffee").querySelector("wt-button")!);
+      expect(countRange.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        row("coffee").querySelector('[data-test="price"]')!.getBoundingClientRect().bottom,
+      );
       const price = row("ham").querySelector('[data-test="price"]')!.getBoundingClientRect();
       const unit = row("ham").querySelector('[data-test="price-unit"]')!.getBoundingClientRect();
       expect(unit.left).toBeGreaterThan(price.right);
