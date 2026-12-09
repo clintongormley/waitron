@@ -1840,8 +1840,9 @@ cuando el dinero que la cuenta ya ha recibido cubre la comida.
 Úsalo cuando el cliente vaya a pagar la cuenta más tarde, fuera de Waitron. Abre **Cobrar** en
 la cuenta y elige **Aplazar el pago** (donde se ofrezca **Toda la cuenta**, elígela
 antes). Comprueba la cuenta, la factura y el total, y confirma. Waitron emite la factura si aún no se ha emitido y cierra la cuenta
-definitivamente. No registra ningún pago de la cuenta, ni ahora ni después, y la cuenta muestra
+definitivamente. No registra ningún otro pago de la cuenta, ni ahora ni después, y la cuenta muestra
 **Pago aplazado** desde entonces.
+Si la cuenta ya tiene un pago, Waitron lo conserva, y el total que se muestra es lo que aún se debe.
 Una cuenta pendiente de pago, o una cuyos clientes se fueron sin pagar, también puedes abrirla en
 **Buscar cuenta** y elegir **Aplazar el pago** allí.
 

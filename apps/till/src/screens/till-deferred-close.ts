@@ -222,6 +222,7 @@ export class TillDeferredClose {
           workingOrderId: billId,
           revision: this.options.counterRevision(),
           total: open.balance!.total,
+          outstanding: open.balance!.outstanding,
           invoiceType: invoice === null ? "F2" : "F1",
           recipient: invoice?.recipient ?? null,
           ...(invoice?.delivery === undefined ? {} : { invoiceDelivery: invoice.delivery }),
@@ -629,6 +630,7 @@ export class TillDeferredClose {
     const changed =
       bill.revision !== now.bill.revision ||
       bill.total !== now.bill.total ||
+      bill.outstanding !== now.bill.outstanding ||
       bill.invoiceType !== now.bill.invoiceType ||
       bill.invoiceNumber !== now.bill.invoiceNumber;
     if (said !== null || changed) {

@@ -231,6 +231,26 @@ it.each([
   },
 );
 
+it("on a bill holding a part payment, shows what is still owed and sends the bill's total", async () => {
+  const api = deferredApi({
+    getPartyBills: vi
+      .fn()
+      .mockResolvedValue([
+        billOf({ hasPayments: true, holdsMoney: true, total: "120.00", outstanding: "70.00" }),
+      ]),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const window = await openClosing(el);
+  expect(text(window.shadowRoot!.querySelector("[data-deferred-close-total]"))).toBe(
+    money("70.00"),
+  );
+  await confirm(el);
+  expect(api.closeDeferred).toHaveBeenCalledExactlyOnceWith(
+    "wo-4",
+    expect.objectContaining({ expectedTotal: "120.00" }),
+  );
+});
+
 it("refuses unsent dishes before sending anything", async () => {
   const api = deferredApi();
   const { el } = await mountWidget<TillApp>("till-app", { api });
@@ -348,7 +368,7 @@ it("closes the window and shows the refusal when the re-read bill can no longer 
   const api = deferredApi({
     closeDeferred: vi.fn().mockRejectedValue({
       code: "deferred_close.ineligible",
-      reason: "prior_payment",
+      reason: "final_without_deferral",
       workingOrderId: "wo-4",
       status: 409,
     }),
@@ -361,7 +381,7 @@ it("closes the window and shows the refusal when the re-read bill can no longer 
   expect(closing(el)).toBeNull();
   expect(api.closeDeferred).toHaveBeenCalledOnce();
   expect(text(el.shadowRoot!.querySelector(".error"))).toContain(
-    codeMessage("deferred_close.ineligible", "en", { reason: "prior_payment" }),
+    codeMessage("deferred_close.ineligible", "en", { reason: "final_without_deferral" }),
   );
 });
 
@@ -594,7 +614,7 @@ it("a lost answer on a bill another payment settled closes the window saying so,
   expect(closing(el)).toBeNull();
   expect(documents(el)).toBeNull();
   expect(text(el.shadowRoot!.querySelector(".error"))).toContain(
-    codeMessage("deferred_close.ineligible", "en", { reason: "prior_payment" }),
+    codeMessage("deferred_close.ineligible", "en", { reason: "final_without_deferral" }),
   );
 });
 
@@ -949,7 +969,7 @@ it.each(["declined", "failed"] as const)(
 
 it.each([
   ["offers", "given back in full", "10.00", "0.00", "30.00", false],
-  ["switches off", "given back in part", "5.00", "5.00", "25.00", true],
+  ["offers", "given back in part", "5.00", "5.00", "25.00", false],
 ] as const)(
   "%s the Counter close on a bill whose only payment was %s",
   async (_offers, _case, given, received, outstanding, hidden) => {
@@ -1271,7 +1291,7 @@ it("Cancel after an unanswered Counter close that went through opens the documen
 
 it.each([
   ["offers", "all given back in full", {}, false],
-  ["does not offer", "still holding money", { holdsMoney: true as const }, true],
+  ["offers", "still holding money", { holdsMoney: true as const }, false],
 ] as const)(
   "%s a table bill's close when its payments are %s",
   async (_offers, _case, holds, hidden) => {

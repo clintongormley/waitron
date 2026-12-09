@@ -1063,7 +1063,6 @@ const deferredCorrected = [
 ] as const;
 
 it.each([
-  ["prior_payment", ...deferredTaken],
   [
     "sold_by_old_box",
     "The old main box already invoiced a card payment for this bill before it returned its records here.",

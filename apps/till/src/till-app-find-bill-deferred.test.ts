@@ -237,7 +237,7 @@ it("a confirm on a bill whose invoice has a newer version opens that version, no
 });
 
 it("a refusal closes the window and the screen says why", async () => {
-  const refusal = { code: "deferred_close.ineligible", reason: "prior_payment" };
+  const refusal = { code: "deferred_close.ineligible", reason: "prior_tender" };
   const { el, api } = await closeFromFindBill({
     closeDeferred: vi.fn().mockRejectedValue(refusal),
   });
@@ -245,7 +245,7 @@ it("a refusal closes the window and the screen says why", async () => {
   await confirm(el);
   await vi.waitFor(() => expect(closing(el)).toBeNull());
   expect(el.shadowRoot!.textContent).toContain(
-    codeMessage("deferred_close.ineligible", undefined, { reason: "prior_payment" }),
+    codeMessage("deferred_close.ineligible", undefined, { reason: "prior_tender" }),
   );
   await flush(el, 4);
   expect(api.getPartyBills).toHaveBeenCalledTimes(partyReads);

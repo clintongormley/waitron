@@ -20,17 +20,21 @@ import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import { resolveVenueClock } from "@waitron/reporting";
 import {
   AppError,
+  addDecimal,
   businessDayAt,
   centsToDecimal,
   decimal,
   decimalToCents,
   localCalendarDate,
+  subtractDecimal,
+  sumDecimals,
 } from "@waitron/shared";
 import type { Decimal, ErrorParams, SaleId } from "@waitron/shared";
 import { captureKitchenActivity, type AttendanceRecorder } from "./attendance-capture.js";
 import { invalid } from "./bill-allocation.js";
-import { readBillAdvances } from "./bill-advances.js";
-import { billsHoldingMoney, readBillFigures } from "./bill-payment-rows.js";
+import { readBillAdvances, type BillAdvances } from "./bill-advances.js";
+import { linkBillCardPaymentsToSale, readBillFigures, readHeld } from "./bill-payment-rows.js";
+import { partPaymentTenders } from "./bill-payment-settlement.js";
 import { checkedInvoiceRecipient, storedRecipientIdentifier } from "./invoice-selection.js";
 import { requireOrderBillEditor } from "./bill-editing.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
@@ -83,7 +87,7 @@ export interface DeferredCloseDeps {
 
 /**
  * Close one bill, final in Waitron, as a deferred payment: issue its invoice unless it has
- * one, settle it with one deferred tender for the whole total, finish its party when every check
+ * one, settle it with its part payments' tenders, as Pay would, and one deferred tender for the rest, finish its party when every check
  * passes, and keep the answer. Runs in the caller's issuance transaction; any failure rolls back
  * all of it, the invoice included.
  */
@@ -131,6 +135,7 @@ export async function closeBillDeferredTx(
   const issued = await refuseUndeferrableBill(tx, order);
   if (canonicalJson(await deferredCloseChoice(tx, order, issued)) !== requestedChoice(request))
     throw new AppError("deferred_close.conflict", { workingOrderId: billId });
+  const { held, advances } = await readHeld(tx, [billId]);
   let invoice: PricedInvoice | undefined;
   let total: Decimal;
   if (issued !== undefined) {
@@ -142,19 +147,28 @@ export async function closeBillDeferredTx(
       deps.backend,
       cfg,
       billId,
-      { asked: true },
+      { asked: true, advances },
       deps.log,
     );
     total = invoice.priced.total;
   }
-  const cents = decimalToCents(total);
-  if (cents <= 0) throw ineligible("non_positive");
-  if (centsToDecimal(cents) !== request.expectedTotal)
+  const partTenders = partPaymentTenders(held.filter(({ row }) => !advances.payments.has(row.id)));
+  const owed = subtractDecimal(
+    total,
+    sumDecimals(
+      partTenders.map((tender) =>
+        subtractDecimal(decimal(tender.amount), decimal(tender.tipAmount)),
+      ),
+    ),
+  );
+  if (decimalToCents(owed) <= 0) throw ineligible("non_positive");
+  if (addDecimal(total, advanceTaken(advances, billId)) !== request.expectedTotal)
     throw new AppError("deferred_close.conflict", { workingOrderId: billId });
   const saleId =
     invoice === undefined
       ? (issued!.id as SaleId)
       : (await issueUnpaidInvoice(tx, deps.backend, cfg, invoice, actorId, deps.admission)).saleId;
+  if (invoice === undefined) await linkBillCardPaymentsToSale(tx, billId, saleId);
 
   const placedHere = order.status === "open";
   if (placedHere) await markOrderPlaced(tx, clock, cfg, billId, actorId, deps.attendance);
@@ -166,9 +180,10 @@ export async function closeBillDeferredTx(
     tx,
     { workingOrderId: billId, saleId, label },
     [
+      ...partTenders,
       {
         method: "deferred",
-        amount: total,
+        amount: owed,
         tipAmount: "0.00",
         cashTendered: null,
         settledAt: closedAt,
@@ -272,8 +287,6 @@ async function refuseUndeferrableBill(
     });
   if (isUnansweredCopy(order))
     throw new AppError("copied_bill.unanswered", { workingOrderId: billId });
-  if ((await billsHoldingMoney(tx, [billId], { besidesAdvances: true })).has(billId))
-    throw ineligible("prior_payment");
   await refuseRefundInProgress(tx, [billId]);
   await refusePlacedPaymentInFlight(tx, [billId]);
 
@@ -563,25 +576,31 @@ async function deferredCloseChoice(
   };
 }
 
-/** What a close of the bill sends: an unissued bill's total is what its invoice would issue, its
- * advances taken off. */
+/** What a close of the bill sends: its total is the meal before its advances, as the till's bill
+ * shows it. */
 async function closeFacts(
   tx: Transaction,
   order: typeof workingOrders.$inferSelect,
   issued: typeof sales.$inferSelect | undefined,
 ) {
   const choice = await deferredCloseChoice(tx, order, issued);
+  const advances = await readBillAdvances(tx, [order.id]);
   return {
     revision: order.revision,
     total:
       issued === undefined
-        ? (await readBillFigures(tx, order.id, await readBillAdvances(tx, [order.id]))).due
-        : centsToDecimal(issued.total),
+        ? (await readBillFigures(tx, order.id, advances)).meal
+        : addDecimal(centsToDecimal(issued.total), advanceTaken(advances, order.id)),
     invoiceType: choice.invoiceType,
     recipient: choice.recipient,
     receiptLanguage: choice.language,
     ...(choice.delivery === null ? {} : { invoiceDelivery: choice.delivery }),
   };
+}
+
+/** What the bill's advances take off its invoice. */
+function advanceTaken(advances: BillAdvances, billId: string): Decimal {
+  return sumDecimals((advances.credits.get(billId) ?? []).map((credit) => credit.gross));
 }
 
 /** The request's SHA-256, bound to who sent it from where. */

@@ -1728,7 +1728,8 @@ when the money the bill has already received covers the meal.
 Use this when the customer will pay the bill later, outside Waitron. Open **Pay** on the bill
 and choose **Defer payment** (where **Whole bill** is offered, choose it first).
 Check the bill, the invoice and the total, then confirm. Waitron issues the invoice if it has not been issued yet and closes the bill for good. It
-records no payment for the bill, now or later, and the bill shows **Deferred payment** from then on.
+records no further payment for the bill, now or later, and the bill shows **Deferred payment** from then on.
+If the bill already holds a payment, Waitron keeps it, and the total shown is what is still owed.
 For a bill waiting for payment, or one whose guests left without paying, you can also open it in
 **Find a bill** and choose **Defer payment** there.
 

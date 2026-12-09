@@ -306,6 +306,23 @@ async function readyToIssue(
   };
 }
 
+/** The tenders a bill's invoice is settled with from its part payments, oldest first: one for each
+ * received payment still holding money, its tip included. `held` leaves out the payments that paid
+ * an advance, whose money is on its own ticket. */
+export function partPaymentTenders(held: readonly PaymentMoney[]): SettleSaleTender[] {
+  return held
+    .filter(receivedHoldsMoney)
+    .sort((a, b) => a.row.receivedAt!.localeCompare(b.row.receivedAt!))
+    .map(({ row, netApplied, netTip }) => ({
+      method: row.method,
+      amount: money(addDecimal(netApplied, netTip)),
+      tipAmount: money(netTip),
+      cashTendered: row.tendered === null ? null : centsToDecimal(row.tendered),
+      settledAt: new Date(row.receivedAt!),
+      billPaymentId: row.id,
+    }));
+}
+
 /** {@link issueIfFullyPaid}, answering also the bill's figures when it knows them. A `null`
  * invoice means it issued and settled nothing. `datedByLatestAcceptance` is for a bill completed
  * after its payments were taken: the moment the last of those still holding money was accepted is
@@ -328,16 +345,7 @@ async function issueOrSettleWhenFullyPaid(
   const zero = compareDecimal(figures.due, ZERO) === 0;
   const holding = held.filter(receivedHoldsMoney);
   const paid = crediting || holding.some(({ netApplied }) => compareDecimal(netApplied, ZERO) > 0);
-  const tendersOfBill: SettleSaleTender[] = [...holding]
-    .sort((a, b) => a.row.receivedAt!.localeCompare(b.row.receivedAt!))
-    .map(({ row, netApplied, netTip }) => ({
-      method: row.method,
-      amount: money(addDecimal(netApplied, netTip)),
-      tipAmount: money(netTip),
-      cashTendered: row.tendered === null ? null : centsToDecimal(row.tendered),
-      settledAt: new Date(row.receivedAt!),
-      billPaymentId: row.id,
-    }));
+  const tendersOfBill = partPaymentTenders(held);
 
   const lastReceipt = ownReceived
     .map((row) => row.receivedAt!)

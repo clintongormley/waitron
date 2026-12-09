@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode } from "@waitron/db/testing/seed.js";
@@ -41,6 +41,7 @@ import {
   type Answer,
 } from "./testing/bill-venue.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { setTipsForTest } from "./testing/payment-settings.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { seedReturnedCardSale } from "./testing/returned-sale.js";
 import { seedReissuedReceipt } from "./testing/reissued-receipt.js";
@@ -450,17 +451,34 @@ describe("closeBillDeferredTx refuses, before writing anything", () => {
     expect((await t.close(staleRequest)).workingOrderId).toBe(stale.tabId);
   });
 
-  it("a bill still holding money from an earlier part payment, serving one whose payments were all declined or given back in full", async () => {
+  it("a bill still holding money from an earlier part payment keeps it and owes the rest, as one whose payments were all declined or given back in full owes it all", async () => {
     const held = await seatedWith(t.venue, "House salad");
     expect((await payPart(held, "5.00")).status).toBe(200);
     const partlyBack = await seatedWith(t.venue, "House salad");
     await payPartAndGiveBack(partlyBack, "5.00", "2.00");
 
-    for (const party of [held, partlyBack]) {
-      const error = await refusedWithNothingWritten(async () =>
-        t.close(await t.requestFor(party.tabId, "12.00", party.partyId)),
-      );
-      expect(error).toMatchObject(ineligible(party.tabId, "prior_payment"));
+    for (const [party, kept] of [
+      [held, 500],
+      [partlyBack, 300],
+    ] as const) {
+      const closed = await t.close(await t.requestFor(party.tabId, "12.00", party.partyId));
+      expect((await saleById(closed.saleId)).total).toBe(1200);
+      expect(await tendersOfBill(t.venue, party.tabId)).toEqual([
+        {
+          method: "cash",
+          amount: kept,
+          tip: 0,
+          billPaymentId: expect.any(String),
+          saleDeviceId: t.venue.cfg.origin.deviceId,
+        },
+        {
+          method: "deferred",
+          amount: 1200 - kept,
+          tip: 0,
+          billPaymentId: null,
+          saleDeviceId: t.venue.cfg.origin.deviceId,
+        },
+      ]);
     }
 
     const declined = await seatedWith(t.venue, "House salad");
@@ -560,7 +578,7 @@ describe("closeBillDeferredTx refuses, before writing anything", () => {
         .where(eq(payments.workingOrderId, advanced.tabId)),
     );
     expect(advance).toEqual({ saleId: expect.any(String), billPaymentId: expect.any(String) });
-    const closed = await t.close(await t.requestFor(advanced.tabId, "7.00", advanced.partyId));
+    const closed = await t.close(await t.requestFor(advanced.tabId, "12.00", advanced.partyId));
     expect(closed).toMatchObject({ workingOrderId: advanced.tabId, total: "7.00" });
   });
 
@@ -935,6 +953,75 @@ describe("closeBillDeferredTx compares the staged invoice choice", () => {
 
     expect(error.code).toBe("deferred_close.conflict");
     expect((await t.close(request)).workingOrderId).toBe(billId);
+  });
+});
+
+describe("closeBillDeferredTx on a bill holding part payments", () => {
+  it("settles an invoice already issued with the card part payment and its tip, defers the rest, and links the card to the sale", async () => {
+    const party = await seatedWith(t.venue, "House salad");
+    await issueOrderInvoice(
+      {
+        db: t.venue.db,
+        backend: t.venue.backend,
+        clock: t.venue.clock,
+        admission: testTradingAdmission(),
+      },
+      t.venue.cfg,
+      party.tabId,
+      t.venue.operatorId,
+    );
+    const { id: saleId } = await issuedSaleOf(party.tabId);
+    await setTipsForTest(t.venue.db, true);
+    onTestFinished(() => setTipsForTest(t.venue.db, false));
+    const tipped = await payPart(party, "5.00", "card", { addedTip: "1.00", tip: "1.00" });
+    expect(tipped.status, JSON.stringify(tipped.json)).toBe(200);
+
+    const closed = await t.close(await t.requestFor(party.tabId, "12.00", party.partyId));
+
+    expect(closed.saleId).toBe(saleId);
+    expect(await tendersOfBill(t.venue, party.tabId)).toEqual([
+      expect.objectContaining({ method: "card", amount: 600, tip: 100 }),
+      expect.objectContaining({ method: "deferred", amount: 700, tip: 0 }),
+    ]);
+    expect(
+      await inTx(t.venue, (tx) =>
+        tx
+          .select({ saleId: payments.saleId })
+          .from(payments)
+          .where(eq(payments.workingOrderId, party.tabId)),
+      ),
+    ).toEqual([{ saleId }]);
+  });
+
+  it("takes an advance off the invoice and settles it with the plain part payment and the rest deferred, against the meal's total", async () => {
+    const party = await seatedWith(t.venue, "House salad");
+    expect((await payPart(party, "5.00", "card", { ownReceipt: true })).status).toBe(200);
+    expect((await payPart(party, "3.00")).status).toBe(200);
+
+    const closed = await t.close(await t.requestFor(party.tabId, "12.00", party.partyId));
+
+    expect((await saleById(closed.saleId)).total).toBe(700);
+    expect(await tendersOn([closed.saleId])).toEqual([
+      { saleId: closed.saleId, method: "cash", amount: 300 },
+      { saleId: closed.saleId, method: "deferred", amount: 400 },
+    ]);
+  });
+
+  it("refuses a bill its part payments already cover, issuing nothing", async () => {
+    const party = await seatedWith(t.venue, "House salad");
+    expect((await payPart(party, "5.00")).status).toBe(200);
+    await inTx(t.venue, (tx) =>
+      tx
+        .update(workingOrderLines)
+        .set({ unitPriceGross: 300 })
+        .where(eq(workingOrderLines.workingOrderId, party.tabId)),
+    );
+
+    const error = await refusedWithNothingWritten(async () =>
+      t.close(await t.requestFor(party.tabId, "3.00", party.partyId)),
+    );
+
+    expect(error).toMatchObject(ineligible(party.tabId, "non_positive"));
   });
 });
 

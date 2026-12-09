@@ -34,7 +34,7 @@ describe("deferredOffered", () => {
       [
         "the bill holds money",
         { bill: billOf({ hasPayments: true, holdsMoney: true }) },
-        { state: "hidden" },
+        { state: "offered" },
       ],
       [
         "the bill's payments were all given back in full",
@@ -62,7 +62,7 @@ describe("deferredGoneReason", () => {
       [
         "a payment settled it",
         billOf({ hasPayments: true, holdsMoney: true, status: "settled", outstanding: "0.00" }),
-        "prior_payment",
+        "final_without_deferral",
       ],
       ["a payment given back in full", billOf({ hasPayments: true }), undefined],
       ["settled with no payment", billOf({ status: "settled" }), "final_without_deferral"],
@@ -220,8 +220,8 @@ describe("counterDeferredOffered", () => {
       ["another bill's balance", counter({ billId: "wo-5" }), { state: "hidden" }],
       [
         "a payment holding money",
-        counter({ balance: balanceOf({ payments: [paymentOf({ state: "pending" })] }) }),
-        { state: "hidden" },
+        counter({ balance: balanceOf({ payments: [paymentOf({ state: "received" })] }) }),
+        { state: "offered" },
       ],
       [
         "a settled bill",
@@ -281,7 +281,7 @@ describe("foundDeferredOffer", () => {
             workingOrderId: "wo-4",
             invoiceNumber: "FS/160",
             collectionStatus: "left_without_paying",
-            stillOwed: "120.00",
+            stillOwed: "70.00",
           }),
           close,
           ...row,
@@ -292,15 +292,18 @@ describe("foundDeferredOffer", () => {
         ...over,
       });
     expect(found()).toEqual({
-      bill: { workingOrderId: "wo-4", invoiceNumber: "FS/160", ...close },
+      bill: { workingOrderId: "wo-4", outstanding: "70.00", invoiceNumber: "FS/160", ...close },
       expectedEdit: edit,
     });
     expect(found({}, { collectionStatus: "waiting_for_payment" })).toEqual(found());
     expect(
       found({ edit: null }, { collectionStatus: null, orderStatus: "placed", invoiceNumber: null }),
-    ).toEqual({ bill: { workingOrderId: "wo-4", ...close }, expectedEdit: null });
+    ).toEqual({
+      bill: { workingOrderId: "wo-4", outstanding: "70.00", ...close },
+      expectedEdit: null,
+    });
     expect(found({ edit: null }, { invoiceNumber: null })).toEqual({
-      bill: { workingOrderId: "wo-4", ...close },
+      bill: { workingOrderId: "wo-4", outstanding: "70.00", ...close },
       expectedEdit: null,
     });
     const hidden: [string, ReturnType<typeof foundDeferredOffer>][] = [
