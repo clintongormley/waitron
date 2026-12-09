@@ -687,6 +687,22 @@ describe("A803 pay scope", () => {
       await expectQuiet(el, () => [q(el, "[data-pay-sheet]")!]);
     });
 
+    it("keeps Pay the rest quiet on a part-paid bill that the Pay sheet does not take", async () => {
+      const { el } = await mountFooter({
+        ...partPaid,
+        lines: [],
+        bills: [
+          { ...footerBill, total: "0.00", hasPayments: true, outstanding: "8.00" },
+          twoBills.bills[1]!,
+        ],
+        draftStore: withUnsent(),
+      });
+      await resized(el);
+      const rest = () => q(el, "[data-pay-rest]");
+      expect(rest()).not.toBeNull();
+      await expectQuiet(el, () => [rest()!]);
+    });
+
     it("keeps a handheld's Pay quiet", async () => {
       await page.viewport(390, 844);
       const { el } = await mountFooter({ ...twoBills, handheld: true, draftStore: withUnsent() });
