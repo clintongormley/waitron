@@ -170,18 +170,28 @@ export class TillPaidScreen extends LitElement {
           inset-block-start: 0;
         }
 
-        /* Counter Paid puts what fills its default slot in the second column, so the result's height
-           never pushes Handed over down towards the foot. */
+        /* Counter Paid puts the change and the paid dishes in the second column, the card spanning
+           the rows beside the result so the result's height never pushes Handed over down towards
+           the foot; what is still owed goes under the result, as Items Paid at a table draws it. */
         :host([data-counter-paid]) .paid {
-          grid-template-rows: auto auto 1fr;
+          grid-template-rows: auto auto auto 1fr;
         }
 
         :host([data-counter-paid]) .result {
-          grid-row: 1 / span 3;
+          grid-row: 1 / span 2;
         }
 
         :host([data-counter-paid]) slot:not([name])::slotted(*) {
           grid-column: 2;
+        }
+
+        :host([data-counter-paid]) slot:not([name])::slotted(.items-paid-card) {
+          grid-row: span 3;
+        }
+
+        :host([data-counter-paid]) slot:not([name])::slotted(.items-paid-remaining) {
+          grid-column: 1;
+          grid-row: 3;
         }
 
         /* The tap is at least 44 px (taller when its words take two lines) and wholly under the receipt line, with its text at the top of it. */

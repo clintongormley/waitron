@@ -1684,6 +1684,7 @@ it.each([
     ),
   ),
   ["en", "full screen", 844, 390, "card", "settled", "offered"] as const,
+  ["en", "full screen", 844, 390, "card", "owed", "offered"] as const,
 ])(
   "sideways in %s, Counter Paid (%s, %ix%i) after %s with the balance %s (slip %s) keeps Handed over clear of the foot",
   async (locale, where, width, height, payment, balance, slip) => {
@@ -1753,17 +1754,25 @@ it.each([
     const handOver = el
       .shadowRoot!.querySelector("[data-paid-hand-over] wt-button")!
       .shadowRoot!.querySelector("button")!;
-    const card = el.shadowRoot!.querySelector(".items-paid-card")!;
-    const handOverBottom = handOver.getBoundingClientRect().bottom;
+    const card = el.shadowRoot!.querySelector<HTMLElement>(".items-paid-card")!;
+    const handOverBox = handOver.getBoundingClientRect();
+    const cardBox = card.getBoundingClientRect();
     const footTop = screen.querySelector("wt-foot-button-bar")!.getBoundingClientRect().top;
+    const firstOwed = el.shadowRoot!.querySelector(".items-paid-remaining wt-dish-pick-row");
+    const owedBottom = firstOwed?.getBoundingClientRect().bottom;
     expect({
       docked: el.shadowRoot!.querySelector("wt-dialog") === null,
       change: el.shadowRoot!.querySelector("[data-paid-cash-change]") !== null,
       owed: el.shadowRoot!.querySelector(".items-paid-remaining") !== null,
       scrollTop: body.scrollTop,
-      handOverClearOfFoot: handOverBottom <= footTop || `${handOverBottom} > ${footTop}`,
+      handOverClearOfFoot: handOverBox.bottom <= footTop || `${handOverBox.bottom} > ${footTop}`,
+      firstOwedClearOfFoot:
+        owedBottom === undefined ||
+        width !== 844 ||
+        owedBottom <= footTop ||
+        `${owedBottom} > ${footTop}`,
       cardInRightHalf:
-        card.getBoundingClientRect().left >=
+        cardBox.left >=
         (body.getBoundingClientRect().left + body.getBoundingClientRect().right) / 2,
     }).toEqual({
       docked: where === "docked",
@@ -1774,6 +1783,7 @@ it.each([
       // owed, the foot's buttons wrap to four lines and Handed over ends under it.
       handOverClearOfFoot:
         locale === "es" && where === "docked" && balance === "owed" ? expect.any(String) : true,
+      firstOwedClearOfFoot: true,
       cardInRightHalf: true,
     });
   },
