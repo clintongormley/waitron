@@ -155,7 +155,7 @@ it("keeps former order numbers away from the move and Pay controls in a till col
   await pageAt(1024, 768);
   const moved = {
     ...paidNotHandedOver,
-    label: "Júlia",
+    label: "Julia",
     formerNumbers: [412, 420, 425],
     partyId: null,
     billNumber: null,
