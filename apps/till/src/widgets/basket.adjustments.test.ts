@@ -443,11 +443,16 @@ describe("till-basket: a stored counter order", () => {
     }));
     expect(offered).toEqual([
       { opened: false, dish: 0, extra: 0 },
-      { opened: true, dish: 1, extra: 1 },
+      { opened: true, dish: 1, extra: 0 },
     ]);
     expect(compact()[1]!.querySelector("[data-comp-line]")!.getAttribute("aria-label")).toBe(
       `${t("comp.title")} · Hamburguesa`,
     );
+    const heard = adjustments(el);
+    compact()[1]!.querySelector<HTMLElement>("[data-comp-line]")!.click();
+    expect(
+      heard.map(({ kind, target }) => ({ kind, extras: target.extras?.map((one) => one.lineId) })),
+    ).toEqual([{ kind: "comp", extras: ["l-4"] }]);
 
     el.openedLine = undefined;
     await el.updateComplete;

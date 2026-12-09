@@ -128,6 +128,7 @@ export function basketSavedRowMore(
     choices.push({
       action: "comp",
       place: String(index),
+      lineIds: dishes.map((dish) => dish.id),
       name,
       act: () =>
         emitBasketAdjustment(

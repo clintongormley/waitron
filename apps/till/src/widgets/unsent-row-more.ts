@@ -6,12 +6,14 @@ import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 
-/** Discount… on the dish, or, with `extra`, on that extra of it, named beside the word. */
+/** Discount… on the dish, named beside the word. */
 export interface UnsentRowChoice {
   action: "comp";
-  /** The row's place (`data-comp-line`), or the extra's (`data-comp-extra`). */
+  /** The row's place (`data-comp-line`). */
   place: string;
-  extra?: string;
+  /** The dish's lines, which the ⋮ carries as `data-comp-dish` so a discount's sheet is drawn
+   * beside it and hands focus back to it. */
+  lineIds: readonly string[];
   /** Who the choice is for, said after its word to assistive technology. */
   name: string;
   act: () => void;
@@ -26,19 +28,18 @@ export interface UnsentRowMoreView<E extends SheetExtra> extends Pick<
   floor?: Element | null;
 }
 
-function choice({ action, place, extra, name, act }: UnsentRowChoice) {
+function choice({ action, place, name, act }: UnsentRowChoice) {
   const { icon, words } = CHOICES[action];
   return html`<button
     type="button"
     data-row-choice
     data-sent-action
-    data-comp-line=${extra === undefined ? place : nothing}
-    data-comp-extra=${extra === undefined ? nothing : place}
+    data-comp-line=${place}
     aria-label=${`${t(words)} · ${name}`}
     @click=${act}
   >
     <wt-icon name=${icon} size="lg" aria-hidden="true"></wt-icon>
-    <wt-menu-row label=${t(words)} value=${extra ?? ""} chevron></wt-menu-row>
+    <wt-menu-row label=${t(words)} chevron></wt-menu-row>
   </button>`;
 }
 
@@ -52,6 +53,7 @@ export function unsentRowMore<E extends SheetExtra>(
   const name = view.row.name;
   return html`<wt-row-actions
     data-unsent-more
+    data-comp-dish=${view.choices.flatMap((one) => one.lineIds).join(" ")}
     bottom-sheet
     focus-sheet
     .floor=${view.floor ?? null}
