@@ -21,6 +21,7 @@ export class TestOrderFoot extends LitElement {
   @property({ type: Boolean }) payDisabled = false;
   @property({ attribute: false }) sendCount: number | null = 0;
   @property({ type: Boolean }) sendDisabled = false;
+  @property({ type: Boolean }) sendLoading = false;
   @property({ type: Boolean }) busy = false;
 
   #emit(action: string): void {
@@ -35,6 +36,7 @@ export class TestOrderFoot extends LitElement {
       payDisabled: this.payDisabled,
       sendCount: this.sendCount,
       sendDisabled: this.sendDisabled,
+      sendLoading: this.sendLoading,
       busy: this.busy,
       onMenu: () => this.#emit("menu"),
       onPay: () => this.#emit("pay"),
