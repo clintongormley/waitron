@@ -12,8 +12,9 @@ reshaped (see "Dropped from the earlier plan").
 Watcher cleared 22:47 with changes (a)–(f), folded here (lane L `questions.md`, "WATCHER 2026-12-08
 22:47").
 
-Status: plan, cleared by the watcher on 8 Dec 22:47; not built. Tasks 1, 2, 3 and 4a may be
-built now; Tasks 4b and 5 wait for the owner's answer on the drawings (§1). Lane L. Owner's "yes" to the
+Status: plan, cleared by the watcher on 8 Dec 22:47. PR 1 (Task 3 with Task 2's machine-id field)
+is built on `feat/a1945-1-other-card-machine`. Tasks 1 and 4a and the rest of Task 2 may be built
+now; Tasks 4b and 5 wait for the owner's answer on the drawings (§1). Lane L. Owner's "yes" to the
 feature, 8 Dec 11:43 (`~/waitron-campaign-shared/desk/done/20261208-1112-l-collection-window-reader.md`).
 
 **Outcome:** a guest comes back to pay the €52.00 a Left-unpaid bill still owes. Staff open it in
