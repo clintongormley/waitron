@@ -90,9 +90,25 @@ export class TableAllergy {
     return this.#dialog !== null;
   }
 
-  /** The question is on screen and waiting for its answer, not saving one. */
-  get asking(): boolean {
-    return this.#dialog !== null && !this.#dialog.busy;
+  #unsent = 0;
+
+  /** A Send has started but its order has not gone out: the draft is saving, or its allergy
+   * question is being read, waits for an answer, or is asked again after a refusal. */
+  get sendPending(): boolean {
+    return this.#unsent > 0;
+  }
+
+  /** Counts a Send as pending until the returned function is first called. */
+  holdSend(): () => void {
+    this.#unsent += 1;
+    this.host.requestUpdate();
+    let held = true;
+    return () => {
+      if (!held) return;
+      held = false;
+      this.#unsent -= 1;
+      this.host.requestUpdate();
+    };
   }
 
   private get tableAllergyView(): PartyAllergyRead | null {
@@ -508,19 +524,25 @@ export class TableAllergy {
           this.close(false, prepared.key);
           throw error;
         }
-        if (isPartyOutOfDate(error) || refusal?.refused === "allergy.out_of_date")
-          await this.#reviewTableAllergy(open);
-        if (!prepared.current() || this.allergyDialog?.key !== prepared.key) return null;
-        const retained = this.allergyDialog;
-        const result = await new Promise<AllergySendResult>((resolve) => {
-          this.allergyDialog = {
-            ...retained,
-            busy: false,
-            refusal: retained.refusal || codeMessage(refusal?.refused ?? "table.error"),
-            resolve,
-            fieldRefusal: allergyFieldRefusal(error),
-          };
-        });
+        const asking = this.holdSend();
+        let result: AllergySendResult;
+        try {
+          if (isPartyOutOfDate(error) || refusal?.refused === "allergy.out_of_date")
+            await this.#reviewTableAllergy(open);
+          if (!prepared.current() || this.allergyDialog?.key !== prepared.key) return null;
+          const retained = this.allergyDialog;
+          result = await new Promise<AllergySendResult>((resolve) => {
+            this.allergyDialog = {
+              ...retained,
+              busy: false,
+              refusal: retained.refusal || codeMessage(refusal?.refused ?? "table.error"),
+              resolve,
+              fieldRefusal: allergyFieldRefusal(error),
+            };
+          });
+        } finally {
+          asking();
+        }
         if (result.kind !== "ready" || !prepared.current()) return null;
         const revision = this.allergyDialog?.view.snapshot.revision ?? prepared.revision;
         command = {

@@ -82,7 +82,7 @@ export interface TableDraftSendHost {
   readonly menuOffers: Pick<TillMenuOffers, "markUnsellable" | "refreshRound">;
   readonly billDiscounts: Pick<BillDiscountsController, "ask">;
   readonly partyKitchenNote: Pick<PartyKitchenNote, "flush">;
-  readonly tableAllergy: Pick<TableAllergy, "prepare" | "write">;
+  readonly tableAllergy: Pick<TableAllergy, "prepare" | "write" | "holdSend">;
   readonly tablePrint: Pick<TablePrintStatus, "show">;
   readonly leftBillDrafts: Pick<WeakMap<DraftSync, boolean>, "get">;
   errorKey: CounterError | undefined;
@@ -294,6 +294,7 @@ export class TableDraftSend {
     const session = this.host.operatorSession;
     const live = () => session === this.host.operatorSession;
     store.sending = true;
+    const unsent = this.host.tableAllergy.holdSend();
     const visit = this.host.orderVisit;
     let followUp: DraftFollowUp;
     try {
@@ -312,6 +313,7 @@ export class TableDraftSend {
         { groups, joinGroupId, billId, intent },
         sent,
         live,
+        unsent,
         false,
         lateSend,
         answered,
@@ -330,6 +332,7 @@ export class TableDraftSend {
         return;
       }
     } finally {
+      unsent();
       store.sending = false;
     }
     if (followUp === undefined) return;
@@ -511,6 +514,7 @@ export class TableDraftSend {
     submission: Pick<SubmitDraftDetail, "groups" | "joinGroupId" | "billId" | "intent">,
     sent: readonly OrderLine[],
     live: () => boolean,
+    unsent: () => void,
     retried: boolean,
     lateSend?: LateSend,
     answered?: AnsweredAllergy,
@@ -552,6 +556,7 @@ export class TableDraftSend {
         live,
         answered,
       );
+      unsent();
       if (allergy === null) return;
       const command: Omit<DraftSubmission, keyof AllergyCommand> = {
         expectedEdit: sync.expectedEdit!,
@@ -611,6 +616,7 @@ export class TableDraftSend {
             submission,
             sent,
             live,
+            this.host.tableAllergy.holdSend(),
             true,
             lateSend,
             given?.patch.ticks.length === 0 ? given : undefined,
@@ -660,6 +666,7 @@ export class TableDraftSend {
         ? "mark-unsellable"
         : undefined;
     } finally {
+      unsent();
       saving.done();
     }
     this.host.notePartyRevision(party.id, submitted.revision);

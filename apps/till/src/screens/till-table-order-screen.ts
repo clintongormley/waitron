@@ -633,8 +633,8 @@ export class TillTableOrderScreen extends LitElement {
   /** The visible half of the app's single-flight fiscal guard. */
   @property({ type: Boolean }) busy = false;
   @property({ attribute: false }) sendingTender: "cash" | "card" | "pay" | null = null;
-  /** The allergy question is waiting for its answer, so the send has not gone out yet. */
-  @property({ type: Boolean }) allergyAsking = false;
+  /** A Send has started but its order has not gone out yet, so it is not said to be sending. */
+  @property({ type: Boolean }) sendPending = false;
   @property({ type: Boolean }) loading = false;
   @property({ attribute: false }) openingTable?: TableState;
   @property({ attribute: false }) menuFirstRead?: FirstReadView;
@@ -2965,7 +2965,7 @@ export class TillTableOrderScreen extends LitElement {
 
   #roundControl(draft: WorkingOrderStore): TemplateResult {
     return html`${
-        draft.sending && !this.allergyAsking
+        draft.sending && !this.sendPending
           ? html`<p class="round-sending" role="status" data-round-sending>
               ${this.takeOverSent !== null ? t("table.taking_over") : this.#sent.sendingWords()}
             </p>`
