@@ -1075,6 +1075,24 @@ describe("till-presented-pay-dialog: Defer payment", () => {
     expect(pressed).toEqual([]);
   });
 
+  it("says once that a payment could not be confirmed when Pay's red line says it too", async () => {
+    const said = t("deferred_close.payment_unconfirmed");
+    const el = await mount({
+      readerOnly: true,
+      deferredOffered: { state: "off", reason: "deferred_close.payment_unconfirmed" },
+    });
+
+    expect(root(el).querySelector("wt-form-actions")!.error).toBe(said);
+    expect(root(el).querySelector("[data-pay-deferred-reason]")).toBeNull();
+    expect(deferred(el)!.disabled).toBe(true);
+    expect(deferred(el)!.getAttribute("aria-description")).toBe(said);
+
+    el.refusal = { code: "card_timeout" };
+    await el.updateComplete;
+    expect(root(el).querySelector("wt-form-actions")!.error).not.toContain(said);
+    expect(text(root(el).querySelector("[data-pay-deferred-reason]"))).toBe(said);
+  });
+
   it("is not shown when hidden, and is switched off while a payment is being taken", async () => {
     expect(deferred(await mount())).toBeNull();
     expect(deferred(await mount({ deferredOffered: { state: "hidden" } }))).toBeNull();

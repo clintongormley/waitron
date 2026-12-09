@@ -2883,6 +2883,30 @@ describe("a presented bill on a handheld", () => {
     expect(tenders(el)).toEqual([true, true, true]);
   });
 
+  it("the presented Pay closed after a reader timeout and opened again says a payment could not be confirmed, until the reader answers", async () => {
+    const pay = readerSend("timeout");
+    const { el } = await openPresented({ pay });
+    const closeAndOpen = async () => {
+      emit(presented(el)!, "presented-pay-close");
+      await vi.waitFor(() => expect(presented(el)).toBeNull());
+      emit(tableOrder(el), "pay-presented", { workingOrderId: "wo-4" });
+      await vi.waitFor(() => expect(presented(el)).not.toBeNull());
+      await flush(el);
+    };
+    await takeOnReader(el);
+
+    await closeAndOpen();
+
+    expect(tenders(el)).toEqual([true, false, false]);
+    expect(await sheetMessage(el)).toBe(t("deferred_close.payment_unconfirmed"));
+    pay.mockImplementation(readerSend("declined"));
+    await takeOnReader(el);
+    expect(await sheetMessage(el)).toBe(t("bill_pay.card_declined"));
+    await closeAndOpen();
+    expect(tenders(el)).toEqual([true, true, true]);
+    expect(await sheetMessage(el)).toBe("");
+  });
+
   it("a decline of a different submission gives the presented Pay back every way to pay", async () => {
     const pay = readerSend("timeout");
     const { el } = await openPresented({ pay });
