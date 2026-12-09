@@ -113,8 +113,8 @@ export function isNetworkFailure(err: unknown): boolean {
   return err instanceof TypeError || (err instanceof DOMException && err.name === "AbortError");
 }
 
-/** A whole-bill payment POST that failed this way may still have been recorded under its
- * submission id, so the client keeps it to resend. The payment route raises `menu.reset_required`
+/** Whether the client keeps a failed whole-bill payment POST to resend under its submission id.
+ * The payment route raises `menu.reset_required`
  * only after its submission lookup found no payment, inside a transaction it undoes. */
 export function wholeBillSendUnanswered(error: unknown): boolean {
   const refusal = error as { code?: unknown; status?: unknown } | null;
@@ -420,7 +420,8 @@ export class TillApi extends FindBillApi {
     options: {
       onSubmission?: (id: string) => void;
       /** The amount Pay showed. With no `lines`, a new submission is sent only while the bill is
-       * placed and owes exactly this; otherwise nothing is sent. */
+       * placed, has no payment pending and owes exactly this; an earlier unanswered send is resent
+       * unchanged. */
       owed?: string;
     } = {},
   ): Promise<PayOutcome> {

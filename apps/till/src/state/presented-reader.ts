@@ -3,7 +3,7 @@ import type { BillBalance, PayOutcome, TillSaleResult } from "../api/payments-ap
 import { t } from "../i18n/t.js";
 import { PRESENTED_CARD_REFUSALS } from "../till-app-helpers.js";
 import type { PayRefusal } from "../widgets/pay-refusal.js";
-import { isPaymentsReceived } from "./bill-payment.js";
+import { isPaymentsReceived, refusedBeforeRoute } from "./bill-payment.js";
 import type { CounterError } from "./counter-error.js";
 import { isInvoiceChanged } from "./held-invoice.js";
 import { isReaderRefusal, wholeTabErrorOf } from "./sale-refusals.js";
@@ -45,9 +45,8 @@ export interface CardOutcomeMark {
 }
 
 /** Pay sends a new submission only after the box shows no payment pending on the bill and still
- * owing what Pay showed (`TillApi.pay`'s `owed`), so an answer to it clears a mark carrying a
- * submission id, the window's part included; an answer to the mark's own submission, a resend,
- * clears only Pay's part. A mark with no submission id is left. */
+ * owing what Pay showed (`TillApi.pay`'s `owed`), so any answer on Pay clears Pay's part of the
+ * mark; the bill-payment window's part (`fromWindow`) is left. */
 export function noteCardOutcome(
   marks: Map<string, CardOutcomeMark>,
   billId: string,
@@ -58,8 +57,7 @@ export function noteCardOutcome(
   if (unknown)
     marks.set(billId, { submissionId, ...(mark?.fromWindow ? { fromWindow: true } : {}) });
   else if (mark?.submissionId === undefined) return;
-  else if (mark.fromWindow && submissionId === mark.submissionId)
-    marks.set(billId, { fromWindow: true });
+  else if (mark.fromWindow) marks.set(billId, { fromWindow: true });
   else marks.delete(billId);
 }
 
@@ -83,7 +81,10 @@ export async function answerReader(
       },
       (error: unknown) => {
         unknown = host.sendEnded(billId, error);
-        marked = wholeBillSendUnanswered(error) && submissionId !== undefined;
+        marked =
+          wholeBillSendUnanswered(error) &&
+          !refusedBeforeRoute(error) &&
+          submissionId !== undefined;
         if (marked) host.cardOutcome(billId, submissionId, true);
         throw error;
       },
