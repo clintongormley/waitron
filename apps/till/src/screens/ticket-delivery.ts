@@ -11,6 +11,17 @@ import { officePrinterHoldText } from "../i18n/staff-notices.js";
 
 export const DELIVERY_REREAD_MS = 5_000;
 
+/** Whether the original's latest attempt was an email that failed or ended unknown. Not read from the
+ * resend offer, which the server withholds after some refusals (`RESEND_REFUSALS`). */
+export function originalEmailEnded(status: InvoiceDeliveryStatus | null | undefined): boolean {
+  const current = status?.current;
+  return (
+    status?.originalCompleted === false &&
+    current?.medium === "email" &&
+    (current.status === "failed" || current.status === "unknown")
+  );
+}
+
 export function invoiceDeliveryRefusalOf(error: unknown) {
   const { code, field } = (error ?? {}) as { code?: unknown; field?: unknown };
   return typeof code !== "string" ? {} : typeof field === "string" ? { code, field } : { code };
