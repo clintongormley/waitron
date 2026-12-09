@@ -34,13 +34,13 @@ import { correctionSelection, readCorrectionLegs } from "./invoice-correction-le
 import {
   openInvoiceCorrection,
   previewInvoiceCorrection,
-  splitOf,
   readFiledCorrective,
   readInvoiceCorrection,
   uuidOf,
   type InvoiceCorrectionDeps,
   type InvoiceCorrectionView,
 } from "./invoice-corrections.js";
+import { splitOf } from "./partial-corrective.js";
 import { moneyCents } from "./tender-refund-reservation.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import "./errors.js";

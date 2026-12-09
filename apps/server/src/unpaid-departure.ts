@@ -12,12 +12,17 @@ import {
   workingOrders,
 } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
-import type { TrustedClock, FiscalBackend } from "@waitron/fiscal";
+import type { TrustedClock, TrustedReading, FiscalBackend } from "@waitron/fiscal";
 import { authorize } from "@waitron/identity";
 import type { Override, PinAttempts } from "@waitron/identity";
 import { AppError, decimalToCents } from "@waitron/shared";
 import type { Decimal, DeviceId, SaleId } from "@waitron/shared";
-import { checkAndBumpParty, checkPartyRevision, readBillsOfParties } from "./parties.js";
+import {
+  checkAndBumpParty,
+  checkPartyRevision,
+  readBillsOfParties,
+  type FamilyBill,
+} from "./parties.js";
 import { billOwes, closeParty, handOverFinishedBills } from "./party-close.js";
 import { parseBillEditExpecteds, requireBillEditors } from "./bill-editing.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
@@ -63,16 +68,18 @@ export interface RecordedDeparture {
   amount: string;
 }
 
+export interface UnpaidDepartureDeps {
+  admission: TradingAdmission;
+  db: Database;
+  backend: FiscalBackend;
+  clock: TrustedClock;
+  log?: Logger;
+  attendance?: AttendanceRecorder;
+}
+
 export async function recordUnpaidDeparture(
   tx: Transaction,
-  deps: {
-    admission: TradingAdmission;
-    db: Database;
-    backend: FiscalBackend;
-    clock: TrustedClock;
-    log?: Logger;
-    attendance?: AttendanceRecorder;
-  },
+  deps: UnpaidDepartureDeps,
   cfg: DeviceRequestConfig,
   partyId: string,
   req: UnpaidDepartureRequest,
@@ -108,57 +115,109 @@ export async function recordUnpaidDeparture(
     throw new AppError("unpaid_departure.unfired_dishes", { workingOrderId: req.billId });
   await refuseBillPaymentInFlight(tx, req.billId, bill.status);
 
-  let saleId = issued?.saleId;
-  let due = issued?.amountDue;
-  if (issued === undefined) {
-    const invoice = await priceForIssuance(
-      tx,
-      pinnedAt(deps.clock, reading),
-      deps.backend,
-      cfg,
-      req.billId,
-      { asked: true },
-      deps.log,
-    );
-    const recorded = await issueUnpaidInvoice(
-      tx,
-      deps.backend,
-      cfg,
-      invoice,
-      operator.personId,
-      deps.admission,
-    );
-    saleId = recorded.saleId;
-    due = invoice.priced.total;
-    if (bill.status === "open")
-      await markOrderPlaced(tx, deps.clock, cfg, req.billId, operator.personId, deps.attendance);
-  }
-  const owed = await stillOwedOnIssuedBill(tx, req.billId, due!);
-  const standing = issuedBillStanding(due!, owed);
+  const { saleId, amountDue: due } =
+    issued ?? (await issueOwing(tx, deps, cfg, bill, reading, operator.personId));
+  const owed = await stillOwedOnIssuedBill(tx, req.billId, due);
+  const standing = issuedBillStanding(due, owed);
   if (standing === "overpaid") throw new AppError("bill.overpaid", { workingOrderId: req.billId });
   if (standing === "nothing_owed")
     throw new AppError("unpaid_departure.nothing_outstanding", { partyId });
+  return leaveUnpaid(tx, deps, cfg, {
+    bill,
+    bills,
+    saleId,
+    due,
+    owed,
+    party: { id: partyId, revision: req.expectedPartyRevision + 1 },
+    expectedEdits,
+    reason: req.reason,
+    operatorId: operator.personId,
+    authorizedBy,
+    activityKey: `unpaid-departure:${partyId}:${req.expectedPartyRevision}`,
+  });
+}
+
+/** Issues the invoice `bill` is owed against, dated at `reading`, and places the bill if it was open. */
+export async function issueOwing(
+  tx: Transaction,
+  deps: UnpaidDepartureDeps,
+  cfg: DeviceRequestConfig,
+  bill: Pick<FamilyBill, "workingOrderId" | "status">,
+  reading: TrustedReading,
+  operatorId: string,
+): Promise<{ saleId: SaleId; amountDue: Decimal }> {
+  const invoice = await priceForIssuance(
+    tx,
+    pinnedAt(deps.clock, reading),
+    deps.backend,
+    cfg,
+    bill.workingOrderId,
+    { asked: true },
+    deps.log,
+  );
+  const { saleId } = await issueUnpaidInvoice(
+    tx,
+    deps.backend,
+    cfg,
+    invoice,
+    operatorId,
+    deps.admission,
+  );
+  if (bill.status === "open")
+    await markOrderPlaced(tx, deps.clock, cfg, bill.workingOrderId, operatorId, deps.attendance);
+  return { saleId, amountDue: invoice.priced.total };
+}
+
+/**
+ * Records the issued `bill` left unpaid for `owed`, or settles it when its invoice is for 0.00;
+ * stops its kitchen work, and closes the party when nothing else keeps it open.
+ */
+export async function leaveUnpaid(
+  tx: Transaction,
+  deps: UnpaidDepartureDeps,
+  cfg: DeviceRequestConfig,
+  left: {
+    /** As read before {@link issueOwing} placed it. */
+    bill: Pick<FamilyBill, "workingOrderId" | "status">;
+    /** The party's bills; the open ones with no lines go when the party closes. */
+    bills: readonly Pick<FamilyBill, "workingOrderId" | "status" | "lines">[];
+    saleId: SaleId;
+    due: Decimal;
+    owed: Decimal;
+    /** `revision` is the party's current one. */
+    party: { id: string; revision: number };
+    expectedEdits: BillEditExpected[];
+    reason: string;
+    operatorId: string;
+    authorizedBy: string;
+    /** Names this request's attendance activity. */
+    activityKey: string;
+  },
+): Promise<{ state: "open" | "closed"; departures: RecordedDeparture[] }> {
+  const { bill, saleId, due, party, expectedEdits, operatorId } = left;
+  const billId = bill.workingOrderId;
+  // Written before the kitchen stop's cancellations: `servedOrCharged` compares the two times.
   const departures =
-    decimalToCents(due!) === 0
+    decimalToCents(due) === 0
       ? []
-      : await insertDeparture(tx, req.billId, saleId!, owed, {
-          partyId,
-          reason: req.reason,
-          recordedBy: operator.personId,
-          authorizedBy,
+      : await insertDeparture(tx, billId, saleId, left.owed, {
+          partyId: party.id,
+          reason: left.reason,
+          recordedBy: operatorId,
+          authorizedBy: left.authorizedBy,
           source: cfg.origin.source,
           deviceId: cfg.origin.deviceId,
         });
-  if (decimalToCents(due!) === 0) await settleIssuedOwingNothing(tx, deps, req.billId, saleId!);
-  const stopped = await stopDepartureKitchen(tx, cfg, [req.billId], operator.personId);
+  if (decimalToCents(due) === 0) await settleIssuedOwingNothing(tx, deps, billId, saleId);
+  const stopped = await stopDepartureKitchen(tx, cfg, [billId], operatorId);
   await captureKitchenActivity(
     tx,
     deps.attendance === undefined ? undefined : { recorder: deps.attendance, clock: deps.clock },
-    operator.personId,
+    operatorId,
     bill.status === "open"
       ? []
       : [...new Set([...departures.map((row) => row.workingOrderId), ...stopped.cancelledBillIds])],
-    `unpaid-departure:${partyId}:${req.expectedPartyRevision}`,
+    left.activityKey,
   );
   // Service stops when the bill departs, even while other guests keep the table.
   await tx
@@ -167,25 +226,25 @@ export async function recordUnpaidDeparture(
     .where(
       and(inArray(workingOrders.id, stopped.kitchenBillIds), isNull(workingOrders.collectedAt)),
     );
-  await clearBillRequestIfPaid(tx, req.billId, deps.log);
+  await clearBillRequestIfPaid(tx, billId, deps.log);
   const readiness = await readPartyFinishReadiness(tx, {
-    partyId,
-    expectedPartyRevision: req.expectedPartyRevision + 1,
-    operatorId: operator.personId,
+    partyId: party.id,
+    expectedPartyRevision: party.revision,
+    operatorId,
     expectedEdits,
   });
   if (!readiness.ready) return { state: "open", departures };
   const closed = await closeParty(
     tx,
-    partyId,
-    bills
+    party.id,
+    left.bills
       .filter((row) => row.status === "open" && row.lines === 0)
       .map((row) => row.workingOrderId),
-    operator.personId,
+    operatorId,
     deps.attendance === undefined ? undefined : { recorder: deps.attendance },
     expectedEdits,
   );
-  await handOverFinishedBills(tx, partyId);
+  await handOverFinishedBills(tx, party.id);
   return { ...closed, departures };
 }
 

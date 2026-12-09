@@ -35,11 +35,11 @@ import {
   moneyOf,
   openInvoiceCorrection,
   previewInvoiceCorrection,
-  splitOf,
   type InvoiceCorrectionAsk,
   type InvoiceCorrectionView,
   type SplitLine,
 } from "../invoice-corrections.js";
+import { splitOf } from "../partial-corrective.js";
 import { requestCfg } from "../request-config.js";
 import { overridePinAttempts } from "../till-request-fields.js";
 import { SESSION_COOKIE } from "../till-session.js";
