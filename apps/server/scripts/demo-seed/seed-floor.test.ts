@@ -304,7 +304,7 @@ describe("seedFloor", () => {
         label: null,
         on_floor: null,
       },
-      ...["B1", "B2", "B3"].map((label) => ({
+      ...["Bar 1", "Bar 2", "Bar 3"].map((label) => ({
         name: "Bar seating",
         is_counter_default: 0,
         order_start: "table",
@@ -313,6 +313,60 @@ describe("seedFloor", () => {
       })),
     ]);
   });
+
+  it.each([
+    [
+      "en",
+      [
+        ["Dining 1", "D1"],
+        ["Dining 8", "D8"],
+        ["Terrace 3", "T3"],
+        ["Bar 2", "B2"],
+      ],
+    ],
+    [
+      "es",
+      [
+        ["Comedor 1", "C1"],
+        ["Comedor 8", "C8"],
+        ["Terraza 3", "T3"],
+        ["Barra 2", "B2"],
+      ],
+    ],
+  ] as const)(
+    "names every table in the seed's language with a short name of its own (%s)",
+    async (locale, expected) => {
+      await provisionVenue();
+      const rows = await withTransaction(suite.db, async (tx) => {
+        await seedFloor(tx, {
+          locale,
+          departmentTradingNames: TRADING_NAMES,
+          dataSet: CASA_DELGADO_ES,
+        });
+        return tx.all<{
+          label: string;
+          short_name: string | null;
+          plan_label: string;
+          plan_short_name: string | null;
+        }>(sql`
+          select d.label, d.short_name, p.label as plan_label, p.short_name as plan_short_name
+          from dining_tables d join floor_plan_tables p on p.id = d.plan_table_id
+          order by d.label`);
+      });
+      expect(rows).toHaveLength(16);
+      for (const [label, shortName] of expected) {
+        expect(rows).toContainEqual({
+          label,
+          short_name: shortName,
+          plan_label: label,
+          plan_short_name: shortName,
+        });
+      }
+      const shortNames = rows.map((row) => row.short_name);
+      expect(shortNames.every((name) => name !== null && name.length <= 5)).toBe(true);
+      expect(new Set(shortNames).size).toBe(rows.length);
+    },
+  );
 
   it("gives every zone with tables a default set layout and today's plan, every table placed and none overlapping", async () => {
     await provisionVenue();
@@ -466,8 +520,13 @@ describe("seedFloor", () => {
   );
 
   it("sizes a table by how many it seats, and draws only a round table round", () => {
-    const placementOf = (label: string) => DEMO_TABLES.find((t) => t.label === label)!;
-    expect([placementOf("1"), placementOf("3"), placementOf("7"), placementOf("8")]).toMatchObject([
+    const placementOf = (label: string) => DEMO_TABLES.find((t) => t.label.en === label)!;
+    expect([
+      placementOf("Dining 1"),
+      placementOf("Dining 3"),
+      placementOf("Dining 7"),
+      placementOf("Dining 8"),
+    ]).toMatchObject([
       { capacity: 2, shape: "round", placement: { width: 6, height: 6, shape: "round" } },
       { capacity: 4, shape: "square", placement: { width: 8, height: 8, shape: "rect" } },
       { capacity: 6, shape: "rect", placement: { width: 10, height: 8, shape: "rect" } },

@@ -303,8 +303,8 @@ export async function seedFloor(
     await saveLayout(tx, [], layout, {
       revision: 0,
       tables: tables.map((table) => ({
-        key: table.label,
-        label: table.label,
+        key: plain(table.label),
+        label: plain(table.label),
         seats: table.capacity,
         fixed: table.fixed,
         placement: table.placement,

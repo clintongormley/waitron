@@ -1,5 +1,6 @@
 // Demo floor-plan content for the Casa Delgado seed: plausibility rather than accuracy is the bar.
 
+import type { DemoPlainText } from "@waitron/country";
 import type { SeedLocale } from "./locale.js";
 import type { Placement } from "../../src/floor-reset-plan.js";
 
@@ -12,7 +13,7 @@ export interface SeedZone {
 }
 
 export interface SeedTable {
-  label: string;
+  label: DemoPlainText;
   zoneKey: SeedZone["key"];
   capacity: number;
   posX: number;
