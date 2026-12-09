@@ -8,7 +8,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-count-row.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
-import type { CancellationRead } from "../api/line-cancel-types.js";
+import type { CancellationRead, CancelWouldClose } from "../api/line-cancel-types.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { CancelBelowPaidView } from "../state/cancel-below-paid.js";
@@ -23,6 +23,7 @@ import {
   type CancelAnswerFacts,
   type CancelItemChoice,
 } from "../state/cancel-answers.js";
+import { billGoes } from "../state/discount-answers.js";
 import { cancelBelowPaid, cancelBelowPaidStyles } from "./cancel-below-paid.js";
 import { quantityText, trimQuantity } from "./dish-format.js";
 import { voidReasons } from "./reason-picker.js";
@@ -40,13 +41,12 @@ type Step =
   | { kind: "answers" }
   | { kind: "reasons"; answer: CancelAnswer }
   | { kind: "few-words"; answer: CancelAnswer; reason: AdjustmentReason }
-  | { kind: "stop"; answer: CancelAnswer; reason?: AdjustmentReason; bill: CancelStop };
-
-/** The bill's total before and after the sent cancel, as the box figured them. */
-export interface CancelStop {
-  before: string;
-  after: string;
-}
+  | {
+      kind: "stop";
+      answer: CancelAnswer;
+      reason?: AdjustmentReason;
+      bill: CancelWouldClose["billTotal"];
+    };
 
 /** The row the box is answering for: an answer by its place, a reason (`null` for No reason), or
  * the few words' confirm. */
@@ -111,7 +111,7 @@ export class TillCancelSheet extends LitElement {
   @property({ type: Boolean }) preparationStarted = false;
   @property({ attribute: false }) amounts: CancelAmounts | undefined = undefined;
   /** The host's word that the sent cancel waits for the danger button, with the bill's figures. */
-  @property({ attribute: false }) stop: CancelStop | null = null;
+  @property({ attribute: false }) stop: CancelWouldClose["billTotal"] | null = null;
   /** What Back is named for, on the answers; no Back there without it. */
   @property({ attribute: "back-label" }) backLabel = "";
   /** The control whose menu sheet this sheet continues, as `wt-step-sheet`'s. */
@@ -247,9 +247,10 @@ export class TillCancelSheet extends LitElement {
     if (step.kind === "answers") this.#emit("cancel-item-back");
     else if (step.kind === "reasons") this.step = { kind: "answers" };
     else if (step.kind === "few-words") this.step = { kind: "reasons", answer: step.answer };
-    else if (step.reason?.noteRequired === true)
+    else if (step.reason === undefined) this.step = { kind: "answers" };
+    else if (step.reason.noteRequired)
       this.step = { kind: "few-words", answer: step.answer, reason: step.reason };
-    else this.step = { kind: "answers" };
+    else this.step = { kind: "reasons", answer: step.answer };
   }
   #confirm(): void {
     if (this.#busy()) return;
@@ -310,11 +311,8 @@ export class TillCancelSheet extends LitElement {
     ></wt-count-row>`;
   }
   #stopStep({ bill }: Extract<Step, { kind: "stop" }>) {
-    const money = (amount: string) => formatMoney(decimal(amount), currentLocale());
     return goStep({
-      facts: [
-        fill(t("adjust.bill_goes"), { before: money(bill.before), after: money(bill.after) }),
-      ],
+      facts: [billGoes({ billTotal: bill })],
       mark: literal`data-cancel-fact`,
       button: html`<wt-button
         data-cancel-confirm

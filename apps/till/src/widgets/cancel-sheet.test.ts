@@ -583,6 +583,21 @@ it("Back from the stop returns to the answers, and a later answer is not shown t
   expect(events).toEqual([]);
 });
 
+it("Back from the stop returns to the reasons when it named a reason that needed no note", async () => {
+  const { el, events } = await mount();
+  await tap(el, answer("cancel.started_no_charge"));
+  await tap(el, '[data-reason="house"]');
+  await stopWith(el, bill);
+  expect(sheet(el).backLabel).toBe("House · 1 Croquetas");
+  backButton(el).click();
+  await settle(el);
+  expect(root(el).querySelector("[data-cancel-confirm]")).toBeNull();
+  expect(sheet(el).heading).toBe(t("cancel.why"));
+  expect(labels(el)).toContain("House");
+  expect(sheet(el).backLabel).toBe(`${t("cancel.started_no_charge")} · 1 Croquetas`);
+  expect(events).toEqual([]);
+});
+
 it("Back from the stop returns to a few words when the reason needed a note", async () => {
   const { el, events } = await mount();
   await tap(el, answer("cancel.started_no_charge"));

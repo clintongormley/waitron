@@ -19,6 +19,7 @@ import { openSentDetails } from "../test/open-sent-row.js";
 import type { CancellationRead } from "./api/line-cancel-types.js";
 import type { AdjustmentReason } from "./api/payments-api.js";
 import { codeMessage } from "./i18n/codes.js";
+import { t } from "./i18n/t.js";
 import type { CancelItemDetail } from "./screens/item-cancellation.js";
 import { adjustmentStubs, cancellationStubs, cancelReason } from "./widgets/test-helpers.js";
 import { row } from "./screens/till-table-order-screen.current-orders.test-helpers.js";
@@ -1390,6 +1391,19 @@ describe("a table's dish cancel the box says would close the bill", () => {
     await expect.poll(() => cancelSheet(el)).toBeNull();
   });
 
+  it("says the request was unsuccessful, with no stop, when the box's bill figures are not amounts", async () => {
+    const cancelItem = vi
+      .fn()
+      .mockRejectedValueOnce({ ...wouldClose, billTotal: { before: "unknown", after: "2.50" } });
+    const el = await tableWithSentWine({ getCancellation: vi.fn(unfiredReads()), cancelItem });
+    await openCancelSheet(el);
+    await tapInSheet(el, '[data-answer="cancel.off_bill"]');
+    await expect.poll(() => stepSheet(el).message).toBe("Request unsuccessful, please try again.");
+    expect(cancelSheet(el)!.stop).toBeNull();
+    expect(confirmButton(el)).toBeNull();
+    expect(cancelItem).toHaveBeenCalledTimes(1);
+  });
+
   it("sends once and shows no stop when the box takes the cancel", async () => {
     const cancelItem = vi.fn().mockResolvedValue({ revision: 2 });
     const el = await tableWithSentWine({ getCancellation: vi.fn(unfiredReads()), cancelItem });
@@ -1444,8 +1458,13 @@ describe("a table's dish cancel the box says would close the bill", () => {
     await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
     await tapInSheet(el, `[data-reason="${cancelReason.id}"]`);
     await expect.poll(() => stopFacts(el)).toEqual(["The bill goes from €8.50 to €2.50"]);
-    await userEvent.click(stepSheet(el).shadowRoot!.querySelector<HTMLElement>("[part='back']")!);
-    await flush(el);
+    const back = async () => {
+      await userEvent.click(stepSheet(el).shadowRoot!.querySelector<HTMLElement>("[part='back']")!);
+      await flush(el);
+    };
+    await back();
+    expect(stepSheet(el).heading).toBe(t("cancel.why"));
+    await back();
     await tapInSheet(el, '[data-answer="cancel.started_charge"]');
     await tapInSheet(el, "[data-no-reason]");
     await expect.poll(() => cancelItem.mock.calls.length).toBe(2);

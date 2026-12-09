@@ -17,7 +17,7 @@ import type {
 } from "../api/line-cancel-types.js";
 import type { TillSaleResult } from "../api/payments-api.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
-import { codeMessage } from "../i18n/codes.js";
+import { codeMessage, isMoney } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import {
   counterCancelAmounts,
@@ -53,9 +53,7 @@ export type CancelItemDetail = Pick<CancellingItem, "lineId" | "lineIds" | "prep
 function closingBill(error: unknown): CancelWouldClose["billTotal"] | null {
   const refused = error as Partial<CancelWouldClose> | undefined;
   const bill = refused?.billTotal;
-  return refused?.code === "bill.cancel_would_close" &&
-    typeof bill?.before === "string" &&
-    typeof bill.after === "string"
+  return refused?.code === "bill.cancel_would_close" && isMoney(bill?.before) && isMoney(bill.after)
     ? { before: bill.before, after: bill.after }
     : null;
 }
