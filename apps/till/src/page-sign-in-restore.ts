@@ -60,7 +60,7 @@ export class PageSignInRestore {
     pageSignIn.save({ personId: person.personId, displayName: person.displayName, idleBy });
   }
 
-  /** Wire to `visibilitychange`: a page turns hidden before a reload or a phone discarding it. */
+  /** Wire to `visibilitychange`: a page turns hidden before a reload. */
   stamp(): void {
     if (document.visibilityState !== "hidden") return;
     const idleBy = this.#host.idleBy();
@@ -141,8 +141,7 @@ export class PageSignInRestore {
       this.#end();
       return null;
     }
-    if (idlePassed(note)) this.#host.show(undefined);
-    else this.#startStages(note.displayName);
+    this.#startStages(note.displayName);
     return note;
   }
 

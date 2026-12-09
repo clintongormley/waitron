@@ -379,8 +379,9 @@ describe("the idle sign-out across a reload", () => {
     expect(person.now()).toBeNull();
   });
 
-  it("a device whose idle sign-out was turned off since restores a note whose time has passed", async () => {
+  it("a device whose idle sign-out was turned off since restores a note whose time has passed, drawing no keypad", async () => {
     pageSignIn.save({ ...ANA, idleBy: Date.now() - 1 });
+    const lockScreens = watchLockScreens();
     const resume = vi.fn().mockResolvedValue(answer);
     const logout = vi.fn().mockResolvedValue(undefined);
     const { el } = await mountApp({
@@ -394,6 +395,7 @@ describe("the idle sign-out across a reload", () => {
     expect(resume).toHaveBeenCalledExactlyOnceWith("p1");
     expect(logout).not.toHaveBeenCalled();
     expect((el as unknown as { operatorName: string }).operatorName).toBe("Ana");
+    expect(lockScreens).not.toHaveBeenCalled();
   });
 
   it("a device whose idle sign-out was turned on since ends the box's session for a note with no time", async () => {
