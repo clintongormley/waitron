@@ -117,10 +117,9 @@ export async function readRefundAuthorizers(
 ): Promise<StaffMember[] | undefined> {
   const limit = limited(TABLE_REQUEST_LIMIT_MS);
   try {
-    return await api.listRefundAuthorizers({
-      signal: limit.signal,
-      ...(permission === undefined ? {} : { permission }),
-    });
+    return await (permission === undefined
+      ? api.listRefundAuthorizers({ signal: limit.signal })
+      : api.listApprovers(permission, { signal: limit.signal }));
   } catch {
     return undefined;
   } finally {

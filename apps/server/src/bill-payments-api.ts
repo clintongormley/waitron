@@ -769,16 +769,12 @@ export function mountBillPaymentsApi(
     }),
   );
 
-  // Like the drawer's list: any operator may see who could approve their refund. A refund needs
-  // whichever of the two the one refund rule names; unnamed, `sale.refund`.
+  // Like the drawer's list: any operator may see who could approve their refund.
   app.get("/api/refund-authorizers", (c) =>
     run(c, log, async () => {
       await requireSession(deps, c);
-      const permission = c.req.query("permission") ?? "sale.refund";
-      if (permission !== "sale.refund" && permission !== "payment.take")
-        throw invalid("permission");
       return c.json(
-        await withTransaction(deps.db, (tx) => listActivePersonsWithPermission(tx, permission)),
+        await withTransaction(deps.db, (tx) => listActivePersonsWithPermission(tx, "sale.refund")),
       );
     }),
   );

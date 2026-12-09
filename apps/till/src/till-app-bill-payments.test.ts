@@ -8183,7 +8183,7 @@ describe("till-app: giving back a bill payment", () => {
     const { el } = await mountApp({
       getPartyBills: vi.fn().mockResolvedValue([partly]),
       getBillBalance: vi.fn().mockResolvedValue(holding(payment)),
-      listRefundAuthorizers: vi.fn().mockResolvedValue(manager),
+      listApprovers: vi.fn().mockResolvedValue(manager),
       ...refundReasons(),
       ...overrides,
     });
@@ -8318,7 +8318,7 @@ describe("till-app: giving back a bill payment", () => {
         },
       },
     ]);
-    expect(api.listRefundAuthorizers).not.toHaveBeenCalled();
+    expect(api.listApprovers).not.toHaveBeenCalled();
     expect(approval(el)).toBeNull();
     expect(refundDialog(el)).toBeNull();
     expect(text(inDialog(el, "[data-pay-refunded]"))).toBe(
@@ -8332,7 +8332,7 @@ describe("till-app: giving back a bill payment", () => {
     const card = { ...readerCard, id: "card", createdAt: "2026-09-30T20:08:00.000Z" };
     const withPin = vi.fn().mockResolvedValue(givenBack(newestCash, refundOf()));
     const { el } = await mountApp({
-      listRefundAuthorizers: vi.fn().mockResolvedValue(manager),
+      listApprovers: vi.fn().mockResolvedValue(manager),
       refundBillPayment: needsApproval(withPin),
       getPartyBills: vi
         .fn()
@@ -8930,7 +8930,7 @@ describe("till-app: giving back a bill payment", () => {
       cashPaid,
     );
 
-    expect(api.listRefundAuthorizers).toHaveBeenCalledOnce();
+    expect(api.listApprovers).toHaveBeenCalledOnce();
     expect(approval(el)!.authorizers).toEqual(manager);
     const readsBefore = getTabLines.mock.calls.length;
     await pinPad(el, "1234");
@@ -8986,7 +8986,7 @@ describe("till-app: giving back a bill payment", () => {
     const refundBillPayment = vi.fn();
     const { el } = await mountApp({
       getPartyBills: vi.fn().mockResolvedValue([partly]),
-      listRefundAuthorizers: vi.fn().mockResolvedValue(manager),
+      listApprovers: vi.fn().mockResolvedValue(manager),
       ...refundReasons(),
       getBillBalance: vi.fn().mockResolvedValue({
         ...holding(keyedCard),
@@ -9031,7 +9031,7 @@ describe("till-app: giving back a bill payment", () => {
     const { el } = await mountApp({
       getPartyBills: vi.fn().mockResolvedValue([partly]),
       getBillBalance: vi.fn().mockResolvedValue(holding(keyedCard)),
-      listRefundAuthorizers: vi.fn().mockResolvedValue(manager),
+      listApprovers: vi.fn().mockResolvedValue(manager),
       ...refundReasons(),
       getTill: vi
         .fn()
@@ -9089,7 +9089,7 @@ describe("till-app: giving back a bill payment", () => {
       const { el } = await mountApp({
         getPartyBills: vi.fn().mockResolvedValue([partly]),
         getBillBalance: vi.fn().mockResolvedValue(holding(payment)),
-        listRefundAuthorizers: vi.fn().mockResolvedValue(manager),
+        listApprovers: vi.fn().mockResolvedValue(manager),
         ...refundReasons(),
         getTill: vi
           .fn()
@@ -9111,7 +9111,7 @@ describe("till-app: giving back a bill payment", () => {
         .mockResolvedValue(givenBack(card, refundOf({ method: "cash" })));
       const el = await askAs(supervisor, card, refundBillPayment, true);
       expect(approval(el)).toBeNull();
-      expect(api.listRefundAuthorizers).not.toHaveBeenCalled();
+      expect(api.listApprovers).not.toHaveBeenCalled();
       expect(refunds()).toHaveLength(1);
       expect(refunds()[0]!.request).toMatchObject({ cashInstead: true });
       expect(refunds()[0]!.request).not.toHaveProperty("override");
@@ -9142,7 +9142,7 @@ describe("till-app: giving back a bill payment", () => {
             payments: [payment],
           }),
         ),
-        listRefundAuthorizers: vi.fn().mockResolvedValue(manager),
+        listApprovers: vi.fn().mockResolvedValue(manager),
         refundBillPayment,
       });
       const order = await openTable(el, ["sale.refund"]);
@@ -9153,17 +9153,13 @@ describe("till-app: giving back a bill payment", () => {
       inRefund(el, "[data-refund-continue]")!.click();
       await expect.poll(() => approval(el)).not.toBeNull();
       expect(refundBillPayment).not.toHaveBeenCalled();
-      expect(api.listRefundAuthorizers).toHaveBeenCalledWith(
-        expect.objectContaining({ permission: "payment.take" }),
-      );
+      expect(api.listApprovers).toHaveBeenCalledWith("payment.take", expect.anything());
     });
 
     it("staff giving cash back for a card payment are offered holders of sale.refund to approve", async () => {
       const el = await askAs(["payment.take"], card, vi.fn(), true);
       expect(approval(el)).not.toBeNull();
-      expect(api.listRefundAuthorizers).toHaveBeenCalledWith(
-        expect.objectContaining({ permission: "sale.refund" }),
-      );
+      expect(api.listApprovers).toHaveBeenCalledWith("sale.refund", expect.anything());
     });
 
     it("offers the holders of the right a refusal names, when the box named none ahead", async () => {
@@ -9177,9 +9173,7 @@ describe("till-app: giving back a bill payment", () => {
         unnamed,
       );
       await expect.poll(() => approval(el)).not.toBeNull();
-      expect(api.listRefundAuthorizers).toHaveBeenCalledWith(
-        expect.objectContaining({ permission: "payment.take" }),
-      );
+      expect(api.listApprovers).toHaveBeenCalledWith("payment.take", expect.anything());
     });
 
     it("staff refunding a card payment in full to the card see no PIN step", async () => {
@@ -9215,7 +9209,7 @@ describe("till-app: giving back a bill payment", () => {
     const el = await askRefund({ refundBillPayment }, keyedCard);
 
     expect(approval(el)).toBeNull();
-    expect(api.listRefundAuthorizers).not.toHaveBeenCalled();
+    expect(api.listApprovers).not.toHaveBeenCalled();
     expect(refundBillPayment).not.toHaveBeenCalled();
     expect(text(inRefund(el, "[data-refund-terminal]"))).toBe(
       t("bill_refund.terminal").replace("{amount}", money("50.00")),
@@ -9239,7 +9233,7 @@ describe("till-app: giving back a bill payment", () => {
         },
       },
     ]);
-    expect(api.listRefundAuthorizers).toHaveBeenCalledOnce();
+    expect(api.listApprovers).toHaveBeenCalledOnce();
     expect(refundDialog(el)).toBeNull();
     expect(text(inDialog(el, "[data-pay-refunded]"))).toBe(
       t("bill_refund.done_terminal").replace("{amount}", money("50.00")),
@@ -9433,7 +9427,7 @@ describe("till-app: giving back a bill payment", () => {
     const el = await askRefund(
       {
         refundBillPayment: needsApproval(vi.fn()),
-        listRefundAuthorizers: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+        listApprovers: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
       },
       cashPaid,
     );
@@ -9447,21 +9441,21 @@ describe("till-app: giving back a bill payment", () => {
     const refundBillPayment = vi.fn(
       () => new Promise<BillRefundResult>((_resolve, reject) => (refuse = reject)),
     );
-    const listRefundAuthorizers = vi.fn(
-      (options?: { signal?: AbortSignal }) =>
+    const listApprovers = vi.fn(
+      (_permission: unknown, options?: { signal?: AbortSignal }) =>
         new Promise((_resolve, reject) =>
           options?.signal?.addEventListener("abort", () =>
             reject(new DOMException("aborted", "AbortError")),
           ),
         ),
     );
-    const el = await askRefund({ refundBillPayment, listRefundAuthorizers }, cashPaid);
+    const el = await askRefund({ refundBillPayment, listApprovers }, cashPaid);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       refuse(notPermitted);
       await vi.advanceTimersByTimeAsync(TABLE_REQUEST_LIMIT_MS - 1);
       await el.updateComplete;
-      expect(listRefundAuthorizers).toHaveBeenCalledOnce();
+      expect(listApprovers).toHaveBeenCalledOnce();
       expect(refundDialog(el)!.busy).toBe(true);
 
       await vi.advanceTimersByTimeAsync(1);
@@ -9643,19 +9637,19 @@ describe("till-app: giving back a bill payment", () => {
 
   it("asks once who can approve for two presses, and sends once for two approvals", async () => {
     let approvers: (list: typeof manager) => void = () => {};
-    const listRefundAuthorizers = vi.fn(
+    const listApprovers = vi.fn(
       () => new Promise<typeof manager>((resolve) => (approvers = resolve)),
     );
     let refunded: (result: BillRefundResult) => void = () => {};
     const withPin = vi.fn(() => new Promise<BillRefundResult>((resolve) => (refunded = resolve)));
     const refundBillPayment = vi.fn(needsApproval(withPin));
-    const el = await askRefund({ listRefundAuthorizers, refundBillPayment }, cashPaid);
+    const el = await askRefund({ listApprovers, refundBillPayment }, cashPaid);
     const ask = { appliedAmount: "50.00", tipAmount: "0.00", reason: "Charged twice" };
     emit(refundDialog(el)!, "bill-refund-continue", ask);
     approvers(manager);
     await flush(el);
     expect(refundBillPayment).toHaveBeenCalledOnce();
-    expect(listRefundAuthorizers).toHaveBeenCalledOnce();
+    expect(listApprovers).toHaveBeenCalledOnce();
 
     const approve = () => emit(approval(el)!, "override-confirm", { personId: "m-1", pin: "1234" });
     approve();
@@ -9695,7 +9689,7 @@ describe("till-app: giving back a bill payment", () => {
           ? {
               getBillBalance,
               refundBillPayment: needsApproval(vi.fn()),
-              listRefundAuthorizers: vi.fn(later),
+              listApprovers: vi.fn(later),
             }
           : { getBillBalance, refundBillPayment: needsApproval(vi.fn(later)) },
         cashPaid,
@@ -9819,7 +9813,7 @@ describe("till-app: giving back a bill payment", () => {
     refuse(notPermitted);
     await flush(el);
 
-    expect(api.listRefundAuthorizers).not.toHaveBeenCalled();
+    expect(api.listApprovers).not.toHaveBeenCalled();
     expect(approval(el)).toBeNull();
     expect(refundDialog(el)).toBeNull();
   });
@@ -9932,7 +9926,7 @@ describe("till-app: giving back a bill payment", () => {
     api = stubApi({
       getPartyBills: vi.fn().mockResolvedValue([partly]),
       getBillBalance: vi.fn().mockResolvedValue(holding(cashPaid)),
-      listRefundAuthorizers: vi.fn().mockResolvedValue(manager),
+      listApprovers: vi.fn().mockResolvedValue(manager),
       ...refundReasons(),
       refundBillPayment: vi.fn(() => new Promise(() => {})),
     });

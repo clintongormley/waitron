@@ -556,15 +556,11 @@ export class PaymentsApi extends KitchenApi {
   printPaymentSlip(orderId: string, paymentId: string): Promise<{ slip: "queued" | "reader" }> {
     return this.#request(`/api/working-orders/${orderId}/payment-slip`, "POST", { paymentId });
   }
-  /** Who may approve a bill refund → `GET /api/refund-authorizers`: the active holders of
-   * `permission`, by default `sale.refund`, by id and name. */
-  listRefundAuthorizers(
-    options: ReadOptions & { permission?: "payment.take" | "sale.refund" } = {},
-  ): Promise<StaffMember[]> {
+  /** Who may approve a bill refund → `GET /api/refund-authorizers`: the active holders of the refund
+   * permission, by id and name. */
+  listRefundAuthorizers(options: ReadOptions = {}): Promise<StaffMember[]> {
     return this.#request<StaffMember[]>(
-      options.permission === undefined
-        ? "/api/refund-authorizers"
-        : `/api/refund-authorizers?permission=${options.permission}`,
+      "/api/refund-authorizers",
       "GET",
       undefined,
       options.signal,

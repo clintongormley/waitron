@@ -942,17 +942,6 @@ describe("TillApi", () => {
     expect(r).toEqual(roster);
   });
 
-  it("listRefundAuthorizers asks for the holders of the right the refund needs", async () => {
-    const fetchStub = vi.fn().mockResolvedValue(jsonResponse([]));
-
-    await new TillApi("", fetchStub).listRefundAuthorizers({ permission: "payment.take" });
-
-    expect(fetchStub).toHaveBeenCalledWith(
-      "/api/refund-authorizers?permission=payment.take",
-      expect.objectContaining({ method: "GET", credentials: "include" }),
-    );
-  });
-
   it("listDefaultZoneOffers carries each offer's allergens and menu identity", async () => {
     const offerFields = {
       grossPrice: null,
