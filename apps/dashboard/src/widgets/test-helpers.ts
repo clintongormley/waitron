@@ -584,6 +584,17 @@ export function computedColour(root: ShadowRoot, value: string): string {
   return colour;
 }
 
+/** The width in pixels `value` (a CSS length, `var(...)` included) computes to inside `root`. */
+export function computedLength(root: ShadowRoot | HTMLElement, value: string): number {
+  const probe = document.createElement("span");
+  probe.style.display = "block";
+  probe.style.width = value;
+  root.append(probe);
+  const width = probe.getBoundingClientRect().width;
+  probe.remove();
+  return width;
+}
+
 export function paletteFill(root: ShadowRoot, colour: string): string {
   return computedColour(root, `var(--wt-color-palette-${colour})`);
 }

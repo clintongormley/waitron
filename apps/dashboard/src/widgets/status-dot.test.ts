@@ -2,21 +2,11 @@ import { html } from "lit";
 import { afterEach, describe, expect, it } from "vitest";
 import type { WtDataTable } from "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-data-table.js";
-import { cleanupWidgets, computedColour, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, computedColour, computedLength, mountWidget } from "./test-helpers.js";
 import type { StatusDot } from "./status-dot.js";
 import "./status-dot.js";
 
 afterEach(cleanupWidgets);
-
-function computedLength(root: ShadowRoot | HTMLElement, value: string): number {
-  const probe = document.createElement("span");
-  probe.style.display = "block";
-  probe.style.width = value;
-  root.append(probe);
-  const width = probe.getBoundingClientRect().width;
-  probe.remove();
-  return width;
-}
 
 async function mountDot(tone: StatusDot["tone"]) {
   const { el, host } = await mountWidget<StatusDot>("dashboard-status-dot", { tone });
