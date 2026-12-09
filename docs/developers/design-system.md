@@ -1813,11 +1813,12 @@ so the `trailing` text ends at the same edge on every row; a list without it dra
 A pick-several field shows it closed while exactly one option is picked, or while none is and
 `show-empty-option` shows the empty option. A search matches the `trailing` text as well as the
 option's text, listing, within its group, an option whose text alone matches before one that
-needs its `trailing`. Where a row or the closed field is too narrow for both, the option's text and
-its `trailing` text each get at least half the width beside the gap, or all they need if less. On
-the closed field each stays on one line and is cut with an ellipsis, though `trailing` text less than
-a pixel too long for its share takes that pixel from the space before the arrow and is drawn whole.
-In an open row both wrap, the `trailing` text's lines ending at the row's shared edge; where its share
+needs its `trailing`. Where the closed field is too narrow for both on one line, the name is cut
+with an ellipsis first, down to its first word (or first six characters, where that word is longer)
+and an ellipsis; narrower still, the `trailing` text moves to a line of its own under the name, and
+either line is cut with an ellipsis only if it still does not fit. Where an open row is too narrow
+for both, the option's text and its `trailing` text each get at least half the width beside the
+gap, or all they need if less. In an open row both wrap, the `trailing` text's lines ending at the row's shared edge; where its share
 would break one of its words, each part gets at least its longest word instead, so the name wraps
 between its words first, unless the two longest words do not fit side by side. An open list
 grows past its field to fit its longest row, up to the window's width less 8 px a side, so only a row

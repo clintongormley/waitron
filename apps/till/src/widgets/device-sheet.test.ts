@@ -210,6 +210,27 @@ describe("till-device-sheet", () => {
     ]);
   });
 
+  it("draws a saved switched-off printer that is no longer listed with its paper and state", async () => {
+    const backBar = equipmentItem("p7", "Back bar", { kind: "receipt", available: false });
+    const base = equipment();
+    const { el } = await mountSheet({
+      equipment: {
+        roles: base.roles.map((role) =>
+          role.role === "payment_slip" ? roleOf("payment_slip", backBar, [BAR, TERRACE]) : role,
+        ),
+      },
+    });
+    await open(el);
+    const slip = box(el, "paymentSlipPrinterId");
+    expect(slip.value).toBe("p7");
+    expect(slip.options[0]).toEqual({
+      value: "p7",
+      fixed: true,
+      label: "Back bar",
+      trailing: "receipt paper · switched off",
+    });
+  });
+
   it("keeps the upright camera gap and lets Done scroll into the sideways panel", async () => {
     film();
     const viewport = { width: window.innerWidth, height: window.innerHeight };

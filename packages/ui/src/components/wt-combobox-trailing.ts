@@ -21,7 +21,6 @@ export const trailingStyles = css`
 
   /* Both tracks grow equally until each holds its text on one line, so each part gets at least half
      the width beside the gap, or all it needs if less; the name's track takes any width left over. */
-  .value-line,
   .option-line {
     display: grid;
     grid-template-columns: minmax(0, auto) minmax(0, max-content);
@@ -29,16 +28,6 @@ export const trailingStyles = css`
     gap: var(--wt-space-4);
     flex: 1;
     min-width: 0;
-  }
-
-  /* The width lets text less than a pixel too long for its track take that pixel from the space
-     before the arrow and be drawn whole; max-content keeps text that fits where it was. */
-  .value-line .option-trailing {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    text-wrap: nowrap;
-    width: calc(100% - var(--wt-space-1) + 1px);
-    max-width: max-content;
   }
 
   .option-line .option-trailing {

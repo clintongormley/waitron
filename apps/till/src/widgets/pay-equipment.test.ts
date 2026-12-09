@@ -246,6 +246,22 @@ describe("till-pay-equipment", () => {
       expect(printer.options.map((each) => each.label)).toEqual(["Barra", "Terraza"]);
     });
 
+    it("a printer it prints on that is no longer listed reads its plain name, then its paper", async () => {
+      const back = item("p5", "Barra de atrás", { kind: "receipt" });
+      const el = await mount({
+        open: true,
+        equipment: equipment(byDefault(back, [BAR_PRINTER, TERRACE_PRINTER])),
+      });
+      const printer = box(el, "receiptPrinterId")!;
+      expect(printer.value).toBe("p5");
+      expect(printer.options[0]).toEqual({
+        value: "p5",
+        fixed: true,
+        label: "Barra de atrás",
+        trailing: "papel de ticket",
+      });
+    });
+
     it("a printer another device holds reads its plain name, then its paper and busy, and still asks who has it", async () => {
       const portable = item("p3", "Portátil", {
         kind: "receipt",

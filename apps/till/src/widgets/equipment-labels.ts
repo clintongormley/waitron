@@ -39,6 +39,17 @@ export function equipmentOption(role: EquipmentRole, item: EquipmentItem): Combo
 }
 
 /** "None" for a role; some languages give printers and other equipment different words. */
+/** The choice a role holds that its list no longer offers, drawn as the list would draw it. */
+export function savedChoiceOption(
+  role: RoleEquipment | undefined,
+  shown: { id: string; name: string },
+): ComboboxOption {
+  const item = [role?.chosen, role?.default].find((each) => each?.id === shown.id);
+  const printer =
+    item && role && role.role !== "card_terminal" ? equipmentOption(role.role, item) : null;
+  return { value: shown.id, label: shown.name, ...printer, fixed: true };
+}
+
 export function noneFor(role: EquipmentRole): string {
   const printer = role === "receipt" || role === "payment_slip" || role === "invoice";
   return t(printer ? "equipment.none_printer" : "equipment.none");

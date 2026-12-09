@@ -584,6 +584,19 @@ describe("till-equipment-dialog", () => {
     });
   });
 
+  it("in Spanish, the sentence above a switched-off printer is feminine and above a switched-off reader masculine", async () => {
+    setLocale("es-ES");
+    const el = await mountDialog({
+      equipment: equipment({
+        receipt: onItem("receipt", { ...P2, kind: "receipt" as const, available: false }, [P1], P1),
+        card_terminal: onItem("card_terminal", { ...R2, available: false }, [R1], R1),
+      }),
+    });
+
+    expect(contextText(el, "receipt")).toBe("Bar printer está desactivada");
+    expect(contextText(el, "card_terminal")).toBe("Reader two está desactivado");
+  });
+
   it("a switched-off chosen reader stays shown as chosen, its row still a sentence with no paper", async () => {
     const off = { ...R2, available: false };
     const el = await mountDialog({

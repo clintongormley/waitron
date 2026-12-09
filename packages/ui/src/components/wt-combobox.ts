@@ -13,6 +13,7 @@ import { CHEVRON_DOWN_PATH, CHECK_ICON_PATH } from "./wt-icon.js";
 import { PickedValues, pickedValuesStyles } from "./wt-combobox-picked-values.js";
 import { searchOptions } from "./wt-combobox-search.js";
 import { keepWordsWhole, tick, trailingStyles, widthOption } from "./wt-combobox-trailing.js";
+import { valueLine, valueLineStyles } from "./wt-combobox-value-line.js";
 import {
   cutThroughRow,
   dismissPickerPopup,
@@ -457,6 +458,7 @@ export class WtCombobox extends LitElement {
       }
     `,
     trailingStyles,
+    valueLineStyles,
     boxedFieldStyles,
   ];
 
@@ -1321,7 +1323,7 @@ export class WtCombobox extends LitElement {
               : nothing
           }
           ${this.renderIcon(this.chosenOption, false, `${this.valueId}-icon`)}
-          ${trailing ? html`<span class="value-line">${value}<span id=${`${this.valueId}-trailing`} class="option-trailing">${trailing}</span></span>` : value}
+          ${trailing ? valueLine(value, shownText, trailing, `${this.valueId}-trailing`) : value}
           ${picked?.widths ?? nothing}
           ${guard([this.reservedTexts], () =>
             this.reservedTexts.map(({ text, trailing: detail }) => widthOption(text, detail)),

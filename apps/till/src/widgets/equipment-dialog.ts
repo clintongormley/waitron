@@ -454,7 +454,14 @@ export class TillEquipmentDialog extends LitElement {
     const reader = this.#unheldDefaultReader(equipment);
     const named = equipment.resolved ?? reader;
     if (named !== null && !named.available)
-      return fill(t("equipment.switched_off"), { item: named.name });
+      return fill(
+        t(
+          equipment.role === "card_terminal"
+            ? "equipment.switched_off"
+            : "equipment.printer_switched_off",
+        ),
+        { item: named.name },
+      );
     if (reader !== null)
       return reader.busy
         ? fill(t("equipment.option_busy"), { item: reader.name })
