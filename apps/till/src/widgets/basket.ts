@@ -10,6 +10,7 @@ import "./order-kitchen-note.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { counterBasketRows, counterRoundHeading } from "./counter-basket-rows.js";
+import { discountedRowControl } from "./basket-discount-focus.js";
 import type { SaveKitchenNoteDetail } from "./order-kitchen-note.js";
 import { billNoteMenu } from "./bill-note-menu.js";
 import { renderBasketDishRow } from "./basket-dish-row.js";
@@ -166,6 +167,11 @@ export class TillBasket extends LitElement {
   compControl(lineIds: readonly string[]): HTMLElement | null {
     const selector = lineIds.map((id) => `[data-comp-dish~="${CSS.escape(id)}"]`).join(",");
     return selector === "" ? null : this.renderRoot.querySelector<HTMLElement>(selector);
+  }
+
+  /** Where focus goes once Discount… is gone from the row holding any of `lineIds`. */
+  discountedControl(lineIds: readonly string[]): Promise<HTMLElement | null> {
+    return discountedRowControl(this.renderRoot, this.store, lineIds);
   }
 
   #cancelling(line: OrderLine): boolean {

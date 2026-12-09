@@ -42,6 +42,11 @@ import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-ove
 import { partyTitle } from "../widgets/table-targets.js";
 import type { AdjustDetail } from "./till-table-order-screen.js";
 
+function nothingFocused(): boolean {
+  const active = deepActiveElement();
+  return active === null || active === document.body || !active.isConnected;
+}
+
 interface TillAdjustmentsHost {
   readonly api: TillApi;
   readonly operatorSession: number;
@@ -190,18 +195,22 @@ export class TillAdjustments {
   }
 
   /** Once the basket shows the Counter's order as it now is, focus goes to the Discount… of what
-   * `open` discounted while it is drawn; otherwise to the first control outward from the page.
-   * Focus the person has meanwhile put on a control stays there. */
+   * `open` discounted while it is drawn; otherwise to the Remove of the discount drawn under it, or
+   * its row; otherwise to the first control outward from the page. Focus the person has meanwhile
+   * put on a control stays there. */
   async #returnCounterFocus(open: Adjusting): Promise<void> {
     await this.host.updateComplete;
     const screen = this.host.root.querySelector("till-counter-screen");
     await screen?.updateComplete;
     const basket = screen?.shadowRoot?.querySelector("till-basket");
     await basket?.updateComplete;
-    if (this.host.adjusting !== null) return;
-    const active = deepActiveElement();
-    if (active !== null && active !== document.body && active.isConnected) return;
-    const control = basket?.compControl(counterDiscounted(open)) ?? null;
+    if (this.host.adjusting !== null || !nothingFocused()) return;
+    const ids = counterDiscounted(open);
+    let control = basket?.compControl(ids) ?? null;
+    if (control === null && ids.length > 0) {
+      control = (await basket?.discountedControl(ids)) ?? null;
+      if (this.host.adjusting !== null || !nothingFocused()) return;
+    }
     if (control === null || !takesFocus(control)) focusOutward(this.host.root);
   }
 

@@ -5265,6 +5265,47 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
     await expect.poll(() => basket(el).shadowRoot!.activeElement).toBe(drawnAgain);
   });
 
+  it("puts focus on the Remove of the Free a one-tap Free added under the dish, whose Discount… is gone", async () => {
+    const free: PendingDiscountView = {
+      id: "d-free",
+      lines: [{ lineId: "l-1", takes: "6.00" }],
+      target: { kind: "line", lineId: "l-1" },
+      action: "comp",
+      percentBp: null,
+      amount: null,
+      takes: "6.00",
+      holds: "yes",
+      origin: "given",
+      reasonName: "On the house",
+    };
+    const { el } = await opened('[data-comp-line="0"]', {
+      listWorkingOrders: vi.fn().mockResolvedValue([parkedCounterRow]),
+      getBillBalance: vi.fn().mockResolvedValue(taken("0.00", "8.50")),
+      previewAdjustment: vi.fn().mockResolvedValue(
+        preview({
+          reduction: "6.00",
+          nominalValue: "6.00",
+          billTotal: { before: "8.50", after: "2.50" },
+        }),
+      ),
+      retrieveWorkingOrder: vi
+        .fn()
+        .mockResolvedValueOnce(heldOrder(4))
+        .mockResolvedValue({ ...heldOrder(5), discounts: [free] }),
+    });
+    await tapSheet(el, '[data-reason="r-house"]');
+    await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
+    await flush(el, 8);
+    expect(sheet(el)).toBeNull();
+    expect(inBasket(el, '[data-comp-dish~="l-1"]')).toBeNull();
+    const remove = () =>
+      [...basket(el).shadowRoot!.querySelectorAll("till-bill-discount-row")]
+        .map((row) => row.shadowRoot!.querySelector('[data-discount-remove="d-free"]'))
+        .find((control) => control !== null) ?? null;
+    await expect.poll(remove).not.toBeNull();
+    await expect.poll(() => holds(remove()!, focused())).toBe(true);
+  });
+
   it("puts focus on the same dish's Discount… when a row above it is gone after the discount", async () => {
     const bread = {
       workingOrderLineId: "l-0",

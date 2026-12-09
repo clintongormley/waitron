@@ -335,3 +335,28 @@ it("offers no Counter row's extra its own discounts make free on every portion i
   expect(await offered([comp("d-1", "bacon-1"), comp("d-2", "bacon-2")])).toEqual([1, 0, [[]]]);
   expect(await offered([comp("d-1", "bacon-1")])).toEqual([1, 0, [[["bacon-1", "bacon-2"]]]]);
 });
+
+it("finds, for a Counter row whose Discount… is gone, the Remove of the last discount given on it, else the row's own button", async () => {
+  const props = { counterTicket: true, compactRows: true };
+  const comp = (id: string, lineId: string) =>
+    onLine(id, lineId, { action: "comp", amount: null, lines: [{ lineId, takes: "1.50" }] });
+  const share = onLine("d-share", "burger-1", { origin: "bill_share" });
+  const given = [comp("d-1", "burger-1"), comp("d-2", "burger-2"), comp("d-3", "bacon-2"), share];
+  const { el } = await basketWith(given, undefined, { props, lines: unsent });
+  const removeOf = (control: HTMLElement | null) => control?.getAttribute("data-discount-remove");
+
+  expect(removeOf(await el.discountedControl(["burger-1", "burger-2"]))).toBe("d-2");
+  expect(removeOf(await el.discountedControl(["burger-1"]))).toBe("d-1");
+  expect(await el.discountedControl(["nothing"])).toBeNull();
+
+  const { el: plain } = await basketWith([share], undefined, { props, lines: unsent });
+  expect(await plain.discountedControl(["burger-2"])).toBe(
+    plain.shadowRoot!.querySelector('[data-draft-row="0"]'),
+  );
+
+  el.discounts = { ...el.discounts!, readOnly: true };
+  await el.updateComplete;
+  expect(await el.discountedControl(["burger-1"])).toBe(
+    el.shadowRoot!.querySelector('[data-draft-row="0"]'),
+  );
+});
