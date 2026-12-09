@@ -392,15 +392,22 @@ describe("till-paid-screen", () => {
   );
 
   it.each([
-    ["offered", undefined],
-    ["sent", "queued"],
+    ["en", "offered", undefined],
+    ["en", "sent", "queued"],
+    ["es", "offered", undefined],
+    ["es", "sent", "queued"],
   ] as const)(
-    "on a landscape phone, draws the %s slip's text about 30 px under the receipt line's, its tap still 44 px and wholly below the receipt line",
-    async (_, state) => {
+    "on a landscape phone in %s, draws the %s slip's text about 30 px under the receipt line's, its tap still 44 px and wholly below the receipt line",
+    async (locale, _, state) => {
       await pageAt(844, 390);
       onTestFinished(resetPage);
-      const el = await mount({ payRest: "Pay the rest", slip: { print: () => {}, state } });
-      await measured();
+      setLocale(locale);
+      const el = await mount({
+        receiptLine: fill(t("paid.receipt_printed"), { printer: "Bar" }),
+        payRest: t("paid.another_amount"),
+        slip: { print: () => {}, state },
+      });
+      await inPhoneFont(el);
       const slip = root(el).querySelector<HTMLElement>(".slip wt-button, .slip-printed")!;
       const receipt = [...root(el).querySelectorAll("wt-amount-block [slot='breakdown'] div")].at(
         -1,
