@@ -8,6 +8,7 @@ import {
   printers,
   sales,
   type A4HoldCode,
+  type OutgoingMailFailureCode,
   type Transaction,
 } from "@waitron/db";
 import { MAX_DELIVERY_ATTEMPTS, PRINTER_DELETED } from "@waitron/printing";
@@ -20,6 +21,7 @@ import type { PageTestPages } from "./page-test-pages.js";
 export const invoiceDeliveryAttemptColumns = {
   ...getTableColumns(invoiceDeliveries),
   mailDueAt: outgoingMail.nextAttemptAt,
+  mailFailureCode: outgoingMail.failureCode,
   queueClaimedAt: sql<string | null>`case when ${invoiceDeliveries.medium} = 'email'
     then ${outgoingMail.claimedAt} else ${printJobs.claimedAt} end`,
   queuePrinterHold: printJobs.printerHold,
@@ -31,8 +33,15 @@ export const invoiceDeliveryMailJoin = and(
   eq(outgoingMail.dedupeKey, sql`'invoice:' || ${invoiceDeliveries.id}`),
 );
 
+/** Email refusals an unchanged resend meets again: neither the queue nor a person resends them. */
+export const RESEND_REFUSALS: ReadonlySet<OutgoingMailFailureCode> = new Set([
+  "mail.address_refused",
+  "mail.relay_allowance_exhausted",
+]);
+
 type InvoiceDeliveryAttemptRow = InvoiceDelivery & {
   mailDueAt?: string | null;
+  mailFailureCode?: OutgoingMailFailureCode | null;
   queueClaimedAt?: string | null;
   queuePrinterHold?: A4HoldCode | null;
   pagePrinterName?: string | null;
@@ -510,7 +519,8 @@ function deliveryStatus(
     ? null
     : (
           current.medium === "email"
-            ? emailAvailable
+            ? emailAvailable &&
+              !(latest?.mailFailureCode != null && RESEND_REFUSALS.has(latest.mailFailureCode))
             : current.medium === "a4"
               ? retryA4 !== undefined || printers.some((printer) => printer.kind === "a4")
               : receiptRetryable

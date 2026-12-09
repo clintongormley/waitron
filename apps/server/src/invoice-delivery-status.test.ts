@@ -789,6 +789,43 @@ describe("readInvoiceDeliveries", () => {
       });
     });
 
+    it.each([
+      ["mail.address_refused", null],
+      ["mail.relay_allowance_exhausted", null],
+      ["email.test_refused", { medium: "email" }],
+    ] as const)(
+      "after a %s refusal offers the email retry %j, keeping print and email",
+      async (failureCode, retryOriginal) => {
+        const v = await venue();
+        const saleId = await invoice(v.nodeId);
+        await pagePrinter();
+        const email = await attempt(v, saleId, "email", "failed");
+        await suite.db
+          .update(outgoingMail)
+          .set({ status: "rejected", failureCode })
+          .where(eq(outgoingMail.subjectId, email.id));
+
+        expect((await read(saleId))!.actions).toMatchObject({
+          retryOriginal,
+          print: { designation: "original" },
+          email: { designation: "original" },
+        });
+      },
+    );
+
+    it("offers a receipt retry after a refused address when the receipt can be resent", async () => {
+      const v = await venue();
+      const saleId = await invoice(v.nodeId);
+      await attempt(v, saleId, "receipt", "failed");
+      const email = await attempt(v, saleId, "email", "failed");
+      await suite.db
+        .update(outgoingMail)
+        .set({ status: "rejected", failureCode: "mail.address_refused" })
+        .where(eq(outgoingMail.subjectId, email.id));
+
+      expect((await read(saleId))!.actions.retryOriginal).toEqual({ medium: "receipt" });
+    });
+
     it("offers a receipt retry instead when the failed email cannot be sent again", async () => {
       const v = await venue();
       const saleId = await invoice(v.nodeId);
