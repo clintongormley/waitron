@@ -2,7 +2,8 @@
 
 From Dashboard Order details, a person who can see Invoices can open each document by its number,
 including in another tab. The existing preview opens over the Invoices list for the venue's issue
-date. A plain click follows the link in the current tab. This is the invoice example in
+date so Close leaves a list that includes the invoice, even if it is from an earlier month.
+A plain click follows the link in the current tab. This is the invoice example in
 [A1844 D1 and D2.6](../specs/2026-12-04-items-open-as-links-design.md), approved on 4 December 2026.
 
 **Current design.** Use Order details on main under DESIGN.md's “Screens with no approved drawing”
@@ -25,25 +26,28 @@ Design rule change: invoice numbers within Order details are inline links in the
 1. Start with the existing departed and part-credited case in `apps/server/src/orders-api.test.ts`.
    Assert separate stored sale IDs and issue days, including an issue time whose UTC and venue days
    differ. Reuse the credit-replacement case in `orders-list.test.ts` to assert the stored IDs of
-   all three reissue documents while preserving its number and customer assertions. Observe red
-   before a fix. In `orders-detail.ts`, keep the sale ID already selected for each invoice and
-   carry the ID and issue instant for the reissued invoice, its credit and the credit's replacement.
-   In `orders-api.ts`, map those issue instants to the venue calendar date using the request clock.
-   Retain `issuedAt` for the existing time display. Keep the Orders scope and preview authorization.
+   all three reissue documents. Extend the two detail assertions in `customer-change-reissue.test.ts`
+   for each variant's sale IDs. Keep the meaning, number and customer assertions. Observe red.
+   In `orders-detail.ts`, carry `{ number, saleId, issuedAt }` for each document, including the
+   nullable replacement. In `orders-api.ts`, project `{ number, saleId, issueDay }` with
+   `calendarDateKey` and the request clock. The reissued invoice keeps `customer`, and ordinary
+   entries keep their existing fields, including `issuedAt`. Keep Orders scope and preview authorization.
 2. In `apps/dashboard/src/api/orders-api.ts` carry each document's sale ID and issue day. Extend
    `widgets/order-detail-dialog.test.ts` so different numbers with slashes, including the reissue
    line, point to their own dated preview addresses. Keep its description and customer assertions.
    In `dashboard-app.test.ts`, mount an order with and without `invoice.inspect` to prove the shell
    passes the permission through `screens/orders-screen.ts`. In `widgets/order-detail-dialog.ts`,
-   use `/invoices/from/<day>/to/<day>/invoice/<saleId>` for each link. Substitute links into the
-   existing reissue translations as parts, following `menu-preview-changes.ts`. The wire values
-   stay text. Keep the numbers as plain text when the person lacks permission. Customer search,
+   render an inline link per document. Move the existing dated preview path into
+   `invoicePreviewAddress(from, to, saleId)` in `navigation.ts` and use it in both screens. Substitute
+   links into the reissue translations as parts, following `menu-preview-changes.ts`. Render
+   customer names as text and leave invoice numbers as text when permission is absent. Customer search,
    the Orders table and filing cases are separate follow-ups. Print and Download keep their paths.
-3. Run focused Orders server, Dashboard shell, Order details and Invoices preview checks and both
-   typechecks. Keep the unchanged menu, Till refresh and fiscal gates. In the demo use Enter and
-   middle-click on an old order's invoice. Check its issue day and Back to the order. Inspect
-   English and Spanish, light and dark, at 390 and 1440 pixels. Update the paired `table-service.md`
-   guides and backlog. Put screenshots in the PR and keep them outside Git.
+3. Run the three server files from step 1, the Dashboard shell, Order details and Invoices preview
+   checks, both typechecks and the unchanged menu, Till refresh and fiscal gates. In the demo use
+   Enter and middle-click on an older invoice. Check its issue day and Back to the order. Inspect
+   English and Spanish, light and dark, at 390 and 1440 pixels. Update both `table-service.md`
+   guides and record the inline-target precedent in `docs/developers/design-system.md` once cleared.
+   Name customer search and filing cases as still open in the backlog. Keep PR pictures outside Git.
 
-Estimate 85–135 production lines, 95–155 test lines and up to 12 guide and backlog lines. Two
+Estimate 90–140 production lines, 105–170 test lines and up to 15 guide and backlog lines. Two
 whole-branch review seats cover the Orders contract and the existing permission boundary.
