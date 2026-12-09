@@ -27,6 +27,7 @@ import {
   addDish,
   dialog,
   allergyView,
+  menu,
   party,
   table,
   till,
@@ -1399,6 +1400,112 @@ describe("A669 table orchestration", () => {
 
     release();
     await vi.waitFor(() => expect(four.sending).toBe(false));
+  });
+  /** Sends one of two dishes on a till whose first submit is refused for a menu change, with the
+   * retry's save and read waiting for `go`, or its save refused. */
+  async function sendAcrossMenuChange(retriedSave: "waits" | "refused") {
+    let version = "v1";
+    const held: { call: string; go: () => void }[] = [];
+    let saveRefused = false;
+    const retrying = () => version === "v2" && submit.mock.calls.length === 1 && !saveRefused;
+    const pause = (call: string) =>
+      retrying() ? new Promise<void>((go) => held.push({ call, go })) : Promise.resolve();
+    const sent = { release: () => {} };
+    const submit = vi.fn(async (...args: Parameters<typeof server.submitDraft>) => {
+      if (submit.mock.calls.length === 1) {
+        version = "v2";
+        throw { code: "menu.version_changed", status: 409, menus: [] };
+      }
+      await new Promise<void>((resolve) => (sent.release = resolve));
+      return server.submitDraft(...args);
+    });
+    const saveDraft = vi.fn(async (...args: Parameters<typeof server.saveDraft>) => {
+      if (retriedSave === "refused" && retrying()) {
+        saveRefused = true;
+        throw { code: "menu_period.not_running" };
+      }
+      await pause("save");
+      return server.saveDraft(...args);
+    });
+    const preview = vi.fn(async (_partyId: string, target: AllergySendTarget) => {
+      await pause("read");
+      const view = allergyView("none", target);
+      const revision = tableOrder(el)!.party!.revision;
+      return { ...view, snapshot: { ...view.snapshot, revision } };
+    });
+    const { el } = await mountApp({
+      submitDraft: submit,
+      saveDraft,
+      previewPartyAllergy: preview,
+      listZoneOffers: vi.fn(async () => menu(version)),
+    });
+    await openTable(el);
+    await addDish(el);
+    const store = draft(el);
+    const steak = store.lines[0]!.product;
+    store.addProduct(
+      {
+        ...steak,
+        id: "product-offer-flan",
+        productId: "product-offer-flan",
+        menuItemId: "offer-flan",
+        name: "Flan",
+      },
+      "1",
+    );
+    store.setLinePlaces([0, 1], { kind: "new", slot: 1 });
+    await flush(el);
+    const screen = tableOrder(el)!;
+    await pressTick(screen.shadowRoot!.querySelector<HTMLElement>("[data-draft-select]")!);
+    await userEvent.click(
+      screen.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="fire-selected"]')!,
+    );
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce());
+    const status = () => screen.shadowRoot!.querySelector("[data-round-sending]");
+    /** The next Send, on the same draft, shows its line once its order goes out. */
+    const sendRest = async () => {
+      expect(tableOrder(el)).toBe(screen);
+      const calls = submit.mock.calls.length;
+      await userEvent.click(
+        screen.shadowRoot!.querySelector<HTMLElement>(
+          '[data-draft-action="send-all"], [data-draft-action="fire-selected"]',
+        )!,
+      );
+      await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(calls + 1));
+      await flush(el);
+      expect(status()?.textContent?.trim()).toBe("Sending the order…");
+      sent.release();
+      await vi.waitFor(() => expect(store.sending).toBe(false));
+    };
+    return { el, store, submit, held, sent, status, sendRest };
+  }
+  it("after a Send refused for a menu change, shows no sending status while the retry saves or reads, and shows it once the retry and the next Send go out", async () => {
+    const { el, store, submit, held, sent, status, sendRest } = await sendAcrossMenuChange("waits");
+    for (const call of ["save", "read"]) {
+      await vi.waitFor(() => expect(held.map((each) => each.call)).toEqual([call]));
+      await flush(el, 6);
+      expect(store.sending).toBe(true);
+      expect(status()).toBeNull();
+      held.shift()!.go();
+    }
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
+    await flush(el);
+    expect(status()?.textContent?.trim()).toBe("Sending the order…");
+    sent.release();
+    await vi.waitFor(() => expect(store.sending).toBe(false));
+    expect(status()).toBeNull();
+    expect(store.lineCount).toBe(1);
+
+    await sendRest();
+  });
+  it("after a Send refused for a menu change whose retried save is refused, the next Send shows its sending status", async () => {
+    const { store, submit, held, sendRest } = await sendAcrossMenuChange("refused");
+    await vi.waitFor(() => expect(store.sending).toBe(false));
+    expect(submit).toHaveBeenCalledOnce();
+    expect(held).toEqual([]);
+    expect(store.lineCount).toBe(2);
+
+    await sendRest();
   });
   it("cancels without sending or dropping the draft", async () => {
     const { el } = await mountApp();
