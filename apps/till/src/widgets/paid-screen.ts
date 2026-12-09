@@ -192,6 +192,13 @@ export class TillPaidScreen extends LitElement {
           padding-block-end: var(--slip-tap-below);
         }
 
+        /* What is still owed follows in the result's column: the tap's room below the text hangs
+           over the list's top rather than pushing its first row under the foot, and takes the tap
+           there because the sticky result paints above the list. */
+        :host([data-items-paid]) :is(.slip, .slip-printed) {
+          margin-block-end: calc(-1 * var(--slip-tap-below));
+        }
+
         :host([data-items-paid]) slot:not([name])::slotted(.items-paid-remaining) {
           margin-block-start: 0;
         }

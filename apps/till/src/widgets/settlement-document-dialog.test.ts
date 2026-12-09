@@ -1,11 +1,14 @@
 import { INVOICE_SCREEN } from "../../test/invoice-screen.js";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
+  loadPhoneFont,
   measured,
   mountWidget,
   pageAt,
+  PHONE_FONT,
+  placeGlyphsFractionally,
   resetPage,
   segmentedButton,
   tokenColour,
@@ -1414,64 +1417,168 @@ function textBox(node: Node) {
   return range.getBoundingClientRect();
 }
 
-it.each(["offered", "sent"] as const)(
-  "on a phone on its side, Items Paid keeps the %s slip a 44 px tap under the receipt line and its first still-owed dish's name whole above the foot",
-  async (state) => {
-    await pageAt(844, 390);
-    try {
-      const { el } = await mountWidget<TillSettlementDocumentDialog>(
-        "till-settlement-document-dialog",
-        {
-          result: { ...invoiceOf("12.00"), invoiceType: "F2" },
-          paid: { amount: "12.00", method: "card", change: null, tip: "0.00" },
-          paymentSlip: { print: () => {}, state: state === "sent" ? "queued" : undefined },
-          originalReceiptPrint: {
-            status: "done",
-            jobId: "job-1",
-            printerName: "Bar printer",
-            canRetry: false,
-          },
-          paidTable: {
-            table: "Table 4",
-            bill: "Bill 1",
-            checking: false,
-            items: {
-              amount: "12.00",
-              dishes: [{ name: "Paella", quantity: "1", lineNo: 1 }],
-              tip: "0.00",
-              source: billOf({ outstanding: "5.00" }),
-              remaining: {
-                due: "5.00",
-                lines: [
-                  line({ id: "agua", lineNo: 2, name: "Agua con gas", unitPriceGross: "2.50" }),
-                  line({ id: "cana", lineNo: 3, name: "Caña", unitPriceGross: "2.50" }),
-                ],
-              },
-            },
+/** Every shadow root under `node`, so a phone-font check reaches nested components' text. */
+function shadowRootsUnder(node: Element | ShadowRoot): ShadowRoot[] {
+  return [...node.querySelectorAll("*")].flatMap((child) =>
+    child.shadowRoot === null ? [] : [child.shadowRoot, ...shadowRootsUnder(child.shadowRoot)],
+  );
+}
+
+/** Items Paid on an 844 by 390 phone in the phone font, a dish paid and two still owed. */
+async function mountItemsPaidSideways(
+  locale: "en" | "es",
+  state: "offered" | "sent",
+  receipt: Partial<TillSettlementDocumentDialog>,
+) {
+  await pageAt(844, 390);
+  const face = await loadPhoneFont();
+  onTestFinished(async () => {
+    document.fonts.delete(face);
+    await resetPage();
+  });
+  setLocale(locale);
+  const { el } = await mountWidget<TillSettlementDocumentDialog>(
+    "till-settlement-document-dialog",
+    {
+      result: { ...invoiceOf("12.00"), invoiceType: "F2" },
+      paid: { amount: "12.00", method: "card", change: null, tip: "0.00" },
+      paymentSlip: { print: () => {}, state: state === "sent" ? "queued" : undefined },
+      ...receipt,
+      paidTable: {
+        table: "Table 4",
+        bill: "Bill 1",
+        checking: false,
+        items: {
+          amount: "12.00",
+          dishes: [{ name: "Paella", quantity: "1", lineNo: 1 }],
+          tip: "0.00",
+          source: billOf({ outstanding: "5.00" }),
+          remaining: {
+            due: "5.00",
+            lines: [
+              line({ id: "agua", lineNo: 2, name: "Agua con gas", unitPriceGross: "2.50" }),
+              line({ id: "cana", lineNo: 3, name: "Caña", unitPriceGross: "2.50" }),
+            ],
           },
         },
-      );
-      const screen = el.shadowRoot!.querySelector("till-paid-screen")!;
-      await screen.updateComplete;
-      await measured();
-      const shadow = screen.shadowRoot!;
-      const receipt = el.shadowRoot!.querySelector('[slot="receipt"] .receipt-status')!;
-      const slip = shadow.querySelector<HTMLElement>(
-        "[data-print-payment-slip], [data-paid-slip-printed]",
-      )!;
-      const row = el.shadowRoot!.querySelector(".items-paid-remaining wt-dish-pick-row")!;
-      const name = textBox(row.shadowRoot!.querySelector("#dish-label")!);
-      const foot = shadow.querySelector("wt-foot-button-bar")!.getBoundingClientRect();
+      },
+    },
+  );
+  const screen = el.shadowRoot!.querySelector("till-paid-screen")!;
+  await screen.updateComplete;
+  el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+  for (const shadow of [el.shadowRoot!, ...shadowRootsUnder(el.shadowRoot!)])
+    placeGlyphsFractionally(shadow);
+  await measured();
+  const shadow = screen.shadowRoot!;
+  const slip = shadow.querySelector<HTMLElement>(
+    "[data-print-payment-slip], [data-paid-slip-printed]",
+  )!;
+  const row = el.shadowRoot!.querySelector(".items-paid-remaining wt-dish-pick-row")!;
+  return {
+    el,
+    slip,
+    row,
+    receipt: el.shadowRoot!.querySelector<HTMLElement>('[slot="receipt"] .receipt-status')!,
+    foot: shadow.querySelector("wt-foot-button-bar")!.getBoundingClientRect(),
+    scrolled: shadow
+      .querySelector("wt-full-screen-panel")!
+      .shadowRoot!.querySelector<HTMLElement>('[part="body"]')!.scrollTop,
+    font: getComputedStyle(row.shadowRoot!.querySelector("#dish-label")!).fontFamily,
+    /** What a tap just inside the bottom of the slip's tap lands on, as the screen sees it. */
+    tappedAtFoot: () => {
       const tap = slip.getBoundingClientRect();
-      expect({
-        name: name.width > 0,
-        nameAboveFoot: name.bottom <= foot.top,
-        tap: tap.height,
-        underReceipt: tap.top >= textBox(receipt).bottom,
-      }).toEqual({ name: true, nameAboveFoot: true, tap: 44, underReceipt: true });
-    } finally {
-      await resetPage();
-    }
+      return shadow.elementFromPoint((tap.left + tap.right) / 2, tap.bottom - 1);
+    },
+  };
+}
+
+it.each([
+  ["en", "offered", "row"],
+  ["en", "sent", "row"],
+  ["es", "offered", "text"],
+  ["es", "sent", "text"],
+] as const)(
+  "on a phone on its side in %s, Items Paid keeps the %s slip a 44 px tap under the receipt line and the first still-owed %s whole above the foot",
+  async (locale, state, whole) => {
+    const { slip, row, receipt, foot, scrolled, font, tappedAtFoot } = await mountItemsPaidSideways(
+      locale,
+      state,
+      {
+        originalReceiptPrint: {
+          status: "done",
+          jobId: "job-1",
+          printerName: "Bar printer",
+          canRetry: false,
+        },
+      },
+    );
+    const tap = slip.getBoundingClientRect();
+    const rowText = ["#dish-quantity", "#dish-label", "#dish-amount"].map((part) =>
+      textBox(row.shadowRoot!.querySelector(part)!),
+    );
+    expect({
+      font,
+      scrolled,
+      rowTextShown: rowText.every((box) => box.width > 0),
+      wholeAboveFoot:
+        (whole === "row"
+          ? row.getBoundingClientRect().bottom
+          : Math.max(...rowText.map((box) => box.bottom))) <= foot.top,
+      tap: tap.height,
+      underReceipt: tap.top >= textBox(receipt).bottom,
+      tapReachesSlip: tappedAtFoot() === slip,
+    }).toEqual({
+      font: PHONE_FONT,
+      scrolled: 0,
+      rowTextShown: true,
+      wholeAboveFoot: true,
+      tap: 44,
+      underReceipt: true,
+      tapReachesSlip: true,
+    });
+  },
+);
+
+it.each([
+  ["en", "offered"],
+  ["en", "sent"],
+  ["es", "offered"],
+  ["es", "sent"],
+] as const)(
+  "on a phone on its side in %s, Items Paid's %s slip tap covers none of the screen's other controls when the receipt line is its own red link",
+  async (locale, state) => {
+    const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
+    const { el, slip, tappedAtFoot } = await mountItemsPaidSideways(locale, state, {
+      canPrintReceipt: true,
+      originalReceiptAvailable: true,
+      receiptEquipment: roleOf("receipt", bar, [bar]),
+      originalReceiptPrint: { status: "failed", jobId: "original", canRetry: true },
+    });
+    const tap = slip.getBoundingClientRect();
+    const screen = el.shadowRoot!.querySelector("till-paid-screen")!;
+    const controls = [el.shadowRoot!, screen.shadowRoot!]
+      .flatMap((root) => [...root.querySelectorAll<HTMLElement>("wt-button, button, a, input")])
+      .filter((control) => control !== slip);
+    const overlapping = controls
+      .filter((control) => {
+        const box = control.getBoundingClientRect();
+        return (
+          box.width > 0 &&
+          box.top < tap.bottom &&
+          box.bottom > tap.top &&
+          box.left < tap.right &&
+          box.right > tap.left
+        );
+      })
+      .map((control) => control.textContent?.replace(/\s+/g, " ").trim());
+    expect({
+      receiptLink:
+        el.shadowRoot!.querySelector("[data-delivery-failed] [data-paid-delivery]") !== null,
+      overlapping,
+      tap: tap.height,
+      tapReachesSlip: tappedAtFoot() === slip,
+    }).toEqual({ receiptLink: true, overlapping: [], tap: 44, tapReachesSlip: true });
   },
 );
 
