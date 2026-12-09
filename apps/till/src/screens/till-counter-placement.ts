@@ -64,8 +64,9 @@ interface CounterPlacementOptions {
   counterRound: CounterRound;
   navigation: TillNavigation;
   stationChoices: StationChoices;
-  readonly invoiceChoice: parkInvoice.HeldInvoiceChoice | undefined;
-  counterLines: StoredLines | null;
+  invoiceChoice(): parkInvoice.HeldInvoiceChoice | undefined;
+  counterLines(): StoredLines | null;
+  setCounterLines(lines: StoredLines | null): void;
   api(): TillApi;
   operatorSession(): number;
   basketBaseline(): string;
@@ -281,7 +282,8 @@ export class TillCounterPlacement {
     // A new dish, a portion sent above one (it rises by copies), a repriced line's added units (they
     // go on a line of their own) or a row of portions can leave stored dishes the basket's rows do
     // not name.
-    const listed = options.counterLines?.orderId === id ? options.counterLines.lines : [];
+    const counterLines = options.counterLines();
+    const listed = counterLines?.orderId === id ? counterLines.lines : [];
     // The server adds a raise of a dish the kitchen has, or of one with an extra it has, as a new
     // line.
     const risesInPlace = (lineId: string) =>
@@ -373,7 +375,7 @@ export class TillCounterPlacement {
     );
     options.setCounterStoredInvoice(storedInvoiceOf(id, order));
     options.setCounterDiningChoice({ orderId: id, choice: order.diningChoice });
-    options.counterLines = listed;
+    options.setCounterLines(listed);
     options.setSavedCounterFlow(order.serviceMode);
     options.commitBasket(options.basketPayload());
     unlock();
@@ -457,8 +459,8 @@ export class TillCounterPlacement {
     let placed = false;
     try {
       const pending = this.#unconfirmedPlace;
-      const choice =
-        options.invoiceChoice?.orderId === id ? options.invoiceChoice.invoice : undefined;
+      const invoiceChoice = options.invoiceChoice();
+      const choice = invoiceChoice?.orderId === id ? invoiceChoice.invoice : undefined;
       const delivery = choice?.delivery;
       const invoice =
         choice === undefined
@@ -755,7 +757,7 @@ export class TillCounterPlacement {
       }
       if (session !== options.operatorSession()) return;
       try {
-        const revision = options.invoiceChoice?.saved
+        const revision = options.invoiceChoice()?.saved
           ? undefined
           : await options.saveInvoiceChoice(id, options.counterExpectedEdit(id));
         if (revision !== undefined && options.store.id === id)
