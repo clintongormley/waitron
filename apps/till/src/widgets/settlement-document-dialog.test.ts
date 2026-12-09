@@ -1930,9 +1930,9 @@ it.each(
   },
 );
 
-/** "clear" when `target` ends above the foot as the body opens; otherwise how far below the foot it
- * starts, and whether scrolling it into view brings it wholly above the foot. Leaves the body at
- * the top. */
+/** "clear" when `target` ends above the foot as the body opens; otherwise how far its bottom reaches
+ * below the foot's top, and whether scrolling it into view brings it wholly above the foot. Leaves
+ * the body at the top. */
 function clearOrScrolledTo(target: Element, body: HTMLElement, foot: Element) {
   const footTop = () => foot.getBoundingClientRect().top;
   const below = target.getBoundingClientRect().bottom - footTop();
@@ -1951,6 +1951,19 @@ function clearOrScrolledTo(target: Element, body: HTMLElement, foot: Element) {
 const CLEAR_OR_SCROLLED = expect.stringMatching(
   /^(clear|[\d.]+ px below the foot until scrolled)$/,
 );
+
+/** `clearOrScrolledTo`'s answer when clear, or reachable by scrolling from no more than `ceiling` px
+ * below the foot. */
+function clearOrScrolledWithin(ceiling: number) {
+  return {
+    asymmetricMatch: (actual: unknown) =>
+      actual === "clear" ||
+      (typeof actual === "string" &&
+        /^[\d.]+ px below the foot until scrolled$/.test(actual) &&
+        parseFloat(actual) <= ceiling),
+    toString: () => `clear, or at most ${ceiling} px below the foot until scrolled`,
+  };
+}
 
 it.each(
   (["en", "es"] as const).flatMap((locale) =>
@@ -1975,7 +1988,7 @@ it.each(
     ),
   ),
 )(
-  "in %s at %ix%i, Counter Paid docked in the Counter's pane after %s with the balance %s (%s) shows Handed over and the first owed dish clear of the foot, or reachable by scrolling where a limit allows",
+  "in %s at %ix%i, Counter Paid docked in the Counter's pane after %s with the balance %s (%s) shows Handed over and the first owed dish clear of the foot, or reachable by scrolling where the named limit or a case awaiting the watcher allows",
   async (locale, width, height, payment, balance, state, pane) => {
     await pageInPhoneFont(locale, width, height);
     const { el, body, foot } = await mountCounterPaid(
@@ -1995,26 +2008,41 @@ it.each(
     const firstOwed = el.shadowRoot!.querySelector(".items-paid-remaining wt-dish-pick-row");
     const firstOwedBox = firstOwed?.getBoundingClientRect();
     const scrollTop = body.scrollTop;
+    const receipt = el.shadowRoot!.querySelector(".receipt-status")!;
     // Known limit (watcher, 2026-12-09 07:16): on windows under 752 px tall, a scroll is accepted
     // when a dish is owed or change shows.
     const short = height < 752 && (payment === "cash with change" || balance === "owed");
     // Awaiting the watcher (finish-branch 2026-12-09): these need a scroll in the docked pane too.
-    // At 1000x481 after a card with nothing owed, Handed over starts 10 px under the foot with the
-    // printer's name on two lines, 16 px after a failed receipt, 24 px after a failed slip and 49 px
-    // after both. After cash with a dish owed, the first owed dish starts 15 px under it at 1024x768
-    // after both failed, and at 1280x800 6 px after a failed slip and 31 px after both.
-    const handOverAwaitingWatcher =
-      height === 481 &&
-      payment === "card" &&
-      balance === "settled" &&
-      state !== "slip offered" &&
-      state !== "no slip";
-    const firstOwedAwaitingWatcher =
-      height !== 481 &&
-      payment === "cash with change" &&
-      balance === "owed" &&
-      (state === "receipt and slip failed" || (height === 800 && state === "slip failed"));
+    // At 1000x481 after a card with nothing owed, Handed over's bottom is 10 px below the foot's top
+    // with the printer's name on two lines, 16 px after a failed receipt, 24 px after a failed slip
+    // and 49 px after both. After cash with a dish owed, the first owed dish's bottom is 15 px below
+    // it at 1024x768 after both failed, and at 1280x800 6 px after a failed slip and 31 px after
+    // both. Each ceiling is that measurement rounded up, plus a pixel.
+    const handOverCeiling =
+      height === 481 && payment === "card" && balance === "settled"
+        ? (
+            {
+              "printer name wraps": 11,
+              "receipt failed": 17,
+              "slip failed": 25,
+              "receipt and slip failed": 50,
+            } as Partial<Record<typeof state, number>>
+          )[state]
+        : undefined;
+    const firstOwedCeiling =
+      payment === "cash with change" && balance === "owed"
+        ? (
+            {
+              768: { "receipt and slip failed": 16 },
+              800: { "slip failed": 7, "receipt and slip failed": 32 },
+            } as Partial<Record<number, Partial<Record<typeof state, number>>>>
+          )[height]?.[state]
+        : undefined;
     expect({
+      printerNameLines:
+        state === "printer name wraps"
+          ? new Set(textRects(receipt).map(({ top }) => Math.round(top))).size
+          : undefined,
       docked: el.shadowRoot!.querySelector("wt-dialog") === null,
       change: el.shadowRoot!.querySelector("[data-paid-cash-change]") !== null,
       owed: el.shadowRoot!.querySelector(".items-paid-remaining") !== null,
@@ -2030,6 +2058,7 @@ it.each(
       handOver: clearOrScrolledTo(handOverButton, body, foot),
       firstOwed: firstOwed ? clearOrScrolledTo(firstOwed, body, foot) : undefined,
     }).toEqual({
+      printerNameLines: state === "printer name wraps" ? 2 : undefined,
       docked: true,
       change: payment === "cash with change",
       owed: balance === "owed",
@@ -2037,13 +2066,19 @@ it.each(
       handOverInsideCard: true,
       roomUnderHandOver: true,
       firstOwedDrawn: balance === "owed" || undefined,
-      handOver: short || handOverAwaitingWatcher ? CLEAR_OR_SCROLLED : "clear",
+      handOver: short
+        ? CLEAR_OR_SCROLLED
+        : handOverCeiling === undefined
+          ? "clear"
+          : clearOrScrolledWithin(handOverCeiling),
       firstOwed:
         balance === "settled"
           ? undefined
-          : short || firstOwedAwaitingWatcher
+          : short
             ? CLEAR_OR_SCROLLED
-            : "clear",
+            : firstOwedCeiling === undefined
+              ? "clear"
+              : clearOrScrolledWithin(firstOwedCeiling),
     });
   },
 );
