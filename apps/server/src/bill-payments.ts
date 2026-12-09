@@ -786,6 +786,8 @@ export interface TakeBillPaymentOptions {
   preRead?: boolean;
   /** The retry fingerprint to store and compare in place of the request's own. */
   print?: string;
+  /** Takes the payment's one clock reading, for a caller that answers beside it on the same one. */
+  read?: () => TrustedReading;
 }
 
 /** {@link takeBillPayment} of a bill with no counter basket, in the caller's issuance transaction. */
@@ -816,7 +818,12 @@ async function takeBillPaymentWithin(
   workingOrderId: string,
   req: BillPaymentRequest,
   operator: { personId: string; sessionId: string },
-  { preRead = false, print, basket }: TakeBillPaymentOptions & { basket?: CounterPayment },
+  {
+    preRead = false,
+    print,
+    basket,
+    read = () => deps.clock.now(),
+  }: TakeBillPaymentOptions & { basket?: CounterPayment },
 ): Promise<BillPaymentResult | SettledBill> {
   const begun = await beginBillPayment(
     tx,
@@ -826,7 +833,7 @@ async function takeBillPaymentWithin(
     req,
     operator,
     "received",
-    () => deps.clock.now(),
+    read,
     { diskFull: () => preRead || (deps.disk?.noted() ?? false), log: deps.log },
     deps.attendance,
     basket,
@@ -869,5 +876,5 @@ async function takeBillPaymentWithin(
   );
   // An invoice issued or settled is answered, so with none `figures` still stand.
   if (invoice === null) await issueAdvanceIfOwed(tx, paidAt, cfg, payment, printers, figures);
-  return resultOf(tx, deps, cfg, payment, invoice, deps.clock.now().instant, figures?.meal);
+  return resultOf(tx, deps, cfg, payment, invoice, reading.instant, figures?.meal);
 }

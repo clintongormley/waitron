@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   billPayments,
   readVenueSettings,
@@ -297,6 +297,29 @@ describe("A1515 pay for items: cash and hand-keyed card", () => {
     const second = await payForItems({ ...deps(), clock }, v.cfg, billId, req, v.operator, null);
 
     expect(second).toEqual(withoutRefundNeeds(first));
+  });
+
+  it("answers the payment and the source's balance on the payment's one clock reading", async () => {
+    const { partyId, billId } = await seatedBill({ product: "soup" }, { product: "hake" });
+    const req = await request(partyId, billId, [{ lineId: await lineOf(billId, "hake") }], {
+      method: "cash",
+      applied: "15.00",
+      tip: "0.00",
+      tendered: "20.00",
+    });
+    const now = vi.fn(() => v.clock.now());
+
+    const paid = await payForItems(
+      { ...deps(), clock: { ...v.clock, now } },
+      v.cfg,
+      billId,
+      req,
+      v.operator,
+      null,
+    );
+
+    expect(paid.payment.outcome).toBe("received");
+    expect(now).toHaveBeenCalledTimes(1);
   });
 
   it("the same submission id for another request is refused", async () => {

@@ -167,9 +167,8 @@ export function mountPaymentsResolutionRoutes(
     payment: typeof payments.$inferSelect,
     remaining: string,
   ) => {
-    const balance = await readBillBalance(tx, payment.workingOrderId, {
-      now: deps.clock.now().instant,
-    });
+    // Only the bill's sums are read here, never a payment's refund advice, so no clock is read.
+    const balance = await readBillBalance(tx, payment.workingOrderId, { now: null });
     const own = balance.payments.find((row) => row.id === payment.billPaymentId);
     const reserved = subtractDecimal(
       decimal(balance.reserved),

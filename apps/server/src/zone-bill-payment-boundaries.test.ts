@@ -292,6 +292,24 @@ describe("bill payment admission and issue clocks", () => {
       },
     );
   }
+  it("records a declined reader payment's failure and answers it on one clock reading", async () => {
+    const id = await v.bill();
+    const req = await v.request(id, "card");
+    v.card.failNextCollect();
+    const now = vi.fn(() => v.deps.clock.now());
+
+    const declined = await takeReaderBillPayment(
+      { ...v.deps, clock: { ...v.deps.clock, now } },
+      v.cfg,
+      id,
+      req,
+      v.operator,
+    );
+
+    expect(declined.outcome).toBe("declined");
+    // One reading begins the payment; one dates its failure and the answer's balance.
+    expect(now).toHaveBeenCalledTimes(2);
+  });
   it("refuses a reader conversion failure before its provider call", async () => {
     const id = await v.bill();
     const req = await v.request(id, "card");
@@ -438,6 +456,38 @@ describe("bill payment admission and issue clocks", () => {
       code: "venue.time_zone_not_ready",
       params: { reason: "invalid" },
     });
+  });
+  it("checks a pending card refund's repeat at the clock reading its transaction took", async () => {
+    const id = await v.bill();
+    const paid = await takeReaderBillPayment(
+      v.deps,
+      v.cfg,
+      id,
+      await v.request(id, "card", "12.10"),
+      v.operator,
+    );
+    v.card.scriptNextRefund({ made: false, answer: { kind: "uncertain", reason: "timeout" } });
+    const req = {
+      submissionId: randomUUID(),
+      appliedAmount: "1.00",
+      tipAmount: "0.00",
+      reason: "Goodwill",
+    };
+    const first = await refundBillPayment(v.deps, v.cfg, id, paid.payment.id, req, v.operator);
+    expect(first.refund.state).toBe("pending");
+    const now = vi.fn(() => v.deps.clock.now());
+    const recordable = vi.spyOn(v.deps.backend, "refuseUntilRecordable");
+
+    await refundBillPayment(
+      { ...v.deps, clock: { ...v.deps.clock, now } },
+      v.cfg,
+      id,
+      paid.payment.id,
+      req,
+      v.operator,
+    );
+
+    expect(recordable.mock.calls[0]![1]).toBe(now.mock.results[0]!.value);
   });
   it("refuses a partial cash refund before its row, attendance or drawer write", async () => {
     const id = await v.bill();

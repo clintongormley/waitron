@@ -298,20 +298,14 @@ export async function collectBegunReaderPayment(
     deps.db,
     async (tx) => {
       await requireEconomicWrite(tx, cfg, deps.admission);
+      const now = deps.clock.now().instant;
       if (!NO_RETAINED_CHARGE.has(result.state)) {
-        const answer = await resultOf(tx, deps, cfg, payment, null, deps.clock.now().instant);
+        const answer = await resultOf(tx, deps, cfg, payment, null, now);
         return { ...answer, outcome: "timeout" };
       }
-      const failed = await failBillPayment(
-        tx,
-        deps,
-        cfg,
-        payment.id,
-        deps.clock.now().instant,
-        undefined,
-      );
+      const failed = await failBillPayment(tx, deps, cfg, payment.id, now, undefined);
       return {
-        ...(await resultOf(tx, deps, cfg, failed, null, deps.clock.now().instant)),
+        ...(await resultOf(tx, deps, cfg, failed, null, now)),
         outcome: result.state === "network_unavailable" ? "network_unavailable" : "declined",
         ...(result.state === "failed" && result.failureReason !== undefined
           ? { failureReason: result.failureReason }

@@ -292,7 +292,7 @@ export async function refundBillPayment(
         if (earlier.refund !== undefined) {
           assertRefundReplay(earlier.refund, print, req.submissionId);
           if (earlier.refund.state === "pending") {
-            await refuseUntilRefundable(tx, deps.backend, cfg.nodeId, deps.clock.now());
+            await refuseUntilRefundable(tx, deps.backend, cfg.nodeId, reading);
             return { kind: "resume" as const, refundId: earlier.refund.id };
           }
           return {

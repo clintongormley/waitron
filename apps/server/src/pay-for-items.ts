@@ -1,5 +1,6 @@
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { withIssuanceTransaction } from "@waitron/core";
+import type { TrustedReading } from "@waitron/fiscal";
 import {
   billPayments,
   withTransaction,
@@ -646,16 +647,19 @@ export async function payForItems(
   return withIssuanceTransaction(
     deps.db,
     async (tx) => {
-      const { billId, sourceId, request, replay } = await billFor(tx, false);
+      const { billId, sourceId, request } = await billFor(tx, false);
+      let reading: TrustedReading | undefined;
       const paid = await takeBillPaymentIn(tx, deps, cfg, billId, request, operator, {
         preRead,
         print,
+        read: () => (reading = deps.clock.now()),
       });
       return {
         billId,
         payment: paid,
         sourceBalance: await readBillBalance(tx, sourceId, {
-          now: replay ? null : deps.clock.now().instant,
+          // A replayed payment takes no reading, so its source's balance answers no refund advice.
+          now: reading?.instant ?? null,
         }),
       };
     },

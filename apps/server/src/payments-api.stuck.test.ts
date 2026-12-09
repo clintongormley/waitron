@@ -2037,6 +2037,18 @@ describe("provider-confirmed partial-refund release", () => {
     expect(await orderOf(orderId)).toEqual({ status: "settled" });
   });
 
+  it("lists a retention preview without reading the clock", async () => {
+    const { v } = await partial({ bill: "pending" });
+    const now = vi.spyOn(clock, "now");
+    try {
+      const list = await send(v, "GET", "/management-api/payments/bill-payments");
+      expect(await list.json()).toMatchObject([{ retention: { remaining: "1.10" } }]);
+      expect(now).not.toHaveBeenCalled();
+    } finally {
+      now.mockRestore();
+    }
+  });
+
   it("keeps failed-linked money on the full-refund route", async () => {
     const { v, payment, lookup } = await partial({ bill: "failed" });
     const list = await send(v, "GET", "/management-api/payments/bill-payments");
