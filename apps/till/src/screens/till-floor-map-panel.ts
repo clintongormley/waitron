@@ -111,6 +111,7 @@ export function floorTrayItem(
   compact: boolean,
   reducedMotion: boolean | undefined,
   offline: boolean,
+  tables: readonly TableState[],
   onOpen: () => void,
 ): TemplateResult {
   return html`<button
@@ -122,7 +123,7 @@ export function floorTrayItem(
     @click=${onOpen}
   >
     <wt-table-token
-      .table=${floorTableToken(table, drawnAt, fireDue)}
+      .table=${floorTableToken(table, drawnAt, fireDue, tables)}
       .reducedMotion=${reducedMotion}
       .locale=${currentLocale()}
       .badgeLabels=${{

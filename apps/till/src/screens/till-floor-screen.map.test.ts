@@ -459,7 +459,7 @@ describe("till-floor-screen on the new map", () => {
     const cleared = vi.fn();
     el.addEventListener("mark-cleared", cleared);
     await holdAndRelease("[data-table] [data-mark-cleared]");
-    const menu = page.getByRole("dialog", { name: "Table 1" });
+    const menu = page.getByRole("dialog", { name: "1", exact: true });
     await expect.element(menu, { timeout: 2000 }).toBeVisible();
     expect(cleared).not.toHaveBeenCalled();
   });
@@ -472,7 +472,7 @@ describe("till-floor-screen on the new map", () => {
     tableButton.focus();
     await userEvent.keyboard("{Shift>}{F10}{/Shift}");
     await expect
-      .element(page.getByRole("dialog", { name: "Table 1" }), { timeout: 2000 })
+      .element(page.getByRole("dialog", { name: "1", exact: true }), { timeout: 2000 })
       .toBeVisible();
     el.tables = [second, first];
     await el.updateComplete;

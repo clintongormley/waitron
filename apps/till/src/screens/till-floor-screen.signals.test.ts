@@ -241,7 +241,7 @@ describe("till-floor-screen: what each station has ready", () => {
     table({
       id,
       label,
-      party: party({ id: "v5", displayName: "Ana", tableIds: ["t5", "t6"] }),
+      party: party({ id: "v5", name: "Ana", displayName: "Ana", tableIds: ["t5", "t6"] }),
       signals: [ready(["bar", "Bar", 2])],
     });
   const floor = [
@@ -265,12 +265,39 @@ describe("till-floor-screen: what each station has ready", () => {
     ]);
   });
 
+  it("names a party with no name at joined tables by its tables as one list", async () => {
+    const unnamed = (id: string, label: string) =>
+      table({
+        id,
+        label,
+        party: party({ id: "v4", displayName: "4, 5", tableIds: ["t4", "t5"] }),
+        signals: [ready(["kitchen", "Kitchen", 2])],
+      });
+    const at7 = table({
+      id: "t7",
+      label: "7",
+      party: party({ id: "v7", displayName: "7", tableIds: ["t7"] }),
+      signals: [ready(["kitchen", "Kitchen", 1])],
+    });
+    const floor = [unnamed("t4", "4"), unnamed("t5", "5"), at7];
+    expect(summary(await mountFloor(floor))).toEqual([
+      { station: "kitchen", text: "Kitchen: 4 and 5 ×2, 7 ×1" },
+    ]);
+    cleanupWidgets();
+    setLocale("es");
+    expect(summary(await mountFloor(floor))[0]?.text).toBe(
+      es["floor.station_tables"]
+        .replace("{station}", "Kitchen")
+        .replace("{tables}", "4 y 5 ×2, 7 ×1"),
+    );
+  });
+
   it("shows a station and a party exactly as typed when their names spell the other slots", async () => {
     const el = await mountFloor([
       table({
         id: "t5",
         label: "Table 5",
-        party: party({ id: "v5", displayName: "Ana {n}", tableIds: ["t5"] }),
+        party: party({ id: "v5", name: "Ana {n}", displayName: "Ana {n}", tableIds: ["t5"] }),
         signals: [ready(["bar", "Bar {tables}", 2])],
       }),
     ]);

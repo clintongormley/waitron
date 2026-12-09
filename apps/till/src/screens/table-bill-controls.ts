@@ -2,8 +2,9 @@ import { type TemplateResult, css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
-import { decimal, formatMoney, TABLE_SEPARATOR } from "@waitron/shared";
-import type { PartyBill, TableParty } from "../api/floor-api.js";
+import { decimal, formatMoney } from "@waitron/shared";
+import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
+import { partyTitle } from "../widgets/table-targets.js";
 import type { StringKey } from "../i18n/strings.js";
 import { countText, currentLocale, fill, named, t } from "../i18n/t.js";
 import {
@@ -83,20 +84,15 @@ function billUnsentDetails(bill: PartyBill, party: TableParty, marked: boolean):
   )}`;
 }
 
-function billSheetHeading(party: TableParty): string {
-  const words = { party: party.displayName };
-  if (party.name !== null) return fill(t("table.bills_for_party"), words);
-  const labels = party.displayName.split(TABLE_SEPARATOR);
-  if (labels.some((label) => !/^\d+[a-z]?$/i.test(label)))
-    return fill(t("table.bills_on_table"), words);
-  return fill(
-    t(labels.length === 1 ? "table.bills_on_numbered_table" : "table.bills_on_numbered_tables"),
-    words,
-  );
+function billSheetHeading(party: TableParty, tables: readonly TableState[]): string {
+  const words = { party: partyTitle(party, tables) };
+  return fill(t(party.name === null ? "table.bills_on_table" : "table.bills_for_party"), words);
 }
 
 export interface BillSwitcherOptions {
   party: TableParty | null;
+  /** The floor, to name a party with no name by its tables. */
+  tables: readonly TableState[];
   bills: readonly PartyBill[];
   /** The bill on screen. */
   billId: string | undefined;
@@ -131,7 +127,7 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
     shown !== undefined && bills.length > 1
       ? fill(t("table.bill_position"), { position: String(index + 1), count: String(bills.length) })
       : undefined;
-  const heading = billSheetHeading(party);
+  const heading = billSheetHeading(party, options.tables);
   const marked = othersUnsent(bills, party, billId, options.personId);
   const words = marked.length === 0 ? undefined : unsentWords(marked);
   const label = [

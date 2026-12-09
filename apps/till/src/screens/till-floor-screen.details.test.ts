@@ -230,6 +230,54 @@ describe("till-floor-screen's details sheet", () => {
     await expect.element(tables, { timeout: 2000 }).not.toBeInTheDocument();
   });
 
+  it("names a numbered table by its number alone and an unnamed party's table as just Seated in a delivery move", async () => {
+    const order = { id: "order-20", orderNumber: 20, dish: null, paid: false };
+    const el = await mount([
+      table("t4", {
+        label: "4",
+        state: "delivery-pending",
+        pendingDeliveries: 1,
+        movableDeliveries: [order],
+      }),
+      table("t5", { label: "5", ...seated, party: party({ tableIds: ["t5"], displayName: "5" }) }),
+      table("t6", {
+        label: "6",
+        ...seated,
+        party: party({ id: "p6", tableIds: ["t6"], name: "Luis", displayName: "Luis" }),
+      }),
+      table("t7", { label: "7A" }),
+    ]);
+    const moveDelivery = vi.fn().mockResolvedValue(undefined);
+    Object.assign(el, { canChangeToday: true, api: { moveDelivery } });
+    await askDetails(el, "t4");
+    await page.getByRole("button", { name: "Move delivery", exact: true }).click({ timeout: 2000 });
+    await page
+      .getByRole("button", { name: "Order #20 Unpaid", exact: true })
+      .click({ timeout: 2000 });
+    await expect
+      .element(page.getByRole("dialog", { name: "Choose a table" }), { timeout: 2000 })
+      .toBeVisible();
+
+    const tiles = [...el.shadowRoot!.querySelectorAll("wt-step-sheet wt-choice-tile")];
+    expect(tiles.map((tile) => tile.getAttribute("data-target"))).toEqual(["t5", "t6", "t7"]);
+    expect(
+      tiles.map((tile) => [
+        (tile as HTMLElement & { label: string }).label,
+        (tile as HTMLElement & { hint: string }).hint,
+      ]),
+    ).toEqual([
+      ["5", "Seated"],
+      ["6", "Seated: Luis"],
+      ["7A", "Free"],
+    ]);
+    await page.getByRole("button", { name: "5 Seated", exact: true }).click({ timeout: 2000 });
+    await expect
+      .element(page.getByText("Order #20 · From 4 to 5", { exact: true }), {
+        timeout: 2000,
+      })
+      .toBeVisible();
+  });
+
   it("shows the shared empty status when a delivery has no other table in its zone", async () => {
     const el = await mount([
       table("t4", {
@@ -264,7 +312,7 @@ describe("till-floor-screen's details sheet", () => {
     el.addEventListener("open-table", opened);
     const sheet = await askDetails(el, "t4");
     expect(sheet.shadowRoot!.querySelector("wt-row-actions")?.bottomSheet).toBe(true);
-    const menu = page.getByRole("dialog", { name: "Table 4 · Ana" });
+    const menu = page.getByRole("dialog", { name: "4 · Ana" });
     await expect.element(menu, { timeout: 2000 }).toBeVisible();
     expect(sheetText(sheet, "[data-table-summary]")).toBe(
       `3 guests · €10.00 · 2 bills · seated ${clockTime(new Date(openedAt))}`,
@@ -288,7 +336,7 @@ describe("till-floor-screen's details sheet", () => {
 
   it.each([
     { state: "on the plan", takenOff: false, heading: "Birthday group" },
-    { state: "off the plan", takenOff: true, heading: "Table 2" },
+    { state: "off the plan", takenOff: true, heading: "2" },
   ])(
     "names a table in another room from All zones when it is $state",
     async ({ takenOff, heading }) => {
@@ -401,7 +449,7 @@ describe("till-floor-screen's details sheet", () => {
     await sheet.updateComplete;
     await expect.element(back, { timeout: 2000 }).toBeVisible();
     await seat.click();
-    await expect.element(page.getByRole("dialog", { name: "Seat at Table 4" })).toBeVisible();
+    await expect.element(page.getByRole("dialog", { name: "Seat at 4" })).toBeVisible();
   });
 
   it("keeps the Spanish summary's facts on one line on a phone", async () => {
@@ -425,7 +473,7 @@ describe("till-floor-screen's details sheet", () => {
       el.style.setProperty("--wt-font-family", PHONE_FONT);
       const sheet = await askDetails(el, "t4");
       await expect
-        .element(page.getByRole("dialog", { name: "Mesa 4 · Ana" }), { timeout: 2000 })
+        .element(page.getByRole("dialog", { name: "4 · Ana" }), { timeout: 2000 })
         .toBeVisible();
       const range = document.createRange();
       range.selectNodeContents(sheet.shadowRoot!.querySelector("[data-table-summary]")!);
@@ -454,7 +502,7 @@ describe("till-floor-screen's details sheet", () => {
     ).toEqual(["join-with"]);
   });
 
-  it("opens the sheet on the map's request, headed as the map draws the table", async () => {
+  it("opens the sheet on the map's request, headed with its tables as a list", async () => {
     const el = await mount([
       table("t4", { today: today({ joinId: "j1", joinSeats: 6 }) }),
       table("t5", { today: today({ joinId: "j1", joinSeats: 6 }) }),
@@ -462,10 +510,10 @@ describe("till-floor-screen's details sheet", () => {
     expect(sheetOf(el)).toBeNull();
     const sheet = await askDetails(el, "t4");
     expect(sheet.table?.id).toBe("t4");
-    expect(sheet.heading).toBe("Terrace 4+5");
+    expect(sheet.heading).toBe("Terrace 4 and Terrace 5");
   });
 
-  it("names a merge in number order on the sheet, as the map does", async () => {
+  it("names a merge in number order on the sheet as a list, while the map draws it with a plus", async () => {
     const el = await mount([
       table("t10", { today: today({ joinId: "j1", joinSeats: 8 }) }),
       table("t4", { today: today({ joinId: "j1", joinSeats: 8 }) }),
@@ -476,7 +524,7 @@ describe("till-floor-screen's details sheet", () => {
       .toMatch(/^Terrace 4 \+ 10, /);
 
     const sheet = await askDetails(el, "t10");
-    expect(sheet.heading).toBe("Terrace 4+10");
+    expect(sheet.heading).toBe("Terrace 4 and Terrace 10");
   });
 
   it("the open sheet shows Time to fire when the floor redraws at the due time", async () => {
@@ -546,7 +594,7 @@ describe("till-floor-screen's details sheet", () => {
   it("a re-read that merges the open sheet's table renames the sheet", async () => {
     const el = await mount([table("t4"), table("t5")]);
     const sheet = await askDetails(el, "t4");
-    expect(sheet.heading).toBe("Table Terrace 4");
+    expect(sheet.heading).toBe("Terrace 4");
 
     el.tables = [
       table("t4", { today: today({ joinId: "j1", joinSeats: 6 }) }),
@@ -554,7 +602,7 @@ describe("till-floor-screen's details sheet", () => {
     ];
     await el.updateComplete;
     await sheet.updateComplete;
-    expect(sheet.heading).toBe("Terrace 4+5");
+    expect(sheet.heading).toBe("Terrace 4 and Terrace 5");
   });
 
   it("a merged table the map no longer draws keeps its own name on the open sheet", async () => {
@@ -563,7 +611,7 @@ describe("till-floor-screen's details sheet", () => {
       table("t5", { today: today({ joinId: "j1", joinSeats: 6 }) }),
     ]);
     const sheet = await askDetails(el, "t4");
-    expect(sheet.heading).toBe("Terrace 4+5");
+    expect(sheet.heading).toBe("Terrace 4 and Terrace 5");
 
     el.tables = [
       table("t4", { today: today({ joinId: "j1", joinSeats: 6, placement: null }) }),
@@ -571,7 +619,7 @@ describe("till-floor-screen's details sheet", () => {
     ];
     await el.updateComplete;
     await sheet.updateComplete;
-    expect(sheet.heading).toBe("Table Terrace 4");
+    expect(sheet.heading).toBe("Terrace 4");
   });
 
   it("after a re-read removes the open sheet, the rest of the page takes a real click", async () => {
@@ -639,8 +687,8 @@ describe("till-floor-screen's details sheet", () => {
 });
 
 for (const [locale, heading] of [
-  ["en", "Table 9"],
-  ["es", "Mesa 9"],
+  ["en", "9"],
+  ["es", "9"],
 ]) {
   it(`names a single table in ${locale}`, async () => {
     setLocale(locale!);

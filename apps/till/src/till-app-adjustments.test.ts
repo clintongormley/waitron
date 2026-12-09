@@ -661,7 +661,7 @@ describe("till-app: giving away a dish", () => {
         expect(
           editor.shadowRoot!.querySelector("[data-discount-title]")?.textContent?.trim(),
           "the title names the bill as the bill ⋮ does",
-        ).toBe(locale === "es-ES" ? "Mesa 4 · Cuenta 1" : "Table 4 · Bill 1");
+        ).toBe(locale === "es-ES" ? "4 · Cuenta 1" : "4 · Bill 1");
         const inset = () =>
           editor.style.getPropertyValue("--wt-row-actions-sheet-inline-inset").trim();
         const orderLeft = Math.round(
@@ -706,7 +706,7 @@ describe("till-app: giving away a dish", () => {
     await userEvent.keyboard("{Tab}");
     expect(composedContains(step, deepActiveElement()), "focus stays in the sheet").toBe(true);
     expect(deepActiveElement()).toBe(button(reasons[0]!));
-    await expect.poll(accessibleDialogs).toEqual(["DISCOUNT Table 4 · Bill 1"]);
+    await expect.poll(accessibleDialogs).toEqual(["DISCOUNT 4 · Bill 1"]);
   });
 });
 

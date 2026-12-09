@@ -1,12 +1,14 @@
 import { afterEach, describe, it } from "vitest";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
-import { setLocale } from "../i18n/t.js";
+import { fill, setLocale, t } from "../i18n/t.js";
 import "./join-with-dialog.js";
 import type { TillJoinWithDialog } from "./join-with-dialog.js";
 import type { TableState } from "../api/floor-api.js";
 
 afterEach(cleanupWidgets);
 afterEach(() => setLocale("en"));
+
+const joinHeading = (): string => fill(t("floor.join_with_title"), { table: "1" });
 
 function table(id: string, over: Partial<TableState> = {}): TableState {
   return {
@@ -36,7 +38,7 @@ describe.each(["light", "dark"] as const)("till-join-with-dialog a11y (%s theme)
       "till-join-with-dialog",
       {
         table: table("t1"),
-        heading: "Unir 1 con",
+        heading: joinHeading(),
         targets: [
           table("t2"),
           table("t3", { condition: "needs_clearing" }),
@@ -76,7 +78,7 @@ describe.each(["light", "dark"] as const)("till-join-with-dialog a11y (%s theme)
     setLocale("es-ES");
     const { host } = await mountWidget<TillJoinWithDialog>(
       "till-join-with-dialog",
-      { table: table("t1"), heading: "Unir 1 con", targets: [] },
+      { table: table("t1"), heading: joinHeading(), targets: [] },
       theme,
     );
     await expectNoA11yViolations(host);

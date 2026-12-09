@@ -140,7 +140,7 @@ describe("till-table-order-screen while loading", () => {
         openingTable: seated({}, { guestCount }),
       });
       const bar = el.shadowRoot!.querySelector("wt-top-bar");
-      expect(bar?.shadowRoot?.querySelector(".title")?.textContent).toBe("Table 4");
+      expect(bar?.shadowRoot?.querySelector(".title")?.textContent).toBe("4");
       expect(bar?.shadowRoot?.querySelector('[part="subtitle"]')?.textContent).toBe(subtitle);
       expect(shown(el, "[data-party-menu]")).toBeNull();
       let backs = 0;

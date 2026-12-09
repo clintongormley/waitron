@@ -2,8 +2,8 @@ import { render } from "lit";
 import { afterEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { codeMessage } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
-import { partyScope, tableTarget } from "./table-targets.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { partyHeadingName, partyTitle, tableTarget } from "./table-targets.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 
 const tableRow = (id: string, label: string, over: Partial<TableState> = {}): TableState => ({
@@ -47,17 +47,128 @@ const tables = [
   tableRow("t9", "Table 9"),
 ];
 
-describe("partyScope", () => {
+describe("partyHeadingName", () => {
+  const startLocale = currentLocale();
+  afterEach(() => setLocale(startLocale));
+
+  const heading = (labels: readonly string[], name: string | null = null): string => {
+    const party = {
+      ...luis,
+      name,
+      displayName: name ?? labels.join(", "),
+      tableIds: labels.map((_, index) => `p${index}`),
+    };
+    return partyHeadingName(
+      party,
+      labels.map((label, index) =>
+        tableRow(`p${index}`, label, { state: "open-tab", condition: "held", party }),
+      ),
+    );
+  };
+
+  it("names each table by its own name alone, and lists several in the till's language", () => {
+    expect(heading(["3"])).toBe("3");
+    expect(heading(["3", "4"])).toBe("3 and 4");
+    expect(heading(["3", "4", "7"])).toBe("3, 4 and 7");
+  });
+
+  it("leaves names that are not digits alone as they stand", () => {
+    expect(heading(["Table 4", "Table 5"])).toBe("Table 4 and Table 5");
+    expect(heading(["12A"])).toBe("12A");
+    expect(heading(["4+5"])).toBe("4+5");
+  });
+
+  it("lists a mixed party's tables by their own names alone", () => {
+    expect(heading(["3", "12A"])).toBe("3 and 12A");
+    expect(heading(["3", "B1"])).toBe("3 and B1");
+    expect(heading(["3", "Table 5"])).toBe("3 and Table 5");
+    expect(heading(["3", "Terrace 4"])).toBe("3 and Terrace 4");
+  });
+
+  it("lists a joined group with its own name for today once, as typed", () => {
+    const party = { ...luis, name: null, displayName: "Smith", tableIds: ["j3", "j4", "t5"] };
+    const joined = (id: string, label: string): TableState =>
+      tableRow(id, label, {
+        state: "open-tab",
+        condition: "held",
+        party,
+        today: {
+          placement: null,
+          seats: null,
+          fixed: false,
+          takenOff: false,
+          joinId: "g",
+          joinSeats: null,
+          zoneRevision: 0,
+          joinName: "Smith birthday",
+        },
+      });
+    const rows = [
+      joined("j3", "3"),
+      joined("j4", "4"),
+      tableRow("t5", "5", { state: "open-tab", condition: "held", party }),
+    ];
+    expect(partyHeadingName(party, rows)).toBe("Smith birthday and 5");
+  });
+
+  it("reads one table named with a comma as one name, not as several tables", () => {
+    expect(heading(["3, 4"])).toBe("3, 4");
+  });
+
   it("names a seated party with no name by the tables the floor lists for it", () => {
     const unnamed = { ...luis, name: null, displayName: "Table 7", tableIds: ["t7", "t-gone"] };
 
-    expect(partyScope(unnamed, [{ ...tables[0]!, party: unnamed }, tables[2]!])).toBe("Table 7");
+    expect(partyHeadingName(unnamed, [{ ...tables[0]!, party: unnamed }, tables[2]!])).toBe(
+      "Table 7",
+    );
   });
 
   it("names a party exactly as typed when its name spells the tables' slot", () => {
     const typed = { ...luis, name: "Ana {tables} $&" };
 
-    expect(partyScope(typed, [{ ...tables[0]!, party: typed }])).toBe("Ana {tables} $& (Table 7)");
+    expect(partyHeadingName(typed, [{ ...tables[0]!, party: typed }])).toBe(
+      "Ana {tables} $& (Table 7)",
+    );
+  });
+
+  it("names a named party with its tables' own names", () => {
+    expect(heading(["3"], "Ana")).toBe("Ana (3)");
+    expect(heading(["3", "4"], "Ana")).toBe("Ana (3 and 4)");
+    expect(heading(["12A"], "Ana")).toBe("Ana (12A)");
+  });
+
+  it("lists tables in the till's language, each by its own name alone", () => {
+    setLocale("es");
+    expect(heading(["3"])).toBe("3");
+    expect(heading(["3", "4"])).toBe("3 y 4");
+    expect(heading(["3", "B1"])).toBe("3 y B1");
+    expect(heading(["3", "4"], "Ana")).toBe("Ana (3 y 4)");
+  });
+});
+
+describe("partyTitle", () => {
+  const startLocale = currentLocale();
+  afterEach(() => setLocale(startLocale));
+
+  const unnamed = { ...luis, name: null, displayName: "4, 5", tableIds: ["t4", "t5"] };
+  const seatedAt = [
+    tableRow("t4", "4", { state: "open-tab", condition: "held", party: unnamed }),
+    tableRow("t5", "5", { state: "open-tab", condition: "held", party: unnamed }),
+  ];
+
+  it("names a party with no name by its tables as one list in the till's language", () => {
+    expect(partyTitle(unnamed, seatedAt)).toBe("4 and 5");
+    setLocale("es-ES");
+    expect(partyTitle(unnamed, seatedAt)).toBe("4 y 5");
+  });
+
+  it("keeps a named party's own name, with no tables added", () => {
+    const named = { ...unnamed, name: "Ana", displayName: "Ana" };
+    expect(partyTitle(named, seatedAt)).toBe("Ana");
+  });
+
+  it("keeps the box's name for a party none of whose tables the floor lists", () => {
+    expect(partyTitle(unnamed, [tables[2]!])).toBe("4, 5");
   });
 });
 

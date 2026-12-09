@@ -1,6 +1,7 @@
 import {
   type JoinSide,
   NEW_TABLE_SIZE,
+  conjunctionList,
   freeSide,
   groupJoinStep,
   groupStep,
@@ -17,7 +18,7 @@ import {
 import type { FloorZone, TableParty, TableState, TodayPlacement } from "../api/floor-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
-import { fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 
 export type DropAction =
   | { kind: "none" }
@@ -79,12 +80,14 @@ export function shownName(table: TableState): string {
   return table.today?.name ?? table.label;
 }
 
-/** A sentence naming the table: by its saved label in `saved`'s words ("Table 3 …"), or by today's
- * name in `named`'s ("Ventana …"). */
-export function tableSentence(table: TableState, saved: StringKey, named: StringKey): string {
-  return table.today?.name == null
-    ? t(saved).replace("{table}", () => table.label)
-    : t(named).replace("{table}", () => table.today!.name!);
+/** Several tables as one list of their own names in the till's language: "3, 4 and B1". */
+export function tablesTitle(names: readonly string[]): string {
+  return conjunctionList(names, currentLocale());
+}
+
+/** A sentence naming the table by its own name alone ("3 needs moving."). */
+export function tableSentence(table: TableState, key: StringKey): string {
+  return t(key).replace("{table}", () => shownName(table));
 }
 
 /** Its group's name for today, else its own name for today, else its saved label, as `shown()` in
@@ -124,18 +127,9 @@ export function tightName(
       );
 }
 
-export function withoutTodaysNames(table: TableState): TableState {
-  return table.today === null
-    ? table
-    : { ...table, today: { ...table.today, name: null, joinName: null } };
-}
-
-/** The details sheet's heading: the merge's name, else the table's own name for today, else
- * "Table 4". */
+/** The details sheet's heading: the merge's name, else the table's own name. */
 export function detailsHeading(table: TableState, mergeName: string | null): string {
-  return (
-    mergeName ?? table.today?.name ?? t("floor.table_title").replace("{table}", () => table.label)
-  );
+  return mergeName ?? shownName(table);
 }
 
 export function backGroupRefusal(
@@ -144,7 +138,7 @@ export function backGroupRefusal(
   refused: TableState | undefined,
 ): string | undefined {
   if (table.today?.joinId == null || refused === undefined) return undefined;
-  const name = refused.today?.name ?? fill(t("floor.back_group_table"), { table: refused.label });
+  const name = shownName(refused);
   const words = (key: StringKey) => fill(t(key), { table: name });
   switch (code) {
     case "table.not_on_today_plan":
@@ -170,13 +164,20 @@ export function savedNameUnder(table: TableState, heading: string): string | nul
   return shown !== table.label && shown === heading ? table.label : null;
 }
 
-/** What the group is called with no name of its own: its tables' shown names in number order. */
+/** What the map draws a group with no name of its own as: its tables' shown names in number
+ * order, joined by the map's plus. */
 export function normalGroupName(members: readonly TableState[]): string {
   return mergeLabel(members.map(shownName));
 }
 
+/** Its tables' shown names in number order, as one list: "1 and 3". */
+function namesInOrder(tables: readonly TableState[]): string {
+  return tablesTitle(tables.map(shownName).sort(inNumberOrder));
+}
+
+/** The group's own name for today, else its tables as one list. */
 export function groupName(members: readonly TableState[]): string {
-  return members[0]?.today?.joinName ?? normalGroupName(members);
+  return members[0]?.today?.joinName ?? namesInOrder(members);
 }
 
 /** `table` and every other member of its merge, in `tables`' order; `table` alone in none. */
@@ -191,16 +192,17 @@ export function joinSeatHeading(
   target: string,
   fallback: string,
 ): string {
-  const names = [moving, target]
-    .flatMap((id) => {
-      const table = tables.find((each) => each.id === id);
-      if (!table) return [];
-      const members = mergeMembersOf(tables, table).sort((a, b) => inNumberOrder(a.label, b.label));
-      return [groupName(members)];
-    })
-    .sort(inNumberOrder);
-  return names.length === 2
-    ? fill(t("floor.join_seats_title"), { first: names[0]!, second: names[1]! })
+  const sides = [moving, target].flatMap((id) => {
+    const table = tables.find((each) => each.id === id);
+    if (!table) return [];
+    const members = mergeMembersOf(tables, table).sort((a, b) => inNumberOrder(a.label, b.label));
+    const joinName = members[0]!.today?.joinName;
+    return [joinName == null ? members.map(shownName) : [joinName]];
+  });
+  return sides.length === 2
+    ? fill(t("floor.join_seats_title"), {
+        tables: tablesTitle(sides.sort((a, b) => inNumberOrder(a[0]!, b[0]!)).flat()),
+      })
     : fill(t("floor.seats_title"), { table: fallback });
 }
 
@@ -247,7 +249,7 @@ export function dropAction(zoneTables: readonly TableState[], drop: FloorMapDrop
 
   const both = [...draggedGroup.members, ...targetGroup.members];
   const surviving = targetGroup.members.length > 1 ? targetGroup : draggedGroup;
-  const heading = surviving.members[0]!.today?.joinName ?? mergeLabel(both.map(shownName));
+  const heading = surviving.members[0]!.today?.joinName ?? namesInOrder(both);
   const dx = drop.x - from.x;
   const dy = drop.y - from.y;
   const {
@@ -325,9 +327,7 @@ export function dropSeatingRefusal(
   if (added.some((table) => table.condition === "needs_clearing"))
     return codeMessage("table.needs_clearing");
   const moving = added.find(needsMovingToday);
-  return moving === undefined
-    ? undefined
-    : tableSentence(moving, "floor.needs_moving_first", "floor.needs_moving_first_named");
+  return moving === undefined ? undefined : tableSentence(moving, "floor.needs_moving_first");
 }
 
 function nearestPair(
@@ -536,7 +536,7 @@ export function groupSplitOf(
       const names = tables.map((each) =>
         groupStays || !members.includes(each) ? shownUnder(each) : shownName(each),
       );
-      return [[...new Set(names)].sort(inNumberOrder).join(" + ")];
+      return [tablesTitle([...new Set(names)].sort(inNumberOrder))];
     });
   };
   return {

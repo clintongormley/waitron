@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { freeSide, touchingPlace } from "@waitron/shared";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import type {
   FloorZone,
   TableParty,
@@ -14,6 +14,7 @@ import {
   dropSeatingRefusal,
   groupName,
   groupSplitOf,
+  joinSeatHeading,
   normalGroupName,
   onTodaysPlan,
   pendingPlaces,
@@ -22,6 +23,10 @@ import {
   sheetActions,
   shownName,
   spareSpot,
+  tablesTitle,
+  backGroupRefusal,
+  detailsHeading,
+  tableSentence,
   sparesOf,
   takenOffOf,
   joinMembersById,
@@ -148,7 +153,7 @@ describe("dropAction", () => {
       tableId: "b",
       targetId: "a",
       side: "right",
-      heading: "4+5",
+      heading: "4 and 5",
     });
     expect(dropAction([a, b], { tableId: "b", x: 0, y: 3, targetId: "a" })).toMatchObject({
       side: "bottom",
@@ -166,7 +171,7 @@ describe("dropAction", () => {
       tableId: "l",
       targetId: "m2",
       side: "right",
-      heading: "1+2+3",
+      heading: "1, 2 and 3",
     });
   });
 
@@ -179,7 +184,7 @@ describe("dropAction", () => {
       tableId: "a",
       other: null,
       merge: { moving: "b", target: "a", side: "left" },
-      heading: "4+5",
+      heading: "4 and 5",
     });
   });
 
@@ -192,7 +197,7 @@ describe("dropAction", () => {
       tableId: "b",
       other: null,
       merge: { moving: "b", target: "a", side: "right" },
-      heading: "4+5",
+      heading: "4 and 5",
     });
   });
 
@@ -207,7 +212,7 @@ describe("dropAction", () => {
       tableId: "b",
       other: p,
       merge: { moving: "b", target: "a", side: "right" },
-      heading: "4+5",
+      heading: "4 and 5",
     });
   });
 
@@ -270,7 +275,7 @@ describe("dropAction", () => {
       kind: "seat",
       tableId: "m1",
       withTableIds: ["m2", "l"],
-      heading: "1+2+3",
+      heading: "1, 2 and 3",
     });
   });
 
@@ -294,7 +299,7 @@ describe("dropAction", () => {
       kind: "seat",
       tableId: "f1",
       withTableIds: ["f2"],
-      heading: "Bar 1+2",
+      heading: "Bar 1 and Bar 2",
     });
     const f3 = table("f1", "Bar 1", { today: today({ fixed: true }) });
     expect(dropAction([f3, f2], { tableId: "f1", x: 4, y: 0, targetId: "f2" })).toMatchObject({
@@ -317,7 +322,7 @@ describe("dropAction", () => {
       tableId: "f1",
       other: null,
       merge: null,
-      heading: "Bar 1+2",
+      heading: "Bar 1 and Bar 2",
     });
   });
 
@@ -403,7 +408,7 @@ describe("drop seating", () => {
   const moving = table("b", "2", { today: today({ needsMoving: true }) });
   const fixed = table("a", "1", { today: today({ fixed: true }) });
   const clearFirst = "That table needs clearing";
-  const moveFirst = "Table 2 needs moving.";
+  const moveFirst = "2 needs moving.";
 
   it.each([
     { blocked: clearing, reason: clearFirst, needs: "clearing" },
@@ -625,7 +630,7 @@ describe("Split tables… on a group", () => {
       "Counter 4",
       "Counter 5",
     ]);
-    expect(split.name).toBe("Bar+Counter 3+Counter 4+Counter 5");
+    expect(split.name).toBe("Bar, Counter 3, Counter 4 and Counter 5");
     expect(groupSplitOf(table("t", "1"), zone)).toBeNull();
   });
 
@@ -640,8 +645,8 @@ describe("Split tables… on a group", () => {
     it("names the tables a party keeps when a table it holds is ticked", () => {
       const seated = seatedAt("bar", "c3", "c4");
       const moves = groupSplitOf(bar, seated)!.guestsMoveTo;
-      expect(moves(["bar"])).toEqual(["Counter 3 + Counter 4"]);
-      expect(moves(["c3", "c5"])).toEqual(["Bar + Counter 4"]);
+      expect(moves(["bar"])).toEqual(["Counter 3 and Counter 4"]);
+      expect(moves(["c3", "c5"])).toEqual(["Bar and Counter 4"]);
     });
 
     it("names nothing when no ticked table holds a party, or the party would keep none", () => {
@@ -692,14 +697,63 @@ describe("today's names", () => {
     expect(shownName(table("c4", "Counter 4", { today: null }))).toBe("Counter 4");
   });
 
+  it("names several tables as a list of their own names in the till's language, never adding a word", () => {
+    expect(tablesTitle(["4"])).toBe("4");
+    expect(tablesTitle(["B1"])).toBe("B1");
+    expect(tablesTitle(["3", "4"])).toBe("3 and 4");
+    expect(tablesTitle(["3", "4", "7"])).toBe("3, 4 and 7");
+    expect(tablesTitle(["3", "B1"])).toBe("3 and B1");
+    expect(tablesTitle(["3", "12A", "Terrace 4"])).toBe("3, 12A and Terrace 4");
+    expect(tablesTitle(["García birthday", "5"])).toBe("García birthday and 5");
+    setLocale("es");
+    expect(tablesTitle(["4"])).toBe("4");
+    expect(tablesTitle(["3", "4"])).toBe("3 y 4");
+    expect(tablesTitle(["3", "4", "B1"])).toBe("3, 4 y B1");
+  });
+
+  it("names Join's seats window by every table of both sides, a named group once", () => {
+    const t3 = table("t3", "3", { today: null });
+    const t4 = table("t4", "4", { today: null });
+    const j5 = table("t5", "5", { today: today({ joinId: "g" }) });
+    const j6 = table("t6", "6", { today: today({ joinId: "g" }) });
+    const both = [t3, t4, j5, j6];
+    expect(joinSeatHeading(both, "t4", "t3", "fallback")).toBe("Join 3 and 4");
+    expect(joinSeatHeading(both, "t3", "t6", "fallback")).toBe("Join 3, 5 and 6");
+    const party = [t3, named(j5), named(j6)];
+    expect(joinSeatHeading(party, "t5", "t3", "fallback")).toBe("Join 3 and García birthday");
+    expect(joinSeatHeading(both, "t3", "gone", "12A")).toBe(
+      fill(t("floor.seats_title"), { table: "12A" }),
+    );
+    setLocale("es");
+    expect(joinSeatHeading(both, "t4", "t3", "fallback")).toBe(
+      fill(t("floor.join_seats_title"), { tables: "3 y 4" }),
+    );
+  });
+
   it("names a group by its own name, else its tables' shown names in number order", () => {
     expect(groupName([named(bar), named(window4)])).toBe("García birthday");
-    expect(groupName([window4, bar])).toBe("Bar+Window");
-    expect(groupName([c4, bar])).toBe("Bar+Counter 4");
+    expect(groupName([window4, bar])).toBe("Bar and Window");
+    expect(groupName([c4, bar])).toBe("Bar and Counter 4");
     expect(groupName([{ ...bar, today: { ...bar.today!, joinName: null } }, c4])).toBe(
-      "Bar+Counter 4",
+      "Bar and Counter 4",
     );
     expect(groupName([])).toBe("");
+  });
+
+  it("names a joined group with no name of its own as the list of its tables, never with a plus", () => {
+    const joined = (id: string, label: string, over: Partial<TableToday> = {}) =>
+      table(id, label, { today: today({ joinId: "j", ...over }) });
+    const t1 = joined("t1", "1");
+    const t3 = joined("t3", "3");
+    const t5 = joined("t5", "5");
+    expect(groupName([t3, t1])).toBe("1 and 3");
+    expect(groupName([t5, t1, t3])).toBe("1, 3 and 5");
+    const saved = { joinName: "Window+Bar 2" };
+    expect(groupName([joined("t3", "3", saved), joined("t1", "1", saved)])).toBe("Window+Bar 2");
+    setLocale("es");
+    expect(groupName([t3, t1])).toBe(tablesTitle(["1", "3"]));
+    expect(groupName([t3, t1])).not.toBe("1 and 3");
+    expect(groupName([t5, t1, t3])).toBe(tablesTitle(["1", "3", "5"]));
   });
 
   it("names a group's normal name from its tables' shown names, never its own name", () => {
@@ -758,7 +812,7 @@ describe("today's names on a drop and a group split", () => {
       kind: "seat",
       tableId: "bar",
       withTableIds: ["c4"],
-      heading: "Bar+Window",
+      heading: "Bar and Window",
     });
   });
 
@@ -819,4 +873,41 @@ it("draws an ordinary table from the new wire shape and offers ordinary actions"
     "back",
     "take-off",
   ]);
+});
+
+describe("a table named in a sentence", () => {
+  const four = table("t4", "4", { today: null });
+  const b1 = table("b1", "B1", { today: null });
+  const window = table("t2", "2", { today: today({ name: "Window" }) });
+
+  it("names a table by its own name alone, numbered or not, never adding a word", () => {
+    expect(tableSentence(four, "floor.needs_moving_first")).toBe("4 needs moving.");
+    expect(tableSentence(b1, "floor.needs_moving_first")).toBe("B1 needs moving.");
+    expect(tableSentence(window, "floor.needs_moving_first")).toBe("Window needs moving.");
+    expect(tableSentence(four, "floor.clear_title")).toBe("4 needs clearing");
+    expect(tableSentence(four, "floor.booked_first")).toBe("4 has a booking.");
+    setLocale("es");
+    expect(tableSentence(four, "floor.needs_moving_first")).toBe(
+      t("floor.needs_moving_first").replace("{table}", "4"),
+    );
+    expect(t("floor.needs_moving_first").startsWith("{table} ")).toBe(true);
+  });
+
+  it("heads the details sheet with the table's own name alone", () => {
+    expect(detailsHeading(four, null)).toBe("4");
+    expect(detailsHeading(b1, null)).toBe("B1");
+    expect(detailsHeading(window, null)).toBe("Window");
+    expect(detailsHeading(four, "García birthday")).toBe("García birthday");
+  });
+
+  it("names the refused table of a group by its own name alone", () => {
+    const joined = { today: today({ joinId: "g" }) };
+    const first = table("t3", "3", joined);
+    const refused = table("t4", "4", joined);
+    expect(backGroupRefusal("table.needs_moving", first, refused)).toBe("4 needs moving.");
+    setLocale("es");
+    expect(backGroupRefusal("table.needs_moving", first, refused)).toBe(
+      fill(t("floor.back_group_needs_moving"), { table: "4" }),
+    );
+  });
 });

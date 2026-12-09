@@ -21,6 +21,7 @@ import "@waitron/ui/src/components/wt-icon.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { Tender } from "../api/payments-api.js";
 import { clockUnusableText, currentLocale, overLimitText, t } from "../i18n/t.js";
+import { tablesTitle } from "../state/floor-today.js";
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage } from "../i18n/codes.js";
 import { trackDialog } from "./track-dialog.js";
@@ -477,7 +478,7 @@ export class TillFindBillDialog extends LitElement {
     return html`<div class="body">
       <div class="summary">
         <span>${bill.invoiceNumber ?? bill.orderNumber} ${bill.label ?? ""}</span
-        ><span>${bill.tables.join(", ")} ${bill.partyName ?? ""}</span
+        ><span>${tablesTitle(bill.tables)} ${bill.partyName ?? ""}</span
         ><strong>${t("find_bill.owes").replace("{amount}", amount)}</strong>
       </div>
       ${

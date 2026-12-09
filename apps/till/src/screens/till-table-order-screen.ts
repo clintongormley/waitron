@@ -152,8 +152,9 @@ import "../widgets/modifier-picker.js";
 import type { ModifierChangeDetail, ModifierConfirmDetail } from "../widgets/modifier-picker.js";
 import { focusWithSent } from "./sent-change-flow.js";
 import {
-  partyScope,
+  partyHeadingName,
   partyTablesLabel,
+  partyTitle,
   seatedRead,
   tablesLabel,
   type SeatedRead,
@@ -238,7 +239,7 @@ import {
   type SubmitGroup,
 } from "../state/draft-layout.js";
 import { billRequestOf } from "../state/table-signals.js";
-import { detailsHeading, shownName as tableShownName } from "../state/floor-today.js";
+import { detailsHeading, shownName as shownTableName } from "../state/floor-today.js";
 import { pickableTables } from "../widgets/table-picker.js";
 import type { AdjustKind, AdjustTarget } from "../widgets/adjustment-dialog.js";
 import type { PayLine, PayWay } from "../widgets/bill-pay-dialog.js";
@@ -4081,10 +4082,6 @@ export class TillTableOrderScreen extends LitElement {
     </wt-dialog>`;
   }
 
-  #partyScope(party: TableParty): string {
-    return partyScope(party, this.tables);
-  }
-
   #shownBillLabel(): string | undefined {
     const shown = this.#shownBills().find((bill) => bill.workingOrderId === this.orderId);
     return shown === undefined ? undefined : billLabel(shown);
@@ -4340,7 +4337,7 @@ export class TillTableOrderScreen extends LitElement {
     return splitTableStep(
       party.tableIds,
       this.tables,
-      this.#partyScope(party),
+      partyHeadingName(party, this.tables),
       this.busy,
       (id, event) => {
         if (!this.#actionControlCurrent(event)) return;
@@ -4669,7 +4666,7 @@ export class TillTableOrderScreen extends LitElement {
   #splitPickStep(): TemplateResult {
     const party = this.party!;
     const row = this.tables.find((candidate) => candidate.id === this.splitTableId);
-    const leaving = row === undefined ? "" : tableShownName(row);
+    const leaving = row === undefined ? "" : shownTableName(row);
     const kept = tablesLabel(
       party.tableIds.filter((id) => id !== this.splitTableId),
       this.tables,
@@ -4700,7 +4697,7 @@ export class TillTableOrderScreen extends LitElement {
       subtitle: row === undefined ? "" : detailsHeading(row, null),
       label: fill(t("table.split_pick_heading"), {
         table: leaving,
-        party: this.#partyScope(party),
+        party: partyHeadingName(party, this.tables),
       }),
     };
     return splitPickStep({
@@ -4971,6 +4968,7 @@ export class TillTableOrderScreen extends LitElement {
     return html`<div class="head-bill-controls">
       ${billSwitcher({
         party: this.party,
+        tables: this.tables,
         bills: this.bills,
         billId: this.orderId,
         personId: this.personId,
@@ -5058,7 +5056,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   get billPanelPartyName(): string {
-    return this.party?.name ?? this.tableHeading;
+    return this.party === null ? this.tableHeading : partyTitle(this.party, this.tables);
   }
 
   get tableHeading(): string {
@@ -5241,6 +5239,7 @@ export class TillTableOrderScreen extends LitElement {
       busy: this.busy,
       refusal: this.relocationRefusal,
       label,
+      showLabel: moveBill || moveDishes || this.actionVerb === "move",
       title: t(
         moveDishes
           ? "table.action_move_dishes"
@@ -5256,18 +5255,16 @@ export class TillTableOrderScreen extends LitElement {
           ? (this.#shownBillLabel() ?? "")
           : this.party === null
             ? ""
-            : this.#partyScope(this.party),
+            : this.actionVerb === "move"
+              ? fill(t("table.move_guests_heading"), {
+                  party: partyHeadingName(this.party, this.tables),
+                })
+              : partyHeadingName(this.party, this.tables),
       closed,
       counterClosed: () => closed(this.counterZoneId),
-      tableName: (table) => this.#targetTableName(table),
       onCounter: () => this.#moveBillToCounter(),
       onPick: (picked) => this.#pickTable(picked),
     });
-  }
-
-  #targetTableName(table: TableState): string {
-    const name = tableShownName(table);
-    return /^\d+$/.test(name) ? fill(t("floor.table_title"), { table: name }) : name;
   }
 
   #moveDishesSubtitle(): string {
@@ -5281,6 +5278,7 @@ export class TillTableOrderScreen extends LitElement {
 
   #tablePickerHeading(): string {
     if (this.actionStep === "move-dishes-table") return t("table.move_dishes_to");
+    if (this.actionVerb === "move") return t("table.move_guests_to");
     const party = this.party;
     if (party === null) return t("table.actions_title");
     if (this.actionVerb === "move-bill") {
@@ -5289,8 +5287,7 @@ export class TillTableOrderScreen extends LitElement {
         ? t("table.actions_title")
         : fill(t("table.move_bill_heading").replace(/:$/, ""), { bill });
     }
-    const key = this.actionVerb === "move" ? "table.move_guests_heading" : "table.join_heading";
-    return t(key).replace("{party}", () => this.#partyScope(party));
+    return t("table.join_heading").replace("{party}", () => partyHeadingName(party, this.tables));
   }
 
   #dishSources(): DishSources {
@@ -5377,7 +5374,7 @@ export class TillTableOrderScreen extends LitElement {
         : undefined;
     const to =
       table !== undefined
-        ? fill(t("table.move_dishes_table_destination"), { table: this.#targetTableName(table) })
+        ? fill(t("table.move_dishes_table_destination"), { table: shownTableName(table) })
         : toBill === undefined
           ? t("table.move_dishes_new_destination")
           : fill(t("table.move_dishes_destination"), { bill: inText(billNumberLabel(toBill)) });
@@ -5412,7 +5409,7 @@ export class TillTableOrderScreen extends LitElement {
       freeOf: this.#freePickRows(this.#dishGroupsFor(sources), sources.lines, sources.discounts),
       money: (amount) => this.#money(amount),
       hasTableTargets: () => this.#tableTargets().length > 0,
-      tableName: table === undefined ? undefined : this.#targetTableName(table),
+      tableName: table === undefined ? undefined : shownTableName(table),
       onDestination: (to, event) => {
         if (!this.#actionControlCurrent(event)) return;
         this.moveDishesTo = to;

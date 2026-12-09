@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { setLocale, t } from "../i18n/t.js";
+import { page, userEvent } from "vitest/browser";
+import {
+  PHONE_FONT,
+  cleanupWidgets,
+  drawnLines,
+  loadPhoneFont,
+  mountWidget,
+} from "./test-helpers.js";
+import { fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./join-with-dialog.js";
 import type { TillJoinWithDialog } from "./join-with-dialog.js";
@@ -182,4 +188,48 @@ it("stays closed, and asks nothing, without a table", async () => {
   expect(dialogOf(el).open).toBe(false);
   expect(await rows(el)).toEqual([]);
   expect(seen).toEqual([]);
+});
+
+it("never breaks a tile's name or hint inside a word on a phone, from a short-named table, in English and Spanish", async () => {
+  const before = { width: window.innerWidth, height: window.innerHeight };
+  const phoneFont = await loadPhoneFont();
+  await page.viewport(390, 844);
+  const unnamed = { ...ana, name: null, displayName: "B2", tableIds: ["b2"] };
+  const named = { ...ana, name: "Luis", displayName: "Luis", tableIds: ["b2"] };
+  try {
+    for (const locale of ["en", "es"] as const) {
+      for (const party of [unnamed, named]) {
+        setLocale(locale);
+        const el = await mount({
+          table: table("b1", { label: "B1" }),
+          heading: fill(t("floor.join_with_title"), { table: "B1" }),
+          targets: [table("b2", { label: "B2", party }), table("b3", { label: "B3" })],
+        });
+        el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+        const drawn = tiles(el);
+        await Promise.all(drawn.map((tile) => tile.updateComplete));
+        const seen = `${locale}, ${party.name ?? "unnamed"}`;
+        expect(part(drawn[0]!, "hint"), seen).toBe(
+          party.name === null
+            ? t("floor.status_seated")
+            : fill(t("table.held_by"), { party: party.name }),
+        );
+        for (const tile of drawn) {
+          for (const name of ["label", "hint"]) {
+            const text = tile.shadowRoot!.querySelector(`[part=${name}]`)!;
+            const lines = drawnLines(text);
+            const words = text.textContent!.trim().split(/\s+/);
+            expect(
+              words.filter((word) => !lines.some((line) => line.includes(word))),
+              `${seen}: ${tile.dataset.target} ${name} drawn as ${JSON.stringify(lines)}`,
+            ).toEqual([]);
+          }
+        }
+        cleanupWidgets();
+      }
+    }
+  } finally {
+    document.fonts.delete(phoneFont);
+    await page.viewport(before.width, before.height);
+  }
 });

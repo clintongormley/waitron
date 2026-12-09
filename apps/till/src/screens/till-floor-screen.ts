@@ -61,12 +61,9 @@ import {
   floorRingStyles,
   floorTrayStyles,
   inNumberOrder,
-  MAP_SEPARATOR,
-  mergeLabel,
   resolveActiveTabKey,
 } from "@waitron/ui";
 import type { FloorMapTable, WtFloorMap, ZoneTab } from "@waitron/ui";
-import { partyTablesName } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { floorDetailsSheet, type FloorDetailsOptions } from "../widgets/floor-table-menu.js";
 import { FloorBookingMove } from "../widgets/floor-move-booking.js";
@@ -90,6 +87,7 @@ import {
   sheetActions,
   shownName,
   tableSentence,
+  tablesTitle,
   type CarriedRevision,
 } from "../state/floor-today.js";
 import { floorMapCopy, listedTables, mapTables } from "../state/floor-map.js";
@@ -494,7 +492,7 @@ export class TillFloorScreen extends LitElement {
 
   #openTable(
     table: TableState,
-    seat: { heading: string; named: boolean; withTableIds: string[] } | null = null,
+    seat: { heading: string; withTableIds: string[] } | null = null,
     seatingRefusal?: string,
     job?: FloorOrderOpen,
   ): void {
@@ -610,15 +608,15 @@ export class TillFloorScreen extends LitElement {
     return this.#zone.onMap.find((drawn) => drawn.id === table.id)?.linkId ?? null;
   }
 
-  /** A linked party's name, as the map names it: every one of its tables, or with a name for
-   * today among them, each of its groups' names in their first tables' order. */
+  /** A linked party's name as one list: every one of its tables, a group with a name for today
+   * by that name once, in their first tables' order. */
   #linkName(linkId: string): string {
     const ids = new Set(
       this.#zone.onMap.filter((drawn) => drawn.linkId === linkId).map((drawn) => drawn.id),
     );
     const tables = this.#zone.visible.filter((each) => ids.has(each.id));
     if (tables.every((each) => each.today?.name == null && each.today?.joinName == null))
-      return mergeLabel(tables.map((each) => each.label));
+      return tablesTitle(tables.map((each) => each.label).sort(inNumberOrder));
     const groups = new Map<string, TableState[]>();
     for (const each of tables) {
       const key = each.today?.joinId ?? `table:${each.id}`;
@@ -626,11 +624,13 @@ export class TillFloorScreen extends LitElement {
     }
     const firstLabel = (members: TableState[]) =>
       members.map((each) => each.label).sort(inNumberOrder)[0]!;
-    return partyTablesName(
+    return tablesTitle(
       [...groups.values()]
         .sort((a, b) => inNumberOrder(firstLabel(a), firstLabel(b)))
-        .map(groupName),
-      MAP_SEPARATOR,
+        .flatMap((members) => {
+          const joinName = members[0]!.today?.joinName;
+          return joinName == null ? members.map(shownName).sort(inNumberOrder) : [joinName];
+        }),
     );
   }
 
@@ -769,24 +769,20 @@ export class TillFloorScreen extends LitElement {
     switch (code) {
       case "table.needs_moving": {
         const table = tableOf(refused.tableId);
-        return table === undefined
-          ? undefined
-          : tableSentence(table, "floor.needs_moving_first", "floor.needs_moving_first_named");
+        return table === undefined ? undefined : tableSentence(table, "floor.needs_moving_first");
       }
       case "table.booked": {
         const table = tableOf(refused.tableId);
         if (table === undefined) return undefined;
         return withBookingTime && typeof refused.time === "string"
-          ? fill(tableSentence(table, "floor.booked_at", "floor.booked_at_named"), {
+          ? fill(tableSentence(table, "floor.booked_at"), {
               time: refused.time,
             })
-          : tableSentence(table, "floor.booked_first", "floor.booked_first_named");
+          : tableSentence(table, "floor.booked_first");
       }
       case "table.open_delivery_order": {
         const table = tableOf(refused.tableId);
-        return table === undefined
-          ? undefined
-          : tableSentence(table, "floor.open_delivery_first", "floor.open_delivery_first_named");
+        return table === undefined ? undefined : tableSentence(table, "floor.open_delivery_first");
       }
 
       default:
@@ -1286,6 +1282,7 @@ export class TillFloorScreen extends LitElement {
           this.#compactFloor,
           this.reducedMotion,
           offline,
+          this.tables,
           () =>
             this.#openTable(
               table,
@@ -1328,6 +1325,7 @@ export class TillFloorScreen extends LitElement {
 
   #card(table: TableState): TemplateResult {
     return floorListCard(table, {
+      tables: this.tables,
       drawnAt: this.#drawnAt,
       offline: this.offlineAt !== undefined,
       pendingAction: this.#layoutEdits.pendingAction(table.id),

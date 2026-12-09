@@ -77,6 +77,15 @@ describe("Find a bill", () => {
     expect(el.shadowRoot!.textContent).toContain("30.00");
   });
 
+  it("names a bill's several tables as one list in the till's language", async () => {
+    const el = await mount({ ...debt, tables: ["4", "5"] });
+    expect(el.shadowRoot!.querySelector(".summary")!.textContent).toContain("4 and 5 Familia Ruiz");
+    el.remove();
+    setLocale("es");
+    const es = await mount({ ...debt, tables: ["4", "5"] });
+    expect(es.shadowRoot!.querySelector(".summary")!.textContent).toContain("4 y 5 Familia Ruiz");
+  });
+
   it("collects the chosen invoice debt with a cash tender and closes only after the app succeeds", async () => {
     const el = await mount();
     const paid: unknown[] = [];

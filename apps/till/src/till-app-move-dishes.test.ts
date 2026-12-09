@@ -226,13 +226,13 @@ it("moves the selected dish to the shown table once and stays on the source bill
   await userEvent.click(control('[data-target="t7"]'));
   await vi.waitFor(() =>
     expect(control("[data-move-dishes-confirm]")?.textContent?.trim()).toBe(
-      "Move 1 dish to a new bill at Table 7",
+      "Move 1 dish to a new bill at 7",
     ),
   );
   const chosen = root.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
     '[data-move-dishes-to="table"]',
   )!;
-  expect(chosen).toMatchObject({ selected: true, label: "Table 7" });
+  expect(chosen).toMatchObject({ selected: true, label: "7" });
   await userEvent.click(control("[data-move-dishes-confirm]"));
 
   await vi.waitFor(() => expect(move).toHaveBeenCalledTimes(1));

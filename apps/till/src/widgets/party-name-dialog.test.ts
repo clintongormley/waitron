@@ -57,7 +57,7 @@ describe("till-party-name-dialog", () => {
       await page.viewport(width, 900);
       try {
         setLocale(locale);
-        const table = t("floor.table_title").replace("{table}", "4");
+        const table = "4";
         const { el } = await mountWidget<TillPartyNameDialog>(
           "till-party-name-dialog",
           { tables: "Counter 3, Counter 4", backLabel: table },

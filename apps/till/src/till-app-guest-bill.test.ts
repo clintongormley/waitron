@@ -109,7 +109,7 @@ describe("the guest's bill in the till", () => {
     );
     await party.toFloor(el, ["payment.take"]);
     onTestFinished(resetPage);
-    await page.getByRole("button", { name: "Pay · Table 4", exact: true }).click();
+    await page.getByRole("button", { name: "Pay · 4", exact: true }).click();
 
     await vi.waitFor(() => expect(guestBill(el)).not.toBeNull());
   });
@@ -137,7 +137,7 @@ describe("the guest's bill in the till", () => {
     );
     await party.toFloor(el, ["payment.take"]);
     onTestFinished(resetPage);
-    await page.getByRole("button", { name: "Pay · Table 4", exact: true }).click();
+    await page.getByRole("button", { name: "Pay · 4", exact: true }).click();
 
     await vi.waitFor(() => expect(guestBill(el)).not.toBeNull());
     const shown = guestBill(el)!;

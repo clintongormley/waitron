@@ -190,7 +190,7 @@ describe("Table and bill actions", () => {
 
         await userEvent.click(name);
         expect(popup.matches(":popover-open")).toBe(true);
-        expect(sheet.querySelector("h2")?.textContent).toBe("Table 5 · Ana");
+        expect(sheet.querySelector("h2")?.textContent).toBe("5 · Ana");
         expect(sheet.querySelector("[data-table-summary]")?.textContent).toBe(summary);
         expect(sheet.querySelector("[data-table-warning-band]")?.textContent ?? "").toContain(
           "Take the order",
@@ -242,7 +242,7 @@ describe("Table and bill actions", () => {
       const sheet = el.shadowRoot!.querySelector("[data-party-menu]");
       expect(sheet).not.toBeNull();
       const trigger = sheet!.shadowRoot!.querySelector("button")!;
-      expect(trigger.getAttribute("aria-label")).toBe("Table 4");
+      expect(trigger.getAttribute("aria-label")).toBe("4");
       await userEvent.click(trigger);
 
       const popup = sheet!.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
@@ -348,7 +348,7 @@ describe("Table and bill actions", () => {
         const bar = el
           .shadowRoot!.querySelector(editor)!
           .shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!;
-        expect(bar.querySelector(".back-label")?.textContent).toBe("Table 5");
+        expect(bar.querySelector(".back-label")?.textContent).toBe("5");
         expect(bar.querySelector(".subtitle")).toBeNull();
         await clickEditorBack(el.shadowRoot!.querySelector(editor)!);
         await expect.poll(() => el.shadowRoot!.querySelector(editor)).toBeNull();
@@ -369,8 +369,8 @@ describe("Table and bill actions", () => {
       });
       const sheet = partyMenu(el);
       const trigger = sheet.shadowRoot!.querySelector("button")!;
-      expect(trigger.getAttribute("aria-label")).toBe("Table 5");
-      expect(textOf(sheet.querySelector('[slot="trigger"]')!)).toBe("Table 5");
+      expect(trigger.getAttribute("aria-label")).toBe("5");
+      expect(textOf(sheet.querySelector('[slot="trigger"]')!)).toBe("5");
       expect(
         textOf(
           el.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!.querySelector("[part=subtitle]")!,
@@ -381,7 +381,7 @@ describe("Table and bill actions", () => {
 
       await userEvent.click(trigger);
       await commands.parkPointer();
-      await expect.element(page.getByRole("dialog", { name: "Table 5" })).toBeVisible();
+      await expect.element(page.getByRole("dialog", { name: "5" })).toBeVisible();
       const title = sheet.querySelector('[slot="trigger"]')!;
       expect(getComputedStyle(title).backgroundColor).toBe("rgb(210, 239, 251)");
       const icon = title.querySelector("wt-icon")!;
@@ -977,7 +977,7 @@ describe("Table and bill actions", () => {
         kind: "discount",
         target: {
           lineId: null,
-          name: "Table 4 · Bill 2 · Clint",
+          name: "4 and 5 · Bill 2 · Clint",
           quantity: null,
           total: expect.anything(),
           unitTotal: null,

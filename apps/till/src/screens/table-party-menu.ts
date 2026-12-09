@@ -2,6 +2,7 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import type { PartyAllergyRead } from "@waitron/module";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
+import { partyTitle } from "../widgets/table-targets.js";
 import { countText, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { tableWarning } from "../state/table-signals.js";
@@ -44,7 +45,9 @@ export function orderTableHeading(
   const joinedName = table?.today?.joinId == null ? null : groupName(mergeMembersOf(tables, table));
   return table
     ? detailsHeading(table, joinedName)
-    : (party?.displayName ?? t("table.actions_title"));
+    : party === null
+      ? t("table.actions_title")
+      : partyTitle(party, tables);
 }
 
 interface TablePartyMenuOptions {

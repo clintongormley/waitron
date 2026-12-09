@@ -20,7 +20,7 @@ import type { TableState } from "../api/floor-api.js";
 import { countText, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { totalSeats } from "../state/floor-map.js";
-import { shownName } from "../state/floor-today.js";
+import { shownName, tablesTitle } from "../state/floor-today.js";
 
 export interface SplitJoinedDetail {
   partIds: string[];
@@ -327,12 +327,9 @@ export class TillSplitJoinedDialog extends LitElement {
 
   #heading(): string {
     if (this.seatStep)
-      return fill(t("floor.split_seats_at"), { table: this.#left().map(shownName).join(" + ") });
+      return fill(t("floor.split_seats_at"), { tables: tablesTitle(this.#left().map(shownName)) });
     if (this.#choiceKind() === "empty-pair")
-      return fill(t("floor.split_pair"), {
-        first: shownName(this.parts[0]!),
-        second: shownName(this.parts[1]!),
-      });
+      return fill(t("floor.split_pair"), { tables: tablesTitle(this.parts.map(shownName)) });
     return fill(t("floor.split_title"), { table: this.name });
   }
 

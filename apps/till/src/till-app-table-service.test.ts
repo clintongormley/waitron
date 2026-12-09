@@ -2230,7 +2230,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       await flush(el);
 
       expect(banner(el)!.textContent).toContain(
-        "El servidor no ha respondido a tu cambio en Burger de la mesa 2. Puede que se haya guardado.",
+        "El servidor no ha respondido a tu cambio en Burger de 2. Puede que se haya guardado.",
       );
     });
 
@@ -2241,7 +2241,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       await flush(el);
 
       expect(banner(el)!.textContent).toContain(
-        "Tu cambio en Burger de la mesa 2 no se ha guardado. No se pudo completar la solicitud. Inténtalo de nuevo.",
+        "Tu cambio en Burger de 2 no se ha guardado. No se pudo completar la solicitud. Inténtalo de nuevo.",
       );
     });
 
@@ -2280,7 +2280,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       await flush(el);
 
       expect(banner(el)!.textContent).toContain(
-        fill(t("table.change_not_saved_named"), {
+        fill(t("table.change_not_saved"), {
           line: "Burger",
           table: "Terrace {reason}",
           reason: codeMessage("server.internal"),
@@ -2348,7 +2348,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
     }
 
     const startedRefusal =
-      "Tu cambio en Burger de la mesa 2 no se ha guardado. Burger ya se está preparando y no se puede cambiar.";
+      "Tu cambio en Burger de 2 no se ha guardado. Burger ya se está preparando y no se puede cambiar.";
 
     it("names the refused change, and offers nothing on the next table, when the refusal lands while that table is still opening", async () => {
       const { el, settle, release, reads } = await changeThenLeave();
@@ -2935,9 +2935,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       expect(tableOrder(el)!.orderId).toBe("wo-8");
       await flush(el);
       expect(cancelDialog(el)).toBeNull();
-      expect(banner(el)!.textContent).toContain(
-        "Tu cambio en Burger de la mesa 2 no se ha guardado.",
-      );
+      expect(banner(el)!.textContent).toContain("Tu cambio en Burger de 2 no se ha guardado.");
     });
   });
 
@@ -4596,7 +4594,7 @@ describe("A803 new bill: the switcher's + New bill and switching bills", () => {
     await flush(el);
 
     expect(banner(el)?.textContent?.trim()).toBe(
-      `Otro dispositivo ha cambiado la mesa 2, así que se ha vuelto a cargar. Sus cuentas han cambiado y quedan ${euros("12.00")} por pagar.`,
+      `Otro dispositivo ha cambiado 2, así que se ha vuelto a cargar. Sus cuentas han cambiado y quedan ${euros("12.00")} por pagar.`,
     );
     expect(rows(el)).toEqual(["wo-7", "wo-other"]);
     expect(tableOrder(el)!.orderId).toBe("wo-7");

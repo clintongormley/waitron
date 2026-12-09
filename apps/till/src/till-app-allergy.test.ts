@@ -1123,7 +1123,7 @@ describe("A669 live table editor", () => {
         editor.addEventListener("wt-close", () => resolve(), { once: true }),
       );
       const bar = dialog(el)!.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!;
-      expect(bar.querySelector(".back-label")?.textContent).toBe("Table 4");
+      expect(bar.querySelector(".back-label")?.textContent).toBe("4");
       await userEvent.click(bar.querySelector("wt-button")!.shadowRoot!.querySelector("button")!);
       await closed;
       await el.updateComplete;

@@ -40,8 +40,7 @@ export function counterTarget(closed: boolean, pick: () => void): TemplateResult
   ></wt-choice-tile>`;
 }
 
-/** The tables a person picks one of, as listed, each a {@link tableTarget} tile. A party with no
- * name of its own reads "Seated". */
+/** The tables a person picks one of, as listed, each a {@link tableTarget} tile. */
 export function tablePicker(
   tables: readonly TableState[],
   pick: (table: TableState) => void,
@@ -57,8 +56,6 @@ export function tablePicker(
         ownPartyId,
         pick,
         zones?.some((zone) => zone.id === table.zoneId && zone.closed) ?? false,
-        undefined,
-        table.party !== null && table.party.name === null ? t("floor.status_seated") : undefined,
       ),
     )}
   </div>`;

@@ -272,7 +272,7 @@ describe("till-floor-screen: dragging on today's plan", () => {
     const dialog = el.shadowRoot!.querySelector("till-today-seats-dialog")!;
     expect(dialog.action).toBe("join");
     expect(dialog.seats).toBe(10);
-    expect(dialog.heading).toBe("Join 1+2 and 3");
+    expect(dialog.heading).toBe("Join 1, 2 and 3");
   });
 
   it("a re-read while the seats are asked keeps the table where it was dropped", async () => {
@@ -469,27 +469,17 @@ describe("till-floor-screen: dragging on today's plan", () => {
   });
 
   const groupedBackRefusals = [
-    [
-      "table.not_on_today_plan",
-      "t2",
-      "Table 2 has no saved place.",
-      "La mesa 2 no tiene sitio guardado.",
-    ],
+    ["table.not_on_today_plan", "t2", "2 has no saved place.", "2 no tiene sitio guardado."],
     [
       "table.not_on_today_plan",
       "t1",
-      "Table 1 has no place to return to.",
-      "La mesa 1 no tiene un sitio al que volver.",
+      "1 has no place to return to.",
+      "1 no tiene un sitio al que volver.",
     ],
-    ["table.needs_moving", "t2", "Table 2 needs moving.", "La mesa 2 está por mover."],
-    ["table.needs_clearing", "t2", "Table 2 needs clearing.", "La mesa 2 está por recoger."],
-    [
-      "table.delivery_pending",
-      "t2",
-      "Food is on its way to Table 2.",
-      "La mesa 2 tiene comida en camino.",
-    ],
-    ["tab.already_open", "t2", "Guests are still at Table 2.", "La mesa 2 todavía tiene clientes."],
+    ["table.needs_moving", "t2", "2 needs moving.", "2 está por mover."],
+    ["table.needs_clearing", "t2", "2 needs clearing.", "2 está por recoger."],
+    ["table.delivery_pending", "t2", "Food is on its way to 2.", "2 tiene comida en camino."],
+    ["tab.already_open", "t2", "Guests are still at 2.", "2 todavía tiene clientes."],
   ] as const;
   it.each(
     groupedBackRefusals.flatMap(([code, tableId, english, spanish]) => [
@@ -980,10 +970,10 @@ describe("till-floor-screen: today's names", () => {
     expect(savedLine(sheet)).toBe("Saved as Counter 4");
   });
 
-  it("heads an unrenamed table's details as before, with no saved name", async () => {
+  it("heads an unrenamed table's details by its saved name alone", async () => {
     const el = await mount([counter4(), bar()], stubApi());
     const sheet = await details(el, "tb");
-    expect(sheet.heading).toBe("Table Bar");
+    expect(sheet.heading).toBe("Bar");
     expect(savedLine(sheet)).toBeNull();
   });
 
@@ -1003,7 +993,7 @@ describe("till-floor-screen: today's names", () => {
   it("names an unnamed group from its tables' shown names, with no saved name", async () => {
     const el = await mount([counter4({}, inGroup(null)), bar(inGroup(null))], stubApi());
     const sheet = await details(el, "t4");
-    expect(sheet.heading).toBe("Bar+Window");
+    expect(sheet.heading).toBe("Bar and Window");
     expect(savedLine(sheet)).toBeNull();
   });
 
@@ -1111,7 +1101,7 @@ describe("till-floor-screen: today's names", () => {
       [counter4(needsClearing, { name: null, ...inGroup(null) }), bar(inGroup(null))],
       stubApi(),
     );
-    expect(await clearingTitle(el, "t4")).toBe("Table Counter 4 needs clearing");
+    expect(await clearingTitle(el, "t4")).toBe("Counter 4 needs clearing");
   });
 
   it("Change seats on a renamed table is headed with today's name", async () => {
@@ -1135,7 +1125,9 @@ describe("till-floor-screen: today's names", () => {
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["till-join-with-dialog"]>(
         "till-join-with-dialog",
       )!;
-    expect(dialog.targets.map((table) => [table.id, table.label])).toEqual([["tb", "Bar+Window"]]);
+    expect(dialog.targets.map((table) => [table.id, table.label])).toEqual([
+      ["tb", "Bar and Window"],
+    ]);
   });
 
   it("Join with… lists a renamed group and a renamed table by their names and is headed with the joining table's name for today", async () => {
@@ -1213,7 +1205,7 @@ describe("till-floor-screen: today's names", () => {
       stubApi(),
     );
     await press(el, "tb", "join-with");
-    expect(await drawnTargets(el)).toEqual([["t4", "Counter 5+Window"]]);
+    expect(await drawnTargets(el)).toEqual([["t4", "Counter 5 and Window"]]);
   });
 
   it("Join with… keeps a group under its first table by saved name, whatever its tables are called today", async () => {
@@ -1226,7 +1218,7 @@ describe("till-floor-screen: today's names", () => {
       stubApi(),
     );
     await press(el, "t5", "join-with");
-    expect(await drawnTargets(el)).toEqual([["tb", "Alpha+Zed"]]);
+    expect(await drawnTargets(el)).toEqual([["tb", "Alpha and Zed"]]);
   });
 
   const splitWindow = (el: TillFloorScreen) =>
@@ -1310,25 +1302,25 @@ describe("till-floor-screen: today's names", () => {
     expect(await seatTitle(el)).toBe("Seat at García birthday");
   });
 
-  it("the seat window still says table for a table with no name for today", async () => {
+  it("the seat window names a table with no name for today by its saved name alone", async () => {
     const el = await mount([counter4(), counter5()], stubApi());
     el.canChangeToday = true;
     await tap(el, "t5");
-    expect(await seatTitle(el)).toBe("Seat at Table Counter 5");
+    expect(await seatTitle(el)).toBe("Seat at Counter 5");
   });
 
   it("the seat window for two fixed tables dropped together says their names for today without the word table", async () => {
     const el = await mount([counter4({}, { fixed: true }), bar({ fixed: true })], stubApi());
     el.canChangeToday = true;
     await drop(el, { tableId: "tb", x: 3, y: 3, targetId: "t4" });
-    expect(await seatTitle(el)).toBe("Seat at Bar+Window");
+    expect(await seatTitle(el)).toBe("Seat at Bar and Window");
   });
 
-  it("the seat window for two fixed tables with no names for today still says table", async () => {
+  it("the seat window names two fixed tables with no names for today by their group name alone", async () => {
     const el = await mount([counter5({ fixed: true }), bar({ fixed: true })], stubApi());
     el.canChangeToday = true;
     await drop(el, { tableId: "tb", x: 5, y: 3, targetId: "t5" });
-    expect(await seatTitle(el)).toBe("Seat at Table Bar+Counter 5");
+    expect(await seatTitle(el)).toBe("Seat at Bar and Counter 5");
   });
 
   it("the seat window for a renamed table on its own is headed with today's name", async () => {

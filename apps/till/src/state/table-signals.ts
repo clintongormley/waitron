@@ -1,7 +1,8 @@
 import { elapsedAgo, t } from "../i18n/t.js";
 import type { TableSignal } from "@waitron/shared";
 import type { TableState } from "../api/floor-api.js";
-import { joinMembersById, tightName } from "./floor-today.js";
+import { joinMembersById, tablesTitle } from "./floor-today.js";
+import { partyTitle } from "../widgets/table-targets.js";
 
 export function signalOf<K extends TableSignal["kind"]>(
   signals: readonly TableSignal[],
@@ -42,7 +43,7 @@ export function billRequestOf(
 export interface StationReady {
   stationId: string;
   stationName: string;
-  /** Each party with dishes ready at the station, by its display name. */
+  /** Each party with dishes ready at the station, by its name or its tables as one list. */
   parties: { name: string; count: number }[];
 }
 
@@ -60,7 +61,7 @@ export function readyByStation(tables: readonly TableState[]): StationReady[] {
     counted.add(party.id);
     for (const { stationId, stationName, count } of ready.byStation) {
       const station = stations.get(stationId) ?? { stationId, stationName, parties: [] };
-      station.parties.push({ name: party.displayName, count });
+      station.parties.push({ name: partyTitle(party, tables), count });
       stations.set(stationId, station);
     }
   }
@@ -76,14 +77,16 @@ export function groupTables<V>(
   for (const table of tables) {
     const picked = pick(table);
     if (picked === null) continue;
-    const name = tightName(table, joins);
-    const known = groups.get(picked.key);
-    if (known === undefined) groups.set(picked.key, { value: picked.value, table, names: [name] });
-    else if (!known.names.includes(name)) known.names.push(name);
+    const joinId = table.today?.joinId;
+    const members = (joinId == null ? undefined : joins.get(joinId)) ?? [table];
+    const known = groups.get(picked.key) ?? { value: picked.value, table, names: [] };
+    groups.set(picked.key, known);
+    for (const { shortName } of members)
+      if (!known.names.includes(shortName)) known.names.push(shortName);
   }
   return [...groups.values()].map(({ value, table, names }) => ({
     value,
     table,
-    name: names.join("+"),
+    name: tablesTitle(names),
   }));
 }

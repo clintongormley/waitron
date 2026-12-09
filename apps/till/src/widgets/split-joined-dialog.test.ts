@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { setLocale, t } from "../i18n/t.js";
+import { fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { TableParty, TableState, TableToday } from "../api/floor-api.js";
 import { groupSplitOf } from "../state/floor-today.js";
@@ -256,7 +256,7 @@ it("suggests Long table's seats only while two or more tables would stay", async
   expect(seats.value).toBe(8);
   expect(seats.renderRoot.querySelector("[part=label]")!.getBoundingClientRect().height).toBe(0);
   expect([seats.min, seats.max]).toEqual([1, 999]);
-  expect(heading(el)).toBe("How many seats at Counter 3 + Counter 4?");
+  expect(heading(el)).toBe("How many seats at Counter 3 and Counter 4?");
   await page.getByRole("button", { name: "Back" }).click();
   await choose(el, ["c5", "c4"]);
   await press(el);
@@ -320,7 +320,7 @@ it("says Long table is reserved today", async () => {
 it("says the guests move to the part left", async () => {
   const el = await mount({ joined: longTable({ party, condition: "held", state: "open-tab" }) });
   await choose(el, ["c5"]);
-  expect(text(el)).toContain("Guests move to Counter 3 + Counter 4.");
+  expect(text(el)).toContain("Guests move to Counter 3 and Counter 4.");
   await choose(el, ["c3", "c5"]);
   expect(text(el)).toContain("Guests move to Counter 4.");
   const empty = await mount();
@@ -449,7 +449,7 @@ describe("on a group", () => {
 
   it("lists the group's tables with their seats, under the group's name", async () => {
     const el = await mountGroup();
-    expect(heading(el)).toBe("Split Bar+Counter 3+Counter 4+Counter 5");
+    expect(heading(el)).toBe("Split Bar, Counter 3, Counter 4 and Counter 5");
     expect(choiceLabels(el)).toEqual([
       "Bar · 4 seats",
       "Counter 3 · 2 seats",
@@ -475,7 +475,7 @@ describe("on a group", () => {
     await press(el);
     const seats = seatsField(el)!;
     expect(seats.required).toBe(false);
-    expect(heading(el)).toBe("How many seats at Bar + Counter 3 + Counter 4?");
+    expect(heading(el)).toBe("How many seats at Bar, Counter 3, and Counter 4?");
     await blankSeats(el);
     await press(el);
     expect(seats.error).toBe("No seat count");
@@ -636,4 +636,42 @@ it.each([
   } else {
     expect(seen.confirmed).toEqual([{ partIds: ["c5"], seats: Number(want) }]);
   }
+});
+
+describe("tables named by digits alone", () => {
+  const numbered = () => [part("t3", "3", 2), part("t4", "4", 6), part("t5", "5", 4)];
+
+  it("names each table in its choices and the seats heading by its own name alone", async () => {
+    const el = await mount({ parts: numbered(), name: "3+4+5" });
+    expect(heading(el)).toBe("Split 3+4+5");
+    expect(choiceLabels(el)).toEqual(["3 · 2 seats", "4 · 6 seats", "5 · 4 seats"]);
+    await choose(el, ["t5"]);
+    await press(el);
+    expect(heading(el)).toBe("How many seats at 3 and 4?");
+  });
+
+  it("lists three tables left by their own names alone", async () => {
+    const el = await mount({
+      parts: [...numbered(), part("b1", "B1", 2)],
+      name: "3+4+5+B1",
+    });
+    await choose(el, ["t4"]);
+    await press(el);
+    expect(heading(el)).toBe("How many seats at 3, 5, and B1?");
+  });
+
+  it("names both tables of an empty pair, and a joined name of digits alone, by their own names alone", async () => {
+    const el = await mount({ parts: numbered().slice(0, 2), name: "34" });
+    expect(text(el)).toContain("Split 3 and 4?");
+
+    cleanupWidgets();
+    const named = await mount({ parts: numbered(), name: "34" });
+    expect(heading(named)).toBe("Split 34");
+  });
+
+  it("lists them by their own names in Spanish", async () => {
+    setLocale("es-ES");
+    const el = await mount({ parts: numbered().slice(0, 2), name: "3+4" });
+    expect(text(el)).toContain(fill(t("floor.split_pair"), { tables: "3 y 4" }));
+  });
 });

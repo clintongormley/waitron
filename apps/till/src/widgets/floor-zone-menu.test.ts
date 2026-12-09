@@ -380,14 +380,17 @@ it("counts a taken-off group once and puts it back from one row", async () => {
   ]);
 });
 
-it("keeps common table words together in an unnamed group", async () => {
+it("names an unnamed group in the list as its tables' names, and keeps the swatch's plus", async () => {
   const joined = { takenOff: true, placement: null, joinId: "joined", joinSeats: 8 };
   const el = await mount([
     table("t10", { ...joined, name: "Window 10" }),
     table("t2", { ...joined, name: "Window 2" }),
   ]);
   await choose(el, "taken-off");
-  expect(text(dialogOf(el, "taken-off").querySelector("[data-label]"))).toBe("Window 2 + 10");
+  expect(text(dialogOf(el, "taken-off").querySelector("[data-label]"))).toBe(
+    "Window 2 and Window 10",
+  );
+  expect(text(dialogOf(el, "taken-off").querySelector(".taken-swatch"))).toBe("2 + 10");
 });
 
 it.each([

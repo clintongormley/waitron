@@ -692,8 +692,8 @@ export class TillDepartmentTransfers extends LitElement {
                     { value: "", label: t("department_transfer.no_table") },
                     ...this.tables
                       .filter((table) => table.zoneId === this.zoneId)
-                      .map((table) => ({ value: table.id, label: shownName(table) }))
-                      .sort((a, b) => inNumberOrder(a.label, b.label)),
+                      .sort((a, b) => inNumberOrder(shownName(a), shownName(b)))
+                      .map((table) => ({ value: table.id, label: shownName(table) })),
                   ]}
                   .error=${tableError}
                   ?disabled=${this.busy || !this.#validZone()}

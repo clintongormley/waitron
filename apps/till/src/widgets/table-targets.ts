@@ -2,7 +2,7 @@ import { html, type TemplateResult } from "lit";
 import { partyTablesName } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import { fill, t } from "../i18n/t.js";
-import { needsMovingToday, shownName, shownUnder } from "../state/floor-today.js";
+import { needsMovingToday, shownName, shownUnder, tablesTitle } from "../state/floor-today.js";
 import type { TableActionRevisions, TableParty, TableState } from "../api/floor-api.js";
 
 /** The party a picker showed seated at a table, which a move sends as what it read there; null for
@@ -40,16 +40,23 @@ export function shownTableNames(ids: readonly string[], tables: readonly TableSt
   });
 }
 
-export function tablesLabel(ids: readonly string[], tables: readonly TableState[]): string {
-  return partyTablesName(shownTableNames(ids, tables));
-}
-
 export function partyTablesLabel(party: TableParty, tables: readonly TableState[]): string {
-  return tablesLabel(party.tableIds, tables);
+  return partyTablesName(shownTableNames(party.tableIds, tables));
 }
 
-export function partyScope(party: TableParty, tables: readonly TableState[]): string {
-  const labels = partyTablesLabel(party, tables);
+export function tablesLabel(ids: readonly string[], tables: readonly TableState[]): string {
+  return tablesTitle(shownTableNames(ids, tables));
+}
+
+/** The party's own name, else its tables as one list ("4 and 5"); paper keeps `displayName`'s "4, 5". */
+export function partyTitle(party: TableParty, tables: readonly TableState[]): string {
+  if (party.name !== null) return party.name;
+  const names = shownTableNames(party.tableIds, tables);
+  return names.length === 0 ? party.displayName : tablesTitle(names);
+}
+
+export function partyHeadingName(party: TableParty, tables: readonly TableState[]): string {
+  const labels = tablesLabel(party.tableIds, tables);
   return party.name === null
     ? labels
     : fill(t("table.party_scope"), { name: party.name, tables: labels });
@@ -82,7 +89,6 @@ export function tableTarget(
   ownPartyId: string | undefined,
   pick: (table: TableState) => void,
   zoneClosed = false,
-  label?: string,
   occupiedHint?: string,
 ): TemplateResult {
   const blocked =
@@ -99,7 +105,10 @@ export function tableTarget(
         ? t("floor.free")
         : held.id === ownPartyId
           ? t("table.this_party")
-          : (occupiedHint ?? fill(t("table.held_by"), { party: held.displayName }));
+          : (occupiedHint ??
+            (held.name === null
+              ? t("floor.status_seated")
+              : fill(t("table.held_by"), { party: held.name })));
   const state = zoneClosed ? `${condition} · ${t("floor.closed")}` : condition;
-  return tableChoice(table, state, () => pick(table), blocked !== null, label);
+  return tableChoice(table, state, () => pick(table), blocked !== null);
 }

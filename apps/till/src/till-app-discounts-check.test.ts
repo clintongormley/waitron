@@ -464,7 +464,7 @@ describe("answering the sheet", () => {
 
       expect(comp, "the Discount sheet").not.toBeNull();
       expect(comp!.target).toMatchObject({ lineId: null, total: "120.00" });
-      expect(comp!.target!.name, "named as the bill ⋮ names it").toBe("Table 4 · Bill 1");
+      expect(comp!.target!.name, "named as the bill ⋮ names it").toBe("4 · Bill 1");
       expect(comp!.backLabel).toBe("");
       expect(comp!.anchor).toBeNull();
       expect(sheet(el), "the check waits behind the Discount sheet").toBeNull();

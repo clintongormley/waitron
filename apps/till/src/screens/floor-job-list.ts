@@ -99,12 +99,6 @@ function row(
   </li>`;
 }
 
-function tableJobName(table: TableState, name: string): string {
-  return table.party?.name == null && /^\d+$/.test(name)
-    ? fill(t("floor.table_title"), { table: name })
-    : name;
-}
-
 function tableDetails(table: TableState, name: string, kind: string): TemplateResult {
   const { party } = table;
   if (kind === "fire") {
@@ -153,7 +147,7 @@ function collectionRows(
       ({ table }) => table.id,
       (job) => {
         const { table, station, since } = job;
-        const label = tableJobName(table, job.name);
+        const label = job.name;
         const items = stationOnly ? station.collection?.stationItems : station.collection?.items;
         const dishes = station.collection?.dishes.map(({ name, quantity }) =>
           dishQuantityText(name, quantity),
@@ -251,7 +245,7 @@ function otherRows(other: Jobs["other"], actions: ListActions) {
           other,
           ({ kind, table }) => `${kind}:${table.id}`,
           ({ table, kind, name, text, time }) => {
-            const label = tableJobName(table, name);
+            const label = name;
             if (kind === "reserved" && table.nextReservation?.due) {
               const [before, after = ""] = t("floor.booking_table_taken").split("{table}");
               const guest = actions.moveBooking?.warnings.guest(table);

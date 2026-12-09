@@ -743,7 +743,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
 
     const ticket = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
     const screen = () => ticket.shadowRoot!.querySelector("till-paid-screen");
-    await expect.poll(() => screen()?.next).toBe("Back to Table 4");
+    await expect.poll(() => screen()?.next).toBe("Back to 4");
     const paid = screen()!;
     expect(paid.shadowRoot!.querySelector("[data-pay-rest]")).toBeNull();
     paid.shadowRoot!.querySelector<HTMLElement>("[data-print-payment-slip]")!.click();
@@ -788,7 +788,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(text(screen()!.querySelector("[data-items-paid-bill]"))).toContain("Bill 3 · paid");
     expect(text(screen()!)).toContain(`Bill 2 ${money("20.00")}`);
     expect(screen()?.payRest).toBeNull();
-    expect(screen()?.backToTable).toBe("Back to Table 4");
+    expect(screen()?.backToTable).toBe("Back to 4");
   });
 
   it.each([

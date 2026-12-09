@@ -1,4 +1,4 @@
-import { LitElement, html, nothing } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import type { TableState } from "../api/floor-api.js";
@@ -17,7 +17,20 @@ export interface JoinWithPickDetail {
  */
 @customElement("till-join-with-dialog")
 export class TillJoinWithDialog extends LitElement {
-  static override styles = [baseStyles, tablePickerStyles];
+  static override styles = [
+    baseStyles,
+    tablePickerStyles,
+    css`
+      /* A window sized to its tiles leaves a short name's tile too narrow for its hint. */
+      .body {
+        inline-size: min(
+          var(--wt-modal-compact-width),
+          calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5))
+        );
+        max-inline-size: 100%;
+      }
+    `,
+  ];
 
   /** `null` keeps the dialog closed. */
   @property({ attribute: false }) table: TableState | null = null;
@@ -38,10 +51,12 @@ export class TillJoinWithDialog extends LitElement {
   }
 
   #body(table: TableState) {
-    return html`${tablePicker(this.targets, (target) => this.#pick(table, target), {
-        empty: t("table.no_other_tables"),
-        ownPartyId: table.party?.id,
-      })}
+    return html`<div class="body">
+        ${tablePicker(this.targets, (target) => this.#pick(table, target), {
+          empty: t("table.no_other_tables"),
+          ownPartyId: table.party?.id,
+        })}
+      </div>
       <wt-button
         slot="footer"
         data-join-with-cancel

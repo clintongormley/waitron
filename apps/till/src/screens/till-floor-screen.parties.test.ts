@@ -122,7 +122,7 @@ describe("till-floor-screen: seating a party", () => {
     await el.updateComplete;
 
     expect(opened).toEqual([]);
-    expect(seatDialog(el)!.renderRoot.querySelector("wt-top-bar")?.heading).toBe("Seat at Table 4");
+    expect(seatDialog(el)!.renderRoot.querySelector("wt-top-bar")?.heading).toBe("Seat at 4");
     expect(seatDialog(el)!.renderRoot.querySelector("wt-top-bar")?.subtitle).toBe(
       "Comedor · 4 seats",
     );
@@ -307,8 +307,8 @@ describe("till-floor-screen: the party's name", () => {
       seated({}, { displayName: "4, 5", tableIds: ["t4", "t5"] }),
       seated({ id: "t5", label: "5" }, { displayName: "4, 5", tableIds: ["t4", "t5"] }),
     ]);
-    expect(partyName(joined, "t4")).toBe("4, 5");
-    expect(partyName(joined, "t5")).toBe("4, 5");
+    expect(partyName(joined, "t4")).toBe("4 and 5");
+    expect(partyName(joined, "t5")).toBe("4 and 5");
 
     const alone = await mountFloor([seated()]);
     expect(partyName(alone, "t4")).toBeNull();

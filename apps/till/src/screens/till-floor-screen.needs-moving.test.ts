@@ -170,7 +170,7 @@ describe("till-floor-screen: a table that needs moving", () => {
     await tap(el, "t3");
 
     const dialog = moveDialog(el)!;
-    expect(dialog.heading).toBe("Table 3 needs moving");
+    expect(dialog.heading).toBe("3 needs moving");
     expect(dialog.textContent).toContain(
       "Mark it moved once it stands, is put away or is taken apart as the new layout has it.",
     );
@@ -334,7 +334,7 @@ describe("till-floor-screen: a table that needs moving", () => {
     api.mergeToday.mockRejectedValueOnce({ code: "table.needs_moving", tableId: "t3" });
     const el = await mount([moving("t3", 12), planned("t4", 30)], api);
     await refuseMarkMoved(el);
-    expect(refusal(el)).toBe("Table 3 has a booking.");
+    expect(refusal(el)).toBe("3 has a booking.");
 
     send(mapOf(el), "wt-table-drag-end", { tableId: "t4", x: 30, y: 3, targetId: "t3" });
     await settle(el);
@@ -343,7 +343,7 @@ describe("till-floor-screen: a table that needs moving", () => {
       seats: 6,
     });
     await settle(el);
-    expect(refusal(el)).toBe("Table 3 needs moving.");
+    expect(refusal(el)).toBe("3 needs moving.");
   });
 
   it("clears a refusal once a later write succeeds", async () => {
@@ -351,7 +351,7 @@ describe("till-floor-screen: a table that needs moving", () => {
     api.markMovedToday.mockRejectedValue({ code: "table.booked", tableId: "t3" });
     const el = await mount([moving("t3", 12), planned("t4", 30)], api);
     await refuseMarkMoved(el);
-    expect(refusal(el)).toBe("Table 3 has a booking.");
+    expect(refusal(el)).toBe("3 has a booking.");
 
     send(mapOf(el), "wt-table-drag-end", { tableId: "t4", x: 30, y: 3, targetId: "t3" });
     await settle(el);
@@ -376,7 +376,7 @@ describe("till-floor-screen: a table that needs moving", () => {
       seats: 6,
     });
     await settle(el);
-    expect(refusal(el)).toBe("Table 3 needs moving.");
+    expect(refusal(el)).toBe("3 needs moving.");
 
     setLocale("es");
     api.markMovedToday.mockRejectedValueOnce({ code: "table.needs_moving", tableId: "t9" });
@@ -394,7 +394,7 @@ describe("till-floor-screen: a table that needs moving", () => {
     await tap(el, "t3");
     moveDialog(el)!.querySelector<HTMLElement>("[data-mark-moved]")!.click();
     await settle(el);
-    expect(refusal(el)).toBe("La mesa 3 está por mover.");
+    expect(refusal(el)).toBe("3 está por mover.");
 
     el.tables = [moving("t3", 12, { name: "Ventana" })];
     await el.updateComplete;
@@ -425,7 +425,7 @@ describe("till-floor-screen: a table that needs moving", () => {
     (opener.element() as HTMLElement).focus();
     await userEvent.keyboard("{Shift>}{F10}{/Shift}");
     await expect
-      .element(page.getByRole("dialog", { name: "Table 3", exact: true }), { timeout: 2000 })
+      .element(page.getByRole("dialog", { name: "3", exact: true }), { timeout: 2000 })
       .toBeVisible();
     expect(page.getByRole("button", { name: "Mark moved" }).query()).toBeNull();
   });
@@ -465,7 +465,7 @@ describe("till-floor-screen: a table that needs moving", () => {
     await tap(el, "t3");
     moveDialog(el)!.querySelector<HTMLElement>("[data-mark-moved]")!.click();
     await settle(el);
-    expect(refusal(el)).toBe("Table 4 has a booking.");
+    expect(refusal(el)).toBe("4 has a booking.");
 
     setLocale("es");
     el.tables = [moving("t3", 12), planned("t4", 30, { name: "Ventana" })];

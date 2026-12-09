@@ -3,7 +3,7 @@ import { MONEY_SCALE, toScale } from "@waitron/shared";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
-import type { PartyBill, TableParty } from "../api/floor-api.js";
+import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type {
@@ -38,6 +38,7 @@ import { approvalText, appliesAtOnce } from "../state/discount-answers.js";
 import { discountSheetView } from "../widgets/discount-sheet-view.js";
 import type { DiscountPreviewDetail } from "../widgets/discount-sheet.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
+import { partyTitle } from "../widgets/table-targets.js";
 import type { AdjustDetail } from "./till-table-order-screen.js";
 
 interface TillAdjustmentsHost {
@@ -49,6 +50,7 @@ interface TillAdjustmentsHost {
   readonly counterRevision: number;
   readonly tabRevision: number;
   readonly orderParty: TableParty | null;
+  readonly tables: readonly TableState[];
   readonly tabLines: readonly TabLine[];
   readonly counterLines: StoredLines | null;
   readonly billStatus: DraftSync["billStatus"] | undefined;
@@ -257,15 +259,13 @@ export class TillAdjustments {
     };
   }
 
-  /** The table's bill, named as its ⋮ names it, whichever way the sheet was opened. */
+  /** The table's bill, named as the payment window names it, whichever way the sheet was opened. */
   #namedBill(target: AdjustTarget, orderId: string): AdjustTarget {
     const bill = this.host.partyBills.find((row) => row.workingOrderId === orderId);
-    const party =
-      this.host.root.querySelector("till-table-order-screen")?.billPanelPartyName ??
-      this.host.orderParty?.displayName;
-    return bill === undefined || party === undefined
+    const party = this.host.orderParty;
+    return bill === undefined || party === null
       ? target
-      : { ...target, name: billName(party, bill) };
+      : { ...target, name: billName(partyTitle(party, this.host.tables), bill) };
   }
 
   hasLeftAdjusted(open: Pick<Adjusting, "surface" | "orderId" | "visit">): boolean {

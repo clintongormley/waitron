@@ -548,7 +548,7 @@ describe("till-floor-screen: Split tables… on a group", () => {
     const el = await mount(groupFloor(), stubApi());
     const opened = await openSplit(el, "bar");
     expect(opened.joined.id).toBe("bar");
-    expect(opened.name).toBe("Bar+Counter 3+Counter 4+Counter 5");
+    expect(opened.name).toBe("Bar, Counter 3, Counter 4, and Counter 5");
     expect(opened.parts.map((each) => each.id)).toEqual(["bar", "c3", "c4", "c5"]);
   });
 
@@ -622,7 +622,7 @@ describe("till-floor-screen: Split tables… on a group", () => {
     el.tables = groupFloor(["bar", "c3", "c4"]);
     await settle(el);
     expect(windowOf(el)!.parts.map((each) => each.id)).toEqual(["bar", "c3", "c4"]);
-    expect(windowOf(el)!.name).toBe("Bar+Counter 3+Counter 4");
+    expect(windowOf(el)!.name).toBe("Bar, Counter 3, and Counter 4");
   });
 
   it("closes the window when another till ends the group", async () => {
