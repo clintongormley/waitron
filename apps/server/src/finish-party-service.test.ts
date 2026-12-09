@@ -56,6 +56,7 @@ import {
   inTx,
   placeGrouped,
   provisionAdjustmentVenue,
+  REASONS,
   rowsOf,
   takeawayRates,
   type AdjustmentVenue,
@@ -215,6 +216,29 @@ describe("finishing paid food service", () => {
     expect(after.tenders).toEqual(before.tenders);
     expect(await post(p, body)).toEqual({ status: 200, body: { state: "closed" } });
     expect(await snapshot(p)).toEqual(after);
+  });
+
+  it("records a cancelled dish's reason in the browser's language for an operator with none, else the venue's", async () => {
+    expect(venue.venueLocale).toBe("es-ES");
+    const english = { "accept-language": "en-GB,en;q=0.9" };
+    const noHeader: Record<string, string> = {};
+    for (const [headers, expected] of [
+      [english, REASONS.houseVoid.names.en],
+      [noHeader, REASONS.houseVoid.names.es],
+    ] as const) {
+      const p = await fixture();
+      const response = await venue.app.request(`/api/parties/${p.partyId}/finish`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: venue.cookie.staff, ...headers },
+        body: JSON.stringify(await confirm(p)),
+      });
+      expect(response.status).toBe(200);
+      const recorded = await venue.db
+        .select({ reasonName: adjustments.reasonName })
+        .from(adjustments)
+        .where(eq(adjustments.workingOrderId, p.billId));
+      expect(recorded.map((row) => row.reasonName)).toEqual([expected, expected]);
+    }
   });
 
   it.each(["missing", "duplicate", "extra", "quantity"])(
