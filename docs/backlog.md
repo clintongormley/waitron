@@ -847,7 +847,8 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
 - **Native speaker review** (bundle of 3, size S, needs a third party). [Detail](backlog/languages.md#bundle-native-speaker-review)
 
 - **Regional languages** (bundle of 3, size L, needs the owner). C125, the staff screens in every
-  official language, is off hold (owner, 2026-11-08). [Detail](backlog/languages.md#bundle-regional-languages)
+  official language, is off hold (owner, 2026-11-08). The shared waiting, retry and connection-failure
+  labels are staged for Catalan and Valencian. [Detail](backlog/languages.md#bundle-regional-languages)
 
 
 ### Alerts, logging and diagnostics
