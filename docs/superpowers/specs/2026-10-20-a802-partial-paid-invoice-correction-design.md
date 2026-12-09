@@ -187,7 +187,7 @@ These arithmetic examples are design calculations, not a probe of the current wr
 **2026-12-08 (A1643):** when what this leaves at a rate is a base and VAT AEAT refuses on a new
 invoice, one cent moves between them; and a correction's own base and VAT are each kept at or above
 zero, so where earlier takings did not follow the rate (an advance's deduction the invoice re-split)
-the new base is not the cumulative target less base already credited
+the new base can differ from the cumulative target less base already credited
 ([plan](../plans/2026-12-08-a1643-one-cent-remainder.md) §2).
 
 **A concrete build decision remains:** today's partial writer multiplies the rounded base by the

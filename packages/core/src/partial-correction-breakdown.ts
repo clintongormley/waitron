@@ -185,8 +185,9 @@ export function checkDeductionReversals(
  * checked: an invoice line a dish row takes from, a deduction line, or a dish line at a
  * deduction's rate, with no gross; an earlier correction of an invoice line with no gross; an
  * invoice breakdown without exactly one group at a deduction's rate or at a rate where the base is
- * checked; or earlier corrections at a rate that took more base or VAT than the invoice holds
- * there. Every line naming an invoice line is known to name a line of the invoice.
+ * checked; or earlier corrections, at a rate a dish row stands at, that took more base or VAT
+ * than the invoice holds there with its advances added back. Every line naming an invoice line is
+ * known to name a line of the invoice.
  */
 export function checkPartialCorrectionHistory(
   lines: readonly RecordSaleLine[],

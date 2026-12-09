@@ -29,7 +29,7 @@ The need is the owner's: never be blocked at the next step. The simplest way is 
 in `correctionBaseAtRate` (`packages/core/src/correction-allocation.ts:183-223`). It decides the
 base a correction by differences takes at each VAT rate. Both the calculator that proposes a split
 (`allocateCorrectionAmounts`, `:122`) and the writer's check of a supplied split
-(`checkPartialCorrectionHistory`, `partial-correction-breakdown.ts:262`) use it. Every give-back and
+(`checkPartialCorrectionHistory`, `partial-correction-breakdown.ts:264`) use it. Every give-back and
 refund files through `fileCorrectionIn` (`apps/server/src/invoice-corrections.ts:612`; called from
 `invoice-correction-cash.ts:219`, `invoice-corrections.ts:722` and `invoice-correction-alerts.ts:201`),
 which takes that calculator's split (`:634`). It is the only non-test caller that passes
@@ -59,9 +59,12 @@ leaving 0.64 + 0.02 (`correction-allocation.test.ts:685`, `partial-correction-br
 The test that expected an earlier correction filed wholly as base (0.11 + 0.00 at 21%), or wholly as
 VAT, to make the next cent refused now expects 0.00 + 0.01 or 0.01 + 0.00
 (`correction-allocation.test.ts:263`); that refusal was #2653's on purpose. A history whose earlier
-takings at a rate exceed the invoice's base or VAT there is still refused
-(`sale.correction_history_unusable`, `correction-allocation.ts:200-204`), by the writer's check as
-by the calculator (`partial-correction-breakdown.test.ts:767`).
+takings at a rate exceed the invoice's base or VAT there is refused
+(`sale.correction_history_unusable`): by the calculator at every rate (`remainingLines`,
+`correction-allocation.ts:311-319`), and by the writer's check at each rate the correction takes a
+dish from (`correction-allocation.ts:200-204`, `partial-correction-breakdown.test.ts:767`). Before
+the limits, the writer refused some such splits as `sale.correction_breakdown_invalid` and accepted
+others.
 
 **Where the code lives.** Core cannot import `@waitron/menu`, because menu depends on core.
 `baseFromGross`, `vatSignRefused`, `centToMove` and `splitGross` moved from menu to

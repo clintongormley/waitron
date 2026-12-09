@@ -21,8 +21,8 @@ export function baseFromGross(gross: Decimal, rate: Decimal): Decimal {
 /**
  * Mirrors `@waitron/verifactu`'s copy of AEAT's sign check (`S1_CUOTA_REPERCUTIDA_SIGN`) without
  * the library's exemptions for corrections by differences and R2/R3 correctives (`validate.js:950`),
- * so it is stricter than AEAT for a correction by differences, an R2 or an R3, which AEAT exempts
- * from this check.
+ * so it is stricter than the library for a correction by differences, an R2 or an R3, which the
+ * library exempts from this check.
  */
 export function vatSignRefused(base: Decimal, tax: Decimal, rate: Decimal): boolean {
   if (isZeroDecimal(tax)) return !isZeroDecimal(percentOf(base, rate));
