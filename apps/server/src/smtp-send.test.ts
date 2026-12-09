@@ -470,7 +470,10 @@ it.each([
   ["556 5.1.10 Recipient address has null MX", true],
   ["550 No such user here", true],
   ["550 unknown user", true],
-  ["550-5.1.1 The email account that you tried to reach does not exist.\r\n550 5.1.1 Try again", true],
+  [
+    "550-5.1.1 The email account that you tried to reach does not exist.\r\n550 5.1.1 Try again",
+    true,
+  ],
   ["550 5.7.1 Relaying denied", false],
   ["550 relay not permitted", false],
   ["450 4.2.1 Mailbox busy", false],
