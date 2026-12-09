@@ -615,11 +615,69 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     expect(selected(el)).toEqual(["T9"]);
     const order = tableOrder(el)!;
     await showView(order, "order", { ifShown: true });
+    expect(
+      order.shadowRoot!.querySelector<HTMLElement & { backLabel: string }>(
+        "wt-top-bar[data-order-top-bar]",
+      )!.backLabel,
+    ).toBe("Tables");
     await userEvent.click(orderBackButton(order));
-    await expect.poll(() => location.pathname).toContain("/view/find-bill");
+    await expect.poll(() => floor(el)?.checkVisibility() ?? false).toBe(true);
+    expect(location.pathname).not.toContain("/view/find-bill");
+    expect(tableOrder(el)).toBeNull();
+    expect(el.shadowRoot!.querySelector("till-find-bill-screen")?.checkVisibility() ?? false).toBe(
+      false,
+    );
+  });
+
+  it("after Tables leaves a bill opened over Find a bill, each floor bill's Tables goes back to that floor, and Back reaches Find a bill", async () => {
+    const { el } = await mountApp({
+      getTablesState: vi.fn().mockResolvedValue([table4, table9WithAnas]),
+    });
+    await flush(el);
+    await signIn(el);
+    await toFloor(el);
+    emit(shell(el), "find-bill");
+    await flush(el);
+    const findBillPath = location.pathname;
+    expect(findBillPath).toContain("/view/find-bill");
+    const controls = shell(el).shadowRoot!.querySelector("[data-drill-controls]")!;
+    await page.elementLocator(controls).getByRole("button", { name: /T9/ }).click();
+    await flush(el, 6);
+    await showView(tableOrder(el)!, "order", { ifShown: true });
+    await userEvent.click(orderBackButton(tableOrder(el)!));
+    await expect.poll(() => floor(el)?.checkVisibility() ?? false).toBe(true);
+    const floorPath = location.pathname;
+
+    const pushes = vi.spyOn(history, "pushState");
+    const goes = vi.spyOn(history, "go");
+    const trips: { pushed: number; went: unknown[][] }[] = [];
+    try {
+      for (let trip = 0; trip < 3; trip++) {
+        pushes.mockClear();
+        goes.mockClear();
+        emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
+        await expect.poll(() => tableOrder(el)?.party?.id).toBe("v1");
+        await flush(el);
+        await showView(tableOrder(el)!, "order", { ifShown: true });
+        await userEvent.click(orderBackButton(tableOrder(el)!));
+        await expect.poll(() => floor(el)?.checkVisibility() ?? false).toBe(true);
+        await expect.poll(() => location.pathname).toBe(floorPath);
+        trips.push({ pushed: pushes.mock.calls.length, went: [...goes.mock.calls] });
+      }
+    } finally {
+      pushes.mockRestore();
+      goes.mockRestore();
+    }
+    const pushed = trips[0]!.pushed;
+    expect(pushed).toBeGreaterThan(0);
+    expect(trips).toEqual(Array.from({ length: 3 }, () => ({ pushed, went: [[-pushed]] })));
+
+    history.back();
+    await expect.poll(() => location.pathname).toBe(findBillPath);
     await expect
-      .poll(() => el.shadowRoot!.querySelector("till-find-bill-screen")?.checkVisibility())
+      .poll(() => el.shadowRoot!.querySelector("till-find-bill-screen")?.checkVisibility() ?? false)
       .toBe(true);
+    expect(tableOrder(el)).toBeNull();
   });
 
   it("clears the unsent mark at once when another device takes the open bill", async () => {

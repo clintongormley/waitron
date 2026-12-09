@@ -16,12 +16,14 @@ import {
   foundDocumentChanges,
   foundDocumentKey,
   foundDocumentRefund,
+  backTarget,
   historyStepAt,
   isPayChild,
   isRefundPhase,
   noFoundDocument,
   retireDocumentStep,
   retiredStepTarget,
+  replaceTableStep,
   type PayChildStep,
   type PayParent,
   type PayPhase,
@@ -36,6 +38,7 @@ import type { Drill, SettlementDocument, SettlementNext } from "./state/till-app
 const noPayment = { "till-payment": null };
 const noTable = { "till-table": null, "till-bill": null, "till-pane": null };
 const noCollect = { "till-collect": null };
+const noView = { "till-view": null, "till-station": null };
 const noOrder = { ...noTable, ...noCollect, ...noPayment, ...noFoundDocument };
 
 export type TablePane = "order" | "menu";
@@ -175,7 +178,7 @@ export class TillNavigation {
         {
           "till-tab": activeTab ?? null,
           ...(zone === undefined ? {} : { "till-zone": zone }),
-          ...(retainDestination ? {} : { "till-view": null, "till-station": null, ...noOrder }),
+          ...(retainDestination ? {} : { ...noView, ...noOrder }),
         },
         replace,
       );
@@ -214,10 +217,9 @@ export class TillNavigation {
   }
 
   clearTable(tab: BuiltInScreen | undefined): void {
-    this.writeUrl(
-      { "till-tab": tab ?? null, "till-view": null, "till-station": null, ...noOrder },
-      true,
-    );
+    const bill = this.#step();
+    this.writeUrl({ "till-tab": tab ?? null, ...noView, ...noOrder }, true);
+    replaceTableStep(this.#steps, bill, this.#position(), this.#route());
   }
 
   tableScreen(): TablePaneScreen | null {
@@ -281,8 +283,7 @@ export class TillNavigation {
     this.#writeStep(
       {
         "till-tab": this.read("till-tab") === "counter" ? "counter" : "floor",
-        "till-view": null,
-        "till-station": null,
+        ...noView,
         "till-table": tableId,
         "till-bill": billId,
         "till-pane": replace && pane === "menu" ? "menu" : null,
@@ -714,11 +715,10 @@ export class TillNavigation {
     return true;
   }
 
-  back(toOpening = false): boolean {
-    const step = this.#step();
+  back(toOpening = false, toRoute?: string): boolean {
     const position = this.#position();
-    if (!step || !position) return false;
-    const parent = toOpening ? (step.opening ?? step.parent) : step.parent;
+    const parent = backTarget(this.#steps, this.#step(), position, toOpening, toRoute);
+    if (parent === undefined || !position) return false;
     // The app’s Floor action has already run the leave check.
     if (toOpening && this.#currentPay()) this.#approvedPayTraversal = "floor";
     history.go(parent - position.index);
@@ -992,8 +992,7 @@ export class TillNavigation {
 
   popDrill(replace = false): void {
     this.screen.dismissStationChoices();
-    if (isTillDestination(this.screen.drill()?.kind))
-      this.writeUrl({ "till-view": null, "till-station": null }, replace);
+    if (isTillDestination(this.screen.drill()?.kind)) this.writeUrl(noView, replace);
     diag.record("info", "nav", { screen: this.screen.activeTab() });
     this.screen.setDrill(undefined);
   }

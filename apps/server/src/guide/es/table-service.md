@@ -337,8 +337,7 @@ una franja propia encima de ella, de la más antigua a la más reciente, sean de
 Desde un recibo o justificante de devolución, pulsa **Buscar cuenta** o el botón Atrás del
 navegador para volver a tu búsqueda.
 
-En un dispositivo de mano, toca un acceso directo junto a **Más** para abrir esa mesa. Usa
-la flecha de retroceso en el pedido de la mesa para volver a **Buscar cuenta**.
+En un dispositivo de mano, toca un acceso directo junto a **Más** para abrir esa mesa.
 
 ## Elegir un documento y una impresora {#invoice-printer}
 
@@ -702,8 +701,8 @@ para tomar nota. Si los clientes necesitan más tiempo, toca **Posponer 5 min** 
 pedido para quitar el aviso, incluso si dejas platos para después.
 
 En el móvil, toca **Pedido** al pie de **Carta** para volver a la misma cuenta. También puedes
-usar el botón o el gesto Atrás del navegador. Para volver a la pantalla desde la que abriste
-la cuenta, toca **Mesas** o **Mostrador** en el pedido.
+usar el botón o el gesto Atrás del navegador. **Mesas** en el pedido te lleva siempre a las mesas,
+la abrieras desde donde la abrieras. **Mostrador** vuelve a la pantalla desde la que abriste la cuenta.
 
 En el panel, abre **Mesas** en un departamento que tome pedidos en mesa. Elige el tiempo de espera
 en **Sin pedido** o selecciona **Desactivado** para quitar el aviso. Pulsa **Guardar**.
@@ -984,7 +983,7 @@ a una cuenta y pulsa Intro para mostrarla. Inicio y Fin llevan a la primera y la
 Escape cierra la lista.
 
 Si la carta está abierta en el dispositivo de mano, toca primero **Pedido**. Toca **Mesas** en la
-parte superior del pedido para volver. Si lo abriste desde el mostrador, toca **Mostrador**.
+parte superior del pedido para ir a las mesas. Si lo abriste desde el mostrador, toca **Mostrador**.
 En Mesas, usa **Sin enviar** o el acceso directo de una mesa para retomar otro
 pedido. En la parte superior del pedido ves el nombre de la mesa, el número de comensales y el
 nombre del grupo.
@@ -1349,8 +1348,9 @@ en **Orden de platos** y los de [platos retrasados](kitchen-service.md#service-l
 
 ## Ver una zona como mapa o lista {#floor-view}
 
-Desliza el dedo por una zona vacía del mapa para cambiar de sala. Los puntos indican en qué sala
-estás. También puedes pulsar las flechas izquierda y derecha si el foco está fuera de una mesa,
+Desliza el dedo por una zona vacía del mapa para cambiar de sala. En el móvil, también puedes tocar
+la flecha de cada lado del mapa. Después de la última sala vuelve la primera. Los puntos indican en
+qué sala estás. También puedes pulsar las flechas izquierda y derecha si el foco está fuera de una mesa,
 un campo de texto o un menú. Si una sala se abre en **Lista**, usa el selector de zonas para seguir
 con la pantalla táctil. Separa dos dedos o usa Ctrl y la rueda para acercar el mapa. Toca dos veces una
 zona vacía para volver a ver toda la sala.

@@ -85,9 +85,19 @@ export function swipeRooms(
   return at < 0
     ? null
     : {
-        previous: swipeRoom(rooms[at - 1], tables, view, drawnAt),
-        next: swipeRoom(rooms[at + 1], tables, view, drawnAt),
+        previous: swipeRoom(wrappedRoom(rooms, at, -1), tables, view, drawnAt),
+        next: swipeRoom(wrappedRoom(rooms, at, 1), tables, view, drawnAt),
       };
+}
+
+/** The room `direction` steps from the one at `at`, the last before the first and the first after
+ * the last; none when there is only that room. */
+export function wrappedRoom<Room>(
+  rooms: readonly Room[],
+  at: number,
+  direction: -1 | 1,
+): Room | undefined {
+  return rooms.length < 2 ? undefined : rooms[(at + direction + rooms.length) % rooms.length];
 }
 
 function swipeRoom(

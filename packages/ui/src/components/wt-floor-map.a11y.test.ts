@@ -82,6 +82,28 @@ describe.each(["light", "dark"] as const)("wt-floor-map a11y (%s theme)", (theme
     await expectNoA11yViolations(host);
   });
 
+  test("the room arrows, named buttons as big as the smallest tap", async () => {
+    await mountMap(theme, [t("T1", { x: 0 })]);
+    const map = host.querySelector<WtFloorMap>("wt-floor-map")!;
+    const show = document.createElement("style");
+    show.textContent = "wt-floor-map::part(page-hint) { display: inline-flex; }";
+    host.append(show);
+    map.swipeZones = { previous: { name: "Patio", tables: [] }, next: { name: "Bar", tables: [] } };
+    await map.updateComplete;
+    const arrows = [...map.shadowRoot!.querySelectorAll<HTMLElement>('[part="page-hint"]')];
+    expect(arrows.map((arrow) => [arrow.localName, arrow.getAttribute("aria-label")])).toEqual([
+      ["button", "Previous: Patio"],
+      ["button", "Next: Bar"],
+    ]);
+    const tapMin = parseFloat(getComputedStyle(map).getPropertyValue("--wt-tap-min"));
+    expect(tapMin).toBeGreaterThan(0);
+    for (const arrow of arrows) {
+      const box = arrow.getBoundingClientRect();
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(tapMin);
+    }
+    await expectNoA11yViolations(host);
+  });
+
   test("one table in each of the nine fills", async () => {
     await mountMap(
       theme,

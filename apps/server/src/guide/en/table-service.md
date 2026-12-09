@@ -315,8 +315,7 @@ it, oldest first, whatever day they were made: tap it and choose one to carry on
 In a receipt or refund acknowledgment, choose **Find a bill** or use browser Back to return to
 your search.
 
-On a handheld, tap a table shortcut beside **More** to open that table. Use the back arrow on the
-table order to return to **Find a bill**.
+On a handheld, tap a table shortcut beside **More** to open that table.
 
 ## Choose a document and printer {#invoice-printer}
 
@@ -661,8 +660,8 @@ Open the table to take the order. If the guests need more time, tap **Snooze 5 m
 order to clear the warning, including when you hold dishes for later.
 
 On a phone, tap **Order** at the bottom of **Menu** to return to the same bill. You can also use
-your browser’s Back button or gesture. Use **Tables** or **Counter** on the order to return to the
-screen that opened it.
+your browser’s Back button or gesture. **Tables** on the order always takes you to the tables,
+however you opened the bill. **Counter** returns to the screen that opened it.
 
 In the dashboard, open **Tables** for a department that takes orders at tables. Set a delay under
 **No order yet** or choose **Off** to turn off the warning. Select **Save**.
@@ -921,7 +920,7 @@ With a keyboard, press Enter to open the switcher, use Up and Down to reach a bi
 Enter to show it. Home and End reach the first and last choices. Escape closes the list.
 
 If the menu is open on a handheld, tap **Order** first. Tap **Tables** at the top of the order to go
-back. If you opened it from Counter, tap **Counter**.
+to the tables. If you opened it from Counter, tap **Counter**.
 On Tables, use **Not sent** or a table shortcut to pick up another draft. The order shows the
 table name, guest count and party name at the top.
 
@@ -1265,8 +1264,9 @@ To change when **Tables** flags a table with no order or no activity, open the d
 
 ## Show a zone as a map or a list {#floor-view}
 
-Swipe across empty space on the fitted map to change rooms. The dots show where you are. You can
-also use Left and Right when the focus is outside a table, text field or menu. If a room opens in
+Swipe across empty space on the fitted map to change rooms. On a phone, you can also tap the arrow
+on either side of the map. After the last room comes the first again. The dots show where you are.
+You can also use Left and Right when the focus is outside a table, text field or menu. If a room opens in
 **List**, use the zone chooser to continue by touch. Pinch out or use Ctrl and the wheel to zoom
 in. Double-tap empty space to see the whole room again.
 

@@ -10878,7 +10878,8 @@ export class TillApp extends LitElement {
 
   #returnToFloor(fromButton = false): void {
     const addressed = this.#navigation.hasTableAddress();
-    if (fromButton && addressed && this.#navigation.back(true)) return;
+    const floorRoute = this.#navigation.read("till-tab") === "floor" ? "" : undefined;
+    if (fromButton && addressed && this.#navigation.back(true, floorRoute)) return;
     if (addressed) {
       const tab = this.#resolveScreen(fromButton ? this.#navigation.read("till-tab") : "floor");
       this.#navigation.clearTable(tab);

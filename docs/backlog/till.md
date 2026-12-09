@@ -714,6 +714,10 @@ marked as the critique's.
   filled teal buttons break the one-teal rule.
 - **Allergy question (critique):** two small answers and Cancel alone on a third row; make the two
   answers full width.
+- **The zone arrows stop at a zone shown as List** (found in review of A1977, 9 December). The
+  phone's arrows belong to the map (`packages/ui/src/components/floor-map-paging.ts`), so paging
+  Dining room → Patio, with Patio shown as List, leaves no Next to reach Bar; the zone chooser still
+  does. Draw how the arrows, or another way to page, appear on a List zone.
 - **Edges (critique):** the forgotten band is inset 8 px against the bill's 16; prices stop about
   60 px short of the right edge; "Finish table" on the table-title sheet runs edge to edge.
 
@@ -736,20 +740,6 @@ refusal says (`CLAUDE.md` §3) are unchanged; this is about how it shows.
   always sends or says why not.
 - **"Sending the order…" shows behind the allergy question** before anything is sent
   (`apps/till/src/screens/sent-change-flow.ts`). Show no status until the question is answered.
-
-## A1977. The floor's ways round: Tables and the zone arrows
-
-Small behaviour fixes; no mock-ups needed.
-
-- **A bill's "Tables" button always goes to the tables screen** (owner, 9 December, chosen over a back
-  button naming where it returns), however the bill was opened: from the floor, the list, Find a
-  bill or a notice. Today it goes back to the previous screen. Pay's "Back" is unaffected (owner,
-  8 December).
-- **The arrows either side of the floor plan work, and the zones wrap** (owner, 9 December: "the
-  floor plan maps carousel should wrap so i can reach them all through a single arrow"). Tapping one
-  slides to the previous or next zone as a swipe does; from the last zone, next goes to the first and
-  the reverse. Both arrows always show, big enough to tap, and swiping wraps too. Today a tap does
-  nothing (`apps/till/src/screens/floor-zone-paging.ts`).
 
 ## A1978. The installed phone app opens on the device's PIN screen
 

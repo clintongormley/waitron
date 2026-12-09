@@ -322,7 +322,7 @@ it("offers a swipe in reduced motion without moving the map or drawing a preview
   expect(content.getAnimations()).toEqual([]);
 });
 
-it("fits around the room arrows at phone width, hiding them while zoomed", async () => {
+it("fits around the room arrows at phone width, keeping them while zoomed", async () => {
   const el = await map([t1], true, "width: 160px; height: 200px");
   const outside = (el.getRootNode() as ShadowRoot).host as HTMLElement;
   applyTokens(outside);
@@ -335,7 +335,7 @@ it("fits around the room arrows at phone width, hiding them while zoomed", async
   el.style.setProperty("--wt-space-2", "8px");
   el.style.setProperty("--wt-space-4", "16px");
   const arrows = () =>
-    Array.from(el.shadowRoot!.querySelectorAll('[part="page-hint"]'), (arrow) =>
+    Array.from(el.shadowRoot!.querySelectorAll('[part="page-hint"] wt-icon'), (arrow) =>
       arrow.getAttribute("name"),
     );
   const room = { name: "Bar", tables: [] };
@@ -350,7 +350,7 @@ it("fits around the room arrows at phone width, hiding them while zoomed", async
   expect(arrows()).toEqual(["chevron-left"]);
   wheel(el, 80, 100, { deltaY: -100, ctrlKey: true });
   await el.updateComplete;
-  expect(arrows()).toEqual([]);
+  expect(arrows()).toEqual(["chevron-left"]);
   wheel(el, 80, 100, { deltaY: 100, ctrlKey: true });
   await el.updateComplete;
   expect(arrows()).toEqual(["chevron-left"]);

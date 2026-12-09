@@ -73,6 +73,8 @@ The till's other screens (an order, the counter) are out of scope.
 
 - At the fitted size, a horizontal swipe on the map's background moves to the next or previous zone,
   in the zone sheet's order, among the zones chosen for this device. It wraps at neither end.
+  (9 December 2026, owner, A1977: the zones wrap at both ends, by swipe, arrow and Left/Right; the
+  phone's arrows are buttons.)
 - While zoomed in, a drag on the background pans the map; a double-tap returns to the fit, and then
   a swipe changes zone.
 - A swipe starting on a table never changes zone.
@@ -276,7 +278,7 @@ handheld's header), and their Spanish twins.
   pinch, wheel and keyboard cannot go below it.
 - Swipe and keys: Left/Right change zone with no table or field focused, and move between tables
   with one focused; a swipe changes zone at the fit, pans when zoomed, never from a table, skips All zones and
-  counters, stops at each end; dots match.
+  counters, wraps at each end (A1977); dots match.
 - Overview: one card per chosen zone, a tap opens it, the action list beside it.
 - Drag: a mouse drag moves at once; a touch hold lifts at once and moves after the shortened hold;
   the measured delay is gone.
