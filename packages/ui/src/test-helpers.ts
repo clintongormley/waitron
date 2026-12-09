@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, vi } from "vitest";
 import { cdp, commands, page, userEvent } from "vitest/browser";
 import { applyTokens } from "./tokens/index.js";
 import type { WtDialog } from "./components/wt-dialog.js";
+import type { CaptionMetrics } from "./floor-map-caption.js";
 import type { WtFormActions } from "./components/wt-form-actions.js";
 
 /** The wrapper element of the most recent mount. Live binding — reassigned by mount(). */
@@ -417,7 +418,7 @@ export async function elementPixels(el: Element): Promise<(x: number, y: number)
  */
 export const PHONE_FONT = '"Waitron test phone font"';
 
-const PHONE_FONT_FILE = new URL("../test/fonts/phone-noto-sans.ttf", import.meta.url);
+export const PHONE_FONT_FILE = new URL("../test/fonts/phone-noto-sans.ttf", import.meta.url);
 
 /** Loads {@link PHONE_FONT} into the document, every weight; delete the face returned when done. */
 export async function loadPhoneFont(): Promise<FontFace> {
@@ -556,4 +557,24 @@ export async function accessibleDialogs(): Promise<(string | undefined)[]> {
   return (await accessibilityNodes())
     .filter((node) => !node.ignored && node.role?.value === "dialog")
     .map((node) => node.name?.value);
+}
+
+/** Name text is 10px a character and job text 8px, so each case can put a width on a boundary. */
+export function fakeCaptionMetrics(overrides: Partial<CaptionMetrics> = {}): CaptionMetrics {
+  return {
+    widthOf: (text) => text.length * 10,
+    jobWidthOf: (text) => text.length * 8,
+    fitsJob: () => true,
+    nameSize: 10,
+    lineHeight: { name: 12, job: 10, time: 8 },
+    compactHeight: 30,
+    threeLineHeight: 60,
+    badgeSpace: 12,
+    inset: 4,
+    jobInset: 6,
+    cueInset: 0,
+    minCueSpace: 44,
+    cueIconSpace: 14,
+    ...overrides,
+  };
 }

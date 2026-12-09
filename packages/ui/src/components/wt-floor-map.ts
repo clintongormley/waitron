@@ -13,19 +13,26 @@ import {
   type FloorMapPulse,
   floorMapFillStyles,
 } from "../floor-map-fills.js";
-import {
-  captionStyles,
-  captionMetrics,
-  renderCaption,
-  type CaptionMetrics,
-} from "../floor-map-caption.js";
+import { captionStyles, captionMetrics } from "../floor-map-caption.js";
 import * as compactFloor from "../floor-map-compact.js";
 import { floorRingStyles, renderFloorPulse, renderFloorRing } from "../floor-ring.js";
 import "../floor-chips.js";
 import "./wt-icon.js";
 import { floorMapStyles } from "./floor-map-styles.js";
-import { inNumberOrder, MAP_SEPARATOR, mapLabel, mergeLabel } from "./floor-map-labels.js";
+import {
+  inNumberOrder,
+  linkedPartyLabel,
+  MAP_SEPARATOR,
+  mapLabel,
+  mergeLabel,
+} from "./floor-map-labels.js";
 import { renderFloorPlaceholders } from "./floor-map-placeholders.js";
+import {
+  captionOf,
+  type GroupCaption,
+  needsShortName,
+  RoomNameForm,
+} from "./floor-map-room-names.js";
 import {
   type PlanPlacement,
   type PlanRect,
@@ -35,9 +42,7 @@ import {
   fitScale,
   joinOverlapArea,
   nearestClearStep,
-  showsCue,
   sameRect,
-  showsName,
   unionRect,
 } from "../floor-plan-geometry.js";
 
@@ -63,7 +68,7 @@ export interface FloorMapTable {
   /** A fixed table is not drawn moved by a drag: a copy follows the finger. Unset is movable. */
   fixed?: boolean;
   canUseDragBin?: boolean;
-  /** Groups sharing one are drawn linked by a line and named once: one party at several groups. */
+  /** Groups sharing one are drawn linked by a line, the party's job and cue on the first: one party at several groups. */
   linkId?: string | null;
   /** Read after the name: "Seated, 2 ready". */
   description: string;
@@ -150,11 +155,12 @@ interface Group {
   key: string;
   members: FloorMapTable[];
   box: PlanRect;
-  /** Its tables' name, or its linked party's. */
   label: string;
   shortLabel?: string;
-  /** False on a linked group after the first. */
-  drawsName: boolean;
+  /** False on a linked group after the first, which draws only its own name. */
+  drawsStatus: boolean;
+  /** Its linked party's name, spoken after its own. */
+  partyLabel?: string;
   fixed: boolean;
 }
 
@@ -194,7 +200,7 @@ function groupsOf(tables: readonly FloorMapTable[], separator: string): Group[] 
           separator,
         ),
       shortLabel: shortLabelOf(members, separator),
-      drawsName: true,
+      drawsStatus: true,
       fixed: members.some((m) => m.fixed === true),
     };
   });
@@ -211,7 +217,7 @@ function shortLabelOf(members: readonly FloorMapTable[], separator: string): str
   );
 }
 
-/** Names each linked party's groups once, on the first; its groups in their first labels' order. */
+/** Each linked party's groups in their first labels' order; the first draws the party's status. */
 function linksOf(groups: readonly Group[], separator: string): Group[][] {
   const byLink = new Map<string, Group[]>();
   for (const group of groups) {
@@ -224,26 +230,9 @@ function linksOf(groups: readonly Group[], separator: string): Group[][] {
   const links = [...byLink.values()].filter((linked) => linked.length > 1);
   for (const linked of links) {
     linked.sort((a, b) => inNumberOrder(a.members[0]!.label, b.members[0]!.label));
-    const named = linked.some((g) =>
-      g.members.some((m) => m.name !== undefined || m.groupName !== undefined),
-    );
-    const label = named
-      ? mapLabel(
-          linked.map((g) => g.label),
-          separator,
-        )
-      : mergeLabel(
-          linked.flatMap((g) => g.members.map((m) => m.label)),
-          separator,
-        );
-    for (const group of linked) {
-      group.label = label;
-      group.shortLabel = shortLabelOf(
-        linked.flatMap((g) => g.members),
-        separator,
-      );
-      group.drawsName = group === linked[0];
-    }
+    const partyLabel = linkedPartyLabel(linked, separator);
+    for (const group of linked)
+      Object.assign(group, { drawsStatus: group === linked[0], partyLabel });
   }
   return links;
 }
@@ -328,6 +317,8 @@ export class WtFloorMap extends LitElement {
   #touched = false;
 
   #drag: Drag | null = null;
+
+  #roomNames = new RoomNameForm();
 
   #travel: Travel | null = null;
 
@@ -470,6 +461,11 @@ export class WtFloorMap extends LitElement {
   #clearHeld(): void {
     this.#held?.removeAttribute("data-held");
     this.#held = null;
+    if (this.#fittedToDrag) {
+      // A frame later: the map's own update from the release runs before its parent re-renders it.
+      cancelAnimationFrame(this.#refitFrame);
+      this.#refitFrame = requestAnimationFrame(this.#refitAfterDrag);
+    }
   }
 
   #endDrag(): void {
@@ -477,11 +473,6 @@ export class WtFloorMap extends LitElement {
     this.#clearHeld();
     this.#drag = null;
     this.#dragCrop = null;
-    if (this.#fittedToDrag) {
-      // A frame later: the map's own update from the drop runs before its parent re-renders it.
-      cancelAnimationFrame(this.#refitFrame);
-      this.#refitFrame = requestAnimationFrame(this.#refitAfterDrag);
-    }
     this.requestUpdate();
   }
 
@@ -1073,10 +1064,26 @@ export class WtFloorMap extends LitElement {
       (this.#focusedId === null ? undefined : this.#groupOf.get(this.#focusedId)) ??
       this.#readingOrder[0];
     const metrics = captionMetrics(this.renderRoot);
+    const shortNames = this.#roomNames.shortNames(
+      this.#groups,
+      // Every stool's target is the same square.
+      [view.scale, metrics, this.fitRoundCaptions, targets?.values().next().value?.width],
+      // Fitted to a drag and untouched: the view still waits for `#refitAfterDrag`.
+      !this.#fittedToDrag || this.#touched,
+      (g) => needsShortName(g, view.scale, targets?.get(g), metrics, this.fitRoundCaptions),
+    );
     return html`${this.#links.map((linked) => this.#renderLink(linked, view, targets))}${repeat(
       this.#groups,
       (g) => g.key,
-      (g) => this.#renderGroup(g, view, still, g === tabStop, targets?.get(g), metrics),
+      (g) =>
+        this.#renderGroup(
+          g,
+          view,
+          still,
+          g === tabStop,
+          targets?.get(g),
+          captionOf(g, view.scale, targets?.get(g), metrics, this.fitRoundCaptions, shortNames),
+        ),
     )}${this.#renderFixedDrag(view, targets)}`;
   }
 
@@ -1086,36 +1093,18 @@ export class WtFloorMap extends LitElement {
     still: boolean,
     tabStop: boolean,
     target: PlanRect | undefined,
-    metrics: CaptionMetrics | undefined,
+    { cue, job, caption }: GroupCaption,
   ): TemplateResult {
     const { members, label } = group;
     const box = target ?? group.box;
     const [first] = members as [FloorMapTable, ...FloorMapTable[]];
     const merged = members.length > 1;
-    const drawn = merged ? box : first.placement;
-    const named = group.drawsName && showsName(target ?? drawn, view.scale);
-    const cue = named && showsCue(drawn, view.scale) ? first.cue : null;
-    const job = first.job ?? null;
     const drag = this.#drag?.tableId === first.id && !group.fixed ? this.#drag : null;
     const dropTarget = this.#drag?.binTop != null ? null : this.#markedTarget(this.#drag);
     const allergy = members.some((member) => member.allergy);
-    const caption = named
-      ? renderCaption({
-          label,
-          shortLabel: group.shortLabel,
-          cue,
-          job,
-          metrics,
-          width: box.width * view.scale,
-          height: box.height * view.scale,
-          round: this.fitRoundCaptions && !merged && first.placement.shape === "round",
-          allergy,
-          outlined: members.some((member) => member.outline !== null),
-          fill: merged ? first.fill : undefined,
-        })
-      : null;
-    const spokenName =
+    const ownName =
       caption !== null && caption.name !== label ? `${label} (${caption.name})` : label;
+    const spokenName = group.partyLabel === undefined ? ownName : `${ownName}, ${group.partyLabel}`;
     return html`<button
       type="button"
       part="table"

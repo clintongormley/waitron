@@ -1093,6 +1093,19 @@ and Decline) and the booking clash of §9.7. They are proposals for the same rev
   the till's floor read). **The map uses it where the full name does not fit, and kitchen tickets
   always print it** (owner: "yes", A1101); today neither does. **2026-12-01, owner:** kitchen
   tickets and move slips keep the table's full name; A1101 is dropped. The map half is built (#4563).
+  **2026-12-09, owner ("One form per room", A1969):** if any table in a room needs its short name,
+  every table in that room shows its short name; a room where every table fits keeps full names.
+  **2026-12-09, watcher, on the owner's words:** a room is never mixed. The room's form is chosen
+  from its tables as they can be drawn at their busiest: a table needs its short name if its full
+  name would not fit beside the job line, cue or waiting ring it can show, so names do not change
+  during service. A joined party follows the room's form. Build calls, not the owner's or the
+  watcher's: a pushed-together party counts toward the room's choice as one table, measured on its
+  joined box, and each table of a linked party is measured on its own tile; a table with no short name, or one no narrower than the name it shows, keeps that name and
+  never makes the room short; while a drag has shrunk the view, the room keeps its form until the map refits after the
+  release. **2026-12-09, watcher (design read of #5652):** each table of a linked party (not pushed
+  together) shows its own name, the party's job line on the first; a turned (diamond) table keeps
+  every caption line inside its shape: the job wraps onto as few lines as fit there, else the compact
+  job, else the name alone.
 - The handheld's "Ready" strip at the foot of today's floor goes. The owner: "that ready strip is
   pretty much unintelligible, too much info compressed into too little space without a hint as to
   what it means".
@@ -1162,7 +1175,8 @@ edit mode entirely?").
 - **Joined tables keep their own numbers**, inside one band with **one label** for the group: the
   numbers and the party ("4 + 6 + 8 · Garcia"). Seats in a row read as a range ("Bar 2–4 · Ana").
   Today the group's name ("Bar seat1+seat2+seat3") shows only on the first shape and the others lose
-  their numbers.
+  their numbers. **2026-12-09 (A1969):** tables of one party not pushed together each show their own
+  name; the party's job line and cue are on the first.
 - **Joining a table booked later in the day warns** ("8 is booked at 21:00 · Garcia, 4") and does not
   refuse. **Taking off a table booked later stays refused**, as today (`table.booked`,
   `packages/bookings/src/table-removal.ts`): the refusal names the booking and offers to move it.

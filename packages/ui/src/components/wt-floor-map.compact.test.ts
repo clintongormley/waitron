@@ -1,6 +1,6 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanup, mount } from "../test-helpers.js";
+import { cleanup, loadPhoneFont, mount, PHONE_FONT, PHONE_FONT_FILE } from "../test-helpers.js";
 import type { FloorMapTable, WtFloorMap } from "./wt-floor-map.js";
 import "./wt-floor-map.js";
 
@@ -19,12 +19,20 @@ const table = (id: string, x: number, y: number, width = 2, height = width): Flo
 
 afterEach(cleanup);
 
+let phoneFont: FontFace;
+beforeAll(async () => {
+  phoneFont = await loadPhoneFont();
+});
+afterAll(() => {
+  document.fonts.delete(phoneFont);
+});
+
 const button = (map: WtFloorMap, id: string) =>
   map.shadowRoot!.querySelector<HTMLButtonElement>(`button[data-table-id="${id}"]`)!;
 const plan = (map: WtFloorMap) => map.shadowRoot!.querySelector<HTMLElement>('[role="group"]')!;
 const hint = (map: WtFloorMap) => map.shadowRoot!.querySelector(".pan-hint");
 
-async function compactMap(width: number, height: number, tables: FloorMapTable[]) {
+async function compactMap(width: number, height: number, tables: FloorMapTable[], font?: string) {
   const scroller = await mount(`
     <div style="height: ${height}px; overflow: auto">
       <wt-floor-map compact style="width: ${width}px; height: ${height}px"></wt-floor-map>
@@ -32,9 +40,15 @@ async function compactMap(width: number, height: number, tables: FloorMapTable[]
     </div>`);
   const map = scroller.querySelector<WtFloorMap>("wt-floor-map")!;
   map.copy = { pan: panCopy };
+  if (font !== undefined) map.style.setProperty("--wt-font-family", font);
   map.tables = tables;
   await map.updateComplete;
   await vi.waitFor(() => expect(button(map, tables[0]!.id)).toBeTruthy());
+  if (font !== undefined) {
+    await document.fonts.ready;
+    const probe = map.shadowRoot!.querySelector(".name-probe")!;
+    expect(getComputedStyle(probe).fontFamily).toBe(font);
+  }
   return { map, scroller };
 }
 
@@ -126,19 +140,253 @@ it("draws its tables at a full-size map's size and leaves out the pan hint once 
     .toBeCloseTo(leftCompact, 1);
 });
 
-it("uses the short name only when the full name cannot fit, and keeps the name spoken", async () => {
+it("uses every table's short name in a room where one full name cannot fit, and keeps the names spoken", async () => {
   await page.viewport(390, 700);
   const { map } = await compactMap(340, 320, [
     { ...table("small", 3, 4), label: "Riverside 12", shortName: "R12" },
     { ...table("large", 5, 8, 8), label: "Riverside 14", shortName: "R14" },
+    { ...table("bar", 14, 8, 8), label: "Bar", shortName: "Bar" },
   ]);
   const small = button(map, "small");
   expect(small.querySelector('[part="name"]')?.textContent).toBe("R12");
   expect(small.getAttribute("aria-label")).toBe("Riverside 12 (R12), Free");
-  expect(button(map, "large").querySelector('[part="name"]')?.textContent).toBe("Riverside 14");
+  const large = button(map, "large");
+  expect(large.querySelector('[part="name"]')?.textContent).toBe("R14");
+  expect(large.getAttribute("aria-label")).toBe("Riverside 14 (R14), Free");
+  expect(button(map, "bar").querySelector('[part="name"]')?.textContent).toBe("Bar");
 });
 
-it("uses its members' short names for a merge too narrow for its full name, a member without one keeping its label", async () => {
+it("keeps a table's shown name in a short-name room when its short name is no narrower", async () => {
+  await page.viewport(390, 700);
+  const { map } = await compactMap(340, 320, [
+    { ...table("small", 3, 4), label: "Riverside 12", shortName: "R12" },
+    {
+      ...table("near", 5, 8, 8),
+      name: "Window 12",
+      label: "Riverside table",
+      shortName: "Riverside table 12",
+    },
+  ]);
+  expect(button(map, "small").querySelector('[part="name"]')?.textContent).toBe("R12");
+  expect(button(map, "near").querySelector('[part="name"]')?.textContent).toBe("Window 12");
+});
+
+it("keeps every full name in a room where every full name fits", async () => {
+  await page.viewport(390, 700);
+  const { map } = await compactMap(
+    340,
+    320,
+    [
+      { ...table("left", 3, 8, 8), label: "Riverside 12", shortName: "R12" },
+      { ...table("right", 14, 8, 8), label: "Riverside 14", shortName: "R14" },
+    ],
+    PHONE_FONT,
+  );
+  for (const [id, label] of [
+    ["left", "Riverside 12"],
+    ["right", "Riverside 14"],
+  ] as const) {
+    expect(button(map, id).querySelector('[part="name"]')?.textContent).toBe(label);
+    expect(button(map, id).getAttribute("aria-label")).toBe(`${label}, Free`);
+  }
+});
+
+const nameOf = (map: WtFloorMap, id: string) =>
+  button(map, id).querySelector('[part="name"]')?.textContent;
+
+it("re-decides the room's name form at the next render once a wider caption font finishes loading", async () => {
+  await page.viewport(390, 700);
+  // The phone font's file at two and a half times the size; until it loads, the names measure in the phone font.
+  // TypeScript's DOM types lack `sizeAdjust`; Chromium honours it.
+  const wide = { weight: "100 900", sizeAdjust: "250%" };
+  const late = new FontFace("Waitron late wide font", `url(${PHONE_FONT_FILE.href})`, wide);
+  onTestFinished(() => {
+    document.fonts.delete(late);
+  });
+  const tables = [
+    { ...table("left", 3, 8, 8), label: "Riverside 12", shortName: "R12" },
+    { ...table("right", 14, 8, 8), label: "Riverside 14", shortName: "R14" },
+  ];
+  const { map } = await compactMap(340, 320, tables, `"Waitron late wide font", ${PHONE_FONT}`);
+  expect(["left", "right"].map((id) => nameOf(map, id))).toEqual(["Riverside 12", "Riverside 14"]);
+  document.fonts.add(late);
+  await late.load();
+  await document.fonts.ready;
+  map.requestUpdate();
+  await map.updateComplete;
+  expect(["left", "right"].map((id) => nameOf(map, id))).toEqual(["R12", "R14"]);
+});
+
+it.each<{
+  change: string;
+  size: number;
+  before: Partial<FloorMapTable>;
+  after: Partial<FloorMapTable>;
+  subject: readonly [string, string];
+}>([
+  {
+    change: "a job line",
+    size: 6.5,
+    before: { cue: { icon: "floor-ready", text: "2" } },
+    after: {
+      cue: { icon: "floor-ready", text: "2" },
+      job: { text: "Collect from Bar", time: "9 min", compact: "Bar", compactTime: "9′" },
+    },
+    subject: ["Window 2", "W2"],
+  },
+  {
+    change: "a delivery cue",
+    size: 6.5,
+    before: {},
+    after: { fill: "seated", cue: { icon: "floor-step", text: "2 to deliver", compact: "2" } },
+    subject: ["Window 2", "W2"],
+  },
+])(
+  "keeps one name form for every table, the same before and after $change appears on a table it squeezes",
+  async ({ size, before, after, subject: [label, shortName] }) => {
+    await page.viewport(390, 700);
+    const at = (state: Partial<FloorMapTable>): FloorMapTable[] => [
+      {
+        ...table("subject", 2, 2, size),
+        label,
+        shortName,
+        ...state,
+      },
+      { ...table("other", 10, 2, size), label: "Bar 2", shortName: "B2" },
+      table("anchor", 18, 2, 8),
+    ];
+    const { map } = await compactMap(340, 320, at(before), PHONE_FONT);
+    const names = () => ["subject", "other", "anchor"].map((id) => nameOf(map, id));
+    expect(names()).toEqual([shortName, "B2", "anchor"]);
+    map.tables = at(after);
+    await map.updateComplete;
+    expect(names()).toEqual([shortName, "B2", "anchor"]);
+  },
+);
+
+it("keeps every full name, before and after a job line appears, in a room where each fits beside one", async () => {
+  await page.viewport(390, 700);
+  const at = (job: FloorMapTable["job"]): FloorMapTable[] => [
+    {
+      ...table("subject", 2, 2, 8),
+      label: "Bar 3",
+      shortName: "B3",
+      cue: { icon: "floor-ready", text: "2" },
+      job,
+    },
+    { ...table("other", 12, 2, 8), label: "Bar 2", shortName: "B2" },
+  ];
+  const { map } = await compactMap(340, 320, at(null), PHONE_FONT);
+  const names = () => ["subject", "other"].map((id) => nameOf(map, id));
+  expect(names()).toEqual(["Bar 3", "Bar 2"]);
+  map.tables = at({ text: "Collect from Bar", time: "9 min", compact: "Bar", compactTime: "9′" });
+  await map.updateComplete;
+  expect(button(map, "subject").querySelector('[part="job"]')?.textContent).toBe(
+    "Collect from Bar",
+  );
+  expect(names()).toEqual(["Bar 3", "Bar 2"]);
+});
+
+const terrace = (id: string, x: number, width: number, height: number): FloorMapTable => ({
+  ...table(id, x, 2, width, height),
+  label: `Terrace ${id}`,
+  shortName: `T${id}`,
+  joinId: "party",
+});
+
+it("names a joined party in full in a room where every full name fits", async () => {
+  await page.viewport(390, 700);
+  const { map } = await compactMap(
+    340,
+    320,
+    [
+      terrace("4", 1, 6, 6),
+      terrace("5", 7, 6, 6),
+      terrace("7", 13, 6, 6),
+      { ...table("other", 1, 10, 6), label: "Bar 2", shortName: "B2" },
+    ],
+    PHONE_FONT,
+  );
+  expect(nameOf(map, "4")).toBe("Terrace 4+5+7");
+  expect(nameOf(map, "other")).toBe("Bar 2");
+});
+
+it("names a joined party by its tables' short names in a short-name room, and counts its own box", async () => {
+  await page.viewport(390, 700);
+  const { map } = await compactMap(
+    340,
+    320,
+    [
+      terrace("4", 1, 1.5, 2),
+      terrace("5", 2.5, 1.5, 2),
+      terrace("7", 4, 1.5, 2),
+      { ...table("other", 1, 10, 8), label: "Bar 2", shortName: "B2" },
+    ],
+    PHONE_FONT,
+  );
+  expect(nameOf(map, "4")).toBe("T4+T5+T7");
+  expect(button(map, "4").getAttribute("aria-label")).toBe("Terrace 4+5+7 (T4+T5+T7), Free");
+  expect(nameOf(map, "other")).toBe("B2");
+});
+
+it("names each table of a linked party by its own short name in a short-name room, its job on the first and its party in each spoken name", async () => {
+  await page.viewport(390, 700);
+  const busy = {
+    fill: "seated",
+    cue: { icon: "floor-timer", text: "1 min ago" },
+    job: { text: "Take the order", time: "1 min ago", compact: "Order", compactTime: "1′" },
+  } as const;
+  const linked = (id: string, x: number, y: number): FloorMapTable => ({
+    ...table(id, x, y, 5),
+    ...busy,
+    label: `Terrace ${id}`,
+    shortName: `T${id}`,
+    linkId: "party",
+  });
+  const { map } = await compactMap(
+    340,
+    320,
+    [linked("3", 1, 1), linked("4", 8, 1), linked("5", 8, 8)],
+    PHONE_FONT,
+  );
+  expect(["3", "4", "5"].map((id) => nameOf(map, id))).toEqual(["T3", "T4", "T5"]);
+  expect(button(map, "3").querySelector('[part="caption"]')).not.toBeNull();
+  expect(button(map, "3").getAttribute("aria-label")).toBe(
+    "Terrace 3 (T3), Terrace 3+4+5, Take the order, 1 min ago, Free",
+  );
+  for (const id of ["4", "5"]) {
+    expect(button(map, id).querySelector('[part="caption"]')).toBeNull();
+    expect(button(map, id).getAttribute("aria-label")).toBe(
+      `Terrace ${id} (T${id}), Terrace 3+4+5, Free`,
+    );
+  }
+});
+
+it("keeps a short-name room short when a cue gives a round table room for its full name", async () => {
+  await page.viewport(390, 700);
+  const at = (cue: FloorMapTable["cue"]): FloorMapTable[] => [
+    {
+      ...table("round", 2, 2, 6),
+      placement: { x: 2, y: 2, width: 6, height: 6, shape: "round", rotation: 0 },
+      label: "Window 2",
+      shortName: "W2",
+      cue,
+    },
+    { ...table("other", 9, 2, 5), label: "Bar 2", shortName: "B2" },
+    table("anchor", 14, 2, 8),
+  ];
+  const { map } = await compactMap(340, 320, at(null), PHONE_FONT);
+  map.fitRoundCaptions = true;
+  await map.updateComplete;
+  expect(nameOf(map, "round")).toBe("W2");
+  expect(nameOf(map, "other")).toBe("B2");
+  map.tables = at({ icon: "floor-check", text: "" });
+  await map.updateComplete;
+  expect(nameOf(map, "round")).toBe("W2");
+  expect(nameOf(map, "other")).toBe("B2");
+});
+
+it("uses its members' short names for a merge in a short-name room, a member without one keeping its label", async () => {
   // The till sends every table's short name (floor-map.ts); one equal to the label is no short name.
   await page.viewport(390, 700);
   const { map } = await compactMap(340, 320, [

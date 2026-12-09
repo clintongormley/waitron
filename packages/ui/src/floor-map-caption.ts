@@ -124,6 +124,8 @@ export interface CaptionMetrics {
   jobWidthOf: (text: string) => number;
   fitsJob: (text: string, width: number, maxLines: number) => boolean;
   nameSize: number;
+  /** A full caption's line heights: the name's, each job line's and the time's. */
+  lineHeight: { name: number; job: number; time: number };
   compactHeight: number;
   threeLineHeight: number;
   badgeSpace: number;
@@ -136,6 +138,14 @@ export interface CaptionMetrics {
 
 let measuring: CanvasRenderingContext2D | null = null;
 
+let lastMetrics: { styles: string; metrics: CaptionMetrics } | null = null;
+
+/** A face that finishes loading can change the text's widths without changing the computed styles. */
+let fontLoads = 0;
+let watchingFonts = false;
+
+/** The last call's object while the styles it reads are unchanged and no font has finished
+ * loading since, so a caller may compare it to skip work. */
 export function captionMetrics(root: HTMLElement | DocumentFragment): CaptionMetrics | undefined {
   const name = root.querySelector(".name-probe");
   const job = root.querySelector(".job-probe");
@@ -143,21 +153,40 @@ export function captionMetrics(root: HTMLElement | DocumentFragment): CaptionMet
   measuring ??= document.createElement("canvas").getContext("2d");
   const canvas = measuring;
   if (canvas === null) return undefined;
+  if (!watchingFonts) {
+    watchingFonts = true;
+    document.fonts.addEventListener("loadingdone", () => fontLoads++);
+  }
   const styles = getComputedStyle(name);
+  const jobStyle = getComputedStyle(job);
   const fontFor = ({ fontWeight, fontSize, fontFamily }: CSSStyleDeclaration) =>
     `${fontWeight} ${fontSize} ${fontFamily}`;
-  const nameFont = fontFor(styles);
-  const jobStyle = getComputedStyle(job);
-  const jobFont = fontFor(jobStyle);
+  const read = {
+    nameFont: fontFor(styles),
+    jobFont: fontFor(jobStyle),
+    nameSize: styles.fontSize,
+    nameLineHeight: styles.lineHeight,
+    jobSize: jobStyle.fontSize,
+    jobLineHeight: jobStyle.lineHeight,
+    smallSize: jobStyle.inlineSize,
+    inset: styles.getPropertyValue("--wt-space-1"),
+    jobSpace: styles.getPropertyValue("--wt-space-2"),
+    wideInset: styles.getPropertyValue("--wt-space-3"),
+    tapMin: styles.getPropertyValue("--wt-tap-min"),
+  };
+  const key = [fontLoads, ...Object.values(read)].join("|");
+  if (lastMetrics?.styles === key) return lastMetrics.metrics;
+  const { nameFont, jobFont } = read;
   const jobWidthOf = (text: string) => {
     canvas.font = jobFont;
     return canvas.measureText(text).width;
   };
-  const nameSize = Number.parseFloat(styles.fontSize);
-  const smallSize = Number.parseFloat(jobStyle.inlineSize);
-  const inset = Number.parseFloat(styles.getPropertyValue("--wt-space-1")) || 0;
-  const wideInset = Number.parseFloat(styles.getPropertyValue("--wt-space-3")) || 0;
-  return {
+  const nameSize = Number.parseFloat(read.nameSize);
+  const jobSize = Number.parseFloat(read.jobSize);
+  const smallSize = Number.parseFloat(read.smallSize);
+  const inset = Number.parseFloat(read.inset) || 0;
+  const wideInset = Number.parseFloat(read.wideInset) || 0;
+  const metrics: CaptionMetrics = {
     widthOf: (text) => {
       canvas.font = nameFont;
       return canvas.measureText(text).width;
@@ -179,105 +208,262 @@ export function captionMetrics(root: HTMLElement | DocumentFragment): CaptionMet
       return true;
     },
     nameSize,
-    compactHeight: Number.parseFloat(styles.lineHeight) + Number.parseFloat(jobStyle.lineHeight),
-    threeLineHeight: 1.2 * (nameSize + 3 * Number.parseFloat(jobStyle.fontSize) + smallSize),
+    lineHeight: { name: 1.2 * nameSize, job: 1.2 * jobSize, time: 1.2 * smallSize },
+    compactHeight: Number.parseFloat(read.nameLineHeight) + Number.parseFloat(read.jobLineHeight),
+    threeLineHeight: 1.2 * (nameSize + 3 * jobSize + smallSize),
     badgeSpace: wideInset,
     inset,
-    jobInset: (Number.parseFloat(styles.getPropertyValue("--wt-space-2")) || 0) + inset / 2,
+    jobInset: (Number.parseFloat(read.jobSpace) || 0) + inset / 2,
     cueInset: wideInset,
-    minCueSpace: Number.parseFloat(styles.getPropertyValue("--wt-tap-min")) || 0,
+    minCueSpace: Number.parseFloat(read.tapMin) || 0,
     cueIconSpace: smallSize + inset,
+  };
+  lastMetrics = { styles: key, metrics };
+  return metrics;
+}
+
+/** A rectangle drawn turned by other than a right angle, in px before the turn. */
+export interface TurnedShape {
+  width: number;
+  height: number;
+  rotation: number;
+}
+
+/** How wide `shape` is across the whole of a band `band` px tall through its centre. */
+function turnedBand({ width, height, rotation }: TurnedShape, band: number) {
+  const radians = (rotation * Math.PI) / 180;
+  const cos = Math.abs(Math.cos(radians));
+  const sin = Math.abs(Math.sin(radians));
+  const half = band / 2;
+  return Math.max(0, 2 * Math.min((width / 2 - half * sin) / cos, (height / 2 - half * cos) / sin));
+}
+
+interface CaptionBox {
+  width: number;
+  height: number;
+  round?: boolean;
+  /** Set for a turned shape, whose caption is fitted line by line inside it. */
+  turned?: TurnedShape | undefined;
+  /** Whether a job line has a time line under it. */
+  timed?: boolean;
+  fill?: FloorMapFill | undefined;
+  metrics?: CaptionMetrics | undefined;
+  outlined: boolean;
+  allergy: boolean;
+}
+
+/** The spaces a caption lays its name, job and cue out in; `renderCaption` and `nameSpace` both
+ * read them, so the room's name form is chosen from the spaces the tables are drawn with. */
+function spacesOf(box: CaptionBox) {
+  const { width, height, round = false, turned, fill, metrics, outlined, allergy } = box;
+  const inset = metrics?.inset ?? 0;
+  const outlineInset = outlined ? inset + 1 : 0;
+  const fillInset = fill === undefined ? 0 : inset;
+  const badgeSpace = allergy ? (metrics?.badgeSpace ?? 0) : 0;
+  const lines = metrics?.lineHeight ?? { name: 0, job: 0, time: 0 };
+  // The allergy badge moves the caption down by half its space, still inside a band that much taller.
+  const band = (bandHeight: number) =>
+    turned === undefined ? width : turnedBand(turned, bandHeight + badgeSpace);
+  const longWidth = turned ? band(lines.name) : round ? width * Math.SQRT1_2 : width;
+  const compactHeight = metrics?.compactHeight ?? 0;
+  // The short caption is centred in a shallower band, where the round table is wider.
+  const shortWidth = turned
+    ? band(compactHeight)
+    : round
+      ? width * Math.sqrt(Math.max(0, 1 - (compactHeight / height) ** 2))
+      : width;
+  const captionHeight = (round ? height * Math.SQRT1_2 : height) - badgeSpace;
+  /** The job's width with `jobLines` lines; on a turned shape, the band the whole caption fills. */
+  const jobSpace = (singleWord: boolean, jobLines = 1) => {
+    const across = turned
+      ? band(lines.name + jobLines * lines.job + (box.timed === true ? lines.time : 0))
+      : longWidth;
+    return singleWord
+      ? across - 2 * (outlineInset + fillInset) - (outlined ? 0 : 2 * inset)
+      : across - 2 * ((metrics?.jobInset ?? 0) + fillInset);
+  };
+  /** The job's line counts and the width each leaves it, widest first. A turned shape narrows
+   * away from its middle, so each extra line leaves every line less width; a single word never
+   * wraps. */
+  const jobLayouts = (singleWord: boolean) =>
+    turned
+      ? [1, 2, 3]
+          .map((lines) => ({ lines, space: jobSpace(singleWord, lines) }))
+          .filter(({ lines, space }) => lines === 1 || (!singleWord && space > 0))
+      : [
+          {
+            lines: metrics !== undefined && captionHeight >= metrics.threeLineHeight ? 3 : 2,
+            space: jobSpace(singleWord),
+          },
+        ];
+  return {
+    inset,
+    outlineInset,
+    fillInset,
+    longWidth,
+    captionHeight,
+    turned: turned !== undefined,
+    /** The width a cue caption, its name above its cue, lays out in. */
+    cueAcross: band(lines.name + lines.job),
+    tallForJob: turned ? jobSpace(false) > 0 : captionHeight >= (metrics?.nameSize ?? 0) * 4,
+    tallForCompactJob: turned ? shortWidth > 0 : captionHeight >= compactHeight,
+    compactSpace: shortWidth - 2 * (outlineInset + fillInset + (outlined ? 0 : inset)),
+    jobLayouts,
+    cueInset: (compactCue: boolean) =>
+      compactCue && metrics !== undefined
+        ? Math.max(outlineInset, Math.min(metrics.cueInset, (width - metrics.minCueSpace) / 2))
+        : outlineInset,
   };
 }
 
+/** What a caption draws beside the name. */
+export type NameBeside = "nothing" | "cue" | "compact cue" | "job" | "one-word job" | "compact job";
+
+const BESIDES: readonly NameBeside[] = [
+  "nothing",
+  "cue",
+  "compact cue",
+  "job",
+  "one-word job",
+  "compact job",
+];
+
+/** The width the name has beside `beside`, with an inset clear each side, and beside a job the
+ * least over the line counts it can wrap to; null where the box can never draw it: a cue or job
+ * needs `cueShown`, and a job its height. */
+export function nameSpace(box: CaptionBox & { cueShown: boolean }, beside: NameBeside) {
+  const s = spacesOf(box);
+  const besideCue = (compactCue: boolean) =>
+    s.cueAcross - 2 * Math.max(s.inset, s.cueInset(compactCue) + s.fillInset);
+  if (beside === "nothing")
+    return s.longWidth - 2 * Math.max(s.inset, s.outlineInset + s.fillInset);
+  if (!box.cueShown) return null;
+  switch (beside) {
+    case "cue":
+      return besideCue(false);
+    case "compact cue":
+      return besideCue(true);
+    case "job":
+    case "one-word job":
+      return s.tallForJob
+        ? Math.min(...s.jobLayouts(beside === "one-word job").map(({ space }) => space))
+        : null;
+    case "compact job":
+      return s.tallForCompactJob ? s.compactSpace : null;
+  }
+}
+
+/** The least width the name has in any state its table can be drawn in: with its ring, and with
+ * or without a job's time line and the allergy badge, which change how far a turned shape's job
+ * can wrap and narrow its bands. */
+export function narrowestNameSpace(
+  box: Omit<CaptionBox, "outlined" | "allergy" | "timed"> & { cueShown: boolean },
+) {
+  return Math.min(
+    ...[false, true].flatMap((allergy) =>
+      [false, true].flatMap((timed) =>
+        BESIDES.map(
+          (beside) =>
+            nameSpace({ ...box, outlined: true, allergy, timed }, beside) ??
+            Number.POSITIVE_INFINITY,
+        ),
+      ),
+    ),
+  );
+}
+
+/** `useShortLabel` is the room's name form: a table shows its short name only in a short-name
+ * room, and there whenever the short name is narrower. */
 export function renderCaption({
   label,
   shortLabel,
+  useShortLabel = false,
   cue,
   job,
   metrics,
   width,
   height,
   round = false,
+  turned,
   allergy,
   outlined,
   fill,
 }: {
   label: string;
   shortLabel?: string | undefined;
+  useShortLabel?: boolean;
   cue: FloorMapCue | null;
   job: FloorMapJob | null;
   metrics?: CaptionMetrics | undefined;
   width: number;
   height: number;
   round?: boolean;
+  turned?: TurnedShape | undefined;
   allergy: boolean;
   outlined: boolean;
   fill?: FloorMapFill | undefined;
 }) {
-  const inset = metrics?.inset ?? 0;
-  const outlineInset = outlined ? inset + 1 : 0;
-  const fillInset = fill === undefined ? 0 : inset;
-  const longWidth = round ? width * Math.SQRT1_2 : width;
-  const compactHeight = metrics?.compactHeight ?? 0;
-  // The short caption is centred in a shallower band, where the round table is wider.
-  const shortWidth = round
-    ? width * Math.sqrt(Math.max(0, 1 - (compactHeight / height) ** 2))
-    : width;
-  const space = longWidth - 2 * (outlineInset + fillInset);
-  const captionHeight =
-    (round ? height * Math.SQRT1_2 : height) - (allergy ? (metrics?.badgeSpace ?? 0) : 0);
-  const compactSpace = shortWidth - 2 * (outlineInset + fillInset + (outlined ? 0 : inset));
-  const singleWord = job !== null && !/\s/.test(job.text);
-  const jobSpace = singleWord
-    ? space - (outlined ? 0 : 2 * inset)
-    : longWidth - 2 * ((metrics?.jobInset ?? 0) + fillInset);
   const time = job?.time;
-  const fullTimeFits =
-    time === undefined || metrics === undefined || metrics.jobWidthOf(time) <= jobSpace;
+  const s = spacesOf({
+    width,
+    height,
+    round,
+    turned,
+    timed: time !== undefined,
+    fill,
+    metrics,
+    outlined,
+    allergy,
+  });
+  const { inset, fillInset, captionHeight, compactSpace } = s;
+  const singleWord = job !== null && !/\s/.test(job.text);
   const shortTime = job !== null && job.compact === job.text ? job.compactTime : undefined;
-  const captionTime = fullTimeFits ? time : shortTime;
-  const full =
-    job !== null &&
-    (metrics === undefined ||
-      (captionHeight >= metrics.nameSize * 4 &&
-        metrics.fitsJob(job.text, jobSpace, captionHeight >= metrics.threeLineHeight ? 3 : 2) &&
+  const fitWithin = (jobSpace: number, maxLines: number) => {
+    const fullTimeFits =
+      time === undefined || metrics === undefined || metrics.jobWidthOf(time) <= jobSpace;
+    const captionTime = fullTimeFits ? time : shortTime;
+    const fits =
+      metrics === undefined ||
+      (job !== null &&
+        s.tallForJob &&
+        metrics.fitsJob(job.text, jobSpace, maxLines) &&
         (fullTimeFits ||
-          (captionTime !== undefined && metrics.jobWidthOf(captionTime) <= jobSpace))));
+          (captionTime !== undefined && metrics.jobWidthOf(captionTime) <= jobSpace)));
+    return { jobSpace, fullTimeFits, captionTime, fits };
+  };
+  const fits = s.jobLayouts(singleWord).map(({ lines, space }) => fitWithin(space, lines));
+  const {
+    jobSpace,
+    fullTimeFits,
+    captionTime,
+    fits: jobFits,
+  } = fits.find((fit) => fit.fits) ?? fits[0]!;
+  const full = job !== null && jobFits;
   const compact =
     job?.compactTime === undefined ? job?.compact : `${job.compact} ${job.compactTime}`;
   const showCompact =
     compact !== undefined &&
-    (metrics === undefined ||
-      (captionHeight >= metrics.compactHeight && metrics.jobWidthOf(compact) <= compactSpace));
+    (metrics === undefined || (s.tallForCompactJob && metrics.jobWidthOf(compact) <= compactSpace));
   const compactCue = job === null && cue?.compact !== undefined;
-  const cueInset =
-    compactCue && metrics !== undefined
-      ? Math.max(outlineInset, Math.min(metrics.cueInset, (width - metrics.minCueSpace) / 2))
-      : outlineInset;
-  const cueWidth = width - 2 * (cueInset + fillInset);
-  // A full name is chosen only with at least an inset clear each side of it.
-  const nameSpace =
-    cue === null
-      ? longWidth - 2 * Math.max(inset, outlineInset + fillInset)
-      : full
-        ? jobSpace
-        : showCompact
-          ? compactSpace
-          : width - 2 * Math.max(inset, cueInset + fillInset);
-  const fullWidth = shortLabel === undefined ? 0 : (metrics?.widthOf(label) ?? 0);
+  const cueWidth = s.cueAcross - 2 * (s.cueInset(compactCue) + fillInset);
   const name =
+    useShortLabel &&
     shortLabel !== undefined &&
     metrics !== undefined &&
-    fullWidth > nameSpace &&
-    metrics.widthOf(shortLabel) < fullWidth
+    metrics.widthOf(shortLabel) < metrics.widthOf(label)
       ? shortLabel
       : label;
+  const widthIfTurned = (maxWidth: number) =>
+    s.turned ? styleMap({ maxWidth: `${Math.max(0, maxWidth)}px` }) : nothing;
   if (cue === null || (job !== null && !full && !showCompact)) {
-    const wrap = !allergy && metrics !== undefined && height >= metrics.nameSize * 2.4;
+    const wrap = !s.turned && !allergy && metrics !== undefined && height >= metrics.nameSize * 2.4;
     return {
       name,
-      content: html`<span part="name" data-fill=${fill ?? nothing} ?data-wrap=${wrap}
+      content: html`<span
+        part="name"
+        data-fill=${fill ?? nothing}
+        ?data-wrap=${wrap}
+        style=${widthIfTurned(s.longWidth - 2 * Math.max(inset, s.outlineInset + fillInset))}
         >${name}</span
       >`,
     };
@@ -292,6 +478,7 @@ export function renderCaption({
       ? `${Math.max(Math.round(metrics.nameSize * 0.6), Math.floor((metrics.nameSize * fittedNameWidth) / nameWidth))}px`
       : undefined;
   const wrapName =
+    !s.turned &&
     compactCue &&
     !singleWordName &&
     !allergy &&
@@ -321,6 +508,7 @@ export function renderCaption({
       ?data-compact=${job !== null && !full}
       ?data-short-inset=${job !== null && (!full || singleWord)}
       ?data-short-time=${full && !fullTimeFits}
+      style=${widthIfTurned(full ? jobSpace : job === null ? cueWidth : compactSpace)}
     >
       <span part="name" ?data-wrap=${wrapName}
         >${fontSize === undefined ? name : html`<span style=${styleMap({ fontSize })}>${name}</span>`}</span
