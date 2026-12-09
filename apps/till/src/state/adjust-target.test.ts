@@ -155,6 +155,12 @@ describe("lineAdjustTarget", () => {
     expect(lineAdjustTarget(olives, [queued, olives], "Olives").started).toBe(false);
   });
 
+  it("leaves a split-off extra still queued at its own station unstarted when its dish has started", () => {
+    const dish = line({ ...sent, state: "preparing" });
+    const chips = { ...olives, ...sent, state: "queued" as const };
+    expect(lineAdjustTarget(chips, [dish, chips], "Chips").started).toBe(false);
+  });
+
   it("marks a dish as started when only its split-off extra has started", () => {
     const dish = line({ ...sent, state: "queued" });
     const chips = { ...olives, ...sent, state: "preparing" as const };

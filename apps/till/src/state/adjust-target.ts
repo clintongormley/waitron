@@ -138,7 +138,8 @@ export function listedGross(line: TabLine): Decimal {
  * unit's share of its extras; an extra is adjusted whole only, as the server allows. An extra of a
  * fired dish or with its own fired record is marked `kitchenTold`; one of a held dish whose HOLD
  * ticket was queued is not, as the till cannot see that the ticket was queued. An extra made with
- * its dish has no kitchen state of its own, so it is started once its dish is. */
+ * its dish has no kitchen `state` of its own, so it is started once its dish is; a split-off extra
+ * is started by its own `state` only. */
 export function lineAdjustTarget(
   line: TabLine,
   lines: readonly TabLine[],
@@ -157,7 +158,10 @@ export function lineAdjustTarget(
       !isExtra && moreThanOneWholeUnit(line)
         ? divideDecimal(total, decimal(line.quantity), MONEY_SCALE)
         : null,
-    started: isStarted(line) || extras.some(isStarted) || (dish !== undefined && isStarted(dish)),
+    started:
+      isStarted(line) ||
+      extras.some(isStarted) ||
+      (dish !== undefined && line.state === null && isStarted(dish)),
     ...((line.unitPrecision ?? 0) > 0 || (!isExtra && line.countsWholePortions === false)
       ? { weighed: true }
       : {}),
