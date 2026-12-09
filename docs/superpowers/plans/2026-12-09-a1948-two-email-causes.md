@@ -44,8 +44,11 @@ How #5477 records and words causes (read):
 - `withEmailFailure` reads that code into the answer's `emailFailure` (`apps/server/src/unsent-email-cause.ts:26-35`).
 - The till words each code through `EMAIL_FAILURES` (`apps/till/src/state/customer-change-words.ts:53-66`)
   and drops Send again for the codes in `SETTINGS_FAULTS` (`apps/till/src/customer-change-flow.ts:71-82`, `:167-170`).
-- Invoice emails are never retried automatically: the invoice kind has `retryDelaysMs: []`
-  (`apps/server/src/invoice-mail.ts:53`).
+- The mail queue does not retry an invoice email (`retryDelaysMs: []` in
+  `apps/server/src/invoice-mail.ts`), but the invoice delivery does: `settleInvoiceEmail` queues a
+  new attempt after each failed one, up to four (`RETRY_DELAYS_MS` in
+  `apps/server/src/invoice-delivery.ts`). After review it skips that for the two new causes, which
+  an unchanged resend meets again.
 
 **A refused address, own mail server: detectable today, discarded.** `classifySmtpFailure` turns every
 refusal it does not name into `email.test_refused` (`apps/server/src/smtp-failure.ts:53`). Run: a

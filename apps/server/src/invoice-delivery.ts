@@ -657,6 +657,7 @@ export async function settleInvoiceEmail(
   attempt: number,
   outcome: InvoiceDeliveryOutcome,
   now: Date,
+  retry = true,
 ) {
   const [delivery] = await tx
     .select()
@@ -672,7 +673,7 @@ export async function settleInvoiceEmail(
     );
   if (!delivery) return;
   const result = await recordDeliveryReport(tx, delivery, outcome, now);
-  if (result.updated && delivery.status === "sending" && outcome.status === "failed") {
+  if (retry && result.updated && delivery.status === "sending" && outcome.status === "failed") {
     await retryInvoiceEmail(tx, delivery, attempt, now);
   }
 }
