@@ -9,6 +9,7 @@ export {
 } from "@waitron/db";
 export type { AdjustmentSplit, AdjustmentStage } from "@waitron/db";
 export * from "./policy.js";
+export { LEFT_WITHOUT_PAYING_REASON } from "./fixed-reasons.js";
 export {
   REASON_KINDS,
   ADJUSTMENT_ACTIONS,

@@ -23,6 +23,7 @@ import {
   stringToThousandths,
   subtractDecimal,
 } from "@waitron/shared";
+import { LEFT_WITHOUT_PAYING_REASON } from "./fixed-reasons.js";
 import { policySnapshotOf, type AdjustmentReason } from "./policy.js";
 import type { AdjustmentAction } from "@waitron/shared";
 import { recordAdjustment } from "./record.js";
@@ -1397,6 +1398,45 @@ describe("stages, reasons and guests", () => {
         reasonId: staffMeal.id,
         requesters: [{ personId: sam, name: "Sam", count: 1 }],
         guestRequests: 0,
+      },
+    ]);
+  });
+
+  it("reports a cancel under Left without paying", async () => {
+    const alex = await person("Alex");
+    const mia = await person("Mia");
+    const visit = await bill();
+    await adjust({
+      bill: visit.id,
+      reason: LEFT_WITHOUT_PAYING_REASON,
+      reasonName: LEFT_WITHOUT_PAYING_REASON.name,
+      action: "cancel",
+      line: { name: "Steak", list: "25.00", creditedTo: alex, stage: "fired" },
+      before: "25.00",
+      after: "0.00",
+      nominal: "25.00",
+      by: alex,
+      approvedBy: mia,
+      at: "2026-09-15T19:00:00.000Z",
+    });
+
+    expect((await report()).overall.byReason).toEqual([
+      {
+        ...tally(1, "25.00", "25.00"),
+        reasonId: LEFT_WITHOUT_PAYING_REASON.id,
+        reasonName: "Left without paying",
+        requesters: [{ personId: alex, name: "Alex", count: 1 }],
+        guestRequests: 0,
+        approvers: [{ personId: mia, name: "Mia", count: 1 }],
+      },
+    ]);
+    expect((await page({ reasonId: LEFT_WITHOUT_PAYING_REASON.id })).entries).toMatchObject([
+      {
+        action: "cancel",
+        lineName: "Steak",
+        reasonName: "Left without paying",
+        requestedBy: { personId: alex, name: "Alex" },
+        approvedBy: { personId: mia, name: "Mia" },
       },
     ]);
   });
