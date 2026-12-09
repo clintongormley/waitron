@@ -25,12 +25,8 @@ export class WtChoiceTile extends LitElement {
         gap: var(--wt-choice-gap);
         inline-size: 100%;
         min-block-size: calc(var(--wt-tap-min) + var(--wt-space-3));
-        /* Padding gives back what a picked tile's thicker border takes, so picking moves nothing.
-           The space keeps a label too tall for the minimum height off the border, and is small
-           enough that a two-line label still fits the minimum. */
-        padding-block: calc(
-          var(--wt-space-1) + var(--wt-field-line-width-active) - var(--wt-choice-border-width)
-        );
+        /* Padding gives back what a picked tile's thicker border takes, so picking moves nothing. */
+        padding-block: calc(var(--wt-field-line-width-active) - var(--wt-choice-border-width));
         padding-inline: calc(
           var(--wt-space-4) - var(--wt-choice-border-width) - var(--wt-field-line-width)
         );
@@ -42,6 +38,14 @@ export class WtChoiceTile extends LitElement {
         font-size: var(--wt-font-size-lg);
         text-align: start;
         cursor: pointer;
+      }
+
+      /* At the default size, this space keeps a label taller than the minimum height off the
+         border, and a two-line label still fits the minimum. */
+      :host(:not([variant="pill"], [size="row"])) button {
+        padding-block: calc(
+          var(--wt-space-1) + var(--wt-field-line-width-active) - var(--wt-choice-border-width)
+        );
       }
 
       button[aria-pressed="true"] {
@@ -221,6 +225,8 @@ export class WtChoiceTile extends LitElement {
   @property() hint = "";
   @property({ type: Boolean }) selected = false;
   @property({ type: Boolean }) disabled = false;
+  /** Waiting on its own press: it keeps its focus but ignores taps, Enter and Space. */
+  @property({ type: Boolean, reflect: true }) busy = false;
   @property({ reflect: true }) variant: "tile" | "pill" = "tile";
   /** `row` is an action row: the menu row's height, a leading icon at `--wt-menu-row-icon-size`
    * in the primary text colour, and a smaller medium hint at the end of the label's line or, when
@@ -244,6 +250,26 @@ export class WtChoiceTile extends LitElement {
    * the hint's lines within its box, never the label's size, so the observer cannot report its
    * own change as a loop. */
   readonly #labelResized = new ResizeObserver(() => this.#measureWords());
+
+  constructor() {
+    super();
+    // At the host, while capturing, so neither a tap, a key nor the host's own click() reaches
+    // the page while busy.
+    this.addEventListener(
+      "click",
+      (event) => {
+        if (!this.busy) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      },
+      { capture: true },
+    );
+    // A button activates on Space's release, so a press begun while busy is cancelled here or it
+    // would click once busy has cleared.
+    this.addEventListener("keydown", (event) => {
+      if (this.busy && (event.key === " " || event.key === "Enter")) event.preventDefault();
+    });
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -304,6 +330,8 @@ export class WtChoiceTile extends LitElement {
       aria-pressed=${this.variant === "tile" && checkPosition === "none" ? nothing : String(this.selected)}
       aria-expanded=${this.ariaExpanded ?? nothing}
       aria-label=${this.accessibleName || nothing}
+      aria-busy=${this.busy ? "true" : nothing}
+      aria-disabled=${this.busy ? "true" : nothing}
     >
       ${checkPosition === "start" ? check : nothing}
       <slot name="leading"></slot>

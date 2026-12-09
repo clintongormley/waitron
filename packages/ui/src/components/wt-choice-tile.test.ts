@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanup, host, mount, textLines } from "../test-helpers.js";
 import "../index.js";
@@ -86,6 +86,82 @@ test("supports native activation and disables it when asked", async () => {
   expect(button!.disabled).toBe(true);
   await userEvent.click(tile, { force: true });
   expect(pressed).toHaveBeenCalledTimes(2);
+});
+
+describe("a busy tile", () => {
+  async function busyTile() {
+    const tile = (await mount(
+      '<wt-choice-tile label="Items" selected></wt-choice-tile>',
+    )) as HTMLElement & { busy: boolean; updateComplete: Promise<unknown> };
+    const button = tile.shadowRoot!.querySelector("button")!;
+    const pressed = vi.fn();
+    tile.addEventListener("click", pressed);
+    tile.focus();
+    const setBusy = async (busy: boolean) => {
+      tile.busy = busy;
+      await tile.updateComplete;
+    };
+    return { tile, button, pressed, setBusy };
+  }
+
+  test("says it is busy and unavailable only while busy, and keeps its focus", async () => {
+    const { tile, button, setBusy } = await busyTile();
+    expect([button.getAttribute("aria-busy"), button.getAttribute("aria-disabled")]).toEqual([
+      null,
+      null,
+    ]);
+    await setBusy(true);
+    expect(tile.hasAttribute("busy")).toBe(true);
+    expect([button.getAttribute("aria-busy"), button.getAttribute("aria-disabled")]).toEqual([
+      "true",
+      "true",
+    ]);
+    expect(button.disabled).toBe(false);
+    expect(tile.shadowRoot!.activeElement).toBe(button);
+    await setBusy(false);
+    expect(tile.hasAttribute("busy")).toBe(false);
+    expect([button.getAttribute("aria-busy"), button.getAttribute("aria-disabled")]).toEqual([
+      null,
+      null,
+    ]);
+  });
+
+  test("ignores a tap, Enter and Space while busy, and leaves Tab alone", async () => {
+    const { tile, button, pressed, setBusy } = await busyTile();
+    const cancelled: [string, boolean][] = [];
+    const keys = (event: KeyboardEvent) => cancelled.push([event.key, event.defaultPrevented]);
+    window.addEventListener("keydown", keys);
+    onTestFinished(() => window.removeEventListener("keydown", keys));
+    await setBusy(true);
+    await userEvent.click(button, { force: true });
+    button.click();
+    tile.click();
+    await userEvent.keyboard("{Enter}");
+    await userEvent.keyboard(" ");
+    expect(pressed).not.toHaveBeenCalled();
+    await setBusy(false);
+    await userEvent.keyboard("{Enter}");
+    expect(pressed).toHaveBeenCalledOnce();
+    await setBusy(true);
+    await userEvent.keyboard("{Tab}");
+    expect(cancelled).toEqual([
+      ["Enter", true],
+      [" ", true],
+      ["Enter", false],
+      ["Tab", false],
+    ]);
+  });
+
+  test("a Space press begun while busy and ended after does nothing; a fresh one presses", async () => {
+    const { pressed, setBusy } = await busyTile();
+    await setBusy(true);
+    await userEvent.keyboard("{ >}");
+    await setBusy(false);
+    await userEvent.keyboard("{/ }");
+    expect(pressed).not.toHaveBeenCalled();
+    await userEvent.keyboard(" ");
+    expect(pressed).toHaveBeenCalledOnce();
+  });
 });
 
 test("an immediate choice names the action without announcing a toggle state", async () => {
@@ -681,4 +757,28 @@ test("keeps a label taller than the minimum height off the border, and a two-lin
   const twoLines = await gaps("Coca-Cola Zero");
   expect(twoLines.lines).toBe(2);
   expect(twoLines.height).toBe(56);
+});
+
+test("a pill whose label wraps to two lines stays at its 44px minimum", async () => {
+  const pill = await mount(
+    '<wt-choice-tile variant="pill" style="inline-size: 160px" label="Split between guests"></wt-choice-tile>',
+  );
+  await document.fonts.ready;
+  const pillLabel = pill.shadowRoot!.querySelector('[part="label"]')!;
+  expect(textLines(pillLabel)).toHaveLength(2);
+  expect(pill.shadowRoot!.querySelector("button")!.getBoundingClientRect().height).toBe(44);
+});
+
+test("a row-sized action with a two-line label and its hint under it stays 56px tall", async () => {
+  const row = await mount(
+    '<wt-choice-tile size="row" check-position="none" style="inline-size: 200px" label="Close as deferred payment" hint="pay later"><wt-icon slot="leading" name="card-clock"></wt-icon></wt-choice-tile>',
+  );
+  await document.fonts.ready;
+  await vi.waitFor(() => {
+    const { button, labelLines, hintLines } = rowParts(row);
+    expect(labelLines).toHaveLength(2);
+    expect(hintLines).toHaveLength(1);
+    expect(hintLines[0]!.top).toBeGreaterThanOrEqual(labelLines[1]!.bottom - 0.5);
+    expect(button.getBoundingClientRect().height).toBe(56);
+  });
 });

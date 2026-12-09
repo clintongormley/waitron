@@ -135,7 +135,7 @@ async function answer(el: TillDiscountSheet, read: AdjustmentPreview | null, ref
 const button = (el: TillDiscountSheet) => find<HTMLElement>(el, "[data-discount-confirm]")!;
 const buttonText = (el: TillDiscountSheet) => button(el).textContent!.trim();
 const tile = (el: TillDiscountSheet, selector: string) =>
-  find<HTMLElement & { disabled: boolean; selected: boolean }>(el, selector)!;
+  find<HTMLElement & { disabled: boolean; selected: boolean; busy: boolean }>(el, selector)!;
 async function stepCount(el: TillDiscountSheet) {
   const stepper = find(el, "wt-count-row")!.shadowRoot!.querySelector("wt-stepper")!;
   await stepper.updateComplete;
@@ -582,18 +582,38 @@ it("a typed percentage that fails its check does not confirm the preview of the 
   expect(field.error).toBe(t("adjust.percent_invalid"));
 });
 
-it("sends nothing for a tile tapped while a preview is out, and draws the other tiles disabled", async () => {
+it("sends nothing for a tile tapped while a preview is out: the sheet holds the tap, the chosen tile is busy and the others disabled", async () => {
   const { el, previews } = await mount();
   await tap(el, '[data-reason="Complaint"]');
   el.busy = true;
   await settle(el);
-  expect(tile(el, '[data-kind="percent"]').disabled).toBe(true);
-  expect(tile(el, '[data-kind="free"]').disabled).toBe(false);
-  for (const selector of ['[data-kind="percent"]', '[data-kind="free"]'])
-    find(el, selector)!.shadowRoot!.querySelector("button")!.click();
+  const free = tile(el, '[data-kind="free"]');
+  const percent = tile(el, '[data-kind="percent"]');
+  expect([free.busy, free.disabled, percent.busy, percent.disabled]).toEqual([
+    true,
+    false,
+    false,
+    true,
+  ]);
+  const row = find(el, "[data-how-much]")!;
+  const taps = () => {
+    for (const each of [free, percent]) each.shadowRoot!.querySelector("button")!.click();
+  };
+  const seen: string[] = [];
+  const intoRow = () => seen.push("into the row");
+  const pastTile = () => seen.push("past the tile");
+  row.addEventListener("click", intoRow, { capture: true });
+  taps();
+  row.removeEventListener("click", intoRow, { capture: true });
+  // Without the sheet's hold, the chosen tile's own busy state still stops its tap.
+  sheet(el).busy = false;
+  await sheet(el).updateComplete;
+  row.addEventListener("click", pastTile);
+  taps();
   await settle(el);
+  expect(seen).toEqual([]);
   expect(previews).toHaveLength(1);
-  expect(tile(el, '[data-kind="free"]').selected).toBe(true);
+  expect(free.selected).toBe(true);
 });
 
 it("Dish and extras swaps the target for the chosen extra", async () => {
@@ -682,7 +702,8 @@ describe("a tile chosen by keyboard keeps focus while its preview is read and af
     return [
       host?.getAttribute("data-discount-target") ??
         host?.getAttribute("data-kind") ??
-        host?.getAttribute("data-quick"),
+        host?.getAttribute("data-quick") ??
+        (host?.hasAttribute("data-quick-more") ? "…" : undefined),
       host?.shadowRoot?.activeElement?.localName,
     ];
   };
@@ -723,6 +744,68 @@ describe("a tile chosen by keyboard keeps focus while its preview is read and af
     await choose(el, '[data-kind="free"]', " ");
     expect(focused(el)).toEqual(["free", "button"]);
   });
+
+  it("the … tile, with a typed percentage, keeps its focus and the typed value while a preview is read", async () => {
+    const { el, previews } = await mount({ target: single });
+    await tap(el, '[data-reason="Complaint"]');
+    await answer(el, preview());
+    await tap(el, '[data-kind="percent"]');
+    await tap(el, "[data-quick-more]");
+    const field = () =>
+      find<HTMLElement & { value: string }>(el, 'wt-price-input[name="percent"]')!;
+    field().dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "15" }, bubbles: true, composed: true }),
+    );
+    await settle(el);
+    field().dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    );
+    await settle(el);
+    expect(previews).toHaveLength(2);
+    find(el, "[data-quick-more]")!.focus();
+    el.busy = true;
+    await settle(el);
+    await new Promise((done) => setTimeout(done, 150));
+    await settle(el);
+    expect(focused(el)).toEqual(["…", "button"]);
+    expect([tile(el, "[data-quick-more]").selected, field().value]).toEqual([true, "15"]);
+    expect(previews).toHaveLength(2);
+    el.busy = false;
+    el.preview = preview();
+    await settle(el);
+    expect(focused(el)).toEqual(["…", "button"]);
+  });
+});
+
+it("a Space press begun on a chosen What tile while its preview is read and ended after a refusal sends nothing; a fresh press asks again", async () => {
+  const bacon: AdjustTarget = { ...cheese, lineId: "bacon", name: "Bacon", total: "1.50" };
+  const { el, previews } = await mount({ target: { ...single, extras: [cheese, bacon] } });
+  await tap(el, '[data-reason="Staff meal"]');
+  await answer(el, preview());
+  find(el, '[data-discount-target="cheese"]')!.focus();
+  await userEvent.keyboard("{Enter}");
+  await settle(el);
+  expect(previews).toHaveLength(2);
+  el.busy = true;
+  await settle(el);
+  await userEvent.keyboard("{ >}");
+  el.busy = false;
+  el.preview = null;
+  el.refusal = "management.request_invalid";
+  await settle(el);
+  await userEvent.keyboard("{/ }");
+  await settle(el);
+  expect(previews).toHaveLength(2);
+  expect(sheet(el).message).toBe("Request unsuccessful, please try again.");
+  await userEvent.keyboard(" ");
+  await settle(el);
+  expect(previews).toHaveLength(3);
+  expect(previews.at(-1)).toMatchObject({ lineId: "cheese" });
 });
 
 it("shows no Dish and extras tile on a dish without priced extras", async () => {

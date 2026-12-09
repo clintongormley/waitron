@@ -566,6 +566,11 @@ unbroken part of its hint, then gives the hint the remaining width. Both can wra
 tile. Mark a swatch in the `leading` slot `aria-hidden="true"`. A row that opens more choices
 carries `aria-expanded`, and the tile passes it to its button. A tile whose label is a sign, such
 as "…", is named with `accessible-name`, which its button speaks instead of the label and hint.
+Set `busy` on a tile waiting on its own press instead of disabling it, so the focus on it is kept:
+its button stays focusable, is announced as busy and unavailable (`aria-busy`, `aria-disabled`),
+and ignores taps, Enter and Space, including a Space press begun while busy and released after.
+At the default size, a label taller than the tile's minimum height grows the tile, which keeps 4 px
+between the words and its border.
 
 `togglePill` and `togglePillStyles` (`packages/ui/src/toggle-pill.ts`): put the pills in a
 `role="group"` element with an accessible name and the `toggle-pills` class. Each pill is a native
