@@ -123,7 +123,7 @@ export function beforeDuplicateSteps(
 
 /** The history index Back reaches from `step`, or none. With `route`, none when that index is a
  * step this history recorded showing another route: an unrecorded one is a screen with no step of
- * its own, as the floor is. */
+ * its own. */
 export function backTarget(
   steps: ReadonlyMap<number, HistoryStep>,
   step: HistoryStep | undefined,
@@ -135,6 +135,24 @@ export function backTarget(
   const parent = toOpening ? (step.opening ?? step.parent) : step.parent;
   const target = route === undefined ? undefined : steps.get(parent);
   return target?.epoch === position.epoch && target.route !== route ? undefined : parent;
+}
+
+/** Records the screen that replaced a bill's entry. */
+export function replaceTableStep(
+  steps: Map<number, HistoryStep>,
+  bill: HistoryStep | undefined,
+  position: Position | undefined,
+  route: string,
+): void {
+  if (!bill || position?.epoch !== bill.epoch) return;
+  const opening = bill.opening ?? bill.parent;
+  steps.set(position.index, {
+    epoch: bill.epoch,
+    route,
+    pathname: location.pathname,
+    parent: opening,
+    retiredParent: opening,
+  });
 }
 
 export function historyStepAt<Step extends HistoryStep>(
