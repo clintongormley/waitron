@@ -5825,11 +5825,15 @@ describe("till-app: an extra's Cancel on the Counter", () => {
 
   /** Retrieves wo-9 with a sent Croquetas and its €1.00 Cheese (l-extra), nothing paid, and opens
    * the Cheese's Cancel. */
-  async function opened(overrides: Record<string, unknown> = {}) {
+  async function opened(
+    overrides: Record<string, unknown> = {},
+    dish: (listed: TabLines) => void = () => {},
+  ) {
     const held = heldOrder(4);
     held.expectedEdit = expectedEdit;
     const listed = listing(4);
     withCheese(held, listed);
+    dish(listed);
     const el = await retrieved(
       {
         retrieveWorkingOrder: vi.fn().mockResolvedValueOnce(held).mockResolvedValue(heldOrder(5)),
@@ -5883,6 +5887,27 @@ describe("till-app: an extra's Cancel on the Counter", () => {
       await page.viewport(1280, 900);
     }
   });
+
+  it.each([
+    [
+      "the station has started its dish",
+      "preparing",
+      "The station has started this — cancel and bin it?",
+    ],
+    [
+      "its dish has reached the station but is not started",
+      "queued",
+      "It comes off the bill, and the station is told.",
+    ],
+  ] as const)(
+    "leads the extra's Cancel sheet with the dish's kitchen state when %s",
+    async (_, state, lead) => {
+      const { el } = await opened({}, (listed) => {
+        listed.lines[0]!.state = state;
+      });
+      expect(inExtra(el, "[data-cancel-lead]")!.textContent!.trim()).toBe(lead);
+    },
+  );
 
   it("cancels the extra on one tap of a reason with no note, then reads the order again and puts focus outward", async () => {
     const { el } = await opened();

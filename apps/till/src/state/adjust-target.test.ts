@@ -148,6 +148,13 @@ describe("lineAdjustTarget", () => {
     expect(lineAdjustTarget(chips, [dish, chips], "Chips").started).toBe(true);
   });
 
+  it("marks an extra as started when the station has started its dish", () => {
+    const started = line({ ...sent, state: "preparing" });
+    const queued = line({ ...sent, state: "queued" });
+    expect(lineAdjustTarget(olives, [started, olives], "Olives").started).toBe(true);
+    expect(lineAdjustTarget(olives, [queued, olives], "Olives").started).toBe(false);
+  });
+
   it("marks a dish as started when only its split-off extra has started", () => {
     const dish = line({ ...sent, state: "queued" });
     const chips = { ...olives, ...sent, state: "preparing" as const };
