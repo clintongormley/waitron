@@ -582,14 +582,15 @@ it("a typed percentage that fails its check does not confirm the preview of the 
   expect(field.error).toBe(t("adjust.percent_invalid"));
 });
 
-it("sends nothing for a tile tapped while a preview is out, and draws the tiles disabled", async () => {
+it("sends nothing for a tile tapped while a preview is out, and draws the other tiles disabled", async () => {
   const { el, previews } = await mount();
   await tap(el, '[data-reason="Complaint"]');
   el.busy = true;
   await settle(el);
-  for (const selector of ['[data-kind="free"]', '[data-kind="percent"]'])
-    expect(tile(el, selector).disabled, selector).toBe(true);
-  find(el, '[data-kind="percent"]')!.click();
+  expect(tile(el, '[data-kind="percent"]').disabled).toBe(true);
+  expect(tile(el, '[data-kind="free"]').disabled).toBe(false);
+  for (const selector of ['[data-kind="percent"]', '[data-kind="free"]'])
+    find(el, selector)!.shadowRoot!.querySelector("button")!.click();
   await settle(el);
   expect(previews).toHaveLength(1);
   expect(tile(el, '[data-kind="free"]').selected).toBe(true);
@@ -631,6 +632,56 @@ it("names each What tile whose label another shares by its price, and no other t
     ["cheese-2", `Cheese${formatMoney("3.00", currentLocale())}`],
     ["bacon", "Bacon"],
   ]);
+});
+
+describe("a tile chosen by keyboard keeps focus while its preview is read and after it arrives", () => {
+  const bacon: AdjustTarget = { ...cheese, lineId: "bacon", name: "Bacon", total: "1.50" };
+  const focused = (el: TillDiscountSheet) => {
+    const host = root(el).activeElement;
+    return [
+      host?.getAttribute("data-discount-target") ??
+        host?.getAttribute("data-kind") ??
+        host?.getAttribute("data-quick"),
+      host?.shadowRoot?.activeElement?.localName,
+    ];
+  };
+  async function choose(el: TillDiscountSheet, selector: string, key: string) {
+    find(el, selector)!.focus();
+    await userEvent.keyboard(key);
+    await settle(el);
+    el.busy = true;
+    await settle(el);
+    await new Promise((done) => setTimeout(done, 150));
+    el.busy = false;
+    el.preview = preview();
+    await settle(el);
+    await new Promise((done) => setTimeout(done, 150));
+    await settle(el);
+  }
+
+  it.each([
+    ["{Enter}", "cheese"],
+    [" ", "bacon"],
+  ])("a What tile, by %j", async (key, id) => {
+    const { el, previews } = await mount({ target: { ...single, extras: [cheese, bacon] } });
+    await tap(el, '[data-reason="Staff meal"]');
+    await answer(el, preview());
+    await choose(el, `[data-discount-target="${id}"]`, key);
+    expect(previews.at(-1)).toMatchObject({ lineId: id });
+    expect(focused(el)).toEqual([id, "button"]);
+  });
+
+  it("a kind tile and a quick percentage", async () => {
+    const { el } = await mount({ target: single });
+    await tap(el, '[data-reason="Complaint"]');
+    await answer(el, preview());
+    await choose(el, '[data-kind="percent"]', "{Enter}");
+    expect(focused(el)).toEqual(["percent", "button"]);
+    await choose(el, '[data-quick="20"]', "{Enter}");
+    expect(focused(el)).toEqual(["20", "button"]);
+    await choose(el, '[data-kind="free"]', " ");
+    expect(focused(el)).toEqual(["free", "button"]);
+  });
 });
 
 it("shows no Dish and extras tile on a dish without priced extras", async () => {

@@ -493,6 +493,8 @@ export class TillDiscountSheet extends LitElement {
     const current = this.#current();
     const locale = currentLocale();
     const facts = current === null ? [] : factLines(this.#asked!, current, this.received);
+    // The picked tile stays enabled while its preview is read: disabling it would drop its focus,
+    // and the step sheet would then move focus to the first tile. Its tap is ignored while busy.
     return html`${
         extras.length === 0
           ? nothing
@@ -505,7 +507,7 @@ export class TillDiscountSheet extends LitElement {
                     .label=${tiles[at]!.label}
                     .hint=${tiles[at]!.hint}
                     .selected=${(this.extraId ?? target.lineId) === option.lineId}
-                    .disabled=${this.busy}
+                    .disabled=${this.busy && (this.extraId ?? target.lineId) !== option.lineId}
                     @click=${() => this.#pickTarget(option)}
                   ></wt-choice-tile>`,
               )}
@@ -527,7 +529,7 @@ export class TillDiscountSheet extends LitElement {
                     check-position="hidden"
                     .label=${kind === "free" ? t("comp.free") : kind === "percent" ? "%" : "€"}
                     .selected=${this.kind === kind}
-                    .disabled=${this.busy}
+                    .disabled=${this.busy && this.kind !== kind}
                     @click=${() => this.#pickKind(kind)}
                   ></wt-choice-tile>`,
               )}
@@ -543,7 +545,7 @@ export class TillDiscountSheet extends LitElement {
                     check-position="hidden"
                     .label=${formatPercent(percent, locale)}
                     .selected=${!this.typing && this.value === String(percent)}
-                    .disabled=${this.busy}
+                    .disabled=${this.busy && (this.typing || this.value !== String(percent))}
                     @click=${() => this.#pickQuick(percent)}
                   ></wt-choice-tile>`,
               )}<wt-choice-tile
@@ -552,7 +554,7 @@ export class TillDiscountSheet extends LitElement {
                 label="…"
                 accessible-name=${t("adjust.percent")}
                 .selected=${this.typing}
-                .disabled=${this.busy}
+                .disabled=${this.busy && !this.typing}
                 @click=${() => this.#openTyped()}
               ></wt-choice-tile>
             </div>`
