@@ -5,6 +5,13 @@ lane L's `questions.md`, "WATCHER 2026-12-08 20:30"): "instead, if we get into t
 should always move 1 cent across, then we never get blocked in the next step". The watcher's brief
 is under the same heading. Fiscal: two Codex run-it reviews; the owner lands.
 
+**Retired 9 December 2026 (owner): this plan is not built, and no cent is moved.** AEAT's test
+service accepted base 0.05 with VAT 0.00 at 10% (verifactu live-aeat run 48279123349, case D). So
+the verifactu library's check that refused that pair is removed instead (A1970; owner, 11:42: "that
+sounds like a bad rule - remove that constraint"). Asked whether the cent should still be moved once
+A1970 lands, the owner answered at 11:44: "drop the rule". #5642, which built this plan, was closed
+unmerged, as #5611 had been before it.
+
 ## 1. Outcome
 
 After a give-back or a refund that leaves a few cents on an invoice, staff can still use **Change
