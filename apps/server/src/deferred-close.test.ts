@@ -385,7 +385,7 @@ describe("closeBillDeferredTx, new work", () => {
     const correction = await correctCustomer(
       t.venue,
       saleId,
-      { taxId: RECIPIENT.taxId, legalName: "Cliente Nuevo SL", countryCode: "ES" },
+      { taxId: RECIPIENT.taxId, legalName: "Harbour Foods SL", countryCode: "ES" },
       RECIPIENT.address,
     );
 

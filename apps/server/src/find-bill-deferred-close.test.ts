@@ -387,7 +387,7 @@ describe("GET /api/bills/:id, then close-deferred from what it read", () => {
     const correction = await correctCustomer(
       t.venue,
       invoice!.id,
-      { taxId: RECIPIENT.taxId, legalName: "Cliente Nuevo SL", countryCode: "ES" },
+      { taxId: RECIPIENT.taxId, legalName: "Harbour Foods SL", countryCode: "ES" },
       RECIPIENT.address,
     );
 
@@ -395,7 +395,7 @@ describe("GET /api/bills/:id, then close-deferred from what it read", () => {
 
     expect(read.status).toBe(200);
     expect(read.json).toMatchObject({
-      close: { total: "12.00", latestCustomer: "Cliente Nuevo SL", recipient: RECIPIENT },
+      close: { total: "12.00", latestCustomer: "Harbour Foods SL", recipient: RECIPIENT },
     });
     const closed = await closeDeferred(t, billId, read.json.close as CloseFacts, read.json.edit);
     expect(closed.status, JSON.stringify(closed.json)).toBe(200);
