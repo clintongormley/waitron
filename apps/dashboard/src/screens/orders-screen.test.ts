@@ -1464,6 +1464,7 @@ describe("dashboard Orders", () => {
       new CustomEvent("wt-change", { detail: { value: "Table 5" }, bubbles: true, composed: true }),
     );
     await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(el.shadowRoot!.querySelector("wt-data-table")?.externalFilterTags).toHaveLength(0);
     expect(api.listOrdersPage).toHaveBeenCalledTimes(1);
     expect(api.background.listOrdersPage).not.toHaveBeenCalled();
     await vi.waitFor(() =>
@@ -1518,6 +1519,10 @@ describe("dashboard Orders", () => {
         .element(page.getByRole("button", { name: count, exact: true }), { timeout: 1000 })
         .toBeVisible();
     }
+    const filters = page.getByRole("button", { name: "Filters", exact: true });
+    await filters.click();
+    await page.getByRole("textbox", { name: "Table", exact: true }).fill("B");
+    await expect.element(filters, { timeout: 1000 }).toBeVisible();
     expect(dateFilterField(el, "to").value).toBe("2026-09-01");
     expect(location.pathname).toBe(address);
     expect(api.background.listOrdersPage).not.toHaveBeenCalled();

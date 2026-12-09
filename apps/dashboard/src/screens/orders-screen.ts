@@ -126,6 +126,7 @@ export class OrdersScreen extends LitElement {
   /** The session holds `personal_data.export`. */
   @property({ attribute: false }) canExportPersonalData = false;
   @state() private filter: OrdersFilter = DEFAULT_ORDERS_FILTER;
+  @state() private appliedTable?: string;
   @state() private page?: OrdersPageDto;
   @state() private customDates = false;
   @state() private staff: { id: string; name: string | null }[] = [];
@@ -245,6 +246,7 @@ export class OrdersScreen extends LitElement {
     const released = this.#rangeReleased;
     this.#rangeReleased = false;
     const { q, ...filter } = sent(this.filter);
+    this.appliedTable = filter.table;
     this.#pages.setQuery({ ...filter, search: q ?? "", ...this.#sort });
     if (released && previous === this.#pages.query) void this.#pages.reload();
   }
@@ -259,6 +261,7 @@ export class OrdersScreen extends LitElement {
     const filter = next.from && next.to ? next : { ...next, from: undefined, to: undefined };
     this.filter = filter;
     if (hasBackwardsDates(filter)) {
+      if (sent(filter).table === undefined) this.appliedTable = undefined;
       this.#watch();
       return;
     }
@@ -537,8 +540,7 @@ export class OrdersScreen extends LitElement {
 
   #panelTags(): TableFilterTag[] {
     const { status, credited, staff } = this.filter;
-    // Keep typed text pending, but remove an explicitly cleared tag even while dates block reads.
-    const table = this.filter.table === undefined ? undefined : this.#pages.query?.table;
+    const table = this.appliedTable;
     const tags: TableFilterTag[] = [];
     const add = <Key extends (typeof PANEL_FIELDS)[number]>(
       key: Key,
