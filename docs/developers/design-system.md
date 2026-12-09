@@ -1848,7 +1848,12 @@ An Inherit row for a printer puts the followed printer's `printerDetail` in `tra
 way, and the closed field shows it after the `valueLabel`.
 On the till, the paid bill's printer choice, Print again, the full invoice's Printer list (closed
 as the name with its paper in grey) and the corrective invoice's delivery list draw their printer
-rows this way.
+rows this way. The full invoice's Printer list, the corrective invoice's delivery list and Print
+again take their rows from `groupedPrinterOptions`
+([source](../../apps/till/src/state/invoice-printer-options.ts)): the A4 printers, then the receipt
+printers, under the headings "A4 printers" and "Receipt printers". Each group leads with the
+device's own printer, captioned, or in the corrective list with the printer it goes to; the
+corrective list adds Email after the groups.
 
 #### Hints
 

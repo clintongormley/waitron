@@ -161,6 +161,26 @@ export async function shownOptions(box: HTMLElement & { updateComplete: Promise<
   );
 }
 
+/** The open list as drawn: each group's heading (null for a row outside any group) with its rows'
+ * text. */
+export async function shownGroups(box: HTMLElement & { updateComplete: Promise<boolean> }) {
+  await userEvent.click(box.shadowRoot!.querySelector<HTMLElement>(".trigger")!);
+  await box.updateComplete;
+  const text = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
+  return [...box.shadowRoot!.querySelectorAll<HTMLElement>("[role=group], [role=option]")]
+    .filter(
+      (node) => node.getAttribute("role") === "group" || node.closest("[role=group]") === null,
+    )
+    .map((node): [string | null, string[]] =>
+      node.getAttribute("role") === "group"
+        ? [
+            text(node.querySelector(".group-heading")!),
+            [...node.querySelectorAll("[role=option]")].map(text),
+          ]
+        : [null, [text(node)]],
+    );
+}
+
 export async function mountHandheldFloor(props: Partial<TillShell> = {}, theme?: Theme) {
   const mounted = await mountWidget<TillShell>(
     "till-shell",

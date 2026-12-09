@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget, shownOptions } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, shownGroups, shownOptions } from "./test-helpers.js";
 import type { WtCombobox } from "@waitron/ui";
 import { printerDetailWords } from "@waitron/ui/src/i18n/printer-detail.js";
 import { setLocale } from "../i18n/t.js";
@@ -418,12 +418,42 @@ describe("Change", () => {
     const { el } = await mount(answering({ ...A4, default: null }));
     await openSheet(el);
     const field = inSheet<WtCombobox>(el, "wt-combobox[name=delivery]")!;
-    expect((await shownOptions(field))[0]).toBe("Bar receipt paper");
+    expect((await shownOptions(field))[0]).toBe("Office A4");
     expect(field.options.slice(0, 2).map((option) => [option.label, option.trailing])).toEqual([
-      ["Bar", "receipt paper"],
       ["Office", "A4"],
+      ["Bar", "receipt paper"],
     ]);
-    expect(field.value).toBe("print:bar");
+    expect(field.value).toBe("print:office");
+  });
+
+  it("groups the printers as a full invoice does, A4 then receipt, the one it goes to first, Email last", async () => {
+    const printer = (name: string, kind: "a4" | "receipt") => ({ id: name, name, kind });
+    const printers = [
+      printer("Kitchen", "receipt"),
+      printer("Upstairs office", "a4"),
+      printer("Bar", "receipt"),
+      printer("Office", "a4"),
+      printer("Downstairs", "receipt"),
+    ];
+    const { el } = await mount(
+      answering({
+        default: { medium: "receipt", printerId: "Kitchen", printerName: "Kitchen" },
+        printers,
+        emailAvailable: true,
+        emailNeedsReceiptContact: false,
+      }),
+    );
+    await openSheet(el);
+    const field = inSheet<WtCombobox>(el, "wt-combobox[name=delivery]")!;
+    expect(await shownGroups(field)).toEqual([
+      ["A4 printers", ["Office A4", "Upstairs office A4"]],
+      [
+        "Receipt printers",
+        ["Kitchen receipt paper", "Bar receipt paper", "Downstairs receipt paper"],
+      ],
+      [null, ["Email"]],
+    ]);
+    expect(field.value).toBe("print:Kitchen");
   });
 
   it("opens on email, with no address, when no printer is offered", async () => {
@@ -453,7 +483,7 @@ describe("Change", () => {
     expect(options.map((option) => option.value)).toEqual(["print:office", "print:bar"]);
   });
 
-  it("lists the printer it goes to first, then the others by name", async () => {
+  it("lists the printer it goes to first in its group, then the others by name", async () => {
     setLocale("es");
     const printer = (name: string) => ({ id: name, name, kind: "receipt" as const });
     const { el } = await mount(
@@ -466,11 +496,14 @@ describe("Change", () => {
     );
     await openSheet(el);
     const field = inSheet<WtCombobox>(el, "wt-combobox[name=delivery]")!;
-    expect(await shownOptions(field)).toEqual(
-      ["Zeta", "Alley", "beta", "Kitchen"].map(
-        (name) => `${name} ${printerDetailWords("es-ES").receipt}`,
-      ),
-    );
+    expect(await shownGroups(field)).toEqual([
+      [
+        es["invoice.printers_receipt"],
+        ["Zeta", "Alley", "beta", "Kitchen"].map(
+          (name) => `${name} ${printerDetailWords("es-ES").receipt}`,
+        ),
+      ],
+    ]);
     expect(field.options.map((option) => [option.label, option.trailing])).toEqual(
       ["Zeta", "Alley", "beta", "Kitchen"].map((name) => [
         name,
@@ -607,9 +640,9 @@ describe("the sheet", () => {
     expect(done(el).disabled).toBe(false);
     done(el).click();
     await vi.waitFor(() => expect(sheet(el)).toBeNull());
-    expect(line(el)).toBe("Corrective invoice: printed on the receipt printer · Bar");
+    expect(line(el)).toBe("Corrective invoice: printed on A4 · Office");
     await press(el, api);
-    expect(asked(api)[0]!.correctiveDelivery).toEqual({ medium: "print", printerId: "bar" });
+    expect(asked(api)[0]!.correctiveDelivery).toEqual({ medium: "print", printerId: "office" });
   });
 });
 

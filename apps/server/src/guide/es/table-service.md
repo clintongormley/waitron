@@ -342,8 +342,9 @@ la flecha de retroceso en el pedido de la mesa para volver a **Buscar cuenta**.
 
 Abre una venta en **Buscar cuenta** para revisar su ticket con el formato de papel de 80 mm.
 El ticket se muestra en el idioma en que se emitió. Para una copia en papel, elige **Imprimir otra vez**. En la hoja que se abre, elige una
-**Impresora**: primero la impresora de tickets de este dispositivo, si está encendida, después las demás impresoras de
-tickets que puede usar y, para una factura completa, las impresoras que la imprimen entera. Cuando se ofrece más de un idioma para una copia, **Idioma** empieza en el idioma
+**Impresora**: primero las impresoras A4 y después las de tickets, con la de este dispositivo primero, si está encendida,
+y las demás que puede usar por nombre. Las impresoras A4, y las de tickets que imprimen entera una factura completa, solo
+aparecen para una factura completa. Cuando se ofrece más de un idioma para una copia, **Idioma** empieza en el idioma
 del ticket. Pulsa **Imprimir en {printer}**. El botón o el gesto Atrás del
 navegador cierra la hoja y deja el ticket abierto. Lo que eliges vale solo
 para esa impresión: la impresora de este dispositivo no cambia. Si el original no se ha impreso, se

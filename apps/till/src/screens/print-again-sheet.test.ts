@@ -7,7 +7,7 @@ import { languageDisplayName } from "@waitron/shared";
 import type { WtCombobox, WtRowActions } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { printerDetailWords } from "@waitron/ui/src/i18n/printer-detail.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, shownGroups } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
@@ -75,7 +75,7 @@ async function opened(props: Partial<PrintAgainView>, theme?: "light" | "dark") 
 it("lists the device's own receipt printer first, then the others it may use by name", () => {
   const role = roleOf("receipt", terrace, [terrace, patio, held, off, bar]);
   expect(printAgainPrinters(role, true, [])).toEqual([
-    { id: "terrace", name: "Terrace", whole: false },
+    { id: "terrace", name: "Terrace", whole: false, own: true },
     { id: "bar", name: "Bar", whole: false },
     { id: "patio", name: "Patio", whole: false },
   ]);
@@ -88,9 +88,32 @@ it("lists no receipt printer when no receipt can print, and a full invoice's own
     { id: "office", name: "Office", whole: true, a4: true },
   ]);
   expect(printAgainPrinters(role, true, [office, { ...terrace, kind: "receipt" }])).toEqual([
-    { id: "terrace", name: "Terrace", whole: false },
+    { id: "terrace", name: "Terrace", whole: false, own: true },
     { id: "bar", name: "Bar", whole: false },
     { id: "office", name: "Office", whole: true, a4: true },
+  ]);
+});
+
+it("groups the printers as a full invoice does: A4, then receipt with the device's own first", async () => {
+  const { box } = await opened({
+    printers: printAgainPrinters(roleOf("receipt", terrace, [terrace, bar, patio]), true, [
+      { id: "upstairs", name: "Upstairs office", kind: "a4" },
+      { id: "office", name: "Office", kind: "a4" },
+      { id: "kitchen", name: "Kitchen", kind: "receipt" },
+    ]),
+  });
+  expect(box("printerId")!.value).toBe("terrace");
+  expect(await shownGroups(box("printerId")!)).toEqual([
+    ["A4 printers", ["Office A4", "Upstairs office A4"]],
+    [
+      "Receipt printers",
+      [
+        "TerraceThis device's receipt printer receipt paper",
+        "Bar receipt paper",
+        "Kitchen receipt paper",
+        "Patio receipt paper",
+      ],
+    ],
   ]);
 });
 
@@ -178,9 +201,9 @@ it("names each printer plainly with its paper in grey, in Spanish too", async ()
     defaultLanguage: "es-ES",
   });
   expect(box("printerId")!.options.map((option) => [option.label, option.trailing])).toEqual([
+    ["Office", "A4"],
     ["Terrace", printerDetailWords("es-ES").receipt],
     ["Bar", printerDetailWords("es-ES").receipt],
-    ["Office", "A4"],
   ]);
 });
 
@@ -193,8 +216,8 @@ it("prints a full invoice on an A4 printer whole, with no language", async () =>
     defaultLanguage: "en-GB",
   });
   expect(box("printerId")!.options.map((option) => [option.label, option.trailing])).toEqual([
-    ["Terrace", "receipt paper"],
     ["Office", "A4"],
+    ["Terrace", "receipt paper"],
   ]);
   await chooseOption(box("printerId")!, "office");
   expect(box("language")).toBeNull();
@@ -332,7 +355,7 @@ it("leaves out the device's own printer while it is switched off", () => {
     { id: "bar", name: "Bar", whole: false },
   ]);
   expect(printAgainPrinters(roleOf("receipt", terrace, []), true, [])).toEqual([
-    { id: "terrace", name: "Terrace", whole: false },
+    { id: "terrace", name: "Terrace", whole: false, own: true },
   ]);
 });
 

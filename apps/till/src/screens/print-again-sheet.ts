@@ -9,7 +9,7 @@ import {
 } from "lit";
 import { live } from "lit/directives/live.js";
 import { languageDisplayName } from "@waitron/shared";
-import { printerDetail, type WtRowActions } from "@waitron/ui";
+import type { WtRowActions } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -22,15 +22,18 @@ import type { RoleEquipment } from "../api/device-session-api.js";
 import type { TillSaleResult } from "../api/payments-api.js";
 import type { InvoiceDeliveryStatus, InvoiceOfferedPrinter } from "../api/invoice-delivery-api.js";
 import { byDefaultThenName } from "../state/printer-order.js";
+import { groupedPrinterOptions } from "../state/invoice-printer-options.js";
 import { receiptPrinterNote } from "./receipt-printer-note.js";
 import { deliversAsFullInvoice } from "./ticket-delivery.js";
 
-/** `whole`: a full invoice printed by its delivery route rather than a receipt copy's. */
+/** `whole`: a full invoice printed by its delivery route rather than a receipt copy's; `own`: the
+ * device's own receipt printer. */
 export interface PrintAgainPrinter {
   id: string;
   name: string;
   whole: boolean;
   a4?: true;
+  own?: true;
 }
 
 /** No `printerId` when the device lists none: the box then prints on the device's own. */
@@ -60,6 +63,7 @@ export function printAgainPrinters(
         id,
         name,
         whole: false,
+        ...(id === own?.id ? { own: true as const } : {}),
       }))
     : [];
   return [
@@ -368,14 +372,17 @@ export class PrintAgainSheet {
                 variant="boxed"
                 label-above
                 search="never"
-                ?preserve-order=${true /* The device's own printer first, then by name. */}
+                ?preserve-order=${true /* Grouped as a full invoice's printers. */}
                 .label=${t("invoice.printer")}
                 .value=${live(this.#printerId)}
-                .options=${view.printers.map((each) => ({
-                  value: each.id,
-                  label: each.name,
-                  trailing: printerDetail(currentLocale(), { paper: each.a4 ? "a4" : "receipt" }),
-                }))}
+                .options=${groupedPrinterOptions(
+                  view.printers.map((each) => ({
+                    ...each,
+                    kind: each.a4 ? ("a4" as const) : ("receipt" as const),
+                    own: each.own ? ("receipt" as const) : null,
+                  })),
+                  (each) => each.id,
+                )}
                 @wt-change=${(event: CustomEvent<{ value: string }>) => {
                   event.stopPropagation();
                   this.#set(() => (this.#printerId = event.detail.value));

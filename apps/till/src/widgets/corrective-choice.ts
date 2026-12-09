@@ -10,7 +10,6 @@ import {
   submitOnEnter,
 } from "@waitron/ui";
 import {
-  printerDetail,
   type DraftScope,
   type LeaveCoordinator,
   type LeaveReason,
@@ -21,9 +20,9 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { trackDialog } from "./track-dialog.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import { byDefaultThenName } from "../state/printer-order.js";
+import { groupedPrinterOptions } from "../state/invoice-printer-options.js";
 import type {
   CorrectiveChoice,
   CorrectiveDelivery,
@@ -332,8 +331,7 @@ export class TillCorrectiveSheet extends LitElement {
     if (this.#opened !== undefined) return;
     const kept = this.chosen !== null && offered(this.choice, this.chosen) ? this.chosen : null;
     const current = kept ?? defaultDelivery(this.choice);
-    const first = this.#printers()[0];
-    const fallback = first ? `print:${first.id}` : "email";
+    const fallback = this.#options()[0]?.value ?? "email";
     const defaultWay = this.choice.default;
     this.#savableAtOpen = current === null || kept !== this.chosen;
     this.#opened = {
@@ -411,20 +409,15 @@ export class TillCorrectiveSheet extends LitElement {
       new CustomEvent("corrective-sheet-cancel", { bubbles: true, composed: true }),
     );
   }
-  #printers() {
+  #options() {
     const way = this.choice.default;
     const defaultId = way === null || way.medium === "email" ? null : way.printerId;
-    return byDefaultThenName(this.choice.printers, (printer) => printer.id === defaultId);
-  }
-  #options() {
     return [
-      ...this.#printers().map((printer) => ({
-        value: `print:${printer.id}`,
-        label: printer.name,
-        trailing: printerDetail(currentLocale(), {
-          paper: printer.kind === "a4" ? "a4" : "receipt",
-        }),
-      })),
+      ...groupedPrinterOptions(
+        this.choice.printers,
+        (printer) => `print:${printer.id}`,
+        (printer) => printer.id === defaultId,
+      ),
       ...(this.choice.emailAvailable
         ? [{ value: "email", label: t("invoice.delivery_email") }]
         : []),
@@ -444,7 +437,7 @@ export class TillCorrectiveSheet extends LitElement {
         <wt-combobox
           name="delivery"
           search="never"
-          ?preserve-order=${true /* Printers arrive default first, then by name; Email last. */}
+          ?preserve-order=${true /* Grouped as a full invoice's printers; Email last. */}
           .label=${t("invoice.delivery")}
           .options=${this.#options()}
           .value=${this.draft.way}
