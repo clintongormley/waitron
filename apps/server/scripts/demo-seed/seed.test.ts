@@ -267,6 +267,32 @@ describe("seedDemoRestaurant", () => {
     ]);
   });
 
+  it("lets the demo's Waiter till leave a bill to be paid later", async () => {
+    const venue = await provisionVenue();
+    await seedDemoRestaurant(suite.db, {
+      venue,
+      locale: LOCALE,
+      salesDays: 0,
+      departmentTradingNames: DEPARTMENT_TRADING_NAMES,
+      dataSet: CASA_DELGADO_ES,
+    });
+    const [waiter] = await suite.db
+      .select({ capabilities: deviceProfiles.capabilities })
+      .from(deviceProfiles)
+      .where(eq(deviceProfiles.starter, "waiter"));
+    expect(waiter?.capabilities).toEqual([
+      "take-orders",
+      "take-cash",
+      "integrated-card-payment",
+      "hand-keyed-card-payment",
+      "print-receipt",
+      "prepare-orders",
+      "hand-over-orders",
+      "clock-in",
+      "close-deferred",
+    ]);
+  });
+
   it("connects the demo printer to ordering profiles and preparation stations", async () => {
     const venue = await provisionVenue();
     await seedDemoRestaurant(suite.db, {

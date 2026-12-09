@@ -78,6 +78,7 @@ export const counterProfileFlags = [
   "prepare-orders",
   "hand-over-orders",
   "clock-in",
+  "close-deferred",
 ];
 
 export async function openNewProfile(

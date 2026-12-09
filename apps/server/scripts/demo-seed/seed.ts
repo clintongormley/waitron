@@ -4,7 +4,7 @@ import { readBusinessDayScheduleRevision } from "@waitron/venue-service";
 // Sales are seeded after the main transaction commits, because each sale opens its own transaction
 // and reads the committed products.
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { deviceProfiles, floorZones, readVenueClock, withTransaction } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import { validateCapabilities } from "@waitron/layouts";
@@ -71,6 +71,20 @@ async function giveKitchenDisplaysThePass(tx: Transaction): Promise<void> {
   }
 }
 
+async function letWaitersDeferPayment(tx: Transaction): Promise<void> {
+  const profiles = await tx
+    .select({ id: deviceProfiles.id, capabilities: deviceProfiles.capabilities })
+    .from(deviceProfiles)
+    .where(and(eq(deviceProfiles.starter, "waiter"), isNull(deviceProfiles.retiredAt)));
+  for (const profile of profiles) {
+    const capabilities = validateCapabilities(
+      [...validateCapabilities(profile.capabilities), "close-deferred"],
+      "pos",
+    );
+    await tx.update(deviceProfiles).set({ capabilities }).where(eq(deviceProfiles.id, profile.id));
+  }
+}
+
 export async function seedDemoRestaurant(
   db: Database,
   { venue, locale, salesDays, departmentTradingNames, dataSet }: SeedDemoInput,
@@ -97,6 +111,7 @@ export async function seedDemoRestaurant(
     await seedExtraLists(tx, { productsByImage, locale, dataSet, languages });
     await seedFloor(tx, { locale, departmentTradingNames, dataSet, menuIds, deliListed });
     await giveKitchenDisplaysThePass(tx);
+    await letWaitersDeferPayment(tx);
     await seedStaff(tx, { dataSet, locale });
     await seedAdjustmentReasons(tx, { locale, dataSet, languages });
     await seedMedia(tx, { productsByImage, mediaDataSet: dataSet.mediaDataSet });

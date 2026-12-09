@@ -379,6 +379,7 @@ describe("devSetup against a real venue directory", () => {
           "hand-over-orders",
           "run-the-pass",
           "clock-in",
+          "close-deferred",
         ],
       },
       {
@@ -422,6 +423,7 @@ describe("devSetup against a real venue directory", () => {
           "prepare-orders",
           "hand-over-orders",
           "clock-in",
+          "close-deferred",
         ],
       },
     ]);

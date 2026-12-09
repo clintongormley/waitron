@@ -104,6 +104,7 @@ const counterCapabilities: CapabilityFlag[] = [
   "hand-over-orders",
   "run-the-pass",
   "clock-in",
+  "close-deferred",
 ];
 
 const waiterCapabilities: CapabilityFlag[] = [
