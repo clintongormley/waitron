@@ -304,9 +304,8 @@ export async function closeZeroBill(
         throw new AppError("submission.id_reused", { submissionId: req.submissionId });
       }
       await refuseChangedInvoice(tx, workingOrderId, req.shownInvoice);
-      const balance = await readBillBalance(tx, workingOrderId, {
-        now: deps.clock.now().instant,
-      });
+      // A repeat close answers from this balance before any clock check, so it reads no clock.
+      const balance = await readBillBalance(tx, workingOrderId, { now: null });
       if (compareDecimal(balance.total, ZERO) !== 0) throw invalid("amount");
       if (compareDecimal(decimal(req.applied), ZERO) !== 0) throw invalid("applied");
       if (
