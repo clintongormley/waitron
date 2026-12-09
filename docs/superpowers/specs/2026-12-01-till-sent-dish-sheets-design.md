@@ -186,8 +186,8 @@ box decides: the cancel is refused, writing nothing, with the bill's total befor
 the till says the close is confirmed; the sheet shows "The bill goes from {before} to {after}" and a
 red button that sends the same cancel confirmed, with any approver's PIN already given. **Started,
 still charge** never closes the bill and never stops (watcher 2026-12-09 06:51 and 10:08, applying
-the owner's rule of 2026-12-07). The Discount and extra sheets keep their preview check. This
-refusal is the one §6 does not show as words: the sheet moves to the stop instead.
+the owner's rule of 2026-12-07). The Discount and extra sheets keep their preview check. §6's
+refusal words are not shown for this refusal: the sheet moves to the stop instead.
 
 ### 3. Discount (owner approved phones 3 and 4)
 

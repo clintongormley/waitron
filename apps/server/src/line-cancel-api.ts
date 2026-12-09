@@ -6,6 +6,7 @@ import {
   sales,
   workingOrders,
   workingOrderLines,
+  withRecoverableWrite,
   withTransaction,
   type Transaction,
 } from "@waitron/db";
@@ -449,16 +450,21 @@ export function mountLineCancelApi(
                 },
               );
             if (closeConfirmed || ask.outcome !== "remove_charge") return cancel(false);
-            try {
-              // The savepoint undoes the cancel, so the bill's total is read again as it stood.
-              return await tx.transaction(() => cancel(true));
-            } catch (error) {
-              if (!(error instanceof WouldClose)) throw error;
-              throw new AppError("bill.cancel_would_close", {
-                workingOrderId: error.billId,
-                billTotal: { before: await storedOrderTotal(tx, error.billId), after: error.after },
-              });
-            }
+            // The savepoint undoes the cancel, so the bill's total is read again as it stood.
+            return await withRecoverableWrite(
+              tx,
+              () => cancel(true),
+              async (error) => {
+                if (!(error instanceof WouldClose)) throw error;
+                throw new AppError("bill.cancel_would_close", {
+                  workingOrderId: error.billId,
+                  billTotal: {
+                    before: await storedOrderTotal(tx, error.billId),
+                    after: error.after,
+                  },
+                });
+              },
+            );
           },
           log,
         ),

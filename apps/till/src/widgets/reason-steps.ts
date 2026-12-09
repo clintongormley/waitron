@@ -141,10 +141,10 @@ export function goStep({ facts, mark, button }: GoStepView): TemplateResult {
   )}<div class="go" data-sheet-keep @keydown=${ignoreHeldKey}>${button}</div>`;
 }
 
-/** A new step can put focus straight onto its button, so a key still held from the press before
- * would otherwise press it again by auto-repeat. */
+/** A new step can put focus straight onto its button, so a held Enter from the press before would
+ * otherwise press it again by auto-repeat. */
 function ignoreHeldKey(event: KeyboardEvent): void {
-  if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
+  if (event.repeat && event.key === "Enter") event.preventDefault();
 }
 
 export const goStyles = css`
