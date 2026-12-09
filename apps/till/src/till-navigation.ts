@@ -7,6 +7,7 @@ import {
 import type { LitElement } from "lit";
 import type { BuiltInScreen } from "./built-in-screens.js";
 import { diag } from "./diagnostics.js";
+import { OrderWindowBack } from "./order-window-back.js";
 import { onFoundPrintAgain, printAgainHistory } from "./print-again-history.js";
 import { isTillDestination, tillPath, type TillDestination } from "./navigation.js";
 import {
@@ -98,6 +99,7 @@ export class TillNavigation {
   #lastPosition?: RoutePosition;
   readonly #steps = new Map<number, Step>();
   readonly #url: UrlStateController;
+  readonly #window = new OrderWindowBack();
 
   constructor(
     private readonly host: LitElement,
@@ -108,25 +110,28 @@ export class TillNavigation {
       this.read(foundDocumentKey) === null ? null : foundDocumentRefund(host);
     this.#url = new UrlStateController(host, () => this.onHistory(), {
       ...tillPath,
-      leave: {
-        ...leave,
-        isDirty: () =>
-          !this.#writingWithinStep &&
-          this.#approvedPayTraversal === undefined &&
-          (foundRefund() !== null ||
-            this.#payLocked() ||
-            (this.#childBack(location.href)?.isDirty() ?? (!this.#withinPay() && leave.isDirty()))),
-        request: async (proceed, signal, destination) => {
-          const refund = foundRefund();
-          if (refund) {
-            await refund.requestClose("navigation");
-            return "kept";
-          }
-          if (this.#payLocked()) return "kept";
-          const child = this.#childBack(destination);
-          return (child ?? leave).request(proceed, signal, destination);
+      leave: this.#window.before(
+        {
+          isDirty: () =>
+            !this.#writingWithinStep &&
+            this.#approvedPayTraversal === undefined &&
+            (foundRefund() !== null ||
+              this.#payLocked() ||
+              (this.#childBack(location.href)?.isDirty() ??
+                (!this.#withinPay() && leave.isDirty()))),
+          request: async (proceed, signal, destination) => {
+            const refund = foundRefund();
+            if (refund) {
+              await refund.requestClose("navigation");
+              return "kept";
+            }
+            if (this.#payLocked()) return "kept";
+            return (this.#childBack(destination) ?? leave).request(proceed, signal, destination);
+          },
         },
-      },
+        () => this.#writingUrl,
+        () => (this.#currentPay() ? null : this.tableScreen()),
+      ),
     });
   }
 
@@ -607,7 +612,7 @@ export class TillNavigation {
   #backFromPay(): boolean {
     const pay = this.#currentPay();
     if (!pay || pay.parent === pay.index) return false;
-    history.go(pay.parent - pay.index);
+    this.#window.go(pay.parent - pay.index);
     return true;
   }
 
@@ -703,7 +708,7 @@ export class TillNavigation {
         this.#approvedPayTraversal = "retired";
       }
     }
-    history.go(toIndex - to.index);
+    this.#window.go(toIndex - to.index);
     return true;
   }
 
@@ -713,7 +718,7 @@ export class TillNavigation {
     if (parent === undefined || !position) return false;
     // The app’s Floor action has already run the leave check.
     if (toOpening && this.#currentPay()) this.#approvedPayTraversal = "floor";
-    history.go(parent - position.index);
+    this.#window.go(parent - position.index);
     return true;
   }
 
@@ -877,7 +882,7 @@ export class TillNavigation {
         pay.phase === "receipt" &&
         (step?.payment !== undefined || this.read("till-collect") === pay.counterBill)
       ) {
-        history.go(pay.parent - position.index);
+        this.#window.go(pay.parent - position.index);
         return;
       }
       if (dialog && betweenPayScreens) {

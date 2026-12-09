@@ -7,10 +7,12 @@ import {
   draft,
   emit,
   flush,
+  menu,
   mountApp,
   openTable,
   resetAllergyFixture,
 } from "../test/allergy-app-fixture.js";
+import { doneness } from "../test/dish-options.js";
 import {
   openDraftLine,
   showView,
@@ -82,77 +84,124 @@ const picker = (order: TillTableOrderScreen) =>
     .shadowRoot!.querySelector("till-basket")
     ?.shadowRoot?.querySelector<HTMLElement>("till-modifier-picker") ?? null;
 
+async function openFromSheet(
+  { el, order }: { el: TillApp; order: TillTableOrderScreen },
+  action: string,
+): Promise<void> {
+  const menu = order.shadowRoot!.querySelector<HTMLElement>("[data-party-menu]")!;
+  await userEvent.click(menu.querySelector<HTMLElement>('[slot="trigger"]')!);
+  await flush(el);
+  await userEvent.click(menu.querySelector<HTMLElement>(`[data-action="${action}"]`)!);
+  await flush(el, 6);
+}
+
+async function expectOnOrder(order: TillTableOrderScreen): Promise<void> {
+  expect(shownView(order)).toBe("order");
+  await expect.poll(() => location.pathname).toMatch(/\/bill\/wo-4$/);
+}
+
+/** With no window open, Back from the order shows the menu, and the menu takes a tap. */
+async function backReachesTheMenu(el: TillApp, order: TillTableOrderScreen): Promise<void> {
+  await pressBack(el);
+  await expect.poll(() => shownView(order)).toBe("menu");
+  expect(location.pathname).toMatch(/\/bill\/wo-4\/pane\/menu$/);
+  expect(openDialogs(document)).toEqual([]);
+  await tapDish(el, "Flan");
+  expect(draft(el).lines.map((line) => line.product.name)).toEqual(["Steak", "Flan"]);
+}
+
+const unsavedQuestion = (el: TillApp) =>
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-unsaved-changes"]>("wt-unsaved-changes")!;
+
 describe("till-app: Back on a phone's order while a dish's Options is open", () => {
-  it("shows the menu with Options closed, and the menu takes a tap", async () => {
+  it("closes Options and stays on the order; the next Back shows the menu", async () => {
     const { el, order } = await optionsOnPhone();
 
     await pressBack(el);
 
     await expect.poll(() => openDialogs(document)).toEqual([]);
-    expect(shownView(order)).toBe("menu");
-    await tapDish(el, "Flan");
-    expect(draft(el).lines.map((line) => line.product.name)).toEqual(["Steak", "Flan"]);
+    await expectOnOrder(order);
+    await backReachesTheMenu(el, order);
   });
 
-  it("asks before dropping a changed note, keeps it when the person stays, and drops it with Options on Discard", async () => {
+  it("asks before dropping a changed note, keeps it when the person stays, and on Discard drops it with Options and stays on the order", async () => {
     const { el, order } = await optionsOnPhone();
     await userEvent.fill(lineNoteBox(picker(order)!), "No onions");
     await flush(el);
 
     await pressBack(el);
 
-    const warning =
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-unsaved-changes"]>(
-        "wt-unsaved-changes",
-      )!;
+    const warning = unsavedQuestion(el);
     await expect.poll(() => warning.open).toBe(true);
     emit(warning, "wt-unsaved-choice", { decision: "keep" });
     await flush(el, 6);
     expect(warning.open).toBe(false);
     expect(lineNoteBox(picker(order)!).value).toBe("No onions");
     expect(openDialogs(document)).toHaveLength(1);
-    expect(shownView(order)).toBe("order");
+    await expectOnOrder(order);
 
     await pressBack(el);
     await expect.poll(() => warning.open).toBe(true);
     emit(warning, "wt-unsaved-choice", { decision: "discard" });
     await expect.poll(() => openDialogs(document)).toEqual([]);
-    expect(shownView(order)).toBe("menu");
+    await expectOnOrder(order);
     expect(draft(el).lines.map((line) => line.note ?? null)).toEqual([null]);
+    await backReachesTheMenu(el, order);
   });
 });
 
 describe("till-app: Back on a phone's order while a window from the table's sheet is open", () => {
   it.each([
-    ["name", "till-party-name-dialog", 1],
-    ["guests", "till-party-guests-dialog", 1],
-    ["kitchen-note", "till-order-kitchen-note", 0],
-    ["move", "till-table-order-screen", 1],
-    ["join", "till-table-order-screen", 1],
-  ])("%s: shows the menu, leaving no window open unseen", async (action, drawnBy, stillOpen) => {
-    const { el, order } = await orderOnPhone();
-    const menu = order.shadowRoot!.querySelector<HTMLElement>("[data-party-menu]")!;
-    await userEvent.click(menu.querySelector<HTMLElement>('[slot="trigger"]')!);
-    await flush(el);
-    await userEvent.click(menu.querySelector<HTMLElement>(`[data-action="${action}"]`)!);
-    await flush(el, 6);
-    const windows = openDialogs(document);
-    expect(windows).toHaveLength(1);
-    expect(
-      ((windows[0]!.getRootNode() as ShadowRoot).host.getRootNode() as ShadowRoot).host.localName,
-    ).toBe(drawnBy);
+    ["name", "till-party-name-dialog"],
+    ["guests", "till-party-guests-dialog"],
+    ["kitchen-note", "till-order-kitchen-note"],
+    ["move", "till-table-order-screen"],
+    ["join", "till-table-order-screen"],
+  ])(
+    "%s: closes it and stays on the order; the next Back shows the menu",
+    async (action, drawnBy) => {
+      const shown = await orderOnPhone();
+      const { el, order } = shown;
+      await openFromSheet(shown, action);
+      const windows = openDialogs(document);
+      expect(windows).toHaveLength(1);
+      expect(
+        ((windows[0]!.getRootNode() as ShadowRoot).host.getRootNode() as ShadowRoot).host.localName,
+      ).toBe(drawnBy);
+
+      await pressBack(el);
+
+      await expect.poll(() => openDialogs(document)).toEqual([]);
+      await expectOnOrder(order);
+      await backReachesTheMenu(el, order);
+    },
+  );
+});
+
+describe("till-app: Back on a wide till's order while a window is open", () => {
+  it("closes the window and stays at the table; the next Back leaves it", async () => {
+    await pageAt(1280, 800);
+    onTestFinished(resetPage);
+    const { el } = await mountApp({}, undefined, "light", true);
+    const order = await openTable(el);
+    const address = location.pathname;
+    await openFromSheet({ el, order }, "name");
+    expect(openDialogs(document)).toHaveLength(1);
 
     await pressBack(el);
 
-    await expect.poll(() => openDialogs(document)).toHaveLength(stillOpen);
-    expect(shownView(order)).toBe("menu");
-    for (const shown of openDialogs(document))
-      expect(shown.checkVisibility({ visibilityProperty: true })).toBe(true);
+    await expect.poll(() => openDialogs(document)).toEqual([]);
+    expect(location.pathname).toBe(address);
+    expect(order.isConnected).toBe(true);
+
+    await pressBack(el);
+    await expect.poll(() => order.isConnected).toBe(false);
+    expect(location.pathname).not.toContain("/table/");
   });
 });
 
 describe("till-app: Back on a phone's order while the station note is being saved", () => {
-  it("shows the note again when it cannot close, and the note still saves after a refusal", async () => {
+  it("keeps the note on screen when it cannot close, and the note still saves after a refusal", async () => {
     let refuse!: (error: unknown) => void;
     const setKitchenNote = vi.fn(
       () =>
@@ -161,11 +210,7 @@ describe("till-app: Back on a phone's order while the station note is being save
         }),
     );
     const { el, order } = await orderOnPhone({ setKitchenNote });
-    const menu = order.shadowRoot!.querySelector<HTMLElement>("[data-party-menu]")!;
-    await userEvent.click(menu.querySelector<HTMLElement>('[slot="trigger"]')!);
-    await flush(el);
-    await userEvent.click(menu.querySelector<HTMLElement>('[data-action="kitchen-note"]')!);
-    await flush(el, 6);
+    await openFromSheet({ el, order }, "kitchen-note");
     const editor = order.shadowRoot!.querySelector("till-order-kitchen-note")!;
     const box = editor
       .shadowRoot!.querySelector("wt-textarea")!
@@ -176,21 +221,16 @@ describe("till-app: Back on a phone's order while the station note is being save
     expect(setKitchenNote).toHaveBeenCalledTimes(1);
 
     await pressBack(el);
-    const warning =
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-unsaved-changes"]>(
-        "wt-unsaved-changes",
-      )!;
-    await expect.poll(() => warning.open).toBe(true);
-    emit(warning, "wt-unsaved-choice", { decision: "discard" });
-    await flush(el, 6);
+    expect(unsavedQuestion(el).open).toBe(false);
+    expect(openDialogs(document)).toHaveLength(1);
+    await expectOnOrder(order);
     refuse({ code: "server.internal" });
     await flush(el, 6);
 
     const [shown] = openDialogs(document);
     expect(openDialogs(document)).toHaveLength(1);
     await expect.poll(() => shown!.checkVisibility({ visibilityProperty: true })).toBe(true);
-    expect(shownView(order)).toBe("order");
-    expect(location.pathname).toMatch(/\/bill\/wo-4$/);
+    await expectOnOrder(order);
     expect(editor.shadowRoot!.textContent).toContain("Request unsuccessful, please try again.");
     setKitchenNote.mockResolvedValue({
       scope: { partyId: "v1" },
@@ -202,5 +242,49 @@ describe("till-app: Back on a phone's order while the station note is being save
     await userEvent.click(page.elementLocator(editor.shadowRoot!.querySelector("[data-save]")!));
     await expect.poll(() => openDialogs(document)).toEqual([]);
     expect(setKitchenNote).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("till-app: a phone's menu while a dish's window is open and Finish table is refused", () => {
+  it("shows the order with the refusal and closes the window the menu took with it", async () => {
+    let refuse!: (error: unknown) => void;
+    const finishTable = vi.fn(
+      () =>
+        new Promise((_, reject) => {
+          refuse = reject;
+        }),
+    );
+    const plain = menu("v1");
+    const offers = {
+      ...plain,
+      offers: plain.offers.map((each) => ({ ...each, offeredModifiers: [doneness] })),
+    };
+    await pageAt(390, 844);
+    onTestFinished(resetPage);
+    const { el } = await mountApp(
+      { finishTable, listZoneOffers: vi.fn().mockResolvedValue(offers) },
+      undefined,
+      "light",
+      true,
+    );
+    const order = await openTable(el);
+    await showView(order, "order");
+    await flush(el);
+    const sheet = order.shadowRoot!.querySelector<HTMLElement>("[data-party-menu]")!;
+    await userEvent.click(sheet.querySelector<HTMLElement>('[slot="trigger"]')!);
+    await flush(el);
+    await userEvent.click(sheet.querySelector<HTMLElement>("[data-finish-table]")!);
+    await flush(el);
+    expect(finishTable).toHaveBeenCalledTimes(1);
+    await showView(order, "menu");
+    await flush(el);
+    await tapDish(el, "Steak");
+    expect(openDialogs(document)).toHaveLength(1);
+
+    refuse({ code: "party.bill_outstanding" });
+
+    await expect.poll(() => shownView(order)).toBe("order");
+    expect(order.finishRefused).toBe(true);
+    await expect.poll(() => openDialogs(document)).toEqual([]);
   });
 });

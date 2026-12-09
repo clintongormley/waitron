@@ -1523,14 +1523,14 @@ export class TillTableOrderScreen extends LitElement {
 
   #kitchenNoteVisit = 0;
 
-  /** After `willUpdate`, which can close a step, and before the render removes it. */
+  /** After `willUpdate`, which can close a step or change the pane, and before the render. */
   protected override update(changed: PropertyValues<this>): void {
+    closeHiddenDialogs(this, changed, (pane) => this.#requestPane(pane));
     this.#noteStepFocus();
     super.update(changed);
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
-    closeHiddenDialogs(this, changed, (pane) => this.#requestPane(pane));
     if (changed.has("printProblems"))
       this.#unprintedLineIds = new Set(this.printProblems.flatMap(({ lineIds }) => lineIds));
     if (changed.has("loading") || changed.has("serviceVisit")) this.#watchOrderRead();
