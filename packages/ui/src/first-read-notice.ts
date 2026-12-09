@@ -122,7 +122,8 @@ export function firstReadNotice(
   const errorMessage = unreachable
     ? detail === undefined
       ? copy.unreachable
-      : html`<strong data-danger-title>${copy.unreachable}</strong><p>${detail}</p>`
+      : html`<strong data-danger-title>${copy.unreachable}</strong>
+          <p>${detail}</p>`
     : typeof view === "object"
       ? view.failed
       : nothing;
