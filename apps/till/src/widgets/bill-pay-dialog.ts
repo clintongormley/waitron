@@ -219,6 +219,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) receiptLanguage: string | null = null;
   @state() private ownReceipt: boolean | null = null;
   @property({ type: Boolean }) confirmationLocked = false;
+  @property({ attribute: false }) sentMachineName?: string;
   /** Why Items is shown disabled, under the choices; null while it is offered. */
   @property({ attribute: false }) itemsBarred: StringKey | null = null;
   /** A Counter bill with no receipt; read with a `placed` balance. */
@@ -2470,7 +2471,7 @@ export class TillBillPayDialog extends LitElement {
     const bottom = this.#bottomMessage(errors);
     const onReader = asked.card?.entry === "reader";
     const reader = this.handheld && onReader ? this.#readyReader() : null;
-    return billPayConfirmation(asked, preview, cash, {
+    return billPayConfirmation({ ...asked, machineName: this.sentMachineName }, preview, cash, {
       scope: this.#scope(),
       warning: itemsReceiptWarning(preview, this),
       equipment: this.#equipmentRow(onReader),

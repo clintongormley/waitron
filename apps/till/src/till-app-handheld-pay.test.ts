@@ -882,6 +882,39 @@ describe("till-app: paying a table from a handheld", () => {
     expect(first).toMatchObject({ entry: "manual", otherCardMachineId: "terrace" });
   });
 
+  it("Confirm payment names the listed card machine, and still names it once setup drops it, without sending the name", async () => {
+    const takeBillPayment = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const bar = { id: "bar", name: "Bar terminal", paysInto: "other" };
+    const { el } = await mountApp(
+      onPhone(
+        { takeBillPayment },
+        {
+          otherCardMachines: [{ id: "terrace", name: "Terrace terminal", paysInto: "other" }, bar],
+        },
+      ),
+    );
+    await pressPaySheet(el, await openPhoneTable(el));
+    await press(el, "[data-quiet-pay-manual]");
+    emit(inDialog(el, "wt-combobox")!, "wt-change", { value: "terrace" });
+    await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
+    await press(el, "[data-pay-continue]");
+    await expect.poll(() => dialog(el)?.confirmationLocked, { timeout: 10_000 }).toBe(true);
+    expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+    expect(text(inDialog(el, "[data-outside-card-details]"))).toBe("Terrace terminal");
+
+    (el as unknown as { otherCardMachines: unknown[] }).otherCardMachines = [bar];
+    await flush(el);
+    expect(text(inDialog(el, "[data-outside-card-details]"))).toBe("Terrace terminal");
+
+    const sends = takeBillPayment.mock.calls.length;
+    await press(el, "[data-pay-confirm]");
+    await expect.poll(() => takeBillPayment.mock.calls.length).toBe(sends + 1);
+    const [first, ...again] = takeBillPayment.mock.calls.map((call) => call[1]);
+    for (const resent of again) expect(resent).toEqual(first);
+    expect(first).toMatchObject({ entry: "manual", otherCardMachineId: "terrace" });
+    expect(JSON.stringify(takeBillPayment.mock.calls)).not.toContain("Terrace terminal");
+  });
+
   it("browser Back from Other card machine returns to the same share", async () => {
     const { el } = await mountApp(
       onPhone({

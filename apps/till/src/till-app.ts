@@ -2745,6 +2745,12 @@ export class TillApp extends LitElement {
     return true;
   }
 
+  #lockedMachineName(open: BillPaying): string | undefined {
+    if (!this.#billPayLocked(open)) return undefined;
+    const sent = this.#paymentsOut.get(open.billId) ?? this.#unansweredPayments.get(open.billId);
+    return sent?.shown.asked.machineName;
+  }
+
   #billPayLocked(open: BillPaying): boolean {
     return (
       this.#unansweredPayments.get(open.billId)?.unconfirmed === true ||
@@ -7391,6 +7397,7 @@ export class TillApp extends LitElement {
         .paymentsOnly=${open.paymentsOnly === true}
         .busy=${open.busy}
         .confirmationLocked=${this.#billPayLocked(open)}
+        .sentMachineName=${this.#lockedMachineName(open)}
         .tipsEnabled=${this.tipsEnabled}
         .deferredOffered=${this.#deferredClose.offerFor(open)}
         .ownReceiptOffered=${open.printed !== true}
@@ -12762,7 +12769,10 @@ export class TillApp extends LitElement {
             readerMakesSlip,
             dishes: paidDishes(asked, open.lines),
             shown: structuredClone({
-              asked,
+              asked: {
+                ...asked,
+                machineName: listedMachineName(asked.card, this.otherCardMachines),
+              },
               preview: open.preview!,
               expectedEdit: open.expectedEdit,
             }),

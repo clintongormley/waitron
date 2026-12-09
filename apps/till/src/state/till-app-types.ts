@@ -22,7 +22,8 @@ import type {
   MealEndShown,
   SplitTableDetail,
 } from "../screens/till-table-order-screen.js";
-import type { PayRefusal, PayRequest, PayTaken } from "../widgets/bill-pay-dialog.js";
+import type { PayRefusal, PayTaken } from "../widgets/bill-pay-dialog.js";
+import type { ShownPayRequest } from "../widgets/bill-pay-confirmation.js";
 import type {
   CancelCreditDone,
   CancelCreditMode,
@@ -211,7 +212,7 @@ export interface PendingBillPayment extends Submission<
   readerMakesSlip: boolean;
   dishes: PaidDishes;
   shown: {
-    asked: PayRequest;
+    asked: ShownPayRequest;
     preview: AllocationPreview;
     expectedEdit: BillEditExpected | null;
   };
