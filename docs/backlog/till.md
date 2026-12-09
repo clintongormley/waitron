@@ -698,8 +698,9 @@ marked as the critique's.
   "21 h 7 min ago".
 - **Order screen:** remove "Basket is empty" under sent dishes (`apps/till/src/widgets/basket.ts`)
   and the "Fired: 1 group. Held: 1 group." pop-up after Send ("looks like old design, it just gets
-  in the way"). Critique: show drag handles only while reordering; make "sends now ⇄" a plain grey
-  word, not teal beside the teal Send; drop "+ No course"; "+€14.30" becomes "€14.30".
+  in the way"). Critique: make "sends now ⇄" a plain grey
+  word, not teal beside the teal Send; drop "+ No course"; "+€14.30" becomes "€14.30". The drag grips
+  stay (owner, 9 December, A1984 §7).
 - **One bill: no bill box.** A table with one bill shows no "Bill 1 €35.80" box; its ⋮ sits beside
   the table name, as the approved drawing `till/g` has it (owner chose this, 9 December).
 - **"Still to pay at this table"** sits at the end of the order, seen only by scrolling, and half
@@ -832,6 +833,27 @@ or I click a menu item to order it and it buzzes, but it hasn't accepted what i'
 - **Find and fix the lost presses themselves**: a PIN digit that does not register and a dish tap on
   the menu that adds nothing. Ordinary quick tapping, and a press with a slight slide, always count.
   Check on a real Android phone as well as in tests.
+
+## A1984. A quieter order screen on the phone
+
+The owner, 9 December 2026, on an Android phone, with an Impeccable critique at 390 px: "always
+think: less is more". Approved drawings and every decision are in the spec
+`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md`; build from it.
+
+- **One line on top:** ⌂, the table (and the bill, with two or more), ⋮. No guests line, no bill
+  box, no Forgotten band, no Courses/Bill switch; Pay opens the bill.
+- **Done, to attend to, new order:** served dishes grey with a tick; a fully served course moves into
+  a collapsed Done after 10 seconds; while a new order is built everything above folds to its heading.
+  Lateness sits on its course heading.
+- **Menus:** ⋮ is the bill's menu, whose first row opens the table's menu; the title's arrow only
+  picks a bill; icons on every row, side margins, no repeated header facts.
+- **A tap on a dish opens its sheet**, new or sent, with – n +, Serve buttons for sent dishes and
+  Options without a course field. Nothing opens inside the list.
+- **One check at Send** in place of two dialogs.
+- **Tips default to on, and Pay shows the guest's bill whether or not tips are on.**
+- **Faults:** Back from a dish's Options leaves the order and leaves an invisible modal that blocks
+  the menu page; the table sheet runs off the screen; counts and totals that disagree. Causes are in
+  the spec, §8.
 
 ## Decisions and deliberate limits
 
