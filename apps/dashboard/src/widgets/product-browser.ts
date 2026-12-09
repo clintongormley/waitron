@@ -57,11 +57,10 @@ import {
   hiddenProductSave,
   productRoutingFeedback,
   productAvailabilityFeedback,
-  productAvailabilityFeedbackStyles,
+  productListActionFeedbackStyles,
   productBatchNotice,
 } from "./product-list-action-feedback.js";
 import { pageToastStyles, syncPageToast } from "./page-toast.js";
-import { dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { selectionEscape } from "@waitron/ui/src/components/wt-selecting-header.js";
 import { ProductAvailabilityActions, productSelectionOf } from "./product-availability-actions.js";
 import { ProductTakeawayVatActions } from "./product-takeaway-vat-actions.js";
@@ -99,13 +98,12 @@ export class ProductBrowser extends LitElement {
     observeProductsWidth(this, (phone) => (this.phone = phone));
   }
   static override styles = [
-    dashboardReadNoticeStyles,
     ListRefusalActions.styles,
     baseStyles,
     deleteExtraListWarningStyles,
     routingPreviewStyles,
     formMessageStyles,
-    productAvailabilityFeedbackStyles,
+    productListActionFeedbackStyles,
     pageToastStyles,
     productCategoryDeleteStyles,
     productsToolbarStyles,

@@ -2,7 +2,7 @@ import { guideHref } from "../help-guide.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { isUnreachableReadError, tableNoMatches } from "@waitron/dashboard-kit";
+import { tableNoMatches } from "@waitron/dashboard-kit";
 import { subscribeLocalDay, groupedJoinCode } from "@waitron/shared";
 import {
   ChangeObserver,
@@ -1459,11 +1459,7 @@ export class ServersScreen extends LitElement {
         .readError=${
           readError === null
             ? undefined
-            : {
-                message: serverListError(codeOf(readError.error)),
-                unreachable: isUnreachableReadError(readError.error),
-                retry: this.#retryList,
-              }
+            : { ...serverListError(readError.error), retry: this.#retryList }
         }
       ></wt-data-table>
       ${this.#renderDeletion("remove")} ${this.#renderDeletion("clear")}

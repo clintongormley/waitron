@@ -1,7 +1,7 @@
-import { hasCodeMessage } from "@waitron/dashboard-kit";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { t } from "../i18n/t.js";
+import { dashboardReadError } from "../widgets/dashboard-read-notice.js";
 
 /** Codes whose shared words serve other screens too, so a join refusal words them here. */
 const JOIN_WORDS: Partial<Record<string, StringKey>> = {
@@ -20,9 +20,6 @@ export function joinRefusal(error: unknown): string {
   );
 }
 
-export function serverListError(code: string): string {
-  const failure = t("servers.load_failed");
-  return code !== "server.internal" && hasCodeMessage(code)
-    ? `${failure} ${codeMessage(code)}`
-    : failure;
+export function serverListError(error: unknown) {
+  return dashboardReadError(error, t("servers.load_failed"));
 }

@@ -4,7 +4,7 @@ import { codeOf } from "../i18n/codes.js";
 import { refusalText } from "./delete-refusal.js";
 import { fill, t } from "../i18n/t.js";
 import { countOf } from "./count-text.js";
-import { dashboardReadNotice } from "./dashboard-read-notice.js";
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import type {
   ProductAvailabilityRefusal,
   ProductBatchNotice,
@@ -16,7 +16,9 @@ export function productRoutingFeedback(error: unknown, retry: () => void) {
   </div>`;
 }
 
-export const productAvailabilityFeedbackStyles = css`
+export const productListActionFeedbackStyles = css`
+  ${dashboardReadNoticeStyles}
+
   .availability-error {
     position: sticky;
     inset-block-start: 0;
