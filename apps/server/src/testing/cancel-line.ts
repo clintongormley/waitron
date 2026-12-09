@@ -5,13 +5,14 @@ import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { expect } from "vitest";
 import {
+  ADJUSTMENTS_PERMISSIONS,
   adjustmentReasons,
   createAdjustmentReason,
   type AdjustmentReasonInput,
 } from "@waitron/adjustments";
 import { withTransaction, workingOrderLines, workingOrders } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
-import { persons } from "@waitron/identity";
+import { persons, registerModulePermissions } from "@waitron/identity";
 import { thousandthsToDecimal } from "@waitron/shared";
 import { cancelItem, type CancelItemAsk } from "../line-cancel.js";
 import { readCancellationContext } from "../line-cancel-context.js";
@@ -20,6 +21,11 @@ import type { OrderAttendance } from "../working-order-context.js";
 import { applyAdjustment } from "../adjustments-apply.js";
 import type { TradingContext } from "../trading-context.js";
 import { send, type BillVenue } from "./bill-venue.js";
+
+// At import, before any test writes a role: a built-in role row keeps the permissions registered
+// when it was written (`ensureBuiltInRoles`), so registering later leaves the supervisor without
+// Approve discounts.
+registerModulePermissions(ADJUSTMENTS_PERMISSIONS);
 
 const OPERATOR = "cccccccc-0000-4000-8000-0000000000c1";
 
