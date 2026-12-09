@@ -13,7 +13,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { money, replacesSentence } from "./discount-check-words.js";
 import { wholePortions } from "../widgets/dish-format.js";
 import type { StringKey } from "../i18n/strings.js";
-import type { AdjustmentChoice, AdjustTarget } from "../widgets/adjustment-dialog.js";
+import type { AdjustmentChoice, AdjustTarget } from "./adjust-target.js";
 import type {
   AdjustmentAction,
   AdjustmentApproval,
@@ -55,17 +55,6 @@ export function reasonKinds(reason: AdjustmentReason, target: AdjustTarget): Dis
     ...((isBill(target) ? allows("comp", "discount_percent") : allows("comp"))
       ? (["free"] as const)
       : []),
-    ...(allows("discount_percent") ? (["percent"] as const) : []),
-    ...(allows("discount_amount") ? (["amount"] as const) : []),
-  ];
-}
-
-/** The bill's kinds that some reason allows. */
-export function discountKinds(reasons: readonly AdjustmentReason[]): DiscountKind[] {
-  const allows = (...actions: AdjustmentAction[]) =>
-    reasons.some((reason) => actions.every((action) => reason.actions.includes(action)));
-  return [
-    ...(allows("comp", "discount_percent") ? (["free"] as const) : []),
     ...(allows("discount_percent") ? (["percent"] as const) : []),
     ...(allows("discount_amount") ? (["amount"] as const) : []),
   ];
@@ -135,7 +124,7 @@ export function coveredAmount(state: DiscountState): string {
 }
 
 /** The typed value in the form it is sent; left as typed when it is no amount. */
-export function typedNumber(value: string): string {
+function typedNumber(value: string): string {
   const number = parseDecimalInput(value) ?? value.trim();
   return TYPED_AMOUNT.test(number) ? number.replace(/^0+(?=\d)/, "") : number;
 }
@@ -196,13 +185,13 @@ export function discountChoice(state: DiscountState): AdjustmentChoice {
 }
 
 /** What the bill loses, or, when its set menus make its change differ, what it goes to. */
-export function billChange({ reduction, billTotal: { before, after } }: AdjustmentPreview): string {
-  const change = subtractDecimal(decimal(before), decimal(after));
-  if (compareDecimal(change, decimal(reduction)) === 0)
+function billChange(preview: AdjustmentPreview): string {
+  const { reduction, billTotal } = preview;
+  if (takesOffItsReduction(preview))
     return fill(t("adjust.takes_off"), { amount: money(reduction) });
-  if (compareDecimal(change, decimal("0")) === 0)
-    return fill(t("adjust.bill_stays"), { total: money(before) });
-  return fill(t("adjust.bill_goes"), { before: money(before), after: money(after) });
+  if (compareDecimal(decimal(billTotal.before), decimal(billTotal.after)) === 0)
+    return fill(t("adjust.bill_stays"), { total: money(billTotal.before) });
+  return billGoes(preview);
 }
 
 /** The box's facts about a previewed choice: what the bill loses or goes to, the set menu's
@@ -343,25 +332,50 @@ export function factLines(
   received: string | null | undefined,
 ): string[] {
   const facts = previewFacts(choice, preview);
-  const { before, after } = preview.billTotal;
-  const plain =
-    compareDecimal(subtractDecimal(decimal(before), decimal(after)), decimal(preview.reduction)) ===
-    0;
-  const ends =
-    compareDecimal(decimal(after), decimal("0")) <= 0 ||
-    (received !== null &&
-      received !== undefined &&
-      compareDecimal(decimal(after), decimal(received)) <= 0);
-  const bill = !plain
+  const bill = !takesOffItsReduction(preview)
     ? facts.billChange
-    : ends
-      ? fill(t("adjust.bill_goes"), { before: money(before), after: money(after) })
+    : billWouldClose(preview, received)
+      ? billGoes(preview)
       : null;
   return [facts.replaces, facts.nearest, bill].filter((line): line is string => line !== null);
 }
 
+/** Whether the bill's new total falls by exactly what the preview takes off. */
+function takesOffItsReduction({ reduction, billTotal: { before, after } }: AdjustmentPreview) {
+  return compareDecimal(subtractDecimal(decimal(before), decimal(after)), decimal(reduction)) === 0;
+}
+
+function billGoes({ billTotal: { before, after } }: AdjustmentPreview): string {
+  return fill(t("adjust.bill_goes"), { before: money(before), after: money(after) });
+}
+
+/** Whether the bill's new total reaches zero, or `received`, what it has already taken. */
+export function billWouldClose(
+  preview: AdjustmentPreview,
+  received: string | null | undefined,
+): boolean {
+  const after = decimal(preview.billTotal.after);
+  return (
+    compareDecimal(after, decimal("0")) <= 0 ||
+    (received !== null && received !== undefined && compareDecimal(after, decimal(received)) <= 0)
+  );
+}
+
+/** The muted lines above an extra's Cancel's danger button: `factLines`, with the bill's before and
+ * after added where those leave the bill out. */
+export function cancelStopLines(
+  choice: AdjustmentChoice,
+  preview: AdjustmentPreview,
+  received: string | null | undefined,
+): string[] {
+  const lines = factLines(choice, preview, received);
+  return takesOffItsReduction(preview) && !billWouldClose(preview, received)
+    ? [...lines, billGoes(preview)]
+    : lines;
+}
+
 /**
- * Whether a one-tap choice applies on the preview's return: only when the preview adds no fact:
+ * Whether the Discount sheet's one-tap choice applies on the preview's return: only when the preview adds no fact:
  * the bill's new total stays above zero and above what it has already taken, with no set menu's
  * discount replaced and no nearest amount. `received` is what the bill has already taken; unknown,
  * it never applies at once.

@@ -4,6 +4,8 @@ Status: the split, the order and the five measures below were decided with the o
 ("go"). Each design round adds its own decisions here, or in a spec of its own linked from here.
 Anything marked "builder's call" or "my call" is not the owner's.
 
+2026-12-09: the till's `adjustment-dialog.ts`, named below as a user to move, is deleted (A1762 PR 6b-2).
+
 The owner's words: after the sweep, "yes, for all the groups, one by one. also come up with a plan for ensuring that we won't get into this situation in the future again"; to the proposed split, order and five measures, "go" (session `waitron-95`, 2026-12-02).
 
 ## Why

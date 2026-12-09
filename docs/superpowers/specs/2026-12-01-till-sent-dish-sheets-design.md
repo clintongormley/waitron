@@ -168,6 +168,17 @@ no longer finds the dish counts as a changed read, so the sheet closes saying th
 none of it is left. On a table a refusal because someone else changed the order counts as one too,
 as it already did on the Counter.
 
+**2026-12-09 (A1762 PR 6b-2):** on the Counter, an extra's Cancel opens a sheet headed "Cancel
+{extra}", beside the extra's basket row on a wide till and from the bottom on a phone, boxing that
+row, and listing the venue's cancel reasons. One tap on a reason that needs no note cancels the
+extra, or opens the PIN window when the box asks for an approver; a reason that needs a note steps
+to a few words first. When the box's preview says the bill would reach zero or be fully paid, the
+sheet stops instead and shows the bill's before and after with a button that cancels; it also stops
+when what the bill has taken cannot be read (the owner's rule of 2026-12-07 for a step that would
+close the bill, applied here by default; the dish's Cancel follows in A1762 PR 6c, watcher
+2026-12-09).
+`till-adjustment-dialog` is gone.
+
 ### 3. Discount (owner approved phones 3 and 4)
 
 - **How many**, as in Cancel;

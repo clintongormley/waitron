@@ -41,7 +41,7 @@ import { isPartyOutOfDate } from "../state/refusal-errors.js";
 import type { TenderRefundSession } from "../state/tender-refund.js";
 import type { Drill, RefreshList } from "../state/till-app-types.js";
 import { sameFinishContext, type ReadBills } from "../till-app-helpers.js";
-import { refusalField } from "../widgets/adjustment-dialog.js";
+import { refusalField } from "../state/adjustment-refusal-field.js";
 import type { FinishTableChoice } from "../widgets/finish-table-dialog.js";
 import type { GiveBackFill } from "../widgets/give-back-dialog.js";
 import { approverRefusal } from "../widgets/supervisor-override-dialog.js";

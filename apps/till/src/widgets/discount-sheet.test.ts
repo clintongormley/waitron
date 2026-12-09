@@ -6,7 +6,7 @@ import { page, userEvent } from "vitest/browser";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
-import type { AdjustTarget, AdjustmentChoice } from "./adjustment-dialog.js";
+import type { AdjustTarget, AdjustmentChoice } from "../state/adjust-target.js";
 import { cleanupWidgets, loadPhoneFont, mountWidget, PHONE_FONT } from "./test-helpers.js";
 import type { DiscountPreviewDetail, TillDiscountSheet } from "./discount-sheet.js";
 import "./discount-sheet.js";
@@ -561,6 +561,17 @@ it("a changed choice after a preview asks again instead of confirming", async ()
   await tap(el, "[data-discount-confirm]");
   expect(confirms).toEqual([]);
   expect(previews[2]).toMatchObject({ action: "discount_percent", percentBp: 1500 });
+});
+
+it("a row whose members change after a preview goes back to the reasons and confirms nothing", async () => {
+  const { el, confirms } = await mount();
+  await tap(el, '[data-reason="Complaint"]');
+  await answer(el, preview());
+  el.target = { ...row, lineIds: ["dish", "dish-2", "dish-4"] };
+  await settle(el);
+  expect(find(el, "[data-discount-confirm]")).toBeNull();
+  expect(find(el, '[data-reason="Complaint"]')).not.toBeNull();
+  expect(confirms).toEqual([]);
 });
 
 it("a typed percentage that fails its check does not confirm the preview of the percentage it rounds to", async () => {

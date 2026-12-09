@@ -6,7 +6,7 @@ import type { AdjustDetail } from "../screens/till-table-order-screen.js";
 import { lineAdjustTarget } from "../state/adjust-target.js";
 import { discountTarget, heldLinesFree } from "../state/discounted-whole.js";
 import type { OrderLine, SelectedExtra } from "../state/working-order.js";
-import type { AdjustKind, AdjustTarget } from "./adjustment-dialog.js";
+import type { AdjustKind, AdjustTarget } from "../state/adjust-target.js";
 import { dishesTarget, lineIdsOf, listedDishes } from "./basket-listed-lines.js";
 import type { StoredLines } from "./basket.js";
 import { type UnsentRowChoice, unsentRowMore } from "./unsent-row-more.js";
@@ -94,7 +94,7 @@ export function basketExtraActions(
     "extra",
     place,
     name,
-    () => lineAdjustTarget(listedExtra, listing.lines, name),
+    () => ({ ...lineAdjustTarget(listedExtra, listing.lines, name), dishLineId: dishes[0]!.id }),
     null,
     true,
     [listedExtra.id],

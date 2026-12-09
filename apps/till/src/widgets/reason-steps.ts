@@ -1,5 +1,6 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
+import { html as staticHtml, type StaticValue } from "lit/static-html.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import { t } from "../i18n/t.js";
 import "@waitron/ui/src/components/wt-answer-row.js";
@@ -105,6 +106,7 @@ export function fewWordsStep(view: FewWordsStepView): TemplateResult {
     <wt-button
       data-few-words-confirm
       variant=${view.variant ?? "danger"}
+      size="lg"
       .disabled=${note === ""}
       .loading=${view.busy}
       @click=${() => {
@@ -120,5 +122,33 @@ export const fewWordsStyles = css`
     display: grid;
     gap: var(--wt-space-3);
     padding: var(--wt-space-2) var(--wt-menu-row-padding-start);
+  }
+`;
+
+export interface GoStepView {
+  /** The muted lines above the button. */
+  facts: readonly string[];
+  /** The attribute each fact line carries, as a `literal`. */
+  mark: StaticValue;
+  button: TemplateResult;
+}
+
+/** A sheet's last rows, drawn inside a `wt-step-sheet`: the facts, then the one button, its row
+ * marked `data-sheet-keep`. */
+export function goStep({ facts, mark, button }: GoStepView): TemplateResult {
+  return staticHtml`${facts.map(
+    (line) => staticHtml`<p data-sheet-message class="fact" ${mark}>${line}</p>`,
+  )}<div class="go" data-sheet-keep>${button}</div>`;
+}
+
+export const goStyles = css`
+  .fact {
+    color: var(--wt-color-text-muted);
+  }
+  .go {
+    padding: var(--wt-space-1) var(--wt-menu-row-padding-start) 0;
+  }
+  .go wt-button {
+    display: block;
   }
 `;

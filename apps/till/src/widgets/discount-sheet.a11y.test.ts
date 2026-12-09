@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import { setLocale, t } from "../i18n/t.js";
-import type { AdjustTarget } from "./adjustment-dialog.js";
+import type { AdjustTarget } from "../state/adjust-target.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import type { TillDiscountSheet } from "./discount-sheet.js";
 import "./discount-sheet.js";

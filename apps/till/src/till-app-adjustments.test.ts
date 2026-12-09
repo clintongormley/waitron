@@ -46,7 +46,6 @@ import { codeMessage } from "./i18n/codes.js";
 import type { TillLockScreen } from "./screens/till-lock-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import type { TillFloorScreen } from "./screens/till-floor-screen.js";
-import type { TillAdjustmentDialog } from "./widgets/adjustment-dialog.js";
 import type { TillDiscountSheet } from "./widgets/discount-sheet.js";
 import type { WtStepSheet } from "@waitron/ui";
 import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
@@ -341,12 +340,10 @@ const floor = (el: TillApp) => el.shadowRoot!.querySelector<TillFloorScreen>("ti
 const tableOrder = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen")!;
 const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
-const dialog = (el: TillApp) =>
-  el.shadowRoot!.querySelector<TillAdjustmentDialog>("till-adjustment-dialog");
+const adjustmentSheet = (el: TillApp) =>
+  el.shadowRoot!.querySelector("till-discount-sheet, till-extra-cancel-sheet");
 const approval = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillSupervisorOverrideDialog>("till-supervisor-override-dialog");
-const inDialog = (el: TillApp, selector: string) =>
-  dialog(el)!.shadowRoot!.querySelector<HTMLElement>(selector)!;
 const sheet = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillDiscountSheet>("till-discount-sheet");
 const inSheet = (el: TillApp, selector: string) =>
@@ -383,21 +380,14 @@ async function press(el: TillApp, target: HTMLElement): Promise<void> {
   await flush(el);
 }
 
-/** Chooses the reason named `name`, in a table's Discount sheet or else the adjustment window. */
+/** Chooses the reason named `name` in a table's Discount sheet. */
 async function chooseReason(el: TillApp, name: string): Promise<void> {
-  if (sheet(el) !== null) {
-    await sheet(el)!.updateComplete;
-    const row = [...sheet(el)!.shadowRoot!.querySelectorAll<HTMLElement>("[data-reason]")].find(
-      (candidate) => candidate.getAttribute("label") === name,
-    )!;
-    await press(el, row);
-    await sheet(el)?.updateComplete;
-    return;
-  }
-  const radio = [
-    ...dialog(el)!.shadowRoot!.querySelectorAll<HTMLInputElement>('input[name="reason"]'),
-  ].find((candidate) => candidate.closest("label")!.textContent!.trim().split(" · ")[0] === name)!;
-  await press(el, radio);
+  await sheet(el)!.updateComplete;
+  const row = [...sheet(el)!.shadowRoot!.querySelectorAll<HTMLElement>("[data-reason]")].find(
+    (candidate) => candidate.getAttribute("label") === name,
+  )!;
+  await press(el, row);
+  await sheet(el)?.updateComplete;
 }
 
 /** Steps the Discount sheet's How many to `count` with its − and + buttons. */
@@ -448,8 +438,6 @@ async function requestAdjustment(
 
 const requestComp = (el: TillApp, order: TillTableOrderScreen, lineNo = 1) =>
   requestAdjustment(el, order, "comp", lineNo);
-const requestCancel = (el: TillApp, order: TillTableOrderScreen, lineNo: number) =>
-  requestAdjustment(el, order, "cancel", lineNo);
 
 /** Opens the Discount sheet on the wine and chooses Complaint, which previews Free. */
 async function previewComp(el: TillApp, order: TillTableOrderScreen): Promise<void> {
@@ -508,7 +496,6 @@ describe("till-app: giving away a dish", () => {
     const order = await openTable4(el);
 
     await requestComp(el, order, 1);
-    expect(dialog(el)).toBeNull();
     expect(sheet(el)!.backLabel).toBe("");
     expect(api.listAdjustmentReasons).toHaveBeenCalledOnce();
     const names = [...sheet(el)!.shadowRoot!.querySelectorAll("[data-reason]")].map((row) =>
@@ -563,7 +550,6 @@ describe("till-app: giving away a dish", () => {
     });
     const order = await openTable4(el);
     await requestComp(el, order, 1);
-    expect(dialog(el)).toBeNull();
     expect(sheet(el)).toBeNull();
     expect(banner(el)!.textContent).toBe(t("adjust.reasons_error"));
   });
@@ -579,7 +565,6 @@ describe("till-app: giving away a dish", () => {
       order.shadowRoot!.querySelector<HTMLElement>("[data-table-menu] [data-discount-bill]")!,
     );
     await expect.poll(() => sheet(el)).not.toBeNull();
-    expect(dialog(el)).toBeNull();
     expect(el.shadowRoot!.querySelector("wt-full-screen-panel")).toBeNull();
     expect(sheet(el)!.target).toMatchObject({ lineId: null, total: "30.00" });
     await sheet(el)!.updateComplete;
@@ -690,7 +675,6 @@ describe("till-app: giving away a dish", () => {
         await userEvent.keyboard("{Escape}");
         await expect.poll(() => sheet(el)).toBeNull();
         await el.updateComplete;
-        expect(dialog(el)).toBeNull();
         await expect
           .poll(() => menu.shadowRoot!.activeElement)
           .toBe(menu.shadowRoot!.querySelector("button"));
@@ -1206,7 +1190,7 @@ describe("till-app: a refused adjustment", () => {
 });
 
 describe("till-app: the adjustment flow and the operator's session", () => {
-  it("closes the dialog when the till locks", async () => {
+  it("closes the sheet when the till locks", async () => {
     const activity = sessionActivityStub();
     const { el } = await mountApp({}, activity);
     const order = await openTable4(el);
@@ -1251,11 +1235,10 @@ describe("till-app: answers that arrive after the flow moved on", () => {
     await flush(el);
     reasons.resolve([complaint]);
     await flush(el);
-    expect(dialog(el)).toBeNull();
     expect(sheet(el)).toBeNull();
   });
 
-  it("sends one preview while one is out, and none of its answer reaches a closed dialog", async () => {
+  it("sends one preview while one is out, and none of its answer reaches a closed sheet", async () => {
     const answer = deferred<AdjustmentPreview>();
     const { el } = await mountApp({ previewAdjustment: vi.fn(() => answer.promise) });
     const order = await openTable4(el);
@@ -1274,7 +1257,7 @@ describe("till-app: answers that arrive after the flow moved on", () => {
     expect(sheet(el)).toBeNull();
   });
 
-  it("says nothing of a refused preview once the dialog is closed", async () => {
+  it("says nothing of a refused preview once the sheet is closed", async () => {
     const answer = deferred<AdjustmentPreview>();
     const { el } = await mountApp({ previewAdjustment: vi.fn(() => answer.promise) });
     const order = await openTable4(el);
@@ -1287,7 +1270,7 @@ describe("till-app: answers that arrive after the flow moved on", () => {
     expect(banner(el)).toBeNull();
   });
 
-  it("opens no PIN prompt when the approvers arrive after the dialog closed", async () => {
+  it("opens no PIN prompt when the approvers arrive after the sheet closed", async () => {
     const approvers = deferred<{ personId: string; displayName: string }[]>();
     const { el } = await mountApp({
       previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byReason })),
@@ -1345,23 +1328,23 @@ describe("till-app: answers that arrive after the flow moved on", () => {
     }
   });
 
-  it("closes the cancel dialog when a finish pressed before it answers and the till leaves the table", async () => {
+  it("closes the Discount sheet when a finish pressed before it answers and the till leaves the table", async () => {
     const finished = deferred<void>();
     const { el } = await mountApp({ finishTable: vi.fn(() => finished.promise) });
     const order = await openTable4(el);
     emit(order, "finish-table");
     await flush(el);
-    await requestCancel(el, order, 1);
-    expect(dialog(el)!.kind).toBe("cancel");
+    await requestComp(el, order, 1);
+    expect(sheet(el)!.target!.lineId).toBe("line-1");
 
     finished.resolve();
     await flush(el);
 
     expect(tableOrder(el)).toBeNull();
-    expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
   });
 
-  it("closes a dialog whose apply is out when the till leaves the table, and that apply's answer closes no dialog opened after", async () => {
+  it("closes a sheet whose apply is out when the till leaves the table, and that apply's answer closes no sheet opened after", async () => {
     const finished = deferred<void>();
     const answer = deferred<unknown>();
     const { el } = await mountApp({
@@ -1485,314 +1468,108 @@ describe("till-app: what is confirmed is what was previewed (review fix I1)", ()
   });
 });
 
-describe("till-app: cancelling a dish", () => {
-  /** Chooses Mistake, whose note is required, types one and presses Continue. */
-  async function previewCancel(el: TillApp): Promise<void> {
-    await chooseReason(el, "Mistake");
-    const note = inDialog(el, 'wt-input[name="note"]').shadowRoot!.querySelector("input")!;
-    note.value = "wrong table";
-    note.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-    await flush(el);
-    await press(el, inDialog(el, "[data-adjust-continue]"));
-  }
-  const cancelAsk = {
-    expectedEdit: billEdit,
-    expectedRevision: 6,
-    lineId: "line-1",
-    reasonId: "r-mistake",
-    action: "cancel",
-    note: "wrong table",
+describe("till-app: giving away part of a dish of two, with an extra on each", () => {
+  const pair: TabLine = { ...wine, quantity: "2.000", unitPriceGross: "15.00" };
+  const extra: TabLine = {
+    ...wine,
+    id: "line-2",
+    lineNo: 2,
+    name: "Cheese",
+    parentLineNo: 1,
+    quantity: "2.000",
+    unitPrecision: null,
+    unitPriceGross: "1.00",
+    state: null,
   };
+  const mountPair = () =>
+    mountApp({
+      getTabLines: vi.fn().mockResolvedValue({ lines: [pair, extra], revision: 6 }),
+    });
 
-  it("asks for a reason that allows a cancel, records the cancel, then reads the bill, its party and what it owes again", async () => {
+  it("gives away one of them, then shows the one given away with its own extra under it", async () => {
     const getTabLines = vi
       .fn()
-      .mockResolvedValueOnce({ lines: [wine], revision: 6 })
-      .mockResolvedValue({ lines: [], revision: 7 });
+      .mockResolvedValueOnce({ lines: [pair, extra], revision: 6 })
+      .mockResolvedValue({
+        // As the server lists it once split: the part given away and its extra numbered last.
+        lines: [
+          { ...pair, quantity: "1.000" },
+          { ...extra, quantity: "1.000" },
+          {
+            ...pair,
+            id: "line-3",
+            lineNo: 3,
+            quantity: "1.000",
+            unitPriceGross: "0.00",
+            listUnitPriceGross: "15.00",
+          },
+          {
+            ...extra,
+            id: "line-4",
+            lineNo: 4,
+            parentLineNo: 3,
+            quantity: "1.000",
+            unitPriceGross: "0.00",
+            listUnitPriceGross: "1.00",
+          },
+        ],
+        revision: 7,
+      });
     const { el } = await mountApp({ getTabLines });
     const order = await openTable4(el);
-    const billReads = vi.mocked(api.getPartyBills).mock.calls.length;
-    const floorReads = vi.mocked(api.getTablesState).mock.calls.length;
-
-    await requestCancel(el, order, 1);
-    expect(dialog(el)!.kind).toBe("cancel");
-    expect(dialog(el)!.shadowRoot!.textContent).toContain(t("table.cancel_sent"));
-    const names = [
-      ...dialog(el)!.shadowRoot!.querySelectorAll<HTMLInputElement>('input[name="reason"]'),
-    ].map((radio) => radio.closest("label")!.textContent!.trim());
-    expect(names).toEqual(["Mistake"]);
-    await previewCancel(el);
-    expect(api.previewAdjustment).toHaveBeenCalledWith("wo-4", cancelAsk);
-    expect(api.applyAdjustment).not.toHaveBeenCalled();
-
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
-
-    expect(applied()).toEqual([
-      { orderId: "wo-4", command: { ...cancelAsk, submissionId: expect.any(String) } },
-    ]);
-    expect(dialog(el)).toBeNull();
-    expect(order.revision).toBe(7);
-    expect(order.lines.find((line) => line.id === "line-1")).toBeUndefined();
-    expect(vi.mocked(api.getPartyBills).mock.calls.length).toBeGreaterThan(billReads);
-    expect(vi.mocked(api.getTablesState).mock.calls.length).toBeGreaterThan(floorReads);
-    expect(banner(el)).toBeNull();
-  });
-
-  it("shows the bill paid once a cancel leaves nothing to pay on it", async () => {
-    const server = { cancelled: false };
-    const { el } = await mountApp({
-      getTabLines: vi.fn(async () => ({
-        lines: server.cancelled ? [] : [wine],
-        revision: server.cancelled ? 7 : 6,
-      })),
-      getPartyBills: vi.fn(async () => [
-        server.cancelled
-          ? { ...bill, status: "settled", total: "0.00", outstanding: "0.00" }
-          : bill,
-      ]),
-      applyAdjustment: vi.fn(async () => {
-        server.cancelled = true;
-        return { adjustmentIds: ["a-1"], revision: 7, party: { id: "v1", revision: 4 } };
-      }),
-    });
-    const order = await openTable4(el);
-
-    await requestCancel(el, order, 1);
-    await previewCancel(el);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
-
-    expect(tableOrder(el).bills.map((shown) => shown.status)).toEqual(["settled"]);
-  });
-
-  it("sends nothing when the cancel dialog is closed", async () => {
-    const { el } = await mountApp();
-    const order = await openTable4(el);
-    await requestCancel(el, order, 1);
-    await press(el, inDialog(el, "[data-adjust-close]"));
-    await expect.poll(() => dialog(el)).toBeNull();
-    expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
-    expect(api.previewAdjustment).not.toHaveBeenCalled();
-    expect(api.applyAdjustment).not.toHaveBeenCalled();
-  });
-
-  it("cancels with a reason shaped like the provisioned default: no note sent, and no PIN when the preview needs none", async () => {
-    // Shaped as apps/server/src/default-cancel-reason.test.ts pins the provisioned default.
-    const defaultReason: AdjustmentReason = {
-      id: "r-default",
-      name: "Entry error",
-      kind: "void",
-      actions: ["cancel"],
-      noteRequired: false,
-      maxPercentBp: null,
-      maxAmount: null,
-    };
-    const { el } = await mountApp({
-      listAdjustmentReasons: vi.fn().mockResolvedValue([defaultReason]),
-      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: null })),
-    });
-    const order = await openTable4(el);
-
-    await requestCancel(el, order, 1);
-    const names = [
-      ...dialog(el)!.shadowRoot!.querySelectorAll<HTMLInputElement>('input[name="reason"]'),
-    ].map((radio) => radio.closest("label")!.textContent!.trim());
-    expect(names).toEqual(["Entry error"]);
-    await chooseReason(el, "Entry error");
-    await press(el, inDialog(el, "[data-adjust-continue]"));
-    const defaultAsk = { ...cancelAsk, reasonId: "r-default", note: null };
-    expect(api.previewAdjustment).toHaveBeenCalledWith("wo-4", defaultAsk);
-    expect(dialog(el)!.shadowRoot!.querySelector("[data-needs-approval]")).toBeNull();
-
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
-
-    expect(applied()).toEqual([
-      { orderId: "wo-4", command: { ...defaultAsk, submissionId: expect.any(String) } },
-    ]);
-    expect(api.listApprovers).not.toHaveBeenCalled();
-    expect(approval(el)).toBeNull();
-    expect(dialog(el)).toBeNull();
-  });
-
-  describe("a dish of two, with an extra on each", () => {
-    const pair: TabLine = { ...wine, quantity: "2.000", unitPriceGross: "15.00" };
-    const extra: TabLine = {
-      ...wine,
-      id: "line-2",
-      lineNo: 2,
-      name: "Cheese",
-      parentLineNo: 1,
-      quantity: "2.000",
-      unitPrecision: null,
-      unitPriceGross: "1.00",
-      state: null,
-    };
-    const mountPair = () =>
-      mountApp({
-        getTabLines: vi.fn().mockResolvedValue({ lines: [pair, extra], revision: 6 }),
-      });
-
-    it("cancels one of them when One is chosen", async () => {
-      const { el } = await mountPair();
-      const order = await openTable4(el);
-      await requestCancel(el, order, 1);
-      await press(el, inDialog(el, 'input[name="quantity"][value="1"]'));
-      await previewCancel(el);
-      await press(el, inDialog(el, "[data-adjust-confirm]"));
-
-      expect(applied()).toEqual([
-        {
-          orderId: "wo-4",
-          command: { ...cancelAsk, quantity: "1", submissionId: expect.any(String) },
-        },
-      ]);
-    });
-
-    it("gives away one of them, then shows the one given away with its own extra under it", async () => {
-      const getTabLines = vi
-        .fn()
-        .mockResolvedValueOnce({ lines: [pair, extra], revision: 6 })
-        .mockResolvedValue({
-          // As the server lists it once split: the part given away and its extra numbered last.
-          lines: [
-            { ...pair, quantity: "1.000" },
-            { ...extra, quantity: "1.000" },
-            {
-              ...pair,
-              id: "line-3",
-              lineNo: 3,
-              quantity: "1.000",
-              unitPriceGross: "0.00",
-              listUnitPriceGross: "15.00",
-            },
-            {
-              ...extra,
-              id: "line-4",
-              lineNo: 4,
-              parentLineNo: 3,
-              quantity: "1.000",
-              unitPriceGross: "0.00",
-              listUnitPriceGross: "1.00",
-            },
-          ],
-          revision: 7,
-        });
-      const { el } = await mountApp({ getTabLines });
-      const order = await openTable4(el);
-      await requestComp(el, order, 1);
-      await sheetCount(el, 1);
-      await chooseReason(el, "Complaint");
-      await press(el, confirmSheet(el));
-
-      expect(applied()).toEqual([
-        {
-          orderId: "wo-4",
-          command: { ...ask, quantity: "1", submissionId: expect.any(String) },
-        },
-      ]);
-      const fallback = await sentFallbackFor(order);
-      const rows = [...fallback.querySelectorAll(".sent-fallback-row")];
-      expect(
-        [...fallback.querySelectorAll<HTMLElement>("[data-sent-fallback-line]")].map((dish) => [
-          dish.dataset.sentFallbackLine,
-          [...dish.querySelectorAll<HTMLElement>("[data-sent-fallback-extra]")].map(
-            (extra) => extra.dataset.sentFallbackExtra,
-          ),
-        ]),
-      ).toEqual([
-        ["line-1", ["line-2"]],
-        ["line-3", ["line-4"]],
-      ]);
-      expect(
-        rows.map((row) => row.parentElement!.hasAttribute("data-sent-fallback-extra")),
-      ).toEqual([false, true, false, true]);
-      expect(rows[3]!.querySelector(".sent-fallback-name")!.textContent).toContain("Cheese");
-      expect(rows[3]!.querySelector(".line-total s")!.textContent).toBe(
-        formatMoney("1.00", currentLocale()),
-      );
-      expect(rows[1]!.querySelector(".line-total s")).toBeNull();
-      await requestComp(el, order, 4);
-      expect(sheet(el)!.target!.name).toBe("Cheese (with Wine)");
-    });
-
-    it("cancels an extra of a dish being made as coming off the bill with the kitchen told, not as binned", async () => {
-      const { el } = await mountApp({
-        getTabLines: vi.fn().mockResolvedValue({
-          lines: [{ ...pair, state: "preparing" }, extra],
-          revision: 6,
-        }),
-      });
-      const order = await openTable4(el);
-      await requestCancel(el, order, 2);
-      const shown = dialog(el)!.shadowRoot!.textContent!;
-      expect(shown).toContain(t("table.cancel_extra_told"));
-      expect(shown).not.toContain(t("table.cancel_started"));
-    });
-
-    it("gives away an extra on its own, sending no quantity", async () => {
-      const { el } = await mountPair();
-      const order = await openTable4(el);
-      await requestComp(el, order, 2);
-      expect(sheet(el)!.shadowRoot!.querySelector("[data-quantity]")).toBeNull();
-      await chooseReason(el, "Complaint");
-      await press(el, confirmSheet(el));
-
-      expect(applied()).toEqual([
-        {
-          orderId: "wo-4",
-          command: { ...ask, lineId: "line-2", submissionId: expect.any(String) },
-        },
-      ]);
-    });
-
-    it("cancels both, sending no quantity, when All is left chosen", async () => {
-      const { el } = await mountPair();
-      const order = await openTable4(el);
-      await requestCancel(el, order, 1);
-      await previewCancel(el);
-      await press(el, inDialog(el, "[data-adjust-confirm]"));
-
-      expect(applied()).toEqual([
-        { orderId: "wo-4", command: { ...cancelAsk, submissionId: expect.any(String) } },
-      ]);
-    });
-  });
-
-  it("asks for the discount approvers for a cancel, and cancels under one's PIN", async () => {
-    const { el } = await mountApp({
-      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byServed })),
-      listApprovers: vi
-        .fn()
-        .mockResolvedValue([{ personId: "m-1", displayName: "Marta, who approves" }]),
-    });
-    const order = await openTable4(el);
-    await requestCancel(el, order, 1);
-    await previewCancel(el);
-    expect(inDialog(el, "[data-needs-approval]").textContent!.trim()).toBe(
-      "This needs the PIN of someone who can approve discounts.",
-    );
-
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
-    expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("adjustment.approve", {
-      signal: expect.any(AbortSignal),
-    });
-    expect(api.listRefundAuthorizers).not.toHaveBeenCalled();
-    expect(api.applyAdjustment).not.toHaveBeenCalled();
-    expect(approval(el)!.authorizers).toEqual([
-      { personId: "m-1", displayName: "Marta, who approves" },
-    ]);
-    await pinPad(el, "7777");
+    await requestComp(el, order, 1);
+    await sheetCount(el, 1);
+    await chooseReason(el, "Complaint");
+    await press(el, confirmSheet(el));
 
     expect(applied()).toEqual([
       {
         orderId: "wo-4",
-        command: {
-          ...cancelAsk,
-          submissionId: expect.any(String),
-          approver: { personId: "m-1", pin: "7777" },
-        },
+        command: { ...ask, quantity: "1", submissionId: expect.any(String) },
       },
     ]);
-    expect(dialog(el)).toBeNull();
+    const fallback = await sentFallbackFor(order);
+    const rows = [...fallback.querySelectorAll(".sent-fallback-row")];
+    expect(
+      [...fallback.querySelectorAll<HTMLElement>("[data-sent-fallback-line]")].map((dish) => [
+        dish.dataset.sentFallbackLine,
+        [...dish.querySelectorAll<HTMLElement>("[data-sent-fallback-extra]")].map(
+          (extra) => extra.dataset.sentFallbackExtra,
+        ),
+      ]),
+    ).toEqual([
+      ["line-1", ["line-2"]],
+      ["line-3", ["line-4"]],
+    ]);
+    expect(rows.map((row) => row.parentElement!.hasAttribute("data-sent-fallback-extra"))).toEqual([
+      false,
+      true,
+      false,
+      true,
+    ]);
+    expect(rows[3]!.querySelector(".sent-fallback-name")!.textContent).toContain("Cheese");
+    expect(rows[3]!.querySelector(".line-total s")!.textContent).toBe(
+      formatMoney("1.00", currentLocale()),
+    );
+    expect(rows[1]!.querySelector(".line-total s")).toBeNull();
+    await requestComp(el, order, 4);
+    expect(sheet(el)!.target!.name).toBe("Cheese (with Wine)");
+  });
+
+  it("gives away an extra on its own, sending no quantity", async () => {
+    const { el } = await mountPair();
+    const order = await openTable4(el);
+    await requestComp(el, order, 2);
+    expect(sheet(el)!.shadowRoot!.querySelector("[data-quantity]")).toBeNull();
+    await chooseReason(el, "Complaint");
+    await press(el, confirmSheet(el));
+
+    expect(applied()).toEqual([
+      {
+        orderId: "wo-4",
+        command: { ...ask, lineId: "line-2", submissionId: expect.any(String) },
+      },
+    ]);
   });
 });
 
@@ -2007,7 +1784,7 @@ describe("till-app: service cancellation consent", () => {
       },
       expect.any(Object),
     );
-    expect(dialog(el)).toBeNull();
+    expect(adjustmentSheet(el)).toBeNull();
     expect(cancelDialog(el)).toBeNull();
     expect(api.applyAdjustment).not.toHaveBeenCalled();
   });
@@ -2030,7 +1807,7 @@ describe("till-app: service cancellation consent", () => {
     });
     expect(api.listRefundAuthorizers).not.toHaveBeenCalled();
     expect(methods.cancelItem).not.toHaveBeenCalled();
-    expect(dialog(el)).toBeNull();
+    expect(adjustmentSheet(el)).toBeNull();
     await pinPad(el, "1234");
     expect(approval(el)?.error).toEqual({ code: "pin.invalid", personId: "m-1" });
     emit(approval(el)!, "override-confirm", { personId: "m-1", pin: "5678" });
@@ -2059,7 +1836,7 @@ describe("till-app: service cancellation consent", () => {
     await submitOffBill(el);
     expect(cancelDialog(el)?.refusal).toBe(codeMessage("adjustment.note_required"));
     expect(cancelDialog(el)?.refusalField).toBe("note");
-    expect(dialog(el)).toBeNull();
+    expect(adjustmentSheet(el)).toBeNull();
     expect(methods.cancelItem).not.toHaveBeenCalled();
     await submitOffBill(el);
     expect(methods.cancelItem).toHaveBeenCalledOnce();
@@ -2506,7 +2283,7 @@ describe("till-app: service cancellation consent", () => {
     );
     expect(api.listAdjustmentReasons).not.toHaveBeenCalled();
     expect(api.previewAdjustment).not.toHaveBeenCalled();
-    expect(dialog(el)).toBeNull();
+    expect(adjustmentSheet(el)).toBeNull();
     expect(cancelDialog(el)).toBeNull();
   });
 
@@ -2663,7 +2440,7 @@ describe("till-app: service cancellation consent", () => {
       expectedEdit: billEdit,
       approver: { personId: "m-1", pin: "1234" },
     });
-    expect(dialog(el)).toBeNull();
+    expect(adjustmentSheet(el)).toBeNull();
   });
 
   it.each(["wo-4", "wo-check"])(
@@ -2954,7 +2731,7 @@ describe("till-app: service cancellation consent", () => {
       if (widget.shadowRoot!.querySelector(row) !== null) await clickChoice(el, row);
     await chooseChargedReason(el);
     await clickChoice(el, "[data-few-words-confirm]");
-    expect(dialog(el)).toBeNull();
+    expect(adjustmentSheet(el)).toBeNull();
   }
 
   it("removes the charge through the existing reason and note preview but confirms against the kitchen facts", async () => {
@@ -2993,7 +2770,7 @@ describe("till-app: service cancellation consent", () => {
       expect.any(Object),
     );
     expect(api.applyAdjustment).not.toHaveBeenCalled();
-    expect(dialog(el)).toBeNull();
+    expect(adjustmentSheet(el)).toBeNull();
   });
 
   it("keeps the existing manager PIN retry when off-bill cancellation needs approval", async () => {
@@ -3030,7 +2807,7 @@ describe("till-app: service cancellation consent", () => {
       approver: { personId: "m-1", pin: "5678" },
     });
     expect(approval(el)).toBeNull();
-    expect(dialog(el)).toBeNull();
+    expect(adjustmentSheet(el)).toBeNull();
     expect(lock(el)).toBeNull();
     expect(tableOrder(el)).not.toBeNull();
     expect(api.logout).not.toHaveBeenCalled();
@@ -3049,7 +2826,7 @@ describe("till-app: service cancellation consent", () => {
     await openTable4(el);
     await openCancel(el);
     await removeCharge(el);
-    expect(dialog(el)).toBeNull();
+    expect(adjustmentSheet(el)).toBeNull();
     expect(cancelDialog(el)?.consent).toEqual(fresh);
     expect(cancelDialog(el)!.shadowRoot!.querySelector("[data-few-words-confirm]")).toBeNull();
     expect(cancelDialog(el)!.shadowRoot!.querySelector("[data-answer]")).not.toBeNull();
@@ -3156,7 +2933,6 @@ describe("till-app: service cancellation consent", () => {
       },
     });
     await flush(el);
-    expect(dialog(el)).toBeNull();
     expect(sheet(el)).toBeNull();
     expect(api.listAdjustmentReasons).not.toHaveBeenCalled();
     expect(cancelDialog(el)?.name).toBe("Wine");
@@ -3384,7 +3160,7 @@ describe("till-app: service cancellation consent", () => {
       quantity: "2",
       outcome: "remove_charge",
     });
-    expect(dialog(el)).toBeNull();
+    expect(adjustmentSheet(el)).toBeNull();
   });
 
   it("lets a failed reasons read retry without retaining a busy chooser", async () => {
@@ -3452,7 +3228,7 @@ describe("till-app: service cancellation consent", () => {
     await flush(el);
     resolve(preview());
     await flush(el);
-    expect(dialog(el)).toBeNull();
+    expect(adjustmentSheet(el)).toBeNull();
     expect(cancelDialog(el)).toBeNull();
     expect(methods.cancelItem).not.toHaveBeenCalled();
     expect(replacement.cancelItem).not.toHaveBeenCalled();
@@ -5295,7 +5071,6 @@ describe("table adjustments retain bill editing authority", () => {
     });
     const order = await openTable4(el);
     await requestComp(el, order, 1);
-    expect(dialog(el)).toBeNull();
     expect(sheet(el)).toBeNull();
     expect(api.listAdjustmentReasons).not.toHaveBeenCalled();
     expect(api.previewAdjustment).not.toHaveBeenCalled();
@@ -5314,7 +5089,6 @@ describe("table adjustments retain bill editing authority", () => {
     await flush(el);
     resolve([complaint]);
     await flush(el);
-    expect(dialog(el)).toBeNull();
     expect(sheet(el)).toBeNull();
     expect(el.api.previewAdjustment).not.toHaveBeenCalled();
   });
@@ -5456,7 +5230,6 @@ describe("table adjustment reason-read identity", () => {
     reject(new TypeError("Old server offline"));
     await flush(el);
     expect(banner(el)).toBeNull();
-    expect(dialog(el)).toBeNull();
     expect(sheet(el)).toBeNull();
     expect(replacement.listAdjustmentReasons).not.toHaveBeenCalled();
   });
@@ -5563,7 +5336,6 @@ it.each([
     await order.updateComplete;
     await userEvent.click(sentAction(order, "comp")!);
     await flush(el);
-    expect(dialog(el)).toBeNull();
     await expect.poll(() => sheet(el)).not.toBeNull();
     await sheet(el)!.updateComplete;
     await userEvent.click(inSheet(el, '[data-reason="r-complaint"]')!);
@@ -5950,7 +5722,6 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
 
   it("is named for the dish, and Back reopens the dish's ⋮ sheet", async () => {
     const el = await openSentDiscount();
-    expect(dialog(el)).toBeNull();
     expect(sheet(el)!.backLabel).toBe("1 Wine");
     expect(sheet(el)!.anchor).toBe(
       sentPanel(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]"),

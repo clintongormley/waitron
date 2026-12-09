@@ -40,9 +40,9 @@ import { draftRow, draftRowTap, offeredExtraNutrition } from "./draft-row.js";
 import { draftLinePrice } from "../state/draft-layout.js";
 import { revealAddedRow } from "./row-text.js";
 import { lineProductName } from "./product-name.js";
-import { dishesTarget, lineIdsOf, listedDishes } from "./basket-listed-lines.js";
+import { dishesTarget, lineIdsOf, listedDishes, rowCancelling } from "./basket-listed-lines.js";
 import { adjustableListing, billGross, storedListing } from "../state/adjust-target.js";
-import type { AdjustKind, AdjustTarget } from "./adjustment-dialog.js";
+import type { AdjustKind, AdjustTarget } from "../state/adjust-target.js";
 import {
   basketBillAdjust,
   basketExtraActions,
@@ -113,7 +113,7 @@ export class TillBasket extends LitElement {
   @property({ type: Boolean }) orderInFlight = false;
   /** The stored order's pending discounts; kept while the basket is read only (D23). */
   @property({ attribute: false }) discounts: BillDiscountsView | null = null;
-  /** The dish the Cancel sheet is open for, whose row is boxed as an opened row is. */
+  /** The dish, or the extra, the Cancel sheet is open for, whose row is boxed as an opened row is. */
   @property({ attribute: false }) cancellingLineId?: string;
 
   /** Built when {@link storedLines} changes, not searched for line by line on every render. */
@@ -157,7 +157,7 @@ export class TillBasket extends LitElement {
     this.#pressedLine = null;
   };
 
-  /** The Cancel drawn for the sent dish, or the row of portions, holding line `lineId`. */
+  /** The Cancel drawn for the sent dish, the row of portions or an extra, holding line `lineId`. */
   cancelControl(lineId: string): HTMLElement | null {
     return this.renderRoot.querySelector<HTMLElement>(
       `[data-cancel-dish~="${CSS.escape(lineId)}"]`,
@@ -175,11 +175,6 @@ export class TillBasket extends LitElement {
    * holding any of `row`. */
   discountedControl(given: readonly string[], row: readonly string[]): Promise<HTMLElement | null> {
     return discountedRowControl(this.renderRoot, this.store, given, row);
-  }
-
-  #cancelling(line: OrderLine): boolean {
-    const id = this.cancellingLineId;
-    return id !== undefined && (line.portionLineIds ?? [line.workingOrderLineId]).includes(id);
   }
 
   openLineDetails(line: OrderLine, { note = false }: { note?: boolean } = {}): void {
@@ -735,7 +730,11 @@ export class TillBasket extends LitElement {
             discounts: this.discounts,
             discountIds,
             adjustable: adjustable !== null,
-            cancelling: this.#cancelling(line),
+            cancelling: rowCancelling(
+              this.cancellingLineId,
+              line,
+              listed && this.#listedExtras.get(listed.lineNo),
+            ),
             lineActions:
               adjustable !== null && listed !== undefined
                 ? () => this.#lineActions(line, index, listed, sent, adjustable)

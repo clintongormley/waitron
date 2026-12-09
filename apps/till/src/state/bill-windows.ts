@@ -12,7 +12,7 @@ import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import type { BuiltInScreen } from "../built-in-screens.js";
 import type { GiveBackFill } from "../widgets/give-back-dialog.js";
-import type { AdjustKind, AdjustmentChoice, AdjustTarget } from "../widgets/adjustment-dialog.js";
+import type { AdjustKind, AdjustmentChoice, AdjustTarget } from "./adjust-target.js";
 import type { CancelAmounts, CancelItemChoice } from "./cancel-answers.js";
 import type { ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import type { DepartingBill } from "../widgets/unpaid-departure-dialog.js";
@@ -123,6 +123,9 @@ export interface Adjusting {
   replacesDiscountId?: string;
   /** What the box said the bill had taken when last asked while the sheet was open. */
   taken?: string;
+  /** An extra's one-tap Cancel that waits for the sheet's danger button: its preview's new total
+   * reaches zero or what the bill has taken, or what the bill has taken could not be read. */
+  stop?: boolean;
   /** The sent row whose ⋮ opened it: drawn as the Discount sheet, whose Back reopens that ⋮. */
   sentLineId?: string;
 }

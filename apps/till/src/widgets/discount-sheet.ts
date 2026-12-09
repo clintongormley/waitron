@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { literal } from "lit/static-html.js";
 import { formatPercent } from "@waitron/shared";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -28,11 +29,11 @@ import {
   type RefusalStep,
   type DiscountState,
 } from "../state/discount-answers.js";
-import type { AdjustTarget, AdjustmentChoice } from "./adjustment-dialog.js";
+import type { AdjustTarget, AdjustmentChoice } from "../state/adjust-target.js";
 import { decreaseLabel, increaseLabel } from "./count-row.js";
 import { quantityText } from "./dish-format.js";
 import "./numeric-pad.js";
-import { fewWordsStep, fewWordsStyles, reasonStep } from "./reason-steps.js";
+import { fewWordsStep, fewWordsStyles, goStep, goStyles, reasonStep } from "./reason-steps.js";
 import { amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
 
 /** `adjust-preview`'s detail: the choice, marked when one tap on a reason sent it. */
@@ -58,6 +59,7 @@ export class TillDiscountSheet extends LitElement {
     typedAmountEntryStyles,
     baseStyles,
     fewWordsStyles,
+    goStyles,
     css`
       p {
         margin: 0;
@@ -98,15 +100,6 @@ export class TillDiscountSheet extends LitElement {
         display: grid;
         gap: var(--wt-space-2);
         padding: 0 var(--wt-menu-row-padding-start) var(--wt-space-2);
-      }
-      [data-discount-fact] {
-        color: var(--wt-color-text-muted);
-      }
-      .go {
-        padding: var(--wt-space-1) var(--wt-menu-row-padding-start) 0;
-      }
-      .go wt-button {
-        display: block;
       }
       [data-discount-off] {
         white-space: nowrap;
@@ -502,93 +495,89 @@ export class TillDiscountSheet extends LitElement {
     const tiles = whatTiles(target);
     const current = this.#current();
     const locale = currentLocale();
-    const facts = current === null ? [] : factLines(this.#asked!, current, this.received);
+    const go = goStep({
+      facts: current === null ? [] : factLines(this.#asked!, current, this.received),
+      mark: literal`data-discount-fact`,
+      button: html`<wt-button
+        data-discount-confirm
+        variant="primary"
+        size="lg"
+        .loading=${this.busy}
+        .disabled=${!this.busy && current === null && !this.#whole()}
+        @click=${() => this.#press()}
+        >${this.#buttonLabel(state, this.busy ? null : current)}</wt-button
+      >`,
+    });
     // Each row's chosen tile stays enabled while the sheet is busy, so the focus on it is kept; it
     // is marked busy and ignores presses.
     return html`${
-        extras.length === 0
-          ? nothing
-          : html`<div class="tiles targets" role="group" aria-label=${t("comp.what")}>
-              ${[target, ...extras].map((option, at) => {
-                const chosen = (this.extraId ?? target.lineId) === option.lineId;
-                return html`<wt-choice-tile
-                  data-discount-target=${option.lineId ?? ""}
-                  check-position="hidden"
-                  .label=${tiles[at]!.label}
-                  .hint=${tiles[at]!.hint}
-                  .selected=${chosen}
-                  .disabled=${this.busy && !chosen}
-                  .busy=${this.busy && chosen}
-                  @click=${() => this.#pickTarget(option)}
-                ></wt-choice-tile>`;
-              })}
-            </div>`
-      }
-      ${
-        allowed.length < 2
-          ? nothing
-          : html`<div
-              class="tiles kinds"
-              role="group"
-              data-how-much
-              aria-label=${t("comp.how_much")}
-            >
-              ${allowed.map((kind) => {
-                const chosen = this.kind === kind;
-                return html`<wt-choice-tile
-                  data-kind=${kind}
-                  check-position="hidden"
-                  .label=${kind === "free" ? t("comp.free") : kind === "percent" ? "%" : "€"}
-                  .selected=${chosen}
-                  .disabled=${this.busy && !chosen}
-                  .busy=${this.busy && chosen}
-                  @click=${() => this.#pickKind(kind)}
-                ></wt-choice-tile>`;
-              })}
-            </div>`
-      }
-      ${
-        this.kind === "percent"
-          ? html`<div class="tiles quick">
-              ${quickPercents(reason).map((percent) => {
-                const chosen = !this.typing && this.value === String(percent);
-                return html`<wt-choice-tile
-                  data-quick=${percent}
-                  check-position="hidden"
-                  .label=${formatPercent(percent, locale)}
-                  .selected=${chosen}
-                  .disabled=${this.busy && !chosen}
-                  .busy=${this.busy && chosen}
-                  @click=${() => this.#pickQuick(percent)}
-                ></wt-choice-tile>`;
-              })}<wt-choice-tile
-                data-quick-more
+      extras.length === 0
+        ? nothing
+        : html`<div class="tiles targets" role="group" aria-label=${t("comp.what")}>
+            ${[target, ...extras].map((option, at) => {
+              const chosen = (this.extraId ?? target.lineId) === option.lineId;
+              return html`<wt-choice-tile
+                data-discount-target=${option.lineId ?? ""}
                 check-position="hidden"
-                label="…"
-                accessible-name=${t("adjust.percent")}
-                .selected=${this.typing}
-                .disabled=${this.busy && !this.typing}
-                .busy=${this.busy && this.typing}
-                @click=${() => this.#openTyped()}
-              ></wt-choice-tile>
-            </div>`
-          : nothing
-      }${
-        (this.kind === "percent" && this.typing) || this.kind === "amount"
-          ? this.#typedField()
-          : nothing
-      }${facts.map((line) => html`<p data-sheet-message data-discount-fact>${line}</p>`)}
-      <div class="go" data-sheet-keep>
-        <wt-button
-          data-discount-confirm
-          variant="primary"
-          size="lg"
-          .loading=${this.busy}
-          .disabled=${!this.busy && current === null && !this.#whole()}
-          @click=${() => this.#press()}
-          >${this.#buttonLabel(state, this.busy ? null : current)}</wt-button
-        >
-      </div>`;
+                .label=${tiles[at]!.label}
+                .hint=${tiles[at]!.hint}
+                .selected=${chosen}
+                .disabled=${this.busy && !chosen}
+                .busy=${this.busy && chosen}
+                @click=${() => this.#pickTarget(option)}
+              ></wt-choice-tile>`;
+            })}
+          </div>`
+    }
+    ${
+      allowed.length < 2
+        ? nothing
+        : html`<div class="tiles kinds" role="group" data-how-much aria-label=${t("comp.how_much")}>
+            ${allowed.map((kind) => {
+              const chosen = this.kind === kind;
+              return html`<wt-choice-tile
+                data-kind=${kind}
+                check-position="hidden"
+                .label=${kind === "free" ? t("comp.free") : kind === "percent" ? "%" : "€"}
+                .selected=${chosen}
+                .disabled=${this.busy && !chosen}
+                .busy=${this.busy && chosen}
+                @click=${() => this.#pickKind(kind)}
+              ></wt-choice-tile>`;
+            })}
+          </div>`
+    }
+    ${
+      this.kind === "percent"
+        ? html`<div class="tiles quick">
+            ${quickPercents(reason).map((percent) => {
+              const chosen = !this.typing && this.value === String(percent);
+              return html`<wt-choice-tile
+                data-quick=${percent}
+                check-position="hidden"
+                .label=${formatPercent(percent, locale)}
+                .selected=${chosen}
+                .disabled=${this.busy && !chosen}
+                .busy=${this.busy && chosen}
+                @click=${() => this.#pickQuick(percent)}
+              ></wt-choice-tile>`;
+            })}<wt-choice-tile
+              data-quick-more
+              check-position="hidden"
+              label="…"
+              accessible-name=${t("adjust.percent")}
+              .selected=${this.typing}
+              .disabled=${this.busy && !this.typing}
+              .busy=${this.busy && this.typing}
+              @click=${() => this.#openTyped()}
+            ></wt-choice-tile>
+          </div>`
+        : nothing
+    }${
+      (this.kind === "percent" && this.typing) || this.kind === "amount"
+        ? this.#typedField()
+        : nothing
+    }${go}`;
   }
 
   #buttonLabel(state: DiscountState, preview: AdjustmentPreview | null) {

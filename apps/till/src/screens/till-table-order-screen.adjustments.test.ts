@@ -373,7 +373,7 @@ describe("till-table-order-screen: cancelling a dish", () => {
         quantity: "2",
         total: "3.00",
         unitTotal: null,
-        started: false,
+        started: true,
         extra: true,
         kitchenTold: true,
       },

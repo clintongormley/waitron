@@ -1,4 +1,4 @@
-import { html, nothing, type TemplateResult } from "lit";
+import { nothing, type TemplateResult } from "lit";
 import { MONEY_SCALE, compareDecimal, decimal, toScale } from "@waitron/shared";
 import { deepActiveElement, focusOutward, takesFocus } from "@waitron/ui/src/tabbable.js";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
@@ -6,6 +6,7 @@ import type { StaffMember } from "../api/device-session-api.js";
 import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
 import type { HeldOrderSummary } from "../api/orders-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
+import type { CancellationRead } from "../api/line-cancel-types.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type {
   AdjustmentAsk,
@@ -29,22 +30,26 @@ import { APPROVER_REFUSALS } from "../state/late-send.js";
 import type { Reread, SettlementDocument } from "../state/till-app-types.js";
 import { REASON_REFUSALS } from "../till-app-helpers.js";
 import {
-  refusalField,
+  extraKitchenMarks,
   type AdjustmentChoice,
   type AdjustTarget,
-} from "../widgets/adjustment-dialog.js";
+} from "../state/adjust-target.js";
+import { refusalField } from "../state/adjustment-refusal-field.js";
 import type { StoredLines } from "../widgets/basket.js";
 import { billName, receivedOf } from "../state/bill-state.js";
-import { approvalText, appliesAtOnce } from "../state/discount-answers.js";
+import { approvalText, appliesAtOnce, billWouldClose } from "../state/discount-answers.js";
 import {
   counterDiscounted,
   counterGiven,
-  discountSheetView,
+  adjustmentSheetView,
 } from "../widgets/discount-sheet-view.js";
 import type { DiscountPreviewDetail } from "../widgets/discount-sheet.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import { partyTitle } from "../widgets/table-targets.js";
 import type { AdjustDetail } from "./till-table-order-screen.js";
+import type { CounterLoad } from "./item-cancellation.js";
+
+type KitchenRead = { read: CancellationRead } | { refused: unknown };
 
 function nothingFocused(): boolean {
   const active = deepActiveElement();
@@ -58,6 +63,8 @@ interface TillAdjustmentsHost {
   readonly activeTabId: string | undefined;
   readonly counterOrderId: string | undefined;
   readonly counterRevision: number;
+  /** The Counter store's `loadGeneration`. */
+  readonly counterLoad: number;
   readonly tabRevision: number;
   readonly orderParty: TableParty | null;
   readonly tables: readonly TableState[];
@@ -75,16 +82,19 @@ interface TillAdjustmentsHost {
     "workingOrderId" | "total" | "outstanding" | "billNumber" | "billName"
   >[];
   /** The Counter's open orders, as last listed. */
-  readonly heldOrders: readonly Pick<HeldOrderSummary, "id" | "total" | "outstanding">[];
+  readonly heldOrders: readonly Pick<
+    HeldOrderSummary,
+    "id" | "total" | "outstanding" | "partyId"
+  >[];
   adjusting: Adjusting | null;
   adjustApprovers: StaffMember[] | undefined;
   adjustApproverError: ApproverRefusal | null;
-  adjustOpening: boolean;
   set errorKey(value: CounterError | undefined);
   set result(value: TillSaleResult);
   basketStoredLines(): StoredLines | null;
   openCounterCancellation(target: AdjustTarget & { lineId: string }): Promise<void>;
   counterStillAdjustable(open: Pick<Adjusting, "orderId" | "revision">): boolean;
+  counterOrderCurrent(open: CounterLoad): boolean;
   billComposition(billIds: string[]): BillComposition | null;
   billCompositionCurrent(bill: BillComposition): boolean;
   billCompositionUnchanged(bill: BillComposition): boolean;
@@ -99,7 +109,6 @@ interface TillAdjustmentsHost {
     live: () => boolean,
   ): Promise<T>;
   noteBillParty(party: BillParty): void;
-  closeSaved(): void;
   showTicket(orderId: string, issued: boolean, settlement: SettlementDocument): void;
   releaseCounterOrder(orderId: string): void;
   refreshHeldAfterSale(): Promise<void>;
@@ -108,56 +117,24 @@ interface TillAdjustmentsHost {
 }
 
 export class TillAdjustments {
-  /** Each opening gets its own ID so an answer to a closed dialog cannot change the next one. */
+  /** Each opening gets its own ID so an answer to a closed sheet cannot change the next one. */
   #adjustments = 0;
-  /** Gives focus back to what opened the Discount sheet, once a dismissal closes it. */
+  #opening: { current: () => boolean } | undefined;
+  /** Gives focus back to what opened the sheet, once a dismissal closes it. */
   #refocus = () => {};
 
   constructor(private readonly host: TillAdjustmentsHost) {}
 
-  /** The Discount sheet, or else the adjustment dialog, and over either its approver's PIN prompt,
-   * whose events stop here so the drawer's override handlers on the wrapper never see them. */
   render(): TemplateResult | typeof nothing {
     const open = this.host.adjusting;
-    if (open === null) return nothing;
-    if (this.sheetOpen()) return this.#discountSheet(open);
-    const past = this.host.billDiscounts.givingWords(open.preview, open.surface === "counter");
-    return html`<till-adjustment-dialog
-        .approvalWords=${past}
-        .kind=${open.kind}
-        .target=${open.target}
-        .reasons=${open.reasons}
-        .preview=${open.preview}
-        .choice=${open.choice}
-        .refusal=${open.refusal}
-        .busy=${open.busy}
-        @adjust-preview=${(event: Event) => void this.#onAdjustPreview(event)}
-        @adjust-confirm=${() => void this.#onAdjustConfirm()}
-        @adjust-edit=${() => this.#onAdjustEdit()}
-        @adjust-close=${() => this.closeAdjust()}
-      ></till-adjustment-dialog>
-      ${
-        this.host.adjustApprovers === undefined
-          ? nothing
-          : html`<till-supervisor-override-dialog
-              data-adjust-approval
-              .reason=${past}
-              .authorizers=${this.host.adjustApprovers}
-              .error=${this.host.adjustApproverError}
-              @override-confirm=${(event: Event) => void this.#onAdjustApproverConfirm(event)}
-              @override-cancel=${(event: Event) => {
-                event.stopPropagation();
-                this.#closeApprovers();
-              }}
-            ></till-supervisor-override-dialog>`
-      }`;
+    return open === null ? nothing : this.#sheet(open);
   }
 
-  #discountSheet(open: Adjusting): TemplateResult {
+  #sheet(open: Adjusting): TemplateResult {
     const preview = open.preview;
     const giving = this.host.billDiscounts.givingWords(preview, open.surface === "counter");
     const reason = open.reasons.find((row) => row.id === open.choice?.reasonId);
-    return discountSheetView({
+    return adjustmentSheetView({
       root: this.host.root,
       open,
       received: this.#received(open),
@@ -178,9 +155,10 @@ export class TillAdjustments {
     });
   }
 
-  /** What the bill has already taken, as the sheet weighs a one-tap Free against it: the larger of
-   * what the box last said while the sheet was open and what the table's party bill or the
-   * Counter's order in its held list says, since a larger figure only ever stops the sheet more. */
+  /** What the bill has already taken, as a one-tap Free or an extra's Cancel is weighed against
+   * it: the larger of what the box last said while the sheet was open and what the table's party
+   * bill or the Counter's order in its held list says, since a larger figure only ever stops the
+   * sheet more. */
   #received(open: Adjusting): string | undefined {
     const bill =
       open.surface === "counter"
@@ -192,16 +170,37 @@ export class TillAdjustments {
     return toScale(listed, MONEY_SCALE);
   }
 
-  /** Whether a discount is open: it is drawn as the Discount sheet. */
+  /** Whether an opening is waiting on its reads. A Counter opening counts only while the Counter
+   * still shows the order it was opened on; a table opening counts until it answers. */
+  opening(): boolean {
+    return this.#opening?.current() ?? false;
+  }
+
+  /** Forgets a Counter opening once the Counter no longer shows its order, so its answer opens and
+   * says nothing even after the person comes back. */
+  forgetMovedOn(): void {
+    if (this.#opening !== undefined && !this.#opening.current()) this.#opening = undefined;
+  }
+
+  /** Whether an adjustment is open: every one is drawn as a sheet. */
   sheetOpen(): boolean {
+    return this.host.adjusting !== null;
+  }
+
+  /** The Counter line whose Cancel sheet is open, which its basket row boxes. */
+  cancellingLineId(): string | undefined {
     const open = this.host.adjusting;
-    return open !== null && open.kind !== "cancel";
+    return open?.kind === "cancel" && open.surface === "counter"
+      ? (open.target.lineId ?? undefined)
+      : undefined;
   }
 
   /** Once the basket shows the Counter's order as it now is, focus goes to the Discount… of what
    * `open` discounted, or the ⋮ holding it, while it is drawn; otherwise to the enabled Remove of the discount it saved,
-   * or a control of its row; otherwise to the first control outward from the page. Focus the person has meanwhile
-   * put on a control stays there. */
+   * or a control of its row; otherwise to the first control outward from the page. After an
+   * extra's cancel it goes to the extra's Cancel, else its dish's Cancel or Discount…, else the
+   * first control outward from the basket. Focus the person has meanwhile put on a control stays
+   * there. */
   async #returnCounterFocus(open: Adjusting): Promise<void> {
     await this.host.updateComplete;
     const screen = this.host.root.querySelector("till-counter-screen");
@@ -209,6 +208,17 @@ export class TillAdjustments {
     const basket = screen?.shadowRoot?.querySelector("till-basket");
     await basket?.updateComplete;
     if (this.host.adjusting !== null || !nothingFocused()) return;
+    if (open.kind === "cancel") {
+      const { lineId, dishLineId } = open.target;
+      const control =
+        (lineId === null ? null : basket?.cancelControl(lineId)) ??
+        (dishLineId === undefined
+          ? null
+          : (basket?.cancelControl(dishLineId) ?? basket?.compControl([dishLineId]))) ??
+        null;
+      if (control === null || !takesFocus(control)) focusOutward(basket ?? this.host.root);
+      return;
+    }
     const ids = counterDiscounted(open);
     let control = basket?.compControl(ids) ?? null;
     if (control === null && ids.length > 0) {
@@ -227,7 +237,7 @@ export class TillAdjustments {
     if (
       orderId === undefined ||
       this.host.adjusting !== null ||
-      this.host.adjustOpening ||
+      this.opening() ||
       this.host.cancellingItem ||
       this.host.readingCancellation
     )
@@ -258,27 +268,67 @@ export class TillAdjustments {
     const active = deepActiveElement();
     const opener = active instanceof HTMLElement ? active : null;
     this.host.errorKey = undefined;
-    this.host.adjustOpening = true;
+    const counterLoad: CounterLoad = {
+      api: this.host.api,
+      session,
+      billId: orderId,
+      load: this.host.counterLoad,
+    };
+    const shown = () => surface !== "counter" || this.host.counterOrderCurrent(counterLoad);
+    const mine = { current: shown };
+    this.#opening = mine;
+    let ours: boolean;
+    const extraOf =
+      surface === "counter" && kind === "cancel" && target.lineId !== null
+        ? target.dishLineId
+        : undefined;
     let reasons: AdjustmentReason[];
+    let kitchen: KitchenRead | undefined;
     try {
-      reasons = await this.host.api.listAdjustmentReasons();
+      [reasons, kitchen] = await Promise.all([
+        this.host.api.listAdjustmentReasons(),
+        extraOf === undefined ? undefined : this.#readKitchen(orderId, extraOf),
+      ]);
     } catch {
       if (
+        this.#opening === mine &&
         session === this.host.operatorSession &&
+        shown() &&
         (bill === null || this.host.billCompositionCurrent(bill))
       )
         this.host.errorKey = "adjust.reasons_error";
       return;
     } finally {
-      this.host.adjustOpening = false;
+      ours = this.#opening === mine;
+      if (ours) this.#opening = undefined;
     }
     if (
+      !ours ||
+      !shown() ||
       session !== this.host.operatorSession ||
       (bill !== null && !this.host.billCompositionUnchanged(bill)) ||
       this.hasLeftAdjusted(opened) ||
       (surface === "counter" && !this.host.counterStillAdjustable(opened))
     )
       return;
+    if (kitchen !== undefined && "refused" in kitchen) {
+      this.host.errorKey = {
+        code: (kitchen.refused as { code?: string } | undefined)?.code ?? "server.internal",
+      };
+      return;
+    }
+    if (kitchen !== undefined && kitchen.read.billId !== orderId) return;
+    if (
+      kitchen !== undefined &&
+      !kitchen.read.context.components.some((row) => row.lineId === target.lineId)
+    ) {
+      this.host.errorKey = { code: "tab.line_not_found" };
+      return;
+    }
+    const marks =
+      kitchen === undefined
+        ? {}
+        : extraKitchenMarks(kitchen.read.context, target.lineId!, extraOf!);
     this.#refocus =
       refocus ??
       (() => {
@@ -289,7 +339,9 @@ export class TillAdjustments {
       ...opened,
       kind,
       target:
-        surface === "table" && target.lineId === null ? this.#namedBill(target, orderId) : target,
+        surface === "table" && target.lineId === null
+          ? this.#namedBill(target, orderId)
+          : { ...target, ...marks },
       reasons,
       choice: null,
       preview: null,
@@ -298,6 +350,18 @@ export class TillAdjustments {
       ...(replacesDiscountId === undefined ? {} : { replacesDiscountId }),
       ...(sentLineId === undefined || surface !== "table" ? {} : { sentLineId }),
     };
+  }
+
+  /** The box's cancellation read of the Counter dish `dishLineId`, or its refusal. */
+  async #readKitchen(orderId: string, dishLineId: string): Promise<KitchenRead> {
+    const partyId = this.host.heldOrders.find((order) => order.id === orderId)?.partyId ?? null;
+    try {
+      return {
+        read: await this.host.api.getCancellation(partyId ?? { billId: orderId }, dishLineId),
+      };
+    } catch (refused) {
+      return { refused };
+    }
   }
 
   /** The table's bill, named as the payment window names it, whichever way the sheet was opened. */
@@ -315,7 +379,7 @@ export class TillAdjustments {
       : this.host.hasLeftOrder(open.orderId, open.visit);
   }
 
-  /** The order the dialog adjusts, read again after an answer: the table's bill with its party and
+  /** The order the sheet adjusts, read again after an answer: the table's bill with its party and
    * what it owes, or the counter's stored order into the basket. Not `read` when the counter's was
    * not loaded again with its lines; why has been said, unless the basket had moved on. */
   async #rereadAdjusted(open: Adjusting): Promise<Reread> {
@@ -373,26 +437,38 @@ export class TillAdjustments {
     const { oneTap, ...choice } = (event as CustomEvent<DiscountPreviewDetail>).detail;
     const open = this.host.adjusting;
     if (open === null || open.busy || !this.#adjustmentReady(open)) return;
-    this.host.adjusting = { ...open, choice, refusal: null, busy: true };
+    this.host.adjusting = { ...open, choice, refusal: null, busy: true, stop: false };
+    const cancel = open.kind === "cancel" && oneTap === true;
     try {
-      const preview = await (open.bill?.api ?? this.host.api).previewAdjustment(
-        open.orderId,
-        this.#adjustAsk(open, choice),
-      );
+      // A cancel always needs the box's figure for what the bill has taken, so it is read alongside
+      // the preview.
+      const [preview, read] = await Promise.all([
+        (open.bill?.api ?? this.host.api).previewAdjustment(
+          open.orderId,
+          this.#adjustAsk(open, choice),
+        ),
+        cancel ? this.#takenNow(open) : undefined,
+      ]);
       let now = this.#adjustingNow(open.id);
       if (now === null) return;
-      let atOnce = oneTap === true && appliesAtOnce(choice, preview, this.#received(now));
-      let taken: string | undefined;
-      if (atOnce) {
-        taken = await this.#takenNow(now);
-        now = this.#adjustingNow(open.id);
-        if (now === null) return;
-        atOnce = taken !== undefined && appliesAtOnce(choice, preview, taken);
+      let taken = read;
+      let atOnce: boolean;
+      if (cancel) {
+        atOnce = taken !== undefined && !billWouldClose(preview, this.#received({ ...now, taken }));
+      } else {
+        atOnce = oneTap === true && appliesAtOnce(choice, preview, this.#received(now));
+        if (atOnce) {
+          taken = await this.#takenNow(now);
+          now = this.#adjustingNow(open.id);
+          if (now === null) return;
+          atOnce = taken !== undefined && appliesAtOnce(choice, preview, taken);
+        }
       }
       this.host.adjusting = {
         ...now,
         preview,
         busy: false,
+        stop: cancel && !atOnce,
         ...(taken === undefined ? {} : { taken }),
       };
       if (atOnce) await this.#onAdjustConfirm();
@@ -402,7 +478,7 @@ export class TillAdjustments {
   }
 
   /** What the bill has taken, read from the box: the listed figure can miss a payment, and a Free
-   * that reaches it settles the bill and issues its invoice and fiscal record. Undefined
+   * or a cancel that reaches it settles the bill and issues its invoice and fiscal record. Undefined
    * when it cannot be read. */
   async #takenNow(open: Adjusting): Promise<string | undefined> {
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
@@ -485,10 +561,7 @@ export class TillAdjustments {
       this.host.noteBillParty(answer.party);
       if (open.replacesDiscountId !== undefined)
         this.host.billDiscounts.replaced(open.replacesDiscountId);
-      if (this.#adjustingNow(open.id) !== null) {
-        this.host.closeSaved();
-        this.closeAdjust();
-      }
+      if (this.#adjustingNow(open.id) !== null) this.closeAdjust();
       if (this.hasLeftAdjusted(open)) return;
       if (answer.invoice !== undefined) {
         this.host.result = answer.invoice;
@@ -499,7 +572,7 @@ export class TillAdjustments {
         }
       }
       await this.#rereadAdjusted(open);
-      if (open.surface === "counter" && open.kind !== "cancel" && !this.hasLeftAdjusted(open))
+      if (open.surface === "counter" && !this.hasLeftAdjusted(open))
         void this.#returnCounterFocus(open);
     } catch (error) {
       if (!live()) return;
@@ -523,8 +596,6 @@ export class TillAdjustments {
     }
   }
 
-  /** A refusal goes where it can be acted on: a PIN's in the PIN prompt, one naming a field under
-   * that field, back on the form, and any other above the dialog's action. */
   async #onAdjustRefused(
     error: unknown,
     stage: "preview" | "approvers" | "apply" | "approved",
@@ -585,7 +656,7 @@ export class TillAdjustments {
   }
 
   /**
-   * The bill changed on another device since the dialog opened. It closes, the bill is read again,
+   * The bill changed on another device since the sheet opened. It closes, the bill is read again,
    * and the message says what changed; nothing is sent again, so the person acts again on what
    * they now see.
    */
@@ -611,11 +682,6 @@ export class TillAdjustments {
             ? "adjust.changed_line"
             : "adjust.changed_bill";
     this.host.errorKey = { billChanged: { key, line: open.target.name } };
-  }
-
-  #onAdjustEdit(): void {
-    if (this.host.adjusting !== null)
-      this.host.adjusting = { ...this.host.adjusting, preview: null, refusal: null };
   }
 
   #closeApprovers(): void {

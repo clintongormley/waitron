@@ -51,7 +51,7 @@ export function sentDishStep(
   };
 }
 
-/** A step the Counter raises for a dish in its basket, or for its bill, with no Back on its answers,
+/** A step the Counter raises for a dish or an extra in its basket, or for its bill, with no Back on its answers,
  * and `dismissed` handing focus back once a dismissal closes it. On a wide till it is drawn as a
  * table's is: beside the basket row holding the control `control` finds, kept clear of that row and above
  * Pay; with no such control, as a bottom sheet. */

@@ -57,7 +57,7 @@ import type {
   TabLine,
 } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
-import type { AdjustTarget } from "../widgets/adjustment-dialog.js";
+import type { AdjustTarget } from "../state/adjust-target.js";
 import {
   type SentRowPortionKey,
   sentPortionsApart,

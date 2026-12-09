@@ -13,12 +13,59 @@ import {
 import { trimQuantity } from "../widgets/dish-format.js";
 import { portionLineFacts } from "./portion-groups.js";
 import type { TabLine } from "../api/kitchen-api.js";
-import type { AdjustTarget } from "../widgets/adjustment-dialog.js";
+import type { CancellationContext } from "../api/line-cancel-types.js";
+import type { AdjustmentAction } from "../api/payments-api.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CancelAmounts, CancelPrice } from "./cancel-answers.js";
 import { sentMenuDishes } from "./set-menus.js";
 import type { StoredLines } from "../widgets/basket.js";
 import type { WorkingOrderStore } from "./working-order.js";
+
+export type AdjustKind = "cancel" | "comp" | "discount";
+
+/** What an adjustment acts on. */
+export interface AdjustTarget {
+  /** The dish or the extra; null for the whole bill. */
+  lineId: string | null;
+  /** Every portion line of a row the till shows as one, or that row's lines of one extra product;
+   * `lineId` first. Absent on a single line. */
+  lineIds?: string[];
+  name: string;
+  /** An extra's own name, without its dish's, where words already name the dish. */
+  ownName?: string;
+  /** Its quantity as shown; null for the bill. */
+  quantity: string | null;
+  /** What the action can take off: the dish with its extras, the extra, or the whole bill. */
+  total: string;
+  /** One unit's price, with its share of any extras, when the dish is several whole units the
+   * action may take part of; null when only the whole of it can be adjusted (a weighed dish, or an
+   * extra). */
+  unitTotal: string | null;
+  extras?: AdjustTarget[];
+  started?: boolean;
+  /** Sold by weight, which the server refuses to comp in part. */
+  weighed?: boolean;
+  /** An extra of a dish, adjusted on its own. */
+  extra?: boolean;
+  /** An extra's dish's line, where the basket drew the extra's Cancel. */
+  dishLineId?: string;
+  /** A set menu, which its words name without a count. */
+  setMenu?: boolean;
+  /** An extra of a dish the kitchen has been sent, so cancelling it tells the kitchen. */
+  kitchenTold?: boolean;
+}
+
+/** The person's choices, which the app asks the server about and then applies. */
+export interface AdjustmentChoice {
+  action: AdjustmentAction;
+  lineId?: string;
+  lineIds?: string[];
+  reasonId: string;
+  note: string | null;
+  quantity?: string;
+  percentBp?: number;
+  amount?: string;
+}
 
 export function storedListing(
   store: WorkingOrderStore,
@@ -46,7 +93,7 @@ export function adjustableListing(
 }
 
 /** The kitchen is making the line, or has made it. */
-export function isStarted(line: TabLine): boolean {
+export function isStarted(line: Pick<TabLine, "state">): boolean {
   return line.state === "preparing" || line.state === "ready";
 }
 
@@ -91,7 +138,8 @@ export function listedGross(line: TabLine): Decimal {
  * extra on its own. Part of a dish can be adjusted when it is several whole units, taking each
  * unit's share of its extras; an extra is adjusted whole only, as the server allows. An extra of a
  * fired dish or with its own fired record is marked `kitchenTold`; one of a held dish whose HOLD
- * ticket was queued is not, as the till cannot see that the ticket was queued. */
+ * ticket was queued is not, as the till cannot see that the ticket was queued. An extra whose own
+ * kitchen `state` is null (one made with its dish) takes its dish's started mark. */
 export function lineAdjustTarget(
   line: TabLine,
   lines: readonly TabLine[],
@@ -110,12 +158,31 @@ export function lineAdjustTarget(
       !isExtra && moreThanOneWholeUnit(line)
         ? divideDecimal(total, decimal(line.quantity), MONEY_SCALE)
         : null,
-    started: isStarted(line) || extras.some(isStarted),
+    started:
+      isStarted(line) ||
+      extras.some(isStarted) ||
+      (dish !== undefined && line.state === null && isStarted(dish)),
     ...((line.unitPrecision ?? 0) > 0 || (!isExtra && line.countsWholePortions === false)
       ? { weighed: true }
       : {}),
     ...(isExtra ? { extra: true } : {}),
     ...(isExtra && (line.firedAt !== null || dish?.firedAt != null) ? { kitchenTold: true } : {}),
+  };
+}
+
+/** An extra's `started` and `kitchenTold` marks, as {@link lineAdjustTarget} gives them, from the
+ * box's cancellation read of its dish `dishLineId`, which lists the extra `extraLineId` too. */
+export function extraKitchenMarks(
+  context: CancellationContext,
+  extraLineId: string,
+  dishLineId: string,
+): Pick<AdjustTarget, "started" | "kitchenTold"> {
+  const own = context.components.filter((row) => row.lineId === extraLineId);
+  const dish = context.components.filter((row) => row.lineId === dishLineId);
+  const ownState = own.some((row) => row.state !== null);
+  return {
+    started: own.some(isStarted) || (!ownState && dish.some(isStarted)),
+    kitchenTold: [...own, ...dish].some((row) => row.firedAt !== null),
   };
 }
 
@@ -174,7 +241,7 @@ export function counterCancelAmounts(
 /**
  * What the till shows as one row of identical portions (`members`, from `state/portion-groups.ts`),
  * as one target: named by its first portion with every member in `lineIds`, counted in portions so
- * the dialog offers part of it, and totalled with every member's extras. `extras` holds one target
+ * part of it can be adjusted, and totalled with every member's extras. `extras` holds one target
  * per extra product, naming that extra on each member (plan D31, D34).
  */
 export function rowAdjustTarget(

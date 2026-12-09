@@ -284,7 +284,7 @@ describe("the refusal for a whole payment while another payment is unconfirmed",
   );
 });
 
-describe("the till's comp words follow the Discount window's (design D10)", () => {
+describe("the till's comp words follow the Discount sheet's (design D10)", () => {
   // Weaker than its name: its word checks read only the keys starting with one of COMP_PREFIXES,
   // and table.discount_bill, of the catalogue in strings.ts, so a till string inviting someone to
   // an account is not refused; codes.ts is not read.
@@ -304,10 +304,9 @@ describe("the till's comp words follow the Discount window's (design D10)", () =
   it.each([
     ["en", en],
     ["es", es],
-  ])("titles the bill's comp with the Discount window's word (%s)", (_, strings) => {
+  ])("starts Discount the bill with the Discount… word (%s)", (_, strings) => {
     const word = strings["comp.title"].replace(/…$/, "");
     expect(strings["table.discount_bill"].startsWith(word)).toBe(true);
-    expect(strings["adjust.discount_bill_title"].startsWith(word)).toBe(true);
   });
 
   it.each([
@@ -324,7 +323,8 @@ describe("the till's comp words follow the Discount window's (design D10)", () =
     ["es", es],
   ])("names a free comp with the Free choice's word (%s)", (_, strings) => {
     const free = strings["comp.free"].toLowerCase();
-    expect(strings["comp.make_free"].toLowerCase()).toContain(free);
+    expect(strings["discount.make_free"].toLowerCase()).toContain(free);
+    expect(strings["discount.make_one_free"].toLowerCase()).toContain(free);
   });
 
   it("has no Spanish comp string that says invitar", () => {

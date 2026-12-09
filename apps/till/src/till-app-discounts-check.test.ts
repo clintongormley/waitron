@@ -458,7 +458,6 @@ describe("answering the sheet", () => {
       replace.click();
       await flush(el);
       const comp = el.shadowRoot!.querySelector<TillDiscountSheet>("till-discount-sheet");
-      expect(el.shadowRoot!.querySelector("till-adjustment-dialog")).toBeNull();
       return { api, el, comp };
     }
 
@@ -680,7 +679,6 @@ describe("answering the sheet", () => {
       const { api, el, comp, id } = await counterGiveDifferent();
 
       expect(comp, "the Discount sheet").not.toBeNull();
-      expect(el.shadowRoot!.querySelector("till-adjustment-dialog")).toBeNull();
       expect(comp!.target).toMatchObject({ lineId: null });
       expect(comp!.anchor).toBeNull();
       expect(comp!.backLabel).toBe("");

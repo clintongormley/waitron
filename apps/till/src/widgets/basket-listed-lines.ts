@@ -3,7 +3,7 @@ import type { TabLine } from "../api/kitchen-api.js";
 import { lineAdjustTarget, rowAdjustTarget } from "../state/adjust-target.js";
 import { dishGross, extraGross } from "../state/order-line.js";
 import type { OrderLine, SelectedExtra } from "../state/working-order.js";
-import type { AdjustTarget } from "./adjustment-dialog.js";
+import type { AdjustTarget } from "../state/adjust-target.js";
 import { lineTotal } from "./price-was.js";
 
 /** The stored dishes a basket line stands for: every member of a retrieved row of identical
@@ -45,4 +45,18 @@ export function extraTotal(line: OrderLine, extra: SelectedExtra, listed: TabLin
   const before =
     unit === undefined ? now : extraGross(line, { price: unit, quantity: extra.quantity });
   return lineTotal(before, now, "option-total");
+}
+
+/** Whether `cancellingId`, the line a Cancel sheet is open for, is the basket line's dish, one of
+ * its portions, or one of its listed `extras`. */
+export function rowCancelling(
+  cancellingId: string | undefined,
+  line: OrderLine,
+  extras: readonly TabLine[] | undefined,
+): boolean {
+  if (cancellingId === undefined) return false;
+  return (
+    (line.portionLineIds ?? [line.workingOrderLineId]).includes(cancellingId) ||
+    !!extras?.some((row) => row.id === cancellingId)
+  );
 }

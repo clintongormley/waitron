@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { TabLine } from "../api/kitchen-api.js";
+import type { CancellationContext } from "../api/line-cancel-types.js";
 import { grossLockedLines } from "@waitron/menu/src/pricing.js";
 import {
   cancelPrice,
   counterCancelAmounts,
+  extraKitchenMarks,
   lineAdjustTarget,
   listedGross,
   rowAdjustTarget,
@@ -148,10 +150,78 @@ describe("lineAdjustTarget", () => {
     expect(lineAdjustTarget(chips, [dish, chips], "Chips").started).toBe(true);
   });
 
+  it("marks an extra as started when the station has started its dish", () => {
+    const started = line({ ...sent, state: "preparing" });
+    const queued = line({ ...sent, state: "queued" });
+    expect(lineAdjustTarget(olives, [started, olives], "Olives").started).toBe(true);
+    expect(lineAdjustTarget(olives, [queued, olives], "Olives").started).toBe(false);
+  });
+
+  it("leaves a split-off extra still queued at its own station unstarted when its dish has started", () => {
+    const dish = line({ ...sent, state: "preparing" });
+    const chips = { ...olives, ...sent, state: "queued" as const };
+    expect(lineAdjustTarget(chips, [dish, chips], "Chips").started).toBe(false);
+  });
+
   it("marks a dish as started when only its split-off extra has started", () => {
     const dish = line({ ...sent, state: "queued" });
     const chips = { ...olives, ...sent, state: "preparing" as const };
     expect(lineAdjustTarget(dish, [dish, chips], "Pizza").started).toBe(true);
+  });
+});
+
+describe("extraKitchenMarks", () => {
+  type Component = CancellationContext["components"][number];
+  const component = (over: Partial<Component>): Component => ({
+    id: null,
+    lineId: "dish",
+    state: null,
+    firedAt: null,
+    requestedAt: null,
+    stationId: null,
+    quantity: "1.000",
+    kitchenQuantity: null,
+    servedQuantity: "0.000",
+    cancelledQuantity: "0.000",
+    ...over,
+  });
+  const fired = "2026-09-30T09:00:00.000Z";
+  const marks = (dish: Partial<Component>, extra: Partial<Component>) =>
+    extraKitchenMarks(
+      {
+        billStatus: "open",
+        stage: "not_started",
+        components: [component(dish), component({ ...extra, lineId: "extra" })],
+      },
+      "extra",
+      "dish",
+    );
+
+  it("marks an extra made with its dish started and told as its dish is", () => {
+    expect(marks({ id: "t-1", state: "preparing", firedAt: fired }, {})).toEqual({
+      started: true,
+      kitchenTold: true,
+    });
+    expect(marks({ id: "t-1", state: "queued", firedAt: fired }, {})).toEqual({
+      started: false,
+      kitchenTold: true,
+    });
+    expect(marks({ id: "t-1", state: "queued" }, {})).toEqual({
+      started: false,
+      kitchenTold: false,
+    });
+  });
+
+  it("marks a split-off extra started by its own state only", () => {
+    const dish = { id: "t-1", state: "preparing" as const, firedAt: fired };
+    expect(marks(dish, { id: "t-2", state: "queued", firedAt: fired }).started).toBe(false);
+    expect(
+      marks({ ...dish, state: "queued" }, { id: "t-2", state: "ready", firedAt: fired }).started,
+    ).toBe(true);
+  });
+
+  it("marks a fired split-off extra of a dish with no ticket as told", () => {
+    expect(marks({}, { id: "t-2", state: "queued", firedAt: fired }).kitchenTold).toBe(true);
   });
 });
 

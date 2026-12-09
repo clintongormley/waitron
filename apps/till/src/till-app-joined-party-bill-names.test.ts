@@ -91,7 +91,7 @@ it("the payment window names an unnamed joined party by its tables", async () =>
   ).toBe("4 and 5 · Bill 1");
 });
 
-it("the adjustment window names an unnamed joined party as the payment window does", async () => {
+it("the Discount sheet names an unnamed joined party as the payment window does", async () => {
   expect(await adjustingName(await openJoined())).toBe("4 and 5 · Bill 1");
 });
 
@@ -99,7 +99,7 @@ it("the leave-unpaid window names an unnamed joined party as the payment window 
   expect(await departingName(await openJoined())).toBe("4 and 5 · Bill 1");
 });
 
-it("both windows still give a named party its name", async () => {
+it("the Discount sheet and the leave-unpaid window still give a named party its name", async () => {
   expect(await adjustingName(await openJoined("Smiths"))).toBe("Smiths · Bill 1");
   cleanupWidgets();
   expect(await departingName(await openJoined("Smiths"))).toBe("Smiths · Bill 1");
