@@ -96,6 +96,11 @@ export const counterScreenStyles = [
       background: var(--wt-color-bg);
     }
     .order-title {
+      display: block;
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       font-size: var(--wt-font-size-lg);
     }
     till-basket::part(sent-entry) {
