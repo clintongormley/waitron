@@ -118,7 +118,7 @@ describe("New order: stored placement and selection", () => {
       [...root(el).querySelectorAll("[data-draft-group-name]")].map((name) =>
         name.textContent!.trim(),
       ),
-    ).toEqual(["No course", "No course · Joins Group 7", "Mains"]);
+    ).toEqual(["No course", "No course · Joins Mains", "Mains"]);
     expect(
       [...group(el, "new:2")!.querySelectorAll("[data-draft-select]")].map((row) =>
         row.getAttribute("data-draft-select"),

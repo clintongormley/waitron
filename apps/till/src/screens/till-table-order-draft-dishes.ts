@@ -3,6 +3,7 @@ import { preventTouchContextMenu } from "@waitron/ui";
 import type { PartyAllergyRead } from "@waitron/module";
 import type { TillApi } from "../api/client.js";
 import type { DeadEndAnswer } from "../api/drafts-api.js";
+import type { OrderGroup } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { draftLayout, fireGroups, sendAllGroups, type LayoutGroup } from "../state/draft-layout.js";
@@ -42,6 +43,7 @@ interface DraftDishesOptions {
       | "billEdit"
       | "busy"
       | "courses"
+      | "currentOrders"
       | "draftActionsAllowed"
       | "groupCommandBusy"
       | "groups"
@@ -67,6 +69,7 @@ interface DraftDishesOptions {
   draftArrangementScope(): string;
   draftOf(store: WorkingOrderStore): Draft;
   draftStore(): WorkingOrderStore | null;
+  heldInOrder(): readonly OrderGroup[];
   onSelectionSent(): void;
   payOffered(): boolean;
   readOrderSheetInsets: TillBasket["readOrderSheetInsets"];
@@ -345,7 +348,7 @@ export class TableOrderDraftDishes {
 
   draftSections(store: WorkingOrderStore): TemplateResult {
     const layout = this.draftLayout(store);
-    const names = draftNames(store, layout, this.#host.groups);
+    const names = draftNames(store, layout, this.options.heldInOrder(), this.#host);
     const scope = this.options.draftArrangementScope();
     const api = this.#host.api;
     return draftSections({

@@ -216,7 +216,7 @@ import type { ConfirmPaymentDetail, RetainedTender } from "../widgets/tender-pay
 import { heldGroupIds } from "../state/held-groups.js";
 import type { DraftGroup } from "../state/draft-groups.js";
 import { memoNewOrderByProduct, newOrderItems } from "../state/new-order-count.js";
-import { draftNames } from "./draft-course-heading.js";
+import { draftMoveNames } from "./draft-course-heading.js";
 import type { SubmitGroup } from "../state/draft-layout.js";
 import { billRequestOf } from "../state/table-signals.js";
 import { pickableTables } from "../widgets/table-picker.js";
@@ -1422,7 +1422,7 @@ export class TillTableOrderScreen extends LitElement {
       api: () => this.api,
       epoch: () => this.#draftEpoch,
       layout: (store) => this.#draftDishes.draftLayout(store),
-      names: (store, layout) => draftNames(store, layout, this.groups),
+      names: (store, layout) => draftMoveNames(store, layout, this.#heldInOrder, this),
       heldGroupIds: () => this.#heldGroupIds,
       heldInOrder: () => this.#heldInOrder,
       endSelecting: () => {
@@ -2665,6 +2665,7 @@ export class TillTableOrderScreen extends LitElement {
     draftArrangementScope: () => this.#draftArrangementScope(),
     draftOf: (store) => this.#draftOf(store),
     draftStore: () => this.#draftStore,
+    heldInOrder: () => this.#heldInOrder,
     onSelectionSent: () => {
       this.#selectionSent = true;
     },

@@ -5,7 +5,7 @@ import { es } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { draftLayout } from "./draft-layout.js";
 import type { Place } from "./draft-place.js";
-import { fireGroupNames, type HeldGroupLabel } from "./fire-group-name.js";
+import { fireGroupNames, joinedGroupNames, type HeldGroupLabel } from "./fire-group-name.js";
 import type { OrderLine } from "./working-order.js";
 
 type Held = HeldGroupLabel & { displayNumber: number };
@@ -41,8 +41,15 @@ function names(lines: OrderLine[], held: Held[] = [], tillCourses = courses) {
     })),
     locale: currentLocale(),
   });
-  return fireGroupNames(groups, lines, held);
+  return fireGroupNames(groups, lines, joinedGroupNames(held, tillCourses));
 }
+
+const heldGroup = (id: string, displayNumber: number, ...courseIds: string[]): Held => ({
+  id,
+  displayNumber,
+  courseIds,
+});
+const join = (groupId: string): Place => ({ kind: "join", groupId });
 
 const fire: Place = { kind: "fire" };
 const later = (slot: number): Place => ({ kind: "new", slot });
@@ -92,8 +99,48 @@ describe("fireGroupNames", () => {
     ]);
   });
 
-  it("keeps a join's label after its course, with the joined group's table, held", () => {
-    const held = [{ id: "g-7", displayNumber: 7, numberPartyLabel: "Table 4" }];
+  it("names a joined group by its courses in course order, as its sent heading does", () => {
+    const held = [heldGroup("g-7", 7, "desserts", "starters")];
+    expect(names([line("mains", join("g-7"))], held)).toEqual([
+      { name: "Mains · Joins Starters, Desserts", mark: "held", markLabel: "held · fire later" },
+    ]);
+  });
+
+  it.each([
+    { dishes: ["mains"], joined: ["mains"], name: "Mains" },
+    { dishes: ["mains", "starters"], joined: ["mains", "starters"], name: "Starters + Mains" },
+    { dishes: ["mains"], joined: ["mains", "desserts"], name: "Mains · Joins Mains, Desserts" },
+    { dishes: ["mains", "starters"], joined: ["mains"], name: "Starters + Mains · Joins Mains" },
+  ])("$dishes joining $joined reads $name", ({ dishes, joined, name }) => {
+    const lines = dishes.map((course) => line(course, join("g-7")));
+    expect(names(lines, [heldGroup("g-7", 7, ...joined)])[0]!.name).toBe(name);
+  });
+
+  it("numbers held groups of the same courses by their place in firing order", () => {
+    const held = [heldGroup("a", 4, "mains"), heldGroup("b", 5), heldGroup("c", 6, "mains")];
+    expect(names([line("starters", join("c"))], held)[0]!.name).toBe("Starters · Joins Mains · 2");
+    expect(names([line("mains", join("c"))], held)[0]!.name).toBe("Mains · 2");
+    expect([...joinedGroupNames(held, courses)].map(([id, { name }]) => [id, name])).toEqual([
+      ["a", "Joins Mains · 1"],
+      ["b", "Joins Group 5"],
+      ["c", "Joins Mains · 2"],
+    ]);
+  });
+
+  it("leaves out a course it does not know, and keeps the number when it knows none", () => {
+    const dish = [line("mains", join("g-7"))];
+    expect(names(dish, [heldGroup("g-7", 7, "gone", "desserts")])[0]!.name).toBe(
+      "Mains · Joins Desserts",
+    );
+    expect(names(dish, [heldGroup("g-7", 7, "gone")])[0]!.name).toBe("Mains · Joins Group 7");
+  });
+
+  it("keeps a join to a group no longer held on the number its place knows", () => {
+    expect(names([line("mains", join("gone"))])[0]!.name).toBe("Mains · Joins Group ?");
+  });
+
+  it("keeps a joined group of no course on its number, with its table, held", () => {
+    const held = [{ ...heldGroup("g-7", 7), numberPartyLabel: "Table 4" }];
     expect(names([line("mains", { kind: "join", groupId: "g-7" })], held)).toEqual([
       { name: "Mains · Joins Group 7 · Table 4", mark: "held", markLabel: "held · fire later" },
     ]);
@@ -111,5 +158,10 @@ describe("fireGroupNames", () => {
       { name: es["table.course_none"], mark: "held", markLabel: es["table.group_held_later"] },
     ]);
     expect(es["table.group_sends_now"]).toBe("sale ya");
+    const joining = [line("mains", join("g-7"))];
+    expect(names(joining, [heldGroup("g-7", 7, "starters")], spanish)[0]!.name).toBe(
+      `Principales · ${es["table.draft_joins_courses"].replace("{courses}", "Entrantes")}`,
+    );
+    expect(names(joining, [heldGroup("g-7", 7, "mains")], spanish)[0]!.name).toBe("Principales");
   });
 });

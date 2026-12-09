@@ -1,5 +1,6 @@
-import { t } from "../i18n/t.js";
-import { groupNumberText } from "../widgets/group-name.js";
+import type { TillCourse } from "../api/device-session-api.js";
+import { fill, t } from "../i18n/t.js";
+import { courseNamesText, groupNumberText } from "../widgets/group-name.js";
 import type { LayoutGroup } from "./draft-layout.js";
 import { newOrderItems } from "./new-order-count.js";
 import type { OrderLine } from "./working-order.js";
@@ -8,6 +9,16 @@ export interface HeldGroupLabel {
   id: string;
   displayNumber: number | null;
   numberPartyLabel?: string;
+  courseIds: readonly string[];
+}
+
+export interface JoinedGroupName {
+  /** "Joins Mains". */
+  name: string;
+  /** Its known courses' names, none when `name` gives its number instead. */
+  courses: readonly string[];
+  /** " · 2" after the courses of the second of several groups they would not tell apart. */
+  place: string;
 }
 
 export interface FireGroupName {
@@ -32,19 +43,57 @@ function coursesName(group: LayoutGroup, lines: readonly OrderLine[]): string {
     .join(" + ");
 }
 
-/** Each draft group's heading and pill, given the bill's draft groups in firing order. */
+/** What joining each held group, given in firing order, is called, by group id: its courses, in
+ * course order as its sent heading lists them, or its number when none of them is known. */
+export function joinedGroupNames(
+  held: readonly HeldGroupLabel[],
+  courses: readonly TillCourse[],
+): Map<string, JoinedGroupName> {
+  const named = held.map((group) => {
+    const known = group.courseIds
+      .flatMap((id) => courses.find((course) => course.id === id) ?? [])
+      .sort((a, b) => a.displayOrder - b.displayOrder)
+      .map((course) => course.name);
+    return { group, known, text: courseNamesText(known) };
+  });
+  return new Map(
+    named.map(({ group, known, text }) => {
+      const alike = named.filter((other) => other.text === text);
+      const place =
+        alike.length === 1 ? "" : ` · ${alike.findIndex((other) => other.group === group) + 1}`;
+      return [
+        group.id,
+        known.length === 0
+          ? { name: joinsNumber(groupNumberText(group)), courses: [], place: "" }
+          : {
+              name: fill(t("table.draft_joins_courses"), { courses: text + place }),
+              courses: known,
+              place,
+            },
+      ];
+    }),
+  );
+}
+
+const joinsNumber = (n: string) => fill(t("table.draft_joins_group"), { n });
+
+/** Each draft group's heading and pill, given the bill's draft groups in firing order and
+ * {@link joinedGroupNames}. Dishes of just the courses they join name them once. */
 export function fireGroupNames(
   groups: readonly LayoutGroup[],
   lines: readonly OrderLine[],
-  held: readonly HeldGroupLabel[],
+  joined: ReadonlyMap<string, JoinedGroupName>,
 ): FireGroupName[] {
   const bases = groups.map((group) => {
     const course = coursesName(group, lines);
     if (group.kind !== "join") return course;
-    const target = held.find((each) => each.id === group.groupId);
-    const number =
-      target === undefined ? String(group.displayNumber ?? "?") : groupNumberText(target);
-    return `${course} · ${t("table.draft_joins_group").replace("{n}", () => number)}`;
+    const target = joined.get(group.groupId!);
+    if (target === undefined)
+      return `${course} · ${joinsNumber(String(group.displayNumber ?? "?"))}`;
+    const same =
+      group.sections.length === target.courses.length &&
+      group.sections.every(({ course: own }) => own && target.courses.includes(own.name));
+    return same ? course + target.place : `${course} · ${target.name}`;
   });
   const totals = new Map<string, number>();
   for (const base of bases) totals.set(base, (totals.get(base) ?? 0) + 1);
