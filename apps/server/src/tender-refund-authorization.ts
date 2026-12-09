@@ -1,6 +1,5 @@
 import { and, eq, isNull, or } from "drizzle-orm";
 import {
-  billPayments,
   devices,
   deviceProfiles,
   tenders,
@@ -36,34 +35,25 @@ import {
 } from "./refund-permission.js";
 import { matchTenderRefundCapture } from "./tender-refund-capture.js";
 import { assertStillSignedIn, canonicaliseUuid } from "./till-session.js";
-import { receivedOnEarlierDay } from "./trading-day.js";
+import { anyReceivedOnEarlierDay } from "./trading-day.js";
 import { assertSubjectZones } from "./zone-access.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import type { TenderRefundRequest } from "./tender-refund-types.js";
 import "./errors.js";
 
-/** The tender's kind and when its money was received: its bill payment's `received_at`, or for a
- * tender with no bill payment its own `settled_at`. */
-async function refundTender(
+/** The sale's tender `tenderId` names, with its kind. */
+async function tenderToRefund(
   tx: Transaction,
   saleId: string,
   tenderId: string,
-): Promise<{ kind: TenderKind; receivedAt: string } | undefined> {
+): Promise<{ kind: TenderKind; id: string } | undefined> {
   const id = canonicaliseUuid(tenderId);
   if (id === null) return undefined;
   const originals = await tx.select().from(tenders).where(eq(tenders.saleId, saleId));
   const tender = originals.find((row) => row.id === id);
   if (tender === undefined) return undefined;
   const kind = await refundTenderKind(tx, saleId, tender, originals);
-  if (kind === undefined) return undefined;
-  const [payment] =
-    tender.billPaymentId === null
-      ? []
-      : await tx
-          .select({ receivedAt: billPayments.receivedAt })
-          .from(billPayments)
-          .where(eq(billPayments.id, tender.billPaymentId));
-  return { kind, receivedAt: payment?.receivedAt ?? tender.settledAt };
+  return kind === undefined ? undefined : { kind, id };
 }
 
 async function refundTenderKind(
@@ -149,14 +139,14 @@ export async function withRefundPinCheck<T>(
 /** The one refund rule's facts for refunding `tender` to where it was paid. */
 async function tenderRefundOf(
   tx: Transaction,
-  { kind, receivedAt }: { kind: TenderKind; receivedAt: string },
+  { kind, id }: { kind: TenderKind; id: string },
   now: Date,
 ): Promise<RefundOf> {
   return {
     payout: kind === "cash" ? "cash" : "card",
     paidBy: kind === "cash" ? "cash" : "card",
     manual: kind === "hand-keyed-card",
-    receivedOnEarlierDay: await receivedOnEarlierDay(tx, receivedAt, now),
+    receivedOnEarlierDay: await anyReceivedOnEarlierDay(tx, [id], now),
   };
 }
 
@@ -176,7 +166,7 @@ export async function withTenderRefundAuthorization<T>(
   ) => Promise<T>,
 ): Promise<T> {
   const needed = async () => {
-    const tender = await refundTender(db, saleId, request.tenderId);
+    const tender = await tenderToRefund(db, saleId, request.tenderId);
     return tender && refundPermission(await tenderRefundOf(db, tender, clock.now().instant));
   };
   return withRefundPinCheck(db, operator, request.override, needed, (checked) =>
@@ -190,7 +180,7 @@ export async function withTenderRefundAuthorization<T>(
         },
         saleId,
       );
-      const tender = await refundTender(tx, saleId, request.tenderId);
+      const tender = await tenderToRefund(tx, saleId, request.tenderId);
       if (tender === undefined)
         throw new AppError("tender.refund_unavailable", { tenderId: request.tenderId });
       const { kind } = tender;
