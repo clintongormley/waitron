@@ -456,6 +456,41 @@ describe("Change", () => {
     expect(field.value).toBe("print:Kitchen");
   });
 
+  it("shows Email without scrolling at 1024 by 768 when five printers sit under the two headings", async () => {
+    const [width, height] = [innerWidth, innerHeight];
+    await page.viewport(1024, 768);
+    const printer = (name: string, kind: "a4" | "receipt") => ({ id: name, name, kind });
+    const { el } = await mount(
+      answering({
+        default: { medium: "a4", printerId: "Office", printerName: "Office" },
+        printers: [
+          printer("Office", "a4"),
+          printer("Upstairs office", "a4"),
+          printer("Bar", "receipt"),
+          printer("Downstairs terrace receipt printer", "receipt"),
+          printer("Kitchen", "receipt"),
+        ],
+        emailAvailable: true,
+        emailNeedsReceiptContact: false,
+      }),
+    );
+    try {
+      await openSheet(el);
+      const field = inSheet<WtCombobox>(el, "wt-combobox[name=delivery]")!;
+      await shownGroups(field);
+      const list = field.shadowRoot!.querySelector<HTMLElement>(".list")!;
+      const rows = [...list.querySelectorAll("[role=option]")];
+      expect(rows.map((row) => row.textContent!.trim()).at(-1)).toBe("Email");
+      // As for any six-choice list, the last row may sit under the list's top padding.
+      const bottom =
+        list.getBoundingClientRect().bottom + parseFloat(getComputedStyle(list).paddingTop);
+      expect(list.scrollTop).toBe(0);
+      expect(rows.at(-1)!.getBoundingClientRect().bottom).toBeLessThanOrEqual(bottom + 0.5);
+    } finally {
+      await page.viewport(width, height);
+    }
+  });
+
   it("opens on email, with no address, when no printer is offered", async () => {
     const { el } = await mount(
       answering({

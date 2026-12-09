@@ -2171,6 +2171,52 @@ test("each row is the dropdown row height tall, and a hovered row paints the pag
   expect(getComputedStyle(rows[2]!).backgroundColor).toBe("rgb(4, 5, 6)");
 });
 
+/** `count` choices; with `groups`, the first half under "A4 printers" and the rest under
+ * "Receipt printers", as the till's invoice delivery list draws them. */
+function printers(count: number, groups: boolean): ComboboxOption[] {
+  return Array.from({ length: count }, (_, index) => ({
+    value: String(index),
+    label: `Printer ${index}`,
+    ...(groups ? { group: index < count / 2 ? "A4 printers" : "Receipt printers" } : {}),
+  }));
+}
+
+async function openList(options: ComboboxOption[]) {
+  const el = await mountWith('<wt-combobox label="Deliver to"></wt-combobox>', options);
+  await userEvent.click(fieldParts(el).trigger);
+  const list = el.shadowRoot!.querySelector<HTMLElement>(".list")!;
+  const row = optionRows(el)[0]!.getBoundingClientRect().height;
+  return { el, list, row };
+}
+
+// The six-row cap leaves out the list's own padding, so even a plain list of six choices tucks its
+// last row under the bottom edge by the top padding; a grouped list may do no more than that.
+test("a list with two group headings and six choices shows every choice as a plain list of six does, unscrolled", async () => {
+  const { el, list } = await openList(printers(6, true));
+  expect(el.shadowRoot!.querySelectorAll(".group-heading")).toHaveLength(2);
+  const bottom =
+    list.getBoundingClientRect().bottom + parseFloat(getComputedStyle(list).paddingTop);
+  expect(list.scrollTop).toBe(0);
+  for (const row of optionRows(el)) {
+    expect(row.getBoundingClientRect().bottom).toBeLessThanOrEqual(bottom + 0.5);
+  }
+});
+
+test("a plain list of seven choices is cut to six rows' height and scrolls", async () => {
+  const { list, row } = await openList(printers(7, false));
+  expect(list.getBoundingClientRect().height).toBeCloseTo(row * 6, 0);
+  expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+});
+
+test("a grouped list of eight choices grows only by its headings among the first six, and scrolls", async () => {
+  const { el, list, row } = await openList(printers(8, true));
+  const headings = [...el.shadowRoot!.querySelectorAll(".group-heading")].map(
+    (heading) => heading.getBoundingClientRect().height,
+  );
+  expect(list.getBoundingClientRect().height).toBeCloseTo(row * 6 + headings[0]! + headings[1]!, 0);
+  expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+});
+
 test("the chosen row's label is bold with a tick at its trailing end, and no other row has either", async () => {
   const el = await mountWith('<wt-combobox label="Dietary tags" value="vegan"></wt-combobox>');
   host.style.setProperty("--wt-font-weight-bold", "800");
