@@ -27,6 +27,7 @@ import { holdDiscount } from "./testing/bill-discounts.js";
 import { inTx, partyRevisionOf, seatedWith, send } from "./testing/bill-venue.js";
 import { correctCustomer } from "./testing/customer-fix.js";
 import { RECIPIENT, deferredCloseVenue } from "./testing/deferred-close-fixture.js";
+import { filedInvoiceTypesOf } from "./testing/fiscal-fixtures.js";
 import { payPart } from "./testing/full-invoice-give-back.js";
 import { printOrderForTest } from "./testing/issue-order.js";
 import { placeOrder, setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
@@ -303,12 +304,7 @@ describe("GET /api/bills/:id's close facts on a placed Counter bill not yet invo
       invoiceNumber: first.json.invoiceNumber,
       total: "18.00",
     });
-    expect(
-      t.venue.db.all(
-        sql`select r.tipo_factura from verifactu_records r join sales s on s.id = r.sale_id
-            where s.working_order_id = ${billId}`,
-      ),
-    ).toEqual([{ tipo_factura: "F1" }]);
+    expect(filedInvoiceTypesOf(t.venue.db, billId)).toEqual(["F1"]);
     expect(
       t.venue.db.all(
         sql`select t.method, t.amount from tenders t join sales s on s.id = t.sale_id

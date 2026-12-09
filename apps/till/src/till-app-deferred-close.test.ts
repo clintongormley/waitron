@@ -1162,7 +1162,7 @@ it("closes a Counter bill set for a full invoice, sending the invoice to its rec
 });
 
 it.each([
-  ["Email", { medium: "email", recipient: "cliente@example.com" }],
+  ["Email", { medium: "email", recipient: "customer@example.com" }],
   ["A4", { medium: "a4", pagePrinterId: "a4-1" }],
 ] as const)(
   "closes a Counter bill set for a full invoice sent by %s, sending that delivery",
