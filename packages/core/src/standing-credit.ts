@@ -22,9 +22,8 @@ export interface StandingCredit {
  * stored figures and every corrective's change (`correctivesOf`), per rate in whole cents, and its
  * lines, a line taking an advance off or one refunds took to nothing left out
  * (`receiptStandingAndLines` without `keepGivenBack`, and without `keepDeductions` unless
- * `options` asks for it, as only a move to another customer does). Refused as that read
- * refuses, and
- * as `latestVersionFigures` refuses the history. `known`, when given, stands for what `readStored`
+ * `options` asks for it, as only `recordCustomerReissue` and `previewCustomerReissue` do). Refused
+ * as that read refuses, and as `latestVersionFigures` refuses the history. `known`, when given, stands for what `readStored`
  * and `latestVersionOf` would read of `targetId` in this transaction.
  */
 export async function standingCredit(

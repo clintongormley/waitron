@@ -210,8 +210,7 @@ async function admitCustomerReissue(
   const moving = await moneyMoving(tx, either, originalId);
   if (moving !== null) throw refusal(saleId, moving);
 
-  // P16: an advance made as a receipt, never made a full invoice, is taken off the new invoice
-  // again; one naming a customer would put customer A's advance on customer B's invoice (P17).
+  // Admitted only where every advance taken off is a receipt never made a full invoice (P16, P17).
   const [invoicedAdvance] = await tx
     .select({ id: saleLines.id })
     .from(saleLines)
