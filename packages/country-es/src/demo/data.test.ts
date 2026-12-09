@@ -96,6 +96,21 @@ describe("pack-owned Spanish demo", () => {
     ]);
   });
 
+  it.each([
+    ["en", "Dining", "Terrace", "Bar"],
+    ["es", "Comedor", "Terraza", "Barra"],
+    ["ca", "Menjador", "Terrassa", "Barra"],
+    ["ca-ES-valencia", "Menjador", "Terrassa", "Barra"],
+    ["gl", "Comedor", "Terraza", "Barra"],
+  ] as const)("names every table after its zone in %s", (language, dining, terrace, bar) => {
+    const tables = CASA_DELGADO_ES.floor.tables;
+    const names = (zoneKey: string) =>
+      tables.filter((table) => table.zoneKey === zoneKey).map((table) => table.label[language]);
+    expect(names("dining")).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map((n) => `${dining} ${n}`));
+    expect(names("terrace")).toEqual([1, 2, 3, 4, 5].map((n) => `${terrace} ${n}`));
+    expect(names("bar")).toEqual([1, 2, 3].map((n) => `${bar} ${n}`));
+  });
+
   it("resolves every product picture from a registered dataset root", async () => {
     const { CASA_DELGADO_ES: set, DEMO_MEDIA_ROOTS } = await demo();
     const url = DEMO_MEDIA_ROOTS[set.mediaDataSet];
@@ -162,6 +177,7 @@ it("provides English and Spanish for every authored staff and kitchen field", ()
     ["upstairs bar zone", set.floor.upstairsBarZone],
     ["deli counter zone", set.floor.deliCounterZone],
     ...set.floor.zones.map((zone) => [zone.key, zone.name] as const),
+    ...set.floor.tables.map((table) => ["table", table.label] as const),
   ];
   for (const [id, menu] of Object.entries({
     restaurant: set.menus.restaurant,

@@ -256,7 +256,15 @@ export function renderCaption({
       ? Math.max(outlineInset, Math.min(metrics.cueInset, (width - metrics.minCueSpace) / 2))
       : outlineInset;
   const cueWidth = width - 2 * (cueInset + fillInset);
-  const nameSpace = cue === null ? space : full ? jobSpace : showCompact ? compactSpace : cueWidth;
+  // A full name is chosen only with at least an inset clear each side of it.
+  const nameSpace =
+    cue === null
+      ? longWidth - 2 * Math.max(inset, outlineInset + fillInset)
+      : full
+        ? jobSpace
+        : showCompact
+          ? compactSpace
+          : width - 2 * Math.max(inset, cueInset + fillInset);
   const fullWidth = shortLabel === undefined ? 0 : (metrics?.widthOf(label) ?? 0);
   const name =
     shortLabel !== undefined &&

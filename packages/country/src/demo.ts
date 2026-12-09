@@ -194,7 +194,7 @@ export interface CountryDemoZone {
   readonly displayOrder: number;
 }
 export interface CountryDemoRawTable {
-  readonly label: string;
+  readonly label: DemoPlainText;
   readonly zoneKey: string;
   readonly capacity: number;
   readonly posX: number;

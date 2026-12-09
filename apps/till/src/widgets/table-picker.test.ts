@@ -182,7 +182,7 @@ describe("tablePicker's counter row", () => {
 });
 
 describe("pickableTables", () => {
-  it("leaves out a free table in a zone that seats no guests and sorts by shown name", () => {
+  it("leaves out a free table in a zone that seats no guests", () => {
     const bar = zone("bar", { serviceMode: "prepay" });
     const picked = pickableTables(
       [
@@ -194,6 +194,22 @@ describe("pickableTables", () => {
       [zone("z1"), bar],
     );
 
-    expect(picked.map((table) => table.id)).toEqual(["b2", "t2", "t10"]);
+    expect(picked.map((table) => table.id)).toEqual(["t2", "t10", "b2"]);
+  });
+
+  it("lists the rooms in the floor's order, each room's tables in number order, a roomless table last", () => {
+    const picked = pickableTables(
+      [
+        tableRow("b1", "Bar 1", { zoneId: "bar" }),
+        tableRow("x1", "Annex 1", { zoneId: "gone" }),
+        tableRow("d10", "Dining 10", { zoneId: "dining" }),
+        tableRow("t1", "Terrace 1", { zoneId: "terrace" }),
+        tableRow("d2", "Dining 2", { zoneId: "dining" }),
+        tableRow("b2", "Bar 2", { zoneId: "bar" }),
+      ],
+      [zone("dining"), zone("terrace"), zone("bar")],
+    );
+
+    expect(picked.map((table) => table.id)).toEqual(["d2", "d10", "t1", "b1", "b2", "x1"]);
   });
 });

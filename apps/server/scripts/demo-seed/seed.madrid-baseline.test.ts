@@ -3378,9 +3378,16 @@ for (const locale of ["en", "es"] as const) {
         });
         beforeOffers.tables.floor_zones!.rows = byName(zones);
         const moved = new Map<unknown, string>();
+        const [diningWord, terraceWord, barWord] =
+          locale === "en" ? ["Dining", "Terrace", "Bar"] : ["Comedor", "Terraza", "Barra"];
+        const namedTable = (label: string) => {
+          const [, zone, number] = /^([TB]?)(\d)$/.exec(label)!;
+          const word = zone === "T" ? terraceWord : zone === "B" ? barWord : diningWord;
+          return { label: `${word} ${number}`, short_name: `${word[0]}${number}` };
+        };
         const movedSeats: Record<string, { x: number; y: number }> = {
-          B2: { x: 22, y: 59 },
-          B3: { x: 19, y: 65 },
+          [`${barWord} 2`]: { x: 22, y: 59 },
+          [`${barWord} 3`]: { x: 19, y: 65 },
         };
         for (const [name, columns] of [
           ["floor_plan_tables", ["zone_id", "label"]],
@@ -3393,6 +3400,15 @@ for (const locale of ["en", "es"] as const) {
           const replaced = Object.entries(table.rows).map(([id, row]) => {
             const update = { ...row };
             if (row.zone_id === counterId) update.zone_id = seatingId;
+            if (
+              name === "floor_plan_tables" ||
+              name === "dining_tables" ||
+              name === "floor_reset_tables"
+            ) {
+              Object.assign(update, namedTable(String(row.label)));
+            }
+            if (name === "dining_tables")
+              update.short_name_key = String(update.short_name).toLowerCase();
             for (const column of ["plan_table_id", "plan_id", "table_id"]) {
               const reference = moved.get(row[column]);
               if (reference !== undefined) update[column] = reference;
@@ -3403,7 +3419,7 @@ for (const locale of ["en", "es"] as const) {
             const label =
               name === "floor_plan_placements"
                 ? beforeOffers.tables.floor_plan_tables!.rows[String(update.plan_table_id)]?.label
-                : row.label;
+                : update.label;
             const seat = movedSeats[String(label)];
             if (seat !== undefined) {
               if (name === "dining_tables") {
