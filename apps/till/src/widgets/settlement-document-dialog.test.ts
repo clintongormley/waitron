@@ -2177,3 +2177,29 @@ describe("Print payment slip", () => {
     },
   );
 });
+
+it.each(["Counter Paid", "Items Paid at a table"] as const)(
+  "sideways, %s draws the still-owed rows inside the side margins the paid dishes' card keeps in its column",
+  async (kind) => {
+    const { el } =
+      kind === "Counter Paid"
+        ? (await pageInPhoneFont("en"),
+          await mountCounterPaid("full screen", "card", "slip offered", 1))
+        : await mountItemsPaidSideways("en", "offered", {});
+    const screen = el.shadowRoot!.querySelector("till-paid-screen")!.shadowRoot!;
+    const result = screen.querySelector(".result")!.getBoundingClientRect();
+    const body = screen
+      .querySelector("wt-full-screen-panel")!
+      .shadowRoot!.querySelector('[part="body"]')!
+      .getBoundingClientRect();
+    const card = el.shadowRoot!.querySelector(".items-paid-card")!.getBoundingClientRect();
+    const row = el
+      .shadowRoot!.querySelector(".items-paid-remaining wt-dish-pick-row")!
+      .shadowRoot!.querySelector('[part~="row"]')!
+      .getBoundingClientRect();
+    expect({ start: row.left - result.left, end: result.right - row.right }).toEqual({
+      start: card.left - result.right,
+      end: body.right - card.right,
+    });
+  },
+);
