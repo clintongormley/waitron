@@ -13,36 +13,24 @@ export const floorMapStyles = css`
     flex-direction: row;
   }
 
-  /* The map fills both rows. A notice over it takes the first, which pushes the Key below it. */
   .map-card {
-    display: grid;
+    position: relative;
+    display: flex;
     flex: 1;
-    grid-template: auto 1fr / minmax(0, 1fr);
     min-inline-size: 0;
   }
 
-  .map-card > * {
-    grid-column: 1;
-  }
-
-  .map-card > wt-floor-map {
-    grid-row: 1 / -1;
-  }
-
   .map-card > till-floor-key {
+    position: absolute;
     z-index: 1;
-    grid-row: 2;
-    place-self: start end;
+    inset-block-start: 0;
+    inset-inline-end: 0;
     margin: var(--wt-space-1);
   }
 
-  .map-card > :is(.first-read-notice, [data-floor-refusal]) {
-    position: relative;
-    grid-row: 1;
-  }
-
   .map-card > [data-floor-refusal] {
-    margin: 1px 1px 0;
+    inset-block-start: 1px;
+    inset-inline: 1px;
     border-start-start-radius: calc(var(--floor-map-radius) - 1px);
     border-start-end-radius: calc(var(--floor-map-radius) - 1px);
   }

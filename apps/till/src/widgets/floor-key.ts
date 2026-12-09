@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
-import { customElement, query, state } from "lit/decorators.js";
+import { customElement, property, query, state } from "lit/decorators.js";
 import {
   baseStyles,
   floorMapFillStyles,
@@ -27,6 +27,10 @@ export class TillFloorKey extends LitElement {
     css`
       :host {
         display: block;
+      }
+
+      :host([covered]) {
+        visibility: hidden;
       }
 
       .tap {
@@ -114,6 +118,9 @@ export class TillFloorKey extends LitElement {
     `,
   ];
 
+  /** Set while a notice is over the map: hides the button and closes its sheet. The button keeps its
+   * size, so the map keeps the space it made for it and no table moves. */
+  @property({ type: Boolean, reflect: true }) covered = false;
   @state() private open = false;
   /** Whether the sheet is a wide panel, which keeps clear of the Key button beside it. */
   @state() private wide = false;
@@ -147,6 +154,10 @@ export class TillFloorKey extends LitElement {
     window.removeEventListener("resize", this.#measure);
     this.open = false;
   };
+
+  override willUpdate(): void {
+    if (this.covered && this.open) this.#close();
+  }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();

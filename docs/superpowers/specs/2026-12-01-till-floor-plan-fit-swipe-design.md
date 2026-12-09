@@ -219,7 +219,8 @@ marks?"):
 "Or dishes to deliver" below it; "Wants to pay"; and "Collect ready dishes". "Needs you" stays as drawn;
 its second line also names taking the order. Overdue also shows the map's outer pulsing ring. The dashed
 edge reads "Needs clearing or moving". On All zones the
-Key has its own row above the room cards.
+Key has its own row above the room cards. A room's map hides the Key while "Can't reach the box" or a
+booking refusal is over it.
 
 ### 10. The table sheet, aligned (owner)
 

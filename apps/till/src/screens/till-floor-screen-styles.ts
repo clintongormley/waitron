@@ -48,8 +48,16 @@ export const tillFloorScreenStyles = css`
   }
 
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+    .map-card:has(> .first-read-notice) {
+      flex-direction: column;
+    }
+
+    .map-card > .first-read-notice {
+      position: relative;
+      order: -1;
+    }
+
     .map-card:has(> .first-read-notice) > wt-floor-map {
-      grid-row: 2;
       min-block-size: 0;
     }
   }

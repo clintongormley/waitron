@@ -893,8 +893,10 @@ place, and fits again when that size changes; a zoomed or moved view stays where
 zoomed `compact` map, a room too wide to pan clear beside the element can be panned down below it. A map with
 no room clear of the corner keeps its usual fit.
 
-`till-floor-key` (`apps/till/src/widgets/floor-key.ts`) belongs to the till. It takes no inputs and
-keeps its own open state: put one where a floor map shows and it draws the button and its sheet. Its
+`till-floor-key` (`apps/till/src/widgets/floor-key.ts`) belongs to the till. It keeps
+its own open state: put one where a floor map shows and it draws the button and its sheet. Set
+`covered` while a notice is over the map: the button is hidden, an open sheet closes, and the button
+keeps its size, so a map that has it as `corner` moves no table. Its
 `tap` part is the 44 px area around the 36 px button; a page that lines the button up with something
 else adjusts that part, as All zones does. A new map fill, outline or state needs a row in
 `apps/till/src/state/floor-key.ts`, which `floor-key.test.ts` beside it checks.

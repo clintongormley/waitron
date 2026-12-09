@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
+import { dialogOpenUnder } from "../widgets/track-dialog.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
@@ -79,6 +80,21 @@ async function mount(props: Partial<TillFloorScreen>) {
   return el;
 }
 
+/** A full room: `columns` by `rows` square tables. */
+const grid = (columns: number, rows: number) =>
+  Array.from({ length: columns * rows }, (_, i) =>
+    table(`r${i}`, "z1", 0, true, {
+      x: (i % columns) * 10,
+      y: Math.floor(i / columns) * 10,
+      width: 8,
+      height: 8,
+      shape: "rect",
+      rotation: 0,
+    }),
+  );
+const drawnTables = (el: TillFloorScreen) => [
+  ...el.shadowRoot!.querySelector("wt-floor-map")!.shadowRoot!.querySelectorAll('[part="table"]'),
+];
 const keys = (el: TillFloorScreen) => [...el.shadowRoot!.querySelectorAll("till-floor-key")];
 const keyButton = (key: Element) => key.shadowRoot!.querySelector("[data-floor-key-button]")!;
 const frames = async () => {
@@ -181,21 +197,12 @@ describe("till-floor-screen: the map's Key", () => {
     "keeps a $columns by $rows room's corner table off the Key at $width px",
     async ({ width, height, columns, rows }) => {
       await pageAt(width, height);
-      const room = Array.from({ length: columns * rows }, (_, i) =>
-        table(`r${i}`, "z1", 0, true, {
-          x: (i % columns) * 10,
-          y: Math.floor(i / columns) * 10,
-          width: 8,
-          height: 8,
-          shape: "rect",
-          rotation: 0,
-        }),
-      );
+      const room = grid(columns, rows);
       const el = await mount({ wideFloor: true, tables: room });
       el.style.height = `${height - 138}px`;
       const map = el.shadowRoot!.querySelector("wt-floor-map")!;
       const button = keyButton(keys(el)[0]!);
-      const drawn = () => [...map.shadowRoot!.querySelectorAll('[part="table"]')];
+      const drawn = () => drawnTables(el);
       await expect.poll(() => drawn().length).toBe(room.length);
       await frames();
       const outer = map.getBoundingClientRect();
@@ -213,48 +220,96 @@ describe("till-floor-screen: the map's Key", () => {
     { width: 844, height: 390, wideFloor: false },
     { width: 1024, height: 768, wideFloor: true },
     { width: 1280, height: 800, wideFloor: true },
-  ])("beside the map's notices at $width x $height", ({ width, height, wideFloor }) => {
-    async function mountSized(props: Partial<TillFloorScreen>) {
+  ])("while a notice is over the map at $width x $height", ({ width, height, wideFloor }) => {
+    const notices = {
+      "the box can't be reached": {
+        shown: { offlineAt: Date.now() },
+        gone: { offlineAt: undefined },
+        part: ".first-read-notice",
+        // A sideways phone draws the map below this notice.
+        movesMap: height < 480,
+      },
+      "a booking refused a move": {
+        shown: {
+          refusal: {
+            booking: "The long table beside the winter garden has a booking at 14:30. ".repeat(4),
+          },
+        },
+        gone: { refusal: null },
+        part: "[data-floor-refusal]",
+        movesMap: false,
+      },
+    };
+    const cases = Object.entries(notices).map(([why, notice]) => ({ why, ...notice }));
+
+    async function mountFull(props: Partial<TillFloorScreen> = {}) {
       await pageAt(width, height);
-      const el = await mount({ wideFloor, ...props });
+      const el = await mount({ wideFloor, tables: grid(4, 4), ...props });
       el.style.height = `${height - (wideFloor ? 138 : 100)}px`;
+      await expect.poll(() => drawnTables(el).length).toBe(16);
       await frames();
       return el;
     }
+    async function change(el: TillFloorScreen, props: object) {
+      Object.assign(el, props);
+      await el.updateComplete;
+      await frames();
+    }
+    const places = (el: TillFloorScreen) =>
+      drawnTables(el).map((each) => each.getBoundingClientRect().toJSON());
+    const keyShown = (el: TillFloorScreen) => {
+      const button = keyButton(keys(el)[0]!);
+      return (
+        button.checkVisibility({ visibilityProperty: true }) && pressedAt(button).includes(button)
+      );
+    };
 
-    it.each(["en", "es-ES"] as const)(
-      "leaves Try again and the Key pressable (%s)",
-      async (lang) => {
-        setLocale(lang);
-        const el = await mountSized({ offlineAt: Date.now() });
-        const notice = el.shadowRoot!.querySelector(".map-card > .first-read-notice")!;
-        const retry = notice.querySelector("[data-floor-retry]")!;
-        const button = keyButton(keys(el)[0]!);
-        expect(overlaps(notice.getBoundingClientRect(), keys(el)[0]!.getBoundingClientRect())).toBe(
-          false,
-        );
-        expect(pressedAt(retry)).toContain(retry);
-        expect(pressedAt(button)).toContain(button);
+    it.each(cases)(
+      "shows no Key while $why, then shows it again, and moves no table",
+      async ({ shown, gone, part, movesMap }) => {
+        const el = await mountFull();
+        const before = places(el);
+        expect(keyShown(el)).toBe(true);
+        await change(el, shown);
+        const notice = el.shadowRoot!.querySelector(`.map-card > ${part}`)!;
+        expect(notice.getBoundingClientRect().height).toBeGreaterThan(0);
+        expect(
+          keyButton(keys(el)[0]!).checkVisibility({ visibilityProperty: true }),
+          "the Key",
+        ).toBe(false);
+        if (!movesMap) expect(places(el)).toEqual(before);
+        await change(el, gone);
+        expect(keyShown(el)).toBe(true);
+        expect(places(el)).toEqual(before);
       },
     );
 
-    it.each([
-      "T1 has a booking at 14:30.",
-      "The long table beside the winter garden has a booking at 14:30. ".repeat(4),
-    ])("keeps the Key off a booking refusal: %s", async (booking) => {
-      const el = await mountSized({});
-      const map = el.shadowRoot!.querySelector("wt-floor-map")!;
-      const before = map.getBoundingClientRect().toJSON();
-      Object.assign(el, { refusal: { booking } });
-      await el.updateComplete;
-      await frames();
-      const refusal = el.shadowRoot!.querySelector(".map-card > [data-floor-refusal]")!;
-      expect(refusal.getBoundingClientRect().height).toBeGreaterThan(0);
-      expect(overlaps(refusal.getBoundingClientRect(), keys(el)[0]!.getBoundingClientRect())).toBe(
-        false,
-      );
-      expect(pressedAt(keyButton(keys(el)[0]!))).toContain(keyButton(keys(el)[0]!));
-      expect(map.getBoundingClientRect().toJSON()).toEqual(before);
+    it.each(cases)("closes the Key's open sheet when $why", async ({ shown, gone }) => {
+      const el = await mountFull();
+      const key = keys(el)[0]!;
+      const sheet = key.shadowRoot!.querySelector("wt-step-sheet")!;
+      await userEvent.click(page.elementLocator(keyButton(key)));
+      await expect.poll(() => dialogOpenUnder(el)).toBe(true);
+      await change(el, shown);
+      expect(dialogOpenUnder(el)).toBe(false);
+      expect(sheet.shadowRoot!.querySelector(":popover-open")).toBeNull();
+      await change(el, gone);
+      expect(keyShown(el)).toBe(true);
+      expect(dialogOpenUnder(el)).toBe(false);
+      await userEvent.click(page.elementLocator(keyButton(keys(el)[0]!)));
+      await expect.poll(() => dialogOpenUnder(el)).toBe(true);
+    });
+
+    it.each(["en", "es-ES"] as const)("leaves Try again pressable (%s)", async (lang) => {
+      setLocale(lang);
+      const el = await mountFull({ offlineAt: Date.now() });
+      const retry = el.shadowRoot!.querySelector(".map-card [data-floor-retry]")!;
+      expect(pressedAt(retry)).toContain(retry);
+    });
+
+    it("keeps the Key while the box can't be reached but no notice shows", async () => {
+      const el = await mountFull({ offlineAt: Date.now(), showOfflineNotice: false });
+      expect(keyShown(el)).toBe(true);
     });
   });
 

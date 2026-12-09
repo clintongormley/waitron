@@ -63,6 +63,7 @@ export function floorMapPanel({
   onDragEnd,
   onBinDrop,
 }: FloorMapPanel): TemplateResult {
+  const overMap = offline ? notice : floorBookingRefusal(refusal);
   return html`
     <div class="map">
       ${transfers}
@@ -86,8 +87,11 @@ export function floorMapPanel({
                 @wt-table-drag-end=${onDragEnd}
                 @wt-table-bin-drop=${onBinDrop}
                 >${canDrag && !offline ? html`<till-drag-bin slot="drag-bin" kind="floor" .label=${t("floor.menu_take_off")}></till-drag-bin>` : nothing}</wt-floor-map
-              ><till-floor-key ${ref(overMapCorner)}></till-floor-key
-              >${offline ? notice : floorBookingRefusal(refusal)}
+              ><till-floor-key
+                ?covered=${overMap !== nothing}
+                ${ref(overMapCorner)}
+              ></till-floor-key
+              >${overMap}
             </div>`
           : nothing
       }
