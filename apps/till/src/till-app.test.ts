@@ -2366,7 +2366,7 @@ describe("till-app", () => {
 
   it("boots a HANDHELD device into the phone shell (stays on lock) and lands on the floor after login", async () => {
     const { el } = await mountApp({
-      getDeviceZones: zonesWithoutNamedStart(),
+      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["z1"])),
       getTill: vi.fn().mockResolvedValue({ ...till, formFactor: phoneFormFactor }),
       getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "d1", formFactor: "pos" }),
       getTablesState: vi.fn().mockResolvedValue([freeTable]),
@@ -17994,7 +17994,7 @@ describe("the device profile decides which screens a device offers", () => {
   });
 
   it("gives Schedule its roster on a handheld with the Schedule switch", async () => {
-    const el = await signIn("handheld", ["show-schedule"], true);
+    const el = await signIn("handheld", ["show-schedule"], true, floorOnly);
     expect(currentApi.listWorkingOrders).not.toHaveBeenCalled();
     emit(shell(el)!, "show-schedule");
     await flush(el);
@@ -26017,10 +26017,18 @@ describe("A767 sign-in and held-order recovery", () => {
     listWorkingOrders.mockResolvedValue([heldRow(id), heldRow("wo-2")]);
     await page.getByRole("button", { name: t("counter.floor_back"), exact: true }).click();
     await flush(el);
-    expect(parkedList(el)!.orders.map((order) => order.id)).toEqual([id, "wo-2"]);
+    const parkedIds = () => {
+      const sections = counterFloor(el)!.querySelector("till-counter-sections")!;
+      return [
+        ...sections.shadowRoot!.querySelectorAll<HTMLSlotElement>(
+          'section[aria-labelledby="parked"] slot',
+        ),
+      ].flatMap((slot) => slot.assignedElements().map((row) => row.slot));
+    };
+    expect(parkedIds()).toEqual([id, "wo-2"]);
     Object.assign(el, { heldOrders: [heldRow(c.store.id), heldRow("wo-2")] });
     await flush(el);
-    expect(parkedList(el)!.orders.map((order) => order.id)).toEqual(["wo-2"]);
+    expect(parkedIds()).toEqual(["wo-2"]);
   });
 
   it("retrieves without discarding edits after sign-in when a declined card already stored the unchanged order", async () => {

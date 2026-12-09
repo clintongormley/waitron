@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
-import { TillHeldOrders } from "./held-orders.js";
-import { TillCounterWaiting } from "./counter-waiting.js";
-import type { HeldOrderSummary, CounterWaitingOrder } from "../api/orders-api.js";
+import "../screens/till-counter-floor.js";
+import type { TillCounterFloor } from "../screens/till-counter-floor.js";
+import type { CounterWaitingOrder } from "../api/orders-api.js";
 
 afterEach(cleanupWidgets);
 const items = [
@@ -18,37 +18,21 @@ const items = [
   { lineId: "plain", name: "Mineral water", quantity: "2.000", note: null, extras: [] },
   { lineId: "blank", name: "Pan", quantity: "1.000", note: "", extras: [] },
 ];
-const held: HeldOrderSummary = {
-  zoneId: null,
-  items,
-  id: "held",
-  orderNumber: 41,
-  label: "Alex Morgan Smith Jones — covered garden terrace dining area",
-  counts: { ordered: 4, unsent: 0, held: 0, waiting: 0, ready: 0 },
-  total: "18.50",
-  outstanding: "18.50",
-  hasPayments: false,
-  partyId: null,
-  billNumber: null,
-  billName: null,
-  openedAt: "2026-10-19T10:00:00.000Z",
-  signals: [],
-};
 const waiting: CounterWaitingOrder = {
   items,
   id: "sent",
   orderNumber: 42,
-  label: "Luis",
-  status: "placed",
+  label: "Alex Morgan Smith Jones — covered garden terrace dining area",
+  status: "settled",
   total: "18.50",
-  counts: { ordered: 1, unsent: 0, held: 0, waiting: 0, ready: 0 },
+  counts: { ordered: 4, unsent: 0, held: 0, waiting: 0, ready: 4 },
   openedAt: "2026-10-19T10:00:00.000Z",
-  settledAt: null,
-  readyAt: null,
+  settledAt: "2026-10-19T10:02:00.000Z",
+  readyAt: "2026-10-19T10:03:00.000Z",
   zoneId: "zone-counter",
   collectedAt: null,
   canHandOver: true,
-  serviceMode: "ticket_then_pay",
+  serviceMode: null,
   movableDishes: [],
 };
 
@@ -60,69 +44,61 @@ describe.each(["en-GB", "es-ES"])("A738 native previews %s", (locale) => {
       setLocale(locale);
       try {
         expect(innerWidth).toBe(width);
-        const parked = await mountWidget<TillHeldOrders>(
-          "till-held-orders",
+        const { el, host } = await mountWidget<TillCounterFloor>(
+          "till-counter-floor",
           {
-            orders: [
-              held,
+            zoneId: "zone-counter",
+            waiting: [
+              waiting,
               {
-                ...held,
+                ...waiting,
                 id: "empty",
                 orderNumber: 43,
                 items: [],
                 label: null,
                 counts: { ordered: 0, unsent: 0, held: 0, waiting: 0, ready: 0 },
-                total: "0.00",
-                outstanding: "0.00",
+                readyAt: null,
+                canHandOver: false,
               },
             ],
           },
           theme,
         );
-        const sent = await mountWidget<TillCounterWaiting>(
-          "till-counter-waiting",
-          { orders: [waiting] },
-          theme,
-        );
-        for (const { el, host } of [parked, sent]) {
-          const summary = el.shadowRoot!.querySelector<HTMLButtonElement>("button.summary")!;
-          await userEvent.click(summary);
-          await el.updateComplete;
-          expect(summary.getAttribute("aria-expanded")).toBe("true");
-          const preview = el.shadowRoot!.querySelector<HTMLElement>(".order-preview")!;
-          expect(preview.checkVisibility()).toBe(true);
-          expect(preview.querySelectorAll(".preview-note")).toHaveLength(1);
-          expect(preview.querySelectorAll("[data-preview-dish]")).toHaveLength(3);
-          expect(preview.querySelectorAll("[data-preview-extra]")).toHaveLength(1);
-          expect(
-            [...preview.querySelectorAll(".preview-quantity")].map((quantity) =>
-              quantity.textContent!.trim(),
-            ),
-          ).toEqual(
-            locale === "es-ES"
-              ? ["0,375 ×", "0,75 ×", "2 ×", "1 ×"]
-              : ["0.375 ×", "0.75 ×", "2 ×", "1 ×"],
-          );
-          const box = summary.getBoundingClientRect();
-          expect(box.height).toBeGreaterThanOrEqual(
-            parseFloat(getComputedStyle(el).getPropertyValue("--wt-tap-min")),
-          );
-          expect(preview.getBoundingClientRect().right).toBeLessThanOrEqual(width);
-          expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
-          await expectNoA11yViolations(host);
-        }
-        const empty =
-          parked.el.shadowRoot!.querySelectorAll<HTMLButtonElement>("button.summary")[1]!;
-        await userEvent.click(empty);
-        await parked.el.updateComplete;
-        expect(empty.getAttribute("aria-expanded")).toBe("true");
+        const row = el.shadowRoot!.querySelector('till-counter-waiting[slot="sent"]')!;
+        const summary = row.shadowRoot!.querySelector<HTMLButtonElement>("button.summary")!;
+        await userEvent.click(summary);
+        expect(summary.getAttribute("aria-expanded")).toBe("true");
+        const preview = row.shadowRoot!.querySelector<HTMLElement>(".order-preview")!;
+        expect(preview.checkVisibility()).toBe(true);
+        expect(preview.querySelectorAll(".preview-note")).toHaveLength(1);
+        expect(preview.querySelectorAll("[data-preview-dish]")).toHaveLength(3);
+        expect(preview.querySelectorAll("[data-preview-extra]")).toHaveLength(1);
         expect(
-          parked.el.shadowRoot!.querySelectorAll(".order-preview")[1]!.textContent!.trim(),
-        ).toBe("");
-        await expectNoA11yViolations(parked.host);
+          [...preview.querySelectorAll(".preview-quantity")].map((quantity) =>
+            quantity.textContent!.trim(),
+          ),
+        ).toEqual(
+          locale === "es-ES"
+            ? ["0,375 ×", "0,75 ×", "2 ×", "1 ×"]
+            : ["0.375 ×", "0.75 ×", "2 ×", "1 ×"],
+        );
+        expect(summary.getBoundingClientRect().height).toBeGreaterThanOrEqual(
+          parseFloat(getComputedStyle(row).getPropertyValue("--wt-tap-min")),
+        );
+        expect(preview.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+        expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+        await expectNoA11yViolations(host);
+
         await page.screenshot({
           path: `__screenshots__/a738-previews/${locale}-${theme}-${width}.png`,
         });
+
+        const empty = el.shadowRoot!.querySelector('till-counter-waiting[slot="empty"]')!;
+        const emptySummary = empty.shadowRoot!.querySelector<HTMLButtonElement>("button.summary")!;
+        await userEvent.click(emptySummary);
+        expect(emptySummary.getAttribute("aria-expanded")).toBe("true");
+        expect(empty.shadowRoot!.querySelector(".order-preview")!.textContent!.trim()).toBe("");
+        await expectNoA11yViolations(host);
       } finally {
         setLocale(before.locale);
         await page.viewport(before.width, before.height);

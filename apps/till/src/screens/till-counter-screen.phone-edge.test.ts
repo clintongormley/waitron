@@ -152,7 +152,7 @@ it.each([390, 700])(
 );
 
 it.each([390, 700])(
-  "keeps the page's padding above the after-sale receipt and the Counter's queue, and both at the window's sides, at %i px",
+  "keeps the after-sale receipt padded and the Counter list flush with the window at %i px",
   async (width) => {
     const { screen, basket } = await counterAt(width);
     const pagePadding = parseFloat(getComputedStyle(document.body).paddingTop);
@@ -178,7 +178,7 @@ it.each([390, 700])(
     await screen.updateComplete;
     await frame();
     const queue = screen.shadowRoot!.querySelector("till-counter-floor")!;
-    expect.soft(queue.getBoundingClientRect().top, "the queue").toBe(pagePadding);
+    expect.soft(queue.getBoundingClientRect().top, "the queue").toBe(0);
     expect.soft(sides(queue), "the queue's sides").toEqual([0, 0]);
   },
 );

@@ -998,7 +998,12 @@ it("keeps the basket and payment controls usable after opening New order with ma
   await counter.updateComplete;
   const floor = counter.shadowRoot!.querySelector("till-counter-floor")!;
   await floor.updateComplete;
-  expect(floor.shadowRoot!.querySelector("till-held-orders")?.orders).toHaveLength(20);
+  const sections = floor.shadowRoot!.querySelector("till-counter-sections")!;
+  await sections.updateComplete;
+  const parked = sections.shadowRoot!.querySelectorAll<HTMLSlotElement>(
+    'section[aria-labelledby="parked"] slot',
+  );
+  expect([...parked].flatMap((slot) => slot.assignedElements())).toHaveLength(20);
   floor.shadowRoot!.querySelector<HTMLElement>(".new-order wt-button")!.click();
   for (let i = 0; i < 25; i++)
     counter.store.addProduct(product(`held-long-${i}`, `Long dish ${i}`, "117.00"), "1");
