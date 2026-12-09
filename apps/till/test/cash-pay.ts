@@ -1,6 +1,8 @@
 import type { LitElement } from "lit";
 import { expect, vi } from "vitest";
 import type { TillApp } from "../src/till-app.js";
+import type { BillRow } from "../src/api/find-bill-types.js";
+import { billOptions, billRow, listPage } from "./find-bill-fixtures.js";
 import type { TillFindBillDialog } from "../src/widgets/find-bill-dialog.js";
 import type { TillPresentedPayDialog } from "../src/widgets/presented-pay-dialog.js";
 import { t } from "../src/i18n/t.js";
@@ -119,4 +121,70 @@ export async function collectFindBillCashExact(form: TillFindBillDialog): Promis
   const pay = await openFoundCash(form);
   await chooseCash(pay, t("bill_pay.cash_exact"));
   await pressCashFoot(pay);
+}
+
+/**
+ * Sends a whole payment of `tender` from the Pay that Find a bill's Pay opens, opening it first
+ * unless it is already open: cash as handed over, a card as Pay's Other card machine sends it.
+ * Returns that Pay.
+ */
+export async function payFound(
+  form: TillFindBillDialog,
+  tender: { method: string; amount: string } & Record<string, unknown>,
+): Promise<TillPresentedPayDialog> {
+  const app = form.getRootNode() as ShadowRoot;
+  const pay = app.querySelector("till-presented-pay-dialog") ?? (await openFoundPay(form));
+  const { method, amount, ...card } = tender;
+  pay.dispatchEvent(
+    new CustomEvent("presented-pay", {
+      detail: method === "cash" ? { method, tendered: amount } : { method: "manual", ...card },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  return pay;
+}
+
+/**
+ * Opens Find a bill (unless it is open) and its window on the table's bill, wo-4, owing €120.00
+ * unless `bill` changes the found row, and pays what it owes in cash from the Pay its Pay button
+ * opens; returns that Pay. `api` is the app's API, given the reads Find a bill makes.
+ */
+export async function payFoundTableBill(el: TillApp, api: object, bill: Partial<BillRow> = {}) {
+  const row = {
+    ...billRow({
+      workingOrderId: "wo-4",
+      partyId: "v1",
+      total: "120.00",
+      stillOwed: "120.00",
+      collectionStatus: "waiting_for_payment",
+      invoiceNumber: "OLD/7",
+      ...bill,
+    }),
+    edit: {
+      billId: "wo-4",
+      editorVersion: 7,
+      editorId: null,
+      editorName: null,
+      draftId: null,
+      draftRevision: null,
+    },
+  };
+  const { emit, flush, shell } = await import("./bill-pay-app.js");
+  Object.assign(api, {
+    findBillOptions: vi.fn().mockResolvedValue(billOptions),
+    listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
+    listBills: vi.fn().mockResolvedValue(listPage([row])),
+    getFindBill: vi.fn().mockResolvedValue(row),
+  });
+  if (el.shadowRoot!.querySelector("till-find-bill-screen") === null) {
+    emit(shell(el), "find-bill");
+    await flush(el);
+  }
+  emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
+  await flush(el);
+  const form = el.shadowRoot!.querySelector<TillFindBillDialog>("till-find-bill-dialog")!;
+  const pay = await payFound(form, { method: "cash", amount: row.stillOwed });
+  await flush(el);
+  return pay;
 }

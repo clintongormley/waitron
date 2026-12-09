@@ -107,6 +107,7 @@ import {
   cashScreen,
   chooseCash,
   collectFindBillCashExact,
+  payFoundTableBill,
   pressCashFoot,
   takeCash,
 } from "../test/cash-pay.js";
@@ -3341,7 +3342,7 @@ describe("an unanswered presented payment on a handheld", () => {
     },
   );
 
-  it("a whole payment from find-bill refused for a share that got no answer names the handheld's Pay, which reopens the share on Check again", async () => {
+  it("a whole payment from Find a bill's Pay refused for a share that got no answer names the handheld's Pay, which reopens the share on Check again", async () => {
     const takeBillPayment = vi.fn().mockRejectedValue(noAnswer());
     const { el } = await mountApp(
       onPhone({
@@ -3362,20 +3363,20 @@ describe("an unanswered presented payment on a handheld", () => {
       .toBe(t("bill_pay.unconfirmed"));
     await closeBillPay(el);
 
-    emit(order, "find-bill-pay", {
-      workingOrderId: "wo-4",
-      tender: { method: "cash", amount: "120.00" },
-      invoiced: true,
-    });
-    await flush(el);
+    const found = await payFoundTableBill(el, api);
 
-    expect((el as unknown as { findBillError?: unknown }).findBillError).toBe(
-      "bill_pay.unconfirmed_elsewhere_handheld",
-    );
+    expect(found.refusal).toEqual({
+      code: "bill_pay.unconfirmed_elsewhere_handheld",
+      text: t("bill_pay.unconfirmed_elsewhere_handheld"),
+    });
     expect(api.collectOrder).not.toHaveBeenCalled();
     expect(api.recordSale).not.toHaveBeenCalled();
-    await showBillFooter(order);
-    await pressPaySheet(el, order);
+    emit(shell(el), "screen-select", { screen: "floor" });
+    await flush(el);
+    emit(floor(el), "open-table", { tableId: "t4", seated: true });
+    await flush(el);
+    await showBillFooter(tableOrder(el));
+    await pressPaySheet(el, tableOrder(el));
     await expect.poll(() => dialog(el)?.confirmationLocked, { timeout: 10_000 }).toBe(true);
     expect(text(inDialog(el, "[data-pay-confirm]"))).toBe(t("bill_pay.recheck"));
   });
@@ -7351,12 +7352,7 @@ describe("the document choice on a handheld", () => {
     );
     await openPhoneTable(el);
 
-    emit(shell(el), "find-bill-pay", {
-      workingOrderId: "wo-4",
-      tender: { method: "cash", amount: "120.00" },
-      invoiced: false,
-    });
-    await flush(el);
+    await payFoundTableBill(el, api, { invoiceNumber: null });
 
     expect(vi.mocked(api.collectOrder)).toHaveBeenCalledOnce();
     await vi.waitFor(() => expect(documentChoice(el)).not.toBeNull());

@@ -81,7 +81,7 @@ import {
   pressPayDish,
   typeCash,
 } from "../test/bill-pay-app.js";
-import { takeCash } from "../test/cash-pay.js";
+import { payFound, payFoundTableBill, takeCash } from "../test/cash-pay.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
@@ -2143,11 +2143,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
       });
       await flush(el);
       const recovery = el.shadowRoot!.querySelector<TillFindBillDialog>("till-find-bill-dialog")!;
-      emit(recovery, "find-bill-pay", {
-        workingOrderId: "wo-4",
-        tender: { method: "card", amount: "120.00", externalRef: "original" },
-        invoiced: true,
-      });
+      await payFound(recovery, { method: "card", amount: "120.00", externalRef: "original" });
       await flush(el);
       const original = structuredClone(send.mock.calls[0]);
       expect(original).toEqual([
@@ -2193,7 +2189,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     expect(el.shadowRoot!.textContent).toContain(t("sale.unconfirmed"));
   });
 
-  it.each(["pay-tab", "find-bill-pay"])(
+  it.each(["pay-tab", "Find a bill's Pay"])(
     "A773 an unknown partial payment blocks a second whole payment through %s",
     async (event) => {
       const takeBillPayment = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
@@ -2206,17 +2202,14 @@ describe("till-app: a bill payment's refusals and retries", () => {
         .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
         .toBe(t("bill_pay.unconfirmed"));
       const original = structuredClone(sent());
-      emit(
-        tableOrder(el),
-        event,
-        event === "pay-tab"
-          ? { method: "cash", amount: "120.00" }
-          : {
-              workingOrderId: "wo-4",
-              tender: { method: "cash", amount: "120.00" },
-              invoiced: true,
-            },
-      );
+      if (event === "pay-tab") emit(tableOrder(el), event, { method: "cash", amount: "120.00" });
+      else {
+        emit(shell(el), "find-bill");
+        await flush(el);
+        await discardUnsavedLeave(el);
+        await flush(el);
+        await payFoundTableBill(el, api);
+      }
       await flush(el);
       expect(api.recordSale).not.toHaveBeenCalled();
       expect(api.collectOrder).not.toHaveBeenCalled();
@@ -3128,7 +3121,7 @@ describe("till-app: a bill payment still out holds the bill (A796 default 7)", (
     expect(sent().at(-1)).toEqual(original);
   });
 
-  it.each(["pay-tab", "find-bill-pay"])(
+  it.each(["pay-tab", "Find a bill's Pay"])(
     "a whole payment through %s is refused while a part payment is out",
     async (event) => {
       const takeBillPayment = vi.fn(() => new Promise<BillPaymentResult>(() => {}));
@@ -3137,17 +3130,10 @@ describe("till-app: a bill payment still out holds the bill (A796 default 7)", (
       await contribute(el);
       await closeBillPay(el);
 
-      emit(
-        tableOrder(el),
-        event,
+      const found =
         event === "pay-tab"
-          ? { method: "cash", amount: "120.00" }
-          : {
-              workingOrderId: "wo-4",
-              tender: { method: "cash", amount: "120.00" },
-              invoiced: true,
-            },
-      );
+          ? (emit(tableOrder(el), event, { method: "cash", amount: "120.00" }), null)
+          : await payFoundTableBill(el, api);
       await flush(el);
 
       expect(api.recordSale).not.toHaveBeenCalled();
@@ -3155,9 +3141,7 @@ describe("till-app: a bill payment still out holds the bill (A796 default 7)", (
       expect(takeBillPayment).toHaveBeenCalledOnce();
       if (event === "pay-tab") expect(el.shadowRoot!.textContent).toContain(t("bill_pay.sending"));
       else
-        expect((el as unknown as { findBillError?: unknown }).findBillError).toBe(
-          "bill_pay.sending",
-        );
+        expect(found!.refusal).toEqual({ code: "bill_pay.sending", text: t("bill_pay.sending") });
     },
   );
 
@@ -3176,7 +3160,7 @@ describe("till-app: a bill payment still out holds the bill (A796 default 7)", (
     expect(el.shadowRoot!.querySelector("till-unpaid-departure-dialog")).toBeNull();
   });
 
-  it.each(["pay-tab", "find-bill-pay"])(
+  it.each(["pay-tab", "Find a bill's Pay"])(
     "a whole payment through %s, refused for a part payment that got no answer after its dialog closed, says to reopen that payment",
     async (event) => {
       const takeBillPayment = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
@@ -3189,17 +3173,10 @@ describe("till-app: a bill payment still out holds the bill (A796 default 7)", (
       await closeBillPay(el);
       expect(dialog(el)).toBeNull();
 
-      emit(
-        tableOrder(el),
-        event,
+      const found =
         event === "pay-tab"
-          ? { method: "cash", amount: "120.00" }
-          : {
-              workingOrderId: "wo-4",
-              tender: { method: "cash", amount: "120.00" },
-              invoiced: true,
-            },
-      );
+          ? (emit(tableOrder(el), event, { method: "cash", amount: "120.00" }), null)
+          : await payFoundTableBill(el, api);
       await flush(el);
 
       expect(api.recordSale).not.toHaveBeenCalled();
@@ -3207,9 +3184,16 @@ describe("till-app: a bill payment still out holds the bill (A796 default 7)", (
       if (event === "pay-tab")
         expect(el.shadowRoot!.textContent).toContain(t("bill_pay.unconfirmed_elsewhere"));
       else
-        expect((el as unknown as { findBillError?: unknown }).findBillError).toBe(
-          "bill_pay.unconfirmed_elsewhere",
-        );
+        expect(found!.refusal).toEqual({
+          code: "bill_pay.unconfirmed_elsewhere",
+          text: t("bill_pay.unconfirmed_elsewhere"),
+        });
+      if (found !== null) {
+        emit(shell(el), "screen-select", { screen: "floor" });
+        await flush(el);
+        emit(floor(el), "open-table", { tableId: "t4", seated: true });
+        await flush(el);
+      }
       await openDialog(el, "items");
       await expect.poll(() => dialog(el)!.confirmationLocked, { timeout: 10_000 }).toBe(true);
       expect(text(inDialog(el, "[data-pay-confirm]"))).toBe(t("bill_pay.recheck"));

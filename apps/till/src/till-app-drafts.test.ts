@@ -1,5 +1,6 @@
 import { waitForTableExit } from "../test/open-test-table.js";
 import { balanceOf, invoiceOf, type as typePay } from "../test/bill-pay-app.js";
+import { payFoundTableBill } from "../test/cash-pay.js";
 import {
   current,
   currentGroup,
@@ -7673,6 +7674,10 @@ describe("A773 Pay saves the bill's New order before payment", () => {
     const pending = saveGate();
     const save = server.saveDraft.getMockImplementation()!;
     const { el } = await mountApp({
+      getTill: vi.fn().mockResolvedValue({
+        ...till(),
+        capabilities: ["print-receipt", "take-cash"] as CapabilityFlag[],
+      }),
       collectOrder: vi.fn().mockRejectedValue(unsent),
       saveDraft: vi.fn(async (...args: Parameters<typeof save>) => {
         await pending.promise;
@@ -7681,12 +7686,7 @@ describe("A773 Pay saves the bill's New order before payment", () => {
     });
     await openTable(el);
     await tap(el, "Beer");
-    emit(shell(el), "find-bill-pay", {
-      workingOrderId: "wo-4",
-      tender: { method: "cash", amount: "3.00" },
-      invoiced: false,
-    });
-    await flush(el);
+    await payFoundTableBill(el, api, { invoiceNumber: null, total: "3.00", stillOwed: "3.00" });
     try {
       expect(api.saveDraft).toHaveBeenCalledOnce();
       expect(api.collectOrder).not.toHaveBeenCalled();

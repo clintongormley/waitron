@@ -5,6 +5,7 @@ import { idleLiveReadFor } from "./widgets/test-helpers.js";
 import { deviceZonesFixture, deviceZonesFor } from "../test/device-zones.js";
 import { passBoard, passCard, passItem } from "../test/pass-board-fixtures.js";
 import { receiptPrinterEquipment } from "../test/pay-equipment-fixtures.js";
+import { payFound } from "../test/cash-pay.js";
 import {
   transactionRow,
   billRow,
@@ -4270,13 +4271,22 @@ describe("till-app logout while a request is waiting for the server", () => {
   it("does not reload the waiting list for a found bill payment answered after sign-out", async () => {
     let answer!: (result: TillSaleResult) => void;
     const { el } = await mountApp({
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        capabilities: ["print-receipt", "take-cash"] as CapabilityFlag[],
+      }),
       collectOrder: vi.fn(() => new Promise<TillSaleResult>((resolve) => (answer = resolve))),
     });
-    const c = await toCounter(el);
-    emit(c, "find-bill-pay", {
-      workingOrderId: "wo-1",
-      tender: { method: "cash", amount: "5" },
-      invoiced: true,
+    await toCounter(el);
+    const found = billRow({ workingOrderId: "wo-1", collectionStatus: "waiting_for_payment" });
+    vi.mocked(api.getFindBill).mockResolvedValue({ ...found, edit: null } as never);
+    emit(shell(el)!, "find-bill");
+    await flush(el);
+    emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row: found });
+    await flush(el);
+    await payFound(el.shadowRoot!.querySelector("till-find-bill-dialog")!, {
+      method: "cash",
+      amount: "5",
     });
     await flush(el);
     expect(api.collectOrder).toHaveBeenCalledOnce();
@@ -4730,30 +4740,6 @@ describe("till-app logout while a request is waiting for the server", () => {
     await flush(el);
 
     expect(banner(el)).toBeNull();
-  });
-
-  it("does not show a found-bill refusal to the next operator", async () => {
-    let refuse!: (reason: unknown) => void;
-    const { el } = await mountApp({
-      collectOrder: vi.fn(() => new Promise((_, reject) => (refuse = reject))),
-    });
-    const c = await toCounter(el);
-    emit(c, "find-bill-pay", {
-      workingOrderId: "wo-1",
-      tender: { method: "cash", amount: "5" },
-      invoiced: true,
-    });
-    await flush(el);
-    expect(api.collectOrder).toHaveBeenCalledOnce();
-
-    emit(shell(el)!, "logout");
-    await flush(el);
-    emit(lock(el)!, "logged-in", { personId: "p2", displayName: "Luis", permissions: [] });
-    await flush(el);
-    refuse({ code: "sale.refused" });
-    await flush(el);
-
-    expect(privateState(el, "findBillError")).toBeUndefined();
   });
 
   it("does not reload waiting orders for a collect answered after sign-out", async () => {

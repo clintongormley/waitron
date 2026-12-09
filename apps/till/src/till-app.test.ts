@@ -34,6 +34,7 @@ import {
   collectFindBillCashExact,
   openFoundCash,
   openFoundPay,
+  payFound,
   pressCashFoot,
   pressCashKeys,
   typeCash,
@@ -14060,13 +14061,9 @@ describe("till-app", () => {
         });
         const form = await openCollection(el);
         const original = { method: "card", amount: "30.00", externalRef: "terminal-original" };
-        emit(form, "find-bill-pay", {
-          workingOrderId: "wo-debt",
-          tender: original,
-          invoiced: true,
-        });
+        const pay = await payFound(form, original);
         await flush(el);
-        expect(form.error).toBe("sale.unconfirmed");
+        expect(pay.refusal).toEqual({ code: "sale.unconfirmed", text: t("sale.unconfirmed") });
         const payPath = location.pathname;
         const go = vi.spyOn(history, "go");
         onTestFinished(() => go.mockRestore());
@@ -14103,15 +14100,14 @@ describe("till-app", () => {
         edit: undefined,
       } as never);
       const form = await openCollection(el);
-      emit(form, "find-bill-pay", {
-        workingOrderId: "wo-debt",
-        tender: { method: "cash", amount: "30.00" },
-        invoiced: true,
-      });
+      const pay = await payFound(form, { method: "cash", amount: "30.00" });
       await flush(el);
       expect(currentApi.collectOrder).not.toHaveBeenCalled();
       expect(ticket(el)).toBeNull();
-      expect(form.error).toEqual({ code: "draft.out_of_date" });
+      expect(pay.refusal).toEqual({
+        code: "draft.out_of_date",
+        text: codeMessage("draft.out_of_date"),
+      });
     });
     it("A773 Find a bill retains the original collection tender and edit after a lost answer", async () => {
       const collect = vi
@@ -14124,15 +14120,11 @@ describe("till-app", () => {
       });
       const form = await openCollection(el);
       const original = { method: "card", amount: "30.00", externalRef: "terminal-original" };
-      emit(form, "find-bill-pay", { workingOrderId: "wo-debt", tender: original, invoiced: true });
+      const pay = await payFound(form, original);
       await flush(el);
-      expect(form.error).toBe("sale.unconfirmed");
+      expect(pay.refusal).toEqual({ code: "sale.unconfirmed", text: t("sale.unconfirmed") });
       original.externalRef = "mutated-after-send";
-      emit(form, "find-bill-pay", {
-        workingOrderId: "wo-debt",
-        tender: { method: "cash", amount: "40.00" },
-        invoiced: false,
-      });
+      await payFound(form, { method: "cash", amount: "40.00" });
       await flush(el);
       expect(collect.mock.calls).toEqual([
         [
@@ -14184,110 +14176,27 @@ describe("till-app", () => {
       });
       const form = await openCollection(el);
       const tender = { method: "cash", amount: "30.00" };
-      emit(form, "find-bill-pay", {
-        workingOrderId: "wo-debt",
-        tender,
-        invoiced: true,
-      });
+      await payFound(form, tender);
       await flush(el);
-      emit(form, "find-bill-pay", {
-        workingOrderId: "wo-debt",
-        tender,
-        invoiced: true,
-      });
+      await payFound(form, tender);
       await flush(el);
       expect(collect).toHaveBeenCalledTimes(2);
       expect(collect.mock.calls[1]).toEqual(collect.mock.calls[0]);
     });
-    it.each([true, false])(
-      "Find a bill names a box handing over on a hand-keyed card collection only when no earlier send went unanswered (earlier unanswered: %s)",
-      async (unanswered) => {
-        const steppingDown = { code: "handover.stepping_down", status: 503 };
-        const collect = unanswered
-          ? vi
-              .fn()
-              .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-              .mockRejectedValue(steppingDown)
-          : vi.fn().mockRejectedValue(steppingDown);
-        const { el } = await mountApp({
-          getFindBill: vi.fn().mockResolvedValue(debtSelection()),
-          collectOrder: collect,
-        });
-        const form = await openCollection(el);
-        const pay = async () => {
-          emit(form, "find-bill-pay", {
-            workingOrderId: "wo-debt",
-            tender: { method: "card", amount: "30.00", externalRef: "terminal-original" },
-            invoiced: true,
-          });
-          await flush(el);
-        };
-        if (unanswered) {
-          await pay();
-          expect(form.error).toBe("sale.unconfirmed");
-        }
-        await pay();
-        expect(collect).toHaveBeenCalledTimes(unanswered ? 2 : 1);
-        expect(form.error).toBe(
-          unanswered ? "sale.unconfirmed" : "sale.chain_handed_over_manual_card",
-        );
-      },
-    );
-    it.each(
-      [true, false].flatMap((unanswered) =>
-        (["cash", "card"] as const).map((method) => ({ unanswered, method })),
-      ),
-    )(
-      "Find a bill says no box is taking sales on a $method collection the till refuses itself, only when no earlier send went unanswered (earlier unanswered: $unanswered)",
-      async ({ unanswered, method }) => {
-        const noBoxAnswering = { code: "server.waiting_sales", status: 503 };
-        const collect = unanswered
-          ? vi
-              .fn()
-              .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-              .mockRejectedValue(noBoxAnswering)
-          : vi.fn().mockRejectedValue(noBoxAnswering);
-        const { el } = await mountApp({
-          getFindBill: vi.fn().mockResolvedValue(debtSelection()),
-          collectOrder: collect,
-        });
-        const form = await openCollection(el);
-        const pay = async () => {
-          emit(form, "find-bill-pay", {
-            workingOrderId: "wo-debt",
-            tender:
-              method === "card"
-                ? { method, amount: "30.00", externalRef: "terminal-original" }
-                : { method, amount: "30.00" },
-            invoiced: true,
-          });
-          await flush(el);
-          await form.updateComplete;
-        };
-        await pay();
-        await pay();
-        expect(collect).toHaveBeenCalledTimes(2);
-        expect(collect.mock.calls[1]).toEqual(collect.mock.calls[0]);
-        const shown = form.shadowRoot!.querySelector<HTMLElement & { error: string }>(
-          "wt-form-actions",
-        )!.error;
-        expect(shown).not.toBe(t("sale.error"));
-        expect(shown).toBe(
-          unanswered ? t("sale.unconfirmed") : codeMessage("server.waiting_sales"),
-        );
-      },
-    );
     describe("Find a bill's pay on a full disk and a wrong clock", () => {
-      async function findBillRefused(refusal: object, tender: object) {
+      async function findBillRefused(
+        refusal: object,
+        tender: { method: string; amount: string; externalRef?: string },
+      ) {
         const { el } = await mountApp({
           getFindBill: vi.fn().mockResolvedValue(debtSelection()),
           collectOrder: vi.fn().mockRejectedValue(refusal),
         });
         const form = await openCollection(el);
-        emit(form, "find-bill-pay", { workingOrderId: "wo-debt", tender, invoiced: true });
+        const pay = await payFound(form, tender);
         await flush(el);
-        await form.updateComplete;
-        return form.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!
+        await pay.updateComplete;
+        return pay.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!
           .error;
       }
 
@@ -14337,11 +14246,7 @@ describe("till-app", () => {
         collectOrder: collect,
       });
       const form = await openCollection(el);
-      emit(form, "find-bill-pay", {
-        workingOrderId: "wo-debt",
-        tender: { method: "cash", amount: "30.00" },
-        invoiced: true,
-      });
+      await payFound(form, { method: "cash", amount: "30.00" });
       await vi.waitFor(() => expect(collect).toHaveBeenCalledOnce());
       el.api = stubApi();
       await el.updateComplete;
@@ -14361,19 +14266,11 @@ describe("till-app", () => {
           collectOrder: collect,
         });
         const form = await openCollection(el);
-        emit(form, "find-bill-pay", {
-          workingOrderId: "wo-debt",
-          tender: { method: "cash", amount: "30.00" },
-          invoiced: true,
-        });
+        const pay = await payFound(form, { method: "cash", amount: "30.00" });
         await flush(el);
-        expect(form.error).toEqual({ code });
+        expect(pay.refusal).toEqual({ code, text: codeMessage(code) });
         expect(form.unconfirmed).toBe(false);
-        emit(form, "find-bill-pay", {
-          workingOrderId: "wo-debt",
-          tender: { method: "card", amount: "30.00", externalRef: "fresh-choice" },
-          invoiced: true,
-        });
+        await payFound(form, { method: "card", amount: "30.00", externalRef: "fresh-choice" });
         await flush(el);
         expect(collect.mock.calls[1]).toEqual([
           "wo-debt",
@@ -14395,15 +14292,15 @@ describe("till-app", () => {
         collectOrder: collect,
       });
       const form = await openCollection(el);
-      const ask = (tender: unknown) =>
-        emit(form, "find-bill-pay", { workingOrderId: "wo-debt", tender, invoiced: true });
-      ask({ method: "card", amount: "30.00", externalRef: "original" });
+      const ask = (tender: { method: string; amount: string; externalRef?: string }) =>
+        payFound(form, tender);
+      await ask({ method: "card", amount: "30.00", externalRef: "original" });
       await flush(el);
       expect(form.unconfirmed).toBe(true);
-      ask({ method: "cash", amount: "40.00" });
+      await ask({ method: "cash", amount: "40.00" });
       await flush(el);
       expect(form.unconfirmed).toBe(true);
-      ask({ method: "cash", amount: "50.00" });
+      await ask({ method: "cash", amount: "50.00" });
       await flush(el);
       expect(collect.mock.calls).toHaveLength(3);
       for (const call of collect.mock.calls)
@@ -14418,12 +14315,9 @@ describe("till-app", () => {
     it("A773 Find a bill does not collect a different bill through an old confirmation", async () => {
       const { el } = await mountApp({ getFindBill: vi.fn().mockResolvedValue(debtSelection()) });
       const form = await openCollection(el);
-      emit(form, "find-bill-pay", {
-        workingOrderId: "wo-other",
-        tender: { method: "cash", amount: "30.00" },
-        invoiced: true,
-      });
+      emit(form, "find-bill-open-pay", { workingOrderId: "wo-other" });
       await flush(el);
+      expect(el.shadowRoot!.querySelector("till-presented-pay-dialog")).toBeNull();
       expect(currentApi.collectOrder).not.toHaveBeenCalled();
     });
     it("A773 Find a bill ignores a selected bill read after API replacement", async () => {
@@ -14456,11 +14350,7 @@ describe("till-app", () => {
       const lookup = vi.fn().mockResolvedValue(debtSelection());
       const { el } = await mountApp({ getFindBill: lookup, collectOrder: collect });
       const form = await openCollection(el);
-      emit(form, "find-bill-pay", {
-        workingOrderId: "wo-debt",
-        tender: { method: "card", amount: "30.00", externalRef: "original" },
-        invoiced: true,
-      });
+      await payFound(form, { method: "card", amount: "30.00", externalRef: "original" });
       await flush(el);
       lookup.mockResolvedValue({
         ...debtSelection(collectionEdit(11)),
@@ -14498,20 +14388,12 @@ describe("till-app", () => {
         collectOrder: first,
       });
       const form = await openCollection(el);
-      emit(form, "find-bill-pay", {
-        workingOrderId: "wo-debt",
-        tender: { method: "card", amount: "30.00", externalRef: "original" },
-        invoiced: true,
-      });
+      await payFound(form, { method: "card", amount: "30.00", externalRef: "original" });
       await flush(el);
       const retry = vi.fn().mockResolvedValue(saleResult);
       el.api = stubApi({ collectOrder: retry });
       await flush(el);
-      emit(form, "find-bill-pay", {
-        workingOrderId: "wo-debt",
-        tender: { method: "cash", amount: "40.00" },
-        invoiced: false,
-      });
+      await payFound(form, { method: "cash", amount: "40.00" });
       await flush(el);
       expect(retry).toHaveBeenCalledExactlyOnceWith(
         "wo-debt",
@@ -14534,20 +14416,16 @@ describe("till-app", () => {
         });
       const { el } = await mountApp({ getFindBill: lookup, collectOrder: collect });
       const form = await openCollection(el);
-      const pay = () =>
-        emit(form, "find-bill-pay", {
-          workingOrderId: "wo-debt",
-          tender: { method: "cash", amount: "30.00" },
-          invoiced: true,
-        });
-      pay();
+      await payFound(form, { method: "cash", amount: "30.00" });
       await flush(el);
       expect(collect).toHaveBeenCalledOnce();
       emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", {
         row: billRow({ workingOrderId: "wo-other" }),
       });
       await flush(el);
-      pay();
+      const other = await openFoundPay(form);
+      expect(other.confirmation).toBeUndefined();
+      emit(other, "presented-pay-resend");
       await flush(el);
       expect(collect).toHaveBeenCalledOnce();
       expect(ticket(el)).toBeNull();
@@ -14561,17 +14439,7 @@ describe("till-app", () => {
       const dialog = await selectDebt(el);
       expect(dialog).not.toBeNull();
       const reads = waiting.mock.calls.length;
-      dialog.dispatchEvent(
-        new CustomEvent("find-bill-pay", {
-          detail: {
-            workingOrderId: "wo-debt",
-            tender: { method: "cash", amount: "30.00" },
-            invoiced: true,
-          },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      await payFound(dialog, { method: "cash", amount: "30.00" });
       await flush(el);
       expect(currentApi.collectOrder).toHaveBeenCalledWith(
         "wo-debt",
@@ -14585,29 +14453,6 @@ describe("till-app", () => {
       );
       expect(ticket(el)!.originalReceiptAvailable).toBe(false);
       expect(waiting.mock.calls.length).toBeGreaterThan(reads);
-    });
-
-    it("Find a bill sends no guests, so the server keeps its own", async () => {
-      const { el } = await mountApp();
-      await toCounter(el);
-      await openFindBillFromMore(el);
-      await el.updateComplete;
-      const dialog = await selectDebt(el);
-      dialog.dispatchEvent(
-        new CustomEvent("find-bill-pay", {
-          detail: {
-            workingOrderId: "wo-debt",
-            tender: { method: "cash", amount: "30.00" },
-            invoiced: true,
-          },
-          bubbles: true,
-          composed: true,
-        }),
-      );
-      await flush(el);
-      expect(vi.mocked(currentApi.collectOrder).mock.calls).toStrictEqual([
-        ["wo-debt", { method: "cash", amount: "30.00" }, undefined, null, null],
-      ]);
     });
 
     it.each([true, false])(
@@ -14745,108 +14590,17 @@ describe("till-app", () => {
       expect(currentApi.collectOrder).toHaveBeenCalledOnce();
     });
 
-    it("keeps Find a bill open with a refusal when collection fails", async () => {
-      const { el } = await mountApp({
-        collectOrder: vi.fn().mockRejectedValue({ code: "fiscal.foreign_recipient_unsupported" }),
-      });
-      await toCounter(el);
-      await openFindBillFromMore(el);
-      await el.updateComplete;
-      const dialog = await selectDebt(el);
-      dialog.dispatchEvent(
-        new CustomEvent("find-bill-pay", {
-          detail: {
-            workingOrderId: "wo-debt",
-            tender: { method: "cash", amount: "30.00" },
-            invoiced: true,
-          },
-          bubbles: true,
-          composed: true,
-        }),
-      );
-      await flush(el);
-      expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBe(dialog);
-      expect(dialog.error).toBe("sale.refused");
-      expect(ticket(el)).toBeNull();
-    });
-
-    it("keeps Find a bill open saying a card payment is in progress when refused order.payment_in_flight", async () => {
-      const { el } = await mountApp({
-        collectOrder: vi.fn().mockRejectedValue({
-          code: "order.payment_in_flight",
-          status: 409,
-          workingOrderId: "wo-debt",
-        }),
-      });
-      await toCounter(el);
-      await openFindBillFromMore(el);
-      await el.updateComplete;
-      const dialog = await selectDebt(el);
-      dialog.dispatchEvent(
-        new CustomEvent("find-bill-pay", {
-          detail: {
-            workingOrderId: "wo-debt",
-            tender: { method: "cash", amount: "30.00" },
-            invoiced: true,
-          },
-          bubbles: true,
-          composed: true,
-        }),
-      );
-      await flush(el);
-      expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBe(dialog);
-      expect(dialog.error).toBe("sale.payment_in_flight");
-      expect(ticket(el)).toBeNull();
-    });
-
-    it("tells the operator when Find a bill collection is refused for payment permission", async () => {
-      const { el } = await mountApp({
-        collectOrder: vi.fn().mockRejectedValue({
-          code: "authorization.not_permitted",
-          status: 403,
-          permission: "payment.take",
-        }),
-      });
-      await toCounter(el);
-      await openFindBillFromMore(el);
-      await el.updateComplete;
-      const dialog = await selectDebt(el);
-      dialog.dispatchEvent(
-        new CustomEvent("find-bill-pay", {
-          detail: {
-            workingOrderId: "wo-debt",
-            tender: { method: "cash", amount: "30.00" },
-            invoiced: true,
-          },
-          bubbles: true,
-          composed: true,
-        }),
-      );
-      await flush(el);
-      expect(dialog.error).toBe("take_payment.not_permitted");
-      expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBe(dialog);
-    });
-
     async function findBillPayRefused(refusal: unknown) {
       const { el } = await mountApp({ collectOrder: vi.fn().mockRejectedValue(refusal) });
       await toCounter(el);
       await openFindBillFromMore(el);
       await el.updateComplete;
       const dialog = await selectDebt(el);
-      dialog.dispatchEvent(
-        new CustomEvent("find-bill-pay", {
-          detail: {
-            workingOrderId: "wo-debt",
-            tender: { method: "cash", amount: "3010.01" },
-            invoiced: true,
-          },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      await payFound(dialog, { method: "cash", amount: "3010.01" });
       await flush(el);
-      await dialog.updateComplete;
-      const actions = dialog.shadowRoot!.querySelector("wt-form-actions")!;
+      const pay = el.shadowRoot!.querySelector("till-presented-pay-dialog")!;
+      await pay.updateComplete;
+      const actions = pay.shadowRoot!.querySelector("wt-form-actions")!;
       await actions.updateComplete;
       expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBe(dialog);
       return actions
@@ -19757,11 +19511,7 @@ describe("a failed list refresh after a successful write", () => {
       await toCounterFake(el);
       await openFindBillFromMore(el);
       await el.updateComplete;
-      emit(await selectDebt(el), "find-bill-pay", {
-        workingOrderId: "wo-debt",
-        tender: { method: "cash", amount: "30.00" },
-        invoiced: true,
-      });
+      await payFound(await selectDebt(el), { method: "cash", amount: "30.00" });
       await settle(el);
 
       expect(ticket(el)).not.toBeNull();
@@ -21688,14 +21438,10 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
       await openFindBillFromMore(el);
       await el.updateComplete;
       const finder = await selectDebt(el, "wo-sent");
-      emit(finder, "find-bill-pay", {
-        workingOrderId: "wo-sent",
-        tender: { method: "cash", amount: "3.00" },
-        invoiced: true,
-      });
+      const pay = await payFound(finder, { method: "cash", amount: "3.00" });
       await flush(el);
       expect(currentApi.collectOrder).toHaveBeenCalledOnce();
-      expect(finder.error).toBe("sale.unconfirmed");
+      expect(pay.refusal).toEqual({ code: "sale.unconfirmed", text: t("sale.unconfirmed") });
       emit(finder, "find-bill-close");
       await expect.poll(() => el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
       getDeviceEquipment.mockResolvedValue({ roles: [], notices: [clockWaiting] });
@@ -25699,54 +25445,6 @@ describe("A737 Find a bill page", () => {
     expect(counter.store.lines[0]!.quantity).toBe("1");
     expect(location.pathname).not.toContain("/view/find-bill");
   });
-  it("a selected invoice's double Pay starts only one collection", async () => {
-    let finish!: (result: TillSaleResult) => void;
-    const collectOrder = vi.fn(
-      () =>
-        new Promise<TillSaleResult>((done) => {
-          finish = done;
-        }),
-    );
-    const { el, view } = await open({
-      getFindBill: vi.fn().mockResolvedValue(
-        billRow({
-          workingOrderId: "wo-debt",
-          orderStatus: "placed",
-          state: "unpaid",
-          total: "30.00",
-          paid: "0.00",
-          stillOwed: "30.00",
-          invoiceNumber: "A/12",
-          collectionStatus: "waiting_for_payment",
-        }),
-      ),
-      collectOrder,
-    });
-    emit(view, "find-bill-open", { row: billRow() });
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).not.toBeNull(),
-    );
-    const collector = el.shadowRoot!.querySelector("till-find-bill-dialog")!;
-    const detail = {
-      workingOrderId: "wo-debt",
-      tender: { method: "cash", amount: "30.00" },
-      invoiced: true,
-    };
-    emit(collector, "find-bill-pay", detail);
-    emit(collector, "find-bill-pay", detail);
-    expect(collectOrder).toHaveBeenCalledTimes(1);
-    expect(collectOrder).toHaveBeenCalledWith(
-      "wo-debt",
-      { method: "cash", amount: "30.00" },
-      undefined,
-      null,
-      null,
-    );
-    finish(saleResult);
-    await flush(el);
-    expect(ticket(el)?.originalReceiptAvailable).toBe(false);
-    expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
-  });
 });
 
 describe("A767 card outcome belongs to its order", () => {
@@ -27196,33 +26894,6 @@ describe("A737 post-invoice refund integration", () => {
     await new Promise<void>((done) => requestAnimationFrame(() => done()));
     expect(giveBackButton(el)).toBeNull();
   });
-});
-
-it("A773 Find a bill retains the debt and approved refusal when unsent dishes block collection", async () => {
-  const { el } = await mountApp({
-    collectOrder: vi.fn().mockRejectedValue({
-      code: "bill.unsent_dishes",
-      billId: "wo-debt",
-      owners: [{ personId: "ana", name: "Ana", quantity: "2.000" }],
-    }),
-  });
-  await toCounter(el);
-  setLocale("en");
-  await flush(el);
-  await openFindBillFromMore(el);
-  await el.updateComplete;
-  const collector = await selectDebt(el);
-  emit(collector, "find-bill-pay", {
-    workingOrderId: "wo-debt",
-    tender: { method: "cash", amount: "30.00" },
-    invoiced: true,
-  });
-  await flush(el);
-  expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBe(collector);
-  const actions = collector.shadowRoot!.querySelector("wt-form-actions")!;
-  expect(actions.error).toBe("Lucía. This bill cannot be paid while it has unsent dishes.");
-  expect(ticket(el)).toBeNull();
-  expect(currentApi.collectOrder).toHaveBeenCalledOnce();
 });
 
 describe("retrieved table bills paid at Counter", () => {

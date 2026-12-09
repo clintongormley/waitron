@@ -31,7 +31,7 @@ import {
   paymentOf,
   orderTakingTill,
 } from "../test/bill-pay-app.js";
-import { takeCash } from "../test/cash-pay.js";
+import { payFound, takeCash } from "../test/cash-pay.js";
 import {
   OFFICE,
   SPANISH_CUSTOMER,
@@ -1468,22 +1468,17 @@ describe.each(["en", "es"] as const)(
       });
       await flush(el);
       const recovery = () => el.shadowRoot!.querySelector("till-find-bill-dialog")!;
-      const pay = () =>
-        emit(recovery(), "find-bill-pay", {
-          workingOrderId: "wo-1",
-          invoiced: true,
-          tender: { method: "cash", amount: "30.00" },
-        });
-      pay();
+      const pay = () => payFound(recovery(), { method: "cash", amount: "30.00" });
+      const shown = await pay();
       await vi.waitFor(() => expect(collectOrder).toHaveBeenCalledOnce());
       expect(collectOrder.mock.calls[0]![4]).toEqual({ taxId: recipient.taxId });
       await expect
-        .poll(() => recovery().shadowRoot!.querySelector("wt-form-actions")?.error)
+        .poll(() => shown.shadowRoot!.querySelector("wt-form-actions")?.error)
         .toBe(words);
       await vi.waitFor(() => expect(getFindBill).toHaveBeenCalledTimes(2));
       collectOrder.mockResolvedValue(invoiceOf("30.00"));
       await flush(el);
-      pay();
+      await pay();
       await vi.waitFor(() => expect(collectOrder).toHaveBeenCalledTimes(2));
       expect(collectOrder.mock.calls[1]![4]).toBeNull();
     });
