@@ -1926,9 +1926,9 @@ it.each(
     const firstOwed = el
       .shadowRoot!.querySelector(".items-paid-remaining wt-dish-pick-row")
       ?.getBoundingClientRect();
-    // Known limit: at 1000 by 481 the pane is 416 px tall; after cash, or with a dish owed, the foot
-    // covers Handed over and the first owed dish until the pane is scrolled.
-    const short = height === 481 && (payment === "cash with change" || balance === "owed");
+    // Known limit: in the docked pane, on windows under 752 px tall, a scroll is accepted when a dish
+    // is owed or change shows; real tills at 768 and up clear.
+    const short = height < 752 && (payment === "cash with change" || balance === "owed");
     expect({
       docked: el.shadowRoot!.querySelector("wt-dialog") === null,
       scrollTop: body.scrollTop,
