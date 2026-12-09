@@ -10,6 +10,8 @@ const lockupMarkup = lockupSource.slice(
 );
 const lockupViewBox = /viewBox="([^"]+)"/.exec(lockupSource)![1]!;
 const [, lockupTop, lockupWidth, lockupHeight] = lockupViewBox.split(/\s+/);
+/** The drawing's width over its height, for a screen that sets the lockup's width from the height it wants. */
+export const LOCKUP_ASPECT = Number(lockupWidth) / Number(lockupHeight);
 /** Where the word's letters sit, in the drawing's units: the bottom of its "I", less the viewBox's top. */
 const WORD_BASELINE = bottomOfWordI(lockupSource) - Number(lockupTop);
 
@@ -44,7 +46,7 @@ export class WtWaitronLockup extends LitElement {
       :host {
         display: grid;
         grid-template-rows: ${unsafeCSS(`calc(100% * ${WORD_BASELINE} / ${lockupHeight})`)} 1fr;
-        aspect-ratio: ${unsafeCSS(`${lockupWidth} / ${lockupHeight}`)};
+        aspect-ratio: ${unsafeCSS(LOCKUP_ASPECT)};
       }
 
       .baseline {

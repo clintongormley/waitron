@@ -109,7 +109,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-initials` shows a person's initials in place of a photo. See the two initials badges beside the counts.
 - `personInitials` gives you the same initials when you draw your own badge, as the Dashboard account button does. [Source](../../packages/ui/src/person-initials.ts)
 - `wt-venue-logo` draws a venue logo at the size needed for a banner, bar or sign-in page. See the paired logos near the bottom.
-- `wt-waitron-lockup` shows the Waitron mark and wordmark. See the Waitron logo above **Powered by**.
+- `wt-waitron-lockup` shows the Waitron mark and wordmark. See the Waitron logo above **Powered by**. A screen that sets its width from the height it wants multiplies that height by `LOCKUP_ASPECT`, as the Dashboard's Appearance preview does.
 - `wt-powered-by` shows the platform credit with the Waitron wordmark. See **Powered by** at the bottom.
 - `wt-amount-block` shows a formatted amount with a label and optional breakdown. [Source](../../packages/ui/src/components/wt-amount-block.ts)
 - `wt-share-list` shows the payment state and amount of each share of a bill. See **Shares** above **Photo**.

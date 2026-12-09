@@ -481,8 +481,13 @@ it("with no logo, Waitron's lockup's ink in each panel's text colour, and the W'
   expect(await inks("dark")).not.toEqual(await inks("light"));
   expect(lockup("light").getAttribute("label")).toBe("");
   expect(strip(el, "dark").querySelector(".legal-name")!.textContent).toBe("BAR LUCY LTD.");
-  strip(el, "light").style.setProperty("--wt-space-5", "21px");
-  expect(lockup("light").getBoundingClientRect().height).toBe(21);
+  for (const space of [21, 29]) {
+    strip(el, "light").style.setProperty("--wt-space-5", `${space}px`);
+    // Chromium lays out in 1/64 px steps, so the height can come out one step off the token.
+    expect(Math.abs(lockup("light").getBoundingClientRect().height - space)).toBeLessThanOrEqual(
+      1 / 64,
+    );
+  }
 });
 
 it("the page's own setting does not move a panel's version", async () => {
