@@ -320,7 +320,7 @@ it("keeps a short-name room short when a cue gives a round table room for its fu
   expect(nameOf(map, "other")).toBe("B2");
 });
 
-it("uses its members' short names for a merge too narrow for its full name, a member without one keeping its label", async () => {
+it("uses its members' short names for a merge in a short-name room, a member without one keeping its label", async () => {
   // The till sends every table's short name (floor-map.ts); one equal to the label is no short name.
   await page.viewport(390, 700);
   const { map } = await compactMap(340, 320, [

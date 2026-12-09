@@ -835,10 +835,11 @@ over; `reveal(key)` scrolls the canvas, never the page, to show that table above
 describes the party, not a dish. A tap sends `wt-table-tap` at once; a press held 500 ms sends
 `wt-table-details` on release, or `wt-table-drag-end` if it was dragged, after which the table is
 drawn back where `tables` puts it. `canDrag` is read on each move.
-One map is one room for table names, never mixed: once any table's full name would not fit its
-tile beside the job line, cue or waiting ring it can show, every table and joined party whose short
-name is narrower shows it, and otherwise every one shows its full name. Rings, cues and job lines
-appearing during service do not change the room's names. While a drag has shrunk the view, the
+One map is one room for table names. A table or joined party needs its short name when it draws a
+name, has a narrower short name, and its full name would not fit its tile (a joined party's: its
+joined box) beside the job line, cue or waiting ring it can show. Once any one does, every table and
+joined party with a narrower short name shows it; otherwise every one shows its full name. Rings,
+cues and job lines appearing during service do not change the room's names. While a drag has shrunk the view, the
 room keeps its form until the map refits after the release.
 Set `tableActionsDisabled` to keep named table buttons focusable with `aria-disabled`, while
 blocking table taps, details and drops. Pan and zoom remain available. The host has no `delegatesFocus`

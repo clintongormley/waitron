@@ -472,7 +472,7 @@ export class WtFloorMap extends LitElement {
     this.#held?.removeAttribute("data-held");
     this.#held = null;
     if (this.#fittedToDrag) {
-      // A frame later: the map's own update from the drop runs before its parent re-renders it.
+      // A frame later: the map's own update from the release runs before its parent re-renders it.
       cancelAnimationFrame(this.#refitFrame);
       this.#refitFrame = requestAnimationFrame(this.#refitAfterDrag);
     }

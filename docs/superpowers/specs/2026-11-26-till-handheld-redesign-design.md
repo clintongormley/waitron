@@ -1097,8 +1097,9 @@ and Decline) and the booking clash of §9.7. They are proposals for the same rev
   from its tables as they can be drawn at their busiest: a table needs its short name if its full
   name would not fit beside the job line, cue or waiting ring it can show, so names do not change
   during service. A joined party follows the room's form. Build calls, not the owner's or the
-  watcher's: a table with no short name, or one no narrower than the name it shows, keeps that
-  name; while a drag has shrunk the view, the room keeps its form until the map refits after the
+  watcher's: a joined party counts toward the room's choice as one table, measured on its joined
+  box; a table with no short name, or one no narrower than the name it shows, keeps that name and
+  never makes the room short; while a drag has shrunk the view, the room keeps its form until the map refits after the
   release.
 - The handheld's "Ready" strip at the foot of today's floor goes. The owner: "that ready strip is
   pretty much unintelligible, too much info compressed into too little space without a hint as to
