@@ -375,7 +375,7 @@ export function cancelStopLines(
 }
 
 /**
- * Whether a one-tap choice applies on the preview's return: only when the preview adds no fact:
+ * Whether the Discount sheet's one-tap choice applies on the preview's return: only when the preview adds no fact:
  * the bill's new total stays above zero and above what it has already taken, with no set menu's
  * discount replaced and no nearest amount. `received` is what the bill has already taken; unknown,
  * it never applies at once.

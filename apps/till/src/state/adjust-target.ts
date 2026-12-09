@@ -137,9 +137,8 @@ export function listedGross(line: TabLine): Decimal {
  * extra on its own. Part of a dish can be adjusted when it is several whole units, taking each
  * unit's share of its extras; an extra is adjusted whole only, as the server allows. An extra of a
  * fired dish or with its own fired record is marked `kitchenTold`; one of a held dish whose HOLD
- * ticket was queued is not, as the till cannot see that the ticket was queued. An extra made with
- * its dish has no kitchen `state` of its own, so it is started once its dish is; a split-off extra
- * is started by its own `state` only. */
+ * ticket was queued is not, as the till cannot see that the ticket was queued. An extra whose own
+ * kitchen `state` is null (one made with its dish) takes its dish's started mark. */
 export function lineAdjustTarget(
   line: TabLine,
   lines: readonly TabLine[],
@@ -225,7 +224,7 @@ export function counterCancelAmounts(
 /**
  * What the till shows as one row of identical portions (`members`, from `state/portion-groups.ts`),
  * as one target: named by its first portion with every member in `lineIds`, counted in portions so
- * the dialog offers part of it, and totalled with every member's extras. `extras` holds one target
+ * part of it can be adjusted, and totalled with every member's extras. `extras` holds one target
  * per extra product, naming that extra on each member (plan D31, D34).
  */
 export function rowAdjustTarget(

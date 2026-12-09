@@ -360,8 +360,8 @@ export class TillAdjustments {
     this.host.adjusting = { ...open, choice, refusal: null, busy: true, stop: false };
     const cancel = open.kind === "cancel" && oneTap === true;
     try {
-      // A cancel applies at once only when what the bill has taken is known, so it is read beside
-      // the preview rather than after it.
+      // A cancel always needs the box's figure for what the bill has taken, so it is read alongside
+      // the preview.
       const [preview, read] = await Promise.all([
         (open.bill?.api ?? this.host.api).previewAdjustment(
           open.orderId,
@@ -398,7 +398,7 @@ export class TillAdjustments {
   }
 
   /** What the bill has taken, read from the box: the listed figure can miss a payment, and a Free
-   * that reaches it settles the bill and issues its invoice and fiscal record. Undefined
+   * or a cancel that reaches it settles the bill and issues its invoice and fiscal record. Undefined
    * when it cannot be read. */
   async #takenNow(open: Adjusting): Promise<string | undefined> {
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
@@ -516,7 +516,6 @@ export class TillAdjustments {
     }
   }
 
-  /** A refusal goes where it can be acted on: a PIN's in the PIN prompt, any other on the sheet. */
   async #onAdjustRefused(
     error: unknown,
     stage: "preview" | "approvers" | "apply" | "approved",

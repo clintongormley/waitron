@@ -284,7 +284,7 @@ describe("the refusal for a whole payment while another payment is unconfirmed",
   );
 });
 
-describe("the till's comp words follow the Discount window's (design D10)", () => {
+describe("the till's comp words follow the Discount sheet's (design D10)", () => {
   // Weaker than its name: its word checks read only the keys starting with one of COMP_PREFIXES,
   // and table.discount_bill, of the catalogue in strings.ts, so a till string inviting someone to
   // an account is not refused; codes.ts is not read.
