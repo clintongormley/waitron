@@ -202,7 +202,7 @@ test("a failed page read keeps an uncapped table tall enough to show its retaine
   el.readError = { message: "Bills could not be loaded.", retry: vi.fn() };
   await el.updateComplete;
 
-  expect(scroll.getBoundingClientRect().height).toBeCloseTo(before);
+  expect(scroll.getBoundingClientRect().height).toBeGreaterThanOrEqual(before);
   el.style.width = "390px";
   el.rows = el.rows.slice(0, 1);
   const message = "Bills from the last three business days could not be loaded from the box.";

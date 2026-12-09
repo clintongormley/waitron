@@ -2,7 +2,7 @@ import { withStaffPages } from "../testing/staff-page-fixture.js";
 import { accessRoleChoices } from "../testing/access-role-fixture.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { LiveData, tableNoMatches } from "@waitron/dashboard-kit";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { cleanupWidgets, mountWidget as mountBaseWidget } from "../widgets/test-helpers.js";
@@ -308,9 +308,9 @@ describe("staff-screen", () => {
     await flush(el);
     expect(api.savePerson).toHaveBeenCalledTimes(1);
     expect(editForm(el).open).toBe(false);
-    expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent).toContain(
-      codeMessage("server.internal"),
-    );
+    await expect
+      .element(page.getByRole("alert").filter({ hasText: codeMessage("server.internal") }))
+      .toBeVisible();
   });
 
   it("renders the server page and sends search and role filters with page zero", async () => {
@@ -1326,6 +1326,14 @@ it("refreshes displayed people when their data changes elsewhere", async () => {
 });
 
 describe("staff-screen after the server comes back", () => {
+  beforeEach(() => {
+    const { lang } = document.documentElement;
+    document.documentElement.lang = currentLocale();
+    onTestFinished(() => {
+      document.documentElement.lang = lang;
+    });
+  });
+
   const down = { code: "connection.failed" };
   const alert = (el: StaffScreen) =>
     (
