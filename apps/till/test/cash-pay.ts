@@ -5,6 +5,7 @@ import type { BillRow } from "../src/api/find-bill-types.js";
 import { billOptions, billRow, listPage } from "./find-bill-fixtures.js";
 import type { TillFindBillDialog } from "../src/widgets/find-bill-dialog.js";
 import type { TillPresentedPayDialog } from "../src/widgets/presented-pay-dialog.js";
+import type { Tender } from "../src/api/payments-api.js";
 import { t } from "../src/i18n/t.js";
 
 /** Takes cash in the open Pay window: `tendered` is what the guest hands over. */
@@ -130,7 +131,7 @@ export async function collectFindBillCashExact(form: TillFindBillDialog): Promis
  */
 export async function payFound(
   form: TillFindBillDialog,
-  tender: { method: string; amount: string } & Record<string, unknown>,
+  tender: Tender,
 ): Promise<TillPresentedPayDialog> {
   const app = form.getRootNode() as ShadowRoot;
   const pay = app.querySelector("till-presented-pay-dialog") ?? (await openFoundPay(form));

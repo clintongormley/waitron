@@ -124,7 +124,7 @@ import type { CounterWaitingOrder, HeldOrder, HeldOrderSummary } from "./api/ord
 import type { FloorZone, PartyBill, TableState } from "./api/floor-api.js";
 import type { InvoiceDeliveryAttempt, InvoiceDeliveryStatus } from "./api/invoice-delivery-api.js";
 import type { DeadEndAnswer } from "./api/drafts-api.js";
-import type { PayOutcome, TillSaleResult } from "./api/payments-api.js";
+import type { PayOutcome, Tender, TillSaleResult } from "./api/payments-api.js";
 import type { TabLine } from "./api/kitchen-api.js";
 import type { DevDeviceList, ResolvedKitchenScreen } from "./api/device-session-api.js";
 import type { ServiceZoneSummary, TillProduct, ZoneOffers } from "./api/menu-api.js";
@@ -14063,7 +14063,11 @@ describe("till-app", () => {
           getDeviceEquipment,
         });
         const form = await openCollection(el);
-        const original = { method: "card", amount: "30.00", externalRef: "terminal-original" };
+        const original: Tender = {
+          method: "card",
+          amount: "30.00",
+          externalRef: "terminal-original",
+        };
         const pay = await payFound(form, original);
         await flush(el);
         expect(pay.refusal).toEqual({ code: "sale.unconfirmed", text: t("sale.unconfirmed") });
@@ -14122,7 +14126,11 @@ describe("till-app", () => {
         collectOrder: collect,
       });
       const form = await openCollection(el);
-      const original = { method: "card", amount: "30.00", externalRef: "terminal-original" };
+      const original: Tender = {
+        method: "card",
+        amount: "30.00",
+        externalRef: "terminal-original",
+      };
       const pay = await payFound(form, original);
       await flush(el);
       expect(pay.refusal).toEqual({ code: "sale.unconfirmed", text: t("sale.unconfirmed") });
@@ -14178,7 +14186,7 @@ describe("till-app", () => {
         collectOrder: collect,
       });
       const form = await openCollection(el);
-      const tender = { method: "cash", amount: "30.00" };
+      const tender: Tender = { method: "cash", amount: "30.00" };
       await payFound(form, tender);
       await flush(el);
       await payFound(form, tender);
@@ -14187,10 +14195,7 @@ describe("till-app", () => {
       expect(collect.mock.calls[1]).toEqual(collect.mock.calls[0]);
     });
     describe("Find a bill's pay on a full disk and a wrong clock", () => {
-      async function findBillRefused(
-        refusal: object,
-        tender: { method: string; amount: string; externalRef?: string },
-      ) {
+      async function findBillRefused(refusal: object, tender: Tender) {
         const { el } = await mountApp({
           getFindBill: vi.fn().mockResolvedValue(debtSelection()),
           collectOrder: vi.fn().mockRejectedValue(refusal),
@@ -14295,8 +14300,7 @@ describe("till-app", () => {
         collectOrder: collect,
       });
       const form = await openCollection(el);
-      const ask = (tender: { method: string; amount: string; externalRef?: string }) =>
-        payFound(form, tender);
+      const ask = (tender: Tender) => payFound(form, tender);
       await ask({ method: "card", amount: "30.00", externalRef: "original" });
       await flush(el);
       expect(form.unconfirmed).toBe(true);
