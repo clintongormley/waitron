@@ -121,7 +121,7 @@ describe("till-floor-screen: List or Map for each zone", () => {
     await userEvent.keyboard("{ArrowRight}");
     expect(el.shadowRoot!.querySelector("[aria-live]")?.textContent?.trim()).toBe("Bar");
     expect(viewOf(el)).toBe("list");
-    await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+    await userEvent.keyboard("{ArrowRight}");
     expect(el.shadowRoot!.querySelector("[aria-live]")?.textContent?.trim()).toBe("Empty");
     await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
     expect(el.shadowRoot!.querySelector("[aria-live]")?.textContent?.trim()).toBe("Terrace");

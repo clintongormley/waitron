@@ -210,19 +210,34 @@ export const floorMapStyles = css`
   [part="page-hint"] {
     display: none;
     position: absolute;
-    inline-size: var(--wt-space-4);
-    block-size: var(--wt-space-4);
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--wt-tap-min);
+    block-size: var(--wt-tap-min);
     inset-block-start: 50%;
     translate: 0 -50%;
-    color: var(--wt-color-field-line);
-    opacity: var(--wt-opacity-disabled);
-    pointer-events: none;
+    padding: 0 var(--wt-space-2);
+    border: none;
+    border-radius: var(--wt-radius-full);
+    background: none;
+    color: var(--wt-color-text-muted);
+    cursor: pointer;
+  }
+  [part="page-hint"]:focus-visible {
+    outline: var(--wt-focus-ring);
+    outline-offset: var(--wt-focus-offset);
+  }
+  [part="page-hint"] wt-icon {
+    inline-size: var(--wt-space-4);
+    block-size: var(--wt-space-4);
   }
   [data-page-previous] {
-    inset-inline-start: var(--wt-space-2);
+    inset-inline-start: 0;
+    justify-content: start;
   }
   [data-page-next] {
-    inset-inline-end: var(--wt-space-2);
+    inset-inline-end: 0;
+    justify-content: end;
   }
   [data-swipe-preview] {
     position: absolute;

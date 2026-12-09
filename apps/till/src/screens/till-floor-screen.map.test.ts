@@ -233,9 +233,15 @@ it("gives the phone map top space and fills both paging dots", async () => {
     expect(getComputedStyle(active!).backgroundColor).toBe(getComputedStyle(active!).color);
     expect(getComputedStyle(inactive!).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
     const hints = [...mapOf(el).shadowRoot!.querySelectorAll('[part="page-hint"]')];
-    expect(hints.map((hint) => hint.getAttribute("name"))).toEqual(["chevron-right"]);
-    expect(hints[0]!.checkVisibility()).toBe(true);
-    expect(hints[0]!.getAttribute("aria-hidden")).toBe("true");
+    expect(hints.map((hint) => hint.querySelector("wt-icon")?.getAttribute("name"))).toEqual([
+      "chevron-left",
+      "chevron-right",
+    ]);
+    expect(hints.every((hint) => hint.checkVisibility())).toBe(true);
+    expect(hints.map((hint) => hint.getAttribute("aria-label"))).toEqual([
+      "Previous: Patio",
+      "Next: Patio",
+    ]);
   } finally {
     await page.viewport(previous.width, previous.height);
   }
@@ -257,11 +263,13 @@ it("keeps the phone's swipe hint clear of a wide row of tables", async () => {
     });
     const map = mapOf(el);
     await vi.waitFor(() => expect(map.tableOpener("t2")).toBeTruthy());
-    const hint = map.shadowRoot!.querySelector("[data-page-next]")!;
+    const arrow = map.shadowRoot!.querySelector("[data-page-next]")!;
+    const hint = arrow.querySelector("wt-icon")!;
     expect(hint.checkVisibility()).toBe(true);
     const shape = map.shadowRoot!.querySelector('[data-table-id="t2"] [part="shape"]')!;
     const bar = hint.getBoundingClientRect();
     const table = shape.getBoundingClientRect();
+    expect(arrow.getBoundingClientRect().left).toBeGreaterThanOrEqual(table.right);
     expect(bar.left - table.right).toBeGreaterThanOrEqual(30);
     expect(bar.left - table.right).toBeLessThanOrEqual(34);
     expect(bar.bottom).toBeGreaterThan(table.top);

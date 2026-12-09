@@ -41,6 +41,7 @@ import {
   floorZoneDots,
   floorZonePagingStyles,
   swipeRooms,
+  wrappedRoom,
 } from "./floor-zone-paging.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import type { FloorView, FloorViewChoices } from "../state/floor-view-memory.js";
@@ -731,7 +732,7 @@ export class TillFloorScreen extends LitElement {
   #pageZone(direction: -1 | 1): boolean {
     const rooms = this.#pagingRooms();
     const at = rooms.findIndex(({ key }) => key === this.#zone.activeKey);
-    const next = rooms[at + direction];
+    const next = wrappedRoom(rooms, at, direction);
     if (at < 0 || !next) return false;
     this.#selectZone(next.key);
     return true;

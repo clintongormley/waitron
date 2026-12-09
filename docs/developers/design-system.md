@@ -873,6 +873,12 @@ blocking table taps, details and drops. Pan and zoom remain available. The host 
 and uses `overflow: clip`: in headless Chromium 153 a click on empty space in a `delegatesFocus` host
 focused its first button, and with `overflow: hidden` the browser scrolled the host when an
 off-screen table took focus.
+`swipeZones` names the rooms either side; with one, a swipe across empty space on the fitted map
+and a button arrow on that side both send `wt-floor-map-page` (`detail.direction` -1 or 1). The
+listener cancels it to take the page, then changes `fitKey`, and the next room slides in from that
+side unless motion is reduced. The arrows (part `page-hint`, `--wt-tap-min` square) show while
+zoomed too; they are hidden unless the page shows `::part(page-hint)`, as the till does at phone
+width. `copy.pagePrevious` and `copy.pageNext` name them, `{zone}` standing for the room.
 
 A `wt-data-table` column's `activatesRow: false` is for the Products list's Available cell only. The
 guard `scripts/row-opt-out.test.ts` reads source text for `activatesRow` and allows it only in

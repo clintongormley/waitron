@@ -467,10 +467,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   did nothing. Mock-ups to the owner for the refusal's look.
   [Detail](backlog/till.md#a1976-refusals-the-person-notices-and-a-send-that-always-answers).
 
-- **A1977. The floor's ways round: Tables and the zone arrows (owner, 2026-12-09).** A bill's Tables
-  button always goes to the tables screen; the floor plan's arrows work and the zones wrap.
-  [Detail](backlog/till.md#a1977-the-floors-ways-round-tables-and-the-zone-arrows).
-
 - **A1978. The installed phone app opens on the device's PIN screen (owner, 2026-12-09).** On
   Android, reopening it shows the dashboard login, under Chrome's own address bar.
   [Detail](backlog/till.md#a1978-the-installed-phone-app-opens-on-the-devices-pin-screen).

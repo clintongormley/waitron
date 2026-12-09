@@ -741,20 +741,6 @@ refusal says (`CLAUDE.md` §3) are unchanged; this is about how it shows.
 - **"Sending the order…" shows behind the allergy question** before anything is sent
   (`apps/till/src/screens/sent-change-flow.ts`). Show no status until the question is answered.
 
-## A1977. The floor's ways round: Tables and the zone arrows
-
-Small behaviour fixes; no mock-ups needed.
-
-- **A bill's "Tables" button always goes to the tables screen** (owner, 9 December, chosen over a back
-  button naming where it returns), however the bill was opened: from the floor, the list, Find a
-  bill or a notice. Today it goes back to the previous screen. Pay's "Back" is unaffected (owner,
-  8 December).
-- **The arrows either side of the floor plan work, and the zones wrap** (owner, 9 December: "the
-  floor plan maps carousel should wrap so i can reach them all through a single arrow"). Tapping one
-  slides to the previous or next zone as a swipe does; from the last zone, next goes to the first and
-  the reverse. Both arrows always show, big enough to tap, and swiping wraps too. Today a tap does
-  nothing (`apps/till/src/screens/floor-zone-paging.ts`).
-
 ## A1978. The installed phone app opens on the device's PIN screen
 
 On the owner's Android phone, Chrome, with Waitron installed to the home screen: closing the app and

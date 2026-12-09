@@ -27,6 +27,7 @@ import {
   mergeLabel,
 } from "./floor-map-labels.js";
 import { renderFloorPlaceholders } from "./floor-map-placeholders.js";
+import { type PageArrowCopy, renderPageArrows } from "./floor-map-paging.js";
 import {
   captionOf,
   type GroupCaption,
@@ -75,7 +76,7 @@ export interface FloorMapTable {
   allergy?: boolean;
 }
 
-export interface FloorMapCopy {
+export interface FloorMapCopy extends PageArrowCopy {
   /** The tables' group name. */
   label: string;
   allergy: string;
@@ -737,17 +738,7 @@ export class WtFloorMap extends LitElement {
     const x = this.#swipeTravel(travel);
     const minimum = parseFloat(getComputedStyle(this).getPropertyValue("--wt-tap-min"));
     if (x !== 0 && Math.abs(x) > minimum) {
-      const direction = x < 0 ? 1 : -1;
-      const paged = !this.dispatchEvent(
-        new CustomEvent("wt-floor-map-page", {
-          detail: { direction },
-          bubbles: true,
-          composed: true,
-          cancelable: true,
-        }),
-      );
-      if (paged) {
-        this.#enterFrom = direction * this.clientWidth + this.#swipeX;
+      if (this.#page(x < 0 ? 1 : -1, this.#swipeX)) {
         this.#moveSwipe(0);
         return;
       }
@@ -759,6 +750,20 @@ export class WtFloorMap extends LitElement {
     if (slide) slide.onfinish = () => this.#moveSwipe(0);
     else this.#moveSwipe(0);
   };
+
+  /** True when a listener took the page, so the next room slides in from `direction`'s side, `from` px along. */
+  #page(direction: -1 | 1, from: number): boolean {
+    const paged = !this.dispatchEvent(
+      new CustomEvent("wt-floor-map-page", {
+        detail: { direction },
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    );
+    if (paged) this.#enterFrom = direction * this.clientWidth + from;
+    return paged;
+  }
 
   protected override updated(changed: Map<PropertyKey, unknown>): void {
     if (!changed.has("fitKey")) return;
@@ -1010,8 +1015,7 @@ export class WtFloorMap extends LitElement {
           <slot name="drag-bin"></slot>
         </div>
         ${overflows && this.copy.pan ? html`<span class="pan-hint" aria-hidden="true">${this.copy.pan}</span>` : nothing}
-        ${!this.#touched && this.swipeZones?.previous ? html`<wt-icon part="page-hint" data-page-previous name="chevron-left" aria-hidden="true"></wt-icon>` : nothing}
-        ${!this.#touched && this.swipeZones?.next ? html`<wt-icon part="page-hint" data-page-next name="chevron-right" aria-hidden="true"></wt-icon>` : nothing}
+        ${renderPageArrows(this.swipeZones, this.copy, (direction) => this.#page(direction, 0))}
       </div>`;
   }
 
